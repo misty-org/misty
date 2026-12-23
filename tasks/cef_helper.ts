@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { agentsBuilds } from "./agents_program.ts";
 
-const tauri = fileURLToPath(new URL("../src-tauri", import.meta.url));
+const tauri = fileURLToPath(new URL("../desktop/src-tauri", import.meta.url));
 
 export function cefHelperArgs(target: string, release: boolean, explicitTarget: boolean): string[] {
   return [

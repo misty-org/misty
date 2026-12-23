@@ -50,7 +50,7 @@ export function prepareDevelopmentBundle(binary: string, workers?: string) {
   } finally {
     rmSync(temporary, { force: true });
   }
-  const source = fileURLToPath(new URL("../src-tauri/", import.meta.url));
+  const source = fileURLToPath(new URL("../desktop/src-tauri/", import.meta.url));
   copyFileSync(join(source, "icons", "icon.icns"), join(resources, "icon.icns"));
   const info = JSON.parse(
     execFileSync(

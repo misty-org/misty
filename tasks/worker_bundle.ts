@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildAgentsProgram, workerCommand } from "./agents_program.ts";
 
-const workers = fileURLToPath(new URL("../src-tauri/target/workers/", import.meta.url));
+const workers = fileURLToPath(new URL("../desktop/src-tauri/target/workers/", import.meta.url));
 
 // This receipt lives only for this CLI invocation. A previous development
 // build, a different CPU, or one replaced worker must never satisfy it.

@@ -1,0 +1,197 @@
+import type { AiInvocationEvent, EngineOutput } from "@/features/agents/transcript";
+import { useSessionRegistry, type UnifiedSessionStatus } from "@/features/sessions";
+import {
+  runStreamedLength,
+  useWorkspaceStructuredSessionStore,
+} from "./workspace_structured_session_store";
+
+/** Shows a conversation's state in the sidebar. */
+export function syncRegistryStatus(
+  registrySessionId: string | undefined,
+  status: UnifiedSessionStatus,
+  detail?: string,
+) {
+  if (!registrySessionId) return;
+  const reg = useSessionRegistry.getState();
+  if (typeof reg?.updateStatus === "function") {
+    reg.updateStatus(registrySessionId, status, detail);
+  }
+}
+
+function handleEngineOutput(
+  conversationId: string,
+  runId: string,
+  output: EngineOutput,
+  viewerUserId: string,
+  registrySessionId?: string,
+) {
+  const store = useWorkspaceStructuredSessionStore.getState();
+  if (output.type === "item_upserted") {
+    const item = output.data;
+    if (item.type === "approval_request") {
+      if (!item.answer) {
+        store.appendEvent(
+          conversationId,
+          runId,
+          "approval_request",
+          {
+            approval_id: item.requestId,
+            tool: item.kind,
+            summary: item.prompt,
+            owner_user_id: viewerUserId,
+          },
+          { status: "needs_you" },
+        );
+        syncRegistryStatus(registrySessionId, "needs_you", item.prompt);
+      } else {
+        store.appendEvent(
+          conversationId,
+          runId,
+          "approval_decision",
+          {
+            approval_id: item.requestId,
+            decision: item.answer.decision,
+            actor_user_id: item.answer.byUser ?? viewerUserId,
+          },
+          { status: "running" },
+        );
+        syncRegistryStatus(registrySessionId, "working", "");
+      }
+    } else if (item.type === "tool") {
+      const outputObj = item.output as { isError?: boolean; content?: unknown } | undefined;
+      store.appendEvent(
+        conversationId,
+        runId,
+        "tool_call",
+        {
+          item_id: item.id,
+          tool: item.name,
+          arguments: item.input,
+          status: item.status,
+          result: item.status === "failed" ? undefined : item.output,
+          error:
+            item.status === "failed"
+              ? typeof outputObj?.content === "string"
+                ? outputObj.content
+                : "Tool failed"
+              : undefined,
+        },
+        { status: "running" },
+      );
+    } else if (item.type === "reasoning" && item.text) {
+      store.appendEvent(
+        conversationId,
+        runId,
+        "reasoning_delta",
+        { text: item.text },
+        { status: "running" },
+      );
+    }
+  } else if (output.type === "item_delta") {
+    if (output.data.field === "reasoning" && output.data.chunk) {
+      store.appendEvent(
+        conversationId,
+        runId,
+        "reasoning_delta",
+        { delta: output.data.chunk },
+        { status: "running" },
+      );
+    }
+  }
+}
+
+/** Adds what an agent reported to its conversation. */
+export function handleInvocationEvent(
+  conversationId: string,
+  runId: string,
+  event: AiInvocationEvent,
+  viewerUserId: string,
+  registrySessionId?: string,
+) {
+  const store = useWorkspaceStructuredSessionStore.getState();
+  switch (event.type) {
+    case "invocation.started": {
+      store.appendEvent(conversationId, runId, "running", {}, { status: "running" });
+      syncRegistryStatus(registrySessionId, "working", "");
+      break;
+    }
+    case "response.delta": {
+      if (event.delta) {
+        const prevLen = runStreamedLength.get(runId) ?? 0;
+        runStreamedLength.set(runId, prevLen + event.delta.length);
+        store.appendEvent(
+          conversationId,
+          runId,
+          "text_delta",
+          { delta: event.delta },
+          { status: "running" },
+        );
+      }
+      break;
+    }
+    case "assistant.message": {
+      if (event.text) {
+        const prevLen = runStreamedLength.get(runId) ?? 0;
+        if (event.text.length > prevLen) {
+          const delta = event.text.slice(prevLen);
+          runStreamedLength.set(runId, event.text.length);
+          store.appendEvent(conversationId, runId, "text_delta", { delta }, { status: "running" });
+        }
+      }
+      break;
+    }
+    case "tool.completed":
+    case "tool.failed": {
+      store.appendEvent(conversationId, runId, "tool_call", {
+        item_id: event.toolCallId,
+        tool: event.toolName,
+        arguments: event.args,
+        result: event.result,
+        error: event.type === "tool.failed" ? (event.error ?? "Tool failed") : undefined,
+      });
+      break;
+    }
+    case "engine.items": {
+      handleEngineOutput(conversationId, runId, event.output, viewerUserId, registrySessionId);
+      break;
+    }
+    case "invocation.completed": {
+      runStreamedLength.delete(runId);
+      store.appendEvent(
+        conversationId,
+        runId,
+        "completed",
+        { model: event.model },
+        { status: "completed", clearActive: true },
+      );
+      syncRegistryStatus(registrySessionId, "idle", "");
+      break;
+    }
+    case "invocation.failed": {
+      runStreamedLength.delete(runId);
+      store.appendEvent(
+        conversationId,
+        runId,
+        "failed",
+        { error: event.error },
+        { status: "failed", clearActive: true, error: event.error },
+      );
+      syncRegistryStatus(registrySessionId, "needs_you", event.error);
+      break;
+    }
+    case "invocation.canceled": {
+      runStreamedLength.delete(runId);
+      store.appendEvent(
+        conversationId,
+        runId,
+        "canceled",
+        {},
+        { status: "canceled", clearActive: true },
+      );
+      syncRegistryStatus(registrySessionId, "idle", "");
+      break;
+    }
+    default:
+      break;
+  }
+}

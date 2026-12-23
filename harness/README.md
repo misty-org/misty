@@ -21,4 +21,4 @@ After changing a script in `ts/`, build it into `js/`:
 npm run build:page
 ```
 
-Misty builds `crates/page-runtime` through a path dependency in `src-tauri/Cargo.toml`.
+Misty builds `crates/page-runtime` through a path dependency in `desktop/src-tauri/Cargo.toml`.

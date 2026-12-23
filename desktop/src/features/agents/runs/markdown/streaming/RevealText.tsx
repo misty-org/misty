@@ -1,0 +1,27 @@
+import { memo, useCallback, useMemo, useSyncExternalStore } from "react";
+import { createVisibleTextReader, type StreamReveal } from "@misty/work/markdown/stream_reveal";
+
+function useRevealed(controller: StreamReveal, start: number, length: number) {
+  const subscribe = useCallback(
+    (notify: () => void) => controller.subscribe(start, length, notify),
+    [controller, start, length],
+  );
+  const snapshot = useCallback(() => controller.read(start, length), [controller, start, length]);
+  return useSyncExternalStore(subscribe, snapshot, () => length);
+}
+
+export const RevealText = memo(function RevealText({
+  controller,
+  start,
+  children,
+  windowSize,
+}: {
+  controller: StreamReveal;
+  start: number;
+  children: string;
+  windowSize?: number;
+}) {
+  const count = useRevealed(controller, start, children.length);
+  const reader = useMemo(() => createVisibleTextReader(children), [children]);
+  return <span>{windowSize ? reader.window(count, windowSize) : reader.prefix(count)}</span>;
+});

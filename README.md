@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="src/shared/assets/branding/misty-icon.png" alt="" width="128" />
+  <img src="desktop/src/shared/assets/branding/misty-icon.png" alt="" width="128" />
 </p>
 
 <h1 align="center">misty</h1>

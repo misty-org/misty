@@ -1,0 +1,424 @@
+[package]
+name = "misty"
+version = "0.1.0-beta.1"
+description = "Misty native application shell"
+authors = ["Misty Contributors"]
+edition = "2021"
+license = "AGPL-3.0-or-later"
+default-run = "misty-desktop"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("cargo-clippy"))'] }
+
+# One workspace for Misty and its misty-agents program: one Cargo.lock, one target/ and one feature
+# resolution, so a dependency they share compiles once. `cargo build` builds the app; misty-agents is a
+# package of its own (crates/agents), so the app never links the agents host or needs Zig for it:
+# `cargo build -p misty-agents` (npm run tauri does it) builds the worker, shell and host beside it.
+[workspace]
+resolver = "2"
+members = [
+    "crates/documents",
+    "crates/files",
+    "crates/protocol",
+    "crates/storage",
+    "crates/host",
+    "crates/engine",
+    "crates/agents",
+    "crates/session",
+    "crates/thread-folder",
+    "crates/cef",
+]
+
+[lib]
+name = "misty_lib"
+path = "src/lib.rs"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "misty-desktop"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+base64 = "0.22"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+uuid = { version = "1", features = ["v4"] }
+psl = "2"
+url = "2"
+# The device's proof of possession for its Misty session (DPoP, RFC 9449): an ES256 key in the OS keychain.
+session = { path = "crates/session" }
+tauri-plugin-deep-link = "2"
+percent-encoding = "2"
+tauri = { version = "2", features = ["protocol-asset", "macos-private-api"] }
+tauri-plugin-auth-session = "0.2.2"
+tokio = { version = "1", features = ["macros", "sync"] }
+reqwest = { version = "0.13.4", default-features = false, features = ["cookies", "json", "rustls-no-provider", "stream"] }
+
+[target.'cfg(not(any(target_os = "ios", target_os = "android")))'.dependencies]
+aes-gcm = "0.10"
+# Fuzzy scoring for an agent's recall (pure Rust, the matcher Helix uses).
+nucleo-matcher = "0.3"
+regex = "1"
+# A small local HTTP server: routing, state/path extractors and raw responses.
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+# Misty's own MCP server for the engines: the official Rust MCP SDK over Streamable HTTP (Apache-2.0).
+rmcp = { version = "3.12", default-features = false, features = ["server", "transport-streamable-http-server"] }
+arboard = "3.6.1"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+dirs = "6.0.0"
+hex = "0.4"
+storage = { path = "crates/storage" }
+documents = { path = "crates/documents" }
+protocol = { path = "crates/protocol" }
+shell = { path = "crates/shell" }
+# The in-page agent runtime, from the browser harness in harness/.
+misty_page_runtime = { path = "../../harness/crates/page-runtime" }
+misty-cef = { path = "crates/cef" }
+files = { path = "crates/files" }
+thread-folder = { path = "crates/thread-folder" }
+engine = { path = "crates/engine" }
+misty-canvas-model = { path = "../../packages/canvas/crates/misty-canvas-model" }
+yrs = { version = "0.28", features = ["sync"] }
+misty-docs = { path = "../../packages/docs/crates/misty-docs" }
+misty-docs-wasm = { path = "../../packages/docs/crates/misty-docs-wasm", default-features = false }
+misty-sheets-sdk = { path = "../../packages/sheets/crates/misty-sheets-sdk" }
+misty-sheets-model = { path = "../../packages/sheets/crates/misty-sheets-model" }
+misty-sheets-transaction = { path = "../../packages/sheets/crates/misty-sheets-transaction" }
+misty-sheets-formula = { path = "../../packages/sheets/crates/misty-sheets-formula" }
+misty-sheets-eval = { path = "../../packages/sheets/crates/misty-sheets-eval" }
+misty-sheets-layout = { path = "../../packages/sheets/crates/misty-sheets-layout" }
+misty-slides-wasm = { path = "../../packages/slides/crates/misty-slides-wasm" }
+misty-slides-model = { path = "../../packages/slides/crates/misty-slides-model" }
+misty-slides-render = { path = "../../packages/slides/crates/misty-slides-render" }
+misty-slides-transaction = { path = "../../packages/slides/crates/misty-slides-transaction" }
+libc = "0.2"
+rand = "0.10"
+sha2 = "0.10"
+# Content hashes of the files agents read and write, with BLAKE3 (CC0-1.0 or Apache-2.0).
+blake3 = "1"
+tempfile = "3"
+tauri = { version = "2", features = ["protocol-asset", "macos-private-api", "tray-icon", "image-png", "unstable"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+thiserror = "2"
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt", "rt-multi-thread", "sync", "time"] }
+reqwest = { version = "0.13.4", default-features = false, features = ["json", "query", "rustls-no-provider", "socks", "stream"] }
+rusqlite = { version = "0.32", features = ["bundled"] }
+# The terminal panel beside a chat runs the person's shell on a real pseudo-terminal.
+misty-pty = { path = "crates/pty" }
+# The panels beside a chat: libgit2 for reading a folder's Git state and writing its index
+# (MIT/Apache-2.0 bindings; libgit2 is GPL-2.0 with the linking exception; its HTTPS transport
+# pushes a Project to its mirror), ripgrep's walker for .gitignore-aware search (MIT/Unlicense)
+# and the OS trash (MIT).
+git2 = { version = "0.20", default-features = false, features = ["vendored-libgit2", "https"] }
+ignore = "0.4"
+trash = "5"
+zeroize = "1"
+image = { version = "0.25.10", default-features = false, features = ["hdr", "png", "pnm", "jpeg", "webp"] }
+ed25519-dalek = "2"
+futures-util = { version = "0.3", features = ["sink"] }
+# The engine layer (src/engines) and engine settings (src/engine_config): the CLIs' TOML and
+# YAML configs, a lock for live registries and caches, process trees and figures for the
+# performance panel, and program lookup. All MIT or Apache-2.0.
+parking_lot = "0.12"
+toml = "1"
+toml_edit = "0.25"
+serde_yaml = "0.9"
+sysinfo = "0.36.1"
+which = "7"
+tar = "0.4"
+zip = { version = "4", default-features = false, features = ["deflate"] }
+# Following Antigravity's subagent folders as they change (CC0-1.0).
+notify = { version = "6", default-features = false, features = ["macos_fsevent"] }
+
+[target.'cfg(any(target_os = "macos", windows))'.dependencies]
+# Confined helpers: Seatbelt on macOS, an AppContainer and Job object on Windows.
+files = { path = "crates/files" }
+# A call's shared screen audio: the system's or one app's sound while a screen is shared.
+# Screen capture for Buddy and captures.
+xcap = "0.9"
+# Buddy: mouse and keyboard input for an outside engine's screen control (MIT).
+enigo = "0.6"
+tauri-plugin-single-instance = { version = "2.4.3", features = ["deep-link"] }
+tauri-plugin-updater = "2.10.1"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-core-audio-types = { version = "0.3.2", default-features = false, features = ["std", "objc2", "CoreAudioBaseTypes"] }
+objc2-core-audio = { version = "0.3.2", default-features = false, features = ["std", "objc2", "block2", "dispatch2", "objc2-core-audio-types", "objc2-foundation", "AudioHardware"] }
+objc2-avf-audio = { version = "0.3.2", default-features = false, features = ["std", "block2", "objc2-core-audio-types", "AVAudioBuffer", "AVAudioConverter", "AVAudioEngine", "AVAudioFormat", "AVAudioIONode", "AVAudioNode", "AVAudioTime", "AVAudioTypes"] }
+objc2-av-foundation = { version = "0.3.2", default-features = false, features = ["std", "block2", "AVCaptureDevice", "AVMediaFormat"] }
+libc = "0.2"
+# System notices that open their chat when clicked (agents/run_control/run_notices.rs).
+mac-notification-sys = "0.6.15"
+block2 = "0.6.2"
+cocoa = "0.26"
+core-graphics = "0.24"
+core-foundation = "0.10"
+objc = "0.2.7"
+objc2 = "0.6.4"
+dispatch2 = "0.3.1"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["NSAccessibility", "NSAnimation", "NSAnimationContext", "NSAppearance", "NSApplication", "NSBezierPath", "NSBitmapImageRep", "NSButton", "NSButtonCell", "NSCell", "NSColor", "NSControl", "NSDragging", "NSDraggingItem", "NSDraggingSession", "NSEvent", "NSFont", "NSFontDescriptor", "NSGraphics", "NSGraphicsContext", "NSImage", "NSImageRep", "NSLayoutConstraint", "NSMenu", "NSMenuItem", "NSPanel", "NSParagraphStyle", "NSPasteboard", "NSPasteboardItem", "NSPopover", "NSResponder", "NSRunningApplication", "NSScreen", "NSScrollView", "NSSharingService", "NSText", "NSTextField", "NSTextFieldCell", "NSTextInputClient", "NSTrackingArea", "NSView", "NSWindow", "NSWindowController", "NSWorkspace", "block2", "libc", "objc2-core-foundation", "objc2-core-graphics", "objc2-core-image", "std"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSData", "NSBundle", "NSDictionary", "NSError", "NSObject", "NSProcessInfo", "NSUserDefaults", "NSUUID", "NSString", "NSURL", "NSURLResponse", "NSHTTPCookie", "NSDate", "NSSet", "NSJSONSerialization", "NSNotification", "NSNull", "NSFileHandle", "NSFileManager", "NSPathUtilities", "NSRegularExpression", "NSLocale", "NSCharacterSet", "NSRange", "NSValue", "NSOrderedSet", "NSTask", "NSURLRequest", "NSThread", "NSRunLoop", "NSGeometry", "NSEnumerator", "NSTimer", "NSOperation", "block2", "NSObjCRuntime"] }
+objc2-web-kit = { version = "0.3.2", default-features = false, features = ["WKSecurityOrigin", "WKSnapshotConfiguration", "WKFindConfiguration", "WKFindResult", "objc2-core-foundation", "WKContentWorld", "WKFrameInfo", "WKScriptMessage", "WKScriptMessageHandler", "objc2-app-kit", "WKWebView", "WKWebViewConfiguration", "WKUserContentController", "WKUserScript", "WKNavigationResponse", "WKNavigationDelegate", "WKHTTPCookieStore", "WKWebsiteDataStore", "block2", "WKNavigationAction", "WKNavigation", "WKWebsiteDataRecord", "WKDownload", "WKUIDelegate", "WKWindowFeatures", "WKError"] }
+# Agent pointer, mist, desktop control and capture (src/agents/*/macos).
+objc2-quartz-core = "0.3.2"
+objc2-core-graphics = "0.3.2"
+objc2-core-foundation = { version = "0.3.2", features = ["CFDictionary", "std"] }
+objc2-application-services = "0.3.2"
+
+[target.'cfg(windows)'.dependencies]
+wasapi = "0.24"
+# Run notices on Windows; macOS uses mac-notification-sys.
+tauri-plugin-notification = "2.3.3"
+image = { version = "0.25.10", default-features = false, features = ["bmp", "gif", "jpeg", "tga", "webp"] }
+# The engine layer reads the live User/Machine PATH from the registry (MIT).
+winreg = "0.55"
+# Plain paths, not \\?\ ones, when comparing folders.
+dunce = "1"
+# Confined helpers and agent commands (AppContainer and Job objects).
+webview2-com = "0.39"
+windows = { version = "0.62", features = ["ApplicationModel_DataTransfer", "Foundation", "Foundation_Collections", "Storage", "Storage_Streams", "Graphics", "Graphics_Capture", "Graphics_DirectX", "Graphics_DirectX_Direct3D11", "Win32_Foundation", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Gdi", "Win32_Media_MediaFoundation", "Win32_Security", "Win32_Security_Cryptography", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Console", "Win32_System_Com_StructuredStorage", "Win32_System_JobObjects", "Win32_System_Ole", "Win32_System_Threading", "Win32_System_Variant", "Win32_System_WinRT", "Win32_System_WinRT_Direct3D11", "Win32_System_WinRT_Graphics_Capture", "Win32_UI_Accessibility", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.59", features = ["Wdk_Storage_FileSystem", "Win32_Devices_DeviceAndDriverInstallation", "Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_NetworkManagement_WNet", "Win32_Security", "Win32_Security_Isolation", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Console", "Win32_System_DataExchange", "Win32_System_Diagnostics_Debug", "Win32_System_Diagnostics_ToolHelp", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_JobObjects", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Power", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_SystemServices", "Win32_System_Threading", "Win32_System_WindowsProgramming", "Win32_UI_Accessibility", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+
+[target.'cfg(any(target_os = "ios", target_os = "macos"))'.dependencies]
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFBase", "CFData", "CFDictionary", "CFError", "CFNumber", "CFString"] }
+objc2-security = { version = "0.3.2", default-features = false, features = ["std", "SecAccessControl", "SecBase", "SecItem", "SecKey"] }
+
+[target.'cfg(target_os = "ios")'.dependencies]
+objc2 = "0.6.5"
+block2 = "0.6.2"
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "objc2", "CFCGTypes"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "block2", "NSData", "NSDictionary", "NSError", "NSFileManager", "NSGeometry", "NSNotification", "NSObject", "NSOperation", "NSString", "NSURL", "NSValue"] }
+objc2-ui-kit = { version = "0.3.2", default-features = false, features = ["std", "block2", "objc2-core-foundation", "UIAccessibility", "UIApplication", "UIContentSizeCategory", "UIDevice", "UIFeedbackGenerator", "UIFont", "UIFontMetrics", "UIGeometry", "UIGestureRecognizer", "UIImpactFeedbackGenerator", "UIInterface", "UINotificationFeedbackGenerator", "UIPinchGestureRecognizer", "UIResponder", "UIScrollView", "UISelectionFeedbackGenerator", "UITraitCollection", "UIView", "UIViewController", "UIWindow", "objc2-user-notifications"] }
+objc2-user-notifications = { version = "0.3.2", default-features = false, features = ["std", "bitflags", "block2", "UNError", "UNNotification", "UNNotificationContent", "UNNotificationRequest", "UNNotificationResponse", "UNNotificationSettings", "UNNotificationSound", "UNNotificationTrigger", "UNUserNotificationCenter"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21.1"
+ndk-context = "0.1.1"
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]
+
+# Local desktop builds: line-level debug info for Misty's own code, none for
+# dependencies (they rarely need stepping into and dominate link time), and
+# incremental builds so an edit recompiles only what changed. The incremental
+# cache costs disk space under target/; Release builds are unaffected.
+[profile.dev]
+debug = "line-tables-only"
+incremental = true
+
+[profile.dev.package."*"]
+debug = false
+
+# Unoptimized, decoding one retina screenshot takes about 2s instead of 25ms.
+# The image codecs build optimized in dev too; they are built once and never
+# stepped into.
+[profile.dev.package.image]
+opt-level = 3
+[profile.dev.package.png]
+opt-level = 3
+[profile.dev.package.zune-jpeg]
+opt-level = 3
+[profile.dev.package.zune-core]
+opt-level = 3
+[profile.dev.package.image-webp]
+opt-level = 3
+[profile.dev.package.fdeflate]
+opt-level = 3
+[profile.dev.package.flate2]
+opt-level = 3
+[profile.dev.package.miniz_oxide]
+opt-level = 3
+[profile.dev.package.zlib-rs]
+opt-level = 3
+[profile.dev.package.adler2]
+opt-level = 3
+[profile.dev.package.simd-adler32]
+opt-level = 3
+[profile.dev.package.crc32fast]
+opt-level = 3
+[profile.dev.package.moxcms]
+opt-level = 3
+[profile.dev.package.pxfm]
+opt-level = 3
+
+# browser_data's tests push megabyte records through AES-GCM and serde, which unoptimized took
+# most of the suite's time.
+[profile.dev.package.aes-gcm]
+opt-level = 2
+[profile.dev.package.aes]
+opt-level = 2
+[profile.dev.package.ghash]
+opt-level = 2
+[profile.dev.package.polyval]
+opt-level = 2
+[profile.dev.package.ctr]
+opt-level = 2
+[profile.dev.package.cipher]
+opt-level = 2
+[profile.dev.package.sha2]
+opt-level = 2
+[profile.dev.package.base64]
+opt-level = 2
+[profile.dev.package.serde_json]
+opt-level = 2
+
+[profile.dev.package.misty-docs-model]
+opt-level = 3
+[profile.dev.package.misty-docs-layout]
+opt-level = 3
+[profile.dev.package.misty-docs-render]
+opt-level = 3
+[profile.dev.package.misty-docs-edit]
+opt-level = 3
+[profile.dev.package.misty-docs-wasm]
+opt-level = 3
+[profile.dev.package.misty-docs-selection]
+opt-level = 3
+[profile.dev.package.misty-docs-transaction]
+opt-level = 3
+[profile.dev.package.misty-docs-review]
+opt-level = 3
+[profile.dev.package.misty-docs-command]
+opt-level = 3
+[profile.dev.package.misty-docs-io]
+opt-level = 3
+[profile.dev.package.misty-docs-import]
+opt-level = 3
+[profile.dev.package.misty-docs-export]
+opt-level = 3
+[profile.dev.package.misty-docs-ooxml]
+opt-level = 3
+[profile.dev.package.misty-docs-package]
+opt-level = 3
+[profile.dev.package.misty-docs-diff]
+opt-level = 3
+[profile.dev.package.misty-docs]
+opt-level = 3
+[profile.dev.package.misty-sheets-model]
+opt-level = 3
+[profile.dev.package.misty-sheets-formula]
+opt-level = 3
+[profile.dev.package.misty-sheets-package]
+opt-level = 3
+[profile.dev.package.misty-sheets-ooxml]
+opt-level = 3
+[profile.dev.package.misty-sheets-import]
+opt-level = 3
+[profile.dev.package.misty-sheets-export]
+opt-level = 3
+[profile.dev.package.misty-sheets-ods]
+opt-level = 3
+[profile.dev.package.misty-sheets-io]
+opt-level = 3
+[profile.dev.package.misty-sheets-transaction]
+opt-level = 3
+[profile.dev.package.misty-sheets-eval]
+opt-level = 3
+[profile.dev.package.misty-fonts]
+opt-level = 3
+[profile.dev.package.misty-sheets-layout]
+opt-level = 3
+[profile.dev.package.misty-sheets-render]
+opt-level = 3
+[profile.dev.package.misty-sheets-sdk]
+opt-level = 3
+[profile.dev.package.parley]
+opt-level = 3
+[profile.dev.package.fontique]
+opt-level = 3
+[profile.dev.package.skrifa]
+opt-level = 3
+[profile.dev.package.read-fonts]
+opt-level = 3
+[profile.dev.package.harfrust]
+opt-level = 3
+[profile.dev.package.tiny-skia]
+opt-level = 3
+[profile.dev.package.tiny-skia-path]
+opt-level = 3
+[profile.dev.package.icu_segmenter]
+opt-level = 3
+[profile.dev.package.icu_properties]
+opt-level = 3
+[profile.dev.package.icu_collections]
+opt-level = 3
+[profile.dev.package.unicode-segmentation]
+opt-level = 3
+[profile.dev.package.quick-xml]
+opt-level = 3
+
+# The helper programs, built by build.rs into a target folder of their own, one Cargo run per
+# profile. Each keeps what it had as a project of its own: small binaries that start and are
+# checked fast; the document worker and the page reader unwind (the worker catches pdf-extract's
+# panics), the others abort.
+# Optimize the shipped host independently of its optional app packages.
+# Keep unwinding: a failed agent run has to end its own task and leave the browser running, and
+# document processing still uses catch_unwind for recovery. agents/run_control refuses to build
+# with panic=abort.
+[profile.release]
+codegen-units = 16
+lto = "thin"
+opt-level = "s"
+strip = "symbols"
+
+# Build-time proc macros are never shipped; keep their loader symbols intact.
+[profile.release.build-override]
+strip = false
+
+[profile.release.package.image]
+opt-level = 3
+[profile.release.package.png]
+opt-level = 3
+[profile.release.package.zune-jpeg]
+opt-level = 3
+[profile.release.package.zune-core]
+opt-level = 3
+[profile.release.package.image-webp]
+opt-level = 3
+[profile.release.package.fdeflate]
+opt-level = 3
+[profile.release.package.flate2]
+opt-level = 3
+[profile.release.package.miniz_oxide]
+opt-level = 3
+[profile.release.package.zlib-rs]
+opt-level = 3
+[profile.release.package.simd-adler32]
+opt-level = 3
+[profile.release.package.crc32fast]
+opt-level = 3
+[profile.release.package.moxcms]
+opt-level = 3
+[profile.release.package.pxfm]
+opt-level = 3
+[profile.release.package.regex]
+opt-level = 3
+[profile.release.package.regex-automata]
+opt-level = 3
+[profile.release.package.aho-corasick]
+opt-level = 3
+[profile.release.package.memchr]
+opt-level = 3
+[profile.release.package.serde_json]
+opt-level = 3
+[profile.release.package.ryu]
+opt-level = 3
+[profile.release.package.itoa]
+opt-level = 3
+[profile.release.package.blake3]
+opt-level = 3
+
+[dev-dependencies]
+ctor = "0.8"
+p256 = { version = "0.13", default-features = false, features = ["ecdsa", "std"] }
+# The engine layer's tests drive commands on Tauri's mock runtime and pause tokio's clock.
+tauri = { version = "2", features = ["test"] }
+tokio = { version = "1", features = ["test-util"] }
+files = { path = "crates/files", features = ["test-fixtures"] }
+# Build fixtures/reference decoders without shipping these codecs in the macOS host.
+image = { version = "0.25.10", default-features = false, features = ["bmp", "gif", "jpeg", "tga", "webp"] }

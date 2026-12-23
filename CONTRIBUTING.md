@@ -11,11 +11,13 @@ Thanks for helping build Misty. This guide covers local setup, project layout, U
 
 | Path | What lives there |
 | --- | --- |
-| `src/` | React + TypeScript frontend organized by feature under `src/features/`. Shared UI primitives live in [`misty-ui`](https://github.com/misty-org/misty-ui) (`@misty/ui`). |
+| `desktop/src/` | React + TypeScript frontend organized by feature under `desktop/src/features/`. Shared UI primitives live in [`misty-ui`](https://github.com/misty-org/misty-ui) (`@misty/ui`). |
 | `packages/runtime/` | The private `@misty/runtime` package: live rooms, and the tools agents call in a Space. A root install links it. |
+| `packages/work/` | The private `@misty/work` package: how agent turns, steps, plans and Bot runs are read. The desktop and phone apps share it, so it uses nothing only one of them has. |
 | `packages/{docs,sheets,slides,canvas}/` | Native Rust/WASM office document engines. |
 | `packages/browser-harness/` | A typed client for Chromium's debugging protocol. Agents don't use it yet. |
-| `src-tauri/` | Tauri 2 app, native commands, permissions (`src-tauri/permissions/`), and the agents host (`crates/host`). |
+| `desktop/src-tauri/` | Tauri 2 app, native commands, permissions (`desktop/src-tauri/permissions/`), and the agents host (`crates/host`). |
+| `mobile/` | The phone app, in React Native with Expo. It has its own lockfile; see its [README](mobile/README.md). |
 | `harness/` | The page runtime agents use in the Chromium browser, and its tests. |
 | `tasks/` | Dev runner (`npm run tauri`) and Node tests for injected browser scripts. |
 | `.githooks/` | Public-history audit script (`check_public_history.py`). |
@@ -49,10 +51,10 @@ This starts Vite and the Tauri app together and automatically rebuilds Rust when
 
 Misty enforces strict Tauri 2 command ACLs. Whenever you add a `#[tauri::command]`:
 
-1. Register it in `src-tauri/src/app/handlers/more_commands.rs`.
-2. Add its snake_case name to `src-tauri/permissions/app_commands.in`.
-3. Add `"allow-<kebab-case-name>"` to the matching set in `src-tauri/permissions/actions/actions.toml`.
-4. Verify with `cargo test --manifest-path src-tauri/Cargo.toml --lib app_command_policy`.
+1. Register it in `desktop/src-tauri/src/app/handlers/more_commands.rs`.
+2. Add its snake_case name to `desktop/src-tauri/permissions/app_commands.in`.
+3. Add `"allow-<kebab-case-name>"` to the matching set in `desktop/src-tauri/permissions/actions/actions.toml`.
+4. Verify with `cargo test --manifest-path desktop/src-tauri/Cargo.toml --lib app_command_policy`.
 
 Commands missing from the ACL files will compile but be rejected at runtime.
 
@@ -79,7 +81,7 @@ npm run typecheck:runtime
 npm test
 
 # Rust compilation & ACL policy test
-cargo test --manifest-path src-tauri/Cargo.toml --lib app_command_policy
+cargo test --manifest-path desktop/src-tauri/Cargo.toml --lib app_command_policy
 ```
 
 Keep files focused (~300 lines where practical), extend existing components rather than creating parallel ones, and leave no dead code behind.

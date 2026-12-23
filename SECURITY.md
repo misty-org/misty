@@ -12,7 +12,7 @@ give us a reasonable time to ship a fix before you disclose it.
 
 ## Scope
 
-In scope: the desktop app (`src/`, `src-tauri/`) and the server
+In scope: the desktop app (`desktop/src/`, `desktop/src-tauri/`) and the server
 ([misty-server](https://github.com/misty-org/misty-server)), including sign-in, agent permissions,
 keys kept on the device and the browser's handling of untrusted pages.
 
@@ -25,7 +25,8 @@ Contributors working on `misty` must preserve these core boundaries:
 
 - **Agents run on the user's computers:** Engines run under the user's own sign-in, on this computer, a paired one or one reached over SSH. Misty's server never holds model API keys.
 - **The server can read content:** Misty does not encrypt messages, transcripts or memory itself. Sign-in, owner checks, Space checks and HTTPS protect them.
+- **Conversations are synced without secrets:** A computer uploads its agent conversations to the owner's account so the owner's other devices can read them. Before a turn leaves the computer, `sessions/clean_turn.rs` removes known secret formats and paths outside the workspace, and shortens command output. Terminal contents and engine sign-ins are never uploaded, and only the owner can read what is.
 - **Device-bound sessions:** Auth sessions use device-bound proof-of-possession keys stored in the platform keychain. Never log tokens, cookies, or private keys.
-- **Strict Tauri 2 command ACLs:** Every `#[tauri::command]` must be allowlisted in `src-tauri/permissions/app_commands.in` and `src-tauri/permissions/actions/actions.toml` (enforced by `build.rs` and `app_command_policy`). Browser pages (`misty-browser-*`) can call no app commands.
+- **Strict Tauri 2 command ACLs:** Every `#[tauri::command]` must be allowlisted in `desktop/src-tauri/permissions/app_commands.in` and `desktop/src-tauri/permissions/actions/actions.toml` (enforced by `build.rs` and `app_command_policy`). Browser pages (`misty-browser-*`) can call no app commands.
 - **Host sandbox & safe subprocesses:** Agents operate only inside user-granted folders/worktrees with explicit approval cards for privileged actions. Subprocesses (`git`, `gh`, `glab`) use argument arrays with `GIT_TERMINAL_PROMPT=0` and reject leading-dash flags or path traversal (`..`); never use shell interpolation.
 - **Personal vs. Space isolation:** Personal folders, memory, and private threads never broadcast to shared Spaces; Space permissions are enforced server-side in `misty-server`.

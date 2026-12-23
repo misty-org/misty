@@ -5,7 +5,7 @@ const annotationsUrl =
   "https://raw.githubusercontent.com/unicode-org/cldr-json/main/cldr-json/cldr-annotations-full/annotations/en/annotations.json";
 const derivedUrl =
   "https://raw.githubusercontent.com/unicode-org/cldr-json/main/cldr-json/cldr-annotations-derived-full/annotationsDerived/en/annotations.json";
-const output = new URL("../src/features/spaces/chat/emoji/emojis.json", import.meta.url);
+const output = new URL("../desktop/src/features/spaces/chat/emoji/emojis.json", import.meta.url);
 
 type Category = "people" | "nature" | "food" | "activity" | "travel" | "objects" | "symbols" | "flags";
 

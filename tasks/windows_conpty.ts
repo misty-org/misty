@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { agentsBuilds } from "./agents_program.ts";
 import { checkWindowsImage, windowsArm, windowsX64 } from "./windows_workers.ts";
 
-const desktop = fileURLToPath(new URL("../src-tauri", import.meta.url));
+const desktop = fileURLToPath(new URL("../desktop/src-tauri", import.meta.url));
 type Payload = { source: string; destination: string; sha256: string; pe_machine?: string };
 type Manifest = {
   package: { id: string; version: string; sha256: string };

@@ -2,7 +2,7 @@
 
 A typed client for Chromium's debugging protocol (CDP), based on browser-use's `browser-harness-js` (MIT, see [LICENSE](LICENSE)).
 
-**Agents do not use this yet.** `connectMistyBrowser()` connects through `src-tauri/crates/cef/src/cdp_proxy.rs`, using the address in `MISTY_CDP_WS_URL`. Nothing sets that for an agent's run. Until it does, agents use the page runtime in `harness/`.
+**Agents do not use this yet.** `connectMistyBrowser()` connects through `desktop/src-tauri/crates/cef/src/cdp_proxy.rs`, using the address in `MISTY_CDP_WS_URL`. Nothing sets that for an agent's run. Until it does, agents use the page runtime in `harness/`.
 
 | Path | Holds |
 | --- | --- |

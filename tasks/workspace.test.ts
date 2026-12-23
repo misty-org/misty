@@ -13,7 +13,7 @@ test("features share the host React runtime", () => {
   for (const name of ["react", "react-dom"]) {
     assert.match(host.dependencies[name], /^19\./);
     const hostRequire = createRequire(resolve(root, "package.json"));
-    const appRequire = createRequire(resolve(root, "src/desktop/Desktop.tsx"));
+    const appRequire = createRequire(resolve(root, "desktop/src/desktop/Desktop.tsx"));
     assert.equal(hostRequire.resolve(name), appRequire.resolve(name));
   }
 });
@@ -36,7 +36,7 @@ test("owned tooling is TypeScript", () => {
 
 test("the app needs none of the JIT rights a bundled Node did", () => {
   const entitlements = readFileSync(
-    resolve(root, "src-tauri/packaging/Entitlements.plist"),
+    resolve(root, "desktop/src-tauri/packaging/Entitlements.plist"),
     "utf8",
   );
   assert.doesNotMatch(entitlements, /allow-jit|allow-unsigned-executable-memory/);

@@ -1,0 +1,156 @@
+import { useId, useMemo, useRef, type ReactNode } from "react";
+import { readAPISessionGeneration } from "@/api/client/session";
+import { TaskParentContext } from "@/features/agents/conversations/view/open_helper";
+import { ChatId, ChatMessages } from "@/features/agents/conversations/state/chat_messages";
+import type { GlobalAiMessage } from "@misty/work/conversation/conversation_types";
+import type { AgentProfile } from "@/shared/schemas";
+import {
+  ACTIVITY_MAX_WIDTH,
+  ACTIVITY_MIN_WIDTH,
+  ACTIVITY_WIDTH,
+  CHAT_MIN_WIDTH,
+  SIDE_PANEL_MAX_WIDTH,
+  SIDE_PANEL_MIN_WIDTH,
+  SIDE_PANEL_WIDTH,
+  sidePanelShown,
+  sidePanelWidened,
+  useSidePanel,
+} from "@/features/agents/context-panel/side_panel_store";
+import {
+  useBrowserPaneSync,
+  useChatToolShortcuts,
+  useHelperPane,
+} from "@/features/agents/context-panel/ChatTools";
+import { ChatSidePanel, ChatSidePanelHeader } from "@/features/agents/context-panel/ChatSidePanel";
+import { ChatActivity } from "@/features/agents/context-panel/ChatActivity";
+import { ChatDialogs } from "@/features/agents/context-panel/ChatDialogs";
+import { TurnReviewOwner } from "@/features/agents/turns/turn_review_context";
+import { FramedPage } from "@misty/ui";
+
+const noMessages: readonly GlobalAiMessage[] = [];
+
+export function AgentWorkspaceFrame({
+  agent,
+  messages = noMessages,
+  conversationId,
+  channelId,
+  channelName,
+  workingFolder,
+  header,
+  overview,
+  activityContent,
+  tools = true,
+  reviewOwner,
+  children,
+}: {
+  agent: AgentProfile;
+  /** What the chat shows, so the panels beside it can read it. */
+  messages?: readonly GlobalAiMessage[];
+  conversationId: string;
+  channelId?: string;
+  channelName?: string;
+  workingFolder?: string;
+  header?: ReactNode;
+  overview?: ReactNode;
+  /** Optional custom Activity panel body (e.g. for Bots without Workspace/Git rows). */
+  activityContent?: ReactNode;
+  tools?: boolean;
+  reviewOwner?: { account: string; spaceId: string; personal: boolean };
+  children: ReactNode;
+}) {
+  const frameRef = useRef<HTMLDivElement>(null);
+  const transcript = useRef<HTMLDivElement>(null);
+  const frameId = useId();
+  const scope = JSON.stringify([
+    frameId,
+    readAPISessionGeneration(),
+    reviewOwner?.account,
+    reviewOwner?.spaceId,
+    channelId,
+    agent.id,
+    conversationId,
+  ]);
+  const taskParent = useMemo(
+    () => ({ scope, conversationId, transcript }),
+    [scope, conversationId],
+  );
+  useChatToolShortcuts(frameRef, tools, conversationId);
+  useBrowserPaneSync(conversationId, tools);
+  useHelperPane(conversationId, tools, scope);
+  const sideShown = useSidePanel(sidePanelShown) && tools;
+  const widened = useSidePanel(sidePanelWidened);
+  const activity = useSidePanel((state) => state.activity) && tools;
+  return (
+    <ChatMessages.Provider value={messages}>
+      <ChatId.Provider value={conversationId}>
+        <div
+          ref={frameRef}
+          className="agent-studio @container/agent-studio flex h-full min-h-0 min-w-0 flex-1 flex-row"
+        >
+          <FramedPage
+            autoSaveId="agent-chat"
+            workMinWidth={CHAT_MIN_WIDTH}
+            toolbar={sideShown && !activity ? undefined : header}
+            header={sideShown && !activity ? header : undefined}
+            end={
+              activity
+                ? {
+                    id: "activity",
+                    label: "Resize the activity",
+                    width: ACTIVITY_WIDTH,
+                    minWidth: ACTIVITY_MIN_WIDTH,
+                    maxWidth: ACTIVITY_MAX_WIDTH,
+                    narrow: "cover",
+                    onClose: () => useSidePanel.getState().closeActivity(),
+                    content: activityContent ?? (
+                      <ChatActivity
+                        overview={overview}
+                        channelName={channelName}
+                        channelId={channelId}
+                        workingFolder={workingFolder}
+                        key={`${agent.id}:${conversationId}`}
+                        conversationId={conversationId}
+                        agent={agent}
+                      />
+                    ),
+                  }
+                : sideShown
+                  ? {
+                      id: "side-panel",
+                      label: "Resize the side panel",
+                      width: SIDE_PANEL_WIDTH,
+                      minWidth: SIDE_PANEL_MIN_WIDTH,
+                      maxWidth: SIDE_PANEL_MAX_WIDTH,
+                      narrow: "cover",
+                      expanded: widened,
+                      header: <ChatSidePanelHeader conversationId={conversationId} />,
+                      content: (
+                        <TaskParentContext.Provider value={taskParent}>
+                          <ChatSidePanel conversationId={conversationId} agent={agent} />
+                        </TaskParentContext.Provider>
+                      ),
+                    }
+                  : null
+            }
+          >
+            <div className="flex min-h-0 min-w-0 flex-1">
+              <div
+                ref={transcript}
+                className="relative isolate min-h-0 min-w-0 flex-1 overflow-hidden"
+              >
+                <TurnReviewOwner.Provider
+                  value={tools && reviewOwner ? { ...reviewOwner, conversationId } : undefined}
+                >
+                  <TaskParentContext.Provider value={taskParent}>
+                    {children}
+                  </TaskParentContext.Provider>
+                </TurnReviewOwner.Provider>
+              </div>
+            </div>
+          </FramedPage>
+          {tools ? <ChatDialogs agent={agent} /> : null}
+        </div>
+      </ChatId.Provider>
+    </ChatMessages.Provider>
+  );
+}

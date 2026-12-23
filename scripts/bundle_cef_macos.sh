@@ -18,7 +18,7 @@ fi
 
 echo "Bundling Misty macOS app with CEF from $CEF_DIR (profile=$PROFILE)..."
 CEF_PATH="$CEF_DIR" cargo +1.96.0 run \
-  --manifest-path "$ROOT_DIR/src-tauri/Cargo.toml" \
+  --manifest-path "$ROOT_DIR/desktop/src-tauri/Cargo.toml" \
   -p cef --bin bundle-cef-app -- \
-  misty-desktop -o "$ROOT_DIR/src-tauri/target/cef-bundle"
-echo "Done: $ROOT_DIR/src-tauri/target/cef-bundle"
+  misty-desktop -o "$ROOT_DIR/desktop/src-tauri/target/cef-bundle"
+echo "Done: $ROOT_DIR/desktop/src-tauri/target/cef-bundle"

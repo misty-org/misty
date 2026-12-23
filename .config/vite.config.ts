@@ -8,6 +8,8 @@ import { recoverDeadPages } from "../tasks/dead_page_watchdog.ts";
 import { thirdPartyLicensesPlugin } from "../tasks/desktop_licenses.ts";
 import { whenStranded } from "../tasks/stranded.ts";
 
+const desktop = resolve(import.meta.dirname, "../desktop");
+
 function sharedUiDependencies(): string[] {
   const ui = resolve(process.cwd(), "node_modules/@misty/ui");
   const read = (path: string) => JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
@@ -126,7 +128,7 @@ export default defineConfig(({ command, mode }) => {
   ).version;
 
   return {
-    root: process.cwd(),
+    root: desktop,
     publicDir: false,
     envDir: false,
     plugins: [
@@ -209,7 +211,7 @@ export default defineConfig(({ command, mode }) => {
         "zustand",
       ],
       alias: [
-        { find: "@", replacement: fileURLToPath(new URL("../src", import.meta.url)) },
+        { find: "@", replacement: fileURLToPath(new URL("../desktop/src", import.meta.url)) },
       ],
     },
     worker: {
@@ -220,7 +222,7 @@ export default defineConfig(({ command, mode }) => {
       emptyOutDir: true,
       rollupOptions: {
         input: {
-          main: resolve(process.cwd(), "index.html"),
+          main: resolve(desktop, "index.html"),
         },
       },
       assetsInlineLimit: 0,

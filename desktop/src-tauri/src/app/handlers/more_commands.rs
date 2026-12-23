@@ -1,0 +1,557 @@
+macro_rules! with_more_commands {
+    ($($first:tt)*) => {
+        tauri::generate_handler![
+            $($first)*
+            #[cfg(desktop)]
+            crate::browser::commands::browser_runtime_for_scope,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_agent_set_locked,
+            #[cfg(desktop)]
+            crate::browser::agent_pages::agent_tone::browser_agent_tone_text,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_shortcuts_update,
+            #[cfg(desktop)]
+            #[cfg(desktop)]
+            crate::browser::commands::browser_webview_reconcile,
+            crate::browser::commands::agent_action_confirm,
+            crate::agents::commands::agent_host_missing,
+            crate::agents::commands::agent_run_start,
+            crate::agents::commands::agent_run_pause,
+            crate::agents::commands::agent_run_cancel,
+            crate::agents::commands::agent_run_follow,
+            crate::agents::commands::agent_run_publish,
+            crate::agents::commands::agent_run_end_proposal,
+            crate::agents::commands::agent_run_notify,
+            crate::agents::commands::chat_message_notify,
+            crate::agents::commands::agent_window_account,
+            crate::agents::commands::agent_program_opens,
+            crate::agents::commands::agent_run_usage,
+            crate::agents::commands::agent_browser_log,
+            crate::agents::commands::agent_browser_log_record,
+            crate::agents::commands::agent_browser_log_picture,
+            crate::agents::commands::agent_tool_host_ready,
+            crate::agents::commands::agent_tool_finish,
+            crate::agents::commands::apps_grants_list,
+            crate::agents::commands::apps_grants_revoke,
+            crate::agents::commands::apps_request_decide,
+            crate::agents::commands::apps_request_get,
+            crate::agents::commands::apps_request_show,
+            crate::agents::commands::apps_tool_connected,
+            crate::agents::commands::apps_tool_execute,
+            crate::agents::commands::apps_tool_schemas,
+            crate::agents::commands::apps_tool_search,
+            crate::agents::commands::apps_view_call,
+            crate::agents::commands::apps_view_open,
+            crate::agents::commands::apps_view_read,
+            crate::agents::commands::direct_apps_icon,
+            crate::agents::commands::direct_apps_connect,
+            crate::agents::commands::direct_apps_disconnect,
+            crate::agents::commands::direct_apps_list,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_webview_navigate,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_webview_back,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_webview_find,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_cookies_sources,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_cookies_import,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_webview_forward,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_webview_reload,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_webviews_set_overlay_active,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_webview_stop,
+            #[cfg(desktop)]
+            crate::browser::commands::page_media_act,
+            #[cfg(desktop)]
+            crate::browser::commands::page_media_set_muted,
+            #[cfg(desktop)]
+            crate::browser::commands::profile_window_info,
+            crate::browser::commands::profile_window_new,
+            crate::browser::commands::profile_window_close,
+            crate::browser::commands::profile_window_take_orphans,
+            crate::browser::commands::profile_window_set_space,
+            crate::browser::commands::profile_window_is_host,
+            crate::browser::commands::profile_window_link_target,
+            crate::browser::commands::profile_tabs_sync,
+            crate::browser::commands::profile_tabs_publish,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_webview_hide,
+            #[cfg(desktop)]
+            #[cfg(desktop)]
+            #[cfg(desktop)]
+            crate::browser::commands::browser_webviews_close_except,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_webview_close,
+            crate::browser::commands::browser_webview_sleep,
+            crate::browser::commands::browser_webview_picture,
+            crate::browser::commands::browser_webview_await_load,
+            crate::agents::commands::system_memory_pressure,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_agent_grant_register,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_agent_grant_revoke,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_agent_execute_bounded,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_agent_execution_cancel,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_history_record,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_history_title,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_history_suggest,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_search_suggest,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_history_list,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_history_forget,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_tab_control,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_extensions_list,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_extension_install_web_store,
+            #[cfg(desktop)]
+            crate::browser::extension_pages::browser_extension_open,
+            #[cfg(desktop)]
+            crate::browser::extension_pages::browser_extension_place,
+            #[cfg(desktop)]
+            crate::browser::extension_pages::browser_extension_close,
+            #[cfg(desktop)]
+            crate::browser::signins::browser_signins,
+            #[cfg(desktop)]
+            crate::browser::signins::browser_signin_allow,
+            #[cfg(desktop)]
+            crate::browser::site_data_commands::browser_permission_answer,
+            #[cfg(desktop)]
+            crate::browser::site_data_commands::browser_site_settings,
+            #[cfg(desktop)]
+            crate::browser::site_data_commands::browser_site_setting_set,
+            #[cfg(desktop)]
+            crate::browser::site_data_commands::browser_site_data_clear,
+            #[cfg(desktop)]
+            crate::browser::site_data_commands::browser_data_clear,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_extension_set_enabled,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_extension_set_pinned,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_extension_uninstall,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_downloads_list,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_download_control,
+            #[cfg(desktop)]
+            crate::browser::commands::browser_devtools_toggle,
+            crate::browser::commands::browser_webstore_sync_state,
+            #[cfg(desktop)]
+            crate::app::permission_commands::sandbox_permissions_list,
+            #[cfg(desktop)]
+            crate::app::permission_commands::sandbox_permission_set,
+            crate::agents::commands::agent_chats_list,
+            crate::agents::commands::agent_chats_get,
+            crate::agents::commands::agent_chats_swap,
+            crate::agents::commands::agent_chats_put,
+            crate::agents::commands::agent_chats_delete,
+            crate::agents::commands::agent_chats_messages_page,
+            crate::agents::commands::agent_chats_messages_upsert,
+            crate::app::settings_commands::settings_snapshot,
+            crate::app::settings_commands::settings_session_state,
+            crate::app::settings_commands::settings_session_commit,
+            crate::account::commands::server_configured_url,
+            crate::app::settings_commands::settings_save,
+            crate::app::settings_commands::settings_launch_on_login_snapshot,
+            crate::app::settings_commands::settings_apply_launch_on_login,
+            crate::app::settings_commands::shortcuts_snapshot,
+            crate::app::settings_commands::shortcuts_replace,
+            crate::engines::commands::engines_list,
+            crate::engines::commands::engine_models,
+            crate::engines::commands::engine_catalog,
+            crate::engines::commands::engine_answer_question,
+            crate::engines::commands::engine_answer_approval,
+            crate::engines::commands::engine_steer,
+            crate::engines::commands::engine_force_stop,
+            crate::engines::commands::engine_stop_unresponsive,
+            crate::engines::commands::engine_plan_respond,
+            crate::engines::commands::engine_settings_get,
+            crate::engines::commands::engine_settings_set,
+            crate::engines::commands::engine_context_usage,
+            crate::engines::folder_grant::space_folder_grant,
+            crate::engines::folder_grant::space_folder_grant_scope,
+            crate::project::files::project_list_dir,
+            crate::project::files::search::project_find_files,
+            crate::app::dropped_files::dropped_file_read,
+            crate::project::files::blame::project_line_blame,
+            crate::project::files::project_read_file,
+            crate::project::files::project_read_bytes,
+            crate::project::reveal::project_reveal_path,
+            crate::app::crash_log::app_reveal_crash_log,
+            crate::app::tray::app_set_tray_hidden,
+            crate::project::files::project_write_file,
+            crate::project::files::workspace_save::project_workspace_dirty,
+            crate::project::files::workspace_watch::project_workspace_file_changed,
+            crate::project::files::workspace_mutation::project_workspace_mutate,
+            crate::project::maintenance::project_workspace_maintenance,
+            crate::project::maintenance_cleanup::project_workspace_cleanup,
+            crate::project::maintenance_cleanup::project_cancel_workspace_cleanup,
+            crate::project::terminal::workspace_agent::project_terminal_agent_list,
+            crate::project::terminal::workspace_agent::project_terminal_agent_open,
+            crate::project::terminal::project_terminal_open,
+            crate::project::terminal::project_terminal_write,
+            crate::project::terminal::project_terminal_resize,
+            crate::project::terminal::project_terminal_scrollback,
+            crate::project::terminal::chat::project_terminal_chat,
+            crate::project::terminal::project_terminal_close,
+            crate::project::terminal::project_terminal_label,
+            crate::project::terminal::project_terminal_list,
+            crate::project::terminal::status::project_host_resources,
+            crate::project::terminal::workspace_storage::project_workspace_storage,
+            crate::project::terminal::workspace_storage::project_cancel_workspace_storage,
+            crate::project::terminal::status::project_terminal_ports,
+            crate::repository::forge::repo_git_commits,
+            crate::repository::forge::repo_git_commit_and_push,
+            crate::repository::forge::repo_git_remote_info,
+            crate::repository::forge::repo_git_clone,
+            crate::repository::forge::repo_pr_list,
+            crate::repository::forge::repo_pr_diff,
+            crate::repository::forge::repo_pr_comment,
+            crate::repository::forge::repo_pr_review,
+            crate::repository::forge::repo_pr_checkout,
+            crate::repository::forge::repo_pr_create,
+            crate::repository::forge::repo_pr_merge,
+            crate::repository::review::repo_pr_merge_options,
+            crate::repository::source_control::repo_source_control_status,
+            crate::repository::review::repo_pr_transition,
+            crate::repository::threads::repo_pr_threads,
+            crate::repository::threads::repo_pr_thread_action,
+            crate::repository::threads::reactions::repo_pr_reaction,
+            crate::repository::threads::reactions::edit::repo_pr_edit_comment,
+            crate::repository::threads::viewed::repo_pr_viewed_page,
+            crate::repository::threads::viewed::repo_pr_set_viewed,
+            crate::repository::threads::viewed::line_comment::repo_pr_line_comment,
+            crate::repository::branches::repo_git_branches,
+            crate::repository::forge::tracker::repo_tracker_list,
+            crate::repository::forge::tracker::templates::repo_github_issue_templates,
+            crate::repository::forge::tracker::templates::repo_github_create_issue,
+            crate::repository::forge::tracker::reviewers::repo_pr_reviewers,
+            crate::repository::forge::tracker::reviewers::repo_pr_change_reviewer,
+            crate::repository::forge::tracker::stacks::repo_pr_stack_read,
+            crate::repository::forge::tracker::stacks::repo_pr_stack_merge,
+            crate::repository::forge::tracker::stacks::repo_pr_stack_auto,
+            crate::repository::forge::tracker::stacks::repo_pr_stack_rebase,
+            crate::repository::publish::repo_publish_host,
+            crate::repository::publish::repo_publish_repository,
+            crate::repository::forge::tracker::projects::discovery::repo_github_discover_projects,
+            crate::repository::forge::tracker::projects::repo_github_project,
+            crate::repository::forge::tracker::projects::changes::repo_github_change_project_field,
+            crate::repository::forge::tracker::fields::reactions::repo_issue_reactions,
+            crate::repository::forge::tracker::fields::reactions::repo_issue_react,
+            crate::repository::forge::tracker::fields::reactions::comments::repo_issue_change_comment,
+            crate::repository::forge::tracker::fields::repo_tracker_fields,
+            crate::repository::forge::tracker::fields::repo_tracker_change_field,
+            crate::repository::forge::tracker::fields::details::repo_tracker_details,
+            crate::repository::forge::tracker::fields::details::repo_tracker_update_details,
+            crate::repository::forge::tracker::fields::gitlab::discussions::repo_gitlab_discussions,
+            crate::repository::forge::tracker::fields::gitlab::discussions::repo_gitlab_discussion_action,
+            crate::repository::forge::tracker::fields::gitlab::discussions::lines::repo_gitlab_review_files,
+            crate::repository::forge::tracker::fields::gitlab::discussions::lines::repo_gitlab_line_comment,
+            crate::repository::forge::tracker::checks::repo_pr_check_details,
+            crate::repository::forge::tracker::checks::repo_pr_rerun_check,
+            crate::repository::branches::repo_git_switch_branch,
+            crate::repository::forge::repo_git_status,
+            crate::repository::conflicts::repo_git_conflict,
+            crate::repository::conflicts::repo_git_resolve_conflict,
+            crate::repository::commit_actions::repo_git_commit_state,
+            crate::repository::commit_actions::repo_git_commit_action,
+            crate::repository::forge::repo_git_working_diff,
+            crate::repository::forge::repo_git_stage,
+            crate::repository::forge::repo_git_unstage,
+            crate::repository::forge::repo_git_discard,
+            crate::repository::forge::repo_git_push,
+            crate::repository::forge::repo_git_pull,
+            crate::repository::forge::repo_issue_list,
+            crate::repository::forge::repo_issue_comment,
+            crate::repository::forge::repo_issue_set_state,
+            crate::repository::forge::repo_issue_create,
+            crate::engines::skills_secrets::skills_discover,
+            crate::engines::extension_repos::extensions_fetch_github,
+            crate::engines::extension_repos::extensions_state_load,
+            crate::engines::extension_repos::extensions_repo_save,
+            crate::engines::extension_repos::extensions_repo_remove,
+            crate::engines::extension_repos::extensions_install_save,
+            crate::engines::skill_manifest::skills_review,
+            crate::engines::skill_manifest::skills_create_project,
+            crate::engines::skills_secrets::onepassword_check,
+            crate::project::misty_json::project_misty_json_read,
+            crate::project::misty_json::project_misty_json_run,
+            crate::project::misty_json::project_misty_json_trust,
+            crate::sessions::registry::sessions_list,
+            crate::sessions::registry::sessions_upsert,
+            crate::sessions::registry::sessions_update_status,
+            crate::sessions::registry::sessions_switch_device,
+            crate::sessions::bots::bots_list,
+            crate::sessions::bots::bots_upsert,
+            crate::sessions::bots::bots_delete,
+            crate::sessions::conversations::conversation_turns_save,
+            crate::sessions::conversations::conversation_turns_page,
+            crate::sessions::conversations::conversation_turns_unfinished,
+            crate::sessions::conversations::conversation_turns_unsent,
+            crate::sessions::conversations::conversation_turns_sent,
+            crate::sessions::conversations::conversation_sent_ids,
+            crate::sessions::conversations::conversation_move,
+            crate::sessions::conversations::conversation_forget,
+            crate::sessions::turns::bot_turn_record,
+            crate::sessions::turns::bot_turns_list,
+            crate::devices::simulators::devices_simulators_list,
+            crate::devices::simulators::devices_simulator_action,
+            crate::devices::simulators::stream::devices_simulator_stream,
+            crate::devices::simulators::stream::devices_simulator_stream_stop,
+            crate::devices::simulators::devices_install_serve_sim,
+            crate::host::commands::host_alerts,
+            crate::host::commands::host_remote_control_get,
+            crate::host::commands::host_providers_probe,
+            crate::host::commands::host_environment_get,
+            crate::host::commands::host_environment_apply,
+            crate::host::commands::host_remote_control_set,
+            crate::host::commands::host_remote_control_audit,
+            crate::host::commands::host_going,
+            crate::host::commands::host_worktree_list,
+            crate::host::commands::host_worktree_add,
+            crate::host::commands::host_git_info,
+            crate::host::commands::host_remotes_save,
+            crate::host::commands::host_remotes_remove,
+            crate::host::commands::host_remote_attach,
+            crate::repository::commands::repository_clone,
+            crate::repository::commands::repository_discover_repos,
+            crate::config::channels::engine_channels_delete,
+            crate::config::channels::engine_channels_list,
+            crate::config::channels::engine_channels_reorder,
+            crate::config::channels::engine_channels_set_current,
+            crate::config::channels::engine_channels_set_enabled,
+            crate::config::channels::engine_channels_upsert,
+            crate::config::cli_lifecycle::engine_cli_signed_in,
+            crate::config::cli_lifecycle::sign_in::engine_cli_sign_in,
+            crate::config::cli_lifecycle::sign_in::engine_cli_sign_in_close,
+            crate::config::cli_lifecycle::sign_in::engine_cli_sign_in_code,
+            crate::config::cli_lifecycle::sign_in::engine_cli_sign_in_resize,
+            crate::config::cli_lifecycle::sign_in::engine_cli_sign_in_write,
+            crate::config::cli_lifecycle::engine_cli_status,
+            crate::config::mcp::engine_mcp_inventory,
+            crate::config::mcp::engine_mcp_set_enabled,
+            crate::config::mcp::add::engine_mcp_add,
+            crate::config::mcp::add::engine_mcp_remove,
+            crate::config::mcp::engine_mcp_reveal,
+            crate::config::mcp::probe::engine_mcp_probe,
+            crate::config::mcp::probe::engine_mcp_probe_plan,
+            crate::config::provider_files::engine_channels_official_paths,
+            crate::config::provider_files::engine_channels_official_read,
+            crate::config::provider_files::engine_channels_official_write,
+            crate::config::provider_models::engine_channels_models,
+            crate::config::proxy::engine_proxy_get,
+            crate::config::proxy::engine_proxy_set,
+            crate::config::proxy::engine_proxy_status,
+            crate::config::usage_limits::engine_usage_limits,
+            crate::config::usage_limits::engine_cached_usage_limits,
+            crate::config::usage_limits::cli_usage::engine_check_cli_usage,
+            crate::project::files::project_create_file,
+            crate::project::files::project_trash,
+            crate::project::files::project_paste,
+            crate::project::files::search::project_search_text,
+            crate::project::files::search::project_file_index,
+            crate::project::html_preview::project_html_preview_open,
+            crate::project::terminal::project_terminal_host_info,
+            crate::server_api::server_device,
+            crate::artifacts::commands::project_artifacts_list,
+            crate::artifacts::commands::project_artifact_get,
+            crate::artifacts::commands::project_artifact_open,
+            crate::artifacts::commands::project_artifact_content,
+            crate::artifacts::commands::project_artifact_create,
+            crate::artifacts::commands::project_artifact_save_version,
+            crate::artifacts::commands::project_artifact_rename,
+            crate::engines::chat_folder::chat_folder,
+            crate::engines::chat_folder::chat_folder_show,
+            crate::artifacts::tools::chat_output_upload,
+            crate::artifacts::outputs::chat_outputs,
+            crate::engines::thread_turns::chat_changes,
+            crate::agents::lent_changes::chat_change_revert,
+            crate::engines::chat_media::chat_media_save,
+            crate::files::versions::files_versions,
+            crate::files::versions::files_version_restore,
+            crate::files::versions::files_version_copy,
+            crate::files::versions::files_set_versions_limit,
+            crate::agents::file_grants::agent_file_grant_create,
+            crate::agents::file_grants::agent_file_grants_list,
+            crate::agents::file_grants::agent_file_grant_revoke,
+            crate::agents::recent_folders::agent_recent_folders,
+            crate::files::pick::files_read_bytes,
+            crate::files::pick::files_pick,
+            crate::files::pick::files_pick_read,
+            crate::files::agent_delete::files_agent_delete_status,
+            crate::files::agent_delete::files_agent_delete_allow,
+            crate::files::agent_delete::files_agent_delete_stop,
+            crate::agents::working_files::agent_working_files,
+            crate::engines::space_tools::space_tools_offer,
+            crate::engines::space_tools::space_tools_withdraw,
+            crate::project::open_app::project_open_in,
+            crate::project::open_app::project_program_icon,
+            crate::project::open_app::project_reveal,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::buddy_permission_status,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::buddy_open_permission_settings,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::buddy_stop,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::macos_onboarding::buddy_reveal_app,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::macos_onboarding::buddy_request_microphone_permission,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::macos_onboarding::buddy_verify_screen_recording,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::macos_onboarding::buddy_reset_permission,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::macos_onboarding::buddy_relaunch,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::macos_onboarding::buddy_start_app_drag,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::overlay::buddy_cursor_state,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::overlay::buddy_preview_cursor,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::bar::buddy_annotations_snapshot,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::bar::buddy_bar_state,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::bar::buddy_bar_toggle,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::bar::buddy_bar_hide,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::bar::buddy_bar_set_config,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::bar::buddy_bar_run,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::bar::buddy_bar_confirm,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::bar::buddy_bar_escape,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::bar::buddy_bar_stop,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::bar::buddy_bar_clear_annotations,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::bar::buddy_bar_resize,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::bar::buddy_bar_voice_start,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::bar::buddy_bar_voice_stop,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::bar::buddy_hotkeys_get,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::bar::buddy_hotkeys_set,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::bar::buddy_tts_get,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::bar::buddy_tts_set,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::bar::buddy_tts_set_key,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::bar::buddy_notch_geometry,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::bar::buddy_card_snapshot,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::bar::buddy_card_dismiss,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::bar::buddy_card_ask_part,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::bar::buddy_card_show_demo,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::bar::buddy_test_math,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::bar::buddy_proactive_snapshot,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::bar::buddy_proactive_update,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::bar::buddy_proactive_scan,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::bar::buddy_proactive_confirm,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::bar::buddy_proactive_dismiss,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::bar::buddy_account_upsert,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::bar::buddy_account_remove,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::bar::buddy_routine_upsert,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::bar::buddy_routine_remove,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::bar::buddy_bridge_status,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::bar::buddy_bridge_start,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::bar::buddy_bridge_token,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::bar::buddy_bridge_rotate,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::bar::buddy_draw_mode,
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::bar::buddy_submit_drawing,
+            crate::artifacts::canvas_model::canvas_export_docx,
+            crate::artifacts::canvas_model::canvas_export_file,
+            crate::artifacts::canvas_model::canvas_export_markdown,
+            crate::artifacts::canvas_server::import::canvas_server_import,
+            crate::artifacts::canvas_server::import::canvas_server_icon_upload,
+            crate::artifacts::canvas_server::import::canvas_server_icon_change,
+            crate::artifacts::canvas_server::import::canvas_server_board_export,
+            crate::artifacts::canvas_server::history::canvas_history_diff,
+            crate::artifacts::canvas_server::history::canvas_history_restore,
+            crate::artifacts::canvas_server::links::canvas_links_index,
+            crate::artifacts::docs_engine::docs_open,
+            crate::artifacts::docs_engine::docs_close,
+            crate::artifacts::docs_engine::docs_snapshot,
+            crate::artifacts::docs_engine::docs_action,
+            crate::artifacts::docs_engine::docs_undo,
+            crate::artifacts::docs_engine::docs_redo,
+            crate::artifacts::docs_engine::docs_export,
+            crate::artifacts::sheets_engine::sheets_open,
+            crate::artifacts::sheets_engine::sheets_close,
+            crate::artifacts::sheets_engine::sheets_snapshot,
+            crate::artifacts::sheets_engine::sheets_action,
+            crate::artifacts::sheets_engine::sheets_undo,
+            crate::artifacts::sheets_engine::sheets_redo,
+            crate::artifacts::sheets_engine::sheets_export,
+            crate::artifacts::slides_engine::slides_open,
+            crate::artifacts::slides_engine::slides_close,
+            crate::artifacts::slides_engine::slides_snapshot,
+            crate::artifacts::slides_engine::slides_action,
+            crate::artifacts::slides_engine::slides_undo,
+            crate::artifacts::slides_engine::slides_redo,
+            crate::artifacts::slides_engine::slides_export,
+            crate::host::commands::host_remotes_status,
+            crate::host::commands::host_remote_terminal_write,
+            crate::host::commands::host_remote_terminal_resize,
+            crate::host::commands::host_remote_terminal_close,
+            crate::host::commands::host_terminal_read,
+            crate::voice::dictation::voice_dictation_start,
+            crate::voice::dictation::voice_dictation_stop,
+            crate::voice::dictation::voice_dictation_models,
+            crate::voice::dictation::voice_dictation_download_model,
+            crate::voice::whisper_server::voice_whisper_server_status,
+            crate::voice::whisper_server::voice_whisper_server_configure,
+            crate::repository::forge::repo_git_diff_base,
+            crate::repository::forge::repo_git_commit_diff,
+            crate::repository::issue_trackers::repo_issue_tracker_status,
+            crate::repository::issue_trackers::repo_issue_tracker_connect,
+            crate::repository::issue_trackers::repo_issue_tracker_search,
+            crate::repository::issue_trackers::changes::repo_issue_tracker_prepare,
+            crate::repository::issue_trackers::changes::repo_issue_tracker_apply,
+            crate::project::misty_json::project_misty_json_on_worktree_create,
+        ]
+    };
+}
+pub(super) use with_more_commands;

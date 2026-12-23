@@ -1,0 +1,547 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		114359D4F1E224D747E53C12 /* QuartzCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A3FFB7B0424C0233DE1AC7D7 /* QuartzCore.framework */; };
+		11C7CA7C0919818A1EA0DC7F /* AuthenticationServices.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A9E620072EE04A444D05F224 /* AuthenticationServices.framework */; };
+		1611A6FC63F92EC27BBBC897 /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 27AA2A6818A5BA870C41E7E9 /* CoreGraphics.framework */; };
+		3C6F1B9576AF0D6C4CF8A676 /* main.mm in Sources */ = {isa = PBXBuildFile; fileRef = FC8ED6A4B5A2DB658A88A987 /* main.mm */; };
+		40A11E2B7469BB813564BB12 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 4E550D50E88F6489D27AB35F /* Assets.xcassets */; };
+		51F1732FD2AD750566170DB7 /* AVFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5857FC9ECBA747E297C4A5A2 /* AVFoundation.framework */; };
+		5319BB43E58BD53C880555E1 /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BFA8B594DF604AD533FAFD6D /* MetalKit.framework */; };
+		737B25835E371617F7E1342C /* assets in Resources */ = {isa = PBXBuildFile; fileRef = 9DC0FC3B6F70B54EFC57AC4B /* assets */; };
+		767B7E739BB7D88F3A5441D9 /* libapp.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 77B60C7AC6921B0BB9424104 /* libapp.a */; };
+		88D35F93D454FD197C7898CF /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B4BEFA450D5C3B7655B0326F /* UIKit.framework */; };
+		8F30C67C6E6A1796246A0B76 /* UserNotifications.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3E3ED2EB6E5410D838846A1D /* UserNotifications.framework */; };
+		A9C9C851A0B211C95F296665 /* MistyPushBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = E20C2694168103EC771D9C40 /* MistyPushBridge.swift */; };
+		BD0F338BC69AC5111963B08D /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7D69F2983F66607243A5EB54 /* Metal.framework */; };
+		CD064815C4F6EC84977A8981 /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D92AE4042E68CDE3F7B1BC77 /* WebKit.framework */; };
+		E54AD65076D0B975D5DE76E0 /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1D3EB9264A06F55819267A39 /* Security.framework */; };
+		EB7156072A13A7DA7341E3B6 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 6A5B7D0EEB0F2DD19F022C9B /* LaunchScreen.storyboard */; };
+		FD6CCB6C14BC3FE85EAE609D /* MistyBridgeBootstrap.m in Sources */ = {isa = PBXBuildFile; fileRef = 9F3E0C556F193EBCC256DB15 /* MistyBridgeBootstrap.m */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		0067495CCB3FEEBD722B849D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		190F6F35EE0CE6C8BAC9B625 /* misty_iOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = misty_iOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		1D3EB9264A06F55819267A39 /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = System/Library/Frameworks/Security.framework; sourceTree = SDKROOT; };
+		2009EF8C866F880EAA157752 /* ios.rs */ = {isa = PBXFileReference; path = ios.rs; sourceTree = "<group>"; };
+		27AA2A6818A5BA870C41E7E9 /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
+		33803569D0F46CFE75455995 /* mod.rs */ = {isa = PBXFileReference; path = mod.rs; sourceTree = "<group>"; };
+		33F7DEE280675FA13FC8A13F /* device_key.rs */ = {isa = PBXFileReference; path = device_key.rs; sourceTree = "<group>"; };
+		3E3ED2EB6E5410D838846A1D /* UserNotifications.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UserNotifications.framework; path = System/Library/Frameworks/UserNotifications.framework; sourceTree = SDKROOT; };
+		4C28EBF56994355CA27CD342 /* session_store.rs */ = {isa = PBXFileReference; path = session_store.rs; sourceTree = "<group>"; };
+		4E550D50E88F6489D27AB35F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		5857FC9ECBA747E297C4A5A2 /* AVFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AVFoundation.framework; path = System/Library/Frameworks/AVFoundation.framework; sourceTree = SDKROOT; };
+		5E5DFE20DED405CEBCEB524E /* android.rs */ = {isa = PBXFileReference; path = android.rs; sourceTree = "<group>"; };
+		6A5B7D0EEB0F2DD19F022C9B /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
+		70B0327CD96599A41C16D65D /* ios.rs */ = {isa = PBXFileReference; path = ios.rs; sourceTree = "<group>"; };
+		77B60C7AC6921B0BB9424104 /* libapp.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; path = libapp.a; sourceTree = "<group>"; };
+		7D69F2983F66607243A5EB54 /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = System/Library/Frameworks/Metal.framework; sourceTree = SDKROOT; };
+		7F366B217A57A8455ADDD5AB /* device.rs */ = {isa = PBXFileReference; path = device.rs; sourceTree = "<group>"; };
+		8B200D1CC9B7C5DFEB7257BA /* misty_iOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = misty_iOS.entitlements; sourceTree = "<group>"; };
+		9D5C8EF10C153CCFA8B042F0 /* mod.rs */ = {isa = PBXFileReference; path = mod.rs; sourceTree = "<group>"; };
+		9DC0FC3B6F70B54EFC57AC4B /* assets */ = {isa = PBXFileReference; lastKnownFileType = folder; path = assets; sourceTree = SOURCE_ROOT; };
+		9F3E0C556F193EBCC256DB15 /* MistyBridgeBootstrap.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = MistyBridgeBootstrap.m; sourceTree = "<group>"; };
+		A3FFB7B0424C0233DE1AC7D7 /* QuartzCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuartzCore.framework; path = System/Library/Frameworks/QuartzCore.framework; sourceTree = SDKROOT; };
+		A9E620072EE04A444D05F224 /* AuthenticationServices.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AuthenticationServices.framework; path = System/Library/Frameworks/AuthenticationServices.framework; sourceTree = SDKROOT; };
+		B4BEFA450D5C3B7655B0326F /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
+		BFA8B594DF604AD533FAFD6D /* MetalKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalKit.framework; path = System/Library/Frameworks/MetalKit.framework; sourceTree = SDKROOT; };
+		D92AE4042E68CDE3F7B1BC77 /* WebKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WebKit.framework; path = System/Library/Frameworks/WebKit.framework; sourceTree = SDKROOT; };
+		D941B24870FE7949B0E85F6B /* mod.rs */ = {isa = PBXFileReference; path = mod.rs; sourceTree = "<group>"; };
+		D994EB928D7208F37D65E2E1 /* bindings.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = bindings.h; sourceTree = "<group>"; };
+		E20C2694168103EC771D9C40 /* MistyPushBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MistyPushBridge.swift; sourceTree = "<group>"; };
+		E2849CF237AA4F451BB4D639 /* secrets.rs */ = {isa = PBXFileReference; path = secrets.rs; sourceTree = "<group>"; };
+		E76E36690F665939BA7614CF /* jni_util.rs */ = {isa = PBXFileReference; path = jni_util.rs; sourceTree = "<group>"; };
+		E918E6707A640225D130AA67 /* tests.rs */ = {isa = PBXFileReference; path = tests.rs; sourceTree = "<group>"; };
+		EC46DDBA9CC07B5C12119358 /* transport.rs */ = {isa = PBXFileReference; path = transport.rs; sourceTree = "<group>"; };
+		FC8ED6A4B5A2DB658A88A987 /* main.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = main.mm; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		02DA0BBBDC597C6DE232EB53 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				767B7E739BB7D88F3A5441D9 /* libapp.a in Frameworks */,
+				11C7CA7C0919818A1EA0DC7F /* AuthenticationServices.framework in Frameworks */,
+				51F1732FD2AD750566170DB7 /* AVFoundation.framework in Frameworks */,
+				1611A6FC63F92EC27BBBC897 /* CoreGraphics.framework in Frameworks */,
+				BD0F338BC69AC5111963B08D /* Metal.framework in Frameworks */,
+				5319BB43E58BD53C880555E1 /* MetalKit.framework in Frameworks */,
+				114359D4F1E224D747E53C12 /* QuartzCore.framework in Frameworks */,
+				E54AD65076D0B975D5DE76E0 /* Security.framework in Frameworks */,
+				88D35F93D454FD197C7898CF /* UIKit.framework in Frameworks */,
+				8F30C67C6E6A1796246A0B76 /* UserNotifications.framework in Frameworks */,
+				CD064815C4F6EC84977A8981 /* WebKit.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		3808976BF4C18429745D38B3 /* touch */ = {
+			isa = PBXGroup;
+			children = (
+				5E5DFE20DED405CEBCEB524E /* android.rs */,
+				2009EF8C866F880EAA157752 /* ios.rs */,
+				33803569D0F46CFE75455995 /* mod.rs */,
+			);
+			path = touch;
+			sourceTree = "<group>";
+		};
+		3B5E99F90475E1F511838E27 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				A9E620072EE04A444D05F224 /* AuthenticationServices.framework */,
+				5857FC9ECBA747E297C4A5A2 /* AVFoundation.framework */,
+				27AA2A6818A5BA870C41E7E9 /* CoreGraphics.framework */,
+				77B60C7AC6921B0BB9424104 /* libapp.a */,
+				7D69F2983F66607243A5EB54 /* Metal.framework */,
+				BFA8B594DF604AD533FAFD6D /* MetalKit.framework */,
+				A3FFB7B0424C0233DE1AC7D7 /* QuartzCore.framework */,
+				1D3EB9264A06F55819267A39 /* Security.framework */,
+				B4BEFA450D5C3B7655B0326F /* UIKit.framework */,
+				3E3ED2EB6E5410D838846A1D /* UserNotifications.framework */,
+				D92AE4042E68CDE3F7B1BC77 /* WebKit.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		3CBC308A44A2BFA04CAF7418 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				6E482BBB7818CCFD4CFE06FB /* misty */,
+				6F21B46C344FE5062D791274 /* misty_iOS */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		6E482BBB7818CCFD4CFE06FB /* misty */ = {
+			isa = PBXGroup;
+			children = (
+				FC8ED6A4B5A2DB658A88A987 /* main.mm */,
+				72D09966681FACB1073A855C /* bindings */,
+			);
+			path = misty;
+			sourceTree = "<group>";
+		};
+		6F21B46C344FE5062D791274 /* misty_iOS */ = {
+			isa = PBXGroup;
+			children = (
+				9F3E0C556F193EBCC256DB15 /* MistyBridgeBootstrap.m */,
+				E20C2694168103EC771D9C40 /* MistyPushBridge.swift */,
+			);
+			path = misty_iOS;
+			sourceTree = "<group>";
+		};
+		71534C06BB15A607F4C821C9 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				190F6F35EE0CE6C8BAC9B625 /* misty_iOS.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		72D09966681FACB1073A855C /* bindings */ = {
+			isa = PBXGroup;
+			children = (
+				D994EB928D7208F37D65E2E1 /* bindings.h */,
+			);
+			path = bindings;
+			sourceTree = "<group>";
+		};
+		8C50975CCDA46FFEE0E09ACB /* Externals */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			path = Externals;
+			sourceTree = "<group>";
+		};
+		B5A2005D89AA1014EED6C13A /* misty_iOS */ = {
+			isa = PBXGroup;
+			children = (
+				0067495CCB3FEEBD722B849D /* Info.plist */,
+				8B200D1CC9B7C5DFEB7257BA /* misty_iOS.entitlements */,
+			);
+			path = misty_iOS;
+			sourceTree = "<group>";
+		};
+		C76424E34209CE3C97AF6783 /* mobile */ = {
+			isa = PBXGroup;
+			children = (
+				33F7DEE280675FA13FC8A13F /* device_key.rs */,
+				7F366B217A57A8455ADDD5AB /* device.rs */,
+				E76E36690F665939BA7614CF /* jni_util.rs */,
+				9D5C8EF10C153CCFA8B042F0 /* mod.rs */,
+				E2849CF237AA4F451BB4D639 /* secrets.rs */,
+				4C28EBF56994355CA27CD342 /* session_store.rs */,
+				E918E6707A640225D130AA67 /* tests.rs */,
+				EC46DDBA9CC07B5C12119358 /* transport.rs */,
+				FEA00B4C096C97602B290913 /* push */,
+				3808976BF4C18429745D38B3 /* touch */,
+			);
+			name = mobile;
+			path = ../../src/mobile;
+			sourceTree = "<group>";
+		};
+		E8E856D69691E6A13802F012 = {
+			isa = PBXGroup;
+			children = (
+				9DC0FC3B6F70B54EFC57AC4B /* assets */,
+				4E550D50E88F6489D27AB35F /* Assets.xcassets */,
+				6A5B7D0EEB0F2DD19F022C9B /* LaunchScreen.storyboard */,
+				8C50975CCDA46FFEE0E09ACB /* Externals */,
+				B5A2005D89AA1014EED6C13A /* misty_iOS */,
+				C76424E34209CE3C97AF6783 /* mobile */,
+				3CBC308A44A2BFA04CAF7418 /* Sources */,
+				3B5E99F90475E1F511838E27 /* Frameworks */,
+				71534C06BB15A607F4C821C9 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		FEA00B4C096C97602B290913 /* push */ = {
+			isa = PBXGroup;
+			children = (
+				70B0327CD96599A41C16D65D /* ios.rs */,
+				D941B24870FE7949B0E85F6B /* mod.rs */,
+			);
+			path = push;
+			sourceTree = "<group>";
+		};
+		"TEMP_040D540E-1F7F-4FFB-A2FA-33AB4814766A" /* arm64 */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			path = arm64;
+			sourceTree = "<group>";
+		};
+		"TEMP_9478D293-68FF-4532-87BA-732E1C144388" /* x86_64 */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			path = x86_64;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		13D94819C7B449D67C0BF1B0 /* misty_iOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 829197F17AFDA8271B6B2899 /* Build configuration list for PBXNativeTarget "misty_iOS" */;
+			buildPhases = (
+				87BF5AB62B48DDF6BF8A2935 /* Build Rust Code */,
+				CC9A5C4440B99ADDEFEB5658 /* Sources */,
+				EEE2E1431F402F95ACD3B2C2 /* Resources */,
+				02DA0BBBDC597C6DE232EB53 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = misty_iOS;
+			packageProductDependencies = (
+			);
+			productName = misty_iOS;
+			productReference = 190F6F35EE0CE6C8BAC9B625 /* misty_iOS.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		6974EECEA8BB397ED3F5FC17 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					13D94819C7B449D67C0BF1B0 = {
+						DevelopmentTeam = 7D6BVN4W87;
+					};
+				};
+			};
+			buildConfigurationList = 9ADAE64120E0C15FE564092D /* Build configuration list for PBXProject "misty" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = E8E856D69691E6A13802F012;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				13D94819C7B449D67C0BF1B0 /* misty_iOS */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		EEE2E1431F402F95ACD3B2C2 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				40A11E2B7469BB813564BB12 /* Assets.xcassets in Resources */,
+				EB7156072A13A7DA7341E3B6 /* LaunchScreen.storyboard in Resources */,
+				737B25835E371617F7E1342C /* assets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		87BF5AB62B48DDF6BF8A2935 /* Build Rust Code */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Build Rust Code";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(SRCROOT)/Externals/x86_64/${CONFIGURATION}/libapp.a",
+				"$(SRCROOT)/Externals/arm64/${CONFIGURATION}/libapp.a",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "export PATH=\"$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH\"\n../../../../node_modules/.bin/tauri ios xcode-script -v --platform \"${PLATFORM_DISPLAY_NAME:?}\" --sdk-root \"${SDKROOT:?}\" --framework-search-paths \"${FRAMEWORK_SEARCH_PATHS:?}\" --header-search-paths \"${HEADER_SEARCH_PATHS:?}\" --gcc-preprocessor-definitions \"${GCC_PREPROCESSOR_DEFINITIONS:-}\" --configuration \"${CONFIGURATION:?}\" ${FORCE_COLOR} ${ARCHS:?}\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		CC9A5C4440B99ADDEFEB5658 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				FD6CCB6C14BC3FE85EAE609D /* MistyBridgeBootstrap.m in Sources */,
+				A9C9C851A0B211C95F296665 /* MistyPushBridge.swift in Sources */,
+				3C6F1B9576AF0D6C4CF8A676 /* main.mm in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		5F856647B8456BCEEF17C58F /* release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				ARCHS = (
+					arm64,
+				);
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = misty_iOS/misty_iOS.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_TEAM = 7D6BVN4W87;
+				ENABLE_BITCODE = NO;
+				"EXCLUDED_ARCHS[sdk=iphoneos*]" = x86_64;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"\".\"",
+				);
+				INFOPLIST_FILE = misty_iOS/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				"LIBRARY_SEARCH_PATHS[arch=arm64]" = "$(inherited) $(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
+				"LIBRARY_SEARCH_PATHS[arch=x86_64]" = "$(inherited) $(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
+				MISTY_APS_ENVIRONMENT = production;
+				PRODUCT_BUNDLE_IDENTIFIER = com.mistysys.mobile;
+				PRODUCT_NAME = Misty;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALID_ARCHS = arm64;
+			};
+			name = release;
+		};
+		8CB591733009D4074DFD20A3 /* release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = release;
+		};
+		93926E93D2927D37C7DEBD49 /* debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				ARCHS = (
+					arm64,
+				);
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = misty_iOS/misty_iOS.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_TEAM = 7D6BVN4W87;
+				ENABLE_BITCODE = NO;
+				"EXCLUDED_ARCHS[sdk=iphoneos*]" = x86_64;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"\".\"",
+				);
+				INFOPLIST_FILE = misty_iOS/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				"LIBRARY_SEARCH_PATHS[arch=arm64]" = "$(inherited) $(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
+				"LIBRARY_SEARCH_PATHS[arch=x86_64]" = "$(inherited) $(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
+				MISTY_APS_ENVIRONMENT = development;
+				PRODUCT_BUNDLE_IDENTIFIER = com.mistysys.mobile;
+				PRODUCT_NAME = Misty;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALID_ARCHS = arm64;
+			};
+			name = debug;
+		};
+		ED746D916B1A7542FE6DACDB /* debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		829197F17AFDA8271B6B2899 /* Build configuration list for PBXNativeTarget "misty_iOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				93926E93D2927D37C7DEBD49 /* debug */,
+				5F856647B8456BCEEF17C58F /* release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = debug;
+		};
+		9ADAE64120E0C15FE564092D /* Build configuration list for PBXProject "misty" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				ED746D916B1A7542FE6DACDB /* debug */,
+				8CB591733009D4074DFD20A3 /* release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 6974EECEA8BB397ED3F5FC17 /* Project object */;
+}

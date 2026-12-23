@@ -20,7 +20,7 @@ const FEATURE_INTERNALS_MESSAGE =
 
 const FEATURE_INTERNALS = [["@/features/*/*/*"], FEATURE_INTERNALS_MESSAGE];
 
-const features = readdirSync(new URL("../src/features", import.meta.url), { withFileTypes: true })
+const features = readdirSync(new URL("../desktop/src/features", import.meta.url), { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
   .map((entry) => entry.name);
 
@@ -85,7 +85,7 @@ export default tseslint.config(
       "**/dist/**",
       "**/.output/**",
       "vendor/**",
-      "src-tauri/**",
+      "desktop/src-tauri/**",
       ".config/**",
       "docs/**",
       "tasks/**",
@@ -132,7 +132,7 @@ export default tseslint.config(
   },
 
   {
-    files: ["src/shared/**/*.{ts,tsx}"],
+    files: ["desktop/src/shared/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-imports": restrict([
         [
@@ -144,7 +144,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["src/api/**/*.{ts,tsx}"],
+    files: ["desktop/src/api/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-imports": restrict([
         [
@@ -156,7 +156,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["src/native/**/*.{ts,tsx}"],
+    files: ["desktop/src/native/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-imports": restrict([
         [
@@ -168,7 +168,7 @@ export default tseslint.config(
     },
   },
   ...features.map((feature) => ({
-    files: [`src/features/${feature}/**/*.{ts,tsx}`],
+    files: [`desktop/src/features/${feature}/**/*.{ts,tsx}`],
     rules: {
       "no-restricted-imports": restrict([
         [
@@ -184,7 +184,7 @@ export default tseslint.config(
     },
   })),
   {
-    files: ["src/desktop/**/*.{ts,tsx}"],
+    files: ["desktop/src/desktop/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-imports": restrict([
         [["@/mobile/*"], "desktop/ must not import from mobile/."],
@@ -194,7 +194,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["src/mobile/**/*.{ts,tsx}"],
+    files: ["desktop/src/mobile/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-imports": restrict([
         [["@/desktop/*"], "mobile/ must not import from desktop/."],
@@ -204,21 +204,21 @@ export default tseslint.config(
     },
   },
   {
-    files: ["src/{overlay,routing,setup,shell,dev}/**/*.{ts,tsx}"],
+    files: ["desktop/src/{overlay,routing,setup,shell,dev}/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-imports": restrict([FEATURE_INTERNALS, RELATIVE_PARENT]),
     },
   },
 
   {
-    files: ["src/**/*.{ts,tsx}"],
+    files: ["desktop/src/**/*.{ts,tsx}"],
     ignores: [
-      "src/api/**",
-      "src/features/*/api/**",
-      "src/features/*/*/api/**",
-      "src/features/*/*/*/api/**",
-      "src/tests/**",
-      "src/**/*.test.{ts,tsx}",
+      "desktop/src/api/**",
+      "desktop/src/features/*/api/**",
+      "desktop/src/features/*/*/api/**",
+      "desktop/src/features/*/*/*/api/**",
+      "desktop/src/tests/**",
+      "desktop/src/**/*.test.{ts,tsx}",
     ],
     rules: {
       "no-restricted-globals": [
@@ -226,7 +226,7 @@ export default tseslint.config(
         {
           name: "fetch",
           message:
-            "Network access belongs in src/api/ or a feature's api/ folder. Stores hold state, not HTTP.",
+            "Network access belongs in desktop/src/api/ or a feature's api/ folder. Stores hold state, not HTTP.",
         },
       ],
     },
@@ -234,10 +234,10 @@ export default tseslint.config(
 
   {
     files: [
-      "src/**/*.test.{ts,tsx}",
-      "src/**/*.testFixtures.{ts,tsx}",
-      "src/**/*.test_fixtures.ts",
-      "src/tests/**/*.{ts,tsx}",
+      "desktop/src/**/*.test.{ts,tsx}",
+      "desktop/src/**/*.testFixtures.{ts,tsx}",
+      "desktop/src/**/*.test_fixtures.ts",
+      "desktop/src/tests/**/*.{ts,tsx}",
     ],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
     rules: {

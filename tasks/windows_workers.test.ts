@@ -73,7 +73,7 @@ test("both Windows workers use an explicitly prepared xwin SDK and a matching Zi
 });
 
 const hash = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
-const tauri = fileURLToPath(new URL("../src-tauri", import.meta.url));
+const tauri = fileURLToPath(new URL("../desktop/src-tauri", import.meta.url));
 const metadata = () =>
   JSON.parse(readFileSync(join(tauri, "packaging/windows/conpty.json"), "utf8"));
 
@@ -192,7 +192,7 @@ test(
         { cwd: root, env },
       );
     run();
-    const target = join(root, "src-tauri", "target");
+    const target = join(root, "desktop/src-tauri", "target");
     execFileSync(process.execPath, [join(tasks, "agents_program.ts"), "build", "--offline"], {
       cwd: tmpdir(),
       env,

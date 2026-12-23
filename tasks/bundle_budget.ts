@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { build, type Plugin } from "vite";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const appRoot = root;
+const appRoot = join(root, "desktop");
 
 const MB = 1024 * 1024;
 
@@ -46,10 +46,10 @@ export interface WindowSize {
 }
 
 function keyOf(manifest: Manifest, chunks: Record<string, string>, source: string): string {
-  const wanted = relative(appRoot, join(root, source));
+  const wanted = relative(appRoot, join(appRoot, source));
   const own = Object.keys(manifest).find((candidate) => candidate === wanted);
   if (own) return own;
-  const file = chunks[join(root, source)];
+  const file = chunks[join(appRoot, source)];
   const shared =
     file && Object.keys(manifest).find((candidate) => manifest[candidate].file === file);
   if (!shared) throw new Error(`The build has no chunk for ${source}.`);

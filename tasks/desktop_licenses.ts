@@ -553,7 +553,7 @@ async function mistyNotices(root: string): Promise<ThirdPartyLicenseEntry[]> {
     null,
     "UI",
   );
-  const prefix = "src-tauri/packaging/windows/licenses/Microsoft.Windows.Console.ConPTY-";
+  const prefix = "desktop/src-tauri/packaging/windows/licenses/Microsoft.Windows.Console.ConPTY-";
   await add(
     "Microsoft.Windows.Console.ConPTY",
     "MIT",

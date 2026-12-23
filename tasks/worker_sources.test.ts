@@ -16,7 +16,7 @@ test(
     const root = join(tmp, "source");
     const exported = auditWorkers("--worktree", repo, root);
     assert.ok(!existsSync(join(root, ".git")));
-    for (const path of ["src-tauri/target", "node_modules"])
+    for (const path of ["desktop/src-tauri/target", "node_modules"])
       assert.ok(!existsSync(join(root, path)));
     const result = checkWorkerSources(root);
     assert.ok(result.embeddedFonts >= 34);
@@ -28,7 +28,7 @@ test(
     writeFileSync(join(protectedPath, "local.txt"), "keep");
     assert.throws(() => auditWorkers("--worktree", repo, protectedPath), /EEXIST/);
     assert.equal(readFileSync(join(protectedPath, "local.txt"), "utf8"), "keep");
-    assert.ok(!existsSync(join(protectedPath, "src-tauri")));
+    assert.ok(!existsSync(join(protectedPath, "desktop/src-tauri")));
     const app = join(root, "package.json");
     const initial = readFileSync(app);
     writeFileSync(app, Buffer.concat([initial, Buffer.from("\n")]));
@@ -44,7 +44,7 @@ test(
       assert.throws(() => checkWorkerSources(root), reason);
       writeFileSync(file, bytes);
     }
-    remove("src-tauri/crates/host/terminals.rs", /requires module terminals/);
+    remove("desktop/src-tauri/crates/host/terminals.rs", /requires module terminals/);
     remove("NOTICE", /Missing release sources/);
     remove("tasks/desktop_licenses.ts", /Missing release sources/);
     remove("packages/docs/LICENSE", /Missing desktop source notice/);
@@ -56,7 +56,7 @@ test(
     );
     remove("tasks/worker_bundle.ts", /Missing release sources/);
     for (const platform of ["macos", "windows"]) {
-      const config = join(root, "src-tauri/tauri." + platform + ".conf.json");
+      const config = join(root, "desktop/src-tauri/tauri." + platform + ".conf.json");
       const saved = readFileSync(config);
       writeFileSync(config, JSON.stringify({ build: { beforeBundleCommand: null } }));
       assert.throws(() => checkWorkerSources(root), /Missing desktop worker preflight/);
@@ -64,8 +64,8 @@ test(
       assert.throws(() => checkWorkerSources(root), /Missing Tauri externalBin misty-agents/);
       writeFileSync(config, saved);
     }
-    remove("src-tauri/crates/host/paired_stream.rs", /requires .*paired_stream.rs/);
-    remove("src-tauri/crates/host/sounds/warm_keys_falling.mp3", /requires .*warm_keys_falling/);
+    remove("desktop/src-tauri/crates/host/paired_stream.rs", /requires .*paired_stream.rs/);
+    remove("desktop/src-tauri/crates/host/sounds/warm_keys_falling.mp3", /requires .*warm_keys_falling/);
   },
 );
 

@@ -116,7 +116,7 @@ test("the build finds Zig 0.16 from ZIG, else from Homebrew's keg-only formula",
 
 test("the desktop bundle includes its worker beside its executable", () => {
   const config = JSON.parse(
-    readFileSync(new URL("../src-tauri/tauri.conf.json", import.meta.url), "utf8"),
+    readFileSync(new URL("../desktop/src-tauri/tauri.conf.json", import.meta.url), "utf8"),
   );
   assert.deepEqual(config.bundle.externalBin, ["target/workers/misty-agents"]);
 });

@@ -1,0 +1,26 @@
+{
+  "name": "@misty/work",
+  "version": "0.0.0",
+  "private": true,
+  "description": "How Misty reads agent work: turns, steps, plans, questions and Bot runs. The desktop and phone apps share it.",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./*": {
+      "types": "./src/*.ts",
+      "default": "./src/*.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run src"
+  },
+  "dependencies": {
+    "remark-parse": "^11.0.0",
+    "unified": "^11.0.5"
+  },
+  "devDependencies": {
+    "@types/mdast": "^4.0.4"
+  }
+}

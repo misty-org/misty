@@ -5,10 +5,10 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("..", import.meta.url));
 
 export const themePath = resolve(root, "node_modules/@misty/ui/styles/theme.css");
-export const swiftPath = resolve(root, "src-tauri/native/ios/widgets/shared/Tokens.swift");
+export const swiftPath = resolve(root, "desktop/src-tauri/native/ios/widgets/shared/Tokens.swift");
 export const androidPath = resolve(
   root,
-  "src-tauri/native/android/theme/src/main/res/values/misty_colors.xml",
+  "desktop/src-tauri/native/android/theme/src/main/res/values/misty_colors.xml",
 );
 
 export type Scheme = "dark" | "light";

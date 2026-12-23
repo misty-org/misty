@@ -1,0 +1,45 @@
+import type {
+  GlobalAiConversation,
+  GlobalAiMessage,
+} from "@misty/work/conversation/conversation_types";
+import type { TurnView } from "@misty/work/turns/turn_view";
+import { turnPhrase } from "@misty/work/progress/turn_model";
+import { itemsToProgress } from "@misty/work/turns/turn_items";
+
+export function liveReply(message: GlobalAiMessage) {
+  return (
+    message.role === "assistant" && (message.state === "pending" || message.state === "streaming")
+  );
+}
+
+export function replyOpened(message: GlobalAiMessage, engine: TurnView | undefined) {
+  return Boolean(
+    (!engine?.items.length &&
+      message.progress?.some((item) => item.type !== "note" || item.text.trim())) ||
+    engine?.questions.length ||
+    engine?.approvals.length ||
+    engine?.todos.length ||
+    engine?.helpers.length ||
+    engine?.plan ||
+    engine?.retry ||
+    engine?.compacting ||
+    engine?.background,
+  );
+}
+
+export function replyTalking(message: GlobalAiMessage, engine: TurnView | undefined) {
+  return turnPhrase({
+    progress: engine?.items.length ? itemsToProgress(engine.items) : message.progress,
+    engine,
+    writing: Boolean(message.content.trim()),
+  }).talking;
+}
+
+export function latestLiveReply(conversation: GlobalAiConversation | undefined) {
+  const messages = conversation?.messages ?? [];
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    if (message && liveReply(message)) return message;
+  }
+  return undefined;
+}

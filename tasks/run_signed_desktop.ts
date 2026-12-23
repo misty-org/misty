@@ -23,7 +23,7 @@ try {
   }
   const app = prepareDevelopmentBundle(binary);
   const entitlements = fileURLToPath(
-    new URL("../src-tauri/packaging/Entitlements.plist", import.meta.url),
+    new URL("../desktop/src-tauri/packaging/Entitlements.plist", import.meta.url),
   );
   for (const helper of app.helperBundles) {
     signDevelopmentBinary(helper, identity);

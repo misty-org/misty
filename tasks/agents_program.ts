@@ -17,7 +17,7 @@ import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { workerBuild, checkWindowsImage } from "./windows_workers.ts";
 
-const tauri = fileURLToPath(new URL("../src-tauri", import.meta.url));
+const tauri = fileURLToPath(new URL("../desktop/src-tauri", import.meta.url));
 
 function targetOf(args: string[]): string | undefined {
   for (const [index, arg] of args.entries()) {

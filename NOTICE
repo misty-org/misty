@@ -15,7 +15,7 @@ It adds no other restriction, and it does not limit any right the license grants
 
 Message and agent sounds
 
-  The cues in src-tauri/crates/host/sounds adapt
+  The cues in desktop/src-tauri/crates/host/sounds adapt
   samples from Soundza's SoundKit UI
   (https://soundza.com/soundkit/ui), released under CC0 1.0
   (https://creativecommons.org/publicdomain/zero/1.0/).
@@ -61,7 +61,7 @@ Under the MIT License (text at the end of this section)
     Bundled into the page runtime.
   portable-pty (https://github.com/wezterm/wezterm)
     Copyright (c) 2018 Wez Furlong
-    src-tauri/crates/pty.
+    desktop/src-tauri/crates/pty.
   Ghostty (https://github.com/ghostty-org/ghostty)
     Copyright (c) 2024 Mitchell Hashimoto, Ghostty contributors
     libghostty-vt, the terminal engine the agents host builds.
@@ -90,7 +90,7 @@ Under the Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2
 
   Herdr (https://github.com/herdrdev/herdr)
     The agents host's terminals, agent state detection, sessions, worktrees and remote transport, the
-    Windows changes in src-tauri/crates/pty, and the binding to libghostty-vt.
+    Windows changes in desktop/src-tauri/crates/pty, and the binding to libghostty-vt.
   OpenCanvas, OpenDoc, OpenCalc and OpenPresent (https://github.com/CasualOffice)
     Copyright 2026 CasualOffice; Copyright CasualOffice contributors; Copyright 2026 the OpenSlide
     authors, CasualOffice

@@ -23,7 +23,7 @@ process.on("SIGHUP", () => void stop(128 + 1));
 whenStranded(() => void stop(1));
 
 try {
-  replaceOldBuilds(fileURLToPath(new URL("../src-tauri/target", import.meta.url)));
+  replaceOldBuilds(fileURLToPath(new URL("../desktop/src-tauri/target", import.meta.url)));
 } catch (error) {
   console.warn("Old builds couldn't be cleared:", error instanceof Error ? error.message : error);
 }

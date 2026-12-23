@@ -241,7 +241,7 @@ export function replaceOldBuilds(
 }
 
 if (import.meta.main) {
-  const target = fileURLToPath(new URL("../src-tauri/target", import.meta.url));
+  const target = fileURLToPath(new URL("../desktop/src-tauri/target", import.meta.url));
   if (process.argv.includes("--desktop-cache")) maintainDesktopCache(target);
   else replaceOldBuilds(target);
 }

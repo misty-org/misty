@@ -1,0 +1,238 @@
+import {
+  interruptedTurn,
+  turnIsOver,
+  type ConversationTurn,
+} from "@misty/work/conversation/saved_turns";
+import {
+  conversationTopic,
+  listTurns,
+  turnsSince,
+} from "@misty/work/conversation/conversations_api";
+import { subscribeAccountEvents } from "@/api/account_events";
+import { apiRequest } from "@/api/client/request";
+import { readRunState, subscribeToAiInvocation } from "@/features/agents/transcript";
+import { savedConversations, uploadSoon, type ConversationDetails } from "@/features/sessions";
+import { handleInvocationEvent, syncRegistryStatus } from "./session_events";
+import {
+  runStreamedLength,
+  useWorkspaceStructuredSessionStore,
+} from "./workspace_structured_session_store";
+
+const savePauseMs = 2_000;
+
+interface Tracked {
+  account: string;
+  details: ConversationDetails;
+}
+
+const tracked = new Map<string, Tracked>();
+const written = new Map<string, ConversationTurn>();
+const timers = new Map<string, ReturnType<typeof setTimeout>>();
+let queue: Promise<unknown> = Promise.resolve();
+let stopWatching: (() => void) | undefined;
+
+const turnsOf = (conversation: string) =>
+  useWorkspaceStructuredSessionStore.getState().sessions[conversation]?.runs ?? [];
+
+/** A turn has a passing ID until its agent starts, so it is saved then, or when it ends before that. */
+const unwritten = (conversation: string) =>
+  turnsOf(conversation).filter(
+    (turn) =>
+      written.get(turn.run.id) !== turn &&
+      (turnIsOver(turn.status) || !turn.run.id.startsWith("wrun_")),
+  );
+
+/** Saves happen one after another, so an older copy never lands on a newer one. */
+function inOrder<T>(work: () => Promise<T>): Promise<T | undefined> {
+  const next = queue.then(work).catch((error: unknown) => {
+    console.warn("A conversation could not be saved.", error);
+    return undefined;
+  });
+  queue = next;
+  return next;
+}
+
+function flush(conversation: string): Promise<unknown> {
+  clearTimeout(timers.get(conversation));
+  timers.delete(conversation);
+  return inOrder(async () => {
+    const entry = tracked.get(conversation);
+    const turns = unwritten(conversation);
+    if (!entry || !turns.length) return;
+    await savedConversations.save(entry.account, entry.details, turns);
+    for (const turn of turns) written.set(turn.run.id, turn);
+    uploadSoon();
+  });
+}
+
+function watch() {
+  stopWatching ??= useWorkspaceStructuredSessionStore.subscribe((state, previous) => {
+    for (const conversation of tracked.keys()) {
+      const runs = state.sessions[conversation]?.runs;
+      const before = previous.sessions[conversation]?.runs;
+      if (!runs || runs === before) continue;
+      const waiting = unwritten(conversation);
+      if (!waiting.length) continue;
+      const known = new Set(before?.map((turn) => turn.run.id));
+      // A new request, a question and an ending are saved at once. Text that is still arriving can wait.
+      if (waiting.some((turn) => turn.status !== "running" || !known.has(turn.run.id)))
+        void flush(conversation);
+      else if (!timers.has(conversation))
+        timers.set(
+          conversation,
+          setTimeout(() => void flush(conversation), savePauseMs),
+        );
+    }
+  });
+}
+
+/** Saves this conversation's turns from now on, also after its page closes. */
+export function trackConversation(account: string, details: ConversationDetails) {
+  if (!savedConversations.available() || !account) return;
+  tracked.set(details.id, { account, details });
+  watch();
+  if (unwritten(details.id).length) void flush(details.id);
+}
+
+/** Moves saved turns when a new conversation gets its lasting ID. */
+export function moveSavedConversation(from: string, to: string) {
+  const entry = tracked.get(from);
+  if (!entry || from === to) return;
+  clearTimeout(timers.get(from));
+  timers.delete(from);
+  tracked.delete(from);
+  void inOrder(() => savedConversations.move(entry.account, from, to));
+}
+
+export async function forgetSavedConversation(account: string, conversation: string) {
+  clearTimeout(timers.get(conversation));
+  timers.delete(conversation);
+  tracked.delete(conversation);
+  useWorkspaceStructuredSessionStore.getState().resetSession(conversation);
+  if (savedConversations.available())
+    await inOrder(() => savedConversations.forget(account, conversation));
+}
+
+function show(
+  conversation: string,
+  turns: readonly ConversationTurn[],
+  options: { hasOlder?: boolean; newer?: boolean; live?: boolean },
+) {
+  for (const turn of turns)
+    if (options.newer || !written.has(turn.run.id)) written.set(turn.run.id, turn);
+  useWorkspaceStructuredSessionStore.getState().showSaved(conversation, turns, options);
+}
+
+/** Reads a page of the turns this computer saved: the newest, or the ones before a turn. */
+export async function loadSavedTurns(account: string, conversation: string, before?: string) {
+  if (!savedConversations.available() || !account) return;
+  const page = await savedConversations.page(account, conversation, before);
+  show(conversation, page.turns, { hasOlder: page.hasOlder });
+}
+
+/** Reads a page of the turns another computer ran, from the server. */
+export async function loadServerTurns(conversation: string, before?: string): Promise<number> {
+  const page = await listTurns(apiRequest, conversation, before);
+  show(conversation, page.turns, { hasOlder: page.hasMore, live: true });
+  return page.change;
+}
+
+/** Shows a conversation that runs on another computer, and what is added to it, until it is stopped. */
+export function followServerTurns(
+  account: string,
+  conversation: string,
+  onProblem: (problem: boolean) => void,
+): () => void {
+  let stopped = false;
+  let change: number | undefined;
+  let reading: Promise<void> | undefined;
+  let again = false;
+  const read = async () => {
+    try {
+      if (change === undefined) {
+        change = await loadServerTurns(conversation);
+      } else {
+        const page = await turnsSince(apiRequest, conversation, change);
+        change = page.change;
+        if (page.turns.length) show(conversation, page.turns, { newer: true, live: true });
+      }
+      if (!stopped) onProblem(false);
+    } catch {
+      if (!stopped) onProblem(true);
+    }
+  };
+  const update = () => {
+    if (stopped) return;
+    if (reading) {
+      again = true;
+      return;
+    }
+    reading = read().finally(() => {
+      reading = undefined;
+      if (again) {
+        again = false;
+        update();
+      }
+    });
+  };
+  const stop = subscribeAccountEvents(account, (event) => {
+    if (event.topic === "reset" || (event.topic === conversationTopic && event.id === conversation))
+      update();
+  });
+  update();
+  return () => {
+    stopped = true;
+    stop();
+  };
+}
+
+/** Follows a turn whose agent kept working while this window was closed or reloaded. */
+function resumeTurn(account: string, details: ConversationDetails, turn: ConversationTurn) {
+  const runId = turn.run.id;
+  runStreamedLength.delete(runId);
+  show(details.id, [{ ...turn, events: turn.events.slice(0, 1), nextSeq: 2, status: "running" }], {
+    newer: true,
+    live: true,
+  });
+  trackConversation(account, details);
+  const stop = subscribeToAiInvocation(runId, {
+    onEvent: (event) => {
+      handleInvocationEvent(details.id, runId, event, account, details.id);
+      const now = turnsOf(details.id).find((item) => item.run.id === runId);
+      if (!now || turnIsOver(now.status)) queueMicrotask(() => stop());
+    },
+    onError: () => void endTurn(account, details, turn),
+  });
+}
+
+async function endTurn(account: string, details: ConversationDetails, turn: ConversationTurn) {
+  const shown = turnsOf(details.id).find((item) => item.run.id === turn.run.id);
+  const ended = interruptedTurn(shown ?? turn, new Date().toISOString());
+  await inOrder(() => savedConversations.save(account, details, [ended]));
+  if (shown) show(details.id, [ended], { newer: true, live: true });
+  syncRegistryStatus(details.id, "idle", "");
+  uploadSoon();
+}
+
+/**
+ * Picks up the turns that were open when Misty last closed. Agents that still work are followed,
+ * and the rest are ended, so no device shows them as working.
+ */
+export async function settleOpenTurns(account: string): Promise<void> {
+  if (!savedConversations.available()) return;
+  for (const { details, turn } of await savedConversations.unfinished(account)) {
+    if (turnsOf(details.id).some((item) => item.run.id === turn.run.id)) continue;
+    const state = await readRunState(turn.run.id).catch(() => undefined);
+    if (state === "missing") await endTurn(account, details, turn);
+    else if (state) resumeTurn(account, details, turn);
+  }
+}
+
+/** For tests. */
+export function resetSessionSaving() {
+  for (const timer of timers.values()) clearTimeout(timer);
+  for (const map of [tracked, written, timers]) map.clear();
+  stopWatching?.();
+  stopWatching = undefined;
+  queue = Promise.resolve();
+}

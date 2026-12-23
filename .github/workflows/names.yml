@@ -18,4 +18,4 @@ jobs:
         with:
           node-version: 24
       # Vitest is the only package the check needs, so nothing else is installed.
-      - run: npx --yes vitest@4.1.12 run src/tests/architecture/borrowed_names.contract.test.ts --config .github/names.config.mjs
+      - run: npx --yes vitest@4.1.12 run desktop/src/tests/architecture/borrowed_names.contract.test.ts --config .github/names.config.mjs

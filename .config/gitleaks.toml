@@ -23,15 +23,15 @@ id = "generic-api-key"
 [[rules.allowlists]]
 description = "Message ids in recorded engine sessions"
 condition = "AND"
-paths = ['''^src-tauri/crates/engine/testdata/''']
+paths = ['''^desktop/src-tauri/crates/engine/testdata/''']
 regexTarget = "match"
 regexes = ['''api_message_id":"msg_[A-Za-z0-9]+''']
 [[rules.allowlists]]
 description = "Placeholder tokens"
 condition = "AND"
 paths = [
-  '''^src-tauri/src/engines/hosted_tests\.rs$''',
-  '''^src-tauri/crates/host/terminal/platform/windows/notifications\.rs$''',
+  '''^desktop/src-tauri/src/engines/hosted_tests\.rs$''',
+  '''^desktop/src-tauri/crates/host/terminal/platform/windows/notifications\.rs$''',
 ]
 regexTarget = "match"
 regexes = ['''0123456789abcdef''']
@@ -41,6 +41,6 @@ id = "jwt"
 [[rules.allowlists]]
 description = "The example proof published in RFC 9449"
 condition = "AND"
-paths = ['''^src-tauri/crates/session/lib\.rs$''']
+paths = ['''^desktop/src-tauri/crates/session/lib\.rs$''']
 regexTarget = "line"
 regexes = ['''const RFC_9449_PROOF''']
