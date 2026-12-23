@@ -11,7 +11,7 @@ export interface TeamRequest {
   agent: MentionableAgent;
   text: string;
 }
-export const teamHandoff = createPort<(request: TeamRequest) => void>("a private Workbench draft");
+export const teamRequest = createPort<(request: TeamRequest) => void>("a private Workbench draft");
 
 export interface RemoteBotSummary {
   id: string;

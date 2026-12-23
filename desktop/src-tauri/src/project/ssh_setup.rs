@@ -104,7 +104,12 @@ impl Server {
     }
 
     /// Runs a script with `sh`, whichever shell the person uses there.
-    async fn run(&self, script: &str, input: Option<&Path>, limit: Duration) -> Result<Ran, String> {
+    async fn run(
+        &self,
+        script: &str,
+        input: Option<&Path>,
+        limit: Duration,
+    ) -> Result<Ran, String> {
         let command = format!("sh -c {}", quoted(script));
         let mut args = ssh_args_with_options(
             &self.remote.target,
@@ -169,7 +174,10 @@ impl Server {
             ));
         }
         let Some(answer) = answered(&ran.said) else {
-            return Err(format!("host_outdated: Update Misty on {} first.", self.remote.name));
+            return Err(format!(
+                "host_outdated: Update Misty on {} first.",
+                self.remote.name
+            ));
         };
         match answer["error"].as_str() {
             Some(error) => Err(capitalized(error)),
@@ -192,16 +200,29 @@ s=$( (sha256sum \"$f\" || shasum -a 256 \"$f\") 2>/dev/null | cut -c1-64); echo 
 
     async fn upload(&self, file: &Path, sha256: &str) -> Result<(), String> {
         let name = &self.remote.name;
-        let ran = self.run(&self.upload_script(sha256), Some(file), UPLOAD_TIMEOUT).await?;
+        let ran = self
+            .run(&self.upload_script(sha256), Some(file), UPLOAD_TIMEOUT)
+            .await?;
         if ran.ok {
             return Ok(());
         }
         let why = marked(&ran.said, "failed=").unwrap_or_default();
         Err(match why {
-            "folder" => format!("Misty couldn\u{2019}t make its folder on {name}. {}", ran.errors),
-            "copy" => format!("Misty couldn\u{2019}t copy its program to {name}. {}", ran.errors),
-            "checksum" => format!("Misty\u{2019}s program didn\u{2019}t arrive whole on {name}. Try again."),
-            "run" => format!("Misty\u{2019}s program doesn\u{2019}t run on {name}. {}", ran.errors),
+            "folder" => format!(
+                "Misty couldn\u{2019}t make its folder on {name}. {}",
+                ran.errors
+            ),
+            "copy" => format!(
+                "Misty couldn\u{2019}t copy its program to {name}. {}",
+                ran.errors
+            ),
+            "checksum" => {
+                format!("Misty\u{2019}s program didn\u{2019}t arrive whole on {name}. Try again.")
+            }
+            "run" => format!(
+                "Misty\u{2019}s program doesn\u{2019}t run on {name}. {}",
+                ran.errors
+            ),
             _ => format!("Misty couldn\u{2019}t be set up on {name}. {}", ran.errors),
         }
         .trim()
@@ -243,13 +264,19 @@ fn marked<'a>(said: &'a str, name: &str) -> Option<&'a str> {
 }
 
 fn answered(said: &str) -> Option<Value> {
-    said.lines()
-        .rev()
-        .find_map(|line| serde_json::from_str::<Value>(line.trim()).ok().filter(Value::is_object))
+    said.lines().rev().find_map(|line| {
+        serde_json::from_str::<Value>(line.trim())
+            .ok()
+            .filter(Value::is_object)
+    })
 }
 
 fn found(said: &str) -> Found {
-    let word = |name: &str| marked(said, name).filter(|text| !text.is_empty()).map(str::to_owned);
+    let word = |name: &str| {
+        marked(said, name)
+            .filter(|text| !text.is_empty())
+            .map(str::to_owned)
+    };
     Found {
         os: word("os="),
         arch: word("arch="),
@@ -260,7 +287,11 @@ fn found(said: &str) -> Found {
 
 fn capitalized(text: &str) -> String {
     let mut letters = text.chars();
-    let mut out: String = letters.next().into_iter().flat_map(char::to_uppercase).collect();
+    let mut out: String = letters
+        .next()
+        .into_iter()
+        .flat_map(char::to_uppercase)
+        .collect();
     out.push_str(letters.as_str());
     if !out.ends_with(['.', '!', '?']) {
         out.push('.');
@@ -288,7 +319,9 @@ impl Found {
     }
 
     fn running(&self) -> bool {
-        self.status.as_ref().is_some_and(|status| status["running"] == true && status["open"] == true)
+        self.status
+            .as_ref()
+            .is_some_and(|status| status["running"] == true && status["open"] == true)
     }
 
     fn outdated(&self) -> bool {
@@ -449,7 +482,10 @@ mod tests {
             let sent = home.path().join("sent");
             std::fs::write(&sent, program).unwrap();
             let output = std::process::Command::new("sh")
-                .args(["-c", &format!("sh -c {}", quoted(&server.upload_script(sum)))])
+                .args([
+                    "-c",
+                    &format!("sh -c {}", quoted(&server.upload_script(sum))),
+                ])
                 .env("MISTY_DATA_ROOT", home.path())
                 .stdin(std::fs::File::open(sent).unwrap())
                 .output()
@@ -465,7 +501,10 @@ mod tests {
         assert_eq!(send("cut off", &sum(good)).as_deref(), Some("checksum"));
         let broken = "#!/bin/sh\nexit 1\n";
         assert_eq!(send(broken, &sum(broken)).as_deref(), Some("run"));
-        assert_eq!(std::fs::read_to_string(there.join("misty-agents")).unwrap(), good);
+        assert_eq!(
+            std::fs::read_to_string(there.join("misty-agents")).unwrap(),
+            good
+        );
         assert_eq!(std::fs::read_dir(there).unwrap().count(), 1);
     }
 

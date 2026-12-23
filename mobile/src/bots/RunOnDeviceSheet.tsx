@@ -1,5 +1,6 @@
 import type { BotRecord } from "@misty/work/bots/bot_identity";
 import { workOn } from "@misty/work/bots/delegations";
+import { deviceAsleep, whereToRun } from "@misty/work/bots/run_on_device";
 import { BottomSheet, Button, ButtonPair, Field, Icon, Notice, OptionRow, SectionHeading } from "@misty/ui-native";
 import { Monitor } from "lucide-react-native";
 import { useState } from "react";
@@ -16,9 +17,7 @@ export function RunOnDeviceSheet({ bot, open, onClose, onStarted }: { bot: BotRe
   const [picked, setPicked] = useState<string>();
   const [prompt, setPrompt] = useState("");
   const { doing, problem, run } = useDoing();
-  const computer = computers.find((item) => item.id === device) ?? computers.find((item) => item.online) ?? computers[0];
-  const here = workspaces.filter((item) => item.computerId === computer?.id);
-  const workspace = here.find((item) => item.id === picked) ?? here[0];
+  const { device: computer, workspace } = whereToRun(computers, workspaces, { device, workspace: picked });
   const start = () =>
     run("start", async () => {
       if (!workspace || !computer) return;
@@ -43,7 +42,7 @@ export function RunOnDeviceSheet({ bot, open, onClose, onStarted }: { bot: BotRe
       <View className="gap-3 px-3">
         <Field autoFocus multiline label="What should it do?" value={prompt} onChangeText={setPrompt} className="min-h-24" />
         {problem ? <Notice tone="error" message={problem} /> : null}
-        {computer && !computer.online ? <Notice message={`${computer.name} is asleep or offline. Pick another device or wake it.`} /> : null}
+        {computer && !computer.online ? <Notice message={deviceAsleep(computer.name)} /> : null}
       </View>
       <View accessibilityRole="radiogroup" accessibilityLabel="Device">
         <SectionHeading title="Device" />

@@ -27,10 +27,8 @@ pub async fn project_misty_json_on_worktree_create(
     repo_root: String,
     worktree_path: String,
 ) -> Result<MistyJsonHookReport, String> {
-    blocking(move || {
-        apply_worktree_create_hooks(Path::new(&repo_root), Path::new(&worktree_path))
-    })
-    .await
+    blocking(move || apply_worktree_create_hooks(Path::new(&repo_root), Path::new(&worktree_path)))
+        .await
 }
 
 #[tauri::command]

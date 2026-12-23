@@ -10,9 +10,10 @@ import {
   RowGroupSection,
   RowGroupStack,
 } from "@misty/ui";
+import { dayName, dayOf } from "@misty/work/time/days";
 import { useCefDownloads, type BrowserDownload } from "@/features/browser/use_cef_browser";
 import { browserStore, useBrowserTabs } from "./browser_tabs";
-import { dayName, dayOf, SavedPagesFrame } from "./SavedPagesDialog";
+import { SavedPagesFrame } from "./SavedPagesDialog";
 import { shownAddress } from "./web_address";
 import { downloadFrom } from "./web_pages";
 

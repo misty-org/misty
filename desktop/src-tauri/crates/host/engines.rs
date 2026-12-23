@@ -570,7 +570,8 @@ impl Engines {
             journal.update(|meta| {
                 meta.conversation = Some(request.session.clone());
                 meta.folder = Some(spec.folder.clone());
-                meta.engine.get_or_insert_with(|| spec.engine.id().to_owned());
+                meta.engine
+                    .get_or_insert_with(|| spec.engine.id().to_owned());
             });
         }
         let slot: Arc<OnceLock<Weak<Session>>> = Arc::new(OnceLock::new());
@@ -653,8 +654,10 @@ impl Engines {
             let _ = self.runs.note(&session.run_id, RunNote::Invocation(run_id));
         }
         // The app notes what a folder holds before the runs it starts. Nobody else does for these.
-        let first = (!lock(&session.state).owner.is_some_and(|owner| self.clients.is_open(owner)))
-            .then(|| self.runs.journal().snapshots());
+        let first = (!lock(&session.state)
+            .owner
+            .is_some_and(|owner| self.clients.is_open(owner)))
+        .then(|| self.runs.journal().snapshots());
         Ok(Box::pin(async move {
             if let Some(store) = first {
                 let (run, chat) = (input.turn.to_string(), session.key.clone());

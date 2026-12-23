@@ -169,8 +169,6 @@ export async function runPrompt(
     const there = computerOf(session, Boolean(existing?.runs.length));
     let result: { text: string; error?: string };
     if (there) {
-      if (options.files?.length)
-        throw new Error("Files can’t be sent to an agent on another computer yet.");
       const runId = await engineRunId(key);
       // The turn is saved from here on, so a reload finds it again while that computer is asked.
       onStarted(runId);
@@ -180,6 +178,7 @@ export async function runPrompt(
         runId,
         engine,
         prompt: trimmed,
+        files: options.files,
         choices: () => choicesElsewhere(there.hostId, engine, account, nativeId),
         onEvent,
       });

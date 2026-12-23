@@ -14,7 +14,7 @@ import { errorText } from "@/shared/lib/format";
 import { useMobileBotThreadsStore } from "./mobile_bot_thread";
 
 /**
- * The work a Bot has handed to other computers, read from the Bot's own computer. `syncBot` reads
+ * What a Bot runs on the owner's devices, read from the Bot's own computer. `syncBot` reads
  * it again, along with the runs its schedules have started.
  */
 export function useBotDelegations(bot: BotRecord | undefined, deviceOnline: boolean) {

@@ -325,13 +325,24 @@ mod tests {
     fn a_folder_opens_only_after_the_owner_allowed_it_and_with_a_second_factor() {
         let mut device = Device::new();
         let list = json!({ "op": "listDir" });
-        assert_eq!(device.call(list.clone())["error"]["code"], "folder_not_open");
+        assert_eq!(
+            device.call(list.clone())["error"]["code"],
+            "folder_not_open"
+        );
         let folders = &device.remote.project_bridge.folders;
         folders.link(vec![device.site.clone()]).unwrap();
-        assert_eq!(device.call(list)["result"]["response"]["kind"], "dirEntries");
+        assert_eq!(
+            device.call(list)["result"]["response"]["kind"],
+            "dirEntries"
+        );
         let open = device.ask("project.folders", json!({}));
         assert_eq!(open["result"]["folders"][0]["name"], "site");
-        for op in ["project.folders", "project.call", "project.subscribe", "project.lsp.start"] {
+        for op in [
+            "project.folders",
+            "project.call",
+            "project.subscribe",
+            "project.lsp.start",
+        ] {
             let refused = device.ask_from("dev-phone", false, op, json!({}));
             assert_eq!(refused["error"]["code"], "two_factor_required", "{op}");
         }
@@ -340,9 +351,15 @@ mod tests {
     #[test]
     fn a_large_file_is_saved_in_parts_and_read_back_in_pieces() {
         let mut device = Device::new();
-        device.remote.project_bridge.folders.link(vec![device.site.clone()]).unwrap();
+        device
+            .remote
+            .project_bridge
+            .folders
+            .link(vec![device.site.clone()])
+            .unwrap();
         let text = "<é>\n".repeat(20_000);
-        let asked = json!({ "op": "createFile", "relative": "big.txt", "content": text }).to_string();
+        let asked =
+            json!({ "op": "createFile", "relative": "big.txt", "content": text }).to_string();
         let parts: Vec<String> = asked
             .chars()
             .collect::<Vec<_>>()
@@ -359,8 +376,14 @@ mod tests {
             device.ask_from("dev-other", true, "project.call", whole.clone())["error"]["code"],
             "parts_missing"
         );
-        assert_eq!(device.ask("project.call", whole)["result"]["response"]["kind"], "ok");
-        assert_eq!(std::fs::read_to_string(device.site.join("big.txt")).unwrap(), text);
+        assert_eq!(
+            device.ask("project.call", whole)["result"]["response"]["kind"],
+            "ok"
+        );
+        assert_eq!(
+            std::fs::read_to_string(device.site.join("big.txt")).unwrap(),
+            text
+        );
         let read = device.call(json!({ "op": "readFile", "relative": "big.txt" }));
         assert_eq!(read["result"]["in_pieces"], true);
     }
@@ -379,7 +402,10 @@ mod tests {
             Ok(json!({ "done": true }))
         });
         let answer = next_frame(&device.runtime, &mut device.frames);
-        let id = answer["result"]["stillWorking"].as_str().unwrap().to_owned();
+        let id = answer["result"]["stillWorking"]
+            .as_str()
+            .unwrap()
+            .to_owned();
         go.send(()).unwrap();
         let other = device.ask_from("dev-other", true, "app.wait", json!({ "id": id }));
         assert_eq!(other["error"]["code"], "not_found");
@@ -390,20 +416,37 @@ mod tests {
     #[test]
     fn watching_an_open_file_stays_out_of_the_owners_list() {
         let mut device = Device::new();
-        device.remote.project_bridge.folders.link(vec![device.site.clone()]).unwrap();
+        device
+            .remote
+            .project_bridge
+            .folders
+            .link(vec![device.site.clone()])
+            .unwrap();
         std::fs::write(device.site.join("a.txt"), "one").unwrap();
         let wait = json!({ "op": "waitForChange", "relative": "a.txt", "revision": "0" });
-        assert_eq!(device.call(wait)["result"]["response"]["data"]["changed"], true);
+        assert_eq!(
+            device.call(wait)["result"]["response"]["data"]["changed"],
+            true
+        );
         device.call(json!({ "op": "readFile", "relative": "a.txt" }));
         let kept = device.remote.audit(0);
-        assert!(kept.iter().any(|entry| entry.subject.ends_with("readFile a.txt")));
-        assert!(!kept.iter().any(|entry| entry.subject.contains("waitForChange")));
+        assert!(kept
+            .iter()
+            .any(|entry| entry.subject.ends_with("readFile a.txt")));
+        assert!(!kept
+            .iter()
+            .any(|entry| entry.subject.contains("waitForChange")));
     }
 
     #[test]
     fn code_help_asks_first_and_reaches_only_the_device_that_opened_the_project() {
         let mut device = Device::new();
-        device.remote.project_bridge.folders.link(vec![device.site.clone()]).unwrap();
+        device
+            .remote
+            .project_bridge
+            .folders
+            .link(vec![device.site.clone()])
+            .unwrap();
         let root = device.site.clone();
         let opened = device.ask("project.subscribe", json!({ "root": root }));
         let stream = opened["stream_id"].as_str().unwrap().to_owned();
@@ -429,9 +472,15 @@ mod tests {
         );
         let pushed = next_frame(&device.runtime, &mut device.frames);
         assert_eq!(pushed["type"], "host.stream");
-        assert_eq!(pushed["data"], json!({ "event": "lsp", "lsp": { "hello": 1 } }));
+        assert_eq!(
+            pushed["data"],
+            json!({ "event": "lsp", "lsp": { "hello": 1 } })
+        );
         device.remote.close_stream(&stream);
-        assert_eq!(device.ask("project.lsp.start", start)["error"]["code"], "stream_gone");
+        assert_eq!(
+            device.ask("project.lsp.start", start)["error"]["code"],
+            "stream_gone"
+        );
     }
 
     #[test]
@@ -439,6 +488,9 @@ mod tests {
         let asked = json!({ "op": "writeFile", "relative": "a.txt", "content": "secret" });
         let args = json!({ "root": "/work", "request_json": asked.to_string() });
         assert_eq!(subject(&args), "/work: writeFile a.txt");
-        assert_eq!(subject(&json!({ "root": "/work", "transfer_id": "t" })), "/work");
+        assert_eq!(
+            subject(&json!({ "root": "/work", "transfer_id": "t" })),
+            "/work"
+        );
     }
 }

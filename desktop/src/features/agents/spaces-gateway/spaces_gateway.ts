@@ -83,9 +83,6 @@ interface SpacesGateway {
     tags?: SpaceArtifactTags,
   ): Promise<SpaceArtifactFile>;
   artifactFile(spaceId: string, id: string): Promise<File>;
-  sharedWindowSpace(): { id: string; name: string } | undefined;
-  otherMembers(spaceId: string): Promise<{ userId: string; name: string }[]>;
-  sendHandoff(spaceId: string, userId: string, text: string): Promise<void>;
   spaceRequest<T = void>(
     path: string,
     init?: RequestInit & { onCached?: (value: never) => void },

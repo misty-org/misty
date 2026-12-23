@@ -132,8 +132,9 @@ impl Program {
 async fn download(url: &str, sha256: &str, folder: &Path, kept: &Path) -> Result<(), String> {
     use futures_util::StreamExt as _;
     use tokio::io::AsyncWriteExt as _;
-    let failed =
-        |why: String| format!("Misty\u{2019}s program for that server didn\u{2019}t download: {why}");
+    let failed = |why: String| {
+        format!("Misty\u{2019}s program for that server didn\u{2019}t download: {why}")
+    };
     let client = crate::config::proxy::apply_to_client(
         reqwest::Client::builder()
             .user_agent("Misty")
@@ -170,9 +171,13 @@ async fn download(url: &str, sha256: &str, folder: &Path, kept: &Path) -> Result
                 .await
                 .map_err(|error| failed(error.to_string()))?;
         }
-        file.sync_all().await.map_err(|error| failed(error.to_string()))?;
+        file.sync_all()
+            .await
+            .map_err(|error| failed(error.to_string()))?;
         if hex::encode(hash.finalize()) != sha256 {
-            return Err(failed("it isn\u{2019}t the file this version of Misty expects.".into()));
+            return Err(failed(
+                "it isn\u{2019}t the file this version of Misty expects.".into(),
+            ));
         }
         tokio::fs::rename(&part, kept)
             .await

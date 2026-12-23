@@ -4,7 +4,7 @@ import type {
   HostDurableBotDelegation,
 } from "@/features/account/remote_devices";
 
-/** The work a Bot has handed to other computers, with the approvals each piece waits on. */
+/** What a Bot runs on the owner's devices, with the approvals each piece waits on. */
 export function BotDelegationList({
   delegations,
   onAnswer,
@@ -22,7 +22,7 @@ export function BotDelegationList({
   return (
     <div className="flex flex-col gap-2 border-b border-border/60 px-3 py-2">
       <Text size="caption" weight="medium" tone="muted">
-        Delegated work ({delegations.length})
+        On your devices ({delegations.length})
       </Text>
       {delegations.map((del) => {
         const pending = (del.pending_approvals ?? []).filter((a) => a.status === "pending");
@@ -85,7 +85,7 @@ export function BotDelegationList({
             {del.status === "running" || del.status === "accepted" ? (
               <div className="flex justify-end">
                 <Button size="sm" variant="quiet" onClick={() => onCancel(del)}>
-                  Stop child
+                  Stop
                 </Button>
               </div>
             ) : null}

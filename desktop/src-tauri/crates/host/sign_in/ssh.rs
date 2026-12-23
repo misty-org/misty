@@ -156,7 +156,9 @@ async fn start(computer: &Computer, paths: &SessionPaths, restart: bool) -> Resu
     let signed_in = computer
         .record()
         .is_ok_and(|record| record.session == paths.session);
-    let open = Settings::load(paths.dir.join("settings.json")).kept().remote_control;
+    let open = Settings::load(paths.dir.join("settings.json"))
+        .kept()
+        .remote_control;
     // The owner may have turned this off here on purpose.
     if signed_in && !open {
         return Err("control from your other devices is off there; run `misty-agents host remote-control on` on that computer".into());
@@ -226,7 +228,13 @@ fn start_alone(paths: &SessionPaths, program: &Path) -> Result<(), String> {
     use std::os::unix::process::CommandExt as _;
     let mut command = std::process::Command::new(program);
     command
-        .args(["host", "--session", &paths.session, "--channel", &paths.channel])
+        .args([
+            "host",
+            "--session",
+            &paths.session,
+            "--channel",
+            &paths.channel,
+        ])
         .current_dir("/")
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -298,11 +306,27 @@ mod tests {
 
     #[test]
     fn a_folder_with_any_name_is_read_as_one_word() {
-        let args = ["ssh", "allow", "--session", "a-1", "--channel", "rel", "--", "-my site; rm"];
+        let args = [
+            "ssh",
+            "allow",
+            "--session",
+            "a-1",
+            "--channel",
+            "rel",
+            "--",
+            "-my site; rm",
+        ];
         let read = order(&args).unwrap().unwrap();
         assert_eq!(read.action, Action::Allow("-my site; rm".into()));
-        assert_eq!((read.session.as_str(), read.channel.as_str()), ("a-1", "rel"));
-        assert!(order(&["ssh", "allow", "--session", "a/b", "--channel", "rel", "/x"]).unwrap().is_err());
+        assert_eq!(
+            (read.session.as_str(), read.channel.as_str()),
+            ("a-1", "rel")
+        );
+        assert!(
+            order(&["ssh", "allow", "--session", "a/b", "--channel", "rel", "/x"])
+                .unwrap()
+                .is_err()
+        );
         assert!(order(&["ssh", "start"]).unwrap().is_err());
         assert!(order(&["start"]).is_none());
     }

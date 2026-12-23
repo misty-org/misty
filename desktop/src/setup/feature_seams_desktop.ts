@@ -62,9 +62,9 @@ import {
   projectRepositoryPort,
   followProjectCheckouts,
   blankOfficeFilesPort,
-  beginTeamHandoff,
+  beginTeamRequest,
   remoteBotsPort,
-  teamHandoff,
+  teamRequest,
   useSpacesStore,
   useWindowSpace,
 } from "@/features/spaces";
@@ -147,7 +147,7 @@ blankOfficeFilesPort.provide({
   createBlankPptxBytes: () =>
     import("@/features/spaces/slides/slides_native").then((m) => m.createBlankPptxBytes()),
 });
-teamHandoff.provide(beginTeamHandoff);
+teamRequest.provide(beginTeamRequest);
 remoteBotsPort.provide({
   useBots: useRemoteBots,
   routeFor: (botId) => remoteBotPath(botId),

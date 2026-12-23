@@ -300,7 +300,11 @@ pub(crate) fn start_with(
             crate::environment::environment_toml_path(),
             Box::new(move || match realtime.status().account {
                 Some(account) if !account.is_empty() => engines.personal_folders(&account),
-                _ => engines.list().into_iter().filter_map(|run| run.folder).collect(),
+                _ => engines
+                    .list()
+                    .into_iter()
+                    .filter_map(|run| run.folder)
+                    .collect(),
             }),
         )
     };

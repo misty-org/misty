@@ -183,10 +183,20 @@ impl ProjectBridge {
         serde_json::json!({ "inParts": id, "parts": parts }).to_string()
     }
 
-    pub(crate) fn answer_part(&self, owner: &str, id: &str, part: usize) -> Result<String, Refusal> {
+    pub(crate) fn answer_part(
+        &self,
+        owner: &str,
+        id: &str,
+        part: usize,
+    ) -> Result<String, Refusal> {
         let key = (owner.to_owned(), id.to_owned());
         let mut answers = lock(&self.answers);
-        let gone = || ("not_found", "That answer isn\u{2019}t kept anymore.".to_owned());
+        let gone = || {
+            (
+                "not_found",
+                "That answer isn\u{2019}t kept anymore.".to_owned(),
+            )
+        };
         let (answer, _) = answers.get(&key).ok_or_else(gone)?;
         let text = split(answer).nth(part).ok_or_else(gone)?.to_owned();
         if part + 1 == split(answer).count() {
@@ -225,7 +235,9 @@ impl ProjectBridge {
         root: &Path,
         language: LspLanguage,
     ) -> Result<LspServerStatus, Refusal> {
-        Ok(self.servers(client).status(&self.folders.open(root)?, language))
+        Ok(self
+            .servers(client)
+            .status(&self.folders.open(root)?, language))
     }
 
     pub(crate) fn lsp_start(
@@ -260,7 +272,8 @@ impl ProjectBridge {
         root: &Path,
         language: LspLanguage,
     ) -> Result<(), Refusal> {
-        self.servers(client).stop(&self.folders.open(root)?, language);
+        self.servers(client)
+            .stop(&self.folders.open(root)?, language);
         Ok(())
     }
 
@@ -287,7 +300,10 @@ impl ProjectBridge {
     }
 
     pub(crate) fn stop_all(&self) {
-        let all: Vec<_> = lock(&self.lsp).drain().map(|(_, servers)| servers).collect();
+        let all: Vec<_> = lock(&self.lsp)
+            .drain()
+            .map(|(_, servers)| servers)
+            .collect();
         for servers in all {
             servers.stop_all();
         }
@@ -336,7 +352,9 @@ mod tests {
         assert_eq!(bridge.whole("b", "t").unwrap_err().0, "parts_missing");
         assert_eq!(bridge.whole("a", "t").unwrap(), "hello world");
         assert_eq!(bridge.whole("a", "t").unwrap_err().0, "parts_missing");
-        assert!(bridge.part("a", "t", 0, MOST_PARTS + 1, String::new()).is_err());
+        assert!(bridge
+            .part("a", "t", 0, MOST_PARTS + 1, String::new())
+            .is_err());
         let part = "x".repeat(MOST_PART);
         let sent = (0..9).map(|index| bridge.part("a", "big", index, 9, part.clone()));
         assert_eq!(sent.last().unwrap().unwrap_err().0, "too_large");
@@ -369,16 +387,28 @@ mod tests {
         let bridge = bridge(&home, vec![home.join("site")]);
         let write = r#"{"op":"createFile","relative":"a.txt","content":"hi"}"#;
         bridge.call(&home.join("site"), write).unwrap();
-        assert_eq!(std::fs::read_to_string(home.join("site/a.txt")).unwrap(), "hi");
-        assert_eq!(bridge.call(&home.join("other"), write).unwrap_err().0, "folder_not_open");
+        assert_eq!(
+            std::fs::read_to_string(home.join("site/a.txt")).unwrap(),
+            "hi"
+        );
+        assert_eq!(
+            bridge.call(&home.join("other"), write).unwrap_err().0,
+            "folder_not_open"
+        );
         assert_eq!(bridge.call(&home, write).unwrap_err().0, "folder_not_open");
         let tree = format!(
             r#"{{"op":"gitWorktreeAdd","path":{:?},"branch":"b","createBranch":true}}"#,
             home.join("other/tree")
         );
-        assert_eq!(bridge.call(&home.join("site"), &tree).unwrap_err().0, "folder_not_open");
         assert_eq!(
-            bridge.call(&home.join("site"), r#"{"op":"soon"}"#).unwrap_err().0,
+            bridge.call(&home.join("site"), &tree).unwrap_err().0,
+            "folder_not_open"
+        );
+        assert_eq!(
+            bridge
+                .call(&home.join("site"), r#"{"op":"soon"}"#)
+                .unwrap_err()
+                .0,
             "unsupported"
         );
     }

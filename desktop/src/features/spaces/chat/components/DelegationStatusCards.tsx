@@ -27,7 +27,7 @@ export function DelegationStatusCards({
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <div className="flex items-center gap-2">
               <Text size="control" weight="medium">
-                Delegated to {entry.agent.agent_name}
+                Private request to {entry.agent.agent_name}
               </Text>
               <Badge tone={entry.status === "review" ? "amber" : undefined}>
                 {entry.status === "review" ? "Ready to review" : "Draft"}
@@ -42,7 +42,7 @@ export function DelegationStatusCards({
             variant="secondary"
             onClick={() =>
               requestOpenRoute(
-                `/work?handoff=${encodeURIComponent(entry.id)}&space=${encodeURIComponent(entry.spaceId)}`,
+                `/work?request=${encodeURIComponent(entry.id)}&space=${encodeURIComponent(entry.spaceId)}`,
                 false,
               )
             }

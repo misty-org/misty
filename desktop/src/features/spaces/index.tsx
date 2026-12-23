@@ -7,7 +7,6 @@ export * from "./list/use_spaces_store";
 export { useSpacesConnection } from "./list/spaces_connection";
 export { SpaceInvitationRedemption } from "./components/SpaceInvitationRedemption";
 
-export { handoffGateway } from "./handoffs/handoff_gateway";
 export { artifactGateway } from "./artifacts/artifact_gateway";
 export { spaceRequest, spacesAPI } from "./api/api";
 export { loadSpaceMembers } from "./chat/load_space_members";
@@ -89,9 +88,9 @@ export {
 } from "./tasks/project_repository_store";
 export type { SpaceProject } from "@misty/work/tasks/task_types";
 export { projectArtifacts, type ProjectPartProps } from "./tasks/project_ports";
-export { remoteBotsPort, teamHandoff } from "./chat/chat_agent_ports";
-export { beginTeamHandoff } from "./chat/mention_runs";
-export { WorkbenchHandoff } from "./chat/WorkbenchHandoff";
+export { remoteBotsPort, teamRequest } from "./chat/chat_agent_ports";
+export { beginTeamRequest } from "./chat/mention_runs";
+export { WorkbenchRequest } from "./chat/WorkbenchRequest";
 export { WorkDraftDialog } from "./tasks/WorkDraftDialog";
 export { useSpaceGallery } from "./search/use_space_gallery";
 export { kindIcon } from "./search/gallery_icons";

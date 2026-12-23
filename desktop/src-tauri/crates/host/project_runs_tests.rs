@@ -22,6 +22,17 @@ while read -r line; do
       echo '{"type":"control_request","request_id":"r1","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"touch made","description":"Make a file"},"tool_use_id":"toolu_1","display_name":"Bash"}}'
       read -r answer
       ;;
+    *'ask a question'*)
+      echo '{"type":"control_request","request_id":"q1","request":{"subtype":"can_use_tool","tool_name":"AskUserQuestion","input":{"questions":[{"question":"Which?","header":"Color","options":[{"label":"Blue","description":""},{"label":"Red","description":""}],"multiSelect":false}]},"tool_use_id":"toolu_q"}}'
+      read -r answer
+      printf '%s\n' "$answer" >> "$PWD/../answers.log"
+      ;;
+    *'propose a plan'*)
+      asks=$((asks + 1))
+      echo '{"type":"control_request","request_id":"p'$asks'","request":{"subtype":"can_use_tool","tool_name":"ExitPlanMode","input":{"plan":"Do it in steps"},"tool_use_id":"toolu_p'$asks'"}}'
+      read -r answer
+      printf '%s\n' "$answer" >> "$PWD/../answers.log"
+      ;;
   esac
   echo made > "$PWD/made.txt"
   echo '{"type":"assistant","message":{"id":"m1","role":"assistant","content":[{"type":"text","text":"All done."}]},"session_id":"sess-far"}'
@@ -365,6 +376,54 @@ fn the_same_requests_work_over_ssh_and_nothing_else_does() {
     assert_eq!(lock(&far.remote.bridge_routes).len(), 1);
     far.remote.bridge_gone(7);
     assert!(lock(&far.remote.bridge_routes).is_empty() && lock(&far.remote.streams).is_empty());
+    far.runtime
+        .block_on(far.remote.engines.close("chat-1"))
+        .unwrap();
+}
+
+#[test]
+fn a_question_and_a_plan_are_answered_from_the_other_computer() {
+    let mut far = Far::new();
+    let plan = |answer: Value| json!({ "kind": "plan", "answer": answer });
+    let answers = [
+        (
+            "ask a question",
+            json!({ "kind": "input", "answer": { "Which?": "Blue" } }),
+        ),
+        (
+            "propose a plan",
+            plan(json!({ "plan": "keep_planning", "note": "Smaller steps" })),
+        ),
+        ("propose a plan", plan(json!({ "plan": "approve" }))),
+    ];
+    for (at, (prompt, answer)) in answers.into_iter().enumerate() {
+        let run = format!("run-{at}");
+        let turn = far.turn(&run, prompt);
+        assert_eq!(far.ask("remote.turn.start", turn)["ok"], true);
+        let request = |event: &Value| {
+            let item = &event["output"]["data"];
+            [&item["requestId"], &item["review"]["requestId"]]
+                .into_iter()
+                .find_map(Value::as_str)
+                .map(str::to_owned)
+        };
+        let heard = far.follow(&run, 0, |event| request(event).is_some());
+        let ask = request(heard.last().unwrap());
+        let answer = json!({ "session": "chat-1", "request_id": ask, "answer": answer });
+        let told = far.ask("remote.turn.answer", answer);
+        assert_eq!(told["ok"], true, "{told}");
+        far.follow(&run, 0, ended);
+    }
+    let heard: Vec<Value> = far
+        .log("answers.log")
+        .lines()
+        .map(|line| serde_json::from_str::<Value>(line).unwrap()["response"]["response"].clone())
+        .collect();
+    assert_eq!(heard.len(), 3, "{heard:?}");
+    assert_eq!(heard[0]["updatedInput"]["answers"]["Which?"], "Blue");
+    assert_eq!(heard[1]["behavior"], "deny");
+    assert!(heard[1]["message"].to_string().contains("Smaller steps"));
+    assert_eq!(heard[2]["behavior"], "allow");
     far.runtime
         .block_on(far.remote.engines.close("chat-1"))
         .unwrap();

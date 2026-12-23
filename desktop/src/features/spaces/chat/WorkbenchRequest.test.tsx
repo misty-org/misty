@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { WorkbenchHandoff } from "./WorkbenchHandoff";
+import { WorkbenchRequest } from "./WorkbenchRequest";
 
 const model = vi.hoisted(() => ({
   request: {
@@ -35,7 +35,7 @@ vi.mock("./mention_runs", () => ({
   usePrivateRequests: (select: (state: unknown) => unknown) =>
     select({ entries: { private: model.request } }),
   currentOwner: () => model.owner,
-  openBotHandoff: model.openBot,
+  openRequestedBot: model.openBot,
 }));
 
 beforeEach(() => {
@@ -62,7 +62,7 @@ it.each(["", "thread-1"])(
   "puts only a reviewed reply back in the original composer %s",
   (threadId) => {
     model.request.threadId = threadId;
-    render(<WorkbenchHandoff id="private" spaceId="design" />);
+    render(<WorkbenchRequest id="private" spaceId="design" />);
     expect(model.draft).toHaveBeenCalledWith("design", threadId ? "thread:thread-1" : "launch");
     expect(model.setText).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
@@ -78,7 +78,7 @@ it.each([{ readable: false }, { space_id: "other" }, { left_at: "2026-12-15" }, 
   "does not write back into an unavailable destination %s",
   (change) => {
     Object.assign(model.channel, change);
-    render(<WorkbenchHandoff id="private" spaceId="design" />);
+    render(<WorkbenchRequest id="private" spaceId="design" />);
     fireEvent.click(screen.getByRole("button", { name: "Use draft in chat" }));
     expect(model.setText).not.toHaveBeenCalled();
     expect(model.navigate).not.toHaveBeenCalled();
@@ -87,14 +87,14 @@ it.each([{ readable: false }, { space_id: "other" }, { left_at: "2026-12-15" }, 
 
 it("does not overwrite a newer human draft", () => {
   model.draft.mockReturnValue({ text: "Wait, this changed", setText: model.setText });
-  render(<WorkbenchHandoff id="private" spaceId="design" />);
+  render(<WorkbenchRequest id="private" spaceId="design" />);
   expect(screen.getByText(/A newer draft/)).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Use draft in chat" }));
   expect(model.setText).not.toHaveBeenCalled();
 });
 
 it("checks ownership again at click time", () => {
-  render(<WorkbenchHandoff id="private" spaceId="design" />);
+  render(<WorkbenchRequest id="private" spaceId="design" />);
   model.owner = false;
   fireEvent.click(screen.getByRole("button", { name: "Use draft in chat" }));
   expect(model.setText).not.toHaveBeenCalled();
@@ -103,7 +103,7 @@ it("checks ownership again at click time", () => {
 
 it("hands a draft request to the Bot only on confirmation", () => {
   model.request.status = "draft";
-  render(<WorkbenchHandoff id="private" spaceId="design" />);
+  render(<WorkbenchRequest id="private" spaceId="design" />);
   expect(model.openBot).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: /Run|Ask|Continue/i }));
   expect(model.openBot).toHaveBeenCalledWith(model.request);

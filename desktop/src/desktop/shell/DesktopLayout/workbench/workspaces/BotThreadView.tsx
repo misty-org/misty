@@ -32,12 +32,12 @@ import { useBotsStore, useSessionRegistry } from "@/features/sessions";
 import type { AgentProfile } from "@/shared/schemas";
 import { BotEditorDialog } from "@/desktop/shell/DesktopLayout/workbench/BotEditorDialog";
 import { BotBlockedBanner } from "./BotBlockedBanner";
-import { BotDelegations } from "./BotDelegations";
+import { BotDeviceWork } from "./BotDeviceWork";
 import { BotDetails } from "./BotDetails";
 import { BotSchedules } from "./BotSchedules";
 import { discoverBotCatalog } from "./bot_catalog";
 import { useBotControllerStore } from "./bot_controller";
-import { useBotDelegationForm } from "./use_bot_delegation_form";
+import { useRunOnDeviceForm } from "./use_run_on_device_form";
 import { useBotHost } from "./use_bot_host";
 import { useBotScheduleForm } from "./use_bot_schedule_form";
 import { useBotTurns } from "./use_bot_turns";
@@ -154,7 +154,7 @@ export function BotThreadView({ botId }: { botId: string }) {
       blockedMessage,
       root: envSummary?.root,
     });
-  const delegationForm = useBotDelegationForm(bot, catalog);
+  const deviceForm = useRunOnDeviceForm(bot, catalog);
   const scheduleForm = useBotScheduleForm(bot);
 
   const localDevice = useMemo(
@@ -254,11 +254,7 @@ export function BotThreadView({ botId }: { botId: string }) {
 
   const activityContent = (
     <BotDetails bot={bot} host={host} statusLabel={statusLabel} onEdit={() => setEditing(true)}>
-      <BotDelegations
-        delegations={delegations}
-        workspaces={catalog?.workspaces ?? []}
-        form={delegationForm}
-      />
+      <BotDeviceWork work={delegations} form={deviceForm} />
       <BotSchedules
         schedules={schedules}
         deviceOnline={deviceOnline}

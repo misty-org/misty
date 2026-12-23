@@ -88,7 +88,7 @@ it("carries a request only as far as a private Workbench review", async () => {
     spaceId: "team",
     agent: { agent_name: "Scout" },
   });
-  expect(host.open).toHaveBeenCalledWith(`/work?handoff=${request.id}&space=team`, false);
+  expect(host.open).toHaveBeenCalledWith(`/work?request=${request.id}&space=team`, false);
   expect(host.send).not.toHaveBeenCalled();
 });
 it.each([

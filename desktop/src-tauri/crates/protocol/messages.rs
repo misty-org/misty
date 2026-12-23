@@ -501,7 +501,9 @@ pub enum ClientMessage {
     /// The folders on this host that are open to the owner's other devices.
     ProjectFolders,
     /// The folders the owner linked in Misty on this computer. Only the app says so.
-    ProjectFoldersLinked { folders: Vec<PathBuf> },
+    ProjectFoldersLinked {
+        folders: Vec<PathBuf>,
+    },
     /// One part of a request that is too large for a frame.
     ProjectPart {
         transfer: String,
@@ -510,11 +512,19 @@ pub enum ClientMessage {
         chunk: String,
     },
     /// Like `ProjectCall`, with the request that came in parts.
-    ProjectCallParts { root: PathBuf, transfer: String },
+    ProjectCallParts {
+        root: PathBuf,
+        transfer: String,
+    },
     /// One part of an answer that is too large for a frame.
-    ProjectAnswerPart { answer: String, part: usize },
+    ProjectAnswerPart {
+        answer: String,
+        part: usize,
+    },
     /// What another of the owner's devices would ask over the relay, from a computer that came over SSH.
-    DeviceFrame { frame: String },
+    DeviceFrame {
+        frame: String,
+    },
 }
 
 /// Which part of the app does what another device asked. The app's own code says so, never a page, and the host

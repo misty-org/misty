@@ -19,6 +19,7 @@ import {
   SearchField,
   useConfirmDelete,
 } from "@misty/ui";
+import { dayName, dayOf } from "@misty/work/time/days";
 import { pageLabel } from "@/features/browser/webviews/page_label";
 import { openAddress } from "./browser_actions";
 import { changeLibrary, useBrowserLibrary, useBrowserTabs, type SavedSite } from "./browser_tabs";
@@ -27,21 +28,6 @@ import { forgetVisits, listVisits, type Visit } from "./suggestions";
 import { shownAddress } from "./web_address";
 
 const pageSize = 100;
-
-export function dayOf(time: number) {
-  return new Date(time).setHours(0, 0, 0, 0);
-}
-
-export function dayName(day: number) {
-  const today = dayOf(Date.now());
-  if (day === today) return "Today";
-  if (day === dayOf(today - 1)) return "Yesterday";
-  return new Date(day).toLocaleDateString(undefined, {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-  });
-}
 
 /** A searchable list over the page, shared by history, bookmarks, downloads and open tabs. */
 export function SavedPagesFrame(props: {

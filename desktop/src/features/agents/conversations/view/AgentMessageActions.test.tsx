@@ -1,17 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const m = vi.hoisted(() => ({
-  space: undefined as undefined | { id: string; name: string },
-}));
-
-vi.mock("@/features/app-windows", () => ({ useSpaceWindowStore: () => "key" }));
-vi.mock("@/features/agents/spaces-gateway/spaces_gateway", () => ({
-  spacesGateway: { maybe: () => ({ sharedWindowSpace: () => m.space }) },
-}));
-vi.mock("./HandOffDialog", () => ({
-  HandOffDialog: (props: { draft: string }) => <div role="dialog">Hand off: {props.draft}</div>,
-}));
 import { NoticeViewport } from "@misty/ui";
 import { AgentMessageFrame, replyDetails, type AgentMessageToolProps } from "./AgentMessageActions";
 
@@ -54,7 +43,6 @@ const pick = async (name: RegExp | string) =>
   fireEvent.click(await screen.findByRole("menuitem", { name }));
 
 beforeEach(() => {
-  m.space = undefined;
   Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } });
 });
 afterEach(cleanup);
@@ -93,17 +81,13 @@ describe("AgentMessageFrame", () => {
     expect(onRetry).toHaveBeenCalledWith("hi");
   });
 
-  it("tries a failed turn again and hands a reply off in a shared Space", async () => {
-    m.space = { id: "sp", name: "Team" };
+  it("tries a failed turn again", async () => {
     const { onRetry } = view({
       message: reply({ state: "failed", retryable: true }),
       retryPrompt: "do it",
     });
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(onRetry).toHaveBeenCalledWith("do it");
-    openMenu();
-    await pick("Hand off");
-    expect(screen.getByText("Hand off: **Done** with `code`")).toBeTruthy();
   });
 
   it("offers an empty message nothing", () => {

@@ -26,8 +26,8 @@ import { ChatAvatar } from "./ChatAvatar";
 import { usePinTool } from "./pin_tool";
 import { spansToText } from "./message_text";
 import { useScopedChatPanel } from "@/features/spaces/chat/chat_side_panel_store";
-import { SpacePostCard } from "@/features/spaces/handoffs/SpacePostCard";
-import { readSpacePost } from "@/features/spaces/handoffs/space_posts";
+import { claimedWork } from "@/features/spaces/chat/claimed_work";
+import { ClaimCard } from "./ClaimCard";
 import { ChatEmojiPicker, isJumbo } from "@/features/spaces/chat/emoji/ChatEmojiPicker";
 import { messageTextForLinks, Span, ReplyLine, EditBox } from "./ChatMessageParts";
 
@@ -117,7 +117,7 @@ function MessageRowView({
     );
   const editingThis = props.editingMessageId === message.id;
   const pin = usePinTool(props.spaceId, message, props.isOwner || Boolean(props.canManageMessages));
-  const post = readSpacePost(message);
+  const claimed = claimedWork(message);
   const { onRetry } = props;
   const failed = message.local_delivery_state === "failed";
   const sent = !message.local_delivery_state;
@@ -310,13 +310,8 @@ function MessageRowView({
           onCancel={props.onCancelEditing}
           onSubmit={props.onSaveEdited}
         />
-      ) : post ? (
-        <SpacePostCard
-          message={message}
-          post={post}
-          spaceId={props.spaceId}
-          onError={props.onError}
-        />
+      ) : claimed ? (
+        <ClaimCard work={claimed} />
       ) : (
         <>
           <ChannelMessageText

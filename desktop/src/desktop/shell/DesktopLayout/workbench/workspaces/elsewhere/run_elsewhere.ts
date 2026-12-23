@@ -9,6 +9,9 @@ import {
 import {
   answerIsMissing,
   askHost,
+  filesForHost,
+  filesProblem,
+  type HostFile,
   hostLabel,
   isOfflineError,
   reachHost,
@@ -42,6 +45,7 @@ export interface ElsewhereRun extends Place {
   runId: string;
   engine: string;
   prompt: string;
+  files?: HostFile[];
   /** The model, effort and mode, asked for once that computer is there. */
   choices(): Promise<{ model?: string; effort?: string; mode?: string }>;
   onEvent(event: AiInvocationEvent): void;
@@ -92,6 +96,8 @@ async function begin(run: ElsewhereRun, signal: AbortSignal): Promise<boolean> {
           `${hostLabel(hostId)} is offline. Your message wasn’t sent.`,
         )
       : error;
+  const tooMuch = filesProblem(run.files ?? []);
+  if (tooMuch) throw new Error(tooMuch);
   const reached = reachHost(hostId).then(() => run.choices());
   const { model, effort, mode } = await reached.catch((error: unknown) => {
     throw notSent(error);
@@ -100,7 +106,9 @@ async function begin(run: ElsewhereRun, signal: AbortSignal): Promise<boolean> {
   let asked = false;
   while (!signal.aborted) {
     try {
-      const prompt = await textForHost(hostId, "prompt", run.prompt, path);
+      const files = await filesForHost(hostId, run.files ?? []);
+      const beside = path + (files.length ? JSON.stringify(files) : "");
+      const prompt = await textForHost(hostId, "prompt", run.prompt, beside);
       if (signal.aborted) return false;
       asked = true;
       await askHost(hostId, "remote.turn.start", {
@@ -113,6 +121,7 @@ async function begin(run: ElsewhereRun, signal: AbortSignal): Promise<boolean> {
         approval_policy: mode ?? "supervised",
         ...(model ? { model } : {}),
         ...(effort ? { effort } : {}),
+        ...(files.length ? { files } : {}),
         ...prompt,
       });
       return true;

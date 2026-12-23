@@ -364,7 +364,7 @@ describe("BotThreadView", () => {
     expect((screen.getByLabelText("Bot composer") as HTMLInputElement).disabled).toBe(true);
   });
 
-  it("wires Delegate and Schedule controls directly to authoritative BotWorker RPCs on dedicated host C", async () => {
+  it("wires Run on a device and Schedule controls directly to authoritative BotWorker RPCs on dedicated host C", async () => {
     const bot = makeBot({
       botId: "bot_harbor",
       name: "Harbor",
@@ -402,11 +402,11 @@ describe("BotThreadView", () => {
     await waitFor(() => expect(mocks.hostBotStateGet).toHaveBeenCalledWith("dev_c", "bot_harbor"));
 
     // Production caller for dispatchDelegation via UI
-    fireEvent.click(screen.getByRole("button", { name: "Delegate" }));
-    fireEvent.change(screen.getByPlaceholderText("Task prompt for workspace worker"), {
+    fireEvent.click(screen.getByRole("button", { name: "Run on a device" }));
+    fireEvent.change(screen.getByLabelText("What should it do?"), {
       target: { value: "Read HOST.txt" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Dispatch" }));
+    fireEvent.click(screen.getByRole("button", { name: "Run" }));
 
     await waitFor(() =>
       expect(mocks.hostBotDelegationDispatch).toHaveBeenCalledWith(

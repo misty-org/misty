@@ -158,6 +158,46 @@ export async function textForHost(hostId: string, name: string, text: string, be
   return { [`${name}_transfer`]: await sendPartsWith(send, text) };
 }
 
+export interface HostFile {
+  name: string;
+  mimeType: string;
+  dataUrl: string;
+}
+
+const MOST_FILES = 10;
+const MOST_FILE_BYTES = 10 * 1024 * 1024;
+/** That computer holds only so much until the message comes. */
+const MOST_TOGETHER_BYTES = 20 * 1024 * 1024;
+/** Fits what one transfer may hold, and whole groups of four characters stay together. */
+const TRANSFER_CHARS = 4_000_000;
+
+const contentOf = (file: HostFile) => file.dataUrl.slice(file.dataUrl.indexOf(",") + 1);
+const bytesOf = (file: HostFile) => Math.floor((contentOf(file).length * 3) / 4);
+
+/** Why files can't go with a message to another computer, if they can't. */
+export function filesProblem(files: readonly HostFile[]): string | undefined {
+  if (files.length > MOST_FILES) return `A message can have at most ${MOST_FILES} files.`;
+  if (files.some((file) => bytesOf(file) > MOST_FILE_BYTES + 2))
+    return "A file can have at most 10 MB.";
+  if (files.reduce((sum, file) => sum + bytesOf(file), 0) > MOST_TOGETHER_BYTES)
+    return "The files of one message can have at most 20 MB together.";
+  return undefined;
+}
+
+/** Sends files ahead of the message they belong to. It then names them with what this returns. */
+export async function filesForHost(hostId: string, files: readonly HostFile[]) {
+  const send = (part: Record<string, unknown>) => askHost(hostId, "project.part", part);
+  const sent = [];
+  for (const file of files) {
+    const content = contentOf(file);
+    const transfers: string[] = [];
+    for (let at = 0; at < content.length; at += TRANSFER_CHARS)
+      transfers.push(await sendPartsWith(send, content.slice(at, at + TRANSFER_CHARS)));
+    sent.push({ name: file.name.slice(-120), mime: file.mimeType, transfers });
+  }
+  return sent;
+}
+
 /** Whether a request may have arrived although no answer came. */
 export const answerIsMissing = (error: unknown) =>
   isOfflineError(error) || codeOf(error) === "no_answer";

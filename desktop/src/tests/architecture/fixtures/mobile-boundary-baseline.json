@@ -3,9 +3,9 @@
     "src/features/account -> src/features/app-windows",
     "src/features/account/provider -> src/features/app-windows",
     "src/features/account/sessions -> src/features/app-windows",
+    "src/features/spaces/artifacts -> src/features/app-windows",
     "src/features/spaces/artifacts -> src/features/files",
     "src/features/spaces/chat -> src/features/files",
-    "src/features/spaces/handoffs -> src/features/app-windows",
     "src/features/voice/calls -> src/features/app-windows"
   ],
   "commands": [

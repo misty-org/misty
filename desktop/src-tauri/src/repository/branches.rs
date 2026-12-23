@@ -94,9 +94,8 @@ fn switch(root: &Path, change: BranchChange) -> Result<(), String> {
     if live.current != change.current || live.head != change.head {
         return Err("The checkout changed. Reopen the branch picker.".into());
     }
-    let act = |work: &dyn Fn() -> Result<(), String>| {
-        guard.share(|| with_trusted_programs(|| work()))
-    };
+    let act =
+        |work: &dyn Fn() -> Result<(), String>| guard.share(|| with_trusted_programs(|| work()));
     if change.kind == Kind::New {
         if change.target_oid.is_some()
             || live

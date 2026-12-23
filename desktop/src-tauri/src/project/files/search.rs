@@ -6,10 +6,10 @@ use std::path::Path;
 use serde::Serialize;
 
 use ::project::files::{Listing, MAX_SEARCH_RESULTS};
-use ::project::find::{find_files, FoundItem};
 pub use ::project::files::{
     ProjectSearchHit as SearchHit, ProjectSearchOptions as WorkspaceSearchOptions,
 };
+use ::project::find::{find_files, FoundItem};
 
 use super::super::{linked_path, person_window};
 use super::{blocking, MAX_READ_BYTES};

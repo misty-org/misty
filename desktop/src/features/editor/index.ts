@@ -185,10 +185,13 @@ export {
 export {
   answerIsMissing,
   askHost,
+  filesForHost,
+  filesProblem,
   hostLabel,
   reachHost,
   streamFromHost,
   textForHost,
   untilHostBack,
+  type HostFile,
 } from "./host_requests";
 export type { ProjectRunFiles, ProjectRunSteps } from "./project_runs";

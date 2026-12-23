@@ -40,6 +40,7 @@ const required = [
   host + "/Cargo.toml",
   host + "/Cargo.lock",
   host + "/tauri.conf.json",
+  host + "/tauri.linux.conf.json",
   host + "/tauri.macos.conf.json",
   host + "/tauri.windows.conf.json",
   host + "/build.rs",
@@ -65,15 +66,16 @@ const paths = [
   host + "/packaging/windows",
   host + "/permissions",
   host + "/tauri.conf.json",
+  host + "/tauri.linux.conf.json",
   host + "/tauri.macos.conf.json",
   host + "/tauri.windows.conf.json",
+  // The project crate's tests read these requests, which the page checks too.
+  "desktop/src/features/editor/project_access_requests.json",
   host + "/src/lib.rs",
   host + "/src/main.rs",
   "harness/Cargo.toml",
   "harness/crates",
-  ...["canvas", "docs", "sheets", "slides"].flatMap((name) => [
-    "packages/" + name + "/LICENSE",
-  ]),
+  ...["canvas", "docs", "sheets", "slides"].flatMap((name) => ["packages/" + name + "/LICENSE"]),
   "packages/canvas/crates",
   "packages/fonts",
   ...["docs", "sheets", "slides"].flatMap((name) => [

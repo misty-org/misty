@@ -19,10 +19,7 @@ export function EditorProblemsBlock({
   const byTarget = useEditorDiagnosticsStore((s) => s.byTarget);
   const statuses = useEditorDiagnosticsStore((s) => s.statuses);
 
-  const items = useMemo(
-    () => selectTargetDiagnostics(byTarget, targetKey),
-    [byTarget, targetKey],
-  );
+  const items = useMemo(() => selectTargetDiagnostics(byTarget, targetKey), [byTarget, targetKey]);
 
   const runningSummary = useMemo(() => {
     const prefix = `${targetKey}::`;

@@ -378,7 +378,10 @@ enum StreamKind {
     },
     HostEvents,
     /// A project another device has open in the Editor.
-    Project { owner: String, root: PathBuf },
+    Project {
+        owner: String,
+        root: PathBuf,
+    },
     /// One run in a project, for the device that started it.
     Run,
     /// One answer too large for a single frame.

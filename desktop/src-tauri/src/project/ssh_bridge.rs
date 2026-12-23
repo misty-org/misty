@@ -55,7 +55,8 @@ fn slot(remote: &str) -> Slot {
 }
 
 pub(super) fn ssh_binary() -> Result<PathBuf, String> {
-    which::which("ssh").map_err(|_| "Misty needs `ssh`, and this computer doesn\u{2019}t have it.".into())
+    which::which("ssh")
+        .map_err(|_| "Misty needs `ssh`, and this computer doesn\u{2019}t have it.".into())
 }
 
 pub(super) fn resolve_remote(paths: &SessionPaths, remote_key: &str) -> Result<Remote, String> {
@@ -92,7 +93,9 @@ fn plain(name: &str, error: HostError) -> String {
     match error {
         HostError::Gone => format!("ssh_offline: The connection to {name} was lost."),
         // The connection still works, so this is only a slow answer.
-        HostError::Timeout => format!("{name} is still busy with that. Look at the project again in a moment."),
+        HostError::Timeout => {
+            format!("{name} is still busy with that. Look at the project again in a moment.")
+        }
         HostError::Refused { code, message } => format!("{code}: {message}"),
         HostError::Unsupported(_) | HostError::Incompatible(_) => {
             format!("host_outdated: Update Misty on {name} to do this.")
@@ -115,7 +118,10 @@ async fn connected<R: tauri::Runtime>(
 ) -> Result<Arc<Bridge>, String> {
     let slot = slot(remote_key);
     let mut held = slot.lock().await;
-    if let Some(bridge) = held.as_ref().filter(|bridge| !bridge.host.client().is_closed()) {
+    if let Some(bridge) = held
+        .as_ref()
+        .filter(|bridge| !bridge.host.client().is_closed())
+    {
         return Ok(bridge.clone());
     }
     *held = None;
@@ -160,7 +166,9 @@ fn listen<R: tauri::Runtime>(app: tauri::AppHandle<R>, remote: String, bridge: &
         };
         // Said when code help can't go on, so that the Editor starts it again.
         let ended = |why: &str| {
-            let Some(bridge) = bridge.upgrade() else { return };
+            let Some(bridge) = bridge.upgrade() else {
+                return;
+            };
             let running: Vec<_> = lock(&bridge.code_help).drain().collect();
             for (root, language) in running {
                 let event = LspEvent::Status {
@@ -228,7 +236,9 @@ async fn ask_json<R: tauri::Runtime, T: DeserializeOwned>(
 ) -> Result<T, String> {
     match ask(app, remote_key, message, timeout).await? {
         Reply::Json(raw) => read(remote_key, &raw),
-        _ => Err(format!("host_outdated: Update Misty on {remote_key} to do this.")),
+        _ => Err(format!(
+            "host_outdated: Update Misty on {remote_key} to do this."
+        )),
     }
 }
 
@@ -287,7 +297,9 @@ pub async fn ssh_project_call<R: tauri::Runtime>(
         ClientMessage::ProjectCallParts { root, transfer }
     };
     let Reply::Json(raw) = ask(app, remote_key, message, WORK_TIMEOUT).await? else {
-        return Err(format!("host_outdated: Update Misty on {remote_key} to do this."));
+        return Err(format!(
+            "host_outdated: Update Misty on {remote_key} to do this."
+        ));
     };
     let Ok(InParts { in_parts, parts }) = serde_json::from_str(&raw) else {
         return read(remote_key, &raw);
@@ -398,7 +410,9 @@ pub async fn project_ssh_connect<R: tauri::Runtime>(
 ) -> Result<(), String> {
     super::person_window(&webview)?;
     let app = tauri::Manager::app_handle(&webview);
-    ask(app, &remote, ClientMessage::Ping, QUICK_TIMEOUT).await.map(drop)
+    ask(app, &remote, ClientMessage::Ping, QUICK_TIMEOUT)
+        .await
+        .map(drop)
 }
 
 #[cfg(test)]
@@ -414,9 +428,18 @@ mod tests {
             message: "No.".into(),
         };
         assert_eq!(plain("box", refused), "folder_not_open: No.");
-        let said = |error: &str| unreachable("box", error).split(':').next().unwrap().to_owned();
+        let said = |error: &str| {
+            unreachable("box", error)
+                .split(':')
+                .next()
+                .unwrap()
+                .to_owned()
+        };
         assert_eq!(said("SSH couldn't reach that device"), "ssh_offline");
-        assert_eq!(said("Misty's agents host isn't running on that device"), "host_not_ready");
+        assert_eq!(
+            said("Misty's agents host isn't running on that device"),
+            "host_not_ready"
+        );
         assert_eq!(
             said("SSH couldn't sign in to that device: add your key to ssh-agent with ssh-add, then try again"),
             "ssh_refused"

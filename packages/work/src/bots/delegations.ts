@@ -42,7 +42,7 @@ export interface DispatchDelegationInput {
   prompt: string;
 }
 
-/** A new piece of work a Bot's owner hands to one of their workspaces. */
+/** A new piece of work for a Bot in one of its owner's workspaces. */
 export function workOn(
   bot: BotRecord,
   target: {
@@ -163,7 +163,7 @@ export interface DelegationRecords {
 }
 
 /**
- * Hands a Bot's work to workspaces on the owner's other computers and follows it. Each app keeps the records in its
+ * Runs a Bot's work in workspaces on the owner's devices and follows it. Each app keeps the records in its
  * own store. Work for a computer that is offline is blocked there and never goes to another one.
  */
 export function createDelegations(

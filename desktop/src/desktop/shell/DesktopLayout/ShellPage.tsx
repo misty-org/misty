@@ -12,7 +12,7 @@ import {
   type WorkspaceView,
 } from "@/features/app-windows";
 import {
-  WorkbenchHandoff,
+  WorkbenchRequest,
   spaceCan,
   spaceTasksPath,
   useWindowSpace,
@@ -88,14 +88,14 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
     (workspaceId || page === "editor" || taskWorkspaces) && account ? scope : undefined,
   );
   const local = catalog.items.find((item) => item.id === workspaceId);
-  const handoff =
-    page === "workbench" ? new URLSearchParams(tab.route.split("?")[1]).get("handoff") : null;
-  const handoffSpaceId =
+  const requestId =
+    page === "workbench" ? new URLSearchParams(tab.route.split("?")[1]).get("request") : null;
+  const requestSpaceId =
     (page === "workbench" ? new URLSearchParams(tab.route.split("?")[1]).get("space") : null) || id;
   useWorkspaceViewTitleSafe(
     tab.id,
     {
-      workbench: handoff
+      workbench: requestId
         ? "Private request"
         : botId
           ? (unifiedBot?.name ?? "Bot")
@@ -150,8 +150,8 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
               taskWorkspaces ? repositoryWorkspaceActions(scope, catalog) : undefined
             }
           />
-        ) : handoff && handoffSpaceId ? (
-          <WorkbenchHandoff id={handoff} spaceId={handoffSpaceId} />
+        ) : requestId && requestSpaceId ? (
+          <WorkbenchRequest id={requestId} spaceId={requestSpaceId} />
         ) : botId ? (
           <BotThreadView key={`bot:${botId}`} botId={botId} />
         ) : workspaceId ? (

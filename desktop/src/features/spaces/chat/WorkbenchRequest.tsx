@@ -1,4 +1,4 @@
-import { EmptyState, PrivateHandoff } from "@misty/ui";
+import { EmptyState, PrivateRequestPane } from "@misty/ui";
 import { requestOpenRoute } from "@/shared/lib/open_route";
 import { spaceChatPath } from "./chat_route";
 import { useSpaceChatDraft } from "./composer/use_space_chat_draft";
@@ -6,13 +6,13 @@ import { useSpaceChatAccess } from "./hooks/use_space_chat_access";
 import {
   currentOwner,
   editRequest,
-  openBotHandoff,
+  openRequestedBot,
   usePrivateRequests,
   type PrivateRequest,
 } from "./mention_runs";
 import { useSpaceConversationList } from "./space_conversations_resource";
 
-export function WorkbenchHandoff({ id, spaceId }: { id: string; spaceId: string }) {
+export function WorkbenchRequest({ id, spaceId }: { id: string; spaceId: string }) {
   const item = usePrivateRequests((state) => state.entries[id]);
   if (!item || item.spaceId !== spaceId || !currentOwner(item))
     return (
@@ -52,7 +52,7 @@ function Request({ item }: { item: PrivateRequest }) {
     requestOpenRoute(spaceChatPath(spaceId, params));
   };
   return (
-    <PrivateHandoff
+    <PrivateRequestPane
       agent={item.agent.agent_name}
       destination={item.channelName}
       prompt={item.prompt}
@@ -61,7 +61,7 @@ function Request({ item }: { item: PrivateRequest }) {
       error={item.error}
       warning={warning}
       onBack={back}
-      onRun={() => void openBotHandoff(item)}
+      onRun={() => void openRequestedBot(item)}
       onChange={(field, text) => editRequest(item, field, text)}
       onReturn={() => {
         if (

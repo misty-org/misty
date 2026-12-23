@@ -149,7 +149,11 @@ impl ProjectFolders {
             .and_then(|raw| crate::environment::parse_environment_toml(&raw).ok())
             .map(|parsed| parsed.sandbox.allowed_folders)
             .unwrap_or_default();
-        whole.extend(allowed.iter().filter_map(|folder| real_folder(Path::new(folder))));
+        whole.extend(
+            allowed
+                .iter()
+                .filter_map(|folder| real_folder(Path::new(folder))),
+        );
         whole
     }
 
@@ -176,7 +180,10 @@ impl ProjectFolders {
         // Whether a closed folder exists is not told.
         let Some(folder) = real_folder(raw) else {
             return Err(if self.may_be_in_open(raw) {
-                ("not_found", format!("{} isn\u{2019}t there anymore.", raw.display()))
+                (
+                    "not_found",
+                    format!("{} isn\u{2019}t there anymore.", raw.display()),
+                )
             } else {
                 not_open(raw)
             });
@@ -184,7 +191,8 @@ impl ProjectFolders {
         if self.holds_own_files(&folder) {
             return Err((
                 "folder_not_open",
-                "That folder holds Misty\u{2019}s own files. Choose a project\u{2019}s folder.".into(),
+                "That folder holds Misty\u{2019}s own files. Choose a project\u{2019}s folder."
+                    .into(),
             ));
         }
         if self.whole().iter().any(|open| folder.starts_with(open))
@@ -302,7 +310,11 @@ mod tests {
     fn an_agents_folder_is_open_by_itself_and_an_allowed_one_with_what_it_holds() {
         let f = fixture(&["work/site"], &["work/api"]);
         std::fs::create_dir_all(f.home.join("work/api/inner")).unwrap();
-        let code = |folder: &str| f.folders.open(&f.home.join(folder)).map_err(|(code, _)| code);
+        let code = |folder: &str| {
+            f.folders
+                .open(&f.home.join(folder))
+                .map_err(|(code, _)| code)
+        };
         assert!(code("work/site").is_ok());
         assert_eq!(code("work/site/src"), Err("folder_not_open"));
         assert_eq!(code("work"), Err("folder_not_open"));
@@ -310,8 +322,16 @@ mod tests {
         assert_eq!(code("work/api/gone"), Err("not_found"));
         assert_eq!(code("other/gone"), Err("folder_not_open"));
         assert_eq!(code("work/api/../../other/secret"), Err("denied"));
-        assert_eq!(f.folders.open(Path::new("work/site")).unwrap_err().0, "denied");
-        let named: Vec<_> = f.folders.list().into_iter().map(|open| (open.name, open.whole)).collect();
+        assert_eq!(
+            f.folders.open(Path::new("work/site")).unwrap_err().0,
+            "denied"
+        );
+        let named: Vec<_> = f
+            .folders
+            .list()
+            .into_iter()
+            .map(|open| (open.name, open.whole))
+            .collect();
         assert_eq!(named, [("api".into(), true), ("site".into(), false)]);
     }
 
@@ -341,7 +361,9 @@ mod tests {
         let f = fixture(&[], &[]);
         let site = f.home.join("work/site");
         assert!(f.folders.open(&site).is_err());
-        f.folders.link(vec![site.clone(), "relative".into()]).unwrap();
+        f.folders
+            .link(vec![site.clone(), "relative".into()])
+            .unwrap();
         assert!(f.folders.open(&site.join("src")).is_ok());
         assert!(f.folders.may_hold(&site.join("new")));
         assert!(!f.folders.may_hold(&f.home.join("work/new")));
@@ -355,7 +377,11 @@ mod tests {
     fn code_help_is_asked_about_once_for_each_project() {
         let f = fixture(&["work/site", "work/api"], &[]);
         let site = f.home.join("work/site");
-        let code = |folder: &Path, allow| f.folders.check_code_help(folder, allow).map_err(|(code, _)| code);
+        let code = |folder: &Path, allow| {
+            f.folders
+                .check_code_help(folder, allow)
+                .map_err(|(code, _)| code)
+        };
         assert_eq!(code(&site, false), Err("trust_required"));
         assert_eq!(code(&site, true), Ok(()));
         assert_eq!(code(&site, false), Ok(()));

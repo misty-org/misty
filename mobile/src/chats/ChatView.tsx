@@ -20,6 +20,7 @@ import {
 import type { SpacePermission } from "@misty/work/spaces/role_types";
 import { goesOn, isSameDay } from "@misty/work/spaces/message_groups";
 import { MAX_CHAT_ATTACHMENTS } from "@misty/work/spaces/upload_limits";
+import { dayName } from "@misty/work/time/days";
 import { useNavigation } from "@react-navigation/native";
 import * as Clipboard from "expo-clipboard";
 import { Copy, Hash, Library, MessagesSquare, Pencil, Pin, PinOff, Plus, Reply, Trash2 } from "lucide-react-native";
@@ -38,7 +39,6 @@ import { titleOf } from "@/library/kinds";
 import { MessageRow } from "./MessageRow";
 import { PersonSheet } from "./PersonSheet";
 import { askedFor, withMention } from "./mention";
-import { dayName } from "./time";
 
 type Entry =
   | { type: "day"; id: string; label: string }

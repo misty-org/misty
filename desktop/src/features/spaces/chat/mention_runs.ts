@@ -59,7 +59,7 @@ function privateRequest(
     session: readAPISessionGeneration(),
   };
 }
-export function beginTeamHandoff(input: TeamRequest) {
+export function beginTeamRequest(input: TeamRequest) {
   if (!hasTauriInternals() || !input.text.trim()) return;
   const entry = privateRequest(input, { prompt: input.text, result: "", status: "draft" });
   if (!currentOwner(entry)) {
@@ -84,7 +84,7 @@ export function reviewToolDraft(input: TeamRequest, body: string) {
   showPrivateRequest(entry);
 }
 
-export function openBotHandoff(entry: PrivateRequest): boolean {
+export function openRequestedBot(entry: PrivateRequest): boolean {
   if (!hasTauriInternals() || !currentOwner(entry)) return false;
   const bot = useBotsStore.getState().botsById[entry.agent.agent_id];
   if (!bot || bot.archived) {
@@ -121,7 +121,7 @@ function showPrivateRequest(entry: PrivateRequest) {
     });
   const targetId = existing?.id ?? entry.id;
   requestOpenRoute(
-    `/work?handoff=${encodeURIComponent(targetId)}&space=${encodeURIComponent(entry.spaceId)}`,
+    `/work?request=${encodeURIComponent(targetId)}&space=${encodeURIComponent(entry.spaceId)}`,
     false,
   );
 }

@@ -16,6 +16,7 @@ import { Refused } from "@misty/work/host/refused";
 import type { HostStreamHandlers } from "@misty/work/host/host_connection";
 import { useRemoteDevicesStore } from "@/features/account";
 import { useSessionRegistry } from "@/features/sessions";
+import type { HostFile } from "@/features/editor";
 import { parseRemoteFolder } from "@/shared/lib/remote_folder";
 import { runPrompt } from "@/desktop/shell/DesktopLayout/workbench/workspaces/run_prompt";
 import { useWorkspaceStructuredSessionStore } from "@/desktop/shell/DesktopLayout/workbench/workspaces/workspace_structured_session_store";
@@ -191,6 +192,47 @@ it("sends a long message in parts", async () => {
     approval_policy: "supervised",
   });
   expect(host.started.get("invocation_long")).not.toHaveProperty("prompt");
+  say(host, 1, terminal());
+  await result;
+});
+
+it("sends files ahead of their message", async () => {
+  const host = farSide();
+  const content = "QUJD".repeat(1_100_000);
+  const send = (files: HostFile[]) =>
+    runElsewhere({
+      ...place,
+      runId: "invocation_files",
+      engine: "claude",
+      prompt: "Read it",
+      files,
+      choices: async () => ({}),
+      onEvent: vi.fn(),
+    });
+  const file = {
+    name: "report.pdf",
+    mimeType: "application/pdf",
+    dataUrl: `data:application/pdf;base64,${content}`,
+  };
+  await expect(send(Array.from({ length: 11 }, () => file))).rejects.toThrow("at most 10 files");
+  await expect(send([file, file, file, file, file, file, file])).rejects.toThrow("20 MB together");
+  expect(host.asked).toEqual([]);
+
+  const result = send([file]);
+  await vi.waitFor(() => expect(host.streams).toHaveLength(1), 10_000);
+  const { files } = host.started.get("invocation_files") as {
+    files: { name: string; mime: string; transfers: string[] }[];
+  };
+  expect(files).toMatchObject([{ name: "report.pdf", mime: "application/pdf" }]);
+  expect(files[0]!.transfers).toHaveLength(2);
+  const arrived = files[0]!.transfers.map((transfer) =>
+    host.asked
+      .filter(({ op, args }) => op === "project.part" && args.transfer_id === transfer)
+      .sort((a, b) => Number(a.args.index) - Number(b.args.index))
+      .map(({ args }) => args.chunk)
+      .join(""),
+  );
+  expect(arrived.join("") === content).toBe(true);
   say(host, 1, terminal());
   await result;
 });

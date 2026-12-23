@@ -26,11 +26,6 @@ vi.mock("@/features/files", () => ({
   LinkPreviews: () => null,
   FileNameIcon: () => null,
 }));
-vi.mock("@/features/spaces/handoffs/SpacePostCard", () => ({
-  SpacePostCard: (props: { post: { kind: string; text: string } }) => (
-    <div>{`${props.post.kind}: ${props.post.text}`}</div>
-  ),
-}));
 vi.mock("@/features/spaces/chat/emoji/ChatEmojiPicker", () => ({
   ChatEmojiPicker: (props: { children: unknown; onSelect(emoji: string): void }) => (
     <>
@@ -199,14 +194,15 @@ describe("replies and what a message says", () => {
     expect(screen.getByText("@Moderators")).toBeTruthy();
   });
 
-  it("shows a handoff post as its card and an edited message as edited", () => {
+  it("shows claimed work as its card and an edited message as edited", () => {
     list({
       messages: [
-        message("p1", { content: [{ type: "text", text: "Handoff:\nfinish the docs" }] }),
+        message("p1", { content: [{ type: "text", text: "Working on: the docs" }] }),
         message("e1", { edited_at: "2026-11-30T10:05:00Z" }),
       ],
     });
-    expect(screen.getByText("handoff: finish the docs")).toBeTruthy();
+    expect(screen.getByText("Working on")).toBeTruthy();
+    expect(screen.getByText("the docs")).toBeTruthy();
     expect(screen.getByText(/edited/i)).toBeTruthy();
   });
 

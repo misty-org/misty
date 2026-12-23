@@ -193,12 +193,7 @@ export function WorkspaceFiles({
           maxSize={stacked ? 64 : 55}
           className="flex min-h-0 min-w-0 flex-col overflow-hidden"
         >
-          <WorkspaceFileTreeBlock
-            state={state}
-            name={name}
-            root={root}
-            commandsRef={commandsRef}
-          />
+          <WorkspaceFileTreeBlock state={state} name={name} root={root} commandsRef={commandsRef} />
         </SplitPane>
       </SplitPanes>
     </div>

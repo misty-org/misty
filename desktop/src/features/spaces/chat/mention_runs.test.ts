@@ -1,6 +1,6 @@
 import { beforeEach, describe, it, expect, vi } from "vitest";
 import { useBotsStore } from "@/features/sessions/bots_store";
-import { beginTeamHandoff, openBotHandoff, usePrivateRequests } from "./mention_runs";
+import { beginTeamRequest, openRequestedBot, usePrivateRequests } from "./mention_runs";
 import { mentionedAgents } from "./mentioned_agents";
 
 const m = vi.hoisted(() => ({
@@ -95,7 +95,7 @@ describe("private Team mention", () => {
     expect(mentionedAgents(spans, many).map((a) => a.agent_id)).toEqual(["a", "b", "c"]);
   });
   it("never runs on realtime echo, route load or draft creation", async () => {
-    beginTeamHandoff(input);
+    beginTeamRequest(input);
     const row = draft();
     const detail = {
       event: {
@@ -112,14 +112,14 @@ describe("private Team mention", () => {
       },
     };
     window.dispatchEvent(new CustomEvent("misty:space-message-event", { detail }));
-    beginTeamHandoff(input);
+    beginTeamRequest(input);
     expect(Object.values(usePrivateRequests.getState().entries)).toHaveLength(1);
-    expect(m.open).toHaveBeenCalledWith(`/work?handoff=${row.id}&space=s1`, false);
+    expect(m.open).toHaveBeenCalledWith(`/work?request=${row.id}&space=s1`, false);
     expect(m.engines).not.toHaveBeenCalled();
     expect(m.agentReply).not.toHaveBeenCalled();
   });
   it("stages Bot mentions for review and routes by stable botId via useBotsStore on confirmation", () => {
-    beginTeamHandoff({
+    beginTeamRequest({
       ...input,
       agent: { agent_id: "bot-1", agent_name: "BuildBot", kind: "bot" },
       text: "@BuildBot deploy staging",
@@ -130,10 +130,10 @@ describe("private Team mention", () => {
       prompt: "@BuildBot deploy staging",
       agent: { agent_id: "bot-1", agent_name: "BuildBot", kind: "bot" },
     });
-    expect(m.open).toHaveBeenCalledWith(`/work?handoff=${row.id}&space=s1`, false);
+    expect(m.open).toHaveBeenCalledWith(`/work?request=${row.id}&space=s1`, false);
     expect(m.engines).not.toHaveBeenCalled();
 
-    expect(openBotHandoff(row)).toBe(true);
+    expect(openRequestedBot(row)).toBe(true);
     expect(m.open).toHaveBeenLastCalledWith("/work?workspace=bot%3Abot-1", false);
   });
 });

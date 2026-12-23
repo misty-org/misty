@@ -133,7 +133,10 @@ impl RemoteControl {
                 let Some(host) = control.upgrade() else {
                     return;
                 };
-                if !host.send_value(&stream_id, &mut seq, &overflow, value).await {
+                if !host
+                    .send_value(&stream_id, &mut seq, &overflow, value)
+                    .await
+                {
                     return;
                 }
             }

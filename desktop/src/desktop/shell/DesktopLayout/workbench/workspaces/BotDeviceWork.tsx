@@ -5,21 +5,21 @@ import {
   Button,
   FoldChevron,
   IconButton,
-  Input,
   OptionSelect,
   Pressable,
   RowTools,
   Separator,
   Surface,
   Text,
+  Textarea,
 } from "@misty/ui";
-import type { BotCatalogWorkspace } from "./bot_catalog";
 import { useBotControllerStore } from "./bot_controller";
 import type { BotDelegationRecord } from "@misty/work/bots/bot_records";
 import { delegationIsOpen, delegationStates } from "@misty/work/bots/delegations";
-import { workspaceKey, type BotDelegationForm } from "./use_bot_delegation_form";
+import { deviceAsleep, noWorkspacesOn } from "@misty/work/bots/run_on_device";
+import type { RunOnDeviceForm } from "./use_run_on_device_form";
 
-function DelegationCard({
+function WorkCard({
   delegation,
   expanded,
   onToggle,
@@ -37,7 +37,7 @@ function DelegationCard({
       tone="none"
       edge="hairline"
       radius="lg"
-      data-testid={`delegation-card-${delegation.delegationId}`}
+      data-testid={`device-work-${delegation.delegationId}`}
       className="flex flex-col gap-2 p-2.5"
     >
       <Pressable
@@ -50,11 +50,11 @@ function DelegationCard({
             <FoldChevron open={expanded} />
           </Text>
           <div className="min-w-0">
-            <Text size="meta" weight="medium">
-              {delegation.targetWorkspaceName}
+            <Text size="meta" weight="medium" wrap={expanded}>
+              {delegation.prompt}
             </Text>
             <Text size="caption" tone="muted">
-              {delegation.targetDeviceName}
+              {delegation.targetWorkspaceName} on {delegation.targetDeviceName}
             </Text>
           </div>
         </div>
@@ -128,7 +128,7 @@ function DelegationCard({
                   void useBotControllerStore.getState().cancelDelegation(delegation.delegationId)
                 }
               >
-                Cancel child
+                Stop
               </Button>
             </div>
           ) : null}
@@ -138,75 +138,94 @@ function DelegationCard({
   );
 }
 
-/** The work a Bot handed to workspaces on other computers, and a form to hand over more. */
-export function BotDelegations({
-  delegations,
-  workspaces,
+/** What a Bot runs on the owner's devices, and a form to run more. */
+export function BotDeviceWork({
+  work,
   form,
 }: {
-  delegations: readonly BotDelegationRecord[];
-  workspaces: readonly BotCatalogWorkspace[];
-  form: BotDelegationForm;
+  work: readonly BotDelegationRecord[];
+  form: RunOnDeviceForm;
 }) {
+  const { device, workspace } = form;
+  const problem = !device
+    ? undefined
+    : !device.online
+      ? deviceAsleep(device.name)
+      : workspace
+        ? undefined
+        : noWorkspacesOn(device.name);
   return (
     <ActivitySection
-      title="Delegations"
-      subject={delegations.length > 0 ? String(delegations.length) : undefined}
+      title="On your devices"
+      subject={work.length > 0 ? String(work.length) : undefined}
       end={
-        workspaces.length > 0 ? (
+        form.devices.length > 0 ? (
           <RowTools>
-            <IconButton label="Delegate" onClick={() => form.setAddingDelegation((v) => !v)}>
+            <IconButton label="Run on a device" onClick={() => form.setWriting((open) => !open)}>
               <Plus />
             </IconButton>
           </RowTools>
         ) : undefined
       }
     >
-      {form.addingDelegation && workspaces.length > 0 ? (
+      {form.writing && device ? (
         <Surface tone="none" edge="hairline" radius="lg" className="mb-2 flex flex-col gap-2 p-2.5">
           <OptionSelect
-            aria-label="Target workspace"
-            value={form.delegationTargetKey || workspaceKey(workspaces[0]!)}
-            options={workspaces.map((ws) => ({ value: workspaceKey(ws), label: ws.label }))}
-            onValueChange={form.setDelegationTargetKey}
+            aria-label="Device"
+            value={device.id}
+            options={form.devices.map((item) => ({
+              value: item.id,
+              label: item.online ? item.name : `${item.name}, asleep or offline`,
+            }))}
+            onValueChange={form.pickDevice}
           />
-          <Input
-            placeholder="Task prompt for workspace worker"
-            value={form.delegationPrompt}
-            onChange={(e) => form.setDelegationPrompt(e.target.value)}
+          {workspace ? (
+            <OptionSelect
+              aria-label="Workspace"
+              value={workspace.id}
+              options={form.workspaces.map((item) => ({ value: item.id, label: item.name }))}
+              onValueChange={form.pickWorkspace}
+            />
+          ) : null}
+          <Textarea
+            aria-label="What should it do?"
+            placeholder="What should it do?"
+            rows={3}
+            value={form.prompt}
+            onChange={(event) => form.setPrompt(event.target.value)}
           />
+          {problem ? (
+            <Text role="status" size="caption" tone="muted" wrap>
+              {problem}
+            </Text>
+          ) : null}
           <div className="flex items-center justify-end gap-1.5">
-            <Button size="sm" variant="secondary" onClick={() => form.setAddingDelegation(false)}>
+            <Button size="sm" variant="secondary" onClick={() => form.setWriting(false)}>
               Cancel
             </Button>
             <Button
               size="sm"
               variant="primary"
-              disabled={form.dispatchingDelegation}
-              onClick={() => void form.dispatch()}
+              disabled={!form.ready || form.starting}
+              onClick={() => void form.run()}
             >
-              Dispatch
+              Run
             </Button>
           </div>
         </Surface>
       ) : null}
-      {delegations.length === 0 ? (
-        <Text size="meta" tone="muted" className="px-1 py-1">
-          No cross-device delegations yet.
+      {work.length === 0 ? (
+        <Text size="meta" tone="muted" className="px-1 py-1" wrap>
+          Nothing yet. Pick a device and a workspace for this Bot to work in.
         </Text>
       ) : (
         <div className="flex flex-col gap-1.5">
-          {delegations.map((del) => (
-            <DelegationCard
-              key={del.delegationId}
-              delegation={del}
-              expanded={Boolean(form.expandedDelegations[del.delegationId])}
-              onToggle={() =>
-                form.setExpandedDelegations((prev) => ({
-                  ...prev,
-                  [del.delegationId]: !prev[del.delegationId],
-                }))
-              }
+          {work.map((item) => (
+            <WorkCard
+              key={item.delegationId}
+              delegation={item}
+              expanded={Boolean(form.opened[item.delegationId])}
+              onToggle={() => form.toggle(item.delegationId)}
             />
           ))}
         </div>

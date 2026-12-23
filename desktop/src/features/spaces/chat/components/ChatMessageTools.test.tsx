@@ -26,11 +26,6 @@ vi.mock("@/features/files", () => ({
   LinkPreviews: () => null,
   FileNameIcon: () => null,
 }));
-vi.mock("@/features/spaces/handoffs/SpacePostCard", () => ({
-  SpacePostCard: (props: { post: { kind: string; text: string } }) => (
-    <div>{`${props.post.kind}: ${props.post.text}`}</div>
-  ),
-}));
 vi.mock("@/features/spaces/chat/emoji/ChatEmojiPicker", () => ({
   ChatEmojiPicker: (props: { children: unknown; onSelect(emoji: string): void }) => (
     <>

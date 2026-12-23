@@ -1,6 +1,6 @@
 import { WorkbenchMentionActions } from "@misty/ui";
 import type { SpaceMember } from "@/features/spaces/api/dto/entities";
-import { teamHandoff } from "@/features/spaces/chat/chat_agent_ports";
+import { teamRequest } from "@/features/spaces/chat/chat_agent_ports";
 import { mentionedAgents } from "@/features/spaces/chat/mentioned_agents";
 import {
   buildMessageSpans,
@@ -25,7 +25,7 @@ export function TeamRequestActions({
   text: string;
   threadId?: string;
 }) {
-  const open = teamHandoff.maybe();
+  const open = teamRequest.maybe();
   if (!open || !context || !text.includes("@")) return null;
   const { members, roles, agents, ...destination } = context;
   const mentioned = mentionedAgents(buildMessageSpans(text, members, agents, roles), agents);

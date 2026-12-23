@@ -8,11 +8,8 @@ import {
   notify,
   type MessageTool,
 } from "@misty/ui";
-import { Copy, Link2, Forward, PencilLine, RefreshCw, Reply, RotateCcw } from "lucide-react";
+import { Copy, Link2, PencilLine, RefreshCw, Reply, RotateCcw } from "lucide-react";
 import { useState, type ReactElement, type ReactNode } from "react";
-import { useSpaceWindowStore } from "@/features/app-windows";
-import { spacesGateway } from "@/features/agents/spaces-gateway/spaces_gateway";
-import { HandOffDialog } from "./HandOffDialog";
 import { buildPromptLink, PROMPT_LINK_MAX_PROMPT_LENGTH } from "@/shared/lib/prompt_links";
 import { formatCost, formatTokens } from "@misty/work/conversation/chat_usage";
 import { tookText } from "@misty/work/progress/step_view";
@@ -40,35 +37,27 @@ export function AgentMessageFrame({
 }) {
   const { message } = props;
   const state = message.state ?? "completed";
-  const [handOff, setHandOff] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [contextOpen, setContextOpen] = useState(false);
-  useSpaceWindowStore((store) => store.identity.key);
-  const space = spacesGateway.maybe()?.sharedWindowSpace();
   if (live || state === "pending" || state === "streaming") return render(undefined, false);
-  const tools = agentMessageTools(props, space ? () => setHandOff(true) : undefined);
+  const tools = agentMessageTools(props);
   if (!tools.length) return render(undefined, false);
   return (
-    <>
-      <ContextMenu onOpenChange={setContextOpen}>
-        <ContextMenuTrigger asChild>
-          {render(
-            <MessageTools tools={tools} open={menuOpen} onOpenChange={setMenuOpen} />,
-            menuOpen || contextOpen,
-          )}
-        </ContextMenuTrigger>
-        <ContextMenuContent aria-label="Message actions">
-          <MessageToolRows tools={tools} />
-        </ContextMenuContent>
-      </ContextMenu>
-      {handOff && space ? (
-        <HandOffDialog space={space} draft={props.text} onClose={() => setHandOff(false)} />
-      ) : null}
-    </>
+    <ContextMenu onOpenChange={setContextOpen}>
+      <ContextMenuTrigger asChild>
+        {render(
+          <MessageTools tools={tools} open={menuOpen} onOpenChange={setMenuOpen} />,
+          menuOpen || contextOpen,
+        )}
+      </ContextMenuTrigger>
+      <ContextMenuContent aria-label="Message actions">
+        <MessageToolRows tools={tools} />
+      </ContextMenuContent>
+    </ContextMenu>
   );
 }
 
-function agentMessageTools(props: AgentMessageToolProps, handOff?: () => void): MessageTool[] {
+function agentMessageTools(props: AgentMessageToolProps): MessageTool[] {
   const { message, text } = props;
   const state = message.state ?? "completed";
   const user = message.role === "user";
@@ -98,8 +87,6 @@ function agentMessageTools(props: AgentMessageToolProps, handOff?: () => void): 
     });
   if (user && state === "completed" && text.trim() && text.length <= PROMPT_LINK_MAX_PROMPT_LENGTH)
     tools.push(copyPromptLinkTool(text));
-  if (text && handOff)
-    tools.push({ id: "handoff", icon: Forward, label: "Hand off", onSelect: handOff });
   if (user && props.resendable)
     tools.push({
       id: "again",

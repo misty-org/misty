@@ -12,7 +12,6 @@ import {
 } from "@/features/voice";
 import {
   artifactGateway,
-  handoffGateway,
   voiceActivity,
   voiceChannelPage,
   resetSpacesAccountState,
@@ -85,7 +84,6 @@ voiceActivity.provide({ useActiveVoiceChannel, useCallSpeaking });
 voiceChannelPage.provide(VoiceChannelPage);
 
 spacesGateway.provide({
-  ...handoffGateway,
   ...artifactGateway,
   spaceRequest,
   conversations: spacesAPI.conversations,

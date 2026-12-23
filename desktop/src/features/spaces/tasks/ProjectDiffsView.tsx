@@ -273,9 +273,7 @@ function CheckoutChanges({
         query={query}
         onQuery={setQuery}
         busy={busy}
-        onHistory={
-          onOpenHistory ?? (workspaceReview ? () => setPanel("history") : undefined)
-        }
+        onHistory={onOpenHistory ?? (workspaceReview ? () => setPanel("history") : undefined)}
         onPullRequests={workspaceReview ? openTasksSurface("prs") : undefined}
         onIssues={workspaceReview ? openTasksSurface("issues") : undefined}
         onPull={() =>

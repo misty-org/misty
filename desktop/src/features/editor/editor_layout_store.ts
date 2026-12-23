@@ -4,21 +4,9 @@ import { createDeviceSettingMap } from "@/shared/lib/device_setting_map";
 import { browserAvailable } from "@/shared/platform/os";
 
 export type EditorBlockId =
-  | "files"
-  | "changes"
-  | "history"
-  | "problems"
-  | "terminal"
-  | "browser"
-  | "simulator"
-  | "agent";
+  "files" | "changes" | "history" | "problems" | "terminal" | "browser" | "simulator" | "agent";
 
-export type EditorLayoutPresetName =
-  | "Editor only"
-  | "With agent"
-  | "Review"
-  | "Git"
-  | "Everything";
+export type EditorLayoutPresetName = "Editor only" | "With agent" | "Review" | "Git" | "Everything";
 
 export interface EditorWorkspaceLayout {
   areas: EditorDockAreas<EditorBlockId>;
@@ -141,11 +129,15 @@ function sanitizeSizes(raw: unknown): EditorDockSizes {
     typeof value === "number" && Number.isFinite(value) && value >= 10 && value <= 75
       ? value
       : undefined;
-  const areasRaw = obj.areas && typeof obj.areas === "object" ? (obj.areas as Record<string, unknown>) : {};
+  const areasRaw =
+    obj.areas && typeof obj.areas === "object" ? (obj.areas as Record<string, unknown>) : {};
   const areas: Partial<Record<EditorDockSide, number[]>> = {};
   for (const side of VALID_SIDES) {
     const list = areasRaw[side];
-    if (Array.isArray(list) && list.every((n) => typeof n === "number" && Number.isFinite(n) && n > 0)) {
+    if (
+      Array.isArray(list) &&
+      list.every((n) => typeof n === "number" && Number.isFinite(n) && n > 0)
+    ) {
       areas[side] = list as number[];
     }
   }
