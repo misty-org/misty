@@ -9,6 +9,7 @@ import {
   type LocalWorkspaceEntry,
 } from "./workspaces/catalog";
 
+import { hostOf } from "@/shared/lib/remote_folder";
 import { useCurrentDeviceId } from "./bot_registry";
 import { getWorkspaceFolders } from "./workspaces/workspace_folder";
 import { fetchWorkMetadata, mergeWorkspaces } from "@/features/work/catalog";
@@ -70,7 +71,9 @@ function readLocalPayload(scope: string, device: string | null): WorkSyncPayload
   const folders = getWorkspaceFolders(scope) ?? {};
   return {
     workspaces: getWorkspaceCatalog(scope).items.map((item) =>
-      device && folders[item.id] && item.deviceId !== device ? { ...item, deviceId: device } : item,
+      device && hostOf(folders[item.id]) === "local" && folders[item.id] && item.deviceId !== device
+        ? { ...item, deviceId: device }
+        : item,
     ),
   };
 }

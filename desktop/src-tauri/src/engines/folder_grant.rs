@@ -64,6 +64,30 @@ pub async fn space_folders_linked(
     .map_err(|error| error.to_string())?
 }
 
+/// Tells the program that answers the person's other devices which folders they linked. It opens
+/// those projects and no others, and keeps the list while Misty is closed.
+async fn share(db: storage::store::Store, account: String) -> Result<(), String> {
+    // Nobody is signed in to it, so it answers no other device.
+    let Ok(host) = crate::host::current() else {
+        return Ok(());
+    };
+    let folders = crate::files::blocking(move || store::folders_of(&db, &account)).await?;
+    host.request(protocol::ClientMessage::ProjectFoldersLinked { folders })
+        .await
+        .map(|_| ())
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub async fn space_folders_share(
+    webview: tauri::Webview,
+    state: State<'_, MistyRuntime>,
+    account: String,
+) -> Result<(), String> {
+    person_window(&webview)?;
+    share(state.environment.store(), account).await
+}
+
 /// Forgets a linked folder, and ends what runs in it. Nothing in the folder is touched.
 #[tauri::command]
 pub async fn space_folder_forget(
@@ -74,6 +98,7 @@ pub async fn space_folder_forget(
 ) -> Result<(), String> {
     person_window(&webview)?;
     let db = state.environment.store();
+    let (shared, owner) = (db.clone(), account.clone());
     crate::files::blocking(move || {
         store::remove_project(&db, &account, &path)?;
         let folder = Path::new(&path);
@@ -81,9 +106,12 @@ pub async fn space_folder_forget(
             ::files::revoke_linked_folder(folder);
         }
         super::runs::stop_in(&account, folder);
-        Ok(())
+        Ok::<_, String>(())
     })
-    .await
+    .await?;
+    share(shared, owner).await.map_err(|error| {
+        format!("Your other devices may still open this folder until Misty opens again: {error}")
+    })
 }
 
 #[tauri::command]
@@ -136,9 +164,14 @@ pub async fn space_folder_grant(
     let text = real.to_string_lossy().to_string();
     let (db, kept) = (state.environment.store(), text.clone());
     let _ = space;
+    let (shared, owner) = (db.clone(), account.clone());
     tokio::task::spawn_blocking(move || store::add_project(&db, &account, &kept))
         .await
         .map_err(|error| error.to_string())??;
+    // The folder is linked here either way. The list is sent again the next time Misty opens.
+    if let Err(error) = share(shared, owner).await {
+        eprintln!("Couldn't open a linked folder to the person's other devices: {error}");
+    }
     Ok(Some(text))
 }
 

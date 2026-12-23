@@ -133,6 +133,10 @@ async function answer(owner: Owner, id: string) {
 
 /** Answers what the owner's other devices ask of this computer's app. The host has checked who asks. */
 export function answerDeviceRequests(owner: Owner): () => void {
+  // Other devices open the folders linked here, also while Misty is closed.
+  void invoke<void>("space_folders_share", { account: owner.account }).catch((error: unknown) =>
+    console.warn("Your other devices don't have the current list of linked folders.", error),
+  );
   const listening = listen<{ id: string }>("misty://host-request", ({ payload }) => {
     void answer(owner, payload.id).catch((error: unknown) =>
       console.warn("Another device didn't get its answer.", error),

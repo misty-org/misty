@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { WorkspaceStoragePanel, type WorkspaceStorageRow } from "@misty/ui";
 import { invoke } from "@/native/invoke";
+import { hostOf } from "@/shared/lib/remote_folder";
 import { useWorkspaceCatalog } from "./workbench/workspaces/catalog";
 import { useWorkspaceFolders } from "./workbench/workspaces/workspace_folder";
 
@@ -21,7 +22,7 @@ export function WorkspaceStorage({
   if (!folders || !scope) return empty;
   const entries: Entry[] = items.flatMap(({ id, name, archived }) => {
     const folder = Object.hasOwn(folders, id) ? folders[id] : undefined;
-    return folder ? [{ id, name, archived, folder }] : [];
+    return folder && hostOf(folder) === "local" ? [{ id, name, archived, folder }] : [];
   });
   if (!entries.length) return empty;
   // A revoked or changed binding must drop its result even if the card survives.

@@ -92,7 +92,7 @@ fn reads_text_images_and_binaries_apart() {
     std::fs::write(scratch.0.join("b.png"), [0x89, b'P', b'N', b'G']).unwrap();
     std::fs::write(scratch.0.join("c.bin"), [1, 0, 2]).unwrap();
     let text = read_file_blocking(&scratch.0.join("a.txt")).unwrap();
-    assert_eq!((text.kind, text.text.as_deref()), ("text", Some("hello")));
+    assert_eq!((text.kind.as_str(), text.text.as_deref()), ("text", Some("hello")));
     assert_eq!(text.size, 5);
     let image = read_file_blocking(&scratch.0.join("b.png")).unwrap();
     assert_eq!(image.kind, "image");
@@ -117,7 +117,7 @@ fn an_image_of_any_size_opens_without_reading_its_bytes() {
         .set_len(64 * 1024 * 1024)
         .unwrap();
     let image = read_file_blocking(&big).unwrap();
-    assert_eq!((image.kind, image.size), ("image", 64 * 1024 * 1024));
+    assert_eq!((image.kind.as_str(), image.size), ("image", 64 * 1024 * 1024));
     assert_eq!(image_mime(&big), "image/jpeg");
 }
 

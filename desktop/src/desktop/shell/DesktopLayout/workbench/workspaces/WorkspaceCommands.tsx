@@ -42,6 +42,9 @@ const ExternalTrackerPanel = lazyPart(() =>
 const WorkspaceMaintenancePanel = lazyPart(() =>
   import("./WorkspaceMaintenancePanel").then((m) => m.WorkspaceMaintenancePanel),
 );
+const RemoteFolderDialog = lazyPart(() =>
+  import("./RemoteFolderDialog").then((m) => m.RemoteFolderDialog),
+);
 const WorkspaceSetup = lazyPart(() => import("./WorkspaceSetup").then((m) => m.WorkspaceSetup));
 const WorkspaceBoard = lazyPart(() =>
   import("./workspace_switchers").then((m) => m.WorkspaceBoard),
@@ -62,13 +65,16 @@ export function WorkspaceCommands({ onOpen }: { onOpen: Open }) {
   if (!hasTauriInternals() || !identity || !account || side !== identity.key) return null;
   const scope = globalScopeKey(account, profile, windowId);
   return (
-    <WorkspaceCommandsInScope
-      key={scope}
-      account={account}
-      scope={scope}
-      spaceId={identity.spaceId}
-      onOpen={onOpen}
-    />
+    <>
+      <WorkspaceCommandsInScope
+        key={scope}
+        account={account}
+        scope={scope}
+        spaceId={identity.spaceId}
+        onOpen={onOpen}
+      />
+      <RemoteFolderDialog account={account} />
+    </>
   );
 }
 

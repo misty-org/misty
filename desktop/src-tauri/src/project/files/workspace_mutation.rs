@@ -17,7 +17,6 @@ use std::{
     ffi::OsStr,
     fs::Metadata,
     path::{Path, PathBuf},
-    time::UNIX_EPOCH,
 };
 use tauri::Manager;
 use trash_recovery::Owner;
@@ -87,40 +86,8 @@ pub enum MutationResult {
     },
 }
 
-// Compare device, inode, length and full precision mtime and ctime. Keep those integers in Rust.
-// Tie the revision to the reviewed entry path.
-pub(super) fn revision(path: &Path, m: &Metadata) -> Option<String> {
-    if !(m.is_file() || m.is_dir()) {
-        return None;
-    }
-    let mut key = blake3::Hasher::new();
-    key.update(workspace_spelling(path).as_os_str().as_encoded_bytes());
-    key.update(&[u8::from(m.is_dir())]);
-    key.update(&m.len().to_le_bytes());
-    key.update(
-        &m.modified()
-            .ok()?
-            .duration_since(UNIX_EPOCH)
-            .ok()?
-            .as_nanos()
-            .to_le_bytes(),
-    );
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::MetadataExt;
-        key.update(&m.dev().to_le_bytes());
-        key.update(&m.ino().to_le_bytes());
-        key.update(&m.ctime().to_le_bytes());
-        key.update(&m.ctime_nsec().to_le_bytes());
-    }
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::MetadataExt;
-        key.update(&m.file_attributes().to_le_bytes());
-        key.update(&m.creation_time().to_le_bytes());
-    }
-    Some(key.finalize().to_hex().to_string())
-}
+// Ties a change to the reviewed entry: its path, identity, length and full precision times.
+pub(super) use ::project::files::entry_revision as revision;
 
 fn windows_name(name: &str) -> bool {
     let stem = name

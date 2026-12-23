@@ -11,11 +11,8 @@ import {
   type TerminalOutputChunk,
 } from "@/features/agents";
 import { invoke } from "@/native/invoke";
-import {
-  normalizeRepositoryPath,
-  useRepositoryRegistry,
-  type LocalRepositoryEntry,
-} from "@/desktop/shell/DesktopLayout/workbench/repository_registry";
+import { hostOf, pathOf } from "@/shared/lib/remote_folder";
+import { usePlacedFolder } from "@/desktop/shell/DesktopLayout/workbench/repository_registry";
 
 export interface RemoteAttachResult {
   id: string;
@@ -78,26 +75,9 @@ function formatSshBridgeError(error: unknown, hostLabel?: string): Error {
   return error instanceof Error ? error : new Error(raw || "SSH bridge connection failed.");
 }
 
-function matchExecutionHostId(repos: readonly LocalRepositoryEntry[], folder?: string): string {
-  const normalized = folder ? normalizeRepositoryPath(folder) : "";
-  if (!normalized) return "local";
-  let best: LocalRepositoryEntry | undefined;
-  for (const repo of repos) {
-    const repoPath = normalizeRepositoryPath(repo.path);
-    if (!repoPath) continue;
-    const exact = normalized === repoPath;
-    const ancestor = normalized.startsWith(`${repoPath}/`);
-    if (!exact && !ancestor) continue;
-    if (!best || repoPath.length > normalizeRepositoryPath(best.path).length) {
-      best = repo;
-    }
-  }
-  return best?.executionHostId || "local";
-}
-
+/** The computer a workspace's folder is on. Everything of the workspace runs there. */
 export function useExecutionHostId(scope: string | undefined, folder?: string): string {
-  const repos = useRepositoryRegistry(scope);
-  return matchExecutionHostId(repos, folder);
+  return hostOf(usePlacedFolder(scope, folder));
 }
 
 export function isSshBridgeTarget(target?: string): boolean {
@@ -126,8 +106,9 @@ export function parsePairedTarget(target?: string): ParsedPairedTarget | null {
 export async function openExecutionHostTerminal(
   scope: string,
   hostId: string,
-  folder?: string,
+  at?: string,
 ): Promise<{ id: string; title: string }> {
+  const folder = at && pathOf(at);
   if (hostId.startsWith("ssh:")) {
     const name = hostId.slice(4).trim();
     if (!name) throw new Error("Choose a valid SSH host.");

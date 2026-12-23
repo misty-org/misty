@@ -1,10 +1,14 @@
+import { useMemo } from "react";
 import { accountGlobalKey, createDeviceSettingMap } from "@/shared/lib/device_setting_map";
+import { folderOn, hostOf, parseRemoteFolder } from "@/shared/lib/remote_folder";
 
 export interface LocalRepositoryEntry {
   id: string;
   name: string;
+  /** An address when the repository is on another computer. */
   path: string;
   isGit: boolean;
+  /** The computer that has it. */
   executionHostId: string;
   pinned?: boolean;
   hidden?: boolean;
@@ -52,7 +56,7 @@ export function normalizeRepositoryList(raw: unknown): LocalRepositoryEntry[] | 
       isGit: entry.isGit !== false,
       executionHostId:
         typeof entry.executionHostId === "string" && entry.executionHostId.trim()
-          ? entry.executionHostId.trim().slice(0, 80)
+          ? entry.executionHostId.trim().slice(0, 320)
           : "local",
       ...(entry.pinned === true ? { pinned: true } : {}),
       ...(entry.hidden === true ? { hidden: true } : {}),
@@ -73,12 +77,45 @@ const storage = createDeviceSettingMap<LocalRepositoryEntry[]>({
   keyOf: accountGlobalKey,
 });
 
+/**
+ * An older version kept a repository on another computer as a path here and a host. It is that
+ * path on that host, never a folder here.
+ */
+const placed = (entry: LocalRepositoryEntry): LocalRepositoryEntry => {
+  const path = parseRemoteFolder(entry.path)
+    ? entry.path
+    : folderOn(entry.executionHostId, entry.path);
+  return { ...entry, path, executionHostId: hostOf(path) };
+};
+
 export function useRepositoryRegistry(scope: string | undefined): LocalRepositoryEntry[] {
-  return storage.useEntry(scope) ?? empty;
+  const kept = storage.useEntry(scope);
+  return useMemo(() => kept?.map(placed) ?? empty, [kept]);
 }
 
 export const getLocalRepositories = (scope: string): LocalRepositoryEntry[] =>
-  storage.get(scope) ?? empty;
+  storage.get(scope)?.map(placed) ?? empty;
+
+/** Where a folder is when an older version kept it as a path here in a repository on another computer. */
+function placeIn(kept: readonly LocalRepositoryEntry[] | undefined, folder: string): string {
+  if (!kept || parseRemoteFolder(folder)) return folder;
+  const path = normalizeRepositoryPath(folder);
+  const [repository] = kept
+    .filter((entry) => path === entry.path || path.startsWith(`${entry.path}/`))
+    .sort((a, b) => b.path.length - a.path.length);
+  return repository ? folderOn(repository.executionHostId, folder) : folder;
+}
+
+export const placeFolder = (scope: string, folder: string): string =>
+  placeIn(storage.get(scope), folder);
+
+export function usePlacedFolder<T extends string | undefined>(
+  scope: string | undefined,
+  folder: T,
+): T {
+  const kept = storage.useEntry(scope);
+  return (folder ? placeIn(kept, folder) : folder) as T;
+}
 
 export function addLocalRepository(
   scope: string,
@@ -86,20 +123,18 @@ export function addLocalRepository(
     path: string;
     name?: string;
     isGit?: boolean;
-    executionHostId?: string;
   },
 ): LocalRepositoryEntry | undefined {
   const path = normalizeRepositoryPath(input.path);
   if (!path) return undefined;
   let result: LocalRepositoryEntry | undefined;
   storage.set(scope, (prev = empty) => {
-    const existing = prev.find((item) => item.path === path);
+    const existing = prev.find((item) => placed(item).path === path);
     if (existing) {
       result = {
         ...existing,
         name: input.name?.trim() || existing.name,
         isGit: input.isGit ?? existing.isGit,
-        executionHostId: input.executionHostId?.trim() || existing.executionHostId,
         hidden: false,
       };
       return prev.map((item) => (item.id === existing.id ? result! : item));
@@ -109,7 +144,7 @@ export function addLocalRepository(
       name: input.name?.trim() || repositoryNameFromPath(path),
       path,
       isGit: input.isGit ?? true,
-      executionHostId: input.executionHostId?.trim() || "local",
+      executionHostId: hostOf(path),
       addedAt: Date.now(),
     };
     return [...prev, result];
@@ -120,12 +155,7 @@ export function addLocalRepository(
 export function updateLocalRepository(
   scope: string,
   id: string,
-  patch: Partial<
-    Pick<
-      LocalRepositoryEntry,
-      "name" | "isGit" | "executionHostId" | "pinned" | "hidden" | "folded"
-    >
-  >,
+  patch: Partial<Pick<LocalRepositoryEntry, "name" | "isGit" | "pinned" | "hidden" | "folded">>,
 ) {
   storage.set(scope, (prev = empty) =>
     prev.map((item) =>

@@ -1,12 +1,14 @@
 use std::path::{Component, Path, PathBuf};
 
+use crate::disk;
+
 /// Rejects path traversal, `.git` access, and symlink escapes outside `root`.
 pub fn resolve_workspace_path(root: &Path, relative: &str) -> Result<PathBuf, String> {
     const DENIED: &str = "Choose a file in this workspace.";
     if relative.contains('\0') || relative.contains('\\') || relative.contains(':') {
         return Err(DENIED.into());
     }
-    let canonical_root = std::fs::canonicalize(root).map_err(|_| DENIED)?;
+    let canonical_root = disk::canonicalize(root).map_err(|_| DENIED)?;
     if !canonical_root.is_dir() {
         return Err(DENIED.into());
     }
@@ -26,8 +28,8 @@ pub fn resolve_workspace_path(root: &Path, relative: &str) -> Result<PathBuf, St
         }
         joined.push(name);
     }
-    if joined.exists() {
-        let real = std::fs::canonicalize(&joined).map_err(|_| DENIED)?;
+    if disk::exists(&joined) {
+        let real = disk::canonicalize(&joined).map_err(|_| DENIED)?;
         if !real.starts_with(&canonical_root) {
             return Err(DENIED.into());
         }
@@ -36,8 +38,8 @@ pub fn resolve_workspace_path(root: &Path, relative: &str) -> Result<PathBuf, St
         // Walk up to the deepest existing ancestor to ensure no symlink escapes the root.
         let mut cursor = joined.parent();
         while let Some(ancestor) = cursor {
-            if ancestor.exists() {
-                let real = std::fs::canonicalize(ancestor).map_err(|_| DENIED)?;
+            if disk::exists(ancestor) {
+                let real = disk::canonicalize(ancestor).map_err(|_| DENIED)?;
                 if !real.starts_with(&canonical_root) {
                     return Err(DENIED.into());
                 }

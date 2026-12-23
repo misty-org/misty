@@ -131,6 +131,7 @@ export {
 } from "./editor_lsp_trust";
 
 export {
+  clearLanguageDiagnostics,
   clearTargetDiagnostics,
   lspStatusKey,
   publishLspDiagnostics,
@@ -152,9 +153,13 @@ export {
   type OpenFileTarget,
 } from "./editor_lsp_manager";
 
+export { applyTextEdits, StaleEditError, type LspTextEdit } from "./lsp_text_edits";
+export type { CodeFileEdit, CodePlace } from "./lsp_replies";
+export { CodePlacesList } from "./CodePlacesList";
 export { useEditorCodeLsp } from "./EditorCodeLspHost";
 export { EditorProblemsBlock } from "./EditorProblemsBlock";
 export { EditorRemoteBanner } from "./EditorRemoteBanner";
+export { needsSshSetup, SshSetup } from "./SshSetup";
 export {
   allowSshFolder,
   installSshProjectHost,

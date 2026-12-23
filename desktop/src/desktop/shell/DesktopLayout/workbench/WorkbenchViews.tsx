@@ -35,12 +35,7 @@ import { WorkSidebarList } from "./WorkSidebarList";
 import { WorktreeDialog } from "./WorktreeDialog";
 import { useBotControllerStore } from "./workspaces/bot_controller";
 import { workspacePath } from "./workspaces/catalog";
-import {
-  updateLocalRepository,
-  useRepositoryRegistry,
-  type LocalRepositoryEntry,
-} from "./repository_registry";
-import { HostPickerDialog } from "./HostPicker";
+import { useRepositoryRegistry } from "./repository_registry";
 import { admitLocalFolder, CloneRepositoryDialog } from "./RepositoryTreeSection";
 import { trustScriptConfig } from "./script_trust";
 import { ScriptTrustDialog, type ScriptTrustPrompt } from "./ScriptTrustDialog";
@@ -63,7 +58,6 @@ function WorkbenchList({
   const layout = useWorkspaceStore((s) => s.layout);
   const current = activeLayoutView(layout);
   const [cloning, setCloning] = useState(false);
-  const [hostRepo, setHostRepo] = useState<LocalRepositoryEntry | null>(null);
   const [creating, setCreating] = useState<LinkedRepository>();
   const [pendingHook, setPendingHook] = useState<PendingWorktreeHook | null>(null);
   const [runningHook, setRunningHook] = useState(false);
@@ -229,7 +223,6 @@ function WorkbenchList({
     onVisitFolder: visitFolder,
     onCreateWorktree: setCreating,
     onOpenClone: () => setCloning(true),
-    onPickHost: setHostRepo,
     onRequestDelete: setDeleteTarget,
     onNewThread: (workspaceId, workspaceName, isGit) =>
       setThreadDialog({ workspaceId, workspaceName, isGit, existing: null }),
@@ -365,15 +358,6 @@ function WorkbenchList({
         scope={scope}
         onClose={() => setCloning(false)}
         onCloned={() => trees.refresh()}
-      />
-      <HostPickerDialog
-        open={Boolean(hostRepo)}
-        title={hostRepo ? `Execution host for ${hostRepo.name}` : "Execution host"}
-        selectedHostId={hostRepo?.executionHostId ?? "local"}
-        onSelect={(executionHostId) => {
-          if (hostRepo) updateLocalRepository(scope, hostRepo.id, { executionHostId });
-        }}
-        onClose={() => setHostRepo(null)}
       />
       <WorkspaceThreadDialog
         open={Boolean(threadDialog)}

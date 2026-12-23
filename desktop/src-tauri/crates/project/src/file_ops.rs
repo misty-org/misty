@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 use base64::Engine as _;
 use serde::{Deserialize, Serialize};
 
+use crate::disk;
 use crate::files::{self, entry_revision};
 use crate::path::resolve_workspace_path;
 
@@ -28,7 +29,7 @@ pub struct ProjectBytes {
 }
 
 fn revision_of(path: &Path) -> Option<String> {
-    let bytes = std::fs::read(path).ok()?;
+    let bytes = disk::read(path).ok()?;
     Some(blake3::hash(&bytes).to_hex().to_string())
 }
 
@@ -60,7 +61,7 @@ pub fn wait_for_change(root: &Path, relative: &str, revision: &str) -> Result<bo
     let deadline = Instant::now() + LONGEST_WAIT;
     let mut seen = None;
     loop {
-        let look = std::fs::metadata(&path)
+        let look = disk::metadata(&path)
             .ok()
             .map(|meta| (meta.len(), meta.modified().ok()));
         // Reads the file only when something about it moved.
@@ -86,7 +87,7 @@ pub fn read_bytes(
     use std::io::{Read as _, Seek as _};
     let path = resolve_workspace_path(root, relative)?;
     let failed = |error: std::io::Error| format!("Couldn't read this file: {error}");
-    let mut file = std::fs::File::open(&path).map_err(failed)?;
+    let mut file = disk::open(&path).map_err(failed)?;
     let meta = file.metadata().map_err(failed)?;
     if !meta.is_file() {
         return Err("That path isn't a file.".into());
@@ -94,7 +95,8 @@ pub fn read_bytes(
     if meta.len() > LARGEST_FILE {
         return Err("This file is too large to preview.".into());
     }
-    file.seek(std::io::SeekFrom::Start(offset)).map_err(failed)?;
+    file.seek(std::io::SeekFrom::Start(offset))
+        .map_err(failed)?;
     let mut bytes = Vec::new();
     file.take(length.unwrap_or(MOST_BYTES).min(MOST_BYTES))
         .read_to_end(&mut bytes)
@@ -102,14 +104,14 @@ pub fn read_bytes(
     Ok(ProjectBytes {
         base64: base64::engine::general_purpose::STANDARD.encode(bytes),
         size: meta.len(),
-        version: entry_revision(&path, &meta),
+        version: entry_revision(&path, &meta).unwrap_or_default(),
     })
 }
 
 fn unchanged(root: &Path, relative: &str, expected: Option<&str>) -> Result<(), String> {
     let path = resolve_workspace_path(root, relative)?;
-    let meta = std::fs::metadata(&path).map_err(|_| ENTRY_CHANGED)?;
-    if expected.is_some_and(|expected| entry_revision(&path, &meta) != expected) {
+    let meta = disk::metadata(&path).map_err(|_| ENTRY_CHANGED)?;
+    if expected.is_some() && entry_revision(&path, &meta).as_deref() != expected {
         return Err(ENTRY_CHANGED.into());
     }
     Ok(())
@@ -129,9 +131,13 @@ pub fn rename_entry(
 pub fn trash_entry(root: &Path, relative: &str, expected: Option<&str>) -> Result<(), String> {
     unchanged(root, relative, expected)?;
     let path = resolve_workspace_path(root, relative)?;
-    if std::fs::canonicalize(root).ok().as_deref() == Some(&path) {
+    if disk::canonicalize(root).ok().as_deref() == Some(&path) {
         return Err("Can't delete the workspace folder itself.".into());
     }
+    move_to_trash(&path).map_err(|_| "Couldn't move this item to the Trash.".into())
+}
+
+pub fn move_to_trash(path: &Path) -> Result<(), trash::Error> {
     #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
     let mut trash = trash::TrashContext::default();
     #[cfg(target_os = "macos")]
@@ -139,9 +145,7 @@ pub fn trash_entry(root: &Path, relative: &str, expected: Option<&str>) -> Resul
         use trash::macos::{DeleteMethod, TrashContextExtMacos};
         trash.set_delete_method(DeleteMethod::NsFileManager);
     }
-    trash
-        .delete(&path)
-        .map_err(|_| "Couldn't move this item to the Trash.".into())
+    trash.delete(path)
 }
 
 #[cfg(test)]
@@ -153,9 +157,15 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("a.txt");
         std::fs::write(&file, "one").unwrap();
-        let first = files::read_file(dir.path(), "a.txt").unwrap().revision.unwrap();
+        let first = files::read_file(dir.path(), "a.txt")
+            .unwrap()
+            .revision
+            .unwrap();
         let second = write_file_at(dir.path(), "a.txt", &first, "two").unwrap();
-        assert_eq!(write_file_at(dir.path(), "a.txt", &first, "two").unwrap(), second);
+        assert_eq!(
+            write_file_at(dir.path(), "a.txt", &first, "two").unwrap(),
+            second
+        );
         std::fs::write(&file, "someone else").unwrap();
         assert_eq!(
             write_file_at(dir.path(), "a.txt", &second, "three").unwrap_err(),
@@ -169,7 +179,10 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("a.txt");
         std::fs::write(&file, "one").unwrap();
-        let revision = files::read_file(dir.path(), "a.txt").unwrap().revision.unwrap();
+        let revision = files::read_file(dir.path(), "a.txt")
+            .unwrap()
+            .revision
+            .unwrap();
         assert!(wait_for_change(dir.path(), "a.txt", &"0".repeat(64)).unwrap());
         let writer = std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(300));

@@ -12,19 +12,21 @@ import {
   draftBytes,
   editFile,
   changeOnDisk,
+  onFileSaved,
   saveFile,
 } from "./workspace_drafts";
 import { keepAgentEdits, undoAgentEdits } from "./agent_reviews";
 import { isDataset, type EditorTarget } from "./editor_tabs";
 import { WorkspaceFileDataset } from "./WorkspaceFileDataset";
 import type { useWorkspaceTabs } from "./use_workspace_tabs";
-import { lazy, useCallback, useLayoutEffect, useMemo, useState } from "react";
+import { lazy, useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import type { EditorView } from "@codemirror/view";
 import { EmptyState, ErrorState, PaneLoading, type DatasetViews, ToolSuspense } from "@misty/ui";
 import {
   useEditorCodeAi,
   useEditorCodeLsp,
   useEditorFileGit,
+  type CodeFileEdit,
   type EditorInlineFallbackRequest,
   type EditorReviewActions,
   type EditorSelectionContext,
@@ -37,6 +39,7 @@ import {
   isMarkdownFile,
   WorkspaceSourcePreview,
 } from "@/features/agents/project_repository";
+import { applyWorkspaceEdits } from "./workspace_edits";
 import { workspaceAbsolutePath } from "./workspace_files";
 
 const WorkspaceMarkdownDocument = lazy(() => import("./WorkspaceMarkdownDocument"));
@@ -111,12 +114,21 @@ export function FilePreview({
     },
     [onOpen],
   );
+  const onApplyEdits = useCallback(
+    (files: CodeFileEdit[], name: string) => applyWorkspaceEdits(owner, files, name),
+    [owner],
+  );
   const lsp = useEditorCodeLsp({
     target: projectTarget,
     relative: path,
     readOnly: fileText === null || truncated,
+    view: editorView,
+    viewKey: documentKey(owner, ""),
     onOpenFile: handleLspOpenFile,
+    onApplyEdits,
   });
+  const { saved } = lsp;
+  useEffect(() => onFileSaved(owner, path, () => saved()), [owner, path, saved]);
   const fileGit = useEditorFileGit({
     access: projectAccess,
     relative: path,
@@ -137,8 +149,9 @@ export function FilePreview({
       </div>
     ) : null;
   const combinedHeaderExtra =
-    fileGit.headerExtra || ai.headerExtra ? (
+    fileGit.headerExtra || lsp.headerExtra || ai.headerExtra ? (
       <div className="flex items-center gap-0.5">
+        {lsp.headerExtra}
         {fileGit.headerExtra}
         {ai.headerExtra}
       </div>
@@ -235,6 +248,7 @@ export function FilePreview({
     <>
       <WorkspaceFileConflict owner={owner} path={path} disk={disk} />
       {fileGit.dialogs}
+      {lsp.dialogs}
       {isDataset(path) ? (
         <WorkspaceFileDataset
           owner={owner}

@@ -1,10 +1,16 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { invoke } from "@/native/invoke";
 import { accountGlobalKey, createDeviceSettingMap } from "@/shared/lib/device_setting_map";
 import { pickPaths } from "@/shared/lib/file_pick";
 import { isAbsoluteFolder, parseRemoteFolder } from "@/shared/lib/remote_folder";
 import { isOfflineError, useRemoteOnline } from "@/features/editor";
+import { pickRemoteFolder } from "./remote_folder_pick";
 import { failureText } from "@/desktop/shell/DesktopLayout/workbench/worktrees";
+import {
+  placeFolder,
+  usePlacedFolder,
+  useRepositoryRegistry,
+} from "@/desktop/shell/DesktopLayout/workbench/repository_registry";
 
 // A path is only a local preference. It is never included in routes, Space
 // projects, the catalog, or a new grant without a person's explicit action.
@@ -21,13 +27,25 @@ const folders = createDeviceSettingMap<Record<string, string>>({
     );
   },
 });
-export const useWorkspaceFolders = folders.useEntry;
+export function useWorkspaceFolders(scope: string | undefined) {
+  const kept = folders.useEntry(scope);
+  const repositories = useRepositoryRegistry(scope);
+  return useMemo(
+    () => (kept && scope ? getWorkspaceFolders(scope) : undefined),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- both are what it reads
+    [kept, repositories, scope],
+  );
+}
 export function getWorkspaceFolders(scope: string) {
-  return folders.get(scope);
+  const kept = folders.get(scope);
+  return (
+    kept &&
+    Object.fromEntries(Object.entries(kept).map(([id, path]) => [id, placeFolder(scope, path)]))
+  );
 }
 export function useWorkspaceFolder(scope: string, id?: string) {
   const map = folders.useEntry(id ? scope : undefined);
-  return id && map && Object.hasOwn(map, id) ? map[id] : undefined;
+  return usePlacedFolder(scope, id && map && Object.hasOwn(map, id) ? map[id] : undefined);
 }
 export function bindWorkspaceFolder(scope: string, id: string, path: string | undefined) {
   if (path && !isAbsoluteFolder(path)) throw new Error("Choose an absolute folder path.");
@@ -72,7 +90,12 @@ export async function pickWorkspaceFolder(
   spaceId: string | null,
   current: () => boolean,
   title = "Choose a workspace folder",
+  hostId = "local",
 ) {
+  if (hostId !== "local") {
+    const address = await pickRemoteFolder({ title, hostId, parent: true });
+    return address && current() ? readWorkspaceFolder(account, address) : undefined;
+  }
   const [path] = await pickPaths({ folders: true, title });
   if (!path || !current()) return;
   try {
@@ -95,6 +118,11 @@ export async function pickWorkspaceFolder(
   if (granted !== path) throw new Error("The linked folder changed. Select its real location.");
   const folder = await readWorkspaceFolder(account, granted);
   return current() ? folder : undefined;
+}
+/** A folder on another computer the person picks here. It has to open before it is used. */
+export async function pickFolderElsewhere(account: string, current: () => boolean) {
+  const address = await pickRemoteFolder({ title: "Choose a folder on another computer" });
+  return address && current() ? readWorkspaceFolder(account, address) : undefined;
 }
 export function useVerifiedFolder(account: string, path?: string) {
   const [revision, setRevision] = useState(0);

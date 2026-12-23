@@ -24,33 +24,20 @@ use tauri::Manager;
 
 use super::{linked_path, person_window};
 
-pub(crate) const MAX_READ_BYTES: usize = 1024 * 1024;
+pub(crate) use ::project::file_ops::move_to_trash;
+pub(crate) use ::project::files::{is_image, MAX_READ_BYTES};
+pub use ::project::files::{ProjectDirEntry as DirEntry, ProjectFileContent as FileContent};
 
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct DirEntry {
-    pub name: String,
-    pub is_dir: bool,
-    pub size: u64,
-    pub mtime_ms: i64,
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub ignored: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub mutation_revision: Option<String>,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct FileContent {
-    pub kind: &'static str,
-    pub text: Option<String>,
-    pub size: u64,
-    pub mtime_ms: i64,
-    pub truncated: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub revision: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub range_revision: Option<String>,
+/// The project crate asks the file gate about every path, as `::files::fs` does.
+pub(crate) fn guard_projects() {
+    use ::files::{check, check_link, Access};
+    use ::project::disk::{set_gate, Use};
+    set_gate(|path, what| match what {
+        Use::Read => check(path, Access::Read),
+        Use::Write => check(path, Access::Write),
+        Use::ReadEntry => check_link(path, Access::Read),
+        Use::WriteEntry => check_link(path, Access::Write),
+    });
 }
 
 #[derive(Serialize)]
@@ -60,26 +47,12 @@ pub struct FileOpResult {
     pub is_dir: bool,
 }
 
-fn mtime_ms(meta: &std::fs::Metadata) -> i64 {
-    meta.modified()
-        .ok()
-        .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
-        .map(|elapsed| elapsed.as_millis() as i64)
-        .unwrap_or(0)
-}
-
 async fn blocking<T: Send + 'static>(
     work: impl FnOnce() -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
     tokio::task::spawn_blocking(work)
         .await
         .map_err(|error| error.to_string())?
-}
-
-fn is_os_junk(name: &str) -> bool {
-    [".DS_Store", "Thumbs.db", "desktop.ini"]
-        .iter()
-        .any(|junk| name.eq_ignore_ascii_case(junk))
 }
 
 // A linked parent may contain other worktrees or projects. Workspace file operations narrow an
@@ -122,61 +95,7 @@ pub(crate) fn list_dir_blocking(
     dir: &Path,
     ignore_root: Option<&Path>,
 ) -> Result<Vec<DirEntry>, String> {
-    list_dir_entries(dir, ignore_root, false)
-}
-
-fn list_dir_entries(
-    dir: &Path,
-    ignore_root: Option<&Path>,
-    workspace: bool,
-) -> Result<Vec<DirEntry>, String> {
-    let entries = ::files::fs::read_dir(dir)
-        .map_err(|error| format!("Couldn't read {}: {error}", dir.display()))?;
-    let raw: Vec<(String, Option<std::fs::Metadata>)> = entries
-        .flatten()
-        .map(|entry| (entry.file_name().to_string_lossy().to_string(), entry))
-        .filter(|(name, _)| !is_os_junk(name))
-        .filter(|(name, entry)| {
-            !workspace
-                || (!name.eq_ignore_ascii_case(".git")
-                    && entry
-                        .file_type()
-                        .is_ok_and(|kind| kind.is_dir() || kind.is_file()))
-        })
-        .map(|(name, entry)| (name, ::files::fs::metadata(entry.path()).ok()))
-        .collect();
-    let is_dir = |meta: &Option<std::fs::Metadata>| meta.as_ref().is_some_and(|m| m.is_dir());
-    let ignored = match ignore_root {
-        Some(root) => super::git_ignore::ignored_names(
-            dir,
-            root,
-            raw.iter().map(|(name, meta)| (name.as_str(), is_dir(meta))),
-        ),
-        None => Default::default(),
-    };
-    let mut out: Vec<DirEntry> = raw
-        .into_iter()
-        .map(|(name, meta)| DirEntry {
-            is_dir: is_dir(&meta),
-            size: meta.as_ref().map_or(0, |m| m.len()),
-            mtime_ms: meta.as_ref().map_or(0, mtime_ms),
-            ignored: ignored.contains(&name),
-            mutation_revision: if workspace {
-                meta.as_ref()
-                    .and_then(|m| workspace_mutation::revision(&dir.join(&name), m))
-            } else {
-                None
-            },
-            name,
-        })
-        .collect();
-    out.sort_by(|a, b| {
-        b.is_dir
-            .cmp(&a.is_dir)
-            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
-            .then_with(|| a.name.cmp(&b.name))
-    });
-    Ok(out)
+    ::project::files::list_folder(dir, ignore_root, false)
 }
 
 #[tauri::command]
@@ -195,18 +114,7 @@ pub async fn project_list_dir<R: tauri::Runtime>(
         Some(root) => Some(linked_path(&app, &account, &root).await?),
         None => None,
     };
-    blocking(move || list_dir_entries(&dir, root.as_deref(), workspace)).await
-}
-
-pub(crate) fn is_image(path: &Path) -> bool {
-    matches!(
-        path.extension()
-            .and_then(|extension| extension.to_str())
-            .unwrap_or("")
-            .to_ascii_lowercase()
-            .as_str(),
-        "png" | "apng" | "jpg" | "jpeg" | "gif" | "webp" | "avif" | "svg" | "bmp" | "ico"
-    )
+    blocking(move || ::project::files::list_folder(&dir, root.as_deref(), workspace)).await
 }
 
 pub(crate) fn image_mime(path: &Path) -> &'static str {
@@ -234,61 +142,16 @@ pub(crate) fn read_file_blocking(file: &Path) -> Result<FileContent, String> {
 }
 
 fn read_version(file: &Path, workspace: bool) -> Result<FileContent, String> {
-    let meta = ::files::fs::metadata(file)
-        .map_err(|error| format!("Couldn't read {}: {error}", file.display()))?;
-    if workspace
-        && (!meta.is_file() || ::files::fs::canonicalize(file).ok().as_deref() != Some(file))
-    {
-        return Err("This workspace file cannot be read.".into());
+    // Taken before the text, so a change in between makes the first page request fail.
+    let range = ::files::fs::metadata(file)
+        .ok()
+        .filter(|_| workspace)
+        .and_then(|meta| workspace_range::revision(file, &meta));
+    let mut content = ::project::files::read_path(file, workspace)?;
+    if content.truncated {
+        content.range_revision = range;
     }
-    let (size, mtime_ms) = (meta.len(), mtime_ms(&meta));
-    if is_image(file) {
-        return Ok(FileContent {
-            kind: "image",
-            text: None,
-            size,
-            mtime_ms,
-            truncated: false,
-            revision: None,
-            range_revision: None,
-        });
-    }
-    let mut bytes = Vec::new();
-    {
-        use std::io::Read;
-        let opened = ::files::fs::File::open(file)
-            .map_err(|error| format!("Couldn't open {}: {error}", file.display()))?;
-        opened
-            .take((MAX_READ_BYTES + 1) as u64)
-            .read_to_end(&mut bytes)
-            .map_err(|error| format!("Couldn't read {}: {error}", file.display()))?;
-    }
-    let truncated = bytes.len() > MAX_READ_BYTES;
-    bytes.truncate(MAX_READ_BYTES);
-    if bytes[..bytes.len().min(8192)].contains(&0) {
-        return Ok(FileContent {
-            kind: "binary",
-            text: None,
-            size,
-            mtime_ms,
-            truncated: false,
-            revision: None,
-            range_revision: None,
-        });
-    }
-    Ok(FileContent {
-        kind: "text",
-        text: Some(String::from_utf8_lossy(&bytes).to_string()),
-        size,
-        mtime_ms,
-        range_revision: if workspace && truncated {
-            workspace_range::revision(file, &meta)
-        } else {
-            None
-        },
-        revision: (workspace && !truncated).then(|| blake3::hash(&bytes).to_hex().to_string()),
-        truncated,
-    })
+    Ok(content)
 }
 
 #[tauri::command]
@@ -404,17 +267,6 @@ pub async fn project_create_file<R: tauri::Runtime>(
             .map_err(|error| format!("Couldn't make {}: {error}", file.display()))
     })
     .await
-}
-
-pub(crate) fn move_to_trash(path: &Path) -> Result<(), trash::Error> {
-    #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
-    let mut context = trash::TrashContext::default();
-    #[cfg(target_os = "macos")]
-    {
-        use trash::macos::{DeleteMethod, TrashContextExtMacos};
-        context.set_delete_method(DeleteMethod::NsFileManager);
-    }
-    context.delete(path)
 }
 
 #[tauri::command]

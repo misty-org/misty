@@ -1,6 +1,11 @@
 import { create } from "zustand";
 import type { EditorDiagnosticItem, EditorDiagnosticSeverity } from "@misty/ui";
-import { uriToRelativePath, type LspLanguage, type LspServerStatus } from "./editor_lsp_types";
+import {
+  detectLspLanguage,
+  uriToRelativePath,
+  type LspLanguage,
+  type LspServerStatus,
+} from "./editor_lsp_types";
 
 interface RawLspDiagnostic {
   range?: {
@@ -55,7 +60,9 @@ export function publishLspDiagnostics(
   uri: string,
   rawList: readonly RawLspDiagnostic[],
 ): void {
-  const relative = uriToRelativePath(root, uri) ?? uri;
+  // Problems in a library's own files aren't the project's, and can't be opened here.
+  const relative = uriToRelativePath(root, uri);
+  if (!relative) return;
   const items: EditorDiagnosticItem[] = rawList
     .filter((item) => typeof item.message === "string" && item.message.trim().length > 0)
     .map((item, idx) => {
@@ -80,6 +87,18 @@ export function publishLspDiagnostics(
     else targetMap.set(uri, items);
     byTarget.set(targetKey, targetMap);
     return { byTarget };
+  });
+}
+
+/** A server that stopped no longer says which of its problems are gone. */
+export function clearLanguageDiagnostics(targetKey: string, language: LspLanguage): void {
+  useEditorDiagnosticsStore.setState((state) => {
+    const known = state.byTarget.get(targetKey);
+    if (!known) return state;
+    const left = [...known].filter(
+      ([, [item]]) => item && detectLspLanguage(item.path) !== language,
+    );
+    return { byTarget: new Map(state.byTarget).set(targetKey, new Map(left)) };
   });
 }
 

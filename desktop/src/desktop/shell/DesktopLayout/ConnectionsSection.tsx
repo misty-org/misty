@@ -124,25 +124,14 @@ export function ConnectionsSection(_props: SettingsContentProps) {
       ) : (
         <Row label="Sign in to see your computers">{null}</Row>
       )}
-      <Section
-        title="SSH remote hosts"
-        description="Connect repos and worktrees to remote machines running misty-agents host bridge."
-      >
-        <Row
-          label="Saved SSH hosts"
-          description="Add or remove SSH targets and inspect remote host status."
-        >
+      <Section title="SSH servers" description="Open projects on servers you reach with SSH.">
+        <Row label="Saved servers" description="Misty uses your own SSH settings and keys.">
           <Button variant="secondary" onClick={() => setHostsOpen(true)}>
-            Manage SSH hosts
+            Manage servers
           </Button>
         </Row>
       </Section>
-      <HostPickerDialog
-        open={hostsOpen}
-        title="SSH remote hosts"
-        manageOnly
-        onClose={() => setHostsOpen(false)}
-      />
+      <HostPickerDialog open={hostsOpen} onClose={() => setHostsOpen(false)} />
     </>
   );
 }

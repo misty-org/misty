@@ -2,13 +2,7 @@ import type { ProjectTarget } from "./project_access";
 
 export type LspLanguage = "typescript" | "python" | "rust" | "go";
 
-export type LspState =
-  | "running"
-  | "starting"
-  | "restarting"
-  | "stopped"
-  | "crashed"
-  | "missing";
+export type LspState = "running" | "starting" | "restarting" | "stopped" | "crashed" | "missing";
 
 export interface LspServerStatus {
   language: LspLanguage;
@@ -90,30 +84,43 @@ export function projectTargetKey(target: ProjectTarget): string {
   return `ssh:${target.remote}:${target.root}`;
 }
 
+const isWindowsRoot = (root: string) => /^([a-z]:|[\\/]{2})/i.test(root);
+const slashed = (root: string) =>
+  (isWindowsRoot(root) ? root.replace(/\\/g, "/") : root).replace(/\/+$/, "");
+
+/** A file's address for a language server: on any system, and whatever its name holds. */
 export function filePathToUri(root: string, relative: string): string {
-  const normalizedRoot = root.replace(/\\/g, "/").replace(/\/+$/, "");
-  const cleanRel = relative.replace(/\\/g, "/").replace(/^\/+/, "");
-  const joined = cleanRel ? `${normalizedRoot}/${cleanRel}` : normalizedRoot;
-  const prefixed = joined.startsWith("/") ? joined : `/${joined}`;
-  return `file://${encodeURI(prefixed)}`;
+  const folder = slashed(root);
+  const file = isWindowsRoot(root) ? relative.replace(/\\/g, "/") : relative;
+  const path = file ? `${folder}/${file.replace(/^\/+/, "")}` : folder;
+  const [host, rest] = path.startsWith("//")
+    ? [path.slice(2).split("/", 1)[0]!, path.slice(2).replace(/^[^/]*/, "")]
+    : ["", path.startsWith("/") ? path : `/${path}`];
+  const encoded = rest
+    .split("/")
+    .map((part, index) => (index === 1 && /^[a-z]:$/i.test(part) ? part : encodeURIComponent(part)))
+    .join("/");
+  return `file://${host}${encoded}`;
 }
 
+/** Where a server's address is in the project. Servers write drives and spaces their own way. */
 export function uriToRelativePath(root: string, uri: string): string | null {
-  if (!uri.startsWith("file://")) return null;
-  let decoded: string;
+  const match = /^file:\/\/([^/]*)(\/.*)$/i.exec(uri);
+  if (!match) return null;
+  let path: string;
   try {
-    decoded = decodeURI(uri.slice("file://".length));
+    path = decodeURIComponent(match[2]!);
   } catch {
     return null;
   }
-  const normalizedRoot = root.replace(/\\/g, "/").replace(/\/+$/, "");
-  // Handle Windows `/C:/...` URI prefix cleanly.
-  const candidate =
-    /^\/[a-zA-Z]:\//.test(decoded) && !normalizedRoot.startsWith("/")
-      ? decoded.slice(1)
-      : decoded;
-  if (candidate === normalizedRoot) return "";
-  const prefix = `${normalizedRoot}/`;
-  if (candidate.startsWith(prefix)) return candidate.slice(prefix.length);
-  return null;
+  const folder = slashed(root);
+  const windows = isWindowsRoot(root);
+  if (match[1] && match[1].toLowerCase() !== "localhost") path = `//${match[1]}${path}`;
+  else if (windows) path = path.replace(/^\/(?=[a-z]:)/i, "");
+  // Windows doesn't tell upper and lower case apart.
+  const same = (value: string) => (windows ? value.toLowerCase() : value);
+  if (same(path) === same(folder)) return "";
+  if (!same(path).startsWith(`${same(folder)}/`)) return null;
+  const relative = path.slice(folder.length + 1);
+  return relative.split("/").some((part) => part === "..") ? null : relative;
 }

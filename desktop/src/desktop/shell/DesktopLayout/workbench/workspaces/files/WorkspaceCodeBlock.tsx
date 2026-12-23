@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
 import { Columns2, FileDiff, FolderSearch, GitCommitHorizontal } from "lucide-react";
 import {
   EmptyState,
@@ -9,6 +9,7 @@ import {
   TabStrip,
   WorkspaceEditorTabs,
 } from "@misty/ui";
+import { CodePlacesList } from "@/features/editor";
 import type {
   EditorInlineFallbackRequest,
   EditorReviewTab,
@@ -21,6 +22,7 @@ import { FileNameIcon } from "@/features/files";
 import { AgentReviewFiles } from "./AgentReviewFiles";
 import { FilePreview } from "./FilePreview";
 import { documentKey } from "./workspace_drafts";
+import { currentText } from "./workspace_edits";
 import { isDataset, type EditorTabs, type EditorTarget } from "./editor_tabs";
 import type { beginWorkspaceReview } from "./workspace_review";
 import type { WorkspaceFileState } from "./use_workspace_file_state";
@@ -202,22 +204,34 @@ export function WorkspaceCodeBlock({
     );
   };
 
-  const awaitingReview = (
-    <AgentReviewFiles
-      owner={state.owner}
-      active={activeReview ? undefined : state.primary.active?.relative}
-      onOpen={(relative) => {
-        onSelectReviewTab?.(null);
-        state.openInSplit({ relative }, "primary");
-      }}
-    />
+  const { owner } = state;
+  const readText = useCallback((relative: string) => currentText(owner, relative), [owner]);
+  const belowCode = (
+    <>
+      <CodePlacesList
+        viewKey={documentKey(owner, "")}
+        readText={readText}
+        onOpen={(place) => {
+          onSelectReviewTab?.(null);
+          state.openInSplit(place, "primary");
+        }}
+      />
+      <AgentReviewFiles
+        owner={owner}
+        active={activeReview ? undefined : state.primary.active?.relative}
+        onOpen={(relative) => {
+          onSelectReviewTab?.(null);
+          state.openInSplit({ relative }, "primary");
+        }}
+      />
+    </>
   );
 
   if (!split) {
     return (
       <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         {renderPane("primary", state.primary.tabs, state.primary.active, true)}
-        {awaitingReview}
+        {belowCode}
       </div>
     );
   }
@@ -245,7 +259,7 @@ export function WorkspaceCodeBlock({
           {renderPane("secondary", state.splitTabs, state.splitActive, true)}
         </SplitPane>
       </SplitPanes>
-      {awaitingReview}
+      {belowCode}
     </div>
   );
 }

@@ -5,7 +5,7 @@ import { hasTauriInternals } from "@/shared/platform/tauri";
 import { addLocalRepository, type LocalRepositoryEntry } from "./repository_registry";
 import { failureText, type WorktreeInfo } from "./worktrees";
 import type { LocalWorkspaceEntry } from "./workspaces/catalog";
-import { pickWorkspaceFolder } from "./workspaces/workspace_folder";
+import { pickFolderElsewhere, pickWorkspaceFolder } from "./workspaces/workspace_folder";
 
 /** Where each workspace's folder is, for those that have one. */
 type WorkspacePaths = ReadonlyMap<string, { path?: string }>;
@@ -115,15 +115,13 @@ export async function pickWorkspaceDirectory(
   account: string,
   scope: string,
   onRefreshTrees: () => void,
+  elsewhere = false,
 ) {
   if (!hasTauriInternals()) return;
   try {
-    const folder = await pickWorkspaceFolder(
-      account,
-      null,
-      () => true,
-      "Choose a workspace folder",
-    );
+    const folder = elsewhere
+      ? await pickFolderElsewhere(account, () => true)
+      : await pickWorkspaceFolder(account, null, () => true, "Choose a workspace folder");
     if (!folder) return;
     addLocalRepository(scope, { path: folder.path, isGit: Boolean(folder.git) });
     onRefreshTrees();

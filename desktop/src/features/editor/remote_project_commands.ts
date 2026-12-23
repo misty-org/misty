@@ -12,7 +12,7 @@ import {
   type ProjectGitStatusSnapshot,
   type ProjectSearchOptions,
 } from "./project_access";
-import { allowSshFolder, RemoteProjectError } from "./remote_project_transport";
+import { RemoteProjectError } from "./remote_project_transport";
 
 type Args = Record<string, unknown>;
 
@@ -94,7 +94,10 @@ async function gitInfo({ access, root, address }: Call) {
   const top = status.prefix ? root.slice(0, -status.prefix.length) : root;
   return {
     repo_root: address(top),
-    repo_name: plain(worktrees.find((tree) => tree.main)?.path ?? top).split("/").pop() ?? "",
+    repo_name:
+      plain(worktrees.find((tree) => tree.main)?.path ?? top)
+        .split("/")
+        .pop() ?? "",
     branch: status.branch && status.branch !== "(detached)" ? status.branch : null,
     bare: false,
     linked_worktree: Boolean(here && !here.main),
@@ -273,7 +276,8 @@ async function remoteInfo({ access, root, address }: Call) {
     access.gitReview("staged"),
   ]);
   const origin = remotes.find((remote) => remote.name === "origin");
-  if (!origin) throw new RemoteProjectError("failed", "This repository has no remote called origin.");
+  if (!origin)
+    throw new RemoteProjectError("failed", "This repository has no remote called origin.");
   return { root: address(root), url: origin.fetchUrl, defaultBranch: base };
 }
 
@@ -290,15 +294,19 @@ async function worktrees({ access, address }: Call) {
 
 async function addWorktree(call: Call) {
   const { access, args, address, hostId } = call;
-  const { target } = access;
   const path = pathIn(text(args.path), hostId);
   const branch = text(args.branch);
   const base = text(args.base);
   if (args.newBranch && base) await access.gitBranchCreate(branch, base, false);
   await access.gitWorktreeAdd(path, branch, Boolean(args.newBranch) && !base);
-  // The person made this folder just now, over their own sign-in to the server.
-  const real = target.kind === "ssh" ? await allowSshFolder(target.remote, path) : path;
-  return { path: address(real), branch, detached: false, bare: false, prunable: false, main: false };
+  return {
+    path: address(path),
+    branch,
+    detached: false,
+    bare: false,
+    prunable: false,
+    main: false,
+  };
 }
 
 const blamed = new Map<string, { at: number; lines: Promise<ProjectGitBlameLine[]> }>();
@@ -412,4 +420,3 @@ export const runElsewhere: ElsewhereCall = async (command, args, folder) => {
   }
   return answer;
 };
-

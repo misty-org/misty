@@ -12,6 +12,7 @@ import {
 } from "@misty/ui";
 import { WorktreeBranchFields, useWorktreeCreation } from "./WorktreeBranchFields";
 import { spaceWindow } from "@/features/app-windows";
+import { hostOf, pathOf } from "@/shared/lib/remote_folder";
 import { pickWorkspaceFolder } from "./workspaces/workspace_folder";
 import {
   addWorktree,
@@ -60,6 +61,7 @@ export function WorktreeDialog({
         spaceId,
         () => mounted.current && spaceWindow().spaceId === spaceId,
         "Choose a worktree parent folder",
+        hostOf(repo.path),
       );
       if (folder) {
         setParent(folder.path);
@@ -106,7 +108,7 @@ export function WorktreeDialog({
         </Button>
         {parent && (
           <Text size="meta" wrap>
-            {worktreePath(parent, worktreeFolderName(branch))}
+            {pathOf(worktreePath(parent, worktreeFolderName(branch)))}
           </Text>
         )}
         {error && <FieldError message={error} />}

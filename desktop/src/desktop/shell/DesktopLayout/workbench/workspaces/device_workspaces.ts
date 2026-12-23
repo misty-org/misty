@@ -1,3 +1,4 @@
+import { hostOf } from "@/shared/lib/remote_folder";
 import { Refused } from "@misty/work/host/refused";
 import { MAX_WORKSPACE_NAME } from "@misty/work/workspaces/workspace_list";
 import type { Place, WorkspaceRequests } from "@misty/work/workspaces/workspace_requests";
@@ -62,8 +63,11 @@ async function folderAt(account: string, { root, path }: Place) {
 
 /** The repositories and workspaces here, arranged as in this app's sidebar. */
 async function arranged({ account, scope }: Owner) {
-  const { items } = getWorkspaceCatalog(scope);
   const folders = getWorkspaceFolders(scope);
+  // One on another computer is reached from that computer, never through this one.
+  const items = getWorkspaceCatalog(scope).items.filter(
+    ({ id }) => hostOf(folders?.[id]) === "local",
+  );
   const projects = useProjectRepositoryStore.getState().byProjectId;
   const cards = new Map(
     items.map(({ id, projectId }) => [
@@ -71,7 +75,7 @@ async function arranged({ account, scope }: Owner) {
       { path: folders?.[id] ?? (projectId ? projects[projectId] : undefined) },
     ]),
   );
-  const repos = getLocalRepositories(scope);
+  const repos = getLocalRepositories(scope).filter((repo) => repo.executionHostId === "local");
   const trees = await Promise.all(
     repos.map(async ({ id, path, isGit, hidden }) => {
       if (!isGit || hidden) return { id, worktrees: [] as WorktreeInfo[] };

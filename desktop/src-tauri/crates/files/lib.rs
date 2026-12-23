@@ -140,7 +140,7 @@ pub fn check(path: &Path, access: Access) -> io::Result<()> {
     allowed.then_some(()).ok_or_else(|| refused(path, access))
 }
 
-pub(crate) fn check_link(path: &Path, access: Access) -> io::Result<()> {
+pub fn check_link(path: &Path, access: Access) -> io::Result<()> {
     let real = real_path::resolve_parent(path)?;
     let allowed = POLICY
         .read()

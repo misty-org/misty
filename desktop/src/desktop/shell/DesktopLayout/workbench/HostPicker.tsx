@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Laptop, Monitor, Plus, RefreshCw, Server, Trash2 } from "lucide-react";
+import { Plus, RefreshCw, Server, Trash2 } from "lucide-react";
 import {
   Badge,
   Button,
@@ -18,8 +18,6 @@ import {
   Text,
   notify,
 } from "@misty/ui";
-import { useHostsStore } from "@/features/account";
-import { hasTauriInternals } from "@/shared/platform/tauri";
 import {
   readHostRemotesStatus,
   removeSshRemote,
@@ -27,36 +25,11 @@ import {
   validateSshTarget,
   type RemoteMachineStatus,
 } from "./ssh_hosts";
+import { failureText } from "./worktrees";
 
-const fallbackLocal: RemoteMachineStatus = {
-  name: "This machine",
-  target: "local",
-  local: true,
-  online: true,
-  session: "default",
-  forward_agent: false,
-  terminals: 0,
-  running: 0,
-  waiting: 0,
-  bootstrap_command: "",
-};
-
-export function HostPickerDialog({
-  open,
-  selectedHostId = "local",
-  title = "Execution host",
-  manageOnly = false,
-  onSelect,
-  onClose,
-}: {
-  open: boolean;
-  selectedHostId?: string;
-  title?: string;
-  manageOnly?: boolean;
-  onSelect?(hostId: string): void;
-  onClose(): void;
-}) {
-  const [statuses, setStatuses] = useState<RemoteMachineStatus[]>([fallbackLocal]);
+/** The SSH servers the person saved, to add or take off. */
+export function HostPickerDialog({ open, onClose }: { open: boolean; onClose(): void }) {
+  const [servers, setServers] = useState<RemoteMachineStatus[]>([]);
   const [loading, setLoading] = useState(false);
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
@@ -65,19 +38,13 @@ export function HostPickerDialog({
   const [forwardAgent, setForwardAgent] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
-  const computers = useHostsStore((state) => state.devices);
 
   const load = async () => {
-    if (!hasTauriInternals()) {
-      setStatuses([fallbackLocal]);
-      return;
-    }
     setLoading(true);
     try {
-      const next = await readHostRemotesStatus();
-      setStatuses(next.length ? next : [fallbackLocal]);
-    } catch {
-      setStatuses([fallbackLocal]);
+      setServers((await readHostRemotesStatus()).filter((row) => !row.local));
+    } catch (error) {
+      notify({ tone: "error", message: failureText(error) });
     } finally {
       setLoading(false);
     }
@@ -88,24 +55,14 @@ export function HostPickerDialog({
     void load();
   }, [open]);
 
-  const localStatus = statuses.find((s) => s.local) ?? fallbackLocal;
-  const sshRemotes = statuses.filter((s) => !s.local);
-  const pairedComputers = computers.filter((device) => device.online && device.remote_control);
-
-  const pick = (hostId: string) => {
-    if (manageOnly) return;
-    onSelect?.(hostId);
-    onClose();
-  };
-
   const handleSave = async () => {
     setFormError("");
     if (!name.trim()) {
-      setFormError("Enter a display name for this SSH host.");
+      setFormError("Enter a name for this server.");
       return;
     }
     if (!validateSshTarget(target)) {
-      setFormError("Enter a valid SSH target such as dev@buildbox.");
+      setFormError("Enter an address such as dev@buildbox.");
       return;
     }
     setSaving(true);
@@ -121,10 +78,10 @@ export function HostPickerDialog({
       setSession("");
       setForwardAgent(false);
       setAdding(false);
-      notify({ message: "Saved SSH remote host." });
+      notify({ message: "Saved." });
       await load();
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : "Could not save SSH host.");
+      setFormError(error instanceof Error ? error.message : "Couldn’t save this server.");
     } finally {
       setSaving(false);
     }
@@ -138,7 +95,7 @@ export function HostPickerDialog({
     } catch (error) {
       notify({
         tone: "error",
-        message: error instanceof Error ? error.message : "Could not remove SSH host.",
+        message: error instanceof Error ? error.message : "Couldn’t remove this server.",
       });
     }
   };
@@ -148,66 +105,24 @@ export function HostPickerDialog({
       <DialogContent>
         <DialogHeader>
           <div className="flex items-center justify-between gap-2">
-            <DialogTitle>{title}</DialogTitle>
-            <IconButton label="Refresh hosts" disabled={loading} onClick={() => void load()}>
+            <DialogTitle>SSH servers</DialogTitle>
+            <IconButton label="Check again" disabled={loading} onClick={() => void load()}>
               <RefreshCw />
             </IconButton>
           </div>
         </DialogHeader>
         <DialogBody>
           <div className="flex flex-col gap-3">
-            {loading && <PaneLoading inline label="Checking hosts" />}
+            {loading && <PaneLoading inline label="Checking servers" />}
 
             <div className="flex flex-col gap-1.5">
-              <Text size="meta" tone="muted" weight="medium">
-                Local
-              </Text>
-              <div className="flex items-center justify-between gap-2 rounded-lg border border-edge px-3 py-2">
-                <div className="flex min-w-0 items-center gap-2">
-                  <Laptop />
-                  <div className="min-w-0">
-                    <OverflowFadeText className="text-body font-medium">
-                      {localStatus.name}
-                    </OverflowFadeText>
-                    <Text size="meta" tone="muted">
-                      {localStatus.terminals} terminals, {localStatus.running} running
-                    </Text>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Badge tone={localStatus.online ? "green" : undefined}>
-                    {localStatus.online ? "Online" : "Offline"}
-                  </Badge>
-                  {!manageOnly && (
-                    <Button
-                      size="sm"
-                      variant={selectedHostId === "local" ? "primary" : "secondary"}
-                      onClick={() => pick("local")}
-                    >
-                      {selectedHostId === "local" ? "Selected" : "Use"}
-                    </Button>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <Text size="meta" tone="muted" weight="medium">
-                  SSH remotes
-                </Text>
-                <Button size="sm" variant="quiet" onClick={() => setAdding((v) => !v)}>
-                  <Plus />
-                  Add SSH host
-                </Button>
-              </div>
-              {sshRemotes.length === 0 && !adding && (
+              {servers.length === 0 && !adding && !loading && (
                 <Text size="meta" tone="muted">
-                  No SSH remotes saved yet. Add a host backed by misty-agents host bridge.
+                  Add a server you already reach with SSH. Misty uses your own SSH settings and
+                  keys.
                 </Text>
               )}
-              {sshRemotes.map((remote) => {
-                const hostId = `ssh:${remote.name}`;
+              {servers.map((remote) => {
                 return (
                   <div
                     key={remote.name}
@@ -228,15 +143,6 @@ export function HostPickerDialog({
                       <Badge tone={remote.online ? "green" : undefined}>
                         {remote.online ? "Online" : "Offline"}
                       </Badge>
-                      {!manageOnly && (
-                        <Button
-                          size="sm"
-                          variant={selectedHostId === hostId ? "primary" : "secondary"}
-                          onClick={() => pick(hostId)}
-                        >
-                          {selectedHostId === hostId ? "Selected" : "Use"}
-                        </Button>
-                      )}
                       <IconButton
                         label={`Remove ${remote.name}`}
                         onClick={() => void handleRemove(remote.name)}
@@ -257,14 +163,14 @@ export function HostPickerDialog({
                       placeholder="Buildbox"
                     />
                   </Field>
-                  <Field label="SSH target">
+                  <Field label="Address or name in your SSH settings">
                     <Input
                       value={target}
                       onChange={(e) => setTarget(e.target.value)}
                       placeholder="dev@buildbox.internal"
                     />
                   </Field>
-                  <Field label="Host session (optional)">
+                  <Field label="Misty session (optional)">
                     <Input
                       value={session}
                       onChange={(e) => setSession(e.target.value)}
@@ -293,51 +199,20 @@ export function HostPickerDialog({
                       disabled={saving}
                       onClick={() => void handleSave()}
                     >
-                      Save host
+                      Save server
                     </Button>
                   </div>
                 </div>
               )}
             </div>
-
-            {pairedComputers.length > 0 && (
-              <div className="flex flex-col gap-1.5">
-                <Text size="meta" tone="muted" weight="medium">
-                  Paired computers
-                </Text>
-                {pairedComputers.map((device) => {
-                  const hostId = `device:${device.id}`;
-                  return (
-                    <div
-                      key={device.id}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-edge px-3 py-2"
-                    >
-                      <div className="flex min-w-0 items-center gap-2">
-                        <Monitor />
-                        <OverflowFadeText className="text-body font-medium">
-                          {device.name || "Paired computer"}
-                        </OverflowFadeText>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Badge tone="green">Online</Badge>
-                        {!manageOnly && (
-                          <Button
-                            size="sm"
-                            variant={selectedHostId === hostId ? "primary" : "secondary"}
-                            onClick={() => pick(hostId)}
-                          >
-                            {selectedHostId === hostId ? "Selected" : "Use"}
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
           </div>
         </DialogBody>
         <DialogFooter>
+          {!adding && (
+            <Button variant="quiet" icon={Plus} onClick={() => setAdding(true)}>
+              Add server
+            </Button>
+          )}
           <Button variant="secondary" onClick={onClose}>
             Done
           </Button>

@@ -1,5 +1,6 @@
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { useCheckoutUpdates } from "@/shared/lib/checkout_updates";
+import { usePlacedFolder } from "@/desktop/shell/DesktopLayout/workbench/repository_registry";
 import { useWorkspaceCheckoutStatus } from "./workspace_checkout_status";
 import { useWorkspaceViewFocused, useWorkspaceViewShown } from "@/features/app-windows";
 import { useWorkspacePreview } from "./WorkspacePreview";
@@ -94,7 +95,7 @@ export function WorkspaceBody({
   );
   const { account } = useNavigationOwner();
   const bound = useWorkspaceFolder(scope, entry.id);
-  const checkout = bound ?? projectCheckout;
+  const checkout = usePlacedFolder(scope, bound ?? projectCheckout);
   const verified = useVerifiedFolder(account, checkout);
   const refreshFolder = verified.refresh;
   const refreshCheckout = useCallback(() => {
@@ -219,7 +220,9 @@ export function WorkspaceBody({
     const running = ids.size ? await readResourceSessions(scope).catch(() => []) : [];
     if (!mounted.current) return false;
     const last = running.find((item) => ids.has(item.id) && !isWorkspaceAgentSession(item));
-    return !!(await launch(last ?? (verified.folder ? "project" : "scratch")));
+    return !!(await launch(
+      last ?? (verified.folder || executionHost !== "local" ? "project" : "scratch"),
+    ));
   };
   const executionHost = useExecutionHostId(scope, folder);
   async function launch(action: "scratch" | "project" | "review" | ResourceSession) {
@@ -228,9 +231,11 @@ export function WorkspaceBody({
     const current = () => mounted.current;
     try {
       let id: string | undefined;
-      if (action === "scratch") id = await openScratchTerminal(scope, current);
-      else if (action === "project" || action === "review") {
-        if (!checkout || (bound && !verified.folder)) return;
+      // Every terminal of a project on another computer opens there.
+      if (action === "scratch" && executionHost === "local")
+        id = await openScratchTerminal(scope, current);
+      else if (typeof action === "string") {
+        if (!checkout || (bound && !verified.folder && executionHost === "local")) return;
         const live = await readWorkspaceFolder(account, checkout);
         if (!current()) return;
         if (action === "review") {

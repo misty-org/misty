@@ -5,7 +5,7 @@ import {
 import { useWorkspaceStart, type WorkspaceStart } from "./workspace_start";
 import { hasWorkspaceDraft } from "./files/workspace_drafts";
 import { useLayoutEffect, useRef, useState } from "react";
-import { FolderOpen, FolderGit2, X } from "lucide-react";
+import { FolderOpen, FolderGit2, Server, X } from "lucide-react";
 import {
   Button,
   Field,
@@ -32,12 +32,14 @@ import {
 import {
   folderSourceName,
   lastSegment,
+  pickFolderElsewhere,
   pickWorkspaceFolder,
   readWorkspaceFolder,
   useVerifiedFolder,
   useWorkspaceFolder,
 } from "./workspace_folder";
 
+import { hostOf, pathOf } from "@/shared/lib/remote_folder";
 import { worktreesChanged } from "./catalog";
 
 type CheckoutMode = "use" | "new" | "existing";
@@ -123,17 +125,20 @@ export function WorkspaceSetup({
     creation.reset();
     setExisting("");
   }
-  async function pick(destination = false) {
+  async function pick(destination = false, elsewhere = false) {
     if (busy) return;
     setBusy(true);
     setError("");
     try {
-      const chosen = await pickWorkspaceFolder(
-        account,
-        spaceId,
-        current,
-        destination ? "Choose a worktree parent folder" : undefined,
-      );
+      const chosen = elsewhere
+        ? await pickFolderElsewhere(account, current)
+        : await pickWorkspaceFolder(
+            account,
+            spaceId,
+            current,
+            destination ? "Choose a worktree parent folder" : undefined,
+            destination ? hostOf(path) : undefined,
+          );
       if (!chosen || !current()) return;
       if (destination) setParent(chosen.path);
       else changeFolder(chosen.path);
@@ -195,6 +200,14 @@ export function WorkspaceSetup({
             disabled: busy,
             onSelect: () => void pick(),
           },
+          {
+            id: "elsewhere",
+            label: "Choose on another computer",
+            icon: Server,
+            priority: 2,
+            disabled: busy,
+            onSelect: () => void pick(false, true),
+          },
           ...(projectPath && projectPath !== path
             ? [
                 {
@@ -224,7 +237,7 @@ export function WorkspaceSetup({
       {(busy || checking) && <PaneLoading inline label="Checking linked folder" />}
       {folder ? (
         <Text size="meta" tone="muted" wrap>
-          {folder.path}
+          {pathOf(folder.path)}
         </Text>
       ) : checking ? null : (
         <Text size="meta" tone="muted" wrap>
@@ -289,7 +302,7 @@ export function WorkspaceSetup({
               </Button>
               <Text size="meta" tone="muted" wrap>
                 {parent
-                  ? worktreePath(parent, worktreeFolderName(branch))
+                  ? pathOf(worktreePath(parent, worktreeFolderName(branch)))
                   : "The new worktree will be a child of this folder. Linking a new parent allows agents to access all its files."}
               </Text>
             </>

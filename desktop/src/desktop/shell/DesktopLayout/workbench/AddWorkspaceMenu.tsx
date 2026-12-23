@@ -1,4 +1,12 @@
-import { ArchiveRestore, FolderOpen, FolderSearch, GitBranch, Plus, Search } from "lucide-react";
+import {
+  ArchiveRestore,
+  FolderOpen,
+  FolderSearch,
+  GitBranch,
+  Plus,
+  Search,
+  Server,
+} from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -46,6 +54,11 @@ export function AddWorkspaceMenu({
           icon={FolderOpen}
           label="Add folder"
           onSelect={() => void pickWorkspaceDirectory(account, scope, onRefreshTrees)}
+        />
+        <MenuItem
+          icon={Server}
+          label="Add folder on another computer"
+          onSelect={() => void pickWorkspaceDirectory(account, scope, onRefreshTrees, true)}
         />
         <MenuItem icon={GitBranch} label="Clone repository" onSelect={onOpenClone} />
         <MenuItem

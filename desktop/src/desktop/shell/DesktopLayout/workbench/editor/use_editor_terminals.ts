@@ -106,9 +106,11 @@ export function useEditorTerminals({
       const current = () => mounted.current;
       try {
         let id: string | undefined;
-        if (action === "scratch") id = await openScratchTerminal(scope, current);
-        else if (action === "project") {
-          if (!checkout || (bound && !verifiedFolder)) return;
+        // Every terminal of a project on another computer opens there.
+        if (action === "scratch" && executionHost === "local")
+          id = await openScratchTerminal(scope, current);
+        else if (typeof action === "string") {
+          if (!checkout || (bound && !verifiedFolder && executionHost === "local")) return;
           const liveFolder = await readWorkspaceFolder(account, checkout);
           if (!current()) return;
           if (executionHost !== "local") {
@@ -176,8 +178,10 @@ export function useEditorTerminals({
     const running = ids.size ? await readResourceSessions(scope).catch(() => []) : [];
     if (!mounted.current) return false;
     const last = running.find((item) => ids.has(item.id) && !isWorkspaceAgentSession(item));
-    return !!(await launch(last ?? (verifiedFolder ? "project" : "scratch")));
-  }, [key, launch, scope, verifiedFolder, workspaceId]);
+    return !!(await launch(
+      last ?? (verifiedFolder || executionHost !== "local" ? "project" : "scratch"),
+    ));
+  }, [executionHost, key, launch, scope, verifiedFolder, workspaceId]);
 
   return {
     busy,

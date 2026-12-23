@@ -2,6 +2,7 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
+use project::git::CheckoutGuard;
 use protocol::{GitInfo, HostError, Reply, WorktreeInfo, WorktreeRequest};
 
 use crate::terminal::workspace_git::{self as git, GitStatusRefreshDemand};
@@ -11,6 +12,8 @@ use crate::terminal::worktree::{self, ExistingWorktree, WorktreeCommand};
 mod confined;
 
 const MOST_NAME: usize = 255;
+/// How long a worktree waits for another Git action in the same repository.
+const MOST_WAIT: std::time::Duration = std::time::Duration::from_secs(30);
 
 #[derive(Default)]
 pub(crate) struct Worktrees {
@@ -301,6 +304,7 @@ impl Worktrees {
             return Err(denied(format!("{} is already there", path.display())));
         }
         let _busy = self.hold(&path)?;
+        let _write = CheckoutGuard::wait(&root, MOST_WAIT).map_err(failed)?;
         let pin = confined
             .as_ref()
             .map(|confined| confined.pin(true))
@@ -381,6 +385,9 @@ impl Worktrees {
             })
             .unwrap_or_else(|| found.git_common_dir.clone());
         let _busy = self.hold(&path)?;
+        // Let an action inside the worktree finish. Its own lock goes away with the folder.
+        drop(CheckoutGuard::wait(&path, MOST_WAIT).map_err(failed)?);
+        let _write = CheckoutGuard::wait(&main, MOST_WAIT).map_err(failed)?;
         #[cfg(windows)]
         if !force && worktree::checkout_has_dirty_files(&path, false).unwrap_or(false) {
             return Err(dirty_message(worktree::worktree_dirty_remove_message(

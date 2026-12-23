@@ -28,8 +28,8 @@ pub(crate) fn ignored_names<'a>(
     children: impl IntoIterator<Item = (&'a str, bool)>,
 ) -> HashSet<String> {
     let (Ok(listed), Ok(root)) = (
-        ::files::fs::canonicalize(dir),
-        ::files::fs::canonicalize(tree_root),
+        crate::disk::canonicalize(dir),
+        crate::disk::canonicalize(tree_root),
     ) else {
         return HashSet::new();
     };
@@ -50,7 +50,7 @@ pub(crate) fn ignored_names<'a>(
                 return true;
             }
             let ignored = all_ignored || level.ignored(&join(&level.prefix, name), is_dir);
-            ignored && !(is_dir && ::files::fs::exists(level.dir.join(name).join(".git")))
+            ignored && !(is_dir && crate::disk::exists(level.dir.join(name).join(".git")))
         })
         .map(|(name, _)| name.to_string())
         .collect()
@@ -72,7 +72,7 @@ struct Level {
 impl Level {
     fn open(dir: PathBuf) -> Option<Self> {
         let repo = Repository::discover(&dir).ok()?;
-        let workdir = ::files::fs::canonicalize(repo.workdir()?).ok()?;
+        let workdir = crate::disk::canonicalize(repo.workdir()?).ok()?;
         let prefix = slash_path(dir.strip_prefix(&workdir).ok()?);
         Some(Self {
             repo,

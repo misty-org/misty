@@ -5,28 +5,15 @@ use std::path::Path;
 
 use serde::Serialize;
 
-#[path = "workspace_text.rs"]
-mod workspace_text;
-pub use workspace_text::WorkspaceSearchOptions;
+pub use ::project::files::{
+    ProjectSearchHit as SearchHit, ProjectSearchOptions as WorkspaceSearchOptions,
+};
+use ::project::files::MAX_SEARCH_RESULTS;
 
 use super::super::{linked_path, person_window};
 use super::{blocking, MAX_READ_BYTES};
 
-const MAX_SEARCH_RESULTS: usize = 200;
-const MAX_INDEX_ENTRIES: usize = 20_000;
 const HEAVY: [&str; 3] = [".git", "node_modules", "target"];
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SearchHit {
-    pub path: String,
-    pub line: usize,
-    pub text: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub column: Option<usize>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub highlight: Option<[usize; 2]>,
-}
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -124,7 +111,7 @@ pub async fn project_search_text<R: tauri::Runtime>(
         }
         let root = crate::project::workspace_folder(&webview, &account, &workspace).await?;
         let hits = blocking(move || {
-            workspace_text::search(&root, &query, workspace_options.unwrap_or_default())
+            ::project::files::search_text(&root, &query, workspace_options.unwrap_or_default())
         })
         .await?;
         // Searches can outlive the active view, Space or account.
@@ -144,44 +131,13 @@ pub(crate) fn file_index_blocking(root: &Path) -> Vec<FileIndexEntry> {
 }
 
 fn index_entries(root: &Path, workspace: bool) -> Vec<FileIndexEntry> {
-    let mut out = Vec::new();
-    let walker = ignore::WalkBuilder::new(root)
-        .hidden(true)
-        .require_git(false)
-        .follow_links(false)
-        .filter_entry(move |entry| {
-            if workspace
-                && (!entry
-                    .file_type()
-                    .is_some_and(|kind| kind.is_dir() || kind.is_file())
-                    || entry.file_name().to_str().is_none_or(|name| {
-                        name.contains([':', '\\']) || name.eq_ignore_ascii_case(".git")
-                    }))
-            {
-                return false;
-            }
-            !(entry.file_type().is_some_and(|kind| kind.is_dir())
-                && (entry.file_name() == "node_modules" || entry.file_name() == "target"))
+    ::project::files::walk(root, workspace)
+        .into_iter()
+        .map(|entry| FileIndexEntry {
+            rel: entry.rel,
+            is_dir: entry.is_dir,
         })
-        .build();
-    for entry in walker.flatten() {
-        let path = entry.path();
-        if path == root {
-            continue;
-        }
-        out.push(FileIndexEntry {
-            rel: path
-                .strip_prefix(root)
-                .unwrap_or(path)
-                .to_string_lossy()
-                .replace('\\', "/"),
-            is_dir: entry.file_type().is_some_and(|kind| kind.is_dir()),
-        });
-        if out.len() >= MAX_INDEX_ENTRIES {
-            break;
-        }
-    }
-    out
+        .collect()
 }
 
 #[tauri::command]

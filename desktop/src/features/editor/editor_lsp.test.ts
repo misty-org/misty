@@ -35,6 +35,23 @@ describe("editor LSP types, trust, and diagnostics", () => {
     expect(uriToRelativePath("/Users/alex/repo", "file:///etc/passwd")).toBeNull();
   });
 
+  it.each([
+    ["/w", "a+b/#1 ä?.ts", "file:///w/a%2Bb/%231%20%C3%A4%3F.ts"],
+    ["C:\\Code\\app", "src/a b.ts", "file:///C:/Code/app/src/a%20b.ts"],
+    ["\\\\nas\\share", "a.ts", "file://nas/share/a.ts"],
+  ])("addresses %s %s", (root, relative, uri) => {
+    expect(filePathToUri(root, relative)).toBe(uri);
+    expect(uriToRelativePath(root, uri)).toBe(relative);
+  });
+
+  it("knows its own files however a server writes them", () => {
+    expect(uriToRelativePath("C:\\Code\\app", "file:///c%3A/code/app/src/A.ts")).toBe("src/A.ts");
+    expect(uriToRelativePath("/w", "file:///w/%C3%A4.ts")).toBe("ä.ts");
+    expect(uriToRelativePath("/w", "file:///w/../etc/passwd")).toBeNull();
+    expect(uriToRelativePath("/w", "file:///work/a.ts")).toBeNull();
+    expect(uriToRelativePath("/w", "untitled:a")).toBeNull();
+  });
+
   it("defaults projects to untrusted until explicitly trusted", () => {
     const key = "local:/tmp/untrusted-project-test";
     expect(isProjectLspTrusted(key)).toBe(false);

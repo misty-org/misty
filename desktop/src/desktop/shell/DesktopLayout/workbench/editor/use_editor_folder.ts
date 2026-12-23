@@ -4,6 +4,7 @@ import { useProjectListResource, useProjectRepositoryStore, type Space } from "@
 import { useCheckoutUpdates } from "@/shared/lib/checkout_updates";
 import { useNavigationOwner } from "@/desktop/shell/DesktopLayout/shell_modes";
 import { worktreesChanged } from "@/desktop/shell/DesktopLayout/workbench/workspaces/catalog";
+import { usePlacedFolder } from "@/desktop/shell/DesktopLayout/workbench/repository_registry";
 import { useWorkspaceCheckoutStatus } from "@/desktop/shell/DesktopLayout/workbench/workspaces/workspace_checkout_status";
 import {
   useVerifiedFolder,
@@ -24,7 +25,7 @@ export function useEditorFolder(scope: string, entry: WorkspaceEntry, space?: Sp
   );
   const { account } = useNavigationOwner();
   const bound = useWorkspaceFolder(scope, entry.id);
-  const checkout = bound ?? projectCheckout;
+  const checkout = usePlacedFolder(scope, bound ?? projectCheckout);
   const verified = useVerifiedFolder(account, checkout);
   const refreshFolder = verified.refresh;
   const refreshCheckout = useCallback(() => {

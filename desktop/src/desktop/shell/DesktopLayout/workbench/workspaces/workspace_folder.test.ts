@@ -17,7 +17,9 @@ it("asks the host only for the exact selected folder, and never inherits a paren
     path: "/repo/sub",
     git: null,
   });
-  await expect(readWorkspaceFolder(host.account, "/repo/../other")).rejects.toThrow("local folder");
+  await expect(readWorkspaceFolder(host.account, "/repo/../other")).rejects.toThrow(
+    "Choose a folder",
+  );
   host.selectFolder.mockResolvedValueOnce(["/approved"]);
   host.invoke
     .mockRejectedValueOnce("That path isn't in a linked folder.")

@@ -526,6 +526,7 @@ permissions = [
   "allow-space-folder-grant",
   "allow-space-folder-grant-scope",
   "allow-space-folders-linked",
+  "allow-space-folders-share",
 ]
 
 [[set]]

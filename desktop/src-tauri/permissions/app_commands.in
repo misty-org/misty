@@ -585,6 +585,7 @@
     "space_folder_grant",
     "space_folder_grant_scope",
     "space_folders_linked",
+    "space_folders_share",
     "system_memory_pressure",
     "chat_change_revert",
     "chat_changes",

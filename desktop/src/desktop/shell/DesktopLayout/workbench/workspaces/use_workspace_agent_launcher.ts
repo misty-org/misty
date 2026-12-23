@@ -5,12 +5,16 @@ import {
   type InstalledTerminalAgent,
   type TerminalAgentId,
 } from "@/features/agents";
+import { parseRemoteFolder } from "@/shared/lib/remote_folder";
 import { createLogicalSessionId, useSessionRegistry } from "@/features/sessions";
 import { availableTerminalAgents, workspaceAgents } from "./workspace_agent_catalog";
 import { readWorkspaceFolder } from "./workspace_folder";
 import { rememberSession, sessionKey } from "./workspace_sessions";
 import { showWorkspaceSession, stageWorkspacePrompt } from "./workspace_session_view";
 import { updateLocalWorkspace } from "./catalog";
+
+const AGENTS_ELSEWHERE =
+  "Agents can’t start from here in a folder on another computer yet. Open a terminal and start one there.";
 
 export function useWorkspaceAgentLauncher(
   account: string,
@@ -61,6 +65,7 @@ export function useWorkspaceAgentLauncher(
   async function start(engine: TerminalAgentId, prompt = "") {
     if (pending.current) return false;
     if (!folder) throw new Error("Link a local folder to start an agent in this workspace.");
+    if (parseRemoteFolder(folder)) throw new Error(AGENTS_ELSEWHERE);
     const selected = options.find((option) => option.value === engine);
     if (!selected) throw new Error("Choose an installed agent.");
     const owner = generation.current;

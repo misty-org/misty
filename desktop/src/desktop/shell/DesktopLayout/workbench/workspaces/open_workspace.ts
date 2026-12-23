@@ -1,4 +1,5 @@
 import { Refused } from "@misty/work/host/refused";
+import { hostOf } from "@/shared/lib/remote_folder";
 import { useProjectRepositoryStore } from "@/features/spaces";
 import { getWorkspaceCatalog } from "./catalog";
 import { getWorkspaceFolders, readWorkspaceFolder } from "./workspace_folder";
@@ -19,6 +20,8 @@ export async function openWorkspace(scope: string, account: string, id: string) 
     (projectId ? useProjectRepositoryStore.getState().byProjectId[projectId] : undefined);
   if (projectId && !folder)
     throw new Refused("That computer doesn't know this workspace's folder. Open it there once.");
+  if (hostOf(folder) !== "local")
+    throw new Refused("This workspace is on another computer. Open it from there.");
   if (folder)
     await readWorkspaceFolder(account, folder).catch(() => {
       throw new Refused("That computer can't open this workspace's folder.");

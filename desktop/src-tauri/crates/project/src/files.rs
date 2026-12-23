@@ -1,4 +1,3 @@
-use std::collections::HashSet;
 use std::io::{Read, Write};
 use std::path::Path;
 use std::sync::Mutex;
@@ -7,13 +6,15 @@ use ignore::overrides::OverrideBuilder;
 use ignore::WalkBuilder;
 use serde::{Deserialize, Serialize};
 
+use crate::disk;
 use crate::path::resolve_workspace_path;
 
 pub const MAX_READ_BYTES: usize = 1024 * 1024;
 pub const MAX_INDEX_ENTRIES: usize = 20_000;
 pub const MAX_SEARCH_RESULTS: usize = 200;
 
-static SAVES: Mutex<()> = Mutex::new(());
+/// Held while a file is saved, so two saves never check the same version at once.
+pub static SAVES: Mutex<()> = Mutex::new(());
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -38,6 +39,9 @@ pub struct ProjectFileContent {
     pub truncated: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub revision: Option<String>,
+    /// Lets a table too large to load be read in pages of one version.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub range_revision: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -84,166 +88,164 @@ fn is_os_junk(name: &str) -> bool {
         .any(|junk| name.eq_ignore_ascii_case(junk))
 }
 
-fn is_image(path: &Path) -> bool {
+pub fn is_image(path: &Path) -> bool {
     matches!(
         path.extension()
-            .and_then(|e| e.to_str())
-            .map(|s| s.to_ascii_lowercase())
-            .as_deref(),
-        Some("png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "ico" | "avif" | "svg")
+            .and_then(|extension| extension.to_str())
+            .unwrap_or("")
+            .to_ascii_lowercase()
+            .as_str(),
+        "png" | "apng" | "jpg" | "jpeg" | "gif" | "webp" | "avif" | "svg" | "bmp" | "ico"
     )
 }
 
-pub(crate) fn entry_revision(path: &Path, meta: &std::fs::Metadata) -> String {
-    let mut hasher = blake3::Hasher::new();
-    hasher.update(path.to_string_lossy().as_bytes());
-    hasher.update(&[u8::from(meta.is_dir())]);
-    hasher.update(&meta.len().to_le_bytes());
-    hasher.update(&mtime_ms(meta).to_le_bytes());
-    hasher.finalize().to_hex().to_string()
+fn plain_spelling(path: &Path) -> &Path {
+    #[cfg(windows)]
+    {
+        dunce::simplified(path)
+    }
+    #[cfg(not(windows))]
+    {
+        path
+    }
 }
 
-fn ignored_names<'a>(
-    root: &Path,
-    dir: &Path,
-    names: impl Iterator<Item = &'a str>,
-) -> HashSet<String> {
-    let Ok(repo) = git2::Repository::discover(root) else {
-        return HashSet::new();
-    };
-    let Some(workdir) = repo.workdir() else {
-        return HashSet::new();
-    };
-    let Ok(workdir) = std::fs::canonicalize(workdir) else {
-        return HashSet::new();
-    };
-    let mut ignored = HashSet::new();
-    for name in names {
-        let full = dir.join(name);
-        if let Ok(rel) = full.strip_prefix(&workdir) {
-            if repo.status_should_ignore(rel).unwrap_or(false) {
-                ignored.insert(name.to_owned());
-            }
-        }
+/// Changes when the entry does: its place, identity, size and exact times. Nothing for an entry
+/// that is neither a file nor a folder.
+pub fn entry_revision(path: &Path, meta: &std::fs::Metadata) -> Option<String> {
+    if !(meta.is_file() || meta.is_dir()) {
+        return None;
     }
-    ignored
+    let mut key = blake3::Hasher::new();
+    key.update(plain_spelling(path).as_os_str().as_encoded_bytes());
+    key.update(&[u8::from(meta.is_dir())]);
+    key.update(&meta.len().to_le_bytes());
+    key.update(
+        &meta
+            .modified()
+            .ok()?
+            .duration_since(std::time::UNIX_EPOCH)
+            .ok()?
+            .as_nanos()
+            .to_le_bytes(),
+    );
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        key.update(&meta.dev().to_le_bytes());
+        key.update(&meta.ino().to_le_bytes());
+        key.update(&meta.ctime().to_le_bytes());
+        key.update(&meta.ctime_nsec().to_le_bytes());
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        key.update(&meta.file_attributes().to_le_bytes());
+        key.update(&meta.creation_time().to_le_bytes());
+    }
+    Some(key.finalize().to_hex().to_string())
 }
 
 pub fn list_dir(root: &Path, relative: &str) -> Result<Vec<ProjectDirEntry>, String> {
     let dir = resolve_workspace_path(root, relative)?;
-    let canonical_root = std::fs::canonicalize(root).map_err(|_| "Workspace folder not found.")?;
-    let read = std::fs::read_dir(&dir)
-        .map_err(|error| format!("Couldn't read {}: {error}", dir.display()))?;
-    let mut raw: Vec<(String, std::fs::Metadata, std::path::PathBuf)> = Vec::new();
-    for entry in read.flatten() {
-        let name = entry.file_name().to_string_lossy().to_string();
-        if is_os_junk(&name) || name.eq_ignore_ascii_case(".git") {
-            continue;
-        }
-        let Ok(file_type) = entry.file_type() else {
-            continue;
-        };
-        if !(file_type.is_dir() || file_type.is_file()) {
-            continue;
-        }
-        let path = entry.path();
-        if let Ok(meta) = std::fs::metadata(&path) {
-            raw.push((name, meta, path));
-        }
-    }
-    let ignored = ignored_names(
-        &canonical_root,
-        &dir,
-        raw.iter().map(|(name, _, _)| name.as_str()),
-    );
+    list_folder(&dir, Some(root), true)
+}
+
+/// One level of a folder. A workspace leaves out `.git` and links, and its entries carry the
+/// revision that a later change to them has to name.
+pub fn list_folder(
+    dir: &Path,
+    ignore_root: Option<&Path>,
+    workspace: bool,
+) -> Result<Vec<ProjectDirEntry>, String> {
+    let entries =
+        disk::read_dir(dir).map_err(|error| format!("Couldn't read {}: {error}", dir.display()))?;
+    let raw: Vec<(String, Option<std::fs::Metadata>)> = entries
+        .flatten()
+        .map(|entry| (entry.file_name().to_string_lossy().to_string(), entry))
+        .filter(|(name, _)| !is_os_junk(name))
+        .filter(|(name, entry)| {
+            !workspace
+                || (!name.eq_ignore_ascii_case(".git")
+                    && entry
+                        .file_type()
+                        .is_ok_and(|kind| kind.is_dir() || kind.is_file()))
+        })
+        .map(|(name, entry)| (name, disk::metadata(entry.path()).ok()))
+        .collect();
+    let is_dir = |meta: &Option<std::fs::Metadata>| meta.as_ref().is_some_and(|m| m.is_dir());
+    let ignored = match ignore_root {
+        Some(root) => crate::git_ignore::ignored_names(
+            dir,
+            root,
+            raw.iter().map(|(name, meta)| (name.as_str(), is_dir(meta))),
+        ),
+        None => Default::default(),
+    };
     let mut out: Vec<ProjectDirEntry> = raw
         .into_iter()
-        .map(|(name, meta, path)| {
-            let is_dir = meta.is_dir();
-            let rev = entry_revision(&path, &meta);
-            let is_ignored = ignored.contains(&name);
-            ProjectDirEntry {
-                name,
-                is_dir,
-                size: meta.len(),
-                mtime_ms: mtime_ms(&meta),
-                ignored: is_ignored,
-                mutation_revision: Some(rev),
-            }
+        .map(|(name, meta)| ProjectDirEntry {
+            is_dir: is_dir(&meta),
+            size: meta.as_ref().map_or(0, |m| m.len()),
+            mtime_ms: meta.as_ref().map_or(0, mtime_ms),
+            ignored: ignored.contains(&name),
+            mutation_revision: meta
+                .as_ref()
+                .filter(|_| workspace)
+                .and_then(|m| entry_revision(&dir.join(&name), m)),
+            name,
         })
         .collect();
     out.sort_by(|a, b| {
         b.is_dir
             .cmp(&a.is_dir)
             .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+            .then_with(|| a.name.cmp(&b.name))
     });
     Ok(out)
 }
 
 pub fn read_file(root: &Path, relative: &str) -> Result<ProjectFileContent, String> {
-    let path = resolve_workspace_path(root, relative)?;
-    let meta = std::fs::metadata(&path)
-        .map_err(|error| format!("Couldn't read {}: {error}", path.display()))?;
-    if !meta.is_file() {
-        return Err("That path isn't a file.".into());
+    read_path(&resolve_workspace_path(root, relative)?, true)
+}
+
+/// A file as text, or what else it is. Bytes that aren't text are shown as well as they can be, and
+/// saving over them is refused because the text no longer matches the disk.
+pub fn read_path(file: &Path, workspace: bool) -> Result<ProjectFileContent, String> {
+    let meta = disk::metadata(file)
+        .map_err(|error| format!("Couldn't read {}: {error}", file.display()))?;
+    if workspace && (!meta.is_file() || disk::canonicalize(file).ok().as_deref() != Some(file)) {
+        return Err("This workspace file cannot be read.".into());
     }
-    let size = meta.len();
-    let mtime = mtime_ms(&meta);
-    if is_image(&path) {
-        return Ok(ProjectFileContent {
-            kind: "image".into(),
-            text: None,
-            size,
-            mtime_ms: mtime,
-            truncated: false,
-            revision: None,
-        });
+    let mut content = ProjectFileContent {
+        kind: "image".into(),
+        text: None,
+        size: meta.len(),
+        mtime_ms: mtime_ms(&meta),
+        truncated: false,
+        revision: None,
+        range_revision: None,
+    };
+    if is_image(file) {
+        return Ok(content);
     }
-    let file = std::fs::File::open(&path)
-        .map_err(|error| format!("Couldn't open {}: {error}", path.display()))?;
-    let mut buf = Vec::with_capacity((size as usize).min(MAX_READ_BYTES + 1));
-    file.take((MAX_READ_BYTES + 1) as u64)
-        .read_to_end(&mut buf)
-        .map_err(|error| format!("Couldn't read {}: {error}", path.display()))?;
-    let truncated = buf.len() > MAX_READ_BYTES;
-    if truncated {
-        buf.truncate(MAX_READ_BYTES);
+    let mut bytes = Vec::new();
+    disk::open(file)
+        .map_err(|error| format!("Couldn't open {}: {error}", file.display()))?
+        .take((MAX_READ_BYTES + 1) as u64)
+        .read_to_end(&mut bytes)
+        .map_err(|error| format!("Couldn't read {}: {error}", file.display()))?;
+    let truncated = bytes.len() > MAX_READ_BYTES;
+    bytes.truncate(MAX_READ_BYTES);
+    if bytes[..bytes.len().min(8192)].contains(&0) {
+        content.kind = "binary".into();
+        return Ok(content);
     }
-    if buf.contains(&0) {
-        return Ok(ProjectFileContent {
-            kind: "binary".into(),
-            text: None,
-            size,
-            mtime_ms: mtime,
-            truncated,
-            revision: None,
-        });
-    }
-    match String::from_utf8(buf) {
-        Ok(text) => {
-            let revision = if truncated {
-                None
-            } else {
-                Some(blake3::hash(text.as_bytes()).to_hex().to_string())
-            };
-            Ok(ProjectFileContent {
-                kind: "text".into(),
-                text: Some(text),
-                size,
-                mtime_ms: mtime,
-                truncated,
-                revision,
-            })
-        }
-        Err(_) => Ok(ProjectFileContent {
-            kind: "binary".into(),
-            text: None,
-            size,
-            mtime_ms: mtime,
-            truncated,
-            revision: None,
-        }),
-    }
+    content.kind = "text".into();
+    content.text = Some(String::from_utf8_lossy(&bytes).to_string());
+    content.revision = (workspace && !truncated).then(|| blake3::hash(&bytes).to_hex().to_string());
+    content.truncated = truncated;
+    Ok(content)
 }
 
 const CHANGED: &str =
@@ -251,10 +253,10 @@ const CHANGED: &str =
 const INVALID: &str = "This workspace file is not editable.";
 
 fn check_snapshot(path: &Path, expected: &str) -> Result<std::fs::Permissions, String> {
-    let meta = std::fs::symlink_metadata(path).map_err(|_| CHANGED)?;
+    let meta = disk::symlink_metadata(path).map_err(|_| CHANGED)?;
     if !meta.is_file()
         || meta.permissions().readonly()
-        || std::fs::canonicalize(path).ok().as_deref() != Some(path)
+        || disk::canonicalize(path).ok().as_deref() != Some(path)
     {
         return Err(INVALID.into());
     }
@@ -262,7 +264,7 @@ fn check_snapshot(path: &Path, expected: &str) -> Result<std::fs::Permissions, S
         return Err(CHANGED.into());
     }
     let mut actual = Vec::with_capacity(expected.len());
-    std::fs::File::open(path)
+    disk::open(path)
         .map_err(|_| INVALID)?
         .take((MAX_READ_BYTES + 1) as u64)
         .read_to_end(&mut actual)
@@ -273,6 +275,63 @@ fn check_snapshot(path: &Path, expected: &str) -> Result<std::fs::Permissions, S
     Ok(meta.permissions())
 }
 
+/// Saves text over the version it was read at. Hold `SAVES`.
+///
+/// It writes beside the file and swaps it in, so the original is never cut short. Comparing the
+/// exact bytes also refuses a lossy preview and an agent's edit made in the meantime.
+pub fn save_existing_text(path: &Path, expected: &str, content: &str) -> Result<(), String> {
+    if expected.len() > MAX_READ_BYTES || expected.contains('\0') {
+        return Err(INVALID.into());
+    }
+    check_text(path, content)?;
+    let permissions = check_snapshot(path, expected)?;
+    if content == expected {
+        return Ok(());
+    }
+    swap_in(path, content, Some(permissions), || {
+        check_snapshot(path, expected).map(|_| ())
+    })
+}
+
+fn check_text(path: &Path, content: &str) -> Result<(), String> {
+    if content.len() > MAX_READ_BYTES || content.contains('\0') || is_image(path) {
+        return Err(INVALID.into());
+    }
+    Ok(())
+}
+
+fn swap_in(
+    path: &Path,
+    content: &str,
+    permissions: Option<std::fs::Permissions>,
+    still_right: impl Fn() -> Result<(), String>,
+) -> Result<(), String> {
+    let folder = path.parent().ok_or(INVALID)?;
+    let temp = folder.join(format!(".misty-{}.tmp", uuid::Uuid::new_v4().simple()));
+    let mut staged = disk::create_private(&temp).map_err(|_| "Couldn't stage this file.")?;
+    let outcome = (|| -> Result<(), String> {
+        staged
+            .write_all(content.as_bytes())
+            .and_then(|()| staged.sync_all())
+            .map_err(|_| "Couldn't save the complete file.")?;
+        drop(staged);
+        if let Some(permissions) = permissions {
+            #[cfg(unix)]
+            let permissions = {
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::Permissions::from_mode(permissions.mode() & 0o777)
+            };
+            disk::set_permissions(&temp, permissions).map_err(|_| INVALID)?;
+        }
+        still_right()?;
+        disk::rename(&temp, path).map_err(|_| "Couldn't replace this file.".into())
+    })();
+    if outcome.is_err() {
+        let _ = disk::remove_file(&temp);
+    }
+    outcome
+}
+
 pub fn write_file(
     root: &Path,
     relative: &str,
@@ -281,143 +340,111 @@ pub fn write_file(
 ) -> Result<String, String> {
     let _guard = SAVES.lock().unwrap_or_else(|e| e.into_inner());
     let path = resolve_workspace_path(root, relative)?;
-    if content.len() > MAX_READ_BYTES || content.contains('\0') || is_image(&path) {
-        return Err(INVALID.into());
+    if let Some(previous) = expected {
+        save_existing_text(&path, previous, content)?;
+    } else {
+        check_text(&path, content)?;
+        let permissions = disk::symlink_metadata(&path).ok().map(|m| m.permissions());
+        swap_in(&path, content, permissions, || Ok(()))?;
     }
-    let permissions = match expected {
-        Some(prev) => {
-            if prev.len() > MAX_READ_BYTES || prev.contains('\0') {
-                return Err(INVALID.into());
-            }
-            Some(check_snapshot(&path, prev)?)
-        }
-        None => std::fs::symlink_metadata(&path).ok().map(|m| m.permissions()),
-    };
-    if let Some(prev) = expected {
-        if prev == content {
-            return Ok(blake3::hash(content.as_bytes()).to_hex().to_string());
-        }
-    }
-    let folder = path.parent().ok_or(INVALID)?;
-    let temp = folder.join(format!(".misty-{}.tmp", uuid::Uuid::new_v4().simple()));
-    let mut options = std::fs::OpenOptions::new();
-    options.write(true).create_new(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
-    }
-    let mut staged = options
-        .open(&temp)
-        .map_err(|_| "Couldn't stage this file.")?;
-    let outcome = (|| -> Result<(), String> {
-        staged
-            .write_all(content.as_bytes())
-            .and_then(|()| staged.sync_all())
-            .map_err(|_| "Couldn't save the complete file.")?;
-        drop(staged);
-        if let Some(perms) = permissions {
-            #[cfg(unix)]
-            let perms = {
-                use std::os::unix::fs::PermissionsExt;
-                std::fs::Permissions::from_mode(perms.mode() & 0o777)
-            };
-            std::fs::set_permissions(&temp, perms).map_err(|_| INVALID)?;
-        }
-        if let Some(prev) = expected {
-            check_snapshot(&path, prev)?;
-        }
-        std::fs::rename(&temp, &path).map_err(|_| "Couldn't replace this file.".into())
-    })();
-    if outcome.is_err() {
-        let _ = std::fs::remove_file(&temp);
-    }
-    outcome?;
     Ok(blake3::hash(content.as_bytes()).to_hex().to_string())
 }
 
 pub fn create_file(root: &Path, relative: &str, content: &str) -> Result<(), String> {
     let path = resolve_workspace_path(root, relative)?;
-    if path.exists() {
+    if disk::exists(&path) {
         return Err("A file with that name already exists.".into());
     }
     if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| format!("Couldn't create folder: {e}"))?;
+        disk::create_dir_all(parent).map_err(|e| format!("Couldn't create folder: {e}"))?;
     }
-    std::fs::write(&path, content).map_err(|e| format!("Couldn't create file: {e}"))
+    disk::write(&path, content).map_err(|e| format!("Couldn't create file: {e}"))
 }
 
 pub fn create_folder(root: &Path, relative: &str) -> Result<(), String> {
     let path = resolve_workspace_path(root, relative)?;
-    if path.exists() {
+    if disk::exists(&path) {
         return Err("A folder with that name already exists.".into());
     }
-    std::fs::create_dir_all(&path).map_err(|e| format!("Couldn't create folder: {e}"))
+    disk::create_dir_all(&path).map_err(|e| format!("Couldn't create folder: {e}"))
 }
 
 pub fn rename_entry(root: &Path, from: &str, to: &str) -> Result<(), String> {
     let src = resolve_workspace_path(root, from)?;
     let dst = resolve_workspace_path(root, to)?;
-    if !src.exists() {
+    if !disk::exists(&src) {
         return Err("That path no longer exists.".into());
     }
-    if dst.exists() {
+    if disk::exists(&dst) {
         return Err("The destination already exists.".into());
     }
-    std::fs::rename(&src, &dst).map_err(|e| format!("Couldn't rename: {e}"))
+    disk::rename(&src, &dst).map_err(|e| format!("Couldn't rename: {e}"))
 }
 
 pub fn delete_entry(root: &Path, relative: &str) -> Result<(), String> {
-    let canonical_root = std::fs::canonicalize(root).map_err(|_| "Workspace folder not found.")?;
+    let canonical_root = disk::canonicalize(root).map_err(|_| "Workspace folder not found.")?;
     let target = resolve_workspace_path(root, relative)?;
     if target == canonical_root {
         return Err("Can't delete the workspace folder itself.".into());
     }
     if target.is_dir() {
-        std::fs::remove_dir_all(&target).map_err(|e| format!("Couldn't delete folder: {e}"))
+        disk::remove_dir_all(&target).map_err(|e| format!("Couldn't delete folder: {e}"))
     } else {
-        std::fs::remove_file(&target).map_err(|e| format!("Couldn't delete file: {e}"))
+        disk::remove_file(&target).map_err(|e| format!("Couldn't delete file: {e}"))
     }
 }
 
 pub fn index_files(root: &Path) -> Result<Vec<ProjectIndexEntry>, String> {
-    let canonical_root = std::fs::canonicalize(root).map_err(|_| "Workspace folder not found.")?;
-    let mut entries = Vec::new();
-    let walker = WalkBuilder::new(&canonical_root)
-        .hidden(false)
-        .git_ignore(true)
-        .git_global(true)
-        .git_exclude(true)
-        .filter_entry(|entry| {
-            let name = entry.file_name().to_string_lossy();
-            !(name.eq_ignore_ascii_case(".git")
-                || name == "node_modules"
-                || name == "target"
-                || is_os_junk(&name))
+    let canonical_root = disk::canonicalize(root).map_err(|_| "Workspace folder not found.")?;
+    Ok(walk(&canonical_root, true))
+}
+
+/// Every file and folder that Git wouldn't ignore, up to a limit. A workspace also leaves out links
+/// and names that its other actions refuse.
+pub fn walk(root: &Path, workspace: bool) -> Vec<ProjectIndexEntry> {
+    let mut out = Vec::new();
+    let walker = WalkBuilder::new(root)
+        .hidden(true)
+        .require_git(false)
+        .follow_links(false)
+        .filter_entry(move |entry| {
+            if workspace
+                && (!entry
+                    .file_type()
+                    .is_some_and(|kind| kind.is_dir() || kind.is_file())
+                    || entry.file_name().to_str().is_none_or(|name| {
+                        name.contains([':', '\\']) || name.eq_ignore_ascii_case(".git")
+                    }))
+            {
+                return false;
+            }
+            !(entry.file_type().is_some_and(|kind| kind.is_dir())
+                && (entry.file_name() == "node_modules" || entry.file_name() == "target"))
         })
         .build();
-    for item in walker.flatten() {
-        if item.depth() == 0 {
+    for entry in walker.flatten() {
+        let path = entry.path();
+        if path == root {
             continue;
         }
-        let Ok(rel) = item.path().strip_prefix(&canonical_root) else {
-            continue;
-        };
-        let rel_str = rel.to_string_lossy().replace('\\', "/");
-        let name = item.file_name().to_string_lossy().to_string();
-        let is_dir = item.file_type().is_some_and(|ft| ft.is_dir());
-        entries.push(ProjectIndexEntry {
-            rel: rel_str,
-            name,
-            is_dir,
+        out.push(ProjectIndexEntry {
+            rel: path
+                .strip_prefix(root)
+                .unwrap_or(path)
+                .to_string_lossy()
+                .replace('\\', "/"),
+            name: entry.file_name().to_string_lossy().to_string(),
+            is_dir: entry.file_type().is_some_and(|kind| kind.is_dir()),
         });
-        if entries.len() >= MAX_INDEX_ENTRIES {
+        if out.len() >= MAX_INDEX_ENTRIES {
             break;
         }
     }
-    Ok(entries)
+    out
 }
 
+// Folder search escapes commas along with the glob metacharacters. An escaped comma belongs to
+// the same literal folder, never another pattern.
 fn pattern_list(list: &str) -> impl Iterator<Item = &str> {
     let mut escaped = false;
     list.split(move |ch: char| {
@@ -457,7 +484,7 @@ pub fn search_text(
     if expression.is_match("") {
         return Err("Use a search expression that matches some text.".into());
     }
-    let canonical_root = std::fs::canonicalize(root).map_err(|_| "Workspace folder not found.")?;
+    let canonical_root = disk::canonicalize(root).map_err(|_| "Workspace folder not found.")?;
     let mut filters = OverrideBuilder::new(&canonical_root);
     for (list, exclude) in [(&options.include, false), (&options.exclude, true)] {
         for item in pattern_list(list) {
@@ -476,11 +503,17 @@ pub fn search_text(
     }
     let filters = filters.build().map_err(|_| "Check your file filters.")?;
     let mut hits = Vec::new();
-    for entry in index_files(&canonical_root)? {
+    for entry in walk(&canonical_root, true) {
         if entry.is_dir || filters.matched(Path::new(&entry.rel), false).is_ignore() {
             continue;
         }
-        let Ok(file) = read_file(&canonical_root, &entry.rel) else {
+        let path = canonical_root.join(&entry.rel);
+        if !disk::symlink_metadata(&path)
+            .is_ok_and(|meta| meta.is_file() && meta.len() <= MAX_READ_BYTES as u64)
+        {
+            continue;
+        }
+        let Ok(file) = read_path(&path, true) else {
             continue;
         };
         let Some(content) = file.text.filter(|_| !file.truncated) else {
@@ -488,6 +521,7 @@ pub fn search_text(
         };
         for (index, line) in content.lines().enumerate() {
             if let Some(found) = expression.find(line) {
+                // The editor and the page both count UTF-16 units.
                 let prefix = &line[..found.start()];
                 let start = prefix.char_indices().rev().nth(38).map_or(0, |(i, _)| i);
                 let text: String = line[start..].chars().take(220).collect();
@@ -532,5 +566,102 @@ mod tests {
         assert_eq!(hits.len(), 1);
         assert_eq!(hits[0].path, "src/app.ts");
         assert_eq!(hits[0].line, 1);
+    }
+
+    #[test]
+    fn find_in_folder_keeps_nested_names_and_glob_characters_literal() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = std::fs::canonicalize(dir.path()).unwrap();
+        for folder in [
+            "src/a,b[1]",
+            "src/a,b1",
+            "nested/src/a,b[1]",
+            "b1",
+            "src/a,b[1]/docs",
+        ] {
+            let path = root.join(folder);
+            std::fs::create_dir_all(&path).unwrap();
+            std::fs::write(path.join("file.ts"), "needle").unwrap();
+        }
+        let hits = search_text(
+            &root,
+            "needle",
+            ProjectSearchOptions {
+                include: r"src/a\,b\[1\]/**".into(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(hits.len(), 2);
+        assert!(hits.iter().all(|hit| hit.path.starts_with("src/a,b[1]/")));
+        assert_eq!(
+            pattern_list(r"a\,b,c").collect::<Vec<_>>(),
+            vec![r"a\,b", "c"]
+        );
+    }
+    #[test]
+    fn filters_by_glob_and_regex_and_reports_editor_columns() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = std::fs::canonicalize(dir.path()).unwrap();
+        for name in ["demo.rs", "other.rs", "demo.js", ".secret"] {
+            std::fs::write(
+                root.join(name),
+                "ignored\n🪸Hello World and hello world\nhellos world",
+            )
+            .unwrap();
+        }
+        let hits = search_text(
+            &root,
+            "[H]ello",
+            ProjectSearchOptions {
+                regex: true,
+                case_sensitive: true,
+                whole_word: true,
+                include: "*.rs".into(),
+                exclude: "other.rs".into(),
+            },
+        )
+        .unwrap();
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].path, "demo.rs");
+        assert_eq!(hits[0].line, 2);
+        assert_eq!(hits[0].column, Some(3));
+        assert_eq!(hits[0].highlight, Some([2, 7]));
+        assert!(search_text(
+            &root,
+            "(",
+            ProjectSearchOptions {
+                regex: true,
+                ..Default::default()
+            }
+        )
+        .is_err());
+        assert_eq!(
+            search_text(
+                &root,
+                "hello",
+                ProjectSearchOptions {
+                    whole_word: true,
+                    ..Default::default()
+                }
+            )
+            .unwrap()
+            .len(),
+            3
+        );
+    }
+
+    #[test]
+    fn text_that_is_not_utf8_opens_but_never_saves_over_itself() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("old.txt"), [b'a', 0xe9, b'b']).unwrap();
+        let read = read_file(dir.path(), "old.txt").unwrap();
+        assert_eq!(read.kind, "text");
+        let shown = read.text.unwrap();
+        assert!(write_file(dir.path(), "old.txt", Some(&shown), "changed").is_err());
+        assert_eq!(
+            std::fs::read(dir.path().join("old.txt")).unwrap(),
+            [b'a', 0xe9, b'b']
+        );
     }
 }

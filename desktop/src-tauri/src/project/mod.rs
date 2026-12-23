@@ -1,7 +1,6 @@
 pub mod access;
 pub mod file_protocol;
 pub mod files;
-pub mod git_ignore;
 pub mod html_preview;
 mod linux_agents;
 pub mod maintenance;

@@ -8,9 +8,9 @@ import {
   Pencil,
   Pin,
   PinOff,
-  Server,
   Trash2,
 } from "lucide-react";
+import { useRemoteDevicesStore } from "@/features/account";
 import { useSessionRegistry } from "@/features/sessions";
 import {
   useWorkspaceThreadsStore,
@@ -47,6 +47,14 @@ import { WorkspaceDot } from "@/features/work/WorkspaceDot";
 
 type Open = (view: WorkspaceView) => void;
 
+/** What to call the computer a repository is on. Nothing for this one. */
+function nameOfHost(hostId: string, devices: readonly { id: string; name: string }[]) {
+  if (hostId === "local") return undefined;
+  const name = hostId.slice(hostId.indexOf(":") + 1);
+  if (hostId.startsWith("ssh:")) return name;
+  return devices.find((device) => device.id === name)?.name || "Another computer";
+}
+
 export function useWorkspacesSection({
   account,
   scope,
@@ -61,7 +69,6 @@ export function useWorkspacesSection({
   onVisitFolder,
   onCreateWorktree,
   onOpenClone,
-  onPickHost,
   onRequestDelete,
   onNewThread,
   onRenameThread,
@@ -79,7 +86,6 @@ export function useWorkspacesSection({
   onVisitFolder(path: string): Promise<void>;
   onCreateWorktree(repo: LinkedRepository): void;
   onOpenClone(): void;
-  onPickHost?(repo: LocalRepositoryEntry): void;
   onRequestDelete(target: { title: string; what: string; onConfirm(): void }): void;
   onNewThread?(workspaceId: string, workspaceName: string, isGit: boolean): void;
   onRenameThread?(
@@ -90,6 +96,7 @@ export function useWorkspacesSection({
   ): void;
 }): WorkbenchSection {
   const desktop = hasTauriInternals();
+  const devices = useRemoteDevicesStore((state) => state.devices);
   const activeWorkspaceId = workspaceRouteId(current?.route);
   const archived = catalog.items.filter((entry) => entry.archived);
 
@@ -139,10 +146,7 @@ export function useWorkspacesSection({
       : repoWaiting
         ? "waiting"
         : undefined;
-    const hostTag =
-      repo.executionHostId && repo.executionHostId !== "local"
-        ? repo.executionHostId.replace(/^(?:ssh|device):/, "")
-        : undefined;
+    const hostTag = nameOfHost(repo.executionHostId, devices);
 
     const repoActions = (): ReactNode => (
       <>
@@ -174,13 +178,12 @@ export function useWorkspacesSection({
             }
           />
         )}
-        <MenuItem
-          icon={FolderOpen}
-          label="Show in folder"
-          onSelect={() => void onVisitFolder(repo.path)}
-        />
-        {onPickHost && (
-          <MenuItem icon={Server} label="Execution host" onSelect={() => onPickHost(repo)} />
+        {repo.executionHostId === "local" && (
+          <MenuItem
+            icon={FolderOpen}
+            label="Show in folder"
+            onSelect={() => void onVisitFolder(repo.path)}
+          />
         )}
         <MenuSeparator />
         <MenuItem

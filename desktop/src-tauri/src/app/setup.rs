@@ -10,6 +10,7 @@ use tauri::Manager;
 
 pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     ::files::configure(app.handle());
+    crate::project::files::guard_projects();
     #[cfg(any(target_os = "macos", windows))]
     crate::buddy::init(app.handle());
     #[cfg(target_os = "macos")]

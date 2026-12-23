@@ -1,6 +1,7 @@
 import { isSimpleBranch, worktreeFolderName } from "@misty/work/workspaces/worktree_names";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { invoke } from "@/native/invoke";
+import { pathOf } from "@/shared/lib/remote_folder";
 
 export { allowedWorkspaceRef, worktreeFolderName } from "@misty/work/workspaces/worktree_names";
 
@@ -25,7 +26,7 @@ export const failureText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
 export function worktreePath(parent: string, folder: string) {
-  const separator = parent.includes("\\") ? "\\" : "/";
+  const separator = pathOf(parent).includes("\\") ? "\\" : "/";
   return parent.replace(/[\\/]+$/, "") + separator + folder;
 }
 // An explicit action creates an isolated checkout in an as-yet absent child directory.

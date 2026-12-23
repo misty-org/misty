@@ -17,10 +17,7 @@ import {
   watchWorkspaceFile,
 } from "@/desktop/shell/DesktopLayout/workbench/workspaces/files/workspace_files";
 import { readWorkspaceFolder } from "@/desktop/shell/DesktopLayout/workbench/workspaces/workspace_folder";
-import {
-  addWorktree,
-  listWorktrees,
-} from "@/desktop/shell/DesktopLayout/workbench/worktrees";
+import { addWorktree, listWorktrees } from "@/desktop/shell/DesktopLayout/workbench/worktrees";
 import type { ProjectRequest } from "./project_access";
 import { runElsewhere } from "./remote_project_commands";
 
@@ -83,8 +80,7 @@ const asked = () =>
 
 beforeEach(() => {
   elsewherePort.call = runElsewhere;
-  native.mockReset().mockImplementation(async (command: string, args: Record<string, never>) => {
-    if (command === "project_ssh_allow_folder") return args.folder;
+  native.mockReset().mockImplementation(async (command: string, args: unknown) => {
     if (command !== "project_access_call") throw new Error(`ran here: ${command}`);
     const { op } = (args as { request: ProjectRequest }).request;
     return answers[op] ?? { kind: "ok" };
@@ -141,11 +137,9 @@ it("does everything of a project on a server there, and nothing here", async () 
 
   // The only commands that ran here carry a request to that one server.
   const commands = new Set(native.mock.calls.map(([command]) => command));
-  expect([...commands].sort()).toEqual(["project_access_call", "project_ssh_allow_folder"]);
-  for (const [command, args] of native.mock.calls)
-    if (command === "project_access_call")
-      expect(args.target).toMatchObject({ kind: "ssh", remote: "box", root: "/srv/site" });
-    else expect(args).toEqual({ remote: "box", folder: "/srv/next" });
+  expect([...commands]).toEqual(["project_access_call"]);
+  for (const [, args] of native.mock.calls)
+    expect(args.target).toMatchObject({ kind: "ssh", remote: "box", root: "/srv/site" });
   expect(asked().flatMap((request) => ("relative" in request ? [request.relative] : []))).toEqual([
     "src",
     ...Array(4).fill("src/a.ts"),

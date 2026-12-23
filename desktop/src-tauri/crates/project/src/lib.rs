@@ -5,11 +5,13 @@
 //! implementation and one set of path and git safety rules.
 
 pub mod access;
+pub mod disk;
 pub mod file_ops;
 pub mod files;
 pub mod git;
 pub mod git_advanced;
 pub mod git_client;
+pub mod git_ignore;
 pub mod git_ops;
 pub mod git_pick;
 pub mod git_preview;

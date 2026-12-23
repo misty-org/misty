@@ -71,7 +71,10 @@ beforeEach(async () => {
   useSessionRegistry
     .getState()
     .upsertSession({ sessionId: "s1", account: "me", workspaceId: "w1" } as AgentSession);
+  mocks.invoke.mockResolvedValue(undefined);
   stop = answerDeviceRequests({ account: "me", scope: "scope" });
+  expect(mocks.invoke).toHaveBeenCalledWith("space_folders_share", { account: "me" });
+  mocks.invoke.mockClear();
   await vi.waitFor(() => expect(mocks.heard).toBeTruthy());
 });
 afterEach(() => {

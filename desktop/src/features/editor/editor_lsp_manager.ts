@@ -1,10 +1,11 @@
 import { listen } from "@tauri-apps/api/event";
-import type { ChangeSet, Extension, Text } from "@codemirror/state";
-import type { EditorView } from "@codemirror/view";
-import type { LSPClient, Transport, Workspace, WorkspaceFile } from "@codemirror/lsp-client";
+import type { Extension } from "@codemirror/state";
+import type { LSPClient } from "@codemirror/lsp-client";
 import { invoke } from "@/native/invoke";
 import { hasTauriInternals } from "@/shared/platform/tauri";
+import type { LspConnection } from "./editor_lsp_client";
 import {
+  CONNECTION_LOST,
   onDeviceLspEvent,
   sendDeviceLspInstall,
   sendDeviceLspMessages,
@@ -15,16 +16,16 @@ import {
 import type { ProjectTarget } from "./project_access";
 import { isProjectLspTrusted } from "./editor_lsp_trust";
 import {
+  clearLanguageDiagnostics,
   lspStatusKey,
-  publishLspDiagnostics,
   setLspServerStatus,
   useEditorDiagnosticsStore,
 } from "./editor_diagnostics_store";
 import {
   filePathToUri,
   projectTargetKey,
-  uriToRelativePath,
   type EditorLspPayload,
+  type LspEvent,
   type LspInstallResult,
   type LspLanguage,
   type LspServerStatus,
@@ -95,250 +96,121 @@ export async function lspInstall(
   return invoke<LspInstallResult>("editor_lsp_install", { target, language, allow });
 }
 
-interface ManagedClientEntry {
+interface Connected extends LspConnection {
   target: ProjectTarget;
-  targetKey: string;
   language: LspLanguage;
-  client: LSPClient;
-  handlers: Set<(payload: string) => void>;
-  onOpenFile?: (target: OpenFileTarget) => void;
-  release?: () => void;
+  /** Whether the server knows this page. It has to be told again after it ended. */
+  live: boolean;
 }
 
-const clients = new Map<string, ManagedClientEntry>();
-const pendingClients = new Map<string, Promise<LSPClient | null>>();
-let eventBridgePromise: Promise<void> | null = null;
+const connections = new Map<string, Connected>();
+const pending = new Map<string, Promise<LSPClient | null>>();
+let listening: Promise<void> | null = null;
 
-function dispatchLspEvent(targetKey: string, inner: EditorLspPayload["event"]): void {
-  const key = lspStatusKey(targetKey, inner.language);
-  if (inner.kind === "message") {
-    const entry = clients.get(key);
-    if (!entry) return;
-    for (const handler of entry.handlers) {
-      try {
-        handler(inner.payload);
-      } catch {
-        // Keep message routing resilient if one consumer throws.
-      }
-    }
+function begin(key: string, connection: Connected): void {
+  connection.live = true;
+  connection.connect();
+  // A server that never got going leaves the button to start it again.
+  connection.client.initializing.catch(() => {
+    if (connections.get(key) !== connection || !connection.live) return;
+    connection.live = false;
+    const status = useEditorDiagnosticsStore.getState().statuses.get(key);
+    if (status)
+      setLspServerStatus(projectTargetKey(connection.target), { ...status, state: "crashed" });
+  });
+}
+
+function onLspEvent(targetKey: string, event: LspEvent): void {
+  const key = lspStatusKey(targetKey, event.language);
+  const connection = connections.get(key);
+  if (event.kind === "message") {
+    connection?.receive(event.payload);
     return;
   }
-  const prev = useEditorDiagnosticsStore.getState().statuses.get(key);
+  const { state, detail, language } = event;
+  const previous = useEditorDiagnosticsStore.getState().statuses.get(key);
   setLspServerStatus(targetKey, {
-    language: inner.language,
-    state: inner.state,
-    binary: prev?.binary ?? null,
-    installHint: prev?.installHint ?? null,
-    canInstall: prev?.canInstall ?? false,
-    detail: inner.detail,
+    language,
+    state,
+    binary: previous?.binary ?? null,
+    installHint: previous?.installHint ?? null,
+    canInstall: previous?.canInstall ?? false,
+    detail,
   });
-  if (inner.state === "crashed" || inner.state === "stopped") {
-    const entry = clients.get(key);
-    if (entry) {
-      entry.release?.();
-      try {
-        entry.client.disconnect();
-      } catch {}
-      clients.delete(key);
-    }
-  }
+  if (state === "crashed" || state === "restarting") clearLanguageDiagnostics(targetKey, language);
+  if (!connection) return;
+  // A server that rests or restarts keeps its open files, and goes on by itself.
+  if (state === "crashed" || (state === "stopped" && detail === CONNECTION_LOST))
+    connection.live = false;
+  // Another window started it again.
+  else if (state === "running" && !connection.live && !pending.has(key)) begin(key, connection);
 }
 
-function ensureLspEventBridge(): Promise<void> {
+function listenToServers(): Promise<void> {
   if (!hasTauriInternals()) return Promise.resolve();
-  if (!eventBridgePromise) {
-    onDeviceLspEvent(dispatchLspEvent);
-    eventBridgePromise = listen<EditorLspPayload>(EDITOR_LSP_EVENT, (event) => {
-      dispatchLspEvent(event.payload.targetKey, event.payload.event);
+  if (!listening) {
+    onDeviceLspEvent(onLspEvent);
+    window.addEventListener("pagehide", () => {
+      for (const connection of connections.values()) if (connection.live) connection.leave();
+    });
+    listening = listen<EditorLspPayload>(EDITOR_LSP_EVENT, ({ payload }) => {
+      onLspEvent(payload.targetKey, payload.event);
     })
       .then(() => undefined)
       .catch(() => {
-        eventBridgePromise = null;
+        listening = null;
       });
   }
-  return eventBridgePromise;
+  return listening;
 }
 
-/**
- * Acquires (starting if needed) a shared `@codemirror/lsp-client` instance for `(target, language)`.
- * Uses dynamic import so `@codemirror/lsp-client` stays outside the initial startup bundle.
- */
-export async function acquireLspClient(
+/** Messages to another computer go together, since each trip there takes a while. */
+const DEVICE_WAIT_MS = 60;
+
+async function connect(target: ProjectTarget, language: LspLanguage, key: string) {
+  await listenToServers();
+  const status = await lspStart(target, language);
+  if (status.state === "missing" || status.state === "crashed") return null;
+  let connection = connections.get(key);
+  if (!connection) {
+    // Only here: the client library stays out of what the app loads at the start.
+    const { createLspConnection } = await import("./editor_lsp_client");
+    connection = {
+      target,
+      language,
+      live: false,
+      ...createLspConnection({
+        root: target.root,
+        targetKey: projectTargetKey(target),
+        waitMs: target.kind === "device" ? DEVICE_WAIT_MS : 0,
+        deliver: async (messages) => {
+          if (target.kind === "device")
+            await sendDeviceLspMessages(target.deviceId, target.root, language, messages);
+          else for (const message of messages) await lspSend(target, language, message);
+        },
+      }),
+    };
+    connections.set(key, connection);
+  }
+  begin(key, connection);
+  return connection.client;
+}
+
+/** The client for a project's language server, which is started when it isn't running. */
+export function acquireLspClient(
   target: ProjectTarget,
   language: LspLanguage,
-  onOpenFile?: (file: OpenFileTarget) => void,
 ): Promise<LSPClient | null> {
-  if (!hasTauriInternals()) return null;
-  const targetKey = projectTargetKey(target);
-  const key = lspStatusKey(targetKey, language);
-
-  const existing = clients.get(key);
-  if (existing && existing.client.connected) {
-    if (onOpenFile) existing.onOpenFile = onOpenFile;
-    return existing.client;
-  }
-
-  const inflight = pendingClients.get(key);
-  if (inflight) return inflight;
-
-  const task = (async (): Promise<LSPClient | null> => {
-    try {
-      await ensureLspEventBridge();
-      const status = await lspStart(target, language);
-      if (status.state === "missing" || status.state === "crashed") return null;
-
-      const lsp = await import("@codemirror/lsp-client");
-      const handlers = new Set<(value: string) => void>();
-
-      // Coalesce rapid didChange notifications for remote Misty device relay to respect rate limits.
-      let sendChain: Promise<void> = Promise.resolve();
-      const deviceOutbox: string[] = [];
-      let flushTimer: ReturnType<typeof setTimeout> | null = null;
-
-      const flushDeviceOutbox = () => {
-        flushTimer = null;
-        if (target.kind !== "device" || deviceOutbox.length === 0) return;
-        const batch = deviceOutbox.splice(0, deviceOutbox.length);
-        sendChain = sendChain
-          .then(() => sendDeviceLspMessages(target.deviceId, target.root, language, batch))
-          .catch(() => undefined);
-      };
-
-      const transport: Transport = {
-        send(message: string) {
-          if (target.kind === "device") {
-            deviceOutbox.push(message);
-            if (!flushTimer) flushTimer = setTimeout(flushDeviceOutbox, 120);
-            return;
-          }
-          sendChain = sendChain
-            .then(() => lspSend(target, language, message))
-            .catch(() => undefined);
-        },
-        subscribe(handler) {
-          handlers.add(handler);
-        },
-        unsubscribe(handler) {
-          handlers.delete(handler);
-        },
-      };
-
-      const entryRef: { current?: ManagedClientEntry } = {};
-
-      class MistyLspWorkspace extends lsp.Workspace {
-        files: WorkspaceFile[] = [];
-        private views = new Map<string, Set<EditorView>>();
-
-        openFile(uri: string, languageId: string, view: EditorView): void {
-          let set = this.views.get(uri);
-          if (!set) {
-            set = new Set();
-            this.views.set(uri, set);
-          }
-          set.add(view);
-          if (!this.getFile(uri)) {
-            const file: WorkspaceFile = {
-              uri,
-              languageId,
-              version: 0,
-              doc: view.state.doc,
-              getView: (main?: EditorView) => {
-                const active = this.views.get(uri);
-                if (!active || active.size === 0) return null;
-                if (main && active.has(main)) return main;
-                return active.values().next().value ?? null;
-              },
-            };
-            this.files.push(file);
-            this.client.didOpen(file);
-          }
-        }
-
-        closeFile(uri: string, view: EditorView): void {
-          const set = this.views.get(uri);
-          if (set) {
-            set.delete(view);
-            if (set.size > 0) return;
-            this.views.delete(uri);
-          }
-          const idx = this.files.findIndex((f) => f.uri === uri);
-          if (idx >= 0) {
-            this.files.splice(idx, 1);
-            this.client.didClose(uri);
-          }
-        }
-
-        syncFiles() {
-          const updates: { file: WorkspaceFile; prevDoc: Text; changes: ChangeSet }[] = [];
-          for (const file of this.files) {
-            const view = file.getView();
-            const plugin = view ? lsp.LSPPlugin.get(view) : null;
-            if (plugin && !plugin.unsyncedChanges.empty) {
-              updates.push({
-                file,
-                prevDoc: file.doc,
-                changes: plugin.unsyncedChanges,
-              });
-              file.doc = view!.state.doc;
-              file.version += 1;
-              plugin.clear();
-            }
-          }
-          return updates;
-        }
-
-        async displayFile(uri: string): Promise<EditorView | null> {
-          const existingFile = this.getFile(uri);
-          const existingView = existingFile?.getView();
-          const relative = uriToRelativePath(target.root, uri);
-          if (relative && entryRef.current?.onOpenFile) {
-            entryRef.current.onOpenFile({ relative });
-          }
-          return existingView ?? null;
-        }
-      }
-
-      const client = new lsp.LSPClient({
-        rootUri: filePathToUri(target.root, ""),
-        timeout: target.kind === "local" ? 5000 : 12000,
-        workspace: (c) => new MistyLspWorkspace(c),
-        extensions: lsp.languageServerExtensions(),
-        notificationHandlers: {
-          "textDocument/publishDiagnostics": (_client, params) => {
-            if (params && typeof params.uri === "string" && Array.isArray(params.diagnostics)) {
-              publishLspDiagnostics(targetKey, target.root, params.uri, params.diagnostics);
-            }
-            // Return false so @codemirror/lsp-client's built-in serverDiagnostics() still renders inline marks.
-            return false;
-          },
-        },
-      });
-
-      const release = () => {
-        if (flushTimer) clearTimeout(flushTimer);
-      };
-
-      const entry: ManagedClientEntry = {
-        target,
-        targetKey,
-        language,
-        client,
-        handlers,
-        onOpenFile,
-        release,
-      };
-      entryRef.current = entry;
-      clients.set(key, entry);
-      client.connect(transport);
-      return client;
-    } catch {
-      return null;
-    } finally {
-      pendingClients.delete(key);
-    }
-  })();
-
-  pendingClients.set(key, task);
+  if (!hasTauriInternals()) return Promise.resolve(null);
+  const key = lspStatusKey(projectTargetKey(target), language);
+  const existing = connections.get(key);
+  if (existing?.live) return Promise.resolve(existing.client);
+  const already = pending.get(key);
+  if (already) return already;
+  const task = connect(target, language, key)
+    .catch(() => null)
+    .finally(() => pending.delete(key));
+  pending.set(key, task);
   return task;
 }
 
@@ -354,17 +226,11 @@ export function createLspFileExtension(
 export async function restartLspClient(
   target: ProjectTarget,
   language: LspLanguage,
-  onOpenFile?: (file: OpenFileTarget) => void,
 ): Promise<LSPClient | null> {
   const key = lspStatusKey(projectTargetKey(target), language);
-  const existing = clients.get(key);
-  if (existing) {
-    existing.release?.();
-    try {
-      existing.client.disconnect();
-    } catch {}
-    clients.delete(key);
-  }
+  await pending.get(key);
   await lspStop(target, language).catch(() => undefined);
-  return acquireLspClient(target, language, onOpenFile);
+  const connection = connections.get(key);
+  if (connection) connection.live = false;
+  return acquireLspClient(target, language);
 }
