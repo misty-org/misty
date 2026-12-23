@@ -272,6 +272,7 @@ export function FileEditor({
     [],
   );
   const links = markdown?.documents?.extension;
+  const extraExtensions = workspace?.extraExtensions;
   const extensions = useMemo(
     () => [
       PANEL_THEME,
@@ -281,8 +282,9 @@ export function FileEditor({
       links ?? [],
       ...searchExtensions,
       ...(wordWrap ? [EditorView.lineWrapping] : []),
+      ...(extraExtensions ?? []),
     ],
-    [languageExtension, links, wordWrap, searchExtensions, saveKeymap],
+    [languageExtension, links, wordWrap, searchExtensions, saveKeymap, extraExtensions],
   );
 
   const scoped = !!workspace;
@@ -329,9 +331,12 @@ export function FileEditor({
     [closeEditorSearch, preview],
   );
 
+  const onEditorViewRef = useRef(workspace?.onEditorView);
+  onEditorViewRef.current = workspace?.onEditorView;
   useEffect(
     () => () => {
       editorRef.current = null;
+      onEditorViewRef.current?.(null);
     },
     [],
   );
@@ -354,17 +359,20 @@ export function FileEditor({
           !privateBuffer &&
           editorView &&
           viewMode === "edit" && (
-            <WorkspaceEditorCommands
-              view={editorView}
-              line={line}
-              column={column}
-              finding={searchOpen}
-              onFind={openEditorSearch}
-              binding={workspace}
-              focused={focused}
-              onToggleWordWrap={onToggleWordWrap}
-              onPreview={preview ? () => changeViewMode("preview") : undefined}
-            />
+            <>
+              {workspace.headerExtra}
+              <WorkspaceEditorCommands
+                view={editorView}
+                line={line}
+                column={column}
+                finding={searchOpen}
+                onFind={openEditorSearch}
+                binding={workspace}
+                focused={focused}
+                onToggleWordWrap={onToggleWordWrap}
+                onPreview={preview ? () => changeViewMode("preview") : undefined}
+              />
+            </>
           )
         }
         workspaceShortcuts={!!workspace && !privateBuffer}
@@ -433,7 +441,8 @@ export function FileEditor({
             onClose={closeEditorSearch}
             navigateRef={navigateRef}
           />
-          <div className={editorFrameClass}>
+          {workspace?.topSlot}
+          <div className={editorFrameClass} data-misty-editor="">
             <CodeMirror
               className="min-h-0 flex-1 overflow-hidden"
               height="100%"
@@ -442,6 +451,7 @@ export function FileEditor({
               onCreateEditor={(view) => {
                 editorRef.current = view;
                 setEditorView(view);
+                onEditorViewRef.current?.(view);
               }}
               onUpdate={({ state, selectionSet, docChanged, transactions }) => {
                 if (!selectionSet && !docChanged) return;

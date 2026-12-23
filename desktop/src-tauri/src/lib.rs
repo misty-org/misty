@@ -23,6 +23,8 @@ mod config;
 #[cfg(desktop)]
 mod devices;
 #[cfg(desktop)]
+mod editor;
+#[cfg(desktop)]
 mod engines;
 #[cfg(desktop)]
 mod files;

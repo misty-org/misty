@@ -1,4 +1,5 @@
 import {
+  CircleAlert,
   GitGraph,
   MessageCircle,
   PanelsTopLeft,
@@ -34,6 +35,7 @@ export const EDITOR_BLOCK_META: Record<
   files: { name: "Files", icon: chatToolIcons.files, shortcut: "⇧⌘E" },
   changes: { name: "Changes", icon: chatToolIcons.changes, shortcut: "⇧⌘G" },
   history: { name: "History", icon: GitGraph },
+  problems: { name: "Problems", icon: CircleAlert },
   terminal: { name: "Terminal", icon: chatToolIcons.terminal, shortcut: "⌘J" },
   browser: { name: "Browser", icon: chatToolIcons.browser, shortcut: "⇧⌘B" },
   agent: { name: "Agent", icon: MessageCircle },
@@ -43,6 +45,7 @@ const BLOCK_ORDER: readonly EditorBlockId[] = [
   "files",
   "changes",
   "history",
+  "problems",
   "terminal",
   "browser",
   "agent",

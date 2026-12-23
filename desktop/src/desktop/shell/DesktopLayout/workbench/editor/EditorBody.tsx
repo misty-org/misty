@@ -1,26 +1,25 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { GitGraph, Plus, SquareTerminal } from "lucide-react";
+import { GitGraph, SquareTerminal } from "lucide-react";
 import {
   EditorDockLayout,
   EmptyState,
-  IconButton,
   PaneLoading,
-  TabStrip,
   notify,
   type EditorDockBlock,
   type WorkspaceEntry,
 } from "@misty/ui";
 import { BrowserPane } from "@/features/agents";
 import {
+  EditorHistoryBlock,
+  EditorProblemsBlock,
   blockSideOf,
+  createProjectAccess,
+  resolveProjectTarget,
   useEditorWorkspaceLayout,
   type EditorBlockId,
 } from "@/features/editor";
 import { useWorkspaceViewShown } from "@/features/app-windows";
-import { openSettings } from "@/features/settings";
-import { useShortcutHandler } from "@/features/shortcuts";
 import { useProjectListResource, useProjectRepositoryStore, type Space } from "@/features/spaces";
-import { ProjectCommitsView } from "@/features/spaces/space_screens";
 import { useCheckoutUpdates } from "@/shared/lib/checkout_updates";
 import { browserAvailable } from "@/shared/platform/os";
 import { hasTauriInternals } from "@/shared/platform/tauri";
@@ -48,7 +47,6 @@ import {
 } from "@/desktop/shell/DesktopLayout/workbench/workspaces/workspace_folder";
 import {
   leaveWorkspaceSession,
-  showWorkspaceSession,
   useWorkspaceSession,
 } from "@/desktop/shell/DesktopLayout/workbench/workspaces/workspace_session_view";
 import {
@@ -56,19 +54,21 @@ import {
   sessionKey,
 } from "@/desktop/shell/DesktopLayout/workbench/workspaces/workspace_sessions";
 import { useWorkspaceShells } from "@/desktop/shell/DesktopLayout/workbench/workspaces/workspace_terminals";
-import { WorkspaceAgentChat } from "@/desktop/shell/DesktopLayout/workbench/workspaces/WorkspaceAgentChat";
 import { WorkspaceChangesPane } from "@/desktop/shell/DesktopLayout/workbench/workspaces/WorkspaceChangesPane";
-import { WorkspaceChatTabs } from "@/desktop/shell/DesktopLayout/workbench/workspaces/WorkspaceChatTabs";
 import { UnlinkedFolder } from "@/desktop/shell/DesktopLayout/workbench/workspaces/WorkspaceFilesPane";
-import { WorkspaceSessionView } from "@/desktop/shell/DesktopLayout/workbench/workspaces/WorkspaceSessionView";
 import { workspaceTerminalTool } from "@/desktop/shell/DesktopLayout/workbench/workspaces/WorkspaceTerminalTool";
 import { useFileCommands } from "@/desktop/shell/DesktopLayout/workbench/workspaces/files/use_file_commands";
 import { useWorkspaceFileState } from "@/desktop/shell/DesktopLayout/workbench/workspaces/files/use_workspace_file_state";
 import { useWorkspaceFileTarget } from "@/desktop/shell/DesktopLayout/workbench/workspaces/files/workspace_file_target";
-import { beginWorkspaceReview } from "@/desktop/shell/DesktopLayout/workbench/workspaces/files/workspace_review";
-import { WorkspaceCodeBlock } from "@/desktop/shell/DesktopLayout/workbench/workspaces/files/WorkspaceCodeBlock";
 import { WorkspaceFileTreeBlock } from "@/desktop/shell/DesktopLayout/workbench/workspaces/files/WorkspaceFileTreeBlock";
+import { EditorAgentBlock } from "./EditorAgentBlock";
+import { EditorCenterCode } from "./EditorCenterCode";
+import { EditorGitOverlays } from "./EditorGitOverlays";
+import { EditorTerminalHeader } from "./EditorTerminalHeader";
 import { EDITOR_BLOCK_META, EditorToolbarMenu } from "./EditorToolbarMenu";
+import { useEditorAgentPrompts } from "./use_editor_agent_prompts";
+import { useEditorReviewTabs } from "./use_editor_review_tabs";
+import { useEditorBlockShortcuts } from "./use_editor_shortcuts";
 import { useEditorTerminals } from "./use_editor_terminals";
 
 export function EditorBody({
@@ -152,6 +152,16 @@ export function EditorBody({
   const folder = verified.folder?.path ?? checkout;
   const executionHost = useExecutionHostId(scope, folder);
   const dock = useMemo(createTerminalDock, []);
+  const reviewTabs = useEditorReviewTabs();
+
+  const projectTarget = useMemo(
+    () => (folder ? resolveProjectTarget(executionHost, account, folder) : undefined),
+    [account, executionHost, folder],
+  );
+  const projectAccess = useMemo(
+    () => (projectTarget ? createProjectAccess(projectTarget) : undefined),
+    [projectTarget],
+  );
 
   const terminals = useEditorTerminals({
     scope,
@@ -175,18 +185,7 @@ export function EditorBody({
     () => undefined,
   );
 
-  useShortcutHandler("workspace.show_explorer", () => toggleBlock("files"), shown);
-  useShortcutHandler("workspace.show_changes", () => toggleBlock("changes"), shown);
-  useShortcutHandler("chat.toggle_files", () => toggleBlock("files"), shown);
-  useShortcutHandler("chat.toggle_changes", () => toggleBlock("changes"), shown);
-  useShortcutHandler("chat.toggle_terminal", () => toggleBlock("terminal"), shown);
-  useShortcutHandler(
-    "chat.toggle_browser",
-    () => {
-      if (browserAvailable()) toggleBlock("browser");
-    },
-    shown,
-  );
+  useEditorBlockShortcuts(toggleBlock, shown);
 
   const launcher = useWorkspaceAgentLauncher(
     account,
@@ -195,17 +194,25 @@ export function EditorBody({
     verified.folder?.path,
     entry.name,
   );
+  const live = session && hasTauriInternals() ? session : undefined;
   const chats = useChatDrafts(key, launcher.options[0]?.value, session?.target);
   const waitingDraft = useWaitingDraft(scope, entry.id);
   const composing = Boolean(chats.current);
   const { setPrompt } = chats;
   useLayoutEffect(() => {
-    if (waitingDraft === undefined || !composing) return;
+    if (waitingDraft === undefined || !composing || live) return;
     const text = takeWaitingDraft(scope, entry.id);
     if (text) setPrompt((before) => (before.trim() ? `${before}\n\n${text}` : text));
-  }, [waitingDraft, composing, setPrompt, scope, entry.id]);
+  }, [waitingDraft, composing, live, setPrompt, scope, entry.id]);
 
-  const live = session && hasTauriInternals() ? session : undefined;
+  const { explainCommit, askSelection, inlineEditFallback } = useEditorAgentPrompts({
+    scope,
+    workspaceId: entry.id,
+    showBlock,
+    focusComposer: useCallback(() => {
+      requestAnimationFrame(() => textareaRef.current?.focus());
+    }, []),
+  });
   const editWorkspace = () => requestWorkspace.run(scope, { kind: "edit", id: entry.id } as const);
   const noFolder = (what: string) => (
     <UnlinkedFolder what={what} checking={verified.busy} onEdit={editWorkspace} />
@@ -247,91 +254,12 @@ export function EditorBody({
   );
 
   const terminalHeader = terminalTool?.tabs ? (
-    <TabStrip
-      inline
-      label="Terminal sessions"
-      active={terminalTool.tabs.active ?? ""}
-      tabs={terminalTool.tabs.items.map((item) => ({
-        id: item.id,
-        label: item.label,
-        icon: <SquareTerminal aria-hidden="true" />,
-        closeLabel: `Close ${item.label}`,
-      }))}
-      onSelect={(id) => terminalTool.tabs?.select(id)}
-      onClose={(id) => terminalTool.tabs?.close(id)}
-      after={
-        <IconButton label="New terminal" onClick={() => terminalTool.again?.()}>
-          <Plus />
-        </IconButton>
-      }
-    />
+    <EditorTerminalHeader tool={terminalTool} />
   ) : undefined;
 
-  const chatTabs = (
-    <WorkspaceChatTabs
-      scope={scope}
-      workspaceId={entry.id}
-      name={entry.name}
-      sessions={sessions}
-      active={live}
-      chats={chats}
-      focusComposer={() => requestAnimationFrame(() => textareaRef.current?.focus())}
-      launcher={launcher}
-      busy={terminals.busy || launcher.launching}
-      onManageEngines={() => openSettings("engines-clis")}
-      onSelect={(item) => {
-        if (!isWorkspaceAgentSession(item)) return void terminals.launch(item);
-        showWorkspaceSession(scope, entry.id, {
-          kind: "agent",
-          title: item.label || item.agent || "Agent",
-          provider: item.agent || undefined,
-          target: item.id,
-          mode: "chat",
-        });
-      }}
-    />
-  );
-
-  const agentContent = live ? (
-    <WorkspaceSessionView
-      tabs={chatTabs}
-      scope={scope}
-      account={account}
-      spaceId={space?.id}
-      personalSpace={space?.is_personal}
-      workspaceId={entry.id}
-      name={entry.name}
-      folder={verified.folder?.path}
-      key={JSON.stringify([scope, entry.id, live.target])}
-      session={{
-        ...live,
-        provider:
-          live.provider || sessions.find((item) => item.id === live.target)?.agent || undefined,
-      }}
-    />
-  ) : (
-    <WorkspaceAgentChat
-      tabs={chatTabs}
-      textareaRef={textareaRef}
-      key={chats.current?.id ?? "choose-engine"}
-      prompt={chats.current?.prompt ?? ""}
-      setPrompt={chats.setPrompt}
-      selectedEngine={chats.current?.engine}
-      onChooseEngine={chats.create}
-      launcher={launcher}
-      account={account}
-      scope={scope}
-      spaceId={space?.id}
-      personalSpace={space?.is_personal}
-      entry={entry}
-      folder={verified.folder}
-      busy={terminals.busy}
-      verifiedBusy={verified.busy}
-      onEditWorkspace={editWorkspace}
-      onManageEngines={() => openSettings("engines-clis")}
-      onSessionStarted={() => chats.current && chats.remove(chats.current.id)}
-    />
-  );
+  const activeCommitSha = reviewTabs.activeId?.startsWith("commit:")
+    ? reviewTabs.activeId.slice("commit:".length)
+    : undefined;
 
   const blocks: Partial<Record<EditorBlockId, EditorDockBlock<EditorBlockId>>> = {
     files: {
@@ -346,6 +274,10 @@ export function EditorBody({
               name={entry.name}
               root={fileRoot}
               commandsRef={commandsRef}
+              onOpen={(relative) => {
+                reviewTabs.setActiveId(null);
+                fileState.openInSplit({ relative });
+              }}
             />
           ) : (
             <PaneLoading label="Restore workspace files" />
@@ -367,6 +299,9 @@ export function EditorBody({
             spaceId={space?.id}
             account={account}
             stacked
+            listOnly
+            onOpenFileDiff={reviewTabs.openFileDiff}
+            onOpenHistory={() => showBlock("history")}
           />
         ) : (
           noFolder("changes")
@@ -377,17 +312,37 @@ export function EditorBody({
       name: EDITOR_BLOCK_META.history.name,
       icon: EDITOR_BLOCK_META.history.icon,
       content:
-        checkout && verified.folder?.git ? (
-          <ProjectCommitsView
-            checkout={checkout}
-            spaceId={space?.id}
-            repoLabel={verified.folder.git.repo_name}
-            branchLabel={verified.folder.git.branch ?? ""}
-            webUrl={null}
+        checkout && verified.folder?.git && projectAccess ? (
+          <EditorHistoryBlock
+            access={projectAccess}
+            root={checkout}
+            selectedSha={activeCommitSha}
+            onSelectCommit={reviewTabs.openCommitDiff}
+            onOpenGitManager={(tab) => reviewTabs.openGitManager(tab)}
+            onRequestForcePush={() => reviewTabs.setForcePushOpen(true)}
+            onExplainCommit={explainCommit}
+            onCreateBranchFromCommit={(sha) => reviewTabs.openGitManager("branches", sha)}
+            onCreateTagFromCommit={(sha) => reviewTabs.openGitManager("tags", sha)}
           />
         ) : (
           <EmptyState icon={GitGraph} title="This folder isn’t a Git checkout" />
         ),
+    },
+    problems: {
+      id: "problems",
+      name: EDITOR_BLOCK_META.problems.name,
+      icon: EDITOR_BLOCK_META.problems.icon,
+      content: projectTarget ? (
+        <EditorProblemsBlock
+          target={projectTarget}
+          onSelectLocation={(relative, line, column) => {
+            reviewTabs.setActiveId(null);
+            fileState.openInSplit({ relative, line, column }, "primary");
+          }}
+        />
+      ) : (
+        noFolder("problems")
+      ),
     },
     terminal: {
       id: "terminal",
@@ -414,7 +369,24 @@ export function EditorBody({
       id: "agent",
       name: EDITOR_BLOCK_META.agent.name,
       icon: EDITOR_BLOCK_META.agent.icon,
-      content: agentContent,
+      content: (
+        <EditorAgentBlock
+          scope={scope}
+          account={account}
+          space={space}
+          entry={entry}
+          folder={verified.folder}
+          verifiedBusy={verified.busy}
+          sessions={sessions}
+          live={live}
+          chats={chats}
+          launcher={launcher}
+          textareaRef={textareaRef}
+          busy={terminals.busy}
+          onLaunchSession={(item) => void terminals.launch(item)}
+          onEditWorkspace={editWorkspace}
+        />
+      ),
     },
   };
 
@@ -439,22 +411,27 @@ export function EditorBody({
     />
   );
 
-  const centerCode =
-    verified.folder && fileRoot ? (
-      <WorkspaceCodeBlock
-        state={fileState}
-        review={beginWorkspaceReview}
-        onRead={(path) => explorer.history?.remember(path)}
-        split={layout.splitCode}
-        onToggleSplit={toggleSplitCode}
-        extraBarControls={toolbarMenu}
-      />
-    ) : (
-      <div className="flex h-full min-h-0 flex-1 flex-col">
-        <div className="flex justify-end p-1.5">{toolbarMenu}</div>
-        <div className="flex min-h-0 flex-1 items-center justify-center">{noFolder("files")}</div>
-      </div>
-    );
+  const centerCode = (
+    <EditorCenterCode
+      hasFolder={Boolean(verified.folder && fileRoot)}
+      fileState={fileState}
+      onRead={(path) => explorer.history?.remember(path)}
+      split={layout.splitCode}
+      onToggleSplit={toggleSplitCode}
+      toolbarMenu={toolbarMenu}
+      reviewTabs={reviewTabs.tabs}
+      activeReviewId={reviewTabs.activeId}
+      onSelectReviewTab={reviewTabs.setActiveId}
+      onCloseReviewTab={reviewTabs.closeReviewTab}
+      onAskSelection={askSelection}
+      onInlineEditFallback={inlineEditFallback}
+      projectTarget={projectTarget}
+      projectAccess={projectAccess}
+      onOpenCommitBySha={reviewTabs.openCommitBySha}
+      onExplainCommit={explainCommit}
+      unlinkedFallback={noFolder("files")}
+    />
+  );
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
@@ -491,6 +468,16 @@ export function EditorBody({
           if (terminals.killing) await terminals.killShell(terminals.killing);
         }}
       />
+      {projectAccess && checkout ? (
+        <EditorGitOverlays
+          access={projectAccess}
+          checkout={checkout}
+          gitManager={reviewTabs.gitManager}
+          onCloseGitManager={reviewTabs.closeGitManager}
+          forcePushOpen={reviewTabs.forcePushOpen}
+          onCloseForcePush={() => reviewTabs.setForcePushOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }

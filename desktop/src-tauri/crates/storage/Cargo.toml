@@ -21,7 +21,6 @@ hex = "0.4"
 libc = "0.2"
 zeroize = "1"
 chacha20poly1305 = "0.10"
-keyring = { version = "3", features = ["apple-native", "windows-native"] }
 aes-gcm = "0.10"
 base64 = "0.22"
 hkdf = "0.12"
@@ -33,6 +32,10 @@ url = "2"
 ctor = "0.8"
 tempfile = "3"
 files = { path = "../files", features = ["test-fixtures"] }
+
+# Elsewhere keyring silently keeps secrets in memory only, so it isn't built there.
+[target.'cfg(any(target_vendor = "apple", windows))'.dependencies]
+keyring = { version = "3", features = ["apple-native", "windows-native"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_UI_Shell"] }

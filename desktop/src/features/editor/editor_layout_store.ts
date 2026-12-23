@@ -3,7 +3,14 @@ import type { EditorDockAreas, EditorDockSide, EditorDockSizes } from "@misty/ui
 import { createDeviceSettingMap } from "@/shared/lib/device_setting_map";
 import { browserAvailable } from "@/shared/platform/os";
 
-export type EditorBlockId = "files" | "changes" | "history" | "terminal" | "browser" | "agent";
+export type EditorBlockId =
+  | "files"
+  | "changes"
+  | "history"
+  | "problems"
+  | "terminal"
+  | "browser"
+  | "agent";
 
 export type EditorLayoutPresetName =
   | "Editor only"
@@ -23,6 +30,7 @@ const VALID_BLOCKS = new Set<EditorBlockId>([
   "files",
   "changes",
   "history",
+  "problems",
   "terminal",
   "browser",
   "agent",
@@ -57,6 +65,7 @@ export const DEFAULT_EDITOR_LAST_SIDE: Record<EditorBlockId, EditorDockSide> = {
   files: "left",
   changes: "left",
   history: "top",
+  problems: "bottom",
   terminal: "bottom",
   browser: "right",
   agent: "right",

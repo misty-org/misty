@@ -1,13 +1,20 @@
 import type { ReactNode } from "react";
-import { Columns2, FolderSearch } from "lucide-react";
+import { Columns2, FileDiff, FolderSearch, GitCommitHorizontal } from "lucide-react";
 import {
   EmptyState,
   IconButton,
   SplitHandle,
   SplitPane,
   SplitPanes,
+  TabStrip,
   WorkspaceEditorTabs,
 } from "@misty/ui";
+import type {
+  EditorInlineFallbackRequest,
+  EditorReviewTab,
+  EditorSelectionContext,
+  ProjectTarget,
+} from "@/features/editor";
 import { isHtmlFile, isMarkdownFile } from "@/features/agents/project_repository";
 import { FileNameIcon } from "@/features/files";
 import { FilePreview } from "./FilePreview";
@@ -18,7 +25,7 @@ import type { WorkspaceFileState } from "./use_workspace_file_state";
 
 /**
  * Standalone code editor block supporting either a single code pane or a side-by-side split view
- * of two open files. Shared between Work and Editor; edits share one draft buffer per workspace.
+ * of two open files, plus optional closable Pierre diff review tabs (for commits and file diffs).
  */
 export function WorkspaceCodeBlock({
   state,
@@ -27,7 +34,14 @@ export function WorkspaceCodeBlock({
   split = false,
   onToggleSplit,
   extraBarControls,
-  overrideContent,
+  reviewTabs,
+  activeReviewId,
+  onSelectReviewTab,
+  onCloseReviewTab,
+  renderReviewTab,
+  onAskSelection,
+  onInlineEditFallback,
+  projectTarget,
 }: {
   state: WorkspaceFileState;
   review?: typeof beginWorkspaceReview;
@@ -36,13 +50,22 @@ export function WorkspaceCodeBlock({
   onToggleSplit?(): void;
   /** Optional controls appended at the end of the primary tab bar (e.g. Editor layout menu). */
   extraBarControls?: ReactNode;
-  /** Optional center overlay content (e.g. an active Pierre diff review tab in Editor). */
-  overrideContent?: ReactNode;
+  reviewTabs?: readonly EditorReviewTab[];
+  activeReviewId?: string | null;
+  onSelectReviewTab?(id: string | null): void;
+  onCloseReviewTab?(id: string): void;
+  renderReviewTab?(tab: EditorReviewTab): ReactNode;
+  onAskSelection?(selection: EditorSelectionContext): void;
+  onInlineEditFallback?(request: EditorInlineFallbackRequest): void;
+  projectTarget?: ProjectTarget;
 }) {
   const canSave =
     !!state.pending.length &&
     !state.savingAll &&
     state.pending.every((path) => !state.drafts.get(documentKey(state.owner, path))?.saving);
+
+  const activeReview =
+    activeReviewId && reviewTabs ? reviewTabs.find((tab) => tab.id === activeReviewId) : undefined;
 
   const renderPane = (
     pane: "primary" | "secondary",
@@ -57,31 +80,62 @@ export function WorkspaceCodeBlock({
       dataset: isDataset(file.relative),
       dirty: state.pending.includes(file.relative),
     }));
+    const showReviewStrip = pane === "primary" && reviewTabs && reviewTabs.length > 0;
 
     return (
       <div
         className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
         onMouseDown={() => state.setFocusedSplit(pane)}
       >
-        <div className="flex min-w-0 items-center">
-          <div className="min-w-0 flex-1">
+        <div className="flex min-w-0 items-center border-b">
+          <div className="flex min-w-0 flex-1 items-center overflow-hidden">
             {fileTabs.length > 0 ? (
-              <WorkspaceEditorTabs
-                active={active?.relative ?? ""}
-                files={fileTabs}
-                canReopen={!!tabs.closed.length}
-                canSave={canSave}
-                fileIcon={(label) => <FileNameIcon name={label} />}
-                onSelect={(id) => state.selectTab(pane, id)}
-                onPreview={(relative, preview) => state.openInSplit({ relative, preview }, pane)}
-                onTogglePin={(id) => state.moveSplitTab(pane, id)}
-                onReorder={(id, index) => state.moveSplitTab(pane, id, index)}
-                onClose={(id) => void state.close(id, pane)}
-                onCloseGroup={(keep) => state.closeGroup(keep, pane)}
-                onReopen={() => state.reopen(pane)}
-                onSaveAll={() => void state.saveAll()}
-                onCopy={(path, absolute) => void state.copyPath(path, absolute)}
-                onReveal={state.reveal}
+              <div className="min-w-0 flex-1">
+                <WorkspaceEditorTabs
+                  active={pane === "primary" && activeReview ? "" : (active?.relative ?? "")}
+                  files={fileTabs}
+                  canReopen={!!tabs.closed.length}
+                  canSave={canSave}
+                  fileIcon={(label) => <FileNameIcon name={label} />}
+                  onSelect={(id) => {
+                    if (pane === "primary") onSelectReviewTab?.(null);
+                    state.selectTab(pane, id);
+                  }}
+                  onPreview={(relative, preview) => {
+                    if (pane === "primary") onSelectReviewTab?.(null);
+                    state.openInSplit({ relative, preview }, pane);
+                  }}
+                  onTogglePin={(id) => state.moveSplitTab(pane, id)}
+                  onReorder={(id, index) => state.moveSplitTab(pane, id, index)}
+                  onClose={(id) => void state.close(id, pane)}
+                  onCloseGroup={(keep) => state.closeGroup(keep, pane)}
+                  onReopen={() => state.reopen(pane)}
+                  onSaveAll={() => void state.saveAll()}
+                  onCopy={(path, absolute) => void state.copyPath(path, absolute)}
+                  onReveal={state.reveal}
+                />
+              </div>
+            ) : null}
+            {showReviewStrip ? (
+              <TabStrip
+                inline
+                compact
+                bordered={false}
+                label="Diff review tabs"
+                active={activeReview?.id ?? ""}
+                tabs={reviewTabs.map((tab) => ({
+                  id: tab.id,
+                  label: tab.label,
+                  icon:
+                    tab.kind === "commit" ? (
+                      <GitCommitHorizontal aria-hidden="true" />
+                    ) : (
+                      <FileDiff aria-hidden="true" />
+                    ),
+                  closeLabel: `Close ${tab.label}`,
+                }))}
+                onSelect={(id) => onSelectReviewTab?.(id)}
+                onClose={(id) => onCloseReviewTab?.(id)}
               />
             ) : null}
           </div>
@@ -103,8 +157,8 @@ export function WorkspaceCodeBlock({
             </div>
           ) : null}
         </div>
-        {pane === "primary" && overrideContent ? (
-          overrideContent
+        {pane === "primary" && activeReview && renderReviewTab ? (
+          renderReviewTab(activeReview)
         ) : active ? (
           <FilePreview
             key={JSON.stringify([state.ownerKey, pane, state.revision, active.relative])}
@@ -114,8 +168,14 @@ export function WorkspaceCodeBlock({
             review={review}
             navigation={state.primary.navigation}
             onSearchWorkspace={(query) => state.searchFiles.current?.(query)}
-            onOpen={(next) => state.openInSplit(next, pane)}
+            onOpen={(next) => {
+              if (pane === "primary") onSelectReviewTab?.(null);
+              state.openInSplit(next, pane);
+            }}
             onRead={onRead}
+            onAskSelection={onAskSelection}
+            onInlineEditFallback={onInlineEditFallback}
+            projectTarget={projectTarget}
           />
         ) : (
           <EmptyState

@@ -81,7 +81,7 @@ shell = { path = "crates/shell" }
 # The in-page agent runtime, from the browser harness in harness/.
 misty_page_runtime = { path = "../../harness/crates/page-runtime" }
 misty-cef = { path = "crates/cef" }
-files = { path = "crates/files" }
+files = { path = "crates/files", features = ["tauri"] }
 project = { path = "crates/project" }
 jobs = { path = "crates/jobs" }
 sources = { path = "crates/sources" }

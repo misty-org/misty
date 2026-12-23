@@ -65,6 +65,9 @@ function CheckoutChanges({
   readConflictFile,
   hasPendingEdits,
   stacked = false,
+  listOnly = false,
+  onOpenFileDiff,
+  onOpenHistory,
 }: {
   checkout: string;
   repoLabel: string;
@@ -78,6 +81,10 @@ function CheckoutChanges({
   hasPendingEdits?(): boolean;
   /** The changes over their files, for a narrow panel. */
   stacked?: boolean;
+  /** Show only the file list and commit box (Editor opens diffs in center tabs). */
+  listOnly?: boolean;
+  onOpenFileDiff?(path: string, staged: boolean): void;
+  onOpenHistory?(): void;
 }) {
   const [panel, setPanel] = useState<"history">();
   const [scope, setScope] = useState<WorkingDiffScope>("all");
@@ -226,226 +233,248 @@ function CheckoutChanges({
       scope={scope}
     />
   );
+  const groupFor = (area: Parameters<typeof group>[0]) => {
+    const props = group(area);
+    if (!onOpenFileDiff) return props;
+    return {
+      ...props,
+      onSelect: (path: string) => {
+        props.onSelect(path);
+        onOpenFileDiff(path, area === "staged");
+      },
+    };
+  };
+  const fileColumn = (
+    <div className="flex h-full min-h-0 flex-col overflow-hidden">
+      <CheckoutToolbar
+        checkout={checkout}
+        account={workspaceAccount}
+        spaceId={spaceId}
+        project={trackerProject}
+        status={status}
+        workspaceReview={workspaceReview}
+        loading={loading}
+        defaultBranch={defaultBranch}
+        onSwitch={(change) => {
+          if (!workspaceAccount || !canSwitch()) return;
+          void runGit(
+            async () => {
+              await repositoryForgeAPI.switchBranch(checkout, workspaceAccount, change);
+              setPushError(undefined);
+              select(null);
+            },
+            "Switched to " + change.name + ".",
+          );
+        }}
+        scope={scope}
+        onScope={setScope}
+        tree={tree}
+        onTree={setTree}
+        query={query}
+        onQuery={setQuery}
+        busy={busy}
+        onHistory={
+          onOpenHistory ?? (workspaceReview ? () => setPanel("history") : undefined)
+        }
+        onPullRequests={workspaceReview ? openTasksSurface("prs") : undefined}
+        onIssues={workspaceReview ? openTasksSurface("issues") : undefined}
+        onPull={() =>
+          void runGit(() => repositoryForgeAPI.pull(checkout), "Pulled latest changes.")
+        }
+        onPush={() => void pushBranch()}
+        onWeb={webUrl ? () => void openExternalLink(webUrl) : undefined}
+        onRefresh={() => void load()}
+      />
+
+      {pushError && (
+        <CommitPushNotice
+          busy={busy}
+          detail={pushError}
+          onPush={() => void pushBranch()}
+          onDismiss={() => setPushError(undefined)}
+        />
+      )}
+      <div className="misty-scrollbar-stable min-h-0 flex-1 overflow-y-auto px-2 py-2">
+        {loading && !diff ? (
+          <PaneLoading inline label="Loading changes" />
+        ) : error ? (
+          <ErrorState
+            title="Couldn't load changes"
+            line={error}
+            action={{ label: "Try again", onClick: () => void load() }}
+          />
+        ) : !count ? (
+          <div className="p-3">
+            <Text size="meta" tone="muted">
+              {noChangesLine(scope, defaultBranch, { tooLarge, filtered })}
+            </Text>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-3">
+            {!listOnly && (
+              <Pressable
+                wash="row"
+                selected={selection === null}
+                onClick={() => select(null)}
+                className="flex items-center gap-2 rounded-lg px-2.5 py-1.5"
+              >
+                <Text size="control" weight="medium">
+                  {scope === "base" ? "All files" : "All changes"} ({count})
+                </Text>
+              </Pressable>
+            )}
+            {unstaged.length > 0 && untracked.length > 0 && scope !== "base" && (
+              <Button
+                variant="quiet"
+                disabled={busy || loading}
+                onClick={() =>
+                  stage([...unstaged.map((e) => e.path), ...untracked.map((e) => e.path)])
+                }
+              >
+                {filtered ? "Stage all matching files" : "Stage all"}
+              </Button>
+            )}
+            {scope === "base" ? (
+              <WorkingTreeFiles {...common} {...groupFor("base")} />
+            ) : (
+              <>
+                <WorkingTreeFiles
+                  {...common}
+                  {...groupFor("conflicts")}
+                  onResolve={workspaceAccount ? setResolving : undefined}
+                />
+                <WorkingTreeFiles
+                  {...common}
+                  {...groupFor("staged")}
+                  onStage={(paths) => stage(paths, true)}
+                />
+                <WorkingTreeFiles
+                  {...common}
+                  {...groupFor("unstaged")}
+                  onStage={(paths) => stage(paths)}
+                  onDiscard={(path) => void discardFile(path, false)}
+                />
+                <WorkingTreeFiles
+                  {...common}
+                  {...groupFor("untracked")}
+                  onStage={(paths) => stage(paths)}
+                  onDiscard={(path) => void discardFile(path, true)}
+                />
+              </>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="flex shrink-0 flex-col gap-2 border-t p-3">
+        {commit.problem && (
+          <Text size="meta" tone={commit.conflicts ? "changed" : "muted"} wrap>
+            {commit.problem}
+          </Text>
+        )}
+        {hasConflicts && (scope === "base" || !conflicts.length) && (
+          <Button
+            variant="quiet"
+            onClick={() => {
+              setScope("all");
+              setQuery("");
+              select(null);
+            }}
+          >
+            Show all conflicts
+          </Button>
+        )}
+        <Textarea
+          rows={2}
+          aria-label="Commit message"
+          placeholder="Commit message…"
+          className="resize-none"
+          value={commitMessage}
+          disabled={busy}
+          onChange={(event) => setCommitMessage(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+              event.preventDefault();
+              void handleCommit(false);
+            }
+          }}
+        />
+        <div className="flex min-w-0 items-center gap-1.5">
+          <Button
+            variant="secondary"
+            shrink
+            className="flex-1"
+            disabled={!canCommit}
+            onClick={() => void handleCommit(false)}
+          >
+            <OverflowFadeText full>{commit.label}</OverflowFadeText>
+          </Button>
+          {spaceId && (
+            <SourceDraftAction
+              spaceId={spaceId}
+              context={{ kind: "commit", staged: commit.selection === "staged" }}
+              disabled={!canPrepareCommit}
+            />
+          )}
+          <IconButton
+            label={commit.pushLabel}
+            variant="primary"
+            disabled={!canCommit}
+            onClick={() => void handleCommit(true)}
+          >
+            <Upload />
+          </IconButton>
+        </div>
+      </div>
+    </div>
+  );
   return (
     <section
       aria-label="Diffs"
       className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
     >
-      <SplitPanes
-        direction={stacked ? "vertical" : "horizontal"}
-        className="min-h-0 flex-1 overflow-hidden"
-      >
-        <SplitPane
-          defaultSize={stacked ? 45 : 30}
-          minSize={22}
-          maxSize={stacked ? 78 : 48}
-          className="flex min-h-0 flex-col overflow-hidden"
-        >
-          <div className="flex h-full min-h-0 flex-col overflow-hidden">
-            <CheckoutToolbar
-              checkout={checkout}
-              account={workspaceAccount}
-              spaceId={spaceId}
-              project={trackerProject}
-              status={status}
-              workspaceReview={workspaceReview}
-              loading={loading}
-              defaultBranch={defaultBranch}
-              onSwitch={(change) => {
-                if (!workspaceAccount || !canSwitch()) return;
-                void runGit(
-                  async () => {
-                    await repositoryForgeAPI.switchBranch(checkout, workspaceAccount, change);
-                    setPushError(undefined);
-                    select(null);
-                  },
-                  "Switched to " + change.name + ".",
-                );
-              }}
-              scope={scope}
-              onScope={setScope}
-              tree={tree}
-              onTree={setTree}
-              query={query}
-              onQuery={setQuery}
-              busy={busy}
-              onHistory={workspaceReview ? () => setPanel("history") : undefined}
-              onPullRequests={workspaceReview ? openTasksSurface("prs") : undefined}
-              onIssues={workspaceReview ? openTasksSurface("issues") : undefined}
-              onPull={() =>
-                void runGit(() => repositoryForgeAPI.pull(checkout), "Pulled latest changes.")
-              }
-              onPush={() => void pushBranch()}
-              onWeb={webUrl ? () => void openExternalLink(webUrl) : undefined}
-              onRefresh={() => void load()}
-            />
-
-            {pushError && (
-              <CommitPushNotice
-                busy={busy}
-                detail={pushError}
-                onPush={() => void pushBranch()}
-                onDismiss={() => setPushError(undefined)}
-              />
-            )}
-            <div className="misty-scrollbar-stable min-h-0 flex-1 overflow-y-auto px-2 py-2">
-              {loading && !diff ? (
-                <PaneLoading inline label="Loading changes" />
-              ) : error ? (
-                <ErrorState
-                  title="Couldn't load changes"
-                  line={error}
-                  action={{ label: "Try again", onClick: () => void load() }}
-                />
-              ) : !count ? (
-                <div className="p-3">
-                  <Text size="meta" tone="muted">
-                    {noChangesLine(scope, defaultBranch, { tooLarge, filtered })}
-                  </Text>
-                </div>
-              ) : (
-                <div className="flex flex-col gap-3">
-                  <Pressable
-                    wash="row"
-                    selected={selection === null}
-                    onClick={() => select(null)}
-                    className="flex items-center gap-2 rounded-lg px-2.5 py-1.5"
-                  >
-                    <Text size="control" weight="medium">
-                      {scope === "base" ? "All files" : "All changes"} ({count})
-                    </Text>
-                  </Pressable>
-                  {unstaged.length > 0 && untracked.length > 0 && scope !== "base" && (
-                    <Button
-                      variant="quiet"
-                      disabled={busy || loading}
-                      onClick={() =>
-                        stage([...unstaged.map((e) => e.path), ...untracked.map((e) => e.path)])
-                      }
-                    >
-                      {filtered ? "Stage all matching files" : "Stage all"}
-                    </Button>
-                  )}
-                  {scope === "base" ? (
-                    <WorkingTreeFiles {...common} {...group("base")} />
-                  ) : (
-                    <>
-                      <WorkingTreeFiles
-                        {...common}
-                        {...group("conflicts")}
-                        onResolve={workspaceAccount ? setResolving : undefined}
-                      />
-                      <WorkingTreeFiles
-                        {...common}
-                        {...group("staged")}
-                        onStage={(paths) => stage(paths, true)}
-                      />
-                      <WorkingTreeFiles
-                        {...common}
-                        {...group("unstaged")}
-                        onStage={(paths) => stage(paths)}
-                        onDiscard={(path) => void discardFile(path, false)}
-                      />
-                      <WorkingTreeFiles
-                        {...common}
-                        {...group("untracked")}
-                        onStage={(paths) => stage(paths)}
-                        onDiscard={(path) => void discardFile(path, true)}
-                      />
-                    </>
-                  )}
-                </div>
-              )}
-            </div>
-
-            <div className="flex shrink-0 flex-col gap-2 border-t p-3">
-              {commit.problem && (
-                <Text size="meta" tone={commit.conflicts ? "changed" : "muted"} wrap>
-                  {commit.problem}
-                </Text>
-              )}
-              {hasConflicts && (scope === "base" || !conflicts.length) && (
-                <Button
-                  variant="quiet"
-                  onClick={() => {
-                    setScope("all");
-                    setQuery("");
-                    select(null);
-                  }}
-                >
-                  Show all conflicts
-                </Button>
-              )}
-              <Textarea
-                rows={2}
-                aria-label="Commit message"
-                placeholder="Commit message…"
-                className="resize-none"
-                value={commitMessage}
-                disabled={busy}
-                onChange={(event) => setCommitMessage(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-                    event.preventDefault();
-                    void handleCommit(false);
-                  }
-                }}
-              />
-              <div className="flex min-w-0 items-center gap-1.5">
-                <Button
-                  variant="secondary"
-                  shrink
-                  className="flex-1"
-                  disabled={!canCommit}
-                  onClick={() => void handleCommit(false)}
-                >
-                  <OverflowFadeText full>{commit.label}</OverflowFadeText>
-                </Button>
-                {spaceId && (
-                  <SourceDraftAction
-                    spaceId={spaceId}
-                    context={{ kind: "commit", staged: commit.selection === "staged" }}
-                    disabled={!canPrepareCommit}
-                  />
-                )}
-                <IconButton
-                  label={commit.pushLabel}
-                  variant="primary"
-                  disabled={!canCommit}
-                  onClick={() => void handleCommit(true)}
-                >
-                  <Upload />
-                </IconButton>
-              </div>
-            </div>
-          </div>
-        </SplitPane>
-
-        <SplitHandle
+      {listOnly ? (
+        fileColumn
+      ) : (
+        <SplitPanes
           direction={stacked ? "vertical" : "horizontal"}
-          seam
-          label="Resize file list"
-        />
+          className="min-h-0 flex-1 overflow-hidden"
+        >
+          <SplitPane
+            defaultSize={stacked ? 45 : 30}
+            minSize={22}
+            maxSize={stacked ? 78 : 48}
+            className="flex min-h-0 flex-col overflow-hidden"
+          >
+            {fileColumn}
+          </SplitPane>
 
-        <SplitPane className="flex min-h-0 flex-col overflow-hidden">
-          {selection?.area === "conflicts" && diff ? (
-            <WorkingTreeConflict
-              key={selection.path}
-              snapshot={diff}
-              path={selection.path}
-              checkout={checkout}
-              account={workspaceAccount}
-              onResolve={workspaceAccount ? setResolving : undefined}
-              readFile={workspaceReview ? readConflictFile : undefined}
-              unstaged={scope === "unstaged"}
-            >
-              {patches}
-            </WorkingTreeConflict>
-          ) : (
-            patches
-          )}
-        </SplitPane>
-      </SplitPanes>
+          <SplitHandle
+            direction={stacked ? "vertical" : "horizontal"}
+            seam
+            label="Resize file list"
+          />
+
+          <SplitPane className="flex min-h-0 flex-col overflow-hidden">
+            {selection?.area === "conflicts" && diff ? (
+              <WorkingTreeConflict
+                key={selection.path}
+                snapshot={diff}
+                path={selection.path}
+                checkout={checkout}
+                account={workspaceAccount}
+                onResolve={workspaceAccount ? setResolving : undefined}
+                readFile={workspaceReview ? readConflictFile : undefined}
+                unstaged={scope === "unstaged"}
+              >
+                {patches}
+              </WorkingTreeConflict>
+            ) : (
+              patches
+            )}
+          </SplitPane>
+        </SplitPanes>
+      )}
       {dialog}
       {resolving && workspaceAccount && (
         <ResolveWorkspaceConflict

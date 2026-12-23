@@ -15,6 +15,9 @@ export function WorkspaceChangesPane({
   spaceId,
   account,
   stacked,
+  listOnly = false,
+  onOpenFileDiff,
+  onOpenHistory,
 }: {
   paneTabId?: string;
   checkout: string;
@@ -23,6 +26,9 @@ export function WorkspaceChangesPane({
   spaceId?: string;
   account: string;
   stacked: boolean;
+  listOnly?: boolean;
+  onOpenFileDiff?(path: string, staged: boolean): void;
+  onOpenHistory?(): void;
 }) {
   if (!folder.git) return <EmptyState icon={FileDiff} title="This folder isn’t a Git checkout" />;
   return (
@@ -30,6 +36,9 @@ export function WorkspaceChangesPane({
       key={`${checkout}::${paneTabId ?? "changes"}`}
       workspaceReview
       stacked={stacked}
+      listOnly={listOnly}
+      onOpenFileDiff={onOpenFileDiff}
+      onOpenHistory={onOpenHistory}
       trackerProject={project}
       spaceId={spaceId}
       workspaceAccount={account}

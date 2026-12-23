@@ -16,8 +16,16 @@ import {
 import { isDataset, type EditorTarget } from "./editor_tabs";
 import { WorkspaceFileDataset } from "./WorkspaceFileDataset";
 import type { useWorkspaceTabs } from "./use_workspace_tabs";
-import { lazy, useLayoutEffect, useMemo } from "react";
+import { lazy, useCallback, useLayoutEffect, useMemo, useState } from "react";
+import type { EditorView } from "@codemirror/view";
 import { EmptyState, ErrorState, PaneLoading, type DatasetViews, ToolSuspense } from "@misty/ui";
+import {
+  useEditorCodeAi,
+  useEditorCodeLsp,
+  type EditorInlineFallbackRequest,
+  type EditorSelectionContext,
+  type ProjectTarget,
+} from "@/features/editor";
 import { EmbeddedUniversalPreview } from "@/features/files";
 import {
   isHtmlFile,
@@ -37,6 +45,9 @@ export function FilePreview({
   onSearchWorkspace,
   onOpen,
   onRead,
+  onAskSelection,
+  onInlineEditFallback,
+  projectTarget,
 }: {
   owner: EditorOwner;
   datasetViews: DatasetViews;
@@ -46,8 +57,13 @@ export function FilePreview({
   onOpen(target: EditorTarget): void;
   onSearchWorkspace(query: string): void;
   onRead(path: string): void;
+  onAskSelection?(selection: EditorSelectionContext): void;
+  onInlineEditFallback?(request: EditorInlineFallbackRequest): void;
+  projectTarget?: ProjectTarget;
 }) {
   const path = target.relative;
+  const docKey = documentKey(owner, path);
+  const [editorView, setEditorView] = useState<EditorView | null>(null);
   const symbols = useMemo(() => workspaceSymbols(owner, path, onOpen), [owner, path, onOpen]);
   const disk = useWorkspaceDisk(owner, path, onRead);
   const { snapshot, retry, draft, external } = disk;
@@ -57,6 +73,61 @@ export function FilePreview({
     return { links, source: markdownSourceLinks(links) };
   }, [path, disk.visible, snapshot?.blocked, symbols, onOpen]);
   useLayoutEffect(() => documents?.links.mount(), [documents]);
+
+  const fileText =
+    snapshot && !snapshot.url && snapshot.file.kind === "text" && snapshot.file.text !== null
+      ? snapshot.file.text
+      : null;
+  const truncated = snapshot?.file.truncated ?? true;
+  const originalForAi = draft?.original ?? fileText ?? "";
+  const handleReplaceText = useCallback(
+    (nextText: string) => {
+      if (fileText === null || truncated) return;
+      editFile(owner, path, originalForAi, nextText);
+    },
+    [fileText, originalForAi, owner, path, truncated],
+  );
+  const handleSaveTextToDisk = useCallback(
+    async (nextText: string) => {
+      if (fileText === null || truncated || external) return;
+      editFile(owner, path, originalForAi, nextText);
+      await saveFile(owner, path);
+    },
+    [external, fileText, originalForAi, owner, path, truncated],
+  );
+  const ai = useEditorCodeAi({
+    view: editorView,
+    docKey,
+    relative: path,
+    readOnly: fileText === null || truncated,
+    onReplaceText: handleReplaceText,
+    onSaveTextToDisk: handleSaveTextToDisk,
+    onAskSelection,
+    onInlineEditFallback,
+  });
+  const handleLspOpenFile = useCallback(
+    (loc: { relative: string; line?: number; column?: number }) => {
+      onOpen({ relative: loc.relative, line: loc.line, column: loc.column });
+    },
+    [onOpen],
+  );
+  const lsp = useEditorCodeLsp({
+    target: projectTarget,
+    relative: path,
+    readOnly: fileText === null || truncated,
+    onOpenFile: handleLspOpenFile,
+  });
+  const combinedExtensions = useMemo(
+    () => [...ai.extensions, ...lsp.extensions],
+    [ai.extensions, lsp.extensions],
+  );
+  const combinedTopSlot =
+    lsp.banner || ai.topSlot ? (
+      <div className="flex shrink-0 flex-col">
+        {lsp.banner}
+        {ai.topSlot}
+      </div>
+    ) : null;
   if (snapshot === undefined) return <PaneLoading label="Read file" />;
   if (!snapshot)
     return (
@@ -137,6 +208,10 @@ export function FilePreview({
           onSave: async () => {
             if (!external) await saveFile(owner, path);
           },
+          extraExtensions: combinedExtensions,
+          topSlot: combinedTopSlot,
+          headerExtra: ai.headerExtra,
+          onEditorView: setEditorView,
         }}
       />
     </ToolSuspense>

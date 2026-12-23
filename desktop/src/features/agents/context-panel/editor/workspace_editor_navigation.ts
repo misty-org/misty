@@ -44,6 +44,14 @@ export interface WorkspaceEditorBinding {
   line?: number;
   column?: number;
   theme: "light" | "dark";
+  /** Additional CodeMirror extensions (e.g. inline review, autocomplete, LSP). */
+  extraExtensions?: readonly Extension[];
+  /** Optional banner/bar rendered directly above the editor surface (e.g. Keep/Undo or inline edit box). */
+  topSlot?: React.ReactNode;
+  /** Optional extra header buttons rendered next to workspace editor commands. */
+  headerExtra?: React.ReactNode;
+  /** Callback invoked when the CodeMirror EditorView mounts or unmounts. */
+  onEditorView?(view: EditorView | null): void;
 }
 
 export function editorPoint(view: EditorView, line: number, column = 1) {

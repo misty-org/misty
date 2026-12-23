@@ -10,6 +10,9 @@ pub mod git;
 pub mod git_client;
 pub mod git_ops;
 pub mod git_recovery;
+pub mod lsp;
+pub mod lsp_framing;
 pub mod path;
 
 pub use access::{LocalProjectAccess, ProjectAccess, ProjectRequest, ProjectResponse};
+pub use lsp::{LspEvent, LspInstallResult, LspLanguage, LspManager, LspServerStatus, LspState};

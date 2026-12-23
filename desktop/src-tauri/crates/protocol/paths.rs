@@ -137,9 +137,21 @@ fn private_temp_dir() -> PathBuf {
     std::env::temp_dir()
 }
 
+// The app and the host must agree on this folder, and a systemd service has fewer variables than
+// a signed-in session, so it never depends on the environment.
 #[cfg(all(unix, not(target_os = "macos")))]
+#[allow(
+    clippy::disallowed_methods,
+    reason = "looks for this user's own runtime folder, which no grant covers"
+)]
 fn private_temp_dir() -> PathBuf {
-    std::env::temp_dir()
+    // SAFETY: geteuid has no preconditions.
+    let own = unsafe { libc::geteuid() };
+    let runtime = PathBuf::from(format!("/run/user/{own}"));
+    if runtime.is_dir() {
+        return runtime;
+    }
+    PathBuf::from(format!("/tmp/misty-{own}"))
 }
 
 #[cfg(unix)]
@@ -170,20 +182,45 @@ pub fn check_socket_folder(socket: &Path) -> Result<(), String> {
 
 #[cfg(unix)]
 pub fn check_socket_peer(fd: std::os::fd::RawFd) -> Result<(), String> {
-    let mut uid: libc::uid_t = 0;
-    let mut gid: libc::gid_t = 0;
-    // SAFETY: getpeereid only writes the two ids for the live descriptor.
-    if unsafe { libc::getpeereid(fd, &mut uid, &mut gid) } != 0 {
-        return Err(format!(
-            "can't tell who listens on the host's socket: {}",
-            std::io::Error::last_os_error()
-        ));
-    }
+    let uid = peer_uid(fd)
+        .map_err(|error| format!("can't tell who listens on the host's socket: {error}"))?;
     // SAFETY: geteuid has no preconditions.
     if uid != unsafe { libc::geteuid() } {
         return Err("another user listens on the host's socket".into());
     }
     Ok(())
+}
+
+#[cfg(all(unix, not(any(target_os = "linux", target_os = "android"))))]
+fn peer_uid(fd: std::os::fd::RawFd) -> std::io::Result<libc::uid_t> {
+    let mut uid: libc::uid_t = 0;
+    let mut gid: libc::gid_t = 0;
+    // SAFETY: getpeereid only writes the two ids for the live descriptor.
+    if unsafe { libc::getpeereid(fd, &mut uid, &mut gid) } != 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(uid)
+}
+
+#[cfg(any(target_os = "linux", target_os = "android"))]
+fn peer_uid(fd: std::os::fd::RawFd) -> std::io::Result<libc::uid_t> {
+    // SAFETY: an all-zero ucred is valid.
+    let mut peer: libc::ucred = unsafe { std::mem::zeroed() };
+    let mut length = std::mem::size_of::<libc::ucred>() as libc::socklen_t;
+    // SAFETY: getsockopt writes at most `length` bytes into the live struct.
+    let failed = unsafe {
+        libc::getsockopt(
+            fd,
+            libc::SOL_SOCKET,
+            libc::SO_PEERCRED,
+            (&mut peer as *mut libc::ucred).cast(),
+            &mut length,
+        )
+    };
+    if failed != 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(peer.uid)
 }
 
 #[cfg(not(unix))]
@@ -246,7 +283,10 @@ mod tests {
     fn long_homes_move_the_sockets_to_a_short_private_place() {
         let root = PathBuf::from(format!("/{}", "x".repeat(120)));
         let paths = SessionPaths::new(&root, "rel", "a-0123456789abcdef").unwrap();
-        assert!(!paths.client_socket.starts_with("/tmp"));
+        if cfg!(target_os = "macos") {
+            assert!(!paths.client_socket.starts_with("/tmp"));
+        }
+        assert_ne!(paths.client_socket.parent(), Some(Path::new("/tmp")));
         assert!(paths.client_socket.as_os_str().len() <= MAX_SOCKET_PATH);
         assert_ne!(paths.client_socket, paths.api_socket);
         assert_ne!(

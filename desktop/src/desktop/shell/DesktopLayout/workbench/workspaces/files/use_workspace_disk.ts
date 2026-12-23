@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { notify } from "@misty/ui";
+import { mergeTextThreeWay, recordAgentEdit } from "@/features/editor";
 import { useWorkspaceViewFocused } from "@/features/app-windows";
 import { createEditorWatcherReloadCoalescer } from "./editor_watcher_reload_coalescer";
 import { movingPath } from "./editor_path_move";
@@ -10,8 +12,10 @@ import {
   type WorkspaceFile,
 } from "./workspace_files";
 import {
+  applyAutoMerge,
   documentKey,
   markDiskState,
+  normalizedText,
   onFileSaved,
   useWorkspaceDrafts,
   type EditorOwner,
@@ -62,12 +66,39 @@ export function useWorkspaceDisk(owner: EditorOwner, path: string, onRead: (path
   const getDraft = useCallback(() => useWorkspaceDrafts.getState().drafts.get(key), [key]);
   const draft = useWorkspaceDrafts((state) => state.drafts.get(key));
   const retry = () => setReload((n) => n + 1);
+  const lastDiskText = useRef<string | null>(null);
   const apply = useCallback(
     (file: WorkspaceFile | null, url?: string, mime?: string) => {
       const existing = getDraft();
       if (editable(file)) {
         hostRevisions.current = !!file.revision;
-        markDiskState(owner, path, file.text);
+        const prevDisk = lastDiskText.current;
+        if (existing && !existing.saving && file.text !== existing.original) {
+          // Plain-text drafts attempt a 3-way merge automatically; overlapping edits fall back
+          // to the existing conflict view (`markDiskState` sets `external = true`).
+          if (existing.serialized === undefined) {
+            const merged = mergeTextThreeWay(
+              normalizedText(existing.original),
+              existing.text,
+              normalizedText(file.text),
+            );
+            if (merged.kind === "clean") {
+              recordAgentEdit(key, path, normalizedText(existing.original), normalizedText(file.text));
+              applyAutoMerge(owner, path, file.text, merged.merged);
+              notify({ message: "Combined your edits with changes on disk." });
+              lastDiskText.current = file.text;
+              setSnapshot({ file });
+              return file;
+            }
+          }
+          markDiskState(owner, path, file.text);
+        } else {
+          if (!existing && prevDisk !== null && prevDisk !== file.text) {
+            recordAgentEdit(key, path, normalizedText(prevDisk), normalizedText(file.text));
+          }
+          markDiskState(owner, path, file.text);
+        }
+        lastDiskText.current = file.text;
         setSnapshot({ file });
         return file;
       }
@@ -90,7 +121,7 @@ export function useWorkspaceDisk(owner: EditorOwner, path: string, onRead: (path
       });
       return null;
     },
-    [getDraft, owner, path],
+    [getDraft, key, owner, path],
   );
 
   const refresh = useCallback(async () => {
@@ -120,6 +151,7 @@ export function useWorkspaceDisk(owner: EditorOwner, path: string, onRead: (path
     const invalidateReads = () => ++sequence.current;
     const stop = onFileSaved(owner, path, (content) => {
       invalidateReads();
+      lastDiskText.current = content;
       setSnapshot((old) => ({
         file: {
           kind: "text",

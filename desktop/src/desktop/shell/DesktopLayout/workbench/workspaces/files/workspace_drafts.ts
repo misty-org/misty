@@ -126,12 +126,41 @@ export function onFileSaved(
 }
 
 // Only a verified reread may update the comparison state. Never move the
-// draft's original baseline without an explicit Keep my edits.
+// draft's original baseline without an explicit Keep my edits or a clean 3-way auto-merge.
 export function markDiskState(owner: EditorOwner, relative: string, raw: string | null) {
   const draft = current(documentKey(owner, relative));
   if (!draft || draft.saving) return;
   const external = raw !== draft.original;
   if (!!draft.external !== external) change(owner, relative, { ...draft, external });
+}
+
+/**
+ * Applies a clean 3-way automatic merge of unsaved typing with an incoming disk edit, advancing
+ * the draft's disk baseline without losing local typing or opening the conflict view.
+ */
+export function applyAutoMerge(
+  owner: EditorOwner,
+  relative: string,
+  newDiskOriginal: string,
+  mergedText: string,
+) {
+  const draft = current(documentKey(owner, relative));
+  if (!draft || draft.saving) return false;
+  const sameAsDisk = normalizedText(newDiskOriginal) === normalizedText(mergedText);
+  change(
+    owner,
+    relative,
+    sameAsDisk
+      ? undefined
+      : {
+          ...draft,
+          original: newDiskOriginal,
+          text: normalizedText(mergedText),
+          external: false,
+          error: undefined,
+        },
+  );
+  return true;
 }
 
 export function resolveDraft(draft: Draft, raw: string, keep: boolean) {

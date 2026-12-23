@@ -30,6 +30,14 @@ export function openWorkDraft(id: string, text: string) {
   requestOpenRoute(workspacePath(null, id));
 }
 
+export function queueWaitingDraft(scope: string, id: string, text: string) {
+  const key = waitingKey(scope, id);
+  useWaiting.setState((state) => ({
+    ...state,
+    [key]: state[key]?.trim() ? `${state[key]}\n\n${text}` : text,
+  }));
+}
+
 export const useWaitingDraft = (scope: string, id: string) =>
   useWaiting((state) => state[waitingKey(scope, id)]);
 

@@ -1,5 +1,5 @@
-// The host is a launch agent of its own that starts at login (a Run value on Windows), not a
-// one-shot job.
+// The host is a launch agent of its own that starts at login (a Run value on Windows, a systemd user
+// service on Linux), not a one-shot job.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -220,6 +220,143 @@ fn push_escaped(plist: &mut String, text: &str) -> io::Result<()> {
         }
     }
     Ok(())
+}
+
+#[cfg(target_os = "linux")]
+const SYSTEMCTL: &str = "/usr/bin/systemctl";
+
+#[cfg(target_os = "linux")]
+pub fn unit_name(paths: &SessionPaths) -> String {
+    format!("{}.service", label(paths))
+}
+
+#[cfg(target_os = "linux")]
+pub fn unit_path(paths: &SessionPaths) -> Option<PathBuf> {
+    std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .filter(|folder| folder.is_absolute())
+        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))
+        .map(|config| config.join("systemd/user").join(unit_name(paths)))
+}
+
+/// `KillMode=process` leaves the host's terminals and runs alone when it hands them to a newer host,
+/// as `AbandonProcessGroup` does on macOS.
+#[cfg(target_os = "linux")]
+pub fn unit(paths: &SessionPaths, program: &Path) -> io::Result<String> {
+    let mut command = quoted(&program.to_string_lossy())?;
+    for arg in host_args(paths) {
+        command.push(' ');
+        command.push_str(&quoted(&arg)?);
+    }
+    let mut unit = String::from("[Unit]\nDescription=Misty agents host\n\n[Service]\n");
+    if let Some(root) = std::env::var_os("MISTY_DATA_ROOT") {
+        let root = quoted(&format!("MISTY_DATA_ROOT={}", root.to_string_lossy()))?;
+        unit.push_str(&format!("Environment={root}\n"));
+    }
+    // The colon keeps systemd from reading $ in a path as a variable.
+    unit.push_str(&format!("ExecStart=:{command}\n"));
+    unit.push_str(concat!(
+        "Restart=on-failure\n",
+        "RestartSec=5\n",
+        "KillMode=process\n",
+        "\n[Install]\n",
+        "WantedBy=default.target\n",
+    ));
+    Ok(unit)
+}
+
+/// Quotes a value for a unit file. Rejects control characters, which could end its line.
+#[cfg(target_os = "linux")]
+fn quoted(text: &str) -> io::Result<String> {
+    let mut quoted = String::from("\"");
+    for ch in text.chars() {
+        match ch {
+            '"' | '\\' => {
+                quoted.push('\\');
+                quoted.push(ch);
+            }
+            '%' => quoted.push_str("%%"),
+            c if c.is_control() => {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "value contains a control character",
+                ));
+            }
+            c => quoted.push(c),
+        }
+    }
+    quoted.push('"');
+    Ok(quoted)
+}
+
+#[cfg(target_os = "linux")]
+#[allow(
+    clippy::disallowed_methods,
+    reason = "the host's service lives in ~/.config/systemd/user, which no grant covers"
+)]
+pub fn install(paths: &SessionPaths, program: &Path) -> io::Result<()> {
+    let path = unit_path(paths).ok_or_else(|| io::Error::other("no home folder"))?;
+    let unit = unit(paths, program)?;
+    if std::fs::read_to_string(&path).ok().as_deref() != Some(unit.as_str()) {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::write(&path, unit)?;
+        systemctl(&["daemon-reload"])?;
+    }
+    systemctl(&["enable", &unit_name(paths)])
+}
+
+#[cfg(target_os = "linux")]
+pub fn start(paths: &SessionPaths) -> io::Result<()> {
+    systemctl(&["start", &unit_name(paths)])
+}
+
+#[cfg(target_os = "linux")]
+pub fn restart(paths: &SessionPaths, program: &Path) -> io::Result<()> {
+    install(paths, program)?;
+    systemctl(&["restart", &unit_name(paths)])
+}
+
+#[cfg(target_os = "linux")]
+#[allow(
+    clippy::disallowed_methods,
+    reason = "the host's service lives in ~/.config/systemd/user, which no grant covers"
+)]
+pub fn uninstall(paths: &SessionPaths) -> io::Result<()> {
+    let _ = systemctl(&["disable", "--now", &unit_name(paths)]);
+    if let Some(path) = unit_path(paths) {
+        match std::fs::remove_file(path) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+            _ => {}
+        }
+    }
+    let _ = systemctl(&["daemon-reload"]);
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+fn systemctl(args: &[&str]) -> io::Result<()> {
+    let output = Command::new(SYSTEMCTL)
+        .arg("--user")
+        .args(args)
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|error| {
+            io::Error::other(format!(
+                "Misty keeps its agents host running with systemd, which couldn't be used: {error}"
+            ))
+        })?;
+    if output.status.success() {
+        Ok(())
+    } else {
+        Err(io::Error::other(format!(
+            "systemctl {} failed ({}): {}",
+            args.first().copied().unwrap_or_default(),
+            output.status,
+            String::from_utf8_lossy(&output.stderr).trim()
+        )))
+    }
 }
 
 #[cfg(windows)]
@@ -463,6 +600,29 @@ mod tests {
         assert!(plist.contains("<key>ThrottleInterval</key>\n<integer>5</integer>"));
         assert!(plist.contains("<key>AbandonProcessGroup</key>\n<true/>"));
         assert!(plist.contains("<string>com.mistysys.desktop</string>"));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_service_starts_at_login_restarts_on_failure_and_leaves_what_it_handed_over() {
+        let unit = unit(&paths(), Path::new("/opt/My $Apps/100%/misty-agents")).unwrap();
+        assert!(unit.contains(concat!(
+            "ExecStart=:\"/opt/My $Apps/100%%/misty-agents\" \"host\" ",
+            "\"--session\" \"a-0123456789abcdef\" \"--channel\" \"rel\"\n"
+        )));
+        assert!(unit.contains("\nRestart=on-failure\n"));
+        assert!(unit.contains("\nKillMode=process\n"));
+        assert!(unit.contains("\nWantedBy=default.target\n"));
+        assert!(unit_path(&paths()).unwrap().ends_with(
+            "systemd/user/com.mistysys.desktop.agents-host.rel.a-0123456789abcdef.service"
+        ));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn service_text_is_quoted_and_control_characters_refused() {
+        assert_eq!(quoted("a\"b\\c").unwrap(), "\"a\\\"b\\\\c\"");
+        assert!(quoted("a\nExecStartPre=/bin/x").is_err());
     }
 
     #[cfg(target_os = "macos")]

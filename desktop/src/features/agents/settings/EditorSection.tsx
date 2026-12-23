@@ -1,4 +1,5 @@
 import { useEditorWordWrap } from "@/features/agents/context-panel/editor/editor_settings";
+import { OpenRouterSettingsSection } from "@/features/editor";
 import { DesktopSettingsRow as Row } from "@/features/settings";
 import { SwitchControl } from "@/features/settings/SettingsControls";
 
@@ -13,6 +14,7 @@ export function EditorSection() {
           onChange={(next) => useEditorWordWrap.getState().set(next)}
         />
       </Row>
+      <OpenRouterSettingsSection />
     </>
   );
 }

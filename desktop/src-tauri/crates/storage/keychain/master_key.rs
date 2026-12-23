@@ -1,11 +1,21 @@
 //! The master key: 32 random bytes that encrypt every secret in `misty.db`.
 //! Release builds keep it in the OS keychain (service `com.mistysys.desktop`: macOS Keychain,
-//! Windows Credential Manager). Debug builds keep it in a private
-//! file next to the database, so a rebuild's new code signature never prompts.
+//! Windows Credential Manager). On Linux they keep it in a file only its owner can open. Debug builds
+//! keep it in a private file next to the database, so a rebuild's new code signature never prompts.
 use std::{io, sync::Mutex};
 use zeroize::Zeroizing;
 
+#[cfg(all(
+    unix,
+    any(test, not(any(debug_assertions, target_vendor = "apple")))
+))]
+#[path = "key_file.rs"]
+mod key_file;
+
 pub(crate) type Key = Zeroizing<[u8; 32]>;
+
+#[cfg(all(not(debug_assertions), any(target_vendor = "apple", windows)))]
+const SERVICE: &str = "com.mistysys.desktop";
 
 static CACHED: Mutex<Option<Key>> = Mutex::new(None);
 
@@ -67,7 +77,12 @@ fn load_or_create() -> io::Result<Key> {
     }
 }
 
-#[cfg(not(debug_assertions))]
+#[cfg(not(any(debug_assertions, target_vendor = "apple", windows)))]
+fn load_or_create() -> io::Result<Key> {
+    key_file::load_or_create(&super::data_dir()?.join("key"))
+}
+
+#[cfg(all(not(debug_assertions), any(target_vendor = "apple", windows)))]
 fn load_or_create() -> io::Result<Key> {
     let entry = keyring::Entry::new(SERVICE, "master-key").map_err(keychain_error)?;
     match entry.get_secret() {
@@ -81,7 +96,7 @@ fn load_or_create() -> io::Result<Key> {
     decode(&entry.get_secret().map_err(keychain_error)?)
 }
 
-#[cfg(not(debug_assertions))]
+#[cfg(all(not(debug_assertions), any(target_vendor = "apple", windows)))]
 fn keychain_error(error: keyring::Error) -> io::Error {
     io::Error::other(format!(
         "Misty could not use the system keychain (service {SERVICE}): {error}. \

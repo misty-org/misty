@@ -8518,6 +8518,7 @@ dependencies = [
  "blake3",
  "git2",
  "ignore",
+ "libc",
  "regex",
  "serde",
  "serde_json",

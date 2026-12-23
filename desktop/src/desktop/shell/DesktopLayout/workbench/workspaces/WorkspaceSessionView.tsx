@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, Square, SquareArrowOutUpRight, Wrench } from "lucide-react";
 import {
   ChannelHeader,
@@ -36,6 +36,7 @@ import { useConversationDevice } from "./conversations_elsewhere";
 import { parsePairedTarget } from "./execution_host_terminal";
 import { moveSavedConversation } from "./session_saving";
 import { useSlashCommandMenu } from "@/features/agents/composer_controls";
+import { takeWaitingDraft, useWaitingDraft } from "./work_draft";
 import { useWorkComposerControls } from "./WorkComposerControls";
 import { workspaceAgentProfile, workspaceChatId } from "./workspace_agent_profile";
 import { PendingPromptBar } from "./PendingPromptBar";
@@ -139,6 +140,14 @@ export function WorkspaceSessionView({
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [draft, setDraft] = useState("");
+  const waitingDraft = useWaitingDraft(scope, workspaceId);
+  useLayoutEffect(() => {
+    if (waitingDraft === undefined || !structuredSupported || elsewhere) return;
+    const text = takeWaitingDraft(scope, workspaceId);
+    if (!text) return;
+    setDraft((before) => (before.trim() ? `${before}\n\n${text}` : text));
+    requestAnimationFrame(() => textareaRef.current?.focus());
+  }, [elsewhere, scope, structuredSupported, waitingDraft, workspaceId]);
   const slashMenu = useSlashCommandMenu({
     value: draft,
     onChange: setDraft,

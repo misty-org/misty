@@ -8,13 +8,13 @@ use protocol::SessionPaths;
 #[cfg(windows)]
 use super::APP_VERSION;
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 pub(super) fn start(paths: &SessionPaths, program: &Path) -> std::io::Result<()> {
     protocol::login_item::install(paths, program)?;
     protocol::login_item::start(paths)
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 pub(super) fn restart_platform(paths: &SessionPaths, program: &Path) -> std::io::Result<()> {
     protocol::login_item::restart(paths, program)
 }
@@ -31,14 +31,14 @@ pub(super) fn restart_platform(paths: &SessionPaths, program: &Path) -> std::io:
     start(paths, program)
 }
 
-#[cfg(not(any(target_os = "macos", windows)))]
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 pub(super) fn start(_paths: &SessionPaths, _program: &Path) -> std::io::Result<()> {
     Err(std::io::Error::other(
-        "the agents host runs on macOS and Windows",
+        "the agents host runs on macOS, Windows and Linux",
     ))
 }
 
-#[cfg(not(any(target_os = "macos", windows)))]
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 pub(super) fn restart_platform(paths: &SessionPaths, program: &Path) -> std::io::Result<()> {
     start(paths, program)
 }

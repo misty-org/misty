@@ -9,7 +9,7 @@ pub fn launch_entry_path() -> Option<PathBuf> {
     })
 }
 
-#[cfg(target_os = "windows")]
+#[cfg(not(target_os = "macos"))]
 pub fn launch_entry_path() -> Option<PathBuf> {
     None
 }
