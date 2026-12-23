@@ -30,9 +30,14 @@ const photoAccess = async () => {
   return photos;
 };
 
+let isPickedKnown = false;
+/** Whether the folders from other apps are known yet, so one that isn't among the places was taken out of Files. */
+export const pickedKnown = () => isPickedKnown;
+
 async function loadPicked() {
   if (!native) return;
   const picked = (await native.folders()).map(({ id, name }): FilePlace => ({ id: pickedId + id, kind: "picked", name, root }));
+  isPickedKnown = true;
   usePlaces.setState({ picked });
 }
 

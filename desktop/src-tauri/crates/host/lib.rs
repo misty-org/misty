@@ -5,6 +5,7 @@ pub mod api;
     reason = "bot_worker persists authoritative durable schedules, delegations, and approvals on the Bot home host"
 )]
 mod bot_memory;
+mod bot_turns;
 mod bot_worker;
 mod clients;
 mod cron;

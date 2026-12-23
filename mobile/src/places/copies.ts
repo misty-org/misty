@@ -4,7 +4,7 @@ import { copyBetween, isComputer } from "./computer_source";
 import { countText, freeName, titleFor } from "./file_words";
 import { useFiles } from "./files_store";
 import { comingFile, dropFile } from "./phone_cache";
-import { FilesProblem, wasStopped, type FilePlace, type FileSource, type Going, type Over, type PhoneFile, type Progress, type PutBack, type Work } from "./source";
+import { FilesProblem, wasStopped, type FilePlace, type FileSource, type Going, type Leave, type Over, type PhoneFile, type Progress, type PutBack, type Work } from "./source";
 
 /** A place with what can be done in it. */
 export type OpenPlace = { place: FilePlace; source: FileSource };
@@ -63,6 +63,12 @@ export function addFailed({ label, problem, places, again, loses, forget }: Pick
     again.act();
   };
   put({ id, label, state: "failed", done: 0, total: 0, counts: "bytes", alone: false, places, problem, loses, end, again: { label: again.label, act } });
+}
+
+/** Something that went well in a way that the person has to know about. It stays until they take it off the list. */
+export function addNote(label: string, note: string, placeId: string) {
+  const id = ++count;
+  put({ id, label, note, state: "done", done: 0, total: 0, counts: "bytes", alone: false, places: [placeId], end: () => drop(id) });
 }
 
 /** Something that went well and can still be undone. */
@@ -160,7 +166,7 @@ export function endCopies(reaches: (placeId: string) => boolean) {
   }
 }
 
-/** `made` is the folder it got in the new place, and `whole` says that all of it is there. Both outlast a problem. */
+/** `made` is where it is in the new place, and `whole` says that all of it is there. Both outlast a problem. */
 type Branch = { file: PhoneFile; inside: Branch[]; made?: string; whole?: boolean };
 
 /** What a computer keeps in folders for itself. Nobody misses it. */
@@ -186,6 +192,9 @@ const sum = (branch: Branch, of: (file: PhoneFile) => number, there = false): nu
   branch.file.folder ? branch.inside.reduce((all, item) => all + sum(item, of, there), 0) : !there || branch.whole ? of(branch.file) : 0;
 const sizeOf = (file: PhoneFile) => file.size;
 const oneOf = () => 1;
+
+/** A branch as it was copied: what a move may take away afterwards. */
+const copied = (branch: Branch): PhoneFile[] => [branch.file, ...branch.inside.flatMap(copied)];
 
 /** What was copied whole, and a way to show it with the share of the next file that is on its way. */
 type Tally = { bytes: number; files: number; show: (part: number, file?: PhoneFile) => void };
@@ -219,6 +228,7 @@ async function carry(from: FileSource, to: FileSource, branch: Branch, into: str
     if (old && to.swap) {
       if (signal.aborted) throw new FilesProblem("stopped", "The copy was stopped.");
       await orBoth(to.swap(branch.made, old), file.path, over);
+      branch.made = old.path;
     }
     branch.whole = true;
     return;
@@ -227,10 +237,10 @@ async function carry(from: FileSource, to: FileSource, branch: Branch, into: str
   // Most of the wait is on the way from or to a computer, or from iCloud, so that part is counted.
   const away = isComputer(to);
   const progress: Progress = (done, total) => tally.show(total ? done / total : 0, file);
-  const uri = await from.contents(file, away ? undefined : progress, signal);
+  const { uri, file: now } = await from.contents(file, away ? undefined : progress, signal, true);
   if (signal.aborted) throw new FilesProblem("stopped", "The copy was stopped.");
-  await orBoth(to.add(uri, file.name, into, away ? progress : undefined, signal, over.get(file.path)), file.path, over);
-  branch.whole = true;
+  const added = await orBoth(to.add(uri, file.name, into, away ? progress : undefined, signal, over.get(file.path)), file.path, over);
+  [branch.file, branch.made, branch.whole] = [now, added.path, true];
   tally.bytes += file.size;
   tally.files++;
   tally.show(0);
@@ -264,18 +274,35 @@ export function startCopy(
     done: `${how === "move" ? "Moved" : "Copied"} ${what} to ${toName}`,
     failed: `Couldn't ${how} ${what} to ${toName}`,
   };
+  /** Originals that a move left where they were, and why. */
+  const stayed = new Map<PhoneFile, string>();
   const leave = async (gone: PhoneFile[], signal: AbortSignal) => {
     if (signal.aborted) throw new FilesProblem("stopped", "The copy was stopped.");
     await source.remove?.(gone);
+    return undefined;
   };
-  const each = async (signal: AbortSignal, act: (file: PhoneFile) => Promise<void>) => {
+  /** `ends` takes the original away and says why it stayed, if it did. Without it, the original is just removed. */
+  const each = async (signal: AbortSignal, act: (file: PhoneFile) => Promise<void>, ends?: (file: PhoneFile) => Promise<string | undefined>) => {
     while (left[0]) {
       const file = left[0];
       if (!there.has(file)) await act(file);
       there.add(file);
       // iOS asks before a photo is deleted, so it asks once for all of them, at the end.
-      if (how === "move" && !source.iosAsks) await leave([file], signal);
+      if (how === "move" && !source.iosAsks) {
+        if (signal.aborted) throw new FilesProblem("stopped", "The copy was stopped.");
+        const why = ends ? await ends(file) : await leave([file], signal);
+        if (why) stayed.set(file, why);
+      }
       left.shift();
+    }
+    const [first] = stayed;
+    if (first) {
+      const at = `stayed ${isComputer(source) ? "on" : "in"} ${from.place.name}`;
+      const note =
+        files.length === 1 ? `The original ${at} because ${first[1]}.`
+        : stayed.size === 1 ? `“${first[0].name}” also ${at} because ${first[1]}.`
+        : `${countText(stayed.size, "item")} also ${at}, because they changed or weren't copied whole.`;
+      return { label: stayed.size === files.length ? `Copied ${what} to ${toName}` : labels.done, note };
     }
     if (how !== "move" || !source.iosAsks) return;
     try {
@@ -298,12 +325,16 @@ export function startCopy(
       act: (progress, signal) => work((done, total) => (far || total > 1) && progress(done, total, far ? "bytes" : "files"), signal),
     });
   } else if (isComputer(source) && isComputer(target)) {
+    /** What each original was before its first copy began. That stays when the copy is tried again. */
+    const leaves = new Map<PhoneFile, Leave>();
     run({
       labels, places, here: false, alone: how === "copy" && files.length === 1,
       act: (progress, signal) => {
         // A folder's size is known once the computer starts to send it.
         let before = 0;
         return each(signal, async (file) => {
+          const ends = leaves.has(file) ? undefined : await source.setOut?.(file, target, into, how);
+          if (ends) leaves.set(file, ends);
           const rest = left.slice(1).reduce((all, item) => all + item.size, 0);
           let size = file.size;
           await copyBetween(source, file, target, into, over.has(file.path), (done, total) => {
@@ -311,18 +342,24 @@ export function startCopy(
             progress(before + done, before + total + rest);
           }, signal);
           before += size;
+        }, async (file) => {
+          const ends = leaves.get(file);
+          return ends ? ends([], "") : leave([file], signal);
         });
       },
     });
   } else {
     const branches = new Map<PhoneFile, Branch>();
     const hidden = new Map<PhoneFile, number>();
+    const leaves = new Map<PhoneFile, Leave>();
     run({
       labels, places, here: true, alone: false,
       act: async (progress, signal) => {
         for (const file of left) {
           const begun = branches.get(file);
           if (begun?.made !== undefined || begun?.whole) continue;
+          const ends = await source.setOut?.(file, target, into, how);
+          if (ends) leaves.set(file, ends);
           hidden.set(file, 0);
           branches.set(file, await grow(source, file, () => hidden.set(file, (hidden.get(file) ?? 0) + 1), signal));
         }
@@ -334,11 +371,20 @@ export function startCopy(
           // Photos doesn't say how large its files are, so then the files are counted.
           show: (part, file) => (bytes ? progress(tally.bytes + part * (file?.size ?? 0), bytes) : progress(tally.files + part, count, "files")),
         };
-        const ending = await each(signal, (file) => carry(source, target, branches.get(file)!, into, tally, signal, over));
+        const ending = await each(
+          signal,
+          (file) => carry(source, target, branches.get(file)!, into, tally, signal, over),
+          async (file) => {
+            const branch = branches.get(file)!;
+            const ends = leaves.get(file);
+            return ends ? ends(copied(branch), branch.made ?? "") : leave([file], signal);
+          },
+        );
         const out = [...hidden.values()].reduce((so, items) => so + items, 0);
-        if (!out) return ending;
+        if (!out || ending) return ending;
         const items = countText(out, "hidden item");
-        return { label: labels.done, note: how === "move" ? `${items} went to the Trash on ${from.place.name} instead.` : `${items} stayed on ${from.place.name}.` };
+        const at = `${isComputer(source) ? "on" : "in"} ${from.place.name}`;
+        return { label: labels.done, note: how === "move" ? `${items} went to the Trash ${at} instead.` : `${items} stayed ${at}.` };
       },
     });
   }

@@ -116,6 +116,7 @@ fn s3(
         (region, _) => builder.region(region),
     };
     if !get("endpoint").is_empty() {
+        web::encrypted_or_nearby(get("endpoint"))?;
         builder = builder.endpoint(get("endpoint"));
     }
     over_misty(Operator::new(builder).map_err(dal_error)?.finish())
@@ -378,6 +379,12 @@ impl CloudProvider {
 
     /// Deletes an item: into the service's own trash where it `keeps_trash`, for good elsewhere.
     pub async fn delete(&self, path: &str) -> SourceResult<()> {
+        self.delete_as(path, None).await
+    }
+
+    /// The same for an item the person picked. A bucket can hold a file and a folder of one name, so
+    /// `folder` says which of them it is; without it, two of one name are both left alone.
+    pub async fn delete_as(&self, path: &str, folder: Option<bool>) -> SourceResult<()> {
         let clean = slash_less(path);
         if clean.is_empty() || !store::plain_path(&clean) {
             return Err(SourceError::Invalid(
@@ -385,7 +392,7 @@ impl CloudProvider {
             ));
         }
         match &self.backend {
-            Backend::S3(op) => bucket::delete(op, &clean).await,
+            Backend::S3(op) => bucket::delete(op, &clean, folder).await,
             Backend::Webdav(op, share) => {
                 let folder = dal_stat(op, &clean).await?.folder;
                 share.delete(&clean, folder).await
@@ -518,6 +525,16 @@ impl CloudProvider {
     }
 
     pub async fn rename(&self, path: &str, name: &str) -> SourceResult<String> {
+        self.rename_as(path, name, None).await
+    }
+
+    /// The same for an item the person picked, with `folder` as in `delete_as`.
+    pub async fn rename_as(
+        &self,
+        path: &str,
+        name: &str,
+        folder: Option<bool>,
+    ) -> SourceResult<String> {
         let name = plain_name(name)?;
         let from = slash_less(path);
         if from.is_empty() {
@@ -532,7 +549,12 @@ impl CloudProvider {
         if to == from {
             return Ok(to);
         }
-        self.carry(&from, &to).await?;
+        if store::same_name(store::name_of(&from), name) && self.taken(&to).await? {
+            self.respell(&from, &to).await?;
+            return Ok(to);
+        }
+        self.free(&to).await?;
+        self.carried(&from, &to, folder, false).await?;
         Ok(to)
     }
 

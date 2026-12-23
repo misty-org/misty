@@ -3,7 +3,8 @@ import type { ConversationTurn, TurnStatus } from "@misty/work/conversation/save
 import type { QueuedAttachment, QueuedMessage } from "@misty/work/host/queued_messages";
 import type { Item, ItemBody } from "@misty/work/turns/turn_item_types";
 import { itemEvent, newId, newTurn, withEvents } from "./turn_events";
-import type { Bot, Computer, Conversation, Workspace } from "./types";
+import { workspaceIds } from "./sample_ids";
+import type { Computer, Conversation, Workspace } from "./types";
 
 // Invented content for designing the screens. Delete this file when the real client lands.
 
@@ -13,16 +14,14 @@ export const computers: Computer[] = [
   { id: "tower", name: "Linux tower", online: false, lastSeen: "yesterday" },
 ];
 
+/** Every device reads this list from the server. */
 export const workspaces: Workspace[] = [
-  { id: "storefront", name: "storefront", computerId: "mbp" },
-  { id: "api", name: "orders-api", computerId: "mini" },
-  { id: "notes", name: "field-notes", computerId: "mbp" },
-  { id: "infra", name: "infra", computerId: "tower" },
-];
-
-export const bots: Bot[] = [
-  { id: "triage", name: "Triage", computerId: "mini", state: "done", detail: "Sorted 14 new issues" },
-  { id: "release", name: "Release notes", computerId: "mini", state: "idle", detail: "Next run Friday at 9:00" },
+  { id: workspaceIds.storefront, name: "storefront", computerId: "mbp" },
+  { id: workspaceIds.currency, name: "feat/currency", computerId: "mbp" },
+  { id: workspaceIds.api, name: "orders-api", computerId: "mini" },
+  { id: workspaceIds.notes, name: "field-notes", computerId: "mbp" },
+  { id: workspaceIds.brand, name: "Brand assets", computerId: "mbp" },
+  { id: workspaceIds.infra, name: "infra", computerId: "tower" },
 ];
 
 const minute = 60_000;
@@ -135,7 +134,7 @@ export const conversations: Conversation[] = [
   talk(
     "promo",
     "Fix EU promo codes skipping tax",
-    "storefront",
+    workspaceIds.storefront,
     "claude",
     2,
     [
@@ -164,7 +163,7 @@ export const conversations: Conversation[] = [
   talk(
     "currency",
     "Show prices in the shopper's currency",
-    "storefront",
+    workspaceIds.currency,
     "claude",
     6,
     [
@@ -204,7 +203,7 @@ export const conversations: Conversation[] = [
   talk(
     "offline",
     "Read notes without a connection",
-    "notes",
+    workspaceIds.notes,
     "claude",
     9,
     [
@@ -227,7 +226,7 @@ export const conversations: Conversation[] = [
   talk(
     "retry",
     "Retry failed webhook deliveries",
-    "api",
+    workspaceIds.api,
     "codex",
     0,
     [
@@ -257,40 +256,62 @@ export const conversations: Conversation[] = [
     ],
     { branch: "feat/webhook-retry", added: 5, removed: 1 },
   ),
-  talk("search", "Make note search feel instant", "notes", "claude", 4, [
+  talk("search", "Make note search feel instant", workspaceIds.notes, "claude", 4, [
     turn("search", "Search takes over a second on 10k notes. Get it under 100 ms.", 4, "running", [
       thought("Two layouts could work here. A single index is simpler, but writes get slower."),
       looked("app/search.ts"),
     ]),
   ]),
-  talk("deps", "Update dependencies", "storefront", "codex", 60, [
+  talk("deps", "Update dependencies", workspaceIds.storefront, "codex", 60, [
     turn("deps", "Update dependencies one at a time and run the tests after each.", 60, "failed", [
       ran("npm outdated", "14 packages", {}, 2),
       said("I updated 6 of 14 packages. The tests pass after each one."),
       ["failed", { error: "You've reached your usage limit. It resets at 3:00 PM." }],
     ]),
   ], { branch: "chore/deps" }),
-  talk(unreadable, "Audit checkout for VoiceOver", "storefront", "gemini", 180, [
+  talk(unreadable, "Audit checkout for VoiceOver", workspaceIds.storefront, "gemini", 180, [
     turn(unreadable, "Audit the checkout page for VoiceOver problems.", 180, "completed", [
       searched("aria-label"),
       said("Five buttons had no label. All five are fixed.\n\n- [x] Remove item\n- [x] Apply code\n- [x] Edit address\n- [x] Change card\n- [x] Close"),
     ]),
   ]),
-  talk("lint", "Clean up lint warnings", "api", "agy", 300, [
+  talk("lint", "Clean up lint warnings", workspaceIds.api, "agy", 300, [
     turn("lint", "Clean up the lint warnings.", 300, "canceled", [
       edited("internal/orders/total.go", "@@ -1,1 +1,1 @@\n-var x = 1\n+const x = 1"),
       said("I fixed the first of 9 files."),
       ["canceled", {}],
     ]),
   ]),
-  talk("backup", "Move nightly backups to R2", "infra", "claude", 1500, [
+  talk("backup", "Move nightly backups to R2", workspaceIds.infra, "claude", 1500, [
     turn("backup", "Move the nightly backups to R2.", 1500, "completed", [
       edited("backup/nightly.sh", "@@ -3,1 +3,1 @@\n-rsync /data backup:/data\n+rclone copy /data r2:backups"),
       said("The script is ready to test on the tower."),
     ]),
   ], { branch: "backups-r2" }),
-  talk("empty", "New conversation", "notes", "codex", 2000, []),
+  talk("empty", "New conversation", workspaceIds.notes, "codex", 2000, []),
+  // What Bots were asked, and what they did on their schedules.
+  talk("thread-triage", "Triage", "bot:triage", "claude", 200, [
+    turn("thread-triage", "How many issues are about promo codes?", 1600, "completed", [
+      searched("promo code", "web"),
+      said("Six are open. Four are the same VAT problem, so I linked them to **EU promo codes skip tax** and raised that one to high."),
+    ]),
+    turn("thread-triage", "Sort every issue opened since yesterday.", 200, "completed", [
+      ran("gh issue list --state open --search 'created:>=yesterday'", "14 issues", {}, 2),
+      todos([
+        ["Read each new issue", "completed"],
+        ["Link duplicates", "completed"],
+        ["Set area and priority", "completed"],
+      ]),
+      said("I sorted 14 new issues.\n\n- **3 high**: checkout fails with an expired card, orders are charged twice, search is empty on Safari\n- **9 normal**\n- **2 duplicates**, linked to the first report"),
+    ]),
+  ], { device_id: "mini" }),
+  talk("thread-release", "Release notes", "bot:release", "codex", 60 * 24 * 3, [
+    turn("thread-release", "Write up what shipped this week.", 60 * 24 * 3, "completed", [
+      ran("git log --since='1 week ago' --oneline", "23 commits", {}, 1),
+      said("**Fixed** EU orders with a promo code now include VAT.\n\n**New** The address form fills in the city from the postcode.\n\n**Faster** Product pages load about 30% sooner on phones."),
+    ]),
+  ], { device_id: "tower" }),
 ];
 conversations.find((item) => item.id === "backup")?.queued.push(
-  ...["Run it once by hand and tell me how long it takes."].map((text) => waits(blank("backup", "infra", "tower", "claude"), text)),
+  ...["Run it once by hand and tell me how long it takes."].map((text) => waits(blank("backup", workspaceIds.infra, "tower", "claude"), text)),
 );

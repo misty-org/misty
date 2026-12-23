@@ -10396,6 +10396,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
+ "unicode-normalization",
  "uuid",
  "windows-sys 0.59.0",
 ]

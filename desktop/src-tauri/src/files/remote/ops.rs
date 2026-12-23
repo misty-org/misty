@@ -1,7 +1,12 @@
 //! The operations that are made for other devices, or that answer them differently from the person's
 //! own windows. Those that are the same for both are in `registered_ops.rs`, and say there that
 //! they serve other devices too. Nothing here deletes for good.
-use std::{ffi::OsStr, path::Path, time::Duration};
+use std::{
+    collections::HashMap,
+    ffi::OsStr,
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 use ::files::{
     ops::{Caller, Callers, Kind, Op, OpContext},
@@ -12,10 +17,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use super::{
+    agents::Admits,
     expected::Expected,
     receive::{check_room, ReceiveJob},
     send::{item_at, Item, SendJob},
-    work::{self, JobView},
+    work::{self, JobView, Turn, Whose},
 };
 use crate::files::{
     asked_path, asked_paths,
@@ -53,6 +59,7 @@ macro_rules! peer_op {
         register_op!($ty);
     };
 }
+pub(super) use peer_op;
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -82,8 +89,27 @@ impl From<Resolution> for Conflict {
     }
 }
 
-fn for_agent(cx: &OpContext) -> bool {
-    matches!(cx.caller, Caller::Peer { agent: Some(_), .. })
+/// What says later whether the agent a request is for may still use a place. None for the person.
+fn admits(cx: &OpContext) -> Result<Option<Admits>, String> {
+    match &cx.caller {
+        Caller::Peer {
+            agent: Some(agent), ..
+        } => Ok(Some(super::agents::admits(&store()?, agent))),
+        _ => Ok(None),
+    }
+}
+
+fn whose(cx: &OpContext, places: Vec<PathBuf>) -> Whose {
+    let agent = match &cx.caller {
+        Caller::Peer { agent, .. } => agent.clone(),
+        _ => None,
+    };
+    Whose {
+        device: Some(cx.caller.window().to_owned()),
+        agent,
+        places,
+        since: Turn::since(),
+    }
 }
 
 #[derive(Deserialize)]
@@ -339,29 +365,52 @@ struct Started {
     job: String,
 }
 
+fn started(ids: Vec<jobs::JobId>) -> Started {
+    Started {
+        job: ids.first().map(ToString::to_string).unwrap_or_default(),
+    }
+}
+
+/// A job for each path, in their order.
+#[derive(Serialize)]
+struct EachStarted {
+    jobs: Vec<String>,
+}
+
 peer_op!(
     Transfer,
     "files.transfer",
     Action,
     TransferInput,
-    Started,
+    EachStarted,
     |input, cx| {
         let sources = asked_paths(&input.paths)?;
         let dir = asked_path(&input.into)?;
         files_gate::dir(&dir, Access::Write).map_err(|error| failed(&dir, io_text(&error)))?;
-        let answers = sources
-            .iter()
-            .map(|source| (source.display().to_string(), input.conflict.into()))
-            .collect();
         let op = if input.moves {
             TransferOp::Move
         } else {
             TransferOp::Copy
         };
         let device = cx.caller.window();
-        let id = work::begin(device, TransferJob::new(op, device, sources, dir, answers))?;
-        Ok(Started {
-            job: id.to_string(),
+        let mut places = sources.clone();
+        places.extend(
+            sources
+                .iter()
+                .filter_map(|source| Some(dir.join(source.file_name()?))),
+        );
+        // One each, so that it is always known which copy belongs to which item.
+        let each = sources
+            .into_iter()
+            .map(|source| {
+                let answer = Resolution::from(input.conflict);
+                let answers = HashMap::from([(source.display().to_string(), answer)]);
+                TransferJob::new(op, device, vec![source], dir.clone(), answers)
+            })
+            .collect::<Vec<_>>();
+        let ids = work::begin(whose(cx, places), each)?;
+        Ok(EachStarted {
+            jobs: ids.iter().map(ToString::to_string).collect(),
         })
     }
 );
@@ -386,24 +435,23 @@ peer_op!(
     }
 );
 
-#[derive(Deserialize)]
-struct IdInput {
-    id: String,
-}
-
 peer_op!(
     StopJob,
     "files.job_stop",
     Action,
-    IdInput,
+    IdsInput,
     serde_json::Value,
     |input, _| {
-        if let Some(row) = work::row(&input.id)? {
-            crate::background::jobs()?
-                .cancel(row.id)
-                .map_err(|error| error.to_string())?;
+        let mut problem = None;
+        for id in &input.ids {
+            if let Some(row) = work::row(id)? {
+                // One that can't be stopped doesn't keep the rest going.
+                if let Err(error) = crate::background::jobs()?.cancel(row.id) {
+                    problem.get_or_insert(error.to_string());
+                }
+            }
         }
-        Ok(json!({}))
+        problem.map_or(Ok(json!({})), Err)
     }
 );
 
@@ -432,11 +480,12 @@ peer_op!(
         let server = crate::server_api::active()?;
         crate::server_api::Parts::new(server.clone(), &input.transfer)?;
         let (item, real) = item_at(&path)?;
-        let job = SendJob::new(server, &input.transfer, real, &item, for_agent(cx));
-        let id = work::begin(cx.caller.window(), job)?;
+        let places = vec![path, real.clone()];
+        let job = SendJob::new(server, &input.transfer, real, &item, admits(cx)?);
+        let ids = work::begin(whose(cx, places), vec![job])?;
         Ok(Sending {
             item,
-            job: id.to_string(),
+            job: started(ids).job,
         })
     }
 );
@@ -459,7 +508,7 @@ pub(super) struct ReceiveInput {
 pub(super) fn receive(
     input: ReceiveInput,
     server: crate::server_api::Server,
-    agent: bool,
+    agent: Option<Admits>,
 ) -> Result<ReceiveJob, String> {
     crate::files::ops::valid_name(&input.name)?;
     // A name of Misty's own making is never the final one.
@@ -489,9 +538,10 @@ pub(super) fn receive(
         modified_ms: input.modified_ms,
         conflict: input.conflict.into(),
         expected: input.expected,
-        for_agent: agent,
+        for_agent: agent.is_some(),
         server: Some(server),
         quiet: None,
+        admits: agent,
         #[cfg(test)]
         room: None,
         #[cfg(test)]
@@ -506,11 +556,9 @@ peer_op!(
     ReceiveInput,
     Started,
     |input, cx| {
-        let job = receive(input, crate::server_api::active()?, for_agent(cx))?;
-        let id = work::begin(cx.caller.window(), job)?;
-        Ok(Started {
-            job: id.to_string(),
-        })
+        let job = receive(input, crate::server_api::active()?, admits(cx)?)?;
+        let places = vec![job.into.join(&job.name)];
+        work::begin(whose(cx, places), vec![job]).map(started)
     }
 );
 
@@ -523,7 +571,9 @@ struct AllowAgentInput {
 }
 
 fn store() -> Result<storage::store::Store, String> {
-    crate::server_api::store().ok_or_else(|| "Misty is still opening there.".to_owned())
+    Turn::store()
+        .or_else(crate::server_api::store)
+        .ok_or_else(|| "Misty is still opening there.".to_owned())
 }
 
 peer_op!(

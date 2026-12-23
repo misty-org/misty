@@ -1,0 +1,300 @@
+import { Refused } from "@misty/work/host/refused";
+import { MAX_WORKSPACE_NAME } from "@misty/work/workspaces/workspace_list";
+import type { Place, WorkspaceRequests } from "@misty/work/workspaces/workspace_requests";
+import {
+  checkoutBranch,
+  checkoutName,
+  checkoutTitle,
+  worktreeFolderName,
+} from "@misty/work/workspaces/worktree_names";
+import { getWorktreeDefaults } from "@/features/settings";
+import { useProjectRepositoryStore } from "@/features/spaces";
+import { invoke } from "@/native/invoke";
+import {
+  addLocalRepository,
+  getLocalRepositories,
+  updateLocalRepository,
+} from "@/desktop/shell/DesktopLayout/workbench/repository_registry";
+import { trustScriptConfig } from "@/desktop/shell/DesktopLayout/workbench/script_trust";
+import {
+  readWorktreeSetup,
+  runWorktreeSetup,
+} from "@/desktop/shell/DesktopLayout/workbench/worktree_setup";
+import {
+  addWorktree,
+  failureText,
+  listWorktrees,
+  type WorktreeInfo,
+} from "@/desktop/shell/DesktopLayout/workbench/worktrees";
+import {
+  arrangeWorkspaces,
+  workspaceAt,
+} from "@/desktop/shell/DesktopLayout/workbench/workspaces_helpers";
+import {
+  createLocalWorkspace,
+  getWorkspaceCatalog,
+  updateLocalWorkspace,
+  worktreesChanged,
+} from "./catalog";
+import { folderHandle } from "./handles";
+import { listWorkspaceDirectory, workspaceAbsolutePath } from "./files/workspace_files";
+import { openWorkspace, type Owner } from "./open_workspace";
+import { takeOffList } from "./take_off_list";
+import {
+  bindWorkspaceFolder,
+  folderSourceName,
+  getWorkspaceFolders,
+  lastSegment,
+  readWorkspaceFolder,
+} from "./workspace_folder";
+
+const MOST_FOLDERS = 500;
+
+const linkedFolders = (account: string) => invoke<string[]>("space_folders_linked", { account });
+
+/** The folder a place names. It is always one the owner linked here, or inside one. */
+async function folderAt(account: string, { root, path }: Place) {
+  for (const linked of await linkedFolders(account))
+    if ((await folderHandle(linked)) === root)
+      return path ? workspaceAbsolutePath({ account, root: linked }, path) : linked;
+  throw new Refused("That folder isn’t linked on that computer anymore.");
+}
+
+/** The repositories and workspaces here, arranged as in this app's sidebar. */
+async function arranged({ account, scope }: Owner) {
+  const { items } = getWorkspaceCatalog(scope);
+  const folders = getWorkspaceFolders(scope);
+  const projects = useProjectRepositoryStore.getState().byProjectId;
+  const cards = new Map(
+    items.map(({ id, projectId }) => [
+      id,
+      { path: folders?.[id] ?? (projectId ? projects[projectId] : undefined) },
+    ]),
+  );
+  const repos = getLocalRepositories(scope);
+  const trees = await Promise.all(
+    repos.map(async ({ id, path, isGit, hidden }) => {
+      if (!isGit || hidden) return { id, worktrees: [] as WorktreeInfo[] };
+      try {
+        return { id, worktrees: await listWorktrees(account, path) };
+      } catch (error) {
+        return { id, worktrees: [] as WorktreeInfo[], problem: failureText(error) };
+      }
+    }),
+  );
+  return {
+    ...arrangeWorkspaces({ repos, trees, items, cards }),
+    problems: new Map(trees.map(({ id, problem }) => [id, problem])),
+    cards,
+    items,
+  };
+}
+
+/** Opens a folder as a workspace here, or finds the one that has it. */
+async function openFolder({ account, scope }: Owner, path: string, name?: string) {
+  const folder = await readWorkspaceFolder(account, path);
+  const known = workspaceAt(
+    getWorkspaceCatalog(scope).items,
+    getWorkspaceFolders(scope),
+    folder.path,
+  );
+  if (known) {
+    if (known.archived) updateLocalWorkspace(scope, known.id, { archived: false });
+    return { id: known.id, name: known.name };
+  }
+  const called = (name ?? folderSourceName(folder)).slice(0, MAX_WORKSPACE_NAME);
+  const id = createLocalWorkspace(scope, { name: called, status: "todo" });
+  bindWorkspaceFolder(scope, id, folder.path);
+  return { id, name: called };
+}
+
+/** Adds a folder to the list of repositories, unless it is a worktree of one, and opens it. */
+async function addFolder(owner: Owner, path: string) {
+  const folder = await readWorkspaceFolder(owner.account, path);
+  if (!folder.git?.linked_worktree)
+    addLocalRepository(owner.scope, { path: folder.path, isGit: Boolean(folder.git) });
+  return { workspace: await openFolder(owner, folder.path) };
+}
+
+/** A workspace's repository: the folder it was cloned to, whichever checkout the workspace opens. */
+async function repositoryOf({ account, scope }: Owner, workspace: string) {
+  const { folder } = await openWorkspace(scope, account, workspace);
+  if (!folder) throw new Refused("This workspace has no folder on that computer.");
+  const main = (await listWorktrees(account, folder)).find((tree) => tree.main)?.path ?? folder;
+  return { folder, main };
+}
+
+const beside = (path: string) => path.replace(/[\\/]+[^\\/]+[\\/]*$/, "");
+const isLinked = (account: string, path: string) =>
+  readWorkspaceFolder(account, path).then(
+    () => true,
+    () => false,
+  );
+
+/** What the owner's other devices can do with the workspaces here. */
+export const workspaceAnswers: {
+  [Op in keyof WorkspaceRequests]: (
+    owner: Owner,
+    args: WorkspaceRequests[Op]["args"],
+  ) => Promise<WorkspaceRequests[Op]["answer"]>;
+} = {
+  "workspaces.list": async (owner) => {
+    const { repositories, others, problems, cards, items } = await arranged(owner);
+    return {
+      repositories: await Promise.all(
+        repositories.map(async ({ repo, workspace, checkouts }) => ({
+          id: repo.id,
+          name: workspace?.name || repo.name,
+          git: repo.isGit,
+          pinned: repo.pinned,
+          workspace: workspace?.id,
+          problem: problems.get(repo.id),
+          checkouts: await Promise.all(
+            checkouts.map(async ({ tree, workspace: opened }) => ({
+              id: await folderHandle(tree.path),
+              name: checkoutName(repo.name, checkoutBranch(tree), opened?.name),
+              branch: checkoutBranch(tree),
+              main: tree.main,
+              prunable: tree.prunable,
+              bare: tree.bare,
+              workspace: opened?.id,
+            })),
+          ),
+        })),
+      ),
+      others: others.map(({ id, name }) => ({ id, name, linked: Boolean(cards.get(id)?.path) })),
+      removed: items
+        .filter((item) => item.archived && cards.get(item.id)?.path)
+        .map(({ id, name }) => ({ id, name })),
+    };
+  },
+  "workspaces.folders": async ({ account }, { place }) => {
+    if (!place) {
+      const linked = await linkedFolders(account);
+      return {
+        folders: await Promise.all(
+          linked.map(async (path) => {
+            const folder = await readWorkspaceFolder(account, path).catch(() => null);
+            const repository = Boolean(folder?.git);
+            return {
+              root: await folderHandle(path),
+              path: "",
+              name: lastSegment(path),
+              repository,
+            };
+          }),
+        ),
+      };
+    }
+    const root = await folderAt(account, place);
+    const [entries, found] = await Promise.all([
+      listWorkspaceDirectory({ account, root }, ""),
+      invoke<{ relativePath: string }[]>("repository_discover_repos", { root }).catch(() => []),
+    ]);
+    const repositories = new Set(found.map((item) => item.relativePath));
+    return {
+      folders: entries
+        .filter((entry) => entry.isDir && !entry.name.startsWith(".") && !entry.ignored)
+        .slice(0, MOST_FOLDERS)
+        .map(({ name }) => ({
+          root: place.root,
+          path: place.path ? `${place.path}/${name}` : name,
+          name,
+          repository: repositories.has(name),
+        })),
+    };
+  },
+  "workspaces.add": async (owner, args) => {
+    if ("place" in args) return addFolder(owner, await folderAt(owner.account, args.place));
+    const { repositories } = await arranged(owner);
+    for (const { repo, checkouts } of repositories) {
+      for (const { tree } of checkouts) {
+        if ((await folderHandle(tree.path)) !== args.checkout) continue;
+        const name = tree.main ? repo.name : checkoutTitle(repo.name, checkoutBranch(tree));
+        return { workspace: await openFolder(owner, tree.path, name) };
+      }
+      if ((await folderHandle(repo.path)) === args.checkout || repo.id === args.checkout)
+        return { workspace: await openFolder(owner, repo.path, repo.name) };
+    }
+    throw new Refused("That checkout isn’t on that computer anymore.");
+  },
+  "workspaces.clone": async (owner, { url, place }) => {
+    const parent = await folderAt(owner.account, place);
+    const made = await invoke<{ path: string } | null>("repository_clone", {
+      account: owner.account,
+      url,
+      parent,
+    });
+    if (!made) throw new Refused("That repository wasn’t cloned.");
+    return addFolder(owner, made.path);
+  },
+  "workspaces.worktree.defaults": async (owner, { workspace }) => {
+    const { main } = await repositoryOf(owner, workspace);
+    const { branchPrefix, startFromRemote } = getWorktreeDefaults();
+    return {
+      prefix: branchPrefix ? `${branchPrefix}/` : "",
+      startFromRemote,
+      beside: await isLinked(owner.account, beside(main)),
+    };
+  },
+  "workspaces.worktree": async (owner, { workspace, branch, existing, base, place }) => {
+    const { account, scope } = owner;
+    const { folder, main } = await repositoryOf(owner, workspace);
+    const parent = place ? await folderAt(account, place) : beside(main);
+    const made = await addWorktree(account, folder, parent, branch, {
+      newBranch: !existing,
+      directory: worktreeFolderName(branch),
+      base,
+    });
+    worktreesChanged.run(scope);
+    const opened = { workspace: await openFolder(owner, made.path) };
+    const setup = await readWorktreeSetup(scope, main);
+    if (!setup) return opened;
+    const { file, sha256, command, trusted } = setup;
+    if (!trusted) return { ...opened, setup: { file, sha256, command } };
+    return runWorktreeSetup(main, made.path).then(
+      () => opened,
+      (error: unknown) => ({ ...opened, setupProblem: failureText(error) }),
+    );
+  },
+  "workspaces.setup": async (owner, { workspace, sha256 }) => {
+    const { folder, main } = await repositoryOf(owner, workspace);
+    const setup = await readWorktreeSetup(owner.scope, main);
+    if (setup?.sha256 !== sha256)
+      throw new Refused("The setup script changed since you read it. Look at it again.");
+    if (folder === main) throw new Refused("Setup only runs in a worktree.");
+    await trustScriptConfig(owner.scope, main, setup.file, sha256);
+    await runWorktreeSetup(main, folder);
+    return {};
+  },
+  "workspaces.change": async (owner, { workspace, change }) => {
+    const { scope } = owner;
+    if (!getWorkspaceCatalog(scope).items.some((item) => item.id === workspace))
+      throw new Refused("That computer doesn’t have this workspace anymore.");
+    if ("name" in change) {
+      const name = change.name.trim().slice(0, MAX_WORKSPACE_NAME);
+      if (!name) throw new Refused("Give the workspace a name.");
+      updateLocalWorkspace(scope, workspace, { name, lastActivityAt: Date.now() });
+      return {};
+    }
+    if ("archived" in change && !change.archived) {
+      const path = getWorkspaceFolders(scope)?.[workspace];
+      if (path) await addFolder(owner, path);
+      else updateLocalWorkspace(scope, workspace, { archived: false });
+      return {};
+    }
+    const found = (await arranged(owner)).repositories.find(
+      (item) => item.workspace?.id === workspace,
+    );
+    if ("pinned" in change) {
+      if (!found) throw new Refused("Only a repository can be pinned.");
+      updateLocalRepository(scope, found.repo.id, { pinned: change.pinned });
+      return {};
+    }
+    const how = "deleted" in change ? "delete" : "archive";
+    const repository = found && { id: found.repo.id, checkouts: found.checkouts };
+    if (!takeOffList(scope, how, workspace, repository))
+      throw new Refused("Save or discard the edits open in Misty on that computer first.");
+    return {};
+  },
+};

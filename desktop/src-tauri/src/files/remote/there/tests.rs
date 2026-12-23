@@ -2,7 +2,6 @@ use serde_json::json;
 
 use super::{
     ask::{merge, pieces, sentence, Computer},
-    between::paired,
     for_agents::which,
 };
 use crate::server_api::Refused;
@@ -98,15 +97,6 @@ fn the_answers_to_the_pieces_become_one() {
     merge(&mut all, more);
     assert_eq!(all["created"], json!(["a", "b"]));
     assert_eq!(all["failed"].as_array().unwrap().len(), 1);
-}
-
-#[test]
-fn copies_are_matched_with_their_originals() {
-    let text = |all: &[&str]| all.iter().map(|one| (*one).to_owned()).collect::<Vec<_>>();
-    let both = paired(&text(&["/a/x", "/a/y"]), &text(&["/b/x", "/b/y 2"]));
-    assert_eq!(both[1], ("/a/y".to_owned(), "/b/y 2".to_owned()));
-    let some = paired(&text(&["/a/x", "/a/y"]), &text(&["/b/y"]));
-    assert_eq!(some, [("/a/y".to_owned(), "/b/y".to_owned())]);
 }
 
 #[test]

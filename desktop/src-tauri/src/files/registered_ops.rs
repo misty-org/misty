@@ -169,7 +169,7 @@ pub struct Duplicate;
 impl Op for Duplicate {
     const NAME: &'static str = "files.duplicate";
     const KIND: Kind = Kind::Action;
-    const CALLERS: Callers = Callers::PERSON_AND_PEER;
+    const CALLERS: Callers = Callers::PERSON;
     type Input = PathsInput;
     type Output = Vec<String>;
 
@@ -323,7 +323,6 @@ op!(
 );
 
 op!(
-    PERSON_AND_PEER,
     Trash,
     "files.trash",
     Action,
@@ -347,7 +346,6 @@ op!(
 );
 
 op!(
-    PERSON_AND_PEER,
     PutBack,
     "files.put_back",
     Action,

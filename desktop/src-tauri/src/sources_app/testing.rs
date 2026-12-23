@@ -126,14 +126,38 @@ fn whole(files: &BTreeMap<String, Option<Vec<u8>>>, path: &str) -> Vec<String> {
         .collect()
 }
 
+/// The path as it is spelled there, part by part, when a disk finds it however it is written.
+fn spelled(files: &BTreeMap<String, Option<Vec<u8>>>, path: &str, folds: bool) -> String {
+    let mut found = String::new();
+    for name in path.split('/').filter(|_| folds) {
+        let next = if found.is_empty() {
+            name.to_owned()
+        } else {
+            format!("{found}/{name}")
+        };
+        let same = files.keys().find(|at| store::same_name(at, &next));
+        found = same.cloned().unwrap_or(next);
+    }
+    if folds {
+        found
+    } else {
+        path.to_owned()
+    }
+}
+
 /// Starts the server, with `/` as its top folder. It won't give out a file named "unreadable", and
 /// one named "restless" is another version each time it was read.
 pub(super) async fn webdav() -> (Fake, Kept) {
+    webdav_where(false).await
+}
+
+/// The same server, on a disk that takes no note of capitals when `folds`.
+pub(super) async fn webdav_where(folds: bool) -> (Fake, Kept) {
     let kept: Kept = Arc::new(Mutex::new(BTreeMap::from([(String::new(), None)])));
     let files = kept.clone();
     let fake = fake_server::start(move |seen, origin| {
         let mut files = files.lock().unwrap();
-        let path = seen.decoded_path().trim_matches('/').to_owned();
+        let path = spelled(&files, seen.decoded_path().trim_matches('/'), folds);
         let status = match seen.method.as_str() {
             "PROPFIND" => {
                 let Some(item) = files.get(&path) else {

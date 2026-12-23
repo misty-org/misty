@@ -123,13 +123,13 @@ fn history(
     db: &Connection,
     account: &str,
     profile: &str,
-    space: &str,
+    space: Option<&str>,
     now: i64,
 ) -> rusqlite::Result<UsageHistory> {
     let mut statement = db.prepare(
         "SELECT started_at, engine, COALESCE(usage_model,'Unknown model'), usage_snapshot
          FROM agent_run_ledger
-         WHERE account=?1 AND usage_profile=?2 AND usage_space=?3 AND usage_snapshot IS NOT NULL
+         WHERE account=?1 AND usage_profile=?2 AND (?3 IS NULL OR usage_space=?3) AND usage_snapshot IS NOT NULL
              AND started_at BETWEEN ?4 AND ?5 ORDER BY started_at DESC LIMIT ?6",
     )?;
     let rows = statement.query_map(
@@ -188,17 +188,25 @@ pub async fn agent_run_usage<R: Runtime>(
     account: String,
     profile: String,
     space_id: Option<String>,
+    every_space: Option<bool>,
 ) -> Result<UsageHistory, String> {
     // The renderer's scope is a stale-window guard, never authority to choose another owner.
     let scope = owner(webview.label())?;
-    if scope != (account, profile, space_id.unwrap_or_default()) {
+    let every_space = every_space.unwrap_or(false);
+    let expected = if every_space {
+        scope.2.clone()
+    } else {
+        space_id.unwrap_or_default()
+    };
+    if scope != (account, profile, expected) {
         return Err("This window changed. Reopen usage.".into());
     }
     let (account, profile, space) = scope.clone();
     let store = store(&app);
     let result = tokio::task::spawn_blocking(move || {
         let db = store.connect().map_err(|e| e.to_string())?;
-        history(&db, &account, &profile, &space, now_ms()).map_err(|e| e.to_string())
+        let space = (!every_space).then_some(space.as_str());
+        history(&db, &account, &profile, space, now_ms()).map_err(|e| e.to_string())
     })
     .await
     .map_err(|e| e.to_string())??;

@@ -93,7 +93,7 @@ export function photoSource(library: typeof Library, native: Folders, access: ()
     contents: (file, progress, signal) => {
       const id = file.path.replace(/^ph:\/\//, "");
       const bring = followed(native, (job) => native.bringPhoto(id, keepableName(file.name), job), (part) => progress?.(Math.round(part * 100), 100), signal);
-      return unlessStopped(explained(bring, file.name), signal);
+      return unlessStopped(explained(bring, file.name).then((uri) => ({ uri, file })), signal);
     },
     removes: "forever",
     iosAsks: true,

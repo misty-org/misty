@@ -1,4 +1,4 @@
-//! What a Bot was asked and what it answered, so its thread is there after a restart.
+//! What Bots were asked and answered before their threads were kept on the server.
 
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
@@ -6,7 +6,6 @@ use storage::store::Store;
 use tauri::State;
 
 use crate::app::runtime::MistyRuntime;
-use crate::project::person_window;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -18,6 +17,7 @@ pub struct BotTurn {
     pub created_at: i64,
 }
 
+#[cfg(test)]
 fn record(store: &Store, turn: &BotTurn) -> rusqlite::Result<()> {
     store.connect()?.execute(
         "INSERT INTO thread_turns (session_id, turn_seq, user_prompt, assistant_reply, created_at)
@@ -52,16 +52,6 @@ fn list(store: &Store, session_id: &str) -> rusqlite::Result<Vec<BotTurn>> {
         })
     })?;
     turns.collect()
-}
-
-#[tauri::command]
-pub fn bot_turn_record(
-    webview: tauri::Webview,
-    state: State<'_, MistyRuntime>,
-    turn: BotTurn,
-) -> Result<(), String> {
-    person_window(&webview)?;
-    record(&state.environment.store(), &turn).map_err(|error| error.to_string())
 }
 
 #[tauri::command]

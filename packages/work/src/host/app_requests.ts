@@ -1,8 +1,11 @@
 import type { EngineCatalog } from "../composer/engine_catalog_types";
 import type { EngineInfo, EngineModel, EngineSpeedSettings } from "../engines/engine_models";
 import type { EngineModeOption } from "../engines/engine_modes";
+import type { ExtensionRequests } from "../extensions/extension_requests";
+import type { UsageRequests } from "../usage/usage_requests";
 import type { WorkspaceFileRequests } from "../files/workspace_files";
 import type { RepositoryRequests } from "../git/repository_requests";
+import type { WorkspaceRequests } from "../workspaces/workspace_requests";
 import { hostTransport } from "./host_requests";
 
 /** What an agent offers on a computer, and what one of its conversations uses now. */
@@ -21,7 +24,13 @@ export interface WorkspaceFile {
 }
 
 /** What another device can ask of the Misty app on one of the owner's computers, and what the app answers. */
-export interface AppRequests extends RepositoryRequests, WorkspaceFileRequests {
+export interface AppRequests
+  extends
+    RepositoryRequests,
+    WorkspaceFileRequests,
+    WorkspaceRequests,
+    ExtensionRequests,
+    UsageRequests {
   "agents.list": { args: Record<string, never>; answer: { agents: EngineInfo[] } };
   "agents.options": { args: { engine: string; conversation?: string }; answer: AgentOptions };
   "agents.commands": { args: { engine: string; workspace?: string }; answer: EngineCatalog };

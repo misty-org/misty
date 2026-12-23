@@ -115,7 +115,7 @@ describe("a folder on this phone", () => {
   });
 
   it("tells only its own progress, in bytes, and stops listening", async () => {
-    let finish = (_: string) => {};
+    let finish = (_: { uri: string; size: number; modifiedAt: number }) => {};
     let job = "";
     const { source, tell, listeners } = phone({
       bring: (_id, _path, given) => {
@@ -127,10 +127,33 @@ describe("a folder on this phone", () => {
     const contents = source.contents(file("/a.txt"), told);
     tell("another", 0.9);
     tell(job, 0.5);
-    finish("file:///a.txt");
-    await expect(contents).resolves.toBe("file:///a.txt");
+    finish({ uri: "file:///a.txt", size: 12, modifiedAt: 6 });
+    await expect(contents).resolves.toEqual({ uri: "file:///a.txt", file: { ...file("/a.txt"), size: 12, modifiedAt: 6 } });
     expect(told.mock.calls).toEqual([[5, 10]]);
     expect(listeners.size).toBe(0);
+  });
+
+  it("ends a move only with what the phone says was copied", async () => {
+    let kept = 0;
+    const removeCopied = vi.fn(async () => kept);
+    const { source, did } = phone({ lies: async () => "", removeCopied });
+    const { source: other } = phone();
+    const leave = await source.setOut!(file("/Trip", true), other, "/", "move");
+    const copied = [file("/Trip", true), file("/Trip/a.txt")];
+    await expect(leave(copied, "/Trip")).resolves.toBeUndefined();
+    expect(removeCopied).toHaveBeenCalledWith("misty", "/Trip", copied.map(({ path, folder, size, modifiedAt }) => ({ path, folder, size, modifiedAt })), "misty", "/Trip");
+    kept = 2;
+    await expect(leave(copied, "/Trip")).resolves.toBe("2 things in it weren't copied");
+    expect(did).toEqual([]);
+  });
+
+  it("refuses a move into the item itself, also through another added folder", async () => {
+    const { source: other } = phone();
+    const { source } = phone({ lies: async () => "inside" });
+    await expect(source.setOut!(file("/Trip", true), other, "/", "move")).rejects.toMatchObject({ code: "into_itself" });
+    const { source: beside } = phone({ lies: async () => "beside" });
+    await expect(beside.setOut!(file("/Trip", true), other, "/", "move")).rejects.toMatchObject({ code: "beside" });
+    await expect(beside.setOut!(file("/Trip", true), other, "/", "copy")).resolves.toBeTypeOf("function");
   });
 
   it("stops at once while a file is being fetched", async () => {

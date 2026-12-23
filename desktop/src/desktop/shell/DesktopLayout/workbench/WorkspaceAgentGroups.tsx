@@ -8,7 +8,7 @@ import {
   WorkspaceAgentGroups as Groups,
   type AgentRow,
 } from "@/features/work/WorkspaceAgentGroups";
-import { parseBotWorkspaceId } from "@/features/sessions/bot_identity";
+import { parseBotWorkspaceId } from "@misty/work/bots/bot_identity";
 export { groupWorkspaceAgents } from "@/features/work/WorkspaceAgentGroups";
 export { parseBotWorkspaceId };
 

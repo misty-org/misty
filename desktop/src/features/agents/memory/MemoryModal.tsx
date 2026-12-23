@@ -22,12 +22,17 @@ import {
   notify,
   useConfirmDelete,
 } from "@misty/ui";
-import { memoryAPI, type OwnerMemoryItem, type SpaceMemoryPublication } from "./memory_api";
+import {
+  deleteMemory,
+  listMemory,
+  memoryDeleteLine,
+  memoryScopeLine,
+  saveMemory,
+  type MemoryEntry as Entry,
+} from "@misty/work/memory/memory_api";
+import { memoryAPI } from "./memory_api";
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
-
-type Entry =
-  { scope: "private"; item: OwnerMemoryItem } | { scope: "space"; item: SpaceMemoryPublication };
 
 interface Draft {
   scope: Entry["scope"];
@@ -52,17 +57,8 @@ export function MemoryModal({ spaceId, onClose }: { spaceId?: string; onClose():
     let active = true;
     setLoading(true);
     setError("");
-    void Promise.all([
-      memoryAPI.listPrivateMemory(),
-      spaceId ? memoryAPI.listSpacePublications(spaceId) : [],
-    ])
-      .then(([mine, shared]) => {
-        if (!active) return;
-        setEntries([
-          ...mine.map((item): Entry => ({ scope: "private", item })),
-          ...shared.map((item): Entry => ({ scope: "space", item })),
-        ]);
-      })
+    void listMemory(memoryAPI, spaceId ? [spaceId] : [])
+      .then((found) => active && setEntries(found))
       .catch((reason: unknown) => active && setError(errorText(reason)))
       .finally(() => active && setLoading(false));
     return () => {
@@ -81,31 +77,15 @@ export function MemoryModal({ spaceId, onClose }: { spaceId?: string; onClose():
     setDraft(blank);
   };
 
-  const write = async (next: Draft): Promise<Entry> => {
-    const text = { title: next.title.trim(), body: next.body.trim() };
-    if (next.scope === "private") {
-      const item = selected
-        ? await memoryAPI.updatePrivateMemory(selected.item.id, {
-            ...text,
-            expected_revision: selected.item.revision,
-          })
-        : await memoryAPI.createPrivateMemory(text);
-      return { scope: "private", item };
-    }
-    const item = selected
-      ? await memoryAPI.correctSpaceMemory(spaceId!, selected.item.id, {
-          ...text,
-          expected_revision: selected.item.revision,
-        })
-      : await memoryAPI.publishSpaceMemory(spaceId!, text);
-    return { scope: "space", item };
-  };
-
   const save = async () => {
     if (!draft) return;
     setSaving(true);
     try {
-      const saved = await write(draft);
+      const saved = await saveMemory(
+        memoryAPI,
+        { ...draft, spaceId: draft.scope === "space" ? spaceId : undefined },
+        selected,
+      );
       setEntries((all) => [
         saved,
         ...all.filter(({ item }) => item.id !== saved.item.id && item.id !== selectedId),
@@ -118,24 +98,21 @@ export function MemoryModal({ spaceId, onClose }: { spaceId?: string; onClose():
     }
   };
 
-  const remove = ({ scope, item }: Entry) =>
+  const remove = (entry: Entry) => {
+    const { scope, item } = entry;
     void confirm({
       title: `Delete "${item.title}"?`,
-      what:
-        scope === "space"
-          ? "Everyone in this Space and its Bots stop seeing it. This can't be undone."
-          : "Your Bots stop seeing it. This can't be undone.",
+      what: memoryDeleteLine[scope],
       onConfirm: async () => {
-        await (scope === "space"
-          ? memoryAPI.withdrawSpaceMemory(spaceId!, item.id)
-          : memoryAPI.deletePrivateMemory(item.id));
-        setEntries((all) => all.filter((entry) => entry.item.id !== item.id));
+        await deleteMemory(memoryAPI, entry);
+        setEntries((all) => all.filter((other) => other.item.id !== item.id));
         if (selectedId === item.id) {
           setSelectedId("");
           setDraft(null);
         }
       },
     });
+  };
 
   const group = (scope: Entry["scope"], label: string) => {
     const own = entries.filter((entry) => entry.scope === scope);
@@ -234,9 +211,7 @@ export function MemoryModal({ spaceId, onClose }: { spaceId?: string; onClose():
                     />
                   ) : null}
                   <Text size="caption" tone="muted">
-                    {draft.scope === "space"
-                      ? "Everyone in this Space and every Bot here can read it."
-                      : "Only you and your Bots can read it."}
+                    {memoryScopeLine[draft.scope]}
                   </Text>
                   <Input
                     value={draft.title}

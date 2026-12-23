@@ -19,6 +19,9 @@
       "@misty/ui/review": [
         "../../misty-ui/src/patterns/review_contract.ts"
       ],
+      "@misty/ui/usage": [
+        "../../misty-ui/src/patterns/usage_contract.ts"
+      ],
       "@pierre/diffs": [
         "./node_modules/@pierre/diffs"
       ],

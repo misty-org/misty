@@ -52,6 +52,8 @@ struct Entry {
     label: &'static str,
     change: Change,
     left: HashMap<PathBuf, Stamp>,
+    /// Something was in the way the last time, and nothing of it was undone.
+    stuck: bool,
 }
 
 impl Entry {
@@ -75,6 +77,7 @@ impl Entry {
             label,
             change,
             left,
+            stuck: false,
         }
     }
 
@@ -97,7 +100,8 @@ impl Entry {
 enum Stopped {
     /// It can't be undone any more, so it leaves the list and earlier changes can be reached.
     Stale(String),
-    /// Something is in the way, so it stays to be tried again.
+    /// Something is in the way, so it stays to be tried again. The second time in a row it goes behind
+    /// the other changes, so that those can be reached.
     Blocked(String),
 }
 
@@ -347,7 +351,13 @@ pub(crate) fn step(window: &str, undoing: bool) -> Result<UndoState, String> {
     let reverted = revert(&entry);
     let label = entry.label;
     let opposite = reverted.opposite.map(|change| Entry::new(label, change));
-    let left = reverted.left.map(|change| Entry { change, ..entry });
+    let stuck = opposite.is_none();
+    let gives_way = stuck && entry.stuck;
+    let left = reverted.left.map(|change| Entry {
+        change,
+        stuck: stuck && !gives_way,
+        ..entry
+    });
     {
         let mut windows = windows();
         let stacks = windows.entry(window.to_owned()).or_default();
@@ -356,7 +366,10 @@ pub(crate) fn step(window: &str, undoing: bool) -> Result<UndoState, String> {
         } else {
             (&mut stacks.redo, &mut stacks.undo)
         };
-        from.extend(left);
+        match left {
+            Some(entry) if gives_way => from.insert(0, entry),
+            left => from.extend(left),
+        }
         to.extend(opposite);
     }
     match reverted.error {

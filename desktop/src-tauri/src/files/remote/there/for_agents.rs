@@ -2,16 +2,24 @@
 //! computers. The request says which agent it is for, and that computer allows only the folders the
 //! person lent the agent there. What it lacks is asked about once, here, and the yes is kept there.
 //! This computer's own end of a copy passes the same checks as every other files tool.
-use std::path::PathBuf;
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
 use ::files::Access;
 use futures_util::{future::BoxFuture, FutureExt};
 use jobs::Outcome;
 use serde_json::{json, Value};
 
-use super::super::agents::lacking;
+use super::super::{
+    agents::{lacking, Admits},
+    changes::mark_of,
+    work::{self, Whose},
+};
 use super::{
-    ask::{computers, merge, pieces, signed_in, Ask, Computer},
+    ask::{computers, merge, pieces, signed_in, Ask, AskError, Computer},
     between::{landing, BetweenJob, Carried, End},
     paths::{joined, name_of, parent_of},
 };
@@ -256,26 +264,28 @@ first. Nothing was done."
     async fn trash(&self, paths: &[String]) -> Result<(Vec<Value>, Vec<Value>), String> {
         let args = json!({ "paths": paths });
         let (answer, error) = self.asked("files.trash", args).await;
-        let gone: Vec<&str> = answer
-            .as_array()
-            .into_iter()
-            .flatten()
+        let list = |key: &str| answer[key].as_array().into_iter().flatten();
+        let gone: Vec<&str> = list("trashed")
             .filter_map(|item| item["originalPath"].as_str())
             .collect();
-        let why = error.unwrap_or_else(|| "It couldn't be moved to the Trash.".to_owned());
+        let said: HashMap<&str, &str> = list("failed")
+            .filter_map(|item| Some((item["path"].as_str()?, item["error"].as_str()?)))
+            .collect();
+        let rest = error.map_or_else(
+            || "It couldn't be moved to the Trash.".to_owned(),
+            |error| error.message,
+        );
+        let mut failed = Vec::new();
         for path in paths {
             let stayed = !gone.contains(&path.as_str());
-            self.note("files.trash", path, stayed.then_some(why.as_str()))
-                .await?;
+            let why = stayed.then(|| said.get(path.as_str()).copied().unwrap_or(&rest));
+            self.note("files.trash", path, why).await?;
+            failed.extend(why.map(|why| failure(path, why)));
         }
         if gone.is_empty() {
-            return Err(why);
+            let why = said.values().next().map(|why| (*why).to_owned());
+            return Err(why.unwrap_or(rest));
         }
-        let failed = paths
-            .iter()
-            .filter(|path| !gone.contains(&path.as_str()))
-            .map(|path| failure(path, &why))
-            .collect();
         let trashed = gone
             .iter()
             .map(|path| json!({ "path": path, "to": "the system Trash" }))
@@ -283,19 +293,36 @@ first. Nothing was done."
         Ok((trashed, failed))
     }
 
+    /// Puts the original of a copy in that computer's Trash, while it is still what `mark` says.
+    async fn trash_original(&self, path: &str, mark: Option<&String>) -> Result<(), String> {
+        let args = json!({ "paths": [path], "mark": mark });
+        let (answer, error) = self.asked("files.trash", args).await;
+        let error = match (answer["failed"][0]["error"].as_str(), error) {
+            (Some(why), _) => Some(stayed(why)),
+            (None, Some(error)) if error.unsure() => Some(format!(
+                "It was copied, but it isn't known whether the original went to the Trash. {}",
+                error.message
+            )),
+            (None, error) => error.map(|error| stayed(&error.message)),
+        };
+        self.note("files.trash", path, error.as_deref()).await?;
+        error.map_or(Ok(()), Err)
+    }
+
     /// Asks for one thing about one path, and writes down what came of it.
     async fn done(&self, op: &str, args: Value, path: &str) -> Result<Value, String> {
         let (answer, error) = self.asked(op, args).await;
+        let error = error.map(|error| error.message);
         self.note(&self.caller.op, path, error.as_deref()).await?;
         error.map_or(Ok(answer), Err)
     }
 
     /// Asks, and where the agent lacks a folder there, asks the person and then the computer again.
-    async fn asked(&self, op: &str, mut args: Value) -> (Value, Option<String>) {
+    async fn asked(&self, op: &str, mut args: Value) -> (Value, Option<AskError>) {
         args["agent"] = json!(self.caller.agent);
         let Some(pieces) = pieces(op, args) else {
             let long = "That name or path is too long to send to another computer.";
-            return (Value::Null, Some(long.to_owned()));
+            return (Value::Null, Some(AskError::new("too_large", long)));
         };
         let (mut all, mut lent) = (Value::Null, Vec::new());
         for piece in pieces {
@@ -312,10 +339,10 @@ first. Nothing was done."
                         if error.code == "agent_not_allowed" && lent.len() < FOLDERS_MOST =>
                     {
                         if let Err(refused) = self.lend(&mut lent, folder, &error.message).await {
-                            return (all, Some(refused));
+                            return (all, Some(AskError::new("failed", refused)));
                         }
                     }
-                    _ => return (all, Some(error.message)),
+                    _ => return (all, Some(error)),
                 }
             }
         }
@@ -372,7 +399,7 @@ async fn lend_there(
     server: &Server,
     device: &str,
     agent: &str,
-    folder: &std::path::Path,
+    folder: &Path,
     change: bool,
 ) -> Result<(), String> {
     let args = json!({ "agent": agent, "root": folder, "change": change });
@@ -413,11 +440,22 @@ struct Copying<'a> {
 #[derive(Default)]
 struct Copied {
     done: Vec<String>,
+    /// What those were when their copies began, when the originals go afterwards.
+    marks: HashMap<String, String>,
     created: Vec<String>,
     failed: Vec<Value>,
 }
 
+fn stayed(why: &str) -> String {
+    format!("It was copied, but the original stayed where it was. {why}")
+}
+
 impl Copying<'_> {
+    /// The originals go to the Trash after they were copied to another computer.
+    fn leaves(&self) -> bool {
+        self.moves && !self.one_computer()
+    }
+
     fn there(&self, computer: &Computer) -> There<'_> {
         There::new(self.caller, self.server.clone(), computer.clone())
     }
@@ -429,10 +467,10 @@ impl Copying<'_> {
     async fn run(&self, input: &Value) -> Result<Value, String> {
         let paths = path_list(input, "paths")?;
         let dir = text(input, "to")?;
-        self.check_here(&paths, dir).await?;
-        let mut copied = self.copy(&paths, dir).await?;
-        if self.moves && !self.one_computer() && !copied.done.is_empty() {
-            let kept = self.clear(&copied.done).await;
+        let since = self.check_here(&paths, dir).await?;
+        let mut copied = self.copy(&paths, dir, since).await?;
+        if self.leaves() {
+            let kept = self.clear(&copied).await;
             copied.failed.extend(kept);
         }
         if copied.done.is_empty() {
@@ -456,8 +494,9 @@ impl Copying<'_> {
         Ok(answer)
     }
 
-    /// This computer's end passes the same questions and checks as every other files tool.
-    async fn check_here(&self, paths: &[String], dir: &str) -> Result<(), String> {
+    /// This computer's end passes the same questions and checks as every other files tool. How many
+    /// yeses had been taken back by then (`work::now`).
+    async fn check_here(&self, paths: &[String], dir: &str) -> Result<u64, String> {
         let mut wants = Vec::new();
         let mut want = |path: &str, access: Access, whole: bool| {
             wants.push(Want {
@@ -483,6 +522,7 @@ impl Copying<'_> {
             }
         }
         ready_for(self.caller, wants.clone()).await?;
+        let since = work::now();
         let caller = self.caller.clone();
         blocking(move || {
             authorize::within(caller, || {
@@ -490,10 +530,32 @@ impl Copying<'_> {
                     let check = if want.whole { admit_whole } else { admit };
                     check(&want.path.to_string_lossy(), want.access)?;
                 }
-                Ok(())
+                Ok(since)
             })
         })
         .await
+    }
+
+    /// Asked again of what was really opened, since another folder may have taken its place by then.
+    fn admits(&self) -> Admits {
+        let caller = self.caller.clone();
+        Arc::new(move |path, access| {
+            let path = path.to_string_lossy();
+            authorize::within(caller.clone(), || match access {
+                Access::Read => admit_whole(&path, access),
+                Access::Write => admit(&path, access),
+            })
+            .map(drop)
+        })
+    }
+
+    /// The places on this computer that a copy reads or changes.
+    fn places_here(&self, sources: &[String], dir: &str) -> Vec<PathBuf> {
+        let from = sources.iter().filter(|_| self.from.is_none());
+        let to = sources.iter().filter(|_| self.to.is_none());
+        from.map(PathBuf::from)
+            .chain(to.map(|source| PathBuf::from(landing(dir, source))))
+            .collect()
     }
 
     /// Between two computers it is always a copy, and the originals go only after it is whole.
@@ -520,18 +582,27 @@ impl Copying<'_> {
                 .map(|source| (source.clone(), Resolution::Skip))
                 .collect(),
             agent: Some(self.caller.agent.clone()),
+            leaves: self.leaves(),
+            admits: Some(self.admits()),
             server: Some(self.server.clone()),
         }
     }
 
-    async fn copy(&self, paths: &[String], dir: &str) -> Result<Copied, String> {
+    async fn copy(&self, paths: &[String], dir: &str, since: u64) -> Result<Copied, String> {
         let mut copied = Copied::default();
         let mut left = paths.to_vec();
         let mut lent = Vec::new();
         while !left.is_empty() {
-            let carried = carried(self.job(&left, dir)).await?;
+            let whose = Whose {
+                device: None,
+                agent: Some(self.caller.agent.clone()),
+                places: self.places_here(&left, dir),
+                since: Some(since),
+            };
+            let carried = carried(whose, self.job(&left, dir)).await?;
             left.retain(|path| !carried.done.contains(path));
             copied.done.extend(carried.done);
+            copied.marks.extend(carried.marks);
             copied.created.extend(carried.result.created);
             let mut lacks = None;
             for failed in carried.result.failed {
@@ -600,44 +671,43 @@ impl Copying<'_> {
         Ok(())
     }
 
-    /// Puts the originals in the Trash, now that their copies are whole. What stayed, and why.
-    async fn clear(&self, done: &[String]) -> Vec<Value> {
-        let stayed = |path: &str, error: &str| {
-            failure(
-                path,
-                format!("It was copied, but the original stayed where it was. {error}"),
-            )
-        };
-        if let Some(computer) = &self.from {
-            return match self.there(computer).trash(done).await {
-                Ok((_, failed)) => failed
-                    .iter()
-                    .map(|failed| {
-                        let text = |key: &str| failed[key].as_str().unwrap_or_default();
-                        stayed(text("path"), text("error"))
-                    })
-                    .collect(),
-                Err(error) => done.iter().map(|path| stayed(path, &error)).collect(),
-            };
-        }
+    /// Puts the originals in the Trash, now that their copies are whole. What changed since its copy
+    /// began stays. What stayed, and why.
+    async fn clear(&self, copied: &Copied) -> Vec<Value> {
         let mut kept = Vec::new();
-        for path in done {
-            let (caller, asked) = (self.caller.clone(), path.clone());
-            let gone = blocking(move || {
-                let path = authorize::within(caller, || admit_whole(&asked, Access::Write))?;
-                move_to_trash_for_agent(crate::files::app()?, &path).map(drop)
-            });
-            if let Err(error) = gone.await {
-                kept.push(stayed(path, &error));
+        for path in &copied.done {
+            let mark = copied.marks.get(path);
+            let gone = match &self.from {
+                Some(computer) => self.there(computer).trash_original(path, mark).await,
+                None => self.trash_here(path, mark).await,
+            };
+            if let Err(error) = gone {
+                kept.push(failure(path, &error));
             }
         }
         kept
     }
+
+    async fn trash_here(&self, path: &str, mark: Option<&String>) -> Result<(), String> {
+        let (caller, asked, mark) = (self.caller.clone(), path.to_owned(), mark.cloned());
+        blocking(move || {
+            let path = authorize::within(caller, || admit_whole(&asked, Access::Write))?;
+            if mark.is_none() || mark_of(&path) != mark {
+                return Err("It changed since, or Misty can't tell whether it did.".to_owned());
+            }
+            move_to_trash_for_agent(crate::files::app()?, &path).map(drop)
+        })
+        .await
+        .map_err(|error| stayed(&error))
+    }
 }
 
-async fn carried(job: BetweenJob) -> Result<Carried, String> {
+async fn carried(whose: Whose, job: BetweenJob) -> Result<Carried, String> {
     let queue = crate::background::jobs()?;
-    let id = queue.dispatch(job).map_err(|error| error.to_string())?;
+    let id = work::begin(whose, vec![job])?
+        .into_iter()
+        .next()
+        .ok_or("It couldn't be started.")?;
     match queue.wait(id).await {
         Outcome::Completed(value) => {
             serde_json::from_value(value).map_err(|error| error.to_string())

@@ -6,32 +6,33 @@ use std::{collections::HashMap, path::Path, time::Duration};
 use ::files::disk::walk::WalkFor;
 use serde_json::{json, Value};
 
+use super::super::changes::{put_back, PuttingBack};
 use super::{
     ask::{signed_in, Ask},
-    paths::{joined, name_of, parent_of},
+    paths::{name_of, parent_of},
     wait, within,
 };
 use crate::files::{
-    failed,
-    transfer::TransferResult,
-    trash,
+    failed, trash,
     undo::{self, Change},
 };
 
-const CHANGED: &str = "It changed since, so it was left as it is.";
+/// How an item was isn't known, so it counts as changed.
+const UNKNOWN: &str = "Misty can't tell whether it changed since, so it was left as it is.";
+const LEFT: &str = "The copies were left where they are.";
 /// A window's change is done by now, so noting it may not take long.
 const NOTE_WAIT: Duration = Duration::from_secs(10);
+/// Longer than a page waits, since a copied folder may hold a lot.
+pub(super) const MARK_WAIT: Duration = Duration::from_secs(20);
 const LOOK_EVERY: Duration = Duration::from_millis(500);
-
-/// A file's size and date there. A folder's date says only whether something was added or removed.
-type Seen = (u64, i64);
 
 /// `device` is None for this computer, whose own items the undo list compares itself.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Made {
     pub(super) device: Option<String>,
     pub(super) path: String,
-    pub(super) seen: Option<Seen>,
+    /// What it was there with all that is in it. None when that isn't known.
+    pub(super) mark: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -69,47 +70,29 @@ impl Elsewhere {
     }
 }
 
-/// How each of these is there now. Only what could be read is in it.
-pub(super) async fn seen_now(ask: &Ask, paths: &[String]) -> HashMap<String, Seen> {
-    let mut folders: Vec<&str> = paths.iter().filter_map(|path| parent_of(path)).collect();
-    folders.sort_unstable();
-    folders.dedup();
-    let mut found = HashMap::new();
-    for folder in folders {
-        let Ok(listing) = ask
-            .call("files.list", json!({ "path": folder, "hidden": true }))
-            .await
-        else {
-            continue;
-        };
-        for entry in listing["entries"].as_array().into_iter().flatten() {
-            let path = joined(folder, entry["name"].as_str().unwrap_or_default());
-            if paths.contains(&path) {
-                let seen = (
-                    entry["size"].as_u64().unwrap_or(0),
-                    entry["modifiedMs"].as_i64().unwrap_or(0),
-                );
-                found.insert(path, seen);
-            }
-        }
-    }
-    found
-}
-
-pub(super) async fn made_there(ask: &Ask, paths: Vec<String>) -> Vec<Made> {
-    let seen = seen_now(ask, &paths).await;
+/// What was made there, each with its mark if that computer says it in time.
+pub(super) async fn made_there(ask: &Ask, paths: Vec<String>, limit: Duration) -> Vec<Made> {
+    let marks = ask.as_far("files.marks", json!({ "paths": &paths }));
+    let (rows, _) = within(limit, marks).await.unwrap_or_default();
+    let marks: HashMap<&str, &str> = rows
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|row| Some((row["path"].as_str()?, row["mark"].as_str()?)))
+        .collect();
     paths
         .into_iter()
         .map(|path| Made {
             device: Some(ask.device.clone()),
-            seen: seen.get(&path).copied(),
+            mark: marks.get(path.as_str()).map(|mark| (*mark).to_owned()),
             path,
         })
         .collect()
 }
 
-pub(super) fn ids_of(trashed: &Value) -> Vec<String> {
-    trashed
+/// The ids in what `files.trash` answered.
+pub(super) fn ids_of(answer: &Value) -> Vec<String> {
+    answer["trashed"]
         .as_array()
         .into_iter()
         .flatten()
@@ -136,21 +119,21 @@ pub(super) async fn note(window: &str, ask: &Ask, op: &str, input: &Value, resul
             "Move to Trash"
         }
         "files.create_folder" | "files.duplicate" => {
-            let paths: Vec<String> = match result {
+            let paths: Vec<String> = match &result["created"] {
                 Value::Array(paths) => paths
                     .iter()
                     .filter_map(|path| path.as_str().map(str::to_owned))
                     .collect(),
-                entry => entry["path"]
+                _ => result["path"]
                     .as_str()
                     .map(str::to_owned)
                     .into_iter()
                     .collect(),
             };
-            let Some(made) = within(NOTE_WAIT, made_there(ask, paths)).await else {
+            if paths.is_empty() {
                 return;
-            };
-            change.made = made;
+            }
+            change.made = made_there(ask, paths, NOTE_WAIT).await;
             if op == "files.duplicate" {
                 "Duplicate"
             } else {
@@ -186,6 +169,9 @@ pub(in crate::files) struct Undone {
     pub(in crate::files) opposite: Elsewhere,
     pub(in crate::files) left: Elsewhere,
     pub(in crate::files) error: Option<String>,
+    /// An original isn't known to be back, or never can be.
+    missing: bool,
+    gone: bool,
 }
 
 impl Undone {
@@ -194,42 +180,44 @@ impl Undone {
     }
 
     fn put_back(&mut self, device: Option<&str>, ids: Vec<String>) {
-        let Some(device) = device else {
-            let (result, stay) = trash::put_back_for(&ids, WalkFor::Files);
-            self.left.binned.extend(binned(None, stay));
-            for path in result.created {
-                self.opposite.made.push(Made {
-                    device: None,
-                    path,
-                    seen: None,
-                });
-            }
-            if let Some(failure) = result.failed.into_iter().next() {
-                self.went_wrong(failure.error);
-            }
-            return;
-        };
-        let ask = match asking(device) {
-            Ok(ask) => ask,
-            Err(error) => {
-                self.left.binned.extend(binned(Some(device), ids));
-                return self.went_wrong(error);
-            }
-        };
-        match wait(ask.call("files.put_back", json!({ "ids": &ids }))) {
-            Ok(answer) => {
-                let result: TransferResult = serde_json::from_value(answer).unwrap_or_default();
-                self.opposite
-                    .made
-                    .extend(wait(made_there(&ask, result.created)));
-                if let Some(failure) = result.failed.into_iter().next() {
-                    self.went_wrong(failure.error);
+        let (done, error) = match device {
+            None => (put_back(&ids), None),
+            Some(device) => match asking(device) {
+                Ok(ask) => {
+                    let args = json!({ "ids": &ids });
+                    let (answer, error) = wait(ask.as_far("files.put_back", args));
+                    let done: PuttingBack = serde_json::from_value(answer).unwrap_or_default();
+                    let made = wait(made_there(&ask, done.created.clone(), MARK_WAIT));
+                    self.opposite.made.extend(made);
+                    (done, error.map(String::from))
                 }
-            }
-            Err(error) => {
-                self.left.binned.extend(binned(Some(device), ids));
-                self.went_wrong(error);
-            }
+                Err(error) => (PuttingBack::default(), Some(error)),
+            },
+        };
+        if device.is_none() {
+            let made = done.created.iter().map(|path| Made {
+                device: None,
+                path: path.clone(),
+                mark: None,
+            });
+            self.opposite.made.extend(made);
+        }
+        self.gone |= !done.gone.is_empty();
+        // Whatever that computer didn't say of an item, it may still be in the Trash.
+        let stay: Vec<String> = ids
+            .into_iter()
+            .filter(|id| !done.back.contains(id) && !done.gone.contains(id))
+            .collect();
+        self.missing |= self.gone || !stay.is_empty();
+        self.left.binned.extend(binned(device, stay));
+        if let Some(error) = done
+            .failed
+            .into_iter()
+            .next()
+            .map(|failure| failure.error)
+            .or(error)
+        {
+            self.went_wrong(error);
         }
     }
 
@@ -254,7 +242,7 @@ impl Undone {
             self.left.made.push(Made {
                 device: None,
                 path: failure.path,
-                seen: None,
+                mark: None,
             });
         }
     }
@@ -267,27 +255,37 @@ impl Undone {
                 return self.went_wrong(error);
             }
         };
-        let paths: Vec<String> = made.iter().map(|made| made.path.clone()).collect();
-        let now = wait(seen_now(&ask, &paths));
-        let (same, changed): (Vec<Made>, Vec<Made>) = made
-            .into_iter()
-            .partition(|made| made.seen.is_some() && now.get(&made.path) == made.seen.as_ref());
-        if let Some(made) = changed.first() {
-            self.went_wrong(failed(Path::new(name_of(&made.path)), CHANGED));
-        }
-        if same.is_empty() {
-            return;
-        }
-        let paths: Vec<&str> = same.iter().map(|made| made.path.as_str()).collect();
-        let (trashed, error) = wait(ask.as_far("files.trash", json!({ "paths": paths })));
-        let ids = ids_of(&trashed);
-        if let Some(error) = error {
-            self.went_wrong(error);
-            if ids.is_empty() {
-                self.left.made.extend(same);
+        let mut made = made.into_iter();
+        for one in made.by_ref() {
+            let Some(mark) = &one.mark else {
+                self.went_wrong(failed(Path::new(name_of(&one.path)), UNKNOWN));
+                continue;
+            };
+            // That computer compares it right before it goes, so nothing newer goes with it.
+            let args = json!({ "paths": [&one.path], "mark": mark });
+            match wait(ask.call("files.trash", args)) {
+                Ok(answer) => {
+                    let failure = &answer["failed"][0];
+                    if let Some(error) = failure["error"].as_str() {
+                        self.went_wrong(error);
+                        if failure["code"] != "changed" {
+                            self.left.made.push(one);
+                        }
+                    }
+                    let ids = ids_of(&answer);
+                    self.opposite.binned.extend(binned(Some(device), ids));
+                }
+                Err(error) => {
+                    let of_item = error.of_item();
+                    self.went_wrong(error);
+                    self.left.made.push(one);
+                    if !of_item {
+                        break;
+                    }
+                }
             }
         }
-        self.opposite.binned.extend(binned(Some(device), ids));
+        self.left.made.extend(made);
     }
 
     fn move_back(&mut self, moved: Moved) {
@@ -327,7 +325,7 @@ async fn moved_back(ask: &Ask, moved: &Moved) -> Result<String, String> {
                 json!({ "paths": [at], "into": home, "move": true, "conflict": "keep_both" }),
             )
             .await?;
-        at = finished(ask, &started["job"]).await?;
+        at = finished(ask, &started["jobs"][0]).await?;
     }
     let name = name_of(&moved.from);
     if name_of(&at) != name {
@@ -380,10 +378,22 @@ pub(in crate::files) fn revert(change: Elsewhere, same: &Same<'_>) -> Undone {
         let ids = group.into_iter().map(|item| item.id).collect();
         undone.put_back(device.as_deref(), ids);
     }
-    if undone.error.is_some() {
-        // The copies may be all that is left of what couldn't be put back.
-        undone.left.made = change.made;
-        undone.left.moved = change.moved;
+    // The copies may be all that is left of what isn't back.
+    if undone.missing {
+        let copies = !(change.made.is_empty() && change.moved.is_empty());
+        if undone.gone && copies {
+            let why = undone.error.take().unwrap_or_default();
+            let never = if undone.left.binned.is_empty() {
+                " This can't be undone any more."
+            } else {
+                ""
+            };
+            undone.error = Some(format!("{why} {LEFT}{never}").trim().to_owned());
+        } else if !undone.gone {
+            undone.left.made = change.made;
+            undone.left.moved = change.moved;
+        }
+        undone.went_wrong("Not everything could be put back. Try again.");
         return undone;
     }
     for (device, made) in by_device(change.made, |made| made.device.clone()) {

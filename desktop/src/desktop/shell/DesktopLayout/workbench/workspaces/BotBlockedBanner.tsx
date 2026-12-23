@@ -9,6 +9,7 @@ import {
   Text,
   notify,
 } from "@misty/ui";
+import { movedBot } from "@misty/work/bots/bot_identity";
 import { useBotsStore, type BotRecord } from "@/features/sessions";
 import { errorText } from "@/shared/lib/format";
 import type { useBotHost } from "./use_bot_host";
@@ -28,7 +29,7 @@ export function BotBlockedBanner({
   const upsertBot = useBotsStore((state) => state.upsertBot);
 
   function moveTo(candidate: BotHost["swapCandidates"][number]) {
-    void upsertBot({ ...bot, deviceId: candidate.id, deviceName: candidate.name })
+    void upsertBot(movedBot(bot, candidate))
       .then(() => notify({ message: `Moved ${bot.name} to ${candidate.name}. Context preserved.` }))
       .catch((err: unknown) => notify({ tone: "error", message: errorText(err) }));
   }

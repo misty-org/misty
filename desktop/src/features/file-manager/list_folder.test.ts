@@ -192,6 +192,9 @@ describe("source adapters", () => {
       ],
       cancelled: false,
     });
+    const picked = { path: "d/a.txt", folder: false };
+    expect(sent("sources_rename")).toEqual([{ id: "s", ...picked, name: "b.txt" }]);
+    expect(sent("sources_trash")).toEqual([{ id: "s", items: [picked] }]);
     expect(await openRemote(item)).toBe("/tmp/copy");
     expect(cloudSource.previewUrl(item)).toContain("v=e1");
     expect(remoteSource.previewUrl(diskItem(entry("/x")))).toBeUndefined();

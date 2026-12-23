@@ -367,6 +367,57 @@ fn a_copy_that_fails_leaves_no_half_file_where_copies_land() {
     assert_eq!(there, ["open.bin"]);
 }
 
+#[cfg(unix)]
+#[test]
+fn a_copy_rule_gets_past_files_that_cannot_be_read_and_counts_them() {
+    use std::os::unix::fs::PermissionsExt;
+    let from = folder("sync-many-from");
+    let to = folder("sync-many-to");
+    for n in 0..7 {
+        let shut = from.join(format!("a{n}.bin"));
+        write(&shut, &unique("shut"));
+        std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(0o000)).unwrap();
+    }
+    write(&from.join("z.bin"), &unique("open"));
+    let from_source = add("Sync many from", &from, false);
+    let to_source = add("Sync many to", &to, false);
+    let rule = sync::add(&from_source.id, "", &to_source.id, "").unwrap();
+    let ran = rule_ran(&rule.id, None);
+    assert!(to.join("z.bin").exists());
+    assert_eq!(ran.last_copied, 1);
+    let said = ran.last_error.unwrap();
+    assert!(said.starts_with("7 items couldn't be copied."), "{said}");
+}
+
+#[test]
+fn a_file_changed_without_growing_is_copied_again() {
+    let from = folder("sync-same-size-from");
+    let to = folder("sync-same-size-to");
+    let long_ago = std::time::SystemTime::now() - Duration::from_secs(3600);
+    let dated = |bytes: &[u8], at| {
+        write(&from.join("disk.img"), bytes);
+        let file = std::fs::File::options()
+            .write(true)
+            .open(from.join("disk.img"))
+            .unwrap();
+        file.set_modified(at).unwrap();
+    };
+    dated(b"before", long_ago);
+    let from_source = add("Sync same size from", &from, false);
+    let to_source = add("Sync same size to", &to, false);
+    let rule = sync::add(&from_source.id, "", &to_source.id, "").unwrap();
+    let ran = rule_ran(&rule.id, None);
+    assert_eq!(ran.last_copied, 1);
+    // Older than the copy, as a file put back from a backup would be.
+    dated(b"after!", long_ago - Duration::from_secs(60));
+    sync::run(&rule.id).unwrap();
+    let again = rule_ran(&rule.id, ran.last_run);
+    assert_eq!((again.last_copied, again.last_error), (1, None));
+    assert_eq!(std::fs::read(to.join("disk.img")).unwrap(), b"after!");
+    sync::run(&rule.id).unwrap();
+    assert_eq!(rule_ran(&rule.id, again.last_run).last_copied, 0);
+}
+
 #[test]
 fn a_place_cannot_be_copied_into_itself() {
     let root = folder("self-copy");

@@ -19,6 +19,8 @@ import {
   tagToneName,
 } from "@misty/ui";
 import { disk, type FinderTag } from "@/features/files";
+import { messageOf } from "./format";
+import { isMac } from "./key_labels";
 import { samePlace, type FilesPlace } from "./model";
 import { goPress, type GoTo } from "./new_tab_press";
 import { refreshPlaces } from "./use_files_places";
@@ -99,15 +101,14 @@ export function TagRow({
   const [renaming, setRenaming] = useState(false);
   const { confirm, dialog } = useConfirmDelete();
   const place: FilesPlace = { kind: "tag", name: tag.name, color: tag.color };
+  /** Some files may have changed even when it fails, so the tags are read again either way. */
   const change = (to: FinderTag | null) =>
-    disk.changeTag(tag.name, to).then(
-      () => refreshPlaces(),
-      (cause: unknown) =>
-        notify({
-          message: cause instanceof Error ? cause.message : "The tag couldn't be changed.",
-          tone: "error",
-        }),
-    );
+    disk
+      .changeTag(tag.name, to)
+      .catch((cause: unknown) => {
+        throw new Error(messageOf(cause, "The tag couldn't be changed."));
+      })
+      .finally(refreshPlaces);
   return (
     <>
       <RowWithMenu
@@ -121,7 +122,14 @@ export function TagRow({
               <MenuRadioGroup
                 aria-label="Color"
                 value={String(tag.color)}
-                onValueChange={(value) => void change({ name: tag.name, color: Number(value) })}
+                onValueChange={(value) =>
+                  void change({ name: tag.name, color: Number(value) }).catch((cause: unknown) =>
+                    notify({
+                      message: messageOf(cause, "The tag couldn't be changed."),
+                      tone: "error",
+                    }),
+                  )
+                }
               >
                 {TAG_COLORS.map((color) => (
                   <MenuRadioItem
@@ -141,10 +149,10 @@ export function TagRow({
               onSelect={() =>
                 void confirm({
                   title: `Delete the tag “${tag.name}”?`,
-                  what: "It comes off every file that has it. The files themselves stay.",
-                  onConfirm: async () => {
-                    await change(null);
-                  },
+                  what: isMac
+                    ? "It comes off the files Spotlight finds in your home folder, and off files in your storage places. Files anywhere else keep it. No file is deleted."
+                    : "It comes off the files in your storage places. No file is deleted.",
+                  onConfirm: () => change(null),
                 })
               }
             />

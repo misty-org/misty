@@ -26,7 +26,6 @@ import {
   type WorkspaceThread,
 } from "@/features/sessions/workspace_threads_store";
 import { remoteBotPath, remoteBotRouteId } from "./bot_registry";
-import { invoke } from "@/native/invoke";
 import { globalScopeKey, useNavigationOwner } from "@/desktop/shell/DesktopLayout/shell_modes";
 import { openWorkPage } from "@/desktop/shell/DesktopLayout/space_navigation";
 import { WorkbenchOnboarding } from "./WorkbenchOnboarding";
@@ -34,6 +33,7 @@ import { WorkspaceAgentGroups } from "./WorkspaceAgentGroups";
 import { buildActivityGroups } from "./activity_sessions";
 import { WorkSidebarList } from "./WorkSidebarList";
 import { WorktreeDialog } from "./WorktreeDialog";
+import { useBotControllerStore } from "./workspaces/bot_controller";
 import { workspacePath } from "./workspaces/catalog";
 import {
   updateLocalRepository,
@@ -42,17 +42,12 @@ import {
 } from "./repository_registry";
 import { HostPickerDialog } from "./HostPicker";
 import { admitLocalFolder, CloneRepositoryDialog } from "./RepositoryTreeSection";
-import { isScriptConfigTrusted, trustScriptConfig } from "./script_trust";
+import { trustScriptConfig } from "./script_trust";
 import { ScriptTrustDialog, type ScriptTrustPrompt } from "./ScriptTrustDialog";
+import { readWorktreeSetup, runWorktreeSetup } from "./worktree_setup";
 import { failureText, revealWorktree, useWorktrees, type LinkedRepository } from "./worktrees";
 
 type Open = (view: WorkspaceView) => void;
-
-interface RepoScriptConfig {
-  sourceFile?: string | null;
-  sha256?: string | null;
-  scripts?: { setup?: string | null; dev?: string | null; settle?: string | null };
-}
 
 type PendingWorktreeHook = ScriptTrustPrompt & { worktreePath: string };
 
@@ -113,7 +108,7 @@ function WorkbenchList({
   async function runWorktreeSetupHook(repoRoot: string, worktreePath: string) {
     setRunningHook(true);
     try {
-      await invoke("project_misty_json_on_worktree_create", { repoRoot, worktreePath });
+      await runWorktreeSetup(repoRoot, worktreePath);
     } catch (error) {
       if (mounted.current) notify({ tone: "error", message: failureText(error) });
     } finally {
@@ -123,29 +118,9 @@ function WorkbenchList({
 
   async function maybeRunSetupHook(repoRoot: string, worktreePath: string) {
     if (!desktop) return;
-    try {
-      const cfg = await invoke<RepoScriptConfig | null>("project_misty_json_read", {
-        folder: repoRoot,
-      });
-      const setup = cfg?.scripts?.setup?.trim();
-      const file = cfg?.sourceFile?.trim() || "misty.json";
-      const sha256 = cfg?.sha256?.trim();
-      if (!setup || !sha256) return;
-      if (isScriptConfigTrusted(scope, repoRoot, file, sha256)) {
-        await runWorktreeSetupHook(repoRoot, worktreePath);
-      } else if (mounted.current) {
-        setPendingHook({
-          repoPath: repoRoot,
-          worktreePath,
-          file,
-          sha256,
-          scriptName: "setup",
-          command: setup,
-        });
-      }
-    } catch {
-      // Missing or invalid config should never block worktree creation.
-    }
+    const setup = await readWorktreeSetup(scope, repoRoot);
+    if (setup?.trusted) await runWorktreeSetupHook(repoRoot, worktreePath);
+    else if (setup && mounted.current) setPendingHook({ ...setup, worktreePath });
   }
 
   function handleDrop(event: DragEvent<HTMLDivElement>) {
@@ -176,7 +151,7 @@ function WorkbenchList({
   const botsById = useBotsStore((s) => s.botsById);
   const hydrateBots = useBotsStore((s) => s.hydrate);
   const upsertBot = useBotsStore((s) => s.upsertBot);
-  const deleteBot = useBotsStore((s) => s.deleteBot);
+  const deleteBot = useBotControllerStore((s) => s.deleteBot);
   const sessionsById = useSessionRegistry((s) => s.sessionsById);
   const hydrateSessions = useSessionRegistry((s) => s.hydrate);
 
@@ -454,9 +429,10 @@ function WorkbenchList({
         onTrustAndRun={() => {
           if (!pendingHook) return;
           const hook = pendingHook;
-          trustScriptConfig(scope, hook.repoPath, hook.file, hook.sha256);
           setPendingHook(null);
-          void runWorktreeSetupHook(hook.repoPath, hook.worktreePath);
+          void trustScriptConfig(scope, hook.repoPath, hook.file, hook.sha256).then(() =>
+            runWorktreeSetupHook(hook.repoPath, hook.worktreePath),
+          );
         }}
       />
     </div>

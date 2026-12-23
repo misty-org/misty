@@ -387,7 +387,6 @@ mod imp {
             checked(unsafe { libc::fchmod(self.fd.as_raw_fd(), mode as libc::mode_t) }).map(drop)
         }
 
-        #[cfg(target_os = "macos")]
         pub(crate) fn set_mode_at(&self, name: &OsStr, mode: u32) -> io::Result<()> {
             let name = name_text(name)?;
             // SAFETY: self.fd is an open directory and name is NUL-terminated.
@@ -396,6 +395,42 @@ mod imp {
                     self.fd.as_raw_fd(),
                     name.as_ptr(),
                     mode as libc::mode_t,
+                    libc::AT_SYMLINK_NOFOLLOW,
+                )
+            })
+            .map(drop)
+        }
+
+        /// Sets when an item changed, by its name here, so that it needn't be opened for reading.
+        pub(crate) fn set_modified_at(&self, name: &OsStr, modified: SystemTime) -> io::Result<()> {
+            let name = name_text(name)?;
+            let (secs, nanos) = match modified.duration_since(UNIX_EPOCH) {
+                Ok(since) => (since.as_secs() as i64, since.subsec_nanos()),
+                Err(before) => match before.duration() {
+                    until if until.subsec_nanos() == 0 => (-(until.as_secs() as i64), 0),
+                    until => (
+                        -(until.as_secs() as i64) - 1,
+                        1_000_000_000 - until.subsec_nanos(),
+                    ),
+                },
+            };
+            let times = [
+                libc::timespec {
+                    tv_sec: 0,
+                    tv_nsec: libc::UTIME_OMIT,
+                },
+                libc::timespec {
+                    tv_sec: secs as libc::time_t,
+                    tv_nsec: nanos as libc::c_long,
+                },
+            ];
+            // SAFETY: self.fd is an open directory, name is NUL-terminated and times points at two
+            // timespecs.
+            checked(unsafe {
+                libc::utimensat(
+                    self.fd.as_raw_fd(),
+                    name.as_ptr(),
+                    times.as_ptr(),
                     libc::AT_SYMLINK_NOFOLLOW,
                 )
             })
@@ -791,6 +826,20 @@ mod imp {
 
         pub(crate) fn set_mode(&self, _mode: u32) -> io::Result<()> {
             Ok(())
+        }
+
+        pub(crate) fn set_mode_at(&self, _name: &OsStr, _mode: u32) -> io::Result<()> {
+            Ok(())
+        }
+
+        pub(crate) fn set_modified_at(&self, name: &OsStr, modified: SystemTime) -> io::Result<()> {
+            const FILE_WRITE_ATTRIBUTES: u32 = 0x0100;
+            const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
+            fs::OpenOptions::new()
+                .access_mode(FILE_WRITE_ATTRIBUTES)
+                .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS)
+                .open(self.path.join(name))?
+                .set_modified(modified)
         }
 
         pub(crate) fn set_modified(&self, _modified: SystemTime) -> io::Result<()> {

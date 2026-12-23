@@ -502,6 +502,29 @@ describe("item actions", () => {
     expect(sent("sources_set_tags")).toEqual([{ id: "cloud", paths: ["r"], tags: [] }]);
   });
 
+  it("keeps both of two tags given one after the other", async () => {
+    const { actions } = setup();
+    const [red, blue] = [
+      { name: "Red", color: 6 },
+      { name: "Blue", color: 4 },
+    ];
+    // The items are as the menu found them, so neither tag is on them yet.
+    const [here, there] = [file("/a/x"), remote("r")];
+    let written: unknown[] = [];
+    answer("op:files.info", () => ({ entry: { ...entry("/a/x"), tags: written } }));
+    answer("op:files.set_tags", (input: { tags: unknown[] }) => {
+      written = input.tags;
+      return null;
+    });
+    const first = actions.tag([here, there], red, true);
+    const second = actions.tag([here, there], blue, true);
+    expect(await Promise.all([first, second])).toEqual([true, true]);
+    expect(written).toEqual([red, blue]);
+    expect(sent("sources_set_tags").at(-1)).toMatchObject({ tags: [red, blue] });
+    refuse("op:files.set_tags", "read only");
+    expect(await actions.tag([here], red, false)).toBe(false);
+  });
+
   it("stars, shares, copies paths and reveals", async () => {
     const { actions } = setup();
     const write = vi.fn(async () => undefined);
@@ -624,7 +647,7 @@ describe("the Trash", () => {
     await actions.trash([]);
     await actions.trash([file("/a/x"), remote("r"), remote("ro", false)]);
     expect(sent("op:files.trash")).toEqual([{ paths: ["/a/x"] }]);
-    expect(sent("sources_trash")).toEqual([{ id: "cloud", paths: ["r"] }]);
+    expect(sent("sources_trash")).toEqual([{ id: "cloud", items: [{ path: "r", folder: false }] }]);
     expect(errors()).toEqual(["r couldn't be moved to the Google Drive trash: read only"]);
     expect(changed).toHaveBeenCalledTimes(1);
   });

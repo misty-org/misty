@@ -7,8 +7,21 @@ import type { PhoneFile } from "@/places/source";
 export type Pages = {
   Home: undefined;
   Conversation: { id: string };
+  /** How a Bot is set up and what it does. Its thread is a conversation. */
+  Bot: { id: string };
+  /** Left out for a new Bot. */
+  BotEditor: { id: string } | undefined;
+  /** Work a Bot handed to a workspace. */
+  HandedOff: { id: string };
   /** What a conversation's agent did and used. */
   Overview: { id: string };
+  /** The workspaces of every computer. */
+  Workspaces: undefined;
+  /** `problem` is what went wrong while it was made. */
+  Workspace: { id: string; problem?: string };
+  AddWorkspace: { computerId?: string } | undefined;
+  /** Another checkout of a workspace's repository. */
+  NewWorktree: { workspaceId: string };
   /** A folder of a workspace, by its place in it. The workspace's own is "". */
   Folder: { workspaceId: string; path: string };
   WorkspaceFile: { workspaceId: string; path: string; line?: number };
@@ -39,6 +52,16 @@ export type Pages = {
   /** Where these files should go. */
   PickFolder: { placeId: string; files: PhoneFile[]; how: "copy" | "move" };
   Settings: undefined;
+  /** What the owner's agents remember. */
+  Memory: undefined;
+  /** Left out for something new. */
+  MemoryEditor: { id: string } | undefined;
+  /** A computer's skills and MCP servers. */
+  Extensions: { computerId?: string } | undefined;
+  Extension: { computerId: string; id: string };
+  ExtensionRepos: { computerId: string };
+  /** What is left of the agents' plans on a computer, and what its runs used. */
+  Usage: { computerId?: string } | undefined;
   Devices: undefined;
 };
 

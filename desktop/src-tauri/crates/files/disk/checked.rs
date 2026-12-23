@@ -357,17 +357,12 @@ impl CheckedDir {
                 "An alias's own attributes can't be changed here.",
             ));
         }
-        if change.mode.is_some() || change.modified.is_some() {
-            #[allow(clippy::disallowed_methods)]
-            let handle = std::fs::File::open(&real)?;
-            #[cfg(unix)]
-            if let Some(mode) = change.mode {
-                use std::os::unix::fs::PermissionsExt;
-                handle.set_permissions(std::fs::Permissions::from_mode(mode & 0o7777))?;
-            }
-            if let Some(modified) = change.modified {
-                handle.set_modified(modified)?;
-            }
+        // By name in the open folder, since an item no one may read can't be opened to ask this of.
+        if let Some(mode) = change.mode {
+            self.dir.set_mode_at(name, mode & 0o7777)?;
+        }
+        if let Some(modified) = change.modified {
+            self.dir.set_modified_at(name, modified)?;
         }
         if let Some(hidden) = change.hidden {
             set_hidden(&real, &meta, hidden)?;

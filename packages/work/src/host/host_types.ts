@@ -242,6 +242,8 @@ export interface HostBotStateResponse {
   schedules: HostDurableBotSchedule[];
   scheduled_runs?: HostScheduledRun[];
   reconciled_after_restart: boolean;
+  /** The folder each Bot works in, by its thread. */
+  folders?: Record<string, string>;
 }
 
 export type ApprovalPolicyMode = "supervised" | "accept_edits" | "auto" | "plan" | "full_access";

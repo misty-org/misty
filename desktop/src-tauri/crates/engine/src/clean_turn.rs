@@ -37,7 +37,7 @@ fn clean_text(text: &str, folder: &str) -> String {
         text = inside;
     }
     let text = PATHS.replace_all(&text, |found: &Captures| format!("{}[path]", &found[1]));
-    engine::redact::redact_secrets(&text)
+    crate::redact::redact_secrets(&text)
 }
 
 fn shorten(text: String, limit: usize) -> String {

@@ -84,7 +84,7 @@ const PERSON: &str = "person";
 
 fn sending(stand_in: &StandIn, path: &Path) -> (SendJob, super::send::Item) {
     let (item, real) = item_at(path).unwrap();
-    let job = SendJob::new(stand_in.server(PERSON), TRANSFER, real, &item, false);
+    let job = SendJob::new(stand_in.server(PERSON), TRANSFER, real, &item, None);
     (job, item)
 }
 
@@ -101,6 +101,7 @@ fn receiving(stand_in: &StandIn, item: &super::send::Item, into: &Path) -> Recei
         for_agent: false,
         server: Some(stand_in.server(PERSON)),
         quiet: None,
+        admits: None,
         room: None,
         before_landing: None,
     }
@@ -115,6 +116,10 @@ fn begin(
     let (send, item) = sending(stand_in, path);
     let mut receive = receiving(stand_in, &item, into);
     change(&mut receive);
+    start(send, receive)
+}
+
+fn start(send: SendJob, receive: ReceiveJob) -> Both {
     let (sender, receiver) = (queue(), queue());
     Both {
         sending: sender.dispatch(send).unwrap(),
@@ -611,6 +616,25 @@ async fn a_file_is_replaced_only_while_it_is_as_it_was_opened() {
         }
         assert!(stand_in.ended());
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_folder_that_changes_while_it_is_sent_is_not_kept_there() {
+    let scratch = scratch();
+    let folder = scratch.root.join("plans");
+    std::fs::create_dir_all(folder.join("deep")).unwrap();
+    std::fs::write(folder.join("deep/a.txt"), "words").unwrap();
+    let stand_in = StandIn::new().await;
+    let (mut job, item) = sending(&stand_in, &folder);
+    // By then all of it was read.
+    job.before_last = Some(Box::new(|folder| {
+        std::fs::write(folder.join("deep/b.txt"), "newer").unwrap();
+    }));
+    let both = start(job, receiving(&stand_in, &item, &scratch.landing()));
+    let (sent, received) = both.ends().await;
+    assert!(failed(sent).contains("changed"));
+    assert!(!matches!(received, Outcome::Completed(_)));
+    assert!(names(&scratch.landing()).is_empty());
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -1,6 +1,6 @@
 import { Avatar, GroupRow, PageHeader, RowGroup, Text } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { MonitorSmartphone } from "lucide-react-native";
+import { Blocks, Brain, ChartNoAxesCombined, MonitorSmartphone } from "lucide-react-native";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useStore } from "@/model/store";
@@ -23,6 +23,12 @@ export function SettingsScreen({ navigation }: NativeStackScreenProps<Pages, "Se
         </View>
         <RowGroup>
           <GroupRow label="Devices" icon={MonitorSmartphone} value={`${online} online`} onPress={() => navigation.navigate("Devices")} />
+        </RowGroup>
+        <View className="h-3" />
+        <RowGroup>
+          <GroupRow label="Memory" icon={Brain} onPress={() => navigation.navigate("Memory")} />
+          <GroupRow label="Skills and MCP servers" icon={Blocks} onPress={() => navigation.navigate("Extensions")} />
+          <GroupRow label="Usage" icon={ChartNoAxesCombined} onPress={() => navigation.navigate("Usage")} />
         </RowGroup>
       </ScrollView>
     </View>

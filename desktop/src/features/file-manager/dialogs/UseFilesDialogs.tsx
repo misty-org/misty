@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { RenameItemDialog, useConfirmDelete } from "@misty/ui";
 import type { Conflict, Failure, Plan, PutBackDoubt, Resolution } from "@/features/files";
 import { forgetFailedSignIn, useFailedSignIn } from "@/features/file-manager/sign_ins";
@@ -27,19 +27,34 @@ type Answers = Record<string, Resolution> | null;
 
 type Renamed = (created: string[], failed: Failure[]) => void;
 
-type Open =
-  | ({ kind: "name"; key: number } & NameAsk)
-  | { kind: "conflicts"; conflicts: Conflict[]; op: "copy" | "move"; dir: string }
+/** One that something waits for the answer to, so it is always asked and never dropped. */
+type Question =
+  | {
+      kind: "conflicts";
+      conflicts: Conflict[];
+      op: "copy" | "move";
+      dir: string;
+      done(answers: Answers): void;
+    }
+  | { kind: "put-back"; doubts: PutBackDoubt[]; done(answers: PutBackAnswers | null): void };
+
+type Shown =
+  | Question
+  | ({ kind: "name" } & NameAsk)
   | { kind: "batch-rename"; paths: string[]; done: Renamed }
   | { kind: "compare"; left: string; right: string; saved(): void }
   | { kind: "compare-text"; left: string; right: string; saved(): void }
   | { kind: "archive"; path: string; stamp: number; extract(items?: string[]): void }
-  | { kind: "put-back"; doubts: PutBackDoubt[]; done(answers: PutBackAnswers | null): void }
   | { kind: "duplicates"; dir: string }
   | { kind: "arrange"; ask: ArrangeAsk }
   | { kind: "attributes"; path: string; saved(): void }
   | { kind: "sizes"; root: SizesRoot }
   | { kind: "add-location" };
+
+/** Two of one kind are told apart by their `key`, so nothing answered in one carries over. */
+type Open = Shown & { key: number };
+
+const asks = ({ kind }: Shown) => kind === "conflicts" || kind === "put-back";
 
 export type FilesDialogs = {
   name(ask: NameAsk): void;
@@ -70,32 +85,49 @@ export function FilesDialogsHost({
   trash(paths: string[]): Promise<void>;
   apply(plan: Plan, title: string, dir: string): Promise<void>;
 }) {
-  const [open, setOpen] = useState<Open | null>(null);
+  /** The first is on screen, and the questions behind it wait their turn. */
+  const [queue, setQueue] = useState<Open[]>([]);
+  const open = queue.at(0);
   const { confirm, dialog } = useConfirmDelete();
   const { ready: trashReady, notice } = useTrashNotice();
   const failedSignIn = useFailedSignIn("files");
-  const answer = useRef<((answers: Answers) => void) | null>(null);
-  const close = () => setOpen(null);
+  const waiting = useRef(new Set<() => void>());
+  const close = () => setQueue((now) => now.filter((each) => each !== open));
 
   const ask = useMemo((): FilesDialogs => {
-    const show = (next: Open) => {
-      answer.current?.(null);
-      answer.current = null;
-      setOpen(next);
+    let keys = 0;
+    const show = (next: Shown) => {
+      keys += 1;
+      const opened = { ...next, key: keys };
+      setQueue((now) => [opened, ...now.filter(asks)]);
     };
+    const question = <T,>(make: (done: (answers: T | null) => void) => Question) =>
+      new Promise<T | null>((resolve) => {
+        const drop = () => resolve(null);
+        const asked = make((answers) => {
+          waiting.current.delete(drop);
+          resolve(answers);
+        });
+        waiting.current.add(drop);
+        keys += 1;
+        const opened = { ...asked, key: keys };
+        setQueue((now) => [...now, opened]);
+      });
     return {
-      name: (named) => show({ kind: "name", key: Date.now(), ...named }),
+      name: (named) => show({ kind: "name", ...named }),
       conflicts: (conflicts, op, dir) =>
-        new Promise((resolve) => {
-          show({ kind: "conflicts", conflicts, op, dir });
-          answer.current = resolve;
-        }),
+        question<Record<string, Resolution>>((done) => ({
+          kind: "conflicts",
+          conflicts,
+          op,
+          dir,
+          done,
+        })),
       batchRename: (paths, done) => show({ kind: "batch-rename", paths, done }),
       compare: (left, right, saved) => show({ kind: "compare", left, right, saved }),
       compareText: (left, right, saved) => show({ kind: "compare-text", left, right, saved }),
       archive: (path, stamp, extract) => show({ kind: "archive", path, stamp, extract }),
-      putBack: (doubts) =>
-        new Promise((resolve) => show({ kind: "put-back", doubts, done: resolve })),
+      putBack: (doubts) => question<PutBackAnswers>((done) => ({ kind: "put-back", doubts, done })),
       duplicates: (dir) => show({ kind: "duplicates", dir }),
       arrange: (asked) => show({ kind: "arrange", ask: asked }),
       attributes: (path, saved) => show({ kind: "attributes", path, saved }),
@@ -111,13 +143,13 @@ export function FilesDialogsHost({
     return () => onReady(null);
   }, [ask, onReady]);
 
-  useEffect(
-    () => () => {
-      answer.current?.(null);
-      answer.current = null;
-    },
-    [],
-  );
+  useEffect(() => {
+    const drops = waiting.current;
+    return () => {
+      for (const drop of drops) drop();
+      drops.clear();
+    };
+  }, []);
 
   const trashAsked = async (paths: string[]) => {
     if (!(await trashReady())) return false;
@@ -135,7 +167,6 @@ export function FilesDialogsHost({
   if (open?.kind === "name")
     node = (
       <RenameItemDialog
-        key={open.key}
         title={open.title}
         initialName={open.initial}
         confirmLabel={open.confirmLabel}
@@ -152,9 +183,7 @@ export function FilesDialogsHost({
         dir={open.dir}
         onDone={(answers) => {
           close();
-          const resolve = answer.current;
-          answer.current = null;
-          resolve?.(answers);
+          open.done(answers);
         }}
       />
     );
@@ -179,13 +208,7 @@ export function FilesDialogsHost({
     );
   else if (open?.kind === "archive")
     node = (
-      <ArchiveDialog
-        key={open.path}
-        path={open.path}
-        stamp={open.stamp}
-        onExtract={open.extract}
-        onClose={close}
-      />
+      <ArchiveDialog path={open.path} stamp={open.stamp} onExtract={open.extract} onClose={close} />
     );
   else if (open?.kind === "put-back")
     node = (
@@ -210,7 +233,7 @@ export function FilesDialogsHost({
 
   return (
     <>
-      {node}
+      <Fragment key={open?.key}>{node}</Fragment>
       {dialog}
       {notice}
     </>

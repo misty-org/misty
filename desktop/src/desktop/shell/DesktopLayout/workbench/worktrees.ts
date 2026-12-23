@@ -1,6 +1,8 @@
-import { isSimpleBranch } from "@/shared/lib/worktree_branch";
+import { isSimpleBranch, worktreeFolderName } from "@misty/work/workspaces/worktree_names";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { invoke } from "@/native/invoke";
+
+export { allowedWorkspaceRef, worktreeFolderName } from "@misty/work/workspaces/worktree_names";
 
 export interface LinkedRepository {
   id: string;
@@ -22,19 +24,6 @@ type RepositoryState = LinkedRepository & { worktrees: WorktreeInfo[]; error?: s
 export const failureText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
-// The branch picker advertises exactly what the existing worktree action accepts.
-export function allowedWorkspaceRef(value: string, mode: "base" | "existing") {
-  return (
-    !!value &&
-    value.split("/").every(isSimpleBranch) &&
-    (mode === "base" ? value.length <= 160 : isSimpleBranch(worktreeFolderName(value)))
-  );
-}
-// Branch prefixes never become nested paths. The simple folder chosen here
-// also appears in the confirmation, including for an existing branch.
-export function worktreeFolderName(branch: string) {
-  return branch.trim().replaceAll("/", "-");
-}
 export function worktreePath(parent: string, folder: string) {
   const separator = parent.includes("\\") ? "\\" : "/";
   return parent.replace(/[\\/]+$/, "") + separator + folder;
@@ -78,6 +67,9 @@ export function addWorktree(
   });
 }
 
+export const listWorktrees = (account: string, repo: string) =>
+  invoke<WorktreeInfo[]>("host_worktree_list", { account, repo });
+
 export function revealWorktree(account: string, path: string) {
   return invoke<void>("project_reveal_path", { account, path });
 }
@@ -103,10 +95,7 @@ export function useWorktrees(account: string, repositories: readonly LinkedRepos
       while (live && pending.length) {
         const repo = pending.shift()!;
         try {
-          const worktrees = await invoke<WorktreeInfo[]>("host_worktree_list", {
-            account,
-            repo: repo.path,
-          });
+          const worktrees = await listWorktrees(account, repo.path);
           rows.push({ ...repo, worktrees });
         } catch (error) {
           rows.push({ ...repo, worktrees: [], error: failureText(error) });

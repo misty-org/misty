@@ -31,24 +31,17 @@ import { openWorkPage } from "@/desktop/shell/DesktopLayout/space_navigation";
 import { AddWorkspaceMenu } from "./AddWorkspaceMenu";
 import { OpenElsewhere } from "./ProjectRow";
 import { buildWorktreeRow } from "./WorktreeRow";
-import {
-  removeLocalRepository,
-  updateLocalRepository,
-  type LocalRepositoryEntry,
-} from "./repository_registry";
+import { updateLocalRepository, type LocalRepositoryEntry } from "./repository_registry";
 import type { LinkedRepository, useWorktrees } from "./worktrees";
 import {
-  removeLocalWorkspace,
   requestWorkspace,
-  updateLocalWorkspace,
   workspacePath,
   workspaceRouteId,
-  type LocalWorkspaceEntry,
   type WorkspaceCatalog,
 } from "./workspaces/catalog";
-import { canArchiveWorkspace } from "./workspaces/files/workspace_drafts";
+import { takeOffList } from "./workspaces/take_off_list";
 import type { WorkspaceCardInfo } from "./workspaces/workspace_cards";
-import { canonicalWorkspacePath, dedupeWorkspacesByPath } from "./workspaces_helpers";
+import { arrangeWorkspaces } from "./workspaces_helpers";
 
 import { WorkspaceDot } from "@/features/work/WorkspaceDot";
 
@@ -100,26 +93,13 @@ export function useWorkspacesSection({
   const activeWorkspaceId = workspaceRouteId(current?.route);
   const archived = catalog.items.filter((entry) => entry.archived);
 
-  const dedupedRepos: LocalRepositoryEntry[] = [];
-  const seenRepoPaths = new Set<string>();
-  const sortedRepos = [...repos]
-    .filter((repo) => !repo.hidden)
-    .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || a.name.localeCompare(b.name));
-  for (const repo of sortedRepos) {
-    const key = canonicalWorkspacePath(repo.path);
-    if (key && seenRepoPaths.has(key)) continue;
-    if (key) seenRepoPaths.add(key);
-    dedupedRepos.push(repo);
-  }
-
-  const dedupedWorkspaces = dedupeWorkspacesByPath(catalog.items, cards, activeWorkspaceId);
-  const wsByPath = new Map<string, LocalWorkspaceEntry>();
-  for (const entry of dedupedWorkspaces) {
-    const key = canonicalWorkspacePath(cards.get(entry.id)?.path);
-    if (key) wsByPath.set(key, entry);
-  }
-  const consumedWsIds = new Set<string>();
-  const treesByRepo = new Map(trees.map((row) => [row.id, row]));
+  const { repositories, others } = arrangeWorkspaces({
+    repos,
+    trees,
+    items: catalog.items,
+    cards,
+    activeId: activeWorkspaceId,
+  });
 
   const threadsByWorkspace = useWorkspaceThreadsStore((s) => s.threadsByWorkspace);
   const activeThreadByWorkspace = useWorkspaceThreadsStore((s) => s.activeThreadByWorkspace);
@@ -150,13 +130,7 @@ export function useWorkspacesSection({
 
   const rows: WorkbenchRow[] = [];
 
-  for (const repo of dedupedRepos) {
-    const repoKey = canonicalWorkspacePath(repo.path);
-    const matchedRepo = repoKey ? wsByPath.get(repoKey) : undefined;
-    if (matchedRepo) consumedWsIds.add(matchedRepo.id);
-    const repoTrees = treesByRepo.get(repo.id);
-    const worktrees = repoTrees?.worktrees ?? [];
-    const hasChildren = repo.isGit && worktrees.length > 0;
+  for (const { repo, workspace: matchedRepo, checkouts } of repositories) {
     const repoCard = matchedRepo ? cards.get(matchedRepo.id) : undefined;
     const repoRunning = Boolean(repoCard?.sessions.some((s) => s.state === "working"));
     const repoWaiting = Boolean(repoCard?.sessions.some((s) => s.state === "blocked"));
@@ -227,17 +201,9 @@ export function useWorkspacesSection({
         <MenuItem
           icon={Archive}
           label="Remove from list"
-          onSelect={() => {
-            if (matchedRepo && !canArchiveWorkspace(scope, matchedRepo.id)) return;
-            if (matchedRepo) updateLocalWorkspace(scope, matchedRepo.id, { archived: true });
-            for (const tree of worktrees) {
-              const key = canonicalWorkspacePath(tree.path);
-              const linked = key ? wsByPath.get(key) : undefined;
-              if (linked && linked.id !== matchedRepo?.id && canArchiveWorkspace(scope, linked.id))
-                updateLocalWorkspace(scope, linked.id, { archived: true });
-            }
-            removeLocalRepository(scope, repo.id);
-          }}
+          onSelect={() =>
+            void takeOffList(scope, "archive", matchedRepo?.id, { id: repo.id, checkouts })
+          }
         />
         <MenuItem
           icon={Trash2}
@@ -248,21 +214,8 @@ export function useWorkspacesSection({
             onRequestDelete({
               title: `Delete “${label}”?`,
               what: "This removes the workspace and its linked worktree entries from Misty. Files on disk are not deleted.",
-              onConfirm: () => {
-                if (matchedRepo && !canArchiveWorkspace(scope, matchedRepo.id)) return;
-                if (matchedRepo) removeLocalWorkspace(scope, matchedRepo.id);
-                for (const tree of worktrees) {
-                  const key = canonicalWorkspacePath(tree.path);
-                  const linked = key ? wsByPath.get(key) : undefined;
-                  if (
-                    linked &&
-                    linked.id !== matchedRepo?.id &&
-                    canArchiveWorkspace(scope, linked.id)
-                  )
-                    removeLocalWorkspace(scope, linked.id);
-                }
-                removeLocalRepository(scope, repo.id);
-              },
+              onConfirm: () =>
+                void takeOffList(scope, "delete", matchedRepo?.id, { id: repo.id, checkouts }),
             });
           }}
         />
@@ -272,13 +225,7 @@ export function useWorkspacesSection({
     rows.push({
       id: `repo:${repo.id}`,
       title: matchedRepo?.name || repo.name,
-      detail: hostTag
-        ? hostTag
-        : repo.isGit
-          ? worktrees.length
-            ? `${worktrees.length}`
-            : undefined
-          : undefined,
+      detail: hostTag ? hostTag : checkouts.length ? `${checkouts.length}` : undefined,
       keywords: repo.path,
       icon: <WorkspaceDot seed={repo.name || repo.id} />,
       current: Boolean(matchedRepo && matchedRepo.id === activeWorkspaceId),
@@ -323,31 +270,25 @@ export function useWorkspacesSection({
       }
     }
 
-    if (hasChildren) {
-      for (const tree of worktrees) {
-        const treeKey = canonicalWorkspacePath(tree.path);
-        const matched = treeKey ? wsByPath.get(treeKey) : undefined;
-        if (matched) consumedWsIds.add(matched.id);
-        rows.push(
-          buildWorktreeRow({
-            scope,
-            repo,
-            tree,
-            matched,
-            card: matched ? cards.get(matched.id) : undefined,
-            current: Boolean(matched && matched.id === activeWorkspaceId),
-            sessionCount: matched ? (workspaceCounts.get(matched.id) ?? 0) : 0,
-            onOpen,
-            onVisitFolder,
-            onRequestDelete,
-          }),
-        );
-      }
+    for (const { tree, workspace: matched } of checkouts) {
+      rows.push(
+        buildWorktreeRow({
+          scope,
+          repo,
+          tree,
+          matched,
+          card: matched ? cards.get(matched.id) : undefined,
+          current: Boolean(matched && matched.id === activeWorkspaceId),
+          sessionCount: matched ? (workspaceCounts.get(matched.id) ?? 0) : 0,
+          onOpen,
+          onVisitFolder,
+          onRequestDelete,
+        }),
+      );
     }
   }
 
-  for (const entry of dedupedWorkspaces) {
-    if (consumedWsIds.has(entry.id)) continue;
+  for (const entry of others) {
     const card = cards.get(entry.id);
     const route = workspacePath(null, entry.id);
     const running = Boolean(card?.sessions.some((s) => s.state === "working"));
@@ -400,10 +341,7 @@ export function useWorkspacesSection({
           <MenuItem
             label="Remove from list"
             icon={Archive}
-            onSelect={() => {
-              if (canArchiveWorkspace(scope, entry.id))
-                updateLocalWorkspace(scope, entry.id, { archived: true });
-            }}
+            onSelect={() => void takeOffList(scope, "archive", entry.id)}
           />
           <MenuItem
             label="Delete"
@@ -413,9 +351,7 @@ export function useWorkspacesSection({
               onRequestDelete({
                 title: `Delete “${entry.name}”?`,
                 what: "This removes the workspace entry from Misty. Files on disk are not deleted.",
-                onConfirm: () => {
-                  if (canArchiveWorkspace(scope, entry.id)) removeLocalWorkspace(scope, entry.id);
-                },
+                onConfirm: () => void takeOffList(scope, "delete", entry.id),
               });
             }}
           />

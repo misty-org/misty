@@ -3,12 +3,14 @@ import { useNavigation } from "@react-navigation/native";
 import { Hash } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
+import { BotRow } from "@/bots/BotRow";
 import { ChatFace, Face } from "@/chats/Face";
 import { MessageResult } from "@/chats/MessageResult";
 import { FileRow } from "@/library/FileRow";
 import { chatName, isDirect, me, useChats } from "@/model/chat_store";
+import { useBots } from "@/model/bot_store";
 import { useLibrary } from "@/model/library_store";
-import { useStore } from "@/model/store";
+import { isBotThread, useStore } from "@/model/store";
 import { taskKey, useTasks } from "@/model/task_store";
 import { FoundFiles } from "@/places/FoundFiles";
 import { useFilesFound } from "@/places/use_files_found";
@@ -21,6 +23,7 @@ export function SearchSheet({ open, onClose }: { open: boolean; onClose: () => v
   const navigation = useNavigation<PagesNavigation>();
   const [query, setQuery] = useState("");
   const conversations = useStore((state) => state.conversations);
+  const bots = useBots((state) => state.bots);
   const tasks = useTasks((state) => state.tasks);
   const library = useLibrary((state) => state.files);
   const projects = useTasks((state) => state.projects);
@@ -31,7 +34,8 @@ export function SearchSheet({ open, onClose }: { open: boolean; onClose: () => v
   const here = chats.filter((item) => item.spaceId === spaceId && item.kind !== "voice");
   const hereIds = new Set(here.map((item) => item.id));
   const members = spaces.find((item) => item.id === spaceId)?.memberIds ?? [];
-  const work = conversations.filter((item) => has(item.title));
+  const work = conversations.filter((item) => !isBotThread(item) && has(item.title));
+  const ownBots = bots.filter((item) => has(item.name));
   const todo = tasks.filter((item) => !item.archived && (has(item.title) || has(taskKey(item, projects))));
   const files = library.filter((item) => item.spaceId === spaceId && has(item.name));
   // One person is found under People, so only channels and groups are listed by name.
@@ -40,7 +44,7 @@ export function SearchSheet({ open, onClose }: { open: boolean; onClose: () => v
   const said = messages.filter((item) => hereIds.has(item.chatId) && has(item.text)).sort((a, b) => b.at - a.at).slice(0, 20);
   const own = useFilesFound(open ? asked : "");
   const looking = own.some((item) => !item.files);
-  const nothing = !own.some((item) => item.files?.length) && !work.length && !todo.length && !files.length && !places.length && !persons.length && !said.length;
+  const nothing = !own.some((item) => item.files?.length) && !work.length && !ownBots.length && !todo.length && !files.length && !places.length && !persons.length && !said.length;
 
   const go = (act: () => void) => {
     onClose();
@@ -52,6 +56,10 @@ export function SearchSheet({ open, onClose }: { open: boolean; onClose: () => v
       {work.length ? <SectionHeading title="Work" /> : null}
       {work.map((item) => (
         <ConversationRow key={item.id} conversation={item} onPress={() => go(() => navigation.navigate("Conversation", { id: item.id }))} />
+      ))}
+      {ownBots.length ? <SectionHeading title="Bots" /> : null}
+      {ownBots.map((item) => (
+        <BotRow key={item.botId} bot={item} onPress={() => go(() => navigation.navigate("Conversation", { id: item.sessionId }))} />
       ))}
       {todo.length ? <SectionHeading title="Tasks" /> : null}
       {todo.map((item) => (

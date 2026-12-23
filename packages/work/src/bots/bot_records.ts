@@ -3,7 +3,7 @@ import type {
   HostDurableBotDelegation,
   HostDurableBotSchedule,
   ScheduledRunOutcome,
-} from "@/features/account/remote_devices";
+} from "../host/host_types";
 
 export type BotDelegationStatus =
   "accepted" | "running" | "needs_input" | "completed" | "failed" | "canceled" | "offline_blocked";

@@ -127,10 +127,11 @@ pub(super) fn forget_removed(store: &Store, account: &str, members: &[(String, S
     };
     for (device, _) in answers {
         if !members.iter().any(|(member, _)| *member == device) {
-            super::work::stop_for(&device);
+            // Only once the yes is gone can nothing new start after the stop.
             if let Err(error) = forget(store, account, &device) {
                 eprintln!("{error}");
             }
+            super::work::stop_for(&device);
         }
     }
 }
@@ -223,6 +224,9 @@ pub(super) fn ask_with(
             };
             if let Err(error) = keep(&store, &question.account, &question.device, &answer) {
                 eprintln!("{error}");
+            }
+            if !allowed {
+                super::work::stop_for(&question.device);
             }
         }
         drop(asking);
@@ -504,8 +508,9 @@ pub async fn files_device_forget(webview: tauri::Webview, device: String) -> Res
     person_window(&webview)?;
     blocking(move || {
         let (store, account) = at_hand()?;
+        let forgotten = forget(&store, &account, &device);
         super::work::stop_for(&device);
-        forget(&store, &account, &device)
+        forgotten
     })
     .await
 }

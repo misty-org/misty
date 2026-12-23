@@ -8,6 +8,7 @@ import { NewMessageSheet } from "@/chats/NewMessageSheet";
 import { LibraryScreen } from "@/library/LibraryScreen";
 import { NewFileSheet } from "@/library/NewFileSheet";
 import { unreadIn, useChats } from "@/model/chat_store";
+import { useBots } from "@/model/bot_store";
 import { useStore } from "@/model/store";
 import { stateOf } from "@/model/turn_reading";
 import type { PagesNavigation } from "@/shell/pages";
@@ -29,15 +30,16 @@ export function Home() {
   const [returns, setReturns] = useState(0);
   const focused = useIsFocused();
   const navigation = useNavigation<PagesNavigation>();
-  const bots = useStore((state) => state.bots);
-  const waiting = useStore((state) => state.conversations.filter((item) => stateOf(item) === "waiting").length);
+  const bots = useBots((state) => state.bots);
+  const threads = useStore((state) => state.conversations.filter((item) => stateOf(item) === "waiting").length);
+  const asking = useBots((state) => new Set(Object.values(state.handed).flatMap((item) => (item.status === "needs_input" ? [item.botId] : []))).size);
   const unread = useChats((state) => unreadIn(state.chats));
   const walkers = useMemo(
-    () => ["engine:claude", "engine:codex", "engine:gemini", ...bots.map((bot) => `bot:${bot.id}`)],
+    () => ["engine:claude", "engine:codex", "engine:gemini", ...bots.map((bot) => `bot:${bot.botId}:${bot.avatar ?? ""}`)],
     [bots],
   );
   const tabs: TabItem<Tab>[] = [
-    { value: "work", label: "Work", icon: PanelsTopLeft, count: waiting },
+    { value: "work", label: "Work", icon: PanelsTopLeft, count: threads + asking },
     { value: "chats", label: "Chats", icon: MessagesSquare, count: unread },
     { value: "tasks", label: "Tasks", icon: List },
     { value: "library", label: "Library", icon: Library },

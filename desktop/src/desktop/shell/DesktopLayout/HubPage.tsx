@@ -14,15 +14,8 @@ import { globalPagePath } from "./shell_modes";
 import { ExtensionDetailDialog } from "./hub/ExtensionDetailDialog";
 import { ExtensionReposDialog } from "./hub/ExtensionReposDialog";
 import { ExtensionRow } from "./hub/ExtensionRow";
-import { visibleExtensions, type HubTab } from "./hub/extension_items";
+import { hubTabs, visibleExtensions, type HubTab } from "@misty/work/extensions/extension_items";
 import { useExtensionHub } from "./hub/use_extension_hub";
-
-const HUB_TABS: readonly { value: HubTab; label: string }[] = [
-  { value: "installed", label: "Installed" },
-  { value: "available", label: "Available" },
-  { value: "updates", label: "Updates" },
-  { value: "all", label: "All" },
-];
 
 function hubTab(route: string): HubTab {
   const tab = new URLSearchParams(route.split("?")[1]?.split("#")[0] ?? "").get("tab");
@@ -58,7 +51,7 @@ export function HubPage({ scope: _scope, route }: { scope: string; route: string
                 onChange={(next) =>
                   navigate(`${globalPagePath("hub")}?tab=${next}`, { replace: true })
                 }
-                options={HUB_TABS}
+                options={hubTabs}
               />
             </div>
           }

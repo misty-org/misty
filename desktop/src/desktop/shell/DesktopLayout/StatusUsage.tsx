@@ -8,13 +8,18 @@ import {
   type UsageProvider,
 } from "@misty/ui";
 import {
+  canCheck,
+  checkExplanation,
+  limitProviderIds as providerIds,
+  limitProviderNames as providerNames,
+  providerUsage,
+} from "@misty/work/usage/provider_usage";
+import {
   cachedUsageLimits,
   checkCliUsage,
   usageLimits,
   type CheckableProvider,
-  windowLength,
   type LimitProviderId,
-  type LimitWindow,
   type ProviderLimits,
 } from "@/features/engine-config/usage";
 import { useShortcutHandler } from "@/features/shortcuts";
@@ -31,17 +36,6 @@ const LIVE_REFRESH_MS = 5 * 60_000;
 const liveProviders = ["claude", "codex"] as const;
 type LiveProvider = (typeof liveProviders)[number];
 
-const providerNames = {
-  claude: "Claude Code",
-  codex: "Codex",
-  agy: "Antigravity",
-  grok: "Grok",
-} as const;
-const providerIds = Object.keys(providerNames) as LimitProviderId[];
-const checks = {
-  grok: "grok usage --json",
-  agy: "agy usage --output-format json",
-} as const;
 type Preferences = { display: UsageDisplay; hidden: string[]; showMeters?: boolean };
 const defaults: Preferences = { display: "used", hidden: [] };
 const preferences = createDeviceSettingMap<Preferences>({
@@ -59,69 +53,18 @@ const preferences = createDeviceSettingMap<Preferences>({
   },
 });
 
-function label(window: LimitWindow) {
-  if (window.label) return window.label;
-  if (window.windowSeconds) return windowLength(window.windowSeconds);
-  if (window.kind === "weekly") return "Weekly";
-  return window.kind === "session" ? "Session" : "Other";
-}
-
-const errors = {
-  signedOut: "Sign in to the CLI to see usage.",
-  notInstalled: "This CLI is not installed.",
-  offline: "Could not reach the provider. Check your connection or proxy settings.",
-  error: "The CLI could not report usage.",
-  unsupported: "Update this CLI to a version with a usage command.",
-  noQuota: "The CLI reported no active quota windows.",
-};
-
 function providerRow(
   id: LimitProviderId,
   snapshot: ProviderLimits | undefined,
   onCheck: (provider: CheckableProvider) => void,
 ): UsageProvider {
-  const check =
-    snapshot && (id === "grok" || id === "agy")
-      ? {
-          explanation: `Run ${checks[id]} on this computer? The CLI may contact ${providerNames[id]} using your current sign-in. No prompt will be sent.`,
-          onConfirm: () => onCheck(id),
-        }
-      : undefined;
-  const credits = snapshot?.credits;
-  const creditsLabel = credits?.unlimited
-    ? "Unlimited credits"
-    : credits?.hasCredits && credits.balance
-      ? `${credits.balance} credits`
-      : undefined;
-  const details = [snapshot?.usingOverage && "Extra usage is active.", creditsLabel]
-    .filter(Boolean)
-    .join(" ");
-  const status = snapshot?.status ?? "noData";
   return {
-    id,
-    check,
+    ...providerUsage(id, snapshot),
     icon: <Mark of={`engine:${id}`} size={glyphSize.compact} />,
-    label: providerNames[id],
-    plan: snapshot?.plan,
-    creditsLabel,
-    fetchedAt: snapshot?.fetchedAt,
-    error:
-      status === "ok" || status === "noData"
-        ? undefined
-        : snapshot?.error?.trim() || errors[status],
-    note:
-      status === "noData"
-        ? check
-          ? "Select this provider to check usage with your local CLI."
-          : `Waiting for a local ${providerNames[id]} usage report.`
-        : details || undefined,
-    windows: (snapshot?.windows ?? []).map((window) => ({
-      id: window.id,
-      label: label(window),
-      usedPercent: window.usedPercent,
-      resetsAt: window.resetsAt,
-      blocked: window.status === "rejected",
-    })),
+    check:
+      snapshot && canCheck(id)
+        ? { explanation: checkExplanation(id), onConfirm: () => onCheck(id) }
+        : undefined,
   };
 }
 

@@ -338,7 +338,7 @@ describe("BotThreadView", () => {
     useBotsStore.setState({ botsById: { [offlineBot.botId]: offlineBot } });
     rerender(<BotThreadView botId={offlineBot.botId} />);
     expect(screen.getByText(/is offline \(read-only\)/i)).toBeTruthy();
-    expect(screen.getByText(/will not silently fall back/i)).toBeTruthy();
+    expect(screen.getByText(/works only there/i)).toBeTruthy();
     expect((screen.getByLabelText("Bot composer") as HTMLInputElement).disabled).toBe(true);
   });
 

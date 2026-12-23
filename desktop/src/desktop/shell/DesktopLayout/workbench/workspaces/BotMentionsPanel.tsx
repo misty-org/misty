@@ -13,35 +13,13 @@ import {
 } from "@misty/ui";
 import {
   listOwnerBotMentions,
+  mentionStates,
   publishOwnerBotMention,
   updateOwnerBotMention,
   type OwnerBotMention,
-} from "@/features/sessions/bot_server_api";
+} from "@misty/work/bots/bots_api";
+import { apiRequest } from "@/api/client/request";
 import { errorText } from "@/shared/lib/format";
-
-function mentionTone(status: OwnerBotMention["status"]): "green" | "amber" | undefined {
-  switch (status) {
-    case "published":
-      return "green";
-    case "draft_ready":
-      return "amber";
-    default:
-      return undefined;
-  }
-}
-
-function mentionLabel(status: OwnerBotMention["status"]): string {
-  switch (status) {
-    case "pending":
-      return "Needs draft";
-    case "draft_ready":
-      return "Draft ready";
-    case "published":
-      return "Published";
-    case "dismissed":
-      return "Dismissed";
-  }
-}
 
 export function BotMentionsPanel({ botId }: { botId: string }) {
   const [mentions, setMentions] = useState<OwnerBotMention[]>([]);
@@ -54,7 +32,7 @@ export function BotMentionsPanel({ botId }: { botId: string }) {
     setLoading(true);
     setError(null);
     try {
-      const items = await listOwnerBotMentions(botId);
+      const items = await listOwnerBotMentions(apiRequest, botId);
       setMentions(items);
       setDrafts((prev) => {
         const next = { ...prev };
@@ -87,7 +65,7 @@ export function BotMentionsPanel({ botId }: { botId: string }) {
       if (!text) return;
       setBusyId(mention.id);
       try {
-        const updated = await updateOwnerBotMention({
+        const updated = await updateOwnerBotMention(apiRequest, {
           botId,
           mentionId: mention.id,
           draftBody: text,
@@ -114,7 +92,7 @@ export function BotMentionsPanel({ botId }: { botId: string }) {
       }
       setBusyId(mention.id);
       try {
-        const res = await publishOwnerBotMention({
+        const res = await publishOwnerBotMention(apiRequest, {
           botId,
           mentionId: mention.id,
           body: text,
@@ -134,7 +112,7 @@ export function BotMentionsPanel({ botId }: { botId: string }) {
     async (mention: OwnerBotMention) => {
       setBusyId(mention.id);
       try {
-        const updated = await updateOwnerBotMention({
+        const updated = await updateOwnerBotMention(apiRequest, {
           botId,
           mentionId: mention.id,
           status: "dismissed",
@@ -194,7 +172,9 @@ export function BotMentionsPanel({ botId }: { botId: string }) {
                     <Text size="caption" tone="muted">
                       Message {mention.source_message_id} in Space {mention.space_id}
                     </Text>
-                    <Badge tone={mentionTone(mention.status)}>{mentionLabel(mention.status)}</Badge>
+                    <Badge tone={mentionStates[mention.status].tone}>
+                      {mentionStates[mention.status].label}
+                    </Badge>
                   </div>
 
                   {isPublished ? (

@@ -10,6 +10,8 @@ use super::{dal_error, dal_stat, exact, stat_of};
 use crate::{bytes::Stat, store, sums::plain_md5, SourceError, SourceResult};
 
 const PIECE: u64 = 8 * 1024 * 1024;
+/// S3 copies nothing bigger in one request, and OpenDAL asks for no other kind.
+const MOST_COPY: u64 = 5 * 1024 * 1024 * 1024;
 
 struct Copied {
     from: Stat,
@@ -23,6 +25,55 @@ async fn look(op: &Operator, path: &str) -> SourceResult<Option<Stat>> {
         Err(SourceError::Missing) => Ok(None),
         Err(error) => Err(error),
     }
+}
+
+fn two_there(path: &str) -> SourceError {
+    SourceError::Invalid(format!(
+        "A file and a folder there are both named {}. Rename or delete one of them by itself first.",
+        store::name_of(path)
+    ))
+}
+
+async fn found(op: &Operator, path: &str) -> SourceResult<Option<Stat>> {
+    match op.stat(path).await.map_err(dal_error) {
+        Ok(meta) => Ok(Some(stat_of(path, &meta))),
+        Err(SourceError::Missing) => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+/// What is at a path. A bucket can hold a file `a` beside a folder `a`, so `folder` says which of
+/// them is meant. Without it, a path that names both is refused.
+async fn picked(op: &Operator, path: &str, folder: Option<bool>) -> SourceResult<Option<Stat>> {
+    exact(path)?;
+    let file = match folder {
+        Some(true) => None,
+        _ => found(op, path).await?,
+    };
+    if folder == Some(false) {
+        return Ok(file);
+    }
+    let folder = found(op, &format!("{path}/")).await?;
+    match (file, folder) {
+        (Some(_), Some(_)) => Err(two_there(path)),
+        (file, folder) => Ok(file.or(folder)),
+    }
+}
+
+/// Refuses a path that names a file and a folder at once.
+pub(super) async fn only_one(op: &Operator, path: &str) -> SourceResult<()> {
+    picked(op, path, None).await.map(drop)
+}
+
+/// Refuses a file a bucket can't give another name.
+pub(super) fn movable(path: &str, size: u64) -> SourceResult<()> {
+    if size <= MOST_COPY {
+        return Ok(());
+    }
+    Err(SourceError::Invalid(format!(
+        "{} is over 5 GB, and Misty can't rename, move or replace a file that big there. Copy it under the name you want, then delete the old one.",
+        store::name_of(path)
+    )))
 }
 
 async fn read_hash(op: &Operator, stat: &Stat) -> SourceResult<blake3::Hash> {
@@ -124,20 +175,32 @@ async fn under(op: &Operator, folder: &str) -> SourceResult<(Vec<Stat>, Vec<Stri
     Ok((files, folders))
 }
 
-/// Moves an object, or everything under a folder, to a name nothing has. `again` goes on with a
-/// move that was cut off: what it copied is known by its bytes, and nothing else is written over.
-pub(super) async fn carry(op: &Operator, from: &str, to: &str, again: bool) -> SourceResult<()> {
-    let top = match look(op, from).await? {
+/// Moves an object, or everything under a folder, to a name nothing has. `folder` is as in
+/// `picked`. `again` goes on with a move that was cut off: what it copied is known by its bytes, and
+/// nothing else is written over.
+pub(super) async fn carry(
+    op: &Operator,
+    from: &str,
+    to: &str,
+    folder: Option<bool>,
+    again: bool,
+) -> SourceResult<()> {
+    let top = match picked(op, from, folder).await? {
         Some(top) => top,
         None if again && look(op, to).await?.is_some() => return Ok(()),
         None => return Err(SourceError::Missing),
     };
     if !top.folder {
+        movable(&top.path, top.size)?;
         let copied = copy(op, &top, to, again).await?;
         return drop_original(op, &copied.from).await;
     }
     let (from, to) = (format!("{from}/"), format!("{to}/"));
     let (files, folders) = under(op, &from).await?;
+    // All of them first, so nothing is copied when not all of it can be.
+    files
+        .iter()
+        .try_for_each(|file| movable(&file.path, file.size))?;
     let mut copies = Vec::new();
     let mut made = Vec::new();
     let done = copy_all(
@@ -205,9 +268,11 @@ async fn copy_all(
     }
 }
 
-/// A folder goes object by object, so a file that comes in meanwhile is left alone.
-pub(super) async fn delete(op: &Operator, path: &str) -> SourceResult<()> {
-    if !dal_stat(op, path).await?.folder {
+/// Deletes what `picked` finds. A folder goes object by object, so a file that comes in meanwhile is
+/// left alone.
+pub(super) async fn delete(op: &Operator, path: &str, folder: Option<bool>) -> SourceResult<()> {
+    let top = picked(op, path, folder).await?;
+    if !top.ok_or(SourceError::Missing)?.folder {
         return op.delete(path).await.map_err(dal_error);
     }
     let (files, folders) = under(op, &format!("{path}/")).await?;

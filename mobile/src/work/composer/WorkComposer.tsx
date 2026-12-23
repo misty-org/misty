@@ -21,6 +21,7 @@ export function WorkComposer({
   engine,
   workspaceId,
   conversationId,
+  bot,
   plain,
   prompt,
   sendLabel,
@@ -37,6 +38,8 @@ export function WorkComposer({
   computer?: Computer;
   engine: EngineId;
   workspaceId: string;
+  /** A Bot keeps its own model and instructions, and isn't in a workspace. */
+  bot?: boolean;
   /** Only words can be said now, such as what a plan should change. */
   plain?: boolean;
   prompt: string;
@@ -55,7 +58,7 @@ export function WorkComposer({
   const files = useDraftFiles((state) => state.byDraft[draft]) ?? noFiles;
   // A draft of its own, such as for a task, starts with the settings used last.
   const settingsOf = conversationId ?? "new";
-  const settings = useAgentSettings(settingsOf, computer?.id ?? "", engine, conversationId);
+  const settings = useAgentSettings(settingsOf, (!bot && computer?.id) || "", engine, conversationId);
   const [caret, setCaret] = useState(text.length);
   const [adding, setAdding] = useState(false);
   const [problem, setProblem] = useState<string>();
@@ -68,7 +71,7 @@ export function WorkComposer({
     setCaret((at) => next.length - (text.length - Math.min(at, text.length)));
     useAgents.getState().write(draft, next);
   };
-  const { onPick, ...suggestions } = useSuggestions({ computer, engine, workspaceId, text, caret, write });
+  const { onPick, ...suggestions } = useSuggestions({ computer: bot ? undefined : computer, engine, workspaceId, text, caret, write });
   const type = (words: string) => {
     const joined = text && !/\s$/.test(text) ? `${text} ${words}` : text + words;
     useAgents.getState().write(draft, joined);
@@ -134,9 +137,11 @@ export function WorkComposer({
           plain ? undefined : (
             <>
               <IconButton label="Add" icon={Plus} onPress={() => setAdding(true)} />
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerClassName="items-center gap-1.5">
-                <AgentChips settings={settings} engine={engine} computer={computer} />
-              </ScrollView>
+              {bot ? null : (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerClassName="items-center gap-1.5">
+                  <AgentChips settings={settings} engine={engine} computer={computer} />
+                </ScrollView>
+              )}
             </>
           )
         }
@@ -148,8 +153,12 @@ export function WorkComposer({
         rows={[
           { label: "Photos", icon: ImagePlus, onPress: () => choose(pickPhotos) },
           { label: "Files", icon: FileText, onPress: () => choose(pickFiles) },
-          { label: "Workspace file", icon: FolderSearch, onPress: () => type("@") },
-          { label: "Command or skill", icon: SquareSlash, onPress: () => type("/") },
+          ...(bot
+            ? []
+            : [
+                { label: "Workspace file", icon: FolderSearch, onPress: () => type("@") },
+                { label: "Command or skill", icon: SquareSlash, onPress: () => type("/") },
+              ]),
         ]}
       />
     </View>

@@ -6,6 +6,9 @@ import { useColorScheme } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider, initialWindowMetrics } from "react-native-safe-area-context";
+import { BotEditorScreen } from "./bots/BotEditorScreen";
+import { BotScreen } from "./bots/BotScreen";
+import { HandedOffScreen } from "./bots/HandedOffScreen";
 import { ChatMembersScreen } from "./chats/ChatMembersScreen";
 import { ChatMessagesScreen } from "./chats/ChatMessagesScreen";
 import { ChatScreen } from "./chats/ChatScreen";
@@ -30,6 +33,16 @@ import { FolderScreen } from "./files/FolderScreen";
 import { WorkspaceFileScreen } from "./files/WorkspaceFileScreen";
 import { ConversationScreen } from "./work/ConversationScreen";
 import { OverviewScreen } from "./work/OverviewScreen";
+import { ExtensionReposScreen } from "./extensions/ExtensionReposScreen";
+import { ExtensionScreen } from "./extensions/ExtensionScreen";
+import { ExtensionsScreen } from "./extensions/ExtensionsScreen";
+import { MemoryEditorScreen } from "./memory/MemoryEditorScreen";
+import { MemoryScreen } from "./memory/MemoryScreen";
+import { UsageScreen } from "./usage/UsageScreen";
+import { AddWorkspaceScreen } from "./workspaces/AddWorkspaceScreen";
+import { NewWorktreeScreen } from "./workspaces/NewWorktreeScreen";
+import { WorkspaceScreen } from "./workspaces/WorkspaceScreen";
+import { WorkspacesScreen } from "./workspaces/WorkspacesScreen";
 
 const Stack = createNativeStackNavigator<Pages>();
 
@@ -45,7 +58,14 @@ export function App() {
             <Stack.Navigator screenOptions={{ headerShown: false, fullScreenGestureEnabled: true }}>
               <Stack.Screen name="Home" component={Home} />
               <Stack.Screen name="Conversation" component={ConversationScreen} />
+              <Stack.Screen name="Bot" component={BotScreen} />
+              <Stack.Screen name="BotEditor" component={BotEditorScreen} />
+              <Stack.Screen name="HandedOff" component={HandedOffScreen} />
               <Stack.Screen name="Overview" component={OverviewScreen} />
+              <Stack.Screen name="Workspaces" component={WorkspacesScreen} />
+              <Stack.Screen name="Workspace" component={WorkspaceScreen} />
+              <Stack.Screen name="AddWorkspace" component={AddWorkspaceScreen} />
+              <Stack.Screen name="NewWorktree" component={NewWorktreeScreen} />
               <Stack.Screen name="Folder" component={FolderScreen} />
               <Stack.Screen name="WorkspaceFile" component={WorkspaceFileScreen} />
               <Stack.Screen name="Terminal" component={TerminalScreen} />
@@ -66,6 +86,12 @@ export function App() {
               <Stack.Screen name="PlacedFile" component={PlacedFileScreen} />
               <Stack.Screen name="PickFolder" component={PickFolderScreen} options={{ animation: "slide_from_bottom" }} />
               <Stack.Screen name="Settings" component={SettingsScreen} />
+              <Stack.Screen name="Memory" component={MemoryScreen} />
+              <Stack.Screen name="MemoryEditor" component={MemoryEditorScreen} />
+              <Stack.Screen name="Extensions" component={ExtensionsScreen} />
+              <Stack.Screen name="Extension" component={ExtensionScreen} />
+              <Stack.Screen name="ExtensionRepos" component={ExtensionReposScreen} />
+              <Stack.Screen name="Usage" component={UsageScreen} />
               <Stack.Screen name="Devices" component={DevicesScreen} />
             </Stack.Navigator>
           </NavigationContainer>

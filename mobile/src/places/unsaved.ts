@@ -1,11 +1,21 @@
 import { File } from "expo-file-system";
-import { addFailed } from "./copies";
+import { isComputer } from "./computer_source";
+import { addFailed, addNote } from "./copies";
 import { useFiles } from "./files_store";
 import { dropFile, unsavedFiles } from "./phone_cache";
-import { FilesProblem, type FilePlace, type FileSource, type PhoneFile } from "./source";
+import { mistyFolder, pickedKnown } from "./phone";
+import { FilesProblem, onComputer, type FilePlace, type FileSource, type PhoneFile, type Version } from "./source";
 
-/** A change that isn't in its place yet, with what it takes to put it there. */
-export type Unsaved = { placeId: string; file: PhoneFile; folder: string; uri: string };
+/**
+ * A change that isn't in its place yet, with what it takes to put it there. `file` is what the change was made to, so a
+ * save has to find that one. `sent` are versions of this change that may have landed without a word.
+ */
+export type Unsaved = { placeId: string; file: PhoneFile; folder: string; uri: string; sent?: Version[] };
+
+/** The file an edit was made to isn't what it was, or isn't there any more, so the edit needs a place of its own. */
+export const changedSince = (error: unknown, { kind }: FilePlace) =>
+  // A computer that is "gone" is only offline.
+  error instanceof FilesProblem && (error.code === "changed" || (kind !== "computer" && ["gone", "folder"].includes(error.code)));
 
 const noteOf = (uri: string) => new File(`${uri}.json`);
 
@@ -14,8 +24,10 @@ export async function noteUnsaved(unsaved: Unsaved) {
   await noteOf(unsaved.uri).write(JSON.stringify(unsaved));
 }
 
+export const forgetNote = (uri: string) => dropFile(noteOf(uri));
+
 export function forgetUnsaved(uri: string) {
-  dropFile(noteOf(uri));
+  forgetNote(uri);
   dropFile(new File(uri));
 }
 
@@ -25,24 +37,45 @@ export const mineName = (name: string) => {
   return `${stem} (my changes)${extension}`;
 };
 
-/** Puts a change beside the file it was made to, which changed meanwhile. */
-export async function keepBoth(source: FileSource, { file, folder, uri }: Unsaved): Promise<PhoneFile> {
-  if (!source.add) throw new FilesProblem("no_adding", "A copy can't be kept there.");
-  return source.add(uri, mineName(file.name), folder);
+async function isFolderGone(source: FileSource, folder: string, error: unknown) {
+  if (!(error instanceof FilesProblem)) return false;
+  if (!isComputer(source)) return ["gone", "folder"].includes(error.code);
+  // A computer has no word of its own for this, so it is asked whether it can still list the folder.
+  return error.code === "failed" && source.list(folder).then(() => false, (cause: unknown) => cause instanceof FilesProblem && cause.code === "failed");
+}
+
+/**
+ * Puts a change beside the file it was made to, which changed meanwhile. When that folder is gone, the change goes to
+ * Misty's own folder on this phone, and `place` says so.
+ */
+export async function keepBoth(source: FileSource, { file, folder, uri }: Unsaved): Promise<{ file: PhoneFile; place?: FilePlace }> {
+  const name = mineName(file.name);
+  try {
+    if (!source.add) throw new FilesProblem("no_adding", "A copy can't be kept there.");
+    return { file: await source.add(uri, name, folder) };
+  } catch (error) {
+    const misty = mistyFolder();
+    if (!misty?.source.add || !(await isFolderGone(source, folder, error))) throw error;
+    return { file: await misty.source.add(uri, name, misty.place.root), place: misty.place };
+  }
 }
 
 /** Lists a change that couldn't be saved before its file was closed. */
 export function offerUnsaved(place: FilePlace, source: FileSource, unsaved: Unsaved, problem: string, both: boolean) {
-  const { file, uri } = unsaved;
+  const { file, uri, sent } = unsaved;
   const act = async () => {
     try {
-      if (both) await keepBoth(source, unsaved);
-      else await source.save?.(file, uri);
+      const kept = both ? await keepBoth(source, unsaved) : void (await source.save?.(file, uri, sent));
       forgetUnsaved(uri);
-      useFiles.getState().changed(place.id);
+      useFiles.getState().changed(kept?.place?.id ?? place.id);
+      if (kept?.place) addNote(`Kept “${kept.file.name}” in ${kept.place.name}`, "The folder it was in is gone.", kept.place.id);
     } catch (error) {
-      const changed = error instanceof FilesProblem && error.code === "changed";
-      offerUnsaved(place, source, unsaved, error instanceof Error ? error.message : problem, both || changed);
+      let now = unsaved;
+      if (error instanceof FilesProblem && error.sent) {
+        now = { ...unsaved, sent: [...(sent ?? []), error.sent] };
+        await noteUnsaved(now).catch(() => undefined);
+      }
+      offerUnsaved(place, source, now, error instanceof Error ? error.message : problem, both || changedSince(error, place));
     }
   };
   addFailed({
@@ -80,6 +113,13 @@ export async function findUnsaved(places: readonly FilePlace[], sourceOf: (place
       // Signing out can have settled it since.
       if (new File(unsaved.uri).exists) offerUnsaved(place, sourceOf(place), unsaved, "Misty was closed before they were saved.", false);
     }
+  // A folder that was taken out of Files gets another ID when it is added again, so nothing would ever ask for these.
+  const misty = places.find((place) => place.kind === "misty");
+  if (!misty || !pickedKnown()) return;
+  for (const unsaved of found.filter(({ placeId }) => !onComputer(placeId))) {
+    found.splice(found.indexOf(unsaved), 1);
+    offerUnsaved(misty, sourceOf(misty), { ...unsaved, folder: misty.root }, "The folder it was in isn't in Files any more.", true);
+  }
 }
 
 /** Every change on this phone that isn't in its place yet, for the places this is true for. */

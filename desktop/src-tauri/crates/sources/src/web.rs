@@ -40,6 +40,57 @@ fn this_computer(url: &Url) -> bool {
     })
 }
 
+/// Endings of names that only a network of one's own hands out.
+const LOCAL_ENDINGS: [&str; 6] = [
+    ".local",
+    ".localhost",
+    ".lan",
+    ".home",
+    ".internal",
+    ".home.arpa",
+];
+
+/// Whether an address is on this computer or the network it is in, as far as the address says.
+fn nearby(url: &Url) -> bool {
+    use std::net::IpAddr;
+    let Some(host) = url.host_str() else {
+        return false;
+    };
+    match host.trim_matches(['[', ']']).parse::<IpAddr>() {
+        Ok(address) => match address.to_canonical() {
+            IpAddr::V4(own) => own.is_loopback() || own.is_private() || own.is_link_local(),
+            IpAddr::V6(own) => {
+                let first = own.segments()[0];
+                own.is_loopback() || first & 0xfe00 == 0xfc00 || first & 0xffc0 == 0xfe80
+            }
+        },
+        Err(_) => {
+            let host = host.trim_end_matches('.').to_ascii_lowercase();
+            !host.contains('.') || LOCAL_ENDINGS.iter().any(|end| host.ends_with(end))
+        }
+    }
+}
+
+/// Refuses an address files would cross the internet to unencrypted. A server on the person's own
+/// network often has no certificate, so plain http is fine there.
+pub(crate) fn encrypted_or_nearby(address: &str) -> SourceResult<()> {
+    // Without a scheme, OpenDAL uses https.
+    if !address.contains("://") {
+        return Ok(());
+    }
+    let url = Url::parse(address)
+        .map_err(|_| SourceError::Invalid("That isn't a web address.".into()))?;
+    match url.scheme() {
+        "https" => Ok(()),
+        "http" if nearby(&url) => Ok(()),
+        "http" => Err(SourceError::Invalid(
+            "That address isn't encrypted, so anyone on the way could read your files. Use one that starts with https."
+                .into(),
+        )),
+        _ => Err(SourceError::Invalid("That isn't a web address.".into())),
+    }
+}
+
 /// Whether a request may carry a secret to `url`: over https, or to this computer.
 pub(crate) fn private(url: &Url) -> bool {
     url.scheme() == "https" || (url.scheme() == "http" && this_computer(url))
@@ -111,7 +162,7 @@ pub(crate) fn status_error(status: StatusCode) -> SourceError {
         StatusCode::TOO_MANY_REQUESTS => {
             SourceError::Cloud("The storage is busy. Try again shortly.".into())
         }
-        StatusCode::INSUFFICIENT_STORAGE => SourceError::Cloud("The storage is full.".into()),
+        StatusCode::INSUFFICIENT_STORAGE => SourceError::Full,
         other => SourceError::Cloud(format!(
             "The storage answered with an error (status: {}).",
             other.as_u16()
@@ -128,8 +179,8 @@ fn pause(response: Option<&Response>, tried: u32) -> Duration {
         .min(LONGEST_PAUSE)
 }
 
-/// Google says 403 both when an account may not have something and when it asks too often. The
-/// second is given the status every other service uses for it.
+/// Google says 403 when an account may not have something, when it asks too often and when it is
+/// full. The last two are given the statuses every other service uses for them.
 async fn told_apart(response: Response) -> SourceResult<Response> {
     if response.status() != StatusCode::FORBIDDEN {
         return Ok(response);
@@ -138,16 +189,15 @@ async fn told_apart(response: Response) -> SourceResult<Response> {
     let (mut parts, body) = answer.into_parts();
     let body = whole(http::Response::new(body).into(), MOST_JSON).await?;
     let said: serde_json::Value = serde_json::from_slice(&body).unwrap_or_default();
-    let too_often = said["error"]["errors"].as_array().is_some_and(|errors| {
-        errors.iter().any(|error| {
-            matches!(
-                error["reason"].as_str(),
-                Some("userRateLimitExceeded" | "rateLimitExceeded" | "dailyLimitExceeded")
-            )
-        })
-    });
-    if too_often {
-        parts.status = StatusCode::TOO_MANY_REQUESTS;
+    let reasons = said["error"]["errors"].as_array().into_iter().flatten();
+    for reason in reasons.filter_map(|error| error["reason"].as_str()) {
+        match reason {
+            "userRateLimitExceeded" | "rateLimitExceeded" | "dailyLimitExceeded" => {
+                parts.status = StatusCode::TOO_MANY_REQUESTS;
+            }
+            "storageQuotaExceeded" => parts.status = StatusCode::INSUFFICIENT_STORAGE,
+            _ => {}
+        }
     }
     Ok(http::Response::from_parts(parts, body).into())
 }
@@ -331,6 +381,51 @@ mod tests {
         ] {
             assert!(!private(&Url::parse(no).unwrap()), "{no}");
         }
+    }
+
+    #[test]
+    fn plain_http_is_only_for_a_server_nearby() {
+        for yes in [
+            "https://s3.example.com",
+            "s3.example.com",
+            "http://127.0.0.1:9000",
+            "http://192.168.1.20:9000",
+            "http://10.0.0.4",
+            "http://172.16.3.1",
+            "http://[fd12::1]:9000",
+            "http://[fe80::1]",
+            "http://nas:9000",
+            "http://NAS.local",
+            "http://minio.home.arpa",
+        ] {
+            assert!(encrypted_or_nearby(yes).is_ok(), "{yes}");
+        }
+        for no in [
+            "http://s3.example.com",
+            "http://8.8.8.8:9000",
+            "http://172.32.0.1",
+            "http://[2001:db8::1]",
+            "http://local.example.com",
+            "http://nas.local.example.com",
+            "ftp://nas",
+        ] {
+            assert!(encrypted_or_nearby(no).is_err(), "{no}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_full_drive_is_told_from_one_that_refuses() {
+        let answer = |reason: &str| {
+            let body = format!(r#"{{"error":{{"errors":[{{"reason":"{reason}"}}]}}}}"#);
+            let answer = http::Response::builder().status(403).body(body).unwrap();
+            async move { status_error(told_apart(answer.into()).await.unwrap().status()) }
+        };
+        let full = answer("storageQuotaExceeded").await;
+        assert!(matches!(full, SourceError::Full), "{full}");
+        let shut = answer("insufficientFilePermissions").await;
+        assert!(matches!(shut, SourceError::Refused), "{shut}");
+        let busy = answer("rateLimitExceeded").await;
+        assert!(busy.to_string().contains("busy"), "{busy}");
     }
 
     #[test]

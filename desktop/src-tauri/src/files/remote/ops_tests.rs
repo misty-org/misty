@@ -180,7 +180,7 @@ fn items_are_made_renamed_duplicated_and_trashed() {
     world.ask("files.rename", json!({ "path": file, "name": "b.txt" }));
     let file = world.root.join("plans/b.txt");
     let copies = world.ask("files.duplicate", json!({ "paths": [file] }));
-    assert_eq!(copies.as_array().unwrap().len(), 1);
+    assert_eq!(copies["created"].as_array().unwrap().len(), 1);
     assert_eq!(names(&world.root.join("plans")).len(), 2);
     let clashes = world.ask(
         "files.conflicts",
@@ -198,12 +198,62 @@ fn items_are_made_renamed_duplicated_and_trashed() {
         "failed"
     );
     // Nothing of the system's own is touched, and nothing is deleted for good.
-    assert_eq!(
-        world.refused("files.trash", json!({ "paths": ["/"] })).0,
-        "failed"
-    );
+    let kept = world.ask("files.trash", json!({ "paths": ["/"] }));
+    assert_eq!(kept["trashed"], json!([]));
+    assert_eq!(kept["failed"][0]["path"], "/");
     let back = world.ask("files.put_back", json!({ "ids": ["no-such-id"] }));
     assert_eq!(back["created"], json!([]));
+    assert_eq!(back["gone"], json!(["no-such-id"]));
+}
+
+#[test]
+fn what_was_done_is_told_beside_what_failed() {
+    let world = World::new();
+    let file = world.write("plans/a.txt", "words");
+    let none = world.root.join("plans/none.txt");
+    let made = world.ask("files.duplicate", json!({ "paths": [none, file] }));
+    assert_eq!(made["created"].as_array().unwrap().len(), 1);
+    assert_eq!(made["failed"][0]["path"], json!(none));
+    let done = world.ask("files.trash", json!({ "paths": [none, file] }));
+    assert_eq!(done["trashed"][0]["originalPath"], json!(file));
+    assert_eq!(done["failed"][0]["path"], json!(none));
+    assert!(!file.exists());
+    let back = world.ask(
+        "files.put_back",
+        json!({ "ids": [done["trashed"][0]["id"], "no-such-id"] }),
+    );
+    assert_eq!(back["back"], json!([done["trashed"][0]["id"]]));
+    assert_eq!(back["gone"], json!(["no-such-id"]));
+    assert!(file.exists());
+}
+
+#[test]
+fn an_item_goes_to_the_trash_only_while_it_is_what_its_mark_says() {
+    let world = World::new();
+    let inner = world.write("plans/deep/a.txt", "words");
+    let folder = world.root.join("plans");
+    let mark = || {
+        world.ask("files.marks", json!({ "paths": [folder] }))[0]["mark"]
+            .as_str()
+            .map(str::to_owned)
+    };
+    let before = mark().unwrap();
+    assert_eq!(mark().as_ref(), Some(&before));
+    // Something new, deep inside it.
+    let added = world.write("plans/deep/b.txt", "newer");
+    let trash =
+        |mark: Option<&str>| world.ask("files.trash", json!({ "paths": [folder], "mark": mark }));
+    for stale in [Some(before.as_str()), None] {
+        let kept = trash(stale);
+        assert_eq!(kept["trashed"], json!([]));
+        assert_eq!(kept["failed"][0]["code"], "changed");
+    }
+    assert!(inner.exists() && added.exists());
+    let gone = trash(mark().as_deref());
+    assert_eq!(gone["trashed"].as_array().unwrap().len(), 1);
+    assert!(!folder.exists());
+    let none = world.ask("files.marks", json!({ "paths": [folder] }));
+    assert_eq!(none[0]["mark"], json!(null));
 }
 
 #[test]
@@ -215,7 +265,7 @@ fn a_copy_and_a_move_run_as_jobs() {
     let into = world.root.join("into");
     let start = |moves: bool, conflict: &str| {
         let args = json!({ "paths": [file], "into": into, "move": moves, "conflict": conflict });
-        world.finished(&world.ask("files.transfer", args)["job"])
+        world.finished(&world.ask("files.transfer", args)["jobs"][0])
     };
     let skipped = start(false, "skip");
     assert_eq!(skipped["state"], "completed");
@@ -237,7 +287,7 @@ fn a_copy_and_a_move_run_as_jobs() {
         json!([])
     );
     assert_eq!(
-        world.ask("files.job_stop", json!({ "id": "nonsense" })),
+        world.ask("files.job_stop", json!({ "ids": ["nonsense"] })),
         json!({})
     );
     let odd = json!({ "paths": [file], "into": into, "move": false, "conflict": "overwrite" });
@@ -304,12 +354,24 @@ fn a_file_goes_out_and_comes_in_as_jobs_that_can_be_stopped() {
     stand_in.server("acc-ops");
     crate::server_api::account_changed(&stand_in.base, Some("acc-ops"));
     let job = world.ask("files.receive", receive("c.txt", 5))["job"].clone();
-    world.ask("files.job_stop", json!({ "id": job }));
+    world.ask("files.job_stop", json!({ "ids": [job] }));
     assert_eq!(world.finished(&job)["state"], "cancelled");
     // Taking back the yes stops what that device has running.
     let job = world.ask("files.receive", receive("c.txt", 5))["job"].clone();
+    // And a request that was allowed just before that starts nothing.
+    let since = super::work::now();
     super::work::stop_for(super::checks_tests::DEVICE);
     assert_eq!(world.finished(&job)["state"], "cancelled");
+    let late = |since| {
+        let whose = super::work::Whose {
+            device: Some(super::checks_tests::DEVICE.into()),
+            since: Some(since),
+            ..Default::default()
+        };
+        super::work::begin(whose, Vec::<super::SendJob>::new())
+    };
+    assert!(late(since).is_err());
+    assert!(late(super::work::now()).is_ok());
     crate::server_api::account_changed(&stand_in.base, None);
     assert_eq!(names(&into), ["a.txt"]);
 }

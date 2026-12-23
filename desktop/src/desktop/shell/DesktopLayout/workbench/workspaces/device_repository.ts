@@ -163,6 +163,13 @@ export const repositoryAnswers: {
       await repositoryConflictAPI.change(target, now, { action: resolution });
     });
   },
+  "git.branches": async (owner, { workspace }) =>
+    repositoryForgeAPI.branches(await folderOf(owner, workspace), owner.account),
+  "git.switch": async (owner, { workspace, change: to }) => {
+    const folder = await folderOf(owner, workspace);
+    saved(folder);
+    return change(folder, () => repositoryForgeAPI.switchBranch(folder, owner.account, to));
+  },
   "pulls.list": async (owner, { workspace, filter }) => {
     const pulls = await repositoryForgeAPI.pullRequests(await folderOf(owner, workspace), filter);
     return {

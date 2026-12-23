@@ -92,7 +92,7 @@ async fn refused(response: Response, name: &str) -> SourceError {
     } else if why.contains("conflict") {
         SourceError::Taken(name.to_owned())
     } else if why.contains("insufficient_space") {
-        SourceError::Cloud("The storage is full.".into())
+        SourceError::Full
     } else if why.contains("no_write_permission") || why.contains("restricted_content") {
         SourceError::Refused
     } else {

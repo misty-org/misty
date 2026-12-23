@@ -14,6 +14,7 @@ use ::files::Access;
 
 use super::entry::{files_entry_for, FileEntry};
 use super::listing::io_text;
+use super::transfer::Failure;
 use super::undo::{self, Change};
 use super::{failed, files_gate};
 
@@ -119,14 +120,14 @@ pub(crate) fn copy_names(name: String, folder: bool) -> impl Iterator<Item = OsS
     (1..=9999u32).map(move |counter| OsString::from(copy_name(&name, folder, counter)))
 }
 
-/// Copies each item beside itself. Each copy is whole or isn't there; if any couldn't be made, the
-/// error says so, though the rest were.
-pub(crate) fn duplicate(window: &str, paths: &[PathBuf]) -> Result<Vec<String>, String> {
+/// Copies each item beside itself, and says which copies were made and what went wrong with the
+/// rest. Each copy is whole or isn't there.
+pub(crate) fn duplicate_each(paths: &[PathBuf]) -> (Vec<PathBuf>, Vec<Failure>) {
     let mut made = Vec::new();
-    let mut problem = None;
+    let mut failures = Vec::new();
     for source in paths {
         let Some(dir) = source.parent() else {
-            problem.get_or_insert_with(|| failed(source, "A drive can't be duplicated."));
+            failures.push(Failure::new(source, "A drive can't be duplicated."));
             continue;
         };
         let names = copy_names(super::display_name(source), files_gate::is_dir(source));
@@ -135,16 +136,21 @@ pub(crate) fn duplicate(window: &str, paths: &[PathBuf]) -> Result<Vec<String>, 
                 super::search::note_added(&target);
                 made.push(target);
             }
-            Err(error) => {
-                problem.get_or_insert_with(|| failed(source, io_text(&error)));
-            }
+            Err(error) => failures.push(Failure::new(source, io_text(&error))),
         }
     }
+    (made, failures)
+}
+
+/// Duplicates items for a Files window, and notes it for Undo. If any couldn't be copied, the error
+/// says so, though the rest were.
+pub(crate) fn duplicate(window: &str, paths: &[PathBuf]) -> Result<Vec<String>, String> {
+    let (made, failures) = duplicate_each(paths);
     if !made.is_empty() {
         undo::record(window, "Duplicate", Change::Copied(made.clone()));
     }
-    match problem {
-        Some(error) => Err(error),
+    match failures.into_iter().next() {
+        Some(failure) => Err(failure.error),
         None => Ok(made.iter().map(|path| path.display().to_string()).collect()),
     }
 }

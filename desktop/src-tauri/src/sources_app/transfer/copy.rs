@@ -18,11 +18,33 @@ use super::*;
 const CHUNK: u64 = 4 * 1024 * 1024;
 const UPLOAD_PART: usize = 8 * 1024 * 1024;
 const SAVE_EVERY: u64 = 64 * 1024 * 1024;
+const SAME_NAME: &str =
+    "Another item in its folder has the same name there. Rename one of them, then try again.";
 
 fn changed_since(name: &str) -> JobError {
     fail(format!(
         "{name} changed while it was being copied. Try again."
     ))
+}
+
+/// Whether one of these names is a step's own, made on an earlier try. A place that takes no note of
+/// capitals or accents answers to a step's name with a twin that went before it, and then there
+/// are no more of them than those.
+fn holds_own<'a>(step: &Step, names: impl Iterator<Item = &'a str>) -> bool {
+    let own = store::folded(store::name_of(&step.to));
+    names.filter(|name| store::folded(name) == own).count() > step.twins
+}
+
+/// Refuses a step whose name leads to a twin of it in a storage.
+async fn not_a_twin(to: &CloudProvider, step: &Step) -> Result<(), JobError> {
+    if step.twins == 0 {
+        return Ok(());
+    }
+    let beside = to.list(store::parent_of(&step.to)).await.map_err(fail)?;
+    match holds_own(step, beside.iter().map(|item| item.name.as_str())) {
+        true => Ok(()),
+        false => Err(fail(SAME_NAME)),
+    }
 }
 
 impl SourceTransferJob {
@@ -38,6 +60,9 @@ impl SourceTransferJob {
         }
         let to = ends.to()?;
         if step.folder {
+            if step.twins > 0 && to.taken(&step.to).await.map_err(fail)? {
+                not_a_twin(to, step).await?;
+            }
             to.make_folder(&step.to).await.map_err(fail)?;
             self.steps[self.next].made = Some(Stat {
                 path: step.to.clone(),
@@ -66,15 +91,31 @@ impl SourceTransferJob {
     ) -> Result<(), JobError> {
         let target = store::absolute(Path::new(dir), &step.to).map_err(fail)?;
         let (parent, name) = files_gate::parent(&target, Access::Write).map_err(fail)?;
+        // Everything here is under a name of this job's own, and only gets there once it is whole.
+        // So what has a step's name is its own from an earlier try, or the twin that went before it.
+        let there = || -> Result<(), JobError> {
+            if step.twins == 0 {
+                return Ok(());
+            }
+            let items = parent.read_dir().map_err(fail)?;
+            let names: Vec<_> = items
+                .iter()
+                .map(|item| item.name.to_string_lossy())
+                .collect();
+            match holds_own(step, names.iter().map(AsRef::as_ref)) {
+                true => Ok(()),
+                false => Err(fail(SAME_NAME)),
+            }
+        };
         if step.folder {
             return match parent.create_dir(&name) {
-                Err(error) if error.kind() != io::ErrorKind::AlreadyExists => Err(fail(error)),
-                _ => Ok(()),
+                Ok(()) => Ok(()),
+                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => there(),
+                Err(error) => Err(fail(error)),
             };
         }
-        // Everything here is under a name of this job's own, and only gets there once it is whole.
         if files_gate::holds(&parent, &name).map_err(fail)? {
-            return Ok(());
+            return there();
         }
         let part: OsString = format!(".misty-{}-{}.part", self.mark, self.next).into();
         self.part = Some(target.with_file_name(&part));
@@ -171,16 +212,18 @@ impl SourceTransferJob {
     }
 
     /// Starts a file in a storage. One an earlier try left under this job's own hidden name makes
-    /// way for it.
+    /// way for it, but never a twin that went before it.
     async fn begin(
         &self,
         to: &CloudProvider,
-        path: &str,
+        step: &Step,
         size: u64,
     ) -> Result<sources::cloud::Upload, JobError> {
         let group = &self.groups[self.group];
+        let path = &step.to;
         match to.upload(path, size).await {
             Err(SourceError::Taken(_)) if group.build != group.to => {
+                not_a_twin(to, step).await?;
                 to.delete(path).await.map_err(fail)?;
                 to.upload(path, size).await.map_err(fail)
             }
@@ -220,7 +263,7 @@ impl SourceTransferJob {
         let was = file.metadata().map_err(fail)?;
         cx.set_done(self.done_before, Some(shown));
         let mut sums = Summed::of([to.sum_kind()]);
-        let mut upload = self.begin(to, &step.to, was.len()).await?;
+        let mut upload = self.begin(to, step, was.len()).await?;
         let sent: Result<(), JobError> = async {
             let mut buffer = vec![0u8; UPLOAD_PART];
             loop {
@@ -266,7 +309,7 @@ impl SourceTransferJob {
         let from = ends.from.as_deref();
         cx.set_done(self.done_before, Some(shown));
         let mut sums = Summed::of([from.and_then(CloudProvider::sum_kind), to.sum_kind()]);
-        let mut upload = self.begin(to, &step.to, step.size).await?;
+        let mut upload = self.begin(to, step, step.size).await?;
         let carried: Result<(), JobError> = async {
             let mut at = 0;
             while at < step.size {

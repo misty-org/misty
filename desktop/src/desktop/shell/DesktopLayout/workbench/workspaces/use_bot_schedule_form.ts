@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { notify } from "@misty/ui";
 import type { BotRecord } from "@/features/sessions";
+import { NEW_SCHEDULE_CRON } from "@misty/work/bots/schedules";
 import { errorText } from "@/shared/lib/format";
 import { useBotControllerStore } from "./bot_controller";
 
@@ -10,7 +11,7 @@ export type BotScheduleForm = ReturnType<typeof useBotScheduleForm>;
 export function useBotScheduleForm(bot: BotRecord | undefined) {
   const [addingSchedule, setAddingSchedule] = useState(false);
   const [scheduleName, setScheduleName] = useState("");
-  const [scheduleCron, setScheduleCron] = useState("0 9 * * *");
+  const [scheduleCron, setScheduleCron] = useState(NEW_SCHEDULE_CRON);
   const [schedulePrompt, setSchedulePrompt] = useState("");
 
   async function save() {
@@ -35,7 +36,7 @@ export function useBotScheduleForm(bot: BotRecord | undefined) {
     }
     setScheduleName("");
     setSchedulePrompt("");
-    setScheduleCron("0 9 * * *");
+    setScheduleCron(NEW_SCHEDULE_CRON);
     setAddingSchedule(false);
   }
 

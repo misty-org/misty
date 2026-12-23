@@ -5,6 +5,7 @@ pub mod approvals;
 pub mod attached_files;
 pub mod capabilities;
 pub mod claude;
+pub mod clean_turn;
 pub mod codex;
 pub mod engine;
 pub mod gate;

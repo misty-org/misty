@@ -43,6 +43,27 @@ pub fn space_folder_grant_scope(webview: tauri::Webview, path: String) -> Result
     Ok(grant_dir_for(&path)?.to_string_lossy().to_string())
 }
 
+/// The folders this person linked that are there now.
+#[tauri::command]
+pub async fn space_folders_linked(
+    webview: tauri::Webview,
+    state: State<'_, MistyRuntime>,
+    account: String,
+) -> Result<Vec<String>, String> {
+    person_window(&webview)?;
+    let db = state.environment.store();
+    tokio::task::spawn_blocking(move || {
+        let folders = store::folders_of(&db, &account)?;
+        Ok(folders
+            .into_iter()
+            .filter(|folder| ::files::fs::metadata(folder).is_ok_and(|found| found.is_dir()))
+            .map(|folder| folder.to_string_lossy().into_owned())
+            .collect())
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
 #[tauri::command]
 pub async fn space_folder_grant(
     app: tauri::AppHandle,

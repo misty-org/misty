@@ -5,6 +5,7 @@
 //! gate. The yes comes only from a dialog this app shows; nothing that arrives can give it.
 //! `there` is the other direction: this computer asking for files on another one.
 mod agents;
+mod changes;
 pub(crate) mod devices;
 mod expected;
 mod link;
@@ -80,6 +81,7 @@ pub(crate) fn remote_files(
     let (Some(store), Some(account)) = (desk.store(), desk.account()) else {
         return Err(Refusal::new("app_closed", "Misty is still opening there."));
     };
+    let _turn = work::Turn::begin(&store);
     // Someone typing in a search, or a list drawing its pictures, isn't someone opening this computer.
     let ask = !matches!(op, "files.find" | "files.thumbnail");
     devices::check(desk, &store, &account, device, jkt, ask)?;

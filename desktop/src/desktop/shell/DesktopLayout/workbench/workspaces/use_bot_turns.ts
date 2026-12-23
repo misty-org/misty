@@ -10,7 +10,7 @@ import type { ApprovalDecision, TurnAnswers } from "@/features/agents/transcript
 import { useSessionRegistry, type BotRecord } from "@/features/sessions";
 import { errorText } from "@/shared/lib/format";
 import { useBotControllerStore } from "./bot_controller";
-import { makeBotId } from "./bot_records";
+import { makeBotId } from "@misty/work/bots/bot_records";
 
 /** Sends the Bot its turns, answers what it asks and stops it. */
 export function useBotTurns({

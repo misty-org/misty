@@ -48,8 +48,15 @@ interface ComputerOps {
   };
   "files.create_folder": { input: { dir: string; name: string }; output: FileEntry };
   "files.rename": { input: { path: string; name: string }; output: FileEntry };
-  "files.duplicate": { input: { paths: string[] }; output: string[] };
-  "files.trash": { input: { paths: string[] }; output: TrashedItem[] };
+  /** What was done and what wasn't are both told, since one item that fails doesn't stop the rest. */
+  "files.duplicate": {
+    input: { paths: string[] };
+    output: { created: string[]; failed: TransferResult["failed"] };
+  };
+  "files.trash": {
+    input: { paths: string[] };
+    output: { trashed: TrashedItem[]; failed: TransferResult["failed"] };
+  };
 }
 
 const on = <K extends keyof ComputerOps>(

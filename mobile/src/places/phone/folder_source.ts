@@ -1,4 +1,5 @@
 import { sameNames } from "@/places/clashes";
+import { countText } from "@/places/file_words";
 import { FilesProblem, wasStopped, type FileSource, type PhoneFile, type Progress, type Work } from "@/places/source";
 import type { Folders } from "../../../modules/folders";
 import { findFiles } from "./find_files";
@@ -31,7 +32,7 @@ const inBytes = (progress: Progress | undefined, size: number) => (part: number)
 
 /** Misty's own folder, or one from another app. Both work the same, through the folders module. */
 export function folderSource(native: Folders, id: string, place: string): FileSource {
-  const list = (path: string) => explained(native.list(id, path), path.split("/").pop() || place, place);
+  const list = (path: string, hidden = false) => explained(native.list(id, path, hidden), path.split("/").pop() || place, place);
   const pictures = new Map<string, Promise<string | undefined>>();
   /** Does it file by file. One that fails leaves nothing behind, so trying again starts with that one. */
   const each = (files: readonly PhoneFile[], act: (file: PhoneFile) => Promise<unknown>): Work => async (progress, signal) => {
@@ -52,8 +53,9 @@ export function folderSource(native: Folders, id: string, place: string): FileSo
       throw (error as { code?: unknown } | undefined)?.code === "changed" ? problem("newer", old.name) : error;
     });
   return {
-    list: (path, signal) => unlessStopped(list(path), signal),
-    find: (words, signal) => findFiles(list, words, signal),
+    folderId: id,
+    list: (path, signal, more) => unlessStopped(list(path, more?.hidden), signal),
+    find: (words, signal) => findFiles((path) => list(path), words, signal),
     thumbnail: (file, size) => {
       if (file.folder) return Promise.resolve(undefined);
       const key = JSON.stringify([file.path, file.modifiedAt, file.size, size]);
@@ -66,7 +68,8 @@ export function folderSource(native: Folders, id: string, place: string): FileSo
     contents: (file, progress, signal) => {
       const bring = followed(native, (job) => native.bring(id, file.path, job), inBytes(progress, file.size), signal);
       // A download from iCloud can take a while to notice that it was stopped, so nobody waits for that.
-      return unlessStopped(explained(bring, file.name, place), signal);
+      const brought = explained(bring, file.name, place).then(({ uri, size, modifiedAt }) => ({ uri, file: { ...file, size, modifiedAt } }));
+      return unlessStopped(brought, signal);
     },
     createFolder: async (into, name) => {
       const kept = checkedName(name);
@@ -75,7 +78,24 @@ export function folderSource(native: Folders, id: string, place: string): FileSo
     rename: async (file, name) => explained(native.rename(id, file.path, checkedName(name)), file.name, place),
     removes: "forever",
     remove: async (files) => {
-      for (const file of files) await explained(native.remove(id, file.path), file.name, place);
+      for (const file of files)
+        await explained(native.remove(id, file.path), file.name, place).catch((error: unknown) => {
+          // Trying again after a problem finds that the first ones are gone already.
+          if (!(error instanceof FilesProblem) || error.code !== "gone") throw error;
+        });
+    },
+    // Nothing on this phone can be put back, so the phone itself compares and looks, right before it removes.
+    setOut: async (file, to, into, how) => {
+      const toId = to.folderId ?? null;
+      const lies = toId === null ? "" : await explained(native.lies(id, file.path, toId, into), file.name, place);
+      if (lies === "inside") throw problem("into_itself", file.name);
+      if (lies === "beside" && how === "move") throw problem("beside", file.name);
+      return async (copied, landed) => {
+        const items = copied.map(({ path, folder, size, modifiedAt }) => ({ path, folder, size, modifiedAt }));
+        const kept = await explained(native.removeCopied(id, file.path, items, toId, landed), file.name, place);
+        if (!kept) return undefined;
+        return file.folder ? `${countText(kept, "thing")} in it ${kept === 1 ? "wasn't" : "weren't"} copied` : "it changed while it was copied";
+      };
     },
     taken: async (files, into, here) => {
       const going = here ? files.filter((file) => folderOf(file.path) !== into) : files.map((file) => ({ ...file, name: keepableName(file.name) }));

@@ -46,6 +46,13 @@ export function ConflictDialog({
   if (!conflict) return null;
   const name = nameOf(conflict.source);
   const folder = nameOf(dir);
+  const { kind, size, modifiedMs } = conflict.existing;
+  const changed = modifiedMs ? `, changed ${formatDate(modifiedMs)}` : "";
+  const isFolder = kind === "folder";
+  const there = isFolder
+    ? `There is a folder with that name in ${folder}${changed}.`
+    : `The one in ${folder} is ${formatBytes(size)}${changed}.`;
+  const replaced = conflict.replaced ?? "Replacing it moves it to the Trash.";
   return (
     <Dialog open onOpenChange={(open) => !open && onDone(null)}>
       <DialogContent size="sm" aria-describedby={undefined}>
@@ -54,9 +61,8 @@ export function ConflictDialog({
             <DialogTitle>{`“${name}” is already in ${folder}`}</DialogTitle>
           </DialogHeader>
           <Text tone="muted" wrap>
-            {`The one in ${folder} is ${formatBytes(conflict.existing.size)}, changed ${formatDate(
-              conflict.existing.modifiedMs,
-            )}. ${conflict.replaced ?? "Replacing it moves it to the Trash."}`}
+            {`${there} ${replaced}`}
+            {isFolder ? " Everything in it goes too, as the two aren't put together." : null}
           </Text>
           {left > 0 ? (
             <div className="flex items-center gap-2">

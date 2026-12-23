@@ -7,11 +7,13 @@
 //! with a time limit, and what they made is walked, so links that lead outside and anything that
 //! isn't a file, a folder or a link are taken out. The person is told how many items were left out.
 //!
+//! What comes out of an archive with macOS's mark for downloaded files gets the same mark.
+//!
 //! Both work in a hidden item of their own, which takes its name only once it is whole, so a
 //! stopped or failed one leaves nothing half made under that name.
 use std::{
     collections::HashSet,
-    ffi::OsStr,
+    ffi::{OsStr, OsString},
     io::{self, Read},
     path::{Path, PathBuf},
     process::Command,
@@ -20,14 +22,15 @@ use std::{
 };
 
 use ::files::disk::{place, walk, CheckedDir, CheckedFile as File, ItemKind};
+use ::files::quarantine::Mark;
 use ::files::Access;
 
 use super::archive::{
-    link_stays_inside, outside, pack, safe_relative, too_big, too_many, unpack_zip, Limits, Naming,
-    Tally, Unpacker,
+    link_stays_inside, outside, pack, refused, safe_relative, too_big, too_many, unpack_zip,
+    Limits, Naming, Tally, Unpacker,
 };
 use super::listing::io_text;
-use super::progress::{Op, Stop};
+use super::progress::{Op, Refuse, Stop};
 use super::undo::{record, Change};
 use super::unfinished::Unfinished;
 use super::{display_name, failed, files_gate, gated};
@@ -276,16 +279,75 @@ fn tidy_tool_output(folder: &Path, limits: Limits, stop: &Stop) -> io::Result<u6
     Ok(tally.skipped)
 }
 
-/// Unpacks into `root` and answers how many items were left out.
+fn refuse_place(place: &Path, refuse: Refuse) -> io::Result<()> {
+    match refuse(place) {
+        Some(what) => Err(io::Error::other(format!(
+            "unpacking it here would add or change {what}, so nothing was unpacked"
+        ))),
+        None => Ok(()),
+    }
+}
+
+/// Looks at everything unpacked into `root` as it will be once that is at `place`.
+fn refuse_inside(root: &CheckedDir, place: &Path, refuse: Refuse) -> io::Result<()> {
+    refuse_place(place, refuse)?;
+    walk::walk(
+        root.path(),
+        Access::Read,
+        walk::WalkFor::Files,
+        &mut |step| match refuse(&place.join(step.relative)) {
+            Some(what) => Err(refused(step.relative, &what)),
+            None => Ok(walk::WalkFlow::Continue),
+        },
+    )
+}
+
+/// Gives the new folder its name, or the next free one, once nothing in it is refused there.
+fn take_name(
+    parent: &CheckedDir,
+    made: &OsStr,
+    root: &CheckedDir,
+    stem: &str,
+    refuse: Option<Refuse>,
+) -> io::Result<OsString> {
+    let Some(refuse) = refuse else {
+        return place::rename_keep_both(parent, made, parent, OsStr::new(stem));
+    };
+    for name in files_gate::names_like(stem) {
+        let name = OsString::from(name);
+        if files_gate::holds(parent, &name)? {
+            continue;
+        }
+        if name != stem {
+            refuse_inside(root, &parent.path().join(&name), refuse)?;
+        }
+        match place::rename_new(parent, made, parent, &name) {
+            Ok(()) => return Ok(name),
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Err(io::Error::other("every name like that one is taken"))
+}
+
+/// Unpacks into `root`, which will be at `place` once it is whole, and answers how many items were
+/// left out.
 fn fill(
     file: File,
     archive: &Path,
     root: &CheckedDir,
+    place: &Path,
     format: Format,
     only: Option<HashSet<PathBuf>>,
     op: &mut Op,
 ) -> Result<u64, String> {
     let stop = op.stop();
+    let refuse = op.refuses();
+    let mark = Mark::of(&file).map_err(|error| failed(archive, io_text(&error)))?;
+    if let Some(mark) = &mark {
+        mark.put_on_folder(root)
+            .map_err(|error| failed(archive, io_text(&error)))?;
+    }
     let limits = Limits::for_folder(root.path());
     let some = only.is_some();
     let read_here = matches!(format, Format::Zip | Format::Tar | Format::TarGz);
@@ -293,7 +355,9 @@ fn fill(
         let mut progress = |bytes: u64, item: &str| op.advance(bytes, item);
         let mut into = Unpacker::new(root, limits, &stop, &mut progress)
             .with_links()
-            .only(only);
+            .only(only)
+            .refusing(place.to_path_buf(), refuse)
+            .marked(mark);
         let read = if format == Format::Zip {
             unpack_zip(file, &mut into)
         } else {
@@ -313,7 +377,15 @@ fn fill(
     } else {
         drop(file);
         run_tool(archive, tool_command(archive, root.path(), format)?, &stop)?;
-        tidy_tool_output(root.path(), limits, &stop)
+        tidy_tool_output(root.path(), limits, &stop).and_then(|left_out| {
+            if let Some(refuse) = refuse {
+                refuse_inside(root, place, refuse)?;
+            }
+            if let Some(mark) = &mark {
+                mark.put_inside(root, &mut || !stop.stopped())?;
+            }
+            Ok(left_out)
+        })
     };
     unpacked.map_err(|error| {
         if files_gate::is_cancel(&error) {
@@ -364,13 +436,16 @@ fn extract_only(
     let (folder_path, _) = gated::split(archive).map_err(told)?;
     let parent = files_gate::dir(folder_path, Access::Write).map_err(told)?;
     let file = files_gate::open_read(archive).map_err(told)?;
+    let place = parent.path().join(stem);
+    if let Some(refuse) = op.refuses() {
+        refuse_place(&place, refuse).map_err(told)?;
+    }
     op.set_total(file.metadata().map(|meta| meta.len()).unwrap_or(0));
     let made = Unfinished::new(parent.path());
     parent.create_dir(made.name()).map_err(told)?;
     let root = parent.child(made.name(), Access::Write).map_err(told)?;
-    let left_out = fill(file, archive, &root, format, only, op)?;
-    let landed =
-        place::rename_keep_both(&parent, made.name(), &parent, OsStr::new(stem)).map_err(told)?;
+    let left_out = fill(file, archive, &root, &place, format, only, op)?;
+    let landed = take_name(&parent, made.name(), &root, stem, op.refuses()).map_err(told)?;
     let folder = folder_path.join(landed);
     record(window, "Extract", Change::Created(folder.clone()));
     super::search::note_added(&folder);

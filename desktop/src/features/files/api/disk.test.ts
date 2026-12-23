@@ -308,7 +308,11 @@ describe("sources and albums", () => {
         "sources_create",
         { id: "s", folder: "f", name: "n", kind: "file" },
       ],
-      [sourcesAPI.rename("s", "p", "n"), "sources_rename", { id: "s", path: "p", name: "n" }],
+      [
+        sourcesAPI.rename("s", { path: "p", folder: true }, "n"),
+        "sources_rename",
+        { id: "s", path: "p", name: "n", folder: true },
+      ],
       [
         sourcesAPI.transfer({ direction: "download", source: "s", paths: [], dir: "/d" }, "op"),
         "sources_transfer",
@@ -336,7 +340,11 @@ describe("sources and albums", () => {
       [sourcesAPI.duplicates(), "sources_duplicates", {}],
       [sourcesAPI.copiesOf("p"), "sources_copies_of", { id: null, path: "p" }],
       [sourcesAPI.sizeTree("s", "p"), "sources_size_tree", { id: "s", path: "p" }],
-      [sourcesAPI.trash("s", ["p"]), "sources_trash", { id: "s", paths: ["p"] }],
+      [
+        sourcesAPI.trash("s", [{ path: "p", folder: false }]),
+        "sources_trash",
+        { id: "s", items: [{ path: "p", folder: false }] },
+      ],
       [
         sourcesAPI.search("q", { source: "s" }),
         "sources_search",
@@ -361,10 +369,12 @@ describe("deleting for good", () => {
     refuse("sources_trash", "Nothing was deleted.");
     refuse("sources_trash_duplicates", "Nothing was deleted.");
     const cancelled = { failed: [], cancelled: true };
-    expect(await sourcesAPI.trash("s", ["p"])).toEqual(cancelled);
+    expect(await sourcesAPI.trash("s", [{ path: "p", folder: false }])).toEqual(cancelled);
     expect(await sourcesAPI.trashDuplicates({ source: "a", path: "p" }, [])).toEqual(cancelled);
     refuse("sources_trash", "It's offline.");
-    await expect(sourcesAPI.trash("s", ["p"])).rejects.toThrow("It's offline.");
+    await expect(sourcesAPI.trash("s", [{ path: "p", folder: false }])).rejects.toThrow(
+      "It's offline.",
+    );
   });
 
   it("says what failed and whether it was stopped", async () => {

@@ -28,9 +28,12 @@ export async function removeFiles({ place, source }: OpenPlace, files: readonly 
   try {
     const back = (await source.remove?.([...files])) || undefined;
     if (!back) return true;
-    const item = { placeId: place.id, what: titleFor(files), back };
+    const { stayed } = back;
+    const went = files.filter((file) => !stayed?.files.includes(file));
+    const item = { placeId: place.id, what: titleFor(went), back };
     useTrashed.setState(({ items }) => ({ items: [item, ...items].slice(0, most) }));
     addDone({ label: `Moved ${item.what} to the Trash`, places: [place.id], again: { label: "Put back", act: () => putBack(item) } });
+    if (stayed) throw stayed.problem;
     return true;
   } catch (error) {
     if (wasStopped(error)) return false;

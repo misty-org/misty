@@ -1,44 +1,13 @@
+import type {
+  CheckableProvider,
+  LimitProviderId,
+  LimitWindow,
+  ProviderLimits,
+  SessionProvider,
+} from "@misty/work/usage/provider_usage";
 import { invoke } from "@/native/invoke";
 
-export interface LimitWindow {
-  id: string;
-  kind: "session" | "weekly" | "other";
-  label: string | null;
-  usedPercent: number;
-  windowSeconds: number | null;
-  resetsAt: number | null;
-  status?: "allowed" | "allowed_warning" | "rejected";
-}
-
-export interface LimitCredits {
-  hasCredits: boolean;
-  unlimited: boolean;
-  balance: string | null;
-}
-
-type SessionProvider = "claude" | "codex";
-export type CheckableProvider = "grok" | "agy";
-export type LimitProviderId = SessionProvider | CheckableProvider;
-
-export interface ProviderLimits {
-  id: LimitProviderId;
-  status:
-    | "ok"
-    | "noData"
-    | "notInstalled"
-    | "signedOut"
-    | "offline"
-    | "error"
-    | "unsupported"
-    | "noQuota";
-  plan: string | null;
-  windows: LimitWindow[];
-  credits: LimitCredits | null;
-  usingOverage: boolean | null;
-  fetchedAt: number | null;
-  error: string | null;
-  source: string;
-}
+export type { CheckableProvider, LimitProviderId, LimitWindow, ProviderLimits };
 
 interface LimitsResult {
   providers: ProviderLimits[];

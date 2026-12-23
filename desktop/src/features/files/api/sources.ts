@@ -179,6 +179,9 @@ const trashed = (work: Promise<Failure[]>): Promise<Deleted> =>
     },
   );
 
+/** An item someone picked. A bucket can show a file and a folder of one path. */
+export type PickedItem = { path: string; folder: boolean };
+
 export const sourcesAPI = {
   places: () => invoke<SourcePlaces>("sources_places"),
   addFolder: (path: string, contents: boolean) =>
@@ -205,8 +208,8 @@ export const sourcesAPI = {
   openCopy: (id: string, path: string) => invoke<string>("sources_open_copy", { id, path }),
   create: (id: string, folder: string, name: string, kind: "folder" | "file") =>
     invoke<SourceStat>("sources_create", { id, folder, name, kind }),
-  rename: (id: string, path: string, name: string) =>
-    invoke<string>("sources_rename", { id, path, name }),
+  rename: (id: string, item: PickedItem, name: string) =>
+    invoke<string>("sources_rename", { id, path: item.path, name, folder: item.folder }),
   transfer: (direction: SourceTransfer, opId: string) =>
     invoke<{ created: string[]; failed: { path: string; error: string }[]; cancelled: boolean }>(
       "sources_transfer",
@@ -236,8 +239,8 @@ export const sourcesAPI = {
       "sources_size_tree",
       { id, path },
     ),
-  trash: (id: string, paths: string[]) =>
-    trashed(invoke<Failure[]>("sources_trash", { id, paths })),
+  trash: (id: string, items: PickedItem[]) =>
+    trashed(invoke<Failure[]>("sources_trash", { id, items })),
   search: (query: string, where: { folder?: string; source?: string; path?: string }, limit = 50) =>
     invoke<ContentHit[]>("sources_search", {
       query,

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { create } from "zustand";
 import {
   computerFiles,
@@ -115,7 +115,8 @@ const settled = (narrow: SearchNarrow): SearchNarrow =>
 
 /**
  * What a search finds, or null to filter the open folder alone. A folder on this computer that the
- * index doesn't cover is looked through on the spot, up to a limit.
+ * index doesn't cover is looked through on the spot, up to a limit. A new `revision` looks again
+ * while what was found stays on screen.
  */
 export function useIndexSearch(
   place: FilesPlace,
@@ -123,6 +124,7 @@ export function useIndexSearch(
   index: IndexStatus,
   everywhere = false,
   asked?: SearchNarrow,
+  revision = 0,
 ): SearchState | null {
   const narrow = asked && settled(asked);
   const narrowKey = narrow ? JSON.stringify(narrow) : "";
@@ -139,11 +141,25 @@ export function useIndexSearch(
       : "";
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<SearchState | null>({ status: "loading" });
+  const searched = useRef<string | null>(null);
   useEffect(() => {
-    if (!usable) return;
+    if (!usable) {
+      searched.current = null;
+      return;
+    }
     let live = true;
     let leave = () => {};
-    setState({ status: "loading" });
+    const search = JSON.stringify([
+      needle,
+      scope,
+      placeKey,
+      everywhere,
+      narrowKey,
+      indexed,
+      attempt,
+    ]);
+    if (searched.current !== search) setState({ status: "loading" });
+    searched.current = search;
     const failed = (cause: unknown) =>
       live &&
       messageOf(cause, "") !== "superseded" &&
@@ -196,6 +212,6 @@ export function useIndexSearch(
       leave();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [usable, needle, scope, placeKey, everywhere, narrowKey, indexed, attempt]);
+  }, [usable, needle, scope, placeKey, everywhere, narrowKey, indexed, attempt, revision]);
   return usable ? state : null;
 }

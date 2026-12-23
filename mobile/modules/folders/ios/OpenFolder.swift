@@ -9,6 +9,10 @@ enum FolderProblem: String, Error {
   case own
   /// A link, which may lead out of the folder.
   case link
+  /// Something would go into itself, or be removed together with its own copy.
+  case itself = "into_itself"
+  /// The copy that a move made isn't there any more, so the original has to stay.
+  case uncopied
   case readOnly = "read_only"
 
   init(_ error: Error) {
@@ -65,16 +69,29 @@ struct Old {
   let path: String, size: Int, modifiedAt: Double
 }
 
+/// What an item was when it was copied to another place.
+struct Copied {
+  let folder: Bool, size: Int, modifiedAt: Double
+}
+
 /// A folder while Misty may use it. Paths in it start with a slash, which is the folder itself.
 struct OpenFolder {
   let root: URL
 
-  func list(_ path: String) async throws -> [[String: Any]] {
+  /// With `hidden` it also names what a person doesn't see here, hidden items and links, and marks it.
+  func list(_ path: String, hidden: Bool = false) async throws -> [[String: Any]] {
     try await coordinated([.readingIntent(with: try find(path), options: .withoutChanges)]) { urls, _ in
       let inside = path == "/" ? "" : path
-      return try FileManager.default.contentsOfDirectory(at: urls[0], includingPropertiesForKeys: Array(OpenFolder.facts)).compactMap { url in
-        OpenFolder.describe(url, path: "\(inside)/\(OpenFolder.shownName(url))")
+      var items: [[String: Any]] = []
+      for url in try FileManager.default.contentsOfDirectory(at: urls[0], includingPropertiesForKeys: Array(OpenFolder.facts)) {
+        let place = "\(inside)/\(OpenFolder.shownName(url))"
+        if let item = OpenFolder.describe(url, path: place) {
+          items.append(item)
+        } else if hidden, !OpenFolder.isHalf(url) {
+          items.append(OpenFolder.unseen(url, path: place))
+        }
       }
+      return items
     }
   }
 
@@ -101,9 +118,38 @@ struct OpenFolder {
     }
   }
 
-  func move(_ path: String, into: String) async throws {
+  /// Removes an item that was copied to another place, but only while all that is in it now was copied as it is now. If
+  /// not, nothing is removed, and it answers with how many things keep it here. It looks right before it removes, while
+  /// no other app changes the item.
+  func remove(_ path: String, copied: [String: Copied], landed: URL?) async throws -> Int {
     let item = try find(path)
-    _ = try await settle(item, in: try find(into), as: item.lastPathComponent)
+    guard item != root else { throw FolderProblem.closed }
+    if let landed {
+      guard OpenFolder.stored(landed) != nil else { throw FolderProblem.uncopied }
+      guard !OpenFolder.holds(item, landed) else { throw FolderProblem.itself }
+    }
+    return try await coordinated([.writingIntent(with: item, options: .forDeleting)]) { urls, _ in
+      guard let place = OpenFolder.stored(urls[0]) else { return 0 }
+      let left = try OpenFolder.left(in: OpenFolder.fresh(place), path: path, copied)
+      if left == 0 { try FileManager.default.removeItem(at: place) }
+      return left
+    }
+  }
+
+  /// How a folder lies to an item here, by their real addresses: two added folders can hold the same files. "inside" when
+  /// it is the item or somewhere in it, "beside" when the item is in it already, and otherwise nothing.
+  func lies(_ path: String, _ other: OpenFolder, _ into: String) throws -> String {
+    let item = try find(path)
+    let folder = try other.find(into)
+    if OpenFolder.holds(item, folder) { return "inside" }
+    guard let above = OpenFolder.identity(item.deletingLastPathComponent().path) else { return "" }
+    return above == OpenFolder.identity(folder.path) ? "beside" : ""
+  }
+
+  func move(_ path: String, into: String) async throws {
+    let (item, folder) = (try find(path), try find(into))
+    guard !OpenFolder.holds(item, folder) else { throw FolderProblem.itself }
+    _ = try await settle(item, in: folder, as: item.lastPathComponent)
   }
 
   /// Moves an item to the place and name of another one, which is gone afterwards.
@@ -114,6 +160,7 @@ struct OpenFolder {
   func copy(_ path: String, into: String) async throws {
     let item = try find(path)
     let folder = try find(into)
+    guard !OpenFolder.holds(item, folder) else { throw FolderProblem.itself }
     _ = try await bring(item, into: folder, Job()) { try await settle($0, in: folder, as: item.lastPathComponent) }
   }
 
@@ -140,7 +187,7 @@ struct OpenFolder {
     defer { try? FileManager.default.removeItem(at: part) }
     try await coordinated([.writingIntent(with: item, options: .forReplacing), .writingIntent(with: part, options: .forReplacing)]) { urls, _ in
       func check() throws {
-        guard let now = OpenFolder.describe(urls[0], path: path) else { throw FolderProblem.gone }
+        guard let now = OpenFolder.describe(OpenFolder.fresh(urls[0]), path: path) else { throw FolderProblem.gone }
         guard now["size"] as? Int == size, now["modifiedAt"] as? Double == modifiedAt else { throw FolderProblem.changed }
       }
       try check()
@@ -189,7 +236,7 @@ struct OpenFolder {
     }
     try await coordinated([.writingIntent(with: item, options: .forMoving), .writingIntent(with: place, options: .forReplacing)]) { urls, coordinator in
       let kind = try FileManager.default.attributesOfItem(atPath: urls[0].path)[.type] as? FileAttributeType
-      guard let now = OpenFolder.describe(urls[1], path: old.path), now["folder"] as? Bool == (kind == .typeDirectory),
+      guard let now = OpenFolder.describe(OpenFolder.fresh(urls[1]), path: old.path), now["folder"] as? Bool == (kind == .typeDirectory),
         now["size"] as? Int == old.size, now["modifiedAt"] as? Double == old.modifiedAt
       else { throw FolderProblem.changed }
       if let waiting = OpenFolder.stored(urls[1]), waiting.lastPathComponent != urls[1].lastPathComponent {
@@ -207,7 +254,7 @@ struct OpenFolder {
   /// Neither may hold the other, or what is copied would go away with what it replaces.
   private static func apart(_ item: URL, _ place: URL) throws {
     let (one, other) = (item.path + "/", place.path + "/")
-    guard !one.hasPrefix(other), !other.hasPrefix(one) else { throw FolderProblem.failed }
+    guard !one.hasPrefix(other), !other.hasPrefix(one), !holds(item, place), !holds(place, item) else { throw FolderProblem.failed }
   }
 
   /// Moves an item to the name asked for or, where that is taken, the next one with a number.
@@ -216,7 +263,15 @@ struct OpenFolder {
     for name in [name] + OpenFolder.numbered(name) {
       let place = folder.appendingPathComponent(name)
       if place.path == item.path { return item }
-      if OpenFolder.stored(place) != nil { continue }
+      if OpenFolder.stored(place) != nil {
+        // Where a drive takes "notes" and "Notes" for one name, the item finds itself there.
+        guard OpenFolder.isItself(item, place) else { continue }
+        return try await coordinated([.writingIntent(with: item, options: .forMoving), .writingIntent(with: place, options: .forReplacing)]) { urls, coordinator in
+          try giveName(urls[0].path, urls[1].path)
+          coordinator.item(at: urls[0], didMoveTo: urls[1])
+          return place
+        }
+      }
       let moved = try await coordinated([.writingIntent(with: item, options: .forMoving), .writingIntent(with: place, options: .forReplacing)]) { urls, coordinator in
         guard try OpenFolder.moveIntoGap(urls[0], to: urls[1]) else { return false }
         coordinator.item(at: urls[0], didMoveTo: urls[1])
@@ -264,12 +319,74 @@ struct OpenFolder {
 
   /// Removes copies that were cut off because Misty was closed in the middle.
   private static func sweep(_ folder: URL) {
-    for left in (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
-    where left.lastPathComponent.hasPrefix(".misty-") && left.pathExtension == "tmp" {
-      // A date from the copied item says nothing, so this asks when the copy itself was made.
-      guard let made = try? left.resourceValues(forKeys: [.attributeModificationDateKey]).attributeModificationDate else { continue }
-      if made < Date(timeIntervalSinceNow: -86_400) { try? FileManager.default.removeItem(at: left) }
+    for left in (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] where isCutOff(left) {
+      try? FileManager.default.removeItem(at: left)
     }
+  }
+
+  /// A copy of Misty's own that isn't whole.
+  private static func isHalf(_ url: URL) -> Bool { url.lastPathComponent.hasPrefix(".misty-") && url.pathExtension == "tmp" }
+
+  /// One that nobody is making any more. A date from the copied item says nothing, so this asks when the copy itself was made.
+  private static func isCutOff(_ url: URL) -> Bool {
+    guard isHalf(url), let made = try? url.resourceValues(forKeys: [.attributeModificationDateKey]).attributeModificationDate else { return false }
+    return made < Date(timeIntervalSinceNow: -86_400)
+  }
+
+  // MARK: - What a move leaves behind
+
+  /// What a computer keeps in folders for itself. Nobody misses it.
+  private static let leavings: Set<String> = [".ds_store", ".localized", "desktop.ini", "thumbs.db"]
+
+  /// Counts what is there and wasn't copied as it is now, all the way down.
+  private static func left(in url: URL, path: String, _ copied: [String: Copied]) throws -> Int {
+    let facts = try url.resourceValues(forKeys: OpenFolder.facts)
+    let isFolder = facts.isDirectory == true && facts.isSymbolicLink != true
+    guard isFolder else {
+      guard let was = copied[path], !was.folder, let now = describe(url, path: path) else { return 1 }
+      return now["size"] as? Int == was.size && now["modifiedAt"] as? Double == was.modifiedAt ? 0 : 1
+    }
+    guard let was = copied[path], was.folder else { return 1 }
+    var count = 0
+    for item in try FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: nil) {
+      if isCutOff(item) || (leavings.contains(item.lastPathComponent.lowercased()) && isFile(item)) { continue }
+      count += try left(in: item, path: "\(path)/\(shownName(item))", copied)
+    }
+    return count
+  }
+
+  private static func isFile(_ url: URL) -> Bool {
+    (try? FileManager.default.attributesOfItem(atPath: url.path))?[.type] as? FileAttributeType == .typeRegular
+  }
+
+  // MARK: - The same by another address
+
+  /// What a drive knows an item by, whatever path led to it.
+  private static func identity(_ path: String) -> [UInt64]? {
+    guard let facts = try? FileManager.default.attributesOfItem(atPath: path),
+      let drive = facts[.systemNumber] as? NSNumber, let number = facts[.systemFileNumber] as? NSNumber
+    else { return nil }
+    return [drive.uint64Value, number.uint64Value]
+  }
+
+  /// Whether `other` is this very item, or lies somewhere in it.
+  static func holds(_ item: URL, _ other: URL) -> Bool {
+    guard let place = stored(item), let wanted = identity(place.path) else { return false }
+    var parts = (stored(other) ?? other).resolvingSymlinksInPath().pathComponents
+    while !parts.isEmpty {
+      if identity(NSString.path(withComponents: parts)) == wanted { return true }
+      parts.removeLast()
+    }
+    return false
+  }
+
+  /// Whether a name that is taken is only the item's own, written in other capitals.
+  private static func isItself(_ item: URL, _ place: URL) -> Bool {
+    guard item.deletingLastPathComponent().path == place.deletingLastPathComponent().path,
+      item.lastPathComponent.lowercased() == place.lastPathComponent.lowercased(),
+      let one = identity(item.path)
+    else { return false }
+    return one == identity(place.path)
   }
 
   // MARK: - What is there
@@ -278,9 +395,20 @@ struct OpenFolder {
     .isDirectoryKey, .isSymbolicLinkKey, .isHiddenKey, .isWritableKey, .fileSizeKey, .contentModificationDateKey,
   ]
 
+  /// The same address without what it remembers. An address keeps the size and date it was first asked for.
+  private static func fresh(_ url: URL) -> URL { URL(fileURLWithPath: url.path) }
+
+  private static func milliseconds(_ date: Date?) -> Double { ((date?.timeIntervalSince1970 ?? 0) * 1000).rounded() }
+
+  /// How large a file is and when it changed, in the same words as `list`.
+  static func age(of url: URL) throws -> (size: Int, modifiedAt: Double) {
+    let facts = try fresh(url).resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+    return (facts.fileSize ?? 0, milliseconds(facts.contentModificationDate))
+  }
+
   private func described(_ url: URL) throws -> [String: Any] {
     let path = String(url.path.dropFirst(root.path.count))
-    guard let item = OpenFolder.describe(URL(fileURLWithPath: url.path), path: path) else { throw FolderProblem.gone }
+    guard let item = OpenFolder.describe(OpenFolder.fresh(url), path: path) else { throw FolderProblem.gone }
     return item
   }
 
@@ -296,8 +424,17 @@ struct OpenFolder {
       "name": name,
       "folder": kept.map { $0["NSURLFileResourceTypeKey"] as? String == URLFileResourceType.directory.rawValue } ?? (facts.isDirectory == true),
       "size": kept.map { $0["NSURLFileSizeKey"] as? Int ?? 0 } ?? facts.fileSize ?? 0,
-      "modifiedAt": ((facts.contentModificationDate?.timeIntervalSince1970 ?? 0) * 1000).rounded(),
+      "modifiedAt": milliseconds(facts.contentModificationDate),
       "readOnly": facts.isWritable == false,
+    ]
+  }
+
+  /// What `describe` says nothing about. It can't be opened or copied, only counted.
+  private static func unseen(_ url: URL, path: String) -> [String: Any] {
+    let facts = try? url.resourceValues(forKeys: OpenFolder.facts)
+    return [
+      "path": path, "name": url.lastPathComponent, "folder": facts?.isDirectory == true && facts?.isSymbolicLink != true,
+      "size": 0, "modifiedAt": 0.0, "readOnly": true, "hidden": true,
     ]
   }
 
@@ -316,6 +453,11 @@ struct OpenFolder {
   private static func isLink(_ url: URL) throws -> Bool {
     (try? FileManager.default.attributesOfItem(atPath: url.path))?[.type] as? FileAttributeType == .typeSymbolicLink
   }
+}
+
+/// Gives an item the same name in other capitals.
+private func giveName(_ from: String, _ to: String) throws {
+  if rename(from, to) != 0 { throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno)) }
 }
 
 private let line: OperationQueue = {

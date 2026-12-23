@@ -4,7 +4,8 @@ import { readAPISessionGeneration } from "@/api/client/session";
 import { useProfileWindowStore } from "@/features/app-windows";
 import { agentAccountId } from "@/features/agents";
 import { botWorkspaceId, useBotsStore } from "@/features/sessions/bots_store";
-import { createSpaceBotMention } from "@/features/sessions/bot_server_api";
+import { createSpaceBotMention } from "@misty/work/bots/bots_api";
+import { apiRequest } from "@/api/client/request";
 import { requestOpenRoute } from "@/shared/lib/open_route";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import type { TeamRequest } from "./chat_agent_ports";
@@ -91,7 +92,7 @@ export function openBotHandoff(entry: PrivateRequest): boolean {
     return false;
   }
   if (entry.spaceId && entry.threadId) {
-    void createSpaceBotMention({
+    void createSpaceBotMention(apiRequest, {
       spaceId: entry.spaceId,
       messageId: entry.threadId,
       botId: bot.botId,

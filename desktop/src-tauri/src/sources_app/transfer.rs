@@ -68,6 +68,8 @@ struct Step {
     was: Stat,
     /// What was made of it in a storage.
     made: Option<Stat>,
+    /// How many items of its folder come before it whose names some places take for this one.
+    twins: usize,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -116,6 +118,8 @@ pub(crate) struct SourceTransferJob {
     group: usize,
     done_before: u64,
     result: TransferResult,
+    /// Folders that couldn't be made, as `Step::to`. Nothing in them is tried.
+    shut: Vec<String>,
     /// A half-written file a paused run left, to go on with or to clear away.
     part: Option<PathBuf>,
     /// What a move put in this computer's Trash.
@@ -259,6 +263,7 @@ impl SourceTransferJob {
             group: 0,
             done_before: 0,
             result: TransferResult::default(),
+            shut: Vec::new(),
             part: None,
             trashed: Vec::new(),
         })
@@ -270,6 +275,14 @@ impl SourceTransferJob {
             error: error.to_string(),
             code: None,
         });
+    }
+
+    /// Whether a path is in a folder that couldn't be made.
+    fn is_shut_off(&self, path: &str) -> bool {
+        self.shut.iter().any(|folder| {
+            path.strip_prefix(folder.as_str())
+                .is_some_and(|rest| rest.starts_with('/'))
+        })
     }
 
     /// Whether this is a move the storage does itself.
@@ -305,7 +318,12 @@ impl SourceTransferJob {
         let first = self.first_step();
         while self.next < end {
             let step = self.steps[self.next].clone();
-            match self.copy_step(cx, ends, &step).await {
+            let copied = match self.is_shut_off(&step.to) {
+                // Saying it of the folder says it of all that is in it.
+                true => Ok(()),
+                false => self.copy_step(cx, ends, &step).await,
+            };
+            match copied {
                 Ok(()) => {}
                 Err(error) if stopped(&error).is_some() => return Err(error),
                 Err(error) => {
@@ -313,6 +331,9 @@ impl SourceTransferJob {
                     self.leave_out(&step.from, error);
                     if self.next == first {
                         return Ok(false);
+                    }
+                    if step.folder {
+                        self.shut.push(step.to.clone());
                     }
                 }
             }

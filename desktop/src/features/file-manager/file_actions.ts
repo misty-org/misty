@@ -24,10 +24,12 @@ import {
 } from "./cloud_moves";
 import type { PutBackAnswers } from "./dialogs/PutBackDialog";
 import type { FilesDialogs } from "./dialogs/UseFilesDialogs";
+import { driveOf } from "./drives";
 import { countText, isArchive, messageOf } from "./format";
 import { isMac } from "./key_labels";
 import { createIn } from "./list_folder";
 import {
+  childOf,
   computerKey,
   folderOf,
   idAt,
@@ -65,13 +67,14 @@ export interface ActionDeps {
 export const fail = (cause: unknown, fallback: string) =>
   notify({ message: messageOf(cause, fallback), tone: "error" });
 
-const failures = (failed: Failure[], verb: string) => {
+/** Says what couldn't be done, and out of how many when that is known. */
+export const failures = (failed: Failure[], verb: string, tried = failed.length) => {
   if (!failed.length) return;
   notify({
     message:
       failed.length === 1
         ? `${nameOf(failed[0].path) || "An item"} couldn't ${verb}: ${failed[0].error}`
-        : `${countText(failed.length)} couldn't ${verb}.`,
+        : `${tried > failed.length ? `${failed.length} of ` : ""}${countText(tried)} couldn't ${verb}.`,
     tone: "error",
   });
 };
@@ -97,7 +100,44 @@ function loadsOf(items: FileItem[]): Load[] {
   return loads;
 }
 
+/** Items on this computer apart by whether they are on the same drive as the folder they go to. */
+function byDrive(load: Load, into: Spot): Load[] {
+  if (load.device !== null || load.source !== undefined || !sameHome(load, into)) return [load];
+  const drive = driveOf(into.path);
+  const near = load.paths.filter((path) => driveOf(path) === drive);
+  const far = load.paths.filter((path) => driveOf(path) !== drive);
+  return [near, far].filter((paths) => paths.length).map((paths) => ({ ...load, paths }));
+}
+
 const HERE: Route = { from: null, to: null };
+
+/** Tag changes go one at a time, since each writes a file's whole list of tags. */
+let tagging: Promise<unknown> = Promise.resolve();
+/** The tags last written to items in cloud storage, until their folder is read again. */
+const writtenTags = new WeakMap<FileItem, FinderTag[]>();
+
+async function setTag(item: FileItem, tag: FinderTag, on: boolean) {
+  const withIt = (tags: FinderTag[]) => {
+    const rest = tags.filter((other) => other.name !== tag.name);
+    return on ? [...rest, tag] : rest;
+  };
+  if (item.source.kind === "source") {
+    const next = withIt(writtenTags.get(item) ?? item.tags);
+    await sourcesAPI.setTags(item.source.source, [item.source.stat.path], next);
+    writtenTags.set(item, next);
+    return;
+  }
+  const path = localPath(item);
+  if (!path) return;
+  const now = await disk.info(path);
+  await disk.setTags([path], withIt(now ? (now.entry.tags ?? []) : item.tags));
+}
+
+/**
+ * The cut on this computer's clipboard that was already moved, by its stamp. The clipboard itself
+ * is left alone: something else may have been copied by then.
+ */
+let movedCut: number | undefined;
 
 export const canPasteIn = (place: FilesPlace) => landingOf(place) !== undefined;
 
@@ -183,18 +223,19 @@ export function createFileActions(deps: ActionDeps) {
     deps.changed();
   };
 
+  /** Answers whether it ran: not when the person stopped at the question, or it couldn't start. */
   const transfer = async (
     op: "copy" | "move",
     sources: string[],
     dir: string,
     route: Route = HERE,
     land = landing(),
-  ) => {
+  ): Promise<boolean> => {
     const { from, to } = route;
     const local = from === null && to === null;
     const stays = (source: string) => op === "move" && from === to && parentOf(source) === dir;
     const moving = sources.filter((source) => !stays(source));
-    if (!moving.length) return;
+    if (!moving.length) return true;
     try {
       const conflicts = local
         ? await disk.conflicts(moving, dir)
@@ -202,8 +243,8 @@ export function createFileActions(deps: ActionDeps) {
       let resolutions: Record<string, Resolution> = {};
       if (conflicts.length) {
         const answers = await ask().conflicts(conflicts, op, dir);
-        if (!answers) return;
-        if (Object.values(answers).includes("replace") && !(await trashReady())) return;
+        if (!answers) return false;
+        if (Object.values(answers).includes("replace") && !(await trashReady())) return false;
         resolutions = answers;
       }
       const result = await deps.run(
@@ -230,32 +271,40 @@ export function createFileActions(deps: ActionDeps) {
       const shown = landingOf(here());
       if (shown && sameHome(shown, { device: to }) && shown.path === dir)
         land(result.created.map((path) => idAt({ device: to, path })));
+      return true;
     } catch (cause) {
       fail(cause, op === "copy" ? "Couldn't copy." : "Couldn't move.");
+      return false;
     } finally {
       deps.changed();
     }
   };
 
   /** A copy or a move with cloud storage at one end or both. */
-  const carryCloud = async (op: Op, from: Load, into: Spot, land: (made: string[]) => void) => {
+  const carryCloud = async (
+    op: Op,
+    from: Load,
+    into: Spot,
+    land: (made: string[]) => void,
+  ): Promise<boolean> => {
     const stays = (path: string) =>
       op === "move" && sameHome(from, into) && folderOf({ ...from, path }) === into.path;
     const load = { ...from, paths: from.paths.filter((path) => !stays(path)) };
     const { paths } = load;
     const direction = directionOf(load, into);
-    if (!direction || !paths.length) return;
+    if (!direction) return false;
+    if (!paths.length) return true;
     try {
       const taken = await takenNames(load, into);
       const label = folderLabel(into);
       const answers = taken.length ? await ask().conflicts(taken, op, label) : null;
-      if (taken.length && !answers) return;
+      if (taken.length && !answers) return false;
       const replaces = Object.values(answers ?? {}).includes("replace");
       const trashesHere =
         direction.direction === "download"
           ? replaces
           : direction.direction === "upload" && op === "move";
-      if (trashesHere && !(await trashReady())) return;
+      if (trashesHere && !(await trashReady())) return false;
       const result = await deps.run(
         op === "copy" ? "Copying" : "Moving",
         (opId) => transferCloud(op, direction, answers, opId),
@@ -274,17 +323,22 @@ export function createFileActions(deps: ActionDeps) {
       const shown = landingOf(here());
       if (shown && sameHome(shown, into) && shown.path === into.path)
         land(result.created.map((path) => idAt({ ...into, path })));
+      return true;
     } catch (cause) {
       fail(cause, op === "copy" ? "Couldn't copy." : "Couldn't move.");
+      return false;
     } finally {
       deps.changed();
     }
   };
 
   /** Copies or moves items of one computer or storage place into a folder, wherever that is. */
-  const bring = async (op: Op, from: Load, into: Spot, land = landing()) => {
+  const bring = async (op: Op, from: Load, into: Spot, land = landing()): Promise<boolean> => {
     const refused = noWay(from, into);
-    if (refused) return void notify({ message: refused });
+    if (refused) {
+      notify({ message: refused });
+      return false;
+    }
     if (from.source !== undefined || into.source !== undefined)
       return carryCloud(op, from, into, land);
     return transfer(op, from.paths, into.path, { from: from.device, to: into.device }, land);
@@ -302,8 +356,13 @@ export function createFileActions(deps: ActionDeps) {
   };
 
   const actions = {
-    transfer,
-    bring,
+    async transfer(op: Op, sources: string[], dir: string) {
+      await transfer(op, sources, dir);
+    },
+
+    async bring(op: Op, from: Load, into: Spot) {
+      await bring(op, from, into);
+    },
 
     undo: () => step("undo"),
     redo: () => step("redo"),
@@ -374,7 +433,7 @@ export function createFileActions(deps: ActionDeps) {
           const name = typed.trim();
           if (!name || name === "." || name === ".." || /[\\/]/.test(name))
             throw new Error("A folder can't have this name.");
-          const into = `${dir.replace(/[\\/]$/, "")}/${name}`;
+          const into = childOf(dir, name);
           const taken = await disk.info(into).then(
             (found) => Boolean(found),
             () => false,
@@ -399,13 +458,13 @@ export function createFileActions(deps: ActionDeps) {
         const made: string[] = [];
         for (const { device, source, paths } of loads) {
           if (source !== undefined) continue;
-          made.push(
-            ...(device === null
-              ? await disk.duplicate(paths)
-              : (await computerFiles.duplicate(device, paths)).map((path) =>
-                  computerKey(device, path),
-                )),
-          );
+          if (device === null) {
+            made.push(...(await disk.duplicate(paths)));
+            continue;
+          }
+          const { created, failed } = await computerFiles.duplicate(device, paths);
+          made.push(...created.map((path) => computerKey(device, path)));
+          failures(failed, "be duplicated");
         }
         if (made.length) land(made);
         for (const load of loads) {
@@ -512,22 +571,18 @@ export function createFileActions(deps: ActionDeps) {
         void guard(async () => land([await disk.makeLink(path)]), "Couldn't make an alias.");
     },
 
-    tag(items: FileItem[], tag: FinderTag, on: boolean) {
-      void guard(
-        () =>
-          Promise.all(
-            items.flatMap((item) => {
-              const rest = item.tags.filter((other) => other.name !== tag.name);
-              const next = on ? [...rest, tag] : rest;
-              if (item.source.kind === "source")
-                return [sourcesAPI.setTags(item.source.source, [item.source.stat.path], next)];
-              const path = localPath(item);
-              if (!path) return [];
-              return [disk.setTags([path], next)];
-            }),
-          ),
-        "Couldn't change the tags.",
-      );
+    /** Adds a tag or takes it off, leaving the tags the items have by then. Answers whether it could. */
+    async tag(items: FileItem[], tag: FinderTag, on: boolean): Promise<boolean> {
+      let done = false;
+      await guard(async () => {
+        const mine = tagging.then(() =>
+          Promise.allSettled(items.map((item) => setTag(item, tag, on))),
+        );
+        tagging = mine;
+        for (const each of await mine) if (each.status === "rejected") throw each.reason;
+        done = true;
+      }, "Couldn't change the tags.");
+      return done;
     },
 
     share(items: FileItem[]) {
@@ -546,7 +601,7 @@ export function createFileActions(deps: ActionDeps) {
         onConfirm: async (name) => {
           const tag = { name: name.trim(), color: 0 };
           if (!tag.name) throw new Error("A tag needs a name.");
-          actions.tag(items, tag, true);
+          void actions.tag(items, tag, true);
           refreshPlaces();
         },
       });
@@ -576,9 +631,13 @@ export function createFileActions(deps: ActionDeps) {
       const held = await heldClip();
       const system = held ? null : await disk.clipboard().catch(() => null);
       const clip = held ?? system;
-      const loads =
+      if (system?.cut && system.stamp !== undefined && system.stamp === movedCut)
+        return void notify({ message: "What you cut was already moved. Cut it again to move it." });
+      const loads: Load[] =
         held?.loads ?? (system?.paths.length ? [{ device: null, paths: system.paths }] : []);
-      for (const load of loads) await bring(clip?.cut ? "move" : "copy", load, into, land);
+      const left: Load[] = [];
+      for (const load of loads)
+        if (!(await bring(clip?.cut ? "move" : "copy", load, into, land))) left.push(load);
       if (!held && system?.paths && !system.paths.length) {
         if (into.source !== undefined)
           notify({ message: "Only copied files can be pasted in cloud storage." });
@@ -587,8 +646,11 @@ export function createFileActions(deps: ActionDeps) {
         else await guard(async () => land([await disk.pasteNew(into.path)]), "Couldn't paste.");
       }
       if (!clip?.cut || useCut.getState().ids !== marks) return;
-      if (held) dropClip();
-      setCut([]);
+      if (system && !left.length) movedCut = system.stamp;
+      // What didn't go stays cut, so it can be pasted somewhere else.
+      if (held && !left.length) dropClip();
+      else if (held) holdClip(left, true);
+      setCut(left.flatMap(({ paths, ...home }) => paths.map((path) => idAt({ ...home, path }))));
     },
 
     copyPath(items: FileItem[]) {
@@ -622,7 +684,7 @@ export function createFileActions(deps: ActionDeps) {
           for (const [adapter, group] of groups) {
             if (!adapter.trash) continue;
             const { failed, cancelled } = await adapter.trash(group);
-            failures(failed, itemTrashWords(group).verb);
+            failures(failed, itemTrashWords(group).verb, group.length);
             if (failed.length || cancelled) all = false;
             if (cancelled) break;
           }
@@ -706,13 +768,12 @@ export function createFileActions(deps: ActionDeps) {
           onConfirm: () => {
             void guard(async () => {
               const ids = trashed.map((item) => item.id);
-              const failed = await deps.run("Emptying the Trash", () => disk.deleteTrashed(ids), {
-                items: ids.length,
-                atOnce: true,
-                noRetry: true,
-                stoppable: false,
-              });
-              failures(failed, "be deleted");
+              const { failed } = await deps.run(
+                "Emptying the Trash",
+                async () => ({ failed: (await disk.deleteTrashed(ids)) ?? [], cancelled: false }),
+                { items: ids.length, atOnce: true, noRetry: true, stoppable: false },
+              );
+              failures(failed, "be deleted", ids.length);
             }, "Couldn't empty the Trash.");
           },
         });
@@ -737,8 +798,8 @@ export function createFileActions(deps: ActionDeps) {
     },
 
     /**
-     * Puts what was dropped into a folder. Between a computer and cloud storage, or two storage
-     * places, a drag copies, unless `across` says it should move.
+     * Puts what was dropped into a folder. Within one drive, one computer or one storage place it
+     * moves. To another it copies, unless `across` says it should move.
      */
     async drop(
       items: FileItem[],
@@ -752,16 +813,19 @@ export function createFileActions(deps: ActionDeps) {
           ? { device: null, source: target.source, path: target.path }
           : { device: target.device ?? null, path: target.dir };
       const said = new Set<string>();
-      for (const load of loadsOf(items)) {
+      for (const load of loadsOf(items).flatMap((each) => byDrive(each, into))) {
         const refused = noWay(load, into);
         if (refused) {
           if (!said.has(refused)) notify({ message: refused });
           said.add(refused);
           continue;
         }
-        const clouds = load.source !== undefined || into.source !== undefined;
-        const op = copy ? "copy" : clouds && !sameHome(load, into) ? across : "move";
-        await bring(op, load, into, land);
+        const near =
+          sameHome(load, into) &&
+          (into.device !== null ||
+            into.source !== undefined ||
+            driveOf(load.paths[0]) === driveOf(into.path));
+        await bring(copy ? "copy" : near ? "move" : across, load, into, land);
       }
     },
 

@@ -1,5 +1,5 @@
 import type { BotThreadState } from "@misty/work/bots/bot_runs";
-import type { BotDelegationRecord, BotScheduleRecord } from "./bot_records";
+import type { BotDelegationRecord, BotScheduleRecord } from "@misty/work/bots/bot_records";
 
 const STORAGE_KEY = "misty.bot-controller.v1";
 

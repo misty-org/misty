@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { GitBranchCatalog } from "@misty/ui";
 import { WorktreeDialog } from "./WorktreeDialog";
-import { suggestedWorktreeBase } from "./WorktreeBranchFields";
+import { suggestedWorktreeBase } from "@misty/work/workspaces/worktree_names";
 
 const local = vi.hoisted(() => ({
   invoke: vi.fn(),

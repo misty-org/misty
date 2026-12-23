@@ -7,6 +7,7 @@
 use std::{
     io,
     path::{Path, PathBuf},
+    sync::Arc,
     time::{Duration, Instant},
 };
 
@@ -169,6 +170,8 @@ fn paths(op: &str, args: &Value) -> Result<Vec<Wanted>, Refusal> {
             let new = asked_path(&path).map_err(refused)?.with_file_name(name);
             paths.add(&new.to_string_lossy(), Access::Write, false, false)?;
         }
+        // It tells whether anything in it changed, so all of it counts.
+        "files.marks" => paths.list("paths", Access::Read, true)?,
         "files.duplicate" | "files.trash" => paths.list("paths", Access::Write, true)?,
         "files.transfer" => {
             let moves = args.get("move").and_then(Value::as_bool).unwrap_or(true);
@@ -282,6 +285,36 @@ impl Agent {
     }
 }
 
+fn load(store: &Store, id: String) -> Result<Agent, String> {
+    let data = connect(store)?;
+    Ok(Agent {
+        grants: file_grants::live_on(&data, &id)?,
+        reach: reach(&data, &id)?,
+        id,
+    })
+}
+
+/// Whether an agent may use a real path now, for a job that opens it long after its request was
+/// checked: another folder or a link may be there by then. Reading takes everything in it.
+pub(super) type Admits = Arc<dyn Fn(&Path, Access) -> Result<(), String> + Send + Sync>;
+
+/// By the answers the person gave here.
+pub(super) fn admits(store: &Store, agent: &str) -> Admits {
+    let (store, id) = (store.clone(), agent.to_owned());
+    Arc::new(move |path, access| {
+        let wanted = Wanted {
+            path: path.to_path_buf(),
+            access,
+            whole: access == Access::Read,
+            itself: false,
+        };
+        let agent = load(&store, id.clone())?;
+        agent
+            .admits(&store, &wanted)
+            .map_err(|refused| refused.message)
+    })
+}
+
 /// The agent a request acts for, once this computer's grants cover all it names.
 pub(super) fn check(store: &Store, op: &str, args: &Value) -> Result<Option<Agent>, Refusal> {
     // There the agent is who the folder is given to, and a person on that device decides.
@@ -293,15 +326,7 @@ pub(super) fn check(store: &Store, op: &str, args: &Value) -> Result<Option<Agen
         Some(Value::String(id)) if !id.trim().is_empty() => id.clone(),
         Some(_) => return Err(refused("The request doesn't say which agent it is for.")),
     };
-    let agent = connect(store)
-        .and_then(|data| {
-            Ok(Agent {
-                grants: file_grants::live_on(&data, &id)?,
-                reach: reach(&data, &id)?,
-                id,
-            })
-        })
-        .map_err(|error| Refusal::new("failed", error))?;
+    let agent = load(store, id).map_err(|error| Refusal::new("failed", error))?;
     if op == "files.hello" {
         return Ok(Some(agent));
     }
@@ -371,6 +396,15 @@ pub(super) fn lend(
     let folder = files_gate::dir(root, access)
         .map_err(|error| crate::files::failed(root, crate::files::listing::io_text(&error)))?;
     let real = folder.path().to_path_buf();
+    // The question named the real folder, so a yes never goes to where a link leads now.
+    let asked =
+        real == root || cfg!(windows) && files_gate::real_path(root).is_ok_and(|now| now == root);
+    if !asked {
+        return Err(crate::files::failed(
+            root,
+            "It isn't the folder you were asked about any more, so the agent didn't get it. Ask it to try again.",
+        ));
+    }
     if closed_to_agents(&real) || ::files::disk::check_agent(&real, access).is_err() {
         return Err("That folder stays closed to agents.".into());
     }
@@ -392,6 +426,7 @@ pub(super) fn take_back(store: &Store, agent: &str, root: Option<&Path>) -> Resu
             grant.root == root || files_gate::real_path(root).is_ok_and(|real| real == grant.root)
         }) {
             agent_access::forget(&connection, agent, None, &grant.root)?;
+            super::work::stop_for_agent(agent, &grant.root);
         }
     }
     Ok(())

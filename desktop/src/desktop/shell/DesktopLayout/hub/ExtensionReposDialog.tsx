@@ -17,6 +17,7 @@ import {
   Text,
   notify,
 } from "@misty/ui";
+import { extensionCount } from "@misty/work/extensions/extension_items";
 import { buildCompatibilityPrompt } from "@/features/extensions/adapter";
 import {
   fetchAndScanGitHubRepo,
@@ -28,9 +29,6 @@ const verdictBadge = {
   warning: <Badge tone="amber">Review warnings</Badge>,
   blocked: <Badge tone="red">Blocked</Badge>,
 };
-
-const extensionCount = ({ extensions }: AddedExtensionRepo) =>
-  `${extensions.length} extension${extensions.length === 1 ? "" : "s"}`;
 
 export function ExtensionReposDialog({
   repos,
@@ -115,7 +113,7 @@ export function ExtensionReposDialog({
                 <SettingsRow
                   label={`${preview.owner}/${preview.repo}`}
                   description={[
-                    extensionCount(preview),
+                    extensionCount(preview.extensions.length),
                     preview.detectedFormats.join(", ") || "no standard manifest found",
                     `commit ${preview.commitSha.slice(0, 7)}`,
                   ].join(", ")}
@@ -186,7 +184,7 @@ export function ExtensionReposDialog({
                 <SettingsRow
                   key={repo.repoUrl}
                   label={`${repo.owner}/${repo.repo}`}
-                  description={`${extensionCount(repo)}, commit ${repo.commitSha.slice(0, 7)}`}
+                  description={`${extensionCount(repo.extensions.length)}, commit ${repo.commitSha.slice(0, 7)}`}
                 >
                   <IconButton
                     label={`Rescan ${repo.owner}/${repo.repo}`}

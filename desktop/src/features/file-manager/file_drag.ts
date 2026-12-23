@@ -10,14 +10,33 @@ import {
   type FilesPlace,
   type Spot,
 } from "./model";
+import type { Op } from "./cloud_moves";
 import { messageOf } from "./format";
+import { isMac } from "./key_labels";
 import { sourceOf } from "./sources";
 import { openRemote } from "./sources/remote_source";
 
 let held: FileItem[] = [];
 
+let commandHeld = false;
+let following = false;
+function followCommand() {
+  commandHeld = false;
+  if (following) return;
+  following = true;
+  const note = (event: KeyboardEvent | PointerEvent) => {
+    commandHeld = event.metaKey;
+  };
+  for (const type of ["keydown", "keyup", "pointermove"] as const)
+    window.addEventListener(type, note, true);
+}
+
+/** What a drag to another drive, computer or storage place does: ⌘ makes it move, as in Finder. */
+export const dragAcross = (): Op => (isMac && commandHeld ? "move" : "copy");
+
 export function carryFiles(items: FileItem[]): Record<string, string> {
   held = items;
+  followCommand();
   return { [tabSwitchScope]: "" };
 }
 

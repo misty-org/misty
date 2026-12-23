@@ -4,7 +4,7 @@ import type { BotRecord } from "@/features/sessions";
 import { errorText } from "@/shared/lib/format";
 import type { BotAuthorizedCatalog, BotCatalogWorkspace } from "./bot_catalog";
 import { useBotControllerStore } from "./bot_controller";
-import { makeBotId } from "./bot_records";
+import { handedTo } from "@misty/work/bots/delegations";
 
 export type BotDelegationForm = ReturnType<typeof useBotDelegationForm>;
 
@@ -36,23 +36,17 @@ export function useBotDelegationForm(
     }
     setDispatchingDelegation(true);
     try {
-      const parentRequestId = makeBotId("parent");
-      const childRequestId = makeBotId("child");
-      await useBotControllerStore.getState().dispatchDelegation({
-        botId: bot.botId,
-        botHostDeviceId: bot.deviceId,
-        parentRequestId,
-        childRequestId,
-        targetDeviceId: targetWs.deviceId,
-        targetDeviceName: targetWs.deviceName,
-        targetWorkspaceId: targetWs.workspaceId,
-        targetWorkspaceName: targetWs.name,
-        targetSessionId: `sess_${targetWs.workspaceId}_${childRequestId}`,
-        provider: bot.provider,
-        model: bot.model || undefined,
-        location: targetWs.folder,
-        prompt: promptText,
-      });
+      await useBotControllerStore.getState().dispatchDelegation(
+        handedTo(
+          bot,
+          {
+            computer: { id: targetWs.deviceId, name: targetWs.deviceName },
+            workspace: { id: targetWs.workspaceId, name: targetWs.name },
+            folder: targetWs.folder,
+          },
+          promptText,
+        ),
+      );
       setDelegationPrompt("");
       setAddingDelegation(false);
     } catch (err) {

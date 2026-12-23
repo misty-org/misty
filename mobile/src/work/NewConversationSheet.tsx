@@ -1,28 +1,34 @@
 import { ENGINE_NAMES, OFFERED_ENGINES, type EngineId } from "@misty/work/engines/engine_names";
-import { BottomSheet, Icon, Mark, Notice, OptionRow, SectionHeading } from "@misty/ui-native";
-import { Folder } from "lucide-react-native";
+import { BottomSheet, Mark, Notice, OptionRow, SectionHeading } from "@misty/ui-native";
+import { useNavigation } from "@react-navigation/native";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { useAgents } from "@/model/agent_store";
 import { useStore } from "@/model/store";
+import type { PagesNavigation } from "@/shell/pages";
+import { WorkspaceOptions } from "@/workspaces/WorkspaceOptions";
 import { WorkComposer } from "./composer/WorkComposer";
 
 export function NewConversationSheet({
   open,
   prompt: given,
+  workspaceId: preset,
   onClose,
   onStarted,
 }: {
   open: boolean;
   /** What it opens with, such as a task to work on. Otherwise it keeps what was typed last. */
   prompt?: string;
+  /** The workspace it starts with. */
+  workspaceId?: string;
   onClose: () => void;
   onStarted: (id: string) => void;
 }) {
   const { workspaces, computers, start } = useStore();
-  const [workspaceId, setWorkspaceId] = useState(workspaces[0]?.id ?? "");
+  const navigation = useNavigation<PagesNavigation>();
+  const [pickedWorkspace, setPickedWorkspace] = useState(preset);
   const [picked, setPicked] = useState<EngineId>("claude");
-  const workspace = workspaces.find((item) => item.id === workspaceId);
+  const workspace = workspaces.find((item) => item.id === pickedWorkspace) ?? workspaces[0];
   const computer = computers.find((item) => item.id === workspace?.computerId);
   const agents = useAgents((state) => state.agents[computer?.id ?? ""]);
   const missing = (id: EngineId) => agents?.value?.find((agent) => agent.id === id)?.installed === false;
@@ -64,23 +70,15 @@ export function NewConversationSheet({
         ) : null
       }
     >
-      <View accessibilityRole="radiogroup" accessibilityLabel="Workspace">
-        <SectionHeading title="Workspace" />
-        {workspaces.length ? null : <Notice message="Open a folder in Misty on your computer first." className="mx-3" />}
-        {workspaces.map((item) => {
-          const place = computers.find((each) => each.id === item.computerId);
-          return (
-            <OptionRow
-              key={item.id}
-              label={item.name}
-              detail={place?.online ? place.name : `Waits for ${place?.name ?? "its computer"}`}
-              mark={<Icon icon={Folder} color="cream-muted" />}
-              selected={item.id === workspaceId}
-              onPress={() => setWorkspaceId(item.id)}
-            />
-          );
-        })}
-      </View>
+      <WorkspaceOptions
+        picked={workspace?.id}
+        onPick={setPickedWorkspace}
+        asleep={(name) => `Waits for ${name}`}
+        onAdd={() => {
+          onClose();
+          navigation.navigate("AddWorkspace");
+        }}
+      />
       <View accessibilityRole="radiogroup" accessibilityLabel="Agent" className="pb-2">
         <SectionHeading title="Agent" />
         {computer?.online && agents?.problem ? <Notice tone="error" message={agents.problem} className="mx-3 mb-2" /> : null}

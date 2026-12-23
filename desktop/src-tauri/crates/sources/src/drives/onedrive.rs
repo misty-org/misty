@@ -255,6 +255,10 @@ impl Drive for OneDrive {
         })
     }
 
+    fn respells(&self) -> bool {
+        true
+    }
+
     /// A delete here goes to OneDrive's recycle bin.
     fn trash<'a>(&'a self, path: &'a str) -> Boxed<'a, ()> {
         Box::pin(async move {

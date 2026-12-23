@@ -21,6 +21,7 @@ use ::files::{
 use jobs::{Job, JobContext, JobError, JobFuture, Unit};
 use serde::{Deserialize, Serialize};
 
+use super::agents::Admits;
 use super::expected::{code_of, Expected};
 use super::link::{Ended, Link, PartReader};
 use super::pack::CHANGED;
@@ -54,6 +55,9 @@ pub(crate) struct ReceiveJob {
     pub(super) server: Option<Server>,
     #[serde(skip)]
     pub(super) quiet: Option<Duration>,
+    /// What says whether the agent it is for may still put it there.
+    #[serde(skip)]
+    pub(super) admits: Option<Admits>,
     /// How many bytes the disk takes before it is full.
     #[cfg(test)]
     #[serde(skip)]
@@ -171,8 +175,41 @@ impl ReceiveJob {
         .run_if(still)
     }
 
+    /// Whether the agent this is for may change the folder that was really opened.
+    fn admitted(&self, target: &CheckedDir) -> io::Result<()> {
+        if !self.for_agent {
+            return Ok(());
+        }
+        let admits = self.admits.as_ref().ok_or_else(|| io::Error::other(QUIT))?;
+        for path in [
+            target.path().to_path_buf(),
+            target.path().join(OsStr::new(&self.name)),
+        ] {
+            admits(&path, Access::Write).map_err(io::Error::other)?;
+        }
+        Ok(())
+    }
+
+    /// An agent's shell may have put another folder or a link in its place meanwhile, so the folder
+    /// is opened and checked again before anything gets its name.
+    fn still(&self, target: CheckedDir, held: &OsStr) -> io::Result<CheckedDir> {
+        if !self.for_agent {
+            return Ok(target);
+        }
+        let now = files_gate::dir(&self.into, Access::Write)?;
+        if !files_gate::holds(&now, held)? {
+            let _ = target.remove_file(held);
+            return Err(io::Error::other(
+                "The folder it was going to was moved or replaced, so nothing was put there.",
+            ));
+        }
+        self.admitted(&now)?;
+        Ok(now)
+    }
+
     fn carry_out(&self, link: &Link<'_>) -> io::Result<Option<PathBuf>> {
         let target = files_gate::dir(&self.into, Access::Write)?;
+        self.admitted(&target)?;
         if self.conflict == Resolution::Skip && files_gate::holds(&target, OsStr::new(&self.name))?
         {
             return Ok(None);
@@ -187,6 +224,7 @@ impl ReceiveJob {
         if link.stopped() {
             return Err(io::Error::other("Stopped."));
         }
+        let target = self.still(target, made.name())?;
         self.land(&target, made.name()).map_err(|error| {
             let words = error.to_string();
             // These say which file it is about themselves.

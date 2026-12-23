@@ -116,6 +116,60 @@ fn undoing_a_trash_puts_the_item_back_beside_a_newer_one() {
 }
 
 #[test]
+fn a_folder_comes_back_whole_though_something_in_it_was_trashed_too() {
+    let here = scratch();
+    let inside = here.file("plans/a.txt", "a");
+    let other = here.file("plans/b.txt", "b");
+    let folder = here.root.join("plans");
+    // As they may be listed in a search, either way around.
+    for paths in [
+        [inside.clone(), folder.clone()],
+        [folder.clone(), inside.clone()],
+    ] {
+        trash::trash_now(&here.window, &paths).unwrap();
+        assert!(!folder.exists());
+        here.undo().unwrap();
+        assert_eq!((read(&inside), read(&other)), ("a".into(), "b".into()));
+        assert_eq!(std::fs::read_dir(&here.root).unwrap().count(), 1);
+        here.redo().unwrap();
+        assert!(!folder.exists());
+        here.undo().unwrap();
+        assert!(inside.exists() && other.exists());
+    }
+}
+
+#[test]
+fn one_that_stays_blocked_lets_the_earlier_ones_be_undone() {
+    let here = scratch();
+    let first = here.file("first.txt", "a");
+    ops::rename(&here.window, &first, "earlier.txt").unwrap();
+    let second = here.file("second.txt", "b");
+    ops::rename(&here.window, &second, "later.txt").unwrap();
+    here.file("second.txt", "someone else's");
+    // The first time it stays on top, since what is in the way may go.
+    assert!(here.undo().is_err() && !first.exists());
+    assert!(here.undo().is_err() && !first.exists());
+    here.undo().unwrap();
+    assert!(first.exists());
+    std::fs::remove_file(&second).unwrap();
+    here.undo().unwrap();
+    assert_eq!(read(&second), "b");
+}
+
+#[test]
+fn a_right_to_read_that_was_taken_away_comes_back() {
+    use std::os::unix::fs::PermissionsExt;
+    let here = scratch();
+    let file = here.file("a.txt", "a");
+    let mode = || file.metadata().unwrap().permissions().mode() & 0o777;
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
+    arrange::set_attributes(&here.window, &file, Some(0o200), None, None).unwrap();
+    assert_eq!(mode(), 0o200);
+    here.undo().unwrap();
+    assert_eq!(mode(), 0o644);
+}
+
+#[test]
 fn a_different_item_under_the_name_in_the_trash_is_never_put_back_or_deleted() {
     let here = scratch();
     let file = here.file("a.txt", "mine");

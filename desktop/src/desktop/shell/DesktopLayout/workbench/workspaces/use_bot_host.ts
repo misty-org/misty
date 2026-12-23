@@ -12,7 +12,14 @@ import {
   type HostStreamHandle,
   type HostSubscribeInitial,
 } from "@/features/account/remote_devices";
-import { botRunEvent, type BotThreadRun } from "@misty/work/bots/bot_runs";
+import { botRunEvent } from "@misty/work/bots/bot_runs";
+import {
+  conversationTopic,
+  listTurns,
+  turnsSince,
+} from "@misty/work/conversation/conversations_api";
+import { subscribeAccountEvents } from "@/api/account_events";
+import { apiRequest } from "@/api/client/request";
 import type { HostEnvironmentSummary, HostProviderStatus } from "@/features/environment";
 import { useSessionRegistry, type BotRecord } from "@/features/sessions";
 import { invoke } from "@/native/invoke";
@@ -20,7 +27,7 @@ import { errorText } from "@/shared/lib/format";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { useCurrentDeviceId } from "@/desktop/shell/DesktopLayout/workbench/bot_registry";
 import { useBotControllerStore } from "./bot_controller";
-import { botReply, savedTurnRuns, type SavedTurn } from "./bot_thread_transcript";
+import { savedTurnRuns, type SavedTurn } from "./bot_thread_transcript";
 
 /** The computer a Bot runs on: whether it can work, what it holds, and what it sends as it works. */
 export function useBotHost(bot: BotRecord | undefined) {
@@ -49,28 +56,6 @@ export function useBotHost(bot: BotRecord | undefined) {
   // can host execution; offline or revoked devices remain strictly read-only until swapped.
   const compatibility = checkDeviceRunnable(unifiedHost);
   const deviceOnline = compatibility.runnable;
-
-  const persistCompletedTurn = useCallback(
-    async (targetBot: BotRecord, completedRun: BotThreadRun, assistantReply: string) => {
-      if (completedRun.persistedTurnSeq !== undefined) return;
-      const allRuns = useBotControllerStore.getState().threadsByBotId[targetBot.botId]?.runs ?? [];
-      const turnSeq = Math.max(1, allRuns.findIndex((r) => r.run.id === completedRun.run.id) + 1);
-      useBotControllerStore
-        .getState()
-        .markBotRunPersisted(targetBot.botId, completedRun.run.id, turnSeq);
-      if (!hasTauriInternals()) return;
-      await invoke("bot_turn_record", {
-        turn: {
-          sessionId: targetBot.sessionId,
-          turnSeq,
-          userPrompt: completedRun.run.prompt,
-          assistantReply,
-          createdAt: Date.parse(completedRun.run.created_at ?? "") || Date.now(),
-        },
-      }).catch(() => {});
-    },
-    [],
-  );
 
   const refreshHostState = useCallback(
     async (refreshProbe = false) => {
@@ -103,25 +88,60 @@ export function useBotHost(bot: BotRecord | undefined) {
     void loadHosts();
   }, [loadHosts]);
 
-  // Hydrate historical turns from Tauri context storage into the Bot's structured thread (read-only safe).
+  const botId = bot?.botId;
+  const sessionId = bot?.sessionId;
+  const account = bot?.account ?? "";
+  // The thread is on the server, so it can be read while the Bot's computer is asleep.
+  useEffect(() => {
+    if (!botId || !sessionId || !account) return;
+    let stopped = false;
+    let change = 0;
+    let reading: Promise<void> | undefined;
+    let again = false;
+    const read = async () => {
+      const page = change
+        ? await turnsSince(apiRequest, sessionId, change)
+        : await listTurns(apiRequest, sessionId);
+      if (stopped) return;
+      change = Math.max(change, page.change);
+      useBotControllerStore.getState().showSavedTurns(botId, page.turns);
+    };
+    const update = () => {
+      if (reading) {
+        again = true;
+        return;
+      }
+      again = false;
+      // Without the server, what this computer kept stays, and the next event or reconnection reads it again.
+      reading = read()
+        .catch(() => undefined)
+        .then(() => {
+          reading = undefined;
+          if (again && !stopped) update();
+        });
+    };
+    update();
+    const stop = subscribeAccountEvents(account, (event) => {
+      if (event.topic === "reset" || (event.topic === conversationTopic && event.id === sessionId))
+        update();
+    });
+    window.addEventListener("online", update);
+    return () => {
+      stopped = true;
+      window.removeEventListener("online", update);
+      stop();
+    };
+  }, [account, botId, sessionId]);
+
   useEffect(() => {
     if (!bot) return;
-    let active = true;
-    const loadHistory = async () => {
-      if (!hasTauriInternals()) return;
-      try {
-        const saved = await invoke<SavedTurn[]>("bot_turns_list", {
-          sessionId: bot.sessionId,
-        });
-        if (!active || saved.length === 0) {
-          return;
-        }
-        useBotControllerStore.getState().seedBotRuns(bot.botId, savedTurnRuns(bot, saved));
-      } catch {
-        // Ignore hydration errors if no prior history exists.
-      }
-    };
-    void loadHistory();
+    if (hasTauriInternals())
+      void invoke<SavedTurn[]>("bot_turns_list", { sessionId: bot.sessionId })
+        .then((saved) => {
+          if (saved.length)
+            useBotControllerStore.getState().seedBotRuns(bot.botId, savedTurnRuns(bot, saved));
+        })
+        .catch(() => undefined);
     void refreshHostState(false);
     if (deviceOnline) {
       void useBotControllerStore
@@ -131,9 +151,6 @@ export function useBotHost(bot: BotRecord | undefined) {
         .then(() => useBotControllerStore.getState().syncFromBotHost(bot.botId, bot.deviceId))
         .catch(() => {});
     }
-    return () => {
-      active = false;
-    };
   }, [bot, deviceOnline, refreshHostState]);
 
   // Subscribe to structured remote events (engine.output, engine.gate, engine.granted, engine.closed),
@@ -161,6 +178,9 @@ export function useBotHost(bot: BotRecord | undefined) {
             const currentThread = useBotControllerStore.getState().threadsByBotId[bot.botId];
             const currentActiveId = currentThread?.activeRunId ?? undefined;
             if (!currentActiveId) return;
+            // A run from another device is read from the server as it goes.
+            if (currentThread?.runs.find((entry) => entry.run.id === currentActiveId)?.saved)
+              return;
 
             const mapped = botRunEvent(ev, bot.sessionId, currentActiveId, bot.account || "local");
             if (!mapped) return;
@@ -183,12 +203,6 @@ export function useBotHost(bot: BotRecord | undefined) {
               useSessionRegistry.getState().updateStatus(bot.sessionId, "working", "");
             } else if (mapped.kind === "completed") {
               useSessionRegistry.getState().updateStatus(bot.sessionId, "idle", "");
-              const latestRun = useBotControllerStore
-                .getState()
-                .threadsByBotId[bot.botId]?.runs.find((r) => r.run.id === currentActiveId);
-              if (latestRun) {
-                void persistCompletedTurn(bot, latestRun, botReply(bot, latestRun));
-              }
             } else if (mapped.kind === "failed") {
               const err =
                 typeof mapped.payload.error === "string"
@@ -219,7 +233,7 @@ export function useBotHost(bot: BotRecord | undefined) {
       streamRef.current?.close();
       streamRef.current = null;
     };
-  }, [bot, deviceOnline, persistCompletedTurn]);
+  }, [bot, deviceOnline]);
 
   return {
     hosts,

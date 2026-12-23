@@ -5,7 +5,7 @@ use std::{
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicBool, Ordering},
-        Arc,
+        Arc, Mutex,
     },
     time::Duration,
 };
@@ -31,6 +31,8 @@ struct World {
     desk: Arc<TestDesk>,
     /// The other computer answers as if nobody were there.
     asleep: Arc<AtomicBool>,
+    /// A file somebody saves there just before this is asked for.
+    saves: Arc<Mutex<Option<(&'static str, String)>>>,
     queue: Jobs,
     _dir: tempfile::TempDir,
     root: PathBuf,
@@ -61,8 +63,12 @@ impl World {
         let desk = Arc::new(TestDesk::new());
         desk.answer(KEY, true);
         let asleep = Arc::new(AtomicBool::new(false));
-        let (far, sleeps) = (desk.clone(), asleep.clone());
+        let saves = Arc::new(Mutex::new(None::<(&'static str, String)>));
+        let (far, sleeps, saved) = (desk.clone(), asleep.clone(), saves.clone());
         let stand_in = StandIn::with_computer(move |op, args| {
+            if let Some((_, path)) = saved.lock().unwrap().take_if(|(before, _)| *before == op) {
+                std::fs::write(path, "newer words").unwrap();
+            }
             if sleeps.load(Ordering::SeqCst) {
                 return json!({ "ok": false, "error": { "code": "asleep", "message": "" } });
             }
@@ -85,6 +91,7 @@ impl World {
             stand_in,
             desk,
             asleep,
+            saves,
             queue,
             _dir: dir,
             root,
@@ -123,6 +130,8 @@ impl World {
             dir: self.root.join(dir).display().to_string(),
             answers: HashMap::new(),
             agent: None,
+            leaves: false,
+            admits: None,
             server: Some(self.stand_in.server(PERSON)),
         }
     }
@@ -211,7 +220,7 @@ async fn a_move_trashes_the_original_only_once_its_copy_is_there() {
         .into_iter()
         .map(|(op, _)| op)
         .collect();
-    assert_eq!(asked.first().map(String::as_str), Some("files.send"));
+    assert_eq!(asked.first().map(String::as_str), Some("files.marks"));
     assert_eq!(world.asked("files.trash").len(), 1);
     step(&window, true).await.unwrap();
     assert!(!world.has("here/a.txt") && world.has("there/a.txt"));
@@ -234,6 +243,52 @@ async fn a_move_trashes_the_original_only_once_its_copy_is_there() {
     assert_eq!(world.read("there/a 2.txt"), "near words");
     assert!(carried.result.created[0].ends_with("a 2.txt"));
     assert!(!world.has("here/a.txt"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_move_leaves_an_original_that_somebody_saved_meanwhile() {
+    let world = World::new().await;
+    let far = world.write("there/plans/a.txt", "words");
+    let folder = world.root.join("there/plans").display().to_string();
+    *world.saves.lock().unwrap() = Some(("files.trash", far));
+    let job = world.job(TransferOp::Move, true, false, &[&folder], "here");
+    let carried = world.carried(job).await;
+    assert_eq!(world.read("here/plans/a.txt"), "words");
+    assert_eq!(world.read("there/plans/a.txt"), "newer words");
+    let failed = &carried.result.failed;
+    assert_eq!(failed.len(), 1);
+    assert!(failed[0].error.contains("changed"), "{}", failed[0].error);
+}
+
+/// Deletes one test file from the tests' own Trash, as emptying it would.
+fn emptied(stem: &str) {
+    let trash = std::env::temp_dir().join(format!("misty-test-trash-{}", std::process::id()));
+    let held = names(&trash);
+    let name = held.iter().find(|name| name.contains(stem)).unwrap();
+    std::fs::remove_file(trash.join(name)).unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn undo_never_takes_a_copy_whose_original_is_not_back() {
+    let world = World::new().await;
+    let stem = format!("gone-{}", uuid::Uuid::new_v4().simple());
+    let name = format!("{stem}.txt");
+    let far = world.write(&format!("there/{name}"), "words");
+    let job = world.job(TransferOp::Move, true, false, &[&far], "here");
+    let window = job.window.clone().unwrap();
+    world.carried(job).await;
+    // Out of reach, so it can be tried again.
+    world.asleep.store(true, Ordering::SeqCst);
+    assert!(step(&window, true).await.is_err());
+    assert!(world.has(&format!("here/{name}")));
+    world.asleep.store(false, Ordering::SeqCst);
+
+    emptied(&stem);
+    assert!(step(&window, true).await.is_err());
+    assert!(world.has(&format!("here/{name}")));
+    // Nothing is left to undo, and the only copy stays.
+    let _ = step(&window, true).await;
+    assert!(world.has(&format!("here/{name}")));
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -316,6 +371,7 @@ async fn an_agent_copies_only_from_a_folder_lent_to_it_there() {
         let mut job = world.job(TransferOp::Copy, true, false, &[&file], "here");
         job.window = None;
         job.agent = Some("scout".into());
+        job.admits = Some(Arc::new(|_, _| Ok(())));
         job
     };
     let carried = world.carried(agents(&world)).await;

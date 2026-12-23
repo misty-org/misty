@@ -127,10 +127,12 @@ export function handleFilesKey(
   const target = event.target as HTMLElement;
   if (keepsItsKeys(target)) return;
   const key = event.key;
-  const run = (command: Run) => {
+  // A held key repeats. Only moving through the items does it each time, as each step shows;
+  // anything else would act again on whatever is picked by then.
+  const run = (command: Run, whileHeld = false) => {
     if (!command) return;
     event.preventDefault();
-    command();
+    if (whileHeld || !event.repeat) command();
   };
 
   const command = filesCommandFor(event);
@@ -143,6 +145,7 @@ export function handleFilesKey(
     return run(onItems && !event.shiftKey ? commands.nextPane : undefined);
   }
 
+  if (event.repeat && key.length === 1) return event.preventDefault();
   const typing = event.timeStamp - typed.at < TYPE_SELECT_MS && typed.text !== "";
   if (key.length === 1 && (key !== " " || typing)) {
     typed.text = (typing ? typed.text : "") + key.toLocaleLowerCase();
@@ -172,5 +175,5 @@ export function handleFilesKey(
               : key === "End"
                 ? ids.length
                 : 0;
-  if (delta) run(() => commands.move(delta, event.shiftKey));
+  if (delta) run(() => commands.move(delta, event.shiftKey), true);
 }

@@ -1,4 +1,5 @@
 import type { HostStreamEvent, HostScheduledRun } from "../host/host_types";
+import { turnIsOver, type ConversationTurn, type TurnStatus } from "../conversation/saved_turns";
 import type { StructuredRunDescriptor, StructuredRunEvent } from "./structured_transcript";
 import type { EngineOutput, Item } from "../turns/turn_item_types";
 
@@ -11,7 +12,8 @@ export interface BotThreadRun {
   events: StructuredRunEvent[];
   nextSeq: number;
   status: BotRunStatus;
-  persistedTurnSeq?: number;
+  /** The server's copy, which the Bot's computer keeps up to date. */
+  saved?: boolean;
   /** Started by a schedule on the Bot's computer rather than sent from here. */
   scheduled?: boolean;
 }
@@ -113,6 +115,43 @@ export function withEvent(
   };
 }
 
+const runStatus: Record<TurnStatus, BotRunStatus> = {
+  running: "streaming",
+  needs_you: "needs_input",
+  completed: "completed",
+  failed: "failed",
+  canceled: "canceled",
+};
+
+const startOf = (entry: BotThreadRun) => Date.parse(entry.run.created_at ?? "") || 0;
+
+/** Adds the turns the server has. What this device follows live stays until the server's copy of it is over. */
+export function withSavedRuns(
+  thread: BotThreadState,
+  turns: readonly ConversationTurn[],
+): BotThreadState {
+  const runs = new Map(thread.runs.map((entry) => [entry.run.id, entry]));
+  for (const turn of turns) {
+    const known = runs.get(turn.run.id);
+    if (known && !known.saved && !turnIsOver(turn.status)) continue;
+    runs.set(turn.run.id, {
+      run: turn.run,
+      requestId: known?.requestId ?? turn.run.request_id ?? turn.run.id,
+      events: turn.events,
+      nextSeq: turn.nextSeq,
+      status: runStatus[turn.status],
+      saved: true,
+      scheduled: known?.scheduled,
+    });
+  }
+  const sorted = [...runs.values()].sort((a, b) => startOf(a) - startOf(b));
+  return {
+    ...thread,
+    runs: sorted,
+    activeRunId: sorted.findLast((entry) => !isOver(entry.status))?.run.id ?? null,
+  };
+}
+
 /** Adds what the Bot's computer ran on a schedule, once each and in time order. */
 export function withScheduledRuns(
   thread: BotThreadState,
@@ -121,7 +160,9 @@ export function withScheduledRuns(
 ): BotThreadState {
   let next = thread;
   for (const run of [...runs].sort((a, b) => a.started_at_ms - b.started_at_ms)) {
-    const known = next.runs.find((entry) => entry.requestId === run.occurrence_id);
+    const known = next.runs.find(
+      (entry) => entry.requestId === run.occurrence_id || entry.run.id === run.run_id,
+    );
     if (!known) {
       const entry = newRun(
         {
@@ -141,7 +182,7 @@ export function withScheduledRuns(
         activeRunId: next.activeRunId ?? (run.outcome === "running" ? run.run_id : null),
       };
     }
-    if (run.outcome === "running" || (known && isOver(known.status))) continue;
+    if (run.outcome === "running" || (known && (known.saved || isOver(known.status)))) continue;
     const payload =
       run.outcome === "completed"
         ? { text: run.reply }

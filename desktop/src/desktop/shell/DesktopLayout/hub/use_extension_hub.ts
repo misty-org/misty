@@ -2,11 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { notify } from "@misty/ui";
 import { useCachedResource } from "@/api/cache/cached_resource";
 import { agentAccountId, directAppsAPI, listenDirectApps } from "@/features/agents";
-import { catalogRows, skillsAndProjectAPI } from "@/features/agents/skill_library";
+import type { catalogRows } from "@/features/agents/skill_library";
 import { OFFERED_ENGINES } from "@/features/engine-config/channels";
 import { useMcpInventory } from "@/features/engine-config/mcp_inventory";
 import {
-  fetchAndScanGitHubRepo,
   loadExtensionHubState,
   removeExtensionRepo,
   saveExtensionInstall,
@@ -22,6 +21,7 @@ import {
   type ExtensionItemActions,
   type HubConnection,
 } from "./extension_items";
+import { changedBinding, extensionsChanged, findRepoUpdates, readLocalSkills } from "./hub_sources";
 
 function reportError(cause: unknown) {
   notify({ message: cause instanceof Error ? cause.message : String(cause), tone: "error" });
@@ -31,9 +31,6 @@ function without<T>(record: Record<string, T>, key: string): Record<string, T> {
   const { [key]: _removed, ...rest } = record;
   return rest;
 }
-
-const withItem = (list: readonly string[], item: string, present: boolean) =>
-  present ? [...new Set([...list, item])] : list.filter((other) => other !== item);
 
 const defaultBinding = (): ExtensionBinding => ({ engines: [...OFFERED_ENGINES], bots: [] });
 
@@ -62,19 +59,7 @@ function useLocalSkills() {
   const [skills, setSkills] = useState<ReturnType<typeof catalogRows>>([]);
   useEffect(() => {
     let active = true;
-    void Promise.allSettled(
-      OFFERED_ENGINES.map(async (engine) => ({
-        engine,
-        skills: await skillsAndProjectAPI.discoverEngineSkills(engine, ""),
-      })),
-    ).then((results) => {
-      if (!active) return;
-      setSkills(
-        catalogRows(
-          results.flatMap((result) => (result.status === "fulfilled" ? [result.value] : [])),
-        ),
-      );
-    });
+    void readLocalSkills().then((found) => active && setSkills(found));
     return () => {
       active = false;
     };
@@ -117,20 +102,28 @@ export function useExtensionHub() {
 
   useEffect(() => {
     let active = true;
-    void loadExtensionHubState()
-      .then((loaded) => {
-        if (!active) return;
-        setRepos(loaded.repos);
-        setInstalledIds(loaded.installedIds);
-        setBindings(loaded.bindings);
-      })
-      .catch(() => {
-        // Non-native/signed-out contexts start empty.
-      });
+    const read = () =>
+      void loadExtensionHubState()
+        .then((loaded) => {
+          if (!active) return;
+          setRepos(loaded.repos);
+          setInstalledIds(loaded.installedIds);
+          setBindings(loaded.bindings);
+        })
+        .catch(() => {
+          // Non-native/signed-out contexts start empty.
+        });
+    read();
+    const stop = extensionsChanged.listen(() => {
+      read();
+      void reloadInventory();
+      void reloadConnections();
+    });
     return () => {
       active = false;
+      stop();
     };
-  }, []);
+  }, [reloadConnections, reloadInventory]);
 
   const saveRepo = useCallback((repo: AddedExtensionRepo) => {
     setRepos((prev) => [repo, ...prev.filter((other) => other.repoUrl !== repo.repoUrl)]);
@@ -148,17 +141,7 @@ export function useExtensionHub() {
     void reloadInventory();
     void reloadConnections();
     if (repos.length === 0) return;
-    const found: Record<string, AddedExtensionRepo> = {};
-    await Promise.all(
-      repos.map(async (repo) => {
-        try {
-          const latest = await fetchAndScanGitHubRepo(repo.repoUrl);
-          if (latest.commitSha !== repo.commitSha) found[repo.repoUrl] = latest;
-        } catch {
-          // Leave existing pinned repo intact on network failure.
-        }
-      }),
-    );
+    const found = await findRepoUpdates(repos);
     setPendingUpdates(found);
     const count = Object.keys(found).length;
     notify({
@@ -171,7 +154,9 @@ export function useExtensionHub() {
 
   const setInstalled = useCallback(
     (id: string, installed: boolean) => {
-      setInstalledIds((prev) => withItem(prev, id, installed));
+      setInstalledIds((prev) =>
+        installed ? [...new Set([...prev, id])] : prev.filter((other) => other !== id),
+      );
       void saveExtensionInstall({
         extensionId: id,
         installed,
@@ -190,15 +175,14 @@ export function useExtensionHub() {
     }).catch(reportError);
   };
 
-  const toggleEngine = (id: string, engineId: string, enabled: boolean) => {
-    const current = bindings[id] ?? defaultBinding();
-    setBinding(id, { ...current, engines: withItem(current.engines, engineId, enabled) });
+  // A switch starts from what the row shows, which for a CLI's own server is only that CLI.
+  const change = (id: string, what: Parameters<typeof changedBinding>[1]) => {
+    const item = items.find((other) => other.id === id);
+    const shown = item && { engines: item.enabledEngines, bots: item.enabledBots };
+    setBinding(id, changedBinding(shown ?? bindings[id] ?? defaultBinding(), what));
   };
-
-  const toggleBot = (id: string, botId: string, enabled: boolean) => {
-    const current = bindings[id] ?? defaultBinding();
-    setBinding(id, { ...current, bots: withItem(current.bots, botId, enabled) });
-  };
+  const toggleEngine = (id: string, engine: string, on: boolean) => change(id, { engine, on });
+  const toggleBot = (id: string, bot: string, on: boolean) => change(id, { bot, on });
 
   const actions = useMemo<ExtensionItemActions>(() => {
     const connect = async (id: string, url: string, name: string, onOpened?: () => void) => {

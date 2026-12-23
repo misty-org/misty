@@ -1,14 +1,14 @@
 import { create } from "zustand";
-import { botsPersistencePort } from "./persistence_port";
-import { useSessionRegistry, createLogicalSessionId } from "./session_registry";
-
-import { botWorkspaceId, isDedicatedBotHost, type BotRecord } from "./bot_identity";
-export {
+import {
   botWorkspaceId,
   isDedicatedBotHost,
   parseBotWorkspaceId,
   type BotRecord,
-} from "./bot_identity";
+} from "@misty/work/bots/bot_identity";
+import { botsPersistencePort } from "./persistence_port";
+import { useSessionRegistry, createLogicalSessionId } from "./session_registry";
+
+export { botWorkspaceId, isDedicatedBotHost, parseBotWorkspaceId, type BotRecord };
 
 export function createBotId(): string {
   const rand =
@@ -21,14 +21,19 @@ export function createBotId(): string {
 interface BotsStoreState {
   account: string;
   botsById: Record<string, BotRecord>;
+  /** The names of the owner's computers, by device ID. */
+  computers: Readonly<Record<string, string>>;
   hydrated: boolean;
   hydrate: (account: string) => Promise<void>;
+  nameComputers: (computers: Readonly<Record<string, string>>) => void;
   upsertBot: (
     input: Omit<BotRecord, "botId" | "sessionId" | "archived" | "createdAt" | "updatedAt"> & {
       botId?: string;
       sessionId?: string;
     },
   ) => Promise<BotRecord>;
+  /** The folder its computer says the Bot works in. */
+  noteFolder: (botId: string, folder: string) => void;
   deleteBot: (botId: string) => Promise<void>;
   listBots: () => BotRecord[];
 }
@@ -56,91 +61,114 @@ function syncBotIntoSessionRegistry(bot: BotRecord): void {
   });
 }
 
-export const useBotsStore = create<BotsStoreState>((set, get) => ({
-  account: "",
-  botsById: {},
-  hydrated: false,
+const byId = (bots: readonly BotRecord[]) =>
+  Object.fromEntries(bots.map((bot) => [bot.botId, bot]));
 
-  async hydrate(account) {
-    set({ account });
-    const persistence = botsPersistencePort.maybe();
-    if (!persistence || !account) {
-      set({ hydrated: true });
-      return;
-    }
-    try {
-      const rows = await persistence.list(account);
-      const next: Record<string, BotRecord> = {};
-      for (const row of rows) {
-        if (!row?.botId || row.archived) continue;
-        next[row.botId] = row;
-        syncBotIntoSessionRegistry(row);
+export const useBotsStore = create<BotsStoreState>((set, get) => {
+  const named = (bot: BotRecord): BotRecord => ({
+    ...bot,
+    deviceName: get().computers[bot.deviceId] || bot.deviceName,
+  });
+  return {
+    account: "",
+    botsById: {},
+    computers: {},
+    hydrated: false,
+
+    async hydrate(account) {
+      if (get().account !== account) set({ account, botsById: {}, hydrated: false });
+      const persistence = botsPersistencePort.maybe();
+      if (!persistence || !account) {
+        set({ hydrated: true });
+        return;
       }
-      set({ botsById: next, hydrated: true });
-    } catch {
-      set({ hydrated: true });
-    }
-  },
+      const before = get().botsById;
+      const rows = await persistence.list(account).catch(() => null);
+      if (get().account !== account) return;
+      if (!rows) {
+        set({ hydrated: true });
+        return;
+      }
+      const bots = rows.filter((row) => row?.botId && !row.archived).map(named);
+      bots.forEach(syncBotIntoSessionRegistry);
+      const botsById = byId(bots);
+      for (const gone of Object.values(before))
+        if (!botsById[gone.botId]) useSessionRegistry.getState().archiveSession(gone.sessionId);
+      set({ botsById, hydrated: true });
+    },
 
-  async upsertBot(input) {
-    const now = Date.now();
-    const existing = input.botId ? get().botsById[input.botId] : undefined;
-    const trimmedDeviceId = input.deviceId.trim();
-    if (!existing && !isDedicatedBotHost(trimmedDeviceId)) {
-      throw new Error("Bots require an enrolled dedicated remote computer.");
-    }
-    const record: BotRecord = {
-      botId: input.botId || createBotId(),
-      account: input.account || get().account || "local",
-      name: input.name.trim(),
-      avatar: input.avatar ?? null,
-      deviceId: trimmedDeviceId || existing?.deviceId || "local",
-      deviceName:
-        input.deviceName?.trim() ||
-        (trimmedDeviceId === "local" ? "This computer" : trimmedDeviceId),
-      locationOverride: input.locationOverride?.trim() || null,
-      provider: input.provider.trim().toLowerCase() || "claude",
-      model: input.model?.trim() || "",
-      instructions: input.instructions?.trim() || "",
-      sessionId: input.sessionId || existing?.sessionId || createLogicalSessionId(),
-      archived: false,
-      createdAt: existing?.createdAt ?? now,
-      updatedAt: now,
-    };
+    nameComputers(computers) {
+      set({ computers });
+      const bots = Object.values(get().botsById);
+      const next = bots.map(named);
+      if (next.every((bot, at) => bot.deviceName === bots[at]!.deviceName)) return;
+      next.forEach(syncBotIntoSessionRegistry);
+      set({ botsById: byId(next) });
+    },
 
-    const persistence = botsPersistencePort.maybe();
-    const persisted = persistence ? await persistence.upsert(record) : record;
+    async upsertBot(input) {
+      const now = Date.now();
+      const existing = input.botId ? get().botsById[input.botId] : undefined;
+      const trimmedDeviceId = input.deviceId.trim();
+      if (!existing && !isDedicatedBotHost(trimmedDeviceId)) {
+        throw new Error("Bots require an enrolled dedicated remote computer.");
+      }
+      const record: BotRecord = {
+        botId: input.botId || createBotId(),
+        account: input.account || get().account || "local",
+        name: input.name.trim(),
+        avatar: input.avatar ?? null,
+        deviceId: trimmedDeviceId || existing?.deviceId || "local",
+        deviceName:
+          input.deviceName?.trim() ||
+          (trimmedDeviceId === "local" ? "This computer" : trimmedDeviceId),
+        locationOverride: input.locationOverride?.trim() || null,
+        provider: input.provider.trim().toLowerCase() || "claude",
+        model: input.model?.trim() || "",
+        instructions: input.instructions?.trim() || "",
+        sessionId: input.sessionId || existing?.sessionId || createLogicalSessionId(),
+        archived: false,
+        createdAt: existing?.createdAt ?? now,
+        updatedAt: now,
+      };
+      const persistence = botsPersistencePort.maybe();
+      const persisted = persistence ? await persistence.upsert(record, existing) : record;
 
-    syncBotIntoSessionRegistry(persisted);
-    set((state) => ({
-      botsById: {
-        ...state.botsById,
-        [persisted.botId]: persisted,
-      },
-    }));
-    return persisted;
-  },
+      syncBotIntoSessionRegistry(persisted);
+      set((state) => ({ botsById: { ...state.botsById, [persisted.botId]: persisted } }));
+      return persisted;
+    },
 
-  async deleteBot(botId) {
-    const existing = get().botsById[botId];
-    const account = existing?.account || get().account;
-    const persistence = botsPersistencePort.maybe();
-    if (persistence && account) {
-      await persistence.delete(account, botId);
-    }
-    if (existing) {
-      useSessionRegistry.getState().archiveSession(existing.sessionId);
-    }
-    set((state) => {
-      const next = { ...state.botsById };
-      delete next[botId];
-      return { botsById: next };
-    });
-  },
+    noteFolder(botId, folder) {
+      const bot = get().botsById[botId];
+      const locationOverride = folder || null;
+      if (!bot || (bot.locationOverride ?? null) === locationOverride) return;
+      const next = { ...bot, locationOverride };
+      set((state) => ({ botsById: { ...state.botsById, [botId]: next } }));
+      void botsPersistencePort
+        .maybe()
+        ?.keep?.(next)
+        .catch(() => undefined);
+    },
 
-  listBots() {
-    return Object.values(get().botsById)
-      .filter((bot) => !bot.archived)
-      .sort((a, b) => b.updatedAt - a.updatedAt);
-  },
-}));
+    async deleteBot(botId) {
+      const existing = get().botsById[botId];
+      const persistence = botsPersistencePort.maybe();
+      if (persistence && existing) await persistence.delete(existing);
+      if (existing) {
+        useSessionRegistry.getState().archiveSession(existing.sessionId);
+      }
+      set((state) => {
+        const next = { ...state.botsById };
+        delete next[botId];
+        return { botsById: next };
+      });
+    },
+
+    listBots() {
+      return Object.values(get().botsById)
+        .filter((bot) => !bot.archived)
+        .sort((a, b) => b.updatedAt - a.updatedAt);
+    },
+  };
+});

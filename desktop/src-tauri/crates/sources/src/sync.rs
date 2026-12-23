@@ -1,14 +1,18 @@
 // Adapted from Spacedrive (Apache-2.0, Copyright 2026 Spacedrive Technology Inc.). See NOTICE.
-//! Keeping one place copied into another: a rule names a folder in one source and a folder in another, and the second is kept holding everything the first holds. It
-//! goes one way and only adds or brings up to date: nothing is deleted from where copies land
-//! because it went from where they came from. A file that changed lands over the old copy only after
-//! that copy is moved to the Trash (this computer's, or one of the storage's). Two files are the
-//! same when their sizes match and, where both places know them, their content ids; a copy that
-//! lands on this computer is checked against the content id it should have and removed if it isn't
-//! that. A rule runs as a `sources.sync` job whenever the place it copies from has been read again
-//! (its content ids are up to date then), and when the person asks. A place that isn't there, such as
-//! an unplugged drive, stops the rule until it is back: a copy never lands anywhere else.
+//! Keeping one place copied into another: a rule names a folder in one source and a folder in
+//! another, and the second is kept holding everything the first holds. It goes one way and only
+//! adds or brings up to date: nothing is deleted from where copies land because it went from where
+//! they came from. A file that changed lands over the old copy only after that copy is moved to the
+//! Trash (this computer's, or one of the storage's). A file is copied again when it isn't the size
+//! or doesn't have the modified time it had when it was last copied, or when the copy differs from
+//! it in size or content id; a copy that lands on this computer is checked against the content id
+//! it should have and removed if it isn't that. What can't be copied is left out and said, and only
+//! a place that is offline, signed out or full stops the rest. A rule runs as a `sources.sync` job
+//! whenever the place it copies from has been read again (its content ids are up to date then), and
+//! when the person asks. A place that isn't there, such as an unplugged drive, stops the rule until
+//! it is back: a copy never lands anywhere else.
 use std::{
+    collections::{HashMap, HashSet},
     ffi::{OsStr, OsString},
     io::{Seek, SeekFrom, Write},
     path::Path,
@@ -29,7 +33,8 @@ use crate::{
 };
 
 const CHUNK: u64 = 4 * 1024 * 1024;
-const MOST_FAILURES: usize = 5;
+const SAME_NAME: &str =
+    "Another item in that folder has this name there. Rename one of them, and it's copied next time.";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -147,6 +152,9 @@ struct Step {
     /// The copy already there, when this step replaces it.
     replaces: Option<Stat>,
     content_id: Option<String>,
+    /// Another item in its folder has a name that some places take for the same one.
+    #[serde(default)]
+    twin: bool,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -159,6 +167,12 @@ pub struct SyncJob {
     done_before: u64,
     copied: u64,
     failed: Vec<String>,
+    /// Items the place only shows, with no bytes to copy.
+    #[serde(default)]
+    online: usize,
+    /// Folders that couldn't be made, so nothing goes into them.
+    #[serde(default)]
+    shut: Vec<String>,
     /// A half-written file a paused run left, to go on with or to clear away.
     #[serde(default)]
     part: Option<std::path::PathBuf>,
@@ -169,17 +183,144 @@ enum Target {
     Cloud(Box<CloudProvider>, String),
 }
 
-fn fail(error: impl std::fmt::Display) -> JobError {
-    JobError::failed(error)
+/// Why an item wasn't copied.
+enum Trouble {
+    /// The run was paused or stopped.
+    Stop(JobError),
+    /// This item can't be. The rest may.
+    Item(String),
+    /// One of the two places can't go on, so nothing more can be.
+    Place(String),
+}
+
+impl From<SourceError> for Trouble {
+    fn from(error: SourceError) -> Self {
+        if error.stops_all() {
+            Self::Place(text(error))
+        } else {
+            Self::Item(text(error))
+        }
+    }
+}
+
+impl From<std::io::Error> for Trouble {
+    fn from(error: std::io::Error) -> Self {
+        match error.kind() {
+            std::io::ErrorKind::StorageFull | std::io::ErrorKind::QuotaExceeded => {
+                Self::Place("The disk is full.".into())
+            }
+            _ => Self::Item(text(error)),
+        }
+    }
+}
+
+impl From<JobError> for Trouble {
+    fn from(error: JobError) -> Self {
+        match error {
+            JobError::Interrupted(_) => Self::Stop(error),
+            error => Self::Item(text(error)),
+        }
+    }
 }
 
 /// What is at `path`, if anything. Only an answer that nothing is there counts as nothing.
-async fn there(provider: &dyn ByteProvider, path: &str) -> Result<Option<Stat>, String> {
+async fn there(provider: &dyn ByteProvider, path: &str) -> Result<Option<Stat>, SourceError> {
     match provider.stat(path).await {
         Ok(stat) => Ok(Some(stat)),
         Err(SourceError::Missing) => Ok(None),
-        Err(error) => Err(text(error)),
+        Err(error) => Err(error),
     }
+}
+
+/// Whether what a place has at `path` is spelled so there. A disk that takes no note of capitals or
+/// accents answers with one item to several names.
+async fn spelled_so(provider: &dyn ByteProvider, path: &str) -> Result<bool, SourceError> {
+    let beside = provider.list(store::parent_of(path)).await?;
+    Ok(beside.iter().any(|item| item.name == store::name_of(path)))
+}
+
+/// The items of one folder whose names some disks and services take for another's in it.
+fn twins(items: &[Stat]) -> HashSet<String> {
+    let mut named: HashMap<String, Vec<&str>> = HashMap::new();
+    for item in items {
+        named
+            .entry(store::folded(&item.name))
+            .or_default()
+            .push(&item.name);
+    }
+    named
+        .into_values()
+        .filter(|names| names.len() > 1)
+        .flatten()
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Whether an original isn't the one its copy was made from. `was` is its size and modified time
+/// back then, and `ids` are both content ids, where they are known.
+fn outdated(
+    original: &Stat,
+    copy: &Stat,
+    was: Option<(u64, i64)>,
+    ids: (Option<String>, Option<String>),
+) -> bool {
+    if original.size != copy.size {
+        return true;
+    }
+    if let (Some(ours), Some(theirs)) = ids {
+        if ours != theirs {
+            return true;
+        }
+        if content_id::covers_all(original.size) {
+            return false;
+        }
+    }
+    match was {
+        Some(was) => was != (original.size, original.modified),
+        // Copied before Misty kept these. A copy has its original's time or the later one it was
+        // made at, give or take the two seconds some disks count in.
+        None => copy.modified > 0 && original.modified > copy.modified + 2000,
+    }
+}
+
+fn counted(count: usize, one: &str, many: &str) -> String {
+    match count {
+        1 => format!("1 {one}"),
+        count => format!("{count} {many}"),
+    }
+}
+
+/// What the rule says about a run that didn't copy everything. `stopped` is why it ended early and
+/// how many files it hadn't come to.
+fn left_out(failed: &[String], online: usize, stopped: Option<(&str, usize)>) -> Option<String> {
+    let mut said = Vec::new();
+    match (stopped, failed) {
+        (Some((why, left)), _) => {
+            let count = failed.len() + left;
+            said.push(why.to_owned());
+            if count > 0 {
+                said.push(counted(
+                    count,
+                    "item wasn't copied.",
+                    "items weren't copied.",
+                ));
+            }
+        }
+        (None, []) => {}
+        (None, [only]) => said.push(only.clone()),
+        (None, [first, ..]) => said.push(format!(
+            "{} items couldn't be copied. The first is {first}",
+            failed.len()
+        )),
+    }
+    if online > 0 {
+        said.push(counted(
+            online,
+            "item was left out, because its file is only online.",
+            "items were left out, because their files are only online.",
+        ));
+    }
+    (!said.is_empty()).then(|| said.join(" "))
 }
 
 impl SyncJob {
@@ -193,6 +334,8 @@ impl SyncJob {
             done_before: 0,
             copied: 0,
             failed: Vec::new(),
+            online: 0,
+            shut: Vec::new(),
             part: None,
         }
     }
@@ -236,11 +379,44 @@ impl SyncJob {
         let from_store = sources.store(&from.id).map_err(text)?;
         let to_store = sources.store(&to.id).map_err(text)?;
         let target_reader = bytes::direct_provider_for(&to).map_err(text)?;
+        let server = match &from.origin {
+            Origin::Cloud { .. } => Some(CloudProvider::for_source(&from).map_err(text)?),
+            Origin::Local { .. } => None,
+        };
+        let copied = sources.copied(&rule.id).map_err(text)?;
+        let mut unchanged = Vec::new();
         let mut folders = vec![rule.from_path.clone()];
         let mut steps = Vec::new();
+        self.failed.clear();
+        self.online = 0;
         while let Some(folder) = folders.pop() {
             cx.check().map_err(text)?;
-            for item in reading.list(&folder).await.map_err(text)? {
+            let looked = async {
+                let links = match &server {
+                    Some(server) => server.links(&folder).await?,
+                    None => Vec::new(),
+                };
+                Ok::<_, SourceError>((links, reading.list(&folder).await?))
+            }
+            .await;
+            let (links, items) = match looked {
+                Ok(found) => found,
+                Err(error) => {
+                    // A place that went away answers like a folder that can't be read.
+                    self.parts()?;
+                    if error.stops_all() || folder == rule.from_path {
+                        return Err(text(error));
+                    }
+                    let shown = folder
+                        .strip_prefix(&rule.from_path)
+                        .unwrap_or(&folder)
+                        .trim_start_matches('/');
+                    self.failed.push(format!("{shown}: {error}"));
+                    continue;
+                }
+            };
+            let twins = twins(&items);
+            for item in items {
                 let relative = item
                     .path
                     .strip_prefix(&rule.from_path)
@@ -248,14 +424,47 @@ impl SyncJob {
                     .trim_start_matches('/')
                     .to_owned();
                 if relative.is_empty()
-                    || item.online_only
                     || item.name.starts_with(".misty-")
                     || relative.split('/').next() == Some(".trash")
                 {
                     continue;
                 }
+                if item.online_only {
+                    self.online += 1;
+                    continue;
+                }
+                if links.contains(&item.name) {
+                    self.failed
+                        .push(format!("{relative}: it only leads to another place."));
+                    continue;
+                }
                 let landing = joined(&rule.to_path, &relative);
-                let existing = there(&*target_reader, &landing).await?;
+                let twin = twins.contains(&item.name);
+                let looked = async {
+                    let existing = there(&*target_reader, &landing).await?;
+                    let ours = match &existing {
+                        Some(_) if twin => spelled_so(&*target_reader, &landing).await?,
+                        _ => true,
+                    };
+                    Ok::<_, SourceError>((existing, ours))
+                }
+                .await;
+                let existing = match looked {
+                    Ok((existing, true)) => existing,
+                    // What is there is a copy of the other one, and must not be taken for this one's.
+                    Ok((_, false)) => {
+                        self.failed.push(format!("{relative}: {SAME_NAME}"));
+                        continue;
+                    }
+                    Err(error) => {
+                        self.parts()?;
+                        if error.stops_all() {
+                            return Err(text(error));
+                        }
+                        self.failed.push(format!("{relative}: {error}"));
+                        continue;
+                    }
+                };
                 let step = Step {
                     relative,
                     folder: item.folder,
@@ -263,6 +472,7 @@ impl SyncJob {
                     modified: item.modified,
                     replaces: None,
                     content_id: None,
+                    twin,
                 };
                 if item.folder {
                     folders.push(item.path.clone());
@@ -277,11 +487,13 @@ impl SyncJob {
                     }
                     continue;
                 }
-                let content = from_store
-                    .get(&item.path)
-                    .ok()
-                    .flatten()
-                    .and_then(|record| record.content_id);
+                // An id counts only for the file it was read from.
+                let id_of = |store: &store::Store, now: &Stat| {
+                    let record = store.get(&now.path).ok().flatten()?;
+                    (record.size == now.size && record.modified / 1000 == now.modified / 1000)
+                        .then_some(record.content_id)?
+                };
+                let content = id_of(&from_store, &item);
                 let differs = match &existing {
                     None => true,
                     Some(existing) if existing.folder => {
@@ -289,14 +501,14 @@ impl SyncJob {
                             .push(format!("{}: a folder has this name there.", step.relative));
                         false
                     }
-                    Some(existing) if existing.size != item.size => true,
-                    Some(_) => {
-                        let theirs = to_store
-                            .get(&landing)
-                            .ok()
-                            .flatten()
-                            .and_then(|record| record.content_id);
-                        matches!((&content, &theirs), (Some(ours), Some(theirs)) if ours != theirs)
+                    Some(existing) => {
+                        let was = copied.get(&step.relative).copied();
+                        let ids = (content.clone(), id_of(&to_store, existing));
+                        let outdated = outdated(&item, existing, was, ids);
+                        if !outdated && was != Some((item.size, item.modified)) {
+                            unchanged.push((step.relative.clone(), item.size, item.modified));
+                        }
+                        outdated
                     }
                 };
                 if differs {
@@ -308,6 +520,7 @@ impl SyncJob {
                 }
             }
         }
+        sources.note_copied(&rule.id, &unchanged).map_err(text)?;
         steps.sort_by(|a, b| b.folder.cmp(&a.folder).then(a.relative.cmp(&b.relative)));
         cx.set_total(steps.iter().map(|step| step.size).sum(), Unit::Bytes);
         self.steps = steps;
@@ -315,11 +528,29 @@ impl SyncJob {
         cx.checkpoint(&*self).map_err(text)
     }
 
-    async fn carry(&mut self, cx: &JobContext, step: &Step) -> Result<(), JobError> {
-        let (rule, from, to) = self.parts().map_err(fail)?;
-        let reading = bytes::direct_provider_for(&from).map_err(fail)?;
+    async fn carry(&mut self, cx: &JobContext, step: &Step) -> Result<(), Trouble> {
+        let (rule, from, to) = self.parts().map_err(Trouble::Place)?;
+        let within = |folder: &String| {
+            let rest = step.relative.strip_prefix(folder.as_str());
+            rest.is_some_and(|rest| rest.starts_with('/'))
+        };
+        if self.shut.iter().any(within) {
+            return Err(Trouble::Item(
+                "The folder it goes into couldn't be made.".into(),
+            ));
+        }
+        let reading = bytes::direct_provider_for(&from)?;
         let source_path = joined(&rule.from_path, &step.relative);
-        match Self::target(&rule, &to).map_err(fail)? {
+        if step.folder && step.twin {
+            // The other one of the two may have been made since this was planned.
+            let target = bytes::direct_provider_for(&to)?;
+            let landing = joined(&rule.to_path, &step.relative);
+            if there(&*target, &landing).await?.is_some() && !spelled_so(&*target, &landing).await?
+            {
+                return Err(Trouble::Item(SAME_NAME.into()));
+            }
+        }
+        match Self::target(&rule, &to).map_err(Trouble::Item)? {
             Target::Here(root) => {
                 self.carry_here(cx, step, &*reading, &from, &source_path, &root)
                     .await
@@ -327,30 +558,26 @@ impl SyncJob {
             Target::Cloud(cloud, base) => {
                 let landing = joined(&base, &step.relative);
                 if step.folder {
-                    return cloud.make_folder(&landing).await.map_err(fail);
+                    return Ok(cloud.make_folder(&landing).await?);
                 }
                 cx.set_done(self.done_before, Some(store::name_of(&step.relative)));
                 let (part, mut upload) = match &step.replaces {
-                    Some(_) => {
-                        let (part, upload) = cloud
-                            .upload_beside(&landing, step.size)
-                            .await
-                            .map_err(fail)?;
+                    Some(was) => {
+                        cloud.can_take_place(&landing, step.size.max(was.size))?;
+                        let (part, upload) = cloud.upload_beside(&landing, step.size).await?;
                         (Some(part), upload)
                     }
-                    None => (None, cloud.upload(&landing, step.size).await.map_err(fail)?),
+                    None => (None, cloud.upload(&landing, step.size).await?),
                 };
                 if let Err(error) = send(cx, step, &*reading, &source_path, &mut upload).await {
                     upload.abandon().await;
                     return Err(error);
                 }
-                upload.finish().await.map_err(fail)?;
-                match (&part, &step.replaces) {
-                    (Some(part), Some(was)) => {
-                        cloud.replace(&landing, part, was).await.map_err(fail)
-                    }
-                    _ => Ok(()),
+                upload.finish().await?;
+                if let (Some(part), Some(was)) = (&part, &step.replaces) {
+                    cloud.replace(&landing, part, was).await?;
                 }
+                Ok(())
             }
         }
     }
@@ -363,23 +590,26 @@ impl SyncJob {
         from: &Source,
         source_path: &str,
         root: &Path,
-    ) -> Result<(), JobError> {
-        let target = store::absolute(root, &step.relative).map_err(fail)?;
+    ) -> Result<(), Trouble> {
+        let target = store::absolute(root, &step.relative)?;
         if step.folder {
-            return make_dirs(&target).map_err(fail);
+            return Ok(make_dirs(&target)?);
         }
         let (Some(parent), Some(name)) = (target.parent(), target.file_name()) else {
-            return Err(fail("That has no name."));
+            return Err(Trouble::Item("That has no name.".into()));
         };
-        make_dirs(parent).map_err(fail)?;
-        let dir = CheckedDir::open_for_files(parent, Access::Write).map_err(fail)?;
+        make_dirs(parent)?;
+        let dir = CheckedDir::open_for_files(parent, Access::Write)?;
         let part: OsString = format!(".misty-{}-{}.part", cx.id(), self.next).into();
         self.part = Some(parent.join(&part));
         let done = self
             .fill_and_place(cx, step, reading, from, source_path, (&dir, &part, name))
             .await;
         // Only a pause goes on with what is there.
-        if !matches!(&done, Err(JobError::Interrupted(why)) if *why != jobs::Interrupt::Cancel) {
+        if !matches!(
+            &done,
+            Err(Trouble::Stop(JobError::Interrupted(why))) if *why != jobs::Interrupt::Cancel
+        ) {
             self.clear_part();
         }
         done
@@ -394,16 +624,15 @@ impl SyncJob {
         from: &Source,
         source_path: &str,
         (dir, part, name): (&CheckedDir, &OsStr, &OsStr),
-    ) -> Result<(), JobError> {
+    ) -> Result<(), Trouble> {
         let mut file = match dir.metadata(part) {
             Ok(_) => dir.open_write(part),
             Err(_) => dir.create_file(part),
-        }
-        .map_err(fail)?;
-        let mut at = file.seek(SeekFrom::End(0)).map_err(fail)?;
+        }?;
+        let mut at = file.seek(SeekFrom::End(0))?;
         if at > step.size {
-            file.set_len(0).map_err(fail)?;
-            at = file.seek(SeekFrom::Start(0)).map_err(fail)?;
+            file.set_len(0)?;
+            at = file.seek(SeekFrom::Start(0))?;
         }
         let shown = store::name_of(&step.relative);
         cx.set_done(self.done_before + at, Some(shown));
@@ -411,12 +640,11 @@ impl SyncJob {
             cx.check()?;
             let chunk = reading
                 .read_range(source_path, at, CHUNK.min(step.size - at))
-                .await
-                .map_err(fail)?;
+                .await?;
             if chunk.is_empty() {
                 break;
             }
-            file.write_all(&chunk).map_err(fail)?;
+            file.write_all(&chunk)?;
             at += chunk.len() as u64;
             cx.advance(chunk.len() as u64, Some(shown));
         }
@@ -426,7 +654,7 @@ impl SyncJob {
                 let _ = file.set_modified(when);
             }
         }
-        file.sync_all().map_err(fail)?;
+        file.sync_all()?;
         drop(file);
         let whole = |dir: &CheckedDir, name: &OsStr| -> Option<String> {
             content_id::full(&mut dir.open_file(name).ok()?).ok()
@@ -435,7 +663,7 @@ impl SyncJob {
             at == step.size
                 && match &from.origin {
                     Origin::Local { path: root, .. } => {
-                        let original = store::absolute(root, source_path).map_err(fail)?;
+                        let original = store::absolute(root, source_path)?;
                         let same = original.parent().zip(original.file_name()).and_then(
                             |(folder, name)| {
                                 let from_dir =
@@ -446,7 +674,7 @@ impl SyncJob {
                         same.is_some() && same == whole(dir, part)
                     }
                     Origin::Cloud { .. } => {
-                        let now = reading.stat(source_path).await.map_err(fail)?;
+                        let now = reading.stat(source_path).await?;
                         let sampled = match &step.content_id {
                             Some(expected) => dir
                                 .open_file(part)
@@ -458,7 +686,7 @@ impl SyncJob {
                     }
                 };
         if !right {
-            return Err(fail(format!(
+            return Err(Trouble::Item(format!(
                 "{shown} changed while it was being copied. It's copied next time."
             )));
         }
@@ -468,16 +696,22 @@ impl SyncJob {
                     if now.len() != was.size
                         || crate::millis(now.modified().ok()) != was.modified =>
                 {
-                    return Err(fail(format!(
+                    return Err(Trouble::Item(format!(
                         "The copy of {shown} changed, so it was left alone."
                     )));
                 }
-                Ok(_) => trash_here(&dir.path().join(name)).map_err(fail)?,
+                Ok(_) => trash_here(&dir.path().join(name)).map_err(Trouble::Item)?,
                 Err(_) => {}
             }
         }
-        place::rename_new(dir, part, dir, name).map_err(fail)?;
-        settle::flush_folder(dir).map_err(fail)
+        place::rename_new(dir, part, dir, name).map_err(|error| match error.kind() {
+            std::io::ErrorKind::AlreadyExists if step.twin => Trouble::Item(SAME_NAME.into()),
+            std::io::ErrorKind::AlreadyExists => {
+                Trouble::Item(format!("Something named {shown} is already there."))
+            }
+            _ => error.into(),
+        })?;
+        Ok(settle::flush_folder(dir)?)
     }
 
     /// Takes a half-written file away, also once the person has closed Files to Misty.
@@ -499,43 +733,53 @@ impl SyncJob {
                 return Err(JobError::failed(error));
             }
         }
-        let mut in_a_row = 0;
+        let sources = Sources::get().map_err(JobError::failed)?;
+        let mut stopped = None;
         while self.next < self.steps.len() {
             let step = self.steps[self.next].clone();
             match self.carry(cx, &step).await {
+                Ok(()) if step.folder => {}
                 Ok(()) => {
-                    in_a_row = 0;
-                    if !step.folder {
-                        self.copied += 1;
-                    }
+                    self.copied += 1;
+                    // Without this note it is only copied once more next time.
+                    let original = (step.relative.clone(), step.size, step.modified);
+                    let _ = sources.note_copied(&self.rule, &[original]);
                 }
-                Err(stop @ JobError::Interrupted(_)) => {
+                Err(Trouble::Stop(stop)) => {
                     cx.checkpoint(&*self)?;
                     return Err(stop);
                 }
-                Err(error) => {
-                    in_a_row += 1;
+                Err(Trouble::Item(error)) => {
+                    if step.folder {
+                        self.shut.push(step.relative.clone());
+                    }
                     self.failed.push(format!("{}: {error}", step.relative));
                 }
-            }
-            // The place went away, and the rest would only wait to fail the same way.
-            if in_a_row >= MOST_FAILURES {
-                break;
+                // The rest would only fail the same way.
+                Err(Trouble::Place(error)) => {
+                    let left = &self.steps[self.next..];
+                    stopped = Some((error, left.iter().filter(|step| !step.folder).count()));
+                    break;
+                }
             }
             self.done_before += step.size;
             self.next += 1;
             cx.set_done(self.done_before, None);
             cx.checkpoint(&*self)?;
         }
-        let sources = Sources::get().map_err(JobError::failed)?;
-        let error = self.failed.first().cloned();
+        let why = stopped.as_ref().map(|(why, left)| (why.as_str(), *left));
+        let error = left_out(&self.failed, self.online, why);
         let _ = sources.set_rule_result(&self.rule, self.copied, error.as_deref());
         if let Ok((_, _, to)) = self.parts() {
             if self.copied > 0 {
                 let _ = crate::index::changed(&to);
             }
         }
-        Ok(serde_json::json!({ "copied": self.copied, "failed": self.failed }))
+        Ok(serde_json::json!({
+            "copied": self.copied,
+            "failed": self.failed,
+            "stopped": stopped.map(|(why, _)| why),
+        }))
     }
 }
 
@@ -545,25 +789,24 @@ async fn send(
     reading: &dyn ByteProvider,
     source_path: &str,
     upload: &mut crate::cloud::Upload,
-) -> Result<(), JobError> {
+) -> Result<(), Trouble> {
     let mut at = 0u64;
     while at < step.size {
         cx.check()?;
         let chunk = reading
             .read_range(source_path, at, CHUNK.min(step.size - at))
-            .await
-            .map_err(fail)?;
+            .await?;
         if chunk.is_empty() {
             break;
         }
         let len = chunk.len() as u64;
         at += len;
-        upload.put(chunk).await.map_err(fail)?;
+        upload.put(chunk).await?;
         cx.advance(len, Some(store::name_of(&step.relative)));
     }
-    let now = reading.stat(source_path).await.map_err(fail)?;
+    let now = reading.stat(source_path).await?;
     if now.size != step.size || now.modified != step.modified {
-        return Err(fail(format!(
+        return Err(Trouble::Item(format!(
             "{} changed while it was being copied. It's copied next time.",
             store::name_of(&step.relative)
         )));
@@ -571,14 +814,14 @@ async fn send(
     Ok(())
 }
 
-fn make_dirs(path: &Path) -> Result<(), String> {
+fn make_dirs(path: &Path) -> std::io::Result<()> {
     let mut missing = Vec::new();
     let mut at = path.to_path_buf();
     loop {
         match files::disk::fs_files::metadata(&at) {
             Ok(_) => break,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-            Err(error) => return Err(text(error)),
+            Err(error) => return Err(error),
         }
         let Some(name) = at.file_name().map(|name| name.to_owned()) else {
             break;
@@ -589,11 +832,11 @@ fn make_dirs(path: &Path) -> Result<(), String> {
         }
     }
     while let Some(name) = missing.pop() {
-        let dir = CheckedDir::open_for_files(&at, Access::Write).map_err(text)?;
+        let dir = CheckedDir::open_for_files(&at, Access::Write)?;
         match dir.create_dir(&name) {
             Ok(()) => {}
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
-            Err(error) => return Err(text(error)),
+            Err(error) => return Err(error),
         }
         at.push(name);
     }

@@ -38,6 +38,10 @@ pub(crate) trait Drive: Send + Sync {
     fn make_folder<'a>(&'a self, path: &'a str) -> Boxed<'a, ()>;
     /// Moves an item to a free name in a folder that is there.
     fn rename<'a>(&'a self, from: &'a str, to: &'a str) -> Boxed<'a, ()>;
+    /// Whether `rename` can change only the capitals of a name.
+    fn respells(&self) -> bool {
+        false
+    }
     /// Moves an item to the trash the service keeps.
     fn trash<'a>(&'a self, path: &'a str) -> Boxed<'a, ()>;
     /// Starts a new file of `size` bytes in a folder that is there.

@@ -3,7 +3,8 @@
 //! (`compress`): a zip is written and read here through open, checked folder handles, with caps on
 //! the bytes and items one archive may unpack to. For the person, links that stay inside the folder
 //! are made once everything else is there, so nothing is ever written through one; for an agent
-//! every link is left out. Whatever is left out is counted.
+//! every link is left out. Whatever is left out is counted. What comes out of an archive that came
+//! from the internet gets the same mark the archive has, so macOS asks before opening it too.
 use std::{
     collections::HashSet,
     ffi::{OsStr, OsString},
@@ -13,11 +14,12 @@ use std::{
 };
 
 use ::files::disk::{place, walk, CheckedDir, CheckedFile as File, ItemKind};
+use ::files::quarantine::Mark;
 use ::files::Access;
 use zip::{write::SimpleFileOptions, ZipArchive, ZipWriter};
 
 use super::gated;
-use super::progress::Stop;
+use super::progress::{Refuse, Stop};
 
 const ENTRIES_MOST: usize = 200_000;
 const BYTES_MOST: u64 = 50 << 30;
@@ -92,7 +94,19 @@ pub(crate) fn safe_relative(name: &str) -> Option<PathBuf> {
     (!relative.as_os_str().is_empty()).then_some(relative)
 }
 
-fn open_inside(root: &CheckedDir, relative: &Path) -> io::Result<Option<CheckedDir>> {
+/// Says which item can't be made, and that it stopped everything.
+pub(super) fn refused(relative: &Path, what: &str) -> io::Error {
+    io::Error::other(format!(
+        "\u{201c}{}\u{201d} in it would add or change {what}, so nothing was unpacked",
+        relative.display()
+    ))
+}
+
+fn open_inside(
+    root: &CheckedDir,
+    relative: &Path,
+    mark: Option<&Mark>,
+) -> io::Result<Option<CheckedDir>> {
     let mut current: Option<CheckedDir> = None;
     for part in relative.components() {
         let Component::Normal(name) = part else {
@@ -102,13 +116,17 @@ fn open_inside(root: &CheckedDir, relative: &Path) -> io::Result<Option<CheckedD
         let next = match here.child(name, Access::Write) {
             Ok(dir) => dir,
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                match here.create_dir(name) {
+                let made = match here.create_dir(name) {
                     Err(error) if error.kind() != io::ErrorKind::AlreadyExists => {
                         return Err(error)
                     }
-                    _ => {}
+                    made => made.is_ok(),
+                };
+                let dir = here.child(name, Access::Write)?;
+                if let (true, Some(mark)) = (made, mark) {
+                    mark.put_on_folder(&dir)?;
                 }
-                here.child(name, Access::Write)?
+                dir
             }
             Err(error) => return Err(error),
         };
@@ -146,6 +164,9 @@ pub(crate) struct Unpacker<'a> {
     last: Option<(PathBuf, Option<CheckedDir>)>,
     /// The items to unpack, with all they hold. None unpacks everything.
     only: Option<HashSet<PathBuf>>,
+    /// Where the items will be once they have their final place, and what may not be made there.
+    refuse: Option<(PathBuf, Refuse)>,
+    mark: Option<Mark>,
     /// How many items of the archive were among those.
     pub picked: usize,
     limits: Limits,
@@ -166,6 +187,8 @@ impl<'a> Unpacker<'a> {
             links: None,
             last: None,
             only: None,
+            refuse: None,
+            mark: None,
             picked: 0,
             limits,
             tally: Tally::default(),
@@ -183,6 +206,30 @@ impl<'a> Unpacker<'a> {
     pub(crate) fn only(mut self, only: Option<HashSet<PathBuf>>) -> Self {
         self.only = only;
         self
+    }
+
+    /// Stops at the first item whose final path, in `place`, is one that may not be made.
+    pub(crate) fn refusing(mut self, place: PathBuf, refuse: Option<Refuse>) -> Self {
+        self.refuse = refuse.map(|refuse| (place, refuse));
+        self
+    }
+
+    /// Puts the archive's own mark on every file and folder made.
+    pub(crate) fn marked(mut self, mark: Option<Mark>) -> Self {
+        self.mark = mark;
+        self
+    }
+
+    fn allowed(&self, relative: &Path) -> io::Result<()> {
+        let Some((place, refuse)) = &self.refuse else {
+            return Ok(());
+        };
+        for item in relative.ancestors().filter(|item| *item != Path::new("")) {
+            if let Some(what) = refuse(&place.join(item)) {
+                return Err(refused(item, &what));
+            }
+        }
+        Ok(())
     }
 
     /// Whether an item is to be unpacked. One that isn't still counts toward the most an archive
@@ -214,7 +261,8 @@ impl<'a> Unpacker<'a> {
     fn folder(&mut self, relative: &Path) -> io::Result<&CheckedDir> {
         let fresh = !matches!(&self.last, Some((path, _)) if path.as_path() == relative);
         if fresh {
-            let opened = open_inside(self.root, relative)?;
+            self.allowed(relative)?;
+            let opened = open_inside(self.root, relative, self.mark.as_ref())?;
             self.last = Some((relative.to_path_buf(), opened));
         }
         Ok(match &self.last {
@@ -235,6 +283,7 @@ impl<'a> Unpacker<'a> {
         executable: bool,
     ) -> io::Result<()> {
         self.counted()?;
+        self.allowed(relative)?;
         let (Some(name), parent) = (
             relative.file_name().map(OsStr::to_owned),
             relative.parent().unwrap_or(Path::new("")).to_path_buf(),
@@ -250,6 +299,9 @@ impl<'a> Unpacker<'a> {
             }
             Err(error) => return Err(error),
         };
+        if let Some(mark) = &self.mark {
+            mark.put_on_file(&out)?;
+        }
         let mut buffer = vec![0u8; CHUNK];
         loop {
             if self.stop.stopped() {
@@ -294,6 +346,7 @@ impl<'a> Unpacker<'a> {
     }
 
     pub(crate) fn link(&mut self, relative: &Path, points: &Path) -> io::Result<()> {
+        self.allowed(relative)?;
         let depth = relative.components().count().saturating_sub(1);
         match &mut self.links {
             Some(links) if !points.as_os_str().is_empty() && link_stays_inside(depth, points) => {
@@ -310,6 +363,7 @@ impl<'a> Unpacker<'a> {
             return self.skip();
         }
         self.counted()?;
+        self.allowed(relative)?;
         let (from, from_name) = split(first)?;
         let (into, name) = split(relative)?;
         let mut folder = None;
@@ -338,8 +392,19 @@ impl<'a> Unpacker<'a> {
         if self.tally.bytes > self.limits.bytes {
             return Err(too_big());
         }
-        match place::clone_or_copy_new(folder, from_name, self.folder(into)?, name) {
-            Ok(_) => self.tally.files += 1,
+        // Opened first, since asking for it borrows the whole of this.
+        self.folder(into)?;
+        let to = match &self.last {
+            Some((_, Some(dir))) => dir,
+            _ => self.root,
+        };
+        match place::clone_or_copy_new(folder, from_name, to, name) {
+            Ok(_) => {
+                if let Some(mark) = &self.mark {
+                    mark.put_on_file(&to.open_file(name)?)?;
+                }
+                self.tally.files += 1;
+            }
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => self.tally.skipped += 1,
             Err(error) => return Err(error),
         }
@@ -385,6 +450,7 @@ pub(super) fn unreadable(error: zip::result::ZipError) -> io::Error {
 }
 
 pub(crate) fn unpack_zip(file: File, into: &mut Unpacker<'_>) -> io::Result<()> {
+    into.mark = Mark::of(&file)?;
     let mut zip = ZipArchive::new(file).map_err(io::Error::other)?;
     if zip.len() > into.limits.entries {
         return Err(too_many());

@@ -1,3 +1,5 @@
+import { parseBotWorkspaceId } from "@misty/work/bots/bot_identity";
+import { providerProblem } from "@misty/work/bots/provider_status";
 import type { PlanAnswer, RequestAnswer } from "@misty/work/host/host_types";
 import type { QueuedMessage } from "@misty/work/host/queued_messages";
 import { planTitle } from "@misty/work/plans/plan_review";
@@ -15,11 +17,14 @@ import {
   Text,
 } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { FileDiff } from "lucide-react-native";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { FileDiff, Info } from "lucide-react-native";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ScrollView, View, type ScrollViewInstance, type TextInputInstance } from "react-native";
+import { BotFace, useBotState } from "@/bots/BotRow";
 import { useAgents } from "@/model/agent_store";
+import { useBot, useBots, useBotSync } from "@/model/bot_store";
 import { fileOfSent, useDraftFiles } from "@/model/draft_files";
+import { useDoing } from "@/model/asked";
 import { usePlace, useStore, type Message } from "@/model/store";
 import { readTurn } from "@/model/turn_reading";
 import type { Conversation } from "@/model/types";
@@ -34,7 +39,11 @@ export function ConversationScreen({ route, navigation }: NativeStackScreenProps
   return (
     <View className="flex-1 bg-charcoal-bg">
       {conversation ? (
-        <Transcript key={conversation.id} conversation={conversation} navigation={navigation} />
+        parseBotWorkspaceId(conversation.workspace_id) ? (
+          <BotThread key={conversation.id} id={parseBotWorkspaceId(conversation.workspace_id)!} conversation={conversation} navigation={navigation} />
+        ) : (
+          <Transcript key={conversation.id} conversation={conversation} navigation={navigation} />
+        )
       ) : (
         <>
           <PageHeader title="Conversation" onBack={navigation.goBack} />
@@ -45,6 +54,35 @@ export function ConversationScreen({ route, navigation }: NativeStackScreenProps
   );
 }
 
+/** A Bot's one thread. It has no workspace, so it opens the Bot itself instead of changes and an overview. */
+function BotThread({ id, conversation, navigation }: { id: string; conversation: Conversation; navigation: PagesNavigation }) {
+  useBotSync(id);
+  const { bot, computer, agent, name } = useBot(id);
+  const state = useBotState(bot);
+  const blocked = computer?.online && bot ? providerProblem(agent, bot.provider, name) : null;
+  const { problem, doing, run } = useDoing();
+  const again = () => void run("check", () => useBots.getState().probe(bot?.deviceId ?? "", true));
+  return (
+    <Transcript
+      conversation={conversation}
+      navigation={navigation}
+      bot={{
+        header: (
+          <PageHeader
+            title={conversation.title}
+            line={name}
+            leading={bot && <BotFace bot={bot} state={state} />}
+            onBack={navigation.goBack}
+            onPress={() => navigation.navigate("Bot", { id })}
+            actions={<IconButton label="About this Bot" icon={Info} onPress={() => navigation.navigate("Bot", { id })} />}
+          />
+        ),
+        blocked: blocked ? <Notice tone="error" message={problem ?? blocked} action={{ label: doing ? "Checking…" : "Check again", onPress: again }} className="mx-3" /> : undefined,
+      }}
+    />
+  );
+}
+
 /** How many turns are drawn at first, and how many more each time earlier ones are asked for. */
 const shownAtOnce = 20;
 /** How near the end the page has to be to follow what the agent writes. */
@@ -52,7 +90,7 @@ const nearEnd = 120;
 
 const wordsOf = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
 
-function Transcript({ conversation, navigation }: { conversation: Conversation; navigation: PagesNavigation }) {
+function Transcript({ conversation, navigation, bot }: { conversation: Conversation; navigation: PagesNavigation; /** Given for a Bot's thread: its own header, and why its agent can't start. */ bot?: { header: ReactNode; blocked?: ReactNode } }) {
   const { id, turns, queued } = conversation;
   const { workspace, computer } = usePlace(conversation);
   const { load, answer, send, unsend, steerWaiting, reorder, stop } = useStore.getState();
@@ -134,18 +172,18 @@ function Transcript({ conversation, navigation }: { conversation: Conversation; 
   ) : null;
   return (
     <>
-      <PageHeader
+      {bot?.header ?? <PageHeader
         title={conversation.title}
         line={[workspace?.name, conversation.branch, computer?.name].filter(Boolean).join(" · ")}
         onBack={navigation.goBack}
         onPress={() => navigation.navigate("Overview", { id })}
         actions={<IconButton label="Changes in the workspace" icon={FileDiff} onPress={() => navigation.navigate("Changes", { workspaceId: conversation.workspace_id })} />}
-      />
+      />}
       <KeyboardPage
         foot={
           <View className="gap-2">
             {problem ? <Notice tone="error" message={problem} className="mx-3" /> : null}
-            {ask ?? (
+            {ask ?? bot?.blocked ?? (
               <>
                 {asleep ? (
                   <Text size="meta" tone="muted" className="px-5">
@@ -160,6 +198,7 @@ function Transcript({ conversation, navigation }: { conversation: Conversation; 
                   computer={computer}
                   engine={conversation.engine_id}
                   workspaceId={conversation.workspace_id}
+                  bot={Boolean(bot)}
                   plain={changing}
                   autoFocus={changing}
                   inputRef={input}
@@ -178,7 +217,7 @@ function Transcript({ conversation, navigation }: { conversation: Conversation; 
         {!conversation.loaded && (conversation.problem || !turns.length) ? (
           <PaneLoading label="Loading the conversation" problem={conversation.problem} onRetry={() => void load(id)} />
         ) : !turns.length && !queued.length ? (
-          <EmptyState title="Nothing here yet" />
+          <EmptyState title={bot ? `Ask ${conversation.title} something` : "Nothing here yet"} />
         ) : (
           <ScrollView
             ref={scroller}

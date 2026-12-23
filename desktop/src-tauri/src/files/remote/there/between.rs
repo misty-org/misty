@@ -2,23 +2,25 @@
 //! are. The server passes the parts on and keeps nothing. When this computer is one end, the work
 //! of that end is done right here; otherwise this job only starts both ends and follows them. The
 //! end that receives says when an item is there and whole, and only then does a move put the
-//! original in the Trash. A stop, or quitting Misty, ends the item on its way at both ends, and each
+//! original in the Trash, and only if nothing in it changed since the copy began. A stop, or quitting Misty, ends the item on its way at both ends, and each
 //! clears what it had half made.
 use std::{
     cell::Cell,
     collections::HashMap,
     ffi::OsStr,
     future::Future,
-    path::PathBuf,
+    path::{Path, PathBuf},
     time::{Duration, Instant},
 };
 
-use ::files::{disk::walk::WalkFor, Access};
+use ::files::Access;
 use jobs::{Job, JobContext, JobError, JobFuture, Unit};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use super::super::{
+    agents::Admits,
+    changes::{mark_of, trash_if_same},
     expected::code_of,
     link::{stopped_as, Ended, Link},
     ops::{receive, ReceiveInput},
@@ -28,7 +30,7 @@ use super::super::{
 use super::{
     ask::{pieces, signed_in, Ask, AskError},
     paths::{joined, name_of, parent_of},
-    undo::{binned, ids_of, keep, made_there, Elsewhere, Made, Moved},
+    undo::{binned, ids_of, keep, made_there, Elsewhere, Made, Moved, MARK_WAIT},
     wait, within,
 };
 use crate::files::{
@@ -39,7 +41,6 @@ use crate::files::{
     listing::io_text,
     person_window,
     transfer::{Conflict, Failure, Resolution, TransferOp, TransferResult},
-    trash,
 };
 use crate::server_api::{Parts, Server};
 
@@ -49,7 +50,6 @@ const POLL_EVERY: Duration = Duration::from_millis(700);
 const PATIENCE: Duration = Duration::from_secs(120);
 /// A quit waits only a few seconds for this.
 const STOP_WAIT: Duration = Duration::from_secs(3);
-const STAMP_WAIT: Duration = Duration::from_secs(20);
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(super) struct End {
@@ -64,6 +64,9 @@ pub(super) struct Carried {
     pub(super) result: TransferResult,
     /// The sources that are there now, whole.
     pub(super) done: Vec<String>,
+    /// What those were when their copies began, for whoever puts them in the Trash (`leaves`).
+    #[serde(default)]
+    pub(super) marks: HashMap<String, String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -78,6 +81,12 @@ pub(crate) struct BetweenJob {
     pub(super) dir: String,
     pub(super) answers: HashMap<String, Resolution>,
     pub(super) agent: Option<String>,
+    /// A copy whose originals go to the Trash afterwards, by whoever started it.
+    #[serde(default)]
+    pub(super) leaves: bool,
+    /// What says whether the agent it is for may still use a place on this computer.
+    #[serde(skip)]
+    pub(super) admits: Option<Admits>,
     /// Gone after a restart, and so is what was on its way.
     #[serde(skip)]
     pub(super) server: Option<Server>,
@@ -211,57 +220,61 @@ impl Run<'_> {
 
     /// Follows a job on another computer to its end. It goes on there while it can't be reached.
     fn follow(&self, ask: &Ask, job: &str) -> Result<Came, Stop> {
+        let mut came = Vec::new();
+        self.follow_each(ask, &[job.to_owned()], &mut came)?;
+        came.pop()
+            .map(|(_, came)| came)
+            .ok_or_else(|| Stop::item(CLOSED.to_owned()))
+    }
+
+    /// Follows several at once. What each that ended came to is in `came`, also when this breaks off.
+    fn follow_each(
+        &self,
+        ask: &Ask,
+        jobs: &[String],
+        came: &mut Vec<(String, Came)>,
+    ) -> Result<(), Stop> {
         let mut heard = Instant::now();
-        loop {
-            match self.until(ask.call("files.jobs", json!({ "ids": [job] })))? {
+        let mut ended = self.past;
+        while came.len() < jobs.len() {
+            let going: Vec<&String> = jobs
+                .iter()
+                .filter(|job| !came.iter().any(|(id, _)| id == *job))
+                .collect();
+            match self.until(ask.call("files.jobs", json!({ "ids": going })))? {
                 Ok(rows) => {
                     heard = Instant::now();
-                    let row = &rows[0];
-                    if let Some(came) = self.came(row)? {
-                        return Ok(came);
+                    let (mut done, mut total, mut stopped) = (ended, ended, None);
+                    for job in going {
+                        let row = row_of(&rows, job);
+                        let count = |key: &str| row[key].as_u64().unwrap_or(0);
+                        done = done.saturating_add(count("done"));
+                        total = total.saturating_add(count("total"));
+                        match came_of(row) {
+                            Ok(None) => {}
+                            Ok(Some(one)) => {
+                                ended = ended.saturating_add(count("total"));
+                                came.push((job.clone(), one));
+                            }
+                            Err(stop) => stopped = Some(stop),
+                        }
                     }
-                    let count =
-                        |key: &str| self.past.saturating_add(row[key].as_u64().unwrap_or(0));
-                    if count("total") > self.total.get() {
-                        self.grown(count("total") - self.past);
+                    if total > self.total.get() {
+                        self.grown(total - self.past);
                     }
-                    self.cx.set_done(count("done").min(self.total.get()), None);
+                    self.cx.set_done(done.min(self.total.get()), None);
+                    if let Some(stop) = stopped {
+                        return Err(stop);
+                    }
                 }
                 Err(error) if error.passing() && heard.elapsed() < PATIENCE => {}
                 Err(error) => return Err(error.into()),
             }
-            self.until(tokio::time::sleep(POLL_EVERY))?;
+            if came.len() < jobs.len() {
+                self.until(tokio::time::sleep(POLL_EVERY))?;
+            }
         }
-    }
-
-    fn came(&self, row: &Value) -> Result<Option<Came>, Stop> {
-        let created = row["created"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|path| path.as_str().map(str::to_owned))
-            .collect();
-        match row["state"].as_str() {
-            Some("queued" | "running" | "paused") => Ok(None),
-            Some("completed") => Ok(Some(Came {
-                created,
-                error: None,
-            })),
-            Some("cancelled") => Err(Stop::All(Ended::StoppedThere)),
-            Some("failed") => Ok(Some(Came {
-                created,
-                error: Some(Trouble {
-                    error: row["error"]
-                        .as_str()
-                        .unwrap_or("It couldn't be copied.")
-                        .to_owned(),
-                    code: row["code"].as_str().map(str::to_owned),
-                }),
-            })),
-            _ => Err(Stop::item(
-                "Misty on the other computer closed before this finished. Try again.".to_owned(),
-            )),
-        }
+        Ok(())
     }
 
     /// Why the sending end stopped, when it was that end. The other one only knows that it did.
@@ -388,8 +401,7 @@ impl Run<'_> {
     /// This computer receives.
     fn take(&self, input: ReceiveInput) -> Result<Option<String>, Stop> {
         let parts = Parts::new(self.server.clone(), &input.transfer).map_err(Stop::item)?;
-        let job =
-            receive(input, self.server.clone(), self.job.agent.is_some()).map_err(Stop::item)?;
+        let job = receive(input, self.server.clone(), self.job.admits()?).map_err(Stop::item)?;
         let link = Link::new(parts, self.cx, QUIET);
         let landed = job.carry(&link).map_err(one_or_all)?;
         Ok(landed.map(|path| path.display().to_string()))
@@ -405,8 +417,13 @@ impl Run<'_> {
         receiving: &str,
     ) -> Result<(), Stop> {
         let parts = Parts::new(self.server.clone(), transfer).map_err(Stop::item)?;
-        let agent = self.job.agent.is_some();
-        let job = SendJob::new(self.server.clone(), transfer, real, item, agent);
+        let job = SendJob::new(
+            self.server.clone(),
+            transfer,
+            real,
+            item,
+            self.job.admits()?,
+        );
         let link = Link::new(parts, self.cx, QUIET);
         match job.carry(&link) {
             Ok(()) => Ok(()),
@@ -418,44 +435,87 @@ impl Run<'_> {
         }
     }
 
-    /// Puts the original in the Trash, once its copy is there and whole.
-    fn clear(&mut self, source: &str) {
-        let left = |error: String| Failure {
-            path: source.to_owned(),
-            error: format!(
-                "{} was copied, but the original couldn't be put in the Trash. {error}",
-                name_of(source)
-            ),
-            code: None,
-        };
+    /// What an original is before any of it is read. It may go to the Trash only while it is still
+    /// that, so whatever is saved in it during the copy keeps it where it is.
+    fn mark(&self, source: &str) -> Result<Option<String>, Stop> {
         let Some(ask) = &self.from else {
-            let Ok(path) = asked_path(source) else { return };
-            let (trashed, failures) = trash::trash_for(&[path], WalkFor::Files);
-            let ids = trashed.into_iter().map(|item| item.id).collect();
-            self.change.binned.extend(binned(None, ids));
-            let failure = failures.into_iter().next();
-            self.carried
-                .result
-                .failed
-                .extend(failure.map(|failure| left(failure.error)));
-            return;
+            let path = asked_path(source).map_err(Stop::item)?;
+            return Ok(mark_of(&path));
         };
-        // Whether it is in the Trash has to be known.
-        match self.held(ask.call("files.trash", json!({ "paths": [source] }))) {
-            Err(_) => {}
-            Ok(Ok(trashed)) => {
-                let ids = ids_of(&trashed);
-                self.change.binned.extend(binned(Some(&ask.device), ids));
+        let rows = self.until(ask.call("files.marks", json!({ "paths": [source] })))??;
+        Ok(rows[0]["mark"].as_str().map(str::to_owned))
+    }
+
+    /// Puts the original in the Trash, once its copy is there and whole.
+    fn clear(&mut self, source: &str, mark: Option<&str>) {
+        let name = name_of(source);
+        let error = match &self.from {
+            None => {
+                let Ok(path) = asked_path(source) else { return };
+                let (trashed, failures) = trash_if_same(&path, mark);
+                let ids = trashed.into_iter().map(|item| item.id).collect();
+                self.change.binned.extend(binned(None, ids));
+                failures.into_iter().next().map(|failure| failure.error)
             }
-            Ok(Err(error)) => self.carried.result.failed.push(left(error.message)),
+            Some(ask) => {
+                let args = json!({ "paths": [source], "mark": mark });
+                // Whether it is in the Trash has to be known.
+                match self.held(ask.call("files.trash", args)) {
+                    Ok(Ok(answer)) => {
+                        let ids = ids_of(&answer);
+                        self.change.binned.extend(binned(Some(&ask.device), ids));
+                        answer["failed"][0]["error"].as_str().map(str::to_owned)
+                    }
+                    Ok(Err(error)) if !error.unsure() => Some(error.message),
+                    lost => {
+                        // The copy may be all there is outside the Trash, so Undo leaves it alone.
+                        self.forget_last();
+                        if let Ok(Err(error)) = lost {
+                            self.carried.result.failed.push(Failure::new(
+                                Path::new(source),
+                                format!(
+                                    "{name} was copied, but it isn't known whether the original \
+went to the Trash. {}",
+                                    error.message
+                                ),
+                            ));
+                        }
+                        return;
+                    }
+                }
+            }
+        };
+        if let Some(error) = error {
+            self.carried.result.failed.push(Failure::new(
+                Path::new(source),
+                format!(
+                    "{name} was copied, but the original couldn't be put in the Trash. {error}"
+                ),
+            ));
+        }
+    }
+
+    fn forget_last(&mut self) {
+        match self.to {
+            Some(_) => drop(self.made_there.pop()),
+            None => drop(self.change.made.pop()),
         }
     }
 
     fn across(&mut self) -> Result<(), Ended> {
         let job = self.job;
+        let moves = job.op == TransferOp::Move;
         for source in &job.sources {
-            match self.stopped().and_then(|()| self.carry(source)) {
-                Ok(created) => {
+            let carried = self.stopped().and_then(|()| {
+                let mark = if moves || job.leaves {
+                    self.mark(source)?
+                } else {
+                    None
+                };
+                Ok((self.carry(source)?, mark))
+            });
+            match carried {
+                Ok((created, mark)) => {
                     // A name that was taken and stays leaves the original where it is, too.
                     if let Some(path) = created {
                         match &self.to {
@@ -463,13 +523,15 @@ impl Run<'_> {
                             None => self.change.made.push(Made {
                                 device: None,
                                 path: path.clone(),
-                                seen: None,
+                                mark: None,
                             }),
                         }
                         self.carried.result.created.push(path);
                         self.carried.done.push(source.clone());
-                        if job.op == TransferOp::Move {
-                            self.clear(source);
+                        if moves {
+                            self.clear(source, mark.as_deref());
+                        } else if let Some(mark) = mark {
+                            self.carried.marks.insert(source.clone(), mark);
                         }
                     }
                 }
@@ -546,51 +608,63 @@ impl Run<'_> {
             }
             Err(error) => return Err(Ended::Failed(error.message)),
         };
-        let job = answer["job"].as_str().unwrap_or_default().to_owned();
-        self.begun(0);
-        let came = match self.follow(ask, &job) {
-            Ok(came) => came,
-            Err(Stop::Item(trouble)) => Came {
-                created: Vec::new(),
-                error: Some(trouble),
-            },
-            Err(Stop::All(ended)) => {
-                let stop = ask.call("files.job_stop", json!({ "id": job }));
-                let _ = wait(within(STOP_WAIT, stop));
-                return Err(ended);
-            }
-        };
-        let pairs = paired(&sources, &came.created);
-        if let Some(trouble) = came.error {
-            // That computer says what went wrong first, not with which of them.
-            let missing = sources
-                .iter()
-                .filter(|source| !pairs.iter().any(|(from, _)| from == *source));
-            self.carried
-                .result
-                .failed
-                .extend(missing.map(|path| Failure {
-                    path: path.clone(),
-                    error: trouble.error.clone(),
-                    code: trouble.code.clone(),
-                }));
+        // One for each, in their order, so it is always known which copy belongs to which.
+        let jobs: Vec<String> = answer["jobs"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|job| job.as_str().map(str::to_owned))
+            .collect();
+        if jobs.len() != sources.len() {
+            return Err(Ended::Failed(format!(
+                "What {} answered made no sense. Look there before you try again.",
+                wait(ask.name())
+            )));
         }
-        self.carried
-            .done
-            .extend(pairs.iter().map(|(from, _)| from.clone()));
-        if moves {
-            for (from, to) in pairs {
+        self.begun(0);
+        let mut came = Vec::new();
+        let followed = self.follow_each(ask, &jobs, &mut came);
+        if followed.is_err() {
+            let ids = json!({ "ids": &jobs });
+            wait(within(STOP_WAIT, ask.call("files.job_stop", ids.clone())));
+            // What was done before it stopped can be undone too.
+            if let Some(Ok(rows)) = wait(within(STOP_WAIT, ask.call("files.jobs", ids))) {
+                for job in &jobs {
+                    let known = came.iter().any(|(id, _)| id == job);
+                    if let (false, Ok(Some(one))) = (known, came_of(row_of(&rows, job))) {
+                        came.push((job.clone(), one));
+                    }
+                }
+            }
+        }
+        for (source, job) in sources.into_iter().zip(&jobs) {
+            let Some(at) = came.iter().position(|(id, _)| id == job) else {
+                continue;
+            };
+            let (_, one) = came.swap_remove(at);
+            if let Some(trouble) = one.error {
+                self.carried
+                    .result
+                    .failed
+                    .push(trouble.with(source.clone()));
+            }
+            // Nothing was made of one whose name was taken and stays.
+            let Some(path) = one.created.into_iter().next() else {
+                continue;
+            };
+            self.carried.result.created.push(path.clone());
+            self.carried.done.push(source.clone());
+            if moves {
                 self.change.moved.push(Moved {
                     device: ask.device.clone(),
-                    from,
-                    to,
+                    from: source,
+                    to: path,
                 });
+            } else {
+                self.made_there.push(path);
             }
-        } else {
-            self.made_there.extend(came.created.iter().cloned());
         }
-        self.carried.result.created.extend(came.created);
-        Ok(())
+        followed.map_err(all)
     }
 
     fn note(&mut self) {
@@ -600,9 +674,8 @@ impl Run<'_> {
         let mut change = std::mem::take(&mut self.change);
         if let Some(to) = self.to.as_ref().filter(|_| !self.made_there.is_empty()) {
             let paths = std::mem::take(&mut self.made_there);
-            // Without this it isn't known later whether they changed, and Undo leaves them alone.
-            let made = wait(within(STAMP_WAIT, made_there(to, paths)));
-            change.made.extend(made.unwrap_or_default());
+            // Without a mark it isn't known later whether one changed, and Undo leaves it alone.
+            change.made.extend(wait(made_there(to, paths, MARK_WAIT)));
         }
         let label = match self.job.op {
             TransferOp::Copy => "Copy",
@@ -612,9 +685,40 @@ impl Run<'_> {
     }
 }
 
+const CLOSED: &str = "Misty on the other computer closed before this finished. Try again.";
+
+fn row_of<'a>(rows: &'a Value, job: &str) -> &'a Value {
+    let mut all = rows.as_array().into_iter().flatten();
+    all.find(|row| row["id"] == job).unwrap_or(&Value::Null)
+}
+
+/// What a job on another computer came to. None while it goes on.
+fn came_of(row: &Value) -> Result<Option<Came>, Stop> {
+    let created = row["created"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|path| path.as_str().map(str::to_owned))
+        .collect();
+    let error = match row["state"].as_str() {
+        Some("queued" | "running" | "paused") => return Ok(None),
+        Some("cancelled") => return Err(Stop::All(Ended::StoppedThere)),
+        Some("completed") => None,
+        Some("failed") => Some(Trouble {
+            error: row["error"]
+                .as_str()
+                .unwrap_or("It couldn't be copied.")
+                .to_owned(),
+            code: row["code"].as_str().map(str::to_owned),
+        }),
+        _ => Some(CLOSED.to_owned().into()),
+    };
+    Ok(Some(Came { created, error }))
+}
+
 async fn stop_job(ask: Option<&Ask>, job: &str) {
     if let Some(ask) = ask.filter(|_| !job.is_empty()) {
-        let _ = ask.call("files.job_stop", json!({ "id": job })).await;
+        let _ = ask.call("files.job_stop", json!({ "ids": [job] })).await;
     }
 }
 
@@ -626,26 +730,6 @@ fn one_or_all(ended: Ended) -> Stop {
     }
 }
 
-/// Which copy belongs to which source: all in order when none is missing, and by name otherwise.
-pub(super) fn paired(sources: &[String], created: &[String]) -> Vec<(String, String)> {
-    if sources.len() == created.len() {
-        return sources
-            .iter()
-            .cloned()
-            .zip(created.iter().cloned())
-            .collect();
-    }
-    sources
-        .iter()
-        .filter_map(|source| {
-            let copy = created
-                .iter()
-                .find(|copy| name_of(copy) == name_of(source))?;
-            Some((source.clone(), copy.clone()))
-        })
-        .collect()
-}
-
 fn own_device() -> Result<String, String> {
     crate::server_api::device()
         .map(|(id, _)| id)
@@ -654,6 +738,14 @@ fn own_device() -> Result<String, String> {
 }
 
 impl BetweenJob {
+    /// What says at this computer's end whether the agent it is for may still use a place.
+    fn admits(&self) -> Result<Option<Admits>, Stop> {
+        if self.agent.is_some() && self.admits.is_none() {
+            return Err(Stop::item(QUIT.to_owned()));
+        }
+        Ok(self.admits.clone())
+    }
+
     fn work(&self, cx: &JobContext) -> Result<Value, JobError> {
         let _busy = Busy::begin();
         let server = self.server.clone().ok_or_else(|| JobError::failed(QUIT))?;
@@ -844,6 +936,8 @@ pub async fn files_transfer_on(
         dir,
         answers: resolutions,
         agent: None,
+        leaves: false,
+        admits: None,
         server: Some(server),
     };
     run_transfer(&op_id, job).await

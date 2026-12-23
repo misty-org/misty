@@ -16,6 +16,7 @@ vi.mock("@/library/contents", async () => {
 });
 vi.mock("@/model/library_sample", () => ({ files: [] }));
 // The search looks in the places it is given here, so the phone's own aren't needed.
+vi.mock("../phone", () => ({ mistyFolder: () => undefined, pickedKnown: () => false }));
 vi.mock("../file_places", () => ({ useFilePlaces: () => ({ places: [] }) }));
 
 import type { Carrier } from "@misty/work/files/remote_transfers";
@@ -85,10 +86,10 @@ test("a computer that is asked opens once someone there says yes", async () => {
 test("a saved file has the new contents, and saving again works", async () => {
   const { source } = open("mbp");
   const file = named(await source.list("/Users/you/Projects/storefront"), "README.md");
-  expect(await text(await source.contents(file))).toContain("# Storefront");
+  expect(await text((await source.contents(file)).uri)).toContain("# Storefront");
   const saved = await source.save!(file, await draft("one"));
   const again = await source.save!(saved, await draft("two"));
-  expect(await text(await source.contents(again))).toBe("two");
+  expect(await text((await source.contents(again)).uri)).toBe("two");
   expect((await source.list("/Users/you/Projects/storefront")).filter((item) => item.name.startsWith("README"))).toHaveLength(1);
 });
 
@@ -99,7 +100,7 @@ test("a file that changed meanwhile is never saved over", async () => {
   await new Promise((resolve) => setTimeout(resolve, 6000));
   await expect(source.save!(file, await draft("mine"))).rejects.toMatchObject({ code: "changed" });
   const now = named(await source.list("/Users/you/Documents"), "Meeting notes.md");
-  expect(await text(await source.contents(now))).toContain("# Monday");
+  expect(await text((await source.contents(now)).uri)).toContain("# Monday");
 });
 
 test("a folder moves to another computer, and only then leaves the first", async () => {
@@ -123,7 +124,7 @@ function phonePlace(refuse: boolean) {
       place,
       source: {
         list: async () => [],
-        contents: async () => "",
+        contents: async (file: PhoneFile) => ({ uri: "", file }),
         createFolder: async (into: string, name: string) => ({ path: `${into === "/" ? "" : into}/${name}`, name, folder: true, size: 0, modifiedAt: 0 }),
         add: async (uri: string, name: string, into: string) => {
           if (added.length === 1 && !refused) {
@@ -198,10 +199,13 @@ test("a file whose original couldn't be taken away isn't copied again", async ()
   let refused = false;
   const source: FileSource = {
     ...from.source,
-    remove: async (files) => {
-      if (refused) return from.source.remove!(files);
-      refused = true;
-      throw new FilesProblem("asleep", "Mac mini is asleep or offline.");
+    setOut: async (...asked) => {
+      const leaves = await from.source.setOut!(...asked);
+      return async (...copied) => {
+        if (refused) return leaves!(...copied);
+        refused = true;
+        throw new FilesProblem("asleep", "Mac mini is asleep or offline.");
+      };
     },
   };
   startCopy({ place: from.place, source }, [file], to, "/", "Misty", "move");
@@ -209,6 +213,43 @@ test("a file whose original couldn't be taken away isn't copied again", async ()
   expect(await ended()).toMatchObject({ state: "done" });
   expect(added).toHaveLength(1);
   expect((await from.source.list(inHome("Documents"))).map((item) => item.name)).not.toContain("Ridge walk.docx");
+});
+
+test("a move leaves the original that somebody saved during the copy", async () => {
+  const [from, away] = [open("mini"), open("mbp")];
+  const [folder, into] = [inHome("Backups"), inHome("Documents")];
+  await from.source.add!(await draft("older words"), "Saved.md", folder);
+  const file = named(await from.source.list(folder), "Saved.md");
+  const save = async () => {
+    const now = named(await from.source.list(folder), "Saved.md");
+    await from.source.save!(now, await draft("newer words, more of them"));
+  };
+  for (const to of [away, phonePlace(false).at]) {
+    const source: FileSource = {
+      ...from.source,
+      setOut: async (...asked) => {
+        const leaves = await from.source.setOut!(...asked);
+        return async (...copied) => (await save(), leaves!(...copied));
+      },
+    };
+    // Between two computers, this phone only asks both ends.
+    startCopy({ place: from.place, source }, [file], to, to === away ? into : "/", "there", "move");
+    expect(await ended()).toMatchObject({ state: "done", note: "The original stayed on Mac mini because it changed while it was copied." });
+    expect((await from.source.list(folder)).map((item) => item.name)).toContain("Saved.md");
+  }
+});
+
+test("some that can't go to the Trash don't hide those that went", async () => {
+  const at = open("mini");
+  await at.source.add!(await draft("gone"), "Goes.md", inHome("Backups"));
+  const file = named(await at.source.list(inHome("Backups")), "Goes.md");
+  const missing = { ...file, name: "Missing.md", path: `${inHome("Backups")}/Missing.md` };
+  await expect(removeFiles(at, [file, missing])).rejects.toBeInstanceOf(FilesProblem);
+  const row = useCopies.getState().copies.at(-1)!;
+  expect(row).toMatchObject({ label: "Moved “Goes.md” to the Trash", again: { label: "Put back" } });
+  row.again!.act();
+  expect(await ended()).toMatchObject({ state: "done" });
+  expect((await at.source.list(inHome("Backups"))).map((item) => item.name)).toContain("Goes.md");
 });
 
 test("what went to the Trash from here can be put back", async () => {
@@ -247,9 +288,31 @@ test("hidden files are listed only when they are asked for, and a long list says
 const photosPlace = (remove: () => Promise<void>) => {
   const place: FilePlace = { id: "photos", kind: "photos", name: "Photos", root: "/" };
   const photo: PhoneFile = { path: "ph://1", name: "IMG_1.HEIC", folder: false, size: 0, modifiedAt: 1 };
-  const source: FileSource = { list: async () => [photo], contents: () => draft("a picture"), iosAsks: true, remove };
+  const source: FileSource = { list: async () => [photo], contents: async (file) => ({ uri: await draft("a picture"), file }), iosAsks: true, remove };
   return { photo, at: { place, source } };
 };
+
+test("a move takes away only what was copied, and says what stayed", async () => {
+  const { at: to } = phonePlace(false);
+  const place: FilePlace = { id: "picked:1", kind: "picked", name: "Docs", root: "/" };
+  const trip: PhoneFile = { path: "/Trip", name: "Trip", folder: true, size: 0, modifiedAt: 1 };
+  const day: PhoneFile = { path: "/Trip/day.md", name: "day.md", folder: false, size: 3, modifiedAt: 1 };
+  const remove = vi.fn();
+  const ends: [readonly PhoneFile[], string][] = [];
+  let why: string | undefined;
+  const source: FileSource = {
+    list: async () => [day, { ...day, path: "/Trip/.env", name: ".env", hidden: true }],
+    // It was saved again after it was listed.
+    contents: async (file) => ({ uri: await draft("day"), file: { ...file, size: 5, modifiedAt: 2 } }),
+    remove,
+    setOut: async () => async (copied, landed) => (ends.push([copied, landed]), why),
+  };
+  why = "1 thing in it wasn't copied";
+  startCopy({ place, source }, [trip], to, "/", "Misty", "move");
+  expect(await ended()).toMatchObject({ state: "done", label: "Copied “Trip” to Misty", note: "The original stayed in Docs because 1 thing in it wasn't copied." });
+  expect(ends).toEqual([[[trip, { ...day, size: 5, modifiedAt: 2 }], "/Trip"]]);
+  expect(remove).not.toHaveBeenCalled();
+});
 
 test("a no to iOS after a move leaves a copy, and is no problem", async () => {
   const { added, at: to } = phonePlace(false);
@@ -320,13 +383,13 @@ test.each(["start", "send"] as const)("a file that changes after the check, at t
   expect(changes).toBe(1);
   expect(problems).toEqual([{ message: `“${name}” changed on Mac mini while you were editing it.`, changed: true }]);
   const before = await other.list(inHome("Backups"));
-  expect(await text(await other.contents(named(before, name)))).toBe("theirs");
+  expect(await text((await other.contents(named(before, name))).uri)).toBe("theirs");
   expect(named(before, mine)).toBeUndefined();
 
   await keeper.both();
   const after = await other.list(inHome("Backups"));
-  expect(await text(await other.contents(named(after, name)))).toBe("theirs");
-  expect(await text(await other.contents(named(after, mine)))).toBe("mine, and longer");
+  expect(await text((await other.contents(named(after, name))).uri)).toBe("theirs");
+  expect(await text((await other.contents(named(after, mine))).uri)).toBe("mine, and longer");
 });
 
 test("a file that someone changes right after a save isn't replaced by the next one", async () => {
@@ -350,7 +413,7 @@ test("a file that someone changes right after a save isn't replaced by the next 
   await expect(source.save!(saved, await draft("mine again"))).rejects.toMatchObject({ code: "changed" });
   expect(changes).toBe(1);
   const now = await other.list(inHome("Backups"));
-  expect(await text(await other.contents(named(now, name)))).toBe("theirs, after yours");
+  expect(await text((await other.contents(named(now, name))).uri)).toBe("theirs, after yours");
 });
 
 test("a name that is taken is asked about, and Replace sends the old one to the Trash there", async () => {
@@ -369,7 +432,7 @@ test("a name that is taken is asked about, and Replace sends the old one to the 
   const goes = settled(files, clashes, answers);
   startCopy(at, goes.files, at, into, "Asked", "move", goes.over);
   expect(await ended()).toMatchObject({ state: "done" });
-  const words = await Promise.all((await source.list(into)).map(async (file) => [file.name, await text(await source.contents(file))]));
+  const words = await Promise.all((await source.list(into)).map(async (file) => [file.name, await text((await source.contents(file)).uri)]));
   expect(Object.fromEntries(words)).toEqual({ "one.md": "new one.md", "two.md": "old two.md", "two 2.md": "new two.md", "three.md": "old three.md", "four.md": "new four.md" });
   // What was skipped stays where it was, also in a move.
   expect((await source.list(from)).map((file) => file.name)).toEqual(["three.md"]);
@@ -396,9 +459,9 @@ test("a folder that comes through the phone takes the old one's name once all of
   let broken = true;
   const phone: FileSource = {
     list: async () => [day],
-    contents: async () => {
+    contents: async (file) => {
       if (broken) throw new FilesProblem("offline", "It couldn't be fetched.");
-      return draft("day");
+      return { uri: await draft("day"), file };
     },
   };
   startCopy({ place: { id: "misty", kind: "misty", name: "Misty", root: "/" }, source: phone }, [trip], { place, source }, inHome("Backups"), "Backups", "copy", new Map([["/Trip", old]]));
@@ -422,7 +485,7 @@ test("search asks only computers that are open, and waits for none of them", asy
   await mbp.source.list("");
   await tower.source.list("").catch(() => undefined);
   expect([isReady(mbp.source), isReady(tower.source), isReady(open("office").source)]).toEqual([true, false, false]);
-  const silent: FileSource = { list: async () => [], contents: async () => "", find: () => new Promise(() => undefined) };
+  const silent: FileSource = { list: async () => [], contents: async (file) => ({ uri: "", file }), find: () => new Promise(() => undefined) };
   const slow: FilePlace = { id: "picked:1", kind: "picked", name: "Slow drive", root: "/" };
   const told: PlaceFound[] = [];
   findInPlaces([{ place: slow, source: silent }, mbp], "receipt", (found) => told.push(found), new AbortController().signal);

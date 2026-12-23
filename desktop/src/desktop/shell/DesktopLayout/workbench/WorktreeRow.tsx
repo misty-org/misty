@@ -1,18 +1,18 @@
 import { Archive, Bot, FolderOpen, GitBranch, Pencil, Trash2 } from "lucide-react";
 import { MenuItem, MenuSeparator, type WorkbenchRow } from "@misty/ui";
+import {
+  checkoutBranch,
+  checkoutName,
+  checkoutNote,
+  checkoutTitle,
+} from "@misty/work/workspaces/worktree_names";
 import type { WorkspaceView } from "@/features/app-windows";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { openWorkPage } from "@/desktop/shell/DesktopLayout/space_navigation";
 import { OpenElsewhere } from "./ProjectRow";
 import type { LocalRepositoryEntry } from "./repository_registry";
-import {
-  removeLocalWorkspace,
-  requestWorkspace,
-  updateLocalWorkspace,
-  workspacePath,
-  type LocalWorkspaceEntry,
-} from "./workspaces/catalog";
-import { canArchiveWorkspace } from "./workspaces/files/workspace_drafts";
+import { requestWorkspace, workspacePath, type LocalWorkspaceEntry } from "./workspaces/catalog";
+import { takeOffList } from "./workspaces/take_off_list";
 import type { WorkspaceCardInfo } from "./workspaces/workspace_cards";
 import type { useWorktrees } from "./worktrees";
 
@@ -42,9 +42,7 @@ export function buildWorktreeRow({
   onVisitFolder(path: string): Promise<void>;
   onRequestDelete(target: { title: string; what: string; onConfirm(): void }): void;
 }): WorkbenchRow {
-  const branch =
-    tree.branch?.replace(/^refs\/heads\//, "") ||
-    (tree.detached ? "Detached HEAD" : tree.bare ? "Bare repository" : "Worktree");
+  const branch = checkoutBranch(tree);
   const running = Boolean(card?.sessions.some((s) => s.state === "working"));
   const waiting = Boolean(card?.sessions.some((s) => s.state === "blocked"));
   const statusDot: WorkbenchRow["statusDot"] = running
@@ -53,13 +51,12 @@ export function buildWorktreeRow({
       ? "waiting"
       : undefined;
   const terminal = !tree.prunable && !tree.bare;
-  const worktreeTitle =
-    matched?.name && matched.name !== `${repo.name}, ${branch}` ? matched.name : branch;
+  const worktreeTitle = checkoutName(repo.name, branch, matched?.name);
   return {
     id: `tree:${repo.id}:${tree.path}`,
     depth: 1,
     title: worktreeTitle,
-    detail: tree.main ? "default" : tree.prunable ? "prunable" : undefined,
+    detail: checkoutNote(tree),
     keywords: `${repo.name} ${tree.path}`,
     icon: <GitBranch />,
     current,
@@ -72,7 +69,7 @@ export function buildWorktreeRow({
         requestWorkspace.run(scope, {
           kind: "new",
           folder: tree.path,
-          suggestedName: `${repo.name}, ${branch}`,
+          suggestedName: checkoutTitle(repo.name, branch),
         });
       } else {
         void onVisitFolder(tree.path);
@@ -111,10 +108,7 @@ export function buildWorktreeRow({
             <MenuItem
               icon={Archive}
               label="Remove from list"
-              onSelect={() => {
-                if (canArchiveWorkspace(scope, matched.id))
-                  updateLocalWorkspace(scope, matched.id, { archived: true });
-              }}
+              onSelect={() => void takeOffList(scope, "archive", matched.id)}
             />
             <MenuItem
               icon={Trash2}
@@ -124,10 +118,7 @@ export function buildWorktreeRow({
                 onRequestDelete({
                   title: `Delete “${worktreeTitle}”?`,
                   what: "This removes the workspace entry from Misty. Files on disk are not deleted.",
-                  onConfirm: () => {
-                    if (canArchiveWorkspace(scope, matched.id))
-                      removeLocalWorkspace(scope, matched.id);
-                  },
+                  onConfirm: () => void takeOffList(scope, "delete", matched.id),
                 });
               }}
             />

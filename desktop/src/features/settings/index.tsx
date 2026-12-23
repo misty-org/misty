@@ -47,7 +47,7 @@ export { SnapShotSection } from "./sections/SnapShotSection";
 export { ChatSection } from "./sections/ChatSection";
 export { DiffsSection } from "./sections/DiffsSection";
 export { WorktreesSection } from "./sections/WorktreesSection";
-export { useWorktreeDefaults } from "./worktree_defaults";
+export { getWorktreeDefaults, useWorktreeDefaults } from "./worktree_defaults";
 export { LaunchOnLoginRow, ReopenSessionRows } from "./sections/GeneralSection";
 export { NotificationsSection } from "./sections/NotificationsSection";
 export { registerSettingsSections } from "./SettingsRegistry";

@@ -45,6 +45,8 @@ pub enum SourceError {
     Refused,
     #[error("The sign-in for this place ended. Sign in to it again in Settings.")]
     SignedOut,
+    #[error("The storage is full.")]
+    Full,
     #[error("{0}")]
     Io(String),
     #[error("Misty couldn't read its list of places: {0}")]
@@ -66,6 +68,11 @@ impl SourceError {
 
     pub fn missing(&self) -> bool {
         matches!(self, Self::Missing)
+    }
+
+    /// Whether the whole place can't go on, so asking it about the next item is no use.
+    pub fn stops_all(&self) -> bool {
+        matches!(self, Self::Offline(_) | Self::SignedOut | Self::Full)
     }
 }
 

@@ -44,7 +44,7 @@ const MAX_LIST_ENTRIES: usize = 500;
 const MAX_DIFF_BYTES: usize = 128 * 1024;
 const VIRTUAL_CLIENT_BASE: u64 = 1 << 62;
 
-fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+pub(crate) fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -85,6 +85,37 @@ fn host_platform() -> &'static str {
         "linux"
     } else {
         "windows"
+    }
+}
+
+/// A file as a Bot's thread names it. Only this computer has the file itself.
+fn shown_file(path: &Path) -> Value {
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    // The number in front keeps files with the same name apart in their folder.
+    let name = name.split_once('-').map_or(&*name, |(_, name)| name);
+    json!({
+        "name": name,
+        "mime": mime_of(name),
+        "size": std::fs::metadata(path).map_or(0, |file| file.len()),
+    })
+}
+
+fn mime_of(name: &str) -> &'static str {
+    match name
+        .rsplit('.')
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase()
+        .as_str()
+    {
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "heic" => "image/heic",
+        "pdf" => "application/pdf",
+        "txt" | "md" | "log" | "csv" => "text/plain",
+        _ => "application/octet-stream",
     }
 }
 
@@ -179,6 +210,7 @@ fn requires_two_factor(op: &str) -> bool {
             | "bot.schedule.set_enabled"
             | "bot.schedule.delete"
             | "bot.schedule.run"
+            | "bot.folder.set"
     )
 }
 
@@ -216,6 +248,8 @@ pub(crate) struct RemoteTurnStartParams {
     pub approval_policy: Option<String>,
     pub prompt: String,
     pub attachments: Vec<engine::items::Attachment>,
+    /// Other files that go with the prompt. The agent reads them with its own tools.
+    pub files: Vec<PathBuf>,
     pub sender: String,
     pub owner_client: u64,
     pub host_label: String,
@@ -426,6 +460,7 @@ pub(crate) struct RemoteControl {
     engines: Arc<Engines>,
     providers: Arc<crate::provider_probe::ProviderProbeCache>,
     bot_worker: Arc<crate::bot_worker::BotWorker>,
+    bot_turns: Arc<crate::bot_turns::BotTurns>,
     realtime: Arc<Realtime>,
     runtime: tokio::runtime::Handle,
     trusted: Mutex<HashMap<String, String>>,
@@ -475,6 +510,7 @@ impl RemoteControl {
             engines,
             providers: Arc::new(crate::provider_probe::ProviderProbeCache::default()),
             bot_worker,
+            bot_turns: crate::bot_turns::BotTurns::new(dir, realtime.clone()),
             realtime,
             runtime,
             trusted: Mutex::new(stored.keys),
@@ -532,24 +568,7 @@ impl RemoteControl {
         due: crate::bot_worker::DueRun,
     ) -> (&'static str, String, Option<String>) {
         let session = due.setup.session_id.clone();
-        let sink = self.next_virtual_client.fetch_add(1, Ordering::Relaxed);
-        let (heard, mut hears) = tokio::sync::mpsc::unbounded_channel();
-        {
-            let session = session.clone();
-            self.clients.insert_broadcast_sink(
-                sink,
-                Arc::new(move |event| {
-                    let own = match &event {
-                        HostEvent::EngineOutput { session: from, .. }
-                        | HostEvent::EngineClosed { session: from } => *from == session,
-                        _ => false,
-                    };
-                    if own {
-                        let _ = heard.send(event);
-                    }
-                }),
-            );
-        }
+        let (sink, mut hears) = self.hear_session(&session);
         let mut left = due.retry_limit;
         let started = loop {
             match self.begin_scheduled(&due).await {
@@ -587,6 +606,7 @@ impl RemoteControl {
                 approval_policy: None,
                 prompt: due.run.prompt.clone(),
                 attachments: Vec::new(),
+                files: Vec::new(),
                 sender: "schedule".to_owned(),
                 owner_client: REMOTE_ENGINE_CLIENT,
                 host_label: computer_name(),
@@ -611,6 +631,37 @@ impl RemoteControl {
         }
     }
 
+    /// Sends what the server hasn't seen of this computer's Bots.
+    pub(crate) fn send_bot_turns(&self) {
+        let device = lock(&self.device_id).clone().unwrap_or_default();
+        self.runtime
+            .spawn(self.bot_turns.clone().send_kept(device));
+    }
+
+    /// Hears everything one agent session sends, until the receiver is dropped.
+    fn hear_session(
+        &self,
+        session: &str,
+    ) -> (u64, tokio::sync::mpsc::UnboundedReceiver<HostEvent>) {
+        let sink = self.next_virtual_client.fetch_add(1, Ordering::Relaxed);
+        let (heard, hears) = tokio::sync::mpsc::unbounded_channel();
+        let session = session.to_owned();
+        self.clients.insert_broadcast_sink(
+            sink,
+            Arc::new(move |event| {
+                let own = match &event {
+                    HostEvent::EngineOutput { session: from, .. }
+                    | HostEvent::EngineClosed { session: from } => *from == session,
+                    _ => false,
+                };
+                if own {
+                    let _ = heard.send(event);
+                }
+            }),
+        );
+        (sink, hears)
+    }
+
     /// Starts a Bot's turn. A new session is told what its owner and their Spaces remember.
     async fn start_bot_turn(
         self: &Arc<Self>,
@@ -627,7 +678,72 @@ impl RemoteControl {
                 (own, memory) => own.or(memory),
             };
         }
-        self.start_remote_turn(params)
+        if params
+            .location
+            .as_deref()
+            .is_none_or(|at| at.trim().is_empty())
+        {
+            params.location = self.bot_worker.folder_of(params.session.trim());
+        }
+        let session = params.session.trim().to_owned();
+        let files = params
+            .attachments
+            .iter()
+            .filter_map(|file| file.path.as_ref().map(PathBuf::from))
+            .chain(params.files.iter().cloned())
+            .map(|path| shown_file(&path))
+            .collect();
+        let (provider, prompt) = (params.provider.clone(), params.prompt.clone());
+        params.prompt = engine::attached_files::with_attached_files(params.prompt, &params.files);
+        let (sink, hears) = self.hear_session(&session);
+        let started = self.start_remote_turn(params);
+        let Ok(RemoteTurnStartResult::Dispatched {
+            session,
+            run_id,
+            request_id,
+            fut,
+        }) = started
+        else {
+            self.clients.remove_broadcast_sink(sink);
+            return started;
+        };
+        let asked = crate::bot_turns::Asked {
+            session: session.clone(),
+            run_id: run_id.clone(),
+            provider,
+            prompt,
+            files,
+        };
+        let this = self.clone();
+        let fut = Box::pin(async move {
+            let accepted = fut.await;
+            if accepted.is_err() {
+                this.clients.remove_broadcast_sink(sink);
+                return accepted;
+            }
+            let folder = this
+                .engines
+                .session_info(&asked.session)
+                .and_then(|info| info.folder)
+                .map(|folder| folder.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let device = lock(&this.device_id).clone().unwrap_or_default();
+            let runtime = this.runtime.clone();
+            runtime.spawn(async move {
+                this.bot_turns
+                    .clone()
+                    .follow(asked, folder, device, hears)
+                    .await;
+                this.clients.remove_broadcast_sink(sink);
+            });
+            accepted
+        });
+        Ok(RemoteTurnStartResult::Dispatched {
+            session,
+            run_id,
+            request_id,
+            fut,
+        })
     }
 
     pub(crate) fn set_device_id(&self, device_id: Option<String>) {
@@ -1518,6 +1634,7 @@ impl RemoteControl {
                     turn: engine::TurnId::from(turn_id.as_str()),
                     text: text.to_owned(),
                     attachments: Vec::new(),
+                    files: Vec::new(),
                     sender: request.from_device_id.clone(),
                     intent: engine::items::InputIntent::Steer,
                 };
@@ -1733,6 +1850,7 @@ impl RemoteControl {
                         .map(str::to_owned),
                     prompt,
                     attachments: Vec::new(),
+                    files: Vec::new(),
                     sender: request.from_device_id.clone(),
                     owner_client: REMOTE_ENGINE_CLIENT,
                     host_label: computer_name(),
@@ -1928,6 +2046,17 @@ impl RemoteControl {
                     .delete_schedule(schedule_id)
                     .map_err(|err| ("failed", err))?;
                 Ok(DispatchOutcome::Now(json!({ "deleted": deleted })))
+            }
+            "bot.folder.set" => {
+                let session = str_arg(args, "session")?;
+                let folder = match args.get("folder").and_then(Value::as_str).map(str::trim) {
+                    None | Some("") => None,
+                    Some(raw) => Some(self.authorized_path(raw)?.to_string_lossy().into_owned()),
+                };
+                self.bot_worker
+                    .set_folder(session, folder.clone())
+                    .map_err(|err| ("failed", err))?;
+                Ok(DispatchOutcome::Now(json!({ "folder": folder })))
             }
             "bot.schedule.run" => {
                 let due = self

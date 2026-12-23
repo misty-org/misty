@@ -14,7 +14,7 @@ import type { FileKeeper } from "./file_keeper";
 import { FileSheets, type FarAct, type FilesStep } from "./FileSheets";
 import { useFilePlaces, usePlaceAt } from "./file_places";
 import { bytesText, farText, keyOf, markOf, shownAs, type Step } from "./file_words";
-import type { PhoneFile } from "./source";
+import type { Brought, PhoneFile } from "./source";
 import { useFileKeeper } from "./use_file_keeper";
 import { asProblem } from "./use_folder";
 
@@ -57,19 +57,19 @@ function FilePage({ at, opened, trail }: { at: OpenPlace; opened: PhoneFile; tra
   // Dragging a selection sideways must not also swipe the page away. The screen's edge still does.
   useLayoutEffect(() => navigation.setOptions({ fullScreenGestureEnabled: !editing }), [editing, navigation]);
 
-  /** What leaves this page takes the last change with it. */
-  const go = (act: () => void) => void (keeper.current?.flush() ?? Promise.resolve()).then(act);
+  /** What leaves this page takes the last change with it. While that isn't saved the page says so, and nothing leaves. */
+  const go = (act: (saved: PhoneFile) => void) => void (keeper.current?.saved() ?? Promise.resolve(file)).then((saved) => saved && act(saved));
   const misty = places.find((item) => item.kind === "misty");
   const act = (what: FarAct) =>
-    go(() => {
-      if (what === "duplicate") startDuplicate(at, [file]);
+    go((saved) => {
+      if (what === "duplicate") startDuplicate(at, [saved]);
       if (what === "save" && misty) {
         const to = { place: misty, source: sourceOf(misty) };
-        void askThen([file], to, misty.root, misty.name, (goes) => startCopy(at, goes.files, to, misty.root, misty.name, "copy", goes.over));
+        void askThen([saved], to, misty.root, misty.name, (goes) => startCopy(at, goes.files, to, misty.root, misty.name, "copy", goes.over));
       }
       // A moved file isn't here any more, so its page gives way to the question.
-      if (what === "move") navigation.replace("PickFolder", { placeId: place.id, files: [file], how: what });
-      if (what === "copy") navigation.navigate("PickFolder", { placeId: place.id, files: [file], how: what });
+      if (what === "move") navigation.replace("PickFolder", { placeId: place.id, files: [saved], how: what });
+      if (what === "copy") navigation.navigate("PickFolder", { placeId: place.id, files: [saved], how: what });
     });
   const both = async () => {
     setKeeping(true);
@@ -150,7 +150,7 @@ function Bring(props: BringProps) {
   const far = place.kind === "computer";
   const [asked, setAsked] = useState(!far || first.size <= large);
   const [part, setPart] = useState({ done: 0, total: first.size });
-  const [here, setHere] = useState<string>();
+  const [here, setHere] = useState<Brought>();
   const [problem, setProblem] = useState<string>();
   const [tries, setTries] = useState(0);
   const [slow, setSlow] = useState(false);
@@ -166,7 +166,7 @@ function Bring(props: BringProps) {
     const timer = setTimeout(() => setSlow(true), 400);
     source
       .contents(first, (done, total) => !now.signal.aborted && setPart({ done, total }), now.signal)
-      .then((uri) => !now.signal.aborted && setHere(uri))
+      .then((brought) => !now.signal.aborted && setHere(brought))
       .catch((error: unknown) => !now.signal.aborted && setProblem(asProblem(error).message))
       .finally(() => clearTimeout(timer));
     return () => {
@@ -200,7 +200,7 @@ function Bring(props: BringProps) {
         }}
       />
     );
-  if (here) return <PlacedContents {...props} file={first} uri={here} />;
+  if (here) return <PlacedContents {...props} file={here.file} uri={here.uri} />;
   if (!slow) return <View className="flex-1" />;
   return (
     <View className="flex-1 justify-center">

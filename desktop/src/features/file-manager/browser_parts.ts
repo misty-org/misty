@@ -221,7 +221,7 @@ export function keyCommands(pane: PaneAPI, extras: KeyExtras): FilesKeyCommands 
             const tag = (tags.length ? tags : FINDER_COLORS)[index];
             if (!tag) return;
             const on = !picked.every((item) => item.tags.some((other) => other.name === tag.name));
-            actions.tag(picked, tag, on);
+            void actions.tag(picked, tag, on);
           }
         : undefined,
     clear: () => state.select([]),

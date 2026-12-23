@@ -8,6 +8,7 @@ use std::{
 
 use ::files::{
     disk::{
+        settle::{stamp, Stamp},
         walk::{walk, WalkFor},
         ItemKind, WalkFlow,
     },
@@ -16,6 +17,7 @@ use ::files::{
 use jobs::{Job, JobContext, JobError, JobFuture, Unit};
 use serde::{Deserialize, Serialize};
 
+use super::agents::Admits;
 use super::link::{Ended, Link, PartWriter};
 use super::pack::{Packer, Whole, CHANGED};
 use super::work::{job_error, Busy, QUIET, QUIT};
@@ -93,6 +95,12 @@ pub(crate) struct SendJob {
     pub(super) server: Option<Server>,
     #[serde(skip)]
     pub(super) quiet: Option<Duration>,
+    /// What says whether the agent it is for may still read this.
+    #[serde(skip)]
+    pub(super) admits: Option<Admits>,
+    #[cfg(test)]
+    #[serde(skip)]
+    pub(super) before_last: Option<Box<dyn Fn(&Path) + Send + Sync>>,
 }
 
 impl SendJob {
@@ -101,7 +109,7 @@ impl SendJob {
         transfer: &str,
         path: PathBuf,
         item: &Item,
-        for_agent: bool,
+        agent: Option<Admits>,
     ) -> Self {
         Self {
             path,
@@ -109,9 +117,12 @@ impl SendJob {
             folder: item.folder,
             size: item.size,
             transfer: transfer.to_owned(),
-            for_agent,
+            for_agent: agent.is_some(),
             server: Some(server),
             quiet: None,
+            admits: agent,
+            #[cfg(test)]
+            before_last: None,
         }
     }
 
@@ -122,20 +133,38 @@ impl SendJob {
             !link.stopped()
         };
         let (parent, name) = files_gate::parent(&self.path, Access::Read)?;
-        if self.folder {
-            return Packer::new(writer, self.for_agent, &moved)
-                .folder(&parent, &name)?
-                .finish();
+        if self.for_agent {
+            let admits = self.admits.as_ref().ok_or_else(|| io::Error::other(QUIT))?;
+            admits(&parent.path().join(&name), Access::Read).map_err(io::Error::other)?;
         }
-        self.write_file(parent.open_file(&name)?, writer, &moved)
+        let before = self.now()?;
+        let writer = if self.folder {
+            Packer::new(writer, self.for_agent, &moved).folder(&parent, &name)?
+        } else {
+            self.write_file(parent.open_file(&name)?, writer, &moved)?
+        };
+        #[cfg(test)]
+        if let Some(hook) = &self.before_last {
+            hook(&self.path);
+        }
+        // The other device keeps nothing until the last part, so it never keeps half of a change.
+        if self.now().ok().as_ref() != Some(&before) {
+            return Err(io::Error::other(CHANGED));
+        }
+        writer.finish()
     }
 
-    fn write_file(
+    /// The item as it is now, with all that is in it.
+    fn now(&self) -> io::Result<Stamp> {
+        stamp(&self.path, WalkFor::Files, true)
+    }
+
+    fn write_file<'a>(
         &self,
         mut file: std::fs::File,
-        mut writer: PartWriter<'_>,
+        mut writer: PartWriter<'a>,
         moved: &dyn Fn(u64, &str) -> bool,
-    ) -> io::Result<()> {
+    ) -> io::Result<PartWriter<'a>> {
         let before = file.metadata()?;
         // The other device was told this size and checks it.
         if before.len() != self.size {
@@ -160,7 +189,7 @@ impl SendJob {
         if after.len() != before.len() || after.modified().ok() != before.modified().ok() {
             return Err(io::Error::other(CHANGED));
         }
-        writer.finish()
+        Ok(writer)
     }
 
     /// Sends it, and ends the transfer if that goes wrong.

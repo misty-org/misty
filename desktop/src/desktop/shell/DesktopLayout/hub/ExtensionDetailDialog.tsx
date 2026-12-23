@@ -16,25 +16,20 @@ import {
   hasMark,
   type PropertyListItem,
 } from "@misty/ui";
+import { extensionPlace, verdictBadges } from "@misty/work/extensions/extension_items";
 import { ENGINE_NAMES, OFFERED_ENGINES } from "@/features/engine-config/channels";
 import { kindLabel, type BotOption, type UnifiedExtensionItem } from "./extension_items";
-
-const verdictBadge = {
-  safe: <Badge tone="green">Safe</Badge>,
-  warning: <Badge tone="amber">Warning</Badge>,
-  blocked: <Badge tone="red">Blocked</Badge>,
-};
 
 function details(item: UnifiedExtensionItem): PropertyListItem[] {
   const facts: PropertyListItem[] = [{ label: "Type", value: kindLabel(item.kind) }];
   if (item.version) facts.push({ label: "Version", value: item.version });
   facts.push({ label: "Source", value: item.source });
   if (item.securityVerdict) {
-    facts.push({ label: "Scan", value: verdictBadge[item.securityVerdict] });
+    const { label, tone } = verdictBadges[item.securityVerdict];
+    facts.push({ label: "Scan", value: <Badge tone={tone}>{label}</Badge> });
   }
-  if (item.url) facts.push({ label: "Address", value: item.url });
-  else if (item.commandSummary) facts.push({ label: "Command", value: item.commandSummary });
-  else if (item.path) facts.push({ label: "Path", value: item.path });
+  const place = extensionPlace(item);
+  if (place) facts.push(place);
   return facts;
 }
 

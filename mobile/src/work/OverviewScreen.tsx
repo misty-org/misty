@@ -88,7 +88,7 @@ function Overview({ conversation, navigation }: { conversation: Conversation; na
   return (
     <ScrollView className="flex-1" contentContainerClassName="gap-4 pt-2" contentContainerStyle={{ paddingBottom: bottom + 18 }}>
       <Group title="Environment">
-        <GroupRow icon={Box} label="Workspace" value={workspace?.name ?? "Removed"} />
+        <GroupRow icon={Box} label="Workspace" value={workspace?.name ?? "Removed"} onPress={workspace ? () => navigation.navigate("Workspace", { id: workspace.id }) : undefined} />
         <GroupRow icon={Monitor} label="Computer" value={computer ? `${computer.name}${computer.online ? "" : ", asleep or offline"}` : "Removed"} />
         <GroupRow icon={Folder} label="Files" onPress={() => navigation.navigate("Folder", { workspaceId, path: "" })} />
         <GroupRow icon={SquareTerminal} label="Terminal" onPress={() => navigation.navigate("Terminal", { workspaceId })} />

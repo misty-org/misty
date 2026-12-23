@@ -18,8 +18,11 @@ import {
 } from "@/features/agents/engine_catalog";
 import { useSessionRegistry } from "@/features/sessions";
 import { invoke } from "@/native/invoke";
+import { extensionAnswers } from "./device_extensions";
 import { fileAnswers } from "./device_files";
 import { repositoryAnswers } from "./device_repository";
+import { usageAnswers } from "./device_usage";
+import { workspaceAnswers } from "./device_workspaces";
 import { openWorkspace, type Owner } from "./open_workspace";
 
 const speedOf = ({ codexServiceTier, claudeFastMode }: EngineSpeedSettings) => ({
@@ -58,6 +61,9 @@ const answers: {
 } = {
   ...repositoryAnswers,
   ...fileAnswers,
+  ...workspaceAnswers,
+  ...extensionAnswers,
+  ...usageAnswers,
   "agents.list": async () => ({ agents: await listEngines() }),
   "agents.options": async ({ account }, { engine, conversation }) => {
     const [models, modes, settings] = await Promise.all([

@@ -49,6 +49,11 @@ impl AskError {
         ) || self.hasty()
     }
 
+    /// Nobody can say whether it was done.
+    pub(super) fn unsure(&self) -> bool {
+        self.passing() && !self.hasty()
+    }
+
     /// Nothing was done, because too much was asked at once.
     fn hasty(&self) -> bool {
         matches!(self.code.as_str(), "busy" | "rate_limited")
@@ -175,7 +180,7 @@ under Files."
             )
         }
         "no_device" | "unknown_device" => format!("{name} isn't one of your devices any more."),
-        "op_not_allowed" => format!("Update Misty on {name} to do that."),
+        "op_not_allowed" | "unsupported" => format!("Update Misty on {name} to do that."),
         "busy" | "rate_limited" | "too_many_transfers" => {
             "Too much is going on at once. Try again in a moment.".to_owned()
         }
@@ -200,8 +205,8 @@ under Files."
 /// The argument that may be long, and may go in pieces.
 fn list_key(op: &str) -> Option<&'static str> {
     match op {
-        "files.trash" | "files.duplicate" | "files.transfer" => Some("paths"),
-        "files.put_back" | "files.jobs" => Some("ids"),
+        "files.trash" | "files.duplicate" | "files.transfer" | "files.marks" => Some("paths"),
+        "files.put_back" | "files.jobs" | "files.job_stop" => Some("ids"),
         "files.conflicts" => Some("sources"),
         _ => None,
     }
@@ -376,8 +381,45 @@ pub async fn files_op_on(
     let (result, error) = ask.as_far(&name, input.clone()).await;
     // What was done can be undone, even when the rest of it failed.
     super::undo::note(webview.label(), &ask, &name, &input, &result).await;
-    match error {
-        Some(error) => Err(error),
-        None => Ok(result),
+    in_all(&name, &input, result, error)
+}
+
+/// The answer a page gets. Once some of a list is done it hears of that, and of the rest as failed,
+/// instead of only the error.
+pub(super) fn in_all(
+    op: &str,
+    input: &Value,
+    mut result: Value,
+    error: Option<AskError>,
+) -> Result<Value, AskError> {
+    let Some(error) = error else {
+        return Ok(result);
+    };
+    let (done, path) = match op {
+        "files.trash" => ("trashed", "originalPath"),
+        // A copy doesn't say what it is a copy of, so nothing more is said of those.
+        "files.duplicate" => ("created", ""),
+        _ => return Err(error),
+    };
+    let list = |key: &str| result[key].as_array().cloned().unwrap_or_default();
+    let (done, mut failed) = (list(done), list("failed"));
+    if done.is_empty() {
+        return Err(error);
     }
+    let known = |asked: &Value| {
+        failed.iter().any(|one| one["path"] == *asked)
+            || done.iter().any(|one| one.get(path) == Some(asked))
+    };
+    let rest: Vec<Value> = if path.is_empty() {
+        vec![json!({ "path": "", "error": error.message, "code": error.code })]
+    } else {
+        let asked = input["paths"].as_array().into_iter().flatten();
+        asked
+            .filter(|asked| !known(asked))
+            .map(|asked| json!({ "path": asked, "error": error.message, "code": error.code }))
+            .collect()
+    };
+    failed.extend(rest);
+    result["failed"] = Value::Array(failed);
+    Ok(result)
 }

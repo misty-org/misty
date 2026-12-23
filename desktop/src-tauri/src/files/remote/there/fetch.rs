@@ -119,6 +119,8 @@ pub async fn files_fetch(
         dir: folder.display().to_string(),
         answers: HashMap::new(),
         agent: None,
+        leaves: false,
+        admits: None,
         server: Some(server),
     };
     let done = outcome(run_transfer(&op_id, job).await);

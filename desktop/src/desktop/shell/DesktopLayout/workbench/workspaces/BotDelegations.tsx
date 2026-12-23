@@ -15,43 +15,9 @@ import {
 } from "@misty/ui";
 import type { BotCatalogWorkspace } from "./bot_catalog";
 import { useBotControllerStore } from "./bot_controller";
-import type { BotDelegationRecord, BotDelegationStatus } from "./bot_records";
+import type { BotDelegationRecord } from "@misty/work/bots/bot_records";
+import { delegationIsOpen, delegationStates } from "@misty/work/bots/delegations";
 import { workspaceKey, type BotDelegationForm } from "./use_bot_delegation_form";
-
-function delegationTone(status: BotDelegationStatus): "green" | "amber" | "red" | undefined {
-  switch (status) {
-    case "completed":
-      return "green";
-    case "running":
-    case "accepted":
-      return "amber";
-    case "needs_input":
-    case "failed":
-    case "offline_blocked":
-      return "red";
-    default:
-      return undefined;
-  }
-}
-
-function delegationLabel(status: BotDelegationStatus): string {
-  switch (status) {
-    case "accepted":
-      return "Accepted";
-    case "running":
-      return "Running";
-    case "needs_input":
-      return "Needs input";
-    case "completed":
-      return "Completed";
-    case "failed":
-      return "Failed";
-    case "canceled":
-      return "Canceled";
-    case "offline_blocked":
-      return "Offline";
-  }
-}
 
 function DelegationCard({
   delegation,
@@ -63,10 +29,8 @@ function DelegationCard({
   onToggle: () => void;
 }) {
   const pendingApprovals = delegation.pendingApprovals.filter((a) => a.status === "pending");
-  const isActive =
-    delegation.status === "accepted" ||
-    delegation.status === "running" ||
-    delegation.status === "needs_input";
+  const isActive = delegationIsOpen(delegation);
+  const state = delegationStates[delegation.status];
 
   return (
     <Surface
@@ -94,7 +58,7 @@ function DelegationCard({
             </Text>
           </div>
         </div>
-        <Badge tone={delegationTone(delegation.status)}>{delegationLabel(delegation.status)}</Badge>
+        <Badge tone={state.tone}>{state.label}</Badge>
       </Pressable>
 
       {pendingApprovals.map((approval) => (

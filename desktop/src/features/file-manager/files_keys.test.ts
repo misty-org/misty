@@ -25,6 +25,7 @@ type Press = Partial<{
   timeStamp: number;
   target: HTMLElement;
   defaultPrevented: boolean;
+  repeat: boolean;
 }>;
 
 function commandsFor(selected: string[] = [], ids = ["a", "b", "c", "d"], perRow = 1) {
@@ -101,6 +102,19 @@ async function press(commands: FilesKeyCommands, event: Press, columns = false) 
 
 beforeEach(() => {
   platform.mac = false;
+});
+
+it("does a command once while its key is held, and keeps moving on an arrow", async () => {
+  const commands = commandsFor(["a"]);
+  await press(commands, { key: "Backspace", ctrlKey: true });
+  const prevented = await press(commands, { key: "Backspace", ctrlKey: true, repeat: true });
+  expect(commands.trash).toHaveBeenCalledTimes(1);
+  expect(prevented).toHaveBeenCalled();
+  await press(commands, { key: "ArrowDown" });
+  await press(commands, { key: "ArrowDown", repeat: true });
+  expect(commands.move).toHaveBeenCalledTimes(2);
+  await press(commands, { key: "b", repeat: true });
+  expect(commands.typeSelect).not.toHaveBeenCalled();
 });
 
 describe("files keys off a Mac", () => {

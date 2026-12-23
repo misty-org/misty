@@ -1,10 +1,16 @@
 import { sourceFileUrl, sourcesAPI } from "@/features/files";
 import type { FileItem } from "@/features/file-manager/model";
-import type { Failure } from "@/features/files";
+import type { Failure, PickedItem } from "@/features/files";
 import { failuresOf, headOf, type FileSourceAdapter } from "./source_types";
 
 const remoteOf = (item: FileItem) =>
-  item.source.kind === "source" ? { id: item.source.source, path: item.source.stat.path } : null;
+  item.source.kind === "source"
+    ? {
+        id: item.source.source,
+        path: item.source.stat.path,
+        picked: { path: item.source.stat.path, folder: item.source.stat.folder },
+      }
+    : null;
 
 const reading = {
   kind: "source",
@@ -26,10 +32,10 @@ const reading = {
 export const remoteSource: FileSourceAdapter = { ...reading, canRename: false, canTrash: false };
 
 function bySourceId(items: FileItem[]) {
-  const groups = new Map<string, string[]>();
+  const groups = new Map<string, PickedItem[]>();
   for (const item of items) {
     const remote = remoteOf(item);
-    if (remote) groups.set(remote.id, [...(groups.get(remote.id) ?? []), remote.path]);
+    if (remote) groups.set(remote.id, [...(groups.get(remote.id) ?? []), remote.picked]);
   }
   return groups;
 }
@@ -41,13 +47,13 @@ export const cloudSource: FileSourceAdapter = {
   rename: async (item, name) => {
     const remote = remoteOf(item);
     if (!remote) throw new Error("This item can't be renamed here.");
-    const renamed = await sourcesAPI.rename(remote.id, remote.path, name);
+    const renamed = await sourcesAPI.rename(remote.id, remote.picked, name);
     return `${remote.id}:${renamed}`;
   },
   trash: async (items) => {
     const failed: Failure[] = [];
-    for (const [id, paths] of bySourceId(items)) {
-      const answer = await sourcesAPI.trash(id, paths);
+    for (const [id, picked] of bySourceId(items)) {
+      const answer = await sourcesAPI.trash(id, picked);
       failed.push(...failuresOf(answer.failed));
       if (answer.cancelled) return { failed, cancelled: true };
     }

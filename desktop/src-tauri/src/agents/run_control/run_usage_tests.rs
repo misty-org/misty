@@ -22,7 +22,7 @@ fn counts_calls_once_and_excludes_compaction_and_context_sizes() {
         assert!(matters(event["type"].as_str().unwrap()));
         record_event(&db, "run", &event, 2).unwrap();
     }
-    let report = history(&db, "me", "p", "a", 3).unwrap();
+    let report = history(&db, "me", "p", Some("a"), 3).unwrap();
     let item = &report.samples[0];
     assert_eq!(
         (

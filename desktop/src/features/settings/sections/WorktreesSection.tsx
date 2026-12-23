@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { FieldError, Input } from "@misty/ui";
-import { worktreePrefix } from "@/shared/lib/worktree_branch";
+import { worktreePrefix } from "@misty/work/workspaces/worktree_names";
 import { DesktopSettingsRow as SettingsRow } from "@/features/settings/components/DesktopSettingsUI";
 import { SwitchControl } from "@/features/settings/SettingsControls";
 import { worktreeDefaults } from "@/features/settings/worktree_defaults";

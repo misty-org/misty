@@ -137,6 +137,7 @@ impl SourceTransferJob {
             self.leave_out(from, NOT_REPLACED);
             return;
         }
+        self.count_twins();
         self.groups.push(Group {
             from: from.to_owned(),
             was: found.top,
@@ -151,6 +152,20 @@ impl SourceTransferJob {
         });
     }
 
+    /// Counts, for each step of the item in hand, the steps before it that some disks and storages
+    /// would take for the same one.
+    fn count_twins(&mut self) {
+        let first = self.groups.last().map_or(0, |group| group.end);
+        let mut named: HashMap<(String, String), usize> = HashMap::new();
+        for step in &mut self.steps[first..] {
+            let folder = store::parent_of(&step.to).to_owned();
+            let name = store::folded(store::name_of(&step.to));
+            let before = named.entry((folder, name)).or_default();
+            step.twins = *before;
+            *before += 1;
+        }
+    }
+
     async fn plan_down(
         &mut self,
         cx: &JobContext,
@@ -162,6 +177,9 @@ impl SourceTransferJob {
         let target = files_gate::dir(Path::new(dir), Access::Write).map_err(text)?;
         let mut names = Vec::new();
         for path in paths {
+            if let Some(from) = &ends.from {
+                from.only_one(path).await.map_err(text)?;
+            }
             let stat = reader.stat(path).await.map_err(text)?;
             let there = files_gate::holds(&target, OsStr::new(&stat.name)).map_err(text)?;
             let there = there.then(Stat::default);
@@ -194,6 +212,9 @@ impl SourceTransferJob {
             let beside = same && store::parent_of(clean) == folder;
             if beside && self.moves_inside() {
                 continue;
+            }
+            if let Some(from) = &ends.from {
+                from.only_one(clean).await.map_err(text)?;
             }
             let stat = from.stat(clean).await.map_err(text)?;
             if same && (folder == clean || folder.starts_with(&format!("{clean}/"))) {
@@ -305,6 +326,7 @@ impl SourceTransferJob {
                 folder: stat.folder,
                 was: stat,
                 made: None,
+                twins: 0,
             });
         }
         Ok(Some(Found { top, whole }))
@@ -378,6 +400,7 @@ impl SourceTransferJob {
                 folder: was.folder,
                 was,
                 made: None,
+                twins: 0,
             });
         }
         Ok(self.steps.get(first).map(|step| Found {

@@ -22,7 +22,9 @@ async function ask(key: string, { computerId, op, args }: Question) {
   };
   put({ loading: true });
   try {
-    put({ answer: await askApp(computerId, op, args as AppRequests[AppRequestOp]["args"]), problem: undefined, loading: false });
+    const answer = await askApp(computerId, op, args as AppRequests[AppRequestOp]["args"]);
+    put({ answer, problem: undefined, loading: false });
+    return answer;
   } catch (reason) {
     put({ problem: reasonOf(reason), loading: false });
   }
@@ -61,6 +63,10 @@ export function useAsked<Op extends AppRequestOp>(
     reload,
   };
 }
+
+/** Asks a computer again after something changed there, for every page that shows the answer. */
+export const askAgain = <Op extends AppRequestOp>(computerId: string, op: Op, args: AppRequests[Op]["args"]) =>
+  ask(JSON.stringify([computerId, op, args]), { computerId, op, args }) as Promise<AppRequests[Op]["answer"] | undefined>;
 
 /** Something changed in a workspace: what is on screen about it is asked again, and the rest is forgotten. */
 export function workspaceChanged(workspace: string) {

@@ -155,6 +155,9 @@ struct PersistedBotWorkerState {
     answered_approvals: HashSet<String>,
     #[serde(default)]
     scheduled_runs: Vec<ScheduledRun>,
+    /// The folder each Bot works in, by its thread. It never leaves this computer.
+    #[serde(default)]
+    folders: HashMap<String, String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -302,8 +305,26 @@ impl BotWorker {
             "delegations": delegations,
             "schedules": schedules,
             "scheduled_runs": runs,
+            "folders": state.folders,
             "reconciled_after_restart": reconciled,
         })
+    }
+
+    pub(crate) fn folder_of(&self, session: &str) -> Option<String> {
+        lock(&self.state)
+            .folders
+            .get(session)
+            .filter(|folder| !folder.is_empty())
+            .cloned()
+    }
+
+    pub(crate) fn set_folder(&self, session: &str, folder: Option<String>) -> Result<(), String> {
+        let mut state = lock(&self.state);
+        // A cleared folder is kept as "", so an app with an older copy doesn't bring it back.
+        state
+            .folders
+            .insert(session.to_owned(), folder.unwrap_or_default());
+        self.persist_locked(&state)
     }
 
     pub(crate) fn dispatch_delegation(

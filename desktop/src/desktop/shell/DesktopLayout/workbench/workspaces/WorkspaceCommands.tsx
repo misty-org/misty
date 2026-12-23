@@ -7,7 +7,7 @@ import { startCreatedWorkspace } from "./workspace_start";
 import { canArchiveWorkspace } from "./files/workspace_drafts";
 import { useEffect, useLayoutEffect, useState, useMemo, useRef } from "react";
 import { bindWorkspaceFolder, getWorkspaceFolders } from "./workspace_folder";
-import { canonicalWorkspacePath } from "@/desktop/shell/DesktopLayout/workbench/workspaces_helpers";
+import { workspaceAt } from "@/desktop/shell/DesktopLayout/workbench/workspaces_helpers";
 import { workspaceNavigationOrder } from "@misty/ui";
 import { lazyPart } from "@/shared/lib/LazyPart";
 import {
@@ -162,13 +162,11 @@ function WorkspaceCommandsInScope({
           return;
         }
         if (next.kind === "new" && next.folder && !next.isolated) {
-          const targetKey = canonicalWorkspacePath(next.folder);
-          const folders = getWorkspaceFolders(scope) ?? {};
-          const existing = targetKey
-            ? items.find(
-                (item) => !item.archived && canonicalWorkspacePath(folders[item.id]) === targetKey,
-              )
-            : undefined;
+          const existing = workspaceAt(
+            items.filter((item) => !item.archived),
+            getWorkspaceFolders(scope),
+            next.folder,
+          );
           if (existing) {
             setIntent(undefined);
             revealDestination(workspacePath(spaceId, existing.id), onOpen);

@@ -32,6 +32,8 @@ import {
   hostProvidersProbe,
 } from "@/features/account/remote_devices";
 import type { HostProviderStatus } from "@/features/environment";
+import { BOT_PROVIDERS, providerName, providerState } from "@misty/work/bots/provider_status";
+import { folderProblem } from "@misty/work/bots/bot_identity";
 import { isDedicatedBotHost, type BotRecord } from "@/features/sessions";
 import { errorText } from "@/shared/lib/format";
 import { useCurrentDeviceId } from "./bot_registry";
@@ -46,16 +48,11 @@ function providerMark(id: string) {
   return hasMark(key) ? <Mark of={key} /> : <Bot />;
 }
 
-const PROVIDER_OPTIONS: SelectOption[] = [
-  { value: "claude", label: "Claude Code", icon: providerMark("claude") },
-  { value: "codex", label: "Codex", icon: providerMark("codex") },
-  { value: "grok", label: "Grok", icon: providerMark("grok") },
-  { value: "gemini", label: "Gemini CLI", icon: providerMark("gemini") },
-  { value: "opencode", label: "OpenCode", icon: providerMark("opencode") },
-  { value: "cursor", label: "Cursor", icon: providerMark("cursor") },
-  { value: "kiro", label: "Kiro", icon: providerMark("kiro") },
-  { value: "pi", label: "Pi", icon: providerMark("pi") },
-];
+const PROVIDER_OPTIONS: SelectOption[] = BOT_PROVIDERS.map(({ id, name }) => ({
+  value: id,
+  label: name,
+  icon: providerMark(id),
+}));
 
 export function BotEditorDialog({
   open,
@@ -199,8 +196,9 @@ export function BotEditorDialog({
       });
       return;
     }
-    if (locationOverride.trim().split(/[\\/]/).includes("..")) {
-      notify({ tone: "error", message: 'Location override must not contain "..".' });
+    const wrongFolder = folderProblem(locationOverride);
+    if (wrongFolder) {
+      notify({ tone: "error", message: wrongFolder });
       return;
     }
     setBusy(true);
@@ -350,29 +348,11 @@ export function BotEditorDialog({
                   {providerMark(provider)}
                 </span>
                 <Text size="meta" tone="muted">
-                  {probeStatus.setupHint || probeStatus.version || `${provider} status`}
+                  {probeStatus.setupHint || probeStatus.version || providerName(provider)}
                 </Text>
               </div>
-              <Badge
-                tone={
-                  !probeStatus.installed || probeStatus.authState === "signed_out"
-                    ? "red"
-                    : probeStatus.authState === "expired"
-                      ? "amber"
-                      : probeStatus.authState === "signed_in"
-                        ? "green"
-                        : undefined
-                }
-              >
-                {!probeStatus.installed
-                  ? "Not installed"
-                  : probeStatus.authState === "signed_in"
-                    ? "Signed in"
-                    : probeStatus.authState === "expired"
-                      ? "Expired"
-                      : probeStatus.authState === "signed_out"
-                        ? "Signed out"
-                        : "Unknown"}
+              <Badge tone={providerState(probeStatus).tone}>
+                {providerState(probeStatus).label}
               </Badge>
             </Surface>
           ) : null}

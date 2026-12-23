@@ -112,9 +112,10 @@ export function TransfersView({ onClose }: { onClose(): void }) {
   const setPaused = useTransfers((store) => store.setPaused);
   const pane = useContext(PaneContext);
   const places = usePlacesStore((store) => store.sourcePlaces);
-  /** What was started before Misty opened has only what it takes to begin anew. */
+  /** Begins anew where it can, so names that are taken by now are asked about again. */
   const againFor = ({ retry, again }: Transfer) => {
-    if (retry || !again || !pane || !canDoAgain(again, places?.sources ?? [])) return retry;
+    if (!again) return retry;
+    if (!pane || !canDoAgain(again, places?.sources ?? [])) return undefined;
     return () => void doAgain(again, pane.actions);
   };
   const [query, setQuery] = useState("");

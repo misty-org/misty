@@ -60,12 +60,12 @@ export function isScriptConfigTrusted(
   return record.file === file.trim() && record.sha256 === sha256.toLowerCase();
 }
 
-export function trustScriptConfig(
+export async function trustScriptConfig(
   scope: string,
   repoPath: string,
   file: string,
   sha256: string,
-): void {
+): Promise<void> {
   const path = normalizePath(repoPath);
   if (!path || !file.trim() || !/^[a-f0-9]{64}$/i.test(sha256)) return;
   const trimmedFile = file.trim();
@@ -79,7 +79,7 @@ export function trustScriptConfig(
     },
   }));
   if (hasTauriInternals()) {
-    void invoke("project_misty_json_trust", {
+    await invoke("project_misty_json_trust", {
       folder: path,
       file: trimmedFile,
       sha256: normalizedSha,

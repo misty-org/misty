@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { TooltipProvider } from "@misty/ui";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,6 +16,7 @@ import { CompareDialog } from "./CompareDialog";
 import { ConflictDialog } from "./ConflictDialog";
 import { DuplicatesDialog } from "./DuplicatesDialog";
 import { SizesDialog } from "./SizesDialog";
+import { FilesDialogsHost, type FilesDialogs } from "./UseFilesDialogs";
 
 const entry = (path: string, more: Partial<FileEntry> = {}): FileEntry => ({
   name: path.split("/").pop() ?? path,
@@ -65,6 +66,15 @@ describe("ConflictDialog", () => {
     const { textContent } = screen.getByRole("dialog");
     expect(textContent).toContain("Replacing it moves it to the Dropbox trash.");
     expect(textContent).not.toContain("to the Trash.");
+  });
+
+  it("says that a whole folder makes way", () => {
+    const folder = { source: "/a/trip", existing: entry("/b/trip", { kind: "folder", size: 0 }) };
+    show(<ConflictDialog conflicts={[folder]} op="copy" dir="/b" onDone={vi.fn()} />);
+    const { textContent } = screen.getByRole("dialog");
+    expect(textContent).toContain("There is a folder with that name in b");
+    expect(textContent).toContain("Everything in it goes too");
+    expect(textContent).not.toContain("0 B");
   });
 
   it("answers the rest at once, or stops", () => {
@@ -406,5 +416,37 @@ describe("DuplicatesDialog", () => {
     answer("op:files.duplicates", []);
     fireEvent.click(button("Try again"));
     expect(await screen.findByText("No duplicates")).toBeTruthy();
+  });
+});
+
+describe("FilesDialogsHost", () => {
+  const clash = (name: string) => ({ source: `/a/${name}`, existing: entry(`/b/${name}`) });
+
+  it("asks a second question once the first is answered, and mixes up nothing", async () => {
+    let dialogs: FilesDialogs | null = null;
+    const { unmount } = show(
+      <FilesDialogsHost
+        onReady={(ready) => (dialogs = ready ?? dialogs)}
+        trash={vi.fn()}
+        apply={vi.fn()}
+      />,
+    );
+    const asking = dialogs as unknown as FilesDialogs;
+    const answers: unknown[] = [];
+    const ask = (names: string[], dir: string) =>
+      act(() => void asking.conflicts(names.map(clash), "copy", dir).then((a) => answers.push(a)));
+    ask(["f1", "f2"], "/A");
+    fireEvent.click(button("Replace"));
+    ask(["f1", "f2"], "/B");
+    ask(["f3"], "/C");
+    expect(screen.getByText("“f2” is already in A")).toBeTruthy();
+    fireEvent.click(button("Skip"));
+    await screen.findByText("“f1” is already in B");
+    expect(answers).toEqual([{ "/a/f1": "replace", "/a/f2": "skip" }]);
+    fireEvent.click(button("Stop copying"));
+    await screen.findByText("“f3” is already in C");
+    // One nobody will answer any more is a no.
+    await act(async () => unmount());
+    expect(answers.slice(1)).toEqual([null, null]);
   });
 });

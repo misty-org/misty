@@ -8,7 +8,9 @@ import {
   readComputerAnswer,
   RemoteFilesError,
   remoteFilesMessage,
+  remoteDuplicate,
   remoteFind,
+  remoteFolderSize,
   remoteReadHead,
   remoteReceive,
   remoteTransfer,
@@ -67,8 +69,11 @@ it("splits a long list of paths so every request stays small, and keeps their or
     { length: 400 },
     (_, index) => `/Users/ana/Große Ordner/雪の写真/IMG "${index}".jpg`,
   );
-  request.mockImplementation((_host, _op, args) => (args?.paths as string[]).map((id) => ({ id })));
-  const trashed = await remoteTrash("mac", paths);
+  request.mockImplementation((_host, _op, args) => ({
+    trashed: (args?.paths as string[]).map((id) => ({ id })),
+    failed: [],
+  }));
+  const { trashed } = await remoteTrash("mac", paths);
   expect(trashed.map(({ id }) => id)).toEqual(paths);
   expect(request.mock.calls.length).toBeGreaterThan(1);
   for (const [, op, args] of request.mock.calls) {
@@ -85,11 +90,62 @@ it("leaves room for the other arguments, and sends a very long path on its own",
   expect(splitArguments([], {})).toEqual([]);
 });
 
-it("starts a job that copies or moves inside a computer", async () => {
-  request.mockResolvedValue({ job: "j1" });
+it("starts jobs that copy or move inside a computer", async () => {
+  request.mockResolvedValue({ jobs: ["j1", "j2"] });
   const how = { into: "/Users/ana/New", move: true, conflict: "keep_both" as const };
-  await expect(remoteTransfer("mac", ["/a", "/b"], how)).resolves.toEqual({ job: "j1" });
+  await expect(remoteTransfer("mac", ["/a", "/b"], how)).resolves.toEqual({
+    jobs: ["j1", "j2"],
+  });
   expect(request.mock.calls).toEqual([["mac", "files.transfer", { ...how, paths: ["/a", "/b"] }]]);
+});
+
+it("tells what went to the Trash beside what stayed, and throws only when nothing went", async () => {
+  const failed = [{ path: "/b", error: "It is locked." }];
+  request.mockResolvedValue({ trashed: [{ id: "1" }], failed });
+  await expect(remoteTrash("mac", ["/a", "/b"])).resolves.toMatchObject({
+    trashed: [{ id: "1" }],
+    failed,
+  });
+  request.mockResolvedValue({ trashed: [], failed });
+  await expect(remoteTrash("mac", ["/b"])).rejects.toMatchObject({ message: "It is locked." });
+  request.mockResolvedValue({ created: [], failed });
+  await expect(remoteDuplicate("mac", ["/b"])).rejects.toMatchObject({ message: "It is locked." });
+});
+
+it("asks for each item with a mark by itself, and keeps what went when a later one gets no answer", async () => {
+  request
+    .mockResolvedValueOnce({ trashed: [{ id: "1" }], failed: [] })
+    .mockRejectedValueOnce(new RemoteFilesError("timeout"));
+  const marks = new Map([
+    ["/a", "m1"],
+    ["/b", null],
+  ]);
+  await expect(remoteTrash("mac", ["/a", "/b"], marks)).resolves.toMatchObject({
+    trashed: [{ id: "1" }],
+    error: { code: "timeout", unsure: true },
+  });
+  expect(request.mock.calls.map(([, , args]) => args)).toEqual([
+    { paths: ["/a"], mark: "m1" },
+    { paths: ["/b"], mark: null },
+  ]);
+});
+
+it("waits for work that takes long, and says when nobody knows what came of it", async () => {
+  vi.useFakeTimers();
+  const working = { stillWorking: "w1" };
+  request
+    .mockResolvedValueOnce(working)
+    .mockResolvedValueOnce(working)
+    .mockRejectedValueOnce(new RemoteFilesError("gone"))
+    .mockResolvedValueOnce({ bytes: 5, items: 1 });
+  const size = expect(remoteFolderSize("mac", "/a")).resolves.toEqual({ bytes: 5, items: 1 });
+  await vi.advanceTimersByTimeAsync(10_000);
+  await size;
+  expect(request).toHaveBeenLastCalledWith("mac", "app.wait", { id: "w1" });
+
+  request.mockResolvedValueOnce(working).mockRejectedValueOnce(new RemoteFilesError("not_found"));
+  await expect(remoteFolderSize("mac", "/a")).rejects.toMatchObject({ code: "lost", unsure: true });
+  vi.useRealTimers();
 });
 
 it("knows which requests may have been done without an answer", () => {

@@ -27,6 +27,7 @@ import {
   seedTurnItems,
 } from "@/features/agents/transcript";
 import type { BotThreadRun } from "@misty/work/bots/bot_runs";
+import { providerProblem } from "@misty/work/bots/provider_status";
 import { useBotsStore, useSessionRegistry } from "@/features/sessions";
 import type { AgentProfile } from "@/shared/schemas";
 import { BotEditorDialog } from "@/desktop/shell/DesktopLayout/workbench/BotEditorDialog";
@@ -48,7 +49,7 @@ const EMPTY_RUNS: BotThreadRun[] = [];
 export function BotThreadView({ botId }: { botId: string }) {
   const bot = useBotsStore((state) => state.botsById[botId]);
   const upsertBot = useBotsStore((state) => state.upsertBot);
-  const deleteBot = useBotsStore((state) => state.deleteBot);
+  const deleteBot = useBotControllerStore((state) => state.deleteBot);
   const session = useSessionRegistry((state) =>
     bot ? state.sessionsById[bot.sessionId] : undefined,
   );
@@ -137,21 +138,12 @@ export function BotThreadView({ botId }: { botId: string }) {
     });
   }, [allSessions, bot, hosts]);
 
-  const providerBlocked = Boolean(
-    providerStatus &&
-    (!providerStatus.installed ||
-      providerStatus.authState === "signed_out" ||
-      providerStatus.authState === "expired"),
-  );
-
+  const computerName = bot?.deviceName || bot?.deviceId || "";
   const blockedMessage = !bot
     ? null
     : !deviceOnline
-      ? `Dedicated Bot computer "${bot.deviceName || bot.deviceId}" is offline (read-only). Misty will not silently fall back to another device.`
-      : providerBlocked
-        ? providerStatus?.setupHint ||
-          `Sign in to "${bot.provider}" locally on "${bot.deviceName || bot.deviceId}".`
-        : null;
+      ? `${computerName} is asleep or offline. ${bot.name} works only there, so you can read this thread but not write in it.`
+      : providerProblem(providerStatus, bot.provider, computerName);
 
   const { working, composerError, setComposerError, turnAnswers, deliverPrompt, handleStop } =
     useBotTurns({

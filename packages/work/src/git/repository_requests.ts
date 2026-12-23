@@ -1,6 +1,8 @@
 import type {
   BlockChoice,
   ConflictResolution,
+  GitBranchCatalog,
+  GitBranchChange,
   GitConflictFile,
   GitHubPRMergeMethod,
   PullRequestMergeOptions,
@@ -83,6 +85,9 @@ export interface RepositoryRequests {
     }>;
     answer: Done;
   };
+  "git.branches": { args: In; answer: GitBranchCatalog };
+  /** Refused when the checkout or the branch changed since it was listed. */
+  "git.switch": { args: In<{ change: GitBranchChange }>; answer: Done };
   /** Descriptions and comments are left out. */
   "pulls.list": { args: In<{ filter: PullRequestFilter }>; answer: { pulls: ForgePullRequest[] } };
   "pulls.get": { args: OnPull<{ filter: PullRequestFilter }>; answer: ForgePullRequest };

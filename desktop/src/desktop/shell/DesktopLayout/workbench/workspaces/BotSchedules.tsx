@@ -11,8 +11,9 @@ import {
   notify,
 } from "@misty/ui";
 import { errorText } from "@/shared/lib/format";
+import { whenText } from "@misty/work/bots/schedule_times";
 import { useBotControllerStore } from "./bot_controller";
-import type { BotScheduleRecord } from "./bot_records";
+import type { BotScheduleRecord } from "@misty/work/bots/bot_records";
 import type { BotScheduleForm } from "./use_bot_schedule_form";
 
 function onSchedule(work: Promise<void>) {
@@ -83,7 +84,7 @@ export function BotSchedules({
             value={
               sched.lastOutcome === "failed"
                 ? `Last run failed: ${sched.lastError ?? "unknown reason"}`
-                : sched.cron
+                : whenText(sched.cron)
             }
             end={
               <div className="flex items-center gap-1">

@@ -430,3 +430,127 @@ fn choosing_nothing_or_something_outside_extracts_nothing() {
     }
     assert_eq!(std::fs::read_dir(root.path()).unwrap().count(), 1);
 }
+
+#[cfg(target_os = "macos")]
+fn mark_on(path: &Path) -> Option<String> {
+    let read = Command::new("/usr/bin/xattr")
+        .args(["-p", "com.apple.quarantine"])
+        .arg(path)
+        .output()
+        .unwrap();
+    read.status
+        .success()
+        .then(|| String::from_utf8_lossy(&read.stdout).trim().to_owned())
+}
+
+/// The same few files as a zip, a gzipped tar, and one only the system's `tar` unpacks.
+#[cfg(unix)]
+fn one_of_each(root: &Path) -> Vec<std::path::PathBuf> {
+    let source = root.join("source");
+    put(&source.join("pkg/in/run.command"), "echo");
+    put(&source.join("pkg/readme.txt"), "read me");
+    let folder = source.join("pkg");
+    let zip = compress("archive-tests", std::slice::from_ref(&folder), &mut op()).unwrap();
+    let archives = ["zipped.zip", "tarred.tgz", "other.tar.bz2"].map(|name| root.join(name));
+    std::fs::rename(zip, &archives[0]).unwrap();
+    for (archive, how) in [(&archives[1], "-czf"), (&archives[2], "-cjf")] {
+        let made = Command::new("tar")
+            .arg(how)
+            .arg(archive)
+            .arg("-C")
+            .arg(&source)
+            .arg("pkg")
+            .status()
+            .unwrap();
+        assert!(made.success());
+    }
+    archives.to_vec()
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn what_comes_out_of_a_downloaded_archive_is_marked_as_the_archive_is() {
+    const MARK: &str = "0083;60000000;Safari;00000000-0000-0000-0000-000000000000";
+    let root = scratch();
+    for archive in one_of_each(root.path()) {
+        let plain = extract("archive-tests", &archive, &mut op()).unwrap();
+        assert_eq!(mark_on(&plain.join("pkg/in/run.command")), None);
+
+        let set = Command::new("/usr/bin/xattr")
+            .args(["-w", "com.apple.quarantine", MARK])
+            .arg(&archive)
+            .status()
+            .unwrap();
+        assert!(set.success());
+        let landed = extract("archive-tests", &archive, &mut op()).unwrap();
+        for inside in ["", "pkg", "pkg/in", "pkg/in/run.command", "pkg/readme.txt"] {
+            let made = landed.join(inside);
+            assert_eq!(mark_on(&made).as_deref(), Some(MARK), "{}", made.display());
+        }
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn an_item_that_is_refused_stops_all_of_it() {
+    let root = scratch();
+    for archive in one_of_each(root.path()) {
+        let before = std::fs::read_dir(root.path()).unwrap().count();
+        let mut asked = op();
+        asked.refuse_with(|path| path.ends_with("pkg/in").then(|| "pkg/in".to_owned()));
+        let error = extract("archive-tests", &archive, &mut asked).unwrap_err();
+        assert!(error.contains("pkg/in"), "{error}");
+        assert_eq!(std::fs::read_dir(root.path()).unwrap().count(), before);
+        assert!(extract("archive-tests", &archive, &mut op()).is_ok());
+    }
+}
+
+#[test]
+fn an_item_is_refused_by_where_it_will_be() {
+    let workflows = |path: &Path| {
+        let shown = path.to_string_lossy().replace('\\', "/");
+        shown
+            .contains(".github/workflows")
+            .then(|| "workflows".to_owned())
+    };
+    let root = scratch();
+    let archive = root.path().join(".github.tar");
+    tar_of(&archive, false, &[("workflows/x.yml", b"on: push")]);
+    let mut asked = op();
+    asked.refuse_with(workflows);
+    let error = extract("archive-tests", &archive, &mut asked).unwrap_err();
+    assert!(error.contains("workflows"), "{error}");
+    assert_eq!(std::fs::read_dir(root.path()).unwrap().count(), 1);
+
+    // The name it ends up with is asked about too.
+    let archive = root.path().join("Notes.tar");
+    tar_of(&archive, false, &[("a.txt", b"a")]);
+    std::fs::create_dir(root.path().join("Notes")).unwrap();
+    let mut asked = op();
+    asked.refuse_with(|path| {
+        path.ends_with("Notes 2/a.txt")
+            .then(|| "a second Notes".to_owned())
+    });
+    assert!(extract("archive-tests", &archive, &mut asked).is_err());
+    assert!(!root.path().join("Notes 2").exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_is_refused_by_its_own_path() {
+    let root = scratch();
+    let archive = root.path().join("a.tar");
+    let mut builder = tar::Builder::new(std::fs::File::create(&archive).unwrap());
+    let mut header = tar::Header::new_gnu();
+    header.set_entry_type(tar::EntryType::Symlink);
+    header.set_size(0);
+    builder
+        .append_link(&mut header, "AGENTS.md", "notes.txt")
+        .unwrap();
+    builder.into_inner().unwrap().flush().unwrap();
+    let mut asked = op();
+    asked.refuse_with(|path| path.ends_with("AGENTS.md").then(|| "agents.md".to_owned()));
+    let error = extract("archive-tests", &archive, &mut asked).unwrap_err();
+    assert!(error.contains("AGENTS.md"), "{error}");
+    assert_eq!(std::fs::read_dir(root.path()).unwrap().count(), 1);
+}

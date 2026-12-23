@@ -7,7 +7,6 @@ export {
   type LimitWindow,
   type ProviderLimits,
 } from "./usage_api";
-export { windowLength } from "./usage_format";
 export {
   initialHistoryOptions,
   normalizeHistoryOptions,
@@ -17,3 +16,4 @@ export {
   type HistoryResult,
   type HistoryScope,
 } from "./history/report";
+export { windowLength } from "@misty/work/usage/provider_usage";

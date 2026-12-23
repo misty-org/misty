@@ -1,39 +1,25 @@
+import type { ExtensionItem } from "@misty/work/extensions/extension_items";
 import type { catalogRows } from "@/features/agents/skill_library";
-import { ENGINE_NAMES, OFFERED_ENGINES, type EngineId } from "@/features/engine-config/channels";
+import { OFFERED_ENGINES } from "@/features/engine-config/channels";
 import { OFFICIAL_REMOTE_MCP_DIRECTORY } from "@/features/engine-config/mcp_directory";
 import { engineLabel, type McpConfigEntry } from "@/features/engine-config/mcp_inventory";
 import type { MistyExtension } from "@/features/extensions/adapter";
 import type { AddedExtensionRepo, ExtensionBinding } from "@/features/extensions/github_repos";
-import type { SecurityVerdict } from "@/features/extensions/security";
 import { markForEngine, markForMcp } from "./brand_helpers";
 
-export type HubTab = "installed" | "available" | "updates" | "all";
+export {
+  extensionFacts,
+  kindLabel,
+  visibleExtensions,
+  type HubTab,
+} from "@misty/work/extensions/extension_items";
 
 export interface BotOption {
   id: string;
   name: string;
 }
 
-export interface UnifiedExtensionItem {
-  id: string;
-  name: string;
-  kind: "mcp" | "skill" | "builtin";
-  source: string;
-  description: string;
-  version?: string;
-  mark?: string;
-  installed: boolean;
-  builtin?: boolean;
-  connected?: boolean;
-  securityVerdict?: SecurityVerdict;
-  hasUpdate?: boolean;
-  updateCommitSha?: string;
-  path?: string;
-  url?: string;
-  commandSummary?: string;
-  writable?: boolean;
-  enabledEngines: string[];
-  enabledBots: string[];
+export interface UnifiedExtensionItem extends ExtensionItem {
   onPrimaryAction?: () => void | Promise<void>;
   onUpdate?: () => void | Promise<void>;
   onUninstall?: () => void | Promise<void>;
@@ -208,40 +194,4 @@ function repoItem(
     onUpdate: pending ? () => actions.updateRepo(repo.repoUrl) : undefined,
     onUninstall: () => actions.uninstall(extension.id, extension.name),
   };
-}
-
-export function visibleExtensions(
-  items: readonly UnifiedExtensionItem[],
-  tab: HubTab,
-  query: string,
-): UnifiedExtensionItem[] {
-  const wanted = query.trim().toLowerCase();
-  return items.filter((item) => {
-    if (tab === "installed" && !item.installed) return false;
-    if (tab === "available" && item.installed) return false;
-    if (tab === "updates" && !item.hasUpdate) return false;
-    return `${item.name} ${item.source} ${item.description} ${kindLabel(item.kind)}`
-      .toLowerCase()
-      .includes(wanted);
-  });
-}
-
-export function kindLabel(kind: UnifiedExtensionItem["kind"]): string {
-  return kind === "mcp" ? "MCP" : kind === "skill" ? "Skill" : "Built-in";
-}
-
-export function extensionFacts(item: UnifiedExtensionItem): string {
-  const facts = [
-    item.builtin ? null : kindLabel(item.kind),
-    item.version ? `v${item.version}` : null,
-    item.source,
-  ];
-  if (item.installed && !item.builtin && item.enabledEngines.length > 0) {
-    const all = item.enabledEngines.length === OFFERED_ENGINES.length;
-    const names = item.enabledEngines.map((id) => ENGINE_NAMES[id as EngineId] ?? id);
-    facts.push(
-      `on ${all ? "all engines" : new Intl.ListFormat("en", { type: "conjunction" }).format(names)}`,
-    );
-  }
-  return facts.filter(Boolean).join(", ");
 }

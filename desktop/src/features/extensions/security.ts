@@ -1,7 +1,8 @@
+import type { SecurityVerdict } from "@misty/work/extensions/extension_items";
 import type { MistyExtension, MistyExtensionManifest } from "./adapter";
 
 export type SecuritySeverity = "info" | "warning" | "critical";
-export type SecurityVerdict = "safe" | "warning" | "blocked";
+export type { SecurityVerdict };
 
 export interface SecurityFinding {
   severity: SecuritySeverity;

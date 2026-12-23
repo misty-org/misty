@@ -506,6 +506,7 @@ permissions = [
   "allow-agent-working-files",
   "allow-space-folder-grant",
   "allow-space-folder-grant-scope",
+  "allow-space-folders-linked",
 ]
 
 [[set]]

@@ -17,7 +17,7 @@ import { keyCommands } from "./browser_parts";
 import { ColumnsArea } from "./FilesColumnsArea";
 import { failedState } from "./computer_states";
 import { canCreateIn, canPasteIn, createsFiles } from "./file_actions";
-import { canDropIn, carryFiles, draggedItems, dragOut, takesDrop } from "./file_drag";
+import { canDropIn, carryFiles, dragAcross, draggedItems, dragOut, takesDrop } from "./file_drag";
 import { collectionItem } from "./FileItems";
 import { useFilesChoices, type FilesSort } from "./files_choices";
 import { handleFilesKey } from "./files_keys";
@@ -176,7 +176,8 @@ function PaneBody({
   const listing = useListing(place, hidden);
   const index = useIndexStatus();
   const everywhere = filters.where === "everywhere";
-  const searched = useIndexSearch(place, query, index, everywhere, narrowOf(filters));
+  const revision = useBrowser((state) => state.revision);
+  const searched = useIndexSearch(place, query, index, everywhere, narrowOf(filters), revision);
   const found = searched
     ? searched.status === "ready"
       ? searched.items
@@ -240,7 +241,7 @@ function PaneBody({
               const dropped = draggedItems(ids, shown);
               const into = target ? shown.get(target) : undefined;
               const destination = into ? placeInside(into, place) : place;
-              if (destination) actions.dropInto(destination, dropped, copy);
+              if (destination) actions.dropInto(destination, dropped, copy, dragAcross());
             },
             // What a search found may lie deeper, so it isn't dragged from the folder itself.
             where: searched ? `${placeKey(place)}|${results}` : placeKey(place),
@@ -265,7 +266,7 @@ function PaneBody({
             canDrop: (ids: ReadonlyArray<string>, copy: boolean) =>
               canDropIn(place, draggedItems(ids, shown), copy),
             onDrop: (ids: ReadonlyArray<string>, copy: boolean) =>
-              actions.dropInto(place, draggedItems(ids, shown), copy),
+              actions.dropInto(place, draggedItems(ids, shown), copy, dragAcross()),
           },
     [place, shown, actions],
   );

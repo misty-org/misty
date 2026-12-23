@@ -51,10 +51,12 @@ export function ColumnsView({
   place,
   hidden,
   sort,
+  keep,
   selected,
   cut,
   preview,
   onPick,
+  onFolder,
   onOpen,
   onOpenTab,
   menu,
@@ -65,10 +67,14 @@ export function ColumnsView({
   place: FilesPlace;
   hidden: boolean;
   sort: FilesSort | undefined;
+  /** What the filters leave of the open folder. The folders it is in still show whole. */
+  keep?(item: FileItem): boolean;
   selected: readonly string[];
   cut: ReadonlySet<string>;
   preview?: ReactNode;
   onPick(folder: FilesPlace, id: string, event: MouseEvent | KeyboardEvent, order: string[]): void;
+  /** The empty space of a folder's column was pressed. */
+  onFolder(folder: FilesPlace): void;
   onOpen(item: FileItem): void;
   onOpenTab(folder: FilesPlace): void;
   menu(item: FileItem, folder: FilesPlace): ReactNode;
@@ -84,7 +90,10 @@ export function ColumnsView({
   const places = inside ? [...ancestors, inside] : ancestors;
   const extra = useListings(inside ? [inside] : [], hidden);
   const all = inside ? [...listings, ...extra] : listings;
-  const lists = all.map((entry) => columnItems(entry, sort));
+  const lists = all.map((entry, index) => {
+    const items = columnItems(entry, sort);
+    return keep && items && index === ancestors.length - 1 ? items.filter(keep) : items;
+  });
 
   const byId = new Map<string, { item: FileItem; folder: FilesPlace }>();
   lists.forEach((items, index) => {
@@ -142,6 +151,8 @@ export function ColumnsView({
           const order = (lists[column] ?? []).map((item) => item.id);
           onPick(places[column], id, event, order);
         }}
+        onSpace={(column) => onFolder(places[column])}
+        openKeys={false}
         onOpen={(_column, id) => {
           const row = byId.get(id);
           if (row) onOpen(row.item);

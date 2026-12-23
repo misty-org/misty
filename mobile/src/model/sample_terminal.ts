@@ -1,14 +1,15 @@
 import type { HostStreamHandlers } from "@misty/work/host/host_connection";
 import type { HostStreamHandle, HostTerminalInfo, TerminalStreamEvent } from "@misty/work/host/host_types";
 import { Refused } from "@misty/work/host/refused";
+import { workspaceIds } from "./sample_ids";
 
 // An invented shell that answers like one on a computer does. Nothing here runs anything. Delete this file when the real client lands.
 
 type Shell = { id: string; folder: string; seq: number; wrote: string; line: string; viewers: Set<HostStreamHandlers<TerminalStreamEvent>>; timer?: ReturnType<typeof setTimeout> };
 const shells = new Map<string, Shell>();
-export const folderOfWorkspace = (workspace: string) => `/Users/sample/code/${workspace}`;
+export const folderOfWorkspace = (workspace: string) => `/Users/sample/code/${Object.entries(workspaceIds).find(([, id]) => id === workspace)?.[0] ?? workspace}`;
 /** Only folders a person has worked in with an agent on that computer. */
-const allowed = ["storefront", "notes"].map(folderOfWorkspace);
+const allowed = [workspaceIds.storefront, workspaceIds.notes].map(folderOfWorkspace);
 const hex = () => Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join("");
 const bytesOf = (text: string) => String.fromCharCode(...new TextEncoder().encode(text));
 const prompt = (folder: string) => `\x1b[36m${folder.split("/").at(-1)}\x1b[0m \x1b[35mfix/eu-promo\x1b[0m % `;

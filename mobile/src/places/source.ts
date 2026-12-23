@@ -9,7 +9,7 @@ export type PhoneFile = {
   modifiedAt: number;
   /** It can be opened and copied, but not changed or removed here. */
   readOnly?: boolean;
-  /** Its computer keeps it out of sight. */
+  /** Its place keeps it out of sight. On this phone that is also a link, and neither can be copied from there. */
   hidden?: boolean;
   /** Finder's tags on its computer. */
   tags?: { name: string; color: number }[];
@@ -64,6 +64,8 @@ export class FilesProblem extends Error {
      * trying again could do it twice. Without either, trying again is the same work anew.
      */
     readonly rest?: Work | null,
+    /** The version a save sent before it lost its answer. It may have landed, and then it isn't somebody else's. */
+    readonly sent?: Version,
   ) {
     super(message);
   }
@@ -71,8 +73,22 @@ export class FilesProblem extends Error {
 
 export const wasStopped = (error: unknown) => error instanceof FilesProblem && error.code === "stopped";
 
-/** Puts back what was moved to a Trash. What couldn't be put back can be tried again with the problem's `rest`. */
-export type PutBack = () => Promise<void>;
+/** What tells one version of a file from another. */
+export type Version = Pick<PhoneFile, "size" | "modifiedAt">;
+/** Contents on this phone, and the file as it was when they were made. */
+export type Brought = { uri: string; file: PhoneFile };
+
+/**
+ * Ends a move once the copy is whole: the original goes, but only while all of it is still as it was `copied`. If it
+ * stays, the answer says why, to go on after "It stayed because". It can be asked again after a problem.
+ */
+export type Leave = (copied: readonly PhoneFile[], landed: string) => Promise<string | undefined>;
+
+/**
+ * Puts back what was moved to a Trash. What couldn't be put back can be tried again with the problem's `rest`. When
+ * some of what was asked for didn't go, `stayed` has those, and why.
+ */
+export type PutBack = (() => Promise<void>) & { stayed?: { files: readonly PhoneFile[]; problem: FilesProblem } };
 
 /**
  * What a place can do. Every kind of place has one, and the pages only ever use this.
@@ -81,13 +97,16 @@ export type PutBack = () => Promise<void>;
 export type FileSource = {
   /**
    * What a folder holds. A place that takes long hands over what it has so far with `arrived`, longer each time.
-   * `hidden` also lists what a computer keeps out of sight.
+   * `hidden` also lists what is out of sight there.
    */
   list: (path: string, signal?: AbortSignal, more?: { arrived?: (files: PhoneFile[]) => void; hidden?: boolean }) => Promise<Listed>;
   /** A small picture, as an address on this phone, or nothing. */
   thumbnail?: (file: PhoneFile, size: number) => Promise<string | undefined>;
-  /** Brings the contents to this phone and gives their address. A folder can't be brought. */
-  contents: (file: PhoneFile, progress?: Progress, signal?: AbortSignal) => Promise<string>;
+  /**
+   * Brings the contents to this phone. A folder can't be brought. `fresh` asks for what the file is now, where contents
+   * from an earlier time would do for looking at it.
+   */
+  contents: (file: PhoneFile, progress?: Progress, signal?: AbortSignal, fresh?: boolean) => Promise<Brought>;
   /** Files whose names match, in this place. */
   find?: (words: string, signal?: AbortSignal) => Promise<Listed>;
   createFolder?: (into: string, name: string) => Promise<PhoneFile>;
@@ -98,6 +117,13 @@ export type FileSource = {
   iosAsks?: boolean;
   /** Where a Trash can give things back, it answers with a way to do that. */
   remove?: (files: PhoneFile[]) => Promise<PutBack | void>;
+  /** The folder's own name on this phone, for a place whose files have an address here. */
+  folderId?: string;
+  /**
+   * Asked before something here is copied to another place, and refuses it where that would put it into itself. A move
+   * ends with what it answers. Without it, a move ends with `remove`.
+   */
+  setOut?: (file: PhoneFile, to: FileSource, into: string, how: "copy" | "move") => Promise<Leave | undefined>;
   /**
    * What in a folder already has the names of these, by the `path` of what goes there. `here` says that they are in
    * this place already. Without it, a taken name always gets a number, as in Photos.
@@ -114,6 +140,9 @@ export type FileSource = {
   add?: (uri: string, name: string, into: string, progress?: Progress, signal?: AbortSignal, over?: PhoneFile) => Promise<PhoneFile>;
   /** Gives a folder that is whole now the name of the one beside it that it replaces. It can be asked again after a problem. */
   swap?: (path: string, over: PhoneFile) => Promise<void>;
-  /** Saves a changed file over the one it came from, and only if that one is still what was opened. */
-  save?: (file: PhoneFile, uri: string) => Promise<PhoneFile>;
+  /**
+   * Saves changed contents over the file they came from, and only while that one is still what `file` says. `sent` are
+   * versions that this same edit sent before without hearing whether they landed, so finding one of them is no change.
+   */
+  save?: (file: PhoneFile, uri: string, sent?: readonly Version[]) => Promise<PhoneFile>;
 };

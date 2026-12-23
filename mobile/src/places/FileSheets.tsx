@@ -230,7 +230,7 @@ function ShareSheet({ at: { source }, file, onClose }: { at: OpenPlace; file: Ph
     const progress: Progress = (done, total) => setFar({ done, total });
     void (async () => {
       try {
-        const uri = await source.contents(file, progress, now.signal);
+        const { uri } = await source.contents(file, progress, now.signal);
         if (now.signal.aborted) return;
         const copy = sharedFile(file.name);
         await new File(uri).copy(copy);

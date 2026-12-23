@@ -2,14 +2,12 @@ import type { ServerConversation } from "@misty/work/conversation/conversations_
 import type { ConversationTurn } from "@misty/work/conversation/saved_turns";
 import type { EngineId } from "@misty/work/engines/engine_names";
 import type { QueuedMessage } from "@misty/work/host/queued_messages";
-import type { RunState } from "@misty/ui-native";
 
 // These mirror the shapes the computers and the server send, so real data can replace the samples
 // without touching a screen.
 
 export type Computer = { id: string; name: string; online: boolean; lastSeen?: string };
 export type Workspace = { id: string; name: string; computerId: string };
-export type Bot = { id: string; name: string; computerId: string; state: RunState; detail: string };
 
 export type Conversation = ServerConversation & {
   engine_id: EngineId;

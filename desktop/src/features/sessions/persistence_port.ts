@@ -1,5 +1,5 @@
 import { createPort } from "@/shared/lib/seams";
-import type { BotRecord } from "./bot_identity";
+import type { BotRecord } from "@misty/work/bots/bot_identity";
 import type { AgentSession, UnifiedSessionStatus } from "./types";
 
 export interface SessionsPersistence {
@@ -21,8 +21,10 @@ export interface SessionsPersistence {
 
 export interface BotsPersistence {
   list(account: string): Promise<BotRecord[]>;
-  upsert(bot: BotRecord): Promise<BotRecord>;
-  delete(account: string, botId: string): Promise<void>;
+  upsert(bot: BotRecord, before?: BotRecord): Promise<BotRecord>;
+  /** Saves what only this device keeps about a Bot. */
+  keep?(bot: BotRecord): Promise<unknown>;
+  delete(bot: BotRecord): Promise<void>;
 }
 
 export const sessionsPersistencePort = createPort<SessionsPersistence>("sessionsPersistence");

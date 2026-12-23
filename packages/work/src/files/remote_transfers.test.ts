@@ -3,7 +3,6 @@ import { setHostTransport } from "../host/host_requests";
 import { RemoteFilesError, type RemoteFileJob } from "./remote_files";
 import {
   InsideTransfer,
-  notLanded,
   partBytes,
   sendBetween,
   sendFile,
@@ -181,6 +180,25 @@ it("copies between two computers without the bytes coming here", async () => {
   expect(carrier.take).not.toHaveBeenCalled();
 });
 
+it("says why the computer that sends ended a copy", async () => {
+  request.mockImplementation((host, op) => {
+    if (op === "files.send")
+      return { name: "Trip", folder: true, size: 0, modified_ms: 5, job: "s1" };
+    if (op === "files.receive") return { job: "j1" };
+    return host === "mac"
+      ? job({ id: "s1", state: "failed", error: "Trip changed while it was sent." })
+      : job({ state: "cancelled" });
+  });
+  await expect(
+    sendBetween(
+      carrier,
+      { computer: "mac", path: "/Trip" },
+      { computer: "mini", into: "/in" },
+      "keep_both",
+    ),
+  ).rejects.toMatchObject({ message: "Trip changed while it was sent.", computer: "mac" });
+});
+
 it("doesn't know whether a file arrived once it lost sight of its job", async () => {
   request.mockImplementation((_host, op) => {
     if (op === "files.receive") return { job: "j1" };
@@ -196,7 +214,7 @@ const how = { into: "/in", move: false, conflict: "keep_both" as const };
 
 it("follows a copy on one computer, and stops its job there when it is stopped", async () => {
   request.mockImplementation((_host, op) =>
-    op === "files.transfer" ? { job: "j1" } : job({ state: "running", done: 3, total: 9 }),
+    op === "files.transfer" ? { jobs: ["j1"] } : job({ state: "running", done: 3, total: 9 }),
   );
   const stop = new AbortController();
   const moved = vi.fn();
@@ -206,16 +224,22 @@ it("follows a copy on one computer, and stops its job there when it is stopped",
   expect(moved).toHaveBeenLastCalledWith(3, 9);
   stop.abort();
   await refused;
-  expect(asked("files.job_stop")).toEqual([["mac", "files.job_stop", { id: "j1" }]]);
+  expect(asked("files.job_stop")).toEqual([["mac", "files.job_stop", { ids: ["j1"] }]]);
 });
 
 it("goes on with what didn't land, and never copies the rest again", async () => {
   const answers = [
-    job({ state: "failed", error: "No room left.", created: ["/in/a.txt", "/in/c 2.txt"] }),
+    [
+      ...job({ created: ["/in/a.txt"] }),
+      ...job({ id: "j2", state: "failed", error: "No room left.", created: [] }),
+      ...job({ id: "j3", created: ["/in/c 2.txt"] }),
+    ],
     job({ created: ["/in/b.txt"] }),
   ];
-  request.mockImplementation((_host, op) =>
-    op === "files.transfer" ? { job: "j1" } : answers.shift(),
+  request.mockImplementation((_host, op, args) =>
+    op === "files.transfer"
+      ? { jobs: ["j1", "j2", "j3"].slice(0, (args.paths as string[]).length) }
+      : answers.shift(),
   );
   const copy = new InsideTransfer("mac", ["/a.txt", "/b.txt", "/c.txt"], how);
   await expect(copy.go()).rejects.toMatchObject({ message: "No room left.", unsure: false });
@@ -231,7 +255,7 @@ it("goes on with what didn't land, and never copies the rest again", async () =>
 it("watches the same job again after losing sight of it", async () => {
   let away = true;
   request.mockImplementation((_host, op) => {
-    if (op === "files.transfer") return { job: "j1" };
+    if (op === "files.transfer") return { jobs: ["j1"] };
     if (away) throw failure("connection");
     return job({ created: ["/in/a"] });
   });
@@ -247,10 +271,10 @@ it("watches the same job again after losing sight of it", async () => {
 
 it.each([
   ["the computer never said it began", () => Promise.reject(failure("timeout")), []],
-  ["its job is unknown", () => ({ job: "j1" }), []],
+  ["its job is unknown", () => ({ jobs: ["j1"] }), []],
   [
     "the computer doesn't say what landed",
-    () => ({ job: "j1" }),
+    () => ({ jobs: ["j1"] }),
     job({ state: "failed", error: "Misty quit before this finished." }),
   ],
 ])("doesn't go on when %s", async (_why, start, jobs) => {
@@ -270,13 +294,13 @@ it("starts nothing new after a refusal, and goes on from there", async () => {
         ...job({ created: landed.get(id) })[0],
         id,
       }));
-    if (asleep && landed.size === 1) throw failure("asleep");
-    const id = `j${landed.size + 1}`;
-    landed.set(
-      id,
-      (args.paths as string[]).map((path) => path.replace("/Photos", "/in")),
-    );
-    return { job: id };
+    if (asleep && landed.size > 0) throw failure("asleep");
+    const jobs = (args.paths as string[]).map((path) => {
+      const id = `j${landed.size + 1}`;
+      landed.set(id, [path.replace("/Photos", "/in")]);
+      return id;
+    });
+    return { jobs };
   });
   const copy = new InsideTransfer("mac", paths, how);
   await expect(copy.go()).rejects.toMatchObject({ code: "asleep", unsure: false });
@@ -284,14 +308,4 @@ it("starts nothing new after a refusal, and goes on from there", async () => {
   const created = await copy.go();
   expect(created).toHaveLength(200);
   expect(new Set(created).size).toBe(200);
-});
-
-it("tells what landed by its name, and only when there is one way to read it", () => {
-  expect(notLanded(["/a.txt", "/b"], ["/in/a copy.txt"])).toEqual(["/b"]);
-  expect(notLanded(["/photo 2.jpg", "/b"], ["/in/photo 3.jpg"])).toEqual(["/b"]);
-  expect(notLanded(["/src.v2", "/b"], ["/in/src.v2 copy 3", "/in/b 2"])).toEqual([]);
-  expect(notLanded(["C:\\a.txt", "C:\\b.txt"], ["D:\\b.txt"])).toEqual(["C:\\a.txt"]);
-  // It could be either of them under a new number.
-  expect(notLanded(["/photo.jpg", "/photo 2.jpg"], ["/in/photo 2.jpg"])).toBeUndefined();
-  expect(notLanded(["/a"], ["/in/other"])).toBeUndefined();
 });

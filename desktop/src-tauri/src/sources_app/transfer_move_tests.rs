@@ -4,7 +4,7 @@ use std::path::Path;
 
 use jobs::{Jobs, Kinds, Outcome};
 
-use super::super::testing::{far_place, scratch, webdav, Kept};
+use super::super::testing::{far_place, scratch, webdav, webdav_where, Kept};
 use super::*;
 
 async fn run(
@@ -138,6 +138,83 @@ async fn a_move_that_misses_a_file_keeps_the_whole_original() {
         .map(|item| item.path.as_str())
         .collect();
     assert_eq!(told, ["trip/unreadable", "trip", "restless"]);
+}
+
+/// Two files and two folders whose names differ only in capitals.
+const TWINS: [(&str, Option<&[u8]>); 7] = [
+    ("trip", None),
+    ("trip/A.txt", Some(b"one")),
+    ("trip/a.txt", Some(b"other")),
+    ("trip/Day", None),
+    ("trip/Day/x.txt", Some(b"big")),
+    ("trip/day", None),
+    ("trip/day/y.txt", Some(b"small")),
+];
+
+#[tokio::test(flavor = "multi_thread")]
+async fn names_a_storage_takes_for_one_never_cost_a_file() {
+    let ((one, here), (two, there)) = (webdav().await, webdav_where(true).await);
+    let from = far_place("Twins from", &one.origin);
+    let to = far_place("Twins to", &two.origin);
+    put(&here, &TWINS);
+    let before = names(&here);
+    let result = run(between(&from, &["trip"], &to, ""), TransferOp::Move, &[]).await;
+    assert_eq!(names(&here), before);
+    // The first of each two is there as it was, and nothing of the other is in its place.
+    for path in names(&there) {
+        assert_eq!(read(&there, &path), read(&here, &path), "{path}");
+    }
+    assert_eq!(names(&there).len(), 4, "{:?}", names(&there));
+    let said = result
+        .failed
+        .iter()
+        .filter(|item| item.error.contains("has the same name there"));
+    assert_eq!(said.count(), 2, "{:?}", result.failed);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn names_a_storage_tells_apart_all_arrive() {
+    let ((one, here), (two, there)) = (webdav().await, webdav().await);
+    let from = far_place("Apart from", &one.origin);
+    let to = far_place("Apart to", &two.origin);
+    put(&here, &TWINS);
+    let before = names(&here);
+    let result = run(between(&from, &["trip"], &to, ""), TransferOp::Move, &[]).await;
+    assert!(result.failed.is_empty(), "{:?}", result.failed);
+    assert_eq!(names(&there), before);
+    assert!(names(&here).is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn names_this_disk_takes_for_one_keep_the_originals() {
+    let (fake, kept) = webdav().await;
+    let place = far_place("Twins down", &fake.origin);
+    put(&kept, &TWINS);
+    let before = names(&kept);
+    let dir = scratch("misty-source-twins-");
+    let result = run(
+        Direction::Download {
+            source: place.id.0.clone(),
+            paths: vec!["trip".into()],
+            dir: dir.display().to_string(),
+        },
+        TransferOp::Move,
+        &[],
+    )
+    .await;
+    let landed = dir.join("trip");
+    let (upper, lower) = (landed.join("A.txt"), landed.join("a.txt"));
+    let both = names_here(&landed).len() == 4;
+    if both {
+        // A disk that tells them apart, as most are on Linux.
+        assert!(result.failed.is_empty() && names(&kept).is_empty());
+        assert_eq!(std::fs::read(upper).unwrap(), b"one");
+        assert_eq!(std::fs::read(lower).unwrap(), b"other");
+    } else {
+        assert_eq!(names_here(&landed).len(), 2);
+        assert_eq!(names(&kept), before);
+        assert!(!result.failed.is_empty());
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -346,6 +423,7 @@ async fn stopped_halfway(kept: &Kept, from: &Source, to: &Source) -> SourceTrans
             folder,
             was: stat(path, folder),
             made: None,
+            twins: 0,
         });
     }
     put(kept, &[(&build, None)]);

@@ -4,7 +4,7 @@ import { notify, Portal } from "@misty/ui";
 import { disk } from "@/features/files";
 import { enclosing, pathSegments, searchLocations, typedPath } from "./browser_parts";
 import { canCreateIn, canPasteIn, createsFiles, fail } from "./file_actions";
-import { canDropIn, draggedItems } from "./file_drag";
+import { canDropIn, dragAcross, draggedItems } from "./file_drag";
 import { FileInspector } from "./FileInspector";
 import { FilesListFooter } from "./FilesBottomBar";
 import { useFilesChoices } from "./files_choices";
@@ -217,7 +217,8 @@ export const PaneSidebar = memo(function PaneSidebar() {
       }
       drop={{
         canDrop: (at, ids, copy) => canDropIn(at, draggedItems(ids, shown.current), copy),
-        onDrop: (at, ids, copy) => actions.dropInto(at, draggedItems(ids, shown.current), copy),
+        onDrop: (at, ids, copy) =>
+          actions.dropInto(at, draggedItems(ids, shown.current), copy, dragAcross()),
       }}
       pin={{
         canDrop: (ids) => pinnable(draggedItems(ids, shown.current), sourcePlaces).length > 0,

@@ -113,7 +113,41 @@ impl CloudProvider {
     /// Moves an item to a free name, making the folder it goes into.
     pub async fn carry(&self, from: &str, to: &str) -> SourceResult<()> {
         self.free(to).await?;
-        self.carried(from, to, false).await
+        self.carried(from, to, None, false).await
+    }
+
+    /// Changes only the capitals or accents of a name, in a storage where the new one leads to
+    /// something already: to the item itself, unless the storage tells the two names apart.
+    pub(super) async fn respell(&self, from: &str, to: &str) -> SourceResult<()> {
+        let beside = self.everything_in(store::parent_of(from)).await?;
+        if beside.iter().any(|item| item.path == to) {
+            return Err(SourceError::Taken(store::name_of(to).to_owned()));
+        }
+        match &self.backend {
+            Backend::Drive(drive) if drive.respells() => drive.rename(from, to).await,
+            _ => Err(SourceError::Invalid(format!(
+                "{} and {} are the same name there. Give it another name first, then this one.",
+                store::name_of(from),
+                store::name_of(to)
+            ))),
+        }
+    }
+
+    /// Refuses a path that names both a file and a folder, which only a bucket can hold.
+    pub async fn only_one(&self, path: &str) -> SourceResult<()> {
+        match &self.backend {
+            Backend::S3(op) => bucket::only_one(op, &slash_less(path)).await,
+            _ => Ok(()),
+        }
+    }
+
+    /// Refuses to give a file of `size` bytes the name of another here, where that means copying it
+    /// and it is too big for that.
+    pub fn can_take_place(&self, path: &str, size: u64) -> SourceResult<()> {
+        match &self.backend {
+            Backend::S3(_) => bucket::movable(path, size),
+            _ => Ok(()),
+        }
     }
 
     /// Goes on with a `carry` that may have been cut off part way, or have done its work already.
@@ -125,10 +159,16 @@ impl CloudProvider {
                 Ok(())
             };
         }
-        self.carried(from, to, true).await
+        self.carried(from, to, None, true).await
     }
 
-    async fn carried(&self, from: &str, to: &str, again: bool) -> SourceResult<()> {
+    pub(super) async fn carried(
+        &self,
+        from: &str,
+        to: &str,
+        folder: Option<bool>,
+        again: bool,
+    ) -> SourceResult<()> {
         if to == from || inside(to, from) {
             return Err(SourceError::Invalid(format!(
                 "{} can't go inside itself.",
@@ -139,7 +179,7 @@ impl CloudProvider {
             self.make_folder(store::parent_of(to)).await?;
         }
         match &self.backend {
-            Backend::S3(op) => bucket::carry(op, from, to, again).await,
+            Backend::S3(op) => bucket::carry(op, from, to, folder, again).await,
             Backend::Webdav(op, share) => {
                 let folder = dal_stat(op, from).await?.folder;
                 share.rename(from, to, folder).await
@@ -276,14 +316,36 @@ impl CloudProvider {
         done
     }
 
-    /// Ends a swap that won't be tried again: if the old item has stepped aside and nothing has its
-    /// name, it goes back.
-    pub async fn give_up_swap(&self, swap: &CloudSwap) {
-        if self.taken(&swap.held).await.unwrap_or(false)
-            && !self.taken(&swap.path).await.unwrap_or(true)
-        {
-            let _ = self.carry(&swap.held, &swap.path).await;
+    /// Ends a swap that won't be tried again. If the old item has stepped aside and nothing has its
+    /// name, it goes back. A bucket moves a folder file by file, so there both names can hold a part
+    /// of it: one that was stepping aside goes back, and one whose place was being taken is replaced
+    /// all the way, since nothing else leaves both whole. Answers with what the person should know.
+    pub async fn give_up_swap(&self, swap: &CloudSwap) -> Option<String> {
+        if !self.taken(&swap.held).await.unwrap_or(false) {
+            return None;
         }
+        let old_is = || format!("The item that was there is in {} now.", swap.held);
+        let back = match self.taken(&swap.path).await {
+            Ok(false) => self.carry(&swap.held, &swap.path).await,
+            Ok(true) if !swap.aside && !self.can_rename() => {
+                self.carry_on(&swap.held, &swap.path).await
+            }
+            Ok(true) => {
+                let replaced = match self.taken(&swap.part).await {
+                    Ok(true) if self.can_rename() => {
+                        Err(SourceError::Taken(store::name_of(&swap.path).to_owned()))
+                    }
+                    Ok(true) => self.carry_on(&swap.part, &swap.path).await,
+                    other => other.map(drop),
+                };
+                return Some(match replaced {
+                    Ok(()) => format!("It had been replaced before it stopped. {}", old_is()),
+                    Err(error) => format!("{error} {}", old_is()),
+                });
+            }
+            Err(error) => Err(error),
+        };
+        back.err().map(|error| format!("{error} {}", old_is()))
     }
 
     /// The names in a folder that only lead somewhere else, which only a server has.
@@ -366,7 +428,9 @@ impl CloudProvider {
     async fn remove_file(&self, was: &Stat) -> SourceResult<()> {
         match self.look(&was.path).await? {
             None => Ok(()),
-            Some(now) if !now.folder && now.same_version(was) => self.delete(&was.path).await,
+            Some(now) if !now.folder && now.same_version(was) => {
+                self.delete_as(&was.path, Some(false)).await
+            }
             Some(_) => Err(SourceError::Changed),
         }
     }

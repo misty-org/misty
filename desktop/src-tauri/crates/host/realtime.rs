@@ -503,6 +503,14 @@ impl Realtime {
         self.call_method(reqwest::Method::POST, path, body).await
     }
 
+    pub(crate) async fn put(
+        &self,
+        path: &str,
+        body: serde_json::Value,
+    ) -> Result<serde_json::Value, Failure> {
+        self.call_method(reqwest::Method::PUT, path, body).await
+    }
+
     async fn call_method(
         &self,
         method: reqwest::Method,

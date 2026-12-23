@@ -6,7 +6,7 @@ import {
 } from "@/features/agents/transcript";
 import type { BotRecord } from "@/features/sessions";
 
-/** A finished turn as this computer keeps it. */
+/** A finished turn this computer kept before Bots' threads were on the server. */
 export interface SavedTurn {
   sessionId: string;
   turnSeq: number;
@@ -44,27 +44,8 @@ export function savedTurnRuns(bot: BotRecord, saved: readonly SavedTurn[]): BotT
       ],
       nextSeq: 3,
       status: "completed",
-      persistedTurnSeq: turn.turnSeq,
     };
   });
-}
-
-/** What the Bot answered in one run. */
-export function botReply(bot: BotRecord, entry: BotThreadRun): string {
-  const built = buildStructuredTranscript({
-    sessionId: bot.sessionId,
-    title: bot.name,
-    viewerUserId: bot.account || "local",
-    run: entry.run,
-    events: entry.events,
-    defaultAssistant: {
-      id: bot.botId,
-      name: bot.name,
-      role: "bot",
-      engine: bot.provider,
-    },
-  });
-  return built.conversation.messages.find((m) => m.role === "assistant")?.content ?? "";
 }
 
 /** Every run of the Bot's continuous thread as one conversation. */

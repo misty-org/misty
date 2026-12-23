@@ -250,6 +250,7 @@ pub(crate) fn start_with(
             remote.close_all_streams();
             remote.set_device_id(device_id);
             remote.send_hello();
+            remote.send_bot_turns();
             remote.read_queue();
         }));
     }

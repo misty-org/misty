@@ -30,7 +30,7 @@ import { forgetUnsaved, noteUnsaved, offerUnsaved } from "../unsaved";
 
 const file: PhoneFile = { path: "/Notes/a.md", name: "a.md", folder: false, size: 1, modifiedAt: 1 };
 const mini: FilePlace = { id: "computer:mini", kind: "computer", name: "Mac mini", root: "", computerId: "mini" };
-const nowhere: FileSource = { list: async () => [], contents: async () => "" };
+const nowhere: FileSource = { list: async () => [], contents: async (file) => ({ uri: "", file }) };
 
 async function change(placeId: string, words: string) {
   const contents = unsavedFile("a.md");

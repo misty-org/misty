@@ -3,7 +3,9 @@ import type { ChangedPath, DiffSource, RepositoryRequests, ReviewThread } from "
 import type { ForgePullRequest, GitCommitItem, GitDiffFile, WorkingDiffScope } from "@misty/work/git/repository_types";
 import { bothSidesChanged } from "@misty/work/git/working_tree";
 import { resolveBlocks } from "@misty/ui/review";
+import { Refused } from "@misty/work/host/refused";
 import { createTwoFilesPatch } from "diff";
+import { workspaceIds } from "./sample_ids";
 
 // Invented repositories that answer like the Misty app does. Delete this file when the real client lands.
 
@@ -167,7 +169,25 @@ const orders: Repository = {
   threads: [],
 };
 
-const repositories: Record<string, Repository> = { storefront, api: orders };
+const repositories: Record<string, Repository> = { [workspaceIds.storefront]: storefront, [workspaceIds.api]: orders };
+/** Gives a new checkout a repository of its own, with the commits of the one it came from. */
+export function checkOut(workspace: string, branch: string, from?: string) {
+  const { commits = [], pulls = [] } = repositories[from ?? ""] ?? {};
+  repositories[workspace] = { branch, ahead: 0, behind: 0, files: {}, commits: from ? [...commits] : storefront.commits.slice(9), pulls, threads: [] };
+}
+checkOut(workspaceIds.currency, "feat/currency", workspaceIds.storefront);
+export const sampleBranch = (workspace: string) => repositories[workspace]?.branch;
+
+const branch = (name: string, remote = false, occupied = false) => ({ name: remote ? `origin/${name}` : name, localName: name, remote, occupied, oid: sha(name.length * 31 + (remote ? 1 : 0)) });
+/** What is checked out in another workspace here is occupied, as Git has it. */
+const branchesOf = (current: string) => {
+  const names = ["main", "fix/eu-promo", "feat/currency", "chore/deps", "release/2026.12"];
+  const out = new Set(["fix/eu-promo", "feat/currency"]);
+  return [
+    ...new Set([current, ...names]).values().map((name) => branch(name, false, name !== current && out.has(name))),
+    ...["main", "fix/eu-promo", "theo/address-form", "mira/218"].map((name) => branch(name, true)),
+  ];
+};
 const repository = ({ workspace }: { workspace: string }) => {
   const found = repositories[workspace];
   if (!found) throw new Error("This workspace’s folder isn’t a Git repository.");
@@ -285,6 +305,16 @@ export const repositorySamples: { [Op in keyof RepositoryRequests]: (args: AppRe
     if (!file) throw new Error("This conflict changed. Refresh changes before resolving it.");
     file.work = choices ? resolveBlocks(file.work ?? "", choices) : file.work;
     Object.assign(file, { index: file.work, conflict: false });
+    return {};
+  },
+  "git.branches": (args) => {
+    const { branch: current } = repository(args);
+    return { current, upstream: `refs/remotes/origin/${current}`, head: sha(1), branches: branchesOf(current) };
+  },
+  "git.switch": ({ change, ...args }) => {
+    const repo = repository(args);
+    if (Object.values(repo.files).some((file) => file.conflict)) throw new Refused("Resolve the conflicts in this checkout before you switch branches.");
+    repo.branch = change.kind === "remote" ? change.name.replace("origin/", "") : change.name;
     return {};
   },
   "pulls.list": ({ filter, ...args }) => ({

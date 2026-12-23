@@ -5,6 +5,7 @@ import { Asset } from "expo-asset";
 import { File } from "expo-file-system";
 import palette from "../../assets/samples/winter-palette.jpg";
 import postage from "../../assets/samples/december-postage.pdf";
+import { workspaceIds } from "./sample_ids";
 import { sampleText } from "./sample_repository";
 
 // Invented files that answer like the Misty app does. Delete this file when the real client lands.
@@ -16,7 +17,7 @@ const lines = (...text: string[]) => `${text.join("\n")}\n`;
 const folder: Kept = { folder: true };
 
 const trees: Record<string, Record<string, Kept>> = {
-  storefront: {
+  [workspaceIds.storefront]: {
     docs: folder,
     "docs/Release checklist.md": { text: lines("# Release checklist", "", "Before every release:", "", "- [x] Run the checkout on every payment method", "- [x] Compare the tax totals with last month’s", "- [ ] Write the release notes", "", "## After it is out", "", "Watch the error page for an hour. If **refunds** fail, roll back first and look for the cause later.", "", "```ts", "applyPromo(50, { code: \"SNOW\", percent: 20 }, \"DE\");", "```") },
     "docs/december-postage.pdf": { asset: postage },
@@ -26,7 +27,7 @@ const trees: Record<string, Record<string, Kept>> = {
     "public/launch.mov": { bytes: 48_300_000 },
     src: folder,
     "src/checkout": folder,
-    "src/checkout/promo.ts": { text: sampleText("storefront", "src/checkout/promo.ts") },
+    "src/checkout/promo.ts": { text: sampleText(workspaceIds.storefront, "src/checkout/promo.ts") },
     "src/checkout/summary.tsx": { text: lines('import { applyPromo, type Promo } from "./promo";', "", "export function Summary({ total, promo }: { total: number; promo?: Promo }) {", "  const paid = promo ? applyPromo(total, promo, \"DE\") : total;", "  return (", "    <section>", "      <h2>Your order</h2>", "      <p>{paid.toFixed(2)} €</p>", "      {promo ? <p>{promo.code} takes {promo.percent}% off</p> : null}", "    </section>", "  );", "}") },
     "src/payments": folder,
     "src/payments/tax.ts": { text: lines('export type Region = "DE" | "FR" | "US";', "", "const rates: Record<Region, number> = { DE: 0.19, FR: 0.2, US: 0 };", "", "/** What a region adds to a price. */", "export const taxFor = (price: number, region: Region) => price * rates[region];") },
@@ -36,13 +37,13 @@ const trees: Record<string, Record<string, Kept>> = {
     "README.md": { text: lines("# Storefront", "", "The shop’s checkout and catalog.", "", "1. `npm install`", "2. `npm run dev`") },
     "server.log": { text: Array.from({ length: 9000 }, (_, at) => `[${new Date(now - (9000 - at) * 4000).toISOString()}] GET /checkout/${at % 90} 200 ${(at * 37) % 400}ms`).join("\n") },
   },
-  notes: {},
+  [workspaceIds.notes]: {},
 };
 const ignored = new Set(["node_modules", "server.log"]);
 /** Saving this one is refused once, because someone changed it meanwhile. */
 let changesFirst: string | undefined = "src/checkout/summary.tsx";
 
-const treeOf = (workspace: string) => (trees[workspace] ??= { "README.md": { text: `# ${workspace}\n` } });
+const treeOf = (workspace: string) => (trees[workspace] ??= { "README.md": { text: "# Notes for people who work here\n" } });
 const revisionOf = (kept: Kept) => {
   const said = JSON.stringify(kept);
   let sum = said.length;

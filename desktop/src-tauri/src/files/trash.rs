@@ -464,6 +464,9 @@ pub(crate) fn put_away(paths: &[PathBuf]) -> Result<(), String> {
 pub(crate) fn trash_for(paths: &[PathBuf], who: WalkFor) -> (Vec<TrashedItem>, Vec<Failure>) {
     let mut trashed = Vec::new();
     let mut failures = Vec::new();
+    let mut paths: Vec<&PathBuf> = paths.iter().collect();
+    // What is in a folder that goes too goes before it, and `parents_first` brings it back after it.
+    paths.sort_by_key(|path| std::cmp::Reverse(path.components().count()));
     for path in paths {
         match put_in_trash(path, path, who) {
             Ok(item) => trashed.push(item),
@@ -486,7 +489,7 @@ fn note(trashed: &[TrashedItem]) {
 }
 
 fn put_in_trash(path: &Path, was_at: &Path, who: WalkFor) -> Result<TrashedItem, String> {
-    if let Some(why) = protected(path) {
+    if let Some(why) = protected(path).or_else(|| ::files::disk::holds_closed(path)) {
         return Err(why.into());
     }
     let entry = gated::parent_for(path, Access::Write, who)
@@ -590,12 +593,27 @@ pub(crate) fn doubts(ids: &[String]) -> Vec<PutBackDoubt> {
         .collect()
 }
 
+/// The order to put items back in: a folder before what was in it, or a new folder would take its
+/// name. Of the rest, the last that went comes first.
+pub(crate) fn parents_first(ids: &[String]) -> Vec<&String> {
+    let mut ordered: Vec<(usize, &String)> = ids
+        .iter()
+        .rev()
+        .map(|id| {
+            let depth = noted(id).map(|item| Path::new(&item.original_path).components().count());
+            (depth.unwrap_or(0), id)
+        })
+        .collect();
+    ordered.sort_by_key(|(depth, _)| *depth);
+    ordered.into_iter().map(|(_, id)| id).collect()
+}
+
 /// Puts items back where they came from, and says which ones still can be tried again.
 pub(crate) fn put_back_for(ids: &[String], who: WalkFor) -> (TransferResult, Vec<String>) {
     let mut result = TransferResult::default();
     let mut done = Vec::new();
     let mut left = Vec::new();
-    for id in ids {
+    for id in parents_first(ids) {
         let Some(item) = noted(id).filter(|item| !item.original_path.is_empty()) else {
             result.failed.push(Failure {
                 path: id.clone(),

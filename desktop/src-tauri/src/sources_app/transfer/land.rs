@@ -295,7 +295,9 @@ impl SourceTransferJob {
             return;
         };
         if let Some(swap) = &group.swap {
-            to.give_up_swap(swap).await;
+            if let Some(said) = to.give_up_swap(swap).await {
+                self.leave_out(&group.from, said);
+            }
         }
         if self.moves_inside() {
             return;

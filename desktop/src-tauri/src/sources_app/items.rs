@@ -384,10 +384,14 @@ pub async fn sources_rename(
     id: String,
     path: String,
     name: String,
+    folder: Option<bool>,
 ) -> Result<String, String> {
     person_window(&webview)?;
     let (source, storage) = storage_of(&id)?;
-    let renamed = storage.rename(&path, &name).await.map_err(text)?;
+    let renamed = storage
+        .rename_as(&path, &name, folder)
+        .await
+        .map_err(text)?;
     if let Ok(store) = sources()?.store(&source.id) {
         let _ = store.move_tags(path.trim_matches('/'), &renamed);
     }
@@ -427,23 +431,31 @@ pub(super) async fn agreed_for_good(paths: &[String], place: &str) -> Result<(),
     }
 }
 
+/// An item the person picked. A bucket can show a file and a folder of one path.
+#[derive(Deserialize)]
+pub struct Picked {
+    path: String,
+    folder: bool,
+}
+
 #[tauri::command]
 pub async fn sources_trash(
     webview: tauri::Webview,
     id: String,
-    paths: Vec<String>,
+    items: Vec<Picked>,
 ) -> Result<Vec<Failure>, String> {
     person_window(&webview)?;
-    if paths.is_empty() {
+    if items.is_empty() {
         return Ok(Vec::new());
     }
     let (source, storage) = storage_of(&id)?;
     if !storage.keeps_trash() {
+        let paths: Vec<String> = items.iter().map(|item| item.path.clone()).collect();
         agreed_for_good(&paths, &source.name).await?;
     }
     let mut failed = Vec::new();
-    for path in paths {
-        if let Err(error) = storage.delete(&path).await {
+    for Picked { path, folder } in items {
+        if let Err(error) = storage.delete_as(&path, Some(folder)).await {
             failed.push(Failure {
                 path,
                 error: text(error),

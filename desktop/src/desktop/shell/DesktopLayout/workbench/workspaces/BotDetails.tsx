@@ -1,6 +1,7 @@
 import { Activity, Bot, FolderOpen, Monitor, RefreshCw, ScrollText, Shield } from "lucide-react";
 import { ActivityPanel, ActivityRow, ActivitySection, IconButton, RowTools } from "@misty/ui";
 import type { ReactNode } from "react";
+import { providerName, providerState } from "@misty/work/bots/provider_status";
 import type { BotRecord } from "@/features/sessions";
 import { BotMentionsPanel } from "./BotMentionsPanel";
 import type { useBotHost } from "./use_bot_host";
@@ -23,11 +24,9 @@ export function BotDetails({
   const effectiveLocation = bot.locationOverride || envSummary?.root || "Not set";
   const cliStatus = !deviceOnline
     ? "Offline"
-    : !providerStatus
-      ? "Not checked"
-      : !providerStatus.installed
-        ? "Not installed"
-        : providerStatus.authState;
+    : providerStatus
+      ? providerState(providerStatus).label
+      : "Not checked";
 
   return (
     <ActivityPanel label="Bot details">
@@ -59,7 +58,7 @@ export function BotDetails({
           label="Sandbox"
           value={`${envSummary?.sandboxProfile || "default"}, ${envSummary?.approvalPolicy || "supervised"}`}
         />
-        <ActivityRow icon={Bot} label="Provider" value={bot.provider} />
+        <ActivityRow icon={Bot} label="Provider" value={providerName(bot.provider)} />
         <ActivityRow icon={Activity} label="Status" value={cliStatus} />
         {bot.instructions ? (
           <ActivityRow icon={ScrollText} label="Instructions" onOpen={onEdit} />

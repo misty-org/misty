@@ -305,6 +305,13 @@ pub fn check_disk_link(path: &Path, access: Access) -> io::Result<()> {
     gate(path, &real, access, true)
 }
 
+/// Why a folder can't leave its place whole: it holds something that is closed whoever asks, such as
+/// the keychains or Misty's own data.
+pub fn holds_closed(path: &Path) -> Option<&'static str> {
+    let real = real_path::resolve_parent(path).ok()?;
+    closed_places().inside(&real)
+}
+
 /// As `check_disk`, for the person's Files windows.
 pub fn check_files(path: &Path, access: Access) -> io::Result<()> {
     checked::Gate::Files.admit(path, &real_path::resolve(path)?, access)
@@ -736,6 +743,18 @@ mod tests {
         }
         revoke_files();
         assert!(asked >= 12 && opened.is_empty(), "{asked} {opened:?}");
+    }
+
+    #[test]
+    fn a_folder_that_holds_a_closed_one_says_so() {
+        let keychains = keychain_folders();
+        for folder in &keychains {
+            if let Some(library) = folder.parent().filter(|up| up.parent().is_some()) {
+                assert!(holds_closed(library).is_some(), "{}", library.display());
+            }
+        }
+        let scratch = tempfile::tempdir().unwrap();
+        assert_eq!(holds_closed(scratch.path()), None);
     }
 
     #[test]

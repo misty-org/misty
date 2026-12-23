@@ -7,8 +7,10 @@ final class IncomingFile: UIDocument {
   private var place: URL?
   private var job = Job()
   private var problem: Error?
+  private var age: (size: Int, modifiedAt: Double)?
 
-  @MainActor static func bring(_ file: URL, _ job: Job) async throws -> URL {
+  /// Answers with where the copy is, and with what the file was when it was made.
+  @MainActor static func bring(_ file: URL, _ job: Job) async throws -> (place: URL, size: Int, modifiedAt: Double) {
     let place = try Brought.place(for: file.lastPathComponent)
     let document = IncomingFile(fileURL: file)
     (document.place, document.job) = (place, job)
@@ -25,14 +27,18 @@ final class IncomingFile: UIDocument {
     watch.cancel()
     if opened { await document.close() }
     if job.stopped { throw FolderProblem.stopped }
-    guard opened else { throw document.problem ?? FolderProblem.failed }
-    return place
+    guard opened, let age = document.age else { throw document.problem ?? FolderProblem.failed }
+    return (place, age.size, age.modifiedAt)
   }
 
   /// iOS calls this off the main thread, while no other app changes the file.
   override func read(from url: URL) throws {
     guard let place else { throw FolderProblem.failed }
-    do { try duplicate(url, to: place, job) } catch {
+    do {
+      // Asked before the copy, so a change during it shows as one.
+      age = try OpenFolder.age(of: url)
+      try duplicate(url, to: place, job)
+    } catch {
       problem = error
       throw error
     }

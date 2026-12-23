@@ -1,5 +1,4 @@
 import {
-  askedInVain,
   asRemoteFilesError,
   remoteConflicts,
   remoteCreateFolder,
@@ -10,10 +9,12 @@ import {
   remoteHello,
   remoteInfo,
   remoteList,
+  remoteMarks,
   remotePutBack,
   remoteRename,
   remoteThumbnail,
   remoteTrash,
+  type RemoteFailure,
   type RemoteFileEntry,
   type RemoteFilesError,
   type RemotePlace,
@@ -24,7 +25,7 @@ import { File } from "expo-file-system";
 import { sameNames } from "./clashes";
 import { folderAbove, keyOf, pictured } from "./file_words";
 import { comingFile, dropFile, openedFile, thumbnailFile, trimOpened } from "./phone_cache";
-import { FilesProblem, type FileSource, type PhoneFile, type Progress, type PutBack, type Work } from "./source";
+import { FilesProblem, type Brought, type FileSource, type PhoneFile, type Progress, type PutBack, type Work } from "./source";
 
 export type Computer = { id: string; name: string };
 
@@ -88,8 +89,6 @@ export function computerSource(computer: Computer, carrier: Carrier): ComputerSo
   const { id } = computer;
   let started: Started | undefined;
   let isOpen = false;
-  /** What a file was when its contents were brought, which is what a save has to find again. */
-  const brought = new Map<string, { size: number; modifiedAt: number }>();
   const pictures = new Map<string, Promise<string | undefined>>();
   let drawing = 0;
   const waiting: (() => void)[] = [];
@@ -115,26 +114,32 @@ export function computerSource(computer: Computer, carrier: Carrier): ComputerSo
   const at = async (path: string) => path || (started ?? (await start())).home;
 
   const keyFor = (path: string, size: number, modifiedAt: number) => keyOf(`${id}\n${path}\n${size}\n${modifiedAt}`);
-  const bring = async (file: PhoneFile, progress?: Progress, signal?: AbortSignal) => {
-    const known = openedFile(keyFor(file.path, file.size, file.modifiedAt), file.name);
-    if (known.exists) {
-      brought.set(file.path, { size: file.size, modifiedAt: file.modifiedAt });
-      return known.uri;
-    }
+  const infoOf = async (path: string) => fileOf((await remoteInfo(id, path)).entry);
+  const bring = async (file: PhoneFile, progress?: Progress, signal?: AbortSignal, fresh?: boolean): Promise<Brought> => {
+    // An older version can still be on this phone, so a copy asks first what the file is now.
+    const { size, modifiedAt } = fresh ? await infoOf(file.path) : file;
+    const known = openedFile(keyFor(file.path, size, modifiedAt), file.name);
+    if (known.exists) return { uri: known.uri, file: { ...file, size, modifiedAt } };
     const coming = comingFile(file.name);
     try {
       const item = await takeFile(carrier, id, file.path, coming.uri, progress, signal);
       const kept = openedFile(keyFor(file.path, item.size, item.modified_ms), file.name);
       dropFile(kept);
       await coming.move(kept);
-      brought.set(file.path, { size: item.size, modifiedAt: item.modified_ms });
       trimOpened(kept.uri);
-      return kept.uri;
+      return { uri: kept.uri, file: { ...file, size: item.size, modifiedAt: item.modified_ms } };
     } catch (cause) {
       dropFile(coming);
       throw cause;
     }
   };
+
+  /** Whether a file isn't there any more. A folder that can't be listed either is gone with it. */
+  const isMissing = (path: string) =>
+    remoteList(id, folderAbove(path), true).then(
+      ({ entries, truncated }) => !truncated && !entries.some((entry) => entry.path === path),
+      (cause: unknown) => asRemoteFilesError(cause).code === "failed",
+    );
 
   const draw = async (file: PhoneFile, size: number, key: string) => {
     for (const type of ["jpg", "png"]) {
@@ -183,11 +188,21 @@ export function computerSource(computer: Computer, carrier: Carrier): ComputerSo
     throw problem.rest === undefined ? new FilesProblem(problem.code, problem.message, null) : problem;
   };
 
-  const putBack = (items: RemoteTrashed[]): PutBack => async () => {
-    const { failed } = await say(remotePutBack(id, items.map((item) => item.id)));
-    if (!failed[0]) return;
-    const left = items.filter((item) => failed.some(({ path }) => path === item.id || path === item.originalPath));
-    throw new FilesProblem("failed", `“${left[0]?.name ?? items[0]!.name}” couldn't be put back. ${failed[0].error}`, left.length ? putBack(left) : null);
+  const putBack = (items: readonly RemoteTrashed[]): PutBack => async () => {
+    const { back, gone, failed, error } = await say(remotePutBack(id, items.map((item) => item.id)));
+    const missing = items.filter((item) => !back.includes(item.id));
+    if (!missing[0]) return;
+    // What is gone from the Trash can't be put back any more.
+    const left = missing.filter((item) => !gone.includes(item.id));
+    const why = failed[0]?.error ?? (error ? problemWith(error, computer.name).message : "");
+    throw new FilesProblem("failed", `“${missing[0].name}” couldn't be put back. ${why}`.trim(), left.length ? putBack(left) : null);
+  };
+
+  /** Why some of a list wasn't done, though the rest was. */
+  const partly = (failed: readonly RemoteFailure[], error?: RemoteFilesError) => {
+    const [first] = failed;
+    if (error) return problemWith(error, computer.name);
+    return first && problemWith({ code: first.code ?? "failed", message: first.error }, computer.name);
   };
 
   return {
@@ -199,7 +214,6 @@ export function computerSource(computer: Computer, carrier: Carrier): ComputerSo
     forget: () => {
       started = undefined;
       isOpen = false;
-      brought.clear();
       pictures.clear();
     },
     list: async (path, _signal, more) => {
@@ -221,7 +235,7 @@ export function computerSource(computer: Computer, carrier: Carrier): ComputerSo
         );
       return pictures.get(key);
     },
-    contents: (file, progress, signal) => say(bring(file, progress, signal), signal),
+    contents: (file, progress, signal, fresh) => say(bring(file, progress, signal, fresh), signal),
     find: async (words) => {
       const { items, state } = await say(remoteFind(id, words, mostFound));
       if (!items.length && state === "indexing")
@@ -233,7 +247,29 @@ export function computerSource(computer: Computer, carrier: Carrier): ComputerSo
     createFolder: async (into, name) => fileOf(await say(remoteCreateFolder(id, await at(into), name))),
     rename: async (file, name) => fileOf(await say(remoteRename(id, file.path, name))),
     removes: "trash",
-    remove: async (files) => putBack(await say(remoteTrash(id, files.map((file) => file.path)))),
+    remove: async (files) => {
+      const { trashed, failed, error } = await say(remoteTrash(id, files.map((file) => file.path)));
+      const problem = partly(failed, error);
+      const back = putBack(trashed);
+      const stayed = files.filter((file) => !trashed.some((item) => item.originalPath === file.path));
+      return problem ? Object.assign(back, { stayed: { files: stayed, problem } }) : back;
+    },
+    // The computer compares it right before it goes to the Trash there, so nothing newer goes with it.
+    setOut: async (file, _to, _into, how) => {
+      if (how === "copy") return undefined;
+      const [marked] = await say(remoteMarks(id, [file.path]));
+      const mark = marked?.mark ?? null;
+      return async () => {
+        if (mark === null) return `${computer.name} couldn't tell whether it changed`;
+        try {
+          await say(remoteTrash(id, [file.path], new Map([[file.path, mark]])));
+        } catch (cause) {
+          if (cause instanceof FilesProblem && cause.code === "changed") return "it changed while it was copied";
+          throw cause;
+        }
+        return undefined;
+      };
+    },
     taken: async (files, into, here) => {
       const folder = await at(into);
       if (!here) return sameNames(files, (await say(remoteList(id, folder, true))).entries.map(fileOf));
@@ -249,13 +285,10 @@ export function computerSource(computer: Computer, carrier: Carrier): ComputerSo
       await follow(copies)(progress, signal);
     },
     duplicate: async (files) => {
-      try {
-        await remoteDuplicate(id, files.map((file) => file.path));
-      } catch (cause) {
-        const problem = problemWith(askedInVain(asRemoteFilesError(cause)), computer.name);
-        // The computer doesn't say which of several it made.
-        throw files.length > 1 ? new FilesProblem(problem.code, problem.message, null) : problem;
-      }
+      const { failed, error } = await say(remoteDuplicate(id, files.map((file) => file.path)));
+      const problem = partly(failed, error);
+      // Trying all of them again would make a second copy of those that worked.
+      if (problem) throw new FilesProblem(problem.code, problem.message, null);
     },
     add: async (uri, name, into, progress, signal, over) => {
       const folder = await at(into);
@@ -275,24 +308,28 @@ export function computerSource(computer: Computer, carrier: Carrier): ComputerSo
       if (truncated || has(over.path)) await say(remoteTrash(id, [over.path]));
       await say(remoteRename(id, path, over.name));
     },
-    save: async (file, uri) => {
-      const was = brought.get(file.path) ?? file;
+    save: async (file, uri, sent = []) => {
       const changed = () => new FilesProblem("changed", `“${file.name}” changed on ${computer.name} while you were editing it.`);
       // The computer looks again before it replaces anything. Asking first saves sending a large file for nothing.
-      const now = await say(remoteInfo(id, file.path)).then(({ entry }) => fileOf(entry));
-      if (now.size !== was.size || now.modifiedAt !== was.modifiedAt) throw changed();
-      const mine = { uri, name: file.name, size: new File(uri).size, modifiedMs: Date.now() };
-      const expected = { size: was.size, modified_ms: was.modifiedAt };
-      await say(sendFile(carrier, id, mine, folderAbove(file.path), "replace", undefined, undefined, expected)).catch((error: unknown) => {
-        throw error instanceof FilesProblem && error.code === "changed" ? changed() : error;
+      const now = await say(infoOf(file.path)).catch(async (error: unknown) => {
+        throw error instanceof FilesProblem && error.code === "failed" && (await isMissing(file.path)) ? changed() : error;
       });
-      const there = fileOf((await say(remoteInfo(id, file.path))).entry);
+      const isMine = sent.some(({ size, modifiedAt }) => isSent(now, { size, modifiedMs: modifiedAt }));
+      if (!isMine && (now.size !== file.size || now.modifiedAt !== file.modifiedAt)) throw changed();
+      const mine = { uri, name: file.name, size: new File(uri).size, modifiedMs: Date.now() };
+      const version = { size: mine.size, modifiedAt: mine.modifiedMs };
+      const expected = { size: now.size, modified_ms: now.modifiedAt };
+      await say(sendFile(carrier, id, mine, folderAbove(file.path), "replace", undefined, undefined, expected)).catch((error: unknown) => {
+        if (!(error instanceof FilesProblem)) throw error;
+        throw error.code === "changed" ? changed() : new FilesProblem(error.code, error.message, error.rest, version);
+      });
+      // It is saved by now, so a question that gets no answer changes nothing about that.
+      const there = await say(infoOf(file.path)).catch(() => undefined);
       // Someone can have changed it again already. The next save has to find what was sent here, not theirs.
-      const saved = isSent(there, mine) ? there : { ...there, size: mine.size, modifiedAt: mine.modifiedMs };
-      brought.set(file.path, saved);
+      const saved = there && isSent(there, mine) ? there : { ...(there ?? file), ...version };
       // It is here already, so opening or sharing it doesn't bring it again.
       const kept = openedFile(keyFor(file.path, saved.size, saved.modifiedAt), file.name);
-      await new File(uri).copy(kept, { overwrite: true });
+      await new File(uri).copy(kept, { overwrite: true }).catch(() => dropFile(kept));
       return saved;
     },
   };

@@ -18,8 +18,9 @@ export interface UsageSample {
 }
 export type HistoryResult = { samples: UsageSample[]; truncated: boolean };
 export type HistoryScope = { account: string; profile: string; spaceId: string | null };
-export function readRunUsage(scope: HistoryScope) {
-  return invoke<HistoryResult>("agent_run_usage", scope);
+/** `everySpace` reads what was used in all of the profile's Spaces, not only this window's. */
+export function readRunUsage(scope: HistoryScope, everySpace = false) {
+  return invoke<HistoryResult>("agent_run_usage", everySpace ? { ...scope, everySpace } : scope);
 }
 
 export interface HistoryOptions {

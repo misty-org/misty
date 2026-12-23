@@ -126,6 +126,8 @@ func trial() async throws {
   _ = try await folder.add(changed, over: far, Job())
   check("takes the place of what is still in iCloud", text("Swap/far.pdf") != nil && !files.fileExists(atPath: root.appendingPathComponent("Swap/.far.pdf.icloud").path))
 
+  try await moveTrial()
+
   let stopped = Job()
   stopped.stop()
   let before = try await names()
@@ -141,6 +143,65 @@ func trial() async throws {
     for _ in 0..<20 { group.addTask { _ = try? await folder.add(changed, name: "same.txt", into: "/New", Job()) } }
   }
   check("twenty copies at once all stay", try await names("/New").filter { $0.hasPrefix("same") }.count == 20 && left().isEmpty)
+}
+
+/// A move to another place copies first. What is removed afterwards is only what was copied.
+func moveTrial() async throws {
+  /// Everything in an item as a move would copy it, which leaves out what is hidden.
+  func copied(_ path: String) async throws -> [String: Copied] {
+    var all: [String: Copied] = [:]
+    let item = try await folder.list((path as NSString).deletingLastPathComponent).first { $0["path"] as? String == path }!
+    all[path] = Copied(folder: item["folder"] as! Bool, size: item["size"] as! Int, modifiedAt: item["modifiedAt"] as! Double)
+    guard item["folder"] as? Bool == true else { return all }
+    for child in try await folder.list(path) { all.merge(try await copied(child["path"] as! String)) { one, _ in one } }
+    return all
+  }
+  try write("Move/plain/a.txt", "a")
+  try write("Move/plain/in/b.txt", "b")
+  try write("Move/plain/.DS_Store", "x")
+  check("removes a folder that was copied whole", try await folder.remove("/Move/plain", copied: copied("/Move/plain"), landed: nil) == 0 && text("Move/plain/a.txt") == nil)
+
+  try write("Move/project/a.txt", "a")
+  try write("Move/project/.env", "secret")
+  try write("Move/project/.git/HEAD", "main")
+  try files.createSymbolicLink(at: root.appendingPathComponent("Move/project/link"), withDestinationURL: ground)
+  let seen = try await folder.list("/Move/project", hidden: true)
+  check("names hidden items and links when asked", seen.filter { $0["hidden"] as? Bool == true }.compactMap { $0["name"] as? String }.sorted() == [".env", ".git", "link"])
+  check("and says which is a folder", seen.first { $0["name"] as? String == ".git" }?["folder"] as? Bool == true && seen.first { $0["name"] as? String == "link" }?["folder"] as? Bool == false)
+  check("keeps a folder with hidden items and links", try await folder.remove("/Move/project", copied: copied("/Move/project"), landed: nil) == 3 && text("Move/project/.env") == "secret" && text("Move/project/a.txt") == "a")
+
+  try write("Move/busy/a.txt", "a")
+  let before = try await copied("/Move/busy")
+  try write("Move/busy/new.txt", "came later")
+  check("keeps a folder that got something new", try await folder.remove("/Move/busy", copied: before, landed: nil) == 1 && text("Move/busy/a.txt") == "a" && text("Move/busy/new.txt") == "came later")
+  let both = try await copied("/Move/busy")
+  try write("Move/busy/a.txt", "changed since")
+  check("keeps a folder in which something changed", try await folder.remove("/Move/busy", copied: both, landed: nil) == 1 && text("Move/busy/a.txt") == "changed since")
+  let one = try await copied("/Move/busy/new.txt")
+  try write("Move/busy/new.txt", "and changed")
+  check("keeps a file that changed", try await folder.remove("/Move/busy/new.txt", copied: one, landed: nil) == 1 && text("Move/busy/new.txt") == "and changed")
+  check("an item that is gone already is done", try await folder.remove("/Move/nowhere", copied: [:], landed: nil) == 0)
+
+  // Another added folder can lie inside this one, or be reached by another path.
+  try write("Move/Trip/day.txt", "day")
+  let inner = OpenFolder(root: root.appendingPathComponent("Move/Trip"))
+  check("knows a folder that lies in the item", try folder.lies("/Move/Trip", inner, "/") == "inside" && folder.lies("/Move", inner, "/") == "inside")
+  check("knows the folder the item is in", try folder.lies("/Move/Trip/day.txt", inner, "/") == "beside")
+  check("and one that is somewhere else", try folder.lies("/Move/busy", inner, "/") == "")
+  try files.createSymbolicLink(at: ground.appendingPathComponent("detour"), withDestinationURL: root.appendingPathComponent("Move/Trip"))
+  check("also by another path", try folder.lies("/Move/Trip", OpenFolder(root: ground.appendingPathComponent("detour")), "/") == "inside")
+  try write("Move/Trip/Trip/day.txt", "day")
+  let whole = try await copied("/Move/Trip")
+  let copy = root.appendingPathComponent("Move/Trip/Trip")
+  check("never removes a folder with its own copy in it", await problem { try await folder.remove("/Move/Trip", copied: whole, landed: copy) } == .itself && text("Move/Trip/Trip/day.txt") == "day")
+  let file = try await copied("/Move/Trip/day.txt")
+  check("never removes a file that is its own copy", await problem { try await folder.remove("/Move/Trip/day.txt", copied: file, landed: inner.find("/day.txt")) } == .itself && text("Move/Trip/day.txt") == "day")
+  check("keeps the original when its copy is gone", await problem { try await folder.remove("/Move/Trip", copied: whole, landed: root.appendingPathComponent("no such copy")) } == .uncopied && text("Move/Trip/day.txt") == "day")
+  check("a folder never moves into itself", await problem { try await folder.move("/Move/Trip", into: "/Move/Trip/Trip") } == .itself)
+
+  try write("Move/notes", "n")
+  check("changes only the capitals of a name", try await folder.rename("/Move/notes", to: "Notes")["name"] as? String == "Notes")
+  check("and leaves one file", try await names("/Move").filter { $0.lowercased().hasPrefix("notes") } == ["Notes"])
 }
 
 /// On another drive the contents can't be shared, so this really copies, with steps and a stop in the middle.

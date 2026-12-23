@@ -4,12 +4,18 @@ import {
   deleteConversation,
   type ServerConversation,
 } from "@misty/work/conversation/conversations_api";
+import { botTopic } from "@misty/work/bots/bots_api";
+import { subscribeAccountEvents } from "@/api/account_events";
 import { apiRequest } from "@/api/client/request";
 import { useSessionsStore } from "@/features/account";
+import { computerDevicesOf, useHostsStore } from "@/features/account/remote_devices";
 import {
+  classifySessionStatus,
   followConversations,
+  parseBotWorkspaceId,
   savedConversations,
   startConversationUploads,
+  useBotsStore,
   useSessionRegistry,
   useWorkspaceThreadsStore,
   type SentConversation,
@@ -42,6 +48,12 @@ export function applyServerConversations(
     const archived = !row || Boolean(row.archived_at);
     if (archived || title !== session.agentName)
       registry.upsertSession({ ...session, agentName: title, archived });
+  }
+  // A Bot can be at work for another device.
+  for (const row of rows) {
+    const session = parseBotWorkspaceId(row.workspace_id) && registry.sessionsById[row.id];
+    const status = classifySessionStatus(row.status);
+    if (session && session.status !== status) registry.updateStatus(row.id, status, "");
   }
   useWorkspaceThreadsStore.setState((state) => ({
     threadBySession: {
@@ -123,4 +135,29 @@ export function useConversationSync(account: string, signedIn: boolean) {
         }),
     });
   }, [deviceId, owner, signedIn]);
+}
+
+/** Keeps the owner's Bots the same as on their other devices. */
+export function useBotSync(account: string, signedIn: boolean) {
+  const devices = useHostsStore((state) => state.devices);
+  useEffect(() => {
+    useBotsStore
+      .getState()
+      .nameComputers(
+        Object.fromEntries(computerDevicesOf(devices).map(({ id, name }) => [id, name])),
+      );
+  }, [devices]);
+  useEffect(() => {
+    if (!signedIn || !account) return;
+    const update = () => void useBotsStore.getState().hydrate(account);
+    update();
+    const stop = subscribeAccountEvents(account, ({ topic }) => {
+      if (topic === "reset" || topic === botTopic) update();
+    });
+    window.addEventListener("online", update);
+    return () => {
+      window.removeEventListener("online", update);
+      stop();
+    };
+  }, [account, signedIn]);
 }

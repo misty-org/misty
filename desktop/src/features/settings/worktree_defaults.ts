@@ -1,4 +1,4 @@
-import { worktreePrefix } from "@/shared/lib/worktree_branch";
+import { worktreePrefix } from "@misty/work/workspaces/worktree_names";
 import { resolveSetting } from "./device-preferences/setting_resolution";
 import { useDevicePreferences } from "./device-preferences/store";
 
@@ -10,12 +10,20 @@ export function worktreeDefaults(value: unknown) {
   };
 }
 
-export function useWorktreeDefaults() {
-  const state = useDevicePreferences((store) => (store.ready ? store.state : null));
-  return worktreeDefaults(
+type Preferences = ReturnType<typeof useDevicePreferences.getState>;
+const from = (state: Preferences["state"] | null) =>
+  worktreeDefaults(
     state && {
       branch_prefix: resolveSetting(state, "app.worktrees.branch_prefix").value,
       start_from_remote: resolveSetting(state, "app.worktrees.start_from_remote").value,
     },
   );
+
+export function useWorktreeDefaults() {
+  return from(useDevicePreferences((store) => (store.ready ? store.state : null)));
+}
+
+export function getWorktreeDefaults() {
+  const { ready, state } = useDevicePreferences.getState();
+  return from(ready ? state : null);
 }

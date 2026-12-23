@@ -26,6 +26,22 @@ pub fn all_folders(store: &Store) -> Result<Vec<PathBuf>, String> {
         .map_err(text)
 }
 
+/// The folders a person linked, the last used first.
+pub(crate) fn folders_of(store: &Store, account: &str) -> Result<Vec<PathBuf>, String> {
+    let connection = store.connect().map_err(text)?;
+    let mut statement = connection
+        .prepare(
+            "SELECT path FROM project_folders WHERE account = ?1 ORDER BY last_used_at DESC, path",
+        )
+        .map_err(text)?;
+    let rows = statement
+        .query_map([account], |row| row.get::<_, String>(0))
+        .map_err(text)?;
+    rows.map(|row| row.map(PathBuf::from))
+        .collect::<Result<_, _>>()
+        .map_err(text)
+}
+
 pub fn is_linked(store: &Store, account: &str, folder: &Path) -> Result<bool, String> {
     if super::chat_folder::is_scratch(store, folder) {
         return Ok(true);

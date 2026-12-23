@@ -1,3 +1,4 @@
+import { parseBotWorkspaceId } from "@misty/work/bots/bot_identity";
 import type { ConversationTurn } from "@misty/work/conversation/saved_turns";
 import type { ApprovalPolicyMode, RequestAnswer } from "@misty/work/host/host_types";
 import type { MessageRequest } from "@misty/work/host/queued_messages";
@@ -8,7 +9,7 @@ import { create } from "zustand";
 import "./sample_computer";
 import * as sample from "./sample";
 import { itemEvent, liveTurn, newId, newTurn, withEvents, withItem } from "./turn_events";
-import type { Bot, Computer, Conversation, Workspace } from "./types";
+import type { Computer, Conversation, Workspace } from "./types";
 
 /** What the person sends. Settings that are left out stay as they are in the conversation. */
 export type Message = Omit<MessageRequest, "session">;
@@ -16,7 +17,6 @@ export type Message = Omit<MessageRequest, "session">;
 type Store = {
   computers: Computer[];
   workspaces: Workspace[];
-  bots: Bot[];
   conversations: Conversation[];
   /** Reads the conversation's turns from the server. Why it couldn't is left on the conversation. */
   load: (id: string) => Promise<void>;
@@ -33,6 +33,8 @@ type Store = {
   /** Puts the messages that wait in another order. */
   reorder: (id: string, messageIds: readonly string[]) => Promise<void>;
   stop: (id: string) => Promise<void>;
+  /** A Bot was started on its own, such as by its schedule. */
+  ran: (id: string, prompt: string) => void;
   start: (input: { message: Message; workspaceId: string; engine: EngineId }) => string;
   archive: (id: string) => void;
 };
@@ -61,7 +63,6 @@ export const useStore = create<Store>((set, get) => {
   return {
     computers: sample.computers,
     workspaces: sample.workspaces,
-    bots: sample.bots,
     conversations: sample.conversations,
     load: async (id) => {
       const conversation = find(id);
@@ -141,6 +142,10 @@ export const useStore = create<Store>((set, get) => {
       await get().unsend(id, next.id);
       await get().send(id, next);
     },
+    ran: (id, prompt) => {
+      const turn = newTurn(id, prompt);
+      change(id, ({ turns }) => ({ turns: [...turns, turn], status: "running", updated_at: new Date().toISOString() }));
+    },
     start: ({ message, workspaceId, engine }) => {
       const workspace = get().workspaces.find((item) => item.id === workspaceId);
       const conversation: Conversation = {
@@ -157,6 +162,9 @@ export const useStore = create<Store>((set, get) => {
 
 /** The mode as a message names it. */
 export const policyOf = (mode: string) => mode.replaceAll("-", "_") as ApprovalPolicyMode;
+
+/** A Bot's thread is a conversation that no workspace holds. */
+export const isBotThread = (conversation: Conversation) => Boolean(parseBotWorkspaceId(conversation.workspace_id));
 
 /** The workspace a conversation runs in and the computer that holds it. */
 export function usePlace(conversation: Conversation) {

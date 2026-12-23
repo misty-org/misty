@@ -36,10 +36,13 @@ async fn blocking<T: Send + 'static>(
 
 #[tauri::command]
 pub async fn repository_clone(
+    app: tauri::AppHandle,
     webview: tauri::Webview,
     state: State<'_, MistyRuntime>,
     account: String,
     url: Option<String>,
+    // A folder the person already linked. Without it they pick one here.
+    parent: Option<String>,
     workbench: Option<super::project_checkout::Request>,
 ) -> Result<Option<RepositoryClone>, String> {
     person_window(&webview)?;
@@ -54,13 +57,15 @@ pub async fn repository_clone(
     let url = remote::checked_url(&url)?;
     let name =
         remote::repository_name(&url).ok_or("Misty can't name a folder after that repository.")?;
-    let Some(parent) = pick_one(
-        &webview,
-        Pick::folder(&format!("Choose where to put {name}")),
-    )
-    .await?
-    else {
-        return Ok(None);
+    let parent = match parent {
+        Some(parent) => crate::project::linked_path(&app, &account, &parent).await?,
+        None => {
+            let title = format!("Choose where to put {name}");
+            let Some(parent) = pick_one(&webview, Pick::folder(&title)).await? else {
+                return Ok(None);
+            };
+            parent
+        }
     };
     let (db, protected) = (state.environment.store(), protected(&state));
     blocking(move || {

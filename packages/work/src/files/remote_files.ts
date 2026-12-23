@@ -74,10 +74,40 @@ export interface RemoteTrashed {
   size: number;
 }
 
-export interface RemotePutBack {
+/** One item that something couldn't be done with, and why. */
+export interface RemoteFailure {
+  path: string;
+  error: string;
+  code?: string;
+}
+
+/** What an item is, with all that is in it. Null when that can't be told: then it may not be trashed after a move. */
+export interface RemoteMark {
+  path: string;
+  mark: string | null;
+}
+
+/** What stopped a long list partway. Nothing is said of the items that were left by then. */
+interface RemotePart {
+  error?: RemoteFilesError;
+}
+
+export interface RemoteTrashing extends RemotePart {
+  trashed: RemoteTrashed[];
+  failed: RemoteFailure[];
+}
+
+export interface RemoteDuplicated extends RemotePart {
   created: string[];
-  failed: { path: string; error: string }[];
-  cancelled: boolean;
+  failed: RemoteFailure[];
+}
+
+/** `back` and `gone` are ids. One that is in neither can be tried again. */
+export interface RemotePutBack extends RemotePart {
+  created: string[];
+  back: string[];
+  gone: string[];
+  failed: RemoteFailure[];
 }
 
 export interface RemoteFileJob {
@@ -128,7 +158,7 @@ export class RemoteFilesError extends Error {
 }
 
 /** Codes for a request that got no answer. The computer may have done what it says. */
-const unanswered = new Set(["timeout", "connection", "gone", "retry"]);
+const unanswered = new Set(["timeout", "connection", "gone", "retry", "lost"]);
 
 /** Says of a request that changes something whether it may have happened without an answer. */
 export const askedInVain = (error: RemoteFilesError) =>
@@ -168,6 +198,8 @@ const sentences: Record<string, (computer: string) => string> = {
   two_factor_required: () =>
     "Turn on two-factor authentication to reach your other computers' files.",
   timeout: (computer) => `${computer} didn't answer.`,
+  lost: (computer) =>
+    `${computer} stopped answering. Look there whether it was done before you try again.`,
   op_not_allowed: (computer) =>
     `${computer} can't do that for another device. Update Misty there and try again.`,
   connection: () => "This device is offline. Check your connection and try again.",
@@ -222,12 +254,85 @@ export function splitArguments(list: readonly string[], rest: Record<string, unk
   return parts;
 }
 
+type StillWorking = { stillWorking: string };
+const isWorking = (answer: unknown): answer is StillWorking =>
+  typeof answer === "object" &&
+  answer !== null &&
+  "stillWorking" in answer &&
+  Object.keys(answer).length === 1;
+
+/** Codes that say nothing of the work itself, so its answer may still come. */
+const onTheWay = new Set([
+  "asleep",
+  "busy",
+  "connection",
+  "gone",
+  "internal_error",
+  "rate_limited",
+  "stopping",
+  "timeout",
+]);
+/** How often in a row asking about an answer may fail before it is given up. */
+const waitTries = 5;
+const waitRest = 2000;
+
+/** Waits for the answer to something a computer is still working on. */
+async function theAnswer<T>(computer: string, { stillWorking }: StillWorking): Promise<T> {
+  const { request } = hostTransport();
+  for (let failed = 0; ;) {
+    try {
+      const answer = await request<T | StillWorking>(computer, "app.wait", { id: stillWorking });
+      if (!isWorking(answer)) return answer;
+      failed = 0;
+    } catch (cause) {
+      const error = asRemoteFilesError(cause, computer);
+      const isAway = onTheWay.has(error.code);
+      // An answer that got lost on the way isn't kept there, so nobody can say what came of it.
+      if (error.code === "not_found" || (isAway && failed >= waitTries))
+        throw new RemoteFilesError("lost", "", computer, true);
+      if (!isAway) throw error;
+      failed++;
+      await new Promise<void>((resolve) => setTimeout(resolve, waitRest));
+    }
+  }
+}
+
 async function ask<T>(computer: string, op: string, args: Record<string, unknown>): Promise<T> {
   try {
-    return await hostTransport().request<T>(computer, op, args);
+    const answer = await hostTransport().request<T | StillWorking>(computer, op, args);
+    return isWorking(answer) ? await theAnswer<T>(computer, answer) : answer;
   } catch (cause) {
     throw asRemoteFilesError(cause, computer);
   }
+}
+
+/** Asks for one thing after another. What stops it partway is told beside what was answered by then. */
+async function askEach<T>(
+  computer: string,
+  op: string,
+  each: readonly Record<string, unknown>[],
+): Promise<{ answers: T[]; error?: RemoteFilesError }> {
+  const answers: T[] = [];
+  for (const args of each) {
+    try {
+      answers.push(await ask<T>(computer, op, args));
+    } catch (cause) {
+      const error = askedInVain(asRemoteFilesError(cause, computer));
+      if (!answers.length) throw error;
+      return { answers, error };
+    }
+  }
+  return { answers };
+}
+
+const inParts = (key: string, list: readonly string[]) =>
+  splitArguments(list, {}).map((part) => ({ [key]: part }));
+
+/** Nothing was done, so there is only what went wrong to tell. */
+function noneDone(computer: string, failed: readonly RemoteFailure[], error?: RemoteFilesError) {
+  const [first] = failed;
+  if (error) throw error;
+  if (first) throw new RemoteFilesError(first.code ?? "failed", first.error, computer);
 }
 
 async function askInParts<T>(
@@ -284,21 +389,65 @@ export const remoteCreateFolder = (computer: string, dir: string, name: string) 
 export const remoteRename = (computer: string, path: string, name: string) =>
   ask<RemoteFileEntry>(computer, "files.rename", { path, name });
 
-export const remoteDuplicate = async (computer: string, paths: readonly string[]) =>
-  (await askInParts<string[]>(computer, "files.duplicate", "paths", paths)).flat();
+/** Copies items beside themselves. It throws only when none was copied. */
+export async function remoteDuplicate(
+  computer: string,
+  paths: readonly string[],
+): Promise<RemoteDuplicated> {
+  const { answers, error } = await askEach<RemoteDuplicated>(
+    computer,
+    "files.duplicate",
+    inParts("paths", paths),
+  );
+  const created = answers.flatMap((answer) => answer.created);
+  const failed = answers.flatMap((answer) => answer.failed);
+  if (!created.length) noneDone(computer, failed, error);
+  return { created, failed, error };
+}
 
-export const remoteTrash = async (computer: string, paths: readonly string[]) =>
-  (await askInParts<RemoteTrashed[]>(computer, "files.trash", "paths", paths)).flat();
+/** What each item is now. Two marks that are the same mean that nothing in it changed. */
+export const remoteMarks = async (computer: string, paths: readonly string[]) =>
+  (await askInParts<RemoteMark[]>(computer, "files.marks", "paths", paths)).flat();
 
+/**
+ * Moves items to a computer's Trash. One with an entry in `marks` goes only while it is still what
+ * its mark says, and fails with the code "changed" otherwise. It throws only when none went.
+ */
+export async function remoteTrash(
+  computer: string,
+  paths: readonly string[],
+  marks?: ReadonlyMap<string, string | null>,
+): Promise<RemoteTrashing> {
+  const marked = paths.filter((path) => marks?.has(path));
+  const { answers, error } = await askEach<RemoteTrashing>(computer, "files.trash", [
+    ...inParts(
+      "paths",
+      paths.filter((path) => !marks?.has(path)),
+    ),
+    ...marked.map((path) => ({ paths: [path], mark: marks?.get(path) ?? null })),
+  ]);
+  const trashed = answers.flatMap((answer) => answer.trashed);
+  const failed = answers.flatMap((answer) => answer.failed);
+  if (!trashed.length) noneDone(computer, failed, error);
+  return { trashed, failed, error };
+}
+
+/** Puts back what `remoteTrash` moved. It throws only when the first request got no answer. */
 export async function remotePutBack(
   computer: string,
   ids: readonly string[],
 ): Promise<RemotePutBack> {
-  const parts = await askInParts<RemotePutBack>(computer, "files.put_back", "ids", ids);
+  const { answers, error } = await askEach<RemotePutBack>(
+    computer,
+    "files.put_back",
+    inParts("ids", ids),
+  );
   return {
-    created: parts.flatMap((part) => part.created),
-    failed: parts.flatMap((part) => part.failed),
-    cancelled: parts.some((part) => part.cancelled),
+    created: answers.flatMap((answer) => answer.created),
+    back: answers.flatMap((answer) => answer.back),
+    gone: answers.flatMap((answer) => answer.gone),
+    failed: answers.flatMap((answer) => answer.failed),
+    error,
   };
 }
 
@@ -309,22 +458,25 @@ export interface RemoteTransfer {
   conflict: RemoteConflict;
 }
 
-/** Starts a job that copies or moves inside one computer. Split a long list with `splitArguments`. */
+/**
+ * Starts jobs that copy or move inside one computer, one for each path and in their order. Split a
+ * long list with `splitArguments`.
+ */
 export const remoteTransfer = (
   computer: string,
   paths: readonly string[],
   { into, move, conflict }: RemoteTransfer,
-) => ask<{ job: string }>(computer, "files.transfer", { into, move, conflict, paths });
+) => ask<{ jobs: string[] }>(computer, "files.transfer", { into, move, conflict, paths });
 
 export const remoteJobs = async (computer: string, ids: readonly string[]) =>
   (await askInParts<RemoteFileJob[]>(computer, "files.jobs", "ids", ids)).flat();
 
-export const remoteStopJob = (computer: string, id: string) =>
-  ask<Record<string, never>>(computer, "files.job_stop", { id });
+export const remoteStopJobs = (computer: string, ids: readonly string[]) =>
+  askInParts<Record<string, never>>(computer, "files.job_stop", "ids", ids);
 
-/** Has the computer send one item's parts to a transfer. */
+/** Has the computer send one item's parts to a transfer, with a job that knows how that goes. */
 export const remoteSend = (computer: string, transfer: string, path: string) =>
-  ask<RemoteItem>(computer, "files.send", { transfer, path });
+  ask<RemoteItem & { job: string }>(computer, "files.send", { transfer, path });
 
 /**
  * Has the computer take one item's parts from a transfer, and put it in `into`. With `expected` it

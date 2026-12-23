@@ -5,7 +5,7 @@ import {
   remoteJobs,
   remoteReceive,
   remoteSend,
-  remoteStopJob,
+  remoteStopJobs,
   remoteTransfer,
   splitArguments,
   type RemoteConflict,
@@ -93,6 +93,14 @@ async function persist<T>(signal: StopSignal | undefined, act: () => Promise<T>)
   }
 }
 
+/** Why a copy ended. When a computer ended it and not the person here, its job there knows. */
+async function whyEnded(cause: unknown, computer: string, job: string, signal?: StopSignal) {
+  const error = asRemoteFilesError(cause);
+  if (signal?.aborted || error.code !== "stopped" || !job) return error;
+  const [ended] = await remoteJobs(computer, [job]).catch(() => []);
+  return ended?.error || ended?.code ? failureOf(ended, computer) : error;
+}
+
 async function within<T>(
   carrier: Carrier,
   ends: { from?: string; to?: string },
@@ -128,7 +136,9 @@ export function takeFile(
       const from = at;
       const got = await persist(signal, () =>
         carrier.take({ transfer, part, to, at: from }, (bytes) => moved?.(from + bytes, item.size)),
-      );
+      ).catch(async (cause: unknown) => {
+        throw await whyEnded(cause, computer, item.job, signal);
+      });
       at += got.size;
       moved?.(at, item.size);
       if (got.hash === undefined) continue;
@@ -182,11 +192,7 @@ export function sendFile(
         moved?.(at + size, file.size);
       }
     } catch (cause) {
-      const error = asRemoteFilesError(cause);
-      if (signal?.aborted || error.code !== "stopped") throw error;
-      // The computer ended it, so its job knows why.
-      const [ended] = await remoteJobs(computer, [job]).catch(() => []);
-      throw ended?.error || ended?.code ? failureOf(ended, computer) : error;
+      throw await whyEnded(cause, computer, job, signal);
     }
     return (await jobsDone(computer, [job], undefined, signal))[0];
   });
@@ -208,7 +214,12 @@ export function sendBetween(
       signal,
       remoteReceive(to.computer, transfer, to.into, item, conflict),
     );
-    return (await jobsDone(to.computer, [job], moved, signal))[0];
+    try {
+      return (await jobsDone(to.computer, [job], moved, signal))[0];
+    } catch (cause) {
+      // When the sending end stopped, only that computer knows why.
+      throw await whyEnded(cause, from.computer, item.job, signal);
+    }
   });
 }
 
@@ -241,7 +252,7 @@ async function jobsOver(
     }
   } catch (cause) {
     if (signal?.aborted) {
-      await Promise.allSettled(ids.map((id) => remoteStopJob(computer, id)));
+      await remoteStopJobs(computer, ids).catch(() => undefined);
       throw cause;
     }
     const { code, message } = asRemoteFilesError(cause);
@@ -273,52 +284,6 @@ export async function jobsDone(
   });
 }
 
-const lastName = (path: string) => (path.split(/[\\/]/).at(-1) ?? "").normalize("NFC");
-
-/** Whether a computer could have given `made` to a copy of `path`: its name, or that with a number. */
-function cameFrom(path: string, made: string): boolean {
-  const [name, given] = [lastName(path), lastName(made)];
-  if (given === name) return true;
-  const [, stem = name, ending = ""] = /^(.+)(\.[^.]+)$/s.exec(name) ?? [];
-  const base = /^(.+) [1-9]\d*$/s.exec(stem)?.[1] ?? stem;
-  const added = (start: string, end: string) =>
-    given.length > start.length + end.length && given.startsWith(start) && given.endsWith(end)
-      ? given.slice(start.length, given.length - end.length)
-      : "";
-  const copied = /^ copy( \d+)?$/;
-  return (
-    /^ \d+$/.test(added(base, ending)) ||
-    copied.test(added(stem, ending)) ||
-    copied.test(added(name, ""))
-  );
-}
-
-/**
- * Which of `paths` didn't land, from the paths of what did. A job works in the order it was given,
- * so both lists run the same way. Answers with nothing when the names could be read in two ways.
- */
-export function notLanded(
-  paths: readonly string[],
-  created: readonly string[],
-): string[] | undefined {
-  const matched = (from: readonly string[], made: readonly string[]) => {
-    const found = new Set<string>();
-    let at = 0;
-    for (const item of made) {
-      while (at < from.length && !cameFrom(from[at] ?? "", item)) at++;
-      const path = from[at++];
-      if (path === undefined) return undefined;
-      found.add(path);
-    }
-    return found;
-  };
-  // The earliest and the latest way to pair them up are the same only when there is no other.
-  const first = matched(paths, created);
-  const last = matched([...paths].reverse(), [...created].reverse());
-  if (!first || !last || [...first].some((path) => !last.has(path))) return undefined;
-  return paths.filter((path) => !first.has(path));
-}
-
 /**
  * A copy or move inside one computer. When `go` fails and `canGoOn` says so, calling it again
  * watches the jobs it lost sight of and does only what isn't there yet, so nothing is done twice.
@@ -327,7 +292,7 @@ export class InsideTransfer {
   /** The full paths of what is in its new place. */
   readonly created: string[] = [];
   private waiting: string[];
-  private jobs: { id: string; paths: readonly string[] }[] = [];
+  private jobs: { id: string; path: string }[] = [];
   /** It can't be told what happened to some of it. */
   private unsure = false;
 
@@ -350,13 +315,12 @@ export class InsideTransfer {
     const found = ids.length ? await jobsOver(computer, ids, moved, signal) : [];
     if (signal?.aborted) throw stopped();
     this.jobs = [];
-    jobs.forEach(({ paths }, index) => {
+    jobs.forEach(({ path }, index) => {
       const job = found[index];
       this.created.push(...(job?.created ?? []));
       if (job?.state === "completed") return;
-      const left = job?.created && notLanded(paths, job.created);
-      if (left) this.waiting.push(...left);
-      else this.unsure = true;
+      if (!job?.created) this.unsure = true;
+      else if (!job.created.length) this.waiting.push(path);
       if (!job) problem ??= forgotten(computer);
       else if (job.state === "cancelled") problem ??= stopped();
       else problem ??= failureOf(job, computer);
@@ -365,13 +329,13 @@ export class InsideTransfer {
     throw new RemoteFilesError(problem.code, problem.message, computer, this.unsure);
   }
 
-  /** Starts a job for each part of the list that fits in one request, until one isn't taken. */
+  /** Starts a job for each path, as many as fit in one request at once, until some aren't taken. */
   private async start(signal?: StopSignal): Promise<RemoteFilesError | undefined> {
     for (const paths of splitArguments(this.waiting, { ...this.how })) {
       if (signal?.aborted) return stopped();
       try {
-        const { job } = await remoteTransfer(this.computer, paths, this.how);
-        this.jobs.push({ id: job, paths });
+        const { jobs } = await remoteTransfer(this.computer, paths, this.how);
+        this.jobs.push(...jobs.map((id, index) => ({ id, path: paths[index] ?? "" })));
       } catch (cause) {
         const error = askedInVain(asRemoteFilesError(cause));
         if (!error.unsure) return error;

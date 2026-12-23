@@ -36,7 +36,7 @@ import {
 } from "@/features/files";
 import { SizesDialog } from "./dialogs/SizesDialog";
 import { SpeedDialog } from "./dialogs/SpeedDialog";
-import { formatBytes } from "./format";
+import { formatBytes, messageOf } from "./format";
 import { samePlace, type FilesPlace } from "./model";
 import { refreshPlaces } from "./use_files_places";
 import { SourceSections } from "./SourceRows";
@@ -131,7 +131,7 @@ function DeviceRow({
       },
       (cause: unknown) =>
         notify({
-          message: cause instanceof Error ? cause.message : `${drive.name} couldn't be ejected.`,
+          message: messageOf(cause, `${drive.name} couldn't be ejected.`),
           tone: "error",
         }),
     );

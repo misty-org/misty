@@ -1,8 +1,10 @@
-//! The jobs other devices started here: starting one, how far it is, and stopping it, whether the
-//! device asks or the person here takes back their yes.
+//! The jobs other devices and agents started here: starting one, how far it is, and stopping it,
+//! whether the device asks or the person here takes back their yes.
 use std::{
+    cell::RefCell,
     collections::HashMap,
     io,
+    path::{Path, PathBuf},
     sync::{
         atomic::{AtomicBool, AtomicUsize, Ordering},
         LazyLock, Mutex, MutexGuard, PoisonError,
@@ -12,10 +14,12 @@ use std::{
 
 use jobs::{Interrupt, Job, JobError, JobId, JobRow, Status};
 use serde::Serialize;
+use storage::store::Store;
 
 use super::link::Ended;
-use crate::files::listing::io_text;
-use crate::files::transfer::TransferResult;
+use crate::files::{
+    agent_authorize::inside, files_gate, listing::io_text, transfer::TransferResult,
+};
 
 /// How long one end waits without hearing from the other, as long as the server keeps a transfer.
 pub(super) const QUIET: Duration = Duration::from_secs(10 * 60);
@@ -57,29 +61,177 @@ pub(crate) fn leave() {
     }
 }
 
-static STARTED: LazyLock<Mutex<HashMap<String, Vec<JobId>>>> = LazyLock::new(Mutex::default);
+/// Who started a job, and the places here that it reads or changes.
+#[derive(Clone, Debug, Default)]
+pub(super) struct Whose {
+    /// None for an agent on this computer.
+    pub(super) device: Option<String>,
+    pub(super) agent: Option<String>,
+    pub(super) places: Vec<PathBuf>,
+    /// How many yeses had been taken back when this one's was looked at.
+    pub(super) since: Option<u64>,
+}
 
-fn started() -> MutexGuard<'static, HashMap<String, Vec<JobId>>> {
+#[derive(Default)]
+struct Started {
+    jobs: Vec<(JobId, Whose)>,
+    /// How many yeses were taken back since Misty opened, and which count was whose.
+    count: u64,
+    devices: HashMap<String, u64>,
+    folders: HashMap<(String, PathBuf), u64>,
+}
+
+static STARTED: LazyLock<Mutex<Started>> = LazyLock::new(Mutex::default);
+
+fn started() -> MutexGuard<'static, Started> {
     STARTED.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-pub(super) fn begin<J: Job>(device: &str, job: J) -> Result<JobId, String> {
-    let queue = crate::background::jobs()?;
-    let id = queue.dispatch(job).map_err(|error| error.to_string())?;
-    let mut started = started();
-    let own = started.entry(device.to_owned()).or_default();
-    own.retain(|id| matches!(queue.get(*id), Ok(Some(row)) if !row.status.finished()));
-    own.push(id);
-    Ok(id)
+/// Asked before a yes is looked at. A job whose yes was taken back after that doesn't start.
+pub(super) fn now() -> u64 {
+    started().count
 }
 
-pub(super) fn stop_for(device: &str) {
-    let own = started().remove(device).unwrap_or_default();
+thread_local! {
+    static TURN: RefCell<Option<(u64, Store)>> = const { RefCell::new(None) };
+}
+
+/// One request of another device, from before its checks to its answer. All of it runs on one thread.
+pub(super) struct Turn;
+
+impl Turn {
+    pub(super) fn begin(store: &Store) -> Self {
+        let since = now();
+        TURN.with(|turn| *turn.borrow_mut() = Some((since, store.clone())));
+        Self
+    }
+
+    pub(super) fn since() -> Option<u64> {
+        TURN.with(|turn| turn.borrow().as_ref().map(|(since, _)| *since))
+    }
+
+    pub(super) fn store() -> Option<Store> {
+        TURN.with(|turn| turn.borrow().as_ref().map(|(_, store)| store.clone()))
+    }
+}
+
+impl Drop for Turn {
+    fn drop(&mut self) {
+        TURN.with(|turn| turn.borrow_mut().take());
+    }
+}
+
+/// A place by its real path too, also when nothing is there yet.
+fn spellings(place: &Path) -> Vec<PathBuf> {
+    let real = files_gate::real_path(place).ok().or_else(|| {
+        let folder = files_gate::real_path(place.parent()?).ok()?;
+        Some(folder.join(place.file_name()?))
+    });
+    let mut all = vec![place.to_path_buf()];
+    all.extend(real.filter(|real| real != place));
+    all
+}
+
+fn touches(places: &[PathBuf], roots: &[PathBuf]) -> bool {
+    places.iter().any(|place| {
+        roots
+            .iter()
+            .any(|root| inside(place, root) || inside(root, place))
+    })
+}
+
+impl Started {
+    fn taken_back(&self, whose: &Whose) -> Option<&'static str> {
+        let since = whose.since?;
+        let device = whose.device.as_ref().and_then(|id| self.devices.get(id));
+        if device.is_some_and(|at| *at > since) {
+            return Some("This device may not open files on that computer any more.");
+        }
+        let folder = self.folders.iter().any(|((agent, root), at)| {
+            *at > since
+                && whose.agent.as_ref() == Some(agent)
+                && touches(&whose.places, std::slice::from_ref(root))
+        });
+        folder.then_some("The person took this folder back. Nothing was done.")
+    }
+}
+
+/// Starts jobs, unless the yes they need was taken back since it was looked at. Looking again,
+/// starting and noting them is one step, so that a yes that is taken back stops each of them.
+pub(super) fn begin<J: Job>(mut whose: Whose, jobs: Vec<J>) -> Result<Vec<JobId>, String> {
+    let queue = crate::background::jobs()?;
+    whose.places = whose.places.iter().flat_map(|at| spellings(at)).collect();
+    let mut started = started();
+    if let Some(why) = started.taken_back(&whose) {
+        return Err(why.to_owned());
+    }
+    started
+        .jobs
+        .retain(|(id, _)| matches!(queue.get(*id), Ok(Some(row)) if !row.status.finished()));
+    let mut ids = Vec::new();
+    for job in jobs {
+        match queue.dispatch(job) {
+            Ok(id) => {
+                started.jobs.push((id, whose.clone()));
+                ids.push(id);
+            }
+            Err(error) => {
+                drop(started);
+                cancel(ids);
+                return Err(error.to_string());
+            }
+        }
+    }
+    Ok(ids)
+}
+
+fn cancel(ids: Vec<JobId>) {
     if let Ok(queue) = crate::background::jobs() {
-        for id in own {
+        for id in ids {
             let _ = queue.cancel(id);
         }
     }
+}
+
+impl Started {
+    fn take(&mut self, stops: impl Fn(&Whose) -> bool) -> Vec<JobId> {
+        let (ended, going): (Vec<_>, Vec<_>) = std::mem::take(&mut self.jobs)
+            .into_iter()
+            .partition(|(_, whose)| stops(whose));
+        self.jobs = going;
+        ended.into_iter().map(|(id, _)| id).collect()
+    }
+}
+
+/// Stops what a device has running here. Its yes has to be gone before this is called.
+pub(super) fn stop_for(device: &str) {
+    let ids = {
+        let mut started = started();
+        started.count += 1;
+        let count = started.count;
+        started.devices.insert(device.to_owned(), count);
+        started.take(|whose| whose.device.as_deref() == Some(device))
+    };
+    cancel(ids);
+}
+
+/// Stops what an agent has running that reads or changes `root`, whether its run is here or on
+/// another computer. Its yes has to be gone before this is called.
+pub(super) fn stop_for_agent(agent: &str, root: &Path) {
+    let roots = spellings(root);
+    let ids = {
+        let mut started = started();
+        started.count += 1;
+        let count = started.count;
+        for root in &roots {
+            started
+                .folders
+                .insert((agent.to_owned(), root.clone()), count);
+        }
+        started
+            .take(|whose| whose.agent.as_deref() == Some(agent) && touches(&whose.places, &roots))
+    };
+    cancel(ids);
 }
 
 #[derive(Debug, PartialEq, Serialize)]

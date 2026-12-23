@@ -26,6 +26,7 @@ const states: Record<string, FailedState> = {
   signed_out: { title: "You're signed out", action: signIn },
   invalid_proof: { title: "Sign in again", action: signIn },
   op_not_allowed: { title: "Misty is out of date there" },
+  unsupported: { title: "Misty is out of date there" },
 };
 
 /** The title and the one action for a code another computer answered with. */

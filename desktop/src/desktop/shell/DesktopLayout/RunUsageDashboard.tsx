@@ -3,22 +3,15 @@ import { UsageDashboard, type UsageDisplay, type UsageProvider } from "@misty/ui
 import { setBrowserWebviewsSuspended, useSpaceWindowStore } from "@/features/app-windows";
 import {
   initialHistoryOptions,
-  normalizeHistoryOptions,
   readRunUsage,
   summarizeRunUsage,
-  type HistoryOptions,
   type HistoryResult,
   type HistoryScope,
 } from "@/features/engine-config/usage";
 import { registerShortcutSurface } from "@/features/shortcuts";
 import { usageMetrics, usagePeriods } from "@/shared/shortcuts/picker_commands";
-import { createDeviceSettingMap } from "@/shared/lib/device_setting_map";
 import { useNavigationOwner } from "./shell_modes";
-
-const preferences = createDeviceSettingMap<HistoryOptions>({
-  scope: "shell.run-usage.v1",
-  normalize: normalizeHistoryOptions,
-});
+import { usageOwner, usagePreferences as preferences } from "./usage_preferences";
 
 interface Props {
   providers: UsageProvider[];
@@ -110,7 +103,7 @@ function ScopedDashboard({
 export function RunUsageDashboard(props: Props) {
   const { account, profile } = useNavigationOwner();
   const spaceId = useSpaceWindowStore((state) => state.identity.spaceId) ?? null;
-  const owner = JSON.stringify([account, profile, spaceId]);
+  const owner = usageOwner(account, profile, spaceId);
   useLayoutEffect(() => {
     setBrowserWebviewsSuspended(true, "usage-dashboard");
     return () => setBrowserWebviewsSuspended(false, "usage-dashboard");

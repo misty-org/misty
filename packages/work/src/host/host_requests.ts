@@ -403,3 +403,15 @@ export function hostBotScheduleRun(
     schedule_id: scheduleId,
   });
 }
+
+/** Says where a Bot works on its own computer, which is the only place that keeps it. */
+export function hostBotFolderSet(
+  hostId: string,
+  session: string,
+  folder: string | null,
+): Promise<{ folder: string | null }> {
+  return hostTransport().request<{ folder: string | null }>(hostId, "bot.folder.set", {
+    session,
+    folder,
+  });
+}

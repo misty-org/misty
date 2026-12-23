@@ -9,7 +9,7 @@ const clash = (name: string, replaces = true): Clash => ({ item: file(`/${name}`
 
 const placeWith = (there: PhoneFile, removes: FileSource["removes"]): OpenPlace => ({
   place: { id: "misty", kind: "misty", name: "Misty", root: "/" },
-  source: { list: async () => [], contents: async () => "", removes, taken: async (files) => new Map(files.map(({ path }) => [path, there])) },
+  source: { list: async () => [], contents: async (file) => ({ uri: "", file }), removes, taken: async (files) => new Map(files.map(({ path }) => [path, there])) },
 });
 
 test("one answer is for the next name, or for all that can take it", () => {

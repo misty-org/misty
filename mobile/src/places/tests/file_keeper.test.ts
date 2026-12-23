@@ -2,6 +2,8 @@ import { File } from "expo-file-system";
 import { beforeEach, expect, test, vi } from "vitest";
 
 vi.mock("expo-file-system", () => import("./phone_files"));
+const phone = vi.hoisted(() => ({ misty: undefined as unknown, known: false }));
+vi.mock("../phone", () => ({ mistyFolder: () => phone.misty, pickedKnown: () => phone.known }));
 
 import { useCopies } from "../copies";
 import { makeFileKeeper, type Told } from "../file_keeper";
@@ -20,7 +22,7 @@ function start(fails: () => FilesProblem | undefined = () => undefined) {
   const page = { left: false };
   const source: FileSource = {
     list: async () => [],
-    contents: async () => "",
+    contents: async (file) => ({ uri: "", file }),
     save: async (over, uri) => {
       const failure = fails();
       if (failure) throw failure;
@@ -45,7 +47,17 @@ function start(fails: () => FilesProblem | undefined = () => undefined) {
   return { keeper, write, saved, added, told, page };
 }
 
-beforeEach(() => useCopies.setState({ copies: [] }));
+beforeEach(() => {
+  useCopies.setState({ copies: [] });
+  Object.assign(phone, { misty: undefined, known: false });
+});
+
+const later = (words: string) => async (uri: string) => {
+  await new File(uri).write(words);
+  return words.length;
+};
+/** What is written down on this phone, without the notes. */
+const drafts = async () => Promise.all(unsavedFiles().filter((kept) => !kept.name.endsWith(".json")).map((kept) => new File(kept.uri).text()));
 
 test("many changes in a row are saved once, and nothing is left behind", async () => {
   const { keeper, write, saved } = start();
@@ -111,7 +123,7 @@ test("changes that were left when Misty was closed are listed once their folder 
   // Its note sits beside it, wherever the app's folders are now.
   await new File(`${kept.uri}.json`).write(JSON.stringify({ placeId: "misty", file, folder: "/", uri: "/an/older/place" }));
   const saved: string[] = [];
-  const source: FileSource = { list: async () => [], contents: async () => "", save: async (over, uri) => (saved.push(await new File(uri).text()), over) };
+  const source: FileSource = { list: async () => [], contents: async (file) => ({ uri: "", file }), save: async (over, uri) => (saved.push(await new File(uri).text()), over) };
   await findUnsaved([], () => source);
   expect(useCopies.getState().copies).toHaveLength(0);
   await findUnsaved([place], () => source);
@@ -119,4 +131,98 @@ test("changes that were left when Misty was closed are listed once their folder 
   expect(useCopies.getState().copies).toHaveLength(1);
   useCopies.getState().copies[0]!.again!.act();
   await vi.waitFor(() => expect(saved).toEqual(["from before"]));
+});
+
+test("what is typed while a save hangs is written down at once, and saved after it", async () => {
+  const finish: (() => void)[] = [];
+  const saved: string[] = [];
+  const over: PhoneFile[] = [];
+  const source: FileSource = {
+    list: async () => [],
+    contents: async (file) => ({ uri: "", file }),
+    save: async (old, uri) => {
+      over.push(old);
+      saved.push(await new File(uri).text());
+      await new Promise<void>((resolve) => finish.push(resolve));
+      return { ...old, modifiedAt: old.modifiedAt + 1 };
+    },
+  };
+  const keeper = makeFileKeeper({ place, source, file, folder: "/Notes" }, () => ({ onSaved: () => undefined, onProblem: () => undefined }), () => false);
+  keeper.changed(later("first"));
+  void keeper.flush();
+  await vi.waitFor(() => expect(finish).toHaveLength(1));
+  keeper.changed(later("first and second"));
+  const closed = keeper.saved();
+  await vi.waitFor(async () => expect(await drafts()).toContain("first and second"));
+  expect(saved).toEqual(["first"]);
+  finish[0]!();
+  await vi.waitFor(() => expect(finish).toHaveLength(2));
+  finish[1]!();
+  await expect(closed).resolves.toMatchObject({ modifiedAt: 3 });
+  expect(saved).toEqual(["first", "first and second"]);
+  expect(over.map(({ modifiedAt }) => modifiedAt)).toEqual([1, 2]);
+  expect(unsavedFiles()).toHaveLength(0);
+});
+
+test("a new name doesn't hide that the file changed since it was opened", async () => {
+  const over: PhoneFile[] = [];
+  const source: FileSource = { list: async () => [], contents: async (file) => ({ uri: "", file }), save: async (old) => (over.push(old), old) };
+  const keeper = makeFileKeeper({ place, source, file, folder: "/Notes" }, () => ({ onSaved: () => undefined, onProblem: () => undefined }), () => false);
+  keeper.follow({ ...file, path: "/Notes/b.md", name: "b.md", size: 90, modifiedAt: 90 });
+  keeper.changed(later("mine"));
+  await keeper.flush();
+  expect(over).toEqual([{ ...file, path: "/Notes/b.md", name: "b.md" }]);
+});
+
+test("a file that isn't there any more keeps both, in Misty's folder when its own is gone", async () => {
+  const kept: string[] = [];
+  phone.misty = { place, source: { add: async (uri: string, name: string, into: string) => (kept.push(`${into}${name}: ${await new File(uri).text()}`), { ...file, name }) } };
+  const problems: Parameters<Told["onProblem"]>[0][] = [];
+  const gone = () => Promise.reject(new FilesProblem("gone", "It isn't there any more."));
+  const picked: FilePlace = { id: "picked:1", kind: "picked", name: "Docs", root: "/" };
+  const source: FileSource = { list: async () => [], contents: async (file) => ({ uri: "", file }), save: gone, add: gone };
+  const keeper = makeFileKeeper({ place: picked, source, file, folder: "/Notes" }, () => ({ onSaved: () => undefined, onProblem: (problem) => problems.push(problem) }), () => false);
+  keeper.changed(later("mine"));
+  await expect(keeper.saved()).resolves.toBeUndefined();
+  expect(problems.at(-1)).toEqual({ message: "“a.md” was moved or deleted in Docs while you were editing it.", changed: true });
+  await keeper.both();
+  expect(kept).toEqual(["/a (my changes).md: mine"]);
+  expect(problems.at(-1)).toMatchObject({ changed: false, message: expect.stringContaining("in Misty, because its folder is gone") });
+  expect(unsavedFiles()).toHaveLength(0);
+});
+
+test("a save that lost its answer knows its own version again", async () => {
+  const asked: unknown[] = [];
+  const source: FileSource = {
+    list: async () => [],
+    contents: async (file) => ({ uri: "", file }),
+    save: async (old, _uri, sent) => {
+      asked.push(sent);
+      if (asked.length === 1) throw new FilesProblem("timeout", "Mac mini didn't answer.", null, { size: 4, modifiedAt: 7 });
+      return old;
+    },
+  };
+  const keeper = makeFileKeeper({ place, source, file, folder: "/Notes" }, () => ({ onSaved: () => undefined, onProblem: () => undefined }), () => false);
+  keeper.changed(later("mine"));
+  await keeper.flush();
+  await expect(keeper.saved()).resolves.toEqual(file);
+  expect(asked).toEqual([[], [{ size: 4, modifiedAt: 7 }]]);
+});
+
+test("a change to a file in a folder that left Files is offered for Misty's folder", async () => {
+  const kept = unsavedFile("c.md");
+  await kept.write("still here");
+  await new File(`${kept.uri}.json`).write(JSON.stringify({ placeId: "picked:old", file: { ...file, name: "c.md" }, folder: "/Sub", uri: kept.uri }));
+  vi.resetModules();
+  const again = await import("../unsaved");
+  const { useCopies: list } = await import("../copies");
+  const added: string[] = [];
+  const source: FileSource = { list: async () => [], contents: async (file) => ({ uri: "", file }), add: async (_uri, name, into) => (added.push(into + name), file) };
+  await again.findUnsaved([place], () => source);
+  expect(list.getState().copies).toHaveLength(0);
+  phone.known = true;
+  await again.findUnsaved([place], () => source);
+  expect(list.getState().copies).toMatchObject([{ again: { label: "Keep both" } }]);
+  list.getState().copies[0]!.again!.act();
+  await vi.waitFor(() => expect(added).toEqual(["/c (my changes).md"]));
 });

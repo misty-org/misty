@@ -39,17 +39,10 @@ import {
   Undo2,
 } from "lucide-react";
 import { platform } from "@/shared/platform/os";
-import { FINDER_COLORS } from "./finder_colors";
+import { TagRows } from "./TagRows";
 import { useAlbums } from "./use_albums";
 import { useEffect, useState } from "react";
-import {
-  MenuCheckItem,
-  MenuItem,
-  MenuSeparator,
-  MenuSubmenu,
-  TagDot,
-  tagToneName,
-} from "@misty/ui";
+import { MenuItem, MenuSeparator, MenuSubmenu } from "@misty/ui";
 import { type FinderTag } from "@/features/files";
 import { desktopOs } from "@/shared/platform/desktop_os";
 import type { FileActions } from "./file_actions";
@@ -79,30 +72,10 @@ export interface MenuContext {
   openInTabs?(): void;
   /** Sends the items to the other pane, while two are open; a way it can't go is left out. */
   otherPane?: { copy?(): void; move?(): void };
+  /** The items as they are now, which may have changed since the menu opened. */
+  current(): FileItem[];
   /** Pins folders to the sidebar, or unpins the one that is; left out for anything else. */
   pin?: { folders: string[] } | { pinned: Pin };
-}
-
-function TagRows({ items, ctx }: { items: FileItem[]; ctx: MenuContext }) {
-  const choices = ctx.tags.length ? ctx.tags : FINDER_COLORS;
-  return (
-    <>
-      {choices.map((tag) => {
-        const on = items.every((item) => item.tags.some((other) => other.name === tag.name));
-        return (
-          <MenuCheckItem
-            key={tag.name}
-            icon={<TagDot color={tag.color} label={tagToneName(tag.color)} />}
-            label={tag.name}
-            checked={on}
-            onCheckedChange={() => ctx.actions.tag(items, tag, !on)}
-          />
-        );
-      })}
-      <MenuSeparator />
-      <MenuItem icon={Plus} label="New tag" onSelect={() => ctx.actions.newTag(items)} />
-    </>
-  );
 }
 
 function TrashRows({ items, ctx }: { items: FileItem[]; ctx: MenuContext }) {
@@ -296,7 +269,7 @@ export function ItemMenu({ items, ctx }: { items: FileItem[]; ctx: MenuContext }
           ) : null}
           {carried ? duplicate : null}
           <MenuSubmenu icon={Tag} label="Tags">
-            <TagRows items={items} ctx={ctx} />
+            <TagRows current={ctx.current} tags={ctx.tags} actions={ctx.actions} />
           </MenuSubmenu>
         </>
       ) : null}
@@ -305,7 +278,7 @@ export function ItemMenu({ items, ctx }: { items: FileItem[]; ctx: MenuContext }
           <MenuSeparator />
           {ctx.macos ? (
             <MenuSubmenu icon={Tag} label="Tags">
-              <TagRows items={items} ctx={ctx} />
+              <TagRows current={ctx.current} tags={ctx.tags} actions={ctx.actions} />
             </MenuSubmenu>
           ) : null}
           <MenuItem
@@ -453,7 +426,9 @@ export function ItemMenu({ items, ctx }: { items: FileItem[]; ctx: MenuContext }
 
 export function ItemMenuFor({ item }: { item: FileItem }) {
   const pane = usePane();
-  const [items] = useState(() => targetsOf(pane, item));
+  const [targets] = useState(() => targetsOf(pane, item));
+  const current = () => targets.map((each) => pane.shown.current.get(each.id) ?? each);
+  const items = current();
   const starred = usePlacesStore((store) => store.starred);
   const tags = usePlacesStore((store) => store.tags);
   const sourcePlaces = usePlacesStore((store) => store.sourcePlaces);
@@ -471,6 +446,7 @@ export function ItemMenuFor({ item }: { item: FileItem }) {
   const pinned = items.length === 1 ? pinOf(localPath(items[0]), sourcePlaces) : undefined;
   const pinning = pinnable(items, sourcePlaces);
   const ctx: MenuContext = {
+    current,
     pin: pinned ? { pinned } : pinning.length ? { folders: pinning } : undefined,
     albums: albums ?? [],
     inAlbum: place.kind === "album" ? place.id : undefined,

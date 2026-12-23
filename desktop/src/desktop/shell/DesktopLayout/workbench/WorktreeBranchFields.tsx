@@ -1,28 +1,13 @@
 // The checkout form and its branch picker.
 import { useCallback, useEffect, useState } from "react";
-import {
-  Field,
-  FieldError,
-  Input,
-  PaneLoading,
-  Text,
-  WorkspaceBranchChoice,
-  type GitBranchCatalog,
-} from "@misty/ui";
+import { Field, FieldError, Input, PaneLoading, Text, WorkspaceBranchChoice } from "@misty/ui";
 import { repositoryForgeAPI } from "@/features/agents/project_repository";
 import { useWorktreeDefaults } from "@/features/settings";
-import { allowedWorkspaceRef } from "./worktrees";
-
-// Suggest only refs that exist in this linked checkout. Never fetch, choose
-// the first remote, or resolve a name that might also be a local branch.
-export function suggestedWorktreeBase(catalog: GitBranchCatalog) {
-  if (!catalog.current) return "";
-  const ref = catalog.upstream || "refs/remotes/origin/" + catalog.current;
-  return allowedWorkspaceRef(ref, "base") &&
-    catalog.branches.some((row) => row.remote && "refs/remotes/" + row.name === ref)
-    ? ref
-    : "";
-}
+import {
+  allowedWorkspaceRef,
+  branchProblem,
+  suggestedWorktreeBase,
+} from "@misty/work/workspaces/worktree_names";
 
 export function useWorktreeCreation({
   account,
@@ -104,16 +89,7 @@ export function WorktreeBranchFields({
 }) {
   return (
     <>
-      <Field
-        label={label}
-        error={
-          creation.branch.trim() &&
-          !creation.branch.endsWith("/") &&
-          !allowedWorkspaceRef(creation.branch.trim(), "existing")
-            ? "Enter a valid branch name."
-            : undefined
-        }
-      >
+      <Field label={label} error={branchProblem(creation.branch)}>
         <Input
           autoFocus
           maxLength={101}

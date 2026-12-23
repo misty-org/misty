@@ -211,7 +211,7 @@ describe("copying and moving between computers", () => {
     expect(sent("files_transfer_on")).toHaveLength(1);
   });
 
-  it("brings files here, and moves within that computer", async () => {
+  it("copies what is dragged here, and moves within that computer", async () => {
     const { actions } = setup({ kind: "disk", path: "/here" });
     actions.dropInto({ kind: "disk", path: "/here" }, [there("/x/a")], false);
     await flush();
@@ -220,12 +220,30 @@ describe("copying and moving between computers", () => {
     await flush();
     await flush();
     expect(sent("files_transfer_on")).toMatchObject([
-      { op: "move", from: "studio", to: null, dir: "/here" },
+      { op: "copy", from: "studio", to: null, dir: "/here" },
       { op: "move", from: "studio", to: "studio", dir: "/y" },
     ]);
+    await actions.drop([here("/a/b")], { dir: "/x", device: "studio" }, false, "move");
+    expect(sent("files_transfer_on").at(-1)).toMatchObject({ op: "move", to: "studio" });
     await actions.drop([there("/x/a")], { dir: "/x", device: "studio" }, false);
-    expect(sent("files_transfer_on")).toHaveLength(2);
+    expect(sent("files_transfer_on")).toHaveLength(3);
     expect(sent("files_transfer")).toEqual([]);
+  });
+
+  it("copies what is dragged to another drive, and moves it on ⌘", async () => {
+    const { actions } = setup({ kind: "disk", path: "/here" });
+    answer("op:files.conflicts", []);
+    answer("files_transfer", { created: [], failed: [], cancelled: false });
+    const into = { dir: "/Volumes/Stick/in" };
+    await actions.drop([here("/a/x"), here("/Volumes/Stick/y")], into, false);
+    await actions.drop([here("/a/x")], into, false, "move");
+    await actions.drop([here("/a/x")], { dir: "/b" }, false);
+    expect(sent("files_transfer")).toMatchObject([
+      { op: "move", sources: ["/Volumes/Stick/y"] },
+      { op: "copy", sources: ["/a/x"] },
+      { op: "move", sources: ["/a/x"] },
+      { op: "move", sources: ["/a/x"], dir: "/b" },
+    ]);
   });
 
   it("says that cloud files go through this computer first", async () => {
@@ -289,11 +307,11 @@ describe("changing files there", () => {
     await asked.name?.onConfirm("b");
     expect(sent("on:files.rename")).toEqual([{ device: "studio", path: "/x/a", name: "b" }]);
     expect(selected()).toEqual(["computer:studio:/x/b"]);
-    answer("on:files.duplicate", ["/x/b copy"]);
+    answer("on:files.duplicate", { created: ["/x/b copy"], failed: [] });
     actions.duplicate([there("/x/b")]);
     await flush();
     expect(selected()).toEqual(["computer:studio:/x/b copy"]);
-    answer("on:files.trash", []);
+    answer("on:files.trash", { trashed: [], failed: [] });
     await actions.trash([there("/x/a"), there("/x/b")]);
     expect(sent("on:files.trash")).toEqual([{ device: "studio", paths: ["/x/a", "/x/b"] }]);
     expect(errors()).toEqual([]);
@@ -303,12 +321,10 @@ describe("changing files there", () => {
   });
 
   it("answers with the same result as the Trash here", async () => {
-    answer("on:files.trash", [{ id: "1" }, { id: "2" }]);
+    const failed = [{ path: "/x/b", error: "It is locked." }];
+    answer("on:files.trash", { trashed: [{ id: "1" }], failed });
     const items = [there("/x/a"), there("/x/b")];
-    await expect(sourceOf(items[0]).trash?.(items)).resolves.toEqual({
-      failed: [],
-      cancelled: false,
-    });
+    await expect(sourceOf(items[0]).trash?.(items)).resolves.toEqual({ failed, cancelled: false });
   });
 
   it("goes into folders and only looks at files", () => {

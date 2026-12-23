@@ -47,17 +47,23 @@ export interface FileItem {
   found?: { snippet: string };
 }
 
-const separatorOf = (path: string) => (path.includes("\\") && !path.includes("/") ? "\\" : "/");
+/** Only Windows parts folders with a backslash. Anywhere else it can be in a name. */
+const onWindows = (path: string) => /^(?:[A-Za-z]:(?:[\\/]|$)|\\\\)/.test(path);
+const separatorOf = (path: string) => (onWindows(path) ? "\\" : "/");
+const partsOf = (path: string) => (onWindows(path) ? /[\\/]/ : /\//);
+const withoutEnd = (path: string) => path.replace(onWindows(path) ? /[\\/]+$/ : /\/+$/, "");
 
 export function nameOf(path: string): string {
-  const trimmed = path.replace(/[\\/]+$/, "");
-  return trimmed.split(/[\\/]/).pop() || trimmed || path;
+  const trimmed = withoutEnd(path);
+  return trimmed.split(partsOf(path)).pop() || trimmed || path;
 }
 
 export function parentOf(path: string): string {
   const separator = separatorOf(path);
-  const trimmed = path.length > 1 ? path.replace(/[\\/]+$/, "") : path;
-  const index = trimmed.lastIndexOf(separator);
+  const trimmed = path.length > 1 ? withoutEnd(path) : path;
+  const index = onWindows(path)
+    ? Math.max(trimmed.lastIndexOf("\\"), trimmed.lastIndexOf("/"))
+    : trimmed.lastIndexOf("/");
   if (index < 0) return trimmed;
   if (index === 0) return separator;
   const parent = trimmed.slice(0, index);
@@ -83,7 +89,7 @@ export function foldersBetween(root: string, path: string): string[] {
   if (!path.startsWith(base)) return [path];
   const folders = [root];
   let at = root;
-  for (const name of path.slice(base.length).split(/[\\/]/).filter(Boolean)) {
+  for (const name of path.slice(base.length).split(partsOf(root)).filter(Boolean)) {
     at = childOf(at, name);
     folders.push(at);
   }

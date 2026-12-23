@@ -14,11 +14,7 @@ import {
   isAgentRuntimeSession,
   type UnifiedSessionStatus,
 } from "@/features/sessions/types";
-import {
-  botWorkspaceId,
-  parseBotWorkspaceId,
-  type BotRecord,
-} from "@/features/sessions/bot_identity";
+import { botWorkspaceId, parseBotWorkspaceId, type BotRecord } from "@misty/work/bots/bot_identity";
 export type AgentRow = {
   workspaceId: string;
   name: string;

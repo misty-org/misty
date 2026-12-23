@@ -18,7 +18,8 @@ use crate::{
     SourceError, SourceResult,
 };
 
-const MIGRATIONS: &[&str] = &["CREATE TABLE source (
+const MIGRATIONS: &[&str] = &[
+    "CREATE TABLE source (
         id TEXT PRIMARY KEY,
         kind TEXT NOT NULL,
         name TEXT NOT NULL,
@@ -40,7 +41,16 @@ const MIGRATIONS: &[&str] = &["CREATE TABLE source (
         last_copied INTEGER NOT NULL DEFAULT 0,
         last_error TEXT
     ) WITHOUT ROWID;
-    CREATE INDEX sync_rule_from ON sync_rule (from_source);"];
+    CREATE INDEX sync_rule_from ON sync_rule (from_source);",
+    // What each original was when it was last copied, by its path below the rule's folder.
+    "CREATE TABLE sync_copied (
+        rule TEXT NOT NULL,
+        path TEXT NOT NULL,
+        size INTEGER NOT NULL,
+        modified INTEGER NOT NULL,
+        PRIMARY KEY (rule, path)
+    ) WITHOUT ROWID;",
+];
 
 static SOURCES: OnceLock<Sources> = OnceLock::new();
 
@@ -339,6 +349,11 @@ impl Sources {
             self.store(id)?.forget_all()?;
             self.content.remove_source(&id.0)?;
             let _ = files::fs::remove_dir_all(self.cache().join(&id.0));
+            self.lock().execute(
+                "DELETE FROM sync_copied WHERE rule IN
+                 (SELECT id FROM sync_rule WHERE from_source = ?1 OR to_source = ?1)",
+                params![id.0],
+            )?;
         }
         Ok(())
     }
@@ -388,8 +403,42 @@ impl Sources {
     }
 
     pub fn remove_rule(&self, id: &str) -> SourceResult<()> {
-        self.lock()
-            .execute("DELETE FROM sync_rule WHERE id = ?1", params![id])?;
+        let db = self.lock();
+        db.execute("DELETE FROM sync_rule WHERE id = ?1", params![id])?;
+        db.execute("DELETE FROM sync_copied WHERE rule = ?1", params![id])?;
+        Ok(())
+    }
+
+    /// The size and modified time each original had when a rule last copied it.
+    pub(crate) fn copied(&self, rule: &str) -> SourceResult<HashMap<String, (u64, i64)>> {
+        let db = self.lock();
+        let mut statement =
+            db.prepare("SELECT path, size, modified FROM sync_copied WHERE rule = ?1")?;
+        let rows = statement.query_map(params![rule], |row| {
+            let size: i64 = row.get(1)?;
+            Ok((row.get(0)?, (size.max(0) as u64, row.get(2)?)))
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    pub(crate) fn note_copied(
+        &self,
+        rule: &str,
+        originals: &[(String, u64, i64)],
+    ) -> SourceResult<()> {
+        let mut db = self.lock();
+        let transaction = db.transaction()?;
+        {
+            // Not for a rule that was removed meanwhile.
+            let mut note = transaction.prepare_cached(
+                "INSERT OR REPLACE INTO sync_copied (rule, path, size, modified)
+                 SELECT id, ?2, ?3, ?4 FROM sync_rule WHERE id = ?1",
+            )?;
+            for (path, size, modified) in originals {
+                note.execute(params![rule, path, *size as i64, modified])?;
+            }
+        }
+        transaction.commit()?;
         Ok(())
     }
 
@@ -406,6 +455,10 @@ impl Sources {
         self.lock().execute(
             "DELETE FROM sync_rule WHERE from_source = ?1 OR to_source = ?1",
             params![id.0],
+        )?;
+        self.lock().execute(
+            "DELETE FROM sync_copied WHERE rule NOT IN (SELECT id FROM sync_rule)",
+            [],
         )?;
         self.lock()
             .execute("DELETE FROM source WHERE id = ?1", params![id.0])?;

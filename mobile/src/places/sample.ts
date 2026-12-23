@@ -1,4 +1,4 @@
-import type { RemoteExpected, RemoteFileJob, RemoteItem } from "@misty/work/files/remote_files";
+import type { RemoteExpected, RemoteFailure, RemoteFileJob, RemoteItem } from "@misty/work/files/remote_files";
 import { firstPart, type Carrier } from "@misty/work/files/remote_transfers";
 import type { HostTransport } from "@misty/work/host/host_requests";
 import { File } from "expo-file-system";
@@ -92,6 +92,23 @@ function eachOf(paths: readonly string[], act: (path: string) => string | undefi
 /** What is replaced goes to the computer's Trash, as what is removed does. */
 const toTrash = (computer: string) => (item: SampleItem, from: string) => void trash.set(`trash-${++made}`, { computer, from, item });
 
+/** What an item is with all that is in it, so that any change shows. */
+const markOf = (item: SampleItem) => JSON.stringify([item.name, item.size, item.modifiedMs, ...[...under(item, "")].map(([one, path]) => [path, one.size, one.modifiedMs])]);
+
+/** Does what it can of a list, and says what went wrong with the rest. */
+function eachTried<T>(paths: readonly string[], act: (path: string) => T) {
+  const [done, failed]: [T[], RemoteFailure[]] = [[], []];
+  for (const path of paths) {
+    try {
+      done.push(act(path));
+    } catch (error) {
+      const { code, message } = error as { code?: string; message: string };
+      failed.push({ path, error: message, ...(code && code !== "failed" ? { code } : {}) });
+    }
+  }
+  return { done, failed };
+}
+
 const operations: Record<string, (computer: string, disk: SampleDisk, args: Args) => unknown> = {
   "files.hello": (computer, { home, places }) => ({ name: sampleComputers.find(({ id }) => id === computer)?.name, platform: "macos", home, places }),
   "files.list": (_, disk, args) => {
@@ -132,31 +149,45 @@ const operations: Record<string, (computer: string, disk: SampleDisk, args: Args
     item.name = name;
     return entryOf(item, childOf(parentOf(path), name));
   },
-  "files.trash": (computer, disk, args) =>
+  "files.marks": (_, disk, args) =>
     list(args, "paths").map((path) => {
+      try {
+        return { path, mark: markOf(itemAt(disk, path)) };
+      } catch {
+        return { path, mark: null };
+      }
+    }),
+  "files.trash": (computer, disk, args) => {
+    const { done, failed } = eachTried(list(args, "paths"), (path) => {
+      if ("mark" in args && args.mark !== markOf(itemAt(disk, path))) throw sampleFailure("changed", "It changed since, so it was left where it is.");
       const item = takeOut(disk, path);
       const id = `trash-${++made}`;
       trash.set(id, { computer, from: path, item });
       const { kind, size, name } = entryOf(item, path);
       return { id, name, originalPath: path, trashedPath: `/Users/you/.Trash/${name}`, trashedAt: Date.now(), kind, size };
-    }),
+    });
+    return { trashed: done, failed };
+  },
   "files.put_back": (computer, disk, args) => {
-    const failed: { path: string; error: string }[] = [];
+    const [back, gone, failed]: [string[], string[], RemoteFailure[]] = [[], [], []];
     const created = list(args, "ids").flatMap((id) => {
       const kept = trash.get(id);
       trash.delete(id);
       const path = kept?.computer === computer ? putIn(disk, parentOf(kept.from), kept.item, "keep_both") : undefined;
+      (path ? back : gone).push(id);
       if (!path) failed.push({ path: kept?.from ?? id, error: "It isn't in the Trash any more." });
       return path ?? [];
     });
-    return { created, failed, cancelled: false };
+    return { created, back, gone, failed };
   },
-  "files.duplicate": (_, disk, args) =>
-    list(args, "paths").map((path) => {
+  "files.duplicate": (_, disk, args) => {
+    const { done, failed } = eachTried(list(args, "paths"), (path) => {
       const item = itemAt(disk, path);
       const beside = itemsIn(disk, parentOf(path));
       return putIn(disk, parentOf(path), { ...item, name: copyName(item.name, new Set(beside.map(({ name }) => name)), Boolean(item.items)) }, "keep_both");
-    }),
+    });
+    return { created: done, failed };
+  },
   "files.conflicts": (_, disk, args) => {
     const dir = text(args, "dir");
     const there = itemsIn(disk, dir);
@@ -167,7 +198,7 @@ const operations: Record<string, (computer: string, disk: SampleDisk, args: Args
   },
   "files.transfer": (computer, disk, args) => {
     const paths = list(args, "paths");
-    const items = paths.map((path) => itemAt(disk, path));
+    const sizes = paths.map((path) => weigh(itemAt(disk, path)));
     const into = text(args, "into");
     const act = (path: string) => {
       if (into === path || into.startsWith(`${path}/`)) throw sampleFailure("failed", "A folder can't go inside itself.");
@@ -182,21 +213,23 @@ const operations: Record<string, (computer: string, disk: SampleDisk, args: Args
       if (parentOf(path) !== into) return putIn(disk, into, args.move ? takeOut(disk, path) : item, text(args, "conflict"), toTrash(computer));
       return putIn(disk, into, { ...item, name: copyName(item.name, new Set(beside.map(({ name }) => name)), Boolean(item.items)) }, "keep_both");
     };
-    return { job: addJob(computer, items.reduce((sum, item) => sum + weigh(item), 0), () => eachOf(paths, act)) };
+    return { jobs: paths.map((path, index) => addJob(computer, sizes[index]!, () => eachOf([path], act))) };
   },
   "files.jobs": (_computer, _disk, args) => list(args, "ids").flatMap(jobNow),
   "files.job_stop": (_computer, _disk, args) => {
-    const job = jobs.get(text(args, "id"));
-    if (job?.state === "running") job.state = "cancelled";
+    for (const id of list(args, "ids")) {
+      const job = jobs.get(id);
+      if (job?.state === "running") job.state = "cancelled";
+    }
     return {};
   },
-  "files.send": (computer, disk, args): RemoteItem => {
+  "files.send": (computer, disk, args): RemoteItem & { job: string } => {
     const transfer = transfers.get(text(args, "transfer"));
     if (!transfer || transfer.from !== computer) throw sampleFailure("failed", "Another computer was asked to send this.");
     const item = itemAt(disk, text(args, "path"));
     transfer.sends = item;
     if (item.restless) setTimeout(() => (item.modifiedMs = Date.now()), 4000);
-    return { name: item.name, folder: Boolean(item.items), size: transfer.to ? item.size : real(item), modified_ms: Math.round(item.modifiedMs) };
+    return { name: item.name, folder: Boolean(item.items), size: transfer.to ? item.size : real(item), modified_ms: Math.round(item.modifiedMs), job: "" };
   },
   "files.receive": (computer, disk, args) => {
     const transfer = transfers.get(text(args, "transfer"));

@@ -2,12 +2,14 @@
 import { memo, useMemo } from "react";
 import { PropertyList, Text } from "@misty/ui";
 import { ColumnsView } from "./ColumnsView";
+import { dragAcross } from "./file_drag";
 import { FilePreview } from "./FilePreview";
 import type { FilesSort } from "./files_choices";
 import { formatBytes, formatDate, kindOf } from "./format";
 import { ItemMenuFor } from "./ItemMenu";
 import { samePlace, type FileItem } from "./model";
 import { usePane } from "./pane_context";
+import { filtering, passes } from "./search_filters";
 import { useBrowser } from "./store/browser_store";
 import { useCut } from "./store/cut_store";
 import { useTabsStore } from "./store/tabs_store";
@@ -49,6 +51,12 @@ export const ColumnsArea = memo(function ColumnsArea({
   const root = useBrowser((state) => state.columnRoot);
   const selected = useBrowser((state) => state.selected);
   const cut = useCut((state) => state.ids);
+  const filters = useBrowser((state) => state.filters);
+  const keep = useMemo(() => {
+    if (!filtering(filters)) return undefined;
+    const now = Date.now();
+    return (item: FileItem) => passes(item, filters, now);
+  }, [filters]);
   const ids = useMemo(() => [...selected], [selected]);
   const one = ids.length === 1 ? shown.get(ids[0]) : undefined;
   return (
@@ -57,6 +65,7 @@ export const ColumnsArea = memo(function ColumnsArea({
       place={place}
       hidden={hidden}
       sort={sort}
+      keep={keep}
       selected={ids}
       cut={cut}
       preview={one && !one.folder ? <ColumnPreview item={one} /> : undefined}
@@ -65,10 +74,15 @@ export const ColumnsArea = memo(function ColumnsArea({
         if (samePlace(at, state.place)) state.pick(id, columnOrder, event);
         else state.go(at, { replace: true, select: [id] });
       }}
+      onFolder={(at) => {
+        const state = store.getState();
+        if (samePlace(at, state.place)) state.select([]);
+        else state.go(at, { replace: true });
+      }}
       onOpen={actions.open}
       onOpenTab={tabs.getState().openTab}
       menu={(item) => <ItemMenuFor item={item} />}
-      onDrop={actions.dropInto}
+      onDrop={(folder, items, copy) => actions.dropInto(folder, items, copy, dragAcross())}
       onDwell={(at, item) => store.getState().go(at, { replace: true, select: [item.id] })}
     />
   );

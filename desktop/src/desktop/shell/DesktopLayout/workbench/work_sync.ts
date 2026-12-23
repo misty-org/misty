@@ -9,6 +9,8 @@ import {
   type LocalWorkspaceEntry,
 } from "./workspaces/catalog";
 
+import { useCurrentDeviceId } from "./bot_registry";
+import { getWorkspaceFolders } from "./workspaces/workspace_folder";
 import { fetchWorkMetadata, mergeWorkspaces } from "@/features/work/catalog";
 export { mergeWorkspaces };
 
@@ -63,12 +65,19 @@ export async function pushWorkSync(
   return { ok: true, snapshot: normalizeSnapshot(snapshot) };
 }
 
-const readLocalPayload = (scope: string): WorkSyncPayload => ({
-  workspaces: getWorkspaceCatalog(scope).items,
-});
+/** This computer's list. Each workspace whose folder is here says so, for devices that open it from elsewhere. */
+function readLocalPayload(scope: string, device: string | null): WorkSyncPayload {
+  const folders = getWorkspaceFolders(scope) ?? {};
+  return {
+    workspaces: getWorkspaceCatalog(scope).items.map((item) =>
+      device && folders[item.id] && item.deviceId !== device ? { ...item, deviceId: device } : item,
+    ),
+  };
+}
 
 export function useWorkSync(enabled: boolean): void {
   const { account, profile, windowId } = useNavigationOwner();
+  const device = useCurrentDeviceId();
   const revisionRef = useRef(0);
   const lastHashRef = useRef("");
   const applyingRef = useRef(false);
@@ -81,7 +90,7 @@ export function useWorkSync(enabled: boolean): void {
     let pushTimer: ReturnType<typeof setTimeout> | undefined;
 
     const applyRemote = (remote: WorkSyncSnapshot): WorkSyncPayload => {
-      const local = readLocalPayload(scope);
+      const local = readLocalPayload(scope, device);
       const workspaces = mergeWorkspaces(local.workspaces, remote.workspaces);
       applyingRef.current = true;
       try {
@@ -138,7 +147,7 @@ export function useWorkSync(enabled: boolean): void {
       if (applyingRef.current || disposed) return;
       clearTimeout(pushTimer);
       pushTimer = setTimeout(() => {
-        void pushNow(readLocalPayload(scope), true);
+        void pushNow(readLocalPayload(scope, device), true);
       }, PUSH_DEBOUNCE_MS);
     };
 
@@ -160,5 +169,5 @@ export function useWorkSync(enabled: boolean): void {
       window.removeEventListener("focus", onWake);
       document.removeEventListener("visibilitychange", onWake);
     };
-  }, [account, enabled, profile, windowId]);
+  }, [account, device, enabled, profile, windowId]);
 }

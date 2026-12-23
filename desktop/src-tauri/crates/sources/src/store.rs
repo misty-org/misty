@@ -12,6 +12,7 @@ use std::{
 
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::Serialize;
+use unicode_normalization::UnicodeNormalization;
 
 use crate::{now_ms, SourceResult};
 
@@ -105,6 +106,17 @@ pub fn parent_of(path: &str) -> &str {
 
 pub fn name_of(path: &str) -> &str {
     path.rfind('/').map(|at| &path[at + 1..]).unwrap_or(path)
+}
+
+/// A name or path as a disk or a service compares it that takes no note of capitals, or of the two
+/// ways to write an accent.
+pub fn folded(path: &str) -> String {
+    path.nfd().flat_map(char::to_lowercase).nfc().collect()
+}
+
+/// Whether two names are one to such a disk or service.
+pub fn same_name(one: &str, other: &str) -> bool {
+    folded(one) == folded(other)
 }
 
 fn record(row: &Row<'_>) -> rusqlite::Result<Record> {

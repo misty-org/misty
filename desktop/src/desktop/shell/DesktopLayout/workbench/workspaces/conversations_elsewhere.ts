@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { useHostsStore } from "@/features/account/remote_devices";
 import {
+  parseBotWorkspaceId,
   serverSession,
   useServerConversations,
   useSessionRegistry,
@@ -22,7 +23,9 @@ export function useConversationsElsewhere(account: string): {
   const loadDevices = useHostsStore((state) => state.load);
   const found = useMemo(() => {
     if (!list || !here) return [];
-    return Object.values(list).filter((row) => row.device_id !== here && !local[row.id]);
+    return Object.values(list).filter(
+      (row) => row.device_id !== here && !local[row.id] && !parseBotWorkspaceId(row.workspace_id),
+    );
   }, [here, list, local]);
   const any = found.length > 0;
   useEffect(() => {

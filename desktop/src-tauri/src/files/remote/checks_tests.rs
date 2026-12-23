@@ -122,6 +122,7 @@ fn another_device_may_ask_for_exactly_what_the_contract_lists() {
             "files.job_stop",
             "files.jobs",
             "files.list",
+            "files.marks",
             "files.put_back",
             "files.read_head",
             "files.receive",

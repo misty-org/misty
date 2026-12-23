@@ -39,12 +39,25 @@ public class FoldersModule: Module {
       self.picking?.show(over: page)
     }.runOnQueue(.main)
 
-    AsyncFunction("list") { (id: String, path: String) in try await self.open(id) { try await $0.list(path) } }
+    AsyncFunction("list") { (id: String, path: String, hidden: Bool) in try await self.open(id) { try await $0.list(path, hidden: hidden) } }
     AsyncFunction("createFolder") { (id: String, into: String, name: String) in
       try await self.open(id) { try await $0.createFolder(in: into, name: name) }
     }
     AsyncFunction("rename") { (id: String, path: String, name: String) in try await self.open(id) { try await $0.rename(path, to: name) } }
     AsyncFunction("remove") { (id: String, path: String) in try await self.open(id) { try await $0.remove(path) } }
+    // Ends a move to another place. `toId` is the folder on this phone where the copy is, if it is in one.
+    AsyncFunction("removeCopied") { (id: String, path: String, items: [CopiedItem], toId: String?, landed: String) async throws -> Int in
+      var copied: [String: Copied] = [:]
+      for item in items { copied[item.path] = Copied(folder: item.folder, size: item.size, modifiedAt: item.modifiedAt) }
+      let known = copied
+      return try await self.open(id) { (folder: OpenFolder) async throws -> Int in
+        guard let toId else { return try await folder.remove(path, copied: known, landed: nil) }
+        return try await self.kept.open(toId) { try await folder.remove(path, copied: known, landed: try $0.find(landed)) }
+      }
+    }
+    AsyncFunction("lies") { (id: String, path: String, toId: String, into: String) in
+      try await self.open(id) { folder in try await self.kept.open(toId) { other in try folder.lies(path, other, into) } }
+    }
     AsyncFunction("move") { (id: String, path: String, into: String) in try await self.open(id) { try await $0.move(path, into: into) } }
     AsyncFunction("copy") { (id: String, path: String, into: String) in try await self.open(id) { try await $0.copy(path, into: into) } }
     AsyncFunction("add") { (id: String, file: URL, name: String, into: String, job: String) in
@@ -65,10 +78,11 @@ public class FoldersModule: Module {
     AsyncFunction("save") { (id: String, path: String, file: URL, size: Int, modifiedAt: Double) in
       try await self.open(id) { try await $0.save(path, from: file, size: size, modifiedAt: modifiedAt) }
     }
-    AsyncFunction("bring") { (id: String, path: String, job: String) in
-      try await self.follow(job) { job in
-        try await self.open(id) { try await IncomingFile.bring(try $0.find(path), job).absoluteString }
+    AsyncFunction("bring") { (id: String, path: String, job: String) async throws -> [String: Any] in
+      let brought = try await self.follow(job) { job in
+        try await self.open(id) { try await IncomingFile.bring(try $0.find(path), job) }
       }
+      return ["uri": brought.place.absoluteString, "size": brought.size, "modifiedAt": brought.modifiedAt]
     }
     AsyncFunction("thumbnail") { (id: String, path: String, size: Double) in
       try await self.open(id) { folder in
@@ -101,6 +115,14 @@ public class FoldersModule: Module {
     defer { _ = turn.withLock { jobs.removeValue(forKey: id) } }
     do { return try await work(job) } catch { throw coded(job.stopped ? FolderProblem.stopped : error) }
   }
+}
+
+/// Something that a move has copied, as it was then.
+struct CopiedItem: Record {
+  @Field var path: String = ""
+  @Field var folder: Bool = false
+  @Field var size: Int = 0
+  @Field var modifiedAt: Double = 0
 }
 
 private func coded(_ error: Error) -> Exception {

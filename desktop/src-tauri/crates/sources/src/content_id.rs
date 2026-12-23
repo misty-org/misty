@@ -28,10 +28,15 @@ fn read_at<R: Read + Seek>(
     Ok(())
 }
 
+/// Whether an id covers every byte of a file this big, not samples of it.
+pub fn covers_all(size: u64) -> bool {
+    size <= WHOLE_UP_TO
+}
+
 pub fn sampled<R: Read + Seek>(reader: &mut R, size: u64) -> io::Result<String> {
     let mut hasher = blake3::Hasher::new();
     hasher.update(&size.to_le_bytes());
-    if size <= WHOLE_UP_TO {
+    if covers_all(size) {
         io::copy(&mut reader.take(size), &mut hasher)?;
         return Ok(short(hasher.finalize()));
     }

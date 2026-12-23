@@ -285,6 +285,42 @@ async fn renames_and_deletes_copy_first_and_keep_everything() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_file_and_a_folder_of_one_name_are_never_taken_for_each_other() {
+    let keys = |bucket: &Mutex<Bucket>| -> Vec<String> {
+        bucket.lock().unwrap().objects.keys().cloned().collect()
+    };
+    let filled = || {
+        let (bucket, provider) = start();
+        for key in ["photos", "photos/x.jpg"] {
+            let mut bucket = bucket.lock().unwrap();
+            bucket.objects.insert(key.into(), key.into());
+        }
+        (bucket, provider)
+    };
+
+    let (bucket, provider) = filled();
+    // Which one isn't said, so nothing goes.
+    assert!(provider.delete("photos").await.is_err());
+    assert!(provider.rename("photos", "pictures").await.is_err());
+    assert!(provider.only_one("photos").await.is_err());
+    assert_eq!(keys(&bucket), ["photos", "photos/x.jpg"]);
+    provider.delete_as("photos", Some(true)).await.unwrap();
+    assert_eq!(keys(&bucket), ["photos"]);
+    assert!(provider.only_one("photos").await.is_ok());
+
+    let (bucket, provider) = filled();
+    provider.delete_as("photos", Some(false)).await.unwrap();
+    assert_eq!(keys(&bucket), ["photos/x.jpg"]);
+
+    let (bucket, provider) = filled();
+    provider
+        .rename_as("photos", "trip", Some(true))
+        .await
+        .unwrap();
+    assert_eq!(keys(&bucket), ["photos", "trip/x.jpg"]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_wrong_key_is_refused_in_plain_words() {
     let endpoint =
         fake::serve(|_| Answer::new(403, "<Error><Message>key AKIA is wrong</Message></Error>"));

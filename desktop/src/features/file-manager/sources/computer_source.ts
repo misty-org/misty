@@ -113,7 +113,9 @@ export const computerSource: FileSourceAdapter = {
     const byDevice = new Map<string, string[]>();
     for (const { device, path } of items.map(spot))
       byDevice.set(device, [...(byDevice.get(device) ?? []), path]);
-    for (const [device, paths] of byDevice) await computerFiles.trash(device, paths);
-    return { failed: [], cancelled: false };
+    const failed = [];
+    for (const [device, paths] of byDevice)
+      failed.push(...(await computerFiles.trash(device, paths)).failed);
+    return { failed, cancelled: false };
   },
 };

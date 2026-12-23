@@ -5,10 +5,14 @@ import { ENGINE_NAMES, OFFERED_ENGINES, type EngineId } from "@misty/work/engine
 import type { AppRequestOp, AppRequests } from "@misty/work/host/app_requests";
 import type { HostStreamHandlers } from "@misty/work/host/host_connection";
 import { computers } from "./sample";
+import { botSamples, sampleEvents } from "./sample_bots";
+import { extensionSamples } from "./sample_extensions";
 import { fileSamples, samplePaths } from "./sample_files";
 import { repositorySamples } from "./sample_repository";
 import { folderOfWorkspace, sampleStream, terminalSamples } from "./sample_terminal";
 import { addSamples } from "./sample_transport";
+import { usageSamples } from "./sample_usage";
+import { workspaceSamples } from "./sample_workspaces";
 
 // Invented computers that answer like the Misty app does. Delete this file when the real client lands.
 
@@ -53,9 +57,12 @@ const catalog: EngineCatalog = {
 };
 let speed: EngineSpeedSettings = {};
 
-const answers: { [Op in AppRequestOp]: (args: AppRequests[Op]["args"]) => AppRequests[Op]["answer"] | Promise<AppRequests[Op]["answer"]> } = {
+const answers: { [Op in AppRequestOp]: (args: AppRequests[Op]["args"], computer: string) => AppRequests[Op]["answer"] | Promise<AppRequests[Op]["answer"]> } = {
+  ...workspaceSamples,
   ...repositorySamples,
   ...fileSamples,
+  ...extensionSamples,
+  ...usageSamples,
   "agents.list": () => ({ agents }),
   "agents.options": ({ engine, conversation }) => ({
     models: models[engine as EngineId],
@@ -75,13 +82,14 @@ addSamples("", {
   request: async <T,>(computerId: string, op: string, args: Record<string, unknown> = {}) => {
     await new Promise((done) => setTimeout(done, 350));
     if (!computers.find((computer) => computer.id === computerId)?.online) throw new Error("That device is asleep.");
-    const answer = (answers[op as AppRequestOp] ?? terminalSamples[op]) as ((args: object) => unknown) | undefined;
+    const answer = (answers[op as AppRequestOp] ?? terminalSamples[op] ?? botSamples[op]) as ((args: object, computer: string) => unknown) | undefined;
     if (!answer) throw new Error(`The samples can’t answer ${op}.`);
     // What a page was given must not change under it when the sample does.
-    return JSON.parse(JSON.stringify((await answer(args)) ?? null)) as T;
+    return JSON.parse(JSON.stringify((await answer(args, computerId)) ?? null)) as T;
   },
   stream: async (computerId: string, op: string, args: Record<string, unknown>, handlers: HostStreamHandlers<never>) => {
     if (!computers.find((computer) => computer.id === computerId)?.online) throw new Error("That device is asleep.");
+    if (op === "host.subscribe") return sampleEvents(handlers as HostStreamHandlers<never>) as never;
     return (await sampleStream(op, args, handlers as HostStreamHandlers<unknown>)) as never;
   },
 });

@@ -2,11 +2,13 @@ import { notify } from "@misty/ui";
 import { invoke } from "@/native/invoke";
 import { pickPaths } from "@/shared/lib/file_pick";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { addLocalRepository } from "./repository_registry";
-import { failureText } from "./worktrees";
+import { addLocalRepository, type LocalRepositoryEntry } from "./repository_registry";
+import { failureText, type WorktreeInfo } from "./worktrees";
 import type { LocalWorkspaceEntry } from "./workspaces/catalog";
-import type { WorkspaceCardInfo } from "./workspaces/workspace_cards";
 import { pickWorkspaceFolder } from "./workspaces/workspace_folder";
+
+/** Where each workspace's folder is, for those that have one. */
+type WorkspacePaths = ReadonlyMap<string, { path?: string }>;
 
 export function canonicalWorkspacePath(path: string | undefined): string {
   if (!path) return "";
@@ -17,7 +19,7 @@ export function canonicalWorkspacePath(path: string | undefined): string {
 
 export function dedupeWorkspacesByPath(
   items: readonly LocalWorkspaceEntry[],
-  cards: ReadonlyMap<string, WorkspaceCardInfo>,
+  cards: WorkspacePaths,
   activeId?: string,
 ): LocalWorkspaceEntry[] {
   const activeItems = items.filter((item) => !item.archived);
@@ -43,6 +45,70 @@ export function dedupeWorkspacesByPath(
   const winners = new Set([...byPath.values()].map((item) => item.id));
   const pathlessIds = new Set(pathless.map((item) => item.id));
   return activeItems.filter((item) => winners.has(item.id) || pathlessIds.has(item.id));
+}
+
+/**
+ * The workspaces under the repository and checkout they open. A repository added twice shows once,
+ * pinned ones first, and the workspaces in none of them come after.
+ */
+export function arrangeWorkspaces({
+  repos,
+  trees,
+  items,
+  cards,
+  activeId,
+}: {
+  repos: readonly LocalRepositoryEntry[];
+  trees: readonly { id: string; worktrees: WorktreeInfo[] }[];
+  items: readonly LocalWorkspaceEntry[];
+  cards: WorkspacePaths;
+  activeId?: string;
+}) {
+  const workspaces = dedupeWorkspacesByPath(items, cards, activeId);
+  const byPath = new Map<string, LocalWorkspaceEntry>();
+  for (const entry of workspaces) {
+    const key = canonicalWorkspacePath(cards.get(entry.id)?.path);
+    if (key) byPath.set(key, entry);
+  }
+  const placed = new Set<string>();
+  const at = (path: string) => {
+    const found = byPath.get(canonicalWorkspacePath(path));
+    if (found) placed.add(found.id);
+    return found;
+  };
+  const treesOf = new Map(trees.map((row) => [row.id, row.worktrees]));
+  const seen = new Set<string>();
+  const repositories = repos
+    .filter((repo) => !repo.hidden)
+    .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || a.name.localeCompare(b.name))
+    .filter((repo) => {
+      const key = canonicalWorkspacePath(repo.path);
+      if (key && seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .map((repo) => ({
+      repo,
+      workspace: at(repo.path),
+      checkouts: (repo.isGit ? (treesOf.get(repo.id) ?? []) : []).map((tree) => ({
+        tree,
+        workspace: at(tree.path),
+      })),
+    }));
+  return { repositories, others: workspaces.filter((entry) => !placed.has(entry.id)) };
+}
+
+/** The workspace that opens a folder already, or the archived one that did. */
+export function workspaceAt(
+  items: readonly LocalWorkspaceEntry[],
+  folders: Readonly<Record<string, string>> | undefined,
+  path: string,
+) {
+  const key = canonicalWorkspacePath(path);
+  const found = key
+    ? items.filter((item) => canonicalWorkspacePath(folders?.[item.id]) === key)
+    : [];
+  return found.find((item) => !item.archived) ?? found[0];
 }
 
 export async function pickWorkspaceDirectory(

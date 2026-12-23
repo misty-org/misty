@@ -29,6 +29,7 @@ import { KeepCopyDialog } from "./dialogs/KeepCopyDialog";
 import { LeftOutDialog } from "./dialogs/LeftOutDialog";
 import { SizesDialog } from "./dialogs/SizesDialog";
 import { EverywhereDuplicatesDialog } from "./dialogs/EverywhereDuplicatesDialog";
+import { messageOf } from "./format";
 import { useLeftOut, useLoadLeftOut } from "./left_out";
 import { samePlace, type FilesPlace } from "./model";
 import { goPress, type GoTo } from "./new_tab_press";
@@ -49,9 +50,7 @@ function placeOf(source: Source): FilesPlace {
 }
 
 const act = (work: Promise<unknown>, failed: string) =>
-  void work.catch((cause: unknown) =>
-    notify({ message: cause instanceof Error ? cause.message : failed, tone: "error" }),
-  );
+  void work.catch((cause: unknown) => notify({ message: messageOf(cause, failed), tone: "error" }));
 
 function SourceRow({
   source,

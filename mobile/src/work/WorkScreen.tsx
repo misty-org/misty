@@ -1,31 +1,36 @@
 import {
   ActionSheet,
-  BotIcon,
   EmptyState,
+  Icon,
   IconButton,
+  NavRow,
   Notice,
   PageTitle,
   SectionHeading,
-  StateMark,
   SwipeRow,
   Text,
   useTabBarRoom,
 } from "@misty/ui-native";
 import { useNavigation } from "@react-navigation/native";
-import { Archive, ListFilter, Square } from "lucide-react-native";
+import { Archive, Ellipsis, Folder, ListFilter, Plus, Square } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { ScrollView, View, type ScrollViewInstance } from "react-native";
 import { FoldersGroup } from "@/places/FoldersGroup";
 import type { PagesNavigation } from "@/shell/pages";
-import { useStore } from "@/model/store";
+import { BotRow } from "@/bots/BotRow";
+import { useBots } from "@/model/bot_store";
+import { useWorkspaceList } from "@/model/workspace_store";
+import { isBotThread, useStore } from "@/model/store";
 import { stateOf } from "@/model/turn_reading";
-import type { Bot, Conversation } from "@/model/types";
+import type { Conversation } from "@/model/types";
 import { ConversationRow } from "./ConversationRow";
 
 /** Work from every computer in one list, what needs the person first. */
 export function WorkScreen({ returns, onNew }: { returns: number; onNew: () => void }) {
   const navigation = useNavigation<PagesNavigation>();
-  const { conversations, computers, bots, archive, stop } = useStore();
+  const { conversations, computers, workspaces, archive, stop } = useStore();
+  const { bots, loaded, problem: unread, load } = useBots();
+  const { problem: unlisted, load: loadWorkspaces } = useWorkspaceList();
   const [computerId, setComputerId] = useState<string>();
   const [filtering, setFiltering] = useState(false);
   const [problem, setProblem] = useState<string>();
@@ -33,17 +38,41 @@ export function WorkScreen({ returns, onNew }: { returns: number; onNew: () => v
   const room = useTabBarRoom();
   const open = (id: string) => navigation.navigate("Conversation", { id });
 
+  useEffect(() => void load(), [load]);
+  useEffect(() => void loadWorkspaces(), [loadWorkspaces]);
   useEffect(() => {
     if (returns) scroller.current?.scrollTo({ y: 0 });
   }, [returns]);
 
-  const shown = conversations.filter((item) => !computerId || item.device_id === computerId);
-  const shownBots = bots.filter((item) => !computerId || item.computerId === computerId);
-  const groups: [string, Conversation[]][] = [
+  const shown = conversations.filter((item) => !isBotThread(item) && (!computerId || item.device_id === computerId));
+  const shownBots = bots.filter((item) => !computerId || item.deviceId === computerId);
+  const shownWorkspaces = workspaces.filter((item) => !computerId || item.computerId === computerId);
+  const now: [string, Conversation[]][] = [
     ["Needs you", shown.filter((item) => stateOf(item) === "waiting")],
     ["Working", shown.filter((item) => stateOf(item) === "working")],
+  ];
+  const before: typeof now = [
     ["Recent", shown.filter((item) => stateOf(item) !== "waiting" && stateOf(item) !== "working")],
   ];
+  const list = (groups: typeof now) =>
+    groups.map(([title, items]) =>
+      items.length ? (
+        <View key={title}>
+          <SectionHeading title={title} />
+          {items.map((item) => (
+            <SwipeRow
+              key={item.id}
+              actions={[
+                ...(stateOf(item) === "working" ? [{ label: "Stop", icon: Square, danger: true, onPress: () => void stop(item.id).catch((reason: Error) => setProblem(reason.message)) }] : []),
+                { label: "Archive", icon: Archive, onPress: () => archive(item.id) },
+              ]}
+            >
+              {(rowActions) => <ConversationRow {...rowActions} conversation={item} onPress={() => open(item.id)} />}
+            </SwipeRow>
+          ))}
+        </View>
+      ) : null,
+    );
   return (
     <>
       <ScrollView ref={scroller} contentContainerStyle={{ paddingBottom: room, flexGrow: 1 }} className="flex-1">
@@ -54,31 +83,29 @@ export function WorkScreen({ returns, onNew }: { returns: number; onNew: () => v
           }
         />
         {problem ? <Notice tone="error" message={problem} action={{ label: "Dismiss", onPress: () => setProblem(undefined) }} className="mx-4 my-2" /> : null}
-        {groups.map(([title, items]) =>
-          items.length ? (
-            <View key={title}>
-              <SectionHeading title={title} />
-              {items.map((item) => (
-                <SwipeRow
-                  key={item.id}
-                  actions={[
-                    ...(stateOf(item) === "working" ? [{ label: "Stop", icon: Square, danger: true, onPress: () => void stop(item.id).catch((reason: Error) => setProblem(reason.message)) }] : []),
-                    { label: "Archive", icon: Archive, onPress: () => archive(item.id) },
-                  ]}
-                >
-                  {(rowActions) => <ConversationRow {...rowActions} conversation={item} onPress={() => open(item.id)} />}
-                </SwipeRow>
-              ))}
-            </View>
-          ) : null,
-        )}
-        {shownBots.length ? (
-          <View>
-            <SectionHeading title="Bots" />
-            {shownBots.map((bot) => <BotRow key={bot.id} bot={bot} />)}
-          </View>
-        ) : null}
-        {shown.length || shownBots.length ? null : (
+        {list(now)}
+        <View>
+          <SectionHeading title="Bots" />
+          {unread ? <Notice tone="error" message={unread} action={{ label: "Try again", onPress: () => void load() }} className="mx-4 my-2" /> : null}
+          {shownBots.map((bot) => <BotRow key={bot.botId} bot={bot} onPress={() => open(bot.sessionId)} />)}
+          {loaded ? <NavRow mark={<Icon icon={Plus} color="cream-muted" />} label="New Bot" onPress={() => navigation.navigate("BotEditor")} /> : null}
+        </View>
+        <View>
+          <SectionHeading title="Workspaces" end={<IconButton label="Add a workspace" icon={Plus} onPress={() => navigation.navigate("AddWorkspace", { computerId })} />} />
+          {unlisted ? <Notice tone="error" message={unlisted} action={{ label: "Try again", onPress: () => void loadWorkspaces() }} className="mx-4 my-2" /> : null}
+          {shownWorkspaces.slice(0, 3).map((item) => (
+            <NavRow
+              key={item.id}
+              mark={<Icon icon={Folder} color="cream-muted" />}
+              label={item.name}
+              end={<Text oneLine size="meta" tone="muted" className="max-w-2/5">{computers.find((each) => each.id === item.computerId)?.name}</Text>}
+              onPress={() => navigation.navigate("Workspace", { id: item.id })}
+            />
+          ))}
+          <NavRow mark={<Icon icon={Ellipsis} color="cream-muted" />} label="All workspaces" onPress={() => navigation.navigate("Workspaces")} />
+        </View>
+        {list(before)}
+        {shown.length || bots.length || !loaded ? null : (
           <EmptyState title="No work here yet" action={{ label: "New conversation", onPress: onNew }} />
         )}
         <FoldersGroup computerId={computerId} />
@@ -98,18 +125,5 @@ export function WorkScreen({ returns, onNew }: { returns: number; onNew: () => v
         ]}
       />
     </>
-  );
-}
-
-function BotRow({ bot }: { bot: Bot }) {
-  return (
-    <View accessible className="flex-row items-center gap-3 px-4 py-2">
-      <BotIcon seed={bot.id} size={27} state={bot.state === "working" ? "working" : bot.state === "waiting" ? "needs_you" : "idle"} />
-      <View className="min-w-0 flex-1">
-        <Text oneLine tone="bright" weight="medium">{bot.name}</Text>
-        <Text oneLine size="meta" tone="muted">{bot.detail}</Text>
-      </View>
-      {bot.state === "idle" ? null : <StateMark state={bot.state} />}
-    </View>
   );
 }
