@@ -630,6 +630,35 @@
     }
   },
   {
+    "op": "findFiles",
+    "query": "a"
+  },
+  {
+    "op": "htmlPreview",
+    "relative": "a.html"
+  },
+  {
+    "op": "copyItem",
+    "from": "/other/a.ts",
+    "to": "src"
+  },
+  {
+    "op": "repoScripts"
+  },
+  {
+    "op": "trustRepoScripts",
+    "file": "misty.json",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+    "op": "runRepoScript",
+    "script": "setup"
+  },
+  {
+    "op": "setUpWorktree",
+    "path": "/tree"
+  },
+  {
     "op": "forge",
     "command": "repo_pr_list",
     "args": {

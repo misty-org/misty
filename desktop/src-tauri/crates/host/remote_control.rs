@@ -1211,11 +1211,10 @@ impl RemoteControl {
                 engine: engine_kind,
                 thread: engine::ThreadId::from(session.as_str()),
                 folder: folder.clone(),
-                extra_dirs: if params.project {
-                    Vec::new()
-                } else {
-                    vec![self.queue.files_of(&session)]
-                },
+                extra_dirs: Some(self.queue.files_of(&session))
+                    .filter(|files| !params.project || files.is_dir())
+                    .into_iter()
+                    .collect(),
                 binary,
                 env: engine::run_env::usual_run_env(),
                 resume: params
@@ -1920,6 +1919,15 @@ impl RemoteControl {
                     host_label: computer_name(),
                     project: args["project"] == true,
                 };
+                let files: Vec<project_runs::SentFile> = match args.get("files") {
+                    None => Vec::new(),
+                    Some(_) if !params.project => {
+                        return Err(("unsupported", "Files can\u{2019}t be sent here.".into()));
+                    }
+                    Some(files) => serde_json::from_value(files.clone())
+                        .map_err(|_| ("invalid", "The files can\u{2019}t be read.".into()))?,
+                };
+                let owner = remote_projects::owner_of(request);
                 let this = self.clone();
                 let envelope_request_id = request.request_id.clone();
                 let from_device_id = request.from_device_id.clone();
@@ -1945,7 +1953,7 @@ impl RemoteControl {
                         };
                     let project = params.project;
                     let started = if project {
-                        this.start_project_turn(params).await
+                        this.start_project_turn(params, &owner, files).await
                     } else {
                         this.start_bot_turn(params).await
                     };

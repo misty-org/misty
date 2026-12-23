@@ -5,9 +5,11 @@
 //! implementation and one set of path and git safety rules.
 
 pub mod access;
+pub mod copy;
 pub mod disk;
 pub mod file_ops;
 pub mod files;
+pub mod find;
 pub mod forge;
 pub mod git;
 pub mod git_address;
@@ -25,6 +27,7 @@ pub mod git_recovery;
 pub mod git_remote;
 pub mod git_review;
 pub mod git_snapshot;
+pub mod html_preview;
 pub mod item_changes;
 pub mod lsp;
 pub mod lsp_framing;
@@ -32,6 +35,7 @@ mod lsp_programs;
 mod lsp_session;
 mod lsp_watch;
 pub mod path;
+pub mod repo_scripts;
 pub mod run_files;
 pub mod run_log;
 pub mod run_snapshots;

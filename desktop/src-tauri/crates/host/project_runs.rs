@@ -7,10 +7,12 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use engine::items::Attachment;
 use engine::output::{EngineOutput, TurnStatus};
 use protocol::HostEvent;
 use serde_json::{json, Value};
 
+use super::queued::{is_image, is_plain_id, write_file};
 use super::{
     lock, normalize_and_cap_approval_policy, pieces, random_id, ActiveStream, DispatchOutcome,
     IncomingRequest, Ordering, RemoteControl, RemoteTurnStartParams, RemoteTurnStartResult,
@@ -27,6 +29,19 @@ pub(super) struct Started {
     model: Option<String>,
     effort: Option<String>,
     mode: &'static str,
+    /// Whether it may read the folder with files that came with messages.
+    files: bool,
+}
+
+const MOST_FILES: usize = 10;
+const MOST_FILE_BYTES: usize = 10 * 1024 * 1024;
+
+/// A file that goes with a message. Its content came before the message, in one or more transfers.
+#[derive(serde::Deserialize)]
+pub(super) struct SentFile {
+    name: String,
+    mime: String,
+    transfers: Vec<String>,
 }
 
 /// What another device may ask for over SSH, where nothing goes through Misty's server.
@@ -153,10 +168,36 @@ fn said_since(journal: &RunJournal, run: &str, since: u64) -> Said {
 }
 
 impl RemoteControl {
+    /// Takes what `owner` sent ahead of a message.
+    fn sent_files(&self, owner: &str, files: &[SentFile]) -> Result<Vec<Vec<u8>>, Refusal> {
+        use base64::{engine::general_purpose::STANDARD, Engine as _};
+        if files.len() > MOST_FILES {
+            let why = format!("A message can have at most {MOST_FILES} files.");
+            return Err(("too_large", why));
+        }
+        files
+            .iter()
+            .map(|file| {
+                let mut text = String::new();
+                for transfer in &file.transfers {
+                    text.push_str(&self.project_bridge.whole(owner, transfer)?);
+                    if text.len() > MOST_FILE_BYTES.div_ceil(3) * 4 {
+                        return Err(("too_large", "A file can have at most 10 MB.".into()));
+                    }
+                }
+                STANDARD
+                    .decode(text)
+                    .map_err(|_| ("invalid", "An attached file can\u{2019}t be read.".into()))
+            })
+            .collect()
+    }
+
     /// Starts a turn in a project folder that is open to the owner's devices.
     pub(super) async fn start_project_turn(
         self: &Arc<Self>,
         mut params: RemoteTurnStartParams,
+        owner: &str,
+        files: Vec<SentFile>,
     ) -> Result<RemoteTurnStartResult, Refusal> {
         let folder = params.location.as_deref().unwrap_or_default().trim();
         if folder.is_empty() {
@@ -168,19 +209,49 @@ impl RemoteControl {
             self.host_max_approval_policy(),
         )
         .map_err(|why| ("invalid", why))?;
-        let wanted = Started {
+        let session = params.session.trim().to_owned();
+        let run = params.run_id.trim().to_owned();
+        if !files.is_empty() && !is_plain_id(&run) {
+            return Err(("invalid", "Missing run_id.".into()));
+        }
+        let mut paths = Vec::with_capacity(files.len());
+        for (index, file) in files.iter().enumerate() {
+            let named = (file.name.as_str(), file.mime.as_str());
+            let path = self.queue.place_of(&session, &run, index, named);
+            let attachment = Attachment {
+                name: file.name.clone(),
+                mime: Some(file.mime.clone()),
+                path: Some(path.to_string_lossy().into_owned()),
+                data: None,
+            };
+            if is_image(&attachment) {
+                params.attachments.push(attachment);
+            } else {
+                params.files.push(path.clone());
+            }
+            paths.push(path);
+        }
+        params.prompt = engine::attached_files::with_attached_files(params.prompt, &params.files);
+        let mut wanted = Started {
             folder: folder.clone(),
             provider: params.provider.trim().to_ascii_lowercase(),
             model: params.model.clone(),
             effort: params.effort.clone(),
             mode: mode.id(),
+            files: false,
         };
         params.project = true;
         params.location = Some(folder.to_string_lossy().into_owned());
-        let session = params.session.trim().to_owned();
         // One at a time, so a message that is sent again while it starts finds the first one.
         let _starting = self.project_starts.lock().await;
-        if !lock(&self.request_ledger).contains_key(params.request_id.trim()) {
+        let first = !lock(&self.request_ledger).contains_key(params.request_id.trim());
+        let kept_files = self.queue.files_of(&session);
+        if first {
+            let journal = self.runs.journal();
+            self.queue
+                .sweep_run_files(|run| journal.holding(run).is_some());
+            let contents = self.sent_files(owner, &files)?;
+            wanted.files = !files.is_empty() || kept_files.is_dir();
             if let Some(open) = self.engines.session_info(&session) {
                 let before = lock(&self.project_sessions).get(&session).cloned();
                 let Some(before) = before.filter(|before| {
@@ -201,8 +272,14 @@ impl RemoteControl {
                     let _ = self.engines.close(&session).await;
                 }
             }
+            for (path, bytes) in paths.iter().zip(&contents) {
+                write_file(path, bytes).map_err(|error| ("failed", error.to_string()))?;
+            }
         }
         let started = self.start_remote_turn(params);
+        if first && started.is_err() && !files.is_empty() {
+            let _ = std::fs::remove_dir_all(kept_files.join(&run));
+        }
         if matches!(started, Ok(RemoteTurnStartResult::Dispatched { .. })) {
             // Nobody else owns it, so it closes when it has nothing to do for a while.
             self.engines.leave(&session);

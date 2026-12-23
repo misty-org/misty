@@ -182,7 +182,7 @@ it("routes F12 and modifier clicks into scoped navigation without touching chat 
   );
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   vi.spyOn(view(), "posAtCoords").mockReturnValue(code.lastIndexOf("demo"));
-  fireEvent.mouseDown(view().contentDOM, { button: 0, ctrlKey: true });
+  fireEvent.mouseDown(view().contentDOM, { button: 0, metaKey: true });
   await waitFor(() => expect(symbols.open).toHaveBeenCalledTimes(2));
   expect(app.save).not.toHaveBeenCalled();
   expect(app.chatSave).not.toHaveBeenCalled();
@@ -218,9 +218,9 @@ it("debounces workspace symbol queries, opens cross-file locations and leaves ca
   const symbols = symbolHost();
   render(<Harness initial={code} symbols={symbols} />);
   await waitFor(() => expect(view().state.selection.main.head).toBe(code.lastIndexOf("demo") + 1));
-  fireEvent.keyDown(view().contentDOM, { key: "O", shiftKey: true, ctrlKey: true });
+  fireEvent.keyDown(view().contentDOM, { key: "O", shiftKey: true, metaKey: true });
   expect(screen.queryByRole("dialog")).toBeNull();
-  fireEvent.keyDown(view().contentDOM, { key: "S", shiftKey: true, ctrlKey: true });
+  fireEvent.keyDown(view().contentDOM, { key: "S", shiftKey: true, metaKey: true });
   const input = await screen.findByLabelText("Search workspace symbols");
   fireEvent.change(input, { target: { value: "no" } });
   fireEvent.change(input, { target: { value: "outside" } });
@@ -262,7 +262,7 @@ it("copies only selected context with a relative path, inclusive lines and a saf
     act(() =>
       view().dispatch({ selection: { anchor: text.indexOf("end"), head: text.indexOf("const") } }),
     );
-    const event = { key: "c", ctrlKey: true, altKey: true };
+    const event = { key: "c", metaKey: true, altKey: true };
     fireEvent.keyDown(view().contentDOM, { ...event, repeat: true });
     fireEvent.keyDown(view().contentDOM, { ...event, isComposing: true });
     fireEvent.keyDown(view().contentDOM, { ...event, altKey: false });
@@ -302,13 +302,13 @@ it("handles word wrap and Markdown preview only in the focused editor and leaves
   expect(app.wrap).not.toHaveBeenCalled();
   fireEvent.keyDown(target, { altKey: true, key: "z" });
   expect(app.wrap).toHaveBeenCalledOnce();
-  expect(fireEvent.keyDown(target, { ctrlKey: true, shiftKey: true, key: "V" })).toBe(true);
-  expect(fireEvent.keyDown(target, { ctrlKey: true, shiftKey: true, key: "F" })).toBe(true);
+  expect(fireEvent.keyDown(target, { metaKey: true, shiftKey: true, key: "V" })).toBe(true);
+  expect(fireEvent.keyDown(target, { metaKey: true, shiftKey: true, key: "F" })).toBe(true);
   expect(app.markdown).not.toHaveBeenCalled();
   first.unmount();
   render(<Harness relative="docs/sample.md" />);
   await waitFor(() => expect(view().state.selection.main.head).toBeGreaterThan(0));
-  fireEvent.keyDown(view().contentDOM, { ctrlKey: true, shiftKey: true, key: "V" });
+  fireEvent.keyDown(view().contentDOM, { metaKey: true, shiftKey: true, key: "V" });
   expect(app.markdown).toHaveBeenCalledExactlyOnceWith(true);
 });
 
@@ -365,7 +365,7 @@ it("keeps a private definition local even if its caller accidentally supplies wo
   expect(pane.container.innerHTML).not.toContain("/approved/private");
   expect(app.claim).toHaveBeenCalledExactlyOnceWith(container, expect.any(Function));
   expect(
-    app.claim.mock.calls[0]![1](new KeyboardEvent("keydown", { ctrlKey: true, key: "p" })),
+    app.claim.mock.calls[0]![1](new KeyboardEvent("keydown", { metaKey: true, key: "p" })),
   ).toBe(true);
   expect(screen.queryByRole("button", { name: "Editor commands" })).toBeNull();
   const outer = vi.fn();
@@ -375,8 +375,8 @@ it("keeps a private definition local even if its caller accidentally supplies wo
     await screen.findByText("Unsaved");
     for (const event of [
       { key: "F12" },
-      { key: "c", ctrlKey: true, altKey: true },
-      { key: "v", ctrlKey: true, shiftKey: true },
+      { key: "c", metaKey: true, altKey: true },
+      { key: "v", metaKey: true, shiftKey: true },
       { key: "F7" },
       { key: "F8" },
     ]) {
@@ -392,9 +392,9 @@ it("keeps a private definition local even if its caller accidentally supplies wo
     expect(app.markdown).not.toHaveBeenCalled();
     expect(symbols.search).not.toHaveBeenCalled();
     expect(symbols.open).not.toHaveBeenCalled();
-    fireEvent.keyDown(window, { key: "s", ctrlKey: true });
+    fireEvent.keyDown(window, { key: "s", metaKey: true });
     expect(app.save).not.toHaveBeenCalled();
-    fireEvent.keyDown(view().contentDOM, { key: "f", ctrlKey: true });
+    fireEvent.keyDown(view().contentDOM, { key: "f", metaKey: true });
     await screen.findByPlaceholderText("Find");
     fireEvent.click(btn("Save"));
     expect(app.save).toHaveBeenCalledExactlyOnceWith("local blue red\ngreen\nend");
@@ -438,14 +438,14 @@ it("takes F8 only within the editor, uses the current line and invalidates stale
     expect(view().state.selection.main.head).toBe(originalText.indexOf("green") + 1),
   );
   fireEvent.keyDown(window, { key: "F8" });
-  fireEvent.keyDown(view().contentDOM, { key: "a", ctrlKey: true, shiftKey: true });
+  fireEvent.keyDown(view().contentDOM, { key: "a", metaKey: true, shiftKey: true });
   expect(app.beginReview).not.toHaveBeenCalled();
   act(() => view().dispatch({ selection: { anchor: originalText.indexOf("green") + 1 } }));
   fireEvent.keyDown(view().contentDOM, { key: "F8" });
   const modal = within(await screen.findByRole("dialog"));
   expect(modal.getByText("Line 2")).toBeTruthy();
   expect(app.claim).toHaveBeenCalledWith(screen.getByRole("dialog"), expect.any(Function));
-  fireEvent.keyDown(modal.getByLabelText("Review note"), { key: "s", ctrlKey: true });
+  fireEvent.keyDown(modal.getByLabelText("Review note"), { key: "s", metaKey: true });
   expect(app.save).not.toHaveBeenCalled();
   fireEvent.click(modal.getByLabelText("Include line text"));
   fireEvent.change(modal.getByLabelText("Review note"), { target: { value: "Review" } });
@@ -461,7 +461,7 @@ it("previews and reloads the live HTML buffer without a chat read or save", asyn
   await waitFor(() => expect(view().state.selection.main.head).toBeGreaterThan(0));
   const insert = "<h1>Unsaved draft</h1>";
   act(() => view().dispatch({ changes: { from: 0, to: originalText.length, insert } }));
-  fireEvent.keyDown(view().contentDOM, { ctrlKey: true, shiftKey: true, key: "V" });
+  fireEvent.keyDown(view().contentDOM, { metaKey: true, shiftKey: true, key: "V" });
   const frame = await screen.findByTitle("page.html");
   expect(frame.getAttribute("srcdoc")).toContain(insert);
   fireEvent.click(btn("Reload preview"));
@@ -478,7 +478,7 @@ it.each([{ privateBuffer: true }, { readOnly: true }])(
   async (props) => {
     render(<Harness relative="hidden.html" {...props} />);
     expect(screen.queryByRole("radio", { name: "Preview" })).toBeNull();
-    fireEvent.keyDown(view().contentDOM, { ctrlKey: true, shiftKey: true, key: "V" });
+    fireEvent.keyDown(view().contentDOM, { metaKey: true, shiftKey: true, key: "V" });
     expect(screen.queryByTitle("hidden.html")).toBeNull();
   },
 );

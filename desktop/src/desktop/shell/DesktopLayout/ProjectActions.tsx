@@ -408,9 +408,17 @@ export function ProjectActions(props: Props) {
         onTrustAndRun={() => {
           if (!trustPrompt || !state) return;
           const next = trustPrompt;
-          trustScriptConfig(state.scope, next.repoPath, next.file, next.sha256);
           setTrustPrompt(null);
-          void executeRepoScript(next.scriptName);
+          void trustScriptConfig(state.scope, next.repoPath, next.file, next.sha256).then(
+            () => executeRepoScript(next.scriptName),
+            (error) => {
+              if (active.current)
+                notify({
+                  tone: "error",
+                  message: error instanceof Error ? error.message : String(error),
+                });
+            },
+          );
         }}
       />
       {dialog}

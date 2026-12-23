@@ -42,11 +42,20 @@ export function imageFileUrl(path: string, version?: number): string {
   return `${safeTauriAssetUrl(path, "misty-file")}?${query}`;
 }
 
+/** A picture on another computer, fetched whole. Revoke the URL once it is shown. */
+export async function imageBlobUrl(path: string): Promise<string> {
+  // An SVG picture shows only when its type is given.
+  const type = /\.svg$/i.test(path) ? "image/svg+xml" : undefined;
+  return URL.createObjectURL(new Blob([await filesAPI.readBytes(path)], { type }));
+}
+
 export const filesAPI = {
   listDir: (path: string, gitIgnoreRoot?: string) =>
     invoke<DirEntry[]>("project_list_dir", { account: account(), path, gitIgnoreRoot }),
   readFile: (path: string) =>
     invoke<FileContent>("project_read_file", { account: account(), path }),
+  readBytes: (path: string) =>
+    invoke<ArrayBuffer>("project_read_bytes", { account: account(), path }),
   writeFile: (path: string, content: string) =>
     invoke<void>("project_write_file", { account: account(), path, content }),
   createFile: (path: string) => invoke<void>("project_create_file", { account: account(), path }),

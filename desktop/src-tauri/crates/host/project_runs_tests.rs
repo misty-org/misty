@@ -225,6 +225,79 @@ fn a_run_that_ended_with_its_host_says_so() {
     assert!(ended(heard.last().unwrap()));
 }
 
+#[test]
+fn files_of_a_message_stay_in_the_hosts_own_folder_and_go_with_their_run() {
+    use base64::{engine::general_purpose::STANDARD, Engine as _};
+    let mut far = Far::new();
+    let bytes = b"%PDF- a report".repeat(3);
+    let text = STANDARD.encode(&bytes);
+    let (one, two) = text.split_at(8);
+    for (transfer, chunk) in [("f1", one), ("f2", two), ("p1", "AAAA")] {
+        let part = json!({ "transfer_id": transfer, "index": 0, "total": 1, "chunk": chunk });
+        assert_eq!(far.ask("project.part", part)["ok"], true);
+    }
+    let mut turn = far.turn("run-1", "Read this");
+    turn["files"] = json!([
+        { "name": "../../site/re:port.pdf", "mime": "application/pdf", "transfers": ["f1", "f2"] },
+        { "name": "photo.png", "mime": "image/png", "transfers": ["p1"] },
+    ]);
+    let answer = far.ask("remote.turn.start", turn.clone());
+    assert_eq!(answer["result"]["outcome"], "started", "{answer}");
+    assert!(has_text(&far.follow("run-1", 0, ended), "All done."));
+    let kept = far.remote.queue.files_of("chat-1");
+    let report = kept.join("run-1/1-report.pdf");
+    assert_eq!(std::fs::read(&report).unwrap(), bytes);
+    assert_eq!(
+        std::fs::read(kept.join("run-1/2-photo.png")).unwrap(),
+        [0, 0, 0]
+    );
+    assert!(!kept.starts_with(&far.site));
+    let made: Vec<_> = std::fs::read_dir(&far.site).unwrap().flatten().collect();
+    assert_eq!(made.len(), 1, "only what the agent made: {made:?}");
+    let said = far.log("messages.log");
+    assert!(said.contains(report.to_str().unwrap()), "{said}");
+    assert!(
+        said.contains("\"image\"") && !said.contains("photo.png"),
+        "{said}"
+    );
+    assert!(far.log("started.log").contains(kept.to_str().unwrap()));
+
+    // Sent again without an answer, it is the same message and nothing has to come with it.
+    assert_eq!(
+        far.ask("remote.turn.start", turn)["result"]["run_id"],
+        "run-1"
+    );
+    assert_eq!(far.log("messages.log").lines().count(), 1);
+
+    // What a refused message brought isn't kept.
+    let mut missing = far.turn("run-2", "And this");
+    missing["files"] = json!([{ "name": "a", "mime": "text/plain", "transfers": ["gone"] }]);
+    let answer = far.ask("remote.turn.start", missing);
+    assert_eq!(answer["error"]["code"], "parts_missing");
+    let mut many = far.turn("run-3", "And these");
+    many["files"] = json!(vec![
+        json!({ "name": "a", "mime": "text/plain", "transfers": [] });
+        MOST_FILES + 1
+    ]);
+    let answer = far.ask("remote.turn.start", many);
+    assert_eq!(answer["error"]["code"], "too_large");
+    assert_eq!(std::fs::read_dir(&kept).unwrap().count(), 1);
+
+    let long_ago = std::time::SystemTime::now() - Duration::from_secs(48 * 60 * 60);
+    std::fs::create_dir(kept.join("queued_one")).unwrap();
+    for run in ["run-1", "queued_one"] {
+        let folder = std::fs::File::open(kept.join(run)).unwrap();
+        folder.set_modified(long_ago).unwrap();
+    }
+    far.remote.queue.sweep_run_files(|run| run == "run-1");
+    assert!(report.exists());
+    far.remote.queue.sweep_run_files(|_| false);
+    assert!(!report.exists() && kept.join("queued_one").exists());
+    far.runtime
+        .block_on(far.remote.engines.close("chat-1"))
+        .unwrap();
+}
+
 fn over_ssh(far: &Far) -> Receiver<Value> {
     let (heard, frames) = std::sync::mpsc::channel();
     far.remote.clients.insert_sink(

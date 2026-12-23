@@ -59,7 +59,7 @@ describe("shortcut dispatcher", () => {
 
     expect(
       dispatchShortcutEvent(
-        new KeyboardEvent("keydown", { key: ",", code: "Comma", ctrlKey: true }),
+        new KeyboardEvent("keydown", { key: ",", code: "Comma", metaKey: true }),
       ),
     ).toBe(true);
     expect(calls).toEqual(["focused", "fallback"]);
@@ -77,7 +77,7 @@ describe("shortcut dispatcher", () => {
     });
     const handler = vi.fn();
     const remove = registerShortcutHandler("explorer.copy", handler);
-    const event = new KeyboardEvent("keydown", { key: "c", code: "KeyC", ctrlKey: true });
+    const event = new KeyboardEvent("keydown", { key: "c", code: "KeyC", metaKey: true });
     Object.defineProperty(event, "target", { value: document.createElement("input") });
     expect(dispatchShortcutEvent(event)).toBe(false);
     expect(handler).not.toHaveBeenCalled();
@@ -96,7 +96,7 @@ describe("shortcut dispatcher", () => {
     const event = new KeyboardEvent("keydown", {
       key: ",",
       code: "Comma",
-      ctrlKey: true,
+      metaKey: true,
     });
     Object.defineProperty(event, "target", { value: textarea });
 
@@ -116,7 +116,7 @@ describe("shortcut dispatcher", () => {
         new KeyboardEvent("keydown", {
           key: ",",
           code: "Comma",
-          ctrlKey: true,
+          metaKey: true,
           repeat: true,
         }),
       ),
@@ -125,7 +125,16 @@ describe("shortcut dispatcher", () => {
     remove();
   });
 
-  it("dispatches Ctrl+Shift+Minus to app zoom out", () => {
+  it("dispatches Ctrl+Shift+Minus to app zoom out on Windows", () => {
+    useSettingsStore.setState({
+      shortcuts: {
+        detectedPlatform: "windows",
+        commandDefinitions: [],
+        effectiveBindings: [],
+        configPath: "",
+        overrides: [],
+      },
+    });
     const handler = vi.fn();
     const remove = registerShortcutHandler("app.zoom_out", handler);
 
@@ -189,7 +198,7 @@ describe("shortcut dispatcher", () => {
     const tabHandler = vi.fn();
     const removeSection = registerShortcutHandler("space.section_2", sectionHandler);
     const removeTab = registerShortcutHandler("workspace.tab_2", tabHandler);
-    const two = () => new KeyboardEvent("keydown", { key: "2", code: "Digit2", ctrlKey: true });
+    const two = () => new KeyboardEvent("keydown", { key: "2", code: "Digit2", metaKey: true });
 
     expect(dispatchShortcutEvent(two())).toBe(true);
     expect(sectionHandler).toHaveBeenCalledOnce();

@@ -50,7 +50,7 @@ describe("editor search CodeMirror integration", () => {
   it("routes Mod-F to the React panel action instead of CodeMirror's panel", () => {
     const actions = keymapActions();
     const view = makeView("alpha beta", actions);
-    press(view, "f", { ctrlKey: true });
+    press(view, "f", { metaKey: true });
     expect(actions.openFind).toHaveBeenCalledTimes(1);
     expect(searchPanelOpen(view.state)).toBe(false);
   });
@@ -94,9 +94,9 @@ describe("editor search CodeMirror integration", () => {
     view.dispatch({ selection: { anchor: 6, head: 9 } });
 
     press(view, "F3");
-    press(view, "g", { ctrlKey: true });
+    press(view, "g", { metaKey: true });
     press(view, "F3", { shiftKey: true });
-    press(view, "G", { ctrlKey: true, shiftKey: true, keyCode: 71 });
+    press(view, "G", { metaKey: true, shiftKey: true, keyCode: 71 });
 
     expect(actions.findNext).toHaveBeenCalledTimes(2);
     expect(actions.findPrevious).toHaveBeenCalledTimes(2);

@@ -414,8 +414,11 @@ function WorkbenchList({
           if (!pendingHook) return;
           const hook = pendingHook;
           setPendingHook(null);
-          void trustScriptConfig(scope, hook.repoPath, hook.file, hook.sha256).then(() =>
-            runWorktreeSetupHook(hook.repoPath, hook.worktreePath),
+          void trustScriptConfig(scope, hook.repoPath, hook.file, hook.sha256).then(
+            () => runWorktreeSetupHook(hook.repoPath, hook.worktreePath),
+            (error) => {
+              if (mounted.current) notify({ tone: "error", message: failureText(error) });
+            },
           );
         }}
       />

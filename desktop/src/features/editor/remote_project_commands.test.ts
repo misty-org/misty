@@ -23,6 +23,15 @@ import {
   watchWorkspaceFile,
 } from "@/desktop/shell/DesktopLayout/workbench/workspaces/files/workspace_files";
 import { readWorkspaceFolder } from "@/desktop/shell/DesktopLayout/workbench/workspaces/workspace_folder";
+import {
+  isScriptConfigTrusted,
+  trustScriptConfig,
+} from "@/desktop/shell/DesktopLayout/workbench/script_trust";
+import {
+  readWorktreeSetup,
+  runWorktreeSetup,
+} from "@/desktop/shell/DesktopLayout/workbench/worktree_setup";
+import { filesAPI } from "@/features/agents/context-panel/files/files_api";
 import { addWorktree, listWorktrees } from "@/desktop/shell/DesktopLayout/workbench/worktrees";
 import type { ProjectRequest } from "./project_access";
 import { FORGE_COMMANDS } from "./remote_forge_commands";
@@ -77,6 +86,19 @@ const answers: Record<string, unknown> = {
   gitCommitState: { kind: "gitCommitState", data: commitState },
   gitCommitAction: { kind: "gitCommitOutcome", data: "applied" },
   changeItems: { kind: "itemsChanged", data: "receipt" },
+  readBytes: { kind: "bytes", data: { version: "v", size: 3, base64: "AQID" } },
+  findFiles: {
+    kind: "found",
+    data: [{ path: "/private/srv/site/src/a.ts", relative: "src/a.ts", isDir: false }],
+  },
+  htmlPreview: { kind: "text", data: { text: "<p>" } },
+  copyItem: { kind: "copied", data: { path: "/srv/site/src/b copy.ts", isDir: false } },
+  repoScripts: {
+    kind: "repoScripts",
+    data: { sourceFile: "misty.json", sha256: "a".repeat(64), scripts: { setup: "make" } },
+  },
+  runRepoScript: { kind: "text", data: { text: "ran" } },
+  setUpWorktree: { kind: "worktreeSetUp", data: { copiedFiles: [] } },
   gitPushSafe: { kind: "gitMutation", data: { conflictedFiles: [], paused: false } },
   gitWorktreeList: {
     kind: "gitWorktrees",
@@ -222,6 +244,56 @@ it("does pull requests and issues there, with that computer's sign-in", async ()
   });
   native.mockRejectedValueOnce("GitHub's program (gh) isn't signed in on this computer.");
   await expect(repositoryForgeAPI.pullRequests(ROOT)).rejects.toThrow("isn't signed in on box.");
+});
+
+it("finds, shows, copies and makes files there", async () => {
+  const find = { account: "me", folder: ROOT, query: "a" };
+  expect(await invoke("project_find_files", find)).toEqual([
+    { path: `${ROOT}/src/a.ts`, relative: "src/a.ts", isDir: false },
+  ]);
+  expect(await filesAPI.htmlPreview(`${ROOT}/a.html`)).toBe("<p>");
+  expect((await filesAPI.readBytes(`${ROOT}/a.png`)).byteLength).toBe(3);
+  await filesAPI.createFile(`${ROOT}/plan.md`);
+  await filesAPI.trash(`${ROOT}/plan.md`);
+  const copied = await filesAPI.paste("ssh:box:/srv/main/b.ts", `${ROOT}/src`);
+  expect(copied.path).toBe(`${ROOT}/src/b copy.ts`);
+  expect(asked().slice(-3)).toEqual([
+    { op: "createFile", relative: "plan.md", content: "" },
+    { op: "trashEntry", relative: "plan.md" },
+    { op: "copyItem", from: "/srv/main/b.ts", to: "src" },
+  ]);
+  // An item of a folder that wasn't opened yet is asked for from its own folder.
+  await filesAPI.createFile("ssh:new:/srv/chat/plan.md");
+  expect(native.mock.calls.at(-1)?.[1]).toMatchObject({
+    target: { remote: "new", root: "/srv/chat" },
+    request: { relative: "plan.md" },
+  });
+  const calls = native.mock.calls.length;
+  for (const [from, to] of [
+    ["/Users/me/b.ts", ROOT],
+    [`${ROOT}/b.ts`, "/Users/me"],
+    ["device:mini:/b.ts", ROOT],
+  ] as const)
+    await expect(filesAPI.paste(from, to)).rejects.toThrow("same computer");
+  expect(native).toHaveBeenCalledTimes(calls);
+});
+
+it("asks that computer before it counts a repository's scripts as allowed", async () => {
+  const setup = await readWorktreeSetup("scope", ROOT);
+  expect(setup).toMatchObject({ command: "make", trusted: false });
+  const { file: name, sha256 } = setup!;
+  native.mockRejectedValueOnce("The repository's scripts changed. Look at them again.");
+  await expect(trustScriptConfig("scope", ROOT, name, sha256)).rejects.toThrow("changed");
+  expect(isScriptConfigTrusted("scope", ROOT, name, sha256)).toBe(false);
+  await trustScriptConfig("scope", ROOT, name, sha256);
+  expect(isScriptConfigTrusted("scope", ROOT, name, sha256)).toBe(true);
+  await runWorktreeSetup(ROOT, "ssh:box:/srv/next");
+  expect(await invoke("project_misty_json_run", { folder: ROOT, script: "setup" })).toBe("ran");
+  expect(asked().slice(-3)).toEqual([
+    { op: "trustRepoScripts", file: "misty.json", sha256 },
+    { op: "setUpWorktree", path: "/srv/next" },
+    { op: "runRepoScript", script: "setup" },
+  ]);
 });
 
 it("refuses what can't be done there instead of doing it here", async () => {

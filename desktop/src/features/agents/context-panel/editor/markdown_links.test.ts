@@ -11,6 +11,13 @@ describe("Markdown preview links", () => {
     expect(resolveMarkdownLinkPath("c%20d.md", "/w/x.md")).toBe("/w/c d.md");
   });
 
+  it("keeps every path of a file on another computer on that computer", () => {
+    const file = "ssh:box:/srv/site/docs/a.md";
+    expect(resolveMarkdownLinkPath("../b.png", file)).toBe("ssh:box:/srv/site/b.png");
+    expect(resolveMarkdownLinkPath("/etc/b.png", file)).toBe("ssh:box:/etc/b.png");
+    expect(resolveMarkdownLinkPath("../../../../../b.png", file)).toBe("ssh:box:/b.png");
+  });
+
   it("leaves URLs, anchors and folders to something else", () => {
     for (const href of [
       "https://example.com/a.md",

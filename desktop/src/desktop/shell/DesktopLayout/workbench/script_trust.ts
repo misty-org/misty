@@ -1,4 +1,5 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "@/native/invoke";
+import { parseRemoteFolder } from "@/shared/lib/remote_folder";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { createDeviceSettingMap } from "@/shared/lib/device_setting_map";
 
@@ -70,6 +71,11 @@ export async function trustScriptConfig(
   if (!path || !file.trim() || !/^[a-f0-9]{64}$/i.test(sha256)) return;
   const trimmedFile = file.trim();
   const normalizedSha = sha256.toLowerCase();
+  const allow = () =>
+    invoke("project_misty_json_trust", { folder: path, file: trimmedFile, sha256: normalizedSha });
+  // Another computer has to have heard of it before this one stops asking.
+  const elsewhere = parseRemoteFolder(path);
+  if (elsewhere) await allow();
   storage.set(scope, (prev) => ({
     ...(prev ?? {}),
     [path]: {
@@ -78,11 +84,5 @@ export async function trustScriptConfig(
       trustedAt: Date.now(),
     },
   }));
-  if (hasTauriInternals()) {
-    await invoke("project_misty_json_trust", {
-      folder: path,
-      file: trimmedFile,
-      sha256: normalizedSha,
-    }).catch(() => {});
-  }
+  if (!elsewhere && hasTauriInternals()) await allow().catch(() => {});
 }

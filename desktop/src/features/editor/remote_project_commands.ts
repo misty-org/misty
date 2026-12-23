@@ -1,7 +1,7 @@
 import type { GitBranchCatalog, GitBranchChange, GitConflictChange } from "@misty/ui";
 import type { GitPatchDiff, GitRepoStatus } from "@misty/work/git/repository_types";
 import { useUserStore } from "@/features/account/core";
-import type { GitCommitChange, GitCommitState } from "@/features/agents/project_repository";
+import type { GitCommitChange, GitCommitState } from "@misty/work/git/repository_types";
 import { hasWorkspaceFileChanges } from "@/features/app-windows";
 import { folderOn, parseRemoteFolder, type RemoteFolder } from "@/shared/lib/remote_folder";
 import type { ElsewhereCall } from "@/shared/platform/native_invoke";
@@ -42,17 +42,42 @@ const plain = (path: string) => path.replaceAll("\\", "/").replace(/\/+$/, "") |
 /** The projects opened so far, since some commands name only a file. */
 const roots = new Map<string, Set<string>>();
 
-function rootOf({ hostId, path }: RemoteFolder, args: Args): string {
+/** What names one item. In a folder that isn't known yet, the item's own folder is the project. */
+const ITEM_COMMANDS = new Set([
+  "project_read_file",
+  "project_read_bytes",
+  "project_write_file",
+  "project_create_file",
+  "project_trash",
+  "project_html_preview_open",
+]);
+
+function rootOf(command: string, { hostId, path }: RemoteFolder, args: Args): string {
   // A named folder can be a repository of its own inside the project.
   const target = args.target as Args | undefined;
-  const [known] = [args.workspaceRoot, args.gitIgnoreRoot, args.repo, args.folder, target?.folder]
+  const [known] = [
+    args.workspaceRoot,
+    args.gitIgnoreRoot,
+    args.repo,
+    args.repoRoot,
+    args.folder,
+    target?.folder,
+  ]
     .map(text)
     .filter(Boolean);
   if (known) return pathIn(known, hostId);
   const inside = [...(roots.get(hostId) ?? [])]
     .filter((root) => plain(path) === plain(root) || plain(path).startsWith(plain(root) + "/"))
     .sort((a, b) => b.length - a.length);
-  return inside[0] ?? path;
+  if (inside[0] || !ITEM_COMMANDS.has(command)) return inside[0] ?? path;
+  const folder = plain(path).slice(0, plain(path).lastIndexOf("/"));
+  return !folder || folder.endsWith(":") ? `${folder}/` : folder;
+}
+
+/** An item's path from a folder, or nothing when it isn't in it. */
+function within(root: string, item: string): string {
+  const top = plain(root).replace(/\/$/, "") + "/";
+  return plain(item).startsWith(top) ? plain(item).slice(top.length) : "";
 }
 
 /** The path in an address of the same computer. */
@@ -300,6 +325,19 @@ async function lineBlame({ access, relative, args, address, root }: Call) {
   };
 }
 
+async function pasteItem({ access, args, address, root, hostId }: Call) {
+  const to = within(root, pathIn(text(args.targetDir), hostId));
+  const { path, isDir } = await access.copyItem(pathIn(text(args.source), hostId), to);
+  return { path: address(path), isDir };
+}
+
+async function onlyHere(): Promise<never> {
+  throw new RemoteProjectError(
+    "only_here",
+    "Apps on this computer can’t open a folder on another computer.",
+  );
+}
+
 function unavailable(): never {
   throw new RemoteProjectError(
     "unavailable_there",
@@ -323,8 +361,25 @@ const COMMANDS: Record<string, (call: Call) => Promise<unknown>> = {
   project_workspace_mutate: ({ access, args }) =>
     access.changeItems(args.request as ProjectItemChange),
   project_line_blame: lineBlame,
-  // Scripts of a repository run only on the computer the person allowed them on.
-  project_misty_json_read: async () => null,
+  project_create_file: ({ access, relative }) => access.createFile(relative),
+  project_trash: ({ access, relative }) => access.trashEntry(relative),
+  project_paste: pasteItem,
+  project_find_files: async ({ access, args, address, root }) =>
+    (await access.findFiles(text(args.query))).map((item) => ({
+      ...item,
+      path: address(`${root}/${item.relative}`),
+    })),
+  project_html_preview_open: ({ access, relative }) => access.htmlPreview(relative),
+  // That computer keeps which version of the scripts the person allowed there.
+  project_misty_json_read: ({ access }) => access.repoScripts(),
+  project_misty_json_trust: ({ access, args }) =>
+    access.trustRepoScripts(text(args.file), text(args.sha256)),
+  project_misty_json_run: ({ access, args }) => access.runRepoScript(text(args.script)),
+  project_misty_json_on_worktree_create: ({ access, args, hostId }) =>
+    access.setUpWorktree(pathIn(text(args.worktreePath), hostId)),
+  project_open_in: onlyHere,
+  project_reveal: onlyHere,
+  project_reveal_path: onlyHere,
   repo_git_status: async ({ access }) => repoStatus(await access.gitStatus()),
   repo_git_branches: branches,
   repo_git_switch_branch: switchBranch,
@@ -382,10 +437,10 @@ for (const command of FORGE_COMMANDS)
 export const runElsewhere: ElsewhereCall = async (command, args, folder) => {
   const run = Object.hasOwn(COMMANDS, command) ? COMMANDS[command] : undefined;
   if (!run) return unavailable();
-  const root = rootOf(folder, args);
+  const root = rootOf(command, folder, args);
   const { hostId } = folder;
   const item = plain(parseRemoteFolder(text(args.path))?.path ?? root);
-  const relative = item.startsWith(plain(root) + "/") ? item.slice(plain(root).length + 1) : "";
+  const relative = within(root, item);
   const target = resolveProjectTarget(hostId, text(args.account) || signedIn(), root);
   const answer = await run({
     access: createProjectAccess(target),

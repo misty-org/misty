@@ -9,6 +9,7 @@ vi.mock("@/features/agents/runs/markdown/MistyMarkdown", () => ({
 }));
 vi.mock("@/features/agents/context-panel/files/files_api", () => ({
   imageFileUrl: (path: string) => `misty-file://${path}`,
+  imageBlobUrl: async (path: string) => `blob:${path}`,
 }));
 vi.mock("@/features/agents/context-panel/files/files_store", () => ({
   useFilesStore: { getState: () => ({ openFile: m.openFile }) },
@@ -36,10 +37,14 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-function Harness(props: { open?: boolean; onSearchOpenChange?(open: boolean): void }) {
+function Harness(props: {
+  path?: string;
+  open?: boolean;
+  onSearchOpenChange?(open: boolean): void;
+}) {
   return (
     <MarkdownPreview
-      path="/repo/docs/readme.md"
+      path={props.path ?? "/repo/docs/readme.md"}
       draft={doc}
       searchOpen={props.open ?? false}
       onSearchOpenChange={props.onSearchOpenChange}
@@ -55,6 +60,15 @@ describe("MarkdownPreview", () => {
     );
     expect(screen.getByAltText("remote").getAttribute("src")).toBe("https://x.test/a.png");
     expect(screen.getByAltText("other").getAttribute("src")).toBe("notes.txt");
+  });
+
+  it("fetches the pictures of a file on another computer", async () => {
+    render(<Harness path="device:mini:/repo/docs/readme.md" />);
+    await vi.waitFor(() =>
+      expect(screen.getByAltText("local").getAttribute("src")).toBe(
+        "blob:device:mini:/repo/docs/img/shot.png",
+      ),
+    );
   });
 
   it("opens web links outside and file links in the editor", () => {

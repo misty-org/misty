@@ -153,6 +153,14 @@ impl ProjectFolders {
         whole
     }
 
+    /// Projects of their own. Something may be copied into one, and none moves along with another.
+    pub(crate) fn linked(&self) -> Vec<PathBuf> {
+        self.whole()
+            .into_iter()
+            .filter(|folder| !self.holds_own_files(folder))
+            .collect()
+    }
+
     fn single(&self) -> BTreeSet<PathBuf> {
         (self.agent_folders)()
             .iter()
@@ -320,6 +328,12 @@ mod tests {
             std::os::unix::fs::symlink(f.home.join(".misty"), f.home.join("work/link")).unwrap();
             assert!(f.folders.open(&f.home.join("work/link")).is_err());
         }
+    }
+
+    #[test]
+    fn a_folder_with_mistys_own_files_is_no_project_to_copy_from() {
+        let f = fixture(&["work/site"], &["", ".misty", "work/api"]);
+        assert_eq!(f.folders.linked(), [f.home.join("work/api")]);
     }
 
     #[test]

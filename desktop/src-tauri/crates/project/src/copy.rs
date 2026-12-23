@@ -1,9 +1,18 @@
-// Duplicate and paste for the file tree: Finder-style copy names, a staged copy published with an
-// exclusive rename, and the system clipboard's files copied in.
+//! Paste for the file tree: Finder-style copy names, a staged copy published with an
+//! exclusive rename, and the system clipboard's files copied in.
 
 use std::path::{Path, PathBuf};
 
-use super::FileOpResult;
+use serde::{Deserialize, Serialize};
+
+use crate::disk;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileOpResult {
+    pub path: String,
+    pub is_dir: bool,
+}
 
 pub(super) fn copy_destination_name(
     source: &Path,
@@ -343,7 +352,7 @@ fn result(path: PathBuf, is_dir: bool) -> FileOpResult {
     }
 }
 
-pub(super) fn paste(source: &Path, dir: &Path) -> Result<FileOpResult, String> {
+pub fn paste(source: &Path, dir: &Path) -> Result<FileOpResult, String> {
     if !::files::fs::is_dir(dir) {
         return Err(format!("{} isn't a folder.", dir.display()));
     }
@@ -357,6 +366,35 @@ pub(super) fn paste(source: &Path, dir: &Path) -> Result<FileOpResult, String> {
     }
     let destination = copy_item_into_dir(source, meta.is_dir(), dir, true)?;
     Ok(result(destination, meta.is_dir()))
+}
+
+/// Copies an item of a project into a folder of `root`. `from` is a full path on this computer, in
+/// `root` or in one of the other projects its caller may use.
+pub(crate) fn paste_from(
+    root: &Path,
+    linked: &[PathBuf],
+    from: &str,
+    to: &str,
+) -> Result<FileOpResult, String> {
+    const DENIED: &str = "Choose an item in a project that\u{2019}s open on this computer.";
+    let dir = crate::path::resolve_workspace_path(root, to)?;
+    let asked = Path::new(from);
+    // The folder it really is in, so a link never leads out of a project.
+    let folder = asked.parent().and_then(|dir| dir.canonicalize().ok());
+    let asked = folder.zip(asked.file_name()).ok_or(DENIED)?;
+    let asked = asked.0.join(asked.1);
+    let found = std::iter::once(root)
+        .chain(linked.iter().map(PathBuf::as_path))
+        .find_map(|project| {
+            let whole = project.canonicalize().ok()?;
+            let inside = asked.strip_prefix(&whole).ok()?.to_str()?;
+            let inside = inside.replace('\\', "/");
+            let real = crate::path::resolve_workspace_path(&whole, &inside).ok()?;
+            (real != whole && real == asked).then_some((project, real))
+        });
+    let (project, source) = found.ok_or(DENIED)?;
+    let _opened = (project != root).then(|| disk::open_checked(project));
+    paste(&source, &dir)
 }
 
 #[cfg(test)]

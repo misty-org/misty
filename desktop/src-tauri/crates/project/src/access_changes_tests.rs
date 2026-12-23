@@ -178,3 +178,41 @@ fn a_conflicting_pick_is_resolved_and_continued() {
     assert_eq!(repo.read("file.txt"), "both\n");
     assert_eq!(repo.git(&["status", "--porcelain"]), "");
 }
+
+#[test]
+fn finds_shows_and_copies_items_without_leaving_the_open_projects() {
+    let dir = tempfile::tempdir().unwrap();
+    let base = dir.path().canonicalize().unwrap();
+    let [root, beside, closed] = ["app", "beside", "closed"].map(|name| {
+        let folder = base.join(name);
+        std::fs::create_dir_all(folder.join("site")).unwrap();
+        std::fs::write(folder.join("site/page.html"), "<img src=\"dot.png\">").unwrap();
+        std::fs::write(folder.join("site/dot.png"), [1]).unwrap();
+        folder
+    });
+    let found = ask(&root, json!({ "op": "findFiles", "query": "site page" })).unwrap();
+    assert_eq!(found[0]["relative"], "site/page.html");
+    let shown = |relative: &str| ask(&root, json!({ "op": "htmlPreview", "relative": relative }));
+    let page = shown("site/page.html").unwrap();
+    assert!(page["text"].as_str().unwrap().contains("data:image/png"));
+    assert!(shown("../beside/site/page.html").is_err());
+
+    let access = LocalProjectAccess::new(&root).with_linked(vec![beside.clone()]);
+    let copy = |from: &Path| {
+        access.execute(ProjectRequest::CopyItem {
+            from: from.to_str().unwrap().into(),
+            to: "site".into(),
+        })
+    };
+    copy(&beside.join("site/page.html")).unwrap();
+    copy(&root.join("site/dot.png")).unwrap();
+    assert!(root.join("site/page copy.html").exists());
+    assert!(root.join("site/dot copy.png").exists());
+    assert!(copy(&closed.join("site/page.html")).is_err());
+    assert!(copy(&beside.join("../closed/site/page.html")).is_err());
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(&closed, beside.join("way")).unwrap();
+        assert!(copy(&beside.join("way/site/page.html")).is_err());
+    }
+}

@@ -230,6 +230,13 @@ describe("project_access", () => {
       changeItems: async () => {
         for (const change of CHANGES) await access.changeItems(change).catch(() => {});
       },
+      findFiles: () => access.findFiles("a"),
+      htmlPreview: () => access.htmlPreview("a.html"),
+      copyItem: () => access.copyItem("/other/a.ts", "src"),
+      repoScripts: () => access.repoScripts(),
+      trustRepoScripts: () => access.trustRepoScripts("misty.json", "0".repeat(64)),
+      runRepoScript: () => access.runRepoScript("setup"),
+      setUpWorktree: () => access.setUpWorktree("/tree"),
       forge: () => access.forge("repo_pr_list", { folder: "", state: "open" }),
     };
     invokeMock.mockReset();

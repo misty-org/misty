@@ -3,12 +3,14 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::copy::{self, FileOpResult};
 use crate::disk;
 use crate::file_ops::{self, ProjectBytes};
 use crate::files::{
     self, ProjectDirEntry, ProjectFileContent, ProjectIndexEntry, ProjectSearchHit,
     ProjectSearchOptions,
 };
+use crate::find::{self, FoundItem};
 use crate::forge;
 use crate::git::{self, GitAvailability};
 use crate::git_advanced::{
@@ -28,7 +30,10 @@ use crate::git_pick;
 use crate::git_preview::{self, GitActionPreview, GitPreviewRequest};
 use crate::git_rebase::{self, GitRebaseStatus, GitRebaseStep};
 use crate::git_recovery::{self, GitRecoveryPoint};
+use crate::html_preview;
 use crate::item_changes::{self, Mutation, MutationResult, Owner};
+use crate::path::resolve_workspace_path;
+use crate::repo_scripts::{self, MistyJsonConfig, MistyJsonHookReport};
 use crate::run_files::RunFiles;
 use crate::run_log::{self, RunSteps};
 use crate::scrub;
@@ -365,6 +370,33 @@ pub enum ProjectRequest {
     ChangeItems {
         change: Mutation,
     },
+    /// Items for the `@` of a message.
+    FindFiles {
+        query: String,
+    },
+    /// An HTML file with what it uses inside it.
+    HtmlPreview {
+        relative: String,
+    },
+    /// Copies an item, named by its full path here, into a folder of the project.
+    CopyItem {
+        from: String,
+        #[serde(default)]
+        to: String,
+    },
+    RepoScripts,
+    /// Allows the scripts of the version the person saw.
+    TrustRepoScripts {
+        file: String,
+        sha256: String,
+    },
+    RunRepoScript {
+        script: String,
+    },
+    /// Copies, links and runs what the repository wants in a new worktree.
+    SetUpWorktree {
+        path: String,
+    },
     /// One of the commands in `forge/commands.rs`, with the sign-in this computer has.
     Forge {
         command: String,
@@ -431,6 +463,10 @@ pub enum ProjectResponse {
     GitCommitOutcome(Outcome),
     ItemsChanged(MutationResult),
     Forge(Value),
+    Found(Vec<FoundItem>),
+    Copied(FileOpResult),
+    RepoScripts(Option<MistyJsonConfig>),
+    WorktreeSetUp(MistyJsonHookReport),
     Text {
         text: String,
     },
@@ -844,6 +880,42 @@ impl LocalProjectAccess {
                     git_commit_actions::execute(root, expected, change, |_| Ok(()))?,
                 ))
             }
+            ProjectRequest::FindFiles { query } => Ok(ProjectResponse::Found(find::find_files(
+                &disk::canonicalize(root).map_err(|_| "Workspace folder not found.")?,
+                &query,
+            ))),
+            ProjectRequest::HtmlPreview { relative } => Ok(ProjectResponse::Text {
+                text: html_preview::open(&resolve_workspace_path(root, &relative)?)?,
+            }),
+            ProjectRequest::CopyItem { from, to } => {
+                let _saves = files::SAVES.lock().map_err(|_| item_changes::CHANGED)?;
+                let _opened = disk::open_checked(root);
+                Ok(ProjectResponse::Copied(copy::paste_from(
+                    root,
+                    &self.linked,
+                    &from,
+                    &to,
+                )?))
+            }
+            ProjectRequest::RepoScripts => {
+                Ok(ProjectResponse::RepoScripts(repo_scripts::read(root)?))
+            }
+            ProjectRequest::TrustRepoScripts { file, sha256 } => {
+                repo_scripts::trust_as_shown(root, &file, &sha256)?;
+                Ok(ProjectResponse::Ok)
+            }
+            ProjectRequest::RunRepoScript { script } => {
+                // It runs until it is stopped, and nothing here could stop it.
+                if script == "dev" {
+                    return Err("Run the dev script in a terminal on this computer.".into());
+                }
+                Ok(ProjectResponse::Text {
+                    text: repo_scripts::run(root, &script)?,
+                })
+            }
+            ProjectRequest::SetUpWorktree { path } => Ok(ProjectResponse::WorktreeSetUp(
+                repo_scripts::set_up_worktree(root, &path)?,
+            )),
             ProjectRequest::Forge { command, args } => {
                 Ok(ProjectResponse::Forge(forge::call(root, &command, args)?))
             }

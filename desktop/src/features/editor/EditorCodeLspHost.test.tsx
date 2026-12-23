@@ -214,7 +214,8 @@ it("formats only the lines that differ, after sending the latest text", async ()
   await openEditor("a\nb \nc\n");
   act(() => view.dispatch({ changes: { from: 0, insert: "x" }, selection: { anchor: 7 } }));
   answers["textDocument/formatting"] = [{ range: range(1, 1, 2), newText: "" }];
-  await press("F", { shiftKey: true, altKey: true, keyCode: 70 });
+  // What a Mac sends for ⇧⌥F.
+  await press("Ï", { shiftKey: true, altKey: true, code: "KeyF", keyCode: 70 });
   expect(view.state.doc.toString()).toBe("xa\nb\nc\n");
   const order = methods();
   expect(order.indexOf("textDocument/didChange")).toBeLessThan(

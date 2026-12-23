@@ -93,6 +93,7 @@ impl ProjectBridge {
         })?;
         self.check_paths(&root, &request)?;
         let response = LocalProjectAccess::new(root)
+            .with_linked(self.folders.linked())
             .execute(request)
             .map_err(|error| ("failed", error))?;
         serde_json::to_string(&response).map_err(|error| ("failed", error.to_string()))
@@ -380,5 +381,43 @@ mod tests {
             bridge.call(&home.join("site"), r#"{"op":"soon"}"#).unwrap_err().0,
             "unsupported"
         );
+    }
+
+    #[test]
+    fn linked_projects_share_copies_and_none_moves_with_another() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = std::fs::canonicalize(dir.path()).unwrap();
+        for folder in ["site/group/app", "beside", "closed"] {
+            std::fs::create_dir_all(home.join(folder)).unwrap();
+            std::fs::write(home.join(folder).join("a.txt"), "hi").unwrap();
+        }
+        let (site, app) = (home.join("site"), home.join("site/group/app"));
+        let bridge = bridge(&home.join("kept"), Vec::new());
+        let linked = vec![site.clone(), app.clone(), home.join("beside")];
+        bridge.folders.link(linked).unwrap();
+        let ask = |request: serde_json::Value| bridge.call(&site, &request.to_string());
+        let copy = |from: &str| {
+            ask(serde_json::json!({ "op": "copyItem", "from": home.join(from), "to": "" }))
+        };
+        copy("beside/a.txt").unwrap();
+        assert!(site.join("a.txt").exists());
+        assert!(copy("closed/a.txt").is_err());
+
+        let rename = || {
+            let list = ask(serde_json::json!({ "op": "listDir", "relative": "" })).unwrap();
+            let list: serde_json::Value = serde_json::from_str(&list).unwrap();
+            let group = list["data"].as_array().unwrap().iter();
+            let group = group.clone().find(|item| item["name"] == "group").unwrap();
+            ask(serde_json::json!({ "op": "changeItems", "change": {
+                "action": "rename", "relative": "group", "name": "other",
+                "expected": group["mutationRevision"],
+            }}))
+        };
+        assert!(rename().is_err());
+        assert!(app.exists());
+        // Only the project inside was in the way.
+        bridge.folders.link(vec![site.clone()]).unwrap();
+        rename().unwrap();
+        assert!(site.join("other/app").exists());
     }
 }

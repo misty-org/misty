@@ -6,10 +6,11 @@ import {
   useState,
   type MouseEvent as ReactMouseEvent,
 } from "react";
+import { folderOn, parseRemoteFolder } from "@/shared/lib/remote_folder";
 import { openExternalLink } from "@/shared/platform/open_external_link";
 import { FindBar, Text } from "@misty/ui";
 import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
-import { imageFileUrl } from "@/features/agents/context-panel/files/files_api";
+import { imageBlobUrl, imageFileUrl } from "@/features/agents/context-panel/files/files_api";
 import { useFilesStore } from "@/features/agents/context-panel/files/files_store";
 import {
   clearMarkdownSearchHighlights,
@@ -38,6 +39,12 @@ export function normalizePathSegments(path: string): string {
 }
 
 export function resolveMarkdownLinkPath(href: string, sourceFilePath: string): string | null {
+  // A path in a file on another computer is on that computer, also when it starts at its root.
+  const elsewhere = parseRemoteFolder(sourceFilePath);
+  if (elsewhere) {
+    const path = resolveMarkdownLinkPath(href, elsewhere.path);
+    return path && folderOn(elsewhere.hostId, path);
+  }
   let cleaned: string;
   try {
     cleaned = decodeURIComponent(href);
@@ -90,6 +97,7 @@ export function MarkdownPreview({
   useEffect(() => {
     const root = contentRef.current;
     if (renderWorkspace || !root) return;
+    let live = true;
     for (const image of Array.from(root.querySelectorAll("img"))) {
       const src = image.getAttribute("src") ?? "";
       const loadable = src && !/^(?:https?:|data:|blob:|misty-file:)/i.test(src);
@@ -97,8 +105,24 @@ export function MarkdownPreview({
       const target = resolveMarkdownLinkPath(src, path);
       if (!target) continue;
       image.decoding = "async";
-      image.src = imageFileUrl(target);
+      if (!parseRemoteFolder(target)) {
+        image.src = imageFileUrl(target);
+        continue;
+      }
+      void imageBlobUrl(target).then(
+        (url) => {
+          const release = () => URL.revokeObjectURL(url);
+          if (!live) return release();
+          image.addEventListener("load", release, { once: true });
+          image.addEventListener("error", release, { once: true });
+          image.src = url;
+        },
+        () => {},
+      );
     }
+    return () => {
+      live = false;
+    };
   }, [deferredDraft, path, renderWorkspace]);
 
   useEffect(() => {

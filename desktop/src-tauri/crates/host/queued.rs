@@ -24,6 +24,8 @@ pub(super) const BOT_MESSAGE: &str = "bot.message";
 const PATH: &str = "/me/queued-messages";
 const FINISHED_FILE: &str = "queued_messages.json";
 const FILES_FOLDER: &str = "queued_files";
+const QUEUED_TURN: &str = "queued_";
+const SETTLED: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
 /// A day longer than the server keeps a message, so one that was finished is never old enough to be forgotten first.
 const MAX_AGE_SECS: u64 = 15 * 24 * 60 * 60;
 const LOOK_AGAIN: std::time::Duration = std::time::Duration::from_secs(60);
@@ -131,6 +133,20 @@ impl Queue {
         crate::terminal::persist::io::save_json_to_path(&self.finished_path, &*finished)
     }
 
+    /// Where a file that came with a message goes, whatever it was called.
+    pub(super) fn place_of(
+        &self,
+        session: &str,
+        turn: &str,
+        index: usize,
+        (name, mime): (&str, &str),
+    ) -> PathBuf {
+        let name = engine::attached_files::file_name(name, mime, index);
+        self.files_of(session)
+            .join(turn)
+            .join(format!("{}-{name}", index + 1))
+    }
+
     fn keep_file(
         &self,
         message: &Queued,
@@ -138,14 +154,29 @@ impl Queue {
         file: &SignedFile,
         bytes: &[u8],
     ) -> std::io::Result<PathBuf> {
-        let folder = self
-            .files_of(&message.session_id)
-            .join(turn_of(&message.id));
-        std::fs::create_dir_all(&folder)?;
-        let name = engine::attached_files::file_name(&file.name, &file.mime, index);
-        let path = folder.join(format!("{}-{name}", index + 1));
-        std::fs::write(&path, bytes)?;
+        let named = (file.name.as_str(), file.mime.as_str());
+        let path = self.place_of(&message.session_id, &turn_of(&message.id), index, named);
+        write_file(&path, bytes)?;
         Ok(path)
+    }
+
+    /// Removes files that came with a run in a project once nothing is kept of that run.
+    pub(super) fn sweep_run_files(&self, kept: impl Fn(&str) -> bool) {
+        let folders = |of: &Path| std::fs::read_dir(of).into_iter().flatten().flatten();
+        for run in folders(&self.files).flat_map(|session| folders(&session.path())) {
+            let name = run.file_name();
+            let Some(name) = name.to_str().filter(|name| !name.starts_with(QUEUED_TURN)) else {
+                continue;
+            };
+            // A run that only just came may not be written down yet.
+            let settled = run
+                .metadata()
+                .and_then(|about| about.modified())
+                .is_ok_and(|at| at.elapsed().is_ok_and(|age| age >= SETTLED));
+            if settled && !kept(name) {
+                let _ = std::fs::remove_dir_all(run.path());
+            }
+        }
     }
 }
 
@@ -178,9 +209,16 @@ fn refused(why: &str) -> Problem {
     Problem::Refused(why.to_owned())
 }
 
+pub(super) fn write_file(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    if let Some(folder) = path.parent() {
+        std::fs::create_dir_all(folder)?;
+    }
+    std::fs::write(path, bytes)
+}
+
 /// The turn a message starts. It is made from the message, so the same message never starts a second one.
 fn turn_of(message: &str) -> String {
-    format!("queued_{message}")
+    format!("{QUEUED_TURN}{message}")
 }
 
 fn message_path(id: &str, then: &str) -> String {
@@ -535,14 +573,14 @@ impl RemoteControl {
     }
 }
 
-fn is_image(attachment: &Attachment) -> bool {
+pub(super) fn is_image(attachment: &Attachment) -> bool {
     attachment
         .mime
         .as_deref()
         .is_some_and(|mime| mime.starts_with("image/"))
 }
 
-fn is_plain_id(id: &str) -> bool {
+pub(super) fn is_plain_id(id: &str) -> bool {
     !id.is_empty()
         && id
             .chars()

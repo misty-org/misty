@@ -140,6 +140,8 @@ const listed = () =>
 
 beforeEach(() => {
   vi.useFakeTimers();
+  // Reviews kept from the test before would be rebuilt first, with hashing that real time decides.
+  localStorage.clear();
   disk.clear();
   disk.set("a.ts", "one\ntwo\nthree\nfour\nfive\n");
   disk.set("src/b.ts", "b\n");

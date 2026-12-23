@@ -1,5 +1,9 @@
 import type { GitConflictChange, GitConflictFile } from "@misty/ui";
-import type { GitCommitChange, GitCommitState } from "@/features/agents/project_repository";
+import type {
+  GitCommitChange,
+  GitCommitState,
+  MistyJsonConfig,
+} from "@misty/work/git/repository_types";
 
 /** Changes to a project that answer with what undoes or continues them, as here. */
 export type ProjectItemChange =
@@ -20,6 +24,24 @@ export type ProjectItemChange =
 export type ProjectItemReceipt =
   string | null | { revisions: (string | null)[]; error: string | null };
 
+export interface ProjectFoundItem {
+  path: string;
+  relative: string;
+  isDir: boolean;
+}
+
+export interface ProjectCopiedItem {
+  path: string;
+  isDir: boolean;
+}
+
+/** What a repository's setup did in a new worktree. */
+export interface ProjectWorktreeSetUp {
+  copiedFiles: string[];
+  symlinkedFiles: string[];
+  setupOutput: string | null;
+}
+
 export type ProjectCommitOutcome = "applied" | "branchCreated" | "conflict" | "empty" | "aborted";
 
 export type ProjectChangeRequest =
@@ -28,6 +50,13 @@ export type ProjectChangeRequest =
   | { op: "gitCommitState" }
   | { op: "gitCommitAction"; expected: GitCommitState; change: GitCommitChange }
   | { op: "changeItems"; change: ProjectItemChange }
+  | { op: "findFiles"; query: string }
+  | { op: "htmlPreview"; relative: string }
+  | { op: "copyItem"; from: string; to: string }
+  | { op: "repoScripts" }
+  | { op: "trustRepoScripts"; file: string; sha256: string }
+  | { op: "runRepoScript"; script: string }
+  | { op: "setUpWorktree"; path: string }
   | { op: "forge"; command: string; args: Record<string, unknown> };
 
 export type ProjectChangeResponse =
@@ -35,4 +64,8 @@ export type ProjectChangeResponse =
   | { kind: "gitCommitState"; data: GitCommitState }
   | { kind: "gitCommitOutcome"; data: ProjectCommitOutcome }
   | { kind: "itemsChanged"; data: ProjectItemReceipt }
+  | { kind: "found"; data: ProjectFoundItem[] }
+  | { kind: "copied"; data: ProjectCopiedItem }
+  | { kind: "repoScripts"; data: MistyJsonConfig | null }
+  | { kind: "worktreeSetUp"; data: ProjectWorktreeSetUp }
   | { kind: "forge"; data: unknown };

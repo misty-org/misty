@@ -156,7 +156,16 @@ export function codeHelpKeymap(run: (action: CodeHelpAction) => void): Extension
       key("F12", "definition"),
       key("Shift-F12", "references"),
       key("F2", "rename"),
-      key("Shift-Alt-f", "format"),
+      {
+        // Option types a character on a Mac, so CodeMirror never matches "Shift-Alt-f" there.
+        any: (_, event) => {
+          if (event.code !== "KeyF" || !event.shiftKey || !event.altKey) return false;
+          if (event.metaKey || event.ctrlKey) return false;
+          run("format");
+          return true;
+        },
+        preventDefault: true,
+      },
     ]),
   );
 }

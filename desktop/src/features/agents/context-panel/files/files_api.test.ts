@@ -20,6 +20,7 @@ describe("filesAPI", () => {
         { path: "/p", gitIgnoreRoot: "/root" },
       ],
       [() => filesAPI.readFile("/f"), "project_read_file", { path: "/f" }],
+      [() => filesAPI.readBytes("/f"), "project_read_bytes", { path: "/f" }],
       [() => filesAPI.writeFile("/f", "x"), "project_write_file", { path: "/f", content: "x" }],
       [() => filesAPI.createFile("/f"), "project_create_file", { path: "/f" }],
       [() => filesAPI.trash("/f"), "project_trash", { path: "/f" }],

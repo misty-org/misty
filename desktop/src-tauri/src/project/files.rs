@@ -8,7 +8,6 @@
 pub mod blame;
 #[cfg(test)]
 mod commands_tests;
-mod copy;
 pub mod search;
 #[cfg(test)]
 mod tests;
@@ -17,13 +16,13 @@ pub mod workspace_range;
 pub mod workspace_save;
 pub mod workspace_watch;
 
-use serde::Serialize;
 use std::path::Path;
 
 use tauri::Manager;
 
 use super::{linked_path, person_window};
 
+use ::project::copy::{paste, FileOpResult};
 pub(crate) use ::project::file_ops::move_to_trash;
 pub(crate) use ::project::files::{is_image, MAX_READ_BYTES};
 pub use ::project::files::{ProjectDirEntry as DirEntry, ProjectFileContent as FileContent};
@@ -38,13 +37,6 @@ pub(crate) fn guard_projects() {
         Use::ReadEntry => check_link(path, Access::Read),
         Use::WriteEntry => check_link(path, Access::Write),
     });
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct FileOpResult {
-    pub path: String,
-    pub is_dir: bool,
 }
 
 async fn blocking<T: Send + 'static>(
@@ -304,5 +296,5 @@ pub async fn project_paste<R: tauri::Runtime>(
     person_window(&webview)?;
     let source = linked_path(&app, &account, &source).await?;
     let dir = linked_path(&app, &account, &target_dir).await?;
-    blocking(move || copy::paste(&source, &dir)).await
+    blocking(move || paste(&source, &dir)).await
 }

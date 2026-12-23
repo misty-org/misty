@@ -3,11 +3,7 @@ import { parseRemoteFolder, type RemoteFolder } from "@/shared/lib/remote_folder
 import { hasTauriInternals } from "./tauri";
 
 type Args = Record<string, unknown>;
-export type ElsewhereCall = (
-  command: string,
-  args: Args,
-  folder: RemoteFolder,
-) => Promise<unknown>;
+export type ElsewhereCall = (command: string, args: Args, folder: RemoteFolder) => Promise<unknown>;
 
 /** Does a command for a folder on another computer. Set once when the app starts. */
 export const elsewherePort: { call?: ElsewhereCall } = {};
@@ -33,6 +29,7 @@ const FOLDER_ARGS = [
   "toPath",
   "gitIgnoreRoot",
   "worktreePath",
+  "source",
 ];
 
 function folderElsewhere(args: Args): RemoteFolder | undefined {
