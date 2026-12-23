@@ -303,7 +303,12 @@ pub(crate) fn prepared_input(name: &str, input: &Value) -> Value {
         cleared["allowConsequential"] = Value::Bool(false);
         return cleared;
     }
-    input.clone()
+    let mut input = input.clone();
+    if let Some(fields) = input.as_object_mut() {
+        // Only the gate may say that the person agreed to lose unsaved work.
+        fields.remove(crate::engines::native_domains::UNSAVED_IN);
+    }
+    input
 }
 
 fn private_address_refusal(facts: &RunFacts, url: &str) -> Option<Decision> {

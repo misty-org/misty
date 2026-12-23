@@ -28,7 +28,7 @@ export function useNavigationOwner() {
   return { account, profile: profile.id, windowId };
 }
 
-const defaultPins = ["work", "tasks", "hub", "chats", "library", "browser", "files"];
+const defaultPins = ["work", "editor", "tasks", "hub", "chats", "library", "browser", "files"];
 const pinSetting = (scope: string) =>
   createDeviceSettingMap<string[]>({
     scope,
@@ -37,7 +37,8 @@ const pinSetting = (scope: string) =>
         ? [...new Set(raw.filter((id): id is string => typeof id === "string"))]
         : undefined,
   });
-const railPins = pinSetting("shell.rail-pins.v5");
+const railPins = pinSetting("shell.rail-pins.v6");
+const pinsBeforeEditor = pinSetting("shell.rail-pins.v5");
 // Pins saved before Files existed. Nothing writes these again, so Files is added only until the
 // person next changes a pin, and unpinning it sticks.
 const pinsBeforeFiles = pinSetting("shell.rail-pins.v4");
@@ -48,11 +49,27 @@ function withFiles(saved: readonly string[]): string[] {
   return [...kept, ...(saved.includes("browser") ? ["browser"] : []), "files"];
 }
 
+function withEditor(saved: readonly string[]): string[] {
+  const without = saved.filter((id) => id !== "editor");
+  const workIndex = without.indexOf("work");
+  if (workIndex >= 0) {
+    return [...without.slice(0, workIndex + 1), "editor", ...without.slice(workIndex + 1)];
+  }
+  return ["editor", ...without];
+}
+
 export function useRailPins(owner: string) {
   const current = railPins.useEntry(owner);
-  const before = pinsBeforeFiles.useEntry(owner);
+  const beforeEditor = pinsBeforeEditor.useEntry(owner);
+  const beforeFiles = pinsBeforeFiles.useEntry(owner);
   return {
-    pinned: current ?? (before ? withFiles(before) : defaultPins),
+    pinned:
+      current ??
+      (beforeEditor
+        ? withEditor(beforeEditor)
+        : beforeFiles
+          ? withEditor(withFiles(beforeFiles))
+          : defaultPins),
     setPinned: (next: string[]) => railPins.set(owner, next),
   };
 }
@@ -82,6 +99,7 @@ export function dedicatedMode(route: string): ShellMode | null {
   const page = desktopPageFromRoute(route);
   if (
     page === "workbench" ||
+    page === "editor" ||
     page === "skills" ||
     page === "agent-tasks" ||
     page === "hub" ||

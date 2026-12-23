@@ -9,7 +9,7 @@ import {
   useWindowSpace,
 } from "@/features/spaces";
 import { spaceIcons } from "@misty/ui";
-import { Folder, Globe } from "lucide-react";
+import { CodeXml, Folder, Globe } from "lucide-react";
 import { openWorkspaceRoute } from "@/desktop/shell/DesktopLayout/space_navigation";
 
 export interface SearchPlace {
@@ -32,6 +32,14 @@ export function useSearchPlaces(onOpen: (view: WorkspaceView) => void): SearchPl
         label: "Work",
         icon: spaceIcons.agents,
         open: () => go(spaceId ? spaceAgentsPath(spaceId) : "/work"),
+      },
+      {
+        id: "editor",
+        label: "Editor",
+        icon: CodeXml,
+        shortcutId: "app.open_editor",
+        keywords: ["code", "ide", "git", "source", "files"],
+        open: () => go("/editor"),
       },
     ];
     if (spaceId)

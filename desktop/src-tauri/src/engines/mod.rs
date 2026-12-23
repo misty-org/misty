@@ -41,6 +41,7 @@ pub(crate) mod live_runs;
 pub(crate) mod mcp;
 pub mod models;
 pub mod modes;
+pub(crate) mod native_domains;
 pub mod plan_review;
 mod reader;
 pub(crate) mod recall;

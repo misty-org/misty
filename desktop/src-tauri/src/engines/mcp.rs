@@ -36,7 +36,7 @@ mod tools;
 
 pub(crate) use tools::names_misty_tool;
 use tools::*;
-pub(super) use tools::{result_content, tool_error};
+pub(super) use tools::{result_content, save_path, tool_error};
 
 const CATALOG: &str = include_str!("catalog.json");
 

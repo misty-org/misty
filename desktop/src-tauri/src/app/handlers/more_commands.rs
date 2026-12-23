@@ -189,6 +189,7 @@ macro_rules! with_more_commands {
             crate::project::files::search::project_find_files,
             crate::app::dropped_files::dropped_file_read,
             crate::project::files::blame::project_line_blame,
+            crate::project::access::project_access_call,
             crate::project::files::project_read_file,
             crate::project::files::project_read_bytes,
             crate::project::reveal::project_reveal_path,

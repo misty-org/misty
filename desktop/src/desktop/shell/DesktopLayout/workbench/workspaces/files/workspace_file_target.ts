@@ -37,7 +37,6 @@ export function useWorkspaceFileTarget(
       owner.scope === scope &&
       owner.account === account &&
       owner.workspaceId === id &&
-      owner.viewId === viewId &&
       owner.root !== root,
   );
   const discardUnavailable = async () => {

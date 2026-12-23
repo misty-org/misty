@@ -20,6 +20,7 @@ futures-util = { version = "0.3", default-features = false, features = ["sink", 
 getrandom = "0.3"
 ghostty-vt = { path = "../ghostty-vt" }
 protocol = { path = "../protocol" }
+project = { path = "../project" }
 interprocess = "2.4.2"
 libc = "0.2"
 misty-pty = { path = "../pty" }

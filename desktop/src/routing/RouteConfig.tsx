@@ -45,6 +45,7 @@ export const router = createBrowserRouter([
                 element: null,
               },
               { path: "work/*", element: null },
+              { path: "editor/*", element: null },
               { path: "terminal/*", element: null },
               { path: "tasks/*", element: null },
               { path: "hub/*", element: null },

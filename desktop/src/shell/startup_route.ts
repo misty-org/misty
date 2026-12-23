@@ -27,7 +27,7 @@ export function resolveStartupRoute(lastRoute: string): string {
   const preference = readStartupPreference();
   if (preference.reopenLastSession) {
     const path = lastRoute.split(/[?#]/)[0];
-    return /^\/(?:spaces|work|browser|terminal|tasks|activity|automations|skills|hub|chats|library|files|mobile)(\/|$)/.test(
+    return /^\/(?:spaces|work|editor|browser|terminal|tasks|activity|automations|skills|hub|chats|library|files|mobile)(\/|$)/.test(
       path,
     )
       ? lastRoute

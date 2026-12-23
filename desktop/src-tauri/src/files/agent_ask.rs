@@ -36,7 +36,7 @@ mod plan;
 #[path = "agent_ask_elsewhere.rs"]
 mod elsewhere;
 
-pub(crate) use plan::{may_be_asked, ready, ready_for, still_allowed, Want};
+pub(crate) use plan::{may_be_asked, ready, ready_for, ready_in_run, still_allowed, Want};
 
 const ASKED: &str = "misty://agent-folder-question";
 const CLOSED: &str = "misty://agent-folder-question-closed";

@@ -36,7 +36,7 @@ it("binds index, candidate reads, text searches and opening locations to this ch
   expect(open).not.toHaveBeenCalled();
   expect(invoke).toHaveBeenCalledTimes(3);
 });
-it("uses unsaved buffers only in the same account, view, checkout and workspace", () => {
+it("shares unsaved buffers across views of the same account, checkout and workspace while isolating others", () => {
   const source = workspaceSymbols(owner, "main.ts", vi.fn());
   const drafts = new Map();
   for (const [key, patch] of Object.entries({
@@ -44,7 +44,6 @@ it("uses unsaved buffers only in the same account, view, checkout and workspace"
     anotherAccount: { account: "b" },
     space: { scope: "space" },
     other: { workspaceId: "other" },
-    view: { viewId: "other" },
     branch: { root: "/other" },
   })) {
     const candidate = { ...owner, ...patch };
@@ -56,6 +55,19 @@ it("uses unsaved buffers only in the same account, view, checkout and workspace"
       saving: false,
     });
   }
+  const siblingView = { ...owner, viewId: "editor-view" };
+  drafts.set(documentKey(siblingView, "shared.ts"), {
+    relative: "shared.ts",
+    owner: siblingView,
+    text: "from-editor",
+    original: "",
+    saving: false,
+  });
   useWorkspaceDrafts.setState({ drafts });
-  expect(source.drafts()).toEqual(new Map([["demo.ts", "local"]]));
+  expect(source.drafts()).toEqual(
+    new Map([
+      ["demo.ts", "local"],
+      ["shared.ts", "from-editor"],
+    ]),
+  );
 });

@@ -4182,6 +4182,7 @@ dependencies = [
  "libc",
  "mac-notification-sys",
  "misty-pty",
+ "project",
  "protocol",
  "regex",
  "reqwest 0.13.4",
@@ -5985,6 +5986,7 @@ dependencies = [
  "p256 0.13.2",
  "parking_lot",
  "percent-encoding",
+ "project",
  "protocol",
  "psl",
  "rand 0.10.2",
@@ -8507,6 +8509,21 @@ dependencies = [
  "bitflags 2.13.2",
  "chrono",
  "hex",
+]
+
+[[package]]
+name = "project"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "git2",
+ "ignore",
+ "regex",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "uuid",
+ "which",
 ]
 
 [[package]]

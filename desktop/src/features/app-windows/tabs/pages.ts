@@ -8,12 +8,12 @@ import { workspaceViewHasUnsavedChanges } from "@/features/app-windows/recovery/
 import { desktopPageFromRoute } from "./route_surface";
 import type { WorkspaceLayout, WorkspaceTab } from "./workspace_views";
 
-export type MistyPage = "work" | "tasks" | "hub" | "chats" | "library" | "browser" | "files";
+export type MistyPage = "work" | "editor" | "tasks" | "hub" | "chats" | "library" | "browser" | "files";
 
 export function pageOfRoute(route: string): MistyPage {
   const [path = "", rawQuery = ""] = route.split("#")[0]!.split("?");
   const page = desktopPageFromRoute(path);
-  if (page === "browser" || page === "files") return page;
+  if (page === "editor" || page === "browser" || page === "files") return page;
   if (page === "agent-tasks" || /^\/spaces\/[^/]+\/tasks(?:\/|$)/.test(path)) return "tasks";
   if (page === "hub" || page === "skills") return "hub";
   const query = new URLSearchParams(rawQuery);

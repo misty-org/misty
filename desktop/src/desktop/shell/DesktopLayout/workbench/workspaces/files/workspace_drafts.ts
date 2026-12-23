@@ -25,15 +25,23 @@ export const useWorkspaceDrafts = create<{ drafts: ReadonlyMap<string, Draft> }>
   drafts: new Map(),
 }));
 
+/**
+ * Per-view key when `relative` is empty (used for per-view tab/navigation memory).
+ * Shared workspace-file key when `relative` is non-empty, so Work, Editor, and split
+ * code panes all edit and save the exact same draft without duplicating buffers.
+ */
 export function documentKey(owner: EditorOwner, relative: string) {
-  return JSON.stringify([
-    owner.scope,
-    owner.workspaceId,
-    owner.viewId,
-    owner.account,
-    owner.root,
-    relative,
-  ]);
+  if (!relative) {
+    return JSON.stringify([
+      owner.scope,
+      owner.workspaceId,
+      owner.viewId,
+      owner.account,
+      owner.root,
+      "",
+    ]);
+  }
+  return JSON.stringify([owner.scope, owner.workspaceId, owner.account, owner.root, relative]);
 }
 function current(key: string) {
   return useWorkspaceDrafts.getState().drafts.get(key);

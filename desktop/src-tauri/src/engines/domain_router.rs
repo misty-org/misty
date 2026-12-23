@@ -541,7 +541,7 @@ fn rust_action_schema(domain: &str, action: &str) -> Option<Value> {
             }
         })),
         ("worktree", "remove") => Some(json!({
-            "description": "Force-remove a Git worktree by path.",
+            "description": "Remove a Git worktree by path. The person is asked first, and told when it has unsaved work.",
             "inputSchema": {
                 "type": "object",
                 "properties": { "path": { "type": "string" } },

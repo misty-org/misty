@@ -106,9 +106,19 @@ export function updateLocalWorkspace(
 export function workspacePath(_spaceId: string | null, id: string) {
   return globalPagePath("workbench") + "?" + new URLSearchParams({ workspace: id });
 }
+export function editorPath(_spaceId: string | null, id: string) {
+  return globalPagePath("editor") + "?" + new URLSearchParams({ workspace: id });
+}
 export function workspaceRouteId(route?: string) {
   const [path, query] = route?.split("?") ?? [];
-  if ((path !== "/work" && !path?.endsWith("/workbench")) || !query) return;
+  if (
+    (path !== "/work" &&
+      path !== "/editor" &&
+      !path?.endsWith("/workbench") &&
+      !path?.endsWith("/editor")) ||
+    !query
+  )
+    return;
   const id = new URLSearchParams(query).get("workspace");
   return id && validId.test(id) ? id : undefined;
 }

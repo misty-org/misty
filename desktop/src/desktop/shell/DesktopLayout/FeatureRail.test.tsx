@@ -7,6 +7,7 @@ const native = vi.hoisted(() => ({
 }));
 const shell = vi.hoisted(() => ({
   reveal: vi.fn(),
+  revealDest: vi.fn(),
   shortcuts: new Map<string, () => void>(),
 }));
 vi.mock("@/shared/platform/native_invoke", () => ({
@@ -28,15 +29,16 @@ vi.mock("./StatusActions", () => ({ useShellUnread: () => 0 }));
 vi.mock("./page_space_context", () => ({ usePageSpaceContext: () => ({}) }));
 vi.mock("./use_shell_navigation", () => ({
   revealPage: shell.reveal,
-  revealDestination: vi.fn(),
+  revealDestination: shell.revealDest,
 }));
 
 const owner = JSON.stringify(["me", "personal"]);
-const before = "shell.rail-pins.v4";
-const saved = "shell.rail-pins.v5";
+const beforeFiles = "shell.rail-pins.v4";
+const beforeEditor = "shell.rail-pins.v5";
+const saved = "shell.rail-pins.v6";
 
 /** Starts Misty again with what the last launch saved, and shows its rail. */
-async function launch() {
+async function launch(activeWorkspaceId?: string) {
   cleanup();
   vi.resetModules();
   const { FeatureRail } = await import("./FeatureRail");
@@ -45,6 +47,7 @@ async function launch() {
       mode="workbench"
       section="files"
       side="left"
+      activeWorkspaceId={activeWorkspaceId}
       openSurface={vi.fn()}
       onOpen={vi.fn()}
       autoHide={{ enabled: false, setEnabled: vi.fn() }}
@@ -68,15 +71,17 @@ beforeEach(() => {
   localStorage.clear();
   native.current = fakeDeviceSettings();
   shell.reveal.mockClear();
+  shell.revealDest.mockClear();
   shell.shortcuts.clear();
 });
 afterEach(cleanup);
 
 describe("the rail's order", () => {
-  it("ends with Browser and Files for someone who never changed it", async () => {
+  it("puts Editor right next to Work and ends with Browser and Files by default", async () => {
     await launch();
     expect(shown()).toEqual([
       "work",
+      "editor",
       "tasks",
       "hub",
       "chats",
@@ -87,41 +92,42 @@ describe("the rail's order", () => {
     ]);
   });
 
-  it("adds Files for someone who removed Browser, and leaves Browser out", async () => {
-    native.current.write(before, { [owner]: ["work", "tasks", "hub", "chats", "library"] });
+  it("adds Editor and Files for someone who removed Browser on v4, leaving Browser out", async () => {
+    native.current.write(beforeFiles, { [owner]: ["work", "tasks", "hub", "chats", "library"] });
     await launch();
-    expect(shown()).toEqual(["work", "tasks", "hub", "chats", "library", "files", "more"]);
+    expect(shown()).toEqual([
+      "work",
+      "editor",
+      "tasks",
+      "hub",
+      "chats",
+      "library",
+      "files",
+      "more",
+    ]);
   });
 
-  it("keeps someone's own pins and order, with Browser and Files last", async () => {
-    native.current.write(before, { [owner]: ["library", "browser", "work", "own-page"] });
+  it("keeps someone's own v5 pins and adds Editor beside Work", async () => {
+    native.current.write(beforeEditor, { [owner]: ["library", "browser", "work", "own-page"] });
     await launch();
-    expect(shown()).toEqual(["work", "library", "browser", "files", "more"]);
+    expect(shown()).toEqual(["work", "editor", "library", "browser", "more"]);
     await unpin("Work");
     expect(native.current.read(saved)).toEqual({
-      [owner]: ["library", "own-page", "browser", "files"],
+      [owner]: ["library", "browser", "editor", "own-page"],
     });
   });
 
-  it("adds Files once, so unpinning it lasts past the next launch", async () => {
-    native.current.write(before, { [owner]: ["work", "browser", "library"] });
+  it("adds Editor once, so unpinning it lasts past the next launch", async () => {
+    native.current.write(beforeEditor, { [owner]: ["work", "browser", "library", "files"] });
+    await launch();
+    expect(shown()).toEqual(["work", "editor", "library", "browser", "files", "more"]);
+    await unpin("Editor");
     await launch();
     expect(shown()).toEqual(["work", "library", "browser", "files", "more"]);
-    await launch();
-    expect(shown()).toEqual(["work", "library", "browser", "files", "more"]);
-    await unpin("Files");
-    await launch();
-    expect(shown()).toEqual(["work", "library", "browser", "more"]);
-  });
-
-  it("adds only Files to a rail with everything removed", async () => {
-    native.current.write(before, { [owner]: [] });
-    await launch();
-    expect(shown()).toEqual(["files", "more"]);
   });
 });
 
-it("opens Files from its rail button and its shortcut", async () => {
+it("opens Files and Editor from their rail buttons and shortcuts", async () => {
   await launch();
   const files = screen.getByRole("button", { name: "Files" });
   expect(files.getAttribute("aria-current")).toBe("page");
@@ -129,4 +135,19 @@ it("opens Files from its rail button and its shortcut", async () => {
   expect(shell.reveal).toHaveBeenLastCalledWith("/files", expect.any(Function));
   shell.shortcuts.get("app.open_files")?.();
   expect(shell.reveal).toHaveBeenCalledTimes(2);
+
+  const editor = screen.getByRole("button", { name: "Editor" });
+  fireEvent.click(editor);
+  expect(shell.reveal).toHaveBeenLastCalledWith("/editor", expect.any(Function));
+  shell.shortcuts.get("app.open_editor")?.();
+  expect(shell.reveal).toHaveBeenCalledTimes(4);
+});
+
+it("carries the active workspace into Editor when switching from Work", async () => {
+  await launch("local-11111111-1111-1111-1111-111111111111");
+  fireEvent.click(screen.getByRole("button", { name: "Editor" }));
+  expect(shell.revealDest).toHaveBeenLastCalledWith(
+    "/editor?workspace=local-11111111-1111-1111-1111-111111111111",
+    expect.any(Function),
+  );
 });

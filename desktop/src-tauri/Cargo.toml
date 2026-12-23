@@ -19,6 +19,7 @@ resolver = "2"
 members = [
     "crates/documents",
     "crates/files",
+    "crates/project",
     "crates/jobs",
     "crates/protocol",
     "crates/storage",
@@ -81,6 +82,7 @@ shell = { path = "crates/shell" }
 misty_page_runtime = { path = "../../harness/crates/page-runtime" }
 misty-cef = { path = "crates/cef" }
 files = { path = "crates/files" }
+project = { path = "crates/project" }
 jobs = { path = "crates/jobs" }
 sources = { path = "crates/sources" }
 thread-folder = { path = "crates/thread-folder" }

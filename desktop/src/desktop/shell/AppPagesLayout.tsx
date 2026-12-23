@@ -7,6 +7,7 @@ import { Outlet, useLocation } from "react-router-dom";
 
 const appPageTitles = new Map<string, string>([
   [routes.work, "Misty - Work"],
+  [routes.editor, "Misty - Editor"],
   [routes.tasks, "Misty - Tasks"],
   [routes.hub, "Misty - Hub"],
   [routes.chats, "Misty - Chats"],

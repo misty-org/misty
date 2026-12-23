@@ -13,6 +13,7 @@ use super::{
     tool_question::{page_refs, question_text, Controls},
 };
 use crate::browser::agent_pages::action_confirm as confirm;
+use crate::engines::native_domains;
 use storage::store::Store;
 
 // The root counts as depth zero. Include that root in taint, approval and budget checks for a
@@ -212,11 +213,18 @@ pub(crate) async fn admit(
     match judge(store, facts, &runs, &call.name, input) {
         Judged::Run(input) => Admission::Run(input),
         Judged::Refused(outcome) => Admission::Done(outcome),
-        Judged::Ask(kind, why, input) => {
-            match ask(app, store, facts, &runs, call, kind, &why).await {
-                Some(refused) => Admission::Done(refused),
-                None => Admission::Run(input),
+        Judged::Ask(kind, why, mut input) => {
+            let removal = native_domains::removal_of(&call.run_id, &call.name, &input).await;
+            let why = removal
+                .as_ref()
+                .map_or(why, |removal| removal.question.clone());
+            if let Some(refused) = ask(app, store, facts, &runs, call, kind, &why).await {
+                return Admission::Done(refused);
             }
+            if let Some(folder) = removal.and_then(|removal| removal.unsaved) {
+                input[native_domains::UNSAVED_IN] = Value::from(folder.to_string_lossy());
+            }
+            Admission::Run(input)
         }
     }
 }

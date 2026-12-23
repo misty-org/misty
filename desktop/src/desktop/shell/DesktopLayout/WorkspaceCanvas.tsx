@@ -5,6 +5,7 @@ import { pageContextKey, updatePageSpaceContext } from "./page_space_context";
 import { useNavigationOwner, useStatusBarVisibility } from "./shell_modes";
 import { useShellNavigation } from "./use_shell_navigation";
 import { PromptLinkHost } from "./PromptLinkHost";
+import { workspaceRouteId } from "./workbench/workspaces/catalog";
 import { PaneSwapMode } from "./PaneSwapMode";
 import { routes } from "@/shell";
 import type { TabSide } from "@/shell/docking_layout";
@@ -156,8 +157,9 @@ export function WorkspaceCanvas(props: {
   const windowSpace = useWindowSpace();
   const defaultSpaceId = useSpacesStore((s) => s.spaces[0]?.id ?? null);
   const navigation = useShellNavigation(openTab);
-  // Tasks, Hub, Library and Files fill the window. Files has a sidebar of its own.
+  // Editor, Tasks, Hub, Library and Files fill the window with their own internal layout.
   const hideSidebar =
+    navigation.section === "editor" ||
     navigation.section === "tasks" ||
     navigation.section === "hub" ||
     navigation.section === "library" ||
@@ -265,6 +267,7 @@ export function WorkspaceCanvas(props: {
           rail={
             <FeatureRail
               autoHide={railAutoHide}
+              activeWorkspaceId={workspaceRouteId(activeLayoutView(layout)?.route)}
               accountSlot={
                 accountInRail && props.stripAccount ? (
                   <RailAccount side={side}>{props.stripAccount}</RailAccount>

@@ -1,6 +1,7 @@
 export const routes = {
   root: "/",
   work: "/work",
+  editor: "/editor",
   tasks: "/tasks",
   hub: "/hub",
   automations: "/automations",

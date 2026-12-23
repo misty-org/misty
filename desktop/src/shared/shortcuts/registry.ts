@@ -66,6 +66,14 @@ const shellCommands: ShortcutCommandDefinition[] = [
     windows: "Ctrl+Shift+K",
     allowInEditable: true,
   }),
+  command("app.open_editor", "Go to Editor", {
+    description: "Open the Editor page for writing and reviewing code.",
+    category: "Misty",
+    aliases: ["open editor", "code", "ide", "source"],
+    mac: "Cmd+E",
+    windows: "Ctrl+E",
+    allowInEditable: true,
+  }),
   command("tasks.new", "New task", {
     description: "Make a task in the open project.",
     category: "Spaces",

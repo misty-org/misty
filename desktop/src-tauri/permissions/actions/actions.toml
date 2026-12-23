@@ -477,6 +477,7 @@ permissions = [
   "allow-project-find-files",
   "allow-project-read-bytes",
   "allow-project-line-blame",
+  "allow-project-access-call",
   "allow-project-read-file",
   "allow-project-reveal-path",
   "allow-project-terminal-close",

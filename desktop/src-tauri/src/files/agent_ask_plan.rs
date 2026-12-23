@@ -249,6 +249,63 @@ pub(crate) async fn ready_for(caller: &AgentCaller, wants: Vec<Want>) -> Result<
     Ok(())
 }
 
+/// Where a path really is, once a run may use it for more than a files tool: anything in the folder
+/// it works in, and what `ready_for` lets through. What the person closed stays closed in both.
+pub(crate) async fn ready_in_run(
+    caller: &AgentCaller,
+    folder: &Path,
+    path: &Path,
+    access: Access,
+) -> Result<PathBuf, String> {
+    let (by, own, asked) = (caller.clone(), folder.to_path_buf(), path.to_path_buf());
+    let known = crate::files::blocking(move || {
+        in_own_folder(&by, &own, &asked, access).map_err(|reason| refused(&by, &asked, reason))
+    })
+    .await?;
+    if let Some(real) = known {
+        return Ok(real);
+    }
+    let want = Want {
+        path: path.to_path_buf(),
+        access,
+        whole: true,
+    };
+    ready_for(caller, vec![want]).await?;
+    let (by, asked) = (caller.clone(), path.to_path_buf());
+    crate::files::blocking(move || {
+        authorize::within(by, || {
+            let admitted = crate::files::agent_paths::admit_path(&asked, access)?;
+            authorize::resolve(&admitted)
+        })
+    })
+    .await
+}
+
+fn in_own_folder(
+    caller: &AgentCaller,
+    folder: &Path,
+    path: &Path,
+    access: Access,
+) -> Result<Option<PathBuf>, String> {
+    let (real, own) = (authorize::resolve(path)?, authorize::resolve(folder)?);
+    if !inside(&real, &own) {
+        return Ok(None);
+    }
+    let within = real.strip_prefix(&own).unwrap_or(&real);
+    if ::files::secrets::closed_to_agents(within) {
+        return Err("Agents can't open secrets or keys. Nothing was done.".into());
+    }
+    authorize::instructions_stay(path, &real, access)?;
+    let reach = authorize::reach(caller)?;
+    if let Standing::Closed { folder, .. } = reach.standing(&real, access) {
+        return Err(authorize::closed_text(&folder, access));
+    }
+    if let Some(closed) = reach.closed_within(&real, access)? {
+        return Err(authorize::holds_closed_text(&closed, access));
+    }
+    Ok(Some(real))
+}
+
 /// Checks a call's paths once more after it read them, so that a folder taken back meanwhile gives
 /// nothing away.
 pub(crate) fn still_allowed(caller: &AgentCaller, name: &str, input: &Value) -> Result<(), String> {

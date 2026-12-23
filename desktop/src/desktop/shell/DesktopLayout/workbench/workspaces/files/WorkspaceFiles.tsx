@@ -1,53 +1,28 @@
-import { EditorTabCommands } from "./EditorTabCommands";
-import { ExplorerTransferBar, handleExplorerFileDrop } from "./ExplorerTransferBar";
-import { FilePreview } from "./FilePreview";
-import { FileGitChanges } from "./FileGitChanges";
-import { createFileHistory } from "./file_explorer_undo";
-import { prepareExplorerMove } from "./file_explorer_move";
-import { prepareExplorerBatch, useExplorerMutations } from "./use_explorer_mutations";
-import type { beginWorkspaceReview } from "./workspace_review";
-import { useCheckoutUpdates } from "@/shared/lib/checkout_updates";
-import { revealWorktree, failureText } from "@/desktop/shell/DesktopLayout/workbench/worktrees";
-import { useWorkspaceSearch } from "./use_workspace_search";
-import { confirmAction } from "@/shared/lib/confirm_action";
-import {
-  useWorkspaceDrafts,
-  documentKey,
-  pendingPaths,
-  discardFile,
-  saveAllFiles,
-} from "./workspace_drafts";
-import { isDataset, type createEditorMemory, moveFile, closeFiles } from "./editor_tabs";
-import { useWorkspaceTabs } from "./use_workspace_tabs";
-import { PanelsTopLeft, Copy, FolderSearch, RotateCcw, Undo2 } from "lucide-react";
-import { useCallback, useMemo, useState, useRef, useSyncExternalStore } from "react";
+import { useRef } from "react";
+import { Copy, PanelsTopLeft, RotateCcw, Undo2 } from "lucide-react";
 import {
   Button,
-  EmptyState,
   IconButton,
   Separator,
-  SplitPanes,
-  SplitPane,
   SplitHandle,
-  WorkspaceEditorTabs,
-  type DatasetViews,
+  SplitPane,
+  SplitPanes,
+  Text,
   WorkspaceCursorHistory,
   WorkspaceRecentFiles,
-  Text,
-  WorkspaceFileTree,
   type WorkspaceFileTreeProps,
   notify,
 } from "@misty/ui";
-import { isHtmlFile, isMarkdownFile } from "@/features/agents/project_repository";
 import { FileNameIcon } from "@/features/files";
-import { useShortcutLabel } from "@/features/shortcuts";
-import { useSearchDialog } from "@/desktop/shell/DesktopLayout/search/search_store";
-import {
-  listWorkspaceDirectory,
-  workspaceMatches,
-  type FileTarget,
-  workspaceAbsolutePath,
-} from "./workspace_files";
+import { EditorTabCommands } from "./EditorTabCommands";
+import { ExplorerTransferBar, handleExplorerFileDrop } from "./ExplorerTransferBar";
+import { FileGitChanges } from "./FileGitChanges";
+import { WorkspaceCodeBlock } from "./WorkspaceCodeBlock";
+import { WorkspaceFileTreeBlock } from "./WorkspaceFileTreeBlock";
+import type { createEditorMemory } from "./editor_tabs";
+import { useWorkspaceFileState } from "./use_workspace_file_state";
+import { workspaceMatches, type FileTarget } from "./workspace_files";
+import type { beginWorkspaceReview } from "./workspace_review";
 
 export function WorkspaceFiles({
   commandsRef,
@@ -83,116 +58,25 @@ export function WorkspaceFiles({
   stacked?: boolean;
   onClose?(): void;
 }) {
-  const owner = useMemo(
-    () => ({ scope, workspaceId, viewId, account, root }),
-    [scope, workspaceId, viewId, account, root],
-  );
-  const drafts = useWorkspaceDrafts((state) => state.drafts);
-  const pending = useMemo(() => pendingPaths(drafts, owner), [drafts, owner]);
-  const list = useCallback((relative: string) => listWorkspaceDirectory(owner, relative), [owner]);
-  const [revision, setRevision] = useState(0);
-  const [checkoutVersion, setCheckoutVersion] = useState(0);
-  const refreshCheckout = useCallback(() => {
-    setCheckoutVersion((value) => value + 1);
-    setRevision((value) => value + 1);
-  }, []);
-  useCheckoutUpdates(root, refreshCheckout);
-  // Filters, sorting and manual delimiter choices stay in this view only.
-  const { ownerKey, datasetViews, fileHistory } = useMemo(
-    () => ({
-      ownerKey: documentKey(owner, ""),
-      datasetViews: new Map() as DatasetViews,
-      fileHistory: createFileHistory(),
-    }),
-    [owner],
-  );
-  const { tabs, setTabs, retarget, open, active, navigation, canBack, canForward, explorerWidth } =
-    useWorkspaceTabs(ownerKey, memory, pending, target);
-  const closeCleanTab = useCallback(
-    (id: string) => setTabs((current) => closeFiles(current, new Set([id]))),
-    [setTabs],
-  );
-  const prepareAction = useExplorerMutations(
-    owner,
-    tabs,
-    open,
-    checkoutVersion,
-    fileHistory,
-    retarget,
-    closeCleanTab,
-  );
-  const available = useSyncExternalStore(fileHistory.subscribe, fileHistory.snapshot);
-  const [savingAll, setSavingAll] = useState(false);
+  const state = useWorkspaceFileState({
+    scope,
+    workspaceId,
+    viewId,
+    account,
+    root,
+    memory,
+    history,
+    target,
+  });
   const editor = useRef<HTMLDivElement>(null);
-  const searchFiles = useRef<((query: string) => void) | null>(null);
-  const shortcut = useShortcutLabel("workspace.quick_open");
-  const { search, loadRecent } = useWorkspaceSearch(owner, open, history);
-  const discard = async (id: string) => {
-    const previous = drafts.get(documentKey(owner, id));
-    if (!previous) return true;
-    if (
-      previous.saving ||
-      !(await confirmAction(
-        "Discard your unsaved edits to " + id + "? This cannot be undone.",
-        "Discard changes?",
-      ))
-    )
-      return false;
-    if (useWorkspaceDrafts.getState().drafts.get(documentKey(owner, id)) !== previous) return false;
-    return discardFile(owner, id);
-  };
-  const close = async (id: string) => {
-    if (!(await discard(id))) return;
-    if (useWorkspaceDrafts.getState().drafts.has(documentKey(owner, id))) return;
-    setTabs((current) => closeFiles(current, new Set([id])));
-  };
-  const closeGroup = (keep?: string) => {
-    const dirty = new Set(pendingPaths(useWorkspaceDrafts.getState().drafts, owner));
-    const candidates = tabs.files.filter((file) => file.relative !== keep);
-    const closable = candidates.filter((file) => !dirty.has(file.relative) && !file.pinned);
-    if (closable.length < candidates.length)
-      notify({ message: "Pinned files and unsaved edits stay open." });
-    setTabs((current) => closeFiles(current, new Set(closable.map((file) => file.relative))));
-  };
-  const reopen = () => tabs.closed[0] && open(tabs.closed[0]);
-  const saveAll = async () => {
-    setSavingAll(true);
-    try {
-      const failed = await saveAllFiles(owner);
-      if (failed.length)
-        notify({
-          tone: "error",
-          message: "Couldn’t save " + failed.join(", ") + ". Your edits are preserved.",
-        });
-    } finally {
-      setSavingAll(false);
-    }
-  };
+  const { active, tabs, navigation, canBack, canForward, explorerWidth } = state.primary;
+
   const back = () => {
-    if (!pending.length) return onClose?.();
-    open({ relative: pending[0] });
+    if (!state.pending.length) return onClose?.();
+    state.primary.open({ relative: state.pending[0] });
     notify({ message: "Save or discard your edits before leaving these files." });
   };
-  const quickOpen = () => useSearchDialog.getState().setOpen(true, "~");
-  const reveal = (path: string) =>
-    void revealWorktree(account, workspaceAbsolutePath(owner, path)).catch((error) =>
-      notify({ tone: "error", message: failureText(error) }),
-    );
-  const copyPath = async (path: string, absolute = false, line?: number) => {
-    try {
-      const value = absolute ? workspaceAbsolutePath(owner, path) : path;
-      await navigator.clipboard.writeText(line ? value + ":" + line : value);
-      notify({
-        message: line
-          ? "Copied path and line."
-          : absolute
-            ? "Copied path."
-            : "Copied relative path.",
-      });
-    } catch {
-      notify({ message: "Couldn’t copy path.", tone: "error" });
-    }
-  };
+
   return (
     <div
       ref={editor}
@@ -212,11 +96,11 @@ export function WorkspaceFiles({
         )
           return;
         event.preventDefault();
-        void handleExplorerFileDrop(event.dataTransfer, root, refreshCheckout);
+        void handleExplorerFileDrop(event.dataTransfer, root, state.refreshCheckout);
       }}
     >
       {commandsRef && tabs.files.length > 0 && (
-        <EditorTabCommands owner={owner} anchor={editor} closeGroup={closeGroup} />
+        <EditorTabCommands owner={state.owner} anchor={editor} closeGroup={state.closeGroup} />
       )}
       <div className="flex min-w-0 items-center gap-2 p-1.5">
         {onClose && (
@@ -234,33 +118,33 @@ export function WorkspaceFiles({
         </Text>
         {git && active && (
           <FileGitChanges
-            key={JSON.stringify([ownerKey, active.relative, checkoutVersion])}
-            owner={owner}
+            key={JSON.stringify([state.ownerKey, active.relative, state.checkoutVersion])}
+            owner={state.owner}
             path={active.relative}
-            dirty={pending.includes(active.relative)}
+            dirty={state.pending.includes(active.relative)}
           />
         )}
         {history && (
           <WorkspaceRecentFiles
-            key={checkoutVersion}
-            load={loadRecent}
+            key={state.checkoutVersion}
+            load={state.loadRecent}
             match={(query, paths) => workspaceMatches(query, paths, paths)}
-            onOpen={open}
+            onOpen={state.primary.open}
             onClear={history.clearRecent}
-            fileIcon={(name) => <FileNameIcon name={name} />}
+            fileIcon={(fileName) => <FileNameIcon name={fileName} />}
           />
         )}
         {!active && tabs.closed.length > 0 && (
-          <IconButton label="Reopen closed file" onClick={reopen}>
+          <IconButton label="Reopen closed file" onClick={() => state.reopen("primary")}>
             <RotateCcw />
           </IconButton>
         )}
-        {active && pending.includes(active.relative) && (
+        {active && state.pending.includes(active.relative) && (
           <IconButton
             label="Discard file changes"
             onClick={() => {
-              void discard(active.relative).then((done) => {
-                if (done) setRevision((value) => value + 1);
+              void state.discard(active.relative).then((done) => {
+                if (done) state.setRevision((value) => value + 1);
               });
             }}
           >
@@ -268,7 +152,10 @@ export function WorkspaceFiles({
           </IconButton>
         )}
         {active && (
-          <IconButton label="Copy relative path" onClick={() => void copyPath(active.relative)}>
+          <IconButton
+            label="Copy relative path"
+            onClick={() => void state.copyPath(active.relative)}
+          >
             <Copy />
           </IconButton>
         )}
@@ -276,7 +163,7 @@ export function WorkspaceFiles({
           scope={scope}
           sourceRoot={root}
           defaultPath={active?.relative}
-          onDone={refreshCheckout}
+          onDone={state.refreshCheckout}
         />
       </div>
       <Separator />
@@ -285,7 +172,7 @@ export function WorkspaceFiles({
         className="min-h-0 min-w-0 flex-1 overflow-hidden"
         onLayout={([, width]) => {
           if (!stacked && width >= 20 && width <= 55)
-            memory?.remember(ownerKey, { explorerWidth: width });
+            memory?.remember(state.ownerKey, { explorerWidth: width });
         }}
       >
         <SplitPane
@@ -293,55 +180,7 @@ export function WorkspaceFiles({
           minSize={36}
           className="flex min-h-0 min-w-0 flex-col overflow-hidden"
         >
-          {active ? (
-            <>
-              <WorkspaceEditorTabs
-                active={active.relative}
-                files={tabs.files.map((file) => ({
-                  ...file,
-                  markdown: isMarkdownFile(file.relative),
-                  html: isHtmlFile(file.relative),
-                  dataset: isDataset(file.relative),
-                  dirty: pending.includes(file.relative),
-                }))}
-                canReopen={!!tabs.closed.length}
-                canSave={
-                  !!pending.length &&
-                  !savingAll &&
-                  pending.every((path) => !drafts.get(documentKey(owner, path))?.saving)
-                }
-                fileIcon={(label) => <FileNameIcon name={label} />}
-                onSelect={(id) => setTabs((current) => ({ ...current, active: id }))}
-                onPreview={(relative, preview) => open({ relative, preview })}
-                onTogglePin={(id) => setTabs((current) => moveFile(current, id))}
-                onReorder={(id, index) => setTabs((current) => moveFile(current, id, index))}
-                onClose={close}
-                onCloseGroup={closeGroup}
-                onReopen={reopen}
-                onSaveAll={() => void saveAll()}
-                onCopy={(path, absolute) => void copyPath(path, absolute)}
-                onReveal={reveal}
-              />
-              <FilePreview
-                key={JSON.stringify([ownerKey, revision, active.relative])}
-                owner={owner}
-                target={active}
-                datasetViews={datasetViews}
-                review={review}
-                navigation={navigation}
-                onSearchWorkspace={(query) => searchFiles.current?.(query)}
-                onOpen={open}
-                onRead={onRead}
-              />
-            </>
-          ) : (
-            <EmptyState
-              title="Open a file"
-              icon={FolderSearch}
-              line="Choose a file in this workspace or search by name and path."
-              action={{ label: "Quick Open", onClick: quickOpen }}
-            />
-          )}
+          <WorkspaceCodeBlock state={state} review={review} onRead={onRead} />
         </SplitPane>
         <SplitHandle
           direction={stacked ? "vertical" : "horizontal"}
@@ -354,27 +193,11 @@ export function WorkspaceFiles({
           maxSize={stacked ? 64 : 55}
           className="flex min-h-0 min-w-0 flex-col overflow-hidden"
         >
-          <WorkspaceFileTree
-            key={ownerKey}
+          <WorkspaceFileTreeBlock
+            state={state}
+            name={name}
+            root={root}
             commandsRef={commandsRef}
-            prepareAction={prepareAction}
-            prepareMove={prepareExplorerMove(owner, checkoutVersion, fileHistory)}
-            prepareBatch={prepareExplorerBatch(owner, checkoutVersion, fileHistory, open)}
-            onUndoFile={available & 1 ? fileHistory.undoFileExplorer : undefined}
-            onRedoFile={available & 2 ? fileHistory.redoFileExplorer : undefined}
-            searchRef={searchFiles}
-            sourceRevision={checkoutVersion}
-            title={name}
-            search={search}
-            onCopyPath={(path, absolute, line) => void copyPath(path, absolute, line)}
-            onReveal={reveal}
-            selected={active?.relative}
-            list={list}
-            onOpen={(relative) => open({ relative })}
-            fileIcon={(file) => <FileNameIcon name={file} />}
-            onQuickOpen={quickOpen}
-            shortcut={shortcut}
-            onRefresh={() => setRevision((current) => current + 1)}
           />
         </SplitPane>
       </SplitPanes>

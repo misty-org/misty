@@ -1,0 +1,523 @@
+//! The domains Misty serves itself, with no window: worktrees, local devices and the code host. The
+//! run's gate has let a call through before it gets here (`run_control/local_tools.rs`), as with
+//! every other tool. A folder a call names is one the run works in, or one the person lets the
+//! agent use; they are asked about any other.
+use std::path::{Path, PathBuf};
+
+use ::files::Access;
+use serde_json::{json, Value};
+
+use super::domain_router::action_of;
+use crate::agents::run_control::tool_policy::RunFacts;
+use crate::files::{
+    agent_ask::ready_in_run,
+    agent_authorize::{shown, AgentCaller, Kept},
+};
+use crate::project::misty_json;
+
+/// Set only by the gate, once the person said yes to losing the unsaved work in this folder.
+pub(crate) const UNSAVED_IN: &str = "mistyUnsavedWorkIn";
+
+const WORKTREE: &str = "app.misty.worktree";
+
+/// The domain of a tool that is served here.
+pub(crate) fn served(tool: &str) -> Option<&str> {
+    tool.strip_prefix("app.misty.")
+        .filter(|domain| matches!(*domain, "worktree" | "device" | "forge"))
+}
+
+fn run_cli_in(folder: &Path, program: &str, args: &[String]) -> Result<String, String> {
+    let output = std::process::Command::new(program)
+        .args(args)
+        .current_dir(folder)
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .output()
+        .map_err(|err| format!("Couldn't run `{program}`: {err}"))?;
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_owned();
+        return Err(if stderr.is_empty() {
+            format!("`{program}` exited with {}", output.status)
+        } else {
+            stderr
+        });
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+/// A repository can name programs for Git to run: one that watches its files, and its hooks. An agent
+/// may have written them there, so neither runs.
+fn git(folder: &Path, args: &[&str]) -> Result<String, String> {
+    let still = [
+        "-c",
+        "core.fsmonitor=false",
+        "-c",
+        "core.hooksPath=/dev/null",
+    ];
+    let args: Vec<String> = still
+        .iter()
+        .chain(args)
+        .map(|arg| (*arg).to_owned())
+        .collect();
+    run_cli_in(folder, "git", &args)
+}
+
+fn word<'a>(args: &'a Value, key: &str) -> Option<&'a str> {
+    args[key]
+        .as_str()
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+}
+
+/// What the person is told before a worktree goes.
+#[derive(Debug, PartialEq)]
+pub(crate) struct Removal {
+    pub(crate) question: String,
+    /// The folder, when it holds work that would be lost.
+    pub(crate) unsaved: Option<PathBuf>,
+}
+
+fn removal(folder: &Path) -> Removal {
+    let name = shown(folder);
+    match misty_json::has_unsaved_work(folder) {
+        Ok(false) => Removal {
+            question: format!(
+                "This removes the folder \u{201c}{name}\u{201d}. It has no unsaved work, but files Git ignores there go too."
+            ),
+            unsaved: None,
+        },
+        Ok(true) => Removal {
+            question: format!(
+                "\u{201c}{name}\u{201d} has unsaved work. Removing the folder deletes that work for good."
+            ),
+            unsaved: Some(folder.to_path_buf()),
+        },
+        Err(_) => Removal {
+            question: format!(
+                "\u{201c}{name}\u{201d} may have unsaved work. Removing the folder deletes it for good."
+            ),
+            unsaved: Some(folder.to_path_buf()),
+        },
+    }
+}
+
+/// What to ask before this call, when it removes a worktree.
+pub(crate) async fn removal_of(run_id: &str, tool: &str, input: &Value) -> Option<Removal> {
+    if tool != WORKTREE || action_of(input) != "remove" {
+        return None;
+    }
+    let path = super::runs::folder_of(run_id)?.join(word(input, "path")?);
+    tokio::task::spawn_blocking(move || {
+        removal(&crate::files::agent_authorize::resolve(&path).unwrap_or(path))
+    })
+    .await
+    .ok()
+}
+
+/// Where a worktree goes when the call doesn't say.
+fn usual_place(folder: &Path, branch: &str) -> Result<PathBuf, String> {
+    let config = misty_json::read_config(&folder.to_string_lossy())?;
+    let base = config
+        .and_then(|config| config.worktree.directory)
+        .map_or_else(|| folder.join(".worktrees"), |dir| folder.join(dir));
+    Ok(base.join(branch.replace('/', "-")))
+}
+
+fn branch_name(folder: &Path, args: &Value) -> Result<String, String> {
+    let branch = word(args, "branch").ok_or("worktree.create requires `branch`.")?;
+    let config = misty_json::read_config(&folder.to_string_lossy())?;
+    let prefixed = match config
+        .as_ref()
+        .and_then(|config| config.worktree.branch_prefix.as_deref())
+    {
+        Some(prefix) if !branch.starts_with(prefix) => format!("{prefix}{branch}"),
+        _ => branch.to_owned(),
+    };
+    if prefixed.starts_with('-') || word(args, "base").is_some_and(|base| base.starts_with('-')) {
+        return Err("A branch name can't start with a dash.".into());
+    }
+    Ok(prefixed)
+}
+
+/// The path an action is about and what it does there, before the person's answers are looked at.
+fn wanted(
+    folder: &Path,
+    domain: &str,
+    action: &str,
+    args: &Value,
+) -> Result<Option<(PathBuf, Access)>, String> {
+    let named = word(args, "path");
+    Ok(match (domain, action) {
+        ("worktree", "status") => named.map(|path| (folder.join(path), Access::Read)),
+        ("worktree", "create") => {
+            let branch = branch_name(folder, args)?;
+            let path = match named {
+                Some(path) => folder.join(path),
+                None => usual_place(folder, &branch)?,
+            };
+            Some((path, Access::Write))
+        }
+        ("worktree", "settle" | "remove") => {
+            let path = named.ok_or_else(|| format!("worktree.{action} requires `path`."))?;
+            Some((folder.join(path), Access::Write))
+        }
+        ("device", "screenshot") => Some((
+            super::mcp::save_path(folder, named.unwrap_or("outputs/simulator.png"))?,
+            Access::Write,
+        )),
+        _ => None,
+    })
+}
+
+/// Runs one call that the gate let through.
+pub(crate) async fn call(
+    app: &tauri::AppHandle,
+    facts: &RunFacts,
+    tool: &str,
+    args: Value,
+) -> Result<Value, String> {
+    let domain = served(tool)
+        .ok_or_else(|| format!("There is no tool named {tool}."))?
+        .to_owned();
+    let action = action_of(&args).to_owned();
+    let folder = super::runs::folder_of(&facts.run_id)
+        .ok_or_else(|| format!("{domain}.{action} requires a working folder for this run."))?;
+    let target = match wanted(&folder, &domain, &action, &args)? {
+        None => None,
+        Some((path, access)) => {
+            let caller = AgentCaller {
+                kept: Kept::App(app.clone()),
+                agent: facts.agent_id.clone(),
+                chat: facts.conversation_id.clone(),
+                run: facts.run_id.clone(),
+                op: format!("{domain}.{action}"),
+            };
+            Some(ready_in_run(&caller, &folder, &path, access).await?)
+        }
+    };
+    tokio::task::spawn_blocking(move || run(&folder, target, &domain, &action, &args))
+        .await
+        .unwrap_or_else(|err| Err(err.to_string()))
+}
+
+fn remove(folder: &Path, target: &Path, args: &Value) -> Result<Value, String> {
+    let path = target.to_string_lossy().into_owned();
+    let mut words = vec!["worktree", "remove"];
+    if args[UNSAVED_IN].as_str() == Some(path.as_str()) {
+        words.push("--force");
+    } else if misty_json::has_unsaved_work(target).unwrap_or(true) {
+        return Err(format!(
+            "{} has unsaved work, so it was left as it is. Call worktree.remove again and the person is asked about that work.",
+            shown(target)
+        ));
+    }
+    words.extend(["--", path.as_str()]);
+    let out = git(folder, &words)?;
+    Ok(json!({ "ok": true, "path": path, "output": out }))
+}
+
+fn run(
+    folder: &Path,
+    target: Option<PathBuf>,
+    domain: &str,
+    action: &str,
+    args: &Value,
+) -> Result<Value, String> {
+    let folder = folder.to_path_buf();
+    let place = || target.clone().ok_or("Say `path`.");
+    match (domain, action) {
+        ("worktree", "list") => {
+            let out = git(&folder, &["worktree", "list", "--porcelain"])?;
+            Ok(json!({ "ok": true, "output": out }))
+        }
+        ("worktree", "status") => {
+            let target = target.unwrap_or(folder);
+            let out = git(&target, &["status", "--short", "--branch"])?;
+            Ok(json!({ "ok": true, "path": target.display().to_string(), "status": out }))
+        }
+        ("worktree", "create") => {
+            let (branch, target) = (branch_name(&folder, args)?, place()?);
+            let path = target.to_string_lossy().into_owned();
+            let mut words = vec!["worktree", "add", "-b", &branch, &path];
+            words.extend(word(args, "base"));
+            let out = git(&folder, &words)?;
+            let hooks = misty_json::apply_worktree_create_hooks(&folder, &target)?;
+            Ok(json!({ "ok": true, "branch": branch, "path": path, "output": out, "hooks": hooks }))
+        }
+        ("worktree", "settle") => {
+            let target = place()?;
+            let hooks = misty_json::apply_worktree_settle_hooks(&folder, &target)?;
+            Ok(json!({ "ok": true, "path": target.display().to_string(), "hooks": hooks }))
+        }
+        ("worktree", "remove") => remove(&folder, &place()?, args),
+        ("device", "list") => {
+            let ios = run_cli_in(
+                &folder,
+                "xcrun",
+                &[
+                    "simctl".into(),
+                    "list".into(),
+                    "devices".into(),
+                    "available".into(),
+                    "-j".into(),
+                ],
+            )
+            .ok()
+            .and_then(|s| serde_json::from_str::<Value>(&s).ok());
+            let android = run_cli_in(&folder, "adb", &["devices".into(), "-l".into()]).ok();
+            Ok(json!({ "ok": true, "ios": ios, "android": android }))
+        }
+        ("device", "boot") => {
+            let udid = args["udid"]
+                .as_str()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .ok_or("device.boot requires `udid`.")?;
+            let out = run_cli_in(
+                &folder,
+                "xcrun",
+                &["simctl".into(), "boot".into(), udid.to_owned()],
+            )?;
+            Ok(json!({ "ok": true, "udid": udid, "output": out }))
+        }
+        ("device", "open_url") => {
+            let udid = args["udid"]
+                .as_str()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .unwrap_or("booted");
+            let url = args["url"]
+                .as_str()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .ok_or("device.open_url requires `url`.")?;
+            let out = run_cli_in(
+                &folder,
+                "xcrun",
+                &[
+                    "simctl".into(),
+                    "openurl".into(),
+                    udid.to_owned(),
+                    url.to_owned(),
+                ],
+            )?;
+            Ok(json!({ "ok": true, "udid": udid, "url": url, "output": out }))
+        }
+        ("device", "screenshot") => {
+            let udid = args["udid"]
+                .as_str()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .unwrap_or("booted");
+            let target = target.ok_or("Say where to save the picture.")?;
+            if let Some(parent) = target.parent() {
+                let _ = std::fs::create_dir_all(parent);
+            }
+            let out = run_cli_in(
+                &folder,
+                "xcrun",
+                &[
+                    "simctl".into(),
+                    "io".into(),
+                    udid.to_owned(),
+                    "screenshot".into(),
+                    target.to_string_lossy().into_owned(),
+                ],
+            )?;
+            Ok(json!({ "ok": true, "savedTo": target.display().to_string(), "output": out }))
+        }
+        ("forge", "issue_list") => {
+            let state = args["state"].as_str().unwrap_or("open");
+            let limit = args["limit"].as_u64().unwrap_or(20).to_string();
+            let out = run_cli_in(
+                &folder,
+                "gh",
+                &[
+                    "issue".into(),
+                    "list".into(),
+                    "--state".into(),
+                    state.into(),
+                    "--limit".into(),
+                    limit,
+                    "--json".into(),
+                    "number,title,state,author,labels,url".into(),
+                ],
+            )?;
+            let parsed: Value = serde_json::from_str(&out).unwrap_or_else(|_| json!(out));
+            Ok(json!({ "ok": true, "issues": parsed }))
+        }
+        ("forge", "issue_get") => {
+            let num = args["number"]
+                .as_u64()
+                .ok_or("forge.issue_get requires `number`.")?
+                .to_string();
+            let out = run_cli_in(
+                &folder,
+                "gh",
+                &[
+                    "issue".into(),
+                    "view".into(),
+                    num,
+                    "--json".into(),
+                    "number,title,body,state,author,labels,comments,url".into(),
+                ],
+            )?;
+            let parsed: Value = serde_json::from_str(&out).unwrap_or_else(|_| json!(out));
+            Ok(json!({ "ok": true, "issue": parsed }))
+        }
+        ("forge", "issue_create") => {
+            let title = args["title"]
+                .as_str()
+                .filter(|s| !s.trim().is_empty())
+                .ok_or("forge.issue_create requires `title`.")?;
+            let mut cli = vec![
+                "issue".into(),
+                "create".into(),
+                "--title".into(),
+                title.to_owned(),
+            ];
+            if let Some(body) = args["body"].as_str() {
+                cli.push("--body".into());
+                cli.push(body.to_owned());
+            }
+            for label in args["labels"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+            {
+                cli.push("--label".into());
+                cli.push(label.to_owned());
+            }
+            let out = run_cli_in(&folder, "gh", &cli)?;
+            Ok(json!({ "ok": true, "url": out.trim() }))
+        }
+        ("forge", "issue_comment") => {
+            let num = args["number"]
+                .as_u64()
+                .ok_or("forge.issue_comment requires `number`.")?
+                .to_string();
+            let body = args["body"]
+                .as_str()
+                .filter(|s| !s.trim().is_empty())
+                .ok_or("forge.issue_comment requires `body`.")?;
+            let out = run_cli_in(
+                &folder,
+                "gh",
+                &[
+                    "issue".into(),
+                    "comment".into(),
+                    num,
+                    "--body".into(),
+                    body.to_owned(),
+                ],
+            )?;
+            Ok(json!({ "ok": true, "output": out.trim() }))
+        }
+        ("forge", "pr_list") => {
+            let state = args["state"].as_str().unwrap_or("open");
+            let limit = args["limit"].as_u64().unwrap_or(20).to_string();
+            let out = run_cli_in(
+                &folder,
+                "gh",
+                &[
+                    "pr".into(),
+                    "list".into(),
+                    "--state".into(),
+                    state.into(),
+                    "--limit".into(),
+                    limit,
+                    "--json".into(),
+                    "number,title,state,headRefName,baseRefName,author,url".into(),
+                ],
+            )?;
+            let parsed: Value = serde_json::from_str(&out).unwrap_or_else(|_| json!(out));
+            Ok(json!({ "ok": true, "pullRequests": parsed }))
+        }
+        ("forge", "pr_get") => {
+            let num = args["number"]
+                .as_u64()
+                .ok_or("forge.pr_get requires `number`.")?
+                .to_string();
+            let out = run_cli_in(
+                &folder,
+                "gh",
+                &[
+                    "pr".into(),
+                    "view".into(),
+                    num,
+                    "--json".into(),
+                    "number,title,body,state,headRefName,baseRefName,reviews,statusCheckRollup,url"
+                        .into(),
+                ],
+            )?;
+            let parsed: Value = serde_json::from_str(&out).unwrap_or_else(|_| json!(out));
+            Ok(json!({ "ok": true, "pullRequest": parsed }))
+        }
+        ("forge", "pr_create") => {
+            let title = args["title"]
+                .as_str()
+                .filter(|s| !s.trim().is_empty())
+                .ok_or("forge.pr_create requires `title`.")?;
+            let mut cli = vec![
+                "pr".into(),
+                "create".into(),
+                "--title".into(),
+                title.to_owned(),
+            ];
+            if let Some(body) = args["body"].as_str() {
+                cli.push("--body".into());
+                cli.push(body.to_owned());
+            }
+            if let Some(base) = args["base"].as_str().filter(|s| !s.trim().is_empty()) {
+                cli.push("--base".into());
+                cli.push(base.to_owned());
+            }
+            if args["draft"].as_bool() == Some(true) {
+                cli.push("--draft".into());
+            }
+            let out = run_cli_in(&folder, "gh", &cli)?;
+            Ok(json!({ "ok": true, "url": out.trim() }))
+        }
+        ("forge", "pr_review") => {
+            let num = args["number"]
+                .as_u64()
+                .ok_or("forge.pr_review requires `number`.")?
+                .to_string();
+            let event = args["event"].as_str().unwrap_or("comment");
+            let flag = match event {
+                "approve" => "--approve",
+                "request-changes" => "--request-changes",
+                _ => "--comment",
+            };
+            let mut cli = vec!["pr".into(), "review".into(), num, flag.into()];
+            if let Some(body) = args["body"].as_str().filter(|s| !s.trim().is_empty()) {
+                cli.push("--body".into());
+                cli.push(body.to_owned());
+            }
+            let out = run_cli_in(&folder, "gh", &cli)?;
+            Ok(json!({ "ok": true, "output": out.trim() }))
+        }
+        ("forge", "pr_merge") => {
+            let num = args["number"]
+                .as_u64()
+                .ok_or("forge.pr_merge requires `number`.")?
+                .to_string();
+            let method = match args["method"].as_str().unwrap_or("squash") {
+                "merge" => "--merge",
+                "rebase" => "--rebase",
+                _ => "--squash",
+            };
+            let out = run_cli_in(
+                &folder,
+                "gh",
+                &["pr".into(), "merge".into(), num, method.into()],
+            )?;
+            Ok(json!({ "ok": true, "output": out.trim() }))
+        }
+        _ => Err(format!("Unknown action `{action}` for domain `{domain}`.")),
+    }
+}
+
+#[cfg(test)]
+#[path = "native_domains_tests.rs"]
+mod tests;

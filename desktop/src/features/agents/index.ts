@@ -91,3 +91,4 @@ export {
   type DirectConnection,
 } from "./connected-apps/direct_api";
 export { AgentAvatar } from "./personal/AgentPicture";
+export { default as BrowserPane } from "./context-panel/panes/BrowserPane";

@@ -42,6 +42,9 @@ const BotThreadView = lazy(() =>
 const WorkspaceHome = lazy(() =>
   import("./workbench/workspaces/WorkspaceHome").then((m) => ({ default: m.WorkspaceHome })),
 );
+const EditorPage = lazy(() =>
+  import("./workbench/editor/EditorPage").then((m) => ({ default: m.EditorPage })),
+);
 const BrowserPage = lazy(() =>
   import("@/features/browser/place").then((place) => ({ default: place.BrowserPage })),
 );
@@ -56,6 +59,7 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
   const shown = useWorkspaceViewShown();
   const globalPages = new Set<DesktopPage>([
     "workbench",
+    "editor",
     "agent-tasks",
     "skills",
     "hub",
@@ -71,7 +75,9 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
       ? new URLSearchParams(tab.route.split("?")[1]?.split("#")[0] ?? "").get("workspace")
       : null;
   const workspaceId =
-    page === "workbench" && hasTauriInternals() ? workspaceRouteId(tab.route) : undefined;
+    (page === "workbench" || page === "editor") && hasTauriInternals()
+      ? workspaceRouteId(tab.route)
+      : undefined;
   const botId =
     page === "workbench"
       ? (remoteBotRouteId(tab.route) ?? parseBotWorkspaceId(rawWorkspaceParam) ?? undefined)
@@ -79,7 +85,7 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
   const unifiedBot = useBotsStore((s) => (botId ? s.botsById[botId] : undefined));
   const taskWorkspaces = page === "agent-tasks" && hasTauriInternals();
   const catalog = useWorkspaceCatalog(
-    (workspaceId || taskWorkspaces) && account ? scope : undefined,
+    (workspaceId || page === "editor" || taskWorkspaces) && account ? scope : undefined,
   );
   const local = catalog.items.find((item) => item.id === workspaceId);
   const handoff =
@@ -94,6 +100,7 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
         : botId
           ? (unifiedBot?.name ?? "Bot")
           : (local?.name ?? "Work"),
+      editor: local?.name ?? "Editor",
       skills: "Skills",
       "agent-tasks": "Tasks",
       hub: "Hub",
@@ -118,6 +125,8 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
           <BrowserPage />
         ) : page === "files" ? (
           <FilesPage />
+        ) : page === "editor" ? (
+          <EditorPage key={scope} id={workspaceId} scope={scope} space={space} tabId={tab.id} />
         ) : page === "mobile" ? (
           <MobileSettingsRedirect />
         ) : page === "hub" || page === "skills" ? (
@@ -157,6 +166,7 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
 
 const keptPages = new Set<DesktopPage>([
   "workbench",
+  "editor",
   "browser",
   "files",
   "agent-tasks",

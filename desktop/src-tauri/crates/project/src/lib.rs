@@ -1,0 +1,15 @@
+//! Shared project access layer for Misty desktop and `misty-agents`.
+//!
+//! Files, search, git operations, and (in later slices) language servers all pass through this
+//! crate so local projects, other computers running Misty, and SSH servers share one
+//! implementation and one set of path and git safety rules.
+
+pub mod access;
+pub mod files;
+pub mod git;
+pub mod git_client;
+pub mod git_ops;
+pub mod git_recovery;
+pub mod path;
+
+pub use access::{LocalProjectAccess, ProjectAccess, ProjectRequest, ProjectResponse};

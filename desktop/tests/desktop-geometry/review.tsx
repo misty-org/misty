@@ -1,5 +1,6 @@
 import { useState, type ComponentProps } from "react";
 import { createRoot } from "react-dom/client";
+import { File, Plus } from "lucide-react";
 import {
   UsageDashboard,
   type UsageDashboardOptions,
@@ -7,6 +8,9 @@ import {
   type TrackerState,
   CombinedDiffViewer,
   type PRLineNote,
+  IconButton,
+  TabStrip,
+  TooltipProvider,
 } from "@misty/ui";
 import "./shell.css";
 
@@ -155,9 +159,47 @@ function UsageFixture() {
   );
 }
 
+function CompactTabs({ label, names }: { label: string; names: string[] }) {
+  const [active, setActive] = useState(names[names.length - 1]!);
+  return (
+    <TabStrip
+      compact
+      label={label}
+      active={active}
+      tabs={names.map((name) => ({
+        id: name,
+        label: name,
+        icon: <File />,
+        closeLabel: "Close " + name,
+      }))}
+      onSelect={setActive}
+      onClose={() => {}}
+      after={
+        <IconButton label={"Add to " + label}>
+          <Plus />
+        </IconButton>
+      }
+    />
+  );
+}
+
+function TabsFixture() {
+  return (
+    <TooltipProvider>
+      <CompactTabs label="Few" names={["a.ts", "main.tsx", "very_long_name_".repeat(6) + ".ts"]} />
+      <CompactTabs
+        label="Many"
+        names={Array.from({ length: 14 }, (_, index) => "module_" + index + ".tsx")}
+      />
+    </TooltipProvider>
+  );
+}
+
 const root = document.getElementById("root")!;
 createRoot(root).render(
-  root.hasAttribute("data-usage") ? (
+  root.hasAttribute("data-tabs") ? (
+    <TabsFixture />
+  ) : root.hasAttribute("data-usage") ? (
     <UsageFixture />
   ) : root.hasAttribute("data-inbox") ? (
     <InboxFixture />

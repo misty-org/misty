@@ -243,8 +243,66 @@ fn safe_relative_path(raw: &str) -> Result<PathBuf, String> {
     Ok(path.to_path_buf())
 }
 
+/// Where `relative` is in `root`, unless a folder on the way there is a link and so leads elsewhere.
+fn unlinked(root: &Path, relative: &Path) -> Result<PathBuf, String> {
+    let mut place = root.to_path_buf();
+    for part in relative.parent().into_iter().flat_map(Path::components) {
+        place.push(part);
+        if place
+            .symlink_metadata()
+            .is_ok_and(|meta| meta.file_type().is_symlink())
+        {
+            return Err(format!(
+                "{} is a link, so what misty.json names inside it wasn't copied.",
+                place.display()
+            ));
+        }
+    }
+    Ok(root.join(relative))
+}
+
+#[cfg(unix)]
+fn link_to(src: &Path, dst: &Path) -> Result<(), String> {
+    std::os::unix::fs::symlink(src, dst).map_err(|e| {
+        format!(
+            "Couldn't symlink {} -> {}: {e}",
+            src.display(),
+            dst.display()
+        )
+    })
+}
+
+fn has_item(path: &Path) -> bool {
+    path.symlink_metadata().is_ok()
+}
+
+/// Copies an item and what is in it. A link is never followed: the copy is a link to the original.
 fn copy_recursive(src: &Path, dst: &Path) -> Result<(), String> {
-    if src.is_dir() {
+    let kind = src
+        .symlink_metadata()
+        .map_err(|e| format!("Couldn't read {}: {e}", src.display()))?
+        .file_type();
+    if let Some(parent) = dst.parent() {
+        std::fs::create_dir_all(parent)
+            .map_err(|e| format!("Couldn't create parent {}: {e}", parent.display()))?;
+    }
+    if dst
+        .symlink_metadata()
+        .is_ok_and(|meta| meta.file_type().is_symlink())
+    {
+        return Err(format!(
+            "{} is a link, so nothing was copied over it.",
+            dst.display()
+        ));
+    }
+    if kind.is_symlink() {
+        #[cfg(unix)]
+        if !has_item(dst) {
+            return link_to(src, dst);
+        }
+        return Ok(());
+    }
+    if kind.is_dir() {
         std::fs::create_dir_all(dst)
             .map_err(|e| format!("Couldn't create directory {}: {e}", dst.display()))?;
         for entry in std::fs::read_dir(src)
@@ -255,9 +313,8 @@ fn copy_recursive(src: &Path, dst: &Path) -> Result<(), String> {
         }
         return Ok(());
     }
-    if let Some(parent) = dst.parent() {
-        std::fs::create_dir_all(parent)
-            .map_err(|e| format!("Couldn't create parent {}: {e}", parent.display()))?;
+    if !kind.is_file() {
+        return Ok(());
     }
     std::fs::copy(src, dst)
         .map(|_| ())
@@ -269,13 +326,8 @@ fn create_symlink(src: &Path, dst: &Path) -> Result<(), String> {
         std::fs::create_dir_all(parent)
             .map_err(|e| format!("Couldn't create parent {}: {e}", parent.display()))?;
     }
-    if dst.exists() || dst.symlink_metadata().is_ok() {
-        if dst.is_dir()
-            && !dst
-                .symlink_metadata()
-                .map(|m| m.file_type().is_symlink())
-                .unwrap_or(false)
-        {
+    if let Ok(meta) = dst.symlink_metadata() {
+        if meta.is_dir() {
             let _ = std::fs::remove_dir_all(dst);
         } else {
             let _ = std::fs::remove_file(dst);
@@ -283,18 +335,32 @@ fn create_symlink(src: &Path, dst: &Path) -> Result<(), String> {
     }
     #[cfg(unix)]
     {
-        std::os::unix::fs::symlink(src, dst).map_err(|e| {
-            format!(
-                "Couldn't symlink {} -> {}: {e}",
-                src.display(),
-                dst.display()
-            )
-        })
+        link_to(src, dst)
     }
     #[cfg(not(unix))]
     {
         copy_recursive(src, dst)
     }
+}
+
+/// Whether a worktree holds changes or new files that no commit has.
+pub fn has_unsaved_work(worktree: &Path) -> Result<bool, String> {
+    let output = Command::new("git")
+        .args([
+            "-c",
+            "core.fsmonitor=false",
+            "status",
+            "--porcelain",
+            "--untracked-files=normal",
+        ])
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .current_dir(worktree)
+        .output()
+        .map_err(|err| format!("Couldn't look for unsaved work: {err}"))?;
+    if !output.status.success() {
+        return Err(String::from_utf8_lossy(&output.stderr).trim().to_owned());
+    }
+    Ok(!output.stdout.is_empty())
 }
 
 fn run_shell_script(folder: &Path, script_name: &str, command: &str) -> Result<String, String> {
@@ -334,22 +400,22 @@ pub fn apply_worktree_create_hooks(
 
     for raw in &cfg.worktree.copy_files {
         let rel = safe_relative_path(raw)?;
-        let src = repo_root.join(&rel);
-        if !src.exists() {
+        let src = unlinked(repo_root, &rel)?;
+        if !has_item(&src) {
             continue;
         }
-        let dst = worktree_path.join(&rel);
+        let dst = unlinked(worktree_path, &rel)?;
         copy_recursive(&src, &dst)?;
         report.copied_files.push(raw.clone());
     }
 
     for raw in &cfg.worktree.symlink_files {
         let rel = safe_relative_path(raw)?;
-        let src = repo_root.join(&rel);
+        let src = unlinked(repo_root, &rel)?;
         if !src.exists() {
             continue;
         }
-        let dst = worktree_path.join(&rel);
+        let dst = unlinked(worktree_path, &rel)?;
         create_symlink(&src, &dst)?;
         report.symlinked_files.push(raw.clone());
     }
@@ -404,13 +470,14 @@ pub fn apply_worktree_settle_hooks(
     }
 
     if cfg.cleanup.remove_on_settle && worktree_path != repo_root && worktree_path.exists() {
+        if has_unsaved_work(worktree_path).unwrap_or(true) {
+            return Err(format!(
+                "{} has unsaved work, so the folder was kept. Commit or move that work, then settle it again.",
+                worktree_path.display()
+            ));
+        }
         let output = Command::new("git")
-            .args([
-                "worktree",
-                "remove",
-                "--force",
-                &worktree_path.to_string_lossy(),
-            ])
+            .args(["worktree", "remove", &worktree_path.to_string_lossy()])
             .current_dir(repo_root)
             .output()
             .map_err(|err| format!("Couldn't remove worktree: {err}"))?;
@@ -599,6 +666,99 @@ mod tests {
         assert!(safe_relative_path("../secret").is_err());
         assert!(safe_relative_path("/etc/passwd").is_err());
         assert!(safe_relative_path(".env.local").is_ok());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn copying_into_a_worktree_never_follows_a_link() {
+        let root = tempfile::tempdir().unwrap();
+        let (repo, tree, outside) = (
+            root.path().join("repo"),
+            root.path().join("tree"),
+            root.path().join("outside"),
+        );
+        for folder in [&repo, &tree, &outside] {
+            std::fs::create_dir(folder).unwrap();
+        }
+        std::fs::write(outside.join("private.txt"), "private").unwrap();
+        std::fs::write(repo.join("own.txt"), "own").unwrap();
+        std::os::unix::fs::symlink(&outside, repo.join("away")).unwrap();
+        std::fs::write(
+            repo.join("misty.json"),
+            r#"{"worktree":{"copyFiles":["own.txt","away"]}}"#,
+        )
+        .unwrap();
+        apply_worktree_create_hooks(&repo, &tree).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(tree.join("own.txt")).unwrap(),
+            "own"
+        );
+        let copied = tree.join("away").symlink_metadata().unwrap();
+        assert!(copied.file_type().is_symlink());
+
+        std::fs::write(
+            repo.join("misty.json"),
+            r#"{"worktree":{"copyFiles":["away/private.txt"]}}"#,
+        )
+        .unwrap();
+        assert!(apply_worktree_create_hooks(&repo, &tree).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_in_the_worktree_is_never_cleared_through() {
+        let root = tempfile::tempdir().unwrap();
+        let (repo, tree, outside) = (
+            root.path().join("repo"),
+            root.path().join("tree"),
+            root.path().join("outside"),
+        );
+        std::fs::create_dir_all(repo.join("cache/inner")).unwrap();
+        std::fs::create_dir_all(outside.join("inner")).unwrap();
+        std::fs::create_dir(&tree).unwrap();
+        std::fs::write(outside.join("inner/keep.txt"), "keep").unwrap();
+        std::os::unix::fs::symlink(&outside, tree.join("cache")).unwrap();
+        std::fs::write(
+            repo.join("misty.json"),
+            r#"{"worktree":{"symlinkFiles":["cache/inner"]}}"#,
+        )
+        .unwrap();
+        assert!(apply_worktree_create_hooks(&repo, &tree).is_err());
+        assert!(outside.join("inner/keep.txt").exists());
+    }
+
+    #[test]
+    fn settling_keeps_a_worktree_with_unsaved_work() {
+        let root = tempfile::tempdir().unwrap();
+        let (repo, tree) = (root.path().join("repo"), root.path().join("tree"));
+        std::fs::create_dir(&repo).unwrap();
+        let git = |args: &[&str]| {
+            let done = Command::new("git")
+                .args(["-c", "user.name=A", "-c", "user.email=a@example.com"])
+                .args(args)
+                .current_dir(&repo)
+                .output()
+                .unwrap();
+            assert!(done.status.success(), "{args:?}");
+        };
+        git(&["init", "-q"]);
+        std::fs::write(
+            repo.join("misty.json"),
+            r#"{"cleanup":{"removeOnSettle":true}}"#,
+        )
+        .unwrap();
+        git(&["add", "."]);
+        git(&["commit", "-qm", "first"]);
+        git(&["worktree", "add", "-qb", "side", &tree.to_string_lossy()]);
+        std::fs::write(tree.join("new.txt"), "unsaved").unwrap();
+        assert!(apply_worktree_settle_hooks(&repo, &tree).is_err());
+        assert!(tree.join("new.txt").exists());
+        std::fs::remove_file(tree.join("new.txt")).unwrap();
+        assert!(
+            apply_worktree_settle_hooks(&repo, &tree)
+                .unwrap()
+                .removed_worktree
+        );
     }
 
     #[test]

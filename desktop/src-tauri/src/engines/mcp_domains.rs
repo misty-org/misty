@@ -130,8 +130,9 @@ pub(super) async fn dispatch(
         return run(app, caller, call_id, internal, mapped_input).await;
     }
 
-    if matches!(name, "worktree" | "device" | "forge") {
-        return handle_native_t3_domain(caller, name, action, &args).await;
+    let internal = domain_router::internal_name(name);
+    if crate::engines::native_domains::served(&internal).is_some() {
+        return run(app, caller, call_id, internal, args).await;
     }
 
     // Domains the window serves (docs, sheets, slides, canvas, whiteboard, spaces, library, projects, app, help)
@@ -139,14 +140,7 @@ pub(super) async fn dispatch(
         Ok(hydrated) => hydrated,
         Err(message) => return tool_error(message),
     };
-    run(
-        app,
-        caller,
-        call_id,
-        domain_router::internal_name(name),
-        input,
-    )
-    .await
+    run(app, caller, call_id, internal, input).await
 }
 
 async fn run(
