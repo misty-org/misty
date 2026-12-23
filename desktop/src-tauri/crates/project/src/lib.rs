@@ -8,7 +8,9 @@ pub mod access;
 pub mod disk;
 pub mod file_ops;
 pub mod files;
+pub mod forge;
 pub mod git;
+pub mod git_address;
 pub mod git_advanced;
 pub mod git_client;
 pub mod git_commit_actions;
@@ -33,6 +35,7 @@ pub mod path;
 pub mod run_files;
 pub mod run_log;
 pub mod run_snapshots;
+pub mod scrub;
 #[cfg(test)]
 mod test_repo;
 

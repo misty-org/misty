@@ -481,6 +481,7 @@ permissions = [
   "allow-project-ssh-probe",
   "allow-project-ssh-install-host",
   "allow-project-ssh-connect",
+  "allow-project-ssh-send",
   "allow-project-ssh-folders",
   "allow-project-ssh-allow-folder",
   "allow-editor-openrouter-status",

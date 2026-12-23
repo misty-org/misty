@@ -166,6 +166,7 @@ export function EditorBody({
     account,
     sessionsKey: key,
     folder: verified.folder?.path,
+    linked: checkout,
     live,
     target: session?.target,
     areas: layout.areas,
@@ -385,6 +386,7 @@ export function EditorBody({
             space={space}
             entry={entry}
             folder={verified.folder}
+            linked={checkout}
             verifiedBusy={verified.busy}
             sessions={sessions}
             live={live}

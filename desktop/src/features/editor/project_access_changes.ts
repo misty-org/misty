@@ -27,10 +27,12 @@ export type ProjectChangeRequest =
   | { op: "gitResolveConflict"; path: string; expected: string; resolution: GitConflictChange }
   | { op: "gitCommitState" }
   | { op: "gitCommitAction"; expected: GitCommitState; change: GitCommitChange }
-  | { op: "changeItems"; change: ProjectItemChange };
+  | { op: "changeItems"; change: ProjectItemChange }
+  | { op: "forge"; command: string; args: Record<string, unknown> };
 
 export type ProjectChangeResponse =
   | { kind: "gitConflict"; data: GitConflictFile | null }
   | { kind: "gitCommitState"; data: GitCommitState }
   | { kind: "gitCommitOutcome"; data: ProjectCommitOutcome }
-  | { kind: "itemsChanged"; data: ProjectItemReceipt };
+  | { kind: "itemsChanged"; data: ProjectItemReceipt }
+  | { kind: "forge"; data: unknown };

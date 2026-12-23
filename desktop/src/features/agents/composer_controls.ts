@@ -11,6 +11,7 @@ export {
   useEngineModels,
 } from "./conversations/composer/controls/ComposerControls";
 export {
+  choicesForTurn,
   useChatChoices,
   useComposerChoices,
 } from "./conversations/composer/controls/composer_choices";

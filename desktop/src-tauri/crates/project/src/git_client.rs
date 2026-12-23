@@ -629,6 +629,7 @@ pub fn git_tag_push(
     Ok(done(&repo, format!("Pushed tag {tag} to {remote}."), None))
 }
 
+/// The remotes, without a name or password someone put in an address.
 pub fn git_remotes_list(root: &Path) -> Result<Vec<GitRemoteInfo>, String> {
     let repo = Repo::read(root)?;
     let out = repo
@@ -644,9 +645,9 @@ pub fn git_remotes_list(root: &Path) -> Result<Vec<GitRemoteInfo>, String> {
         let kind = parts.next().unwrap_or("");
         let entry = map.entry(name.to_owned()).or_default();
         if kind == "(fetch)" {
-            entry.0 = url.to_owned();
+            entry.0 = crate::scrub::address(url);
         } else if kind == "(push)" {
-            entry.1 = url.to_owned();
+            entry.1 = crate::scrub::address(url);
         }
     }
     Ok(map

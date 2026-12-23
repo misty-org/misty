@@ -15,7 +15,8 @@ import {
   settledPlan,
 } from "@misty/work/plans/plan_review";
 import { Button, ProposedPlan, Text, Textarea } from "@misty/ui";
-import { respondToPlan, type PlanDecision } from "./engine_api";
+import { useTurnAnswers, type PlanDecision } from "@/features/agents/turns/turn_answers";
+import { respondToPlan } from "./engine_api";
 
 export function EnginePlanReview(props: {
   item: ItemOf<"proposed_plan">;
@@ -24,6 +25,7 @@ export function EnginePlanReview(props: {
   onSend?: (prompt: string) => void;
 }) {
   const { item } = props;
+  const { decidePlan } = useTurnAnswers();
   const draft = (item.streaming || item.review.state === "draft") && !props.ended;
   const known = planStatus(item, Boolean(props.ended));
   const [decided, setDecided] = useState<string>();
@@ -38,11 +40,10 @@ export function EnginePlanReview(props: {
     setBusy(true);
     setError("");
     try {
-      const outcome = await respondToPlan(
-        item.planId,
-        decision,
-        decision === "request_changes" ? feedback.trim() : undefined,
-      );
+      const changes = decision === "request_changes" ? feedback.trim() : undefined;
+      const outcome = await (decidePlan
+        ? decidePlan(item, decision, changes)
+        : respondToPlan(item.planId, decision, changes));
       setDecided(outcome.review.status);
       if (decision === "approve") {
         await setPermissionMode(props.conversationId, "accept-edits");

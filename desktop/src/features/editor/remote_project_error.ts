@@ -31,6 +31,10 @@ const codeOf = (error: unknown) =>
 
 const said = (error: unknown) => (error instanceof Error ? error.message : String(error ?? ""));
 
+/** The other computer says "this computer" and means itself. */
+const named = (label: string, words: string) =>
+  words.replaceAll("on this computer", () => `on ${label}`);
+
 /** A failure of a request to one of the person's other computers. */
 export function deviceError(label: string, error: unknown): RemoteProjectError {
   if (error instanceof RemoteProjectError) return error;
@@ -45,7 +49,7 @@ export function deviceError(label: string, error: unknown): RemoteProjectError {
     );
   if (code === "unsupported")
     return new RemoteProjectError(code, `Update Misty on ${label} to do this.`);
-  return new RemoteProjectError(code || "failed", said(error));
+  return new RemoteProjectError(code || "failed", named(label, said(error)));
 }
 
 /** The app starts an SSH failure with its code, such as `ssh_offline: `. */
@@ -58,5 +62,5 @@ export function sshError(remote: string, error: unknown): RemoteProjectError {
       code,
       `Misty isn’t allowed to use this folder on ${remote}. Choose it again to allow it.`,
     );
-  return new RemoteProjectError(code ?? "failed", why ?? said(error));
+  return new RemoteProjectError(code ?? "failed", named(remote, why ?? said(error)));
 }

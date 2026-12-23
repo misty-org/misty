@@ -1,10 +1,20 @@
 import { useCallback, useEffect, useMemo } from "react";
 import { turnIsOver } from "@misty/work/conversation/saved_turns";
 import { turnsConversation } from "@misty/work/conversation/turns_conversation";
+import { notify } from "@misty/ui";
 import { invoke } from "@/native/invoke";
+import { parseRemoteFolder } from "@/shared/lib/remote_folder";
 import { aiSurfaceAPI } from "@/features/agents";
-import { type ApprovalDecision, baseTurnItems, seedTurnItems } from "@/features/agents/transcript";
+import {
+  answerHere,
+  type ApprovalDecision,
+  baseTurnItems,
+  seedTurnItems,
+} from "@/features/agents/transcript";
 import type { AgentProfile } from "@/shared/schemas";
+import { failureText } from "@/desktop/shell/DesktopLayout/workbench/worktrees";
+import { questionsElsewhere } from "./elsewhere/answers_elsewhere";
+import { answerElsewhere, steerElsewhere, stopElsewhere } from "./elsewhere/run_elsewhere";
 import { runPrompt } from "./run_prompt";
 import { syncRegistryStatus } from "./session_events";
 import { useSavedSession, type SavedIn } from "./use_saved_session";
@@ -57,6 +67,8 @@ export function useWorkspaceStructuredSession({
   );
 
   const agentEngine = engine || agentProfile.engine || "claude";
+  // The computer the folder is on runs the agent, so that one is told what the person decides.
+  const elsewhere = Boolean(parseRemoteFolder(folder));
   const adapted = useMemo(
     () =>
       turnsConversation({
@@ -136,12 +148,9 @@ export function useWorkspaceStructuredSession({
 
   const answerApproval = useCallback(
     async (runId: string, requestId: string, decision: ApprovalDecision) => {
-      await invoke<void>(
-        "engine_answer_approval",
-        viewerUserId
-          ? { runId, requestId, decision, byUser: viewerUserId }
-          : { runId, requestId, decision },
-      );
+      if (elsewhere)
+        await answerElsewhere(runId, requestId, { kind: "approval", answer: decision });
+      else await answerHere(runId, requestId, decision, viewerUserId || undefined);
       useWorkspaceStructuredSessionStore.getState().appendEvent(
         conversationId,
         runId,
@@ -155,7 +164,11 @@ export function useWorkspaceStructuredSession({
       );
       syncRegistryStatus(registrySessionId, "working", "");
     },
-    [conversationId, registrySessionId, viewerUserId],
+    [conversationId, elsewhere, registrySessionId, viewerUserId],
+  );
+  const questions = useMemo(
+    () => (elsewhere ? questionsElsewhere(agentEngine) : undefined),
+    [agentEngine, elsewhere],
   );
 
   const steer = useCallback(
@@ -164,11 +177,24 @@ export function useWorkspaceStructuredSession({
         useWorkspaceStructuredSessionStore.getState().sessions[conversationId]?.activeRunId;
       const trimmed = text.trim();
       if (!currentActive || !trimmed) return false;
-      const ok = await invoke<boolean>("engine_steer", {
-        runId: currentActive,
-        text: trimmed,
-        messageId: makeSessionItemId("steer"),
-      }).catch(() => false);
+      const ok = elsewhere
+        ? // Trying the same message again never says it twice.
+          await steerElsewhere(
+            currentActive,
+            trimmed,
+            queueItemId ? `steer_${queueItemId}` : makeSessionItemId("steer"),
+          ).then(
+            () => true,
+            (error: unknown) => {
+              notify({ tone: "error", message: failureText(error) });
+              return false;
+            },
+          )
+        : await invoke<boolean>("engine_steer", {
+            runId: currentActive,
+            text: trimmed,
+            messageId: makeSessionItemId("steer"),
+          }).catch(() => false);
       if (ok && queueItemId) {
         useWorkspaceStructuredSessionStore
           .getState()
@@ -176,14 +202,24 @@ export function useWorkspaceStructuredSession({
       }
       return Boolean(ok);
     },
-    [conversationId, viewerUserId],
+    [conversationId, elsewhere, viewerUserId],
   );
 
   const stop = useCallback(async () => {
     const currentActive =
       useWorkspaceStructuredSessionStore.getState().sessions[conversationId]?.activeRunId;
     if (!currentActive) return;
-    await aiSurfaceAPI.cancelInvocation(currentActive).catch(() => undefined);
+    if (elsewhere) {
+      try {
+        await stopElsewhere(currentActive);
+      } catch (error) {
+        // It may still be working there, so it isn't shown as stopped.
+        notify({ tone: "error", message: failureText(error) });
+        return;
+      }
+      const now = useWorkspaceStructuredSessionStore.getState().sessions[conversationId];
+      if (now?.activeRunId !== currentActive) return;
+    } else await aiSurfaceAPI.cancelInvocation(currentActive).catch(() => undefined);
     runStreamedLength.delete(currentActive);
     useWorkspaceStructuredSessionStore
       .getState()
@@ -195,7 +231,7 @@ export function useWorkspaceStructuredSession({
         { status: "canceled", clearActive: true },
       );
     syncRegistryStatus(registrySessionId, "idle", "");
-  }, [conversationId, registrySessionId]);
+  }, [conversationId, elsewhere, registrySessionId]);
 
   const reorderQueue = useCallback(
     (itemId: string, targetIndex: number) => {
@@ -242,6 +278,7 @@ export function useWorkspaceStructuredSession({
     reload: saved.reload,
     sendPrompt,
     answerApproval,
+    questions,
     steer,
     stop,
     reorderQueue,

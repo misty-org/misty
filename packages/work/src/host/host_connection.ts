@@ -249,7 +249,7 @@ export function createHostConnection(port: HostConnectionPort): HostConnection {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         pending.delete(requestId);
-        reject(new Error("That device did not answer in time."));
+        reject(new Refused("That device did not answer in time.", "no_answer"));
       }, REQUEST_TIMEOUT_MS);
       pending.set(requestId, { resolve, reject, timer, handlers });
       const sent = port.send({
@@ -284,7 +284,8 @@ export function createHostConnection(port: HostConnectionPort): HostConnection {
         handlers as HostStreamHandlers<unknown>,
       );
       const stream = streamId ? streams.get(streamId) : undefined;
-      if (!streamId || !stream) throw new Error("The host did not open a stream for this request.");
+      if (!streamId || !stream)
+        throw new Refused("The host did not open a stream for this request.", "no_stream");
       return {
         initial: result as TInitial,
         streamId,
@@ -294,7 +295,8 @@ export function createHostConnection(port: HostConnectionPort): HostConnection {
     disconnect: (reason) => {
       generation++;
       const message = reason === "signed_out" ? "Signed out." : "The computer disconnected.";
-      for (const requestId of [...pending.keys()]) settle(requestId)?.reject(new Refused(message, "unavailable"));
+      for (const requestId of [...pending.keys()])
+        settle(requestId)?.reject(new Refused(message, "unavailable"));
       const closing = [...streams];
       for (const [id, stream] of closing) release(id, stream);
       for (const [, stream] of closing) stream.onClose?.(reason);

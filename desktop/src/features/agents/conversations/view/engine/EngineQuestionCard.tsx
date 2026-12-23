@@ -21,6 +21,7 @@ import {
   type EngineAnswers,
   type QuestionChoice,
 } from "@misty/work/turns/question_answers";
+import { useTurnAnswers } from "@/features/agents/turns/turn_answers";
 import { answerEngineQuestion } from "./engine_api";
 import { useQuestionProgress } from "./use_question_progress";
 import {
@@ -73,6 +74,7 @@ export function EngineQuestionCard(props: QuestionProps) {
 }
 
 function QuestionRequest({ runId, item, checkRun, privateFiles }: QuestionProps) {
+  const { answerQuestion = answerEngineQuestion } = useTurnAnswers();
   const [choices, setChoices] = useState(new Map<string, QuestionChoice>());
   const [files, setFiles] = useState(new Map<string, QuestionFile[]>());
   const [preparing, setPreparing] = useState<string>();
@@ -161,7 +163,7 @@ function QuestionRequest({ runId, item, checkRun, privateFiles }: QuestionProps)
           );
       }
       checkRun?.(runId);
-      await answerEngineQuestion(runId, item.requestId, skip ? null : answers);
+      await answerQuestion(runId, item.requestId, skip ? null : answers);
       setFiles(new Map());
       setSent(skip ? "skipped" : "answered");
     } catch (reason) {

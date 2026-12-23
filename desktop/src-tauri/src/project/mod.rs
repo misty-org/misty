@@ -9,6 +9,7 @@ pub mod misty_json;
 pub mod open_app;
 pub mod reveal;
 pub mod ssh_bridge;
+pub mod ssh_requests;
 pub mod ssh_setup;
 pub mod terminal;
 

@@ -1028,6 +1028,11 @@ export function createProjectAccess(target: ProjectTarget) {
         "itemsChanged",
       ).data;
     },
+    /** A pull request or issue command, with the sign-in the project's computer has. */
+    async forge(command: string, args: Record<string, unknown>): Promise<unknown> {
+      return expectKind(await callProjectAccess(target, { op: "forge", command, args }), "forge")
+        .data;
+    },
   };
 }
 

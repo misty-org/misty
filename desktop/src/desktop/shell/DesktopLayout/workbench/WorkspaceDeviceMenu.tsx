@@ -25,6 +25,7 @@ export function WorkspaceDeviceMenu({
   scope,
   sessionId,
   workspaceDefaultHostId,
+  folderHost,
   localDevice,
   iconOnly,
   disabled,
@@ -32,6 +33,8 @@ export function WorkspaceDeviceMenu({
   scope: string;
   sessionId?: string;
   workspaceDefaultHostId?: string;
+  /** The other computer the folder is on. Its agents can only work there. */
+  folderHost?: { id: string; label: string; online: boolean };
   localDevice: { platform: ReturnType<typeof devicePlatform>; label: string };
   iconOnly: boolean;
   disabled: boolean;
@@ -40,6 +43,15 @@ export function WorkspaceDeviceMenu({
   const currentDeviceId = useCurrentDeviceId();
 
   const options = useMemo<ThreadDeviceOption[]>(() => {
+    if (folderHost)
+      return [
+        {
+          deviceId: folderHost.id,
+          label: folderHost.label,
+          kind: "remote",
+          online: folderHost.online,
+        },
+      ];
     const unified = listUnifiedDevices(devices, currentDeviceId).filter((d) => d.isComputer);
     if (unified.length > 0) {
       return unified.map((dev) => ({
@@ -57,15 +69,18 @@ export function WorkspaceDeviceMenu({
         online: true,
       },
     ];
-  }, [devices, currentDeviceId, localDevice.label]);
+  }, [devices, currentDeviceId, folderHost, localDevice.label]);
 
   const effectiveSessionId = sessionId || `draft:${scope}`;
   // Re-renders this menu when the choice changes.
   const chosen = sessionDevices.useEntry(effectiveSessionId);
   const resolved = useMemo(
-    () => resolveThreadDevice(effectiveSessionId, workspaceDefaultHostId, options),
+    () =>
+      folderHost
+        ? { deviceId: folderHost.id, device: options[0] }
+        : resolveThreadDevice(effectiveSessionId, workspaceDefaultHostId, options),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [effectiveSessionId, workspaceDefaultHostId, options, chosen],
+    [effectiveSessionId, folderHost, workspaceDefaultHostId, options, chosen],
   );
 
   const DeviceIcon =

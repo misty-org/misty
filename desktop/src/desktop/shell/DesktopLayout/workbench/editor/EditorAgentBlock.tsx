@@ -7,6 +7,7 @@ import { WorkspaceChatTabs } from "@/desktop/shell/DesktopLayout/workbench/works
 import { WorkspaceSessionView } from "@/desktop/shell/DesktopLayout/workbench/workspaces/WorkspaceSessionView";
 import type { useChatDrafts } from "@/desktop/shell/DesktopLayout/workbench/workspaces/use_chat_drafts";
 import type { useWorkspaceAgentLauncher } from "@/desktop/shell/DesktopLayout/workbench/workspaces/use_workspace_agent_launcher";
+import { chatFolder } from "@/desktop/shell/DesktopLayout/workbench/workspaces/elsewhere/chat_folder";
 import type { useVerifiedFolder } from "@/desktop/shell/DesktopLayout/workbench/workspaces/workspace_folder";
 import {
   showWorkspaceSession,
@@ -20,6 +21,7 @@ export function EditorAgentBlock({
   space,
   entry,
   folder,
+  linked,
   verifiedBusy,
   sessions,
   live,
@@ -36,6 +38,8 @@ export function EditorAgentBlock({
   space?: Space;
   entry: WorkspaceEntry;
   folder: ReturnType<typeof useVerifiedFolder>["folder"];
+  /** The same folder before it was opened. */
+  linked: string | undefined;
   verifiedBusy: boolean;
   sessions: readonly ResourceSession[];
   live: WorkspaceSession | undefined;
@@ -83,7 +87,7 @@ export function EditorAgentBlock({
         personalSpace={space?.is_personal}
         workspaceId={entry.id}
         name={entry.name}
-        folder={folder?.path}
+        folder={chatFolder(folder, linked)}
         key={JSON.stringify([scope, entry.id, live.target])}
         session={{
           ...live,

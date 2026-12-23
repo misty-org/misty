@@ -8,8 +8,12 @@ import {
   useTerminalLive,
   TERMINAL_CLOSED_EVENT,
 } from "@/features/agents";
+import { useSessionRegistry, type AgentSession } from "@/features/sessions";
+import { placeOfRun, stopElsewhere } from "./elsewhere/run_elsewhere";
+import { useWorkspaceStructuredSessionStore } from "./workspace_structured_session_store";
 import {
   forgetSession,
+  isChatElsewhere,
   onSessionsChanged,
   sessionIds,
   sessionsChanged,
@@ -34,8 +38,23 @@ export function listenWorkspaceSessionExits(refresh: (id: string) => void) {
   }
 }
 
+const states = { needs_you: "blocked", working: "working", idle: "idle" } as const;
+
+const chatElsewhere = (chat: AgentSession): ResourceSession => ({
+  id: chat.sessionId,
+  folder: "",
+  workspace: chat.workspaceId,
+  label: chat.agentName,
+  agent: chat.provider,
+  state: states[chat.status],
+  binding: "bound",
+  lastActivityAt: chat.lastActivityAt,
+});
+
 export function useWorkspaceSessions(scope: string, key: string) {
   const [inventory, setInventory] = useState<ResourceSession[]>([]);
+  const [chats, setChats] = useState<string[]>([]);
+  const registry = useSessionRegistry((state) => (chats.length ? state.sessionsById : undefined));
   const [error, setError] = useState(false);
   const owner = useRef<string | undefined>(undefined);
   const pendingRead = useRef(0);
@@ -48,7 +67,9 @@ export function useWorkspaceSessions(scope: string, key: string) {
   }, [key]);
   const refresh = useCallback(async () => {
     const read = ++pendingRead.current;
-    const ids = new Set(hasTauriInternals() && scope ? sessionIds(key) : []);
+    const all = hasTauriInternals() && scope ? sessionIds(key) : [];
+    const ids = new Set(all.filter((id) => !isChatElsewhere(id)));
+    if (owner.current === key) setChats(all.filter(isChatElsewhere));
     try {
       const list = ids.size ? await readResourceSessions(scope) : [];
       if (owner.current !== key || read !== pendingRead.current) return;
@@ -74,12 +95,17 @@ export function useWorkspaceSessions(scope: string, key: string) {
     };
   }, [refresh, key]);
 
-  const sessions = inventory.map((row) => {
+  const elsewhere = chats.flatMap((id) => {
+    const chat = registry?.[id];
+    return chat && !chat.archived ? [chatElsewhere(chat)] : [];
+  });
+  const terminals = inventory.map((row) => {
     const state = live[row.id];
     return state
       ? { ...row, agent: state.agent, state: state.state, label: state.customLabel || row.label }
       : row;
   });
+  const sessions = elsewhere.length ? [...elsewhere, ...terminals] : terminals;
   async function stop(session: ResourceSession) {
     await stopWorkspaceSession(scope, key, session, () => owner.current === key);
   }
@@ -102,6 +128,12 @@ export async function stopWorkspaceSession(
 ) {
   const current = () => mounted() && sessionIds(key).includes(session.id);
   if (!current()) throw new Error("This session is no longer attached to this workspace.");
+  if (isChatElsewhere(session.id)) {
+    const chat = useWorkspaceStructuredSessionStore.getState().sessions[session.id];
+    const run = chat?.activeRunId;
+    if (run && placeOfRun(run)) await stopElsewhere(run);
+    return forgetSession(key, session.id);
+  }
   // controlResourceSession rechecks the host inventory and process state after confirmation.
   try {
     await controlResourceSession(scope, session, "end", current);

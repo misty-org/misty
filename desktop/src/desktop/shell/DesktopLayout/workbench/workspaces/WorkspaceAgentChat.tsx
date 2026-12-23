@@ -82,7 +82,7 @@ export function WorkspaceAgentChat({
   onManageEngines,
   onSessionStarted,
 }: WorkspaceAgentChatProps) {
-  const { options: engineOptions, launching } = launcher;
+  const { options: engineOptions, launching, elsewhere } = launcher;
   const [launchError, setLaunchError] = useState<string | null>(null);
 
   const activeOption = engineOptions.find((option) => option.value === selectedEngine);
@@ -94,7 +94,8 @@ export function WorkspaceAgentChat({
     textareaRef,
     engine: activeEngine,
     folder: folder?.path ?? "",
-    disabled: !selectedEngine,
+    // The commands listed here are this computer's own.
+    disabled: !selectedEngine || Boolean(launcher.elsewhere),
   });
 
   const conversationId = workspaceChatId(entry.id);
@@ -121,7 +122,11 @@ export function WorkspaceAgentChat({
       return;
     }
     if (!activeEngine || !activeEngineLabel) {
-      setLaunchError("Install a coding agent CLI in Settings before starting a session.");
+      setLaunchError(
+        elsewhere
+          ? `Install a coding agent CLI on ${elsewhere.name} before starting a session.`
+          : "Install a coding agent CLI in Settings before starting a session.",
+      );
       return;
     }
     setLaunchError(null);
@@ -173,6 +178,7 @@ export function WorkspaceAgentChat({
     conversationId: workspaceChatId(entry.id),
     engine: activeEngine,
     localDevice,
+    folder: folder?.path,
     disabled: launching || busy,
   });
   const composerItems = runtimeItems;
@@ -182,7 +188,9 @@ export function WorkspaceAgentChat({
     : !activeEngineLabel
       ? launcher.loading
         ? `Message ${entry.name}…`
-        : "Install a coding agent CLI in Settings…"
+        : elsewhere
+          ? `No coding agent on ${elsewhere.name}…`
+          : "Install a coding agent CLI in Settings…"
       : `Message ${activeEngineLabel} in ${entry.name}…`;
 
   return (
@@ -228,11 +236,16 @@ export function WorkspaceAgentChat({
                 ) : !launcher.loading && !launcher.error && engineOptions.length === 0 ? (
                   <>
                     <Text size="meta" tone="muted" wrap>
-                      No supported coding agent CLI is installed yet.
+                      {elsewhere
+                        ? `No supported coding agent CLI is installed on ${elsewhere.name}. Install one there, then try again.`
+                        : "No supported coding agent CLI is installed yet."}
                     </Text>
                     <div className="pt-2">
-                      <Button variant="secondary" onClick={onManageEngines}>
-                        Manage engines
+                      <Button
+                        variant="secondary"
+                        onClick={elsewhere ? () => launcher.discover(true) : onManageEngines}
+                      >
+                        {elsewhere ? "Try again" : "Manage engines"}
                       </Button>
                     </div>
                   </>
@@ -255,6 +268,7 @@ export function WorkspaceAgentChat({
               sendBlocked={!folder?.path || !activeEngine || Boolean(launcher.loading)}
               validationMessage={
                 launchError ??
+                elsewhere?.problem ??
                 (launcher.error ? "Couldn’t check installed coding agent CLIs." : undefined)
               }
               items={composerItems}

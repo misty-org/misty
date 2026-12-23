@@ -1,3 +1,4 @@
+import type { MistyJsonConfig } from "@misty/work/git/repository_types";
 import type { ProjectSkillDraft } from "@misty/ui";
 import { invoke } from "@/native/invoke";
 
@@ -11,25 +12,7 @@ export interface SharedSkillEntry {
   updatedAt?: number;
 }
 
-export interface MistyJsonConfig {
-  scripts: {
-    setup?: string | null;
-    dev?: string | null;
-    settle?: string | null;
-  };
-  worktree: {
-    directory?: string | null;
-    branchPrefix?: string | null;
-    copyFiles: string[];
-    symlinkFiles: string[];
-  };
-  cleanup: {
-    maxWorktreeAgeDays?: number | null;
-    autoPruneMerged: boolean;
-    removeOnSettle: boolean;
-  };
-  keepDefaultBranchCurrent: boolean;
-}
+export type { MistyJsonConfig };
 
 export const skillsAndProjectAPI = {
   discoverSkills: (folder?: string) =>

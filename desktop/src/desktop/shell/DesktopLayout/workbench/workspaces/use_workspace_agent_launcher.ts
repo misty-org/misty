@@ -5,16 +5,15 @@ import {
   type InstalledTerminalAgent,
   type TerminalAgentId,
 } from "@/features/agents";
+import { hostLabel } from "@/features/editor";
 import { parseRemoteFolder } from "@/shared/lib/remote_folder";
 import { createLogicalSessionId, useSessionRegistry } from "@/features/sessions";
+import { useAgentsOn } from "./elsewhere/agents_elsewhere";
 import { availableTerminalAgents, workspaceAgents } from "./workspace_agent_catalog";
 import { readWorkspaceFolder } from "./workspace_folder";
 import { rememberSession, sessionKey } from "./workspace_sessions";
 import { showWorkspaceSession, stageWorkspacePrompt } from "./workspace_session_view";
 import { updateLocalWorkspace } from "./catalog";
-
-const AGENTS_ELSEWHERE =
-  "Agents can’t start from here in a folder on another computer yet. Open a terminal and start one there.";
 
 export function useWorkspaceAgentLauncher(
   account: string,
@@ -22,8 +21,13 @@ export function useWorkspaceAgentLauncher(
   workspaceId: string,
   folder: string | undefined,
   workspaceName?: string,
+  /** The linked folder before it was opened. It already tells which computer the agents are on. */
+  linked = folder,
 ) {
   const engines = useEnginesList();
+  const hostId = parseRemoteFolder(folder ?? linked)?.hostId;
+  const there = useAgentsOn(hostId);
+  const { refresh } = there;
   const [extras, setExtras] = useState<InstalledTerminalAgent[]>([]);
   const [discovering, setDiscovering] = useState(false);
   const [launching, setLaunching] = useState(false);
@@ -43,6 +47,7 @@ export function useWorkspaceAgentLauncher(
   const discover = useCallback(
     (open: boolean) => {
       if (!open || !folder || !scope) return;
+      if (hostId) return refresh();
       const owner = generation.current;
       setDiscovering(true);
       void availableTerminalAgents(scope).then((found) => {
@@ -51,21 +56,22 @@ export function useWorkspaceAgentLauncher(
         setDiscovering(false);
       });
     },
-    [folder, scope],
+    [folder, hostId, refresh, scope],
   );
 
   const options = useMemo(
     () =>
-      workspaceAgents(engines.data, extras)
-        .filter((item) => item.installed && !item.unavailable)
-        .map((item) => ({ value: item.id, label: item.name })),
-    [engines.data, extras],
+      hostId
+        ? (there.agents ?? []).map((agent) => ({ value: agent.id, label: agent.name }))
+        : workspaceAgents(engines.data, extras)
+            .filter((item) => item.installed && !item.unavailable)
+            .map((item) => ({ value: item.id, label: item.name })),
+    [engines.data, extras, hostId, there.agents],
   );
 
   async function start(engine: TerminalAgentId, prompt = "") {
     if (pending.current) return false;
     if (!folder) throw new Error("Link a local folder to start an agent in this workspace.");
-    if (parseRemoteFolder(folder)) throw new Error(AGENTS_ELSEWHERE);
     const selected = options.find((option) => option.value === engine);
     if (!selected) throw new Error("Choose an installed agent.");
     const owner = generation.current;
@@ -75,7 +81,9 @@ export function useWorkspaceAgentLauncher(
     try {
       const live = await readWorkspaceFolder(account, folder);
       if (!current()) return false;
-      const id = await openWorkspaceAgent(scope, live.path, engine, current);
+      // An agent on another computer has no terminal here. Its chat stands for it.
+      const chat = hostId ? createLogicalSessionId() : undefined;
+      const id = chat ?? (await openWorkspaceAgent(scope, live.path, engine, current));
       if (!id) return false;
       rememberSession(sessionKey(scope, workspaceId), id);
       if (!current()) return false;
@@ -84,7 +92,7 @@ export function useWorkspaceAgentLauncher(
       if (typeof reg?.findByRuntimeId === "function" && typeof reg?.upsertSession === "function") {
         const existing = reg.findByRuntimeId(id);
         const now = Date.now();
-        const sessionId = existing?.sessionId ?? createLogicalSessionId();
+        const sessionId = chat ?? existing?.sessionId ?? createLogicalSessionId();
         reg.upsertSession({
           sessionId,
           account: account || reg.account || "local",
@@ -92,8 +100,8 @@ export function useWorkspaceAgentLauncher(
           workspaceName: workspaceName || workspaceId,
           checkoutId: live.git?.branch || "default",
           checkoutLabel: live.git?.branch || "default",
-          activeDeviceId: "local",
-          activeDeviceName: "Local",
+          activeDeviceId: hostId ?? "local",
+          activeDeviceName: hostId ? hostLabel(hostId) : "Local",
           agentName: selected.label,
           provider: engine,
           model: existing?.model ?? "",
@@ -102,18 +110,20 @@ export function useWorkspaceAgentLauncher(
           linkedTaskId: existing?.linkedTaskId ?? null,
           linkedSpaceId: existing?.linkedSpaceId ?? null,
           linkedTaskKey: existing?.linkedTaskKey ?? null,
-          bindings: [
-            ...(existing?.bindings ?? []).filter((b) => b.bindingId !== id),
-            {
-              bindingId: id,
-              sessionId,
-              deviceId: "local",
-              kind: "agent_engine",
-              ptyId: id,
-              alive: true,
-              updatedAt: now,
-            },
-          ],
+          bindings: chat
+            ? []
+            : [
+                ...(existing?.bindings ?? []).filter((b) => b.bindingId !== id),
+                {
+                  bindingId: id,
+                  sessionId,
+                  deviceId: "local",
+                  kind: "agent_engine",
+                  ptyId: id,
+                  alive: true,
+                  updatedAt: now,
+                },
+              ],
         });
       }
       if (trimmed) stageWorkspacePrompt(id, trimmed);
@@ -139,8 +149,12 @@ export function useWorkspaceAgentLauncher(
     discovering,
     launching,
     start,
-    loading: engines.loading,
-    error: engines.error,
+    loading: hostId ? !there.agents && !there.error : engines.loading,
+    error: hostId ? !there.agents && Boolean(there.error) : engines.error,
+    /** The other computer the agents are on, and why it can't say which ones it has. */
+    elsewhere: hostId
+      ? { hostId, name: hostLabel(hostId), problem: there.agents ? undefined : there.error }
+      : undefined,
   };
 }
 

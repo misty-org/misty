@@ -6,6 +6,9 @@ export function isWorkspaceAgentSession(session: ResourceSession) {
   return Boolean(session.agent) || session.id.startsWith("mode-terminal-agent-");
 }
 
+/** A chat with an agent on another computer has no terminal here, so its own ID stands for it. */
+export const isChatElsewhere = (id: string) => id.startsWith("sess_");
+
 const changes = new Set<(key: string) => void>();
 export function onSessionsChanged(keys: ReadonlySet<string>, refresh: () => void) {
   const listener = (changed: string) => {
@@ -30,7 +33,10 @@ export function sessionIds(key: string): string[] {
   try {
     const value: unknown = JSON.parse(sessionStorage.getItem(key) ?? "[]");
     return Array.isArray(value)
-      ? value.filter((id) => typeof id === "string" && id.startsWith("mode-terminal-"))
+      ? value.filter(
+          (id) =>
+            typeof id === "string" && (id.startsWith("mode-terminal-") || isChatElsewhere(id)),
+        )
       : [];
   } catch {
     return [];

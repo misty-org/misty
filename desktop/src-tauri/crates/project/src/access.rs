@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::disk;
 use crate::file_ops::{self, ProjectBytes};
@@ -8,6 +9,7 @@ use crate::files::{
     self, ProjectDirEntry, ProjectFileContent, ProjectIndexEntry, ProjectSearchHit,
     ProjectSearchOptions,
 };
+use crate::forge;
 use crate::git::{self, GitAvailability};
 use crate::git_advanced::{
     self, GitBisectStatus, GitBlameLine, GitLfsStatus, GitLostCommit, GitSubmoduleItem,
@@ -29,6 +31,7 @@ use crate::git_recovery::{self, GitRecoveryPoint};
 use crate::item_changes::{self, Mutation, MutationResult, Owner};
 use crate::run_files::RunFiles;
 use crate::run_log::{self, RunSteps};
+use crate::scrub;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase", rename_all_fields = "camelCase")]
@@ -362,6 +365,11 @@ pub enum ProjectRequest {
     ChangeItems {
         change: Mutation,
     },
+    /// One of the commands in `forge/commands.rs`, with the sign-in this computer has.
+    Forge {
+        command: String,
+        args: Value,
+    },
 }
 
 fn default_true() -> bool {
@@ -422,6 +430,7 @@ pub enum ProjectResponse {
     GitCommitState(CommitState),
     GitCommitOutcome(Outcome),
     ItemsChanged(MutationResult),
+    Forge(Value),
     Text {
         text: String,
     },
@@ -467,6 +476,12 @@ impl LocalProjectAccess {
 
 impl ProjectAccess for LocalProjectAccess {
     fn execute(&self, request: ProjectRequest) -> Result<ProjectResponse, String> {
+        self.run(request).map_err(|err| scrub::words(&err))
+    }
+}
+
+impl LocalProjectAccess {
+    fn run(&self, request: ProjectRequest) -> Result<ProjectResponse, String> {
         let root = &self.root;
         match request {
             ProjectRequest::ListDir { relative } => Ok(ProjectResponse::DirEntries(
@@ -828,6 +843,9 @@ impl ProjectAccess for LocalProjectAccess {
                 Ok(ProjectResponse::GitCommitOutcome(
                     git_commit_actions::execute(root, expected, change, |_| Ok(()))?,
                 ))
+            }
+            ProjectRequest::Forge { command, args } => {
+                Ok(ProjectResponse::Forge(forge::call(root, &command, args)?))
             }
             ProjectRequest::ChangeItems { change } => {
                 let _saves = files::SAVES.lock().map_err(|_| item_changes::CHANGED)?;

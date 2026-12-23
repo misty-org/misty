@@ -45,6 +45,7 @@ import {
   useWorkspaceViewFocused,
   useWorkspaceViewShown,
 } from "@/features/app-windows";
+import { parseRemoteFolder } from "@/shared/lib/remote_folder";
 import { useSessionDraft } from "./use_session_draft";
 import { useWorkspaceConversation } from "./use_workspace_conversation";
 import { parsePairedTarget } from "./execution_host_terminal";
@@ -104,6 +105,7 @@ export function WorkspaceSessionView({
     useWorkspaceConversation(workspaceId, target, viewerUserId);
   const agent = kind === "agent";
   const paired = parsePairedTarget(target);
+  const remote = Boolean(parseRemoteFolder(folder));
   const structuredSupported = supportsStructuredSession(session, registrySession, paired);
   const inChat = structuredSupported;
 
@@ -164,7 +166,8 @@ export function WorkspaceSessionView({
     textareaRef,
     engine,
     folder: folder ?? "",
-    disabled: !structuredSupported,
+    // The commands listed here are this computer's own.
+    disabled: !structuredSupported || remote,
   });
   const [, refreshPrompt] = useState(0);
   const pendingPrompt = readWorkspacePrompt(target);
@@ -246,13 +249,14 @@ export function WorkspaceSessionView({
       mayAnswer: () => !elsewhere,
       answer: (runId, requestId, decision) => structured.answerApproval(runId, requestId, decision),
       notesInComposer: false,
+      ...structured.questions,
     }),
     [elsewhere, structured],
   );
 
   // Only the workspace on screen may open its folder, so a hidden tab never answers the shortcut.
   const viewFocused = useWorkspaceViewFocused();
-  const editorFolder = agent && !paired && viewFocused ? folder : undefined;
+  const editorFolder = agent && !paired && !remote && viewFocused ? folder : undefined;
   const editor = useFavoriteEditor({
     account: account ?? "",
     space: spaceWindow().spaceId,
@@ -302,6 +306,7 @@ export function WorkspaceSessionView({
     conversationId: effectiveConversationId,
     engine: session.provider || profile.engine || undefined,
     localDevice,
+    folder,
     disabled: sendingPending,
   });
 

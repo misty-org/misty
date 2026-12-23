@@ -12,6 +12,10 @@ import { subscribeAccountEvents } from "@/api/account_events";
 import { apiRequest } from "@/api/client/request";
 import { readRunState, subscribeToAiInvocation } from "@/features/agents/transcript";
 import { savedConversations, uploadSoon, type ConversationDetails } from "@/features/sessions";
+import { parseRemoteFolder } from "@/shared/lib/remote_folder";
+import { failureText } from "@/desktop/shell/DesktopLayout/workbench/worktrees";
+import { followElsewhere, type Place } from "./elsewhere/run_elsewhere";
+import { nativeSessionId } from "./run_prompt";
 import { handleInvocationEvent, syncRegistryStatus } from "./session_events";
 import {
   runStreamedLength,
@@ -205,6 +209,37 @@ function resumeTurn(account: string, details: ConversationDetails, turn: Convers
   });
 }
 
+/** Goes on with a turn of an agent on another computer. What was saved stays in sight until that one answers. */
+async function resumeElsewhere(
+  account: string,
+  details: ConversationDetails,
+  turn: ConversationTurn,
+  place: Place,
+) {
+  const runId = turn.run.id;
+  runStreamedLength.delete(runId);
+  show(details.id, [turn], { newer: true, live: true });
+  trackConversation(account, details);
+  const again = {
+    ...turn,
+    events: turn.events.slice(0, 1),
+    nextSeq: 2,
+    status: "running" as const,
+  };
+  const { error } = await followElsewhere(
+    runId,
+    place,
+    (event) => handleInvocationEvent(details.id, runId, event, account, details.id),
+    () => show(details.id, [again], { newer: true, live: true }),
+  ).catch((cause: unknown) => ({ error: failureText(cause) }));
+  const now = turnsOf(details.id).find((item) => item.run.id === runId);
+  if (!error || !now || turnIsOver(now.status)) return;
+  useWorkspaceStructuredSessionStore
+    .getState()
+    .appendEvent(details.id, runId, "failed", { error }, { status: "failed", clearActive: true });
+  syncRegistryStatus(details.id, "needs_you", error);
+}
+
 async function endTurn(account: string, details: ConversationDetails, turn: ConversationTurn) {
   const shown = turnsOf(details.id).find((item) => item.run.id === turn.run.id);
   const ended = interruptedTurn(shown ?? turn, new Date().toISOString());
@@ -221,7 +256,22 @@ async function endTurn(account: string, details: ConversationDetails, turn: Conv
 export async function settleOpenTurns(account: string): Promise<void> {
   if (!savedConversations.available()) return;
   for (const { details, turn } of await savedConversations.unfinished(account)) {
-    if (turnsOf(details.id).some((item) => item.run.id === turn.run.id)) continue;
+    const here = turnsOf(details.id).find((item) => item.run.id === turn.run.id);
+    const { activeRunId } =
+      useWorkspaceStructuredSessionStore.getState().sessions[details.id] ?? {};
+    // A page that shows the conversation may have read the turn already. That doesn't follow it yet.
+    if (here && (turnIsOver(here.status) || activeRunId === turn.run.id)) continue;
+    const folder = parseRemoteFolder(details.folder);
+    if (folder) {
+      // Its computer may be away for long, and the other turns don't wait for that.
+      const session = await nativeSessionId({
+        account,
+        workspaceId: details.workspaceId,
+        conversationId: details.id,
+      });
+      void resumeElsewhere(account, details, turn, { folder, session });
+      continue;
+    }
     const state = await readRunState(turn.run.id).catch(() => undefined);
     if (state === "missing") await endTurn(account, details, turn);
     else if (state) resumeTurn(account, details, turn);

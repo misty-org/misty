@@ -230,6 +230,7 @@ describe("project_access", () => {
       changeItems: async () => {
         for (const change of CHANGES) await access.changeItems(change).catch(() => {});
       },
+      forge: () => access.forge("repo_pr_list", { folder: "", state: "open" }),
     };
     invokeMock.mockReset();
     invokeMock.mockResolvedValue({ kind: "none" });

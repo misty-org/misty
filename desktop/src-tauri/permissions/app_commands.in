@@ -500,6 +500,7 @@
     "project_ssh_probe",
     "project_ssh_install_host",
     "project_ssh_connect",
+    "project_ssh_send",
     "project_ssh_folders",
     "project_ssh_allow_folder",
     "editor_openrouter_status",

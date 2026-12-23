@@ -26,7 +26,7 @@ impl Provider {
     }
     #[cfg(not(test))]
     async fn call(self, endpoint: &str, body: Option<Value>) -> Result<Value, String> {
-        use crate::repository::forge::tracker::{cli_with_input, neutral_dir};
+        use ::project::forge::tracker::{cli_with_input, neutral_dir};
         let tool = match self {
             Self::Github => "gh",
             Self::Gitlab => "glab",

@@ -182,4 +182,13 @@ export {
   type SshHostInstallResult,
   type SshHostProbe,
 } from "./remote_project_transport";
+export {
+  answerIsMissing,
+  askHost,
+  hostLabel,
+  reachHost,
+  streamFromHost,
+  textForHost,
+  untilHostBack,
+} from "./host_requests";
 export type { ProjectRunFiles, ProjectRunSteps } from "./project_runs";

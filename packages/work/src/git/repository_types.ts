@@ -105,3 +105,41 @@ export interface ForgeIssue {
 
 /** Which of a checkout's changes to show. `base` is everything its branch changes. */
 export type WorkingDiffScope = "all" | "staged" | "unstaged" | "base";
+
+export interface GitCommitState {
+  checkoutId: string;
+  head: string;
+  branch: string | null;
+  paused: {
+    operation: "cherryPick" | "revert";
+    sha: string;
+    revision: string;
+    canContinue: boolean;
+  } | null;
+}
+
+export type GitCommitChange =
+  | { action: "branch"; sha: string; name: string }
+  | { action: "cherryPick" | "revert"; sha: string }
+  | { action: "continue" | "abort" };
+
+/** A repository's `misty.json`. */
+export interface MistyJsonConfig {
+  scripts: {
+    setup?: string | null;
+    dev?: string | null;
+    settle?: string | null;
+  };
+  worktree: {
+    directory?: string | null;
+    branchPrefix?: string | null;
+    copyFiles: string[];
+    symlinkFiles: string[];
+  };
+  cleanup: {
+    maxWorktreeAgeDays?: number | null;
+    autoPruneMerged: boolean;
+    removeOnSettle: boolean;
+  };
+  keepDefaultBranchCurrent: boolean;
+}

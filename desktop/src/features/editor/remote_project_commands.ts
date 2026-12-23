@@ -15,6 +15,7 @@ import {
   type ProjectSearchOptions,
 } from "./project_access";
 import type { ProjectItemChange } from "./project_access_changes";
+import { FORGE_COMMANDS, forgeArgs } from "./remote_forge_commands";
 import { RemoteProjectError } from "./remote_project_transport";
 
 type Args = Record<string, unknown>;
@@ -42,7 +43,11 @@ const plain = (path: string) => path.replaceAll("\\", "/").replace(/\/+$/, "") |
 const roots = new Map<string, Set<string>>();
 
 function rootOf({ hostId, path }: RemoteFolder, args: Args): string {
-  const [known] = [args.workspaceRoot, args.gitIgnoreRoot, args.repo].map(text).filter(Boolean);
+  // A named folder can be a repository of its own inside the project.
+  const target = args.target as Args | undefined;
+  const [known] = [args.workspaceRoot, args.gitIgnoreRoot, args.repo, args.folder, target?.folder]
+    .map(text)
+    .filter(Boolean);
   if (known) return pathIn(known, hostId);
   const inside = [...(roots.get(hostId) ?? [])]
     .filter((root) => plain(path) === plain(root) || plain(path).startsWith(plain(root) + "/"))
@@ -369,6 +374,9 @@ const COMMANDS: Record<string, (call: Call) => Promise<unknown>> = {
     return access.gitCommitAction(args.expected as GitCommitState, args.change as GitCommitChange);
   },
 };
+
+for (const command of FORGE_COMMANDS)
+  COMMANDS[command] = ({ access, args }) => access.forge(command, forgeArgs(args));
 
 /** Does a command on the computer that has the folder, or says that it can't. Never does it here. */
 export const runElsewhere: ElsewhereCall = async (command, args, folder) => {

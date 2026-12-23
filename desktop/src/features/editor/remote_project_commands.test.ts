@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { beforeEach, expect, it, vi } from "vitest";
 
 const native = vi.hoisted(() => vi.fn());
@@ -24,6 +25,7 @@ import {
 import { readWorkspaceFolder } from "@/desktop/shell/DesktopLayout/workbench/workspaces/workspace_folder";
 import { addWorktree, listWorktrees } from "@/desktop/shell/DesktopLayout/workbench/worktrees";
 import type { ProjectRequest } from "./project_access";
+import { FORGE_COMMANDS } from "./remote_forge_commands";
 import { runElsewhere } from "./remote_project_commands";
 
 const ROOT = "ssh:box:/srv/site";
@@ -193,10 +195,38 @@ it("resolves conflicts, continues and undoes there with the same answers as here
   ]);
 });
 
+it("does pull requests and issues there, with that computer's sign-in", async () => {
+  const list = readFileSync("desktop/src-tauri/crates/project/src/forge/commands.rs", "utf8");
+  const boards = /^repo_github_(discover|project|change)/;
+  const there = [...list.matchAll(/^ {12}(repo_\w+) \[/gm)].map(([, name]) => name);
+  expect([...FORGE_COMMANDS]).toEqual(there.filter((name) => !boards.test(name)));
+
+  answers.forge = { kind: "forge", data: [{ number: 7 }] };
+  expect(await repositoryForgeAPI.pullRequests(ROOT)).toEqual([{ number: 7 }]);
+  // A repository of its own inside the project.
+  await repositoryForgeAPI.reviewers(
+    { folder: `${ROOT}/lib`, account: "me", remote: "r", number: 7, url: "u", headSha: "h" },
+    1,
+  );
+  expect(native.mock.calls.map(([, args]) => args.target.root)).toEqual([
+    "/srv/site",
+    "/srv/site/lib",
+  ]);
+  expect(asked()[1]).toEqual({
+    op: "forge",
+    command: "repo_pr_reviewers",
+    args: {
+      target: { folder: "", account: "", remote: "r", number: 7, url: "u", headSha: "h" },
+      page: 1,
+    },
+  });
+  native.mockRejectedValueOnce("GitHub's program (gh) isn't signed in on this computer.");
+  await expect(repositoryForgeAPI.pullRequests(ROOT)).rejects.toThrow("isn't signed in on box.");
+});
+
 it("refuses what can't be done there instead of doing it here", async () => {
   for (const [command, args] of Object.entries({
     project_terminal_open: { cwd: ROOT },
-    repo_pr_create: { folder: ROOT, title: "" },
     project_reveal_path: { account: "me", path: `${ROOT}/a.ts` },
     engine_start: { request: { cwd: ROOT } },
     repo_git_clone: { url: "x", parentFolder: ROOT },

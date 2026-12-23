@@ -25,6 +25,7 @@ import { openSettings } from "@/features/settings";
 import { SimulatorSection } from "@/features/devices/hub";
 import { useNavigationOwner } from "@/desktop/shell/DesktopLayout/shell_modes";
 import { useWorkspaceFolder, useVerifiedFolder, readWorkspaceFolder } from "./workspace_folder";
+import { chatFolder } from "./elsewhere/chat_folder";
 import { worktreesChanged, requestWorkspace, updateLocalWorkspace } from "./catalog";
 import { useWorkspaceSessions } from "./use_workspace_sessions";
 import {
@@ -136,6 +137,7 @@ export function WorkspaceBody({
     entry.id,
     verified.folder?.path,
     entry.name,
+    checkout,
   );
   const preview = useWorkspacePreview(
     scope,
@@ -408,7 +410,7 @@ export function WorkspaceBody({
           personalSpace={space?.is_personal}
           workspaceId={entry.id}
           name={entry.name}
-          folder={verified.folder?.path}
+          folder={chatFolder(verified.folder, checkout)}
           key={JSON.stringify([scope, entry.id, live.target])}
           session={{
             ...live,

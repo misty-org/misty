@@ -25,13 +25,19 @@ export function parseRemoteFolder(folder: string | null | undefined): RemoteFold
   }
 }
 
+/** The computer a host id names. Nothing for this computer. */
+export function parseHostId(hostId: string | null | undefined) {
+  const [, kind, name] = /^(device|ssh):(.+)$/s.exec(hostId ?? "") ?? [];
+  return name && (kind === "device" || kind === "ssh") ? { kind, name } : undefined;
+}
+
 /** The address of a folder on a host. A path on this computer stays as it is. */
 export function folderOn(hostId: string | null | undefined, path: string): string {
   const plain = parseRemoteFolder(path)?.path ?? path;
-  const [, kind, name] = /^(device|ssh):(.+)$/s.exec(hostId ?? "") ?? [];
-  if (!kind || !name) return plain;
+  const host = parseHostId(hostId);
+  if (!host) return plain;
   // A colon ends the name, so one inside it is written as %3A.
-  return `${kind}:${encodeURIComponent(name)}:${plain}`;
+  return `${host.kind}:${encodeURIComponent(host.name)}:${plain}`;
 }
 
 /** The host a folder is on. */

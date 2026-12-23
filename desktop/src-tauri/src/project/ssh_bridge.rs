@@ -22,7 +22,7 @@ pub(super) const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const SSH_CONNECTION_EVENT: &str = "misty://project-ssh-connection";
 /// A push or a clone can take many minutes. `ssh` itself notices a lost server within one.
 const WORK_TIMEOUT: Duration = Duration::from_secs(30 * 60);
-const QUICK_TIMEOUT: Duration = Duration::from_secs(60);
+pub(super) const QUICK_TIMEOUT: Duration = Duration::from_secs(60);
 /// Larger requests go in parts, so each fits a frame however it is spelled.
 const REQUEST_PART: usize = 512 * 1024;
 
@@ -186,9 +186,15 @@ fn listen<R: tauri::Runtime>(app: tauri::AppHandle<R>, remote: String, bridge: &
                             help(&root, event);
                         }
                     }
+                    Ok(HostEvent::DeviceFrame { frame }) => {
+                        super::ssh_requests::arrived(&app, &remote, Some(frame));
+                    }
                     Ok(_) => {}
-                    // A language server's messages can't have gaps.
-                    Err(RecvError::Lagged(_)) => ended("connection_lost"),
+                    // Neither a language server's messages nor a run's can have gaps.
+                    Err(RecvError::Lagged(_)) => {
+                        ended("connection_lost");
+                        super::ssh_requests::arrived(&app, &remote, None);
+                    }
                     Err(RecvError::Closed) => break,
                 },
                 () = closed => break,
@@ -199,7 +205,7 @@ fn listen<R: tauri::Runtime>(app: tauri::AppHandle<R>, remote: String, bridge: &
     });
 }
 
-async fn ask<R: tauri::Runtime>(
+pub(super) async fn ask<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
     remote_key: &str,
     message: ClientMessage,

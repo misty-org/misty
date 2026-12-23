@@ -19,6 +19,7 @@ export function useEditorChat({
   account,
   sessionsKey,
   folder,
+  linked,
   live,
   target,
   areas,
@@ -32,6 +33,8 @@ export function useEditorChat({
   account: string;
   sessionsKey: string;
   folder: string | undefined;
+  /** The same folder before it was opened. */
+  linked: string | undefined;
   live: WorkspaceSession | undefined;
   target: string | undefined;
   areas: EditorWorkspaceLayout["areas"];
@@ -40,7 +43,7 @@ export function useEditorChat({
   showBlock(block: EditorBlockId): void;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
 }) {
-  const launcher = useWorkspaceAgentLauncher(account, scope, entry.id, folder, entry.name);
+  const launcher = useWorkspaceAgentLauncher(account, scope, entry.id, folder, entry.name, linked);
   const chats = useChatDrafts(sessionsKey, launcher.options[0]?.value, target);
   const waitingDraft = useWaitingDraft(scope, entry.id);
   const composing = Boolean(chats.current);

@@ -1,5 +1,14 @@
-import { runOnEngine, watchTurnItems, type EngineRunFile } from "@/features/agents";
-import { buildStructuredTranscript, conversationIdFor } from "@/features/agents/transcript";
+import { engineRunId, runOnEngine, watchTurnItems, type EngineRunFile } from "@/features/agents";
+import {
+  buildStructuredTranscript,
+  conversationIdFor,
+  type AiInvocationEvent,
+} from "@/features/agents/transcript";
+import { hostLabel } from "@/features/editor";
+import { useSessionRegistry } from "@/features/sessions";
+import { hostOf, parseHostId, parseRemoteFolder } from "@/shared/lib/remote_folder";
+import { choicesElsewhere } from "./elsewhere/choices_elsewhere";
+import { runElsewhere } from "./elsewhere/run_elsewhere";
 import { handleInvocationEvent, syncRegistryStatus } from "./session_events";
 import {
   makeSessionItemId,
@@ -28,6 +37,39 @@ export interface PromptOptions {
 }
 
 export const runKey = (workspaceId: string, turn: string) => `workspace-${workspaceId}-${turn}`;
+
+/**
+ * What an agent's computer calls a conversation. UI keys can include colons or long runtime addresses, and the
+ * engine uses this as a single folder name. Valid IDs stay as they are.
+ */
+export async function nativeSessionId(
+  session: Pick<RunnableSession, "account" | "workspaceId" | "conversationId">,
+): Promise<string> {
+  const { account, workspaceId, conversationId } = session;
+  return /^[A-Za-z0-9_-]{1,128}$/.test(conversationId)
+    ? conversationId
+    : conversationIdFor(account, JSON.stringify(["workspace", workspaceId, conversationId]));
+}
+
+/**
+ * The other computer a chat's agent works on, if any. A chat stays on the computer it began on, so one that
+ * lost its folder never goes on here.
+ */
+function computerOf({ folder, registrySessionId }: RunnableSession, begun: boolean) {
+  const there = parseRemoteFolder(folder);
+  const { sessionsById, upsertSession } = useSessionRegistry.getState();
+  const chat = registrySessionId ? sessionsById?.[registrySessionId] : undefined;
+  const home = chat && parseHostId(chat.activeDeviceId) ? chat.activeDeviceId : "local";
+  if (!chat || home === hostOf(folder)) return there;
+  if (home !== "local")
+    throw new Error(`This chat runs on ${hostLabel(home)}. Link a folder there to go on with it.`);
+  if (begun)
+    throw new Error(
+      `This chat began on this computer. Start a new one to work on ${hostLabel(hostOf(folder))}.`,
+    );
+  upsertSession({ ...chat, activeDeviceId: hostOf(folder) });
+  return there;
+}
 
 /** Runs a request in a conversation, or puts it in line when the agent is still working. */
 export async function runPrompt(
@@ -98,49 +140,63 @@ export async function runPrompt(
   }
 
   try {
-    // UI keys can include colons or long runtime addresses. The native engine
-    // uses the conversation ID as a single folder name. Preserve valid IDs.
-    const nativeId = /^[A-Za-z0-9_-]{1,128}$/.test(conversationId)
-      ? conversationId
-      : await conversationIdFor(
-          account,
-          JSON.stringify(["workspace", workspaceId, conversationId]),
-        );
+    const nativeId = await nativeSessionId(session);
     const active =
       useWorkspaceStructuredSessionStore.getState().sessions[conversationId]?.activeRunId;
     if (active !== provisionalRunId) return { ok: false, error: "Stopped." };
-    const result = await runOnEngine({
-      prompt: trimmed,
-      key: runKey(workspaceId, options.turn ?? provisionalRunId),
-      session: nativeId,
-      conversationId: nativeId,
-      workspaceFolder: folder || undefined,
-      spaceId: spaceId || undefined,
-      agent: { id: agentId, engine },
-      history: history.length ? history : undefined,
-      files: options.files,
-      onStarted: (startedRunId) => {
-        options.onStarted?.();
-        if (startedRunId && startedRunId !== currentRunId) {
-          store.rekeyRun(conversationId, currentRunId, startedRunId);
-          currentRunId = startedRunId;
-        }
-        store.appendEvent(
-          conversationId,
-          currentRunId,
-          "running",
-          { provider: engine || "claude" },
-          { status: "running" },
-        );
-      },
-      // Use the engine's replay-aware stream for both text and tool events.
-      onEvent: (event) => {
-        const active =
-          useWorkspaceStructuredSessionStore.getState().sessions[conversationId]?.activeRunId;
-        if (active !== currentRunId) return;
-        handleInvocationEvent(conversationId, currentRunId, event, account, registrySessionId);
-      },
-    });
+    const key = runKey(workspaceId, options.turn ?? provisionalRunId);
+    const onStarted = (startedRunId: string) => {
+      options.onStarted?.();
+      if (startedRunId && startedRunId !== currentRunId) {
+        store.rekeyRun(conversationId, currentRunId, startedRunId);
+        currentRunId = startedRunId;
+      }
+      store.appendEvent(
+        conversationId,
+        currentRunId,
+        "running",
+        { provider: engine || "claude" },
+        { status: "running" },
+      );
+    };
+    // Use the engine's replay-aware stream for both text and tool events.
+    const onEvent = (event: AiInvocationEvent) => {
+      const active =
+        useWorkspaceStructuredSessionStore.getState().sessions[conversationId]?.activeRunId;
+      if (active !== currentRunId) return;
+      handleInvocationEvent(conversationId, currentRunId, event, account, registrySessionId);
+    };
+    const there = computerOf(session, Boolean(existing?.runs.length));
+    let result: { text: string; error?: string };
+    if (there) {
+      if (options.files?.length)
+        throw new Error("Files can’t be sent to an agent on another computer yet.");
+      const runId = await engineRunId(key);
+      // The turn is saved from here on, so a reload finds it again while that computer is asked.
+      onStarted(runId);
+      result = await runElsewhere({
+        folder: there,
+        session: nativeId,
+        runId,
+        engine,
+        prompt: trimmed,
+        choices: () => choicesElsewhere(there.hostId, engine, account, nativeId),
+        onEvent,
+      });
+    } else
+      result = await runOnEngine({
+        prompt: trimmed,
+        key,
+        session: nativeId,
+        conversationId: nativeId,
+        workspaceFolder: folder || undefined,
+        spaceId: spaceId || undefined,
+        agent: { id: agentId, engine },
+        history: history.length ? history : undefined,
+        files: options.files,
+        onStarted,
+        onEvent,
+      });
 
     runStreamedLength.delete(currentRunId);
     const latestRun = useWorkspaceStructuredSessionStore

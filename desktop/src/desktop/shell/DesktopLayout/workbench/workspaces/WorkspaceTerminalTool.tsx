@@ -69,7 +69,7 @@ export function workspaceTerminalTool({
       ),
     tabs: {
       items: [
-        ...(agent ? [{ id: agent.target, label: agent.title }] : []),
+        ...(agent && agentHasPty ? [{ id: agent.target, label: agent.title }] : []),
         ...shells.items.map((shell, index) => ({
           id: shell.id,
           label: shell.title === "Terminal" && index ? `Terminal ${index + 1}` : shell.title,

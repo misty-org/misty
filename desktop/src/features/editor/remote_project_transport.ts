@@ -78,21 +78,26 @@ async function ask<T>(deviceId: string, op: string, args: Record<string, unknown
   return answer as T;
 }
 
-/** Sends text of any size ahead of the request that uses it. */
-async function sendParts(deviceId: string, text: string): Promise<string> {
+/** Sends text of any size ahead of the request that uses it, with whatever reaches that computer. */
+export async function sendPartsWith(
+  send: (part: Record<string, unknown>) => Promise<unknown>,
+  text: string,
+): Promise<string> {
   const chunks = splitPayloadChunks(text);
   const transfer_id = crypto.randomUUID();
   let next = 0;
   const work = async () => {
     while (next < chunks.length) {
       const index = next++;
-      const part = { transfer_id, index, total: chunks.length, chunk: chunks[index] };
-      await ask(deviceId, "project.part", part);
+      await send({ transfer_id, index, total: chunks.length, chunk: chunks[index] });
     }
   };
   await Promise.all(Array.from({ length: PARTS_AT_ONCE }, work));
   return transfer_id;
 }
+
+const sendParts = (deviceId: string, text: string) =>
+  sendPartsWith((part) => ask(deviceId, "project.part", part), text);
 
 /** Does one project request on another of the person's computers. It never moves to another one. */
 export async function sendDeviceProjectCall(

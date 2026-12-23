@@ -628,5 +628,13 @@
       "destination": "src",
       "destinationExpected": "r2"
     }
+  },
+  {
+    "op": "forge",
+    "command": "repo_pr_list",
+    "args": {
+      "folder": "",
+      "state": "open"
+    }
   }
 ]

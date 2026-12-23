@@ -13,15 +13,23 @@ path = "src/lib.rs"
 [dependencies]
 base64 = "0.22"
 blake3 = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 engine = { path = "../engine" }
 files = { path = "../files" }
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 git2 = { version = "0.20", default-features = false, features = ["vendored-libgit2", "https"] }
+hex = "0.4"
 ignore = "0.4"
 notify = { version = "6", default-features = false, features = ["macos_fsevent"] }
+percent-encoding = "2"
 regex = "1"
+reqwest = { version = "0.13.4", default-features = false, features = ["json", "rustls-no-provider"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+serde_yaml = "0.9"
 sha2 = "0.10"
+tempfile = "3"
+tokio = { version = "1", features = ["io-util", "macros", "process", "rt", "sync", "time"] }
 trash = "5"
 uuid = { version = "1", features = ["v4"] }
 which = "7"
@@ -36,4 +44,3 @@ libc = "0.2"
 
 [dev-dependencies]
 files = { path = "../files", features = ["test-fixtures"] }
-tempfile = "3"
