@@ -34,6 +34,7 @@ it("shows Library in Space navigation and omits retired Hub, Projects, and Agent
   const { result } = renderHook(() => useSearchPlaces(open));
   expect(result.current.map((place) => place.id)).toEqual([
     "agents",
+    "editor",
     "projects",
     "chat",
     "artifacts",

@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::file_ops::{self, ProjectBytes};
 use crate::files::{
     self, ProjectDirEntry, ProjectFileContent, ProjectIndexEntry, ProjectSearchHit,
     ProjectSearchOptions,
@@ -32,6 +33,9 @@ pub enum ProjectRequest {
     WriteFile {
         relative: String,
         expected: Option<String>,
+        /// The revision the text was read at, in place of the whole old text.
+        #[serde(default)]
+        expected_revision: Option<String>,
         content: String,
     },
     CreateFile {
@@ -45,9 +49,28 @@ pub enum ProjectRequest {
     RenameEntry {
         from: String,
         to: String,
+        #[serde(default)]
+        expected: Option<String>,
     },
     DeleteEntry {
         relative: String,
+    },
+    TrashEntry {
+        relative: String,
+        #[serde(default)]
+        expected: Option<String>,
+    },
+    ReadBytes {
+        relative: String,
+        #[serde(default)]
+        offset: u64,
+        #[serde(default)]
+        length: Option<u64>,
+    },
+    /// Answers when the file differs from a revision, or after some seconds.
+    WaitForChange {
+        relative: String,
+        revision: String,
     },
     IndexFiles,
     SearchText {
@@ -276,6 +299,8 @@ pub enum ProjectResponse {
     DirEntries(Vec<ProjectDirEntry>),
     FileContent(ProjectFileContent),
     Revision { revision: String },
+    Bytes(ProjectBytes),
+    Changed { changed: bool },
     Ok,
     Index(Vec<ProjectIndexEntry>),
     SearchHits(Vec<ProjectSearchHit>),
@@ -338,10 +363,15 @@ impl ProjectAccess for LocalProjectAccess {
             ProjectRequest::WriteFile {
                 relative,
                 expected,
+                expected_revision,
                 content,
             } => {
-                let revision =
-                    files::write_file(root, &relative, expected.as_deref(), &content)?;
+                let revision = match (&expected, expected_revision) {
+                    (None, Some(revision)) => {
+                        file_ops::write_file_at(root, &relative, &revision, &content)?
+                    }
+                    _ => files::write_file(root, &relative, expected.as_deref(), &content)?,
+                };
                 Ok(ProjectResponse::Revision { revision })
             }
             ProjectRequest::CreateFile { relative, content } => {
@@ -352,10 +382,24 @@ impl ProjectAccess for LocalProjectAccess {
                 files::create_folder(root, &relative)?;
                 Ok(ProjectResponse::Ok)
             }
-            ProjectRequest::RenameEntry { from, to } => {
-                files::rename_entry(root, &from, &to)?;
+            ProjectRequest::RenameEntry { from, to, expected } => {
+                file_ops::rename_entry(root, &from, &to, expected.as_deref())?;
                 Ok(ProjectResponse::Ok)
             }
+            ProjectRequest::TrashEntry { relative, expected } => {
+                file_ops::trash_entry(root, &relative, expected.as_deref())?;
+                Ok(ProjectResponse::Ok)
+            }
+            ProjectRequest::ReadBytes {
+                relative,
+                offset,
+                length,
+            } => Ok(ProjectResponse::Bytes(file_ops::read_bytes(
+                root, &relative, offset, length,
+            )?)),
+            ProjectRequest::WaitForChange { relative, revision } => Ok(ProjectResponse::Changed {
+                changed: file_ops::wait_for_change(root, &relative, &revision)?,
+            }),
             ProjectRequest::DeleteEntry { relative } => {
                 files::delete_entry(root, &relative)?;
                 Ok(ProjectResponse::Ok)

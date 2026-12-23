@@ -20,7 +20,8 @@ use crate::notify::Notices;
 use crate::outbox::{Outbox, OUTBOX_LIMIT};
 use crate::peer::{self, Peer, PeerClass, PeerPolicy};
 use crate::processes::{self, Processes};
-use crate::project_bridge::{parse_lsp_language, validate_bridge_root, ProjectBridge};
+use crate::project_bridge::{parse_lsp_language, ProjectBridge};
+use crate::project_folders::{ProjectFolders, Refusal};
 use crate::realtime::Realtime;
 use crate::runs::Runs;
 use crate::settings::Settings;
@@ -109,12 +110,27 @@ enum Handled {
 }
 
 pub(crate) enum Start {
-    Serving(Arc<Host>, ipc::PrivateLocalListener, File),
+    Serving(Arc<Host>, ipc::PrivateLocalListener, Held),
     AlreadyRunning,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn refused((code, message): Refusal) -> HostError {
+    HostError::Refused {
+        code: code.to_owned(),
+        message,
+    }
+}
+
+fn spoken(language: &str) -> Result<project::LspLanguage, Refusal> {
+    parse_lsp_language(language).map_err(|error| ("invalid", error))
+}
+
+fn json_reply(value: &impl serde::Serialize) -> Reply {
+    Reply::Json(serde_json::to_string(value).unwrap_or_default())
 }
 
 fn now_ms() -> u64 {
@@ -162,11 +178,21 @@ fn lock_file_of(paths: &SessionPaths) -> std::io::Result<File> {
         .open(&paths.lock)
 }
 
-/// Holds a session's folder while the file lives. None when its host is running.
-pub(crate) fn try_hold(paths: &SessionPaths) -> std::io::Result<Option<File>> {
+/// A session's folder, held until this is dropped. Closing the file isn't enough: a program being
+/// started has a copy of it for a moment, which would keep the folder held.
+pub(crate) struct Held(File);
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        let _ = self.0.unlock();
+    }
+}
+
+/// Holds a session's folder. None when its host is running.
+pub(crate) fn try_hold(paths: &SessionPaths) -> std::io::Result<Option<Held>> {
     let file = lock_file_of(paths)?;
     match file.try_lock() {
-        Ok(()) => Ok(Some(file)),
+        Ok(()) => Ok(Some(Held(file))),
         Err(std::fs::TryLockError::WouldBlock) => Ok(None),
         Err(std::fs::TryLockError::Error(error)) => Err(error),
     }
@@ -186,7 +212,7 @@ pub(crate) fn start_with(
     let lock_file = if wait_for_lock {
         let file = lock_file_of(&paths)?;
         file.lock()?;
-        file
+        Held(file)
     } else {
         match try_hold(&paths)? {
             Some(file) => file,
@@ -267,7 +293,18 @@ pub(crate) fn start_with(
         processes.clone(),
         runtime.handle().clone(),
     );
-    let project_bridge = ProjectBridge::new(clients.clone());
+    let project_folders = {
+        let (engines, realtime) = (engines.clone(), realtime.clone());
+        ProjectFolders::new(
+            &paths.dir,
+            crate::environment::environment_toml_path(),
+            Box::new(move || match realtime.status().account {
+                Some(account) if !account.is_empty() => engines.personal_folders(&account),
+                _ => engines.list().into_iter().filter_map(|run| run.folder).collect(),
+            }),
+        )
+    };
+    let project_bridge = ProjectBridge::new(clients.clone(), project_folders);
     let remote = crate::remote_control::RemoteControl::new(
         &paths.dir,
         settings.clone(),
@@ -503,7 +540,7 @@ impl Host {
         self.processes.client_gone(id);
         self.engines.client_gone(id);
         self.mcp.client_gone(id);
-        self.project_bridge.unsubscribe_client(id);
+        self.project_bridge.client_gone(id);
         tracing::info!(
             event = "host.client.detach",
             client = id,
@@ -1004,82 +1041,98 @@ impl Host {
             ClientMessage::AppRequestAnswer { id, by, result } => {
                 now(self.remote.answer_app_request(&id, by, result))
             }
-            ClientMessage::ProjectCall { root, request_json } => {
+            ClientMessage::ProjectFolders => {
+                let bridge = self.project_bridge.clone();
+                self.project(client, req, move || Ok(json_reply(&bridge.open_folders())))
+            }
+            ClientMessage::ProjectFoldersLinked { folders } => {
                 let bridge = self.project_bridge.clone();
                 self.later(client, req, move || {
-                    let canonical = validate_bridge_root(&root).map_err(HostError::Denied)?;
                     bridge
-                        .execute_project_call(&canonical, &request_json)
-                        .map(Reply::Json)
-                        .map_err(HostError::Failed)
-                });
-                Handled::Later
-            }
-            ClientMessage::ProjectLspStatus { root, language } => {
-                let bridge = self.project_bridge.clone();
-                self.later(client, req, move || {
-                    let canonical = validate_bridge_root(&root).map_err(HostError::Denied)?;
-                    let lang = parse_lsp_language(&language).map_err(HostError::Failed)?;
-                    let status = bridge.lsp_status(&canonical, lang);
-                    serde_json::to_string(&status)
-                        .map(Reply::Json)
-                        .map_err(|err| HostError::Failed(err.to_string()))
-                });
-                Handled::Later
-            }
-            ClientMessage::ProjectLspStart { root, language } => {
-                let bridge = self.project_bridge.clone();
-                self.later(client, req, move || {
-                    let canonical = validate_bridge_root(&root).map_err(HostError::Denied)?;
-                    let lang = parse_lsp_language(&language).map_err(HostError::Failed)?;
-                    let status = bridge
-                        .lsp_start(Some(client), &canonical, lang)
-                        .map_err(HostError::Failed)?;
-                    serde_json::to_string(&status)
-                        .map(Reply::Json)
-                        .map_err(|err| HostError::Failed(err.to_string()))
-                });
-                Handled::Later
-            }
-            ClientMessage::ProjectLspSend {
-                root,
-                language,
-                message,
-            } => {
-                let bridge = self.project_bridge.clone();
-                self.later(client, req, move || {
-                    let canonical = validate_bridge_root(&root).map_err(HostError::Denied)?;
-                    let lang = parse_lsp_language(&language).map_err(HostError::Failed)?;
-                    bridge
-                        .lsp_send(&canonical, lang, message)
+                        .folders
+                        .link(folders)
                         .map(|()| Reply::Done)
                         .map_err(HostError::Failed)
                 });
                 Handled::Later
             }
+            ClientMessage::ProjectCall { root, request_json } => {
+                let bridge = self.project_bridge.clone();
+                self.project(client, req, move || {
+                    let answer = bridge.call(&root, &request_json)?;
+                    Ok(Reply::Json(bridge.answer_for(&client.to_string(), answer)))
+                })
+            }
+            ClientMessage::ProjectPart {
+                transfer,
+                index,
+                total,
+                chunk,
+            } => now(self
+                .project_bridge
+                .part(&client.to_string(), &transfer, index, total, chunk)
+                .map(|()| Reply::Done)
+                .map_err(refused)),
+            ClientMessage::ProjectCallParts { root, transfer } => {
+                let bridge = self.project_bridge.clone();
+                self.project(client, req, move || {
+                    let owner = client.to_string();
+                    let answer = bridge.call(&root, &bridge.whole(&owner, &transfer)?)?;
+                    Ok(Reply::Json(bridge.answer_for(&owner, answer)))
+                })
+            }
+            ClientMessage::ProjectAnswerPart { answer, part } => now(self
+                .project_bridge
+                .answer_part(&client.to_string(), &answer, part)
+                .map(Reply::Json)
+                .map_err(refused)),
+            ClientMessage::ProjectLspStatus { root, language } => {
+                let bridge = self.project_bridge.clone();
+                self.project(client, req, move || {
+                    let status = bridge.lsp_status(client, &root, spoken(&language)?)?;
+                    Ok(json_reply(&status))
+                })
+            }
+            ClientMessage::ProjectLspStart {
+                root,
+                language,
+                allow,
+            } => {
+                let bridge = self.project_bridge.clone();
+                self.project(client, req, move || {
+                    let status = bridge.lsp_start(client, &root, spoken(&language)?, allow)?;
+                    Ok(json_reply(&status))
+                })
+            }
+            // Messages to a language server keep their order, so this one is never put off.
+            ClientMessage::ProjectLspSend {
+                root,
+                language,
+                message,
+            } => now(spoken(&language)
+                .and_then(|language| {
+                    self.project_bridge
+                        .lsp_send(client, &root, language, message)
+                })
+                .map(|()| Reply::Done)
+                .map_err(refused)),
             ClientMessage::ProjectLspStop { root, language } => {
                 let bridge = self.project_bridge.clone();
-                self.later(client, req, move || {
-                    let canonical = validate_bridge_root(&root).map_err(HostError::Denied)?;
-                    let lang = parse_lsp_language(&language).map_err(HostError::Failed)?;
-                    bridge.lsp_stop(&canonical, lang);
+                self.project(client, req, move || {
+                    bridge.lsp_stop(client, &root, spoken(&language)?)?;
                     Ok(Reply::Done)
-                });
-                Handled::Later
+                })
             }
-            ClientMessage::ProjectLspInstall { root, language } => {
+            ClientMessage::ProjectLspInstall {
+                root,
+                language,
+                allow,
+            } => {
                 let bridge = self.project_bridge.clone();
-                self.later(client, req, move || {
-                    let canonical = validate_bridge_root(&root).map_err(HostError::Denied)?;
-                    let lang = parse_lsp_language(&language).map_err(HostError::Failed)?;
-                    let result = bridge
-                        .lsp_install(&canonical, lang)
-                        .map_err(HostError::Failed)?;
-                    serde_json::to_string(&result)
-                        .map(Reply::Json)
-                        .map_err(|err| HostError::Failed(err.to_string()))
-                });
-                Handled::Later
+                self.project(client, req, move || {
+                    let done = bridge.lsp_install(client, &root, spoken(&language)?, allow)?;
+                    Ok(json_reply(&done))
+                })
             }
             other => now(Err(HostError::Unsupported(other.name().to_owned()))),
         }
@@ -1092,6 +1145,10 @@ impl Host {
             | ClientMessage::ProvidersProbe { .. }
             | ClientMessage::EnvironmentGet
             | ClientMessage::EnvironmentApply { .. }
+            | ClientMessage::ProjectFolders
+            | ClientMessage::ProjectPart { .. }
+            | ClientMessage::ProjectCallParts { .. }
+            | ClientMessage::ProjectAnswerPart { .. }
             | ClientMessage::ProjectCall { .. }
             | ClientMessage::ProjectLspStatus { .. }
             | ClientMessage::ProjectLspStart { .. }
@@ -1127,6 +1184,14 @@ impl Host {
                 Handled::Later
             }
         }
+    }
+
+    fn project<F>(&self, client: u64, req: u64, work: F) -> Handled
+    where
+        F: FnOnce() -> Result<Reply, Refusal> + Send + 'static,
+    {
+        self.later(client, req, move || work().map_err(refused));
+        Handled::Later
     }
 
     fn later<F>(&self, client: u64, req: u64, work: F)

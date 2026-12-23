@@ -11,7 +11,7 @@ use crate::settings::Settings;
 
 pub(crate) const USAGE: &str = "misty-agents host sign-in --server <address> [--name <name>], or host sign-out|status|start|stop|run, host remote-control on|off, host folder allow|remove <folder>; each also takes --channel <channel> and --without-terminal";
 
-const VERSION: &str = env!("CARGO_PKG_VERSION");
+pub(super) const VERSION: &str = env!("CARGO_PKG_VERSION");
 const STARTING: std::time::Duration = std::time::Duration::from_secs(10);
 
 #[derive(Debug, PartialEq, Eq)]
@@ -200,7 +200,7 @@ async fn sign_out(computer: &Computer) -> Result<(), String> {
     Ok(())
 }
 
-async fn ask(paths: &SessionPaths, body: ClientMessage) -> Result<Reply, String> {
+pub(super) async fn ask(paths: &SessionPaths, body: ClientMessage) -> Result<Reply, String> {
     let client = HostClient::connect(&paths.client_socket, VERSION, ClientKind::App)
         .await
         .map_err(|error| error.to_string())?;
@@ -210,7 +210,7 @@ async fn ask(paths: &SessionPaths, body: ClientMessage) -> Result<Reply, String>
         .map_err(|error| error.to_string())
 }
 
-fn is_running(paths: &SessionPaths) -> bool {
+pub(super) fn is_running(paths: &SessionPaths) -> bool {
     crate::terminal::session::session_info(paths).running
 }
 
@@ -413,7 +413,7 @@ fn serve(computer: &Computer) -> Result<i32, String> {
     Ok(crate::serve(paths))
 }
 
-fn computer_name() -> String {
+pub(super) fn computer_name() -> String {
     let named: String = system_name()
         .unwrap_or_default()
         .trim()

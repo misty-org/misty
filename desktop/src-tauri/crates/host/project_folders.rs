@@ -1,0 +1,350 @@
+//! Which folders on this computer its owner's other devices may open in the Editor.
+//!
+//! A folder is open when the owner linked it in Misty here or allowed it with `misty-agents host folder allow`, and
+//! then everything in it is too. The folder an agent works in is open by itself, without what is around it. A
+//! terminal opens nothing. Misty's own files are never open, and neither is a folder that holds them.
+
+use std::collections::BTreeSet;
+use std::path::{Component, Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError};
+
+use serde::{Deserialize, Serialize};
+
+const FILE: &str = "project_folders.json";
+const MOST_LINKED: usize = 512;
+
+/// What a refused folder is answered with. The first part is a code the Editor knows.
+pub(crate) type Refusal = (&'static str, String);
+
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
+struct Kept {
+    /// What the owner linked in Misty on this computer.
+    #[serde(default)]
+    linked: BTreeSet<PathBuf>,
+    /// Where the owner let code help run, which can run a project's own code.
+    #[serde(default)]
+    code_help: BTreeSet<PathBuf>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub(crate) struct OpenFolder {
+    pub path: String,
+    pub name: String,
+    /// Whether the folders in it are open too.
+    pub whole: bool,
+}
+
+type AgentFolders = Box<dyn Fn() -> Vec<PathBuf> + Send + Sync>;
+
+pub(crate) struct ProjectFolders {
+    path: PathBuf,
+    kept: Mutex<Kept>,
+    environment: Option<PathBuf>,
+    agent_folders: AgentFolders,
+    /// Folders with Misty's own files.
+    own: Vec<PathBuf>,
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn own_folders() -> Vec<PathBuf> {
+    let homes = ["MISTY_DATA_ROOT", "HOME", "USERPROFILE"];
+    let mut own: Vec<PathBuf> = homes
+        .iter()
+        .filter_map(std::env::var_os)
+        .map(|home| PathBuf::from(home).join(".misty"))
+        .collect();
+    own.dedup();
+    own
+}
+
+fn clean(raw: &Path) -> bool {
+    raw.is_absolute()
+        && !raw
+            .components()
+            .any(|component| matches!(component, Component::ParentDir))
+}
+
+fn real_folder(raw: &Path) -> Option<PathBuf> {
+    clean(raw)
+        .then(|| std::fs::canonicalize(raw).ok())
+        .flatten()
+        .filter(|path| path.is_dir())
+}
+
+fn not_open(path: &Path) -> Refusal {
+    (
+        "folder_not_open",
+        format!(
+            "{} isn\u{2019}t open to your other devices. Link it in Misty on that computer, or run `misty-agents host folder allow` there.",
+            path.display()
+        ),
+    )
+}
+
+impl ProjectFolders {
+    pub(crate) fn new(
+        dir: &Path,
+        environment: Option<PathBuf>,
+        agent_folders: AgentFolders,
+    ) -> Arc<Self> {
+        Self::with_own(dir, environment, agent_folders, own_folders())
+    }
+
+    fn with_own(
+        dir: &Path,
+        environment: Option<PathBuf>,
+        agent_folders: AgentFolders,
+        own: Vec<PathBuf>,
+    ) -> Arc<Self> {
+        let path = dir.join(FILE);
+        Arc::new(Self {
+            kept: Mutex::new(crate::terminal::persist::io::load_json(&path).unwrap_or_default()),
+            path,
+            environment,
+            agent_folders,
+            own,
+        })
+    }
+
+    fn change(&self, change: impl FnOnce(&mut Kept)) -> Result<(), String> {
+        let mut kept = lock(&self.kept);
+        let mut next = kept.clone();
+        change(&mut next);
+        crate::terminal::persist::io::save_json_to_path(&self.path, &next)
+            .map_err(|error| format!("couldn\u{2019}t keep the folders: {error}"))?;
+        *kept = next;
+        Ok(())
+    }
+
+    /// Takes the folders linked in Misty here, in place of the ones before.
+    pub(crate) fn link(&self, folders: Vec<PathBuf>) -> Result<(), String> {
+        let linked: BTreeSet<PathBuf> = folders
+            .iter()
+            .take(MOST_LINKED)
+            .filter_map(|folder| real_folder(folder))
+            .collect();
+        if lock(&self.kept).linked == linked {
+            return Ok(());
+        }
+        self.change(|kept| kept.linked = linked)
+    }
+
+    fn holds_own_files(&self, folder: &Path) -> bool {
+        self.own.iter().any(|own| {
+            let own = std::fs::canonicalize(own).unwrap_or_else(|_| own.clone());
+            own.starts_with(folder) || folder.starts_with(&own)
+        })
+    }
+
+    /// Folders that are open with everything in them.
+    fn whole(&self) -> BTreeSet<PathBuf> {
+        let mut whole = lock(&self.kept).linked.clone();
+        let allowed = self
+            .environment
+            .as_ref()
+            .and_then(|path| std::fs::read_to_string(path).ok())
+            .and_then(|raw| crate::environment::parse_environment_toml(&raw).ok())
+            .map(|parsed| parsed.sandbox.allowed_folders)
+            .unwrap_or_default();
+        whole.extend(allowed.iter().filter_map(|folder| real_folder(Path::new(folder))));
+        whole
+    }
+
+    fn single(&self) -> BTreeSet<PathBuf> {
+        (self.agent_folders)()
+            .iter()
+            .filter_map(|folder| real_folder(folder))
+            .collect()
+    }
+
+    /// The real folder of a project that is open to the owner's other devices.
+    pub(crate) fn open(&self, raw: &Path) -> Result<PathBuf, Refusal> {
+        if !clean(raw) {
+            return Err(("denied", "Choose a folder by its full path.".into()));
+        }
+        // Whether a closed folder exists is not told.
+        let Some(folder) = real_folder(raw) else {
+            return Err(if self.may_be_in_open(raw) {
+                ("not_found", format!("{} isn\u{2019}t there anymore.", raw.display()))
+            } else {
+                not_open(raw)
+            });
+        };
+        if self.holds_own_files(&folder) {
+            return Err((
+                "folder_not_open",
+                "That folder holds Misty\u{2019}s own files. Choose a project\u{2019}s folder.".into(),
+            ));
+        }
+        if self.whole().iter().any(|open| folder.starts_with(open))
+            || self.single().contains(&folder)
+        {
+            Ok(folder)
+        } else {
+            Err(not_open(raw))
+        }
+    }
+
+    fn may_be_in_open(&self, raw: &Path) -> bool {
+        self.whole().iter().any(|open| raw.starts_with(open)) || self.single().contains(raw)
+    }
+
+    /// Whether a folder that may not exist yet lies in one that is open with everything in it.
+    pub(crate) fn may_hold(&self, folder: &Path) -> bool {
+        let real = real_folder(folder).or_else(|| {
+            let parent = real_folder(folder.parent()?)?;
+            Some(parent.join(folder.file_name()?))
+        });
+        real.is_some_and(|real| {
+            clean(folder)
+                && !self.holds_own_files(&real)
+                && self.whole().iter().any(|open| real.starts_with(open))
+        })
+    }
+
+    pub(crate) fn list(&self) -> Vec<OpenFolder> {
+        let whole = self.whole();
+        let entry = |path: &PathBuf, whole: bool| {
+            Some(OpenFolder {
+                path: path.to_str()?.to_owned(),
+                name: path.file_name()?.to_str()?.to_owned(),
+                whole,
+            })
+        };
+        let mut open: Vec<OpenFolder> = whole
+            .iter()
+            .filter(|path| !self.holds_own_files(path))
+            .filter_map(|path| entry(path, true))
+            .collect();
+        open.extend(
+            self.single()
+                .iter()
+                .filter(|path| !self.holds_own_files(path))
+                .filter(|path| !whole.iter().any(|open| path.starts_with(open)))
+                .filter_map(|path| entry(path, false)),
+        );
+        open
+    }
+
+    /// Code help runs the project's own tools here, so it starts only where the owner said so once.
+    pub(crate) fn check_code_help(&self, folder: &Path, allow: bool) -> Result<(), Refusal> {
+        if lock(&self.kept).code_help.contains(folder) {
+            return Ok(());
+        }
+        if !allow {
+            return Err((
+                "trust_required",
+                "Code help can run this project\u{2019}s own code on that computer. Allow it first.".into(),
+            ));
+        }
+        self.change(|kept| {
+            kept.code_help.insert(folder.to_path_buf());
+        })
+        .map_err(|error| ("failed", error))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Fixture {
+        _home: tempfile::TempDir,
+        home: PathBuf,
+        folders: Arc<ProjectFolders>,
+    }
+
+    fn fixture(agent: &[&str], allowed: &[&str]) -> Fixture {
+        let dir = tempfile::tempdir().unwrap();
+        let home = std::fs::canonicalize(dir.path()).unwrap();
+        for folder in ["work/site/src", "work/api", "other/secret", ".misty/shared"] {
+            std::fs::create_dir_all(home.join(folder)).unwrap();
+        }
+        let environment = home.join("environment.toml");
+        let list: Vec<String> = allowed
+            .iter()
+            .map(|folder| format!("{:?}", home.join(folder)))
+            .collect();
+        std::fs::write(
+            &environment,
+            format!(
+                "schema = 1\n[device]\nid = \"d\"\nname = \"T\"\nkind = \"local\"\n[sandbox]\nallowed_folders = [{}]\n",
+                list.join(", ")
+            ),
+        )
+        .unwrap();
+        let agent: Vec<PathBuf> = agent.iter().map(|folder| home.join(folder)).collect();
+        let folders = ProjectFolders::with_own(
+            &home,
+            Some(environment),
+            Box::new(move || agent.clone()),
+            vec![home.join(".misty")],
+        );
+        Fixture {
+            _home: dir,
+            home,
+            folders,
+        }
+    }
+
+    #[test]
+    fn an_agents_folder_is_open_by_itself_and_an_allowed_one_with_what_it_holds() {
+        let f = fixture(&["work/site"], &["work/api"]);
+        std::fs::create_dir_all(f.home.join("work/api/inner")).unwrap();
+        let code = |folder: &str| f.folders.open(&f.home.join(folder)).map_err(|(code, _)| code);
+        assert!(code("work/site").is_ok());
+        assert_eq!(code("work/site/src"), Err("folder_not_open"));
+        assert_eq!(code("work"), Err("folder_not_open"));
+        assert!(code("work/api/inner").is_ok());
+        assert_eq!(code("work/api/gone"), Err("not_found"));
+        assert_eq!(code("other/gone"), Err("folder_not_open"));
+        assert_eq!(code("work/api/../../other/secret"), Err("denied"));
+        assert_eq!(f.folders.open(Path::new("work/site")).unwrap_err().0, "denied");
+        let named: Vec<_> = f.folders.list().into_iter().map(|open| (open.name, open.whole)).collect();
+        assert_eq!(named, [("api".into(), true), ("site".into(), false)]);
+    }
+
+    #[test]
+    fn mistys_own_files_stay_closed_whatever_the_owner_allowed() {
+        let f = fixture(&[".misty/shared"], &["", ".misty"]);
+        for folder in ["", ".misty", ".misty/shared"] {
+            assert!(f.folders.open(&f.home.join(folder)).is_err(), "{folder}");
+        }
+        assert!(f.folders.open(&f.home.join("work/site")).is_ok());
+        assert!(f.folders.list().is_empty());
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(f.home.join(".misty"), f.home.join("work/link")).unwrap();
+            assert!(f.folders.open(&f.home.join("work/link")).is_err());
+        }
+    }
+
+    #[test]
+    fn linked_folders_are_kept_and_taken_back() {
+        let f = fixture(&[], &[]);
+        let site = f.home.join("work/site");
+        assert!(f.folders.open(&site).is_err());
+        f.folders.link(vec![site.clone(), "relative".into()]).unwrap();
+        assert!(f.folders.open(&site.join("src")).is_ok());
+        assert!(f.folders.may_hold(&site.join("new")));
+        assert!(!f.folders.may_hold(&f.home.join("work/new")));
+        let again = ProjectFolders::with_own(&f.home, None, Box::new(Vec::new), Vec::new());
+        assert!(again.open(&site).is_ok());
+        f.folders.link(Vec::new()).unwrap();
+        assert!(f.folders.open(&site).is_err());
+    }
+
+    #[test]
+    fn code_help_is_asked_about_once_for_each_project() {
+        let f = fixture(&["work/site", "work/api"], &[]);
+        let site = f.home.join("work/site");
+        let code = |folder: &Path, allow| f.folders.check_code_help(folder, allow).map_err(|(code, _)| code);
+        assert_eq!(code(&site, false), Err("trust_required"));
+        assert_eq!(code(&site, true), Ok(()));
+        assert_eq!(code(&site, false), Ok(()));
+        assert_eq!(code(&f.home.join("work/api"), false), Err("trust_required"));
+    }
+}

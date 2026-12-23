@@ -94,7 +94,7 @@ fn is_image(path: &Path) -> bool {
     )
 }
 
-fn entry_revision(path: &Path, meta: &std::fs::Metadata) -> String {
+pub(crate) fn entry_revision(path: &Path, meta: &std::fs::Metadata) -> String {
     let mut hasher = blake3::Hasher::new();
     hasher.update(path.to_string_lossy().as_bytes());
     hasher.update(&[u8::from(meta.is_dir())]);

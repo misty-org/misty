@@ -38,6 +38,22 @@ Linux bundles are experimental. `misty-agents` runs on Linux, but the document w
 
 Release builds keep the key to Misty's secrets in a file only its owner can open. A program that runs as the same person, agents included, can read it.
 
+### The program for SSH servers
+
+The desktop app can set up `misty-agents` on a Linux server over the person's own SSH. It needs Docker to build:
+
+```sh
+bash tasks/linux_agents.sh program
+```
+
+A development build of the app takes the file from `desktop/src-tauri/target/linux-agents`. For a release:
+
+1. Run `bash tasks/linux_agents.sh program --release x86_64`, and the same with `aarch64`.
+2. Build the desktop app after that, on the same checkout. It keeps both checksums, and warns when one is missing.
+3. Add both `misty-agents-linux-*` files to the GitHub release named `v` and the app's version.
+
+The app downloads the file for the server's CPU from that release and refuses one with another checksum. A copy of the app built without them says so instead of installing.
+
 ## Add a computer without the desktop app
 
 Run these on that computer, in its own terminal. They refuse to run from an agent or inside Misty.

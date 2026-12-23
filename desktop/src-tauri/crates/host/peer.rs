@@ -94,7 +94,7 @@ impl PeerPolicy {
             .map(String::as_str);
         Ok(match mode {
             Some("bridge") => PeerClass::Bridge,
-            Some("sign-out" | "status" | "remote-control" | "stop") => PeerClass::Terminal,
+            Some("sign-out" | "status" | "remote-control" | "stop" | "ssh") => PeerClass::Terminal,
             _ => PeerClass::Tool,
         })
     }

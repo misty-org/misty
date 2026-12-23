@@ -481,6 +481,8 @@ pub enum ClientMessage {
     ProjectLspStart {
         root: PathBuf,
         language: String,
+        /// The owner said that code help may run this project's code there.
+        allow: bool,
     },
     ProjectLspSend {
         root: PathBuf,
@@ -494,7 +496,23 @@ pub enum ClientMessage {
     ProjectLspInstall {
         root: PathBuf,
         language: String,
+        allow: bool,
     },
+    /// The folders on this host that are open to the owner's other devices.
+    ProjectFolders,
+    /// The folders the owner linked in Misty on this computer. Only the app says so.
+    ProjectFoldersLinked { folders: Vec<PathBuf> },
+    /// One part of a request that is too large for a frame.
+    ProjectPart {
+        transfer: String,
+        index: usize,
+        total: usize,
+        chunk: String,
+    },
+    /// Like `ProjectCall`, with the request that came in parts.
+    ProjectCallParts { root: PathBuf, transfer: String },
+    /// One part of an answer that is too large for a frame.
+    ProjectAnswerPart { answer: String, part: usize },
 }
 
 /// Which part of the app does what another device asked. The app's own code says so, never a page, and the host
@@ -582,6 +600,11 @@ impl ClientMessage {
             Self::ProjectLspSend { .. } => "project.lsp.send",
             Self::ProjectLspStop { .. } => "project.lsp.stop",
             Self::ProjectLspInstall { .. } => "project.lsp.install",
+            Self::ProjectFolders => "project.folders",
+            Self::ProjectFoldersLinked { .. } => "project.folders.linked",
+            Self::ProjectPart { .. } => "project.part",
+            Self::ProjectCallParts { .. } => "project.call",
+            Self::ProjectAnswerPart { .. } => "project.answer",
         }
     }
 
@@ -599,6 +622,7 @@ impl ClientMessage {
                 | Self::QueuedTake { .. }
                 | Self::QueuedFinish { .. }
                 | Self::ProjectCall { .. }
+                | Self::ProjectCallParts { .. }
                 | Self::ProjectLspStart { .. }
                 | Self::ProjectLspInstall { .. }
         )
@@ -804,6 +828,9 @@ pub enum HostError {
     Timeout,
     #[error("say hello first")]
     NoHello,
+    /// Refused for a reason that the app knows by its code.
+    #[error("{message}")]
+    Refused { code: String, message: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

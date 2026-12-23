@@ -11,12 +11,16 @@ name = "project"
 path = "src/lib.rs"
 
 [dependencies]
+base64 = "0.22"
 blake3 = "1"
+engine = { path = "../engine" }
 git2 = { version = "0.20", default-features = false, features = ["vendored-libgit2", "https"] }
 ignore = "0.4"
+notify = { version = "6", default-features = false, features = ["macos_fsevent"] }
 regex = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+trash = "5"
 uuid = { version = "1", features = ["v4"] }
 which = "7"
 

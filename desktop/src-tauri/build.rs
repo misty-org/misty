@@ -18,6 +18,7 @@ fn main() {
         .unwrap_or_else(|| PathBuf::from("."));
     expose_public_app_configuration();
     reserve_desktop_programs(&manifest_dir);
+    know_linux_programs(&manifest_dir);
     if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
         for framework in [
             "AppKit",
@@ -159,6 +160,32 @@ fn reserve_desktop_programs(manifest_dir: &Path) {
         let placed = folder.join(format!("{program}-{target}{suffix}"));
         if !placed.exists() {
             std::fs::write(&placed, b"").expect("reserve desktop sidecar for the bundle");
+        }
+    }
+}
+
+/// Keeps the checksums of the programs for Linux servers, which `tasks/linux_agents.sh program` made.
+fn know_linux_programs(manifest_dir: &Path) {
+    let folder = manifest_dir.join("target/linux-agents");
+    // Watched as a folder, since a missing file would run this again for every build.
+    std::fs::create_dir_all(&folder).expect("make the folder for Linux programs");
+    println!("cargo:rerun-if-changed={}", folder.display());
+    let sums = std::fs::read_to_string(folder.join("SHA256SUMS")).unwrap_or_default();
+    for arch in ["x86_64", "aarch64"] {
+        let file = format!("misty-agents-linux-{arch}");
+        let sum = sums.lines().find_map(|line| {
+            let (sum, name) = line.split_once("  ")?;
+            (name == file && sum.len() == 64).then_some(sum)
+        });
+        match sum {
+            Some(sum) => println!(
+                "cargo:rustc-env=MISTY_LINUX_AGENTS_{}_SHA256={sum}",
+                arch.to_uppercase()
+            ),
+            None if env::var("PROFILE").as_deref() == Ok("release") => println!(
+                "cargo:warning=No {file}: this build can't set up those servers. See packaging/README.md."
+            ),
+            None => {}
         }
     }
 }

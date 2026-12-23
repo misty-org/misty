@@ -3,12 +3,14 @@ pub mod file_protocol;
 pub mod files;
 pub mod git_ignore;
 pub mod html_preview;
+mod linux_agents;
 pub mod maintenance;
 pub mod maintenance_cleanup;
 pub mod misty_json;
 pub mod open_app;
 pub mod reveal;
 pub mod ssh_bridge;
+pub mod ssh_setup;
 pub mod terminal;
 
 use std::path::{Path, PathBuf};

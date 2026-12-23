@@ -28,7 +28,9 @@ export function EditorPage({
   const activeItems = items.filter((item) => !item.archived);
   const resolved = id
     ? items.find((item) => item.id === id)
-    : [...activeItems].sort((a, b) => (b.visitedAt ?? b.lastActivityAt ?? 0) - (a.visitedAt ?? a.lastActivityAt ?? 0))[0];
+    : [...activeItems].sort(
+        (a, b) => (b.visitedAt ?? b.lastActivityAt ?? 0) - (a.visitedAt ?? a.lastActivityAt ?? 0),
+      )[0];
 
   if (!resolved) {
     return (

@@ -12,8 +12,8 @@ use super::{lock, random_id, IncomingRequest, RemoteControl};
 
 /// How long a window of the app has to pick a request up.
 const TAKEN_WITHIN: Duration = Duration::from_secs(5);
-/// The server gives up on a request after a minute. Work that takes longer, such as a push, is asked about again.
-const ANSWERED_WITHIN: Duration = Duration::from_secs(if cfg!(test) { 1 } else { 45 });
+/// The device that asks gives up after 30 seconds. Work that takes longer, such as a push, is asked about again.
+const ANSWERED_WITHIN: Duration = Duration::from_secs(if cfg!(test) { 1 } else { 20 });
 /// How long an answer that nobody has come for is kept.
 const KEPT_FOR: Duration = Duration::from_secs(15 * 60);
 
@@ -166,7 +166,7 @@ fn files_subject(args: &Value) -> String {
         .collect()
 }
 
-type Answer = Result<Value, Refusal>;
+pub(super) type Answer = Result<Value, Refusal>;
 
 struct Waiting {
     /// Who may take and answer this, by what was really asked.
@@ -189,17 +189,35 @@ impl Waiting {
     }
 }
 
-/// A request the app has taken and not answered yet.
-struct Working {
+/// A request the app or this computer has taken and not answered yet.
+pub(super) struct Working {
     from: String,
     key: String,
     op: String,
     subject: String,
+    /// Left out of the owner's list of what other devices did, which would hold little else.
+    pub(super) routine: bool,
     asked_at: Instant,
     answer: tokio::sync::oneshot::Receiver<Answer>,
 }
 
 impl Working {
+    pub(super) fn new(
+        request: &IncomingRequest,
+        subject: &str,
+        answer: tokio::sync::oneshot::Receiver<Answer>,
+    ) -> Self {
+        Self {
+            from: request.from_device_id.clone(),
+            key: request.from_jkt.clone(),
+            op: request.op.clone(),
+            subject: subject.to_owned(),
+            routine: false,
+            asked_at: Instant::now(),
+            answer,
+        }
+    }
+
     fn asked_by(&self, request: &IncomingRequest) -> bool {
         self.from == request.from_device_id && self.key == request.from_jkt
     }
@@ -281,14 +299,7 @@ impl RemoteControl {
         }
         let this = self.clone();
         let request_id = request.request_id.clone();
-        let asked = Working {
-            from: request.from_device_id.clone(),
-            key: request.from_jkt.clone(),
-            op: request.op.clone(),
-            subject: subject.to_owned(),
-            asked_at: Instant::now(),
-            answer,
-        };
+        let asked = Working::new(request, subject, answer);
         self.runtime.spawn(async move {
             if tokio::time::timeout(TAKEN_WITHIN, was_taken).await.is_err() {
                 lock(&this.app_requests.waiting).remove(&id);
@@ -308,8 +319,13 @@ impl RemoteControl {
         Ok(())
     }
 
-    /// Passes the app's answer on, or says to come back for it when the work takes longer than one request may.
-    async fn give_app_answer(self: Arc<Self>, request_id: String, id: String, mut asked: Working) {
+    /// Passes the answer on, or says to come back for it when the work takes longer than one request may.
+    pub(super) async fn give_app_answer(
+        self: Arc<Self>,
+        request_id: String,
+        id: String,
+        mut asked: Working,
+    ) {
         let result = match tokio::time::timeout(ANSWERED_WITHIN, &mut asked.answer).await {
             Ok(Ok(Ok(value))) => Ok(value),
             Ok(Ok(Err(refusal))) => Err((refusal.code, refusal.why)),
@@ -343,7 +359,9 @@ impl RemoteControl {
         } = &asked;
         match result {
             Ok(value) => {
-                self.record_audit(from, op, subject, "allowed", "");
+                if !asked.routine {
+                    self.record_audit(from, op, subject, "allowed", "");
+                }
                 self.reply_ok(&request_id, value);
             }
             Err((code, why)) => {

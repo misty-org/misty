@@ -17,7 +17,10 @@ export function useEditorReviewTabs() {
     setTabs((prev) =>
       prev.some((t) => t.id === id)
         ? prev
-        : [...prev, { id, kind: "commit", sha: commit.sha, label: commit.subject || commit.shortSha }],
+        : [
+            ...prev,
+            { id, kind: "commit", sha: commit.sha, label: commit.subject || commit.shortSha },
+          ],
     );
     setActiveId(id);
   }, []);

@@ -4,6 +4,7 @@ mod code;
 mod commands;
 pub(crate) mod guard;
 pub(crate) mod owner_session;
+pub(crate) mod ssh;
 #[cfg(test)]
 mod tests;
 
@@ -174,7 +175,7 @@ impl Computer {
     }
 }
 
-async fn hold_soon(paths: &SessionPaths) -> Result<std::fs::File, String> {
+async fn hold_soon(paths: &SessionPaths) -> Result<crate::server::Held, String> {
     let deadline = std::time::Instant::now() + STOPPING;
     loop {
         if let Some(held) = crate::server::try_hold(paths).map_err(|error| error.to_string())? {

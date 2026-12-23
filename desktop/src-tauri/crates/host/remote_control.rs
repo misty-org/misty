@@ -14,7 +14,7 @@ use serde_json::{json, Value};
 
 use crate::clients::Clients;
 use crate::engines::Engines;
-use crate::project_bridge::{parse_lsp_language, ProjectBridge};
+use crate::project_bridge::ProjectBridge;
 use crate::realtime::Realtime;
 use crate::runs::Runs;
 use crate::settings::Settings;
@@ -30,6 +30,8 @@ mod paired_terminal;
 mod pieces;
 #[path = "queued.rs"]
 mod queued;
+#[path = "remote_projects.rs"]
+mod remote_projects;
 
 const TRUSTED_FILE: &str = "trusted_devices.json";
 const AUDIT_FILE: &str = "remote_control_audit.jsonl";
@@ -186,7 +188,7 @@ struct IncomingRequest {
 }
 
 fn requires_two_factor(op: &str) -> bool {
-    if app_requests::is_app_op(op) {
+    if app_requests::is_app_op(op) || remote_projects::is_project_op(op) {
         return true;
     }
     matches!(
@@ -213,15 +215,6 @@ fn requires_two_factor(op: &str) -> bool {
             | "bot.schedule.delete"
             | "bot.schedule.run"
             | "bot.folder.set"
-            | "project.call"
-            | "project.call.chunk"
-            | "project.lsp.status"
-            | "project.lsp.start"
-            | "project.lsp.send"
-            | "project.lsp.send.chunk"
-            | "project.lsp.poll"
-            | "project.lsp.stop"
-            | "project.lsp.install"
     )
 }
 
@@ -380,6 +373,8 @@ enum StreamKind {
         terminal_id: String,
     },
     HostEvents,
+    /// A project another device has open in the Editor.
+    Project { owner: String, root: PathBuf },
     /// One answer too large for a single frame.
     Reply,
 }
@@ -811,6 +806,10 @@ impl RemoteControl {
             }
             StreamKind::HostEvents => {
                 self.clients.remove_broadcast_sink(active.virtual_client);
+            }
+            StreamKind::Project { .. } => {
+                self.clients.remove_sink(active.virtual_client);
+                self.project_bridge.client_gone(active.virtual_client);
             }
             StreamKind::Reply => {}
         }
@@ -2080,159 +2079,7 @@ impl RemoteControl {
                 self.run_scheduled(due);
                 Ok(DispatchOutcome::Now(run))
             }
-            "project.call" => {
-                let root = self.authorized_path(str_arg(args, "root")?)?;
-                let req_json = if let Some(raw) = args.get("request_json").and_then(Value::as_str) {
-                    raw.to_owned()
-                } else {
-                    let req = args
-                        .get("request")
-                        .ok_or(("invalid", "Missing project request.".to_owned()))?;
-                    serde_json::to_string(req).map_err(|err| ("invalid", err.to_string()))?
-                };
-                let response_json = self
-                    .project_bridge
-                    .execute_project_call(&root, &req_json)
-                    .map_err(|err| ("failed", err))?;
-                let response: Value = serde_json::from_str(&response_json)
-                    .map_err(|err| ("failed", err.to_string()))?;
-                Ok(DispatchOutcome::Now(json!({ "response": response })))
-            }
-            "project.call.chunk" => {
-                let root = self.authorized_path(str_arg(args, "root")?)?;
-                let transfer_id = str_arg(args, "transfer_id")?;
-                let index = args
-                    .get("index")
-                    .and_then(Value::as_u64)
-                    .ok_or(("invalid", "Missing chunk index.".to_owned()))?
-                    as usize;
-                let total = args
-                    .get("total")
-                    .and_then(Value::as_u64)
-                    .ok_or(("invalid", "Missing chunk total.".to_owned()))?
-                    as usize;
-                let chunk = str_arg(args, "chunk")?.to_owned();
-                match self
-                    .project_bridge
-                    .push_chunk(transfer_id, index, total, chunk)
-                    .map_err(|err| ("invalid", err))?
-                {
-                    None => Ok(DispatchOutcome::Now(json!({ "accepted": true, "complete": false }))),
-                    Some(full_json) => {
-                        let response_json = self
-                            .project_bridge
-                            .execute_project_call(&root, &full_json)
-                            .map_err(|err| ("failed", err))?;
-                        let response: Value = serde_json::from_str(&response_json)
-                            .map_err(|err| ("failed", err.to_string()))?;
-                        Ok(DispatchOutcome::Now(json!({
-                            "accepted": true,
-                            "complete": true,
-                            "response": response
-                        })))
-                    }
-                }
-            }
-            "project.lsp.status" => {
-                let root = self.authorized_path(str_arg(args, "root")?)?;
-                let lang = parse_lsp_language(str_arg(args, "language")?)
-                    .map_err(|err| ("invalid", err))?;
-                let status = self.project_bridge.lsp_status(&root, lang);
-                Ok(DispatchOutcome::Now(
-                    serde_json::to_value(status).map_err(|err| ("failed", err.to_string()))?,
-                ))
-            }
-            "project.lsp.start" => {
-                let root = self.authorized_path(str_arg(args, "root")?)?;
-                let lang = parse_lsp_language(str_arg(args, "language")?)
-                    .map_err(|err| ("invalid", err))?;
-                let status = self
-                    .project_bridge
-                    .lsp_start(None, &root, lang)
-                    .map_err(|err| ("failed", err))?;
-                Ok(DispatchOutcome::Now(
-                    serde_json::to_value(status).map_err(|err| ("failed", err.to_string()))?,
-                ))
-            }
-            "project.lsp.send" => {
-                let root = self.authorized_path(str_arg(args, "root")?)?;
-                let lang = parse_lsp_language(str_arg(args, "language")?)
-                    .map_err(|err| ("invalid", err))?;
-                if let Some(batch) = args.get("messages").and_then(Value::as_array) {
-                    for item in batch {
-                        if let Some(msg) = item.as_str() {
-                            self.project_bridge
-                                .lsp_send(&root, lang, msg.to_owned())
-                                .map_err(|err| ("failed", err))?;
-                        }
-                    }
-                } else {
-                    let message = str_arg(args, "message")?.to_owned();
-                    self.project_bridge
-                        .lsp_send(&root, lang, message)
-                        .map_err(|err| ("failed", err))?;
-                }
-                Ok(DispatchOutcome::Now(json!({ "ok": true })))
-            }
-            "project.lsp.send.chunk" => {
-                let root = self.authorized_path(str_arg(args, "root")?)?;
-                let lang = parse_lsp_language(str_arg(args, "language")?)
-                    .map_err(|err| ("invalid", err))?;
-                let transfer_id = str_arg(args, "transfer_id")?;
-                let index = args
-                    .get("index")
-                    .and_then(Value::as_u64)
-                    .ok_or(("invalid", "Missing chunk index.".to_owned()))?
-                    as usize;
-                let total = args
-                    .get("total")
-                    .and_then(Value::as_u64)
-                    .ok_or(("invalid", "Missing chunk total.".to_owned()))?
-                    as usize;
-                let chunk = str_arg(args, "chunk")?.to_owned();
-                if let Some(full_msg) = self
-                    .project_bridge
-                    .push_chunk(transfer_id, index, total, chunk)
-                    .map_err(|err| ("invalid", err))?
-                {
-                    self.project_bridge
-                        .lsp_send(&root, lang, full_msg)
-                        .map_err(|err| ("failed", err))?;
-                    Ok(DispatchOutcome::Now(json!({ "complete": true })))
-                } else {
-                    Ok(DispatchOutcome::Now(json!({ "complete": false })))
-                }
-            }
-            "project.lsp.poll" => {
-                let root = self.authorized_path(str_arg(args, "root")?)?;
-                let lang = parse_lsp_language(str_arg(args, "language")?)
-                    .map_err(|err| ("invalid", err))?;
-                let max = args
-                    .get("max")
-                    .and_then(Value::as_u64)
-                    .unwrap_or(32) as usize;
-                let events = self.project_bridge.lsp_poll(&root, lang, max);
-                Ok(DispatchOutcome::Now(json!({ "events": events })))
-            }
-            "project.lsp.stop" => {
-                let root = self.authorized_path(str_arg(args, "root")?)?;
-                let lang = parse_lsp_language(str_arg(args, "language")?)
-                    .map_err(|err| ("invalid", err))?;
-                self.project_bridge.lsp_stop(&root, lang);
-                Ok(DispatchOutcome::Now(json!({ "ok": true })))
-            }
-            "project.lsp.install" => {
-                let root = self.authorized_path(str_arg(args, "root")?)?;
-                let lang = parse_lsp_language(str_arg(args, "language")?)
-                    .map_err(|err| ("invalid", err))?;
-                let result = self
-                    .project_bridge
-                    .lsp_install(&root, lang)
-                    .map_err(|err| ("failed", err))?;
-                Ok(DispatchOutcome::Now(
-                    serde_json::to_value(result).map_err(|err| ("failed", err.to_string()))?,
-                ))
-            }
+            op if remote_projects::is_project_op(op) => self.project_op(request, subject),
             op if app_requests::is_app_op(op) => {
                 self.ask_app(request, subject)?;
                 Ok(DispatchOutcome::Async)
@@ -2672,18 +2519,10 @@ fn subject_of(op: &str, args: &Value) -> String {
             .unwrap_or("")
             .to_owned(),
         op if app_requests::is_app_op(op) => app_requests::subject(op, args),
+        op if remote_projects::is_project_op(op) => remote_projects::subject(args),
         "folder.list"
         | "folder.read"
-        | "changes.get"
-        | "project.call"
-        | "project.call.chunk"
-        | "project.lsp.status"
-        | "project.lsp.start"
-        | "project.lsp.send"
-        | "project.lsp.send.chunk"
-        | "project.lsp.poll"
-        | "project.lsp.stop"
-        | "project.lsp.install" => args
+        | "changes.get" => args
             .get("root")
             .or_else(|| args.get("path"))
             .and_then(Value::as_str)
@@ -2773,7 +2612,15 @@ mod tests {
             &protocol::paths::session_name(origin, account),
             Arc::new(MemoryVault::new()),
         );
-        let project_bridge = ProjectBridge::new(clients.clone());
+        let project_folders = {
+            let engines = engines.clone();
+            crate::project_folders::ProjectFolders::new(
+                dir,
+                None,
+                Box::new(move || engines.personal_folders("acc-1")),
+            )
+        };
+        let project_bridge = ProjectBridge::new(clients.clone(), project_folders);
         let remote = RemoteControl::new(
             dir,
             settings.clone(),

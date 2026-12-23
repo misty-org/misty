@@ -5,6 +5,7 @@
 //! implementation and one set of path and git safety rules.
 
 pub mod access;
+pub mod file_ops;
 pub mod files;
 pub mod git;
 pub mod git_advanced;
@@ -14,6 +15,9 @@ pub mod git_rebase;
 pub mod git_recovery;
 pub mod lsp;
 pub mod lsp_framing;
+mod lsp_programs;
+mod lsp_session;
+mod lsp_watch;
 pub mod path;
 #[cfg(test)]
 mod test_repo;

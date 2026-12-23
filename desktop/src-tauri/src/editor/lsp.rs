@@ -79,6 +79,7 @@ pub async fn editor_lsp_start<R: tauri::Runtime>(
     webview: tauri::Webview<R>,
     target: ProjectTarget,
     language: LspLanguage,
+    allow: Option<bool>,
 ) -> Result<LspServerStatus, String> {
     match target {
         ProjectTarget::Local { account, root } => {
@@ -94,7 +95,8 @@ pub async fn editor_lsp_start<R: tauri::Runtime>(
         }
         ProjectTarget::Ssh { remote, root, .. } => {
             crate::project::person_window(&webview)?;
-            ssh_bridge::ssh_lsp_start(webview.app_handle(), &remote, &root, language).await
+            let allow = allow.unwrap_or_default();
+            ssh_bridge::ssh_lsp_start(webview.app_handle(), &remote, &root, language, allow).await
         }
     }
 }
@@ -156,6 +158,7 @@ pub async fn editor_lsp_install<R: tauri::Runtime>(
     webview: tauri::Webview<R>,
     target: ProjectTarget,
     language: LspLanguage,
+    allow: Option<bool>,
 ) -> Result<LspInstallResult, String> {
     match target {
         ProjectTarget::Local { account, root } => {
@@ -171,7 +174,8 @@ pub async fn editor_lsp_install<R: tauri::Runtime>(
         }
         ProjectTarget::Ssh { remote, root, .. } => {
             crate::project::person_window(&webview)?;
-            ssh_bridge::ssh_lsp_install(webview.app_handle(), &remote, &root, language).await
+            let allow = allow.unwrap_or_default();
+            ssh_bridge::ssh_lsp_install(webview.app_handle(), &remote, &root, language, allow).await
         }
     }
 }

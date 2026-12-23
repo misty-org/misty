@@ -43,9 +43,15 @@ mod processes;
 #[allow(
     clippy::disallowed_methods,
     clippy::disallowed_types,
-    reason = "project_bridge validates canonical project roots before delegating to the shared project crate"
+    reason = "tests build their fixtures in their own temporary folders"
 )]
 mod project_bridge;
+#[allow(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "decides which folders are open from their real paths and the owner's own settings"
+)]
+mod project_folders;
 #[allow(
     clippy::disallowed_methods,
     clippy::disallowed_types,
@@ -195,6 +201,14 @@ pub fn run(args: &[OsString]) -> i32 {
             return USAGE_ERROR;
         }
     };
+    match sign_in::ssh::read(&args) {
+        Some(Ok(order)) => return sign_in::ssh::run(order),
+        Some(Err(error)) => {
+            eprintln!("misty-agents host: {error}\nusage: {}", sign_in::ssh::USAGE);
+            return USAGE_ERROR;
+        }
+        None => {}
+    }
     match sign_in::read(&args) {
         Some(Ok(order)) => return sign_in::run(order),
         Some(Err(error)) => {

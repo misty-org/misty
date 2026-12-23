@@ -15,7 +15,7 @@ struct Running {
     host: Arc<Host>,
     paths: SessionPaths,
     serving: std::thread::JoinHandle<()>,
-    _lock: std::fs::File,
+    _lock: crate::server::Held,
     _root: tempfile::TempDir,
 }
 
