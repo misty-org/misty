@@ -397,3 +397,35 @@ fn an_older_host_still_understands_hello_and_handoff() {
     assert_eq!(number(&hello), 0);
     assert_eq!(number(&ClientMessage::Handoff { import_exe: None }), 28);
 }
+
+#[test]
+fn what_the_app_and_the_host_relay_comes_after_everything_older() {
+    let first = |bytes: Vec<u8>| bytes[0];
+    let take = ClientMessage::AppRequestTake {
+        id: "app_1".into(),
+        by: AppSide::Files,
+    };
+    let finish = ClientMessage::QueuedFinish {
+        id: "q".into(),
+        refusal: None,
+    };
+    let coded =
+        |body: &ClientMessage| bincode::serde::encode_to_vec(body, bincode::config::standard());
+    assert_eq!(
+        first(coded(&take).unwrap()),
+        first(coded(&finish).unwrap()) + 1
+    );
+    let asked = HostEvent::AppRequest {
+        id: "app_1".into(),
+        op: "files.list".into(),
+    };
+    let closed = HostEvent::EngineClosed {
+        session: "s".into(),
+    };
+    let coded =
+        |event: &HostEvent| bincode::serde::encode_to_vec(event, bincode::config::standard());
+    assert_eq!(
+        first(coded(&asked).unwrap()),
+        first(coded(&closed).unwrap()) + 1
+    );
+}

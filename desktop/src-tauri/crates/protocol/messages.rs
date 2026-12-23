@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-pub const PROTOCOL_VERSION: u32 = 3;
+pub const PROTOCOL_VERSION: u32 = 4;
 
 pub const AGENT_TERMINAL_PREFIX: &str = "mode-terminal-agent-";
 pub fn valid_agent_terminal_id(id: &str) -> bool {
@@ -461,12 +461,22 @@ pub enum ClientMessage {
     /// Takes a request another device made of the app, as JSON, or `null` when another window has it.
     AppRequestTake {
         id: String,
+        by: AppSide,
     },
     AppRequestAnswer {
         id: String,
+        by: AppSide,
         /// The answer as JSON, or why there is none.
         result: Result<String, Refusal>,
     },
+}
+
+/// Which part of the app does what another device asked. The app's own code says so, never a page, and the host
+/// checks it against what was asked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum AppSide {
+    Window,
+    Files,
 }
 
 /// Why the app doesn't do what another device asked: a code for that device's app, and words for its owner.
@@ -847,8 +857,9 @@ pub enum HostEvent {
     EngineClosed {
         session: String,
     },
-    /// Another device asks for something only the app can answer. A window takes it by its ID.
+    /// Another device asks for something only the app can answer. The app takes it by its ID.
     AppRequest {
         id: String,
+        op: String,
     },
 }

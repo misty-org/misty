@@ -1,0 +1,56 @@
+[package]
+name = "sources"
+version = "0.1.0"
+description = "The places Files reaches beyond this disk: drives, shares, cloud storage and servers, with their index, copies and media facts"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+publish = false
+
+[lib]
+name = "sources"
+path = "src/lib.rs"
+
+[dependencies]
+# The checksums drives and buckets give for their files (MIT, Apache-2.0).
+base64 = "0.22"
+blake3 = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+files = { path = "../files", default-features = false }
+futures-util = "0.3"
+http = "1"
+# A picture's size, its EXIF, and what a song or a film says about itself (MIT, BSD-2-Clause).
+imagesize = "0.13"
+kamadak-exif = "0.6"
+lofty = "0.22"
+mp4 = "0.14"
+jobs = { path = "../jobs" }
+md-5 = "0.10"
+# Following a folder's changes (CC0-1.0).
+notify = { version = "6", default-features = false, features = ["macos_fsevent"] }
+# S3 and WebDAV, over Misty's own web client (Apache-2.0).
+opendal = { version = "0.54.1", default-features = false, features = ["executors-tokio", "services-s3", "services-webdav"] }
+reqwest = { version = "0.13.4", default-features = false, features = ["json", "query", "rustls-no-provider", "stream"] }
+rusqlite = { version = "0.32", features = ["bundled"] }
+# SSH and SFTP (Apache-2.0).
+russh = { version = "0.65", default-features = false, features = ["flate2", "ring", "rsa"] }
+russh-sftp = "4"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+# The content index (MIT).
+tantivy = { version = "0.26.2", default-features = false, features = ["columnar-zstd-compression", "lz4-compression", "mmap"] }
+thiserror = "2"
+tokio = { version = "1", features = ["io-util", "macros", "rt", "sync", "time"] }
+uuid = { version = "1", features = ["v4"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }
+
+[dev-dependencies]
+files = { path = "../files", default-features = false, features = ["test-fixtures"] }
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "time"] }

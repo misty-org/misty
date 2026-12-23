@@ -19,12 +19,14 @@ resolver = "2"
 members = [
     "crates/documents",
     "crates/files",
+    "crates/jobs",
     "crates/protocol",
     "crates/storage",
     "crates/host",
     "crates/engine",
     "crates/agents",
     "crates/session",
+    "crates/sources",
     "crates/thread-folder",
     "crates/cef",
 ]
@@ -79,6 +81,8 @@ shell = { path = "crates/shell" }
 misty_page_runtime = { path = "../../harness/crates/page-runtime" }
 misty-cef = { path = "crates/cef" }
 files = { path = "crates/files" }
+jobs = { path = "crates/jobs" }
+sources = { path = "crates/sources" }
 thread-folder = { path = "crates/thread-folder" }
 engine = { path = "crates/engine" }
 misty-canvas-model = { path = "../../packages/canvas/crates/misty-canvas-model" }
@@ -89,6 +93,7 @@ rand = "0.10"
 sha2 = "0.10"
 # Content hashes of the files agents read and write, with BLAKE3 (CC0-1.0 or Apache-2.0).
 blake3 = "1"
+bytes = "1"
 tempfile = "3"
 tauri = { version = "2", features = ["protocol-asset", "macos-private-api", "tray-icon", "image-png", "unstable"] }
 tauri-plugin-dialog = "2"
@@ -120,6 +125,8 @@ serde_yaml = "0.9"
 sysinfo = "0.36.1"
 which = "7"
 tar = "0.4"
+# Gzipped tar archives in Files (MIT/Apache-2.0).
+flate2 = "1"
 zip = { version = "4", default-features = false, features = ["deflate"] }
 # Following Antigravity's subagent folders as they change (CC0-1.0).
 notify = { version = "6", default-features = false, features = ["macos_fsevent"] }
@@ -188,6 +195,22 @@ objc2-user-notifications = { version = "0.3.2", default-features = false, featur
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.21.1"
 ndk-context = "0.1.1"
+
+# Files, the file manager (src/files). TypeScript types for its operations made at test time (MIT),
+# a names-only, typo-tolerant search index of the home folder (MIT), dragging files out to other
+# apps (MIT/Apache-2.0), one resumable stream of file events, and thumbnails from the system.
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+ts-rs = { version = "10", features = ["no-serde-warnings"] }
+tantivy = { version = "0.26.2", default-features = false, features = ["mmap", "lz4-compression", "columnar-zstd-compression"] }
+drag = "2.1.1"
+[target.'cfg(all(target_os = "macos"))'.dependencies]
+objc2-core-services = { version = "0.3.2", default-features = false, features = ["std", "FSEvents", "dispatch2"] }
+objc2-core-media = "0.3.2"
+objc2-image-io = "0.3.2"
+objc2-quick-look-thumbnailing = "0.3.2"
+objc2-av-foundation = { version = "0.3.2", features = ["objc2-core-media", "objc2-core-graphics"] }
+[target.'cfg(all(windows))'.dependencies]
+windows-collections = "0.3"
 
 [features]
 custom-protocol = ["tauri/custom-protocol"]

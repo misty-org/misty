@@ -1,32 +1,42 @@
 use std::{
-    ffi::OsStr,
+    collections::HashSet,
+    ffi::{OsStr, OsString},
     io,
     path::{Component, Path, PathBuf},
     time::SystemTime,
 };
 
 use super::checked::{CheckedDir, DirItem, Gate, ItemKind, Verdict};
-use super::place::{cancelled, copy_file, is_cancelled, stream_file};
-use super::{closed, closed_places};
+use super::place::{
+    cancelled, copy_file, inside_itself, is_cancelled, sits_in, starts_the_same, stream_file,
+};
+use super::{closed, closed_places, extras, sys};
 use crate::Access;
 
 const MAX_DEPTH: usize = 512;
 const LINK_OUTSIDE: &str = "Links that point outside the folder aren't copied.";
 const SECRET: &str = "Secrets and keys aren't copied.";
 const ODD_KIND: &str = "Only files, folders and links are copied.";
+const SAME_NAME: &str = "This disk can't tell its name from another one in the same folder.";
+const DRIVE_INSIDE: &str = "Another drive is open inside that folder. Eject it first.";
 const AGENT_SECRETS_INSIDE: &str = "Agents can't remove a folder that holds secrets or keys.";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum WalkFor {
     Person,
+    Files,
     Agent,
+    /// What Misty's own Trash ledger names.
+    Trash,
 }
 
 impl WalkFor {
-    fn gate(self) -> Gate {
+    pub(crate) fn gate(self) -> Gate {
         match self {
             WalkFor::Person => Gate::Person,
+            WalkFor::Files => Gate::Files,
             WalkFor::Agent => Gate::Agent,
+            WalkFor::Trash => Gate::Trash,
         }
     }
 }
@@ -171,16 +181,63 @@ fn link_stays_inside(depth: usize, target: &Path) -> bool {
     true
 }
 
-fn finish_dir(dir: &CheckedDir, mode: u32, modified: Option<SystemTime>) {
-    let _ = dir.sys().set_mode(mode & 0o1777);
-    if let Some(modified) = modified {
+struct Shape {
+    mode: u32,
+    modified: Option<SystemTime>,
+    created: Option<SystemTime>,
+    flags: u32,
+}
+
+fn finish_dir(from: &CheckedDir, dir: &CheckedDir, shape: &Shape) {
+    let files = from.gate() == Gate::Files;
+    if files {
+        sys::copy_dir_extended(from.sys(), dir.sys());
+        sys::copy_dir_flags(dir.sys(), shape.flags);
+    }
+    let _ = dir.sys().set_mode(shape.mode & 0o1777);
+    if let Some(modified) = shape.modified {
         let _ = dir.sys().set_modified(modified);
     }
+    if files && shape.created.is_some() {
+        let _ = dir.sys().set_dates(None, shape.created);
+    }
+}
+
+fn shape_of(item: &DirItem) -> Shape {
+    Shape {
+        mode: item.mode,
+        modified: item.modified,
+        created: item.created,
+        flags: item.flags,
+    }
+}
+
+/// Lets a copy go on inside a folder an earlier try already finished, read-only and with the
+/// original's access rules.
+fn reopen_dir(dir: &CheckedDir) -> io::Result<()> {
+    extras::clear_rules(dir);
+    dir.sys().set_mode(0o700)
+}
+
+/// Takes out what an earlier try copied and the original no longer has. Answers with the names
+/// that try made, spelled just as the original spells them.
+fn drop_strays(dir: &CheckedDir, wanted: &[DirItem]) -> io::Result<HashSet<OsString>> {
+    let wanted: HashSet<&OsStr> = wanted.iter().map(|item| item.name.as_os_str()).collect();
+    let mut kept = HashSet::new();
+    for item in dir.read_dir()? {
+        if wanted.contains(item.name.as_os_str()) {
+            kept.insert(item.name);
+        } else {
+            super::settle::discard_named(dir, &item.name)?;
+        }
+    }
+    Ok(kept)
 }
 
 struct Copier<'a> {
     gate: Gate,
-    resume: bool,
+    /// Whether a stopped copy keeps the part it made.
+    keep: bool,
     outcome: CopyOutcome,
     progress: &'a mut dyn FnMut(u64, &Path) -> bool,
 }
@@ -190,7 +247,26 @@ impl Copier<'_> {
         self.outcome.skipped.push((path, why.to_owned()));
     }
 
-    fn dir(&mut self, source: &CheckedDir, target: &CheckedDir, depth: usize) -> io::Result<()> {
+    /// An item whose name the target disk takes for that of one already copied, as a disk that
+    /// ignores case does with README and readme. The first one is never touched for it.
+    fn clash(&mut self, path: PathBuf) -> io::Result<()> {
+        if self.gate != Gate::Files {
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
+            return Err(io::Error::other(format!("{name}: {SAME_NAME}")));
+        }
+        self.skip(path, SAME_NAME);
+        Ok(())
+    }
+
+    /// `began` says an earlier try made `target`; otherwise this one just did, and whatever is in it
+    /// is from this try.
+    fn dir(
+        &mut self,
+        source: &CheckedDir,
+        target: &CheckedDir,
+        depth: usize,
+        began: bool,
+    ) -> io::Result<()> {
         if depth > MAX_DEPTH {
             return Err(too_deep());
         }
@@ -202,7 +278,14 @@ impl Copier<'_> {
             }
             Err(error) => return Err(error),
         };
+        let made = if began {
+            reopen_dir(target)?;
+            drop_strays(target, &items)?
+        } else {
+            HashSet::new()
+        };
         for item in items {
+            let began = made.contains(&item.name);
             let from = source.path().join(&item.name);
             if let Some(why) = shut(source, &item, Access::Read) {
                 self.skip(from, why);
@@ -229,10 +312,16 @@ impl Copier<'_> {
                         }
                         Err(error) => return Err(error),
                     };
-                    make_dir(target, &item.name, self.resume)?;
+                    let began = match make_dir(target, &item.name, began) {
+                        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+                            self.clash(from)?;
+                            continue;
+                        }
+                        began => began?,
+                    };
                     let made = target.child(&item.name, Access::Write)?;
-                    self.dir(&inner, &made, depth + 1)?;
-                    finish_dir(&made, item.mode, item.modified);
+                    self.dir(&inner, &made, depth + 1, began)?;
+                    finish_dir(&inner, &made, &shape_of(&item));
                     self.outcome.items += 1;
                 }
                 ItemKind::File => {
@@ -242,13 +331,19 @@ impl Copier<'_> {
                         &item.name,
                         target,
                         &item.name,
-                        self.resume,
+                        Try {
+                            began,
+                            keep: self.keep,
+                        },
                         &mut |bytes| progress(bytes, &from),
                     );
                     match copied {
                         Ok(bytes) => {
                             self.outcome.bytes += bytes;
                             self.outcome.items += 1;
+                        }
+                        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+                            self.clash(from)?;
                         }
                         Err(error) if !is_cancelled(&error) && skippable(&error) => {
                             self.skip(from, &error.to_string());
@@ -257,13 +352,26 @@ impl Copier<'_> {
                     }
                 }
                 ItemKind::Link => {
-                    if self.resume && target.stat_at(&item.name).is_ok() {
-                        continue;
-                    }
                     let points = source.read_link(&item.name)?;
-                    if self.gate == Gate::App || link_stays_inside(depth, &points) {
-                        target.sys().symlink(&points, &item.name, &from)?;
-                        self.outcome.items += 1;
+                    if began {
+                        if target.read_link(&item.name).is_ok_and(|now| now == points) {
+                            self.outcome.items += 1;
+                            continue;
+                        }
+                        super::settle::discard_named(target, &item.name)?;
+                    }
+                    if matches!(self.gate, Gate::App | Gate::Files)
+                        || link_stays_inside(depth, &points)
+                    {
+                        match target.sys().symlink(&points, &item.name, &from) {
+                            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+                                self.clash(from)?;
+                            }
+                            made => {
+                                made?;
+                                self.outcome.items += 1;
+                            }
+                        }
                     } else {
                         self.skip(from, LINK_OUTSIDE);
                     }
@@ -275,41 +383,68 @@ impl Copier<'_> {
     }
 }
 
-fn make_dir(target: &CheckedDir, name: &OsStr, resume: bool) -> io::Result<()> {
-    match target.create_dir(name) {
-        Err(error) if resume && error.kind() == io::ErrorKind::AlreadyExists => {
-            match target.stat_at(name) {
-                Ok(stat) if stat.kind == ItemKind::Dir => Ok(()),
-                _ => Err(error),
-            }
+/// Makes a folder, or takes the one an earlier try made. Answers whether that try did.
+fn make_dir(target: &CheckedDir, name: &OsStr, began: bool) -> io::Result<bool> {
+    if began {
+        if target.stat_at(name)?.kind == ItemKind::Dir {
+            return Ok(true);
         }
-        other => other,
+        super::settle::discard_named(target, name)?;
     }
+    target.create_dir(name).map(|()| false)
 }
 
+#[derive(Clone, Copy)]
+struct Try {
+    /// An earlier try left something under this name.
+    began: bool,
+    /// Whether a stopped copy keeps the part it made.
+    keep: bool,
+}
+
+/// Copies one file, or goes on with what an earlier try left. A file is taken as finished only when
+/// its length and date are the original's; a part is kept only when it holds the same bytes as the
+/// original does now, so a file that changed in between never ends up half old and half new.
 fn copy_or_continue(
     from_dir: &CheckedDir,
     from: &OsStr,
     to_dir: &CheckedDir,
     to: &OsStr,
-    resume: bool,
+    this: Try,
     progress: &mut dyn FnMut(u64) -> bool,
 ) -> io::Result<u64> {
-    if resume {
+    if this.began {
         if let Ok(there) = to_dir.stat_at(to) {
             let wanted = from_dir.stat_at(from)?;
-            if there.kind == ItemKind::File && there.len <= wanted.len {
+            let file = there.kind == ItemKind::File;
+            if file && there.len == wanted.len && there.modified == wanted.modified {
+                return if progress(there.len) {
+                    Ok(there.len)
+                } else {
+                    Err(cancelled())
+                };
+            }
+            let goes_on = file
+                && there.len > 0
+                && there.len <= wanted.len
+                && match starts_the_same(from_dir, from, to_dir, to, &mut || progress(0)) {
+                    Err(error) if is_cancelled(&error) => return Err(error),
+                    same => same.unwrap_or(false),
+                };
+            if goes_on && to_dir.open_write(to).is_ok() {
                 if !progress(there.len) {
                     return Err(cancelled());
                 }
-                return stream_file(from_dir, from, to_dir, to, there.len.max(1), progress);
+                let copied = stream_file(from_dir, from, to_dir, to, there.len, progress);
+                if copied.as_ref().is_err_and(|error| !is_cancelled(error)) {
+                    let _ = super::settle::discard_named(to_dir, to);
+                }
+                return copied;
             }
-            if there.kind == ItemKind::File {
-                to_dir.remove_file(to)?;
-            }
+            super::settle::discard_named(to_dir, to)?;
         }
     }
-    copy_file(from_dir, from, to_dir, to, progress)
+    copy_file(from_dir, from, to_dir, to, this.keep, progress)
 }
 
 pub fn copy_tree_checked(
@@ -322,6 +457,8 @@ pub fn copy_tree_checked(
     copy_tree_with(from, to_dir, to_name, who.gate(), false, progress)
 }
 
+/// As `copy_tree_checked`, but a stopped copy keeps what it made, and `to_name` may hold what an
+/// earlier try left. The caller gives it a name nobody else uses, and takes it away in the end.
 pub fn copy_tree_resumable(
     from: &Path,
     to_dir: &Path,
@@ -346,9 +483,10 @@ pub(crate) fn copy_tree_with(
         CheckedDir::open_parent(&to_dir.join(to_name), Access::Write, gate)?;
     let stat = source_parent.stat_at(&name)?;
     let from_real = source_parent.path().join(&name);
+    let began = resume && target_parent.stat_at(&to_name).is_ok();
     let mut copy = Copier {
         gate,
-        resume,
+        keep: resume,
         outcome: CopyOutcome::default(),
         progress,
     };
@@ -357,17 +495,23 @@ pub(crate) fn copy_tree_with(
         ItemKind::Dir => (|| -> io::Result<()> {
             let source = source_parent.child(&name, Access::Read)?;
             let into = target_parent.path().join(&to_name);
-            if into.starts_with(source.path()) {
-                return Err(io::Error::new(
-                    io::ErrorKind::InvalidInput,
-                    format!("{} can't go inside itself.", name.to_string_lossy()),
-                ));
+            if into.starts_with(source.path()) || sits_in(&target_parent, &source_parent, &name) {
+                return Err(inside_itself(&name));
             }
-            make_dir(&target_parent, &to_name, resume)?;
+            let began = make_dir(&target_parent, &to_name, began)?;
             created = !resume;
             let target = target_parent.child(&to_name, Access::Write)?;
-            copy.dir(&source, &target, 0)?;
-            finish_dir(&target, stat.mode, stat.modified);
+            copy.dir(&source, &target, 0, began)?;
+            finish_dir(
+                &source,
+                &target,
+                &Shape {
+                    mode: stat.mode,
+                    modified: stat.modified,
+                    created: stat.created,
+                    flags: stat.flags,
+                },
+            );
             copy.outcome.items += 1;
             Ok(())
         })(),
@@ -378,7 +522,10 @@ pub(crate) fn copy_tree_with(
                 &name,
                 &target_parent,
                 &to_name,
-                resume,
+                Try {
+                    began,
+                    keep: resume,
+                },
                 &mut |bytes| progress(bytes, &from_real),
             )
             .map(|bytes| {
@@ -387,6 +534,9 @@ pub(crate) fn copy_tree_with(
             })
         }
         ItemKind::Link => source_parent.read_link(&name).and_then(|points| {
+            if began {
+                super::settle::discard_named(&target_parent, &to_name)?;
+            }
             target_parent
                 .sys()
                 .symlink(&points, &to_name, &from_real)
@@ -395,10 +545,17 @@ pub(crate) fn copy_tree_with(
         ItemKind::Other => Err(io::Error::new(io::ErrorKind::InvalidInput, ODD_KIND)),
     };
     match result {
-        Ok(()) => Ok(copy.outcome),
+        Ok(()) => {
+            // macOS keeps folders such as Documents from being moved or deleted. A copy of one still
+            // has to take its final name, and the person may want to throw it away.
+            if gate == Gate::Files {
+                extras::let_go(&target_parent, &to_name);
+            }
+            Ok(copy.outcome)
+        }
         Err(error) => {
             if created {
-                let _ = remove_named(&target_parent, &to_name, &mut |_| true);
+                let _ = super::settle::discard_named(&target_parent, &to_name);
             }
             if is_cancelled(&error) {
                 copy.outcome.cancelled = true;
@@ -448,7 +605,8 @@ fn remove_named(
     if parent.gate() == Gate::Agent {
         holds_nothing_closed(&dir, 0)?;
     }
-    remove_contents(&dir, progress, 0)?;
+    on_one_drive(&dir, stat.dev, 0)?;
+    remove_contents(&dir, stat.dev, progress, 0)?;
     parent.remove_dir(name)?;
     progress(&real);
     Ok(())
@@ -471,6 +629,32 @@ fn holds_nothing_closed(dir: &CheckedDir, depth: usize) -> io::Result<()> {
     Ok(())
 }
 
+/// Looks through a whole folder before anything in it is deleted. A drive that is mounted inside
+/// isn't part of what the person chose.
+fn on_one_drive(dir: &CheckedDir, drive: u64, depth: usize) -> io::Result<()> {
+    if depth > MAX_DEPTH {
+        return Err(too_deep());
+    }
+    for item in dir.read_dir()? {
+        if item.kind != ItemKind::Dir {
+            continue;
+        }
+        if item.dev != drive {
+            return Err(another_drive(&item.name));
+        }
+        match dir.child(&item.name, Access::Write) {
+            Ok(child) => on_one_drive(&child, drive, depth + 1)?,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn another_drive(name: &OsStr) -> io::Error {
+    io::Error::other(format!("{}: {DRIVE_INSIDE}", name.to_string_lossy()))
+}
+
 fn gone(result: io::Result<()>) -> io::Result<()> {
     match result {
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
@@ -480,6 +664,7 @@ fn gone(result: io::Result<()>) -> io::Result<()> {
 
 fn remove_contents(
     dir: &CheckedDir,
+    drive: u64,
     progress: &mut dyn FnMut(&Path) -> bool,
     depth: usize,
 ) -> io::Result<()> {
@@ -497,7 +682,11 @@ fn remove_contents(
                 Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
                 Err(error) => return Err(error),
             };
-            remove_contents(&child, progress, depth + 1)?;
+            #[cfg(unix)]
+            if child.sys().stat()?.dev != drive {
+                return Err(another_drive(&item.name));
+            }
+            remove_contents(&child, drive, progress, depth + 1)?;
             gone(dir.sys().rmdir(&item.name))?;
         } else {
             gone(dir.sys().unlink(&item.name))?;

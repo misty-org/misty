@@ -6,7 +6,7 @@ use std::{
     time::SystemTime,
 };
 
-use super::{closed, closed_places, owned_by_person, same_place, sys};
+use super::{closed, closed_places, files_allowed, owned_by_person, same_place, sys};
 use crate::{paths::normalize_asked, real_path, secrets, Access, POLICY};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -49,8 +49,47 @@ impl DirItem {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Gate {
     Person,
+    /// The person's Files windows: the whole computer once they allow it, else what `Person` opens.
+    Files,
     Agent,
     App,
+    /// Taking back what Misty itself put in the Trash: the person's own system Trash folders, and
+    /// what `Person` opens.
+    Trash,
+    /// Clearing what Misty left half made: names only it makes up (`is_held`), wherever they are,
+    /// and what `Files` opens. Files may be off again by the time there is something to clear.
+    Held,
+}
+
+/// Whether a name is one Misty gives an item it is still making.
+pub fn is_held(name: &OsStr) -> bool {
+    name.to_str()
+        .and_then(|name| name.strip_prefix(".misty-")?.strip_suffix(".part"))
+        .is_some_and(|made| {
+            made.len() >= 32 && made.chars().all(|c| c.is_ascii_hexdigit() || c == '-')
+        })
+}
+
+/// Whether a place is in a Trash folder of the person's own, on this computer's drive or another.
+fn in_own_trash(real: &Path) -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        if dirs::home_dir().is_some_and(|home| super::under(real, &home.join(".Trash"))) {
+            return true;
+        }
+        // SAFETY: getuid has no preconditions and can't fail.
+        let me = unsafe { libc::getuid() }.to_string();
+        let mut parts = real.components().skip(1).map(|part| part.as_os_str());
+        parts.next().is_some_and(|part| part == "Volumes")
+            && parts.next().is_some()
+            && parts.next().is_some_and(|part| part == ".Trashes")
+            && parts.next().is_some_and(|part| part == me.as_str())
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = real;
+        false
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -93,6 +132,34 @@ impl Gate {
                     Verdict::Closed(NOT_ALLOWED)
                 }
             }
+            Gate::Files => {
+                if let Some(why) = closed_places().why(real, access) {
+                    return Verdict::Closed(why);
+                }
+                if files_allowed() || policy_allows(real, access) {
+                    Verdict::Open
+                } else {
+                    Verdict::Closed(NOT_ALLOWED)
+                }
+            }
+            Gate::Trash => {
+                if let Some(why) = closed_places().why(real, access) {
+                    return Verdict::Closed(why);
+                }
+                if in_own_trash(real) || policy_allows(real, access) {
+                    Verdict::Open
+                } else {
+                    Verdict::Closed(NOT_ALLOWED)
+                }
+            }
+            Gate::Held => {
+                let held = real.components().any(|part| is_held(part.as_os_str()));
+                match (held, closed_places().why(real, access)) {
+                    (_, Some(why)) => Verdict::Closed(why),
+                    (true, None) => Verdict::Open,
+                    (false, None) => Gate::Files.verdict(real, access),
+                }
+            }
             Gate::Agent => {
                 if let Some(why) = closed_places().why(real, access) {
                     return Verdict::Closed(why);
@@ -113,7 +180,7 @@ impl Gate {
             Gate::Agent => name
                 .to_str()
                 .is_some_and(|name| secrets::closed_to_agents(Path::new(name))),
-            Gate::App => false,
+            Gate::Files | Gate::App | Gate::Trash | Gate::Held => false,
         }
     }
 
@@ -161,6 +228,14 @@ pub struct CheckedDir {
 impl CheckedDir {
     pub fn open(path: &Path, access: Access) -> io::Result<CheckedDir> {
         Self::open_with(path, access, Gate::Person)
+    }
+
+    pub fn open_for_files(path: &Path, access: Access) -> io::Result<CheckedDir> {
+        Self::open_with(path, access, Gate::Files)
+    }
+
+    pub fn open_in_trash(path: &Path, access: Access) -> io::Result<CheckedDir> {
+        Self::open_with(path, access, Gate::Trash)
     }
 
     pub fn open_for_agent(path: &Path, access: Access) -> io::Result<CheckedDir> {
@@ -378,6 +453,13 @@ impl CheckedDir {
             }
         }
         Ok(items)
+    }
+
+    /// Makes a link that points at `points`, which is only text: whoever makes one decides where it
+    /// may lead.
+    pub fn create_link(&self, name: &OsStr, points: &Path) -> io::Result<()> {
+        self.admit_child(name, Access::Write)?;
+        self.dir.symlink(points, name, &self.real.join(points))
     }
 
     pub fn read_link(&self, name: &OsStr) -> io::Result<PathBuf> {

@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use protocol::{HostError, HostEvent, Refusal, Reply};
+use protocol::{AppSide, HostError, HostEvent, Refusal, Reply};
 use serde_json::{json, Value};
 
 use super::{lock, random_id, IncomingRequest, RemoteControl};
@@ -53,15 +53,37 @@ const OPS: &[&str] = &[
 ];
 /// Asks again for an answer that took too long to wait for in one go.
 const WAIT: &str = "app.wait";
-/// The app's Files answers everything under this name, and checks each one itself.
-const FILES: &str = "files.";
+const LONGEST_SUBJECT: usize = 1024;
+
+/// The app's Files answers everything under this name and checks each one itself. The name after the dot is as the
+/// server lets it through.
+fn is_files_op(op: &str) -> bool {
+    let Some(name) = op.strip_prefix("files.") else {
+        return false;
+    };
+    let mut letters = name.bytes();
+    name.len() <= 40
+        && letters.next().is_some_and(|byte| byte.is_ascii_lowercase())
+        && letters.all(|byte| byte.is_ascii_lowercase() || byte == b'_')
+}
 
 pub(super) fn is_app_op(op: &str) -> bool {
-    op == WAIT || op.starts_with(FILES) || OPS.contains(&op)
+    op == WAIT || is_files_op(op) || OPS.contains(&op)
+}
+
+fn side_of(op: &str) -> AppSide {
+    if is_files_op(op) {
+        AppSide::Files
+    } else {
+        AppSide::Window
+    }
 }
 
 /// What a request is about, for the owner's list of what other devices did here.
-pub(super) fn subject(args: &Value) -> String {
+pub(super) fn subject(op: &str, args: &Value) -> String {
+    if is_files_op(op) {
+        return files_subject(args);
+    }
     ["workspace", "conversation", "engine"]
         .iter()
         .find_map(|name| args[*name].as_str())
@@ -69,22 +91,84 @@ pub(super) fn subject(args: &Value) -> String {
         .to_owned()
 }
 
+/// The paths a request names, never what is in them.
+fn files_subject(args: &Value) -> String {
+    let text = |key: &str| args.get(key).and_then(Value::as_str);
+    let first = |key: &str| {
+        let list = args.get(key).and_then(Value::as_array)?;
+        let first = list.first().and_then(Value::as_str)?;
+        Some(match list.len() {
+            1 => first.to_owned(),
+            count => format!("{first} and {} more", count - 1),
+        })
+    };
+    let mut said = ["path", "root"]
+        .iter()
+        .find_map(|key| text(key).map(str::to_owned))
+        .or_else(|| ["paths", "sources"].iter().find_map(|key| first(key)))
+        .unwrap_or_default();
+    if let Some(into) = ["into", "dir"].iter().find_map(|key| text(key)) {
+        let into = match text("name") {
+            Some(name) => format!("{}/{name}", into.trim_end_matches('/')),
+            None => into.to_owned(),
+        };
+        said = if said.is_empty() {
+            into
+        } else {
+            format!("{said} to {into}")
+        };
+    } else if let (Some(_), Some(name)) = (text("path"), text("name")) {
+        said = format!("{said} to {name}");
+    }
+    if said.is_empty() {
+        said = text("id")
+            .map(str::to_owned)
+            .or_else(|| first("ids"))
+            .unwrap_or_default();
+    }
+    said.chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .take(LONGEST_SUBJECT)
+        .collect()
+}
+
 type Answer = Result<Value, Refusal>;
 
 struct Waiting {
+    /// Who may take and answer this, by what was really asked.
+    side: AppSide,
     /// What a window needs to do this, until one takes it.
     asked: Option<Value>,
     taken: Option<tokio::sync::oneshot::Sender<()>>,
     answered: tokio::sync::oneshot::Sender<Answer>,
 }
 
+impl Waiting {
+    fn is_for(&self, side: AppSide) -> Result<(), HostError> {
+        if self.side == side {
+            return Ok(());
+        }
+        Err(HostError::Denied(match self.side {
+            AppSide::Files => "Only Files itself answers that, not a window.".into(),
+            AppSide::Window => "Only a window answers that.".into(),
+        }))
+    }
+}
+
 /// A request the app has taken and not answered yet.
 struct Working {
     from: String,
+    key: String,
     op: String,
     subject: String,
     asked_at: Instant,
     answer: tokio::sync::oneshot::Receiver<Answer>,
+}
+
+impl Working {
+    fn asked_by(&self, request: &IncomingRequest) -> bool {
+        self.from == request.from_device_id && self.key == request.from_jkt
+    }
 }
 
 #[derive(Default)]
@@ -95,6 +179,19 @@ pub(super) struct AppRequests {
 }
 
 impl RemoteControl {
+    /// Files asks the person about a device's new key, so its requests reach the app, and so does coming back for an
+    /// answer that the same key asked for.
+    pub(super) fn app_checks_key(&self, request: &IncomingRequest) -> bool {
+        if request.op != WAIT {
+            return is_files_op(&request.op);
+        }
+        request.args["id"].as_str().is_some_and(|id| {
+            lock(&self.app_requests.working)
+                .get(id)
+                .is_some_and(|asked| is_files_op(&asked.op) && asked.asked_by(request))
+        })
+    }
+
     pub(super) fn ask_app(
         self: &Arc<Self>,
         request: &IncomingRequest,
@@ -104,7 +201,7 @@ impl RemoteControl {
             let id = super::str_arg(&request.args, "id")?;
             let mut working = lock(&self.app_requests.working);
             let asked = match working.remove(id) {
-                Some(asked) if asked.from == request.from_device_id => asked,
+                Some(asked) if asked.asked_by(request) => asked,
                 other => {
                     if let Some(theirs) = other {
                         working.insert(id.to_owned(), theirs);
@@ -129,6 +226,7 @@ impl RemoteControl {
         lock(&self.app_requests.waiting).insert(
             id.clone(),
             Waiting {
+                side: side_of(&request.op),
                 // The key was checked against the proof before this.
                 asked: Some(json!({
                     "op": request.op,
@@ -140,10 +238,10 @@ impl RemoteControl {
                 answered,
             },
         );
-        if !self
-            .clients
-            .tell_apps(&HostEvent::AppRequest { id: id.clone() })
-        {
+        if !self.clients.tell_apps(&HostEvent::AppRequest {
+            id: id.clone(),
+            op: request.op.clone(),
+        }) {
             lock(&self.app_requests.waiting).remove(&id);
             return Err(("app_closed", "Open Misty on that computer first.".into()));
         }
@@ -151,6 +249,7 @@ impl RemoteControl {
         let request_id = request.request_id.clone();
         let asked = Working {
             from: request.from_device_id.clone(),
+            key: request.from_jkt.clone(),
             op: request.op.clone(),
             subject: subject.to_owned(),
             asked_at: Instant::now(),
@@ -216,26 +315,27 @@ impl RemoteControl {
         }
     }
 
-    /// Gives a request to the first window that asks for it, and nothing to the rest.
-    pub(crate) fn take_app_request(&self, id: &str) -> Reply {
-        let asked = lock(&self.app_requests.waiting)
-            .get_mut(id)
-            .and_then(|waiting| {
-                let asked = waiting.asked.take()?;
+    /// Gives a request to the first window or the first Files that asks for it, and nothing to the rest.
+    pub(crate) fn take_app_request(&self, id: &str, by: AppSide) -> Result<Reply, HostError> {
+        let mut all = lock(&self.app_requests.waiting);
+        let asked = match all.get_mut(id) {
+            Some(waiting) => {
+                waiting.is_for(by)?;
+                let asked = waiting.asked.take();
                 if let Some(taken) = waiting.taken.take() {
                     let _ = taken.send(());
                 }
-                Some(asked)
-            });
-        Reply::Json(match asked {
-            Some(asked) => asked.to_string(),
-            None => Value::Null.to_string(),
-        })
+                asked
+            }
+            None => None,
+        };
+        Ok(Reply::Json(asked.unwrap_or(Value::Null).to_string()))
     }
 
     pub(crate) fn answer_app_request(
         &self,
         id: &str,
+        by: AppSide,
         result: Result<String, Refusal>,
     ) -> Result<Reply, HostError> {
         let answer = match result {
@@ -243,8 +343,16 @@ impl RemoteControl {
                 .map_err(|error| HostError::Failed(error.to_string()))?),
             Err(refusal) => Err(refusal),
         };
+        let mut all = lock(&self.app_requests.waiting);
         // Nobody waits for an answer that comes too late.
-        if let Some(waiting) = lock(&self.app_requests.waiting).remove(id) {
+        let Some(waiting) = all.get(id) else {
+            return Ok(Reply::Done);
+        };
+        waiting.is_for(by)?;
+        if waiting.asked.is_some() {
+            return Err(HostError::Denied("Nobody took that request yet.".into()));
+        }
+        if let Some(waiting) = all.remove(id) {
             let _ = waiting.answered.send(answer);
         }
         Ok(Reply::Done)
@@ -289,7 +397,7 @@ mod tests {
         let frame: protocol::HostFrame =
             protocol::wire::read_message(&mut bytes, protocol::wire::MAX_FRAME).unwrap();
         match frame {
-            protocol::HostFrame::Event(HostEvent::AppRequest { id }) => id,
+            protocol::HostFrame::Event(HostEvent::AppRequest { id, .. }) => id,
             other => panic!("the app heard {other:?}"),
         }
     }
@@ -334,7 +442,7 @@ mod tests {
         let app = connect(&clients, 2, PeerClass::App);
         ask(true);
         let id = asked_id(&app);
-        let Reply::Json(taken) = remote.take_app_request(&id) else {
+        let Ok(Reply::Json(taken)) = remote.take_app_request(&id, AppSide::Window) else {
             panic!("nothing to take");
         };
         let taken: Value = serde_json::from_str(&taken).unwrap();
@@ -342,9 +450,16 @@ mod tests {
         assert_eq!(taken["args"]["workspace"], "misty");
         assert_eq!(taken["from"], "dev-phone");
         assert_eq!(taken["key"], phone.thumbprint());
-        assert_eq!(remote.take_app_request(&id), Reply::Json("null".into()));
+        assert_eq!(
+            remote.take_app_request(&id, AppSide::Window),
+            Ok(Reply::Json("null".into()))
+        );
         remote
-            .answer_app_request(&id, Ok(json!({ "commands": [] }).to_string()))
+            .answer_app_request(
+                &id,
+                AppSide::Window,
+                Ok(json!({ "commands": [] }).to_string()),
+            )
             .unwrap();
         let answer = next_frame(&runtime, &mut sent);
         assert_eq!(answer["ok"], true);
@@ -352,10 +467,11 @@ mod tests {
 
         ask(true);
         let id = asked_id(&app);
-        remote.take_app_request(&id);
+        remote.take_app_request(&id, AppSide::Window).unwrap();
         remote
             .answer_app_request(
                 &id,
+                AppSide::Window,
                 Err(Refusal {
                     code: "gone".into(),
                     why: "That workspace is gone.".into(),
@@ -367,13 +483,13 @@ mod tests {
         assert_eq!(refused["error"]["message"], "That workspace is gone.");
         assert!(lock(&remote.app_requests.waiting).is_empty());
         assert_eq!(
-            remote.answer_app_request(&id, Ok("1".into())),
+            remote.answer_app_request(&id, AppSide::Window, Ok("1".into())),
             Ok(Reply::Done)
         );
 
         ask(true);
         let id = asked_id(&app);
-        remote.take_app_request(&id);
+        remote.take_app_request(&id, AppSide::Window).unwrap();
         let later = next_frame(&runtime, &mut sent);
         assert_eq!(later["result"]["stillWorking"], id);
         let come_back = |from: &str, request_id: &str| {
@@ -387,12 +503,203 @@ mod tests {
         let refused = next_frame(&runtime, &mut sent);
         assert_eq!(refused["ok"], false);
         remote
-            .answer_app_request(&id, Ok(json!({ "pushed": true }).to_string()))
+            .answer_app_request(
+                &id,
+                AppSide::Window,
+                Ok(json!({ "pushed": true }).to_string()),
+            )
             .unwrap();
         come_back("dev-phone", "req_0123456789abcd91");
         let answer = next_frame(&runtime, &mut sent);
         assert_eq!(answer["result"]["pushed"], true);
         assert!(lock(&remote.app_requests.waiting).is_empty());
         assert!(lock(&remote.app_requests.working).is_empty());
+    }
+
+    struct Computer {
+        runtime: tokio::runtime::Runtime,
+        remote: Arc<RemoteControl>,
+        clients: Arc<Clients>,
+        sent: tokio::sync::mpsc::UnboundedReceiver<String>,
+        asked: u32,
+        _dir: tempfile::TempDir,
+    }
+
+    fn computer() -> Computer {
+        let dir = tempfile::tempdir().unwrap();
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let (remote, settings, clients, sent) = harness(dir.path(), &runtime);
+        settings
+            .apply(protocol::HostSettingsPatch {
+                remote_control: Some(true),
+                ..Default::default()
+            })
+            .unwrap();
+        Computer {
+            runtime,
+            remote,
+            clients,
+            sent,
+            asked: 0,
+            _dir: dir,
+        }
+    }
+
+    impl Computer {
+        fn ask(&mut self, key: &ProofKey, op: &str, args: Value) {
+            self.asked += 1;
+            let id = format!("req_{:016x}", self.asked);
+            let mut frame = signed_frame(key, &id, "dev-phone", "dev-computer", op, args);
+            frame["two_factor_verified"] = json!(true);
+            self.remote.handle_frame(&frame);
+        }
+
+        fn heard(&mut self) -> Value {
+            next_frame(&self.runtime, &mut self.sent)
+        }
+
+        fn take(&self, id: &str, by: AppSide) -> Value {
+            match self.remote.take_app_request(id, by) {
+                Ok(Reply::Json(taken)) => serde_json::from_str(&taken).unwrap(),
+                other => panic!("{other:?}"),
+            }
+        }
+
+        fn answer(&self, id: &str, by: AppSide, answer: Value) -> Result<Reply, HostError> {
+            self.remote
+                .answer_app_request(id, by, Ok(answer.to_string()))
+        }
+    }
+
+    #[test]
+    fn a_window_never_takes_or_answers_what_files_is_asked() {
+        let mut computer = computer();
+        let app = connect(&computer.clients, 1, PeerClass::App);
+        let phone = ProofKey::generate().unwrap();
+        computer.ask(&phone, "files.list", json!({ "path": "/a" }));
+        let id = asked_id(&app);
+        let denied = |result: Result<Reply, HostError>| {
+            assert!(matches!(result, Err(HostError::Denied(_))), "{result:?}");
+        };
+        denied(computer.remote.take_app_request(&id, AppSide::Window));
+        denied(computer.answer(&id, AppSide::Window, json!({ "forged": true })));
+        // Nobody answers before taking it.
+        denied(computer.answer(&id, AppSide::Files, json!({ "early": true })));
+
+        assert_eq!(computer.take(&id, AppSide::Files)["op"], "files.list");
+        denied(computer.answer(&id, AppSide::Window, json!({ "forged": true })));
+        assert_eq!(computer.take(&id, AppSide::Files), Value::Null);
+        computer
+            .answer(&id, AppSide::Files, json!({ "entries": [] }))
+            .unwrap();
+        assert_eq!(computer.heard()["result"], json!({ "entries": [] }));
+
+        computer.ask(&phone, "agents.list", json!({}));
+        let id = asked_id(&app);
+        denied(computer.remote.take_app_request(&id, AppSide::Files));
+        assert_eq!(computer.take(&id, AppSide::Window)["op"], "agents.list");
+    }
+
+    #[test]
+    fn a_new_key_reaches_files_and_nothing_else() {
+        let mut computer = computer();
+        let app = connect(&computer.clients, 1, PeerClass::App);
+        let (phone, other) = (ProofKey::generate().unwrap(), ProofKey::generate().unwrap());
+        computer.ask(&phone, "files.hello", json!({}));
+        let id = asked_id(&app);
+        assert_eq!(
+            computer.take(&id, AppSide::Files)["key"],
+            phone.thumbprint()
+        );
+        computer.answer(&id, AppSide::Files, json!(1)).unwrap();
+        computer.heard();
+
+        computer.ask(&other, "files.hello", json!({}));
+        let id = asked_id(&app);
+        assert_eq!(
+            computer.take(&id, AppSide::Files)["key"],
+            other.thumbprint()
+        );
+        assert_eq!(computer.heard()["result"]["stillWorking"], id);
+        computer.ask(&phone, "app.wait", json!({ "id": id }));
+        assert_eq!(computer.heard()["error"]["code"], "not_found");
+        computer.answer(&id, AppSide::Files, json!(2)).unwrap();
+        computer.ask(&other, "app.wait", json!({ "id": id }));
+        assert_eq!(computer.heard()["result"], 2);
+
+        for op in ["agents.list", "terminal.list", "app.wait"] {
+            computer.ask(&other, op, json!({ "id": "app_gone" }));
+            assert_eq!(computer.heard()["error"]["code"], "device_key_changed");
+        }
+    }
+
+    #[test]
+    fn the_log_keeps_the_paths_and_how_it_went() {
+        let mut computer = computer();
+        let app = connect(&computer.clients, 1, PeerClass::App);
+        let phone = ProofKey::generate().unwrap();
+        computer.ask(&phone, "files.rename", json!({ "path": "/a", "name": "b" }));
+        let id = asked_id(&app);
+        computer.take(&id, AppSide::Files);
+        computer
+            .remote
+            .answer_app_request(
+                &id,
+                AppSide::Files,
+                Err(Refusal {
+                    code: "device_waiting".into(),
+                    why: "Say yes there.".into(),
+                }),
+            )
+            .unwrap();
+        assert_eq!(computer.heard()["error"]["code"], "device_waiting");
+        let log = computer.remote.audit(10);
+        let one = log.iter().find(|one| one.op == "files.rename").unwrap();
+        assert_eq!(one.subject, "/a to b");
+        assert_eq!(one.outcome, "refused");
+        assert_eq!(one.detail, "device_waiting");
+    }
+
+    #[test]
+    fn only_names_the_server_lets_through_go_to_files() {
+        for op in ["files.list", "files.a", "files.read_head"] {
+            assert!(is_files_op(op), "{op}");
+        }
+        let long = format!("files.{}", "a".repeat(41));
+        for op in [
+            "files.",
+            "files._a",
+            "files.List",
+            "files.a-b",
+            "files.a.b",
+            "folder.list",
+            "files",
+            &long,
+        ] {
+            assert!(!is_app_op(op), "{op}");
+        }
+    }
+
+    #[test]
+    fn the_log_names_paths_and_nothing_else() {
+        for (args, said) in [
+            (json!({}), ""),
+            (json!({ "path": "/a\n/b" }), "/a /b"),
+            (
+                json!({ "paths": ["/a", "/b", "/c"], "into": "/d" }),
+                "/a and 2 more to /d",
+            ),
+            (
+                json!({ "transfer": "t", "into": "/d/", "name": "x.txt", "hash": "secret" }),
+                "/d/x.txt",
+            ),
+            (json!({ "dir": "/d", "name": "New" }), "/d/New"),
+            (json!({ "query": "salary" }), ""),
+            (json!({ "id": "job-1" }), "job-1"),
+            (json!({ "agent": "a", "root": "/r", "name": "Work" }), "/r"),
+        ] {
+            assert_eq!(subject("files.any", &args), said, "{args}");
+        }
+        assert_eq!(subject("git.push", &json!({ "workspace": "w" })), "w");
     }
 }

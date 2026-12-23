@@ -1,19 +1,67 @@
 use std::{
     io,
     path::{Path, PathBuf},
-    sync::{Arc, RwLock},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, RwLock, RwLockReadGuard,
+    },
 };
 
 use super::{check, check_link, real_path, refused, secrets, Access, Reach, POLICY};
 
 pub mod checked;
+mod extras;
 pub mod place;
+pub mod settle;
 mod sys;
 pub mod walk;
 
 pub use crate::paths::normalize_asked;
-pub use checked::{Attributes, CheckedDir, CheckedFile, DirItem, ItemKind};
+pub use checked::{is_held, Attributes, CheckedDir, CheckedFile, DirItem, ItemKind};
 pub use walk::{CopyOutcome, WalkFlow, WalkFor, WalkStep};
+
+/// Whether the person let Files open this computer. Only `Gate::Files` reads it: projects, picks
+/// and agents keep to the policy whatever it says.
+static FILES_ALLOWED: AtomicBool = AtomicBool::new(false);
+
+pub fn allow_files() {
+    FILES_ALLOWED.store(true, Ordering::SeqCst);
+}
+
+pub fn revoke_files() {
+    let _swaps = SWAPS
+        .write()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    FILES_ALLOWED.store(false, Ordering::SeqCst);
+}
+
+static SWAPS: RwLock<()> = RwLock::new(());
+
+/// Keeps the switch as it is until the guard goes, so turning Files off never stops a swap of two
+/// items in the middle, with the old one out of its place.
+pub fn during_swap() -> RwLockReadGuard<'static, ()> {
+    SWAPS
+        .read()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+pub fn files_allowed() -> bool {
+    FILES_ALLOWED.load(Ordering::SeqCst)
+}
+
+/// Whether macOS gave Misty Full Disk Access, seen from whether a folder it always guards opens.
+pub fn system_allows_whole_disk() -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        dirs::home_dir().is_some_and(|home| {
+            std::fs::read_dir(home.join("Library/Application Support/com.apple.TCC")).is_ok()
+        })
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        true
+    }
+}
 
 pub fn placeholder_flags(flags: u32) -> bool {
     #[cfg(target_os = "macos")]
@@ -257,6 +305,16 @@ pub fn check_disk_link(path: &Path, access: Access) -> io::Result<()> {
     gate(path, &real, access, true)
 }
 
+/// As `check_disk`, for the person's Files windows.
+pub fn check_files(path: &Path, access: Access) -> io::Result<()> {
+    checked::Gate::Files.admit(path, &real_path::resolve(path)?, access)
+}
+
+/// As `check_disk_link`, for the person's Files windows.
+pub fn check_files_link(path: &Path, access: Access) -> io::Result<()> {
+    checked::Gate::Files.admit(path, &real_path::resolve_parent(path)?, access)
+}
+
 fn gate(path: &Path, real: &Path, access: Access, link: bool) -> io::Result<()> {
     if let Some(why) = always_closed(real, access) {
         return Err(closed(path, why));
@@ -269,6 +327,7 @@ fn gate(path: &Path, real: &Path, access: Access, link: bool) -> io::Result<()> 
     normal.map_err(|_| refused(path, access))
 }
 
+/// One folder as the person's Files windows see it, for asking about many names at once.
 pub struct DiskFolder {
     real: PathBuf,
     closed: Arc<ClosedPlaces>,
@@ -287,7 +346,7 @@ impl DiskFolder {
         if self.closed.why(&real, access).is_some() {
             return false;
         }
-        checked::policy_allows(&real, access)
+        files_allowed() || checked::policy_allows(&real, access)
     }
 }
 
@@ -309,6 +368,36 @@ pub fn check_agent(path: &Path, access: Access) -> io::Result<()> {
     Ok(())
 }
 
+/// Whether an agent's path is a folder, or None when nothing is there. Nothing is opened, so this
+/// may be asked before the person has let the agent reach it.
+pub fn agent_finds_folder(path: &Path) -> io::Result<Option<bool>> {
+    check_agent(path, Access::Read)?;
+    match std::fs::metadata(real_path::resolve(path)?) {
+        Ok(meta) => Ok(Some(meta.is_dir())),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+/// Whether a folder is the top of a drive.
+pub fn is_drive_root(real: &Path) -> bool {
+    let Some(parent) = real.parent() else {
+        return true;
+    };
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let drive = |path: &Path| std::fs::metadata(path).map(|meta| meta.dev()).ok();
+        parent == Path::new("/Volumes")
+            || matches!((drive(real), drive(parent)), (Some(own), Some(above)) if own != above)
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = parent;
+        false
+    }
+}
+
 fn owned_by_person(real: &Path) -> io::Result<()> {
     #[cfg(unix)]
     {
@@ -327,6 +416,9 @@ fn owned_by_person(real: &Path) -> io::Result<()> {
             ));
         }
         let folder = real.parent().unwrap_or(real);
+        if mine(folder).is_none() {
+            return Err(closed(real, "The folder it goes in isn't there."));
+        }
         if mine(folder) != Some(true) {
             return Err(closed(
                 real,
@@ -365,176 +457,196 @@ pub fn rename_out_of_agent_trash(held: &Path, to: &Path) -> io::Result<()> {
     place::rename_new(&held_dir, &held_name, &to_dir, &to_name)
 }
 
-pub mod fs_disk {
-    use std::{
-        fs, io,
-        path::{Path, PathBuf},
+/// The file system by path, each call checked first by the gate it is named for.
+macro_rules! gated_fs {
+    ($name:ident, $check:ident, $check_link:ident, $who:ident) => {
+        pub mod $name {
+            use std::{
+                fs, io,
+                path::{Path, PathBuf},
+            };
+
+            use super::{$check as check_disk, $check_link as check_disk_link};
+            use crate::{fs_handles::File, Access};
+
+            pub use std::fs::{Metadata, Permissions, ReadDir};
+
+            pub fn read(path: impl AsRef<Path>) -> io::Result<Vec<u8>> {
+                check_disk(path.as_ref(), Access::Read)?;
+                fs::read(path)
+            }
+
+            pub fn read_to_string(path: impl AsRef<Path>) -> io::Result<String> {
+                check_disk(path.as_ref(), Access::Read)?;
+                fs::read_to_string(path)
+            }
+
+            pub fn write(path: impl AsRef<Path>, contents: impl AsRef<[u8]>) -> io::Result<()> {
+                check_disk(path.as_ref(), Access::Write)?;
+                fs::write(path, contents)
+            }
+
+            pub fn open(path: impl AsRef<Path>) -> io::Result<File> {
+                check_disk(path.as_ref(), Access::Read)?;
+                fs::File::open(path).map(File::from_std)
+            }
+
+            pub fn create_new(path: impl AsRef<Path>) -> io::Result<File> {
+                check_disk_link(path.as_ref(), Access::Write)?;
+                fs::OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .open(path)
+                    .map(File::from_std)
+            }
+
+            pub fn create(path: impl AsRef<Path>) -> io::Result<File> {
+                check_disk(path.as_ref(), Access::Write)?;
+                fs::File::create(path).map(File::from_std)
+            }
+
+            pub fn create_dir(path: impl AsRef<Path>) -> io::Result<()> {
+                check_disk_link(path.as_ref(), Access::Write)?;
+                fs::create_dir(path)
+            }
+
+            pub fn create_dir_all(path: impl AsRef<Path>) -> io::Result<()> {
+                check_disk(path.as_ref(), Access::Write)?;
+                fs::create_dir_all(path)
+            }
+
+            pub fn remove_file(path: impl AsRef<Path>) -> io::Result<()> {
+                check_disk_link(path.as_ref(), Access::Write)?;
+                fs::remove_file(path)
+            }
+
+            pub fn remove_dir(path: impl AsRef<Path>) -> io::Result<()> {
+                check_disk_link(path.as_ref(), Access::Write)?;
+                fs::remove_dir(path)
+            }
+
+            fn absolute(path: &Path) -> io::Result<PathBuf> {
+                if path.is_absolute() {
+                    Ok(path.to_path_buf())
+                } else {
+                    Ok(std::env::current_dir()?.join(path))
+                }
+            }
+
+            pub fn remove_dir_all(path: impl AsRef<Path>) -> io::Result<()> {
+                super::walk::remove_tree_checked(
+                    &absolute(path.as_ref())?,
+                    super::walk::WalkFor::$who,
+                    &mut |_| true,
+                )
+            }
+
+            pub fn rename(from: impl AsRef<Path>, to: impl AsRef<Path>) -> io::Result<()> {
+                check_disk_link(from.as_ref(), Access::Write)?;
+                check_disk_link(to.as_ref(), Access::Write)?;
+                fs::rename(from, to)
+            }
+
+            pub fn copy(from: impl AsRef<Path>, to: impl AsRef<Path>) -> io::Result<u64> {
+                check_disk(from.as_ref(), Access::Read)?;
+                check_disk_link(to.as_ref(), Access::Write)?;
+                fs::copy(from, to)
+            }
+
+            pub fn metadata(path: impl AsRef<Path>) -> io::Result<Metadata> {
+                check_disk(path.as_ref(), Access::Read)?;
+                fs::metadata(path)
+            }
+
+            pub fn symlink_metadata(path: impl AsRef<Path>) -> io::Result<Metadata> {
+                check_disk_link(path.as_ref(), Access::Read)?;
+                fs::symlink_metadata(path)
+            }
+
+            pub fn read_link(path: impl AsRef<Path>) -> io::Result<PathBuf> {
+                check_disk_link(path.as_ref(), Access::Read)?;
+                fs::read_link(path)
+            }
+
+            pub fn read_dir(path: impl AsRef<Path>) -> io::Result<ReadDir> {
+                check_disk(path.as_ref(), Access::Read)?;
+                fs::read_dir(path)
+            }
+
+            pub fn canonicalize(path: impl AsRef<Path>) -> io::Result<PathBuf> {
+                check_disk(path.as_ref(), Access::Read)?;
+                fs::canonicalize(path)
+            }
+
+            pub fn set_permissions(
+                path: impl AsRef<Path>,
+                permissions: Permissions,
+            ) -> io::Result<()> {
+                check_disk(path.as_ref(), Access::Write)?;
+                fs::set_permissions(path, permissions)
+            }
+
+            #[cfg(unix)]
+            pub fn symlink(target: impl AsRef<Path>, link: impl AsRef<Path>) -> io::Result<()> {
+                check_disk_link(link.as_ref(), Access::Write)?;
+                std::os::unix::fs::symlink(target, link)
+            }
+
+            #[cfg(windows)]
+            pub fn symlink(target: impl AsRef<Path>, link: impl AsRef<Path>) -> io::Result<()> {
+                check_disk_link(link.as_ref(), Access::Write)?;
+                if fs::metadata(target.as_ref()).is_ok_and(|meta| meta.is_dir()) {
+                    std::os::windows::fs::symlink_dir(target, link)
+                } else {
+                    std::os::windows::fs::symlink_file(target, link)
+                }
+            }
+
+            pub fn copy_tree(from: impl AsRef<Path>, to: impl AsRef<Path>) -> io::Result<()> {
+                let (from, to) = (absolute(from.as_ref())?, absolute(to.as_ref())?);
+                let (Some(folder), Some(name)) = (to.parent(), to.file_name()) else {
+                    return Err(io::Error::new(
+                        io::ErrorKind::InvalidInput,
+                        "A whole drive can't be used here.",
+                    ));
+                };
+                super::walk::copy_tree_checked(
+                    &from,
+                    folder,
+                    name,
+                    super::walk::WalkFor::$who,
+                    &mut |_, _| true,
+                )
+                .map(drop)
+            }
+
+            pub fn exists(path: impl AsRef<Path>) -> bool {
+                symlink_metadata(path).is_ok()
+            }
+
+            pub fn is_dir(path: impl AsRef<Path>) -> bool {
+                metadata(path).is_ok_and(|meta| meta.is_dir())
+            }
+
+            pub fn is_file(path: impl AsRef<Path>) -> bool {
+                metadata(path).is_ok_and(|meta| meta.is_file())
+            }
+        }
     };
-
-    use super::{check_disk, check_disk_link};
-    use crate::{fs_handles::File, Access};
-
-    pub use std::fs::{Metadata, Permissions, ReadDir};
-
-    pub fn read(path: impl AsRef<Path>) -> io::Result<Vec<u8>> {
-        check_disk(path.as_ref(), Access::Read)?;
-        fs::read(path)
-    }
-
-    pub fn read_to_string(path: impl AsRef<Path>) -> io::Result<String> {
-        check_disk(path.as_ref(), Access::Read)?;
-        fs::read_to_string(path)
-    }
-
-    pub fn write(path: impl AsRef<Path>, contents: impl AsRef<[u8]>) -> io::Result<()> {
-        check_disk(path.as_ref(), Access::Write)?;
-        fs::write(path, contents)
-    }
-
-    pub fn open(path: impl AsRef<Path>) -> io::Result<File> {
-        check_disk(path.as_ref(), Access::Read)?;
-        fs::File::open(path).map(File::from_std)
-    }
-
-    pub fn create_new(path: impl AsRef<Path>) -> io::Result<File> {
-        check_disk_link(path.as_ref(), Access::Write)?;
-        fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(path)
-            .map(File::from_std)
-    }
-
-    pub fn create(path: impl AsRef<Path>) -> io::Result<File> {
-        check_disk(path.as_ref(), Access::Write)?;
-        fs::File::create(path).map(File::from_std)
-    }
-
-    pub fn create_dir(path: impl AsRef<Path>) -> io::Result<()> {
-        check_disk_link(path.as_ref(), Access::Write)?;
-        fs::create_dir(path)
-    }
-
-    pub fn create_dir_all(path: impl AsRef<Path>) -> io::Result<()> {
-        check_disk(path.as_ref(), Access::Write)?;
-        fs::create_dir_all(path)
-    }
-
-    pub fn remove_file(path: impl AsRef<Path>) -> io::Result<()> {
-        check_disk_link(path.as_ref(), Access::Write)?;
-        fs::remove_file(path)
-    }
-
-    pub fn remove_dir(path: impl AsRef<Path>) -> io::Result<()> {
-        check_disk_link(path.as_ref(), Access::Write)?;
-        fs::remove_dir(path)
-    }
-
-    fn absolute(path: &Path) -> io::Result<PathBuf> {
-        if path.is_absolute() {
-            Ok(path.to_path_buf())
-        } else {
-            Ok(std::env::current_dir()?.join(path))
-        }
-    }
-
-    pub fn remove_dir_all(path: impl AsRef<Path>) -> io::Result<()> {
-        super::walk::remove_tree_checked(
-            &absolute(path.as_ref())?,
-            super::walk::WalkFor::Person,
-            &mut |_| true,
-        )
-    }
-
-    pub fn rename(from: impl AsRef<Path>, to: impl AsRef<Path>) -> io::Result<()> {
-        check_disk_link(from.as_ref(), Access::Write)?;
-        check_disk_link(to.as_ref(), Access::Write)?;
-        fs::rename(from, to)
-    }
-
-    pub fn copy(from: impl AsRef<Path>, to: impl AsRef<Path>) -> io::Result<u64> {
-        check_disk(from.as_ref(), Access::Read)?;
-        check_disk_link(to.as_ref(), Access::Write)?;
-        fs::copy(from, to)
-    }
-
-    pub fn metadata(path: impl AsRef<Path>) -> io::Result<Metadata> {
-        check_disk(path.as_ref(), Access::Read)?;
-        fs::metadata(path)
-    }
-
-    pub fn symlink_metadata(path: impl AsRef<Path>) -> io::Result<Metadata> {
-        check_disk_link(path.as_ref(), Access::Read)?;
-        fs::symlink_metadata(path)
-    }
-
-    pub fn read_link(path: impl AsRef<Path>) -> io::Result<PathBuf> {
-        check_disk_link(path.as_ref(), Access::Read)?;
-        fs::read_link(path)
-    }
-
-    pub fn read_dir(path: impl AsRef<Path>) -> io::Result<ReadDir> {
-        check_disk(path.as_ref(), Access::Read)?;
-        fs::read_dir(path)
-    }
-
-    pub fn canonicalize(path: impl AsRef<Path>) -> io::Result<PathBuf> {
-        check_disk(path.as_ref(), Access::Read)?;
-        fs::canonicalize(path)
-    }
-
-    pub fn set_permissions(path: impl AsRef<Path>, permissions: Permissions) -> io::Result<()> {
-        check_disk(path.as_ref(), Access::Write)?;
-        fs::set_permissions(path, permissions)
-    }
-
-    #[cfg(unix)]
-    pub fn symlink(target: impl AsRef<Path>, link: impl AsRef<Path>) -> io::Result<()> {
-        check_disk_link(link.as_ref(), Access::Write)?;
-        std::os::unix::fs::symlink(target, link)
-    }
-
-    #[cfg(windows)]
-    pub fn symlink(target: impl AsRef<Path>, link: impl AsRef<Path>) -> io::Result<()> {
-        check_disk_link(link.as_ref(), Access::Write)?;
-        if fs::metadata(target.as_ref()).is_ok_and(|meta| meta.is_dir()) {
-            std::os::windows::fs::symlink_dir(target, link)
-        } else {
-            std::os::windows::fs::symlink_file(target, link)
-        }
-    }
-
-    pub fn copy_tree(from: impl AsRef<Path>, to: impl AsRef<Path>) -> io::Result<()> {
-        let (from, to) = (absolute(from.as_ref())?, absolute(to.as_ref())?);
-        let (Some(folder), Some(name)) = (to.parent(), to.file_name()) else {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "A whole drive can't be used here.",
-            ));
-        };
-        super::walk::copy_tree_checked(
-            &from,
-            folder,
-            name,
-            super::walk::WalkFor::Person,
-            &mut |_, _| true,
-        )
-        .map(drop)
-    }
-
-    pub fn exists(path: impl AsRef<Path>) -> bool {
-        symlink_metadata(path).is_ok()
-    }
-
-    pub fn is_dir(path: impl AsRef<Path>) -> bool {
-        metadata(path).is_ok_and(|meta| meta.is_dir())
-    }
-
-    pub fn is_file(path: impl AsRef<Path>) -> bool {
-        metadata(path).is_ok_and(|meta| meta.is_file())
-    }
 }
 
+gated_fs!(fs_disk, check_disk, check_disk_link, Person);
+gated_fs!(fs_files, check_files, check_files_link, Files);
+
+/// Tests that turn Files' access on or off take turns, since the switch is one for the process.
+#[cfg(test)]
+pub(crate) fn files_turn() -> std::sync::MutexGuard<'static, ()> {
+    static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    TURN.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod drive_tests;
 #[cfg(test)]
 mod gate_tests;
 
@@ -587,6 +699,43 @@ mod tests {
             Access::Read
         )
         .is_some());
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn closed_places_are_closed_however_they_are_spelled() {
+        let _turn = files_turn();
+        allow_files();
+        let misty = super::super::paths::misty_root_dir().expect("misty root");
+        let keychains = home().join("Library/Keychains");
+        for folder in [&misty, &keychains] {
+            fs::create_dir_all(folder).unwrap();
+        }
+        let mut closed = keychain_folders();
+        closed.push(misty.join("misty.conf"));
+        closed.push(keychains.join("login.keychain-db"));
+        for file in &closed[closed.len() - 2..] {
+            fs::write(file, b"closed").unwrap();
+        }
+        let (mut opened, mut asked) = (Vec::new(), 0);
+        for folder in closed {
+            // The tests' own home is in the temporary folder, whose own name is a link.
+            let real = fs::canonicalize(&folder).unwrap_or(folder);
+            for before in ["", "/System/Volumes/Data", "/.nofollow", "/.resolve/1"] {
+                let spelled = PathBuf::from(format!("{before}{}", real.display()));
+                if fs::symlink_metadata(&spelled).is_err() {
+                    continue;
+                }
+                asked += 1;
+                if check_files(&spelled, Access::Read).is_ok()
+                    || check_files_link(&spelled, Access::Read).is_ok()
+                {
+                    opened.push(spelled);
+                }
+            }
+        }
+        revoke_files();
+        assert!(asked >= 12 && opened.is_empty(), "{asked} {opened:?}");
     }
 
     #[test]

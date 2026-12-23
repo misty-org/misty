@@ -6,7 +6,26 @@ const SCHEMA: &str = include_str!("store/schema.sql");
 /// The version `SCHEMA` creates.
 const BASELINE: usize = 78;
 /// Each entry moves a database one version past `BASELINE`.
-const MIGRATIONS: &[&str] = &[include_str!("store/conversation_turns.sql")];
+const MIGRATIONS: &[&str] = &[
+    include_str!("store/conversation_turns.sql"),
+    // 80: what the person starred in Files and opened from it, and which item in the Trash is the
+    // one Misty put there.
+    "CREATE TABLE IF NOT EXISTS files_starred (path TEXT PRIMARY KEY, starred_at INTEGER NOT NULL);
+     CREATE TABLE IF NOT EXISTS files_recent (path TEXT PRIMARY KEY, opened_at INTEGER NOT NULL);
+     ALTER TABLE files_trash_ledger ADD COLUMN identity TEXT;",
+    // 81: the folders the person closed to an agent. Never rows of agent_file_grants, which other
+    // code reads as folders an agent has.
+    "CREATE TABLE IF NOT EXISTS agent_file_refusals (
+         agent_id TEXT NOT NULL,
+         computer TEXT NOT NULL DEFAULT '',
+         computer_name TEXT NOT NULL DEFAULT '',
+         root TEXT NOT NULL,
+         access TEXT NOT NULL,
+         identity TEXT,
+         created_at INTEGER NOT NULL,
+         PRIMARY KEY (agent_id, computer, root, access)
+     ) WITHOUT ROWID;",
+];
 const LATEST: usize = BASELINE + MIGRATIONS.len();
 
 #[derive(Debug, Clone)]

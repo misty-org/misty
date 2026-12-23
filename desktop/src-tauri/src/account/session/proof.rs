@@ -82,6 +82,25 @@ pub(crate) fn proof(
     Ok(value)
 }
 
+/// Signs a request to another of the person's devices. `args` are the exact bytes it is sent with.
+pub(crate) fn host_proof(
+    url: &url::Url,
+    request_id: &str,
+    target_device_id: &str,
+    op: &str,
+    args: &[u8],
+) -> Result<String, String> {
+    key_for(url)?
+        .host_proof(&session::HostRequest {
+            request_id,
+            target_device_id,
+            op,
+            args,
+            issued_at: super::now(),
+        })
+        .map_err(|error| error.to_string())
+}
+
 pub(crate) fn nonce_in(headers: &HeaderMap) -> Option<String> {
     headers
         .get(session::NONCE_HEADER)

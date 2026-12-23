@@ -1,3 +1,4 @@
+// Adapted from Spacedrive (Apache-2.0, Copyright 2026 Spacedrive Technology Inc.). See NOTICE.
 //! Misty's file operations, each defined once. An operation is a query (it reads) or an action (it
 //! changes something), with a typed input and output, and says which callers may reach it: the
 //! person's own windows, agents, or the person's other computers. It registers itself beside its
@@ -48,16 +49,44 @@ impl Callers {
         agent: true,
         peer: false,
     };
+    pub const PERSON_AND_PEER: Self = Self {
+        person: true,
+        agent: false,
+        peer: true,
+    };
+    pub const PEER: Self = Self {
+        person: false,
+        agent: false,
+        peer: true,
+    };
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Caller {
-    Person { window: String },
-    Agent { run: String, agent: String },
-    Peer { device: String },
+    Person {
+        window: String,
+    },
+    Agent {
+        run: String,
+        agent: String,
+    },
+    /// One of the person's other devices, and the agent it asks for if it does.
+    Peer {
+        device: String,
+        agent: Option<String>,
+    },
 }
 
 impl Caller {
+    /// The name the caller's own Undo list is kept under.
+    pub fn window(&self) -> &str {
+        match self {
+            Self::Person { window } => window,
+            Self::Agent { run, .. } => run,
+            Self::Peer { device, .. } => device,
+        }
+    }
+
     fn allowed(&self, callers: Callers) -> bool {
         match self {
             Self::Person { .. } => callers.person,
@@ -91,6 +120,30 @@ impl OpContext {
             },
             op_id: None,
         }
+    }
+
+    pub fn peer(device: &str) -> Self {
+        Self {
+            caller: Caller::Peer {
+                device: device.to_owned(),
+                agent: None,
+            },
+            op_id: None,
+        }
+    }
+
+    /// Says which agent another device asks for.
+    pub fn for_agent(mut self, id: &str) -> Self {
+        if let Caller::Peer { agent, .. } = &mut self.caller {
+            *agent = Some(id.to_owned());
+        }
+        self
+    }
+
+    /// Names the work, so its progress can be shown and it can be stopped.
+    pub fn tracked(mut self, op_id: Option<String>) -> Self {
+        self.op_id = op_id;
+        self
     }
 }
 
@@ -150,6 +203,13 @@ fn registry() -> &'static HashMap<&'static str, Vec<&'static Registered>> {
     })
 }
 
+/// Every operation, by name, for a test that holds a surface's own list to this one.
+pub fn listed() -> Vec<&'static Registered> {
+    let mut all: Vec<_> = registry().values().flatten().copied().collect();
+    all.sort_by_key(|op| op.name);
+    all
+}
+
 pub fn find(name: &str) -> Option<&'static Registered> {
     registry().get(name).and_then(|ops| ops.first().copied())
 }
@@ -160,6 +220,13 @@ fn find_for(name: &str, caller: &Caller) -> Option<&'static Registered> {
         .iter()
         .copied()
         .find(|op| caller.allowed(op.callers))
+}
+
+/// Whether the person's other devices may ask for an operation at all.
+pub fn serves_peers(name: &str) -> bool {
+    registry()
+        .get(name)
+        .is_some_and(|ops| ops.iter().any(|op| op.callers.peer))
 }
 
 pub fn call(
@@ -242,12 +309,8 @@ mod tests {
 
     #[test]
     fn a_caller_it_doesnt_serve_is_refused() {
-        let cx = OpContext {
-            caller: Caller::Peer {
-                device: "dev_1".into(),
-            },
-            op_id: None,
-        };
+        let cx = OpContext::peer("dev_1");
+        assert!(!serves_peers("test.echo"));
         assert!(call("test.echo", serde_json::json!("hi"), &cx).is_err());
     }
 

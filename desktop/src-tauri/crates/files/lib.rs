@@ -11,6 +11,7 @@ pub mod fs_async;
 mod fs_handles;
 pub mod looks;
 mod policy;
+pub mod protected;
 pub mod quarantine;
 mod real_path;
 pub mod secrets;

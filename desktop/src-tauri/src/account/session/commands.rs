@@ -202,17 +202,5 @@ pub async fn auth_host_proof(
         return Err("Only the trusted Misty shell can sign a remote control request.".into());
     }
     let url = server(&api_base)?;
-    let key = super::proof::key_for(&url)?;
-    let issued_at = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|elapsed| elapsed.as_secs())
-        .unwrap_or(0);
-    key.host_proof(&session::HostRequest {
-        request_id: &request_id,
-        target_device_id: &target_device_id,
-        op: &op,
-        args: args.as_bytes(),
-        issued_at,
-    })
-    .map_err(|error| error.to_string())
+    super::proof::host_proof(&url, &request_id, &target_device_id, &op, args.as_bytes())
 }

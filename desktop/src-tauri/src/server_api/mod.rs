@@ -1,13 +1,17 @@
+mod asks;
 pub(crate) mod device;
 #[cfg(test)]
 pub(crate) mod fake_server;
 mod http;
+mod parts;
 
 use std::sync::{Mutex, OnceLock};
 
 use tauri::{AppHandle, Manager};
 
+pub(crate) use asks::Refused;
 pub(crate) use http::{segment, Server, ServerError};
+pub(crate) use parts::{Part, Parts, MOST_IN_PART};
 
 #[derive(Clone)]
 struct Active {
@@ -101,6 +105,14 @@ pub(crate) fn active_for_scope(scope: &str) -> Result<Server, String> {
         })
         .ok_or("Reopen the original account before continuing.")?;
     Server::new(active.base, active.account)
+}
+
+pub(crate) fn account() -> Option<String> {
+    ACTIVE
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .as_ref()
+        .map(|active| active.account.clone())
 }
 
 pub(crate) fn active() -> Result<Server, String> {

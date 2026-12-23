@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use protocol::{
     remote::{Remote, RemoteHost, Remotes},
-    AgentState, ClientMessage, GitInfo, HostError, HostEvent, HostSettingsPatch, Refusal,
+    AgentState, AppSide, ClientMessage, GitInfo, HostError, HostEvent, HostSettingsPatch, Refusal,
     RemoteAuditEntry, Reply, WorktreeInfo, WorktreeRequest,
 };
 use tauri::Emitter as _;
@@ -901,31 +901,39 @@ pub async fn host_queued_finish(
         .map(|_| ())
 }
 
-/// What another device asks of this window.
+/// What another device asks of the app.
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct AppRequest {
-    op: String,
-    args: serde_json::Value,
+    pub(super) op: String,
+    pub(super) args: serde_json::Value,
     /// The device that asks, and the thumbprint of the key it proved it holds.
-    from: String,
-    key: String,
+    pub(super) from: String,
+    pub(super) key: String,
 }
 
-/// Takes a request another device made, or `None` when another window has it.
+/// Takes a request another device made, or `None` when another window has it. The host refuses one that Files answers.
 #[tauri::command]
 pub async fn host_request_take(
     webview: tauri::Webview,
     id: String,
 ) -> Result<Option<AppRequest>, String> {
     person_window(&webview)?;
-    let Reply::Json(asked) = ask(ClientMessage::AppRequestTake { id }).await? else {
+    let by = AppSide::Window;
+    let Reply::Json(asked) = ask(ClientMessage::AppRequestTake { id, by }).await? else {
         return Err("This device couldn't read that request.".into());
     };
     serde_json::from_str(&asked).map_err(|error| error.to_string())
 }
 
 /// The host takes at most 2 MB at once, and an answer is written as text inside its message.
-const LARGEST_ANSWER: usize = 1_500_000;
+pub(super) const LARGEST_ANSWER: usize = 1_500_000;
+
+pub(super) fn too_large() -> Refusal {
+    Refusal {
+        code: "too_large".into(),
+        why: "That is too large to send to another device.".into(),
+    }
+}
 
 /// Answers a request this window took, or says why it can't.
 #[tauri::command]
@@ -943,13 +951,11 @@ pub async fn host_request_answer(
             code: code.unwrap_or_else(|| "failed".into()),
             why,
         }),
-        None if answer.len() > LARGEST_ANSWER => Err(Refusal {
-            code: "too_large".into(),
-            why: "That is too large to send to another device.".into(),
-        }),
+        None if answer.len() > LARGEST_ANSWER => Err(too_large()),
         None => Ok(answer),
     };
-    ask(ClientMessage::AppRequestAnswer { id, result })
+    let by = AppSide::Window;
+    ask(ClientMessage::AppRequestAnswer { id, by, result })
         .await
         .map(|_| ())
 }

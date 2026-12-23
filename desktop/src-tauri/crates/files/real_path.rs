@@ -28,7 +28,77 @@ pub fn resolve(path: &Path) -> io::Result<PathBuf> {
     if !is_local_path(&path) {
         return Ok(without_dots(path.components().collect::<Vec<_>>()));
     }
-    follow(path, 0)
+    #[cfg(target_os = "macos")]
+    let path = asked_plainly(path)?;
+    let real = follow(path, 0)?;
+    #[cfg(target_os = "macos")]
+    let real = on_its_own_volume(real);
+    Ok(real)
+}
+
+/// Takes off the prefixes macOS allows in front of any path (`/.nofollow`, `/.resolve/1`), which
+/// `realpath` leaves in place, so that every place has one spelling here. A path by number can't be
+/// told from here, so it is refused.
+#[cfg(target_os = "macos")]
+fn asked_plainly(path: PathBuf) -> io::Result<PathBuf> {
+    let mut path = path;
+    loop {
+        let mut parts = path.components();
+        let (Some(Component::RootDir), Some(Component::Normal(first))) =
+            (parts.next(), parts.next())
+        else {
+            return Ok(path);
+        };
+        match first.to_string_lossy().to_lowercase().as_str() {
+            ".nofollow" => {}
+            ".resolve" => {
+                parts.next();
+            }
+            ".vol" => {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "That path can't be used here.",
+                ))
+            }
+            _ => return Ok(path),
+        }
+        path = Path::new("/").join(parts.as_path());
+    }
+}
+
+/// The same place without `/System/Volumes/Data` in front, the drive the person's files are really
+/// on, where macOS shows it as part of the one it starts from.
+#[cfg(target_os = "macos")]
+fn on_its_own_volume(real: PathBuf) -> PathBuf {
+    use std::os::unix::fs::MetadataExt;
+    const DATA: &str = "/System/Volumes/Data";
+    let mut parts = real.components();
+    let data = Path::new(DATA).components().all(|part| {
+        parts
+            .next()
+            .is_some_and(|here| here.as_os_str().eq_ignore_ascii_case(part))
+    });
+    if !data {
+        return real;
+    }
+    let inside = parts.as_path().to_path_buf();
+    let place = |path: &Path| {
+        let meta = fs::symlink_metadata(path).ok()?;
+        Some((meta.dev(), meta.ino()))
+    };
+    // The nearest folder that exists says whether the two spellings are one place.
+    let same = inside
+        .ancestors()
+        .filter(|part| !part.as_os_str().is_empty())
+        .find_map(|part| {
+            let there = place(&Path::new(DATA).join(part))?;
+            Some(place(&Path::new("/").join(part)) == Some(there))
+        });
+    if same == Some(true) {
+        Path::new("/").join(inside)
+    } else {
+        real
+    }
 }
 
 pub fn resolve_parent(path: &Path) -> io::Result<PathBuf> {
@@ -105,6 +175,34 @@ fn without_dots(components: Vec<Component<'_>>) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn every_other_spelling_macos_has_comes_back_to_one() {
+        let folder = tempfile::tempdir().unwrap();
+        let plain = fs::canonicalize(folder.path()).unwrap();
+        fs::write(plain.join("a.txt"), b"a").unwrap();
+        for name in ["a.txt", "not-there-yet.txt", "new/deeper/b.txt"] {
+            let wanted = plain.join(name);
+            let rest = wanted.display();
+            for spelled in [
+                format!("/System/Volumes/Data{rest}"),
+                format!("/system/volumes/DATA{rest}"),
+                format!("/.nofollow{rest}"),
+                format!("/.nofollow/.nofollow{rest}"),
+                format!("/.nofollow/System/Volumes/Data{rest}"),
+                format!("/.resolve/1{rest}"),
+                format!("/.resolve/2/System/Volumes/Data{rest}"),
+            ] {
+                assert_eq!(resolve(Path::new(&spelled)).unwrap(), wanted, "{spelled}");
+                let parent = resolve_parent(Path::new(&spelled)).unwrap();
+                assert_eq!(parent, wanted, "{spelled}");
+            }
+        }
+        assert!(resolve(Path::new("/.vol/16777234/2")).is_err());
+        let data = Path::new("/System/Volumes/Data");
+        assert_eq!(resolve(data).unwrap(), data);
+    }
 
     #[test]
     fn network_and_device_paths_are_never_local() {

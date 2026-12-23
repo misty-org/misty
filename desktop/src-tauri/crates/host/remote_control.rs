@@ -767,7 +767,10 @@ impl RemoteControl {
             );
             return;
         }
-        if !self.check_tofu(&request.from_device_id, &verified.jkt) {
+        // Files keeps its own answer for each device and key, and asks the person about a new key.
+        if !self.check_tofu(&request.from_device_id, &verified.jkt)
+            && !self.app_checks_key(&request)
+        {
             self.record_audit(
                 &request.from_device_id,
                 &request.op,
@@ -2373,7 +2376,7 @@ fn subject_of(op: &str, args: &Value) -> String {
             .and_then(Value::as_str)
             .unwrap_or("")
             .to_owned(),
-        op if app_requests::is_app_op(op) => app_requests::subject(args),
+        op if app_requests::is_app_op(op) => app_requests::subject(op, args),
         "folder.list" | "folder.read" | "changes.get" => args
             .get("path")
             .and_then(Value::as_str)

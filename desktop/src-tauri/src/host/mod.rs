@@ -1,6 +1,7 @@
 #![cfg_attr(test, allow(dead_code))]
 
 pub(crate) mod adopt;
+mod app_requests;
 pub(crate) mod commands;
 pub(crate) mod process;
 mod start;
@@ -462,7 +463,7 @@ pub(crate) fn failed(error: HostError) -> String {
 
 fn notice(notice: Notice<'_>) {
     if let Notice::Event(event) = &notice {
-        if crate::engines::hosted::route(event) {
+        if app_requests::route(event) || crate::engines::hosted::route(event) {
             return;
         }
     }
@@ -477,7 +478,7 @@ fn notice(notice: Notice<'_>) {
         }
         Notice::Lagged => crate::engines::hosted::reattach_all(),
         Notice::Event(HostEvent::RunsChanged { .. }) => try_hand_off_later(),
-        Notice::Event(HostEvent::AppRequest { id }) => {
+        Notice::Event(HostEvent::AppRequest { id, .. }) => {
             emit("misty://host-request", serde_json::json!({ "id": id }));
         }
         _ => {}
@@ -517,6 +518,8 @@ async fn after_connect() {
     adopt::after_connect(&hub, &account).await;
     adopt::adopt_engines(&hub, &account).await;
     adopt::adopt_terminals(&hub, &account).await;
+    let _ =
+        tauri::async_runtime::spawn_blocking(crate::files::remote::devices::look_for_removed).await;
 }
 
 pub(crate) fn try_hand_off_later() {

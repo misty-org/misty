@@ -541,6 +541,18 @@ impl Host {
                 false,
             );
         }
+        if matches!(
+            body,
+            ClientMessage::AppRequestTake { .. } | ClientMessage::AppRequestAnswer { .. }
+        ) && (peer.class != PeerClass::App || *hello != Some(ClientKind::App))
+        {
+            return Handled::Now(
+                Err(HostError::Denied(
+                    "Only Misty on this computer answers other devices.".into(),
+                )),
+                false,
+            );
+        }
         if peer.class == PeerClass::Bridge && !self.bridge_may(client, &body) {
             return Handled::Now(
                 Err(HostError::Denied(format!(
@@ -926,9 +938,9 @@ impl Host {
                     Box::pin(async move { remote.finish_for_app(&id, refusal.as_deref()).await });
                 self.engine_later(client, req, Ok(finished))
             }
-            ClientMessage::AppRequestTake { id } => now(Ok(self.remote.take_app_request(&id))),
-            ClientMessage::AppRequestAnswer { id, result } => {
-                now(self.remote.answer_app_request(&id, result))
+            ClientMessage::AppRequestTake { id, by } => now(self.remote.take_app_request(&id, by)),
+            ClientMessage::AppRequestAnswer { id, by, result } => {
+                now(self.remote.answer_app_request(&id, by, result))
             }
             other => now(Err(HostError::Unsupported(other.name().to_owned()))),
         }

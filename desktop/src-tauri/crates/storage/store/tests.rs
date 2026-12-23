@@ -53,6 +53,24 @@ fn refuses_a_database_from_before_the_starting_schema() {
 }
 
 #[test]
+fn a_database_at_the_starting_schema_gains_the_later_tables() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    connection.execute_batch(SCHEMA).unwrap();
+    connection
+        .execute_batch(&format!("PRAGMA user_version = {BASELINE}"))
+        .unwrap();
+    migrate(&mut connection).unwrap();
+    assert_eq!(version(&connection).unwrap() as usize, LATEST);
+    connection
+        .execute_batch(
+            "INSERT INTO files_starred (path, starred_at) VALUES ('/a', 1);
+             INSERT INTO files_recent (path, opened_at) VALUES ('/a', 1);
+             UPDATE files_trash_ledger SET identity = '1:2';",
+        )
+        .unwrap();
+}
+
+#[test]
 fn a_new_profile_opens_after_its_layout_is_noted() {
     let home = tempfile::tempdir().unwrap();
     crate::keychain::set_layout_version(home.path(), 4).unwrap();
