@@ -14,7 +14,14 @@ import { maxMistyDraftAttachments } from "@/features/agents/conversations/compos
 import type { ItemOf, Question } from "@misty/work/turns/turn_item_types";
 import { questionWaiting } from "@misty/work/turns/turn_view";
 import { desktopOs } from "@/shared/platform/desktop_os";
-import { answerEngineQuestion, type EngineAnswers } from "./engine_api";
+import {
+  answerOf,
+  withOwn,
+  withPicked,
+  type EngineAnswers,
+  type QuestionChoice,
+} from "@misty/work/turns/question_answers";
+import { answerEngineQuestion } from "./engine_api";
 import { useQuestionProgress } from "./use_question_progress";
 import {
   pickQuestionFile,
@@ -23,7 +30,6 @@ import {
   type QuestionFile,
 } from "./question_files";
 
-type Choice = { picked: string[]; own: string };
 const QuestionPreview = lazy(() => import("./QuestionPreview"));
 
 // Leave Alt+numpad and macOS keyboard layouts that type ASCII with Option alone.
@@ -38,19 +44,9 @@ function answerBoxShortcutDigit(event: globalThis.KeyboardEvent): number {
   return match ? Number(match[1]) : Number.NaN;
 }
 
-function answerOf(question: Question, choice: Choice | undefined): string | string[] | null {
-  const own = choice?.own.trim() ?? "";
-  const picked = choice?.picked ?? [];
-  if (question.multiple) {
-    const all = own ? [...picked, own] : picked;
-    return all.length ? all : null;
-  }
-  return picked[0] || own || null;
-}
-
 // These documents belong to the private review, so keep them on this question only, never in a
 // draft that can be sent to a shared thread.
-function setAside(question: Question, choice: Choice | undefined) {
+function setAside(question: Question, choice: QuestionChoice | undefined) {
   return !question.multiple && Boolean(choice?.picked.length);
 }
 
@@ -77,7 +73,7 @@ export function EngineQuestionCard(props: QuestionProps) {
 }
 
 function QuestionRequest({ runId, item, checkRun, privateFiles }: QuestionProps) {
-  const [choices, setChoices] = useState(new Map<string, Choice>());
+  const [choices, setChoices] = useState(new Map<string, QuestionChoice>());
   const [files, setFiles] = useState(new Map<string, QuestionFile[]>());
   const [preparing, setPreparing] = useState<string>();
   const pending = useRef<symbol | null>(null);
@@ -134,26 +130,12 @@ function QuestionRequest({ runId, item, checkRun, privateFiles }: QuestionProps)
   };
 
   const pick = (question: Question, label: string) => {
-    setChoices((current) => {
-      const choice = current.get(question.question) ?? { picked: [], own: "" };
-      const picked = question.multiple
-        ? choice.picked.includes(label)
-          ? choice.picked.filter((item) => item !== label)
-          : [...choice.picked, label]
-        : [label];
-      return new Map(current).set(question.question, { picked, own: choice.own });
-    });
+    setChoices((current) => withPicked(current, question, label));
     progress.afterSelection(question);
   };
   const write = (question: Question, own: string) => {
     progress.cancel();
-    setChoices((current) => {
-      const choice = current.get(question.question) ?? { picked: [], own: "" };
-      return new Map(current).set(question.question, {
-        picked: question.multiple ? choice.picked : [],
-        own,
-      });
-    });
+    setChoices((current) => withOwn(current, question, own));
   };
 
   const send = async (skip: boolean) => {

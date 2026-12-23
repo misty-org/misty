@@ -17,18 +17,20 @@ import {
   type ButtonIcon,
 } from "@misty/ui";
 import { EngineFastItem } from "@/features/agents/conversations/view/engine/EngineFastItem";
-import { chooseEngineMode } from "@/features/agents/plans/permission_mode";
-import type { EngineModeKind, EngineModeOption } from "@/features/agents/engines/engine_modes";
+import { chooseMode } from "@/features/agents/plans/permission_mode";
+import type { EngineModeKind, EngineModeOption } from "@misty/work/engines/engine_modes";
 import {
-  engineModels,
+  effortLabel,
+  effortNote,
   mistyEngine,
-  modelNamed,
+  modelEfforts,
+  shownModel,
   usablePick,
   type EngineModel,
-} from "@/features/agents/engines/engines_api";
-import { modelName } from "@/features/agents/engines/model_names";
+} from "@misty/work/engines/engine_models";
+import { engineModels } from "@/features/agents/engines/engines_api";
 import { useComposerChoices, useModelEfforts, type ComposerChoices } from "./composer_choices";
-import { effectiveEffort, effortLabel, effortNote, modelEfforts } from "./engine_options";
+import { chatEffort } from "./engine_options";
 
 type Picker = {
   id: string;
@@ -115,10 +117,7 @@ export function engineModeItem(props: {
     <>
       <MenuRadioGroup
         value={current.id}
-        onValueChange={(id) => {
-          const next = modes.find((mode) => mode.id === id);
-          if (next) void chooseEngineMode(props.conversationId, next);
-        }}
+        onValueChange={(id) => void chooseMode(props.conversationId, id)}
       >
         {modes.map((mode) => (
           <MenuRadioItem
@@ -169,19 +168,10 @@ export function modelEffortItem(props: {
   const engine = props.engine;
   if (!engine || engine === mistyEngine || engine === "gemini") return null;
   const currentId = usablePick(engine, props.models, props.choices.model || "");
-  const current = modelNamed(props.models, currentId);
-  const list = [...(props.models ?? [])];
-  if (currentId && !current)
-    list.unshift({ id: currentId, label: modelName(currentId, currentId), default: false });
-  const value = current?.id ?? currentId;
-  const shown = current
-    ? current.runs || current.label
-    : currentId
-      ? modelName(currentId, currentId)
-      : "Default model";
+  const { current, list, value, label: shown } = shownModel(props.models, currentId);
   const byId = new Map(list.map((model) => [model.id, model]));
   const effortFor = (id: string) =>
-    effectiveEffort({
+    chatEffort({
       engine,
       modelId: id,
       model: byId.get(id),

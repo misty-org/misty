@@ -242,85 +242,6 @@ fn build_windows_extra_search_paths(
     paths
 }
 
-#[cfg(not(windows))]
-#[allow(
-    clippy::disallowed_methods,
-    reason = "looks for the folders installed programs live in, which lie outside the gate"
-)]
-fn build_unix_extra_search_paths() -> Vec<PathBuf> {
-    let mut paths = vec![
-        PathBuf::from("/opt/homebrew/bin"),
-        PathBuf::from("/usr/local/bin"),
-        PathBuf::from("/usr/bin"),
-        PathBuf::from("/bin"),
-    ];
-    if let Some(home) = dirs::home_dir() {
-        paths.push(home.join(".local/bin"));
-        paths.push(home.join(".codex-cli/bin"));
-        paths.push(home.join(".local/share/mise/shims"));
-        paths.push(home.join(".cargo/bin"));
-        paths.push(home.join(".bun/bin"));
-        paths.push(home.join(".volta/bin"));
-        paths.push(home.join(".claude/local"));
-        paths.push(home.join(".npm-global/bin"));
-        let nvm_root = home.join(".nvm/versions/node");
-        if let Ok(entries) = std::fs::read_dir(nvm_root) {
-            for entry in entries.flatten() {
-                let bin_path = entry.path().join("bin");
-                if bin_path.is_dir() {
-                    paths.push(bin_path);
-                }
-            }
-        }
-    }
-    for folder in login_shell_path()
-        .map(|path| std::env::split_paths(&path).collect::<Vec<_>>())
-        .unwrap_or_default()
-    {
-        if !paths.contains(&folder) {
-            paths.push(folder);
-        }
-    }
-    paths
-}
-
-#[cfg(not(windows))]
-fn login_shell_path() -> Option<String> {
-    static ASKED: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
-    ASKED.get_or_init(ask_login_shell_path).clone()
-}
-
-#[cfg(not(windows))]
-fn ask_login_shell_path() -> Option<String> {
-    const MARK: &str = "__MISTY_PATH__";
-    let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into());
-    let mut output = (!cfg!(test)).then(tempfile::tempfile)?.ok()?;
-    let mut child = std::process::Command::new(shell)
-        .args(["-l", "-i", "-c", &format!("echo '{MARK}'\"$PATH\"")])
-        .stdin(std::process::Stdio::null())
-        .stdout(output.try_clone().ok()?)
-        .stderr(std::process::Stdio::null())
-        .spawn()
-        .ok()?;
-    let started = Instant::now();
-    loop {
-        match child.try_wait() {
-            Ok(Some(_)) => break,
-            Ok(None) if started.elapsed() > Duration::from_secs(3) => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return None;
-            }
-            Ok(None) => std::thread::sleep(Duration::from_millis(40)),
-            Err(_) => return None,
-        }
-    }
-    std::io::Seek::rewind(&mut output).ok()?;
-    let text = std::io::read_to_string(std::io::Read::take(output, 1 << 20)).ok()?;
-    let path = text.rsplit(MARK).next()?.lines().next()?.trim().to_string();
-    (!path.is_empty()).then_some(path)
-}
-
 #[cfg(any(windows, test))]
 fn expand_windows_env_vars(value: &str) -> String {
     let mut out = String::with_capacity(value.len());
@@ -406,7 +327,7 @@ fn get_extra_search_paths() -> Vec<PathBuf> {
     }
     #[cfg(not(windows))]
     {
-        paths.extend(build_unix_extra_search_paths());
+        paths.extend(engine::run_env::installed_program_folders());
     }
 
     if let Ok(codex_home) = std::env::var("CODEX_HOME") {

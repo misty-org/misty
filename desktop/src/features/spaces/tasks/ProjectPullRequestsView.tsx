@@ -3,6 +3,7 @@ import type { SpaceProject } from "./task_types";
 import type { LocalTrackerTarget as TrackerTarget } from "./tracker_pages";
 import { usePullRequestStack } from "./use_pull_request_stack";
 import { usePullRequestList } from "./use_pull_request_list";
+import { forgeKindFromUrl, forgeLabelName, formatForgeError } from "@misty/work/git/forge_words";
 import { checkoutChanged } from "@/shared/lib/checkout_updates";
 import { useSourceControl } from "@/features/settings/source_control";
 import { withMergePreference, useReviewRefresh, reviewInterval } from "./review_preferences";
@@ -21,7 +22,6 @@ import {
 } from "@misty/ui";
 import { openExternalLink } from "@/shared/platform/open_external_link";
 import { repositoryForgeAPI, type ForgePullRequest } from "@/features/agents/project_repository";
-import { forgeKindFromUrl, forgeLabelName, formatForgeError } from "./ForgeVisuals";
 import { NewPullRequestDialog, PullRequestReviewDialog, type ReviewType } from "./PullRequestForms";
 import { PullRequestList } from "./PullRequestList";
 import { reviewThreadOwner, useThreadDrafts } from "./inline_review_threads";

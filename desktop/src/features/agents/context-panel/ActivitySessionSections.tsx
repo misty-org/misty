@@ -8,6 +8,7 @@ import {
   Layers,
   RefreshCw,
   Timer,
+  type LucideIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -21,9 +22,10 @@ import {
   OverflowFadeText,
 } from "@misty/ui";
 import type { AgentProfile } from "@/shared/schemas";
-import { mistyEngine, useEnginesList } from "@/features/agents/engines/engines_api";
+import { mistyEngine } from "@misty/work/engines/engine_models";
+import { useEnginesList } from "@/features/agents/engines/engines_api";
 import { useChatChoices } from "@/features/agents/conversations/composer/controls/composer_choices";
-import { effortLabel } from "@/features/agents/conversations/composer/controls/engine_options";
+import { effortLabel } from "@misty/work/engines/engine_models";
 import { helperEnded } from "@misty/work/turns/turn_items";
 import { usageLimits, windowLength, type LimitWindow } from "@/features/engine-config/usage";
 import {
@@ -33,8 +35,7 @@ import {
   useLatestTurn,
   useLatestTurnLimits,
 } from "./chat_session";
-import { formatCost } from "@misty/work/conversation/chat_usage";
-import { formatTokens } from "@/features/agents/conversations/view/meta/format";
+import { formatTokens, usageFacts } from "@misty/work/conversation/chat_usage";
 import { useChatDialog } from "./side_panel_store";
 
 const MIN_SPIN_MS = 600;
@@ -75,6 +76,12 @@ function windowName(window: LimitWindow): string {
   if (window.windowSeconds) return windowLength(window.windowSeconds);
   return "Plan";
 }
+
+const usageIcons: Record<string, LucideIcon> = {
+  tokens: ArrowDownUp,
+  cost: Coins,
+  cache: DatabaseZap,
+};
 
 export function SessionSection({
   conversationId,
@@ -117,23 +124,14 @@ export function SessionSection({
           onOpen={() => useChatDialog.getState().show({ kind: "memory" })}
         />
       )}
-      {usage.replies ? (
+      {usageFacts(usage).map((fact) => (
         <ActivityRow
-          icon={ArrowDownUp}
-          label="Tokens"
-          value={`${formatTokens(usage.totalIn)} in, ${formatTokens(usage.totalOut)} out`}
+          key={fact.id}
+          icon={usageIcons[fact.id]}
+          label={fact.label}
+          value={fact.value}
         />
-      ) : null}
-      {usage.costUsd === undefined ? null : (
-        <ActivityRow icon={Coins} label="Cost" value={formatCost(usage.costUsd)} />
-      )}
-      {usage.cacheHit === undefined ? null : (
-        <ActivityRow
-          icon={DatabaseZap}
-          label="Cache"
-          value={`${Math.round(usage.cacheHit * 100)}%`}
-        />
-      )}
+      ))}
       {turn?.effort ? (
         <ActivityRow icon={Gauge} label="Effort" value={effortLabel(turn.effort)} />
       ) : null}

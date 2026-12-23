@@ -259,6 +259,17 @@ pub fn verify_host_proof(
     expected_jkt: &str,
     now: u64,
 ) -> Result<VerifiedHostProof, HostProofError> {
+    verify_queued_proof(raw, request, expected_jkt, now, HOST_PROOF_MAX_AGE_SECS)
+}
+
+/// Checks a proof that may have waited up to `max_age` seconds. The caller has to remember what it already ran.
+pub fn verify_queued_proof(
+    raw: &str,
+    request: &HostRequest<'_>,
+    expected_jkt: &str,
+    now: u64,
+    max_age: u64,
+) -> Result<VerifiedHostProof, HostProofError> {
     let raw = raw.trim();
     if raw.is_empty() || raw.len() > HOST_PROOF_MAX_BYTES || expected_jkt.is_empty() {
         return Err(HostProofError::Invalid);
@@ -336,7 +347,9 @@ pub fn verify_host_proof(
         .get("iat")
         .and_then(|v| v.as_u64())
         .ok_or(HostProofError::Invalid)?;
-    if now.abs_diff(issued_at) > HOST_PROOF_MAX_AGE_SECS {
+    if now.saturating_sub(issued_at) > max_age
+        || issued_at.saturating_sub(now) > HOST_PROOF_MAX_AGE_SECS
+    {
         return Err(HostProofError::Invalid);
     }
     if claims.get("rid").and_then(|v| v.as_str()) != Some(request.request_id)

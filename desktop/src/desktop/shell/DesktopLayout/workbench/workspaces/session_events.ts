@@ -1,3 +1,11 @@
+import {
+  itemEvent,
+  itemWaits,
+  recordedSteps,
+  recordsItem,
+  usageEvent,
+} from "@misty/work/turns/recorded_items";
+import type { Item } from "@misty/work/turns/turn_item_types";
 import type { AiInvocationEvent, EngineOutput } from "@/features/agents/transcript";
 import { useSessionRegistry, type UnifiedSessionStatus } from "@/features/sessions";
 import {
@@ -17,6 +25,9 @@ export function syncRegistryStatus(
     reg.updateStatus(registrySessionId, status, detail);
   }
 }
+
+const waitingFor = (item: Item) =>
+  item.type === "input_request" ? (item.questions[0]?.question ?? "") : "Review its plan";
 
 function handleEngineOutput(
   conversationId: string,
@@ -57,27 +68,21 @@ function handleEngineOutput(
         );
         syncRegistryStatus(registrySessionId, "working", "");
       }
-    } else if (item.type === "tool") {
-      const outputObj = item.output as { isError?: boolean; content?: unknown } | undefined;
+    } else if (recordsItem(item)) {
+      const waits = itemWaits(item);
       store.appendEvent(
         conversationId,
         runId,
-        "tool_call",
-        {
-          item_id: item.id,
-          tool: item.name,
-          arguments: item.input,
-          status: item.status,
-          result: item.status === "failed" ? undefined : item.output,
-          error:
-            item.status === "failed"
-              ? typeof outputObj?.content === "string"
-                ? outputObj.content
-                : "Tool failed"
-              : undefined,
-        },
-        { status: "running" },
+        itemEvent,
+        { item },
+        waits === undefined ? undefined : { status: waits ? "needs_you" : "running" },
       );
+      if (waits !== undefined)
+        syncRegistryStatus(
+          registrySessionId,
+          waits ? "needs_you" : "working",
+          waits ? waitingFor(item) : "",
+        );
     } else if (item.type === "reasoning" && item.text) {
       store.appendEvent(
         conversationId,
@@ -97,6 +102,8 @@ function handleEngineOutput(
         { status: "running" },
       );
     }
+  } else if (output.type === "usage_updated") {
+    store.appendEvent(conversationId, runId, usageEvent, { usage: output.data });
   }
 }
 
@@ -142,6 +149,9 @@ export function handleInvocationEvent(
     }
     case "tool.completed":
     case "tool.failed": {
+      // An agent that reports its steps whole sends each one here too.
+      const run = store.sessions[conversationId]?.runs.find((entry) => entry.run.id === runId);
+      if (run && recordedSteps(run.events).has(event.toolCallId)) break;
       store.appendEvent(conversationId, runId, "tool_call", {
         item_id: event.toolCallId,
         tool: event.toolName,

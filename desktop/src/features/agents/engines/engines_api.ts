@@ -5,24 +5,8 @@ import { invoke } from "@/native/invoke";
 import { spaceWindow } from "@/features/app-windows";
 import { agentAccountId } from "@/features/agents/personal/agent_account";
 import type { EngineCatalog } from "@misty/work/composer/engine_catalog_types";
-import { modelName, rememberModelNames } from "./model_names";
-
-export interface EngineInfo {
-  id: string;
-  name: string;
-  installed: boolean;
-  version: string | null;
-  supportsImages?: boolean;
-  supportsWorkerWorktrees?: boolean;
-  supportsTopLevelWorkerWorktrees?: boolean;
-  supportsWorkerRepositorySelection?: boolean;
-  supportsMcp?: boolean;
-  supportsWebSearch?: boolean;
-  supportsEffort?: boolean;
-  modes?: Array<{ id: string; label: string; kind: "asks" | "edits" | "plans" | "no_asking" }>;
-}
-
-export { mistyEngine } from "./misty_engine";
+import type { EngineInfo, EngineModel } from "@misty/work/engines/engine_models";
+import { modelName, rememberModelNames } from "@misty/work/engines/model_names";
 
 const enginesKey = "engines/list";
 const loadEngines = () =>
@@ -51,27 +35,6 @@ export const listEngines = () =>
 
 export const useEnginesList = () =>
   useCachedResource(enginesKey, loadEngines, { persist: "device" });
-
-export interface EngineModel {
-  id: string;
-  label: string;
-  detail?: string | null;
-  runs?: string | null;
-  efforts?: EngineEffort[] | null;
-  defaultEffort?: string | null;
-  contextWindow?: number | null;
-  section?: "main" | "more" | null;
-  fast?: { label: string; tier: string } | null;
-  notice?: string | null;
-  default: boolean;
-}
-
-export interface EngineEffort {
-  id: string;
-  name?: string;
-  description?: string;
-  badge?: string;
-}
 
 export async function listEngineModels(engine: string): Promise<EngineModel[]> {
   if (engine === "gemini") return [];
@@ -104,26 +67,7 @@ export function engineModels(engine: string): Promise<EngineModel[]> {
   return pending;
 }
 
-const ACCOUNT_LISTED = new Set(["codex"]);
-
-export function usablePick(
-  engine: string,
-  models: readonly EngineModel[] | undefined,
-  id: string,
-): string {
-  if (engine === "gemini") return "";
-  if (!id || !ACCOUNT_LISTED.has(engine) || !models?.length) return id;
-  return models.some((model) => model.id === id) ? id : "";
-}
-
-export function modelNamed(
-  models: readonly EngineModel[] | undefined,
-  id: string,
-): EngineModel | undefined {
-  return id ? models?.find((model) => model.id === id) : models?.find((model) => model.default);
-}
-
-interface FoundFile {
+export interface FoundFile {
   path: string;
   relative: string;
   isDir: boolean;

@@ -1,33 +1,40 @@
+import type { PlanAnswer, RequestAnswer } from "@misty/work/host/host_types";
+import type { QueuedMessage } from "@misty/work/host/queued_messages";
+import { planTitle } from "@misty/work/plans/plan_review";
+import { planWaiting, questionWaiting } from "@misty/work/turns/turn_view";
 import {
-  ActionSheet,
+  afterSheet,
   Button,
+  ComposerContext,
   EmptyState,
   IconButton,
-  Mark,
-  MessageComposer,
+  KeyboardPage,
+  Notice,
   PageHeader,
-  QuestionPanel,
-  StateMark,
+  PaneLoading,
   Text,
-  TurnFold,
 } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import * as Haptics from "expo-haptics";
-import { Ellipsis } from "lucide-react-native";
-import { useRef, useState } from "react";
-import { ScrollView, View, type ScrollViewInstance } from "react-native";
-import { KeyboardAvoidingView } from "react-native-keyboard-controller";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { usePlace, useStore } from "@/model/store";
-import { engineNames, type Answer, type Approval, type Conversation, type TurnItem } from "@/model/types";
-import type { Pages } from "@/shell/pages";
+import { FileDiff } from "lucide-react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ScrollView, View, type ScrollViewInstance, type TextInputInstance } from "react-native";
+import { useAgents } from "@/model/agent_store";
+import { fileOfSent, useDraftFiles } from "@/model/draft_files";
+import { usePlace, useStore, type Message } from "@/model/store";
+import { readTurn } from "@/model/turn_reading";
+import type { Conversation } from "@/model/types";
+import type { Pages, PagesNavigation } from "@/shell/pages";
+import { ApprovalAsk, QuestionAsk } from "./Asks";
+import { WorkComposer } from "./composer/WorkComposer";
+import { Turn } from "./Turn";
+import { WaitingMessage } from "./WaitingMessage";
 
 export function ConversationScreen({ route, navigation }: NativeStackScreenProps<Pages, "Conversation">) {
   const conversation = useStore((state) => state.conversations.find((item) => item.id === route.params.id));
   return (
     <View className="flex-1 bg-charcoal-bg">
       {conversation ? (
-        <Transcript conversation={conversation} onBack={navigation.goBack} />
+        <Transcript key={conversation.id} conversation={conversation} navigation={navigation} />
       ) : (
         <>
           <PageHeader title="Conversation" onBack={navigation.goBack} />
@@ -38,141 +45,210 @@ export function ConversationScreen({ route, navigation }: NativeStackScreenProps
   );
 }
 
-function Transcript({ conversation, onBack }: { conversation: Conversation; onBack: () => void }) {
-  const { id, items, state, engine } = conversation;
-  const { workspace, computer } = usePlace(conversation.workspaceId);
-  const { answer, send, stop } = useStore();
-  const { bottom } = useSafeAreaInsets();
+/** How many turns are drawn at first, and how many more each time earlier ones are asked for. */
+const shownAtOnce = 20;
+/** How near the end the page has to be to follow what the agent writes. */
+const nearEnd = 120;
+
+const wordsOf = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
+
+function Transcript({ conversation, navigation }: { conversation: Conversation; navigation: PagesNavigation }) {
+  const { id, turns, queued } = conversation;
+  const { workspace, computer } = usePlace(conversation);
+  const { load, answer, send, unsend, steerWaiting, reorder, stop } = useStore.getState();
   const scroller = useRef<ScrollViewInstance>(null);
-  // How many items the page last scrolled down for. Opening a fold makes the page taller too, and
-  // that must not move what the person is reading.
-  const followed = useRef(0);
-  const [draft, setDraft] = useState("");
-  const waiting = items.findLast((item) => item.type === "approval" && !item.approval.answer);
+  const input = useRef<TextInputInstance>(null);
+  // What the page last followed. Opening a fold makes it taller too, and that must not move what the
+  // person is reading.
+  const followed = useRef("");
+  const atEnd = useRef(true);
+  const [shown, setShown] = useState(shownAtOnce);
+  const [adding, setAdding] = useState(false);
+  const [problem, setProblem] = useState<string>();
+  const [deciding, setDeciding] = useState(false);
+  /** The person is writing what a plan should change. */
+  const [changing, setChanging] = useState(false);
+
+  useEffect(() => void load(id), [id, load]);
+
+  const last = turns.at(-1);
+  const reading = last && readTurn(last);
+  const live = Boolean(reading?.live);
+  const name = computer?.name ?? "Its computer";
+  const asleep = !computer?.online;
+  const approval = live ? reading?.body.approvals[0] : undefined;
+  const question = live ? reading?.view?.questions.find(questionWaiting) : undefined;
+  const plan = live && planWaiting(reading?.view?.plan) ? reading?.view?.plan : undefined;
+  const review = plan?.review.state === "waiting" ? plan.review.requestId : undefined;
+  const unreachable = asleep ? `${name} is asleep or offline. You can answer when it’s back.` : undefined;
+
+  const attempt = useCallback(async (work: () => Promise<void>) => {
+    setProblem(undefined);
+    try {
+      await work();
+      return true;
+    } catch (reason) {
+      setProblem(wordsOf(reason));
+      return false;
+    }
+  }, []);
+  const again = useCallback((prompt: string) => void attempt(() => send(id, { text: prompt })), [attempt, id, send]);
+  const openFile = useCallback((runId: string, path: string) => navigation.navigate("Diff", { conversationId: id, runId, path }), [id, navigation]);
+  const say = (requestId: string) => (said: RequestAnswer) => answer(id, last?.run.id ?? "", requestId, said);
+  const decide = async (requestId: string, answer: PlanAnswer) => {
+    setDeciding(true);
+    const sent = await attempt(() => say(requestId)({ kind: "plan", answer }));
+    setDeciding(false);
+    return sent;
+  };
+  const submit = async (message: Message) => {
+    atEnd.current = true;
+    if (!changing || !review) return (await attempt(() => send(id, message))) ? id : undefined;
+    const sent = await decide(review, { plan: "keep_planning", note: message.text });
+    if (sent) setChanging(false);
+    return sent ? id : undefined;
+  };
+  /** Takes a waiting message back into the box, in front of what is already there. */
+  const edit = (message: QueuedMessage) =>
+    void attempt(async () => {
+      await unsend(id, message.id);
+      const { drafts, write } = useAgents.getState();
+      write(id, [message.text, drafts[id]].filter(Boolean).join("\n\n"));
+      const { byDraft, put } = useDraftFiles.getState();
+      put(id, [...message.attachments.map(fileOfSent), ...(byDraft[id] ?? [])]);
+      afterSheet(() => input.current?.focus());
+    });
+  const waiting = queued.filter((message) => message.state === "waiting").map((message) => message.id);
+  const swap = (at: number, to: number) => {
+    const other = waiting[to];
+    const moved = waiting[at];
+    if (at < 0 || !other || !moved) return undefined;
+    return () => void attempt(() => reorder(id, waiting.with(at, other).with(to, moved)));
+  };
+
+  const mark = `${turns.length}:${last?.nextSeq ?? 0}:${queued.length}`;
+  const ask = approval ? (
+    <ApprovalAsk key={approval.requestId} item={approval} unreachable={unreachable} onAnswer={say(approval.requestId)} />
+  ) : question ? (
+    <QuestionAsk key={question.requestId} item={question} engine={conversation.engine_id} unreachable={unreachable} onAnswer={say(question.requestId)} />
+  ) : null;
   return (
     <>
       <PageHeader
         title={conversation.title}
         line={[workspace?.name, conversation.branch, computer?.name].filter(Boolean).join(" · ")}
-        onBack={onBack}
+        onBack={navigation.goBack}
+        onPress={() => navigation.navigate("Overview", { id })}
+        actions={<IconButton label="Changes in the workspace" icon={FileDiff} onPress={() => navigation.navigate("Changes", { workspaceId: conversation.workspace_id })} />}
       />
-      <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={9 - Math.max(bottom, 13.5)} style={{ flex: 1 }}>
-        <ScrollView
-          ref={scroller}
-          className="flex-1"
-          contentContainerClassName="gap-4 px-4 py-4"
-          keyboardDismissMode="interactive"
-          keyboardShouldPersistTaps="handled"
-          onContentSizeChange={() => {
-            if (followed.current === items.length) return;
-            scroller.current?.scrollToEnd({ animated: followed.current > 0 });
-            followed.current = items.length;
-          }}
-        >
-          {items.map((item) => <Item key={item.id} item={item} />)}
-        </ScrollView>
-        <View style={{ paddingBottom: Math.max(bottom, 13.5) }}>
-          {computer && !computer.online ? (
-            <View className="mx-3 rounded-xl border-[0.5px] border-charcoal-border-strong bg-composer p-3">
-              <Text tone="muted">{computer.name} is offline. This work waits there until it's back.</Text>
-            </View>
-          ) : waiting?.type === "approval" ? (
-            <ApprovalPanel approval={waiting.approval} onAnswer={(said) => answer(id, waiting.approval.id, said)} />
-          ) : (
-            <MessageComposer
-              value={draft}
-              onChangeText={setDraft}
-              prompt={state === "working" ? "Steer the agent" : "Reply"}
-              onStop={state === "working" ? () => stop(id) : undefined}
-              onSend={() => {
-                send(id, draft.trim());
-                setDraft("");
-              }}
-              items={
-                <View className="flex-row items-center gap-2 px-1">
-                  <Mark of={`engine:${engine}`} />
-                  <Text size="meta" tone="muted">{engineNames[engine]}</Text>
-                </View>
-              }
-            />
-          )}
-        </View>
-      </KeyboardAvoidingView>
-    </>
-  );
-}
-
-const said: Record<Answer, string> = {
-  once: "You allowed this once",
-  thread: "You allowed this for the thread",
-  always: "You always allow this",
-  denied: "You denied this",
-};
-
-function Item({ item }: { item: TurnItem }) {
-  switch (item.type) {
-    case "user":
-      return (
-        <View className="ml-12 self-end rounded-xl bg-charcoal-hover px-3 py-2">
-          <Text selectable size="body" tone="bright">{item.text}</Text>
-        </View>
-      );
-    case "reply":
-      return <Text selectable size="body">{item.text}</Text>;
-    case "work":
-      return <TurnFold summary={`Worked for ${item.duration}, ${item.steps.length} steps`} steps={item.steps} />;
-    case "working":
-      return (
-        <View className="flex-row items-center gap-2">
-          <StateMark state="working" />
-          <Text tone="muted">{item.text}</Text>
-        </View>
-      );
-    case "approval":
-      return item.approval.answer ? (
-        <View>
-          <Text tone="muted">{said[item.approval.answer]}</Text>
-          <Text mono size="caption" numberOfLines={2}>{item.approval.subject}</Text>
-        </View>
-      ) : null;
-  }
-}
-
-/** Takes the composer's place until it is answered, so a request can't scroll out of sight. */
-function ApprovalPanel({ approval, onAnswer }: { approval: Approval; onAnswer: (answer: Answer) => void }) {
-  const [more, setMore] = useState(false);
-  const choose = (answer: Answer) => {
-    void Haptics.notificationAsync(
-      answer === "denied" ? Haptics.NotificationFeedbackType.Warning : Haptics.NotificationFeedbackType.Success,
-    );
-    onAnswer(answer);
-  };
-  return (
-    <>
-      <QuestionPanel
-        title={approval.question}
-        line={approval.reason}
-        actions={
-          <>
-            <IconButton label="More answers" icon={Ellipsis} variant="secondary" className="mr-auto min-h-10 min-w-10" onPress={() => setMore(true)} />
-            <Button size="lg" variant="quiet" label="Deny" onPress={() => choose("denied")} />
-            <Button size="lg" variant="primary" label="Allow once" onPress={() => choose("once")} />
-          </>
+      <KeyboardPage
+        foot={
+          <View className="gap-2">
+            {problem ? <Notice tone="error" message={problem} className="mx-3" /> : null}
+            {ask ?? (
+              <>
+                {asleep ? (
+                  <Text size="meta" tone="muted" className="px-5">
+                    {`${name} is asleep or offline. What you send waits for it.`}
+                  </Text>
+                ) : null}
+                <WorkComposer
+                  // What a plan should change is another box than the next message.
+                  key={changing ? "plan" : "message"}
+                  draft={changing ? `${id}/plan` : id}
+                  conversationId={id}
+                  computer={computer}
+                  engine={conversation.engine_id}
+                  workspaceId={conversation.workspace_id}
+                  plain={changing}
+                  autoFocus={changing}
+                  inputRef={input}
+                  prompt={changing ? "What should change?" : turns.length ? "Reply" : "What should it do?"}
+                  context={
+                    changing && plan ? <ComposerContext label="Changes to" text={planTitle(plan.markdown)} onCancel={() => setChanging(false)} /> : undefined
+                  }
+                  onStop={live && !asleep ? () => void attempt(() => stop(id)) : undefined}
+                  onSend={submit}
+                />
+              </>
+            )}
+          </View>
         }
       >
-        <ScrollView bounces={false} style={{ maxHeight: 160 }} className="rounded-lg bg-control-hover">
-          <Text selectable mono size="meta" className="p-3">{approval.subject}</Text>
-        </ScrollView>
-      </QuestionPanel>
-      <ActionSheet
-        open={more}
-        onClose={() => setMore(false)}
-        label="More answers"
-        rows={[
-          { label: "Allow for this thread", onPress: () => choose("thread") },
-          { label: "Always allow", onPress: () => choose("always") },
-        ]}
-      />
+        {!conversation.loaded && (conversation.problem || !turns.length) ? (
+          <PaneLoading label="Loading the conversation" problem={conversation.problem} onRetry={() => void load(id)} />
+        ) : !turns.length && !queued.length ? (
+          <EmptyState title="Nothing here yet" />
+        ) : (
+          <ScrollView
+            ref={scroller}
+            className="flex-1"
+            contentContainerClassName="gap-6 px-4 py-4"
+            keyboardDismissMode="interactive"
+            keyboardShouldPersistTaps="handled"
+            // Only while earlier turns go in above: otherwise opening a fold would move the line that was pressed.
+            maintainVisibleContentPosition={adding ? { minIndexForVisible: 1 } : undefined}
+            scrollEventThrottle={64}
+            onScroll={({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }) => {
+              atEnd.current = contentSize.height - layoutMeasurement.height - contentOffset.y < nearEnd;
+            }}
+            // A taller message box or the keyboard leaves less room.
+            onLayout={() => {
+              if (atEnd.current && followed.current) scroller.current?.scrollToEnd({ animated: false });
+            }}
+            onContentSizeChange={() => {
+              if (adding) setAdding(false);
+              if (followed.current === mark) return;
+              if (atEnd.current) scroller.current?.scrollToEnd({ animated: Boolean(followed.current) });
+              followed.current = mark;
+            }}
+          >
+            {turns.length > shown ? (
+              <Button variant="quiet" label="Show earlier messages" className="self-center" onPress={() => {
+                setAdding(true);
+                setShown(shown + shownAtOnce);
+              }} />
+            ) : null}
+            {turns.slice(-shown).map((turn) => {
+              const newest = turn === last;
+              return (
+                <Turn
+                  key={turn.run.id}
+                  turn={turn}
+                  onFile={openFile}
+                  paused={newest && asleep && live && !ask && !plan ? `Waiting for ${name} to come back` : undefined}
+                  onRetry={newest && !live && !queued.length ? again : undefined}
+                  plan={
+                    newest && review && !asleep
+                      ? {
+                          busy: deciding,
+                          onApprove: () => void decide(review, { plan: "approve" }),
+                          onChange: () => setChanging(true),
+                        }
+                      : undefined
+                  }
+                />
+              );
+            })}
+            {queued.map((message) => {
+              const at = waiting.indexOf(message.id);
+              return (
+                <WaitingMessage
+                  key={message.id}
+                  message={message}
+                  computer={name}
+                  working={live && !asleep}
+                  // A running agent can only be told words.
+                  onSendNow={live && !asleep && !message.attachments.length ? () => void attempt(() => steerWaiting(id, message.id)) : undefined}
+                  onMove={{ up: swap(at, at - 1), down: swap(at, at + 1) }}
+                  onEdit={() => edit(message)}
+                  onCancel={() => void attempt(() => unsend(id, message.id))}
+                />
+              );
+            })}
+          </ScrollView>
+        )}
+      </KeyboardPage>
     </>
   );
 }

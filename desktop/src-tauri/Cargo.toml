@@ -83,18 +83,7 @@ thread-folder = { path = "crates/thread-folder" }
 engine = { path = "crates/engine" }
 misty-canvas-model = { path = "../../packages/canvas/crates/misty-canvas-model" }
 yrs = { version = "0.28", features = ["sync"] }
-misty-docs = { path = "../../packages/docs/crates/misty-docs" }
-misty-docs-wasm = { path = "../../packages/docs/crates/misty-docs-wasm", default-features = false }
-misty-sheets-sdk = { path = "../../packages/sheets/crates/misty-sheets-sdk" }
-misty-sheets-model = { path = "../../packages/sheets/crates/misty-sheets-model" }
-misty-sheets-transaction = { path = "../../packages/sheets/crates/misty-sheets-transaction" }
-misty-sheets-formula = { path = "../../packages/sheets/crates/misty-sheets-formula" }
-misty-sheets-eval = { path = "../../packages/sheets/crates/misty-sheets-eval" }
-misty-sheets-layout = { path = "../../packages/sheets/crates/misty-sheets-layout" }
-misty-slides-wasm = { path = "../../packages/slides/crates/misty-slides-wasm" }
-misty-slides-model = { path = "../../packages/slides/crates/misty-slides-model" }
-misty-slides-render = { path = "../../packages/slides/crates/misty-slides-render" }
-misty-slides-transaction = { path = "../../packages/slides/crates/misty-slides-transaction" }
+misty-office = { path = "../../packages/office" }
 libc = "0.2"
 rand = "0.10"
 sha2 = "0.10"

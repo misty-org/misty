@@ -1,0 +1,106 @@
+import { useThemeColor } from "@misty/ui-native";
+import { Asset } from "expo-asset";
+import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
+import { ActivityIndicator, View } from "react-native";
+import WebView from "react-native-webview";
+
+export interface PackedPageHandle {
+  /** Calls one of the page's own functions. */
+  run(what: string, ...values: unknown[]): void;
+}
+
+/** The app's colors by the CSS variables that packed pages use. */
+export function useAppColors() {
+  const colors = {
+    "--app-background": useThemeColor("charcoal-bg"),
+    "--app-raised": useThemeColor("charcoal-card"),
+    "--app-line": useThemeColor("charcoal-border"),
+    "--app-line-strong": useThemeColor("charcoal-border-strong"),
+    "--app-ink": useThemeColor("cream"),
+    "--app-ink-quiet": useThemeColor("cream-muted"),
+    "--app-hover": useThemeColor("charcoal-hover"),
+    "--app-press": useThemeColor("charcoal-hover"),
+  };
+  const said = JSON.stringify(colors);
+  return useMemo(() => JSON.parse(said) as Record<string, string>, [said]);
+}
+
+/** A page packed into the app. It has no network and no other files, and its links go to the app. */
+export function PackedPage<Told>({
+  ref,
+  page,
+  shown,
+  onHear,
+  onEnded,
+  onProblem,
+}: {
+  ref?: Ref<PackedPageHandle>;
+  /** Left out while there is nothing to show in it yet. */
+  page?: number;
+  /** It said that it is ready to be seen. */
+  shown: boolean;
+  onHear: (told: Told) => void;
+  /** iOS ended the page to save memory, so it starts again. */
+  onEnded: () => void;
+  onProblem: (error: Error) => void;
+}) {
+  const web = useRef<WebView<object>>(null);
+  const [address, setAddress] = useState<string>();
+  useImperativeHandle(
+    ref,
+    () => ({
+      run: (what, ...values) =>
+        web.current?.injectJavaScript(`window.misty.${what}(${values.map((value) => JSON.stringify(value ?? null)).join(", ")}); true;`),
+    }),
+    [],
+  );
+  useEffect(() => {
+    if (page === undefined) return;
+    let wanted = true;
+    const fail = () => wanted && onProblem(new Error("This file couldn't be opened."));
+    Asset.fromModule(page)
+      .downloadAsync()
+      .then(({ localUri }) => (wanted && localUri ? setAddress(localUri) : fail()))
+      .catch(fail);
+    return () => {
+      wanted = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page]);
+  return (
+    <View className="flex-1 bg-charcoal-bg">
+      {address ? (
+        <WebView<object>
+          ref={web}
+          source={{ uri: address }}
+          originWhitelist={["file://*"]}
+          allowingReadAccessToURL={address}
+          // The page never leaves itself.
+          onShouldStartLoadWithRequest={({ url }) => url === address || url === "about:blank"}
+          setSupportMultipleWindows={false}
+          incognito
+          scrollEnabled={false}
+          bounces={false}
+          allowsLinkPreview={false}
+          allowsInlineMediaPlayback
+          hideKeyboardAccessoryView
+          keyboardDisplayRequiresUserAction={false}
+          contentInsetAdjustmentBehavior="never"
+          webviewDebuggingEnabled={__DEV__}
+          onMessage={({ nativeEvent }) => onHear(JSON.parse(nativeEvent.data) as Told)}
+          onContentProcessDidTerminate={() => {
+            onEnded();
+            web.current?.reload();
+          }}
+          onError={() => onProblem(new Error("This file couldn't be opened."))}
+          style={{ flex: 1, backgroundColor: "transparent", opacity: shown ? 1 : 0 }}
+        />
+      ) : null}
+      {shown ? null : (
+        <View pointerEvents="none" className="absolute inset-0 items-center justify-center">
+          <ActivityIndicator accessibilityLabel="Opening" />
+        </View>
+      )}
+    </View>
+  );
+}

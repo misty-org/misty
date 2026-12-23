@@ -16,12 +16,14 @@ use misty_sheets_import::{ImportError, import_package_cancellable};
 use misty_sheets_io::entry;
 use misty_sheets_io::{IoError, read_delimited, write_delimited};
 use misty_sheets_layout::print::PrintContext;
-use misty_sheets_layout::{DisplayList, Freeze, GridGeometry, Viewport, panes};
+use misty_sheets_layout::{DisplayList, Freeze, GridGeometry, Viewport, layout_tile, panes};
 use misty_sheets_model::{Author, AuthorId, Id, Workbook};
 use misty_sheets_render::pdf::{
     GlyphReport, PdfBand, PdfFurniture, PdfMetadata, PdfPage, write_pdf,
 };
-use misty_sheets_render::{ImageSource, PanePaint, RenderError, render_panes_png_with_images};
+use misty_sheets_render::{
+    ImageSource, PanePaint, RenderError, render_panes_png_with_images, render_tile_png,
+};
 use misty_sheets_transaction::{
     Axis, History, Operation, SheetFields, TxnError, WouldDiscard, apply, restore,
     undo_would_discard, written_cells,
@@ -1187,15 +1189,48 @@ impl WorkbookSession {
                 )
             );
         }
+        let style = cell.style.and_then(|id| wb.styles.get(id));
+        // The apostrophe that made it text comes back too, or entering the cell
+        // again would turn `'0123` into a number.
+        let quote = if style.is_some_and(|style| style.quote_prefix) {
+            "'"
+        } else {
+            ""
+        };
         match &cell.value {
             CellValue::Empty => String::new(),
-            CellValue::Number(n) => format!("{n}"),
+            CellValue::Number(n) => style
+                .and_then(|style| style.number_format.as_deref())
+                .filter(|code| misty_sheets_io::is_date_format(code) && !wb.date1904)
+                .and_then(|code| self.date_input(sheet, at, *n, code))
+                .unwrap_or_else(|| format!("{n}")),
             CellValue::Bool(b) => if *b { "TRUE" } else { "FALSE" }.to_owned(),
             CellValue::Error(e) => e.to_string(),
             CellValue::SharedString(id) | CellValue::InlineString(id) => {
-                wb.strings.get(*id).unwrap_or_default().to_owned()
+                format!("{quote}{}", wb.strings.get(*id).unwrap_or_default())
             }
         }
+    }
+
+    /// A date or a time as it can be typed again: the way the cell shows it if
+    /// that reads back as the same moment, or else the ISO way. `05/03/2024`
+    /// under `dd/mm/yyyy` would come back as 3 May, and `Mar 5` in this year.
+    fn date_input(&self, sheet: usize, at: CellRef, serial: f64, code: &str) -> Option<String> {
+        let plain = if serial.fract() == 0.0 {
+            "yyyy-mm-dd"
+        } else if serial < 1.0 {
+            "hh:mm:ss"
+        } else {
+            "yyyy-mm-dd hh:mm:ss"
+        };
+        [code, plain]
+            .into_iter()
+            .map(|code| misty_sheets_layout::format_number(serial, code))
+            .find(|text| {
+                // Within a millisecond, as a time is a part of a day.
+                self.typed_number(sheet, at, text)
+                    .is_some_and(|read| (read - serial).abs() < 1e-8)
+            })
     }
 
     /// The edit that typing `input` into a cell makes.
@@ -2509,6 +2544,35 @@ pub fn render_sheet_png_with_report(
     let media = RetainedMedia::of(workbook);
     Ok(render_panes_png_with_images(
         &paints, geometry, viewport, dpi, &media,
+    )?)
+}
+
+/// Render exactly the cells under `viewport`, with nothing pinned.
+///
+/// For a host whose grid is a set of these pictures and which holds the frozen
+/// bands still itself. Cell text is set the way its style asks — aligned,
+/// wrapped, turned, kept inside its cell or run into empty neighbours — and a
+/// line that crosses from one tile into the next is drawn in both.
+///
+/// # Errors
+///
+/// As [`render_sheet_png`].
+pub fn render_sheet_tile_png(
+    workbook: &Workbook,
+    sheet_index: usize,
+    geometry: &GridGeometry,
+    viewport: &Viewport,
+    dpi: u32,
+) -> Result<Vec<u8>, SdkError> {
+    let exprs = misty_sheets_eval::conditional::CfExpressionRules::new(workbook, sheet_index);
+    let tile = layout_tile(workbook, sheet_index, geometry, viewport, &exprs);
+    let gridlines = workbook
+        .sheets
+        .get(sheet_index)
+        .is_none_or(|sheet| !sheet.view.hide_gridlines);
+    let media = RetainedMedia::of(workbook);
+    Ok(render_tile_png(
+        &tile, gridlines, geometry, viewport, dpi, &media,
     )?)
 }
 

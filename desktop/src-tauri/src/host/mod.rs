@@ -477,6 +477,9 @@ fn notice(notice: Notice<'_>) {
         }
         Notice::Lagged => crate::engines::hosted::reattach_all(),
         Notice::Event(HostEvent::RunsChanged { .. }) => try_hand_off_later(),
+        Notice::Event(HostEvent::AppRequest { id }) => {
+            emit("misty://host-request", serde_json::json!({ "id": id }));
+        }
         _ => {}
     }
 }

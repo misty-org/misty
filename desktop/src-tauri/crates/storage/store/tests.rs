@@ -51,3 +51,15 @@ fn refuses_a_database_from_before_the_starting_schema() {
     drop(connection);
     assert!(store.connect().is_err());
 }
+
+#[test]
+fn a_new_profile_opens_after_its_layout_is_noted() {
+    let home = tempfile::tempdir().unwrap();
+    crate::keychain::set_layout_version(home.path(), 4).unwrap();
+    let connection = Store::in_home(home.path()).connect().unwrap();
+    assert_eq!(version(&connection).unwrap() as usize, LATEST);
+    assert_eq!(
+        crate::keychain::layout_version(home.path()).unwrap(),
+        Some(4)
+    );
+}

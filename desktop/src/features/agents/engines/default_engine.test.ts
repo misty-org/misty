@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { EngineInfo } from "./engines_api";
+import type { EngineInfo } from "@misty/work/engines/engine_models";
 
 const state = vi.hoisted(() => ({
   settings: { document: {} as Record<string, Record<string, unknown>> },

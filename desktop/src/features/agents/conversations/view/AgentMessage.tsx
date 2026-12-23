@@ -10,7 +10,7 @@ import { messageStamp, PersonFace, useYou, YouFace } from "./AgentChatFaces";
 import { AgentAnsweredQuestions } from "@/features/agents/plans/AgentAnsweredQuestions";
 import { AgentMessageChecklist } from "@/features/agents/plans/AgentChecklist";
 import { AgentProgress, runningOutput } from "@/features/agents/progress/AgentProgress";
-import { continuationEvent } from "@/features/agents/progress/continuation_event";
+import { continuationEvent } from "@misty/work/conversation/continuation_event";
 import { splitUnfinished } from "@misty/work/progress/unfinished";
 import { useMessageProgress } from "@/features/agents/progress/use_message_progress";
 import { AgentMessageFrame, replyDetails } from "./AgentMessageActions";
@@ -264,7 +264,7 @@ function AgentMessageView(props: AgentMessageProps) {
             />
             {ended ? (
               <AgentRunOutcome
-                compact={props.personal && Boolean(content || itemAnswer)}
+                compact={props.personal && Boolean(content || itemAnswer || failure)}
                 message={message}
                 remaining={remaining}
                 failure={failure}

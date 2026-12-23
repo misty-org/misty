@@ -495,7 +495,7 @@ impl Realtime {
             .await
     }
 
-    async fn call(
+    pub(crate) async fn call(
         &self,
         path: &str,
         body: serde_json::Value,
@@ -509,6 +509,21 @@ impl Realtime {
         path: &str,
         body: serde_json::Value,
     ) -> Result<serde_json::Value, Failure> {
+        let bytes = self.answer_bytes(method, path, body).await?;
+        Ok(serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null))
+    }
+
+    pub(crate) async fn download(&self, path: &str) -> Result<bytes::Bytes, Failure> {
+        self.answer_bytes(reqwest::Method::GET, path, serde_json::Value::Null)
+            .await
+    }
+
+    async fn answer_bytes(
+        &self,
+        method: reqwest::Method,
+        path: &str,
+        body: serde_json::Value,
+    ) -> Result<bytes::Bytes, Failure> {
         let saved = self.saved().ok_or(Failure::SignedOut)?;
         let base = base_of(&saved.api_base).map_err(|_| Failure::SignedOut)?;
         let url = endpoint(&base, path);
@@ -538,11 +553,10 @@ impl Realtime {
             if !(200..300).contains(&status) {
                 return Err(Failure::Server(format!("{path} answered {status}")));
             }
-            let bytes = response
+            return response
                 .bytes()
                 .await
-                .map_err(|error| Failure::Server(error.to_string()))?;
-            return Ok(serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null));
+                .map_err(|error| Failure::Server(error.to_string()));
         }
     }
 

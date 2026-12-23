@@ -104,18 +104,10 @@ export interface MessageUsage {
 }
 
 export interface MistyImageAttachment {
+  /** Empty when only its name is known here. */
   id: string;
   name: string;
-  mimeType:
-    | "image/jpeg"
-    | "image/png"
-    | "image/webp"
-    | "application/pdf"
-    | "text/plain"
-    | "text/markdown"
-    | "text/csv"
-    | "application/json"
-    | "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  mimeType: string;
   byteSize: number;
   width: number;
   height: number;

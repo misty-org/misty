@@ -34,16 +34,24 @@ import {
   Text,
   Textarea,
   notify,
+  pullRequestActionTitles,
   type ActionBarItem,
   type ForgeKind,
   type PullRequestAction,
 } from "@misty/ui";
+import {
+  prStateLabel,
+  prStateTone,
+  pullRequestMoves,
+  relativeTime,
+  reviewBadge,
+} from "@misty/work/git/forge_words";
 import type { ForgePullRequest } from "@/features/agents/project_repository";
 import { openExternalLink } from "@/shared/platform/open_external_link";
-import { ForgeLabelBadge, ForgeMarkdown, ForgeUserAvatar, relativeTime } from "./ForgeVisuals";
+import { ForgeLabelBadge, ForgeMarkdown, ForgeUserAvatar } from "./ForgeVisuals";
 import type { ReviewType } from "./PullRequestForms";
 
-import { reviewBadge, prStateTone, usePullRequestNumber } from "./pull_request_overview";
+import { usePullRequestNumber } from "./pull_request_overview";
 
 interface Controls {
   stack?: PullRequestStackPanelProps;
@@ -106,21 +114,13 @@ function PullRequestControls({
           label="Request changes"
           onSelect={() => setReviewDialog("request-changes")}
         />
-        {activePr.headSha && (
-          <>
-            <MenuItem
-              label={activePr.isDraft ? "Mark ready for review" : "Convert to draft"}
-              onSelect={() => setPendingAction(activePr.isDraft ? "ready" : "draft")}
-            />
-            {activePr.autoMerge && !stack && (
-              <MenuItem
-                label="Disable auto-merge"
-                onSelect={() => setPendingAction("disable-auto")}
-              />
-            )}
-            <MenuItem label="Close pull request" onSelect={() => setPendingAction("close")} />
-          </>
-        )}
+        {pullRequestMoves(activePr, !!stack).map((move) => (
+          <MenuItem
+            key={move}
+            label={pullRequestActionTitles[move]}
+            onSelect={() => setPendingAction(move)}
+          />
+        ))}
       </>
     );
     const mergeLabel = `Merge #${activePr.number}`;
@@ -163,7 +163,7 @@ function PullRequestControls({
           </IconButton>
         ),
       });
-  } else if (activePr.headSha && activePr.state.toLowerCase() === "closed") {
+  } else if (pullRequestMoves(activePr).includes("reopen")) {
     actions.push({
       id: "reopen",
       icon: Undo2,
@@ -328,9 +328,7 @@ export function PullRequestOverview({
               tone={prStateTone(activePr)}
               variant={activePr.isDraft ? "secondary" : "default"}
             >
-              {activePr.isDraft
-                ? "Draft"
-                : activePr.state.charAt(0).toUpperCase() + activePr.state.slice(1).toLowerCase()}
+              {prStateLabel(activePr)}
             </Badge>
             {review ? <Badge tone={review.tone}>{review.label}</Badge> : null}
           </div>

@@ -8,6 +8,7 @@ import {
   type DiffDisplay,
   type PRLineDraft,
 } from "@misty/ui";
+import { formatForgeError } from "@misty/work/git/forge_words";
 import { FileNameIcon } from "@/features/files";
 import {
   repositoryForgeAPI,
@@ -15,7 +16,6 @@ import {
   type GitPatchDiff,
 } from "@/features/agents/project_repository";
 import type { createCommitCompareReads } from "./git_history_commit_compare";
-import { formatForgeError } from "./ForgeVisuals";
 import { usePrivateNotes, type useReviewNotebook } from "./use_review_notebook";
 import { PrivateDiffNotes } from "./PrivateDiffNotes";
 import { useReviewViewKey } from "./review_view_key";

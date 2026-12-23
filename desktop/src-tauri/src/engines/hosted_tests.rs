@@ -1,3 +1,4 @@
+use std::ffi::OsString;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use engine::gate::AskEverything;
@@ -71,7 +72,7 @@ fn build_run_env_strips_blocked_inherited_vars_but_preserves_allowed_and_explici
     ]
     .into_iter()
     .map(|(k, v)| (OsString::from(k), OsString::from(v)));
-    let env = build_run_env(
+    let env = engine::run_env::build_run_env(
         inherited,
         &[(
             OsString::from("CLAUDE_CODE_EFFORT_LEVEL"),

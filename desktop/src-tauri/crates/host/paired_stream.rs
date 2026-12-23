@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 const CHUNK: usize = 4096;
 const QUEUE_KIB: usize = 4096;
 // Leave space for the stream ids, routing metadata and JSON envelope.
-const MAX_DATA: usize = 6400;
+pub(super) const MAX_DATA: usize = 6400;
 // Keep headroom for clock jitter and other streams below the relay's
 // 1 MiB burst and 512 KiB/sec refill. See realtime_host_control.go.
 const BYTES_PER_SEC: f64 = 384.0 * 1024.0;
@@ -80,12 +80,12 @@ fn frames(event: HostEvent) -> Vec<(Value, bool)> {
 }
 
 impl RemoteControl {
-    async fn paired_frame_ready(
+    /// Waits until the relay can take a frame. `keeps_up` says whether the stream may still go on.
+    pub(super) async fn frame_ready(
         &self,
         stream: &str,
-        viewer: &Viewer,
-        overflow: &AtomicBool,
         size: usize,
+        keeps_up: impl Fn() -> bool,
     ) -> bool {
         loop {
             if !lock(&self.streams).contains_key(stream) {
@@ -93,7 +93,7 @@ impl RemoteControl {
             }
             // The account, root or key can change while a large image is
             // queued or rate-limited. Recheck after each wait.
-            if size > MAX_DATA || overflow.load(Ordering::Acquire) || !viewer.active(self) {
+            if size > MAX_DATA || !keeps_up() {
                 self.close_stream(stream);
                 self.emit_stream_close(stream);
                 return false;
@@ -159,10 +159,9 @@ impl RemoteControl {
                         };
                         for (payload, done) in frames(event) {
                             let size = payload.to_string().len();
-                            if !host
-                                .paired_frame_ready(&sid, &viewer, &overflow, size)
-                                .await
-                            {
+                            let keeps_up =
+                                || !overflow.load(Ordering::Acquire) && viewer.active(&host);
+                            if !host.frame_ready(&sid, size, keeps_up).await {
                                 return;
                             }
                             host.emit_stream(&sid, seq, payload);

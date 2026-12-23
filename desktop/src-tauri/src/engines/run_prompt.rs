@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use engine::attached_files::file_name;
 use serde_json::Value;
 
 const HISTORY_SEED_LIMIT: usize = 60_000;
@@ -131,29 +132,6 @@ pub(crate) fn sweep_attached_files() {
     );
 }
 
-fn attachment_file_name(name: &str, mime: &str, index: usize) -> String {
-    let base: String = name
-        .rsplit(['/', '\\'])
-        .next()
-        .unwrap_or("")
-        .chars()
-        .filter(|c| !c.is_control() && !matches!(c, ':' | '*' | '?' | '"' | '<' | '>' | '|'))
-        .take(120)
-        .collect();
-    let base = base.trim().trim_start_matches('.');
-    let base = if base.is_empty() {
-        format!("attachment-{}", index + 1)
-    } else {
-        base.to_string()
-    };
-    let lower = base.to_ascii_lowercase();
-    if mime.starts_with("text/") && (!base.contains('.') || lower.ends_with(".docx")) {
-        format!("{base}.txt")
-    } else {
-        base
-    }
-}
-
 pub(super) fn save_files(attachments: &Value, run_id: &str) -> Vec<PathBuf> {
     use base64::Engine as _;
     let dir = attached_files_dir(run_id);
@@ -180,7 +158,7 @@ pub(super) fn save_files(attachments: &Value, run_id: &str) -> Vec<PathBuf> {
         if bytes.is_empty() || bytes.len() > 10 * 1024 * 1024 {
             continue;
         }
-        let name = attachment_file_name(attachment["name"].as_str().unwrap_or(""), mime, index);
+        let name = file_name(attachment["name"].as_str().unwrap_or(""), mime, index);
         let mut path = dir.join(&name);
         let mut suffix = index + 1;
         while saved
@@ -218,29 +196,10 @@ pub(super) fn system_text(notes: impl IntoIterator<Item = Option<String>>) -> Op
     (!notes.is_empty()).then(|| notes.join("\n\n"))
 }
 
-pub(super) fn with_attached_files(prompt: String, files: &[PathBuf]) -> String {
-    if files.is_empty() || prompt.trim_start().starts_with('/') {
-        return prompt;
-    }
-    let list: Vec<String> = files
-        .iter()
-        .map(|path| format!("- {}", path.display()))
-        .collect();
-    format!(
-        "{prompt}\n\n(I attached {}. Read {} with your file tools before answering:)\n{}",
-        if files.len() == 1 {
-            "a file"
-        } else {
-            "these files"
-        },
-        if files.len() == 1 { "it" } else { "them" },
-        list.join("\n")
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use engine::attached_files::with_attached_files;
     use serde_json::json;
 
     #[test]

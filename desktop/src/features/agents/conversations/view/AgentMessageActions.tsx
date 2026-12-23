@@ -14,8 +14,8 @@ import { useSpaceWindowStore } from "@/features/app-windows";
 import { spacesGateway } from "@/features/agents/spaces-gateway/spaces_gateway";
 import { HandOffDialog } from "./HandOffDialog";
 import { buildPromptLink, PROMPT_LINK_MAX_PROMPT_LENGTH } from "@/shared/lib/prompt_links";
-import { formatCost } from "@misty/work/conversation/chat_usage";
-import { formatTokens, tookText } from "./meta/format";
+import { formatCost, formatTokens } from "@misty/work/conversation/chat_usage";
+import { tookText } from "@misty/work/progress/step_view";
 
 export type AgentMessageToolProps = {
   conversationId?: string;

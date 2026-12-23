@@ -1,0 +1,167 @@
+import type { ServerRequest } from "../conversation/conversations_api";
+import { canonicalJsonStringify } from "./canonical_json";
+import { randomRequestId, type HostConnectionPort } from "./host_connection";
+import type { ApprovalPolicyMode } from "./host_types";
+
+/** The account event that says a conversation's waiting messages changed. Its ID is the conversation's. */
+export const queuedMessageTopic = "queued_message";
+
+export type QueuedMessageOp = "conversation.message" | "bot.message";
+
+/** A file that was sent to the server and waits there for the computer. */
+export interface QueuedAttachment {
+  id: string;
+  name: string;
+  mime: string;
+  sha256: string;
+}
+
+/** What the sending device signs. Settings that are left out stay as they are in the conversation. */
+export interface MessageRequest {
+  session: string;
+  text: string;
+  model?: string;
+  effort?: string;
+  approval_policy?: ApprovalPolicyMode;
+  attachments?: QueuedAttachment[];
+}
+
+/** A Bot runs in the computer's background program, which has to be told how to start it. */
+export interface BotMessageRequest extends MessageRequest {
+  provider: string;
+  location?: string;
+  instructions?: string;
+}
+
+interface QueuedMessageRow {
+  id: string;
+  session_id: string;
+  target_device_id: string;
+  from_device_id: string;
+  op: string;
+  args: string;
+  state: "waiting" | "taken" | "refused";
+  refusal?: string;
+  created_at: string;
+}
+
+export interface QueuedMessage {
+  id: string;
+  sessionId: string;
+  computerId: string;
+  fromDeviceId: string;
+  op: string;
+  state: QueuedMessageRow["state"];
+  /** Why the computer won't run it. */
+  refusal?: string;
+  createdAt: string;
+  text: string;
+  attachments: QueuedAttachment[];
+}
+
+const path = "/me/queued-messages";
+const at = (id: string) => `${path}/${encodeURIComponent(id)}`;
+
+function signedArgs(args: string): Partial<MessageRequest> {
+  try {
+    return (JSON.parse(args) as Partial<MessageRequest> | null) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+function readRow(row: QueuedMessageRow): QueuedMessage {
+  const { text, attachments } = signedArgs(row.args);
+  return {
+    id: row.id,
+    sessionId: row.session_id,
+    computerId: row.target_device_id,
+    fromDeviceId: row.from_device_id,
+    op: row.op,
+    state: row.state,
+    refusal: row.refusal || undefined,
+    createdAt: row.created_at,
+    text: typeof text === "string" ? text : "",
+    attachments: Array.isArray(attachments) ? attachments : [],
+  };
+}
+
+/** The messages that wait, in the order they will run. */
+export async function listQueuedMessages(
+  request: ServerRequest,
+  only: { session?: string; computer?: string } = {},
+): Promise<QueuedMessage[]> {
+  const filters = [
+    only.session && `session_id=${encodeURIComponent(only.session)}`,
+    only.computer && `device_id=${encodeURIComponent(only.computer)}`,
+  ].filter(Boolean);
+  const answer = await request<{ messages?: QueuedMessageRow[] }>(
+    filters.length ? `${path}?${filters.join("&")}` : path,
+  );
+  return (answer.messages ?? []).map(readRow);
+}
+
+/**
+ * Leaves a message for a computer. It runs at once when the computer is awake, and waits for that computer when it
+ * isn't. Sending again with the same ID never makes a second message.
+ */
+export async function sendQueuedMessage(
+  request: ServerRequest,
+  sign: HostConnectionPort["sign"],
+  message: { computerId: string; id?: string } & (
+    | { op: "conversation.message"; args: MessageRequest }
+    | { op: "bot.message"; args: BotMessageRequest }
+  ),
+): Promise<string> {
+  const { computerId, op, id = randomRequestId() } = message;
+  const args = canonicalJsonStringify(message.args);
+  const proof = await sign({ requestId: id, targetDeviceId: computerId, op, args });
+  await request(path, {
+    method: "POST",
+    body: JSON.stringify({
+      id,
+      target_device_id: computerId,
+      op,
+      args,
+      proof,
+      attachments: (message.args.attachments ?? []).map((file) => file.id),
+    }),
+  });
+  return id;
+}
+
+/** The most one attached file can hold. */
+export const largestAttachment = 10 * 1024 * 1024;
+
+/** Sends a file ahead of the message it goes with. `sha256` is what the message is signed with, in hex. */
+export async function uploadAttachment(
+  request: ServerRequest,
+  file: { name: string; mime: string; sha256: string; bytes: Uint8Array<ArrayBuffer> },
+): Promise<QueuedAttachment> {
+  const { name, mime, sha256, bytes } = file;
+  if (!bytes.length) throw new Error(`${name} is empty.`);
+  if (bytes.length > largestAttachment) throw new Error(`${name} is larger than 10 MB.`);
+  const id = randomRequestId();
+  await request(`/me/queued-attachments/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/octet-stream" },
+    body: bytes,
+  });
+  return { id, name, mime, sha256 };
+}
+
+/** Takes back a message that hasn't started. */
+export async function cancelQueuedMessage(request: ServerRequest, id: string): Promise<void> {
+  await request(at(id), { method: "DELETE" });
+}
+
+export async function reorderQueuedMessages(
+  request: ServerRequest,
+  session: string,
+  ids: readonly string[],
+): Promise<void> {
+  await request(`${path}/order`, {
+    method: "PUT",
+    body: JSON.stringify({ session_id: session, ids }),
+  });
+}

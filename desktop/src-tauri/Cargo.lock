@@ -5353,19 +5353,8 @@ dependencies = [
  "mac-notification-sys",
  "misty-canvas-model",
  "misty-cef",
- "misty-docs",
- "misty-docs-wasm",
+ "misty-office",
  "misty-pty",
- "misty-sheets-eval",
- "misty-sheets-formula",
- "misty-sheets-layout",
- "misty-sheets-model",
- "misty-sheets-sdk",
- "misty-sheets-transaction",
- "misty-slides-model",
- "misty-slides-render",
- "misty-slides-transaction",
- "misty-slides-wasm",
  "misty_page_runtime",
  "ndk-context",
  "notify 6.1.1",
@@ -5712,6 +5701,28 @@ dependencies = [
  "brotli-decompressor 5.0.3",
  "harfrust 0.13.3",
  "skrifa 0.46.2",
+]
+
+[[package]]
+name = "misty-office"
+version = "0.0.0"
+dependencies = [
+ "base64 0.22.1",
+ "chrono",
+ "misty-docs",
+ "misty-docs-wasm",
+ "misty-sheets-eval",
+ "misty-sheets-formula",
+ "misty-sheets-layout",
+ "misty-sheets-model",
+ "misty-sheets-sdk",
+ "misty-sheets-transaction",
+ "misty-slides-model",
+ "misty-slides-render",
+ "misty-slides-transaction",
+ "misty-slides-wasm",
+ "serde_json",
+ "uuid",
 ]
 
 [[package]]

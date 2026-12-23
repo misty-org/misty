@@ -7,16 +7,9 @@ import {
   QuestionPanel,
   Text,
 } from "@misty/ui";
-import type { ApprovalDecision, ItemOf, RequestKind } from "@misty/work/turns/turn_item_types";
+import type { ApprovalDecision, ItemOf } from "@misty/work/turns/turn_item_types";
+import { requestWords } from "@misty/work/turns/turn_body";
 import { useTurnAnswers } from "./turn_answers";
-
-const kindLabel: Record<RequestKind, string> = {
-  command: "Run a command",
-  "file-read": "Read files",
-  "file-change": "Change files",
-  "mcp-elicitation": "Answer a connector",
-  permission: "Change its permissions",
-};
 
 export function TurnApprovalCard(props: { runId: string; item: ItemOf<"approval_request"> }) {
   return <ApprovalRequest key={JSON.stringify([props.runId, props.item.requestId])} {...props} />;
@@ -55,7 +48,7 @@ function ApprovalRequest(props: { runId: string; item: ItemOf<"approval_request"
           {item.prompt}
         </Text>
       }
-      aside={kindLabel[item.kind]}
+      aside={requestWords[item.kind]}
       error={error}
       actions={
         allowed ? (

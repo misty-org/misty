@@ -10,7 +10,7 @@ export type ReadConflictFile = (
 interface ConflictProps {
   checkout: string;
   path: string;
-  snapshot: GitPatchDiff;
+  snapshot: Pick<GitPatchDiff, "files">;
   unstaged: boolean;
   account?: string;
   readFile?: ReadConflictFile;

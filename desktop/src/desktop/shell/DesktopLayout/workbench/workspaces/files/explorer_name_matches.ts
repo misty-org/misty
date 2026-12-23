@@ -1,6 +1,6 @@
 // Our host already indexes one verified root and returns relative paths only.
 import { compareFileNames } from "./file_name_sort";
-import { composeQuickOpenText, NON_ASCII } from "@/shared/lib/composed_path_search";
+import { composeQuickOpenText, NON_ASCII } from "@misty/work/text/composed_path_search";
 
 /** Explorer name-filter matching, shared so the host can filter a scan exactly like the renderer. */
 

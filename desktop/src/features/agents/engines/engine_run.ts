@@ -4,10 +4,19 @@ import { aiSurfaceAPI, subscribeToAiInvocation } from "@/features/agents/runs/in
 import type { AiInvocationEvent } from "@misty/work/runs/invocation_types";
 import type { AiInvocationRequest } from "@/features/agents/runs/invocations/invocation_request";
 import { followAddress } from "@/features/agents/runs/local-run/local_run_parts";
+import { runIdFor } from "@/features/agents/runs/local-run/run_identity";
 import { resolveDefaultEngine } from "./default_engine";
-import { listEngines, mistyEngine } from "./engines_api";
+import { mistyEngine } from "@misty/work/engines/engine_models";
+import { listEngines } from "./engines_api";
 
 export const noDefaultEngine = "Pick a default engine in Settings › Agents.";
+
+/** A file that goes with a request: a picture the agent sees, or a file it reads. */
+export interface EngineRunFile {
+  name: string;
+  mimeType: string;
+  dataUrl: string;
+}
 
 export interface EngineRunInput {
   prompt: string;
@@ -19,6 +28,7 @@ export interface EngineRunInput {
   conversationId?: string;
   workspaceFolder?: string;
   images?: { mimeType: string; dataUrl: string }[];
+  files?: EngineRunFile[];
   onText?(text: string): void;
   onEvent?(event: AiInvocationEvent): void;
   onStarted?(runId: string): void;
@@ -50,6 +60,11 @@ export async function runOnEngine(input: EngineRunInput): Promise<EngineRunResul
   return followEngineRun(created.invocationId, input);
 }
 
+const idempotencyKeyFor = (key: string) => `misty:${key}:${agentAccountId()}`;
+
+/** The run a key starts. The same key always starts the same run. */
+export const engineRunId = (key: string) => runIdFor(agentAccountId(), idempotencyKeyFor(key));
+
 async function engineRequest(input: EngineRunInput): Promise<AiInvocationRequest> {
   const engineId =
     input.agent?.engine && input.agent.engine !== mistyEngine
@@ -71,13 +86,14 @@ async function engineRequest(input: EngineRunInput): Promise<AiInvocationRequest
     executionMode: "user",
     collaborationMode: "act",
     images: input.images,
+    files: input.files,
     historyTurns: input.history?.map((turn) => ({
       prompt: turn.prompt,
       reply: turn.reply,
       created_at: turn.at,
     })),
     deviceContexts: await desktopDeviceGrants().catch(() => []),
-    idempotencyKey: `misty:${input.key}:${agentAccountId()}`,
+    idempotencyKey: idempotencyKeyFor(input.key),
   };
 }
 

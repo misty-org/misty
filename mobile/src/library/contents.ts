@@ -1,0 +1,91 @@
+import { Asset } from "expo-asset";
+import { Directory, File, Paths } from "expo-file-system";
+import { createVideoPlayer, type VideoThumbnail } from "expo-video";
+import { useEffect, useState } from "react";
+import { latest } from "@/model/library_store";
+import type { FileVersion, LibraryFile } from "@/model/library_types";
+import { OfficeFile, drawPdfPage, drawSheet } from "../../modules/office";
+import { shownWith } from "./kinds";
+
+const folder = (parent: Directory, name: string) => {
+  const made = new Directory(parent, name);
+  if (!made.exists) made.create({ intermediates: true });
+  return made;
+};
+let count = 0;
+
+/** A name no other picture has, in a folder iOS may empty when it needs the room. */
+export const pictureFile = (name: string) => new File(folder(Paths.cache, "library"), `${name}.png`);
+export const dropFile = (uri: string) => {
+  const file = new File(uri);
+  if (file.exists) file.delete();
+};
+/** Where another computer's file is only while it is open here. */
+export const passingFile = (name: string) => new File(folder(Paths.cache, "opened"), `${Date.now()}-${++count}${/\.[^.]+$/.exec(name)?.[0] ?? ""}`);
+/** Where a file this phone makes or changes is kept. */
+export const keptFile = (name: string) => {
+  const extension = /\.[^.]+$/.exec(name)?.[0] ?? "";
+  return new File(folder(Paths.document, "library"), `${Date.now()}-${++count}${extension}`);
+};
+
+/** The address of a version's contents on this phone. */
+export async function contentsOf({ source }: FileVersion): Promise<string> {
+  if (typeof source === "string") return source;
+  if (source === undefined) throw new Error("This file isn't on this phone.");
+  const asset = await Asset.fromModule(source).downloadAsync();
+  if (!asset.localUri) throw new Error("This file isn't on this phone.");
+  return asset.localUri;
+}
+
+export type Cover = string | VideoThumbnail;
+const covers = new Map<string, Promise<Cover | undefined>>();
+
+async function drawCover(file: LibraryFile, version: FileVersion): Promise<Cover | undefined> {
+  const shown = shownWith(file.name);
+  if (shown !== "docs" && shown !== "sheets" && shown !== "slides" && shown !== "pdf" && shown !== "image" && shown !== "video") return undefined;
+  const uri = await contentsOf(version);
+  if (shown === "image") return uri;
+  if (shown === "video") {
+    if (!/\.(mp4|mov|m4v)$/i.test(file.name)) return undefined;
+    const player = createVideoPlayer(uri);
+    try {
+      return (await player.generateThumbnailsAsync([1], { maxWidth: 480 }))[0];
+    } finally {
+      player.release();
+    }
+  }
+  const picture = pictureFile(`cover-${file.id}-${version.version}-${version.at}`);
+  if (picture.exists) return picture.uri;
+  if (shown === "pdf") {
+    await drawPdfPage(uri, 0, 480, picture.uri);
+    return picture.uri;
+  }
+  const open = await OfficeFile.open(shown, uri, file.name);
+  try {
+    if (open.kind === "sheets") {
+      const book = open as OfficeFile<"sheets">;
+      await drawSheet(book, book.opened.sheets[0]?.index ?? 0, { x: 0, y: 0, width: 400, height: 300 }, 1.5, picture.uri);
+    } else await open.drawPage(0, 480, picture.uri);
+  } finally {
+    await open.close();
+  }
+  return picture.uri;
+}
+
+/** A small picture of a file's first page. It is drawn once for each version. */
+export function useCover(file: LibraryFile): Cover | undefined {
+  const version = latest(file);
+  const key = `${file.id}-${version.version}-${version.at}`;
+  const [cover, setCover] = useState<{ key: string; picture?: Cover }>();
+  useEffect(() => {
+    let wanted = true;
+    if (!covers.has(key)) covers.set(key, drawCover(file, version).catch(() => undefined));
+    void covers.get(key)!.then((picture) => wanted && setCover({ key, picture }));
+    return () => {
+      wanted = false;
+    };
+    // The key says which contents these are.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return cover?.key === key ? cover.picture : undefined;
+}

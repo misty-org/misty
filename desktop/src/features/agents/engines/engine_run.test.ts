@@ -42,7 +42,6 @@ vi.mock("@/features/agents/personal/device_grants", () => ({
   }),
 }));
 vi.mock("./engines_api", () => ({
-  mistyEngine: "misty",
   listEngines: vi.fn(async () => {
     host.listCalls++;
     if (host.engines instanceof Error) throw host.engines;

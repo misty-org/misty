@@ -11,7 +11,6 @@ const device = vi.hoisted(() => ({
 vi.mock("@/features/agents/engines/engines_api", () => ({
   listEngines: device.list,
   listEngineModels: device.models,
-  mistyEngine: "misty",
 }));
 vi.mock("@/features/agents/personal/agent_account", () => ({
   agentAccountId: () => device.account,

@@ -65,7 +65,7 @@ fn clean(value: Value, folder: &str, output: bool, scale: usize) -> Value {
             fields
                 .into_iter()
                 .map(|(name, item)| {
-                    let output = output || matches!(name.as_str(), "result" | "error");
+                    let output = output || matches!(name.as_str(), "result" | "error" | "output");
                     (
                         clean_text(&name, folder),
                         clean(item, folder, output, scale),
@@ -93,6 +93,17 @@ pub fn clean_turn(document: &str, folder: &str) -> Option<String> {
         if let Some(payload) = event["payload"].as_object_mut() {
             payload.remove("arguments");
             payload.remove("result");
+            if let Some(item) = payload.get_mut("item").and_then(Value::as_object_mut) {
+                for name in ["input", "output", "diff", "changes", "results", "html"] {
+                    if let Some(detail) = item.get_mut(name) {
+                        *detail = if detail.is_array() {
+                            Value::Array(Vec::new())
+                        } else {
+                            Value::Null
+                        };
+                    }
+                }
+            }
         }
     }
     let text = turn.to_string();
@@ -163,10 +174,15 @@ mod tests {
     #[test]
     fn a_huge_turn_still_fits() {
         let step = json!({ "payload": { "result": "é".repeat(4_000), "arguments": { "a": "b".repeat(4_000) } } });
-        let turn = json!({ "run": { "prompt": "go" }, "events": vec![step; 3_000] });
+        let item = json!({ "payload": { "item": { "id": "i", "type": "file_change", "diff": "d".repeat(4_000),
+            "changes": [{ "path": "a.ts", "diff": "d".repeat(4_000) }] } } });
+        let mut events = vec![step; 3_000];
+        events.extend(vec![item; 1_000]);
+        let turn = json!({ "run": { "prompt": "go" }, "events": events });
         let text = clean_turn(&turn.to_string(), "/w").unwrap();
         assert!(text.len() <= MAX_BYTES);
         assert!(text.contains("\"prompt\":\"go\""));
+        assert!(text.contains("\"changes\":[]"));
     }
 
     #[test]

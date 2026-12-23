@@ -1,4 +1,5 @@
 import type { StructuredRunDescriptor, StructuredRunEvent } from "../bots/structured_transcript";
+import { itemEvent, usageEvent } from "../turns/recorded_items";
 
 export type TurnStatus = "running" | "needs_you" | "completed" | "failed" | "canceled";
 
@@ -21,6 +22,16 @@ const streamed = new Set(["text_delta", "reasoning_delta"]);
 const textOf = (event: StructuredRunEvent) =>
   String(event.payload.delta ?? event.payload.text ?? "");
 
+/** The step an event reports, when a later report replaces it. */
+const stepOf = ({ kind, payload }: StructuredRunEvent) =>
+  kind === "tool_call"
+    ? payload.item_id
+    : kind === itemEvent
+      ? (payload.item as { id?: unknown } | null | undefined)?.id
+      : kind === usageEvent
+        ? usageEvent
+        : undefined;
+
 /** Joins streamed text and keeps only the last report of each step, so a long turn stays small. */
 export function compactEvents(events: readonly StructuredRunEvent[]): StructuredRunEvent[] {
   const kept: StructuredRunEvent[] = [];
@@ -39,7 +50,7 @@ export function compactEvents(events: readonly StructuredRunEvent[]): Structured
       };
       continue;
     }
-    const step = event.kind === "tool_call" ? event.payload.item_id : undefined;
+    const step = stepOf(event);
     const known = step === undefined ? undefined : steps.get(step);
     if (known !== undefined) {
       const first = kept[known]!;

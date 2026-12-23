@@ -23,7 +23,7 @@ export function conversationTurns(messages: GlobalAiMessage[]): Turn[] {
       });
       continue;
     }
-    if (message.compactedAfter && turns.length) turns[turns.length - 1].compacted = true;
+    if (message.compactedAfter && turns.length) turns[turns.length - 1]!.compacted = true;
     const visible =
       visibleConversationContent(message.content, message.role) ||
       message.state === "pending" ||
@@ -33,7 +33,7 @@ export function conversationTurns(messages: GlobalAiMessage[]): Turn[] {
     if (!visible) continue;
     if (!turns.length)
       turns.push({ key: message.id, replies: [], steps: [], compacted: message.compactedAfter });
-    turns[turns.length - 1].replies.push(message);
+    turns[turns.length - 1]!.replies.push(message);
   }
   for (const turn of turns) {
     turn.answer = turn.replies[turn.replies.length - 1];

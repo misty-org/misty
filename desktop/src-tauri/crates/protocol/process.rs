@@ -56,7 +56,13 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 
 type Chunk = io::Result<Vec<u8>>;
 
-#[derive(Default)]
+/// The reading ends of a process's stdout and stderr. They exist before the
+/// host is asked to spawn, so output that beats its answer waits here.
+pub(crate) struct Chunks {
+    stdout: mpsc::UnboundedReceiver<Chunk>,
+    stderr: mpsc::UnboundedReceiver<Chunk>,
+}
+
 struct Flow {
     expected: u64,
     sink: Option<mpsc::UnboundedSender<Chunk>>,
@@ -65,6 +71,17 @@ struct Flow {
 }
 
 impl Flow {
+    fn new() -> (Self, mpsc::UnboundedReceiver<Chunk>) {
+        let (sink, chunks) = mpsc::unbounded_channel();
+        let flow = Self {
+            expected: 0,
+            sink: Some(sink),
+            end: None,
+            recovering: false,
+        };
+        (flow, chunks)
+    }
+
     fn drained(&self) -> bool {
         self.end.is_some_and(|end| self.expected >= end)
     }
@@ -87,15 +104,18 @@ fn index(stream: Stream) -> usize {
 }
 
 impl Proc {
-    pub(crate) fn new(key: String, stdin_piped: bool) -> Self {
-        Self {
+    pub(crate) fn new(key: String, stdin_piped: bool) -> (Self, Chunks) {
+        let (out, stdout) = Flow::new();
+        let (err, stderr) = Flow::new();
+        let proc = Self {
             key,
             stdin_piped,
-            flows: [Mutex::default(), Mutex::default()],
+            flows: [Mutex::new(out), Mutex::new(err)],
             reported: Mutex::new(None),
             exit: watch::Sender::new(None),
             handles: AtomicUsize::new(0),
-        }
+        };
+        (proc, Chunks { stdout, stderr })
     }
 
     pub(crate) fn key(&self) -> &str {
@@ -104,15 +124,6 @@ impl Proc {
 
     pub(crate) fn expected(&self) -> (u64, u64) {
         (lock(&self.flows[0]).expected, lock(&self.flows[1]).expected)
-    }
-
-    fn reader(&self, stream: Stream) -> mpsc::UnboundedReceiver<Chunk> {
-        let (sink, chunks) = mpsc::unbounded_channel();
-        let mut flow = lock(&self.flows[index(stream)]);
-        if !flow.drained() {
-            flow.sink = Some(sink);
-        }
-        chunks
     }
 
     pub(crate) fn output(
@@ -280,10 +291,16 @@ pub struct HostChild {
 }
 
 impl HostChild {
-    pub(crate) fn new(hub: &Arc<Hub>, proc: Arc<Proc>, pid: u32, kill_on_drop: bool) -> Self {
+    pub(crate) fn new(
+        hub: &Arc<Hub>,
+        proc: Arc<Proc>,
+        chunks: Chunks,
+        pid: u32,
+        kill_on_drop: bool,
+    ) -> Self {
         let stdin = proc.stdin_piped.then(|| HostStdin::new(hub, &proc));
-        let stdout = Some(HostOutput::new(hub, &proc, Stream::Stdout));
-        let stderr = Some(HostOutput::new(hub, &proc, Stream::Stderr));
+        let stdout = Some(HostOutput::new(hub, &proc, chunks.stdout));
+        let stderr = Some(HostOutput::new(hub, &proc, chunks.stderr));
         Self {
             pid,
             _handle: proc.handle(hub),
@@ -366,9 +383,9 @@ pub struct HostOutput {
 }
 
 impl HostOutput {
-    fn new(hub: &Arc<Hub>, proc: &Arc<Proc>, stream: Stream) -> Self {
+    fn new(hub: &Arc<Hub>, proc: &Arc<Proc>, chunks: mpsc::UnboundedReceiver<Chunk>) -> Self {
         Self {
-            chunks: proc.reader(stream),
+            chunks,
             held: Vec::new(),
             read: 0,
             _handle: proc.handle(hub),

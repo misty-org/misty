@@ -22,12 +22,13 @@ import {
   Textarea,
   notify,
 } from "@misty/ui";
+import { formatForgeError } from "@misty/work/git/forge_words";
 import { desktopOs } from "@/shared/platform/desktop_os";
 import { repositoryForgeAPI } from "@/features/agents/project_repository";
 import { IssueTemplatePicker } from "./IssueTemplatePicker";
 import { issueTemplateSource, type IssueTemplate, type IssueTemplates } from "./issue_templates";
 import { reviewThreadOwner } from "./inline_review_threads";
-import { ForgeLabelBadge, ForgeMarkdown, formatForgeError } from "./ForgeVisuals";
+import { ForgeLabelBadge, ForgeMarkdown } from "./ForgeVisuals";
 
 export function issueSubmitShortcut(event: KeyboardEvent, eitherModifier = false) {
   if (

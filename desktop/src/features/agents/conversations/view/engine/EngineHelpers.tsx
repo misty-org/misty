@@ -1,13 +1,6 @@
 import { ToolList, ToolRow } from "@misty/ui";
+import { helperName, helperSteps, helperWords } from "@misty/work/turns/turn_body";
 import type { TurnHelper } from "@misty/work/turns/turn_items";
-
-const verbs: Record<TurnHelper["state"], string> = {
-  working: "Working",
-  waiting: "Waiting",
-  done: "Done",
-  failed: "Didn’t finish",
-  stopped: "Stopped",
-};
 
 const rowStates: Record<TurnHelper["state"], "running" | "done" | "failed" | "waiting"> = {
   working: "running",
@@ -16,10 +9,6 @@ const rowStates: Record<TurnHelper["state"], "running" | "done" | "failed" | "wa
   failed: "failed",
   stopped: "done",
 };
-
-export function helperName(helper: TurnHelper) {
-  return helper.title || (helper.kind === "task" ? "Background task" : "Helper");
-}
 
 export function EngineHelpers(props: {
   helpers: TurnHelper[];
@@ -31,13 +20,12 @@ export function EngineHelpers(props: {
     <div className="my-3">
       <ToolList label="Helpers">
         {props.helpers.map((helper) => {
-          const steps = helper.steps.length;
           return (
             <li key={helper.id}>
               <ToolRow
-                name={verbs[helper.state]}
+                name={helperWords[helper.state]}
                 target={helperName(helper)}
-                meta={steps ? (steps === 1 ? "1 step" : `${steps} steps`) : undefined}
+                meta={helperSteps(helper)}
                 state={rowStates[helper.state]}
                 open={props.openId === helper.id}
                 onToggle={() => props.onOpen(helper)}

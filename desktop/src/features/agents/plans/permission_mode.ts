@@ -1,7 +1,6 @@
 import { collaborationAPI } from "./api";
 import { useCollaborationStore } from "./store";
 import type { ConversationCollaboration, PermissionMode } from "@misty/work/plans/plan_types";
-import type { EngineModeOption } from "@/features/agents/engines/engine_modes";
 
 export const DEFAULT_PERMISSION_MODE: PermissionMode | "" = "";
 
@@ -13,11 +12,10 @@ export function effectivePermissionMode(
   return draft || DEFAULT_PERMISSION_MODE;
 }
 
-export async function chooseEngineMode(conversationId: string | undefined, mode: EngineModeOption) {
-  await setPermissionMode(conversationId, mode.id);
-  await useCollaborationStore
-    .getState()
-    .setMode(conversationId, mode.kind === "plans" ? "plan" : "act");
+/** Chooses one of Misty's modes. Planning is also kept apart, because an agent can leave it by itself. */
+export async function chooseMode(conversationId: string | undefined, mode: PermissionMode) {
+  await setPermissionMode(conversationId, mode);
+  await useCollaborationStore.getState().setMode(conversationId, mode === "plan" ? "plan" : "act");
 }
 
 export async function setPermissionMode(conversationId: string | undefined, mode: PermissionMode) {

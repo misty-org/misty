@@ -448,6 +448,32 @@ pub enum ClientMessage {
     EnvironmentApply {
         toml: String,
     },
+    /// Checks and takes a message another device sent to a conversation on this computer. It answers with what to
+    /// run, or `null` when there is nothing left to run.
+    QueuedTake {
+        id: String,
+    },
+    /// Says that a taken message has started, or why it never will.
+    QueuedFinish {
+        id: String,
+        refusal: Option<String>,
+    },
+    /// Takes a request another device made of the app, as JSON, or `null` when another window has it.
+    AppRequestTake {
+        id: String,
+    },
+    AppRequestAnswer {
+        id: String,
+        /// The answer as JSON, or why there is none.
+        result: Result<String, Refusal>,
+    },
+}
+
+/// Why the app doesn't do what another device asked: a code for that device's app, and words for its owner.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Refusal {
+    pub code: String,
+    pub why: String,
 }
 
 impl ClientMessage {
@@ -510,6 +536,10 @@ impl ClientMessage {
             Self::ProvidersProbe { .. } => "providers.probe",
             Self::EnvironmentGet => "environment.get",
             Self::EnvironmentApply { .. } => "environment.apply",
+            Self::QueuedTake { .. } => "queued.take",
+            Self::QueuedFinish { .. } => "queued.finish",
+            Self::AppRequestTake { .. } => "app_request.take",
+            Self::AppRequestAnswer { .. } => "app_request.answer",
         }
     }
 
@@ -524,6 +554,8 @@ impl ClientMessage {
                 | Self::EngineAnswer { .. }
                 | Self::EngineCall { .. }
                 | Self::ProvidersProbe { .. }
+                | Self::QueuedTake { .. }
+                | Self::QueuedFinish { .. }
         )
     }
 
@@ -814,5 +846,9 @@ pub enum HostEvent {
     },
     EngineClosed {
         session: String,
+    },
+    /// Another device asks for something only the app can answer. A window takes it by its ID.
+    AppRequest {
+        id: String,
     },
 }

@@ -18,10 +18,13 @@
 use misty_fonts::faces as fonts;
 mod images;
 pub mod pdf;
+mod tile;
 
 /// Japanese, Chinese and Korean faces, re-exported for hosts that drive this
 /// crate (`XL-FEAT-140`): register the slices, set the default region.
 pub use misty_fonts::cjk;
+
+pub use tile::render_tile_png;
 
 pub use images::{
     ImageReport, ImageSource, MAX_IMAGE_PIXELS, NoImages, UndrawnImage, UndrawnReason,
@@ -39,8 +42,8 @@ use skrifa::instance::{LocationRef, Size};
 use skrifa::outline::{DrawSettings, OutlinePen};
 use skrifa::{FontRef, MetadataProvider};
 use tiny_skia::{
-    Color, FillRule, FilterQuality, Paint, PathBuilder, Pattern, Pixmap, Rect, SpreadMode, Stroke,
-    Transform,
+    Color, FillRule, FilterQuality, Mask, Paint, PathBuilder, Pattern, Pixmap, Rect, SpreadMode,
+    Stroke, Transform,
 };
 
 /// The default border color when an edge specifies none.
@@ -233,6 +236,7 @@ fn draw_item(
                 font_pt.unwrap_or(DEFAULT_FONT_PT),
                 viewport,
                 dpi,
+                Ink::default(),
             );
         }
         PaintItem::Polyline {
@@ -681,6 +685,13 @@ fn draw_data_bar(
     );
 }
 
+/// How drawn text lands on the picture: turned, and only inside a mask.
+#[derive(Clone, Copy, Default)]
+struct Ink<'a> {
+    transform: Transform,
+    mask: Option<&'a Mask>,
+}
+
 /// Render a cell's text by outlining each glyph from the resolved bundled face
 /// into a single `tiny-skia` path, then filling it in the font color. Glyphs are
 /// laid out left-to-right using the face's own advances, vertically centered on
@@ -698,6 +709,7 @@ fn draw_glyphs(
     font_pt: f32,
     viewport: &Viewport,
     dpi: u32,
+    ink: Ink<'_>,
 ) {
     let faces = fonts::TextFaces::new(font_name, bold, italic, content);
     let bytes = faces.primary();
@@ -778,8 +790,8 @@ fn draw_glyphs(
             }
             x += glyph.advance;
         }
-        finish_text(pixmap, builder, color);
-        finish_emboldened(pixmap, emboldened, color, size_px);
+        finish_text(pixmap, builder, color, ink);
+        finish_emboldened(pixmap, emboldened, color, size_px, ink);
         return;
     }
 
@@ -802,8 +814,8 @@ fn draw_glyphs(
         }
         pen_x += advance(*ch, r);
     }
-    finish_text(pixmap, builder, color);
-    finish_emboldened(pixmap, emboldened, color, size_px);
+    finish_text(pixmap, builder, color, ink);
+    finish_emboldened(pixmap, emboldened, color, size_px, ink);
 }
 
 /// The one face that draws every character of a run, if there is one, and
@@ -830,25 +842,25 @@ fn single_face_for(resolved: &[(char, fonts::Resolved)]) -> Option<(&'static [u8
 /// Fill, then stroke, glyphs being drawn emboldened: the stroke thickens every
 /// edge by a fiftieth of an em, about the difference Windows' simulated bold
 /// makes.
-fn finish_emboldened(pixmap: &mut Pixmap, builder: PathBuilder, color: Color, size_px: f32) {
+fn finish_emboldened(
+    pixmap: &mut Pixmap,
+    builder: PathBuilder,
+    color: Color,
+    size_px: f32,
+    ink: Ink<'_>,
+) {
     let Some(path) = builder.finish() else {
         return;
     };
     let mut paint = Paint::default();
     paint.set_color(color);
     paint.anti_alias = true;
-    pixmap.fill_path(
-        &path,
-        &paint,
-        FillRule::Winding,
-        Transform::identity(),
-        None,
-    );
+    pixmap.fill_path(&path, &paint, FillRule::Winding, ink.transform, ink.mask);
     let stroke = tiny_skia::Stroke {
         width: (size_px * SYNTHETIC_BOLD_EM).max(0.5),
         ..tiny_skia::Stroke::default()
     };
-    pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
+    pixmap.stroke_path(&path, &paint, &stroke, ink.transform, ink.mask);
 }
 
 /// How much a synthetic bold thickens a glyph, in ems.
@@ -858,20 +870,14 @@ pub(crate) const SYNTHETIC_BOLD_EM: f32 = 0.02;
 ///
 /// Extracted so the shaped and per-`char` paths end the same way rather than
 /// each growing their own copy of it.
-fn finish_text(pixmap: &mut Pixmap, builder: PathBuilder, color: Color) {
+fn finish_text(pixmap: &mut Pixmap, builder: PathBuilder, color: Color, ink: Ink<'_>) {
     let Some(path) = builder.finish() else {
         return;
     };
     let mut paint = Paint::default();
     paint.set_color(color);
     paint.anti_alias = true;
-    pixmap.fill_path(
-        &path,
-        &paint,
-        FillRule::Winding,
-        Transform::identity(),
-        None,
-    );
+    pixmap.fill_path(&path, &paint, FillRule::Winding, ink.transform, ink.mask);
 }
 
 /// A `skrifa` outline pen that appends glyph contours to a `tiny-skia` path,

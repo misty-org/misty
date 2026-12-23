@@ -3723,6 +3723,66 @@ fn cell_display_applies_the_number_format() {
     assert_eq!(session.cell_display(9, at), "");
 }
 
+/// A date is edited as a date, never as its serial, and what is shown must mean
+/// the same day when it is entered again.
+#[test]
+fn dates_and_quoted_text_are_edited_as_they_are_typed() {
+    use misty_sheets_model::{Cell, Style};
+    use misty_sheets_transaction::Operation;
+
+    let mut session = WorkbookSession::with_sheet();
+    let mut put = |row: u32, text: &str, code: Option<&str>| {
+        let at = CellRef::new(row, 0);
+        if let Some(code) = code {
+            let style = session.workbook_mut().intern_style(Style {
+                number_format: Some(code.to_owned()),
+                ..Style::default()
+            });
+            let mut cell = Cell::value(CellValue::Empty);
+            cell.style = Some(style);
+            session
+                .edit(Operation::SetCell {
+                    sheet: 0,
+                    at,
+                    cell: Some(cell),
+                })
+                .unwrap();
+        }
+        let op = session.input_edit(0, at, text);
+        session.edit(op).unwrap();
+        let shown = session.cell_input(0, at);
+        let before = session.workbook().sheets[0]
+            .cells
+            .get(at)
+            .unwrap()
+            .value
+            .clone();
+        let op = session.input_edit(0, at, &shown);
+        session.edit(op).unwrap();
+        let after = session.workbook().sheets[0]
+            .cells
+            .get(at)
+            .unwrap()
+            .value
+            .clone();
+        match (before, after) {
+            (CellValue::Number(a), CellValue::Number(b)) => assert!((a - b).abs() < 1e-8),
+            _ => assert_eq!(session.cell_input(0, at), shown),
+        }
+        shown
+    };
+    assert_eq!(put(0, "2024-03-05", None), "2024-03-05");
+    assert_eq!(put(1, "13:45", None), "13:45");
+    assert_eq!(put(2, "2024-03-05", Some("dd/mm/yyyy")), "2024-03-05");
+    assert_eq!(put(3, "2024-03-05", Some("mmm d")), "2024-03-05");
+    assert_eq!(
+        put(4, "2024-03-05 13:45", Some("m/d/yyyy")),
+        "2024-03-05 13:45:00"
+    );
+    assert_eq!(put(5, "'0123", None), "'0123");
+    assert_eq!(put(6, "1234.5", None), "1234.5");
+}
+
 /// **Typed text keeps its spaces** (XL-FEAT-128).
 ///
 /// Excel stores `"  abc "` exactly as typed; spaces only stop mattering while

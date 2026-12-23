@@ -3,13 +3,44 @@ import { parseEditArgs } from "../progress/edit_line_stats";
 import type { Item } from "./turn_item_types";
 import type { ChangedFile } from "./turn_items";
 
-function capturedPatch(path: string, diff: string): DiffInput {
+/** Lines of a patch as a diff of their file. */
+export function capturedPatch(path: string, diff: string): DiffInput {
   // Some engines omit file headers from their per-file patches.
   const safePath = path.replace(/[\r\n\t]/g, " ");
   return {
     path,
     patch: diff.startsWith("@@ ") ? `--- a/${safePath}\n+++ b/${safePath}\n${diff}` : diff,
   };
+}
+
+function editedPath(input: unknown): string | undefined {
+  const { file_path, notebook_path } = (input ?? {}) as Record<string, unknown>;
+  const path = file_path ?? notebook_path;
+  return typeof path === "string" && path ? path : undefined;
+}
+
+/** What an edit tool's arguments say it changed in a file. */
+function editChanges(path: string, input: unknown): DiffInput[] {
+  const { edits } = (input ?? {}) as { edits?: unknown };
+  return (Array.isArray(edits) ? edits : [input]).flatMap((edit): DiffInput[] => {
+    const args = parseEditArgs(edit);
+    if (!args) return [];
+    if (args.patch) return [capturedPatch(path, args.patch)];
+    if (args.oldString !== undefined || args.newString !== undefined)
+      return [{ path, before: args.oldString ?? "", after: args.newString ?? "" }];
+    return args.content === undefined ? [] : [{ path, before: null, after: args.content }];
+  });
+}
+
+/** What one step changed, for a row that opens to it. */
+export function stepChanges(args: unknown): DiffInput[] {
+  const { path, changes } = (args ?? {}) as { path?: unknown; changes?: unknown };
+  if (Array.isArray(changes))
+    return (changes as { path: string; diff?: string | null }[]).flatMap((change) =>
+      change.diff ? [capturedPatch(change.path, change.diff)] : [],
+    );
+  const edited = editedPath(args) ?? (typeof path === "string" ? path : undefined);
+  return edited ? editChanges(edited, args) : [];
 }
 
 // Use the turn's recorded payload only. A file may since have changed, moved,
@@ -31,25 +62,8 @@ export function turnReviewFiles(
     }
     if (item.type !== "tool" || !["Edit", "Write", "MultiEdit", "NotebookEdit"].includes(item.name))
       continue;
-    const input = item.input as {
-      file_path?: unknown;
-      notebook_path?: unknown;
-      edits?: unknown;
-    } | null;
-    const path = input?.file_path ?? input?.notebook_path;
-    if (typeof path !== "string" || !path) continue;
-    const changes = captured.get(path);
-    if (!changes) continue;
-    const edits = Array.isArray(input?.edits) ? input.edits : [input];
-    for (const edit of edits) {
-      const args = parseEditArgs(edit);
-      if (!args) continue;
-      if (args.patch) changes.push(capturedPatch(path, args.patch));
-      else if (args.oldString !== undefined || args.newString !== undefined) {
-        changes.push({ path, before: args.oldString ?? "", after: args.newString ?? "" });
-      } else if (args.content !== undefined)
-        changes.push({ path, before: null, after: args.content });
-    }
+    const path = editedPath(item.input);
+    if (path) captured.get(path)?.push(...editChanges(path, item.input));
   }
   return files.map((file) => ({ ...file, changes: captured.get(file.path) ?? [] }));
 }

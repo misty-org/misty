@@ -80,6 +80,8 @@ const paths = [
     "packages/" + name + "/Cargo.toml",
     "packages/" + name + "/crates",
   ]),
+  "packages/office/Cargo.toml",
+  "packages/office/src",
 ];
 
 function git(repo: string, args: string[]) {

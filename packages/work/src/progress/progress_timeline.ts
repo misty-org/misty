@@ -1,3 +1,4 @@
+import { commandOf } from "./tool_result";
 import type { AiInvocationEvent, AiProgressItem } from "../runs/invocation_types";
 
 export type ProgressTool = Extract<AiProgressItem, { type: "tool" }>;
@@ -176,7 +177,7 @@ function inPlace(tool: string, place: string, running: boolean, args?: unknown) 
       verb: running ? "Using" : "Used",
       subject: `${parts.join(" ") || "a tool"} in ${place}`,
     };
-  const [ing, ed] = verbs[parts[verbIndex]];
+  const [ing, ed] = verbs[parts[verbIndex]!]!;
   const rest = parts.filter((_, index) => index !== verbIndex).join(" ");
   const what = command || rest;
   return { verb: running ? ing : ed, subject: what ? `${what} in ${place}` : `in ${place}` };
@@ -248,9 +249,9 @@ export function toolParts(
   if (engine) return { verb: running ? engine[0] : engine[1], subject: engine[2] };
   const mcp = /^mcp__(.+?)__(.+)$/.exec(name);
   if (mcp) {
-    const parts = mcpParts(mcp[1], mcp[2], running, args);
+    const parts = mcpParts(mcp[1]!, mcp[2]!, running, args);
     if (parts) return parts;
-    return toolParts(mcp[2], running, args);
+    return toolParts(mcp[2]!, running, args);
   }
   if (/finish[._]task$|^agent[._]finish$/.test(name))
     return { verb: running ? "Wrapping up" : "Wrapped up", subject: "" };
@@ -264,7 +265,7 @@ export function toolParts(
     .filter(Boolean);
   const verbIndex = parts.findIndex((part) => verbs[part]);
   if (verbIndex >= 0) {
-    const [ing, ed] = verbs[parts[verbIndex]];
+    const [ing, ed] = verbs[parts[verbIndex]!]!;
     const rest = parts.filter((_, index) => index !== verbIndex);
     const subject = uiSubjects[rest.join(".")] ?? rest.join(" ");
     return { verb: running ? ing : ed, subject };
@@ -294,7 +295,7 @@ function plainDetail(name: string, detail: string): string {
   if (name.toLowerCase() !== "toolsearch") return plainToolNames(detail);
   const select = /^select:(.*)$/i.exec(detail.trim());
   if (!select) return `tools for ${plainToolNames(detail)}`;
-  return select[1]
+  return select[1]!
     .split(",")
     .map((each) => plainToolNames(each.trim()))
     .filter(Boolean)
@@ -324,6 +325,9 @@ export function stepTarget(step: ProgressTool): string {
   const detail = step.activity?.detail;
   const input = detail ? objectOf(detail) : null;
   if (detail && !input) return plainDetail(step.name, detail);
+  const command =
+    toolKind(step.name) === "command" ? commandOf(stepArgs(step))?.command : undefined;
+  if (command) return command.split("\n", 1)[0]!;
   const subject = step.path || toolParts(step.name, false, stepArgs(step)).subject;
   if (subject) return subject;
   return typeof input?.toolSummary === "string" ? input.toolSummary : "";

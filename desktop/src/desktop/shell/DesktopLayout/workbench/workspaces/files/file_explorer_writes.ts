@@ -57,7 +57,7 @@ export const editors = new Map<
 export function key(path: string) {
   return path.replaceAll("\\", "/").normalize("NFC").toLowerCase();
 }
-function hasDirtyAt(absolute: string) {
+export function hasDirtyAt(absolute: string) {
   const path = key(absolute);
   const affected = (other: EditorOwner, file: string) => {
     const candidate = key(workspaceAbsolutePath(other, file));

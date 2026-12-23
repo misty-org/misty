@@ -2,50 +2,20 @@ import { useState } from "react";
 import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
 import { setPermissionMode } from "@/features/agents/plans/permission_mode";
 import { useCollaborationStore } from "@/features/agents/plans/store";
-import type { ItemOf, PlanReviewState } from "@misty/work/turns/turn_item_types";
+import type { ItemOf } from "@misty/work/turns/turn_item_types";
 import {
   buildCollapsedProposedPlanPreviewMarkdown,
   buildProposedPlanMarkdownFilename,
 } from "@misty/work/plans/proposed_plan";
 import { exportPlan } from "@/features/agents/plans/export_plan";
-import { proposedPlanTitle } from "@misty/work/plans/proposed_plan_text";
+import {
+  planApprovedPrompt,
+  planStatus,
+  planTitle,
+  settledPlan,
+} from "@misty/work/plans/plan_review";
 import { Button, ProposedPlan, Text, Textarea } from "@misty/ui";
 import { respondToPlan, type PlanDecision } from "./engine_api";
-
-const PLAN_APPROVED_PROMPT = "The plan is approved. Go ahead and carry it out.";
-
-const settledLabel: Record<string, string> = {
-  approved: "Approved",
-  changes_requested: "Changes requested",
-  deferred: "Not now",
-  expired: "No longer current",
-  superseded: "Replaced by a newer plan",
-  cancelled: "Cancelled",
-};
-
-const reviewStatus: Record<PlanReviewState["state"], string> = {
-  draft: "draft",
-  waiting: "awaiting_review",
-  approved: "approved",
-  keep_planning: "changes_requested",
-  superseded: "superseded",
-};
-
-export function planTitle(markdown: string) {
-  return (
-    markdown
-      .split("\n")
-      .map((line) => line.replace(/^#+/, "").trim())
-      .find(Boolean)
-      ?.slice(0, 80) ?? ""
-  );
-}
-
-export function planStatus(item: ItemOf<"proposed_plan">, ended: boolean) {
-  const status = reviewStatus[item.review.state];
-  if (ended && status === "draft") return "expired";
-  return status;
-}
 
 export function EnginePlanReview(props: {
   item: ItemOf<"proposed_plan">;
@@ -77,7 +47,7 @@ export function EnginePlanReview(props: {
       if (decision === "approve") {
         await setPermissionMode(props.conversationId, "accept-edits");
         await useCollaborationStore.getState().setMode(props.conversationId, "act");
-        if (outcome.continueInAuto) props.onSend?.(PLAN_APPROVED_PROMPT);
+        if (outcome.continueInAuto) props.onSend?.(planApprovedPrompt);
       } else if (decision === "request_changes" && !outcome.native && feedback.trim()) {
         props.onSend?.(feedback.trim());
       }
@@ -92,9 +62,9 @@ export function EnginePlanReview(props: {
   return (
     <ProposedPlan
       key={item.planId}
-      title={proposedPlanTitle(item.markdown) || planTitle(item.markdown) || "Plan"}
+      title={planTitle(item.markdown)}
       markdown={item.markdown}
-      status={draft ? "Writing" : !open ? (settledLabel[status] ?? status) : undefined}
+      status={draft ? "Writing" : !open ? (settledPlan[status] ?? status) : undefined}
       onDownload={() => exportPlan(item.markdown)}
       filename={buildProposedPlanMarkdownFilename(item.markdown)}
       onSave={

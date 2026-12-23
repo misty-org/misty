@@ -14,6 +14,7 @@
 //! display text is a later increment (currently the raw value is shown).
 
 mod axis;
+mod cell_text;
 pub mod chart;
 pub mod chart_data;
 pub mod conditional;
@@ -24,6 +25,7 @@ pub mod print;
 pub mod table_style;
 
 pub use axis::Axis;
+pub use cell_text::{CellText, Tile, Upright, layout_tile};
 pub use display::{Align, BorderLine, DisplayList, PaintItem, Point, Rect};
 // Moved to `misty-fonts` and re-exported unchanged, so it is
 // still reached as `misty_sheets_layout::substitute` by everything that already
@@ -250,44 +252,83 @@ pub fn layout_range(
     let Some(sheet) = workbook.sheets.get(sheet_index) else {
         return list;
     };
+    let effects = Effects::new(workbook, sheet, exprs);
+    layout_cells(&mut list, workbook, sheet, geometry, range, &effects);
+    layout_drawings(&mut list, workbook, sheet_index, sheet, geometry, range);
+    list
+}
 
+/// A sheet's conditional formatting, ready to ask about any cell.
+///
+/// Resolved here so the headless renderer sees what the canvas does. Skipped
+/// entirely when the sheet has no rules, which is almost every sheet:
+/// `range_stats` scans a rule's whole range, and paying for that on a sheet with
+/// nothing to show would be a cost every frame for nothing.
+struct Effects<'a> {
+    workbook: &'a Workbook,
+    sheet: &'a Sheet,
+    stats: Vec<conditional::RangeStats>,
+    order: Vec<usize>,
+    exprs: &'a dyn conditional::CfExpressions,
+}
+
+impl<'a> Effects<'a> {
+    fn new(
+        workbook: &'a Workbook,
+        sheet: &'a Sheet,
+        exprs: &'a dyn conditional::CfExpressions,
+    ) -> Self {
+        let (stats, order) = if sheet.conditional_formats.is_empty() {
+            (Vec::new(), Vec::new())
+        } else {
+            (
+                sheet
+                    .conditional_formats
+                    .iter()
+                    .map(|cf| conditional::range_stats(workbook, sheet, cf))
+                    .collect(),
+                conditional::priority_order(sheet),
+            )
+        };
+        Self {
+            workbook,
+            sheet,
+            stats,
+            order,
+            exprs,
+        }
+    }
+
+    fn at(&self, at: CellRef, cell: &Cell) -> conditional::CellEffect {
+        if self.order.is_empty() {
+            return conditional::CellEffect::default();
+        }
+        conditional::effect_for(
+            self.sheet,
+            &self.stats,
+            &self.order,
+            at.row,
+            at.col,
+            &cell.value,
+            &display_text(self.workbook, cell),
+            self.exprs,
+        )
+    }
+}
+
+/// Emit the cells of `range`, merged ones first.
+fn layout_cells(
+    list: &mut DisplayList,
+    workbook: &Workbook,
+    sheet: &Sheet,
+    geometry: &GridGeometry,
+    range: VisibleRange,
+    effects: &Effects<'_>,
+) {
     // A merged range is one cell that happens to be large. Resolved before the
     // cells are walked, because it changes both what is drawn (one rectangle,
     // not N) and what is skipped (everything the range covers).
     let merged = visible_merges(sheet, range);
-
-    // Conditional formatting, resolved here so the headless renderer sees what
-    // the canvas does. Skipped entirely when the sheet has no rules,
-    // which is almost every sheet: `range_stats` scans a rule's whole range,
-    // and paying for that on a sheet with nothing to show would be a cost every
-    // frame for nothing.
-    let (cf_stats, cf_order) = if sheet.conditional_formats.is_empty() {
-        (Vec::new(), Vec::new())
-    } else {
-        (
-            sheet
-                .conditional_formats
-                .iter()
-                .map(|cf| conditional::range_stats(workbook, sheet, cf))
-                .collect(),
-            conditional::priority_order(sheet),
-        )
-    };
-    let effect_at = |at: misty_sheets_model::CellRef, cell: &Cell| {
-        if cf_order.is_empty() {
-            return conditional::CellEffect::default();
-        }
-        conditional::effect_for(
-            sheet,
-            &cf_stats,
-            &cf_order,
-            at.row,
-            at.col,
-            &cell.value,
-            &display_text(workbook, cell),
-            exprs,
-        )
-    };
 
     // The anchors first, in the order `visible_merges` fixed, so the display
     // list stays deterministic. They cannot overlap each other or an unmerged
@@ -299,7 +340,7 @@ pub fn layout_range(
         // and outline in one place and cannot order them wrongly. The anchor's
         // text and border follow as their own items, on top.
         let merged_fill = cell
-            .map(|c| effect_at(merge.start, c))
+            .map(|c| effects.at(merge.start, c))
             .and_then(|e| e.fill)
             .or_else(|| {
                 cell.and_then(|c| c.style)
@@ -311,9 +352,9 @@ pub fn layout_range(
             fill: merged_fill,
         });
         if let Some(cell) = cell {
-            let effect = effect_at(merge.start, cell);
+            let effect = effects.at(merge.start, cell);
             push_cell(
-                &mut list,
+                list,
                 workbook,
                 cell,
                 rect,
@@ -340,21 +381,30 @@ pub fn layout_range(
             w: geometry.columns.size(at.col),
             h: geometry.rows.size(at.row),
         };
-        let effect = effect_at(at, cell);
-        push_cell(&mut list, workbook, cell, rect, Background::Paint, &effect);
+        let effect = effects.at(at, cell);
+        push_cell(list, workbook, cell, rect, Background::Paint, &effect);
     }
+}
 
+/// Emit the pictures and charts over `range`.
+fn layout_drawings(
+    list: &mut DisplayList,
+    workbook: &Workbook,
+    sheet_index: usize,
+    sheet: &Sheet,
+    geometry: &GridGeometry,
+    range: VisibleRange,
+) {
     // Pictures last, because they float over the grid rather than sitting in
     // it: a drawing anchored across four cells covers whatever those cells
     // hold. Emitted with the cells they overlap, they would be painted away by
     // the next cell's background.
-    push_images(&mut list, sheet, geometry, range);
+    push_images(list, sheet, geometry, range);
     // Charts after pictures, matching the canvas, which draws `drawImages`
     // before `drawCharts`. Two drawings overlapping is rare and their order is
     // not recorded anywhere in the file, so the one thing that matters is that
     // both renderers pick the same one.
-    push_charts(&mut list, workbook, sheet_index, sheet, geometry, range);
-    list
+    push_charts(list, workbook, sheet_index, sheet, geometry, range);
 }
 
 /// EMUs in one twip: 914,400 to the inch against 1,440, which divides exactly.

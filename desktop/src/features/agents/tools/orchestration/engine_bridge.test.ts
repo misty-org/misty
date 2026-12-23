@@ -74,10 +74,7 @@ vi.mock("@/features/agents/personal/agent_account", () => ({
   isSignedIn: () => true,
 }));
 vi.mock("@/features/agents/engines/engines_api", () => ({
-  mistyEngine: "misty",
   engineModels: async () => [{ id: "sonnet" }],
-  usablePick: () => "sonnet",
-  modelNamed: () => ({ id: "sonnet" }),
   listEngines: async () =>
     ["claude", "codex"].map((id) => ({
       id,
@@ -112,7 +109,7 @@ vi.mock("@/features/agents/runs/invocations/device_run_grants", () => ({
   withDeviceRunGrants: async () => [],
 }));
 vi.mock("@/features/agents/conversations/composer/controls/engine_options", () => ({
-  effectiveEffort: () => "",
+  chatEffort: () => "",
 }));
 vi.mock("@/features/agents/conversations/composer/controls/composer_choices", () => ({
   choicesForTurn: async () => ({}),

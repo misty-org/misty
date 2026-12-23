@@ -6,11 +6,27 @@ import { useColorScheme } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider, initialWindowMetrics } from "react-native-safe-area-context";
+import { ChatMembersScreen } from "./chats/ChatMembersScreen";
+import { ChatMessagesScreen } from "./chats/ChatMessagesScreen";
+import { ChatScreen } from "./chats/ChatScreen";
+import { ThreadScreen } from "./chats/ThreadScreen";
+import { FileScreen } from "./library/FileScreen";
 import { DevicesScreen } from "./settings/DevicesScreen";
+import { ChangesScreen } from "./repository/ChangesScreen";
+import { CommitScreen, CommitsScreen } from "./repository/CommitsScreen";
+import { ConflictScreen } from "./repository/ConflictScreen";
+import { DiffScreen } from "./repository/DiffScreen";
+import { PullRequestScreen } from "./repository/PullRequestScreen";
+import { PullRequestsScreen } from "./repository/PullRequestsScreen";
 import { SettingsScreen } from "./settings/SettingsScreen";
 import type { Pages } from "./shell/pages";
 import { Home } from "./shell/Home";
+import { TaskScreen } from "./tasks/TaskScreen";
+import { TerminalScreen } from "./terminal/TerminalScreen";
+import { FolderScreen } from "./files/FolderScreen";
+import { WorkspaceFileScreen } from "./files/WorkspaceFileScreen";
 import { ConversationScreen } from "./work/ConversationScreen";
+import { OverviewScreen } from "./work/OverviewScreen";
 
 const Stack = createNativeStackNavigator<Pages>();
 
@@ -26,6 +42,23 @@ export function App() {
             <Stack.Navigator screenOptions={{ headerShown: false, fullScreenGestureEnabled: true }}>
               <Stack.Screen name="Home" component={Home} />
               <Stack.Screen name="Conversation" component={ConversationScreen} />
+              <Stack.Screen name="Overview" component={OverviewScreen} />
+              <Stack.Screen name="Folder" component={FolderScreen} />
+              <Stack.Screen name="WorkspaceFile" component={WorkspaceFileScreen} />
+              <Stack.Screen name="Terminal" component={TerminalScreen} />
+              <Stack.Screen name="Changes" component={ChangesScreen} />
+              <Stack.Screen name="Diff" component={DiffScreen} />
+              <Stack.Screen name="Conflict" component={ConflictScreen} />
+              <Stack.Screen name="Commits" component={CommitsScreen} />
+              <Stack.Screen name="Commit" component={CommitScreen} />
+              <Stack.Screen name="PullRequests" component={PullRequestsScreen} />
+              <Stack.Screen name="PullRequest" component={PullRequestScreen} />
+              <Stack.Screen name="Chat" component={ChatScreen} />
+              <Stack.Screen name="Thread" component={ThreadScreen} />
+              <Stack.Screen name="ChatMembers" component={ChatMembersScreen} />
+              <Stack.Screen name="ChatMessages" component={ChatMessagesScreen} />
+              <Stack.Screen name="Task" component={TaskScreen} />
+              <Stack.Screen name="File" component={FileScreen} />
               <Stack.Screen name="Settings" component={SettingsScreen} />
               <Stack.Screen name="Devices" component={DevicesScreen} />
             </Stack.Navigator>

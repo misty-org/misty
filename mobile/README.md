@@ -1,21 +1,48 @@
 # Misty for iPhone
 
-The phone app, in React Native with Expo. It needs Xcode 26, CocoaPods, and `misty-ui` beside the
-`misty` folder.
+The phone app, in React Native with Expo. It needs Xcode 26, CocoaPods, Rust with the
+`aarch64-apple-ios` and `aarch64-apple-ios-sim` targets, and `misty-ui` beside the `misty` folder.
 
 ```sh
 npm install
+npm run engines
+npm run boards
+npm run code
+npm run terminal
 npm run ios
 ```
+
+`npm run engines` builds the Docs, Sheets and Slides engines. Run it once, and again after changing
+anything in `packages/office` or the engines under it.
+
+`npm run boards` builds the Canvas and Whiteboard page into `assets/boards`, from `packages/boards`.
+`npm run code` does the same for the code editor, into `assets/code`, from `packages/code`,
+and `npm run terminal` for the terminal's screen, into `assets/terminal`, from `packages/terminal`.
+It uses the desktop app's own editors, so run `npm install` in the `misty` folder first, and run it
+again after changing any of them. No build is committed.
 
 `npm run ios` generates `ios/`, builds the app and opens it in the simulator. `ios/` is never
 committed: change `app.json` instead. After that, `npm start` is enough unless a native package changes.
 
-**It runs on sample data.** Nothing connects to a server yet. `src/model/sample.ts` holds the invented
-content and `src/model/store.ts` is where the real client goes.
+**It runs on sample data.** Nothing connects to a server yet. In `src/model`, `sample.ts`,
+`chat_sample.ts`, `task_sample.ts` and `library_sample.ts` hold the invented content, and
+`sample_computer.ts` answers like a computer does. The Library's files are in `assets/samples`. The real client goes in `store.ts`, `chat_store.ts`,
+`task_store.ts` and `library_store.ts` beside them.
 
 - `src/shell`: the top bar, tabs and search
-- `src/work`: conversations, approvals and starting new work
+- `src/work`: conversations, approvals and starting new work. A conversation is kept in the server's
+  own format, and `packages/work` reads it for both apps: `src/model/turn_reading.ts` only joins them.
+  `src/work/composer` is the message box. What an agent offers comes from the computer that runs it,
+  and `src/model/agent_store.ts` keeps it, so it can still be picked while that computer sleeps
+- `src/chats`: Spaces, channels, direct messages and threads
+- `src/tasks`: task lists, the task page and adding a task
+- `src/library`: a Space's files, and what shows each kind. `src/library/edit` holds the editing tools
+- `modules/office`: the bridge to the engines, which also draws PDF pages. It decides nothing: what a
+  request means is in `packages/office`, which the desktop app edits files with too
+- `packages/boards`: Canvas and Whiteboard, shown in a web view. They, `packages/code` and `packages/terminal` are the only pages
+  that use one, and none of them can leave the app
+- `src/terminal`: a shell on one of the owner's computers. The phone has no shell of its own: it draws what
+  the computer sends and sends what is typed, over Misty's signed connection
 - `src/settings`: the account, and settings such as devices
 - Components come from `misty-ui/native`. Add a missing one there, not here.
 

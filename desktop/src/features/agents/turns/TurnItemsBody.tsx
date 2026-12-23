@@ -6,61 +6,22 @@ import { turnReviewFiles } from "@misty/work/turns/turn_review";
 import { Button, Text, TurnChanges, TurnReviewDialog } from "@misty/ui";
 import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
 import { AgentProgress, runningOutput } from "@/features/agents/progress/AgentProgress";
-import { countEditLines } from "@misty/work/progress/edit_line_stats";
 import { turnPhrase } from "@misty/work/progress/turn_model";
 import { EngineThinking } from "@/features/agents/conversations/view/engine/EngineThinking";
 import { EngineTasks } from "@/features/agents/conversations/view/engine/EngineTodos";
 import { LiveStatus } from "@/features/agents/conversations/view/status/LiveStatus";
-import { visibleConversationContent } from "@misty/work/conversation/conversation_turns";
 import { useSidePanel } from "@/features/agents/context-panel/side_panel_store";
 import type { Item } from "@misty/work/turns/turn_item_types";
-import {
-  changedFiles,
-  itemsToProgress,
-  reasoningOf,
-  todosOf,
-  turnSegments,
-  waitingApprovals,
-} from "@misty/work/turns/turn_items";
+import { cardLine, turnBody, type TurnBody } from "@misty/work/turns/turn_body";
 import { TurnApprovalCard } from "./TurnApprovalCard";
 import type { TurnView } from "@misty/work/turns/turn_view";
 
-export function useTurnItemsView(items: readonly Item[]) {
-  return useMemo(
-    () => ({
-      segments: turnSegments(items).flatMap((segment) => {
-        if (segment.kind === "steps") return [segment];
-        const text =
-          segment.kind === "text"
-            ? visibleConversationContent(segment.text ?? "", "assistant")
-            : segment.text;
-        return text ? [{ ...segment, text }] : [];
-      }),
-      cards: items.filter(
-        (item) =>
-          item.type === "compaction" ||
-          item.type === "checkpoint" ||
-          item.type === "notice" ||
-          item.type === "html_render" ||
-          item.type === "secret_card" ||
-          item.type === "citation" ||
-          item.type === "handoff",
-      ),
-      progress: itemsToProgress(items),
-      thinking: reasoningOf(items),
-      todos: todosOf(items),
-      approvals: waitingApprovals(items),
-      changes: changedFiles(items, countEditLines),
-      items,
-    }),
-    [items],
-  );
-}
+export const useTurnItemsView = (items: readonly Item[]) => useMemo(() => turnBody(items), [items]);
 
 export function TurnItemsBody(props: {
   runId: string;
   conversationId?: string;
-  view: ReturnType<typeof useTurnItemsView>;
+  view: TurnBody;
   live: boolean;
   engine?: TurnView;
   runBy?: string;
@@ -119,23 +80,11 @@ export function TurnItemsBody(props: {
       ) : null}
       {props.asks}
       {view.cards.map((item) => {
-        if (item.type === "compaction") {
+        if (item.type === "compaction" || item.type === "checkpoint" || item.type === "handoff") {
           return (
             <div key={item.id} className="my-2 border-y border-edge py-1.5">
               <Text as="p" bare size="meta" tone="muted">
-                Compacted context
-                {item.beforeTokens && item.afterTokens
-                  ? ` (${item.beforeTokens.toLocaleString()} → ${item.afterTokens.toLocaleString()} tokens)`
-                  : ""}
-              </Text>
-            </div>
-          );
-        }
-        if (item.type === "checkpoint") {
-          return (
-            <div key={item.id} className="my-2 border-y border-edge py-1.5">
-              <Text as="p" bare size="meta" tone="muted">
-                Checkpoint {item.checkpointId} ({item.files.length} files)
+                {cardLine(item)}
               </Text>
             </div>
           );
@@ -188,18 +137,9 @@ export function TurnItemsBody(props: {
           return (
             <blockquote key={item.id} className="my-2 border-l-2 border-edge pl-3">
               <Text as="p" bare size="meta" tone="muted">
-                “{item.quote}”{item.location ? ` — ${item.location}` : ""}
+                {cardLine(item)}
               </Text>
             </blockquote>
-          );
-        }
-        if (item.type === "handoff") {
-          return (
-            <div key={item.id} className="my-2 border-y border-edge py-1.5">
-              <Text as="p" bare size="meta" tone="muted">
-                Switched engine from {item.fromEngine} to {item.toEngine}: {item.summary}
-              </Text>
-            </div>
           );
         }
         return null;
@@ -231,7 +171,7 @@ export function TurnItemsBody(props: {
 }
 
 interface ReviewProps {
-  view: ReturnType<typeof useTurnItemsView>;
+  view: TurnBody;
   runId: string;
   conversationId?: string;
 }

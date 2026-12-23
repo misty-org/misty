@@ -240,8 +240,16 @@ fn answers_and_targets_serialize() {
     let plan = RequestAnswer::Plan(PlanDecision::KeepPlanning {
         note: Some("more".into()),
     });
-    let back: RequestAnswer = serde_json::from_value(serde_json::to_value(&plan).unwrap()).unwrap();
-    assert_eq!(back, plan);
+    let sent = serde_json::json!({ "kind": "plan", "answer": { "plan": "keep_planning", "note": "more" } });
+    assert_eq!(serde_json::to_value(&plan).unwrap(), sent);
+    assert_eq!(serde_json::from_value::<RequestAnswer>(sent).unwrap(), plan);
+    assert_eq!(
+        serde_json::from_value::<RequestAnswer>(
+            serde_json::json!({ "kind": "plan", "answer": { "plan": "approve" } })
+        )
+        .unwrap(),
+        RequestAnswer::Plan(PlanDecision::Approve)
+    );
     let target = RollbackTarget::BeforeTurn {
         turn: TurnId::from("t"),
         native_turn: None,

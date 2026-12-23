@@ -27,7 +27,7 @@ import remarkMath from "remark-math";
 import { FileLink } from "./fileLinks/FileLink";
 import { localPathOfFileUrl } from "@/shared/platform/open_external_link";
 import { isLinkableFilePath, toFileLink } from "./fileLinks/file_links";
-import { readableJson } from "./readable_json";
+import { readableJson } from "@misty/work/markdown/readable_json";
 import { healMarkdown } from "@misty/work/markdown/heal_markdown";
 import { closedFence, useCodeTokens } from "./streaming/shiki_tokens";
 import { splitMarkdown } from "./streaming/markdown_chunks";

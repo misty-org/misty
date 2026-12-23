@@ -408,6 +408,17 @@ pub fn is_date_format(code: &str) -> bool {
                 chars.next();
             }
             _ if in_literal => {}
+            // `[h]`, `[mm]` and `[ss]` count time that has passed. Anything else
+            // in brackets is a color, a condition or a locale, so the `d` of
+            // `[Red]` says nothing about the value.
+            '[' => {
+                let token: String = chars.by_ref().take_while(|ch| *ch != ']').collect();
+                let mut fields = token.chars().map(|ch| ch.to_ascii_lowercase());
+                let first = fields.next();
+                if matches!(first, Some('h' | 'm' | 's')) && fields.all(|ch| Some(ch) == first) {
+                    return true;
+                }
+            }
             // `m` is minutes or months depending on its neighbours, but either
             // way the cell is a date/time.
             'y' | 'd' | 'h' | 's' | 'm' | 'Y' | 'D' | 'H' | 'S' | 'M' => return true,

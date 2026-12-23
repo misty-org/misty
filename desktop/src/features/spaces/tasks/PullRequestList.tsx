@@ -19,8 +19,9 @@ import {
   Text,
   type ForgeKind,
 } from "@misty/ui";
+import { forgeLabelName, relativeTime } from "@misty/work/git/forge_words";
 import type { ForgePullRequest } from "@/features/agents/project_repository";
-import { ForgeUserAvatar, PrStateIcon, forgeLabelName, relativeTime } from "./ForgeVisuals";
+import { ForgeUserAvatar, PrStateIcon } from "./ForgeVisuals";
 
 export type PrStateFilter = "open" | "merged" | "closed" | "all";
 type PrSort = "newest" | "updated" | "oldest";

@@ -1,5 +1,6 @@
 import { GithubProjectButton } from "./GithubProjectButton";
 import { useState } from "react";
+import { formatForgeError } from "@misty/work/git/forge_words";
 import { useUserStore } from "@/features/account/core";
 import { useProfileWindowStore } from "@/features/app-windows";
 import type { LocalTrackerTarget as TrackerTarget } from "./tracker_pages";
@@ -10,7 +11,6 @@ import { Button, FramedBar, IconButton, RowGroup, Text, notify } from "@misty/ui
 import { useCheckoutPicker, useRepositoryKey } from "./use_checkout_picker";
 import { openExternalLink } from "@/shared/platform/open_external_link";
 import { repositoryForgeAPI, type ForgeIssue } from "@/features/agents/project_repository";
-import { formatForgeError } from "./ForgeVisuals";
 import { ProjectCommitsView } from "./ProjectCommitsView";
 import { tasksAPI } from "./tasks_api";
 import { ProjectDiffsView } from "./ProjectDiffsView";

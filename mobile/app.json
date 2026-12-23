@@ -39,7 +39,12 @@
             "backgroundColor": "#0f0f11"
           }
         }
-      ]
+      ],
+      "expo-asset",
+      "expo-image",
+      ["expo-image-picker", { "photosPermission": false, "cameraPermission": false, "microphonePermission": false }],
+      "expo-sharing",
+      "expo-video"
     ],
     "experiments": {
       "tsconfigPaths": false

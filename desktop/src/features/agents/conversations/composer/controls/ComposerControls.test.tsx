@@ -14,7 +14,7 @@ vi.mock("@/native/invoke", () => ({ invoke: m.invoke }));
 vi.mock("@/features/agents/conversations/view/engine/EngineFastItem", () => ({
   EngineFastItem: () => null,
 }));
-vi.mock("@/features/agents/plans/permission_mode", () => ({ chooseEngineMode: m.chooseMode }));
+vi.mock("@/features/agents/plans/permission_mode", () => ({ chooseMode: m.chooseMode }));
 vi.mock("./composer_choices", () => ({
   useComposerChoices: { getState: () => ({ choose: m.choose }) },
   useModelEfforts: { getState: () => ({ remember: m.remember }) },
@@ -27,7 +27,7 @@ vi.mock("@/features/agents/engines/engines_api", async (actual) => ({
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@misty/ui";
 import type { ReactElement, ReactNode } from "react";
-import type { EngineModel } from "@/features/agents/engines/engines_api";
+import type { EngineModel } from "@misty/work/engines/engine_models";
 import { engineModeItem, modelEffortItem, useEngineModels } from "./ComposerControls";
 
 const Menu = (props: { children: ReactNode }) => (
@@ -79,7 +79,7 @@ describe("engineModeItem", () => {
     render(<>{item.render!("full")}</>);
     openTrigger(/Mode/);
     fireEvent.click(await screen.findByRole("menuitemradio", { name: "Auto" }));
-    expect(m.chooseMode).toHaveBeenCalledWith("c1", modes[1]);
+    expect(m.chooseMode).toHaveBeenCalledWith("c1", "auto");
   });
 
   it("shows as an icon when the bar is short of room", () => {

@@ -10,8 +10,8 @@ function openFence(text: string): boolean {
   for (const line of text.split("\n")) {
     const match = FENCE.exec(line);
     if (!match) continue;
-    if (!fence) fence = match[1];
-    else if (closes(line, match[1], fence)) fence = null;
+    if (!fence) fence = match[1]!;
+    else if (closes(line, match[1]!, fence)) fence = null;
   }
   return fence !== null;
 }
@@ -34,7 +34,7 @@ export function healMarkdown(text: string): string {
   tail = tail.replace(/!?\[([^\]\n]*)$/, "$1");
 
   const dangling = /(^|\s)(\*\*|\*|~~|`)$/.exec(tail);
-  if (dangling) return healMarkdown(head + tail.slice(0, tail.length - dangling[2].length));
+  if (dangling) return healMarkdown(head + tail.slice(0, tail.length - dangling[2]!.length));
 
   const ticks = (tail.match(/`/g) ?? []).length;
   if (ticks % 2 === 1) return head + tail + "`";

@@ -1,18 +1,26 @@
-import { Avatar, EmptyState, IconButton, Press, TabBar, TopBar, type TabItem } from "@misty/ui-native";
+import { Avatar, IconButton, Press, TabBar, TopBar, type TabItem } from "@misty/ui-native";
 import { useIsFocused, useNavigation } from "@react-navigation/native";
-import { List, MessagesSquare, PanelsTopLeft, Plus, Search } from "lucide-react-native";
+import { Library, List, MessagesSquare, PanelsTopLeft, Plus, Search } from "lucide-react-native";
 import { useMemo, useState, type ReactNode } from "react";
 import { View } from "react-native";
+import { ChatsScreen } from "@/chats/ChatsScreen";
+import { NewMessageSheet } from "@/chats/NewMessageSheet";
+import { LibraryScreen } from "@/library/LibraryScreen";
+import { NewFileSheet } from "@/library/NewFileSheet";
+import { unreadIn, useChats } from "@/model/chat_store";
 import { useStore } from "@/model/store";
+import { stateOf } from "@/model/turn_reading";
 import type { PagesNavigation } from "@/shell/pages";
 import { SearchSheet } from "@/shell/SearchSheet";
+import { NewTaskSheet } from "@/tasks/NewTaskSheet";
+import { TasksScreen } from "@/tasks/TasksScreen";
 import { NewConversationSheet } from "@/work/NewConversationSheet";
 import { WorkScreen } from "@/work/WorkScreen";
 
-type Tab = "work" | "chats" | "tasks";
+type Tab = "work" | "chats" | "tasks" | "library";
 
 /** What the button beside the tabs makes in each. */
-const news: Record<Tab, string> = { work: "New conversation", chats: "New message", tasks: "New task" };
+const news: Record<Tab, string> = { work: "New conversation", chats: "New message", tasks: "New task", library: "Add to the library" };
 
 /** The app's tabs under the one top bar they share. */
 export function Home() {
@@ -22,15 +30,17 @@ export function Home() {
   const focused = useIsFocused();
   const navigation = useNavigation<PagesNavigation>();
   const bots = useStore((state) => state.bots);
-  const waiting = useStore((state) => state.conversations.filter((item) => item.state === "waiting").length);
+  const waiting = useStore((state) => state.conversations.filter((item) => stateOf(item) === "waiting").length);
+  const unread = useChats((state) => unreadIn(state.chats));
   const walkers = useMemo(
     () => ["engine:claude", "engine:codex", "engine:gemini", ...bots.map((bot) => `bot:${bot.id}`)],
     [bots],
   );
   const tabs: TabItem<Tab>[] = [
     { value: "work", label: "Work", icon: PanelsTopLeft, count: waiting },
-    { value: "chats", label: "Chats", icon: MessagesSquare },
+    { value: "chats", label: "Chats", icon: MessagesSquare, count: unread },
     { value: "tasks", label: "Tasks", icon: List },
+    { value: "library", label: "Library", icon: Library },
   ];
   const close = () => setSheet(undefined);
   return (
@@ -39,31 +49,38 @@ export function Home() {
         walkers={walkers}
         paused={!focused || Boolean(sheet)}
         leading={
-          <Press accessibilityLabel="Account and settings" hitSlop={9} wash="rounded-full bg-control-active" className="ml-1" onPress={() => navigation.navigate("Settings")}>
-            <Avatar id="me" name="You" size="sm" />
+          <Press accessibilityLabel="Account and settings" hitSlop={12} wash="rounded-full bg-control-active" className="ml-2" onPress={() => navigation.navigate("Settings")}>
+            <Avatar id="me" name="You" size="xs" />
           </Press>
         }
         trailing={<IconButton label="Search" icon={Search} onPress={() => setSheet("search")} />}
       />
       <View className="flex-1">
         <Pane shown={tab === "work"}><WorkScreen returns={returns} onNew={() => setSheet("new")} /></Pane>
-        <Pane shown={tab === "chats"}><EmptyState title="Chats aren't built yet" /></Pane>
-        <Pane shown={tab === "tasks"}><EmptyState title="Tasks aren't built yet" /></Pane>
+        <Pane shown={tab === "chats"}><ChatsScreen returns={returns} onNew={() => setSheet("new")} /></Pane>
+        <Pane shown={tab === "tasks"}><TasksScreen returns={returns} onNew={() => setSheet("new")} /></Pane>
+        <Pane shown={tab === "library"}><LibraryScreen returns={returns} onNew={() => setSheet("new")} /></Pane>
       </View>
       <TabBar
         items={tabs}
         value={tab}
         onChange={setTab}
         onReselect={() => setReturns((count) => count + 1)}
-        // Chats and tasks can't be made until their screens exist.
-        action={{ label: news[tab], icon: Plus, disabled: tab !== "work", onPress: () => setSheet("new") }}
+        action={{ label: news[tab], icon: Plus, onPress: () => setSheet("new") }}
       />
       <SearchSheet open={sheet === "search"} onClose={close} />
       <NewConversationSheet
-        open={sheet === "new"}
+        open={sheet === "new" && tab === "work"}
         onClose={close}
         onStarted={(id) => navigation.navigate("Conversation", { id })}
       />
+      <NewMessageSheet
+        open={sheet === "new" && tab === "chats"}
+        onClose={close}
+        onOpen={(id) => navigation.navigate("Chat", { id })}
+      />
+      <NewTaskSheet open={sheet === "new" && tab === "tasks"} onClose={close} />
+      <NewFileSheet open={sheet === "new" && tab === "library"} onClose={close} onAdded={(id) => navigation.navigate("File", { id })} />
     </View>
   );
 }

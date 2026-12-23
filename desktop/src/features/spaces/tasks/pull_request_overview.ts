@@ -1,24 +1,7 @@
 import { useRef } from "react";
 import { Hash, ListChecks } from "lucide-react";
-import { notify, type ActionBarItem, type ItemTone } from "@misty/ui";
-import type { ForgePullRequest } from "@/features/agents/project_repository";
+import { notify, type ActionBarItem } from "@misty/ui";
 import { useShortcutHandler, useShortcutLabel } from "@/features/shortcuts";
-
-export function reviewBadge(decision?: string | null): { label: string; tone: ItemTone } | null {
-  if (!decision) return null;
-  if (decision === "APPROVED") return { label: "Approved", tone: "green" };
-  if (decision === "CHANGES_REQUESTED") return { label: "Changes requested", tone: "red" };
-  if (decision === "REVIEW_REQUIRED") return { label: "Review required", tone: "amber" };
-  return { label: decision.replace(/_/g, " "), tone: "blue" };
-}
-
-export function prStateTone(pr: ForgePullRequest): ItemTone | undefined {
-  const state = pr.state.toLowerCase();
-  if (state === "merged") return "violet";
-  if (state === "closed") return "red";
-  if (pr.isDraft) return undefined;
-  return "green";
-}
 
 export function usePullRequestNumber(number: number, loading: boolean, hasChecks = false) {
   const root = useRef<HTMLDivElement>(null);

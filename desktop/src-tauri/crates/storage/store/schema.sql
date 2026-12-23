@@ -40,7 +40,7 @@ CREATE TABLE local_agent_scopes (
     created_at TEXT NOT NULL
 );
 
-CREATE TABLE layout (
+CREATE TABLE IF NOT EXISTS layout (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     version INTEGER NOT NULL
 );

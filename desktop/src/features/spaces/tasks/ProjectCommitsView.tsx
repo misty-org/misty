@@ -21,12 +21,13 @@ import {
   Text,
   notify,
 } from "@misty/ui";
+import { forgeKindFromUrl, relativeTime } from "@misty/work/git/forge_words";
 import { useUserStore } from "@/features/account/core";
 import { useCommitActions } from "./CommitActionsReview";
 import { openExternalLink } from "@/shared/platform/open_external_link";
 import { useCheckoutHistory } from "@/shared/lib/use_checkout_history";
 import { repositoryForgeAPI } from "@/features/agents/project_repository";
-import { ForgeUserAvatar, forgeKindFromUrl, relativeTime } from "./ForgeVisuals";
+import { ForgeUserAvatar } from "./ForgeVisuals";
 import { WorkDraftDialog } from "./WorkDraftDialog";
 import { explainCommitPrompt, openRemoteCommit } from "./commit_actions";
 import { commitCompareKey, createCommitCompareReads } from "./git_history_commit_compare";

@@ -2,7 +2,7 @@ import {
   mistyModesOf,
   savedModeKind,
   type EngineModeOption,
-} from "@/features/agents/engines/engine_modes";
+} from "@misty/work/engines/engine_modes";
 import { listEngineModels, listEngines } from "@/features/agents/engines/engines_api";
 import { agentAccountId } from "@/features/agents/personal/agent_account";
 import { LocalToolRejected } from "@/features/agents/tools/host";

@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { clearCachedResources } from "@/api/cache/cached_resource";
-import { engineModels, listEngineModels, listEngines, usablePick } from "./engines_api";
+import { usablePick } from "@misty/work/engines/engine_models";
+import { engineModels, listEngineModels, listEngines } from "./engines_api";
 import { engineSetupState } from "./engine_readiness";
 
 const native = vi.hoisted(() => vi.fn());

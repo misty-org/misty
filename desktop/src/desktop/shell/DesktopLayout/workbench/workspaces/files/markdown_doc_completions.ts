@@ -1,4 +1,4 @@
-import { composeQuickOpenText } from "@/shared/lib/composed_path_search";
+import { composeQuickOpenText } from "@misty/work/text/composed_path_search";
 import type { MarkdownDocument } from "./markdown_doc_links";
 
 export type MarkdownDocCompletionContext = {

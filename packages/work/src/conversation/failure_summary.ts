@@ -1,6 +1,10 @@
 const marker = "I couldn't fully complete that request.";
 const longest = 200;
 
+/** An answer that stopped, with why. `splitFailure` takes the two apart again. */
+export const withFailure = (answer: string, reason: string) =>
+  [answer.trim(), `${marker} ${reason.trim()}`].filter(Boolean).join("\n\n");
+
 export function splitFailure(text: string): { answer: string; reason: string } {
   const trimmed = text.trim();
   const at = trimmed.lastIndexOf(marker);

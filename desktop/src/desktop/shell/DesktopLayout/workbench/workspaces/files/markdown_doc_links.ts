@@ -1,4 +1,4 @@
-import { composeQuickOpenText } from "@/shared/lib/composed_path_search";
+import { composeQuickOpenText } from "@misty/work/text/composed_path_search";
 
 // Keep only the local title and checkout-relative path. No absolute pathname
 // is needed by a document link, the Markdown parser or its completion provider.

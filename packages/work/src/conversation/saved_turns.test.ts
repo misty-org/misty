@@ -6,6 +6,7 @@ import {
   withSavedTurns,
   type ConversationTurn,
 } from "./saved_turns";
+import { splitFailure } from "./failure_summary";
 import { turnsConversation } from "./turns_conversation";
 
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 22, 9, minute)).toISOString();
@@ -68,6 +69,59 @@ describe("saved turns", () => {
     expect(shown([read]).perTurn[0]!.result.turnItems.filter((i) => i.type === "tool")).toEqual([
       expect.objectContaining({ id: "t1", output: "a\nb" }),
     ]);
+  });
+
+  const step = (id: string, native: string, more: Record<string, unknown>) => ({
+    item: { id, native: { strength: "strong", id: native }, status: "completed", ...more },
+  });
+  const planned = turn("r2", 2, [
+    ["text_delta", { delta: "First I'll look." }],
+    ["item", step("i1", "toolu_1", { type: "file_read", path: "a.ts", status: "running" })],
+    ["item", step("i1", "toolu_1", { type: "file_read", path: "a.ts" })],
+    ["tool_call", { item_id: "toolu_1", tool: "Read", arguments: { file_path: "a.ts" } }],
+    ["item", { item: { id: "q", type: "input_request", status: "waiting", questions: [] } }],
+    ["item", { item: { id: "p", type: "proposed_plan", status: "completed", markdown: "# Plan" } }],
+    ["item", { item: { id: "x", type: "something_new", status: "completed" } }],
+    ["text_delta", { delta: "Here is the plan." }],
+  ]);
+
+  it("keeps steps, questions and plans once, between what the agent wrote", () => {
+    const items = shown([compactTurn(planned)]).perTurn[0]!.result.turnItems;
+    expect(items).toEqual(shown([planned]).perTurn[0]!.result.turnItems);
+    expect(items.map((item) => item.type)).toEqual([
+      "user_message",
+      "assistant_message",
+      "file_read",
+      "input_request",
+      "proposed_plan",
+      "assistant_message",
+    ]);
+    expect(shown([planned]).conversation!.messages.at(-1)!.content).toBe(
+      "First I'll look.\n\nHere is the plan.",
+    );
+  });
+
+  it("closes what was still open when the turn ended, and keeps what was written", () => {
+    const failed: ConversationTurn = {
+      ...planned,
+      status: "failed",
+      events: [
+        ...planned.events,
+        { run_id: "r2", seq: 9, kind: "failed", timestamp: at(3), payload: { error: "No quota." } },
+      ],
+    };
+    const { result } = shown([failed]).perTurn[0]!;
+    expect(result.turnItems.find((item) => item.id === "q")?.status).toBe("interrupted");
+    expect(splitFailure(result.conversation.messages.at(-1)!.content)).toEqual({
+      answer: "First I'll look.\n\nHere is the plan.",
+      reason: "No quota.",
+    });
+  });
+
+  it("asks nothing more once a turn is over", () => {
+    const asking = turn("r3", 3, [["approval_request", { approval_id: "a1", tool: "command" }]]);
+    expect(shown([asking]).pendingApprovals).toHaveLength(1);
+    expect(shown([{ ...asking, status: "canceled" }]).pendingApprovals).toEqual([]);
   });
 
   it("refuses what is not a turn", () => {

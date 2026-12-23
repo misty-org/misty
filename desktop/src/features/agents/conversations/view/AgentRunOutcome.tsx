@@ -1,6 +1,7 @@
 import type { GlobalAiMessage } from "@misty/work/conversation/conversation_types";
 import { Button, Text } from "@misty/ui";
 import { StatusRow, StatusTable } from "@/features/agents/progress/StatusTable";
+import { endedWords } from "@misty/work/turns/turn_body";
 import type { UnfinishedItem } from "@misty/work/progress/unfinished";
 
 export function AgentRunOutcome({
@@ -39,8 +40,8 @@ export function AgentRunOutcome({
   if (message.state === "canceled")
     return (
       <StatusTable label="Stopped">
-        <StatusRow state="stopped" verb="Stopped" sub="Changes already made were not undone.">
-          You stopped this task
+        <StatusRow state="stopped" verb="Stopped" sub={endedWords.kept}>
+          {endedWords.stopped}
         </StatusRow>
       </StatusTable>
     );
@@ -65,7 +66,7 @@ export function AgentRunOutcome({
   return (
     <StatusTable label="Run didn't finish" actions={retry}>
       <StatusRow state="failed" verb="Failed" sub={failure || undefined}>
-        This task didn’t finish
+        {endedWords.failed}
       </StatusRow>
     </StatusTable>
   );

@@ -110,8 +110,8 @@ import {
   NON_ASCII,
   composeQuickOpenText,
   lowerQuickOpenText,
-} from "@/shared/lib/composed_path_search";
-export * from "@/shared/lib/composed_path_search";
+} from "@misty/work/text/composed_path_search";
+export * from "@misty/work/text/composed_path_search";
 
 function normalizeQuickOpenQuery(query: string): readonly QuickOpenQueryTerm[] {
   const lowerQuery = lowerQuickOpenText(query.trim().replace(/\\/g, "/"));

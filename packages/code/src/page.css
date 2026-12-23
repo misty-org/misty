@@ -1,0 +1,54 @@
+/* The desktop editor's look, in the app's own colors. The variables come with the file, so they follow the theme. */
+:root {
+  --misty-theme-text: var(--app-ink);
+  --misty-theme-text-bright: var(--app-ink);
+  --misty-theme-text-muted: var(--app-ink-quiet);
+  --misty-theme-card: var(--app-raised);
+  --misty-theme-sidebar: var(--app-background);
+  --color-charcoal-border: var(--app-line);
+  --color-control-active: var(--app-press);
+  --color-row-hover: var(--app-hover);
+  --color-row-active: var(--app-press);
+  --hairline: 0.5px;
+  --font-mono: ui-monospace, Menlo, monospace;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--app-background);
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cm-editor {
+  height: 100%;
+}
+
+.cm-editor,
+.cm-editor .cm-gutters {
+  background: var(--app-background) !important;
+}
+
+.cm-scroller {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.cm-content {
+  padding: 9px 0 45px;
+}
+
+/* The app's own bar finds. */
+.cm-panels {
+  display: none;
+}
+
+/* The active line would hide which match this is. */
+.cm-editor .cm-searchMatch-selected {
+  background-color: color-mix(in srgb, var(--app-ink) 28%, transparent) !important;
+}

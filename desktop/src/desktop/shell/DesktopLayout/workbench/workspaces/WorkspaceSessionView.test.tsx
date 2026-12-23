@@ -251,7 +251,7 @@ describe("WorkspaceSessionView structured sessions", () => {
     expect(field.value).toBe("Hello");
     expect(screen.queryByText("This is the start of the conversation.")).toBeNull();
     expect(screen.queryByText("This task didn’t finish")).toBeNull();
-    expect(screen.getByText("Run failed")).toBeTruthy();
+    expect(screen.queryByText("Run failed")).toBeNull();
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
     expect(document.querySelector(".misty-scrollbar-composer .agent-message-user")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Send message" }));

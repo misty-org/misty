@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { notify, type PRLineDraft, type PRLineNote } from "@misty/ui";
+import { formatForgeError } from "@misty/work/git/forge_words";
 import {
   repositoryForgeAPI,
   type ForgePullRequest,
@@ -13,7 +14,6 @@ import {
   type GitLabScope,
   type GitLabSnapshot,
 } from "./gitlab_inline_review";
-import { formatForgeError } from "./ForgeVisuals";
 
 type Target = { number: number; headSha: string; url: string };
 type Snapshot = Pick<ViewedPage, "viewer" | "baseSha"> & {

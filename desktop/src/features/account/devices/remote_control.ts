@@ -1,3 +1,8 @@
+import {
+  createHostConnection,
+  hostMessageTypes,
+  type HostStreamHandlers,
+} from "@misty/work/host/host_connection";
 import type { HostStreamHandle } from "@misty/work/host/host_types";
 import { invoke } from "@tauri-apps/api/core";
 import { create } from "zustand";
@@ -35,77 +40,9 @@ interface RemoteDevicesState {
   reset: () => void;
 }
 
-interface PendingRequest {
-  subscription?: StreamSubscription;
-  resolve: (value: { result: unknown; streamId?: string }) => void;
-  reject: (error: Error) => void;
-  timer: ReturnType<typeof setTimeout>;
-}
-
-interface StreamSubscription {
-  nextSeq: number;
-  buffered: Map<number, unknown>;
-  gapTimer?: ReturnType<typeof setTimeout>;
-  onData: (data: unknown) => void;
-  onClose?: (reason: string) => void;
-}
-
-const REQUEST_TIMEOUT_MS = 30_000;
-const pending = new Map<string, PendingRequest>();
-const streams = new Map<string, StreamSubscription>();
-let transportGeneration = 0;
 let installed = false;
 let loading: Promise<AccountDeviceRow[]> | null = null;
 let accountGeneration = 0;
-
-function randomRequestId(): string {
-  const bytes = new Uint8Array(18);
-  crypto.getRandomValues(bytes);
-  let out = "req_";
-  for (const byte of bytes) out += byte.toString(16).padStart(2, "0");
-  return out;
-}
-
-function compareLexicographic(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
-}
-
-/**
- * Recursively canonicalizes a JSON-serializable value by sorting all object
- * keys lexicographically (matching Rust `serde_json::Value` without
- * `preserve_order`) and omitting `undefined`/non-JSON object properties just
- * like `JSON.stringify`.
- */
-export function canonicalizeJsonValue(value: unknown): unknown {
-  if (value === null || typeof value !== "object") {
-    return value;
-  }
-  if (typeof (value as { toJSON?: unknown }).toJSON === "function") {
-    return canonicalizeJsonValue((value as { toJSON: () => unknown }).toJSON());
-  }
-  if (Array.isArray(value)) {
-    return value.map((item) =>
-      item === undefined || typeof item === "function" || typeof item === "symbol"
-        ? null
-        : canonicalizeJsonValue(item),
-    );
-  }
-  const source = value as Record<string, unknown>;
-  const sorted: Record<string, unknown> = {};
-  for (const key of Object.keys(source).sort(compareLexicographic)) {
-    const entry = source[key];
-    if (entry === undefined || typeof entry === "function" || typeof entry === "symbol") {
-      continue;
-    }
-    sorted[key] = canonicalizeJsonValue(entry);
-  }
-  return sorted;
-}
-
-export function canonicalJsonStringify(value: unknown): string {
-  const serialized = JSON.stringify(canonicalizeJsonValue(value));
-  return serialized === undefined ? "null" : serialized;
-}
 
 export function isComputer(device: AccountDeviceRow): boolean {
   const platform = device.platform.toLowerCase();
@@ -195,53 +132,28 @@ export const useRemoteDevicesStore = create<RemoteDevicesState>((set, get) => ({
 
 export const useHostsStore = useRemoteDevicesStore;
 
-function releaseStream(streamId: string, sub: StreamSubscription) {
-  if (streams.get(streamId) !== sub) return false;
-  streams.delete(streamId);
-  clearTimeout(sub.gapTimer);
-  sub.buffered.clear();
-  return true;
-}
-
-function deliverOrdered(streamId: string, sub: StreamSubscription, seq: number, data: unknown) {
-  // A missing first packet never reaches the terminal's snapshot reader.
-  // Bound the reorder queue and force a fresh attachment on a permanent gap.
-  const lost = () => {
-    if (!releaseStream(streamId, sub)) return;
-    sendRealtimeMessage({ type: "host.stream_close", stream_id: streamId });
-    sub.onClose?.("sequence_gap");
-  };
-  if (!Number.isSafeInteger(seq) || seq < 1 || seq - sub.nextSeq > 512) return lost();
-  if (seq < sub.nextSeq) return;
-  if (seq === sub.nextSeq) {
-    sub.onData(data);
-    sub.nextSeq += 1;
-    while (sub.buffered.has(sub.nextSeq)) {
-      const next = sub.buffered.get(sub.nextSeq);
-      sub.buffered.delete(sub.nextSeq);
-      sub.onData(next);
-      sub.nextSeq += 1;
-    }
-    if (!sub.buffered.size) {
-      clearTimeout(sub.gapTimer);
-      sub.gapTimer = undefined;
-    }
-    return;
-  }
-  sub.buffered.set(seq, data);
-  sub.gapTimer ??= setTimeout(lost, 15_000);
-}
+const connection = createHostConnection({
+  send: sendRealtimeMessage,
+  sign: ({ requestId, targetDeviceId, op, args }) =>
+    invoke<string>("auth_host_proof", {
+      apiBase: resolveAPIBase(),
+      requestId,
+      targetDeviceId,
+      op,
+      args,
+    }),
+});
 
 export function installRemoteControlRealtime(): void {
   if (installed) return;
   installed = true;
-  let connection = realtimeConnectionId();
+  let current = realtimeConnectionId();
   onRealtimeConnection((next) => {
-    const previous = connection;
-    connection = next;
+    const previous = current;
+    current = next;
     // Relay stream IDs belong to a single connection. An old viewer must
     // explicitly reattach before it can send input through a replacement.
-    if (previous) disconnectHostStreams("disconnected");
+    if (previous) connection.disconnect("disconnected");
   });
   onRealtimeMessage("device.presence", (message) => {
     const deviceId = typeof message.device_id === "string" ? message.device_id : "";
@@ -255,100 +167,7 @@ export function installRemoteControlRealtime(): void {
     const deviceId = typeof message.device_id === "string" ? message.device_id : "";
     if (deviceId) useRemoteDevicesStore.getState().applyMain(deviceId);
   });
-  onRealtimeMessage("host.answer", (message) => {
-    const requestId = typeof message.request_id === "string" ? message.request_id : "";
-    const waiting = pending.get(requestId);
-    if (!waiting) return;
-    pending.delete(requestId);
-    clearTimeout(waiting.timer);
-    if (message.ok === true) {
-      const streamId = typeof message.stream_id === "string" ? message.stream_id : undefined;
-      if (streamId && waiting.subscription) {
-        if (streams.has(streamId)) {
-          waiting.reject(new Error("That host stream is already open."));
-          return;
-        }
-        // Register immediately, before a queued initial redraw can arrive.
-        streams.set(streamId, waiting.subscription);
-      }
-      waiting.resolve({ result: message.result, streamId });
-    } else {
-      const failure = message.error as { code?: string; message?: string } | undefined;
-      waiting.reject(new Error(failure?.message || failure?.code || "Remote request failed."));
-    }
-  });
-  onRealtimeMessage("host.unavailable", (message) => {
-    const requestId = typeof message.request_id === "string" ? message.request_id : "";
-    const waiting = pending.get(requestId);
-    if (!waiting) return;
-    pending.delete(requestId);
-    clearTimeout(waiting.timer);
-    const reason = typeof message.reason === "string" ? message.reason : "unavailable";
-    const words =
-      reason === "asleep"
-        ? "That device is asleep."
-        : reason === "off"
-          ? "Remote control is off on that device."
-          : "That device is not reachable right now.";
-    waiting.reject(new Error(words));
-  });
-  onRealtimeMessage("host.stream", (message) => {
-    const streamId = typeof message.stream_id === "string" ? message.stream_id : "";
-    const sub = streams.get(streamId);
-    if (!sub) return;
-    const seq = typeof message.seq === "number" ? message.seq : sub.nextSeq;
-    deliverOrdered(streamId, sub, seq, message.data);
-  });
-  onRealtimeMessage("host.stream_close", (message) => {
-    const streamId = typeof message.stream_id === "string" ? message.stream_id : "";
-    const sub = streams.get(streamId);
-    if (!sub) return;
-    releaseStream(streamId, sub);
-    const reason = typeof message.reason === "string" ? message.reason : "closed";
-    sub.onClose?.(reason);
-  });
-}
-
-async function rawHostRequest(
-  targetDeviceId: string,
-  op: string,
-  args: Record<string, unknown>,
-  subscription?: StreamSubscription,
-): Promise<{ result: unknown; streamId?: string }> {
-  installRemoteControlRealtime();
-  const generation = transportGeneration;
-  const requestId = randomRequestId();
-  const canonicalArgs = canonicalizeJsonValue(args) as Record<string, unknown>;
-  const serializedArgs = canonicalJsonStringify(canonicalArgs);
-  const apiBase = resolveAPIBase();
-  const proof = await invoke<string>("auth_host_proof", {
-    apiBase,
-    requestId,
-    targetDeviceId,
-    op,
-    args: serializedArgs,
-  });
-  if (generation !== transportGeneration) throw new Error("The connection changed. Try again.");
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      pending.delete(requestId);
-      reject(new Error("That device did not answer in time."));
-    }, REQUEST_TIMEOUT_MS);
-    pending.set(requestId, { resolve, reject, timer, subscription });
-    const sent = sendRealtimeMessage({
-      type: "host.request",
-      request_id: requestId,
-      target_device_id: targetDeviceId,
-      op,
-      args: canonicalArgs,
-      proof,
-    });
-    if (!sent) {
-      clearTimeout(timer);
-      pending.delete(requestId);
-      reject(new Error("Misty is not connected to the server right now."));
-    }
-  });
+  for (const type of hostMessageTypes) onRealtimeMessage(type, connection.receive);
 }
 
 export async function sendHostRequest<T = unknown>(
@@ -356,49 +175,21 @@ export async function sendHostRequest<T = unknown>(
   op: string,
   args: Record<string, unknown> = {},
 ): Promise<T> {
-  const { result } = await rawHostRequest(targetDeviceId, op, args);
-  return result as T;
+  installRemoteControlRealtime();
+  return connection.request<T>(targetDeviceId, op, args);
 }
 
 export async function openHostStream<TInitial = unknown, TEvent = unknown>(
   targetDeviceId: string,
   op: string,
   args: Record<string, unknown>,
-  handlers: {
-    onData: (event: TEvent) => void;
-    onClose?: (reason: string) => void;
-  },
+  handlers: HostStreamHandlers<TEvent>,
 ): Promise<HostStreamHandle<TInitial>> {
-  const subscription: StreamSubscription = {
-    nextSeq: 1,
-    buffered: new Map(),
-    onData: (data) => handlers.onData(data as TEvent),
-    onClose: handlers.onClose,
-  };
-  const { result, streamId } = await rawHostRequest(targetDeviceId, op, args, subscription);
-  if (!streamId || streams.get(streamId) !== subscription)
-    throw new Error("The host did not open a stream for this request.");
-  const close = () => {
-    if (!releaseStream(streamId, subscription)) return;
-    sendRealtimeMessage({ type: "host.stream_close", stream_id: streamId });
-  };
-  return { initial: result as TInitial, streamId, close };
-}
-
-function disconnectHostStreams(reason: "disconnected" | "signed_out") {
-  transportGeneration++;
-  const message = reason === "signed_out" ? "Signed out." : "The computer disconnected.";
-  for (const [, waiting] of pending) {
-    clearTimeout(waiting.timer);
-    waiting.reject(new Error(message));
-  }
-  pending.clear();
-  const closing = [...streams];
-  for (const [id, sub] of closing) releaseStream(id, sub);
-  for (const [, sub] of closing) sub.onClose?.(reason);
+  installRemoteControlRealtime();
+  return connection.stream<TInitial, TEvent>(targetDeviceId, op, args, handlers);
 }
 
 accountResets.listen(() => {
-  disconnectHostStreams("signed_out");
+  connection.disconnect("signed_out");
   useRemoteDevicesStore.getState().reset();
 });

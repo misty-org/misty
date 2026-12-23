@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Zap } from "lucide-react";
 import { MenuRadioGroup, MenuRadioItem, type ActionBarItem, type devicePlatform } from "@misty/ui";
 import { invoke } from "@/native/invoke";
+import { resolveEngineMode } from "@misty/work/engines/engine_modes";
 import {
   composerPicker,
   engineModeItem,
@@ -9,17 +10,20 @@ import {
   useEngineModels,
   useChatChoices,
   useComposerChoices,
-  resolveEngineMode,
   useEngineModes,
   usePermissionMode,
   useCollaborationStore,
 } from "@/features/agents/composer_controls";
 import {
+  fastSpeed,
   mistyEngine,
   modelNamed,
+  runsFast,
   usablePick,
+  withSpeed,
   type EngineModel,
-} from "@/features/agents/engine_catalog";
+  type EngineSpeedSettings,
+} from "@misty/work/engines/engine_models";
 import { WorkspaceDeviceMenu } from "@/desktop/shell/DesktopLayout/workbench/WorkspaceDeviceMenu";
 
 export interface WorkLocalDevice {
@@ -27,24 +31,18 @@ export interface WorkLocalDevice {
   label: string;
 }
 
-interface EngineSettings {
-  codexServiceTier?: string | null;
-  claudeFastMode?: boolean | null;
-  [key: string]: unknown;
-}
-
 function useEngineSpeedControl(
   engine: string | undefined,
   model: EngineModel | undefined,
   disabled: boolean,
 ): ActionBarItem | null {
-  const fast = model?.fast;
-  const offered = Boolean(fast) && (engine === "claude" || engine === "codex");
-  const [settings, setSettings] = useState<EngineSettings>();
+  const fast = fastSpeed(engine, model);
+  const offered = Boolean(fast);
+  const [settings, setSettings] = useState<EngineSpeedSettings>();
   useEffect(() => {
     if (!offered) return;
     let active = true;
-    void invoke<EngineSettings>("engine_settings_get")
+    void invoke<EngineSpeedSettings>("engine_settings_get")
       .then((next) => {
         if (active) setSettings(next);
       })
@@ -53,16 +51,10 @@ function useEngineSpeedControl(
       active = false;
     };
   }, [offered]);
-  if (!offered || !fast || !settings) return null;
-  const isFast =
-    engine === "claude"
-      ? settings.claudeFastMode === true
-      : settings.codexServiceTier === fast.tier;
+  if (!engine || !fast || !settings) return null;
+  const isFast = runsFast(engine, settings, fast.tier);
   const setFast = (next: boolean) => {
-    const changed =
-      engine === "claude"
-        ? { ...settings, claudeFastMode: next ? true : null }
-        : { ...settings, codexServiceTier: next ? fast.tier : null };
+    const changed = withSpeed(engine, settings, fast.tier, next);
     setSettings(changed);
     void invoke("engine_settings_set", { settings: changed }).catch(() => setSettings(settings));
   };

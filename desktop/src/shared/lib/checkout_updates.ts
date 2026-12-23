@@ -26,14 +26,3 @@ export function useCheckoutUpdates(folder: string | readonly string[], reload: (
 export function checkoutChanged(folder: string) {
   for (const refresh of [...(views.get(folder) ?? [])]) refresh();
 }
-
-export function committedBeforePushFailed(error: unknown): string | undefined {
-  if (
-    typeof error === "object" &&
-    error &&
-    "pushError" in error &&
-    typeof error.pushError === "string"
-  ) {
-    return error.pushError.trim() || "The remote rejected the push.";
-  }
-}

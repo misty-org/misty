@@ -1,0 +1,45 @@
+/* The desktop terminal's look, in the app's own colors. */
+:root {
+  --misty-theme-text: var(--app-ink);
+  --misty-theme-card: var(--app-background);
+  --misty-theme-sidebar: var(--app-background);
+  --font-mono: ui-monospace, Menlo, monospace;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--app-background);
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#root {
+  position: absolute;
+  inset: 6px 4px 0 9px;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.xterm,
+.xterm .xterm-viewport {
+  background: transparent !important;
+}
+
+/* WebKit gives no keyboard to a field whose text can't be selected. */
+.xterm .xterm-helper-textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* A finger needs no handle, only a mark of where it is. */
+.xterm .xterm-scrollable-element > .scrollbar.vertical > .slider {
+  left: auto !important;
+  right: 0;
+  width: 3px !important;
+  border-radius: 2px;
+}

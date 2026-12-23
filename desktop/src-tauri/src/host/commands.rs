@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use protocol::{
     remote::{Remote, RemoteHost, Remotes},
-    AgentState, ClientMessage, GitInfo, HostError, HostEvent, HostSettingsPatch, RemoteAuditEntry,
-    Reply, WorktreeInfo, WorktreeRequest,
+    AgentState, ClientMessage, GitInfo, HostError, HostEvent, HostSettingsPatch, Refusal,
+    RemoteAuditEntry, Reply, WorktreeInfo, WorktreeRequest,
 };
 use tauri::Emitter as _;
 
@@ -811,4 +811,145 @@ fn register_remote_bridge(
         bridged: true,
         session,
     }
+}
+
+/// A file that came with a message from another device, as the composer hands files to a run.
+#[derive(serde::Serialize)]
+struct QueuedFile {
+    name: String,
+    mime_type: String,
+    data_url: String,
+}
+
+/// What a message from another device asks this computer's agent to do.
+#[derive(serde::Serialize)]
+pub struct QueuedMessage {
+    turn: String,
+    mode: Option<String>,
+    args: serde_json::Value,
+    files: Vec<QueuedFile>,
+}
+
+#[derive(serde::Deserialize)]
+struct TakenFile {
+    name: String,
+    mime: String,
+    path: PathBuf,
+}
+
+#[derive(serde::Deserialize)]
+struct TakenMessage {
+    turn: String,
+    mode: Option<String>,
+    args: serde_json::Value,
+    files: Vec<TakenFile>,
+}
+
+fn queued_file(file: TakenFile) -> Result<QueuedFile, String> {
+    use base64::Engine as _;
+    let bytes = std::fs::read(&file.path)
+        .map_err(|error| format!("Couldn't read {}: {error}", file.name))?;
+    let data = base64::engine::general_purpose::STANDARD.encode(bytes);
+    Ok(QueuedFile {
+        data_url: format!("data:{};base64,{data}", file.mime),
+        name: file.name,
+        mime_type: file.mime,
+    })
+}
+
+/// Takes a message another device sent to a conversation here, or `None` when there is nothing left to run.
+#[tauri::command]
+pub async fn host_queued_take(
+    webview: tauri::Webview,
+    id: String,
+) -> Result<Option<QueuedMessage>, String> {
+    person_window(&webview)?;
+    let Reply::Json(answer) = ask(ClientMessage::QueuedTake { id }).await? else {
+        return Err("This device couldn't read that message.".into());
+    };
+    let taken: Option<TakenMessage> =
+        serde_json::from_str(&answer).map_err(|error| error.to_string())?;
+    let Some(taken) = taken else {
+        return Ok(None);
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        Ok(Some(QueuedMessage {
+            turn: taken.turn,
+            mode: taken.mode,
+            args: taken.args,
+            files: taken
+                .files
+                .into_iter()
+                .map(queued_file)
+                .collect::<Result<_, String>>()?,
+        }))
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+/// Says that a taken message started, or why it never will.
+#[tauri::command]
+pub async fn host_queued_finish(
+    webview: tauri::Webview,
+    id: String,
+    refusal: Option<String>,
+) -> Result<(), String> {
+    person_window(&webview)?;
+    ask(ClientMessage::QueuedFinish { id, refusal })
+        .await
+        .map(|_| ())
+}
+
+/// What another device asks of this window.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct AppRequest {
+    op: String,
+    args: serde_json::Value,
+    /// The device that asks, and the thumbprint of the key it proved it holds.
+    from: String,
+    key: String,
+}
+
+/// Takes a request another device made, or `None` when another window has it.
+#[tauri::command]
+pub async fn host_request_take(
+    webview: tauri::Webview,
+    id: String,
+) -> Result<Option<AppRequest>, String> {
+    person_window(&webview)?;
+    let Reply::Json(asked) = ask(ClientMessage::AppRequestTake { id }).await? else {
+        return Err("This device couldn't read that request.".into());
+    };
+    serde_json::from_str(&asked).map_err(|error| error.to_string())
+}
+
+/// The host takes at most 2 MB at once, and an answer is written as text inside its message.
+const LARGEST_ANSWER: usize = 1_500_000;
+
+/// Answers a request this window took, or says why it can't.
+#[tauri::command]
+pub async fn host_request_answer(
+    webview: tauri::Webview,
+    id: String,
+    answer: serde_json::Value,
+    problem: Option<String>,
+    code: Option<String>,
+) -> Result<(), String> {
+    person_window(&webview)?;
+    let answer = answer.to_string();
+    let result = match problem {
+        Some(why) => Err(Refusal {
+            code: code.unwrap_or_else(|| "failed".into()),
+            why,
+        }),
+        None if answer.len() > LARGEST_ANSWER => Err(Refusal {
+            code: "too_large".into(),
+            why: "That is too large to send to another device.".into(),
+        }),
+        None => Ok(answer),
+    };
+    ask(ClientMessage::AppRequestAnswer { id, result })
+        .await
+        .map(|_| ())
 }

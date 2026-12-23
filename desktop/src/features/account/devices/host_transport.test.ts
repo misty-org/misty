@@ -7,12 +7,8 @@ import {
   normalizeRequestAnswer,
 } from "./host_transport";
 import type { RequestAnswer } from "@misty/work/host/host_types";
-import {
-  canonicalJsonStringify,
-  computerDevicesOf,
-  isComputer,
-  sendHostRequest,
-} from "./remote_control";
+import { canonicalJsonStringify } from "@misty/work/host/canonical_json";
+import { computerDevicesOf, isComputer, sendHostRequest } from "./remote_control";
 
 const invokeMock = vi.fn();
 

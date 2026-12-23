@@ -11,9 +11,10 @@ import {
   type ReviewReactionAction,
   type GithubCommentEdit,
 } from "@misty/ui";
+import { formatForgeError, relativeTime } from "@misty/work/git/forge_words";
 import { repositoryForgeAPI } from "@/features/agents/project_repository";
 import { openExternalLink } from "@/shared/platform/open_external_link";
-import { ForgeMarkdown, relativeTime, formatForgeError } from "./ForgeVisuals";
+import { ForgeMarkdown } from "./ForgeVisuals";
 
 import { readGitLab, type GitLabScope, pageNumber } from "./gitlab_inline_review";
 import { pullRequestScope } from "./pull_request_scope";

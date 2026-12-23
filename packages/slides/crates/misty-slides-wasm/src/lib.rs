@@ -469,6 +469,7 @@ impl Viewer {
         rotation: i32,
     ) -> Result<(), BridgeError> {
         let op = self.transform_op(index, node, b, rotation)?;
+        self.typing = None;
         self.history.apply(self.deck.parts_mut(), op)?;
         self.reports.remove(&index);
         Ok(())

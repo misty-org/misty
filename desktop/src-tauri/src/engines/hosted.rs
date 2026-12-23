@@ -1,5 +1,4 @@
 use std::collections::{HashMap, HashSet};
-use std::ffi::OsString;
 use std::sync::{Arc, LazyLock, Mutex};
 
 use engine::adapter::{RequestAnswer, TurnInput};
@@ -67,43 +66,7 @@ pub(crate) fn live_key_of(host_key: &str) -> &str {
         .map_or(host_key, |(live, _)| live)
 }
 
-fn text(value: &OsString) -> Option<String> {
-    value.to_str().map(str::to_owned)
-}
-
-pub(crate) fn run_env(own: &[(OsString, OsString)], path: OsString) -> Vec<(String, String)> {
-    build_run_env(std::env::vars_os(), own, path)
-}
-
-pub(crate) fn build_run_env(
-    inherited: impl IntoIterator<Item = (OsString, OsString)>,
-    own: &[(OsString, OsString)],
-    path: OsString,
-) -> Vec<(String, String)> {
-    let mut env: Vec<(String, String)> = inherited
-        .into_iter()
-        .filter_map(|(key, value)| {
-            let key = key.into_string().ok()?;
-            if crate::host::process::is_blocked_inherited_env(&key) {
-                return None;
-            }
-            Some((key, value.into_string().ok()?))
-        })
-        .collect();
-    let mut set = |key: String, value: String| {
-        env.retain(|(have, _)| have != &key);
-        env.push((key, value));
-    };
-    for (key, value) in own {
-        if let (Some(key), Some(value)) = (text(key), text(value)) {
-            set(key, value);
-        }
-    }
-    if let Some(path) = text(&path) {
-        set("PATH".into(), path);
-    }
-    env
-}
+pub(crate) use engine::run_env::run_env;
 
 fn parse<T: serde::de::DeserializeOwned>(reply: Result<Reply, HostError>) -> Result<T, String> {
     match reply.map_err(failed)? {

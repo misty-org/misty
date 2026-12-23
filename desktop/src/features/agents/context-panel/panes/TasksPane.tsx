@@ -18,7 +18,7 @@ import { useChatMessages } from "@/features/agents/conversations/state/chat_mess
 import { useTurnItemsStore } from "@/features/agents/turns/turn_items_store";
 import { turnView } from "@misty/work/turns/turn_view";
 import { helperEnded, type TurnHelper } from "@misty/work/turns/turn_items";
-import { helperName } from "@/features/agents/conversations/view/engine/EngineHelpers";
+import { helperName } from "@misty/work/turns/turn_body";
 import { TaskParentContext, useOpenHelper } from "@/features/agents/conversations/view/open_helper";
 import { useSidePanel } from "@/features/agents/context-panel/side_panel_store";
 

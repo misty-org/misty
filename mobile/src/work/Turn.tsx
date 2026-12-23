@@ -1,0 +1,196 @@
+import { healMarkdown } from "@misty/work/markdown/heal_markdown";
+import { tookText } from "@misty/work/progress/step_view";
+import { turnPhrase } from "@misty/work/progress/turn_model";
+import { cardLine, endedWords, helperName, helperSteps, helperWords, type CardItem } from "@misty/work/turns/turn_body";
+import { showsTodos, todoTasks } from "@misty/work/turns/todo_tasks";
+import type { TurnHelper } from "@misty/work/turns/turn_items";
+import type { ApprovalDecision, Item, ItemOf } from "@misty/work/turns/turn_item_types";
+import { questionWaiting } from "@misty/work/turns/turn_view";
+import { Button, FileKindMark, Markdown, Notice, Text, ToolList, ToolRow, TurnChanges, TurnStatus, TurnTasks, type ToolRowState } from "@misty/ui-native";
+import * as Clipboard from "expo-clipboard";
+import { memo } from "react";
+import { View } from "react-native";
+import { WebView } from "react-native-webview";
+import { kindOf } from "@/library/kinds";
+import { readTurn } from "@/model/turn_reading";
+import type { ConversationTurn } from "@misty/work/conversation/saved_turns";
+import { PlanReview } from "./PlanReview";
+import { Steps, ThinkingRow } from "./Steps";
+
+const copy = (code: string) => void Clipboard.setStringAsync(code);
+
+/** What the person asked, on their side of the page. */
+export function Asked({ text, quote, files }: { text: string; quote?: string; files?: readonly { name: string }[] }) {
+  return (
+    <View className="ml-12 gap-1.5 self-end rounded-xl bg-charcoal-hover px-3 py-2">
+      {quote ? (
+        <View className="border-l-2 border-charcoal-border-strong pl-2"><Text size="meta" tone="muted" numberOfLines={3}>{quote}</Text></View>
+      ) : null}
+      {files?.map((file, index) => (
+        <View key={index} className="flex-row items-center gap-1.5">
+          <FileKindMark bare kind={kindOf(file.name)} />
+          <Text oneLine size="meta" className="min-w-0 shrink">{file.name}</Text>
+        </View>
+      ))}
+      <Text selectable size="body" tone="bright">{text}</Text>
+    </View>
+  );
+}
+
+export type TurnProps = {
+  turn: ConversationTurn;
+  /** Why the agent can't go on now, such as a computer that is asleep. */
+  paused?: string;
+  /** Shows what a turn did to a file. */
+  onFile?: (runId: string, path: string) => void;
+  /** Asks for the same again. Left out while something runs or for a turn that isn't the last. */
+  onRetry?: (prompt: string) => void;
+  plan?: { busy: boolean; onApprove: () => void; onChange: () => void };
+};
+
+/** One request and everything the agent did for it, in the order it happened. */
+export const Turn = memo(function Turn({ turn, paused, onFile, onRetry, plan }: TurnProps) {
+  const { said, files, prompt, view, body, live, status, failure, remaining } = readTurn(turn);
+  const steps = body.segments.filter((segment) => segment.kind === "steps");
+  const thinking = body.thinking ? { text: body.thinking, answering: !live || Boolean(view?.answering) } : undefined;
+  const now = turnPhrase({ progress: body.progress, engine: view, writing: body.segments.at(-1)?.kind === "text" });
+  const retry = onRetry && prompt ? <Button label="Try again" onPress={() => onRetry(prompt)} className="self-start" /> : null;
+  return (
+    <View className="gap-4">
+      {said?.body ? <Asked text={said.body} quote={said.quote} files={files} /> : null}
+      {!steps.length && thinking ? <ToolList><ThinkingRow {...thinking} /></ToolList> : null}
+      {body.segments.map((segment, index) => {
+        if (segment.kind === "said") return <Asked key={segment.key} text={segment.text ?? ""} />;
+        if (segment.kind === "steps")
+          return <View key={segment.key} className="gap-2"><Steps items={segment.steps ?? []} live={live && segment === steps.at(-1)} thinking={segment === steps[0] ? thinking : undefined} /></View>;
+        const text = segment.text ?? "";
+        return <Markdown key={segment.key} text={live && index === body.segments.length - 1 ? healMarkdown(text) : text} onCopy={copy} />;
+      })}
+      <Helpers helpers={view?.helpers ?? []} />
+      {body.items.map((item) => <Decided key={item.id} item={item} />)}
+      {view?.plan ? <PlanReview item={view.plan} ended={!live} busy={plan?.busy} onApprove={plan?.onApprove} onChange={plan?.onChange} /> : null}
+      {body.cards.map((item) => <Card key={item.id} item={item} />)}
+      {showsTodos(body.todos.todos, live) ? <TurnTasks head={body.todos.note} tasks={todoTasks(body.todos.todos, live)} /> : null}
+      {live ? <TurnStatus phrase={paused ?? now.phrase} waiting={now.waiting || Boolean(paused)} since={paused ? undefined : now.since} tookText={tookText} /> : null}
+      {live ? null : <TurnChanges files={onFile ? body.changes.map((file) => ({ ...file, onOpen: () => onFile(turn.run.id, file.path) })) : body.changes} />}
+      {remaining.length ? (
+        <View className="gap-1.5">
+          <Text tone="failed" weight="medium">Not finished</Text>
+          {remaining.map((item) => (
+            <View key={item.requirement}>
+              <Text>{item.requirement}</Text>
+              {item.reason ? <Text size="meta" tone="muted">{item.reason}</Text> : null}
+            </View>
+          ))}
+          {retry}
+        </View>
+      ) : status === "canceled" ? (
+        <View className="gap-2">
+          <View>
+            <Text tone="muted" weight="medium">{endedWords.stopped}</Text>
+            <Text size="meta" tone="muted">{endedWords.kept}</Text>
+          </View>
+          {retry}
+        </View>
+      ) : status === "failed" ? (
+        <Notice tone="error" message={failure || endedWords.failed} action={onRetry && prompt ? { label: "Try again", onPress: () => onRetry(prompt) } : undefined} />
+      ) : null}
+    </View>
+  );
+});
+
+const helperStates: Record<TurnHelper["state"], ToolRowState> = {
+  working: "running",
+  waiting: "waiting",
+  done: "done",
+  failed: "failed",
+  stopped: "done",
+};
+
+function Helpers({ helpers }: { helpers: TurnHelper[] }) {
+  if (!helpers.length) return null;
+  return (
+    <ToolList>
+      {helpers.map((helper) => (
+        <ToolRow key={helper.id} name={helperWords[helper.state]} target={helperName(helper)} end={helperSteps(helper)} state={helperStates[helper.state]}>
+          {helper.steps.length || helper.summary ? (
+            <>
+              {helper.steps.map((step) => <Text key={step.id} size="meta" tone="muted">{[step.name, step.detail].filter(Boolean).join(" ")}</Text>)}
+              {helper.summary ? <Text selectable size="meta">{helper.summary}</Text> : null}
+            </>
+          ) : null}
+        </ToolRow>
+      ))}
+    </ToolList>
+  );
+}
+
+const decided: Record<ApprovalDecision["decision"], string> = {
+  allow_once: "You allowed this once",
+  allow_thread: "You allowed this for the thread",
+  allow_always: "You always allow this",
+  deny: "You denied this",
+  deny_with_note: "You denied this",
+  cancel: "You canceled this",
+};
+
+/** What the person answered earlier, kept where it was asked. */
+function Decided({ item }: { item: Item }) {
+  if (item.type === "approval_request" && item.answer)
+    return (
+      <View>
+        <Text tone="muted">{decided[item.answer.decision]}</Text>
+        <Text mono={item.kind === "command"} size="caption" numberOfLines={2}>{item.prompt}</Text>
+      </View>
+    );
+  if (item.type === "input_request" && !questionWaiting(item)) return <Answered item={item} />;
+  return null;
+}
+
+function Answered({ item }: { item: ItemOf<"input_request"> }) {
+  const answers = (item.answers ?? {}) as Record<string, string | string[] | undefined>;
+  const given = item.questions.filter((question) => answers[question.question]);
+  if (!given.length) return <Text tone="muted">{item.status === "interrupted" ? "Not answered" : "You skipped the questions"}</Text>;
+  return (
+    <View className="gap-2">
+      {given.map((question) => (
+        <View key={question.id}>
+          <Text tone="muted">{question.question}</Text>
+          <Text selectable>{[answers[question.question]].flat().join(", ")}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function Card({ item }: { item: CardItem }) {
+  switch (item.type) {
+    case "notice":
+      return <Notice tone={item.level === "error" ? "error" : "default"} message={item.message} />;
+    case "html_render":
+      return <Drawn item={item} />;
+    default:
+      return <Text size="meta" tone="muted">{cardLine(item)}</Text>;
+  }
+}
+
+/** A page the agent drew. It keeps nothing, and a link in it goes nowhere. */
+function Drawn({ item }: { item: ItemOf<"html_render"> }) {
+  return (
+    <View className="overflow-hidden rounded-lg border-[0.5px] border-charcoal-border-strong">
+      {item.title ? (
+        <View className="border-b-[0.5px] border-charcoal-border-strong px-3 py-1.5"><Text size="meta" tone="muted">{item.title}</Text></View>
+      ) : null}
+      <WebView
+        source={{ html: item.html }}
+        originWhitelist={["about:*"]}
+        onShouldStartLoadWithRequest={({ url }) => url === "about:blank"}
+        setSupportMultipleWindows={false}
+        incognito
+        allowsLinkPreview={false}
+        nestedScrollEnabled
+        style={{ height: item.height ?? 280, backgroundColor: "transparent" }}
+      />
+    </View>
+  );
+}

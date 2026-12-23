@@ -17,8 +17,16 @@ import {
   notify,
   useConfirmDelete,
 } from "@misty/ui";
+import { formatForgeError } from "@misty/work/git/forge_words";
 import { requestOpenRoute } from "@/shared/lib/open_route";
-import { checkoutChanged, committedBeforePushFailed } from "@/shared/lib/checkout_updates";
+import {
+  commitChoice,
+  committedBeforePushFailed,
+  discardWords,
+  noChangesLine,
+  stagedLine,
+} from "@misty/work/git/working_tree";
+import { checkoutChanged } from "@/shared/lib/checkout_updates";
 import { FileNameIcon } from "@/features/files";
 import { openExternalLink } from "@/shared/platform/open_external_link";
 import {
@@ -31,7 +39,6 @@ import { useWorkingTree } from "./use_working_tree";
 import { WorkingTreePatches } from "./WorkingTreePatches";
 import { WorkingTreeConflict, type ReadConflictFile } from "./WorkingTreeConflict";
 import { ResolveWorkspaceConflict } from "./ResolveWorkspaceConflict";
-import { formatForgeError } from "./ForgeVisuals";
 import { SourceDraftAction } from "./SourceDraftAction";
 import type { SpaceProject } from "./task_types";
 import { CheckoutToolbar } from "./CheckoutToolbar";
@@ -122,17 +129,8 @@ function CheckoutChanges({
       await repositoryForgeAPI.push(checkout);
       setPushError(undefined);
     }, "Pushed branch.");
-  const stagedCount = status?.staged.length ?? 0;
-  const commitAll = !stagedCount;
-  const canPrepareCommit =
-    !!status &&
-    !loading &&
-    !busy &&
-    (stagedCount > 0 ||
-      (!query.trim() &&
-        status.unstaged.length + status.untracked.length > 0 &&
-        scope !== "base" &&
-        scope !== "staged"));
+  const commit = commitChoice(status, scope, query);
+  const canPrepareCommit = commit.possible && !loading && !busy;
   const canCommit = !hasConflicts && canPrepareCommit && !!commitMessage.trim();
   const handleCommit = async (push: boolean) => {
     if (!canCommit) return;
@@ -142,7 +140,7 @@ function CheckoutChanges({
         checkout,
         commitMessage.trim(),
         push,
-        commitAll ? "all" : "staged",
+        commit.selection,
       );
       setCommitMessage("");
       notify({ message: push ? "Committed and pushed." : "Committed changes." });
@@ -163,18 +161,14 @@ function CheckoutChanges({
   };
 
   const discardFile = async (path: string, untracked: boolean) => {
+    const words = discardWords(path, untracked);
     const ok = await confirm({
-      title: untracked ? "Delete untracked file?" : "Discard changes?",
-      what: untracked
-        ? `${path} will be permanently deleted.`
-        : `Unstaged changes in ${path} will be discarded.`,
-      confirmLabel: untracked ? "Delete" : "Discard",
+      title: words.title,
+      what: words.what,
+      confirmLabel: words.confirm,
     });
     if (!ok) return;
-    await runGit(
-      () => repositoryForgeAPI.discard(checkout, path, untracked),
-      untracked ? `Deleted ${path}.` : `Discarded changes in ${path}.`,
-    );
+    await runGit(() => repositoryForgeAPI.discard(checkout, path, untracked), words.done);
   };
 
   const common = {
@@ -188,12 +182,7 @@ function CheckoutChanges({
   const stage = (paths: string[], undo = false) => {
     if (!paths.length || busy || loading) return;
     const action = undo ? repositoryForgeAPI.unstage : repositoryForgeAPI.stage;
-    void runGit(
-      () => action(checkout, paths),
-      (undo ? "Unstaged " : "Staged ") +
-        (paths.length === 1 ? paths[0] : paths.length + " files") +
-        ".",
-    );
+    void runGit(() => action(checkout, paths), stagedLine(paths, undo));
   };
   const [resolving, setResolving] = useState<string>();
   const canSwitch = () => {
@@ -311,15 +300,7 @@ function CheckoutChanges({
               ) : !count ? (
                 <div className="p-3">
                   <Text size="meta" tone="muted">
-                    {tooLarge
-                      ? "Filter is too long. Use at most 2 KB."
-                      : filtered
-                        ? "No files match this filter."
-                        : scope === "base"
-                          ? "No commits ahead of " + (defaultBranch || "base") + "."
-                          : scope === "all"
-                            ? "Working tree is clean."
-                            : "No " + scope + " changes."}
+                    {noChangesLine(scope, defaultBranch, { tooLarge, filtered })}
                   </Text>
                 </div>
               ) : (
@@ -378,31 +359,22 @@ function CheckoutChanges({
             </div>
 
             <div className="flex shrink-0 flex-col gap-2 border-t p-3">
-              {hasConflicts ? (
-                <>
-                  <Text size="meta" tone="changed" wrap>
-                    Resolve and stage all conflicts before committing.
-                  </Text>
-                  {(scope === "base" || !conflicts.length) && (
-                    <Button
-                      variant="quiet"
-                      onClick={() => {
-                        setScope("all");
-                        setQuery("");
-                        select(null);
-                      }}
-                    >
-                      Show all conflicts
-                    </Button>
-                  )}
-                </>
-              ) : (
-                commitAll &&
-                query.trim() && (
-                  <Text size="meta" tone="muted" wrap>
-                    Stage the files you want to commit.
-                  </Text>
-                )
+              {commit.problem && (
+                <Text size="meta" tone={commit.conflicts ? "changed" : "muted"} wrap>
+                  {commit.problem}
+                </Text>
+              )}
+              {hasConflicts && (scope === "base" || !conflicts.length) && (
+                <Button
+                  variant="quiet"
+                  onClick={() => {
+                    setScope("all");
+                    setQuery("");
+                    select(null);
+                  }}
+                >
+                  Show all conflicts
+                </Button>
               )}
               <Textarea
                 rows={2}
@@ -427,19 +399,17 @@ function CheckoutChanges({
                   disabled={!canCommit}
                   onClick={() => void handleCommit(false)}
                 >
-                  <OverflowFadeText full>
-                    {commitAll ? "Commit all" : "Commit staged (" + stagedCount + ")"}
-                  </OverflowFadeText>
+                  <OverflowFadeText full>{commit.label}</OverflowFadeText>
                 </Button>
                 {spaceId && (
                   <SourceDraftAction
                     spaceId={spaceId}
-                    context={{ kind: "commit", staged: !commitAll }}
+                    context={{ kind: "commit", staged: commit.selection === "staged" }}
                     disabled={!canPrepareCommit}
                   />
                 )}
                 <IconButton
-                  label={commitAll ? "Commit all and push" : "Commit staged and push"}
+                  label={commit.pushLabel}
                   variant="primary"
                   disabled={!canCommit}
                   onClick={() => void handleCommit(true)}

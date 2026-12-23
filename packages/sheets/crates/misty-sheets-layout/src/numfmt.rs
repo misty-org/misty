@@ -1801,33 +1801,52 @@ fn adjust_section_decimals(section: &str, delta: i32) -> String {
             return "0".to_owned();
         }
     }
-    if !has_digit_placeholder(trimmed) {
+    if is_date_or_time(trimmed) || fraction_spec(trimmed).is_some() {
         return trimmed.to_owned();
     }
-
-    let (prefix, pattern, suffix) = split_literal_runs(trimmed);
-    let new_pattern = if let Some((int_part, frac_part)) = pattern.split_once('.') {
-        let current_dec = frac_part
-            .chars()
-            .take_while(|c| matches!(c, '0' | '#'))
-            .count();
-        let target_dec = (current_dec as i32 + delta).max(0) as usize;
-        let int_str = if int_part.is_empty() { "0" } else { int_part };
-        if target_dec > 0 {
-            format!("{int_str}.{}", "0".repeat(target_dec))
-        } else {
-            int_str.to_owned()
-        }
-    } else {
-        if delta > 0 {
-            let int_str = if pattern.is_empty() { "0" } else { &pattern };
-            format!("{int_str}.{}", "0".repeat(delta as usize))
-        } else {
-            pattern
-        }
+    let Some((start, end)) = digit_run(trimmed) else {
+        return trimmed.to_owned();
     };
 
-    format!("{prefix}{new_pattern}{suffix}")
+    // Only the digits after the point change. Quoted text, colors, currencies
+    // and what follows the number stay exactly as the code has them.
+    let run = &trimmed[start..end];
+    let is_digit = |c: char| matches!(c, '0' | '#' | '?');
+    let (whole, fraction) = run
+        .split_once('.')
+        .unwrap_or_else(|| run.split_at(run.trim_end_matches(',').len()));
+    let tail = fraction.trim_start_matches(is_digit);
+    let decimals = (fraction.len() - tail.len()) as i32;
+    let decimals = decimals.saturating_add(delta).clamp(0, 30) as usize;
+    let whole = if whole.is_empty() { "0" } else { whole };
+    let point = if decimals > 0 { "." } else { "" };
+    format!(
+        "{}{whole}{point}{}{tail}{}",
+        &trimmed[..start],
+        "0".repeat(decimals),
+        &trimmed[end..]
+    )
+}
+
+/// Where the number is in a section, skipping quoted text, escapes and brackets.
+fn digit_run(section: &str) -> Option<(usize, usize)> {
+    let mut chars = section.char_indices();
+    while let Some((at, ch)) = chars.next() {
+        match ch {
+            '"' => drop(chars.by_ref().find(|&(_, c)| c == '"')),
+            '[' => drop(chars.by_ref().find(|&(_, c)| c == ']')),
+            '\\' | '_' | '*' => drop(chars.next()),
+            '0' | '#' | '?' | '.' => {
+                let rest = &section[at..];
+                let long = rest
+                    .find(|c| !matches!(c, '0' | '#' | '?' | '.' | ','))
+                    .unwrap_or(rest.len());
+                return Some((at, at + long));
+            }
+            _ => {}
+        }
+    }
+    None
 }
 
 #[cfg(test)]
@@ -2014,6 +2033,24 @@ mod tests {
         assert_eq!(adjust_format_decimals("0.00", -2), "0");
         assert_eq!(adjust_format_decimals("$#,##0.00", 1), "$#,##0.000");
         assert_eq!(adjust_format_decimals("$#,##0.00", -1), "$#,##0.0");
+        // Everything around the digits stays as it is written.
+        for (code, more) in [
+            ("[$€-x-euro2]#,##0.00", "[$€-x-euro2]#,##0.000"),
+            (
+                "\"£\"#,##0;[Red]-\"£\"#,##0",
+                "\"£\"#,##0.0;[Red]-\"£\"#,##0.0",
+            ),
+            ("0%", "0.0%"),
+            ("0.0,\" k\"", "0.00,\" k\""),
+            ("0,", "0.0,"),
+            ("0.00E+00", "0.000E+00"),
+            ("yyyy-mm-dd", "yyyy-mm-dd"),
+            ("mm:ss.0", "mm:ss.0"),
+            ("# ?/?", "# ?/?"),
+            ("@", "@"),
+        ] {
+            assert_eq!(adjust_format_decimals(code, 1), more);
+        }
         assert_eq!(
             adjust_format_decimals("$#,##0.00;($#,##0.00);\"-\"", 1),
             "$#,##0.000;($#,##0.000);\"-\""

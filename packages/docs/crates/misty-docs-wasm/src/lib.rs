@@ -5945,15 +5945,18 @@ impl WasmDocument {
     #[wasm_bindgen(js_name = clearFormatting)]
     pub fn clear_formatting(
         &mut self,
-        node: &str,
-        start: u32,
-        end: u32,
+        start_node: &str,
+        start_offset: u32,
+        end_node: &str,
+        end_offset: u32,
     ) -> Result<EditResult, JsValue> {
-        let nid = node_id(node)?;
+        let (start, end) = self
+            .order_endpoints(start_node, start_offset, end_node, end_offset)
+            .map_err(to_js)?;
         // The one lowering an agent's `clear_formatting` uses too.
-        self.apply_action(misty_docs_command::format::clear_ranges(&[(
-            nid, start, end,
-        )]))
+        self.apply_action(misty_docs_command::format::clear_ranges(
+            &self.selection_subranges(start, end),
+        ))
         .map_err(to_js)
     }
 

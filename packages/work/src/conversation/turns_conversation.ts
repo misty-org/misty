@@ -4,7 +4,7 @@ import {
   type StructuredTranscriptResult,
 } from "../bots/structured_transcript";
 import type { GlobalAiConversation } from "./conversation_types";
-import type { ConversationTurn } from "./saved_turns";
+import { turnIsOver, type ConversationTurn } from "./saved_turns";
 
 export interface TurnsConversationInput<T extends ConversationTurn> {
   conversationId: string;
@@ -58,7 +58,9 @@ export function turnsConversation<T extends ConversationTurn>({
         }
       : undefined,
     approvals,
-    pendingApprovals: approvals.filter((approval) => approval.status === "pending"),
+    pendingApprovals: perTurn.flatMap(({ turn, result }) =>
+      turnIsOver(turn.status) ? [] : result.approvals.filter(({ status }) => status === "pending"),
+    ),
   };
 }
 

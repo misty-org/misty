@@ -1,13 +1,6 @@
-import { TurnTasks, type TurnTaskState } from "@misty/ui";
+import { TurnTasks } from "@misty/ui";
 import type { EngineTodo } from "@misty/work/runs/invocation_types";
-
-const taskStates: Record<NonNullable<EngineTodo["status"]>, TurnTaskState> = {
-  pending: "pending",
-  active: "working",
-  complete: "done",
-  blocked: "failed",
-  dropped: "skipped",
-};
+import { showsTodos, todoTasks } from "@misty/work/turns/todo_tasks";
 
 export function EngineTasks({
   todos,
@@ -18,17 +11,6 @@ export function EngineTasks({
   note?: string;
   live: boolean;
 }) {
-  const unfinished = todos.some((todo) => todo.status !== "complete" && todo.status !== "dropped");
-  if (!todos.length || (!live && !unfinished)) return null;
-  return (
-    <TurnTasks
-      label="Tasks"
-      head={note}
-      tasks={todos.map((todo, index) => ({
-        id: todo.id ?? `${index}:${todo.content}`,
-        title: todo.content,
-        state: taskStates[todo.status ?? "pending"],
-      }))}
-    />
-  );
+  if (!showsTodos(todos, live)) return null;
+  return <TurnTasks label="Tasks" head={note} tasks={todoTasks(todos, live)} />;
 }

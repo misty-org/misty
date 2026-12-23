@@ -1,6 +1,12 @@
-export type ApprovalPolicyMode = "supervised" | "accept_edits" | "auto" | "plan" | "full_access";
+import type { ApprovalPolicyMode, DeviceKind } from "@misty/work/host/host_types";
 
-export type DeviceKind = "local" | "remote";
+export type {
+  ApprovalPolicyMode,
+  AuthState,
+  DeviceKind,
+  HostEnvironmentSummary,
+  HostProviderStatus,
+} from "@misty/work/host/host_types";
 
 export function normalizeDeviceKind(raw?: string | null): DeviceKind {
   const normalized = (raw ?? "").trim().toLowerCase();
@@ -8,30 +14,6 @@ export function normalizeDeviceKind(raw?: string | null): DeviceKind {
     return "remote";
   }
   return "local";
-}
-
-export type AuthState = "signed_in" | "signed_out" | "expired" | "unknown";
-
-export interface HostProviderStatus {
-  id: string;
-  installed: boolean;
-  version?: string | null;
-  authState: AuthState;
-  checkedAtMs: number;
-  setupHint?: string | null;
-}
-
-export interface HostEnvironmentSummary {
-  deviceId: string;
-  deviceName: string;
-  kind: DeviceKind;
-  root?: string | null;
-  sandboxProfile?: string | null;
-  approvalPolicy: ApprovalPolicyMode;
-  allowedFolders: string[];
-  requiredProviders: string[];
-  path: string;
-  loaded: boolean;
 }
 
 export interface EnvironmentTomlDraft {

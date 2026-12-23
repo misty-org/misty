@@ -1,28 +1,3 @@
-pub(crate) fn is_blocked_inherited_env(key: &str) -> bool {
-    if matches!(key, "CARGO_HOME" | "RUSTUP_HOME") {
-        return false;
-    }
-    matches!(
-        key,
-        "CLAUDECODE"
-            | "CLAUDE_PID"
-            | "CLAUDE_EFFORT"
-            | "AI_AGENT"
-            | "CARGO"
-            | "RUSTC"
-            | "RUSTDOC"
-            | "OUT_DIR"
-            | "BAGGAGE"
-    ) || key.starts_with("CLAUDE_CODE_")
-        || key.starts_with("CLAUDE_PREVIEW_")
-        || key.starts_with("CARGO_")
-        || key.starts_with("RUSTC_")
-        || key.starts_with("TAURI_")
-        || key.starts_with("MISTY_DESKTOP_DEV_")
-        || key.starts_with("MISTY_DEV_")
-        || key.starts_with("SENTRY_")
-}
-
 pub fn account_of(body: &serde_json::Value) -> String {
     body["account"]
         .as_str()
@@ -121,37 +96,6 @@ mod tests {
             ]
         );
         assert!(grants_of(None, Vec::new()).is_empty());
-    }
-
-    #[test]
-    fn inherited_env_filter_strips_nested_session_and_dev_vars() {
-        for blocked in [
-            "CLAUDECODE",
-            "CLAUDE_CODE_ENTRYPOINT",
-            "CLAUDE_PID",
-            "CARGO_MANIFEST_DIR",
-            "TAURI_ENV_DEBUG",
-            "MISTY_DEV_MODE",
-            "SENTRY_DSN",
-        ] {
-            assert!(
-                is_blocked_inherited_env(blocked),
-                "expected {blocked} to be blocked"
-            );
-        }
-        for allowed in [
-            "CARGO_HOME",
-            "RUSTUP_HOME",
-            "CLAUDE_CONFIG_DIR",
-            "HTTP_PROXY",
-            "HTTPS_PROXY",
-            "ANTHROPIC_API_KEY",
-        ] {
-            assert!(
-                !is_blocked_inherited_env(allowed),
-                "expected {allowed} to be allowed"
-            );
-        }
     }
 
     #[test]

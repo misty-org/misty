@@ -3,7 +3,11 @@ import { readSavedTurn, type ConversationTurn } from "./saved_turns";
 /** Sends one request to the owner's Misty server. It throws an error with a `status` when the server refuses. */
 export type ServerRequest = <T>(
   path: string,
-  init?: { method?: string; body?: string },
+  init?: {
+    method?: string;
+    headers?: Record<string, string>;
+    body?: string | Uint8Array<ArrayBuffer>;
+  },
 ) => Promise<T>;
 
 export interface ServerConversation {

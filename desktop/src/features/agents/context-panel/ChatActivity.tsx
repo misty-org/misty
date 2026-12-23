@@ -15,6 +15,7 @@ import {
   SquareArrowOutUpRight,
   TimerReset,
   Upload,
+  type LucideIcon,
 } from "lucide-react";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import {
@@ -43,8 +44,8 @@ import {
 } from "./chat_activity_api";
 import { useSavedOutput } from "./use_saved_output";
 import { useLatestTurn } from "./chat_session";
-import { formatCost, turnStats } from "@misty/work/conversation/chat_usage";
-import { formatTokens, tookText } from "@/features/agents/conversations/view/meta/format";
+import { turnFacts, turnStats } from "@misty/work/conversation/chat_usage";
+import { tookText } from "@misty/work/progress/step_view";
 import { useSidePanel } from "./side_panel_store";
 import { ContextSection, SessionSection } from "./ActivitySessionSections";
 import { useChatFolder } from "@/features/agents/shared-folders/chat_folder";
@@ -155,6 +156,16 @@ function EnvironmentSection({
   );
 }
 
+const turnIcons: Record<string, LucideIcon> = {
+  replies: MessagesSquare,
+  last: Clock,
+  average: Hourglass,
+  longest: TimerReset,
+  "last-tokens": Coins,
+  reasoning: Brain,
+  "turn-cost": Receipt,
+};
+
 function TurnStatsSection() {
   const [open, setOpen] = useState(false);
   const messages = useChatMessages();
@@ -168,43 +179,14 @@ function TurnStatsSection() {
       open={open}
       onToggle={() => setOpen((value) => !value)}
     >
-      <ActivityRow
-        icon={MessagesSquare}
-        label="Replies"
-        value={
-          stats.stopped
-            ? `${stats.finished} finished, ${stats.stopped} stopped`
-            : String(stats.finished)
-        }
-      />
-      {stats.lastMs ? (
-        <ActivityRow icon={Clock} label="Last" value={tookText(stats.lastMs)} />
-      ) : null}
-      {stats.averageMs ? (
-        <ActivityRow icon={Hourglass} label="Average" value={tookText(stats.averageMs)} />
-      ) : null}
-      {stats.longestMs && turns > 1 ? (
-        <ActivityRow icon={TimerReset} label="Longest" value={tookText(stats.longestMs)} />
-      ) : null}
-      {stats.lastIn !== undefined ? (
+      {turnFacts(stats, tookText).map((fact) => (
         <ActivityRow
-          icon={Coins}
-          label="Tokens"
-          value={
-            <OverflowFadeText>{`Last turn: ${formatTokens(stats.lastIn)} in, ${formatTokens(stats.lastOut ?? 0)} out`}</OverflowFadeText>
-          }
+          key={fact.id}
+          icon={turnIcons[fact.id]}
+          label={fact.label}
+          value={<OverflowFadeText>{fact.value}</OverflowFadeText>}
         />
-      ) : null}
-      {stats.lastReasoning ? (
-        <ActivityRow icon={Brain} label="Reasoning" value={formatTokens(stats.lastReasoning)} />
-      ) : null}
-      {stats.averageCostUsd !== undefined ? (
-        <ActivityRow
-          icon={Receipt}
-          label="Cost"
-          value={`${formatCost(stats.averageCostUsd)} per turn`}
-        />
-      ) : null}
+      ))}
     </ActivitySection>
   );
 }

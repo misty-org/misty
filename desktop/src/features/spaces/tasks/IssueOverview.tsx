@@ -28,15 +28,10 @@ import {
   type ActionBarItem,
   type ForgeKind,
 } from "@misty/ui";
+import { relativeTime } from "@misty/work/git/forge_words";
 import type { ForgeIssue } from "@/features/agents/project_repository";
 import { openExternalLink } from "@/shared/platform/open_external_link";
-import {
-  ForgeUserAvatar,
-  ForgeMarkdown,
-  ForgeLabelBadge,
-  relativeTime,
-  IssueStateIcon,
-} from "./ForgeVisuals";
+import { ForgeUserAvatar, ForgeMarkdown, ForgeLabelBadge, IssueStateIcon } from "./ForgeVisuals";
 import { useIssueReactions } from "./IssueReactions";
 import { issueSubmitShortcut } from "./IssueDialog";
 

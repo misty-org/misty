@@ -1,0 +1,81 @@
+import { buildStructuredTranscript } from "@misty/work/bots/structured_transcript";
+import { continuationEvent } from "@misty/work/conversation/continuation_event";
+import { visibleConversationContent } from "@misty/work/conversation/conversation_turns";
+import { currentFailureWords, splitFailure } from "@misty/work/conversation/failure_summary";
+import { splitReplyQuote } from "@misty/work/conversation/reply_quote";
+import { turnIsOver, turnStartedAt, type ConversationTurn } from "@misty/work/conversation/saved_turns";
+import { turnLine } from "@misty/work/conversation/turn_line";
+import { splitUnfinished } from "@misty/work/progress/unfinished";
+import { answerOf, seedItems } from "@misty/work/turns/turn_items";
+import { turnBody } from "@misty/work/turns/turn_body";
+import { turnView } from "@misty/work/turns/turn_view";
+import type { RunState } from "@misty/ui-native";
+import type { Conversation } from "./types";
+
+function read(turn: ConversationTurn) {
+  const over = turnIsOver(turn.status);
+  const { turnItems, conversation } = buildStructuredTranscript({
+    sessionId: turn.run.session_id,
+    title: "",
+    viewerUserId: turn.run.owner_user_id,
+    run: turn.run,
+    events: turn.events,
+  });
+  const [asked, reply] = conversation.messages;
+  const view = turnView({ ...seedItems(turnItems), ended: over });
+  const body = turnBody(turnItems);
+  const prompt = visibleConversationContent(asked?.content ?? "", "user");
+  const content = reply?.content ?? "";
+  const failure = turn.status === "failed" ? currentFailureWords(splitFailure(content).reason) : "";
+  return {
+    id: turn.run.id,
+    status: turn.status,
+    live: !over,
+    at: turnStartedAt(turn),
+    /** Misty's own nudges to the agent are not something the person said. */
+    said: continuationEvent(prompt) ? undefined : splitReplyQuote(prompt),
+    files: asked?.attachments,
+    prompt,
+    view,
+    body,
+    answer: answerOf(turnItems),
+    failure,
+    /** What it used and how long it took. */
+    reply,
+    remaining: over && turn.status !== "completed" ? splitUnfinished(content).remaining : [],
+    line: turnLine(view, turn.status, content, body),
+  };
+}
+
+export type TurnReading = ReturnType<typeof read>;
+
+const known = new WeakMap<ConversationTurn, TurnReading>();
+
+/** What a turn holds, worked out once for each version of it. */
+export function readTurn(turn: ConversationTurn): TurnReading {
+  const reading = known.get(turn) ?? read(turn);
+  known.set(turn, reading);
+  return reading;
+}
+
+const states: Record<string, RunState> = {
+  needs_you: "waiting",
+  running: "working",
+  working: "working",
+  failed: "failed",
+  completed: "done",
+};
+
+/** Nothing is finished while a message still waits for its computer. */
+export const stateOf = (conversation: Conversation): RunState => {
+  const state = states[conversation.status] ?? "idle";
+  return state === "done" && conversation.queued.length ? "idle" : state;
+};
+
+/** What the conversation is at, for its row in a list. */
+export function lineOf(conversation: Conversation, computer?: string): string {
+  const waiting = conversation.queued.length;
+  if (waiting) return `${waiting === 1 ? "A message waits" : `${waiting} messages wait`} for ${computer ?? "its computer"}`;
+  const last = conversation.turns.at(-1);
+  return last ? readTurn(last).line : "Nothing here yet";
+}

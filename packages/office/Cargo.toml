@@ -1,0 +1,37 @@
+[package]
+name = "misty-office"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "AGPL-3.0-or-later"
+description = "Open, edited and saved Docs, Sheets and Slides, for the desktop and phone apps."
+
+[workspace]
+
+[dependencies]
+base64 = "0.22"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+serde_json = "1"
+uuid = { version = "1", features = ["v4"] }
+misty-docs = { path = "../docs/crates/misty-docs" }
+misty-docs-wasm = { path = "../docs/crates/misty-docs-wasm", default-features = false }
+misty-sheets-sdk = { path = "../sheets/crates/misty-sheets-sdk" }
+misty-sheets-model = { path = "../sheets/crates/misty-sheets-model" }
+misty-sheets-transaction = { path = "../sheets/crates/misty-sheets-transaction" }
+misty-sheets-formula = { path = "../sheets/crates/misty-sheets-formula" }
+misty-sheets-eval = { path = "../sheets/crates/misty-sheets-eval" }
+misty-sheets-layout = { path = "../sheets/crates/misty-sheets-layout" }
+misty-slides-wasm = { path = "../slides/crates/misty-slides-wasm" }
+misty-slides-model = { path = "../slides/crates/misty-slides-model" }
+misty-slides-render = { path = "../slides/crates/misty-slides-render" }
+misty-slides-transaction = { path = "../slides/crates/misty-slides-transaction" }
+misty-sheets-render = { path = "../sheets/crates/misty-sheets-render", optional = true }
+png = { version = "0.18", optional = true }
+image = { version = "0.25", optional = true, default-features = false, features = ["jpeg"] }
+
+[features]
+# What the phone calls: one C function, and pages drawn to picture files.
+phone = ["dep:misty-sheets-render", "dep:png", "dep:image"]
+
+[profile.release]
+opt-level = "s"

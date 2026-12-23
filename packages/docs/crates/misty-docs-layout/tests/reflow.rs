@@ -1386,6 +1386,11 @@ fn table_document() -> Document {
 /// [`table_document`] with `rows` rows, for the guards that need the table to
 /// cross a tile boundary — the 6-row fixture fits on one 2in tile.
 fn table_document_rows(rows: u64) -> Document {
+    table_document_with(rows, false)
+}
+
+/// [`table_document_rows`], with its first row a header or not.
+fn table_document_with(rows: u64, header: bool) -> Document {
     let cell = |id: u64, text: &str| TableCell {
         id: node(id),
         properties: TableCellProperties::default(),
@@ -1409,7 +1414,10 @@ fn table_document_rows(rows: u64) -> Document {
                 rows: (0..rows)
                     .map(|r| TableRow {
                         id: node(300 + r * 40),
-                        properties: TableRowProperties::default(),
+                        properties: TableRowProperties {
+                            header: header && r == 0,
+                            ..TableRowProperties::default()
+                        },
                         cells: (0..TABLE_COLS)
                             .map(|c| cell(310 + r * 40 + c * 6, "cell text"))
                             .collect(),
@@ -2123,4 +2131,30 @@ fn the_table_strip_is_the_table_at_offset_zero_and_nothing_else() {
         format!("{expected:?}"),
         "the strip is not the tile's table moved to the top"
     );
+}
+
+/// A table's header row is painted once however many tiles the table crosses: the tiles join into
+/// one column, where a repeat would read as a second row with the same words. On paper it repeats.
+#[test]
+fn a_table_across_tiles_shows_its_header_row_once() {
+    let shaper = ParleyShaper::new();
+    let doc = table_document_with(14, true);
+    let layout = paginate_document_in(&doc, &shaper, ReviewView::Editing, reflow());
+    let rows: Vec<Vec<NodeId>> = layout
+        .pages
+        .iter()
+        .map(|page| {
+            let row = |placed: &misty_docs_layout::page::PlacedFragment| match &placed.fragment {
+                BlockFragment::TableRow { id, .. } => Some(*id),
+                BlockFragment::Paragraph { .. } => None,
+            };
+            page.placed.iter().filter_map(row).collect()
+        })
+        .collect();
+    assert!(
+        rows.iter().filter(|rows| !rows.is_empty()).count() > 1,
+        "the table crosses a tile boundary"
+    );
+    let headers = rows.concat().iter().filter(|id| **id == node(300)).count();
+    assert_eq!(headers, 1);
 }

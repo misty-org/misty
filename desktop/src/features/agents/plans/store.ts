@@ -14,7 +14,7 @@ import type {
   PermissionMode,
 } from "@misty/work/plans/plan_types";
 import { notify } from "@misty/ui";
-import { migrateSavedMode } from "@/features/agents/engines/engine_modes";
+import { migrateSavedMode } from "@misty/work/engines/engine_modes";
 
 const empty = (): ConversationCollaboration => ({
   mode: "act",

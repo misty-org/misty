@@ -41,7 +41,8 @@ describe("an agent's turn, step by step", () => {
     expect(fold(/^Ran a command/).getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(fold(/^Ran a command/));
     expect(fold(/^Ran a command/).getAttribute("aria-expanded")).toBe("true");
-    expect(within(steps[0]!).getByText(/npm test/)).toBeTruthy();
+    // In its row, and again in what the row opens to.
+    expect(within(steps[0]!).getAllByText(/npm test/)).toHaveLength(2);
   });
 
   it("gathers a run of reads and searches into one Explored row", () => {

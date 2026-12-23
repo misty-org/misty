@@ -3,7 +3,11 @@ import {
   DEFAULT_PERMISSION_MODE,
   effectivePermissionMode,
 } from "@/features/agents/plans/permission_mode";
-import { migrateSavedMode, mistyModesOf, resolveEngineMode } from "./engine_modes";
+import {
+  migrateSavedMode,
+  mistyModesOf,
+  resolveEngineMode,
+} from "@misty/work/engines/engine_modes";
 
 const claude = mistyModesOf([
   { id: "default", label: "Manual", kind: "asks" },

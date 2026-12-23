@@ -14,7 +14,10 @@ import {
   useWorkspaceThreadsStore,
   type SentConversation,
 } from "@/features/sessions";
+import { globalScopeKey, useNavigationOwner } from "@/desktop/shell/DesktopLayout/shell_modes";
 import { useCurrentDeviceId } from "@/desktop/shell/DesktopLayout/workbench/bot_registry";
+import { answerDeviceRequests } from "./device_requests";
+import { followQueuedMessages } from "./queued_runs";
 import { forgetSavedConversation, settleOpenTurns } from "./session_saving";
 
 /** Applies what other devices did to this computer's conversations: new names, archived and deleted ones. */
@@ -50,17 +53,27 @@ export function applyServerConversations(
   }));
 }
 
-/** Only one window at a time picks up open turns, and the next one takes over when it closes. */
-function settleInOneWindow(account: string): () => void {
+/**
+ * Only one window at a time picks up open turns and runs what other devices send, and the next one takes over when
+ * it closes.
+ */
+function runInOneWindow(account: string, deviceId: string | null, scope: string): () => void {
   const closing = new AbortController();
   const settle = async () => {
     await settleOpenTurns(account).catch((error: unknown) =>
       console.warn("Open turns could not be picked up.", error),
     );
     if (closing.signal.aborted) return;
+    const stops = deviceId
+      ? [
+          followQueuedMessages({ account, deviceId, scope }),
+          answerDeviceRequests({ account, scope }),
+        ]
+      : [];
     await new Promise<void>((resolve) =>
       closing.signal.addEventListener("abort", () => resolve(), { once: true }),
     );
+    for (const stop of stops) stop();
   };
   if (navigator.locks)
     void navigator.locks
@@ -74,11 +87,13 @@ function settleInOneWindow(account: string): () => void {
 export function useConversationSync(account: string, signedIn: boolean) {
   const deviceId = useCurrentDeviceId();
   const owner = account || "local";
+  const { profile, windowId } = useNavigationOwner();
+  const scope = globalScopeKey(owner, profile, windowId);
 
   useEffect(() => {
     if (!savedConversations.available()) return;
-    return settleInOneWindow(owner);
-  }, [owner]);
+    return runInOneWindow(owner, signedIn ? deviceId : null, scope);
+  }, [deviceId, owner, scope, signedIn]);
 
   useEffect(() => {
     if (signedIn && !deviceId) void useSessionsStore.getState().load();

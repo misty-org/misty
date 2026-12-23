@@ -77,7 +77,7 @@ export function computeDiffLines(oldStr?: string, newStr?: string): DiffLine[] {
   ) {
     lines.push({
       type: "ctx",
-      text: oldLines[startCommon],
+      text: oldLines[startCommon]!,
       oldLineNo: oldIdx++,
       newLineNo: newIdx++,
     });
@@ -90,7 +90,7 @@ export function computeDiffLines(oldStr?: string, newStr?: string): DiffLine[] {
   while (oldEnd >= startCommon && newEnd >= startCommon && oldLines[oldEnd] === newLines[newEnd]) {
     suffixLines.push({
       type: "ctx",
-      text: oldLines[oldEnd],
+      text: oldLines[oldEnd]!,
       oldLineNo: oldEnd + 1,
       newLineNo: newEnd + 1,
     });
@@ -99,10 +99,10 @@ export function computeDiffLines(oldStr?: string, newStr?: string): DiffLine[] {
   }
 
   for (let i = startCommon; i <= oldEnd; i++) {
-    lines.push({ type: "del", text: oldLines[i], oldLineNo: oldIdx++ });
+    lines.push({ type: "del", text: oldLines[i]!, oldLineNo: oldIdx++ });
   }
   for (let j = startCommon; j <= newEnd; j++) {
-    lines.push({ type: "add", text: newLines[j], newLineNo: newIdx++ });
+    lines.push({ type: "add", text: newLines[j]!, newLineNo: newIdx++ });
   }
 
   return [...lines, ...suffixLines.reverse()];
@@ -119,8 +119,8 @@ export function parsePatchLines(patch: string): DiffLine[] {
       lines.push({ type: "header", text: raw });
       const m = raw.match(/@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
       if (m) {
-        oldLine = parseInt(m[1], 10);
-        newLine = parseInt(m[2], 10);
+        oldLine = parseInt(m[1]!, 10);
+        newLine = parseInt(m[2]!, 10);
       }
     } else if (raw.startsWith("-")) {
       lines.push({ type: "del", text: raw.slice(1), oldLineNo: oldLine++ });
@@ -186,7 +186,7 @@ export function isEditToolName(name: string): boolean {
       .split(/__|[./:\\]/)
       .filter(Boolean)
       .pop() ?? "";
-  const first = last.split(/\s+/)[0].replace(/-/g, "_");
+  const first = last.split(/\s+/)[0]!.replace(/-/g, "_");
   return [
     "write",
     "edit",

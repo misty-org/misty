@@ -1,0 +1,75 @@
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--app-background);
+  font-family: "Inter Variable", -apple-system, sans-serif;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* The canvas in the app's own colors. The variables come with the file, so they follow the theme. */
+:root:root[data-theme] {
+  --app: var(--app-background);
+  --page: var(--app-background);
+  --panel: var(--app-background);
+  --pop: var(--app-raised);
+  --sunk: var(--app-raised);
+  --line: var(--app-line);
+  --line-2: var(--app-line-strong);
+  --fg: var(--app-ink);
+  --fg-2: var(--app-ink-quiet);
+  --fg-3: var(--app-ink-quiet);
+  --hover: var(--app-hover);
+  --press: var(--app-press);
+}
+
+/* The app's own header names the file, says who changed it and goes back, so the page doesn't say it again. */
+.app.compact .top,
+.app.compact .dmeta {
+  display: none;
+}
+
+/* A caret says where the person writes. An outline around the whole page doesn't. */
+.misty-canvas-root :is(.ProseMirror, [contenteditable="true"]):focus-visible {
+  outline: none;
+}
+
+/* Knowing which canvases link here takes the whole Space, which the phone doesn't hold. */
+.lk-endhost {
+  display: none;
+}
+
+:root[data-reading] .tblh {
+  visibility: hidden;
+}
+
+.whiteboard {
+  position: absolute;
+  inset: 0;
+}
+
+.whiteboard .excalidraw,
+.whiteboard .excalidraw.theme--dark {
+  --ui-font: "Inter Variable", -apple-system, sans-serif;
+  --color-surface-primary-container: var(--app-hover);
+  --color-on-primary-container: var(--app-ink);
+}
+
+/* Excalidraw's own library of shapes. In Misty, the Library is where files are. */
+.whiteboard .sidebar-trigger__label-element {
+  display: none;
+}
+
+.whiteboard .excalidraw.theme--dark {
+  --default-bg-color: var(--app-background);
+  --island-bg-color: var(--app-raised);
+}
+
+/* The hints name keys that a phone doesn't have. */
+.whiteboard .excalidraw .HintViewer {
+  display: none;
+}

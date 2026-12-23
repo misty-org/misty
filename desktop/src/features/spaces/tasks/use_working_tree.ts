@@ -7,25 +7,17 @@ import {
   useRef,
   useState,
 } from "react";
+import { formatForgeError } from "@misty/work/git/forge_words";
 import { useCheckoutUpdates } from "@/shared/lib/checkout_updates";
-import type { WorkingTreeFilesProps } from "@misty/ui";
 import {
-  repositoryForgeAPI,
-  type GitPatchDiff,
-  type GitRepoStatus,
-  type WorkingDiffScope,
-} from "@/features/agents/project_repository";
-import { formatForgeError } from "./ForgeVisuals";
-import { filterSourceControlPathEntries, getSourceControlFileFilterState } from "./file_filter";
-
-type Area = WorkingTreeFilesProps["area"];
-type Selection = { area: Area; path: string };
-type Snapshot = {
-  status?: GitRepoStatus;
-  diff?: GitPatchDiff;
-  staged?: GitPatchDiff["files"];
-  unstaged?: GitPatchDiff["files"];
-};
+  bothSidesChanged,
+  stillChanged,
+  workingTree,
+  type ChangeSelection,
+  type WorkingTreeArea,
+  type WorkingTreeSnapshot as Snapshot,
+} from "@misty/work/git/working_tree";
+import { repositoryForgeAPI, type WorkingDiffScope } from "@/features/agents/project_repository";
 
 const MAX_CACHED_SNAPSHOTS = 12;
 const snapshotCache = new Map<string, Snapshot>();
@@ -39,19 +31,6 @@ function cacheSnapshot(key: string, next: Snapshot) {
   }
 }
 
-function stillListed(snapshot: Snapshot, selection: Selection) {
-  const { area, path } = selection;
-  if (area === "untracked") return snapshot.status?.untracked.includes(path) ?? false;
-  if (area === "conflicts" || area === "unstaged")
-    return (
-      snapshot.status?.unstaged.some(
-        (entry) => entry.path === path && (entry.status === "U") === (area === "conflicts"),
-      ) ?? false
-    );
-  const entries = area === "base" ? (snapshot.diff?.files ?? []) : (snapshot.status?.[area] ?? []);
-  return entries.some((entry) => entry.path === path);
-}
-
 export function useWorkingTree(
   checkout: string,
   scope: WorkingDiffScope,
@@ -63,7 +42,7 @@ export function useWorkingTree(
   const [snapshot, setSnapshot] = useState<Snapshot | undefined>(() => snapshotCache.get(cacheKey));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [selected, select] = useState<Selection | null>(null);
+  const [selected, select] = useState<ChangeSelection | null>(null);
   const request = useRef<symbol | null>(null);
   const load = useCallback(async () => {
     const id = Symbol();
@@ -81,7 +60,7 @@ export function useWorkingTree(
         setSnapshot((prev) => {
           const next: Snapshot = { ...prev, status };
           cacheSnapshot(cacheKey, next);
-          select((sel) => (sel && stillListed(next, sel) ? sel : null));
+          select((sel) => (sel && stillChanged(next, sel) ? sel : null));
           return next;
         });
       });
@@ -112,18 +91,12 @@ export function useWorkingTree(
     try {
       const [status, diff] = await Promise.all([statusPromise, diffPromise]);
       if (!current() || !status || !diff) return;
-      const stagedPaths = new Set(status.staged.map(({ path }) => path));
-      const mixed =
-        scope === "all" &&
-        stagedPaths.size > 0 &&
-        (status.unstaged.some(({ path }) => stagedPaths.has(path)) ||
-          status.untracked.some((path) => stagedPaths.has(path)));
-      if (!mixed) {
+      if (!bothSidesChanged(status, scope)) {
         startTransition(() => {
           const next: Snapshot = { status, diff, staged: diff.files, unstaged: diff.files };
           cacheSnapshot(cacheKey, next);
           setSnapshot(next);
-          select((prev) => (prev && stillListed(next, prev) ? prev : null));
+          select((prev) => (prev && stillChanged(next, prev) ? prev : null));
         });
         return;
       }
@@ -133,7 +106,7 @@ export function useWorkingTree(
         const next: Snapshot = { status, diff, staged: index.files, unstaged: worktree.files };
         cacheSnapshot(cacheKey, next);
         setSnapshot(next);
-        select((prev) => (prev && stillListed(next, prev) ? prev : null));
+        select((prev) => (prev && stillChanged(next, prev) ? prev : null));
       });
     } catch (cause) {
       if (!current()) return;
@@ -148,7 +121,7 @@ export function useWorkingTree(
   useEffect(() => {
     const cached = snapshotCache.get(cacheKey);
     setSnapshot(cached);
-    select((prev) => (prev && cached && stillListed(cached, prev) ? prev : null));
+    select((prev) => (prev && cached && stillChanged(cached, prev) ? prev : null));
     void load();
     return () => {
       request.current = null;
@@ -158,54 +131,26 @@ export function useWorkingTree(
   useCheckoutUpdates(checkout, load);
   // A keystroke in the commit box must not rebuild every file and its stats.
   return useMemo(() => {
-    const status = snapshot?.status;
-    const diff = snapshot?.diff;
-    const filter = getSourceControlFileFilterState(deferredQuery);
-    const filtered = filter.tooLarge || !!filter.normalizedFilter;
-    const matching = <T extends { path: string }>(entries: T[]) =>
-      filterSourceControlPathEntries(entries, filter);
-    const selection = selected && matching([selected]).length ? selected : null;
-    const staged = scope === "unstaged" ? [] : matching(status?.staged ?? []);
-    // The host maps porcelain-v2 unmerged records to U *inside unstaged*.
-    // Untracked entries use the same display letter but live in another list.
-    const working = scope === "staged" ? [] : matching(status?.unstaged ?? []);
-    const conflicts = working.filter((entry) => entry.status === "U");
-    const unstaged = working.filter((entry) => entry.status !== "U");
-    const untracked =
-      scope === "staged"
-        ? []
-        : matching((status?.untracked ?? []).map((path) => ({ path, status: "U" })));
-    const filteredFiles = matching(diff?.files ?? []);
+    const { status, diff, staged, unstaged } = snapshot ?? {};
+    const { entries, files, ...tree } = workingTree(snapshot ?? {}, scope, deferredQuery);
+    const listed =
+      !!selected &&
+      (!deferredQuery.trim() || entries[selected.area].some((e) => e.path === selected.path));
+    const selection = listed ? selected : null;
     const selectedSide =
       selection?.area === "staged"
-        ? snapshot?.staged
+        ? staged
         : selection?.area === "base" || selection?.area === "conflicts"
           ? diff?.files
-          : snapshot?.unstaged;
-    const skipped = selection || scope === "base" ? [] : conflicts;
+          : unstaged;
+    const skipped = selection || scope === "base" ? [] : entries.conflicts;
     const skippedPaths = new Set(skipped.map((entry) => entry.path));
     const shownFiles = selection
       ? (selectedSide ?? []).filter((file) => file.path === selection.path)
       : skipped.length
-        ? filteredFiles.filter((file) => !skippedPaths.has(file.path))
-        : filteredFiles;
-    const count =
-      scope === "base"
-        ? filteredFiles.length
-        : new Set([...staged, ...working, ...untracked].map((entry) => entry.path)).size;
-
-    const stats = (files: Snapshot["staged"] | undefined) =>
-      new Map(files?.map((file) => [file.path, { added: file.added, removed: file.removed }]));
-    const worktree = stats(snapshot?.unstaged);
-    const index = snapshot?.staged === snapshot?.unstaged ? worktree : stats(snapshot?.staged);
-    const entries = {
-      base: filteredFiles,
-      conflicts,
-      staged: staged.map((entry) => ({ ...entry, ...index.get(entry.path) })),
-      unstaged: unstaged.map((entry) => ({ ...entry, ...worktree.get(entry.path) })),
-      untracked: untracked.map((entry) => ({ ...entry, ...worktree.get(entry.path) })),
-    };
-    function group(area: Area) {
+        ? files.filter((file) => !skippedPaths.has(file.path))
+        : files;
+    function group(area: WorkingTreeArea) {
       return {
         area,
         selected: selection?.area === area ? selection.path : null,
@@ -223,14 +168,11 @@ export function useWorkingTree(
       selection,
       group,
       shownFiles,
-      count,
-      filtered,
-      tooLarge: filter.tooLarge,
-      hasConflicts: !!status?.unstaged.some((entry) => entry.status === "U"),
-      conflicts,
-      unstaged,
+      ...tree,
+      conflicts: entries.conflicts,
+      unstaged: entries.unstaged,
+      untracked: entries.untracked,
       skipped,
-      untracked,
     };
   }, [snapshot, deferredQuery, selected, scope, error, loading, load]);
 }

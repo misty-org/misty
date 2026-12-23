@@ -165,8 +165,7 @@ impl ProviderProbeCache {
 }
 
 pub(crate) fn find_in_path(binary: &str) -> Option<PathBuf> {
-    let path_var = std::env::var_os("PATH")?;
-    for dir in std::env::split_paths(&path_var) {
+    for dir in std::env::split_paths(&engine::run_env::usual_path()) {
         let candidate = dir.join(binary);
         if is_executable(&candidate) {
             return Some(candidate);

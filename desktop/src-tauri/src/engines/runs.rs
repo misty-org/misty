@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::{LazyLock, Mutex};
 
+use engine::attached_files::with_attached_files;
 use serde_json::Value;
 use tauri::{AppHandle, Manager};
 
@@ -11,8 +12,7 @@ use crate::app::runtime::MistyRuntime;
 
 use super::bridge;
 use super::run_prompt::{
-    agent_note, history_note, save_files, save_images, system_text, with_attached_files, work_note,
-    BROWSER_NOTE,
+    agent_note, history_note, save_files, save_images, system_text, work_note, BROWSER_NOTE,
 };
 use super::{store, support};
 

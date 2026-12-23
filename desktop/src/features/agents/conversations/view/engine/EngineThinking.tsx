@@ -1,13 +1,7 @@
 import { useId, useState } from "react";
 import { Text, ToolBody, ToolRow } from "@misty/ui";
+import { plainLine } from "@misty/work/progress/step_view";
 import { Fold } from "@/features/agents/progress/WorkGroup";
-
-function summaryOf(text: string) {
-  return text
-    .replace(/[`*_#>]+/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-}
 
 export function EngineThinking({ text, answering }: { text: string; answering: boolean }) {
   const [open, setOpen] = useState(false);
@@ -18,7 +12,7 @@ export function EngineThinking({ text, answering }: { text: string; answering: b
     <div>
       <ToolRow
         name={answering ? "Thought" : "Thinking"}
-        target={answering && !open ? summaryOf(trimmed) : undefined}
+        target={answering && !open ? plainLine(trimmed) : undefined}
         state={answering ? "done" : "running"}
         open={open}
         onToggle={() => setOpen(!open)}
@@ -47,7 +41,7 @@ export function ThinkingStep({ text, answering }: { text: string; answering: boo
     <li>
       <ToolRow
         name={answering ? "Thought" : "Thinking"}
-        target={open ? undefined : summaryOf(trimmed)}
+        target={open ? undefined : plainLine(trimmed)}
         state={answering ? "done" : "running"}
         open={open}
         onToggle={() => setOpen(!open)}

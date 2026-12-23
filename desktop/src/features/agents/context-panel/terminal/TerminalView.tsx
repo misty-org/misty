@@ -26,7 +26,7 @@ import { terminalTheme } from "@/shared/lib/terminal/appearance";
 import { canFocusPane, hiddenPanel, waitForLayout } from "./terminal_dom";
 import type { connectPairedShell } from "./paired_terminal";
 import { attachInputBridge } from "./input_bridge";
-import { createInputQueue } from "./input_queue";
+import { createInputQueue } from "@misty/work/terminal/input_queue";
 import { isMacPlatform } from "./links";
 import { localTerminalLinks } from "./local_links";
 import {

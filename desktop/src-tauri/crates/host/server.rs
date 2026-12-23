@@ -250,6 +250,7 @@ pub(crate) fn start_with(
             remote.close_all_streams();
             remote.set_device_id(device_id);
             remote.send_hello();
+            remote.read_queue();
         }));
     }
     {
@@ -913,6 +914,21 @@ impl Host {
                     Ok(Reply::EnvironmentApplied(applied))
                 })();
                 now(result)
+            }
+            ClientMessage::QueuedTake { id } => {
+                let remote = self.remote.clone();
+                let taken = Box::pin(async move { remote.take_for_app(&id).await });
+                self.engine_later(client, req, Ok(taken))
+            }
+            ClientMessage::QueuedFinish { id, refusal } => {
+                let remote = self.remote.clone();
+                let finished =
+                    Box::pin(async move { remote.finish_for_app(&id, refusal.as_deref()).await });
+                self.engine_later(client, req, Ok(finished))
+            }
+            ClientMessage::AppRequestTake { id } => now(Ok(self.remote.take_app_request(&id))),
+            ClientMessage::AppRequestAnswer { id, result } => {
+                now(self.remote.answer_app_request(&id, result))
             }
             other => now(Err(HostError::Unsupported(other.name().to_owned()))),
         }

@@ -20,14 +20,9 @@ import {
   type ForgeKind,
   type ActionBarItem,
 } from "@misty/ui";
+import { forgeLabelName, relativeTime } from "@misty/work/git/forge_words";
 import type { ForgeIssue } from "@/features/agents/project_repository";
-import {
-  ForgeLabelBadge,
-  ForgeUserAvatar,
-  IssueStateIcon,
-  forgeLabelName,
-  relativeTime,
-} from "./ForgeVisuals";
+import { ForgeLabelBadge, ForgeUserAvatar, IssueStateIcon } from "./ForgeVisuals";
 
 export type IssueStateFilter = "open" | "closed" | "all";
 type IssueSort = "newest" | "updated" | "oldest";

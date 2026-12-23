@@ -35,7 +35,7 @@ export {
 } from "./conversations/composer/controls/ComposerControls";
 export { DraftDictation } from "./conversations/composer/DraftDictation";
 export { readDeviceState, updateDeviceState } from "./context-panel/folders/device_state";
-export { runOnEngine } from "./engines/engine_run";
+export { engineRunId, runOnEngine, type EngineRunFile } from "./engines/engine_run";
 export { MistyComposer } from "./conversations/composer/MistyComposer";
 export { EngineSection } from "./engines/EngineSection";
 export { defaultChoices } from "./engines/default_engine";

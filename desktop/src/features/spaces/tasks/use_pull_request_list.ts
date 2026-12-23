@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { formatForgeError } from "@misty/work/git/forge_words";
 import { repositoryForgeAPI, type ForgePullRequest } from "@/features/agents/project_repository";
 import { reviewThreadOwner } from "./inline_review_threads";
-import { formatForgeError } from "./ForgeVisuals";
 import type { PrStateFilter } from "./PullRequestList";
 import { includeTrackerSelection, type LocalTrackerTarget as TrackerTarget } from "./tracker_pages";
 

@@ -7,6 +7,33 @@
       "@/*": [
         "./src/*"
       ],
+      "@misty/work/*": [
+        "../packages/work/src/*"
+      ],
+      "@misty/ui/conversation": [
+        "../../misty-ui/src/patterns/channel/conversation_contract.ts"
+      ],
+      "@misty/ui/diff-input": [
+        "../../misty-ui/src/patterns/diff_input.ts"
+      ],
+      "@misty/ui/review": [
+        "../../misty-ui/src/patterns/review_contract.ts"
+      ],
+      "@pierre/diffs": [
+        "./node_modules/@pierre/diffs"
+      ],
+      "mdast": [
+        "./node_modules/@types/mdast"
+      ],
+      "remark-gfm": [
+        "./node_modules/remark-gfm"
+      ],
+      "remark-parse": [
+        "./node_modules/remark-parse"
+      ],
+      "unified": [
+        "./node_modules/unified"
+      ],
       "react": [
         "./node_modules/@types/react"
       ],
@@ -57,6 +84,7 @@
   "include": [
     "index.ts",
     "src",
+    "modules",
     "*.d.ts"
   ]
 }

@@ -2391,3 +2391,110 @@ mod pdf_backend {
         );
     }
 }
+
+/// Cell text in a tile, where the tiles are the grid somebody reads.
+mod tile_text {
+    use misty_sheets_layout::{
+        Align, CellText, DisplayList, GridGeometry, Rect, Tile, Upright, Viewport,
+    };
+    use tiny_skia::Pixmap;
+
+    const PX: i64 = 15;
+
+    fn cell(content: &str) -> CellText {
+        let rect = Rect {
+            x: 0,
+            y: 0,
+            w: 64 * PX,
+            h: 60 * PX,
+        };
+        CellText {
+            rect,
+            clip: rect,
+            content: content.to_owned(),
+            number: false,
+            general: None,
+            align: Align::Left,
+            upright: Upright::Bottom,
+            wrap: false,
+            shrink: false,
+            indent: 0,
+            rotation: 0,
+            underline: false,
+            strike: false,
+            bold: false,
+            italic: false,
+            color: None,
+            font_name: None,
+            font_pt: None,
+        }
+    }
+
+    /// The first and last columns and rows with ink in them, for a view that
+    /// starts `x` pixels into the sheet.
+    fn ink(text: CellText, x: i64) -> Option<[u32; 4]> {
+        let tile = Tile {
+            ground: DisplayList::new(),
+            texts: vec![text],
+            drawings: DisplayList::new(),
+        };
+        let viewport = Viewport {
+            x: x * PX,
+            y: 0,
+            width: 200 * PX,
+            height: 60 * PX,
+        };
+        let geometry = GridGeometry::default();
+        let png = crate::render_tile_png(&tile, false, &geometry, &viewport, 96, &crate::NoImages)
+            .unwrap();
+        let picture = Pixmap::decode_png(&png).unwrap();
+        let mut found: Option<[u32; 4]> = None;
+        for y in 0..60 {
+            for x in 0..200 {
+                if picture.pixel(x, y).unwrap().red() < 200 {
+                    let [left, right, top, bottom] = found.unwrap_or([x, x, y, y]);
+                    found = Some([left.min(x), right.max(x), top.min(y), bottom.max(y)]);
+                }
+            }
+        }
+        found
+    }
+
+    #[test]
+    fn text_stops_at_its_cell_unless_it_may_run_on() {
+        let long = "A line much longer than its cell";
+        assert!(ink(cell(long), 0).unwrap()[1] < 64);
+        let mut runs = cell(long);
+        runs.clip.w = 200 * PX;
+        assert!(ink(runs.clone(), 0).unwrap()[1] > 150);
+        // The tile beside it draws the rest, though the cell itself isn't there.
+        assert!(ink(runs, 100).is_some());
+    }
+
+    #[test]
+    fn wrapped_text_uses_the_height_and_not_the_width() {
+        let mut wrapped = cell("Three or four words");
+        wrapped.wrap = true;
+        let [_, right, top, bottom] = ink(wrapped, 0).unwrap();
+        assert!(right < 64 && bottom - top > 25);
+    }
+
+    #[test]
+    fn a_number_that_does_not_fit_is_not_shown_as_another_number() {
+        let mut number = cell("1,234,567,890.12");
+        number.number = true;
+        number.align = Align::Right;
+        let hashes = ink(number.clone(), 0).unwrap();
+        number.content = "########".to_owned();
+        number.rect.w = 64 * PX;
+        assert_eq!(hashes, ink(number, 0).unwrap());
+    }
+
+    #[test]
+    fn turned_text_is_taller_than_it_is_wide() {
+        let mut turned = cell("Upward");
+        turned.rotation = 90;
+        let [left, right, top, bottom] = ink(turned, 0).unwrap();
+        assert!(bottom - top > right - left);
+    }
+}

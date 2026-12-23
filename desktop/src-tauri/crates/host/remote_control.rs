@@ -19,10 +19,16 @@ use crate::runs::Runs;
 use crate::settings::Settings;
 use crate::terminals::{OpenRequest as TerminalOpenRequest, Terminals};
 
+#[path = "app_requests.rs"]
+mod app_requests;
 #[path = "paired_stream.rs"]
 mod paired_stream;
 #[path = "paired_terminal.rs"]
 mod paired_terminal;
+#[path = "pieces.rs"]
+mod pieces;
+#[path = "queued.rs"]
+mod queued;
 
 const TRUSTED_FILE: &str = "trusted_devices.json";
 const AUDIT_FILE: &str = "remote_control_audit.jsonl";
@@ -147,6 +153,9 @@ struct IncomingRequest {
 }
 
 fn requires_two_factor(op: &str) -> bool {
+    if app_requests::is_app_op(op) {
+        return true;
+    }
     matches!(
         op,
         "terminal.list"
@@ -157,6 +166,7 @@ fn requires_two_factor(op: &str) -> bool {
             | "terminal.close"
             | "folder.list"
             | "folder.read"
+            | "changes.get"
             | "turn.steer"
             | "environment.apply"
             | "remote.turn.start"
@@ -200,10 +210,12 @@ pub(crate) struct RemoteTurnStartParams {
     pub client_message_id: String,
     pub provider: String,
     pub model: Option<String>,
+    pub effort: Option<String>,
     pub location: Option<String>,
     pub instructions: Option<String>,
     pub approval_policy: Option<String>,
     pub prompt: String,
+    pub attachments: Vec<engine::items::Attachment>,
     pub sender: String,
     pub owner_client: u64,
     pub host_label: String,
@@ -319,8 +331,12 @@ pub(crate) fn extract_outcome(raw: &str) -> (Value, String) {
 }
 
 enum StreamKind {
-    Terminal { terminal_id: String },
+    Terminal {
+        terminal_id: String,
+    },
     HostEvents,
+    /// One answer too large for a single frame.
+    Reply,
 }
 
 struct ActiveStream {
@@ -418,6 +434,8 @@ pub(crate) struct RemoteControl {
     seen_jtis: Mutex<VecDeque<(String, u64)>>,
     streams: Mutex<HashMap<String, ActiveStream>>,
     paired_budget: Mutex<paired_stream::Budget>,
+    queue: queued::Queue,
+    app_requests: app_requests::AppRequests,
     next_virtual_client: AtomicU64,
     audit_lock: Mutex<()>,
     #[cfg(test)]
@@ -465,6 +483,8 @@ impl RemoteControl {
             seen_jtis: Mutex::new(VecDeque::new()),
             streams: Mutex::new(HashMap::new()),
             paired_budget: Mutex::default(),
+            queue: queued::Queue::new(dir),
+            app_requests: app_requests::AppRequests::default(),
             next_virtual_client: AtomicU64::new(VIRTUAL_CLIENT_BASE),
             audit_lock: Mutex::new(()),
             #[cfg(test)]
@@ -561,10 +581,12 @@ impl RemoteControl {
                 client_message_id: due.run.occurrence_id.clone(),
                 provider: setup.provider.clone(),
                 model: setup.model.clone(),
+                effort: None,
                 location: setup.location.clone(),
                 instructions: setup.instructions.clone(),
                 approval_policy: None,
                 prompt: due.run.prompt.clone(),
+                attachments: Vec::new(),
                 sender: "schedule".to_owned(),
                 owner_client: REMOTE_ENGINE_CLIENT,
                 host_label: computer_name(),
@@ -660,6 +682,7 @@ impl RemoteControl {
             StreamKind::HostEvents => {
                 self.clients.remove_broadcast_sink(active.virtual_client);
             }
+            StreamKind::Reply => {}
         }
     }
 
@@ -676,6 +699,10 @@ impl RemoteControl {
                 if let Some(stream_id) = frame["stream_id"].as_str() {
                     self.close_stream(stream_id);
                 }
+                return;
+            }
+            Some("host.queue") => {
+                self.read_queue();
                 return;
             }
             Some("host.request") => {}
@@ -1021,11 +1048,15 @@ impl RemoteControl {
                 engine: engine_kind,
                 thread: engine::ThreadId::from(session.as_str()),
                 folder: folder.clone(),
-                extra_dirs: Vec::new(),
+                extra_dirs: vec![self.queue.files_of(&session)],
                 binary,
-                env: Vec::new(),
+                env: engine::run_env::usual_run_env(),
                 resume: None,
-                selection: engine::adapter::Selection::new(params.model.clone(), None, None),
+                selection: engine::adapter::Selection::new(
+                    params.model.clone(),
+                    params.effort.clone(),
+                    None,
+                ),
                 policy: engine::adapter::RuntimePolicy::of(mode, true),
                 mcp: Value::Null,
                 system: params.instructions.clone(),
@@ -1059,7 +1090,7 @@ impl RemoteControl {
         let turn_input = engine::adapter::TurnInput {
             turn: engine::TurnId::from(run_id.as_str()),
             text: params.prompt.clone(),
-            attachments: Vec::new(),
+            attachments: params.attachments,
             sender: params.sender.clone(),
             intent: engine::items::InputIntent::TurnStart,
         };
@@ -1295,7 +1326,11 @@ impl RemoteControl {
             .engines
             .list()
             .into_iter()
-            .find(|e| session.is_none_or(|s| s == e.session) && run.is_none_or(|r| r == e.run_id))
+            // A conversation keeps one engine for many turns, so the turn that is open names it too.
+            .find(|e| {
+                session.is_none_or(|s| s == e.session)
+                    && run.is_none_or(|r| r == e.run_id || Some(r) == e.open_turn.as_deref())
+            })
             .ok_or((
                 "not_found",
                 "The engine session is no longer active.".into(),
@@ -1379,7 +1414,7 @@ impl RemoteControl {
                             folder: folder.clone(),
                             lent: vec![(folder, true)],
                             engine_folders: self.authorized_roots(),
-                            env: Vec::new(),
+                            env: engine::run_env::usual_run_env(),
                             cols,
                             rows,
                         },
@@ -1676,6 +1711,10 @@ impl RemoteControl {
                     client_message_id,
                     provider,
                     model: args.get("model").and_then(Value::as_str).map(str::to_owned),
+                    effort: args
+                        .get("effort")
+                        .and_then(Value::as_str)
+                        .map(str::to_owned),
                     location: args
                         .get("location")
                         .and_then(Value::as_str)
@@ -1690,6 +1729,7 @@ impl RemoteControl {
                         .and_then(Value::as_str)
                         .map(str::to_owned),
                     prompt,
+                    attachments: Vec::new(),
                     sender: request.from_device_id.clone(),
                     owner_client: REMOTE_ENGINE_CLIENT,
                     host_label: computer_name(),
@@ -1895,6 +1935,10 @@ impl RemoteControl {
                 self.run_scheduled(due);
                 Ok(DispatchOutcome::Now(run))
             }
+            op if app_requests::is_app_op(op) => {
+                self.ask_app(request, subject)?;
+                Ok(DispatchOutcome::Async)
+            }
             _ => Err(("unsupported", format!("Operation {op} is not supported."))),
         }
     }
@@ -1933,16 +1977,10 @@ impl RemoteControl {
     fn start_host_stream(self: &Arc<Self>) -> Result<DispatchOutcome, (&'static str, String)> {
         let stream_id = random_id("str_");
         let virtual_client = self.next_virtual_client.fetch_add(1, Ordering::Relaxed);
-        let seq = Arc::new(AtomicU64::new(1));
-        let buffer = Arc::new(Mutex::new(BufferedStreamState {
-            ready: false,
-            closed: false,
-            buffered: Vec::new(),
-        }));
-        let this = self.clone();
-        let sid = stream_id.clone();
-        let buf_for_sink = buffer.clone();
-        let seq_for_sink = seq.clone();
+        // Events wait here until the answer has left, and a device that can't keep up is cut off.
+        let (queue, items) = pieces::StreamQueue::new();
+        let overflow = queue.overflow.clone();
+        let this = Arc::downgrade(self);
         self.clients.insert_broadcast_sink(
             virtual_client,
             Arc::new(move |event| {
@@ -1953,12 +1991,17 @@ impl RemoteControl {
                     {
                         return
                     }
-                    HostEvent::RunsChanged { running, waiting } => json!({
-                        "event": "runs.changed",
-                        "running": running,
-                        "waiting": waiting,
-                        "runs": this.runs_snapshot(),
-                    }),
+                    HostEvent::RunsChanged { running, waiting } => {
+                        let Some(this) = this.upgrade() else {
+                            return;
+                        };
+                        json!({
+                            "event": "runs.changed",
+                            "running": running,
+                            "waiting": waiting,
+                            "runs": this.runs_snapshot(),
+                        })
+                    }
                     HostEvent::TerminalState {
                         id,
                         agent,
@@ -2013,17 +2056,7 @@ impl RemoteControl {
                     }),
                     _ => return,
                 };
-                let mut guard = lock(&buf_for_sink);
-                if guard.closed {
-                    return;
-                }
-                if !guard.ready {
-                    guard.buffered.push(payload);
-                    return;
-                }
-                drop(guard);
-                let next_seq = seq_for_sink.fetch_add(1, Ordering::Relaxed);
-                this.emit_stream(&sid, next_seq, payload);
+                queue.push(payload);
             }),
         );
         lock(&self.streams).insert(
@@ -2038,22 +2071,13 @@ impl RemoteControl {
             "runs": self.runs_snapshot(),
             "terminals": self.terminals_snapshot(),
         });
-        let this_flush = self.clone();
-        let sid_flush = stream_id.clone();
+        let (result, first) = pieces::whole_or_first(snapshot);
+        let this = self.clone();
+        let sid = stream_id.clone();
         Ok(DispatchOutcome::Stream {
-            result: snapshot,
+            result,
             stream_id,
-            flush: Box::new(move || {
-                let pending = {
-                    let mut guard = lock(&buffer);
-                    guard.ready = true;
-                    std::mem::take(&mut guard.buffered)
-                };
-                for item in pending {
-                    let next_seq = seq.fetch_add(1, Ordering::Relaxed);
-                    this_flush.emit_stream(&sid_flush, next_seq, item);
-                }
-            }),
+            flush: Box::new(move || this.drain_stream(sid, overflow, first, Some(items))),
         })
     }
 
@@ -2213,7 +2237,7 @@ impl RemoteControl {
         }
     }
 
-    fn reply_ok(&self, request_id: &str, result: Value) {
+    fn reply_small(&self, request_id: &str, result: Value) {
         let frame = json!({
             "type": "host.answer",
             "request_id": request_id,
@@ -2349,6 +2373,7 @@ fn subject_of(op: &str, args: &Value) -> String {
             .and_then(Value::as_str)
             .unwrap_or("")
             .to_owned(),
+        op if app_requests::is_app_op(op) => app_requests::subject(args),
         "folder.list" | "folder.read" | "changes.get" => args
             .get("path")
             .and_then(Value::as_str)
@@ -2392,7 +2417,7 @@ mod tests {
     use session::ProofKey;
     use tokio::sync::mpsc;
 
-    fn harness(
+    pub(super) fn harness(
         dir: &Path,
         runtime: &tokio::runtime::Runtime,
     ) -> (
@@ -2409,7 +2434,7 @@ mod tests {
         (remote, settings, clients, rx)
     }
 
-    fn device_fixture(
+    pub(super) fn device_fixture(
         dir: &Path,
         runtime: &tokio::runtime::Runtime,
         origin: &str,
@@ -2451,7 +2476,46 @@ mod tests {
         (remote, settings, clients)
     }
 
-    fn signed_frame(
+    /// Lets the host start `cli` as Claude in `folder`.
+    #[cfg(unix)]
+    pub(super) fn use_test_agent(remote: &RemoteControl, dir: &Path, folder: &Path, cli: PathBuf) {
+        let environment = dir.join("environment.toml");
+        std::fs::write(
+            &environment,
+            format!(
+                "schema = 1\n[device]\nid = \"d\"\nname = \"Test\"\nkind = \"remote\"\n[sandbox]\napproval_policy = \"accept_edits\"\nallowed_folders = [{:?}]\n",
+                folder.to_string_lossy()
+            ),
+        )
+        .unwrap();
+        remote.set_environment_path(Some(environment));
+        remote.set_binary_override(Some(cli));
+        remote
+            .providers
+            .set_test_statuses(vec![protocol::HostProviderStatus {
+                id: "claude".into(),
+                installed: true,
+                version: Some("1.0.0".into()),
+                auth_state: protocol::AuthState::SignedIn,
+                checked_at_ms: now_ms(),
+                setup_hint: None,
+            }]);
+    }
+
+    /// What the host sends next. A stream is paced, so its frames come a moment later.
+    pub(super) fn next_frame(
+        runtime: &tokio::runtime::Runtime,
+        frames: &mut mpsc::UnboundedReceiver<String>,
+    ) -> Value {
+        let wait = std::time::Duration::from_secs(5);
+        let frame = runtime
+            .block_on(async { tokio::time::timeout(wait, frames.recv()).await })
+            .expect("nothing was sent")
+            .unwrap();
+        serde_json::from_str(&frame).unwrap()
+    }
+
+    pub(super) fn signed_frame(
         key: &ProofKey,
         request_id: &str,
         from_device_id: &str,
@@ -2623,7 +2687,7 @@ mod tests {
             json!({}),
         );
         remote.handle_frame(&sub);
-        let answer: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+        let answer: Value = next_frame(&runtime, &mut rx);
         assert_eq!(answer["ok"], true);
         let stream_id = answer["stream_id"].as_str().unwrap().to_owned();
         assert!(stream_id.starts_with("str_"));
@@ -2633,7 +2697,7 @@ mod tests {
             running: 2,
             waiting: 1,
         });
-        let streamed: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+        let streamed: Value = next_frame(&runtime, &mut rx);
         assert_eq!(streamed["type"], "host.stream");
         assert_eq!(streamed["stream_id"], stream_id);
         assert_eq!(streamed["seq"], 1);
@@ -2649,7 +2713,58 @@ mod tests {
             running: 0,
             waiting: 0,
         });
+        std::thread::sleep(std::time::Duration::from_millis(100));
         assert!(rx.try_recv().is_err());
+    }
+
+    #[test]
+    fn a_file_too_large_for_one_frame_arrives_whole_in_pieces() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = std::fs::canonicalize(dir.path()).unwrap();
+        let text = "é<tag> & more\n".repeat(9_000);
+        std::fs::write(folder.join("big.txt"), &text).unwrap();
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let (remote, settings, _clients, mut rx) = harness(dir.path(), &runtime);
+        #[cfg(unix)]
+        use_test_agent(&remote, dir.path(), &folder, folder.join("unused"));
+        settings
+            .apply(HostSettingsPatch {
+                remote_control: Some(true),
+                ..Default::default()
+            })
+            .unwrap();
+        let mut ask = signed_frame(
+            &ProofKey::generate().unwrap(),
+            "req_big_0123456789ab",
+            "dev-phone",
+            "dev-computer",
+            "folder.read",
+            json!({ "path": folder.join("big.txt") }),
+        );
+        ask["two_factor_verified"] = json!(true);
+        remote.handle_frame(&ask);
+        let answer = next_frame(&runtime, &mut rx);
+        assert_eq!(answer["result"], json!({ "in_pieces": true }));
+        let mut whole = Vec::new();
+        for seq in 1.. {
+            let frame = next_frame(&runtime, &mut rx);
+            assert_eq!(frame["stream_id"], answer["stream_id"]);
+            if frame["type"] == "host.stream_close" {
+                break;
+            }
+            assert_eq!(frame["seq"], seq);
+            assert!(frame.to_string().len() < 7_000);
+            let data = frame["data"]["data"].as_str().unwrap();
+            whole.extend(
+                base64::engine::general_purpose::STANDARD
+                    .decode(data)
+                    .unwrap(),
+            );
+        }
+        let result: Value = serde_json::from_slice(&whole).unwrap();
+        assert_eq!(result["text"], text);
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        assert!(lock(&remote.streams).is_empty());
     }
 
     #[test]
@@ -2694,7 +2809,7 @@ mod tests {
             json!({}),
         );
         remote.handle_frame(&sub);
-        let answer: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+        let answer: Value = next_frame(&runtime, &mut rx);
         assert_eq!(answer["ok"], true);
         let stream_id = answer["stream_id"].as_str().unwrap().to_owned();
 
@@ -2720,7 +2835,7 @@ mod tests {
             session: "sess-1".into(),
         });
 
-        let ev1: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+        let ev1: Value = next_frame(&runtime, &mut rx);
         assert_eq!(ev1["stream_id"], stream_id);
         assert_eq!(ev1["seq"], 1);
         assert_eq!(ev1["data"]["event"], "engine.output");
@@ -2728,23 +2843,23 @@ mod tests {
         assert_eq!(ev1["data"]["engine_seq"], 1);
         assert_eq!(ev1["data"]["output"]["type"], "turn_updated");
 
-        let ev2: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+        let ev2: Value = next_frame(&runtime, &mut rx);
         assert_eq!(ev2["seq"], 2);
         assert_eq!(ev2["data"]["event"], "engine.gate");
         assert_eq!(ev2["data"]["ask"], 7);
         assert_eq!(ev2["data"]["gate"]["tool"], "Bash");
 
-        let ev3: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+        let ev3: Value = next_frame(&runtime, &mut rx);
         assert_eq!(ev3["seq"], 3);
         assert_eq!(ev3["data"]["event"], "engine.granted");
         assert_eq!(ev3["data"]["grant"]["scope"], "thread");
 
-        let ev4: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+        let ev4: Value = next_frame(&runtime, &mut rx);
         assert_eq!(ev4["seq"], 4);
         assert_eq!(ev4["data"]["event"], "terminal.closed");
         assert_eq!(ev4["data"]["id"], "term-1");
 
-        let ev5: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+        let ev5: Value = next_frame(&runtime, &mut rx);
         assert_eq!(ev5["seq"], 5);
         assert_eq!(ev5["data"]["event"], "engine.closed");
         assert_eq!(ev5["data"]["session"], "sess-1");
@@ -2773,29 +2888,9 @@ cat > /dev/null
         )
         .unwrap();
         std::fs::set_permissions(&cli, std::fs::Permissions::from_mode(0o755)).unwrap();
-        let environment = dir.path().join("environment.toml");
-        std::fs::write(
-            &environment,
-            format!(
-                "schema = 1\n[device]\nid = \"d\"\nname = \"Test\"\nkind = \"remote\"\n[sandbox]\napproval_policy = \"accept_edits\"\nallowed_folders = [{:?}]\n",
-                folder.to_string_lossy()
-            ),
-        )
-        .unwrap();
         let runtime = tokio::runtime::Runtime::new().unwrap();
         let (remote, _settings, _clients, _rx) = harness(dir.path(), &runtime);
-        remote.set_environment_path(Some(environment));
-        remote.set_binary_override(Some(cli));
-        remote
-            .providers
-            .set_test_statuses(vec![protocol::HostProviderStatus {
-                id: "claude".into(),
-                installed: true,
-                version: Some("1.0.0".into()),
-                auth_state: protocol::AuthState::SignedIn,
-                checked_at_ms: now_ms(),
-                setup_hint: None,
-            }]);
+        use_test_agent(&remote, dir.path(), &folder, cli);
         let schedule = serde_json::from_value(json!({
             "id": "sched_1", "bot_id": "bot_1", "name": "Build", "prompt": "Check the build",
             "cron": "0 9 * * *", "timezone": "UTC",

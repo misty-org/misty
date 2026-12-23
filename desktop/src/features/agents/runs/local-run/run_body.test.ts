@@ -13,14 +13,10 @@ const host = vi.hoisted(() => ({
 
 vi.mock("@/features/app-windows", () => ({ currentProfile: () => ({ timezone: "UTC" }) }));
 vi.mock("@/features/agents/engines/engines_api", () => ({
-  mistyEngine: "misty",
-  engineModels: vi.fn(async () => [{ id: "opus" }, { id: "sonnet" }]),
-  usablePick: (_engine: string, models: { id: string }[], wanted: string) =>
-    models.some((m) => m.id === wanted) ? wanted : models[0]!.id,
-  modelNamed: (models: { id: string }[], id: string) => models.find((m) => m.id === id),
+  engineModels: vi.fn(async () => [{ id: "opus", default: true }, { id: "sonnet" }]),
 }));
 vi.mock("@/features/agents/conversations/composer/controls/engine_options", () => ({
-  effectiveEffort: (input: { chosen: string }) => input.chosen || "",
+  chatEffort: (input: { chosen: string }) => input.chosen || "",
 }));
 vi.mock("@/features/agents/engines/engine_run", () => ({
   defaultEngineId: vi.fn(async () => {
@@ -30,8 +26,8 @@ vi.mock("@/features/agents/engines/engine_run", () => ({
 }));
 vi.mock("@/features/agents/engines/engine_modes", () => ({
   engineModesFor: vi.fn(async () => host.modes),
-  resolveEngineMode: () => host.mode,
 }));
+vi.mock("@misty/work/engines/engine_modes", () => ({ resolveEngineMode: () => host.mode }));
 vi.mock("@/features/agents/plans/permission_mode", () => ({ DEFAULT_PERMISSION_MODE: "default" }));
 vi.mock("@/features/agents/personal/agent_account", () => ({
   agentAccountId: () => "acct",

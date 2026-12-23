@@ -55,6 +55,17 @@ impl Clients {
             .count()
     }
 
+    /// Tells every open Misty app, and says whether there was one.
+    pub(crate) fn tell_apps(&self, event: &HostEvent) -> bool {
+        let map = lock(&self.map);
+        let mut told = false;
+        for client in map.values().filter(|client| client.class == PeerClass::App) {
+            client.outbox.reply(&HostFrame::Event(event.clone()));
+            told = true;
+        }
+        told
+    }
+
     fn get(&self, id: u64) -> Option<Arc<Client>> {
         lock(&self.map).get(&id).cloned()
     }

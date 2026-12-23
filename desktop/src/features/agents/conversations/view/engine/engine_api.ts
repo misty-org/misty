@@ -1,6 +1,5 @@
+import type { EngineAnswers } from "@misty/work/turns/question_answers";
 import { invoke } from "@/native/invoke";
-
-export type EngineAnswers = Record<string, string | string[]>;
 
 export const answerEngineQuestion = (
   runId: string,

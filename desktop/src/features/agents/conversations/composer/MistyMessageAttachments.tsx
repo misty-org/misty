@@ -55,6 +55,9 @@ export function MistyMessageAttachments({
   return <MessageFiles key={session} session={session} files={attachments} />;
 }
 
+const isPicture = (file: MistyImageAttachment) =>
+  Boolean(file.id) && file.mimeType.startsWith("image/");
+
 function inlineSource(file: MistyImageAttachment) {
   return /^(?:blob:|data:image\/(?:png|jpeg|webp);base64,)/i.test(file.previewUrl)
     ? file.previewUrl
@@ -70,7 +73,7 @@ function MessageFiles({ session, files }: { session: string; files: MistyImageAt
   useEffect(() => {
     let active = true;
     for (const file of files) {
-      if (!file.mimeType.startsWith("image/") || inlineSource(file)) continue;
+      if (!isPicture(file) || inlineSource(file)) continue;
       void keptPicture(file.id, session)
         .then((url) => {
           if (active && owner() === session)
@@ -85,11 +88,11 @@ function MessageFiles({ session, files }: { session: string; files: MistyImageAt
 
   return (
     <div className="mb-2 grid max-w-105 grid-cols-2 gap-1.5 first:mt-0">
-      {files.map((file) => {
-        if (!file.mimeType.startsWith("image/"))
+      {files.map((file, index) => {
+        if (!isPicture(file))
           return (
             <Surface
-              key={file.id}
+              key={file.id || index}
               tone="well"
               radius="lg"
               className="col-span-2 flex min-w-0 items-center gap-2 p-2"
@@ -130,7 +133,7 @@ function MessageFiles({ session, files }: { session: string; files: MistyImageAt
         <ComposerImageGallery
           selectedId={selected}
           images={files
-            .filter((file) => file.mimeType.startsWith("image/") && source(file))
+            .filter((file) => isPicture(file) && source(file))
             .map((file) => ({
               id: file.id,
               src: source(file),

@@ -3,15 +3,12 @@ import {
   selectedWorkerRef,
   validWorkerSelection,
 } from "@/features/agents/tools/orchestration/worker_selection";
-import {
-  engineModels,
-  mistyEngine,
-  modelNamed,
-  usablePick,
-} from "@/features/agents/engines/engines_api";
-import { effectiveEffort } from "@/features/agents/conversations/composer/controls/engine_options";
+import { mistyEngine, modelNamed, usablePick } from "@misty/work/engines/engine_models";
+import { engineModels } from "@/features/agents/engines/engines_api";
+import { chatEffort } from "@/features/agents/conversations/composer/controls/engine_options";
 import { defaultEngineId } from "@/features/agents/engines/engine_run";
-import { engineModesFor, resolveEngineMode } from "@/features/agents/engines/engine_modes";
+import { resolveEngineMode } from "@misty/work/engines/engine_modes";
+import { engineModesFor } from "@/features/agents/engines/engine_modes";
 import { DEFAULT_PERMISSION_MODE } from "@/features/agents/plans/permission_mode";
 import { agentAccountId, isSignedIn } from "@/features/agents/personal/agent_account";
 import {
@@ -168,7 +165,7 @@ export async function buildRunBody(
               ? ""
               : target
                 ? (target.effort ?? "")
-                : effectiveEffort({
+                : chatEffort({
                     engine: engineId,
                     modelId,
                     model: modelNamed(listedModels, modelId),
@@ -187,6 +184,11 @@ export async function buildRunBody(
         name: `image-${index + 1}`,
         mime_type: image.mimeType,
         data_url: image.dataUrl,
+      })),
+      ...(input.files ?? []).map((file) => ({
+        name: file.name,
+        mime_type: file.mimeType,
+        data_url: file.dataUrl,
       })),
     ],
     ...(import.meta.env.DEV && input.evalTurnLimit ? { eval_turn_limit: input.evalTurnLimit } : {}),

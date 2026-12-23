@@ -1,13 +1,15 @@
 use std::collections::{BTreeSet, HashMap};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError, Weak};
 use std::time::Duration;
 
+use base64::{engine::general_purpose::STANDARD, Engine as _};
 use engine::adapter::{RequestAnswer, TurnInput};
 use engine::approvals::Grant;
 use engine::gate::{Gate, GateAsk, GateVerdict};
 use engine::hosted::{self, Call, Driver, Hooks, HostedSpec};
+use engine::items::Attachment;
 use engine::output::{EngineOutput, TerminalOutcome};
 use engine::transport::{CommandSpec, ProcessControl, Spawned, Spawner};
 use engine::turn_runner::Waker;
@@ -260,6 +262,33 @@ fn reply_json<T: serde::Serialize>(value: &T) -> Result<Reply, HostError> {
 fn parse<T: serde::de::DeserializeOwned>(raw: &str, what: &str) -> Result<T, HostError> {
     serde_json::from_str(raw)
         .map_err(|error| HostError::Denied(format!("that isn't {what}: {error}")))
+}
+
+/// Reads the pictures of a message. Their contents aren't in the message itself, so no record of it holds them.
+#[allow(
+    clippy::disallowed_methods,
+    reason = "the app and the message queue name only pictures the person attached"
+)]
+fn load_images(attachments: &mut [Attachment], folder: &Path) -> Result<(), HostError> {
+    for attachment in attachments {
+        let image = attachment
+            .mime
+            .as_deref()
+            .is_some_and(|mime| mime.starts_with("image/"));
+        let Some(path) = attachment.path.as_deref().filter(|_| image) else {
+            continue;
+        };
+        attachment.data = if let Some(url) = path.strip_prefix("data:") {
+            url.split_once(',').map(|(_, data)| data.to_owned())
+        } else {
+            let path = folder.join(path.trim_start_matches("file://"));
+            let bytes = std::fs::read(path).map_err(|error| {
+                HostError::Failed(format!("{} can't be read: {error}", attachment.name))
+            })?;
+            Some(STANDARD.encode(bytes))
+        };
+    }
+    Ok(())
 }
 
 impl Engines {
@@ -586,7 +615,8 @@ impl Engines {
     ) -> Result<BoxFuture<'static, Result<Reply, HostError>>, HostError> {
         let session = self.get(key)?;
         let driver = session.driver()?;
-        let input: TurnInput = parse(input, "a turn")?;
+        let mut input: TurnInput = parse(input, "a turn")?;
+        load_images(&mut input.attachments, &session.folder)?;
         driver.set_skills(skills);
         if !run_id.is_empty() && run_id != session.run_id {
             let _ = self.runs.note(&session.run_id, RunNote::Invocation(run_id));

@@ -1,3 +1,4 @@
+import type { TokenUsage } from "../turns/turn_item_types";
 import type { GlobalAiMessage, MessageUsage } from "./conversation_types";
 
 export interface ChatUsage {
@@ -34,6 +35,37 @@ export function chatUsage(usages: Array<MessageUsage | undefined>): ChatUsage {
     }
   }
   return summary;
+}
+
+/** What an engine reported a turn used, as its reply keeps it. */
+export const messageUsage = (usage: TokenUsage): MessageUsage => ({
+  input: usage.inputUncached,
+  output: usage.output,
+  cacheRead: usage.inputCached,
+  cacheWrite: usage.cacheWrite,
+  reasoning: usage.reasoning,
+  used: usage.contextUsed ?? undefined,
+  window: usage.contextWindow ?? undefined,
+  costUsd: usage.costUsd ?? undefined,
+});
+
+const units = [
+  { scale: 1, suffix: "" },
+  { scale: 1_000, suffix: "k" },
+  { scale: 1_000_000, suffix: "M" },
+  { scale: 1_000_000_000, suffix: "B" },
+  { scale: 1_000_000_000_000, suffix: "T" },
+];
+/** From here one decimal would round up to 1000 of the unit. */
+const carryAt = 999.95;
+
+/** "96k" or "1.1B". */
+export function formatTokens(tokens: number): string {
+  let at = units.findLastIndex((unit) => tokens >= unit.scale);
+  if (at <= 0) return String(tokens);
+  if (tokens / units[at]!.scale >= carryAt && at + 1 < units.length) at += 1;
+  const { scale, suffix } = units[at]!;
+  return `${Math.round((tokens / scale) * 10) / 10}${suffix}`;
 }
 
 export function formatCost(dollars: number): string {
@@ -88,4 +120,57 @@ export function turnStats(messages: readonly GlobalAiMessage[]): TurnStats {
   if (timed) stats.averageMs = totalMs / timed;
   if (costed) stats.averageCostUsd = totalCost / costed;
   return stats;
+}
+
+export type UsageFact = { id: string; label: string; value: string };
+
+/** What a conversation used, a line for each thing that was reported. */
+export function usageFacts(usage: ChatUsage): UsageFact[] {
+  const facts: UsageFact[] = [];
+  if (usage.replies && (usage.totalIn || usage.totalOut))
+    facts.push({
+      id: "tokens",
+      label: "Tokens",
+      value: `${formatTokens(usage.totalIn)} in, ${formatTokens(usage.totalOut)} out`,
+    });
+  if (usage.costUsd !== undefined)
+    facts.push({ id: "cost", label: "Cost", value: formatCost(usage.costUsd) });
+  if (usage.cacheHit !== undefined)
+    facts.push({ id: "cache", label: "Cache", value: `${Math.round(usage.cacheHit * 100)}%` });
+  return facts;
+}
+
+/** How a conversation's turns went. */
+export function turnFacts(stats: TurnStats, took: (ms: number) => string): UsageFact[] {
+  const turns = stats.finished + stats.stopped;
+  if (!turns) return [];
+  const facts: UsageFact[] = [
+    {
+      id: "replies",
+      label: "Replies",
+      value: stats.stopped
+        ? `${stats.finished} finished, ${stats.stopped} stopped`
+        : String(stats.finished),
+    },
+  ];
+  if (stats.lastMs) facts.push({ id: "last", label: "Last", value: took(stats.lastMs) });
+  if (stats.averageMs)
+    facts.push({ id: "average", label: "Average", value: took(stats.averageMs) });
+  if (stats.longestMs && turns > 1)
+    facts.push({ id: "longest", label: "Longest", value: took(stats.longestMs) });
+  if (stats.lastIn !== undefined)
+    facts.push({
+      id: "last-tokens",
+      label: "Tokens",
+      value: `Last turn: ${formatTokens(stats.lastIn)} in, ${formatTokens(stats.lastOut ?? 0)} out`,
+    });
+  if (stats.lastReasoning)
+    facts.push({ id: "reasoning", label: "Reasoning", value: formatTokens(stats.lastReasoning) });
+  if (stats.averageCostUsd !== undefined)
+    facts.push({
+      id: "turn-cost",
+      label: "Cost",
+      value: `${formatCost(stats.averageCostUsd)} per turn`,
+    });
+  return facts;
 }

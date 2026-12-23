@@ -3,6 +3,7 @@ import {
   BotIcon,
   EmptyState,
   IconButton,
+  Notice,
   PageTitle,
   SectionHeading,
   StateMark,
@@ -16,15 +17,17 @@ import { useEffect, useRef, useState } from "react";
 import { ScrollView, View, type ScrollViewInstance } from "react-native";
 import type { PagesNavigation } from "@/shell/pages";
 import { useStore } from "@/model/store";
+import { stateOf } from "@/model/turn_reading";
 import type { Bot, Conversation } from "@/model/types";
 import { ConversationRow } from "./ConversationRow";
 
 /** Work from every computer in one list, what needs the person first. */
 export function WorkScreen({ returns, onNew }: { returns: number; onNew: () => void }) {
   const navigation = useNavigation<PagesNavigation>();
-  const { conversations, computers, workspaces, bots, archive, stop } = useStore();
+  const { conversations, computers, bots, archive, stop } = useStore();
   const [computerId, setComputerId] = useState<string>();
   const [filtering, setFiltering] = useState(false);
+  const [problem, setProblem] = useState<string>();
   const scroller = useRef<ScrollViewInstance>(null);
   const room = useTabBarRoom();
   const open = (id: string) => navigation.navigate("Conversation", { id });
@@ -33,13 +36,12 @@ export function WorkScreen({ returns, onNew }: { returns: number; onNew: () => v
     if (returns) scroller.current?.scrollTo({ y: 0 });
   }, [returns]);
 
-  const here = new Set(workspaces.filter((item) => item.computerId === computerId).map((item) => item.id));
-  const shown = conversations.filter((item) => !computerId || here.has(item.workspaceId));
+  const shown = conversations.filter((item) => !computerId || item.device_id === computerId);
   const shownBots = bots.filter((item) => !computerId || item.computerId === computerId);
   const groups: [string, Conversation[]][] = [
-    ["Needs you", shown.filter((item) => item.state === "waiting")],
-    ["Working", shown.filter((item) => item.state === "working")],
-    ["Recent", shown.filter((item) => item.state !== "waiting" && item.state !== "working")],
+    ["Needs you", shown.filter((item) => stateOf(item) === "waiting")],
+    ["Working", shown.filter((item) => stateOf(item) === "working")],
+    ["Recent", shown.filter((item) => stateOf(item) !== "waiting" && stateOf(item) !== "working")],
   ];
   return (
     <>
@@ -50,6 +52,7 @@ export function WorkScreen({ returns, onNew }: { returns: number; onNew: () => v
             <IconButton label="Filter by computer" icon={ListFilter} active={Boolean(computerId)} onPress={() => setFiltering(true)} />
           }
         />
+        {problem ? <Notice tone="error" message={problem} action={{ label: "Dismiss", onPress: () => setProblem(undefined) }} className="mx-4 my-2" /> : null}
         {groups.map(([title, items]) =>
           items.length ? (
             <View key={title}>
@@ -58,7 +61,7 @@ export function WorkScreen({ returns, onNew }: { returns: number; onNew: () => v
                 <SwipeRow
                   key={item.id}
                   actions={[
-                    ...(item.state === "working" ? [{ label: "Stop", icon: Square, danger: true, onPress: () => stop(item.id) }] : []),
+                    ...(stateOf(item) === "working" ? [{ label: "Stop", icon: Square, danger: true, onPress: () => void stop(item.id).catch((reason: Error) => setProblem(reason.message)) }] : []),
                     { label: "Archive", icon: Archive, onPress: () => archive(item.id) },
                   ]}
                 >

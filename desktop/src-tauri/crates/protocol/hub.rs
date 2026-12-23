@@ -84,7 +84,8 @@ impl Hub {
             self.next.fetch_add(1, Ordering::Relaxed),
             request.run_id
         );
-        let proc = Arc::new(Proc::new(key.clone(), request.stdin_piped()));
+        let (proc, chunks) = Proc::new(key.clone(), request.stdin_piped());
+        let proc = Arc::new(proc);
         lock(&self.processes).insert(key.clone(), proc.clone());
         let spawned = async {
             let client = self.client().await?;
@@ -92,7 +93,13 @@ impl Hub {
         }
         .await;
         match spawned {
-            Ok(Reply::Spawned { pid }) => Ok(HostChild::new(self, proc, pid, request.kill_on_drop)),
+            Ok(Reply::Spawned { pid }) => Ok(HostChild::new(
+                self,
+                proc,
+                chunks,
+                pid,
+                request.kill_on_drop,
+            )),
             Ok(other) => {
                 lock(&self.processes).remove(&key);
                 Err(HostError::Failed(format!(
@@ -222,7 +229,9 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
-    use crate::messages::{ClientKind, HostFrame, Request, Welcome};
+    use crate::messages::{
+        ClientKind, CommandSpec, HostFrame, ProcessExit, Request, StdinMode, Stream, Welcome,
+    };
     use crate::wire::{read_message_async, write_message_async, MAX_FRAME};
 
     async fn host_that_leaves_after_stop(mut stream: tokio::io::DuplexStream) {
@@ -282,5 +291,121 @@ mod tests {
         tokio::time::sleep(Duration::from_millis(200)).await;
         assert_eq!(connects.load(Ordering::SeqCst), 1);
         assert!(matches!(hub.client().await, Err(HostError::Gone)));
+    }
+
+    async fn host_whose_process_ends_before_the_spawn_answer(
+        mut stream: tokio::io::DuplexStream,
+        routed: Arc<tokio::sync::Notify>,
+    ) {
+        while let Ok(request) = read_message_async::<_, Request>(&mut stream, MAX_FRAME).await {
+            let result = match request.body {
+                ClientMessage::Hello { protocol, .. } => Ok(Reply::Welcome(Welcome {
+                    protocol,
+                    host_version: "test".into(),
+                    session: "s".into(),
+                    pid: 1,
+                    started_at_ms: 0,
+                })),
+                ClientMessage::ProcessSpawn { process, .. } => {
+                    let output = |stream, offset, bytes: &[u8]| HostEvent::ProcessOutput {
+                        process: process.clone(),
+                        stream,
+                        offset,
+                        bytes: bytes.to_vec(),
+                    };
+                    for event in [
+                        output(Stream::Stdout, 0, b"first "),
+                        output(Stream::Stderr, 0, b"warning"),
+                        output(Stream::Stdout, 6, b"second"),
+                        HostEvent::ProcessExited {
+                            process: process.clone(),
+                            exit: ProcessExit {
+                                code: Some(3),
+                                signal: None,
+                            },
+                            stdout_len: 12,
+                            stderr_len: 7,
+                        },
+                        // Not about a process, so the hub announces it once it has routed the rest.
+                        HostEvent::RunsChanged {
+                            running: 0,
+                            waiting: 0,
+                        },
+                    ] {
+                        write_message_async(&mut stream, &HostFrame::Event(event))
+                            .await
+                            .unwrap();
+                    }
+                    routed.notified().await;
+                    Ok(Reply::Spawned { pid: 7 })
+                }
+                _ => Ok(Reply::Done),
+            };
+            let frame = HostFrame::Reply {
+                req: request.req,
+                result,
+            };
+            if write_message_async(&mut stream, &frame).await.is_err() {
+                return;
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn output_and_exit_that_beat_the_spawn_answer_are_kept() {
+        use tokio::io::AsyncReadExt as _;
+
+        let routed = Arc::new(tokio::sync::Notify::new());
+        let for_host = routed.clone();
+        let hub = Hub::new(
+            Arc::new(move || {
+                let routed = for_host.clone();
+                Box::pin(async move {
+                    let (ours, theirs) = tokio::io::duplex(64 * 1024);
+                    tokio::spawn(host_whose_process_ends_before_the_spawn_answer(
+                        theirs, routed,
+                    ));
+                    HostClient::over(ours, "test", ClientKind::App).await
+                })
+            }),
+            Arc::new(move |notice| {
+                if let Notice::Event(HostEvent::RunsChanged { .. }) = notice {
+                    routed.notify_one();
+                }
+            }),
+        );
+        tokio::time::timeout(Duration::from_secs(5), async {
+            let mut child = hub
+                .spawn(SpawnRequest {
+                    run_id: "run".into(),
+                    account: "account".into(),
+                    spec: CommandSpec {
+                        program: "test".into(),
+                        args: Vec::new(),
+                        env: Vec::new(),
+                        cwd: None,
+                        process_group: false,
+                        windows_hide_console: false,
+                        windows_kill_on_close: false,
+                    },
+                    stdin: StdinMode::Null,
+                    kill_on_drop: false,
+                    grants: Vec::new(),
+                })
+                .await
+                .unwrap();
+            let (mut stdout, mut stderr) = (String::new(), String::new());
+            let mut out = child.stdout.take().unwrap();
+            let mut err = child.stderr.take().unwrap();
+            out.read_to_string(&mut stdout).await.unwrap();
+            err.read_to_string(&mut stderr).await.unwrap();
+            assert_eq!(
+                (stdout.as_str(), stderr.as_str()),
+                ("first second", "warning")
+            );
+            assert_eq!(child.wait().await.unwrap().code(), Some(3));
+        })
+        .await
+        .unwrap();
     }
 }

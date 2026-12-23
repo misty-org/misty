@@ -467,7 +467,9 @@ fn reflow_page_config(section: SectionId, view: LayoutView) -> Option<PageConfig
 ///   them). Both are cleared. The line still *ends* there — `LineBreak::Page` is
 ///   left alone — so a page break becomes a line break, which is exactly what
 ///   Google's Pageless does with one, and a `nextPage` section break stops
-///   opening a tile of its own.
+///   opening a tile of its own;
+/// - `w:tblHeader` (a header row painted again on each page) — tiles join into
+///   one column, so the repeat would show as the same row twice in one table.
 ///
 /// What is deliberately NOT suspended is a table row's `w:cantSplit` and its
 /// vertical-merge keep group, which are about the table's own correctness rather
@@ -514,7 +516,8 @@ fn suspend_breaks_in_fragment(fragment: &mut BlockFragment) {
                 }
             }
         }
-        BlockFragment::TableRow { cells, .. } => {
+        BlockFragment::TableRow { cells, header, .. } => {
+            *header = false;
             for cell in cells {
                 for block in &mut cell.blocks {
                     suspend_breaks_in_fragment(block);

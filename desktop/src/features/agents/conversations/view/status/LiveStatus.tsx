@@ -4,7 +4,7 @@ import { useProxyStatus } from "@/features/engine-config/network";
 import { openSettings } from "@/features/settings";
 import { useNow } from "@/shared/hooks/use_now";
 import { Fold } from "@/features/agents/progress/WorkGroup";
-import { tookText } from "@/features/agents/conversations/view/meta/format";
+import { tookText } from "@misty/work/progress/step_view";
 import { RollingStat } from "./RollingStat";
 
 export function LiveStatus({

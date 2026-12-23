@@ -10,7 +10,8 @@ import {
   type CodeDiffLine,
   type CodeDiffLineKind,
 } from "@misty/ui";
-import { indentedJson } from "@/features/agents/runs/markdown/readable_json";
+import { indentedJson } from "@misty/work/markdown/readable_json";
+import { commandOf, resultText } from "@misty/work/progress/tool_result";
 import {
   computeDiffLines,
   isEditToolName,
@@ -185,53 +186,6 @@ export function LineCounts({ additions, deletions }: { additions: number; deleti
   );
 }
 
-interface BashArgs {
-  command: string;
-  description?: string;
-}
-
-function parseBashArgs(args: unknown): BashArgs | null {
-  if (!args) return null;
-  if (typeof args === "string") {
-    const command = args.trim();
-    return command ? { command } : null;
-  }
-  if (typeof args === "object") {
-    const record = args as Record<string, unknown>;
-    const raw = [record.command, record.cmd, record.script].find(
-      (value) => typeof value === "string" || Array.isArray(value),
-    );
-    const command = Array.isArray(raw) ? raw.map(String).join(" ") : (raw as string | undefined);
-    const description = typeof record.description === "string" ? record.description : undefined;
-    if (command?.trim()) return { command: command.trim(), description };
-  }
-  return null;
-}
-
-function formatExecutionResult(result: unknown): { text: string; isError: boolean } | null {
-  if (result == null) return null;
-  if (typeof result === "string") {
-    const trimmed = result.trim();
-    return trimmed ? { text: indentedJson(trimmed) ?? trimmed, isError: false } : null;
-  }
-  if (typeof result === "object") {
-    const record = result as Record<string, unknown>;
-    const stdout = typeof record.stdout === "string" ? record.stdout.trim() : "";
-    const stderr = typeof record.stderr === "string" ? record.stderr.trim() : "";
-    const isError = Boolean(record.is_error || record.isError || (stderr && !stdout));
-    if (stdout && stderr) return { text: `${stdout}\n--- stderr ---\n${stderr}`, isError };
-    if (stderr) return { text: stderr, isError: true };
-    if (stdout) return { text: stdout, isError: false };
-    try {
-      const text = JSON.stringify(result, null, 2);
-      return text && text !== "{}" ? { text, isError } : null;
-    } catch {
-      return { text: String(result), isError: false };
-    }
-  }
-  return { text: String(result), isError: false };
-}
-
 function PayloadOutput({ failed = false, children }: { failed?: boolean; children: ReactNode }) {
   return (
     <CodeText
@@ -285,7 +239,7 @@ const BashCommandViewer = memo(function BashCommandViewer({
   result?: unknown;
 }) {
   const [showResult, setShowResult] = useState(true);
-  const formatted = useMemo(() => formatExecutionResult(result), [result]);
+  const formatted = useMemo(() => resultText(result), [result]);
   return (
     <PayloadFrame>
       <PayloadHeader>
@@ -338,7 +292,7 @@ const GenericToolViewer = memo(function GenericToolViewer({
       return String(args);
     }
   }, [args]);
-  const formatted = useMemo(() => formatExecutionResult(result), [result]);
+  const formatted = useMemo(() => resultText(result), [result]);
   if (!formattedArgs && !formatted) return null;
   return (
     <PayloadFrame>
@@ -394,7 +348,7 @@ export const ToolPayloadViewer = memo(function ToolPayloadViewer({
       );
   }
   if (isBashTool(toolName)) {
-    const bashArgs = parseBashArgs(args);
+    const bashArgs = commandOf(args);
     if (bashArgs)
       return (
         <BashCommandViewer

@@ -10,7 +10,8 @@ import {
   Text,
   notify,
 } from "@misty/ui";
-import { checkoutChanged, committedBeforePushFailed } from "@/shared/lib/checkout_updates";
+import { committedBeforePushFailed } from "@misty/work/git/working_tree";
+import { checkoutChanged } from "@/shared/lib/checkout_updates";
 import { repositoryForgeAPI } from "@/features/agents/context-panel/repository_forge_api";
 import {
   clearCommitQueue,

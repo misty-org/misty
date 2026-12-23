@@ -14,6 +14,7 @@ type AiTrigger =
 export interface AiInvocationRequest {
   engineId?: string;
   images?: { mimeType: string; dataUrl: string }[];
+  files?: { name: string; mimeType: string; dataUrl: string }[];
   spaceId?: string;
   profile?: string;
   historyTurns?: { invocation_id?: string; prompt: string; reply?: string; created_at: string }[];

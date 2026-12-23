@@ -1,0 +1,68 @@
+import { BottomSheet, Button, ChatRow, CheckMark, SearchField, Text } from "@misty/ui-native";
+import { useState } from "react";
+import { View } from "react-native";
+import { me, useChats } from "@/model/chat_store";
+import { Face } from "./Face";
+
+/** Picks who to write to in the open Space. More than one makes a group. */
+export function NewMessageSheet({ open, onClose, onOpen }: { open: boolean; onClose: () => void; onOpen: (chatId: string) => void }) {
+  const { people, spaces, spaceId, direct } = useChats();
+  const [query, setQuery] = useState("");
+  const [picked, setPicked] = useState<string[]>([]);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setQuery("");
+      setPicked([]);
+    }
+  }
+  const space = spaces.find((item) => item.id === spaceId);
+  const asked = query.trim().toLowerCase();
+  const shown = people.filter(
+    (person) =>
+      person.id !== me && !person.ownerId && space?.memberIds.includes(person.id) && person.name.toLowerCase().includes(asked),
+  );
+  return (
+    <BottomSheet
+      full
+      open={open}
+      onClose={onClose}
+      title="New message"
+      footer={
+        <View className="flex-row gap-2 px-3 pt-2">
+          <Button size="lg" variant="quiet" label="Cancel" onPress={onClose} className="flex-1" />
+          <Button
+            size="lg"
+            variant="primary"
+            label={picked.length > 1 ? "Start group" : "Message"}
+            className="flex-1"
+            disabled={!picked.length}
+            onPress={() => {
+              onClose();
+              onOpen(direct(picked));
+            }}
+          />
+        </View>
+      }
+    >
+      <SearchField label={`Search people in ${space?.name}`} value={query} onChangeText={setQuery} className="mx-3 mb-2" />
+      {shown.map((person) => {
+        const checked = picked.includes(person.id);
+        return (
+          <ChatRow
+            key={person.id}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked }}
+            face={<Face person={person} presence />}
+            name={person.name}
+            line={person.line}
+            end={<CheckMark checked={checked} />}
+            onPress={() => setPicked(checked ? picked.filter((id) => id !== person.id) : [...picked, person.id])}
+          />
+        );
+      })}
+      {shown.length ? null : <Text tone="muted" className="px-6 pt-8 text-center">Nobody matches “{query.trim()}”</Text>}
+    </BottomSheet>
+  );
+}

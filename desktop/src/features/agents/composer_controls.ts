@@ -14,6 +14,7 @@ export {
   useChatChoices,
   useComposerChoices,
 } from "./conversations/composer/controls/composer_choices";
-export { resolveEngineMode, useEngineModes } from "./engines/engine_modes";
-export { usePermissionMode } from "./plans/permission_mode";
+export { chatEffort } from "./conversations/composer/controls/engine_options";
+export { engineModesFor, useEngineModes } from "./engines/engine_modes";
+export { chooseMode, effectivePermissionMode, usePermissionMode } from "./plans/permission_mode";
 export { useCollaborationStore } from "./plans/store";

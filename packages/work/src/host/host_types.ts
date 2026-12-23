@@ -141,6 +141,8 @@ export interface HostStreamHandle<TInitial> {
 export type ApprovalDecisionValue =
   "allow_once" | "allow_thread" | "allow_always" | "deny" | "deny_with_note" | "cancel";
 
+export type PlanAnswer = { plan: "approve" } | { plan: "keep_planning"; note?: string };
+
 export type RequestAnswer =
   | {
       kind: "approval";
@@ -150,7 +152,7 @@ export type RequestAnswer =
       };
     }
   | { kind: "input"; answer: unknown }
-  | { kind: "plan"; answer: unknown };
+  | { kind: "plan"; answer: PlanAnswer };
 
 export interface HostDurableDelegationApproval {
   request_id: string;
@@ -240,4 +242,32 @@ export interface HostBotStateResponse {
   schedules: HostDurableBotSchedule[];
   scheduled_runs?: HostScheduledRun[];
   reconciled_after_restart: boolean;
+}
+
+export type ApprovalPolicyMode = "supervised" | "accept_edits" | "auto" | "plan" | "full_access";
+
+export type DeviceKind = "local" | "remote";
+
+export type AuthState = "signed_in" | "signed_out" | "expired" | "unknown";
+
+export interface HostProviderStatus {
+  id: string;
+  installed: boolean;
+  version?: string | null;
+  authState: AuthState;
+  checkedAtMs: number;
+  setupHint?: string | null;
+}
+
+export interface HostEnvironmentSummary {
+  deviceId: string;
+  deviceName: string;
+  kind: DeviceKind;
+  root?: string | null;
+  sandboxProfile?: string | null;
+  approvalPolicy: ApprovalPolicyMode;
+  allowedFolders: string[];
+  requiredProviders: string[];
+  path: string;
+  loaded: boolean;
 }

@@ -8,7 +8,8 @@ import {
   hostRemoteTurnStart,
 } from "@/features/account/devices/host_transport";
 import type { RequestAnswer } from "@misty/work/host/host_types";
-import { canonicalJsonStringify, useHostsStore } from "@/features/account/devices/remote_control";
+import { canonicalJsonStringify } from "@misty/work/host/canonical_json";
+import { useHostsStore } from "@/features/account/devices/remote_control";
 import type { HostStreamEvent } from "@misty/work/host/host_types";
 import { useBotsStore, useSessionRegistry } from "@/features/sessions";
 import { usePrivateRequests } from "@/features/spaces/chat/mention_runs";

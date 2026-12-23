@@ -18,31 +18,32 @@ import {
   ThinkingStep,
 } from "@/features/agents/conversations/view/engine/EngineThinking";
 import {
-  groupProgress,
   runSummary,
-  settleProgress,
   stepArgs,
-  stepMeta,
-  stepSaid,
-  stepsOf,
   stepTarget,
-  toolKind,
   toolParts,
   toolLabel,
   type ProgressStep,
   type ProgressTool,
 } from "@misty/work/progress/progress_timeline";
+import {
+  exploreGroups,
+  exploreSummary,
+  exploring,
+  failureLine,
+  progressParts,
+  runningStep,
+  stepNotFinished,
+  stepView,
+  type StepEntry,
+} from "@misty/work/progress/step_view";
 import { usageLimitNotice, usageLimitNotices } from "@misty/work/progress/usage_limits";
-import { countEditLines } from "@misty/work/progress/edit_line_stats";
 import { hasToolPayload, ToolPayloadViewer } from "./payload/ToolPayloadViewer";
 import { safeTauriAssetUrl } from "@/shared/platform/tauri";
 import {
   ConnectedAppView,
   hasConnectedAppView,
 } from "@/features/agents/connected-apps/ConnectedAppView";
-
-type Entry =
-  { type: "note"; key: string; text: string } | { type: "step"; key: string; step: ProgressStep };
 
 type Thinking = { text: string; answering: boolean };
 
@@ -57,26 +58,7 @@ export function AgentProgress({
 }) {
   if (!items.length)
     return thinking ? <EngineThinking text={thinking.text} answering={thinking.answering} /> : null;
-  const steps = live ? items : (settleProgress(items) ?? items);
-  const entries: Entry[] = groupProgress(steps).flatMap((group): Entry[] =>
-    group.type === "note"
-      ? [{ type: "note", key: group.key, text: group.text }]
-      : stepsOf(group.tools).map((step, index) => ({
-          type: "step",
-          key: step.id || `${group.key}:${index}`,
-          step,
-        })),
-  );
-  const shown = live
-    ? entries.filter((entry) => entry.type === "note" || entry.step.state !== "running")
-    : entries;
-  const parts: (NoteEntry | StepEntry[])[] = [];
-  for (const entry of shown) {
-    const last = parts[parts.length - 1];
-    if (entry.type === "note") parts.push(entry);
-    else if (Array.isArray(last)) last.push(entry);
-    else parts.push([entry]);
-  }
+  const parts = progressParts(items, live);
   const limits = usageLimitNotices(items).map((text) => (
     <Text key={text} as="p" bare size="control" tone="default" className="w-full leading-[1.6]">
       {text}
@@ -111,9 +93,6 @@ export function AgentProgress({
   );
 }
 
-type StepEntry = Extract<Entry, { type: "step" }>;
-type NoteEntry = Extract<Entry, { type: "note" }>;
-
 const MOST_PICTURES = 4;
 
 function picturesOf(steps: ProgressTool[]): TurnPicture[] {
@@ -128,10 +107,8 @@ function picturesOf(steps: ProgressTool[]): TurnPicture[] {
 }
 
 export function runningOutput(items: AiProgressItem[] | undefined): ReactNode {
-  const running = [...(items ?? [])]
-    .reverse()
-    .find((item) => item.type === "tool" && item.state === "running");
-  return running?.type === "tool" ? stepOutput({ ...running, attempts: 1 }) : null;
+  const running = runningStep(items);
+  return running ? stepOutput(running) : null;
 }
 
 function Run({ steps, working, lead }: { steps: StepEntry[]; working: boolean; lead?: ReactNode }) {
@@ -165,39 +142,6 @@ function Run({ steps, working, lead }: { steps: StepEntry[]; working: boolean; l
   );
 }
 
-type RunItem = StepEntry | { type: "explore"; key: string; steps: ProgressStep[] };
-
-function exploreGroups(steps: StepEntry[]): RunItem[] {
-  const items: RunItem[] = [];
-  let group: StepEntry[] = [];
-  const flush = () => {
-    if (group.length > 1)
-      items.push({ type: "explore", key: group[0].key, steps: group.map((entry) => entry.step) });
-    else items.push(...group);
-    group = [];
-  };
-  for (const entry of steps) {
-    if (exploring(entry.step)) group.push(entry);
-    else {
-      flush();
-      items.push(entry);
-    }
-  }
-  flush();
-  return items;
-}
-
-function exploreSummary(steps: ProgressStep[]) {
-  const reads = steps.filter((step) => toolKind(step.name) === "read").length;
-  const searches = steps.length - reads;
-  return [
-    reads ? (reads === 1 ? "1 file" : `${reads} files`) : "",
-    searches ? (searches === 1 ? "1 search" : `${searches} searches`) : "",
-  ]
-    .filter(Boolean)
-    .join(", ");
-}
-
 function Explore({ steps }: { steps: ProgressStep[] }) {
   const [open, setOpen] = useState(false);
   const bodyId = useId();
@@ -226,43 +170,16 @@ function Explore({ steps }: { steps: ProgressStep[] }) {
   );
 }
 
-const exploring = (step: ProgressStep) => {
-  const kind = toolKind(step.name);
-  return (kind === "read" || kind === "search") && step.state !== "failed";
-};
-
-function failureLine(step: ProgressStep): string {
-  const notice = usageLimitNotice(step.error);
-  if (notice) return notice;
-  const text = step.error || step.activity?.output || "";
-  const lines = text
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean);
-  return lines[lines.length - 1] ?? "This step didn't finish.";
-}
-
 const looksLikePath = (text: string) =>
   /[\\/]/.test(text) && !/\s/.test(text) && !/^https?:/.test(text);
 
 function Step({ step }: { step: ProgressStep }) {
   const [open, setOpen] = useState(false);
   const outputId = useId();
-  const running = step.state === "running";
-  const { verb } = toolParts(step.name, running, stepArgs(step));
-  const target = stepTarget(step);
-  const said = stepSaid(step);
-  const failed = step.state === "failed";
+  const { verb, said, target, lines, end, running, failed } = stepView(step);
   const output = exploring(step) ? null : stepOutput(step);
   const appView = hasConnectedAppView(step);
   const opens = Boolean(output) || appView;
-  const lines = step.args === undefined ? null : countEditLines(step.args);
-  const end =
-    step.state === "failed"
-      ? step.attempts > 1
-        ? `Failed ${step.attempts}×`
-        : "Failed"
-      : stepMeta(step);
   const meta =
     lines || end ? (
       <>
@@ -307,7 +224,7 @@ function stepOutput(step: ProgressStep): ReactNode {
   if (state === "failed")
     parts.push(
       <Text key="why" wrap tone="muted">
-        {usageLimitNotice(error) ?? (error || "This step didn't finish.")}
+        {usageLimitNotice(error) ?? (error || stepNotFinished)}
       </Text>,
     );
   if (activity?.rows?.length)

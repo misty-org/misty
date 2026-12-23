@@ -4,6 +4,8 @@ import {
   type ConversationAuthorRole,
   type ConversationDeliveryState,
 } from "@misty/ui/conversation";
+import { messageUsage } from "../conversation/chat_usage";
+import { withFailure } from "../conversation/failure_summary";
 import type { GlobalAiConversation, GlobalAiMessage } from "../conversation/conversation_types";
 import type { AiProgressItem } from "../runs/invocation_types";
 import type {
@@ -12,7 +14,16 @@ import type {
   Item,
   ItemOf,
   RequestKind,
+  TokenUsage,
 } from "../turns/turn_item_types";
+import {
+  closedItems,
+  itemEvent,
+  readRecordedItem,
+  recordedSteps,
+  usageEvent,
+} from "../turns/recorded_items";
+import { answerOf, stepToProgress } from "../turns/turn_items";
 
 const ANSI_CSI_OSC_RE =
   // eslint-disable-next-line no-control-regex
@@ -51,6 +62,8 @@ export interface StructuredRunDescriptor {
   workspace_id?: string;
   device_id?: string;
   prompt: string;
+  /** What was attached. Only the computer that ran the turn has the files themselves. */
+  files?: { name: string; mime: string; size: number }[];
   created_at?: string;
 }
 
@@ -110,6 +123,8 @@ function sanitizeText(value: unknown): string {
   if (!raw) return "";
   return stripAnsiNoise(raw);
 }
+
+const words = (text: string) => text.replace(/\s+/g, "");
 
 function parseTimestampMs(iso: string | undefined): number {
   if (!iso) return 0;
@@ -199,6 +214,14 @@ export function buildStructuredTranscript(
   const pushItem = (make: (ordinal: number) => Item) => {
     turnItems.push(make(turnItems.length));
   };
+  const places = new Map<string, number>();
+  /** Adds an item, or replaces the earlier report of it where it stands. */
+  const putItem = (item: Item) => {
+    const ordinal = places.get(item.id) ?? turnItems.length;
+    places.set(item.id, ordinal);
+    turnItems[ordinal] = { ...item, threadId, turnId: runId, ordinal };
+  };
+  const steps = recordedSteps(events);
 
   const cleanPrompt = stripAnsiNoise(input.run.prompt);
   pushItem((ordinal) => ({
@@ -210,12 +233,11 @@ export function buildStructuredTranscript(
     startedAtMs: parseTimestampMs(firstTimestamp) || undefined,
     type: "user_message",
     text: cleanPrompt,
-    attachments: [],
+    attachments: (input.run.files ?? []).map(({ name, mime }) => ({ name, mime })),
     intent: "turn_start",
     sender: promptUserId,
   }));
 
-  const progress: AiProgressItem[] = [];
   const approvals = new Map<string, StructuredApprovalRecord>();
   const approvalItemIndex = new Map<string, number>();
 
@@ -223,10 +245,35 @@ export function buildStructuredTranscript(
   let messageState: NonNullable<GlobalAiMessage["state"]> = "pending";
   let provider = input.defaultAssistant?.engine ?? "claude";
   let model: string | undefined;
+  let usage: GlobalAiMessage["usage"];
   let finalMessageId = `msg:${runId}:assistant`;
   let finalTimestamp = lastTimestamp;
   let finalText = "";
-  const said = new Map<string, string>();
+  let failure = "";
+  /** What the agent wrote, one part between two steps. */
+  const saying = (messageId: string | undefined, text: string, whole: boolean) => {
+    const id = messageId ? `item:${runId}:text:${messageId}` : undefined;
+    const last = turnItems.at(-1);
+    const known = id
+      ? turnItems.find((item) => item.id === id)
+      : last?.type === "assistant_message"
+        ? last
+        : undefined;
+    if (known?.type === "assistant_message") {
+      known.text = whole ? text : known.text + text;
+      return;
+    }
+    pushItem((ordinal) => ({
+      id: id ?? `item:${runId}:text:${ordinal}`,
+      threadId,
+      turnId: runId,
+      ordinal,
+      status: "running",
+      type: "assistant_message",
+      text,
+      streaming: true,
+    }));
+  };
   let reasoningText = "";
   let assistantAuthor: ConversationAuthor = {
     role: input.defaultAssistant?.role ?? "agent",
@@ -260,8 +307,7 @@ export function buildStructuredTranscript(
       case "text_delta": {
         const chunk = sanitizeText(payload.delta ?? payload.text);
         if (chunk) {
-          const id = asString(payload.item_id) ?? "";
-          said.set(id, (said.get(id) ?? "") + chunk);
+          saying(asString(payload.item_id), chunk, false);
           deliveryState = "streaming";
           messageState = "streaming";
         }
@@ -269,13 +315,15 @@ export function buildStructuredTranscript(
       }
       case "message": {
         // A whole message replaces what was streamed of it so far.
-        said.set(asString(payload.item_id) ?? "", sanitizeText(payload.text));
+        saying(asString(payload.item_id), sanitizeText(payload.text), true);
         deliveryState = "streaming";
         messageState = "streaming";
         break;
       }
       case "tool_call": {
         const itemId = asString(payload.item_id) ?? `tool:${runId}:${event.seq}`;
+        // The step itself was recorded too, and says more.
+        if (steps.has(itemId)) break;
         const toolName = asString(payload.tool) ?? "tool";
         const args = payload.arguments ?? null;
         const rawResult = payload.result;
@@ -283,22 +331,11 @@ export function buildStructuredTranscript(
         const errorText = sanitizeText(payload.error);
         const failed = Boolean(errorText);
 
-        progress.push({
-          type: "tool",
-          id: itemId,
-          name: toolName,
-          state: failed ? "failed" : "completed",
-          args,
-          result: cleanResult,
-          error: failed ? errorText : undefined,
-          startedAt: atMs,
-        });
-
-        pushItem((ordinal) => ({
+        putItem({
           id: itemId,
           threadId,
           turnId: runId,
-          ordinal,
+          ordinal: 0,
           status: failed ? "failed" : "completed",
           startedAtMs: atMs,
           completedAtMs: atMs,
@@ -308,7 +345,17 @@ export function buildStructuredTranscript(
           input: args,
           output: failed ? { isError: true, content: errorText } : cleanResult,
           pictures: [],
-        }));
+        });
+        break;
+      }
+      case itemEvent: {
+        const item = readRecordedItem(payload);
+        if (item) putItem(item);
+        break;
+      }
+      case usageEvent: {
+        const report = payload.usage as TokenUsage | null | undefined;
+        if (report && typeof report === "object") usage = messageUsage(report);
         break;
       }
       case "approval_request": {
@@ -385,6 +432,7 @@ export function buildStructuredTranscript(
       case "completed": {
         deliveryState = "sent";
         messageState = "completed";
+        model = asString(payload.model) ?? model;
         finalMessageId = asString(payload.message_id) ?? finalMessageId;
         finalTimestamp = event.timestamp;
         const text = sanitizeText(payload.text);
@@ -406,7 +454,7 @@ export function buildStructuredTranscript(
         messageState = "failed";
         finalTimestamp = event.timestamp;
         const err = sanitizeText(payload.error ?? payload.message);
-        if (err && !finalText) finalText = err;
+        if (err) failure = err;
         break;
       }
       case "canceled": {
@@ -420,7 +468,23 @@ export function buildStructuredTranscript(
     }
   }
 
-  const answerText = (finalText || [...said.values()].join("\n\n")).trim();
+  const over = messageState !== "pending" && messageState !== "streaming";
+  // The whole answer replaces what was streamed when that doesn't hold it.
+  if (finalText.trim() && !words(answerOf(turnItems)).includes(words(finalText))) {
+    const kept = turnItems.filter((item) => item.type !== "assistant_message");
+    turnItems.splice(0, turnItems.length, ...kept);
+    saying("answer", finalText.trim(), true);
+  }
+  const answered = answerOf(turnItems);
+  const answerText = failure ? withFailure(answered, failure) : answered;
+  for (const item of turnItems) {
+    if (item.type !== "assistant_message") continue;
+    item.streaming = messageState === "streaming";
+    if (messageState === "completed") {
+      item.status = "completed";
+      item.completedAtMs = parseTimestampMs(finalTimestamp) || undefined;
+    }
+  }
   if (reasoningText.trim()) {
     pushItem((ordinal) => ({
       id: `item:${runId}:reasoning`,
@@ -433,19 +497,10 @@ export function buildStructuredTranscript(
       streaming: messageState === "streaming",
     }));
   }
-  if (answerText) {
-    pushItem((ordinal) => ({
-      id: `item:${runId}:answer`,
-      threadId,
-      turnId: runId,
-      ordinal,
-      status: messageState === "completed" ? "completed" : "running",
-      completedAtMs: parseTimestampMs(finalTimestamp) || undefined,
-      type: "assistant_message",
-      text: answerText,
-      streaming: messageState === "streaming",
-    }));
-  }
+  const progress = turnItems.flatMap((item): AiProgressItem[] => {
+    const step = item.parentId ? null : stepToProgress(item);
+    return step ? [step] : [];
+  });
 
   const promptMessage: GlobalAiMessage = {
     id: `prompt:${runId}`,
@@ -454,6 +509,16 @@ export function buildStructuredTranscript(
     content: cleanPrompt,
     createdAt: firstTimestamp,
     state: "completed",
+    attachments: input.run.files?.map(({ name, mime, size }) => ({
+      id: "",
+      name,
+      mimeType: mime,
+      byteSize: size,
+      width: 0,
+      height: 0,
+      previewUrl: "",
+      state: "ready",
+    })),
     author: {
       id: promptUserId,
       name: promptName,
@@ -461,6 +526,7 @@ export function buildStructuredTranscript(
     },
   };
 
+  const tookMs = Math.max(0, parseTimestampMs(finalTimestamp) - parseTimestampMs(firstTimestamp));
   const assistantMessage: GlobalAiMessage = {
     id: finalMessageId,
     role: "assistant",
@@ -470,6 +536,8 @@ export function buildStructuredTranscript(
     createdAt: finalTimestamp,
     state: messageState,
     model,
+    usage,
+    durationMs: over ? tookMs || undefined : undefined,
     progress: progress.length ? progress : undefined,
     reasoning: reasoningText.trim() || undefined,
   };
@@ -492,7 +560,7 @@ export function buildStructuredTranscript(
 
   return {
     conversation,
-    turnItems,
+    turnItems: over ? closedItems(turnItems) : turnItems,
     events,
     dedupedCount,
     approvals: [...approvals.values()],
