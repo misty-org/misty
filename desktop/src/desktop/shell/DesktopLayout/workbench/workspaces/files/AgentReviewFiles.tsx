@@ -3,7 +3,13 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 import { Button, IconButton, ListRow, Surface, Text, notify } from "@misty/ui";
 import { useAgentReviewStore, type AgentReview } from "@/features/editor";
 import { FileNameIcon } from "@/features/files";
-import { keepAgentEdits, refreshReviews, reviewsIn, undoAgentEdits } from "./agent_reviews";
+import {
+  keepAgentEdits,
+  refreshReviews,
+  reviewsIn,
+  undoAgentEdits,
+  watchRunsElsewhere,
+} from "./agent_reviews";
 import type { EditorOwner } from "./workspace_drafts";
 
 const what = (review: AgentReview) =>
@@ -29,6 +35,8 @@ export function AgentReviewFiles({
   const [shown, setShown] = useState(false);
   const [busy, setBusy] = useState(false);
   const any = files.length > 0;
+
+  useEffect(() => watchRunsElsewhere(owner.root), [owner.root]);
 
   useEffect(() => {
     if (!any) return;

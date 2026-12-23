@@ -9,6 +9,8 @@ use engine::modes::MistyMode;
 use engine::output::{EngineOutput, TerminalOutcome};
 use engine::turn_runner::{Caps, SendOutcome};
 use engine::{EngineKind, ThreadId};
+use project::run_files::Before;
+use project::run_log::RunStep;
 use protocol::{ClientKind, ClientMessage, HostClient, HostEvent, Reply, SessionPaths};
 use serde_json::{json, Value};
 
@@ -359,4 +361,91 @@ fn a_session_no_misty_watches_closes_once_it_has_been_idle() {
     }
     host.request_stop(crate::terminal::shutdown::ShutdownReason::Unknown);
     serving.join().unwrap();
+}
+
+#[test]
+fn a_run_the_host_starts_itself_can_be_reviewed_from_another_device() {
+    let root = tempfile::tempdir().unwrap();
+    let folder = root.path().join("work");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("answered.txt"), "before\n").unwrap();
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let clients = Arc::new(Clients::default());
+    let settings = crate::settings::Settings::load(root.path().join("settings.json"));
+    let runs = Runs::new(
+        Arc::new(crate::journal::Journal::new(root.path().join("runs"))),
+        clients.clone(),
+        Arc::new(crate::notify::Notices::native(Arc::new(settings))),
+        root.path().join("api.sock"),
+        None,
+    );
+    let processes = Processes::new(clients.clone(), runs.clone());
+    let engines = Engines::new(clients, runs, processes, runtime.handle().clone());
+    let mut cursor = engines.log.wait(&folder, None).cursor;
+    let _entered = runtime.enter();
+    // Nobody owns client 0. It is the host itself.
+    let request = OpenRequest {
+        session: "remote".into(),
+        run_id: "run-r".into(),
+        account: "phone".into(),
+        spec: spec(&folder),
+        grants: vec![(folder.clone(), true)],
+        wake: false,
+    };
+    engines.open(0, request).unwrap();
+    let input = json!({
+        "turn": "run-r", "text": "go", "attachments": [], "sender": "phone",
+        "intent": "turn_start",
+    });
+    let sent = engines
+        .send(
+            "remote",
+            "run-r".into(),
+            &input.to_string(),
+            "m".into(),
+            vec![],
+        )
+        .unwrap();
+    runtime.block_on(sent).unwrap();
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    let waiting = loop {
+        let info = engines.session_info("remote").unwrap();
+        if let Some(request) = info.waiting.first() {
+            break request.clone();
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the agent never asked"
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    let answer = json!({ "kind": "approval", "answer": ApprovalDecision::AllowOnce }).to_string();
+    let answered = engines
+        .answer("remote", waiting, &answer, "phone".into())
+        .unwrap();
+    runtime.block_on(answered).unwrap();
+    let mut steps: Vec<RunStep> = Vec::new();
+    while steps.last().is_none_or(|step| step.item.is_some()) {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the run's end was never told"
+        );
+        let news = engines.log.wait(&folder, Some(&cursor));
+        cursor = news.cursor;
+        steps.extend(news.steps);
+    }
+    assert!(steps.iter().all(|step| step.run_id == "run-r"));
+    let asked = ["answered.txt".to_owned()];
+    let files = engines
+        .log
+        .files(&folder, "run-r", &asked, true)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        files.files[0].before,
+        Before::Text {
+            text: "before\n".into()
+        }
+    );
+    assert!(files.changed.contains(&"answered.txt".to_owned()));
 }

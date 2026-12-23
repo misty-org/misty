@@ -15,6 +15,8 @@ use engine::transport::{CommandSpec, ProcessControl, Spawned, Spawner};
 use engine::turn_runner::Waker;
 use engine::RequestId;
 use futures_util::future::BoxFuture;
+use project::run_log::{self, RunLog};
+use project::run_snapshots;
 use protocol::{EngineInfo, HostError, HostEvent, ProcessExit, Reply, RunNote, RunState};
 use tokio::sync::{oneshot, watch};
 
@@ -101,6 +103,8 @@ pub(crate) struct Engines {
     map: Mutex<HashMap<String, Arc<Session>>>,
     next: AtomicU64,
     me: Weak<Engines>,
+    /// What runs do to files, for the owner's other devices.
+    log: Arc<RunLog>,
 }
 
 pub(crate) struct OpenRequest {
@@ -298,7 +302,21 @@ impl Engines {
         processes: Arc<Processes>,
         runtime: tokio::runtime::Handle,
     ) -> Arc<Self> {
+        let log = {
+            let (stores, owns) = (runs.clone(), runs.clone());
+            RunLog::new(
+                move || {
+                    let apps = protocol::paths::misty_root();
+                    let mut all = vec![stores.journal().snapshots()];
+                    all.extend(apps.iter().flat_map(|root| run_snapshots::stores_in(root)));
+                    all
+                },
+                move |account| owns.journal().knows_account(account),
+            )
+        };
+        run_log::serve(&log);
         Arc::new_cyclic(|me| Self {
+            log,
             clients,
             runs,
             processes,
@@ -408,6 +426,12 @@ impl Engines {
         let Ok(raw) = serde_json::to_string(&output) else {
             return;
         };
+        self.log.heard(&session.folder, &output);
+        if let EngineOutput::Terminal(end) = &output {
+            let (store, run) = (self.runs.journal().snapshots(), end.turn_id.to_string());
+            self.runtime
+                .spawn_blocking(move || run_snapshots::finish_record(&store, &run));
+        }
         let (seq, owner, waiting_changed, idle) = {
             let mut state = lock(&session.state);
             state.seq += 1;
@@ -621,7 +645,18 @@ impl Engines {
         if !run_id.is_empty() && run_id != session.run_id {
             let _ = self.runs.note(&session.run_id, RunNote::Invocation(run_id));
         }
+        // The app notes what a folder holds before the runs it starts. Nobody else does for these.
+        let first = (!lock(&session.state).owner.is_some_and(|owner| self.clients.is_open(owner)))
+            .then(|| self.runs.journal().snapshots());
         Ok(Box::pin(async move {
+            if let Some(store) = first {
+                let (run, chat) = (input.turn.to_string(), session.key.clone());
+                let (account, folder) = (session.account.clone(), session.folder.clone());
+                let _ = tokio::task::spawn_blocking(move || {
+                    run_snapshots::begin_record(&store, run, account, chat, &folder);
+                })
+                .await;
+            }
             driver
                 .send(input, client_message_id)
                 .await

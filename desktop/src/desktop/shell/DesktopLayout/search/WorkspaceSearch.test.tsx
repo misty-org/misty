@@ -83,9 +83,11 @@ import { useFileTarget } from "@/desktop/shell/DesktopLayout/workbench/workspace
 import {
   createLocalWorkspace,
   updateLocalWorkspace,
+  editorPath,
   workspacePath,
 } from "@/desktop/shell/DesktopLayout/workbench/workspaces/catalog";
 import type { WorkspaceView } from "@/features/app-windows";
+import { globalScopeKey } from "@/desktop/shell/DesktopLayout/shell_modes";
 
 let host: HTMLDivElement;
 let root: Root;
@@ -270,6 +272,48 @@ it("opens a relative path, line and column in the focused worktree, keeping the 
   });
   expect(calls.routes).toEqual([]);
   expect(calls.fileOpen).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["Editor", editorPath, null],
+  ["Editor", editorPath, "s1"],
+  ["Work", workspacePath, null],
+  ["Work", workspacePath, "s1"],
+] as const)("finds files from %s with the scope the app gives it", async (_, path, spaceId) => {
+  const scope = globalScopeKey("alice", crypto.randomUUID(), "window");
+  const id = createLocalWorkspace(scope, { name: "Fix", status: "todo" });
+  const other = createLocalWorkspace(scope, { name: "Next", status: "todo" });
+  const open = vi.fn();
+  const source = {
+    id,
+    scope,
+    account: "alice",
+    viewId: "active",
+    root: "/approved/project",
+    recent: () => [],
+    open,
+  };
+  calls.invoke.mockResolvedValue([{ rel: "src/math.ts", isDir: false }]);
+  act(() => useFileTarget.setState({ source }));
+  const tabs = [tab("active", "Fix", path(spaceId, id))];
+  act(() =>
+    root.render(
+      <WorkspaceSearch
+        onOpen={calls.selected}
+        jump={{ scope, spaceId, current: "active", tabs }}
+      />,
+    ),
+  );
+  type("~ math");
+  await settle();
+  expect(rows()).toEqual(["math.ts"]);
+  act(() => document.querySelector<HTMLElement>(".misty-search-item")!.click());
+  expect(open).toHaveBeenCalledWith({ relative: "src/math.ts" });
+  act(() => useSearchDialog.getState().setOpen(true));
+  type("w: next");
+  await settle();
+  act(() => document.querySelector<HTMLElement>(".misty-search-item")!.click());
+  expect(calls.routes).toEqual([path(spaceId, other)]);
 });
 
 it("cannot reuse a file target from a background pane, account or Space", async () => {

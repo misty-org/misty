@@ -21,9 +21,9 @@ const owner: EditorOwner = {
   scope: "window",
   workspaceId: "workspace",
   viewId: "view",
-  root: "/w",
+  root: "/listed",
 };
-const paths = ["/w/a.ts", "/w/src/new.ts", "/other/x.ts"];
+const paths = ["/listed/a.ts", "/listed/src/new.ts", "/other/x.ts"];
 beforeEach(() => {
   agentChanged(paths[0]!, "one\n", "ONE\n");
   agentChanged(paths[1]!, null, "new\n");

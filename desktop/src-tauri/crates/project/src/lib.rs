@@ -26,6 +26,9 @@ mod lsp_programs;
 mod lsp_session;
 mod lsp_watch;
 pub mod path;
+pub mod run_files;
+pub mod run_log;
+pub mod run_snapshots;
 #[cfg(test)]
 mod test_repo;
 

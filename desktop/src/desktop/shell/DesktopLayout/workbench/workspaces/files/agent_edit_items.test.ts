@@ -33,6 +33,15 @@ describe("which files an agent's step changes", () => {
     expect(pathInFolder("/w", "a.ts", "/w/src")).toBe("src/a.ts");
     expect(pathInFolder("/w", "/work/a.ts")).toBeUndefined();
     expect(pathInFolder("/w", "../a.ts")).toBeUndefined();
+    const remote = "device:mac:/w";
+    expect(pathInFolder(remote, "device:mac:/w/src/a.ts")).toBe("src/a.ts");
+    expect(pathInFolder(remote, "src/a.ts")).toBe("src/a.ts");
+    for (const [folder, path] of [
+      [remote, "/w/a.ts"],
+      [remote, "ssh:mac:/w/a.ts"],
+      ["/w", "device:mac:/w/a.ts"],
+    ])
+      expect(pathInFolder(folder!, path!)).toBeUndefined();
     expect(pathInFolder("C:\\w", "C:\\w\\src\\a.ts")).toBe("src/a.ts");
   });
 });

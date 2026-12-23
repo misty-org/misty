@@ -1,6 +1,13 @@
 import { create } from "zustand";
 import { carryChange, countChanges } from "./three_way_merge";
 
+/** A run of an agent, and the project it was seen in when that is on another computer. */
+export interface AgentRun {
+  runId: string;
+  /** The project's address, such as `device:<id>:/path`. */
+  root?: string;
+}
+
 /** One file with edits by the person's own agent that nobody has looked at yet. */
 export interface AgentReview {
   /** Absolute, so every view of the file shares the review. */
@@ -13,6 +20,8 @@ export interface AgentReview {
   changes: number;
   /** The file had Windows line endings, for bringing back a deleted one. */
   crlf?: boolean;
+  /** The runs that made the edits. An edit asked for in the editor has none. */
+  runs?: AgentRun[];
 }
 
 export const useAgentReviewStore = create<{ reviews: ReadonlyMap<string, AgentReview> }>(() => ({
@@ -40,13 +49,20 @@ export function agentChanged(
   path: string,
   before: string | null,
   after: string | null,
-  crlf?: boolean,
+  { crlf, run }: { crlf?: boolean; run?: AgentRun } = {},
 ) {
   const review = getAgentReview(path);
-  if (!review) return put(path, measured({ path, base: before, text: after, crlf }));
+  const runs = [...(review?.runs ?? [])];
+  if (run && !runs.some((it) => it.runId === run.runId)) runs.push(run);
+  if (!review) return put(path, measured({ path, base: before, text: after, crlf, runs }));
   // Somebody may have typed on since: the review then already holds the newer text.
   const text = review.text === before ? after : review.text;
-  put(path, measured({ ...review, text, crlf: review.crlf ?? crlf }));
+  put(path, measured({ ...review, text, crlf: review.crlf ?? crlf, runs }));
+}
+
+/** Puts back a review from before the page was reloaded. */
+export function restoreAgentReview(review: Omit<AgentReview, "changes">) {
+  if (!getAgentReview(review.path)) put(review.path, measured(review));
 }
 
 /**

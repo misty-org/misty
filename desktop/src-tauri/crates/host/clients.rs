@@ -44,6 +44,10 @@ impl Clients {
         lock(&self.map).drain().map(|(_, client)| client).collect()
     }
 
+    pub(crate) fn is_open(&self, id: u64) -> bool {
+        lock(&self.map).contains_key(&id)
+    }
+
     pub(crate) fn len(&self) -> usize {
         lock(&self.map).len()
     }

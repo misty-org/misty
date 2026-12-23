@@ -678,6 +678,18 @@ impl Journal {
         runs
     }
 
+    /// Whether this host ran agents for an account.
+    pub(crate) fn knows_account(&self, account: &str) -> bool {
+        lock(&self.runs)
+            .values()
+            .any(|journal| journal.meta().account == account)
+    }
+
+    /// Where the host keeps what a folder held before the runs it starts itself.
+    pub(crate) fn snapshots(&self) -> PathBuf {
+        self.dir.with_file_name(project::run_snapshots::STORE)
+    }
+
     pub(crate) fn counts(&self) -> (u32, u32) {
         let mut running = 0;
         let mut waiting = 0;

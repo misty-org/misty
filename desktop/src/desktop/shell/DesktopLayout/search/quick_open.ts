@@ -21,6 +21,7 @@ export interface QuickOpenSource {
 
 // During an account or Space switch the layout and the visible Space can settle
 // at different times. Do not fall back to Personal or another window's history.
+// Work and Editor belong to no Space, so their scope is right in every one.
 export function scoped(source: QuickOpenSource | undefined) {
   if (!source) return;
   try {
@@ -29,7 +30,7 @@ export function scoped(source: QuickOpenSource | undefined) {
       Array.isArray(owner) &&
       owner.length === 4 &&
       owner.slice(0, 3).every((part) => typeof part === "string" && part) &&
-      owner[3] === source.spaceId
+      (owner[3] === "global" || owner[3] === source.spaceId)
     )
       return source;
   } catch {
@@ -67,9 +68,8 @@ export function useQuickOpenRows(
       const path = view.route.split(/[?#]/)[0]!;
       return (
         !view.placeholder &&
-        (routeRoot
-          ? path === routeRoot || path.startsWith(routeRoot + "/")
-          : !path.startsWith("/spaces/"))
+        (!path.startsWith("/spaces/") ||
+          (!!routeRoot && (path === routeRoot || path.startsWith(routeRoot + "/"))))
       );
     });
     const existing = new Map(available.map((view) => [view.route, view]));

@@ -40,6 +40,18 @@
     "revision": "rev"
   },
   {
+    "op": "waitForRuns",
+    "after": "log:5"
+  },
+  {
+    "op": "runFiles",
+    "runId": "run",
+    "paths": [
+      "a.ts"
+    ],
+    "ended": true
+  },
+  {
     "op": "trashEntry",
     "relative": "a.ts",
     "expected": "rev"

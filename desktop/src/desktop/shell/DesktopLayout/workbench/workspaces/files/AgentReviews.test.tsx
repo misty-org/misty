@@ -26,7 +26,10 @@ vi.mock("@/features/agents/project_repository", () => ({
   isChatEditorDirty: () => false,
   hasPendingChatEditsIn: () => false,
 }));
-vi.mock("@/features/agents/personal/agent_account", () => ({ agentAccountId: () => "me" }));
+vi.mock("@/features/agents/personal/agent_account", () => ({
+  agentAccountId: () => "me",
+  onAgentAccountChange: () => () => {},
+}));
 vi.mock("@/features/agents/runs/local-run/local_run_events", () => ({
   watchAllRunEvents: (listener: (runId: string, event: unknown) => void) => {
     native.watcher = listener;
@@ -44,6 +47,7 @@ const owner: EditorOwner = {
 const disk = new Map<string, string>();
 /** The files as they were when the run began. */
 let snapshot = new Map<string, string>();
+let began = 0;
 let stop: () => void;
 
 function command(name: string, args: Record<string, never>) {
@@ -78,6 +82,8 @@ function command(name: string, args: Record<string, never>) {
     const all = new Set([...disk.keys(), ...snapshot.keys()]);
     return {
       folder: "/w",
+      inside: "",
+      age: Date.now() - began,
       files: paths.map((path) =>
         snapshot.has(path)
           ? { path, state: "text", text: snapshot.get(path) }
@@ -142,6 +148,7 @@ beforeEach(() => {
     .mockReset()
     .mockImplementation(async (name: string, args: Record<string, never>) => command(name, args));
   stop = watchAgentEdits();
+  began = Date.now();
 });
 afterEach(async () => {
   cleanup();
@@ -212,7 +219,16 @@ describe("what gets reviewed", () => {
     expect(listed()).toEqual([]);
   });
 
-  it("nothing an agent on another computer or a failed step did", async () => {
+  it("only what this window can tell apart when it opened during the run", async () => {
+    began -= 60_000;
+    disk.set("src/b.ts", "somebody's\n");
+    await tool("completed", "src/b.ts");
+    expect(listed()).toEqual([]);
+    await agentWrites("a.ts", "x\n", "second");
+    expect(getAgentReview("/w/a.ts")).toMatchObject({ base: snapshot.get("a.ts"), text: "x\n" });
+  });
+
+  it("nothing a failed step did", async () => {
     await tool("running", "a.ts");
     await tool("failed", "a.ts");
     expect(listed()).toEqual([]);

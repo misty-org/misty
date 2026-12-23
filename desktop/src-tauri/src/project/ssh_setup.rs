@@ -208,19 +208,20 @@ s=$( (sha256sum \"$f\" || shasum -a 256 \"$f\") 2>/dev/null | cut -c1-64); echo 
         .to_owned())
     }
 
-    /// The new program replaces the old one only after it arrived whole and ran.
+    /// The new program replaces the old one only after it arrived whole and ran. It has a folder of its own until
+    /// then, since it goes by its name.
     fn upload_script(&self, sha256: &str) -> String {
         format!(
-            "umask 077; f=\"{program}\"; n=\"$f.new.$$\"; \
-no() {{ rm -f \"$n\"; echo \"{MARK}failed=$1\"; exit 1; }}; \
-trap 'rm -f \"$n\"' HUP INT TERM; \
-mkdir -p \"$(dirname \"$f\")\" || no folder; \
+            "umask 077; f=\"{program}\"; d=\"$f.new.$$\"; n=\"$d/misty-agents\"; \
+no() {{ rm -rf \"$d\"; echo \"{MARK}failed=$1\"; exit 1; }}; \
+trap 'rm -rf \"$d\"' HUP INT TERM; \
+mkdir -p \"$d\" || no folder; \
 cat > \"$n\" || no copy; \
 s=$( (sha256sum \"$n\" || shasum -a 256 \"$n\") 2>/dev/null | cut -c1-64); \
 [ \"$s\" = {sha256} ] || no checksum; \
 chmod 700 \"$n\" || no copy; \
 \"$n\" host ssh status {names} >/dev/null || no run; \
-mv -f \"$n\" \"$f\" || no copy",
+mv -f \"$n\" \"$f\" || no copy; rmdir \"$d\"",
             program = self.program(),
             names = self.names(),
         )
@@ -458,7 +459,8 @@ mod tests {
         };
         let sum = |text: &str| hex::encode(Sha256::digest(text));
         let there = home.path().join(".misty/shared/host/rel/a-1/remote");
-        let good = "#!/bin/sh\nexit 0\n";
+        // Like the real one, it is nothing by another name.
+        let good = "#!/bin/sh\n[ \"${0##*/}\" = misty-agents ]\n";
         assert_eq!(send(good, &sum(good)), None);
         assert_eq!(send("cut off", &sum(good)).as_deref(), Some("checksum"));
         let broken = "#!/bin/sh\nexit 1\n";

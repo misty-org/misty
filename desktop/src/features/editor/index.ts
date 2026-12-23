@@ -97,8 +97,10 @@ export {
   finishAgentReview,
   getAgentReview,
   otherChanged,
+  restoreAgentReview,
   useAgentReviewStore,
   type AgentReview,
+  type AgentRun,
 } from "./agent_review_store";
 
 export {
@@ -180,3 +182,4 @@ export {
   type SshHostInstallResult,
   type SshHostProbe,
 } from "./remote_project_transport";
+export type { ProjectRunFiles, ProjectRunSteps } from "./project_runs";

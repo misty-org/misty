@@ -43,11 +43,7 @@ export function validRelative(path: string) {
   return path.length > 0 && path.split("/").every(validPart);
 }
 function location({ account, root }: WorkspaceRoot, relative: string) {
-  if (
-    !account ||
-    !isAbsoluteFolder(root) ||
-    (relative !== "" && !validRelative(relative))
-  )
+  if (!account || !isAbsoluteFolder(root) || (relative !== "" && !validRelative(relative)))
     throw new Error("Choose a file in this workspace.");
   const sep = root.includes("\\") ? "\\" : "/";
   const path = relative ? root.replace(/[\\/]+$/, "") + sep + relative.split("/").join(sep) : root;
@@ -259,4 +255,33 @@ export function workspaceLinkTarget(source: string, href: string): FileTarget | 
   return match
     ? { relative, line: Number(match[1]), column: match[2] ? Number(match[2]) : undefined }
     : { relative };
+}
+
+export interface FileText {
+  /** With plain line endings. `null` when the file is gone. */
+  text: string | null;
+  crlf: boolean;
+}
+
+/** What is in a file now, or nothing when it can't be read or isn't text to show. */
+export async function readFileText(
+  owner: WorkspaceRoot,
+  relative: string,
+): Promise<FileText | undefined> {
+  try {
+    const file = await readWorkspaceVersion(owner, relative);
+    if (file.kind !== "text" || file.text === null || file.truncated) return undefined;
+    return { text: file.text.replace(/\r\n/g, "\n"), crlf: file.text.includes("\r\n") };
+  } catch {
+    // Being unable to read a file isn't the same as the file being gone.
+    const parts = relative.split("/");
+    for (const [index, name] of parts.entries()) {
+      const entries = await listWorkspaceDirectory(owner, parts.slice(0, index).join("/")).catch(
+        () => undefined,
+      );
+      if (!entries) return undefined;
+      if (!entries.some((entry) => entry.name === name)) return { text: null, crlf: false };
+    }
+    return undefined;
+  }
 }

@@ -12,6 +12,17 @@ export const isSignedIn = (): boolean => Boolean(useUserStore.getState().me?.id)
 export const useAgentAccountId = (): string =>
   useUserStore((state) => state.me?.id || state.accountId);
 
+/** Hears when another account is signed in, or none. */
+export function onAgentAccountChange(listener: () => void): () => void {
+  let current = agentAccountId();
+  return useUserStore.subscribe(() => {
+    const next = agentAccountId();
+    if (next === current) return;
+    current = next;
+    listener();
+  });
+}
+
 let telling = false;
 
 export function startTellingNativeTheAccount() {
@@ -19,12 +30,6 @@ export function startTellingNativeTheAccount() {
   telling = true;
   const tell = (account: string) =>
     void invoke("agent_window_account", { account }).catch(() => undefined);
-  let current = agentAccountId();
-  tell(current);
-  useUserStore.subscribe(() => {
-    const next = agentAccountId();
-    if (next === current) return;
-    current = next;
-    tell(next);
-  });
+  tell(agentAccountId());
+  onAgentAccountChange(() => tell(agentAccountId()));
 }

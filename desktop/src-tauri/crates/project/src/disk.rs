@@ -29,6 +29,11 @@ fn ask(path: &Path, what: Use) -> io::Result<()> {
     GATE.get().map_or(Ok(()), |gate| gate(path, what))
 }
 
+/// Whether a folder may be read, for work that reads it another way.
+pub(crate) fn check_read(path: &Path) -> io::Result<()> {
+    ask(path, Use::Read)
+}
+
 pub(crate) fn metadata(path: impl AsRef<Path>) -> io::Result<Metadata> {
     ask(path.as_ref(), Use::Read)?;
     fs::metadata(path)
@@ -51,6 +56,11 @@ pub(crate) fn canonicalize(path: impl AsRef<Path>) -> io::Result<PathBuf> {
 pub(crate) fn read(path: impl AsRef<Path>) -> io::Result<Vec<u8>> {
     ask(path.as_ref(), Use::Read)?;
     fs::read(path)
+}
+
+pub(crate) fn read_to_string(path: impl AsRef<Path>) -> io::Result<String> {
+    ask(path.as_ref(), Use::Read)?;
+    fs::read_to_string(path)
 }
 
 pub(crate) fn read_dir(path: impl AsRef<Path>) -> io::Result<ReadDir> {

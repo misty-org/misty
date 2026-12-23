@@ -1,6 +1,7 @@
 import { invoke } from "@/native/invoke";
 import { parseRemoteFolder } from "@/shared/lib/remote_folder";
 import { sendDeviceProjectCall, sshProblem } from "./remote_project_transport";
+import type { ProjectRunRequest, ProjectRunResponse } from "./project_runs";
 
 export type ProjectTarget =
   | { kind: "local"; account: string; root: string }
@@ -322,6 +323,7 @@ export type ProjectRequest =
   | { op: "readBytes"; relative: string; offset?: number; length?: number }
   /** Answers when the file differs from a revision, or after some seconds. */
   | { op: "waitForChange"; relative: string; revision: string }
+  | ProjectRunRequest
   /** Puts an item in that computer's Trash. */
   | { op: "trashEntry"; relative: string; expected?: string }
   | { op: "createFile"; relative: string; content?: string }
@@ -426,6 +428,7 @@ export type ProjectResponse =
   | { kind: "ok" }
   | { kind: "bytes"; data: ProjectBytes }
   | { kind: "changed"; data: { changed: boolean } }
+  | ProjectRunResponse
   | { kind: "index"; data: ProjectIndexEntry[] }
   | { kind: "searchHits"; data: ProjectSearchHit[] }
   | { kind: "gitAvailability"; data: ProjectGitAvailability }
@@ -551,6 +554,14 @@ export function createProjectAccess(target: ProjectTarget) {
         await callProjectAccess(target, { op: "waitForChange", relative, revision }),
         "changed",
       ).data.changed;
+    },
+    async waitForRuns(after?: string) {
+      const request = { op: "waitForRuns", after } as const;
+      return expectKind(await callProjectAccess(target, request), "runSteps").data;
+    },
+    async runFiles(runId: string, paths: string[], ended: boolean) {
+      const request = { op: "runFiles", runId, paths, ended } as const;
+      return expectKind(await callProjectAccess(target, request), "runFiles").data;
     },
     async trashEntry(relative: string, expected?: string): Promise<void> {
       expectKind(await callProjectAccess(target, { op: "trashEntry", relative, expected }), "ok");

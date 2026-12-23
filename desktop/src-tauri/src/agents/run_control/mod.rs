@@ -20,7 +20,6 @@ pub(crate) mod tool_journal;
 pub(crate) mod tool_policy;
 pub(crate) mod tool_question;
 pub(crate) mod turn_rewind;
-mod turn_snapshots;
 mod untrusted;
 pub(crate) mod windows;
 pub(crate) mod worker_target;

@@ -23,6 +23,8 @@ use crate::git_ops::{
 use crate::git_pick;
 use crate::git_preview::{self, GitActionPreview, GitPreviewRequest};
 use crate::git_recovery::{self, GitRecoveryPoint};
+use crate::run_files::RunFiles;
+use crate::run_log::{self, RunSteps};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase", rename_all_fields = "camelCase")]
@@ -75,6 +77,21 @@ pub enum ProjectRequest {
     WaitForChange {
         relative: String,
         revision: String,
+    },
+    /// Answers when an agent on this computer does something to this folder, or after some seconds.
+    WaitForRuns {
+        /// Where the last answer ended. Without it, the answer says where to start.
+        #[serde(default)]
+        after: Option<String>,
+    },
+    /// What files were before one of this computer's runs.
+    RunFiles {
+        run_id: String,
+        #[serde(default)]
+        paths: Vec<String>,
+        /// Also asks for everything the run left different.
+        #[serde(default)]
+        ended: bool,
     },
     IndexFiles,
     SearchText {
@@ -344,6 +361,8 @@ pub enum ProjectResponse {
     Revision { revision: String },
     Bytes(ProjectBytes),
     Changed { changed: bool },
+    RunSteps(RunSteps),
+    RunFiles(Option<RunFiles>),
     Ok,
     Index(Vec<ProjectIndexEntry>),
     SearchHits(Vec<ProjectSearchHit>),
@@ -443,6 +462,16 @@ impl ProjectAccess for LocalProjectAccess {
             ProjectRequest::WaitForChange { relative, revision } => Ok(ProjectResponse::Changed {
                 changed: file_ops::wait_for_change(root, &relative, &revision)?,
             }),
+            ProjectRequest::WaitForRuns { after } => Ok(ProjectResponse::RunSteps(
+                run_log::served()?.wait(root, after.as_deref()),
+            )),
+            ProjectRequest::RunFiles {
+                run_id,
+                paths,
+                ended,
+            } => Ok(ProjectResponse::RunFiles(
+                run_log::served()?.files(root, &run_id, &paths, ended)?,
+            )),
             ProjectRequest::DeleteEntry { relative } => {
                 files::delete_entry(root, &relative)?;
                 Ok(ProjectResponse::Ok)

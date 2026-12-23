@@ -227,9 +227,36 @@ pub(crate) fn prepare_bin(dir: &std::path::Path, program: &std::path::Path) -> O
 
 #[cfg(unix)]
 fn link(program: &std::path::Path, at: &std::path::Path) -> bool {
-    if std::fs::read_link(at).ok().as_deref() == Some(program) {
+    // On a server, the program itself is kept there, and a link would replace it.
+    let itself = std::fs::canonicalize(at)
+        .is_ok_and(|there| std::fs::canonicalize(program).is_ok_and(|program| program == there));
+    if itself {
         return true;
     }
     let _ = std::fs::remove_file(at);
     std::os::unix::fs::symlink(program, at).is_ok()
+}
+
+#[cfg(all(test, unix))]
+#[allow(clippy::disallowed_methods, clippy::disallowed_types)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_program_kept_where_its_link_goes_stays_a_program() {
+        let folder = tempfile::tempdir().unwrap();
+        let program = folder.path().join("misty-agents");
+        std::fs::write(&program, "program").unwrap();
+        assert!(link(&program, &program));
+        assert!(!program.is_symlink());
+        assert_eq!(std::fs::read_to_string(&program).unwrap(), "program");
+        // Anywhere else it is a link, which follows the program when that moves.
+        let elsewhere = folder.path().join("misty");
+        assert!(link(&program, &elsewhere) && link(&program, &elsewhere));
+        assert_eq!(std::fs::read_link(&elsewhere).unwrap(), program);
+        let moved = folder.path().join("newer");
+        std::fs::write(&moved, "newer").unwrap();
+        assert!(link(&moved, &elsewhere));
+        assert_eq!(std::fs::read_to_string(&elsewhere).unwrap(), "newer");
+    }
 }

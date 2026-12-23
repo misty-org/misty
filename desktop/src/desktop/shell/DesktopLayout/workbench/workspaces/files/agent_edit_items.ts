@@ -1,3 +1,4 @@
+import { hostOf, isAbsoluteFolder, parseRemoteFolder, pathOf } from "@/shared/lib/remote_folder";
 import type { Item } from "@misty/work/turns/turn_item_types";
 
 const EDIT_TOOLS =
@@ -30,8 +31,16 @@ export function editedPaths(item: Item): string[] {
   ];
 }
 
-/** A path inside `folder`, from an absolute one or one relative to `cwd`. */
+/**
+ * A path inside `folder`, from an absolute one or one relative to `cwd`. The same path on another
+ * computer is another file.
+ */
 export function pathInFolder(folder: string, path: string, cwd = folder): string | undefined {
+  const file = parseRemoteFolder(path);
+  if (file || (parseRemoteFolder(folder) && isAbsoluteFolder(path))) {
+    if (hostOf(folder) !== hostOf(path)) return undefined;
+  }
+  [folder, path, cwd] = [pathOf(folder), pathOf(path), pathOf(cwd)];
   const plain = (value: string) => value.replaceAll("\\", "/");
   const absolute = /^([/\\]|[a-zA-Z]:[\\/])/.test(path);
   const parts: string[] = [];

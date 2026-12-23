@@ -1,48 +1,19 @@
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, LazyLock, Mutex};
 
+use project::run_snapshots::{self as snapshots, begin_record, finish_record};
 use serde_json::Value;
 use tauri::{AppHandle, Manager, Runtime};
 
 use super::tool_policy::RunFacts;
-use super::turn_snapshots::{self as snapshots, Record};
 use crate::app::runtime::MistyRuntime;
-
-fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|elapsed| elapsed.as_millis() as i64)
-        .unwrap_or_default()
-}
 
 pub(super) fn root<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
     Some(
         app.try_state::<MistyRuntime>()?
             .environment
             .misty_dir()
-            .join("turn-snapshots"),
+            .join(snapshots::STORE),
     )
-}
-
-fn folder_lock(folder: &Path) -> Arc<Mutex<()>> {
-    static LOCKS: LazyLock<Mutex<HashMap<PathBuf, Arc<Mutex<()>>>>> =
-        LazyLock::new(Default::default);
-    let key = ::files::fs::canonicalize(folder).unwrap_or_else(|_| folder.to_path_buf());
-    LOCKS
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .entry(key)
-        .or_default()
-        .clone()
-}
-
-fn snapshot_locked(root: &Path, folder: &Path) -> Result<git2::Oid, String> {
-    let lock = folder_lock(folder);
-    let _held = lock
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    snapshots::snapshot(root, folder)
 }
 
 pub(crate) fn snapshot_of<R: Runtime>(
@@ -50,7 +21,7 @@ pub(crate) fn snapshot_of<R: Runtime>(
     folder: &Path,
 ) -> Result<(PathBuf, git2::Oid), String> {
     let root = root(app).ok_or("Misty isn't ready yet.")?;
-    let id = snapshot_locked(&root, folder)?;
+    let id = snapshots::take(&root, folder)?;
     Ok((root, id))
 }
 
@@ -117,29 +88,6 @@ pub(super) async fn before_run<R: Runtime>(app: &AppHandle<R>, run_id: &str, bod
     .await;
 }
 
-pub(super) fn begin_record(root: &Path, run_id: String, account: String, conversation: String, folder: &Path) {
-    static PRUNED: std::sync::Once = std::sync::Once::new();
-    PRUNED.call_once(|| {
-        snapshots::prune(root, now_ms() - snapshots::KEPT_DAYS * 24 * 60 * 60 * 1000)
-    });
-    if snapshots::read_record(root, &run_id).is_some() {
-        return;
-    }
-    let before = snapshot_locked(root, folder).ok().map(|id| id.to_string());
-    let _ = snapshots::write_record(
-        root,
-        &Record {
-            run_id,
-            account,
-            conversation,
-            folder: folder.to_string_lossy().into_owned(),
-            before,
-            after: None,
-            started_at: now_ms(),
-        },
-    );
-}
-
 pub(super) fn after_run<R: Runtime>(app: &AppHandle<R>, run_id: &str, event: &Value) {
     let kind = event["type"].as_str().unwrap_or("");
     if !matches!(
@@ -151,19 +99,6 @@ pub(super) fn after_run<R: Runtime>(app: &AppHandle<R>, run_id: &str, event: &Va
     let Some(root) = root(app) else { return };
     let run_id = run_id.to_owned();
     tauri::async_runtime::spawn_blocking(move || finish_record(&root, &run_id));
-}
-
-pub(super) fn finish_record(root: &Path, run_id: &str) {
-    let Some(mut record) = snapshots::read_record(root, run_id) else {
-        return;
-    };
-    if record.before.is_none() || record.after.is_some() {
-        return;
-    }
-    record.after = snapshot_locked(root, Path::new(&record.folder))
-        .ok()
-        .map(|id| id.to_string());
-    let _ = snapshots::write_record(root, &record);
 }
 
 #[cfg(test)]

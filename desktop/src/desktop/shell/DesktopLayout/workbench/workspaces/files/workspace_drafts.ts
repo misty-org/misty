@@ -55,6 +55,11 @@ export function documentKey(owner: EditorOwner, relative: string) {
 function current(key: string) {
   return useWorkspaceDrafts.getState().drafts.get(key);
 }
+/** What isn't saved yet of a file, by its absolute path. */
+export const draftAt = (path: string) =>
+  [...useWorkspaceDrafts.getState().drafts.values()].find(
+    (draft) => workspaceAbsolutePath(draft.owner, draft.relative) === path,
+  );
 export function pendingPaths(drafts: ReadonlyMap<string, Draft>, owner: EditorOwner) {
   return [...drafts.values()]
     .filter(
