@@ -133,8 +133,14 @@ fn between(repo: &Repo, from: &str, to: &str) -> Vec<String> {
 }
 
 fn is_pushed(repo: &Repo, rev: &str) -> bool {
-    repo.ask(["for-each-ref", "--count=1", "--contains", rev, "refs/remotes"])
-        .is_some()
+    repo.ask([
+        "for-each-ref",
+        "--count=1",
+        "--contains",
+        rev,
+        "refs/remotes",
+    ])
+    .is_some()
 }
 
 fn dirty(repo: &Repo) -> usize {
@@ -208,7 +214,9 @@ pub fn preview_history_action(
                 .is_ok()
                 && !no_ff
             {
-                format!("Move {target} forward by {number} from {source}. No merge commit is needed.")
+                format!(
+                    "Move {target} forward by {number} from {source}. No merge commit is needed."
+                )
             } else {
                 format!("Bring {number} from {source} into {target} with a merge commit.")
             };
@@ -218,9 +226,9 @@ pub fn preview_history_action(
                 .run()
             {
                 if err.exited_with(1) {
-                    preview
-                        .warnings
-                        .push("Both sides changed the same lines. You will resolve conflicts.".into());
+                    preview.warnings.push(
+                        "Both sides changed the same lines. You will resolve conflicts.".into(),
+                    );
                 }
             }
             if into.is_some() && target != here {
@@ -241,8 +249,7 @@ pub fn preview_history_action(
                 "HEAD".into()
             };
             preview.title = format!("Rebase {name} onto {onto}");
-            preview.affected_commits =
-                log(&repo, &["--no-merges", &format!("{onto}..{tip}")]);
+            preview.affected_commits = log(&repo, &["--no-merges", &format!("{onto}..{tip}")]);
             preview.summary = if preview.affected_commits.is_empty() {
                 format!("{name} has no commits to replay onto {onto}.")
             } else {
@@ -344,7 +351,10 @@ pub fn preview_history_action(
             } else {
                 preview.affected_commits = between(&repo, &local, &target.seen);
                 preview.summary = if preview.affected_commits.is_empty() {
-                    format!("Update {place} to match {}. No commits are replaced.", target.local)
+                    format!(
+                        "Update {place} to match {}. No commits are replaced.",
+                        target.local
+                    )
                 } else {
                     format!(
                         "Replace {} on {place} with your {}.",
@@ -393,8 +403,7 @@ pub fn preview_history_action(
             let revert = matches!(request, GitPreviewRequest::Revert { .. });
             if revert {
                 preview.title = "Revert commit".into();
-                preview.summary =
-                    format!("Add a commit to {here} that takes back {subject}.");
+                preview.summary = format!("Add a commit to {here} that takes back {subject}.");
             } else {
                 preview.title = "Cherry-pick commit".into();
                 preview.summary = format!("Copy {subject} onto {here} as a new commit.");
@@ -404,12 +413,15 @@ pub fn preview_history_action(
                     .run()
                     .is_ok()
                 {
-                    preview.warnings.push(format!("{here} already has this commit."));
+                    preview
+                        .warnings
+                        .push(format!("{here} already has this commit."));
                 }
             }
             if mainline(&repo, &rev).is_some() {
                 preview.warnings.push(
-                    "This is a merge commit. Its changes are taken against its first parent.".into(),
+                    "This is a merge commit. Its changes are taken against its first parent."
+                        .into(),
                 );
             }
         }
@@ -432,7 +444,9 @@ pub fn preview_history_action(
                 u32::BITS - number.leading_zeros(),
             );
             if number == 0 {
-                preview.blocked = Some(format!("{bad} has no commits after {good}. Check which one is bad."));
+                preview.blocked = Some(format!(
+                    "{bad} has no commits after {good}. Check which one is bad."
+                ));
             }
             let files = dirty(&repo);
             if files > 0 {
@@ -453,7 +467,10 @@ pub fn preview_history_action(
             let folder = crate::git_advanced::worktree_path(root, path)?;
             preview.title = "Add worktree".into();
             preview.summary = if *create_branch {
-                format!("Create {} with a new branch {branch} from {here}.", folder.display())
+                format!(
+                    "Create {} with a new branch {branch} from {here}.",
+                    folder.display()
+                )
             } else {
                 format!("Create {} with {branch} open in it.", folder.display())
             };

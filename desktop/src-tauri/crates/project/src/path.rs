@@ -101,6 +101,29 @@ pub fn check_git_revision(value: &str) -> Result<String, String> {
     Ok(trimmed.to_owned())
 }
 
+/// Whether a path is a folder or something in it.
+pub fn within(path: &Path, root: &Path) -> bool {
+    #[cfg(windows)]
+    {
+        let form = |path: &Path| {
+            let mut text = dunce::simplified(path)
+                .to_string_lossy()
+                .replace('/', "\\")
+                .to_lowercase();
+            while text.ends_with('\\') {
+                text.pop();
+            }
+            text
+        };
+        let (path, root) = (form(path), form(root));
+        !root.is_empty() && (path == root || path.starts_with(&format!("{root}\\")))
+    }
+    #[cfg(not(windows))]
+    {
+        path.starts_with(root)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -114,7 +137,15 @@ mod tests {
         assert!(resolve_workspace_path(dir.path(), "../etc/passwd").is_err());
         assert!(resolve_workspace_path(dir.path(), ".git/config").is_err());
         assert!(resolve_workspace_path(dir.path(), "src/.GIT/HEAD").is_err());
-        for path in ["", "..", "/abs", "directory/", "f/../g", ".git/config", "./other"] {
+        for path in [
+            "",
+            "..",
+            "/abs",
+            "directory/",
+            "f/../g",
+            ".git/config",
+            "./other",
+        ] {
             assert!(check_git_rel_path(path).is_err(), "{path}");
         }
         for path in ["file..ts", "-a", "file name", "lib/[ab].js"] {

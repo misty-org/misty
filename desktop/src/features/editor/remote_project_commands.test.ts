@@ -6,7 +6,12 @@ vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
 
 import { invoke } from "@/native/invoke";
 import { elsewherePort } from "@/shared/platform/native_invoke";
-import { repositoryForgeAPI } from "@/features/agents/project_repository";
+import { setWorkspaceFileDirty } from "@/features/app-windows/recovery/unsaved_changes";
+import {
+  repositoryCommitAPI,
+  repositoryConflictAPI,
+  repositoryForgeAPI,
+} from "@/features/agents/project_repository";
 import {
   indexWorkspaceFiles,
   listWorkspaceDirectory,
@@ -43,6 +48,8 @@ const patch = [
 ].join("");
 const file = { kind: "text", text: "one", size: 3, mtimeMs: 1, truncated: false, revision: "r1" };
 
+const commitState = { checkoutId: "c", head: "abc1234", branch: "main", paused: null };
+
 /** What a server answers. It has the project at /srv/site and nothing else. */
 const answers: Record<string, unknown> = {
   listDir: { kind: "dirEntries", data: [{ name: "src", isDir: true, size: 0, mtimeMs: 0 }] },
@@ -63,6 +70,11 @@ const answers: Record<string, unknown> = {
   gitCommit: { kind: "text", data: { text: "done" } },
   gitPull: { kind: "text", data: { text: "" } },
   gitDiscard: { kind: "text", data: { text: "" } },
+  gitConflict: { kind: "gitConflict", data: { kind: "both_modified", revision: "c1", text: "a" } },
+  gitResolveConflict: { kind: "gitConflict", data: null },
+  gitCommitState: { kind: "gitCommitState", data: commitState },
+  gitCommitAction: { kind: "gitCommitOutcome", data: "applied" },
+  changeItems: { kind: "itemsChanged", data: "receipt" },
   gitPushSafe: { kind: "gitMutation", data: { conflictedFiles: [], paused: false } },
   gitWorktreeList: {
     kind: "gitWorktrees",
@@ -149,19 +161,45 @@ it("does everything of a project on a server there, and nothing here", async () 
   ]);
 });
 
+it("resolves conflicts, continues and undoes there with the same answers as here", async () => {
+  const target = { account: "me", folder: ROOT };
+  const conflict = { ...target, path: "a.ts" };
+  const seen = await repositoryConflictAPI.inspect(conflict);
+  expect(seen).toMatchObject({ kind: "both_modified", revision: "c1" });
+  const save = { action: "save", content: "b" } as const;
+  expect(await repositoryConflictAPI.change(conflict, seen.revision, save)).toBeNull();
+  const state = await repositoryCommitAPI.state(target);
+  expect(await repositoryCommitAPI.apply(target, state, { action: "continue" })).toBe("applied");
+
+  setWorkspaceFileDirty("draft", "view", true);
+  await expect(repositoryCommitAPI.apply(target, state, { action: "abort" })).rejects.toThrow(
+    "Save editor drafts",
+  );
+  setWorkspaceFileDirty("draft", "view", false);
+
+  const request = { action: "restoreTrash", relative: "a.ts", receipt: "t1" };
+  const undone = await invoke("project_workspace_mutate", {
+    account: "me",
+    workspaceRoot: ROOT,
+    request,
+  });
+  expect(undone).toBe("receipt");
+  expect(asked()).toEqual([
+    { op: "gitConflict", path: "a.ts" },
+    { op: "gitResolveConflict", path: "a.ts", expected: "c1", resolution: save },
+    { op: "gitCommitState" },
+    { op: "gitCommitAction", expected: state, change: { action: "continue" } },
+    { op: "changeItems", change: request },
+  ]);
+});
+
 it("refuses what can't be done there instead of doing it here", async () => {
   for (const [command, args] of Object.entries({
     project_terminal_open: { cwd: ROOT },
     repo_pr_create: { folder: ROOT, title: "" },
-    repo_git_conflict: { folder: ROOT, account: "me", path: "a.ts" },
     project_reveal_path: { account: "me", path: `${ROOT}/a.ts` },
     engine_start: { request: { cwd: ROOT } },
     repo_git_clone: { url: "x", parentFolder: ROOT },
-    project_workspace_mutate: {
-      account: "me",
-      workspaceRoot: ROOT,
-      request: { action: "duplicate", relative: "a.ts", expected: "1" },
-    },
   }))
     await expect(invoke(command, args), command).rejects.toThrow("another computer");
   // A new worktree can't be made from one computer onto another.

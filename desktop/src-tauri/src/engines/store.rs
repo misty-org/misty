@@ -83,27 +83,7 @@ fn is_lent(connection: &rusqlite::Connection, folder: &Path) -> bool {
     granted
 }
 
-pub(crate) fn within(path: &Path, root: &Path) -> bool {
-    #[cfg(windows)]
-    {
-        let form = |path: &Path| {
-            let mut text = dunce::simplified(path)
-                .to_string_lossy()
-                .replace('/', "\\")
-                .to_lowercase();
-            while text.ends_with('\\') {
-                text.pop();
-            }
-            text
-        };
-        let (path, root) = (form(path), form(root));
-        !root.is_empty() && (path == root || path.starts_with(&format!("{root}\\")))
-    }
-    #[cfg(not(windows))]
-    {
-        path.starts_with(root)
-    }
-}
+pub(crate) use ::project::path::within;
 
 pub fn add_project(store: &Store, account: &str, path: &str) -> Result<(), String> {
     let at = now();

@@ -284,7 +284,7 @@ export function checkWorkerSources(root: string) {
   }
   const embeddedFonts = checkEmbeddedFonts(root, present);
   const config = JSON.parse(readFileSync(join(root, host, "tauri.conf.json"), "utf8"));
-  for (const suffix of ["", ".macos", ".windows"]) {
+  for (const suffix of ["", ".macos", ".windows", ".linux"]) {
     const override = suffix
       ? JSON.parse(readFileSync(join(root, host, "tauri" + suffix + ".conf.json"), "utf8"))
       : {};

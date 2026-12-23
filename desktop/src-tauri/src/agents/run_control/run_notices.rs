@@ -4,16 +4,16 @@ use std::{
     time::{Duration, Instant},
 };
 
-#[cfg(target_os = "macos")]
+#[cfg(not(windows))]
 use serde_json::json;
-#[cfg(target_os = "macos")]
+#[cfg(not(windows))]
 use tauri::Emitter;
 use tauri::{AppHandle, Manager, Runtime, Webview};
 
 const SAME_NOTICE: Duration = Duration::from_secs(60);
 const TITLE_CHARS: usize = 120;
 const BODY_CHARS: usize = 200;
-#[cfg(target_os = "macos")]
+#[cfg(not(windows))]
 const OPEN_EVENT: &str = "misty://agent-run-notice-open";
 
 fn sent() -> &'static Mutex<HashMap<String, Instant>> {
@@ -50,7 +50,7 @@ fn misty_in_front<R: Runtime>(app: &AppHandle<R>) -> bool {
         .any(|window| window.is_focused().unwrap_or(false))
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(not(windows))]
 fn open_chat(app: &AppHandle, label: &str, route: &str) {
     let Some(window) = app.get_webview(label).map(|webview| webview.window()) else {
         if let Some(window) = crate::browser::app_windows::primary(app) {
@@ -90,7 +90,27 @@ fn show(app: &AppHandle, label: String, title: String, body: String, route: Stri
     });
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "linux")]
+fn show(app: &AppHandle, label: String, title: String, body: String, route: String) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let shown = notify_rust::Notification::new()
+            .appname("Misty")
+            .summary(&title)
+            .body(&body)
+            .action("default", "Open")
+            .show();
+        if let Ok(handle) = shown {
+            handle.wait_for_action(|action| {
+                if action == "default" {
+                    open_chat(&app, &label, &route);
+                }
+            });
+        }
+    });
+}
+
+#[cfg(windows)]
 fn show(app: &AppHandle, _label: String, title: String, body: String, _route: String) {
     use tauri_plugin_notification::NotificationExt;
     let _ = app.notification().builder().title(title).body(body).show();

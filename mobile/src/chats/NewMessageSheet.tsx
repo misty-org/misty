@@ -1,4 +1,4 @@
-import { BottomSheet, Button, ChatRow, CheckMark, Notice, SearchField, Text } from "@misty/ui-native";
+import { BottomSheet, Button, ChatRow, CheckMark, EmptyState, Notice, SearchField, Text } from "@misty/ui-native";
 import { useState } from "react";
 import { View } from "react-native";
 import { useDoing } from "@/model/asked";
@@ -54,7 +54,7 @@ export function NewMessageSheet({ open, onClose, onOpen }: { open: boolean; onCl
         </View>
       }
     >
-      <SearchField label={`Search people in ${space?.name}`} value={query} onChangeText={setQuery} className="mx-3 mb-2" />
+      {space ? <SearchField label={`Search people in ${space.name}`} value={query} onChangeText={setQuery} className="mx-3 mb-2" /> : <EmptyState title="You’re not in a Space yet" />}
       {problem ? <Notice tone="error" message={problem} className="mx-3 mb-2" /> : null}
       {shown.map((person) => {
         const checked = picked.includes(person.id);
@@ -71,7 +71,7 @@ export function NewMessageSheet({ open, onClose, onOpen }: { open: boolean; onCl
           />
         );
       })}
-      {shown.length ? null : <Text tone="muted" className="px-6 pt-8 text-center">Nobody matches “{query.trim()}”</Text>}
+      {shown.length || !space ? null : <Text tone="muted" className="px-6 pt-8 text-center">{asked ? `Nobody matches “${query.trim()}”` : `Nobody else is in ${space.name} yet`}</Text>}
     </BottomSheet>
   );
 }

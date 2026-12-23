@@ -4,7 +4,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::git::{nul_list, Repo, LONG};
 use crate::git_ops::{base_tree, DIFF_FLAGS};
-use crate::git_recovery::{self as recovery, record, record_on, GitRecoveryPoint, SavedStash, Undo};
+use crate::git_recovery::{
+    self as recovery, record, record_on, GitRecoveryPoint, SavedStash, Undo,
+};
 use crate::path::{check_git_ref_arg, check_git_rel_path, check_git_revision};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -132,7 +134,11 @@ pub fn git_stash_list(root: &Path) -> Result<Vec<GitStashEntry>, String> {
         .collect())
 }
 
-fn done(repo: &Repo, outcome: impl Into<String>, point: Option<GitRecoveryPoint>) -> GitMutationResult {
+fn done(
+    repo: &Repo,
+    outcome: impl Into<String>,
+    point: Option<GitRecoveryPoint>,
+) -> GitMutationResult {
     GitMutationResult {
         sha: repo.head(),
         recovery_point: point,
@@ -186,42 +192,50 @@ pub fn git_stash_apply(
     let repo = Repo::write_files(root)?;
     let (spec, stash) = find_stash(&repo, index, oid)?;
     let verb = if pop { "Pop" } else { "Apply" };
-    let mut result = record(&repo, &format!("{verb} stash: {}", stash.message), None, || {
-        // Apply first, so a stash with conflicts stays in the list.
-        let applied = repo
-            .run()
-            .timeout(LONG)
-            .args(["stash", "apply", "--index", &stash.oid])
-            .run()
-            .or_else(|error| {
-                if repo.conflicts().is_empty() && error.stderr().contains("index") {
-                    repo.run()
-                        .timeout(LONG)
-                        .args(["stash", "apply", &stash.oid])
-                        .run()
-                } else {
-                    Err(error)
-                }
-            });
-        if let Err(error) = applied {
-            let conflicts = repo.conflicts();
-            if conflicts.is_empty() {
-                return Err(error.plain(None));
-            }
-            return Ok(GitMutationResult {
-                conflicted_files: conflicts,
-                ..done(&repo, "conflicts", None)
-            });
-        }
-        if pop {
-            repo.run()
-                .args(["stash", "drop", "-q", &spec])
+    let mut result = record(
+        &repo,
+        &format!("{verb} stash: {}", stash.message),
+        None,
+        || {
+            // Apply first, so a stash with conflicts stays in the list.
+            let applied = repo
                 .run()
-                .map_err(|e| e.plain(None))?;
-        }
-        Ok(done(&repo, if pop { "pop" } else { "apply" }, None))
-    })?;
-    if let (true, Some(point)) = (pop && result.conflicted_files.is_empty(), &result.recovery_point) {
+                .timeout(LONG)
+                .args(["stash", "apply", "--index", &stash.oid])
+                .run()
+                .or_else(|error| {
+                    if repo.conflicts().is_empty() && error.stderr().contains("index") {
+                        repo.run()
+                            .timeout(LONG)
+                            .args(["stash", "apply", &stash.oid])
+                            .run()
+                    } else {
+                        Err(error)
+                    }
+                });
+            if let Err(error) = applied {
+                let conflicts = repo.conflicts();
+                if conflicts.is_empty() {
+                    return Err(error.plain(None));
+                }
+                return Ok(GitMutationResult {
+                    conflicted_files: conflicts,
+                    ..done(&repo, "conflicts", None)
+                });
+            }
+            if pop {
+                repo.run()
+                    .args(["stash", "drop", "-q", &spec])
+                    .run()
+                    .map_err(|e| e.plain(None))?;
+            }
+            Ok(done(&repo, if pop { "pop" } else { "apply" }, None))
+        },
+    )?;
+    if let (true, Some(point)) = (
+        pop && result.conflicted_files.is_empty(),
+        &result.recovery_point,
+    ) {
         result.recovery_point = Some(recovery::with_stash(&repo, point.clone(), stash)?);
     }
     Ok(result)
@@ -235,7 +249,13 @@ pub fn git_stash_drop(
     let repo = Repo::write(root)?;
     let (spec, stash) = find_stash(&repo, index, oid)?;
     let action = format!("Drop stash: {}", stash.message);
-    remove(&repo, &action, Undo::DroppedStash { stash }, &["stash", "drop", "-q", &spec], "dropped")
+    remove(
+        &repo,
+        &action,
+        Undo::DroppedStash { stash },
+        &["stash", "drop", "-q", &spec],
+        "dropped",
+    )
 }
 
 /// Runs a command that removes something, with a point that can bring it back.
@@ -398,7 +418,9 @@ pub fn git_branch_create(
         .map(check_git_revision)
         .transpose()?;
     // A start point named in full is the remote's branch itself, so follow it.
-    let track = start.as_ref().is_some_and(|rev| rev.starts_with("refs/remotes/"));
+    let track = start
+        .as_ref()
+        .is_some_and(|rev| rev.starts_with("refs/remotes/"));
     let (repo, run_args): (Repo, &[&str]) = if checkout {
         (
             Repo::write_files(root)?,
@@ -458,7 +480,11 @@ fn settings(repo: &Repo, wanted: impl Fn(&str, &str) -> bool) -> Vec<(String, St
         .collect()
 }
 
-pub fn git_branch_delete(root: &Path, name: &str, force: bool) -> Result<GitMutationResult, String> {
+pub fn git_branch_delete(
+    root: &Path,
+    name: &str,
+    force: bool,
+) -> Result<GitMutationResult, String> {
     let repo = Repo::write(root)?;
     let branch = check_git_ref_arg(name, "branch name")?;
     let oid = repo
@@ -549,7 +575,13 @@ pub fn git_tag_delete(root: &Path, name: &str) -> Result<GitMutationResult, Stri
         name: tag.clone(),
         oid,
     };
-    remove(&repo, &format!("Delete tag {tag}"), undo, &["tag", "-d", &tag], "deleted")
+    remove(
+        &repo,
+        &format!("Delete tag {tag}"),
+        undo,
+        &["tag", "-d", &tag],
+        "deleted",
+    )
 }
 
 /// The remote to use when the person didn't pick one.
@@ -557,7 +589,12 @@ fn usual_remote(repo: &Repo) -> Result<String, String> {
     if let Some(name) = repo.ask(["config", "--get", "remote.pushDefault"]) {
         return Ok(name);
     }
-    let names = repo.run().arg("remote").run().map_err(|e| e.plain(None))?.lines();
+    let names = repo
+        .run()
+        .arg("remote")
+        .run()
+        .map_err(|e| e.plain(None))?
+        .lines();
     match names.as_slice() {
         [] => Err("Add a remote first.".into()),
         [only] => Ok(only.clone()),
@@ -566,7 +603,11 @@ fn usual_remote(repo: &Repo) -> Result<String, String> {
     }
 }
 
-pub fn git_tag_push(root: &Path, name: &str, remote: Option<&str>) -> Result<GitMutationResult, String> {
+pub fn git_tag_push(
+    root: &Path,
+    name: &str,
+    remote: Option<&str>,
+) -> Result<GitMutationResult, String> {
     let repo = Repo::write(root)?;
     let tag = check_git_ref_arg(name, "tag name")?;
     let remote = match remote.map(str::trim).filter(|s| !s.is_empty()) {
@@ -700,15 +741,15 @@ pub(crate) fn push_target(
     };
     let local = match picked(branch, "branch")? {
         Some(name) => name,
-        None => repo
-            .branch()
-            .ok_or("Switch to a branch before pushing.")?,
+        None => repo.branch().ok_or("Switch to a branch before pushing.")?,
     };
     let setting = |name: &str| repo.ask(["config", "--get", &format!("branch.{local}.{name}")]);
     let upstream = setting("remote");
     let remote = match picked(remote, "remote")? {
         Some(name) => name,
-        None => match setting("pushRemote").or_else(|| repo.ask(["config", "--get", "remote.pushDefault"])) {
+        None => match setting("pushRemote")
+            .or_else(|| repo.ask(["config", "--get", "remote.pushDefault"]))
+        {
             Some(name) => name,
             None => upstream.clone().map_or_else(|| usual_remote(repo), Ok)?,
         },
@@ -806,10 +847,15 @@ fn force_push(repo: &Repo, options: &PushOptions<'_>) -> Result<GitMutationResul
             after: after.clone(),
         },
     )?;
-    let mut run = repo.run().person_remote().with_hooks().arg("push").arg(format!(
-        "--force-with-lease=refs/heads/{}:{expected}",
-        target.branch
-    ));
+    let mut run = repo
+        .run()
+        .person_remote()
+        .with_hooks()
+        .arg("push")
+        .arg(format!(
+            "--force-with-lease=refs/heads/{}:{expected}",
+            target.branch
+        ));
     if options.set_upstream {
         run = run.arg("--set-upstream");
     }
@@ -957,10 +1003,7 @@ pub fn git_commit_details(
         subject: parts[2].to_owned(),
         author: parts[3].to_owned(),
         date_iso: parts[4].to_owned(),
-        parent_ids: parts[5]
-            .split_whitespace()
-            .map(str::to_owned)
-            .collect(),
+        parent_ids: parts[5].split_whitespace().map(str::to_owned).collect(),
         decorations: parts[6].to_owned(),
         body: parts[7].trim_end().to_owned(),
         patch,

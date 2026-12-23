@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+use crate::audio::linux as platform;
 #[cfg(target_os = "macos")]
 use crate::audio::macos as platform;
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
-use crate::audio::unsupported as platform;
 #[cfg(target_os = "windows")]
 use crate::audio::windows as platform;
 use crate::audio::CaptureError;

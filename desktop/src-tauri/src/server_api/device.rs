@@ -86,6 +86,18 @@ fn system_name() -> Option<String> {
         .or_else(host_name)
 }
 
+#[cfg(target_os = "linux")]
+fn system_name() -> Option<String> {
+    std::process::Command::new("hostnamectl")
+        .args(["--pretty"])
+        .output()
+        .ok()
+        .filter(|output| output.status.success())
+        .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_owned())
+        .filter(|name| !name.is_empty())
+        .or_else(host_name)
+}
+
 #[cfg(windows)]
 fn system_name() -> Option<String> {
     std::env::var("COMPUTERNAME").ok()

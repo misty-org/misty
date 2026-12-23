@@ -77,7 +77,37 @@ pub(crate) fn microphone_status() -> String {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+/// Settings > Privacy & security > Microphone, first for the person and then for desktop apps.
+#[cfg(windows)]
+pub(crate) fn microphone_status() -> String {
+    use windows_sys::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_SZ};
+
+    const STORE: &str = r"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone";
+    let wide = |text: &str| text.encode_utf16().chain([0]).collect::<Vec<u16>>();
+    let denied = [STORE.to_owned(), format!(r"{STORE}\NonPackaged")]
+        .iter()
+        .any(|key| {
+            let (key, name) = (wide(key), wide("Value"));
+            let mut value = [0u16; 16];
+            let mut bytes = std::mem::size_of_val(&value) as u32;
+            // SAFETY: both strings end with a zero and `bytes` is the buffer's size.
+            let result = unsafe {
+                RegGetValueW(
+                    HKEY_CURRENT_USER,
+                    key.as_ptr(),
+                    name.as_ptr(),
+                    RRF_RT_REG_SZ,
+                    std::ptr::null_mut(),
+                    value.as_mut_ptr().cast(),
+                    &mut bytes,
+                )
+            };
+            result == 0 && value.starts_with(&wide("Deny"))
+        });
+    if denied { "denied" } else { "granted" }.into()
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
 pub(crate) fn microphone_status() -> String {
     "granted".into()
 }

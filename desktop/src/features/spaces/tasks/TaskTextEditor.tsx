@@ -20,6 +20,7 @@ import {
   RenameItemDialog,
   SuggestionItem,
   Text,
+  shortcutHint,
 } from "@misty/ui";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
 import { spaceAttachmentsAPI } from "@/features/spaces/api/attachments";
@@ -480,7 +481,7 @@ export function TaskTextEditor({
                 key={choice.id}
                 icon={choice.icon}
                 label={choice.name}
-                detail={choice.detail}
+                detail={choice.detail && shortcutHint(choice.detail)}
                 selected={index === mentionAt}
                 onPointerDown={(event) => {
                   event.preventDefault();

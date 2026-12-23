@@ -50,6 +50,16 @@ fn listed_mount(mount: &Path) -> bool {
     {
         mount.parent().is_none()
     }
+    // Where desktops put a drive that is plugged in, in a folder of the person's own, and where people put their own.
+    #[cfg(not(any(target_os = "macos", windows)))]
+    {
+        let own = |place: &str| {
+            mount
+                .parent()
+                .is_some_and(|parent| parent.parent() == Some(Path::new(place)))
+        };
+        own("/media") || own("/run/media") || mount.parent() == Some(Path::new("/mnt"))
+    }
 }
 
 fn drive_name(mount: &Path, label: &str) -> String {
@@ -215,11 +225,30 @@ pub async fn files_eject(webview: tauri::Webview, path: String) -> Result<(), St
         #[cfg(windows)]
         return eject_windows(&path);
         #[cfg(not(any(windows, target_os = "macos")))]
-        return Err("Eject it from the system's own menu for now.".into());
+        return eject_linux(&path);
         #[cfg(target_os = "macos")]
         eject_macos(&path)
     })
     .await
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+fn eject_linux(path: &Path) -> Result<(), String> {
+    let mut last = "This computer has no tool that ejects drives.".to_owned();
+    for ask in ["--eject", "--unmount"] {
+        let Ok(done) = std::process::Command::new("gio")
+            .args(["mount", ask])
+            .arg(path)
+            .output()
+        else {
+            break;
+        };
+        if done.status.success() {
+            return Ok(());
+        }
+        last = String::from_utf8_lossy(&done.stderr).trim().to_owned();
+    }
+    Err(last)
 }
 
 #[cfg(target_os = "macos")]

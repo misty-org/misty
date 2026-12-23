@@ -52,7 +52,7 @@ pub fn register(builder: Builder<Wry>) -> Builder<Wry> {
     #[cfg(windows)]
     let builder = builder.plugin(crate::app::windows::window_icon::plugin());
 
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
     let builder = builder.plugin(shell_plugins::ShellScriptPlugin(
         tauri_plugin_notification::init(),
     ));

@@ -96,7 +96,7 @@ fn folder_root(agent_id: &str, folder: &Path) -> Result<PathBuf, String> {
 
 /// No agent is given a whole disk or the home folder, whoever would give it.
 fn not_everything(root: &Path, home: Option<&Path>) -> Result<(), String> {
-    if ::files::disk::is_drive_root(root) {
+    if crate::files::is_whole_drive(root) {
         return Err("Pick a folder, not a whole disk.".into());
     }
     if home.is_some_and(|home| home.starts_with(root)) {

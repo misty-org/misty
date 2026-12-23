@@ -147,7 +147,14 @@ fn login_shell_path() -> Option<String> {
 #[cfg(not(windows))]
 fn ask_login_shell_path() -> Option<String> {
     const MARK: &str = "__MISTY_PATH__";
-    let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into());
+    let shell = std::env::var("SHELL").unwrap_or_else(|_| {
+        let shell = if cfg!(target_os = "macos") {
+            "/bin/zsh"
+        } else {
+            "/bin/bash"
+        };
+        shell.into()
+    });
     let mut output = (!cfg!(test)).then(tempfile::tempfile)?.ok()?;
     let mut child = std::process::Command::new(shell)
         .args(["-l", "-i", "-c", &format!("echo '{MARK}'\"$PATH\"")])
@@ -173,6 +180,27 @@ fn ask_login_shell_path() -> Option<String> {
     let text = std::io::read_to_string(std::io::Read::take(output, 1 << 20)).ok()?;
     let path = text.rsplit(MARK).next()?.lines().next()?.trim().to_string();
     (!path.is_empty()).then_some(path)
+}
+
+/// PowerShell 7 when it's installed, the PowerShell in Windows, or Command Prompt.
+#[cfg(windows)]
+#[allow(
+    clippy::disallowed_methods,
+    reason = "checks which of Windows' own shells are installed"
+)]
+pub fn windows_shell() -> PathBuf {
+    [
+        ("ProgramFiles", r"PowerShell\7\pwsh.exe"),
+        (
+            "SystemRoot",
+            r"System32\WindowsPowerShell\v1.0\powershell.exe",
+        ),
+    ]
+    .into_iter()
+    .filter_map(|(root, program)| Some(PathBuf::from(std::env::var_os(root)?).join(program)))
+    .find(|shell| shell.is_file())
+    .or_else(|| std::env::var_os("COMSPEC").map(PathBuf::from))
+    .unwrap_or_else(|| "cmd.exe".into())
 }
 
 #[cfg(test)]

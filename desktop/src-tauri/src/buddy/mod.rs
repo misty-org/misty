@@ -96,6 +96,14 @@ pub fn buddy_open_permission_settings(kind: String) -> Result<(), String> {
             .map_err(|error| format!("Couldn't open System Settings: {error}"))?;
         Ok(())
     }
+    #[cfg(windows)]
+    if kind == "microphone" {
+        return std::process::Command::new("explorer.exe")
+            .arg("ms-settings:privacy-microphone")
+            .spawn()
+            .map(|_| ())
+            .map_err(|error| format!("Couldn't open Windows Settings: {error}"));
+    }
     #[cfg(not(target_os = "macos"))]
     {
         let _ = kind;

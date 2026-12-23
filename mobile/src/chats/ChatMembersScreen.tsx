@@ -1,5 +1,5 @@
 import { peopleWithRole } from "@misty/work/spaces/space_rights";
-import { ChatRow, PageHeader, SectionHeading } from "@misty/ui-native";
+import { ChatRow, EmptyState, PageHeader, SectionHeading } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
@@ -36,25 +36,29 @@ export function ChatMembersScreen({ route, navigation }: NativeStackScreenProps<
   return (
     <View className="flex-1 bg-charcoal-bg">
       <PageHeader title="Members" onBack={navigation.goBack} />
-      <ScrollView className="flex-1" contentContainerStyle={{ paddingTop: 4.5, paddingBottom: bottom + 18 }}>
-        {groups.map(([title, members]) =>
-          members.length ? (
-            <View key={title}>
-              <SectionHeading title={title} count={members.length} />
-              {members.map((person) => (
-                <ChatRow
-                  key={person.id}
-                  face={<Face person={person} presence />}
-                  name={person.name}
-                  nameColor={colors.get(person.id)}
-                  line={aboutPerson(person, people)}
-                  onPress={() => setPersonId(person.id)}
-                />
-              ))}
-            </View>
-          ) : null,
-        )}
-      </ScrollView>
+      {chat ? (
+        <ScrollView className="flex-1" contentContainerStyle={{ paddingTop: 4.5, paddingBottom: bottom + 18 }}>
+          {groups.map(([title, members]) =>
+            members.length ? (
+              <View key={title}>
+                <SectionHeading title={title} count={members.length} />
+                {members.map((person) => (
+                  <ChatRow
+                    key={person.id}
+                    face={<Face person={person} presence />}
+                    name={person.name}
+                    nameColor={colors.get(person.id)}
+                    line={aboutPerson(person, people)}
+                    onPress={() => setPersonId(person.id)}
+                  />
+                ))}
+              </View>
+            ) : null,
+          )}
+        </ScrollView>
+      ) : (
+        <EmptyState title="This chat is gone" />
+      )}
       <PersonSheet personId={personId} onClose={() => setPersonId(undefined)} />
     </View>
   );

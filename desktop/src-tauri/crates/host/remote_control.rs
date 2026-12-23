@@ -28,6 +28,8 @@ mod paired_stream;
 mod paired_terminal;
 #[path = "pieces.rs"]
 mod pieces;
+#[path = "project_runs.rs"]
+mod project_runs;
 #[path = "queued.rs"]
 mod queued;
 #[path = "remote_projects.rs"]
@@ -257,6 +259,8 @@ pub(crate) struct RemoteTurnStartParams {
     pub sender: String,
     pub owner_client: u64,
     pub host_label: String,
+    /// The folder was already found open to the owner's devices, and the conversation can go on later.
+    pub project: bool,
 }
 
 pub(crate) enum RemoteTurnStartResult {
@@ -375,6 +379,8 @@ enum StreamKind {
     HostEvents,
     /// A project another device has open in the Editor.
     Project { owner: String, root: PathBuf },
+    /// One run in a project, for the device that started it.
+    Run,
     /// One answer too large for a single frame.
     Reply,
 }
@@ -478,6 +484,10 @@ pub(crate) struct RemoteControl {
     paired_budget: Mutex<paired_stream::Budget>,
     queue: queued::Queue,
     app_requests: app_requests::AppRequests,
+    project_starts: tokio::sync::Mutex<()>,
+    project_sessions: Mutex<HashMap<String, project_runs::Started>>,
+    /// Which SSH connection a request or a stream came over.
+    bridge_routes: Mutex<HashMap<String, u64>>,
     next_virtual_client: AtomicU64,
     audit_lock: Mutex<()>,
     #[cfg(test)]
@@ -530,6 +540,9 @@ impl RemoteControl {
             paired_budget: Mutex::default(),
             queue: queued::Queue::new(dir),
             app_requests: app_requests::AppRequests::default(),
+            project_starts: tokio::sync::Mutex::new(()),
+            project_sessions: Mutex::default(),
+            bridge_routes: Mutex::default(),
             next_virtual_client: AtomicU64::new(VIRTUAL_CLIENT_BASE),
             audit_lock: Mutex::new(()),
             #[cfg(test)]
@@ -619,6 +632,7 @@ impl RemoteControl {
                 sender: "schedule".to_owned(),
                 owner_client: REMOTE_ENGINE_CLIENT,
                 host_label: computer_name(),
+                project: false,
             })
             .await
             .map_err(|(_, message)| message)?;
@@ -643,8 +657,7 @@ impl RemoteControl {
     /// Sends what the server hasn't seen of this computer's Bots.
     pub(crate) fn send_bot_turns(&self) {
         let device = lock(&self.device_id).clone().unwrap_or_default();
-        self.runtime
-            .spawn(self.bot_turns.clone().send_kept(device));
+        self.runtime.spawn(self.bot_turns.clone().send_kept(device));
     }
 
     /// Hears everything one agent session sends, until the receiver is dropped.
@@ -804,7 +817,7 @@ impl RemoteControl {
                 self.terminals.detach(active.virtual_client, &terminal_id);
                 self.clients.remove_sink(active.virtual_client);
             }
-            StreamKind::HostEvents => {
+            StreamKind::HostEvents | StreamKind::Run => {
                 self.clients.remove_broadcast_sink(active.virtual_client);
             }
             StreamKind::Project { .. } => {
@@ -818,7 +831,18 @@ impl RemoteControl {
     pub(crate) fn close_all_streams(&self) {
         let ids: Vec<String> = lock(&self.streams).keys().cloned().collect();
         for id in ids {
+            if self.over_bridge(&id) {
+                self.emit_stream_close(&id);
+            }
             self.close_stream(&id);
+        }
+    }
+
+    /// Closes what went through Misty's server, once this computer connects to it again.
+    pub(crate) fn close_relay_streams(&self) {
+        let ids: Vec<String> = lock(&self.streams).keys().cloned().collect();
+        for id in ids.iter().filter(|id| !self.over_bridge(id)) {
+            self.close_stream(id);
         }
     }
 
@@ -932,7 +956,13 @@ impl RemoteControl {
             );
             return;
         }
-        match self.dispatch(&request, &subject) {
+        self.run_request(&request);
+    }
+
+    /// Does what a checked request asks for, and answers it.
+    fn run_request(self: &Arc<Self>, request: &IncomingRequest) {
+        let subject = subject_of(&request.op, &request.args);
+        match self.dispatch(request, &subject) {
             Ok(DispatchOutcome::Now(result)) => {
                 self.record_audit(
                     &request.from_device_id,
@@ -1140,6 +1170,7 @@ impl RemoteControl {
             .map(str::trim)
             .filter(|s| !s.is_empty())
         {
+            Some(raw) if params.project => Some(PathBuf::from(raw)),
             Some(raw) => Some(self.authorized_path(raw)?),
             None => None,
         };
@@ -1180,10 +1211,17 @@ impl RemoteControl {
                 engine: engine_kind,
                 thread: engine::ThreadId::from(session.as_str()),
                 folder: folder.clone(),
-                extra_dirs: vec![self.queue.files_of(&session)],
+                extra_dirs: if params.project {
+                    Vec::new()
+                } else {
+                    vec![self.queue.files_of(&session)]
+                },
                 binary,
                 env: engine::run_env::usual_run_env(),
-                resume: None,
+                resume: params
+                    .project
+                    .then(|| self.earlier_session(&session, engine_kind.id(), &folder))
+                    .flatten(),
                 selection: engine::adapter::Selection::new(
                     params.model.clone(),
                     params.effort.clone(),
@@ -1719,7 +1757,7 @@ impl RemoteControl {
                     Ok(_) => Value::Null,
                     Err(err) => return Err(("failed", err.to_string())),
                 };
-                let status_out = Command::new("git")
+                let status_out = crate::processes::hide_console(&mut Command::new("git"))
                     .arg("-C")
                     .arg(&target)
                     .args(["status", "--porcelain=v1", "-uall"])
@@ -1739,7 +1777,7 @@ impl RemoteControl {
                         }
                     }
                 }
-                let diff_out = Command::new("git")
+                let diff_out = crate::processes::hide_console(&mut Command::new("git"))
                     .arg("-C")
                     .arg(&target)
                     .args(["diff", "--no-color"])
@@ -1774,6 +1812,14 @@ impl RemoteControl {
                     .and_then(Value::as_bool)
                     .unwrap_or(false);
                 let host_label = computer_name();
+                if args["runs"] == true {
+                    let (providers, most) = (self.providers(), self.host_max_approval_policy());
+                    self.answer_later(request, subject, move || {
+                        let agents = providers.probe(&host_label, refresh);
+                        Ok(json!({ "providers": crate::agent_models::described(agents, most) }))
+                    });
+                    return Ok(DispatchOutcome::Async);
+                }
                 let list = self.providers.probe(&host_label, refresh);
                 Ok(DispatchOutcome::Now(json!({ "providers": list })))
             }
@@ -1813,7 +1859,13 @@ impl RemoteControl {
             "remote.turn.start" => {
                 let provider = str_arg(args, "provider")?.to_owned();
                 let session = str_arg(args, "session")?.to_owned();
-                let prompt = str_arg(args, "prompt")?.to_owned();
+                // A long message comes in parts before this.
+                let prompt = match args.get("prompt_transfer").and_then(Value::as_str) {
+                    Some(transfer) => self
+                        .project_bridge
+                        .whole(&remote_projects::owner_of(request), transfer)?,
+                    None => str_arg(args, "prompt")?.to_owned(),
+                };
                 let run_id = args
                     .get("run_id")
                     .and_then(Value::as_str)
@@ -1866,6 +1918,7 @@ impl RemoteControl {
                     sender: request.from_device_id.clone(),
                     owner_client: REMOTE_ENGINE_CLIENT,
                     host_label: computer_name(),
+                    project: args["project"] == true,
                 };
                 let this = self.clone();
                 let envelope_request_id = request.request_id.clone();
@@ -1890,7 +1943,13 @@ impl RemoteControl {
                                 }),
                             );
                         };
-                    match this.start_bot_turn(params).await {
+                    let project = params.project;
+                    let started = if project {
+                        this.start_project_turn(params).await
+                    } else {
+                        this.start_bot_turn(params).await
+                    };
+                    match started {
                         Err((code, message)) => {
                             audit("refused", code);
                             this.reply_error(&envelope_request_id, code, &message);
@@ -1912,6 +1971,16 @@ impl RemoteControl {
                                     Reply::Engine(raw) => extract_outcome(&raw).0,
                                     _ => json!("started"),
                                 };
+                                if project && outcome == "queue" {
+                                    this.rollback_remote_turn_ledger(&request_id);
+                                    audit("refused", "busy");
+                                    this.reply_error(
+                                        &envelope_request_id,
+                                        "busy",
+                                        "The agent is still working on the last message.",
+                                    );
+                                    return;
+                                }
                                 this.complete_remote_turn_ledger(&request_id, outcome.clone());
                                 answered(session, run_id, request_id, outcome);
                             }
@@ -2389,7 +2458,7 @@ impl RemoteControl {
             "ok": true,
             "result": result,
         });
-        self.realtime.send_raw(frame.to_string());
+        self.send_back(request_id, None, true, &frame);
     }
 
     fn reply_ok_stream(&self, request_id: &str, result: Value, stream_id: &str) {
@@ -2400,7 +2469,7 @@ impl RemoteControl {
             "result": result,
             "stream_id": stream_id,
         });
-        self.realtime.send_raw(frame.to_string());
+        self.send_back(request_id, Some(stream_id), true, &frame);
     }
 
     fn reply_error(&self, request_id: &str, code: &str, message: &str) {
@@ -2410,7 +2479,7 @@ impl RemoteControl {
             "ok": false,
             "error": { "code": code, "message": message },
         });
-        self.realtime.send_raw(frame.to_string());
+        self.send_back(request_id, None, true, &frame);
     }
 
     fn emit_stream(&self, stream_id: &str, seq: u64, data: Value) {
@@ -2420,7 +2489,7 @@ impl RemoteControl {
             "seq": seq,
             "data": data,
         });
-        self.realtime.send_raw(frame.to_string());
+        self.send_back(stream_id, None, false, &frame);
     }
 
     fn emit_stream_close(&self, stream_id: &str) {
@@ -2428,7 +2497,7 @@ impl RemoteControl {
             "type": "host.stream_close",
             "stream_id": stream_id,
         });
-        self.realtime.send_raw(frame.to_string());
+        self.send_back(stream_id, None, true, &frame);
     }
 
     fn record_audit(
@@ -2520,9 +2589,7 @@ fn subject_of(op: &str, args: &Value) -> String {
             .to_owned(),
         op if app_requests::is_app_op(op) => app_requests::subject(op, args),
         op if remote_projects::is_project_op(op) => remote_projects::subject(args),
-        "folder.list"
-        | "folder.read"
-        | "changes.get" => args
+        "folder.list" | "folder.read" | "changes.get" => args
             .get("root")
             .or_else(|| args.get("path"))
             .and_then(Value::as_str)

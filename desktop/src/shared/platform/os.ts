@@ -8,7 +8,7 @@ function published(): PlatformInfo | undefined {
 function guessedPlatform(): string {
   const hint = typeof navigator === "undefined" ? "" : navigator.platform || navigator.userAgent;
   if (/mac/i.test(hint)) return "macos";
-  return "windows";
+  return /linux/i.test(hint) ? "linux" : "windows";
 }
 
 export function platform(): string {

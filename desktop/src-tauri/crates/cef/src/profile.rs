@@ -152,6 +152,7 @@ impl ProfileRegistry {
     }
 
     /// Build a `cef::RequestContextSettings` for a profile.
+    #[cfg(target_os = "macos")]
     pub fn cef_request_context_settings(
         &self,
         profile: &BrowserProfileInfo,

@@ -84,7 +84,11 @@ pub fn git_review(root: &Path, scope: &str, base: Option<&str>) -> Result<GitRev
                 .map_err(|why| format!("Couldn't compare this branch with {base}. {why}"))?;
             (base, patch, false)
         }
-        _ => ("working tree".to_owned(), diff(&[&base_tree(&repo)?])?, true),
+        _ => (
+            "working tree".to_owned(),
+            diff(&[&base_tree(&repo)?])?,
+            true,
+        ),
     };
     if new_files {
         let listed = repo
@@ -116,10 +120,15 @@ mod tests {
         repo.commit("file.txt", "line 1\nline 2\n", "second");
         std::fs::write(repo.path().join("new.txt"), "fresh\n").unwrap();
         let all = git_review(repo.path(), "all", None).unwrap();
-        assert!(all.patch.contains("+++ b/new.txt\n@@ -0,0 +1,1 @@\n+fresh\n"));
+        assert!(all
+            .patch
+            .contains("+++ b/new.txt\n@@ -0,0 +1,1 @@\n+fresh\n"));
         assert!(!all.patch.contains("line 2"));
         let branch = git_review(repo.path(), "base", None).unwrap();
-        assert_eq!((branch.label.as_str(), branch.base.as_str()), ("main", "main"));
+        assert_eq!(
+            (branch.label.as_str(), branch.base.as_str()),
+            ("main", "main")
+        );
         assert!(branch.patch.contains("+line 2\n") && !branch.patch.contains("fresh"));
         assert!(git_review(repo.path(), "base", Some("--output=x")).is_err());
     }

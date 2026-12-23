@@ -22,16 +22,16 @@ const asked = ({ requestId, tool, summary }: BotDelegationApproval) =>
     options: [],
   }) as unknown as ItemOf<"approval_request">;
 
-/** One piece of work a Bot handed to a workspace: what was asked, how it goes, and what it needs. */
-export function HandedOffScreen({ route, navigation }: NativeStackScreenProps<Pages, "HandedOff">) {
-  const record = useBots((state) => state.handed[route.params.id]);
+/** What a Bot runs in a workspace on a device: what was asked, how it goes, and what it needs. */
+export function DeviceWorkScreen({ route, navigation }: NativeStackScreenProps<Pages, "DeviceWork">) {
+  const record = useBots((state) => state.deviceWork[route.params.id]);
   const computer = useStore((state) => state.computers.find((item) => item.id === record?.targetDeviceId));
   const { bottom } = useSafeAreaInsets();
   const [stopping, setStopping] = useState(false);
   if (!record)
     return (
       <View className="flex-1 bg-charcoal-bg">
-        <PageHeader title="Handed off" onBack={navigation.goBack} />
+        <PageHeader title="Bot work" onBack={navigation.goBack} />
         <EmptyState title="This work is gone" />
       </View>
     );
@@ -43,7 +43,7 @@ export function HandedOffScreen({ route, navigation }: NativeStackScreenProps<Pa
     <View className="flex-1 bg-charcoal-bg">
       <PageHeader
         title={record.targetWorkspaceName}
-        line={`Handed off · ${record.targetDeviceName}`}
+        line={record.targetDeviceName}
         onBack={navigation.goBack}
         actions={going ? <IconButton label="Stop this work" icon={Square} onPress={() => setStopping(true)} /> : undefined}
       />

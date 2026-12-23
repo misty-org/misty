@@ -27,7 +27,9 @@ fn assert_kept(sent: &Value, read: &Value, place: &str) {
         (Value::Object(sent), Value::Object(read)) => {
             for (key, value) in sent {
                 let place = format!("{place}.{key}");
-                let kept = read.get(key).unwrap_or_else(|| panic!("{place} was ignored"));
+                let kept = read
+                    .get(key)
+                    .unwrap_or_else(|| panic!("{place} was ignored"));
                 assert_kept(value, kept, &place);
             }
         }

@@ -8,6 +8,13 @@ if (typeof window !== "undefined")
     version: "26",
   };
 
+// Shortcut hints read as they do on a Mac unless a test says otherwise.
+if (typeof navigator !== "undefined")
+  Object.defineProperty(Object.getPrototypeOf(navigator), "platform", {
+    configurable: true,
+    get: () => "MacIntel",
+  });
+
 if (typeof window !== "undefined")
   window.matchMedia ??= (query) =>
     ({

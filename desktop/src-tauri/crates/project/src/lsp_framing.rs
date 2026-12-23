@@ -83,7 +83,9 @@ pub fn read_lsp_frame<R: BufRead>(reader: &mut R) -> Result<Option<String>, Stri
     reader
         .read_exact(&mut buf)
         .map_err(|err| format!("Unexpected EOF reading LSP body: {err}"))?;
-    String::from_utf8(buf).map(Some).map_err(|err| format!("Invalid UTF-8 in LSP body: {err}"))
+    String::from_utf8(buf)
+        .map(Some)
+        .map_err(|err| format!("Invalid UTF-8 in LSP body: {err}"))
 }
 
 #[cfg(test)]

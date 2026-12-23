@@ -50,3 +50,31 @@ fn open_terminal(path: &Path) -> Result<(), String> {
         .map(|_| ())
         .map_err(|error| failed(path, error))
 }
+
+#[cfg(not(any(target_os = "macos", windows)))]
+fn open_terminal(path: &Path) -> Result<(), String> {
+    const TERMINALS: [&str; 9] = [
+        "xdg-terminal-exec",
+        "x-terminal-emulator",
+        "gnome-terminal",
+        "ptyxis",
+        "konsole",
+        "xfce4-terminal",
+        "kitty",
+        "alacritty",
+        "xterm",
+    ];
+    for terminal in TERMINALS {
+        let started = std::process::Command::new(terminal)
+            .current_dir(path)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn();
+        if let Ok(mut started) = started {
+            std::thread::spawn(move || started.wait());
+            return Ok(());
+        }
+    }
+    Err(failed(path, "Misty couldn't find a terminal app."))
+}

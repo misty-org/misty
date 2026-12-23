@@ -19,9 +19,9 @@
       },
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
+        "UIBackgroundModes": ["audio", "remote-notification"],
         "UIFileSharingEnabled": true,
-        "LSSupportsOpeningDocumentsInPlace": true,
-        "UIBackgroundModes": ["remote-notification"]
+        "LSSupportsOpeningDocumentsInPlace": true
       }
     },
     "android": {
@@ -78,7 +78,13 @@
       ],
       "expo-asset",
       "expo-image",
-      ["expo-image-picker", { "cameraPermission": false, "microphonePermission": false }],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Misty uses the camera when you turn it on in a call.",
+          "microphonePermission": "Misty uses the microphone so people in a call can hear you."
+        }
+      ],
       [
         "expo-media-library",
         {
@@ -87,6 +93,7 @@
           "preventAutomaticLimitedAccessAlert": true
         }
       ],
+      ["@livekit/react-native-expo-plugin", { "android": { "audioType": "communication" } }],
       "expo-sharing",
       "expo-video",
       "./plugins/android.js"

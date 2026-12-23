@@ -17,11 +17,11 @@ import { useChats } from "@/model/chat_store";
 import { server } from "@/model/server";
 import type { Pages, PagesNavigation } from "@/shell/pages";
 import { BotFace, useBotState } from "./BotRow";
-import { HandOffSheet } from "./HandOffSheet";
 import { MentionSheet } from "./MentionSheet";
+import { RunOnDeviceSheet } from "./RunOnDeviceSheet";
 import { ScheduleSheet } from "./ScheduleSheet";
 
-/** How a Bot is set up, what it handed to workspaces, when it starts on its own, and who asked for it in a Space. */
+/** How a Bot is set up, what it runs on devices, when it starts on its own, and who asked for it in a Space. */
 export function BotScreen({ route, navigation }: NativeStackScreenProps<Pages, "Bot">) {
   const { id } = route.params;
   useBotSync(id);
@@ -46,12 +46,12 @@ function Opened({ bot, name, navigation }: { bot: BotRecord; name: string; navig
   const { computer, agent, read } = useBot(bot.botId);
   const { bottom } = useSafeAreaInsets();
   const state = useBotState(bot);
-  const handedById = useBots((store) => store.handed);
+  const workById = useBots((store) => store.deviceWork);
   const schedulesById = useBots((store) => store.schedules);
-  const handed = newestFirst(Object.values(handedById).filter((item) => item.botId === bot.botId));
+  const work = newestFirst(Object.values(workById).filter((item) => item.botId === bot.botId));
   const schedules = newestFirst(Object.values(schedulesById).filter((item) => item.botId === bot.botId));
   const mentions = useMentions(bot.botId);
-  const [sheet, setSheet] = useState<"hand off" | "schedule">();
+  const [sheet, setSheet] = useState<"run">();
   const [refreshing, setRefreshing] = useState(false);
   const { problem, setProblem, run } = useDoing();
   const online = Boolean(computer?.online);
@@ -88,13 +88,13 @@ function Opened({ bot, name, navigation }: { bot: BotRecord; name: string; navig
         <RowGroup>
           <GroupRow icon={Monitor} label="Computer" value={online ? name : `${name}, offline`} />
           <GroupRow icon={Bot} label="Agent" line={bot.model || undefined} value={[providerName(bot.provider), online && agent && providerState(agent).label].filter(Boolean).join(", ")} />
-          <GroupRow icon={Folder} label="Folder" value={bot.locationOverride || "The computer’s own"} />
+          <GroupRow icon={Folder} label="Folder" value={bot.locationOverride || (read?.at ? "The computer’s own" : "Not known yet")} />
           <GroupRow icon={ScrollText} label="Instructions" line={bot.instructions || "None"} />
         </RowGroup>
-        <Section title="Handed off" add={{ label: "Hand off work", onPress: () => setSheet("hand off") }}>
-          {handed.length ? (
+        <Section title="On your devices" add={{ label: "Run on a device", onPress: () => setSheet("run") }}>
+          {work.length ? (
             <RowGroup>
-              {handed.map((item) => {
+              {work.map((item) => {
                 const { label, tone } = delegationStates[item.status];
                 return (
                   <GroupRow
@@ -104,13 +104,13 @@ function Opened({ bot, name, navigation }: { bot: BotRecord; name: string; navig
                     lines={2}
                     spoken={item.needsReview ? "Check it" : label}
                     end={<Badge label={item.needsReview ? "Check it" : label} tone={item.needsReview ? "amber" : tone} className="self-center" />}
-                    onPress={() => navigation.navigate("HandedOff", { id: item.delegationId })}
+                    onPress={() => navigation.navigate("DeviceWork", { id: item.delegationId })}
                   />
                 );
               })}
             </RowGroup>
           ) : (
-            unread || <Quiet>Nothing yet. A Bot can have an agent in one of your workspaces do part of its work.</Quiet>
+            unread || <Quiet>Nothing yet. Pick a device and a workspace for this Bot to work in.</Quiet>
           )}
         </Section>
         <Schedules bot={bot} schedules={schedules} online={online} working={state === "working"} name={name} empty={unread} run={run} />
@@ -127,7 +127,7 @@ function Opened({ bot, name, navigation }: { bot: BotRecord; name: string; navig
           )}
         </Section>
       </ScrollView>
-      <HandOffSheet bot={bot} open={sheet === "hand off"} onClose={() => setSheet(undefined)} onHanded={(id) => navigation.navigate("HandedOff", { id })} />
+      <RunOnDeviceSheet bot={bot} open={sheet === "run"} onClose={() => setSheet(undefined)} onStarted={(id) => navigation.navigate("DeviceWork", { id })} />
       <MentionSheet bot={bot} mention={mentions.opened} onClose={() => mentions.open(undefined)} onChange={mentions.put} />
     </>
   );

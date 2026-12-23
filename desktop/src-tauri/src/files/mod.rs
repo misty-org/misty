@@ -106,6 +106,11 @@ pub(crate) async fn blocking<T: Send + 'static>(
         .map_err(|error| error.to_string())?
 }
 
+/// Whether a folder is a whole drive, for the parts of Misty that don't reach the disk themselves.
+pub(crate) fn is_whole_drive(real: &Path) -> bool {
+    ::files::disk::is_drive_root(real)
+}
+
 pub(crate) fn asked_path(path: &str) -> Result<PathBuf, String> {
     ::files::disk::normalize_asked(Path::new(path)).map_err(|error| error.to_string())
 }

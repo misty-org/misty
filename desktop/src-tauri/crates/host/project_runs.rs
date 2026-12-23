@@ -1,0 +1,423 @@
+//! Agents the owner starts in a project here from another computer, in the Editor or in Work.
+//!
+//! The other computer keeps the conversation. This one runs the agent, checks that the folder is
+//! open to the owner's devices, and can say again what a run did after a connection was lost.
+
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use engine::output::{EngineOutput, TurnStatus};
+use protocol::HostEvent;
+use serde_json::{json, Value};
+
+use super::{
+    lock, normalize_and_cap_approval_policy, pieces, random_id, ActiveStream, DispatchOutcome,
+    IncomingRequest, Ordering, RemoteControl, RemoteTurnStartParams, RemoteTurnStartResult,
+    StreamKind,
+};
+use crate::journal::RunJournal;
+use crate::project_folders::Refusal;
+
+/// What a conversation's agent was started with. Another choice needs a new process.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Started {
+    folder: PathBuf,
+    provider: String,
+    model: Option<String>,
+    effort: Option<String>,
+    mode: &'static str,
+}
+
+/// What another device may ask for over SSH, where nothing goes through Misty's server.
+pub(super) fn is_run_op(op: &str, args: &Value) -> bool {
+    match op {
+        "remote.turn.start" => args["project"] == true,
+        "project.subscribe" => args["run_id"].is_string(),
+        "remote.turn.answer" | "turn.steer" | "turn.stop" | "providers.probe" | "project.part" => {
+            true
+        }
+        _ => false,
+    }
+}
+
+/// The parts of a session's output that belong to one run.
+struct OneRun {
+    run: String,
+    items: HashSet<String>,
+    open: bool,
+}
+
+impl OneRun {
+    fn new(run: &str) -> Self {
+        Self {
+            run: run.to_owned(),
+            items: HashSet::new(),
+            open: false,
+        }
+    }
+
+    fn holds(&mut self, output: &EngineOutput) -> bool {
+        match output {
+            EngineOutput::ItemUpserted(item) => {
+                let own = item.turn_id.as_str() == self.run;
+                if own {
+                    self.open = true;
+                    self.items.insert(item.id.to_string());
+                }
+                own
+            }
+            EngineOutput::ItemDelta(delta) => self.items.contains(delta.item_id.as_str()),
+            EngineOutput::TurnUpdated(turn) => {
+                let own = turn.turn_id.as_str() == self.run;
+                self.open = own && !matches!(turn.status, TurnStatus::Starting);
+                own
+            }
+            EngineOutput::Terminal(end) => {
+                let own = end.turn_id.as_str() == self.run;
+                if own {
+                    self.open = false;
+                }
+                own
+            }
+            _ => self.open,
+        }
+    }
+}
+
+struct Said {
+    shown: Vec<Value>,
+    last: u64,
+    ended: bool,
+    rest: OneRun,
+}
+
+fn shown(seq: u64, output: Value) -> Value {
+    json!({ "event": "run", "seq": seq, "output": output })
+}
+
+fn over(state: &str) -> Value {
+    json!({ "event": "run.over", "state": state })
+}
+
+/// What a run said after `since`. An item that changed many times is only said as it is now.
+fn said_since(journal: &RunJournal, run: &str, since: u64) -> Said {
+    let mut rest = OneRun::new(run);
+    let (mut last, mut ended) = (since, false);
+    let mut kept: Vec<(u64, Value)> = Vec::new();
+    let mut at = std::collections::HashMap::new();
+    for (seq, raw) in journal.outputs_since(0) {
+        let Ok(output) = serde_json::from_str::<EngineOutput>(&raw) else {
+            continue;
+        };
+        if !rest.holds(&output) {
+            continue;
+        }
+        let end = matches!(output, EngineOutput::Terminal(_));
+        ended |= end;
+        if seq <= since && !end {
+            continue;
+        }
+        last = last.max(seq);
+        let Ok(value) = serde_json::from_str::<Value>(&raw) else {
+            continue;
+        };
+        if let EngineOutput::ItemUpserted(item) = &output {
+            let id = item.id.to_string();
+            if let Some(&first) = at.get(&id) {
+                let (_, before): &mut (u64, Value) = &mut kept[first];
+                *before = value;
+                // The whole item holds what was added to it before.
+                kept.iter_mut().skip(first + 1).for_each(|(_, output)| {
+                    if output["type"] == "item_delta" && output["data"]["itemId"] == id.as_str() {
+                        *output = Value::Null;
+                    }
+                });
+                continue;
+            }
+            at.insert(id, kept.len());
+        }
+        kept.push((seq, value));
+    }
+    let shown = kept
+        .into_iter()
+        .filter(|(_, output)| !output.is_null())
+        .map(|(seq, output)| shown(seq, output))
+        .collect();
+    Said {
+        shown,
+        last,
+        ended,
+        rest,
+    }
+}
+
+impl RemoteControl {
+    /// Starts a turn in a project folder that is open to the owner's devices.
+    pub(super) async fn start_project_turn(
+        self: &Arc<Self>,
+        mut params: RemoteTurnStartParams,
+    ) -> Result<RemoteTurnStartResult, Refusal> {
+        let folder = params.location.as_deref().unwrap_or_default().trim();
+        if folder.is_empty() {
+            return Err(("invalid", "Missing location.".into()));
+        }
+        let folder = self.project_bridge.folders.open(Path::new(folder))?;
+        let mode = normalize_and_cap_approval_policy(
+            params.approval_policy.as_deref(),
+            self.host_max_approval_policy(),
+        )
+        .map_err(|why| ("invalid", why))?;
+        let wanted = Started {
+            folder: folder.clone(),
+            provider: params.provider.trim().to_ascii_lowercase(),
+            model: params.model.clone(),
+            effort: params.effort.clone(),
+            mode: mode.id(),
+        };
+        params.project = true;
+        params.location = Some(folder.to_string_lossy().into_owned());
+        let session = params.session.trim().to_owned();
+        // One at a time, so a message that is sent again while it starts finds the first one.
+        let _starting = self.project_starts.lock().await;
+        if !lock(&self.request_ledger).contains_key(params.request_id.trim()) {
+            if let Some(open) = self.engines.session_info(&session) {
+                let before = lock(&self.project_sessions).get(&session).cloned();
+                let Some(before) = before.filter(|before| {
+                    before.folder == wanted.folder && before.provider == wanted.provider
+                }) else {
+                    return Err((
+                        "in_use",
+                        "That conversation is already open somewhere else on that computer.".into(),
+                    ));
+                };
+                if open.open_turn.is_some() {
+                    return Err((
+                        "busy",
+                        "The agent is still working on the last message.".into(),
+                    ));
+                }
+                if before != wanted {
+                    let _ = self.engines.close(&session).await;
+                }
+            }
+        }
+        let started = self.start_remote_turn(params);
+        if matches!(started, Ok(RemoteTurnStartResult::Dispatched { .. })) {
+            // Nobody else owns it, so it closes when it has nothing to do for a while.
+            self.engines.leave(&session);
+            lock(&self.project_sessions).insert(session, wanted);
+        }
+        started
+    }
+
+    /// The agent's own conversation, so it still knows what was said after it closed.
+    pub(super) fn earlier_session(
+        &self,
+        session: &str,
+        engine: &str,
+        folder: &Path,
+    ) -> Option<engine::adapter::NativeSession> {
+        let session_id = self
+            .runs
+            .journal()
+            .last_of(session, engine, folder)?
+            .session_id?;
+        Some(engine::adapter::NativeSession {
+            session_id,
+            last_turn: None,
+            last_message: None,
+            fork: false,
+        })
+    }
+
+    /// One run from what it said after `since` to its end.
+    pub(super) fn run_stream(
+        self: &Arc<Self>,
+        root: &str,
+        run: &str,
+        since: u64,
+    ) -> Result<DispatchOutcome, Refusal> {
+        let root = self.project_bridge.folders.open(Path::new(root))?;
+        let journal = self.runs.journal().holding(run);
+        let Some(journal) =
+            journal.filter(|journal| journal.meta().folder.as_deref() == Some(root.as_path()))
+        else {
+            return Ok(DispatchOutcome::Now(json!({ "state": "unknown" })));
+        };
+        let meta = journal.meta();
+        let session = meta.conversation.clone().unwrap_or_default();
+        let stream_id = random_id("str_");
+        let virtual_client = self.next_virtual_client.fetch_add(1, Ordering::Relaxed);
+        let (queue, mut heard) = pieces::StreamQueue::new();
+        let overflow = queue.overflow.clone();
+        let hears = session.clone();
+        self.clients.insert_broadcast_sink(
+            virtual_client,
+            Arc::new(move |event| match event {
+                HostEvent::EngineOutput {
+                    session,
+                    seq,
+                    output,
+                } if session == hears => queue.push(json!([seq, output])),
+                HostEvent::EngineClosed { session } if session == hears => {
+                    queue.push(Value::Null);
+                }
+                _ => {}
+            }),
+        );
+        lock(&self.streams).insert(
+            stream_id.clone(),
+            ActiveStream {
+                virtual_client,
+                kind: StreamKind::Run,
+            },
+        );
+        // Asked after listening began, so its end is never missed.
+        let live = self
+            .engines
+            .session_info(&session)
+            .is_some_and(|info| info.run_id == meta.run_id);
+        let control = Arc::downgrade(self);
+        let (runtime, sid, run) = (self.runtime.clone(), stream_id.clone(), run.to_owned());
+        Ok(DispatchOutcome::Stream {
+            result: json!({ "state": "found" }),
+            stream_id,
+            flush: Box::new(move || {
+                runtime.spawn(async move {
+                    let read =
+                        tokio::task::spawn_blocking(move || said_since(&journal, &run, since));
+                    let Ok(Said {
+                        mut shown,
+                        last,
+                        ended,
+                        mut rest,
+                    }) = read.await
+                    else {
+                        return;
+                    };
+                    if !ended && !live {
+                        shown.push(over("interrupted"));
+                    }
+                    let mut frame = 1;
+                    let mut send = async |value: Value| match control.upgrade() {
+                        Some(host) => host.send_value(&sid, &mut frame, &overflow, value).await,
+                        None => false,
+                    };
+                    for value in shown {
+                        if !send(value).await {
+                            return;
+                        }
+                    }
+                    if ended || !live {
+                        return;
+                    }
+                    while let Some((value, _room)) = heard.recv().await {
+                        let (Some(seq), Some(raw)) = (value[0].as_u64(), value[1].as_str()) else {
+                            let _ = send(over("interrupted")).await;
+                            return;
+                        };
+                        let Ok(output) = serde_json::from_str::<EngineOutput>(raw) else {
+                            continue;
+                        };
+                        if seq <= last || !rest.holds(&output) {
+                            continue;
+                        }
+                        let output = serde_json::from_str(raw).unwrap_or(Value::Null);
+                        if !send(self::shown(seq, output)).await {
+                            return;
+                        }
+                    }
+                });
+            }),
+        })
+    }
+
+    /// Takes one frame from a computer that reached this one over SSH.
+    pub(crate) fn handle_bridge_frame(
+        self: &Arc<Self>,
+        client: u64,
+        frame: &str,
+    ) -> Result<(), Refusal> {
+        let invalid = || ("invalid", "That isn\u{2019}t a request.".to_owned());
+        let frame: Value = serde_json::from_str(frame).map_err(|_| invalid())?;
+        if frame["type"] == "host.stream_close" {
+            let stream = frame["stream_id"].as_str().unwrap_or_default();
+            let own = lock(&self.bridge_routes).get(stream) == Some(&client);
+            if own {
+                lock(&self.bridge_routes).remove(stream);
+                self.close_stream(stream);
+            }
+            return Ok(());
+        }
+        let mut request: IncomingRequest = serde_json::from_value(frame).map_err(|_| invalid())?;
+        if request.request_id.is_empty() || request.request_id.len() > 128 {
+            return Err(invalid());
+        }
+        // Whoever signs in over SSH is the owner of this account here, so there is no other proof.
+        request.from_device_id = "ssh".to_owned();
+        request.from_jkt = client.to_string();
+        lock(&self.bridge_routes).insert(request.request_id.clone(), client);
+        if !self.settings.kept().remote_control {
+            self.reply_error(
+                &request.request_id,
+                "remote_control_off",
+                "Remote control is off on this device.",
+            );
+        } else if is_run_op(&request.op, &request.args) {
+            self.run_request(&request);
+        } else {
+            let why = format!("Operation {} is not supported.", request.op);
+            self.reply_error(&request.request_id, "unsupported", &why);
+        }
+        Ok(())
+    }
+
+    /// Ends what a computer followed here when its SSH connection ends. Its runs go on.
+    pub(crate) fn bridge_gone(&self, client: u64) {
+        let gone: Vec<String> = {
+            let mut routes = lock(&self.bridge_routes);
+            let gone = routes.iter().filter(|(_, to)| **to == client);
+            let gone = gone.map(|(id, _)| id.clone()).collect();
+            routes.retain(|_, to| *to != client);
+            gone
+        };
+        for id in gone {
+            self.close_stream(&id);
+        }
+    }
+
+    pub(super) fn over_bridge(&self, id: &str) -> bool {
+        lock(&self.bridge_routes).contains_key(id)
+    }
+
+    /// Sends a frame back the way its request or stream came. `then` names a stream that goes the same way,
+    /// and `last` says that nothing follows for this ID.
+    pub(super) fn send_back(&self, id: &str, then: Option<&str>, last: bool, frame: &Value) {
+        let client = {
+            let mut routes = lock(&self.bridge_routes);
+            let client = if last {
+                routes.remove(id)
+            } else {
+                routes.get(id).copied()
+            };
+            if let (Some(client), Some(stream)) = (client, then) {
+                routes.insert(stream.to_owned(), client);
+            }
+            client
+        };
+        let frame = frame.to_string();
+        match client {
+            Some(client) => self
+                .clients
+                .send_always(client, HostEvent::DeviceFrame { frame }),
+            None => {
+                self.realtime.send_raw(frame);
+            }
+        }
+    }
+}
+
+#[cfg(all(test, unix))]
+#[path = "project_runs_tests.rs"]
+mod tests;

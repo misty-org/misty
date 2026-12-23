@@ -129,11 +129,20 @@ fn tracked() -> MutexGuard<'static, HashMap<String, Tracked>> {
 fn shell() -> String {
     #[cfg(windows)]
     {
-        std::env::var("COMSPEC").unwrap_or_else(|_| "cmd.exe".into())
+        engine::run_env::windows_shell()
+            .to_string_lossy()
+            .into_owned()
     }
     #[cfg(not(windows))]
     {
-        std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into())
+        std::env::var("SHELL").unwrap_or_else(|_| {
+            let shell = if cfg!(target_os = "macos") {
+                "/bin/zsh"
+            } else {
+                "/bin/bash"
+            };
+            shell.into()
+        })
     }
 }
 

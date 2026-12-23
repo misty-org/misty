@@ -1,9 +1,9 @@
 //! The webview gets a one-use receipt, never the bytes. Undo re-creates the original path. System
 //! Trash stays under OS control.
-use super::super::{is_image, MAX_READ_BYTES};
 use super::{
     failure, rename_new, review, revision, workspace_spelling, CheckedDir, OsStr, Path, CHANGED,
 };
+use crate::files::{is_image, MAX_READ_BYTES};
 use std::{
     collections::VecDeque,
     io::{Read, Write},
@@ -17,10 +17,11 @@ const KEEP: usize = 50;
 const TTL: Duration = Duration::from_secs(30 * 60);
 static HISTORY: Mutex<VecDeque<Snapshot>> = Mutex::new(VecDeque::new());
 
+/// Who may take a change back: the window that made it, for its account.
 #[derive(Clone, Copy)]
-pub(super) struct Owner<'a> {
-    pub(super) window: &'a str,
-    pub(super) account: &'a str,
+pub struct Owner<'a> {
+    pub window: &'a str,
+    pub account: &'a str,
 }
 
 #[derive(PartialEq, Eq)]

@@ -1,0 +1,298 @@
+use std::os::unix::fs::PermissionsExt as _;
+use std::path::PathBuf;
+use std::sync::mpsc::Receiver;
+use std::time::Duration;
+
+use super::super::tests::{harness, next_frame, signed_frame, use_test_agent};
+use super::*;
+
+/// Stands in for an agent's program. It answers each message, and asks first when the message says so.
+const AGENT: &str = r#"#!/bin/sh
+printf '%s\n' "$*" >> "$PWD/../started.log"
+said=
+while read -r line; do
+  case "$line" in *'"type":"user"'*) ;; *) continue ;; esac
+  printf '%s\n' "$line" >> "$PWD/../messages.log"
+  if [ -z "$said" ]; then
+    said=yes
+    echo '{"type":"system","subtype":"init","session_id":"sess-far","model":"haiku","tools":[],"mcp_servers":[]}'
+  fi
+  case "$line" in
+    *'ask me'*)
+      echo '{"type":"control_request","request_id":"r1","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"touch made","description":"Make a file"},"tool_use_id":"toolu_1","display_name":"Bash"}}'
+      read -r answer
+      ;;
+  esac
+  echo made > "$PWD/made.txt"
+  echo '{"type":"assistant","message":{"id":"m1","role":"assistant","content":[{"type":"text","text":"All done."}]},"session_id":"sess-far"}'
+  echo '{"type":"result","subtype":"success","is_error":false,"result":"All done.","session_id":"sess-far","usage":{"input_tokens":1,"output_tokens":1}}'
+done
+"#;
+
+struct Far {
+    dir: tempfile::TempDir,
+    site: PathBuf,
+    runtime: tokio::runtime::Runtime,
+    remote: Arc<RemoteControl>,
+    frames: tokio::sync::mpsc::UnboundedReceiver<String>,
+    key: session::ProofKey,
+    asked: u32,
+}
+
+impl Far {
+    fn new() -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        let site = std::fs::canonicalize(dir.path()).unwrap().join("site");
+        std::fs::create_dir(&site).unwrap();
+        let agent = dir.path().join("agent");
+        std::fs::write(&agent, AGENT).unwrap();
+        std::fs::set_permissions(&agent, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let (remote, settings, _, frames) = harness(dir.path(), &runtime);
+        use_test_agent(&remote, dir.path(), &site, agent);
+        settings
+            .apply(protocol::HostSettingsPatch {
+                remote_control: Some(true),
+                ..Default::default()
+            })
+            .unwrap();
+        remote
+            .project_bridge
+            .folders
+            .link(vec![site.clone()])
+            .unwrap();
+        Self {
+            dir,
+            site,
+            runtime,
+            remote,
+            frames,
+            key: session::ProofKey::generate().unwrap(),
+            asked: 0,
+        }
+    }
+
+    fn ask(&mut self, op: &str, args: Value) -> Value {
+        self.asked += 1;
+        let id = format!("req_{:020}", self.asked);
+        let mut frame = signed_frame(&self.key, &id, "dev-laptop", "dev-computer", op, args);
+        frame["two_factor_verified"] = json!(true);
+        self.remote.handle_frame(&frame);
+        loop {
+            let frame = next_frame(&self.runtime, &mut self.frames);
+            if frame["type"] == "host.answer" && frame["request_id"] == id.as_str() {
+                return frame;
+            }
+        }
+    }
+
+    fn turn(&self, run: &str, prompt: &str) -> Value {
+        json!({
+            "project": true, "session": "chat-1", "run_id": run, "request_id": run, "provider": "claude",
+            "location": self.site, "approval_policy": "accept-edits", "prompt": prompt,
+        })
+    }
+
+    /// Follows a run until `done` finds what it waits for.
+    fn follow(&mut self, run: &str, since: u64, done: impl Fn(&Value) -> bool) -> Vec<Value> {
+        let args = json!({ "root": self.site, "run_id": run, "since": since });
+        let answer = self.ask("project.subscribe", args);
+        assert_eq!(answer["result"]["state"], "found", "{answer}");
+        let stream = answer["stream_id"].as_str().unwrap().to_owned();
+        let mut heard = Vec::new();
+        loop {
+            let frame = next_frame(&self.runtime, &mut self.frames);
+            if frame["type"] == "host.stream" && frame["stream_id"] == stream.as_str() {
+                heard.push(frame["data"].clone());
+                if done(&frame["data"]) {
+                    self.remote.close_stream(&stream);
+                    return heard;
+                }
+            }
+        }
+    }
+
+    fn log(&self, name: &str) -> String {
+        std::fs::read_to_string(self.dir.path().join(name)).unwrap_or_default()
+    }
+}
+
+fn ended(event: &Value) -> bool {
+    event["output"]["type"] == "terminal" || event["event"] == "run.over"
+}
+
+fn waiting(event: &Value) -> bool {
+    let item = &event["output"]["data"];
+    item["type"] == "approval_request" && item["status"] != "completed"
+}
+
+fn has_text(heard: &[Value], text: &str) -> bool {
+    heard
+        .iter()
+        .any(|event| event["output"]["data"]["text"] == text)
+}
+
+#[test]
+fn a_conversation_goes_on_after_a_lost_connection_and_after_its_agent_closed() {
+    let mut far = Far::new();
+    let first = far.turn("run-1", "ask me");
+    assert_eq!(
+        far.ask("remote.turn.start", first.clone())["result"]["outcome"],
+        "started"
+    );
+    // The answer was lost, so the same message is sent again. The agent hears it once.
+    assert_eq!(
+        far.ask("remote.turn.start", first)["result"]["run_id"],
+        "run-1"
+    );
+    let heard = far.follow("run-1", 0, waiting);
+    let card = heard.last().unwrap();
+    let ask = card["output"]["data"]["requestId"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let since = card["seq"].as_u64().unwrap();
+    let answer = json!({ "session": "chat-1", "request_id": ask, "answer": "allow_once" });
+    assert_eq!(far.ask("remote.turn.answer", answer)["ok"], true);
+    let heard = far.follow("run-1", since, ended);
+    assert!(has_text(&heard, "All done."), "{heard:?}");
+    assert!(heard
+        .iter()
+        .all(|event| event["seq"].as_u64().unwrap() > since));
+    assert_eq!(far.log("messages.log").lines().count(), 1);
+
+    // Another mode needs a new process, which goes on with the agent's own conversation.
+    let mut second = far.turn("run-2", "more");
+    second["approval_policy"] = json!("supervised");
+    assert_eq!(far.ask("remote.turn.start", second)["ok"], true);
+    assert!(has_text(&far.follow("run-2", 0, ended), "All done."));
+    let started = far.log("started.log");
+    let started: Vec<_> = started.lines().collect();
+    assert_eq!(started.len(), 2, "{started:?}");
+    assert!(
+        !started[0].contains("sess-far") && started[1].contains("sess-far"),
+        "{started:?}"
+    );
+    // The first run can still be shown whole, and holds nothing of the second.
+    let again = far.follow("run-1", 0, ended);
+    assert!(again
+        .iter()
+        .all(|event| event["output"]["data"]["turnId"] != "run-2"));
+    far.runtime
+        .block_on(far.remote.engines.close("chat-1"))
+        .unwrap();
+}
+
+#[test]
+fn a_run_starts_only_in_an_open_folder_and_never_elsewhere() {
+    let mut far = Far::new();
+    let closed = far.dir.path().join("closed");
+    std::fs::create_dir(&closed).unwrap();
+    let mut turn = far.turn("run-1", "hello");
+    turn["location"] = json!(closed);
+    assert_eq!(
+        far.ask("remote.turn.start", turn.clone())["error"]["code"],
+        "folder_not_open"
+    );
+    turn["location"] = Value::Null;
+    assert_eq!(
+        far.ask("remote.turn.start", turn)["error"]["code"],
+        "invalid"
+    );
+    assert_eq!(far.log("started.log"), "");
+    let unknown = json!({ "root": far.site, "run_id": "run-1", "since": 0 });
+    assert_eq!(
+        far.ask("project.subscribe", unknown)["result"]["state"],
+        "unknown"
+    );
+}
+
+#[test]
+fn a_run_that_ended_with_its_host_says_so() {
+    let mut far = Far::new();
+    let turn = far.turn("run-1", "ask me");
+    assert_eq!(far.ask("remote.turn.start", turn)["ok"], true);
+    far.follow("run-1", 0, waiting);
+    let args = json!({ "root": far.site, "run_id": "run-1", "since": 0 });
+    assert_eq!(
+        far.ask("project.subscribe", args)["result"]["state"],
+        "found"
+    );
+    far.runtime
+        .block_on(far.remote.engines.close("chat-1"))
+        .unwrap();
+    let heard = far.follow("run-1", 0, ended);
+    assert!(ended(heard.last().unwrap()));
+}
+
+fn over_ssh(far: &Far) -> Receiver<Value> {
+    let (heard, frames) = std::sync::mpsc::channel();
+    far.remote.clients.insert_sink(
+        7,
+        Arc::new(move |event| {
+            if let HostEvent::DeviceFrame { frame } = event {
+                let _ = heard.send(serde_json::from_str(&frame).unwrap());
+            }
+        }),
+    );
+    frames
+}
+
+fn send(far: &Far, id: &str, op: &str, args: Value) {
+    let frame = json!({ "type": "host.request", "request_id": id, "from_device_id": "", "op": op, "args": args });
+    far.remote
+        .handle_bridge_frame(7, &frame.to_string())
+        .unwrap();
+}
+
+#[test]
+fn the_same_requests_work_over_ssh_and_nothing_else_does() {
+    let far = Far::new();
+    let frames = over_ssh(&far);
+    let next = || {
+        frames
+            .recv_timeout(Duration::from_secs(5))
+            .expect("nothing was sent")
+    };
+    send(&far, "one", "terminal.list", json!({}));
+    assert_eq!(next()["error"]["code"], "unsupported");
+    let mut bot = far.turn("run-0", "hello");
+    bot["project"] = json!(false);
+    send(&far, "two", "remote.turn.start", bot);
+    assert_eq!(next()["error"]["code"], "unsupported");
+
+    send(&far, "agents", "providers.probe", json!({ "runs": true }));
+    let agent = next()["result"]["providers"][0].clone();
+    assert_eq!(
+        agent["modes"],
+        json!(["supervised", "accept-edits", "plan"])
+    );
+
+    send(
+        &far,
+        "start",
+        "remote.turn.start",
+        far.turn("run-1", "hello"),
+    );
+    assert_eq!(next()["result"]["outcome"], "started");
+    send(
+        &far,
+        "follow",
+        "project.subscribe",
+        json!({ "root": far.site, "run_id": "run-1", "since": 0 }),
+    );
+    let stream = next()["stream_id"].clone();
+    loop {
+        let frame = next();
+        assert_eq!(frame["stream_id"], stream);
+        if ended(&frame["data"]) {
+            break;
+        }
+    }
+    assert_eq!(lock(&far.remote.bridge_routes).len(), 1);
+    far.remote.bridge_gone(7);
+    assert!(lock(&far.remote.bridge_routes).is_empty() && lock(&far.remote.streams).is_empty());
+    far.runtime
+        .block_on(far.remote.engines.close("chat-1"))
+        .unwrap();
+}

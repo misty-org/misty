@@ -100,6 +100,8 @@ tempfile = "3"
 tauri = { version = "2", features = ["protocol-asset", "macos-private-api", "tray-icon", "image-png", "unstable"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
+tauri-plugin-single-instance = { version = "2.4.3", features = ["deep-link"] }
+tauri-plugin-updater = "2.10.1"
 thiserror = "2"
 tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt", "rt-multi-thread", "sync", "time"] }
 reqwest = { version = "0.13.4", default-features = false, features = ["json", "query", "rustls-no-provider", "socks", "stream"] }
@@ -141,8 +143,14 @@ files = { path = "crates/files" }
 xcap = "0.9"
 # Buddy: mouse and keyboard input for an outside engine's screen control (MIT).
 enigo = "0.6"
-tauri-plugin-single-instance = { version = "2.4.3", features = ["deep-link"] }
-tauri-plugin-updater = "2.10.1"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# System notices that open their chat when clicked.
+notify-rust = "4"
+# Which apps open a file, from the desktop's own list (MIT).
+gio = "0.18"
+# Reloads a window whose page crashed.
+webkit2gtk = "2.0"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-core-audio-types = { version = "0.3.2", default-features = false, features = ["std", "objc2", "CoreAudioBaseTypes"] }
@@ -170,7 +178,7 @@ objc2-application-services = "0.3.2"
 
 [target.'cfg(windows)'.dependencies]
 wasapi = "0.24"
-# Run notices on Windows; macOS uses mac-notification-sys.
+# Run notices on Windows; macOS uses mac-notification-sys and Linux notify-rust.
 tauri-plugin-notification = "2.3.3"
 image = { version = "0.25.10", default-features = false, features = ["bmp", "gif", "jpeg", "tga", "webp"] }
 # The engine layer reads the live User/Machine PATH from the registry (MIT).

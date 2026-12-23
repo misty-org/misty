@@ -2,7 +2,7 @@ use super::*;
 use std::{fs, path::PathBuf};
 
 fn run(root: &Path, args: &[&str]) -> Result<(), String> {
-    let git = crate::repository::clones::require_git()?;
+    let git = crate::git::Git::find().map_err(|_| "no git")?;
     git.in_dir(root)
         .args(args)
         .run()
@@ -175,7 +175,7 @@ fn refuses_stale_scope_sha_flags_filters_dirty_files_and_locks() {
         }),
         Err("revoked".into())
     );
-    let lock = CheckoutWrite::acquire(&f.root).unwrap();
+    let lock = CheckoutGuard::acquire(&f.root).unwrap();
     assert!(f.apply(f.pick()).is_err());
     drop(lock);
     fs::write(f.root.join("file"), "dirty").unwrap();

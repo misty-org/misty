@@ -6,24 +6,31 @@
 //! network-layer `SiteBlocks` + SSRF protection, and a scoped loopback CDP proxy
 //! for `browser-use/browser-harness-js`.
 
+#[cfg(target_os = "macos")]
 pub mod app;
 pub mod cdp_proxy;
 #[cfg(target_os = "macos")]
 pub mod chrome;
+#[cfg_attr(not(target_os = "macos"), path = "unavailable/cookies.rs")]
 pub mod cookies;
 mod crx;
 pub mod downloads;
 pub mod extensions;
+#[cfg(target_os = "macos")]
 pub mod handlers;
+#[cfg_attr(not(target_os = "macos"), path = "unavailable/live.rs")]
 pub mod live;
 #[cfg(target_os = "macos")]
 pub mod macos_app;
 pub mod network_guard;
+mod outside_cookies;
 pub mod picker;
 pub mod previews;
 pub mod profile;
+#[cfg_attr(not(target_os = "macos"), path = "unavailable/site_data.rs")]
 pub mod site_data;
 pub mod tab;
+#[cfg(target_os = "macos")]
 pub mod toolbar;
 
 use serde::{Deserialize, Serialize};
@@ -161,46 +168,14 @@ pub struct KeyPress {
 
 /// Returns `true` when Misty took the key, so the page never gets it.
 pub type KeySink = Arc<dyn Fn(KeyPress) -> bool + Send + Sync>;
+#[cfg(target_os = "macos")]
 pub type NativeWindowHandle = cef::sys::cef_window_handle_t;
-
-/// The browser engine's own form of a Windows window handle.
-#[cfg(windows)]
-pub fn window_handle(raw: *mut std::ffi::c_void) -> NativeWindowHandle {
-    cef::sys::HWND(raw.cast())
-}
-
-/// Returns `true` if the current process was launched as a CEF helper subprocess
-/// (e.g. `--type=renderer`, `--type=gpu-process`, `--type=utility`).
-pub fn is_cef_subprocess_args<I, S>(args: I) -> bool
-where
-    I: IntoIterator<Item = S>,
-    S: AsRef<str>,
-{
-    args.into_iter()
-        .any(|arg| arg.as_ref().starts_with("--type="))
-}
-
-/// If this process is a CEF subprocess (`--type=...`), execute CEF's subprocess
-/// main loop and return `Some(exit_code)`. Otherwise return `None` so Misty's
-/// main Tauri application continues booting normally.
-///
-/// macOS never does this: its child processes are `misty-cef-helper`, which
-/// enters Chromium's sandbox first.
 #[cfg(not(target_os = "macos"))]
-pub fn run_subprocess_if_helper() -> Option<i32> {
-    if !is_cef_subprocess_args(std::env::args()) {
-        return None;
-    }
+pub type NativeWindowHandle = usize;
 
-    let main_args = cef::args::Args::new();
-    let mut app: Option<cef::App> = None;
-    let code = cef::execute_process(
-        Some(main_args.as_main_args()),
-        app.as_mut(),
-        std::ptr::null_mut(),
-    );
-    Some(code)
-}
+/// Pages must never run without Chromium's sandbox, and only the Mac build has one so far. Other systems don't link
+/// Chromium at all, because Misty couldn't start without its library.
+pub const UNAVAILABLE: &str = "The Browser isn't available on this system yet.";
 
 /// The framework inside this app's own bundle. Child processes run in
 /// Chromium's sandbox, which can read only what the bundle holds.
@@ -246,15 +221,11 @@ fn load_bundled_framework() -> bool {
         .is_some_and(|path| unsafe { cef::sys::cef_load_library(path.as_ptr().cast()) == 1 })
 }
 
-#[cfg(not(target_os = "macos"))]
-fn bundled_framework() -> Option<PathBuf> {
-    None
-}
-
 /// Global CEF runtime handle coordinating profiles, tabs, extensions, downloads,
 /// network guards, and the scoped CDP proxy.
 pub struct CefBrowserManager {
     /// Root folder for browser profiles (`<data folder>/profiles`).
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     profiles_root: PathBuf,
     initialized: Mutex<bool>,
     start_error: Mutex<Option<String>>,
@@ -402,11 +373,13 @@ impl CefBrowserManager {
         self.initialize(true)
     }
 
+    #[cfg(not(target_os = "macos"))]
+    fn initialize(&self, _isolated_test: bool) -> Result<bool, String> {
+        Err(UNAVAILABLE.to_owned())
+    }
+
+    #[cfg(target_os = "macos")]
     fn initialize(&self, isolated_test: bool) -> Result<bool, String> {
-        // Pages must never run without Chromium's sandbox, and only the Mac build has one so far.
-        if !cfg!(target_os = "macos") {
-            return Err("The Browser isn't available on this system yet.".to_owned());
-        }
         let mut init = self
             .initialized
             .lock()
@@ -422,31 +395,25 @@ impl CefBrowserManager {
         std::fs::create_dir_all(&self.profiles_root)
             .map_err(|e| format!("failed to create CEF profiles root: {e}"))?;
 
-        #[cfg(target_os = "macos")]
-        {
-            helper_beside(&std::env::current_exe().map_err(|error| error.to_string())?)?;
-            if !load_bundled_framework() {
-                return Ok(false);
-            }
-            crate::macos_app::ensure_cr_app_protocol();
-            crate::chrome::watch_strays();
+        helper_beside(&std::env::current_exe().map_err(|error| error.to_string())?)?;
+        if !load_bundled_framework() {
+            return Ok(false);
         }
+        crate::macos_app::ensure_cr_app_protocol();
+        crate::chrome::watch_strays();
 
         let _ = cef::api_hash(cef::sys::CEF_API_VERSION_LAST, 0);
 
         let root_cache = cef::CefString::from(self.profiles_root.to_string_lossy().as_ref());
-        #[cfg(target_os = "macos")]
         let dedicated = !isolated_test
             && dedicated_keychain(&self.profiles_root)
                 .map_err(|e| format!("Cannot determine the Browser Keychain entry: {e}"))?;
         let settings = cef::Settings {
-            #[cfg(target_os = "macos")]
             keychain_service_name: if dedicated {
                 cef::CefString::from("Misty Browser Safe Storage")
             } else {
                 Default::default()
             },
-            #[cfg(target_os = "macos")]
             keychain_account_name: if dedicated {
                 cef::CefString::from("Misty Browser")
             } else {
@@ -479,6 +446,7 @@ impl CefBrowserManager {
     }
 
     /// Pump one slice of the CEF message loop when `external_message_pump` is enabled.
+    #[cfg(target_os = "macos")]
     pub fn pump_message_loop(&self) {
         if self.is_initialized() {
             let waiting = TURN.with(|turn| {
@@ -491,12 +459,9 @@ impl CefBrowserManager {
                 self.deliver(event);
             }
             cef::do_message_loop_work();
-            #[cfg(target_os = "macos")]
-            {
-                crate::chrome::adopt_strays(self);
-                crate::chrome::hold_popup();
-                crate::chrome::finish_switch();
-            }
+            crate::chrome::adopt_strays(self);
+            crate::chrome::hold_popup();
+            crate::chrome::finish_switch();
             TURN.with(|turn| turn.borrow_mut().depth -= 1);
         }
     }
@@ -519,9 +484,12 @@ impl CefBrowserManager {
             .initialized
             .lock()
             .is_ok_and(|mut init| std::mem::take(&mut *init));
+        #[cfg(target_os = "macos")]
         if running {
             cef::shutdown();
         }
+        #[cfg(not(target_os = "macos"))]
+        let _ = running;
     }
 }
 

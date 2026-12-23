@@ -30,6 +30,7 @@ pub fn forget(tab_id: &str) {
 }
 
 /// A preview with no rule opens nothing.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) fn blocks(tab_id: &str, url: &str) -> bool {
     if !is(tab_id) {
         return false;

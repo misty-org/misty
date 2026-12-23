@@ -362,7 +362,8 @@ export function useLiveKitCall(call: ActiveCall, maxPeople: number): CallControl
         if (!cancelled) bump();
       })
       .on(RoomEvent.Disconnected, (reason?: DisconnectReason) => {
-        if (cancelled) return;
+        // A call that never connected ends here first. What went wrong is said where it was joined.
+        if (cancelled || !live) return;
         if (reason === DisconnectReason.ROOM_DELETED) {
           callHome().notify({
             message: othersHere

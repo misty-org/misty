@@ -21,7 +21,12 @@ fn subjects(repo: &TestRepo, range: &str) -> Vec<String> {
 }
 
 fn point(result: &GitMutationResult) -> String {
-    result.recovery_point.as_ref().expect("recovery point").id.clone()
+    result
+        .recovery_point
+        .as_ref()
+        .expect("recovery point")
+        .id
+        .clone()
 }
 
 #[test]
@@ -107,7 +112,9 @@ fn conflicts_pause_and_undo_clears_the_rebase() {
     repo.git(&["switch", "-q", "topic"]);
     let paused = git_rebase_start(repo.path(), "main", None, Vec::new()).unwrap();
     assert_eq!(paused.conflicted_files, ["file.txt"]);
-    assert!(git_rebase_continue(repo.path()).unwrap_err().contains("file.txt"));
+    assert!(git_rebase_continue(repo.path())
+        .unwrap_err()
+        .contains("file.txt"));
     repo.write("file.txt", "half resolved\n");
 
     let stopped = undo_recovery_point(repo.path(), &point(&paused), None).unwrap();
@@ -118,8 +125,16 @@ fn conflicts_pause_and_undo_clears_the_rebase() {
 
     // What was half resolved is kept too.
     undo_recovery_point(repo.path(), &point(&stopped), None).unwrap();
-    let branch = repo.git(&["branch", "--list", "--format=%(refname:short)", "recovered/*"]);
-    assert_eq!(repo.git(&["show", &format!("{branch}:file.txt")]), "half resolved");
+    let branch = repo.git(&[
+        "branch",
+        "--list",
+        "--format=%(refname:short)",
+        "recovered/*",
+    ]);
+    assert_eq!(
+        repo.git(&["show", &format!("{branch}:file.txt")]),
+        "half resolved"
+    );
 }
 
 #[test]
@@ -176,7 +191,10 @@ fn rebasing_one_branch_onto_another_uses_the_two_that_were_picked() {
     assert_eq!(repo.git(&["rev-parse", "elsewhere"]), here);
     undo_recovery_point(repo.path(), &point(&done), None).unwrap();
     assert_eq!(repo.git(&["branch", "--show-current"]), "elsewhere");
-    assert_eq!(repo.git(&["rev-parse", "topic^"]), repo.git(&["rev-parse", "main"]));
+    assert_eq!(
+        repo.git(&["rev-parse", "topic^"]),
+        repo.git(&["rev-parse", "main"])
+    );
 }
 
 #[test]
@@ -200,5 +218,7 @@ fn uncommitted_changes_stop_a_rebase_before_it_starts() {
     assert!(error.contains("Commit or stash"), "{error}");
     assert_eq!(repo.git(&["rev-parse", "HEAD"]), tip);
     assert_eq!(repo.read("a.txt"), "edited\n");
-    assert!(crate::git_recovery::list_recovery_points(repo.path()).unwrap().is_empty());
+    assert!(crate::git_recovery::list_recovery_points(repo.path())
+        .unwrap()
+        .is_empty());
 }

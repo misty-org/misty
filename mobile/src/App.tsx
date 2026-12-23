@@ -9,7 +9,7 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider, initialWindowMetrics } from "react-native-safe-area-context";
 import { BotEditorScreen } from "./bots/BotEditorScreen";
 import { BotScreen } from "./bots/BotScreen";
-import { HandedOffScreen } from "./bots/HandedOffScreen";
+import { DeviceWorkScreen } from "./bots/DeviceWorkScreen";
 import { CallHost } from "./calls/CallHost";
 import { CallScreen } from "./calls/CallScreen";
 import { ChatMembersScreen } from "./chats/ChatMembersScreen";
@@ -77,6 +77,7 @@ export function App() {
   useTypingEnds();
   const base = useColorScheme() === "light" ? DefaultTheme : DarkTheme;
   const [page, setPage] = useState<keyof Pages>("Home");
+  const [ready, setReady] = useState(false);
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
@@ -85,16 +86,18 @@ export function App() {
             <NavigationContainer
               ref={pages}
               theme={{ ...base, colors: { ...base.colors, background } }}
+              onReady={() => setReady(true)}
               onStateChange={() => setPage(pages.getCurrentRoute()?.name ?? "Home")}
             >
               <StatusBar style="auto" />
-              <PhoneNotices />
+              {/* The notification Misty was opened with can only lead to a page once there are pages. */}
+              {ready && <PhoneNotices />}
               <Stack.Navigator screenOptions={{ headerShown: false, fullScreenGestureEnabled: true }}>
                 <Stack.Screen name="Home" component={Home} />
                 <Stack.Screen name="Conversation" component={ConversationScreen} />
                 <Stack.Screen name="Bot" component={BotScreen} />
                 <Stack.Screen name="BotEditor" component={BotEditorScreen} />
-                <Stack.Screen name="HandedOff" component={HandedOffScreen} />
+                <Stack.Screen name="DeviceWork" component={DeviceWorkScreen} />
                 <Stack.Screen name="Overview" component={OverviewScreen} />
                 <Stack.Screen name="Workspaces" component={WorkspacesScreen} />
                 <Stack.Screen name="Workspace" component={WorkspaceScreen} />

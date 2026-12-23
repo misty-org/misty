@@ -58,9 +58,10 @@ fn build_window<R: Runtime>(
             );
         });
     }
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     if let Some(view) = app.get_webview(label) {
         crate::browser::pages::process_ended::watch_page_process(&view);
+        #[cfg(windows)]
         crate::browser::app_windows::windows::focus::watch(&view);
     }
     Ok(())

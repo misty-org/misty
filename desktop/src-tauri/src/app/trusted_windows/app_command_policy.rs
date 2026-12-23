@@ -8,6 +8,17 @@ pub fn allows_command(label: &str, command: &str) -> bool {
     if allows(label) {
         return true;
     }
+    #[cfg(any(target_os = "macos", windows))]
+    return allows_buddy(label, command);
+    #[cfg(not(any(target_os = "macos", windows)))]
+    {
+        let _ = command;
+        false
+    }
+}
+
+#[cfg(any(target_os = "macos", windows))]
+fn allows_buddy(label: &str, command: &str) -> bool {
     if label == crate::buddy::overlay::LABEL {
         return command == "buddy_cursor_state";
     }

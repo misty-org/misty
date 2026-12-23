@@ -8,9 +8,7 @@ use std::{
     sync::{Mutex, OnceLock},
     time::Duration,
 };
-use tauri::{
-    utils::config::Color, AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, State, Webview,
-};
+use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, State, Webview};
 use url::Url;
 
 pub(crate) mod extension_pages;

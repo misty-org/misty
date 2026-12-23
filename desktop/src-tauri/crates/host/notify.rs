@@ -281,7 +281,32 @@ fn show(notice: &Notice) {
     let _ = crate::terminal::platform::show_desktop_notification(&notice.title, body);
 }
 
-#[cfg(not(any(target_os = "macos", windows)))]
+#[cfg(target_os = "linux")]
+fn show(notice: &Notice) {
+    let mut shown = notify_rust::Notification::new();
+    shown
+        .appname("Misty")
+        .summary(&notice.title)
+        .body(&notice.body);
+    if notice.route.is_some() {
+        shown.action("default", "Open");
+    }
+    let (Ok(handle), Some(route)) = (shown.show(), notice.route.as_deref()) else {
+        return;
+    };
+    handle.wait_for_action(|action| {
+        if action == "default" {
+            let _ = std::process::Command::new("xdg-open")
+                .arg(format!("misty://open{route}"))
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status();
+        }
+    });
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 fn show(_notice: &Notice) {}
 
 #[cfg(test)]
@@ -309,6 +334,8 @@ mod tests {
             mcp_tokens: Vec::new(),
             request_id: None,
             needs_review: false,
+            conversation: None,
+            folder: None,
             processes: vec![ProcRecord {
                 key: "k".into(),
                 index: 0,

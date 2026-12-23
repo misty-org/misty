@@ -26,7 +26,7 @@ pub(super) fn is_project_op(op: &str) -> bool {
 }
 
 /// Who a transfer, an answer or a stream belongs to.
-fn owner_of(request: &IncomingRequest) -> String {
+pub(super) fn owner_of(request: &IncomingRequest) -> String {
     json!([request.from_device_id, request.from_jkt]).to_string()
 }
 
@@ -80,7 +80,11 @@ impl RemoteControl {
                 });
             }
             "project.subscribe" => {
-                return self.project_stream(&owner, str_arg(args, "root")?);
+                let root = str_arg(args, "root")?;
+                if let Some(run) = args.get("run_id").and_then(Value::as_str) {
+                    return self.run_stream(root, run, args["since"].as_u64().unwrap_or_default());
+                }
+                return self.project_stream(&owner, root);
             }
             op if op.starts_with("project.lsp.") => {
                 return self.project_lsp(request, subject, &owner);
@@ -193,7 +197,7 @@ impl RemoteControl {
     }
 
     /// Does the work away from the connection, which other requests share.
-    fn answer_later(
+    pub(super) fn answer_later(
         self: &Arc<Self>,
         request: &IncomingRequest,
         subject: &str,
@@ -222,7 +226,8 @@ impl RemoteControl {
 /// What an open project asks for by itself all the time.
 fn is_routine(op: &str, args: &Value) -> bool {
     op == "project.lsp.status"
-        || asked_of(args).is_some_and(|asked| asked["op"] == "waitForChange")
+        || asked_of(args)
+            .is_some_and(|asked| asked["op"] == "waitForChange" || asked["op"] == "waitForRuns")
 }
 
 fn asked_of(args: &Value) -> Option<Value> {

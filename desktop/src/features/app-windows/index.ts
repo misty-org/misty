@@ -51,10 +51,11 @@ export {
 } from "./recovery/native_workspace_recovery";
 export { flushWorkspaceRecovery } from "./recovery/recovery_storage";
 export {
-  reserveMistyUpdate,
-  reloadBlocked,
-  setWorkspaceFileDirty,
   hasOtherWorkspaceFileChanges,
+  hasWorkspaceFileChanges,
+  reloadBlocked,
+  reserveMistyUpdate,
+  setWorkspaceFileDirty,
 } from "./recovery/unsaved_changes";
 export { useWorkspaceRecoveryRetry } from "./recovery/use_workspace_recovery_retry";
 export { nativeWorkspaceRecoveryEnabled } from "./recovery/workspace_recovery_platform";

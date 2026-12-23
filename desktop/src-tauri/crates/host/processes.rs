@@ -168,6 +168,13 @@ impl tokio::io::AsyncWrite for LocalStdin {
     }
 }
 
+/// Closes it as a pipe of one's own would, so a program that reads to the end finishes by itself.
+impl Drop for LocalStdin {
+    fn drop(&mut self) {
+        self.processes.close_stdin(&self.key, Box::new(|_| {}));
+    }
+}
+
 #[cfg(unix)]
 type RawPipe = std::os::fd::RawFd;
 #[cfg(not(unix))]
@@ -867,6 +874,16 @@ fn exit_of(status: std::process::ExitStatus) -> ProcessExit {
         code: status.code(),
         signal: None,
     }
+}
+
+/// Keeps a console program from opening a window of its own on Windows.
+pub(crate) fn hide_console(command: &mut std::process::Command) -> &mut std::process::Command {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt as _;
+        command.creation_flags(0x0800_0000);
+    }
+    command
 }
 
 #[cfg(test)]

@@ -89,6 +89,26 @@ impl StreamQueue {
 }
 
 impl RemoteControl {
+    /// Sends one value in as many frames as it needs, or says that the stream can't go on.
+    pub(super) async fn send_value(
+        &self,
+        stream_id: &str,
+        seq: &mut u64,
+        overflow: &AtomicBool,
+        value: Value,
+    ) -> bool {
+        for frame in frames(value) {
+            let size = frame.to_string().len();
+            let keeps_up = || !overflow.load(Ordering::Acquire);
+            if !self.frame_ready(stream_id, size, keeps_up).await {
+                return false;
+            }
+            self.emit_stream(stream_id, *seq, frame);
+            *seq += 1;
+        }
+        true
+    }
+
     /// Sends `first` and then what comes in, in order, until the stream closes.
     pub(super) fn drain_stream(
         self: &Arc<Self>,
@@ -113,14 +133,8 @@ impl RemoteControl {
                 let Some(host) = control.upgrade() else {
                     return;
                 };
-                for frame in frames(value) {
-                    let size = frame.to_string().len();
-                    let keeps_up = || !overflow.load(Ordering::Acquire);
-                    if !host.frame_ready(&stream_id, size, keeps_up).await {
-                        return;
-                    }
-                    host.emit_stream(&stream_id, seq, frame);
-                    seq += 1;
+                if !host.send_value(&stream_id, &mut seq, &overflow, value).await {
+                    return;
                 }
             }
             if let Some(host) = control.upgrade() {

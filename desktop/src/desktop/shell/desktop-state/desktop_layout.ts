@@ -1,1 +1,1 @@
-export type DesktopPlatform = "macos" | "windows" | "browser" | "unknown";
+export type DesktopPlatform = "macos" | "windows" | "linux" | "browser" | "unknown";

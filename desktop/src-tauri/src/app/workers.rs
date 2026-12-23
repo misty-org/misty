@@ -328,20 +328,65 @@ mod platform {
     }
 }
 
-#[cfg(not(any(target_os = "macos", windows)))]
+/// The worker gives up files, the network and starting programs itself as it starts, and quits if it can't.
+#[cfg(target_os = "linux")]
 mod platform {
     use std::path::Path;
+    use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 
-    pub(super) struct Process;
+    pub(super) struct Process(Child);
 
     impl Process {
-        pub(super) fn end(self) {}
+        pub(super) fn end(mut self) {
+            // SAFETY: the worker leads its own process group; this only signals that group.
+            unsafe {
+                libc::kill(-(self.0.id() as i32), libc::SIGKILL);
+            }
+            let _ = self.0.wait();
+        }
     }
 
-    pub(super) fn start(
-        _program: &Path,
-    ) -> Result<(Process, std::io::Empty, std::io::Empty), String> {
-        Err("Misty's worker isn't built for this system.".to_owned())
+    pub(super) fn start(program: &Path) -> Result<(Process, ChildStdin, ChildStdout), String> {
+        use std::os::unix::process::CommandExt;
+        let mut command = Command::new(program);
+        command
+            .arg("worker")
+            .env_clear()
+            .env("LANG", "C")
+            .current_dir("/")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::inherit())
+            .process_group(0);
+        // SAFETY: only setrlimit runs between fork and exec.
+        unsafe {
+            command.pre_exec(|| {
+                for (limit, most) in [
+                    (libc::RLIMIT_FSIZE, 0),
+                    (libc::RLIMIT_NOFILE, 256),
+                    (libc::RLIMIT_CORE, 0),
+                ] {
+                    let most = libc::rlimit {
+                        rlim_cur: most,
+                        rlim_max: most,
+                    };
+                    if libc::setrlimit(limit, &most) != 0 {
+                        return Err(std::io::Error::last_os_error());
+                    }
+                }
+                Ok(())
+            });
+        }
+        let mut child = command
+            .spawn()
+            .map_err(|_| "Misty's worker didn't start.".to_owned())?;
+        match (child.stdin.take(), child.stdout.take()) {
+            (Some(input), Some(output)) => Ok((Process(child), input, output)),
+            _ => {
+                Process(child).end();
+                Err("Misty's worker didn't start.".to_owned())
+            }
+        }
     }
 }
 

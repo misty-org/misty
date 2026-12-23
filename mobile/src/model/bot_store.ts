@@ -20,8 +20,8 @@ type BotStore = {
   /** The list was read from the server. Until then it holds what the phone kept. */
   loaded?: boolean;
   problem?: string;
-  /** What Bots handed to workspaces, and when they start on their own, as their computers said last. */
-  handed: Record<string, BotDelegationRecord>;
+  /** What Bots run on the owner's devices, and when they start on their own, as their computers said last. */
+  deviceWork: Record<string, BotDelegationRecord>;
   schedules: Record<string, BotScheduleRecord>;
   /** When each Bot's computer was last read, and why it couldn't be. */
   read: Record<string, { loading?: boolean; problem?: string; at?: number }>;
@@ -33,7 +33,7 @@ type BotStore = {
   /** Reads what only the Bot's computer knows. */
   sync: (bot: BotRecord) => Promise<void>;
   probe: (computerId: string, refresh?: boolean) => Promise<void>;
-  handOff: (input: DispatchDelegationInput) => Promise<BotDelegationRecord>;
+  runOnDevice: (input: DispatchDelegationInput) => Promise<BotDelegationRecord>;
   answer: (id: string, requestId: string, decision: ApprovalDecisionValue, note?: string) => Promise<void>;
   cancel: (id: string) => Promise<void>;
   saveSchedule: (bot: BotRecord, input: BotScheduleInput) => Promise<void>;
@@ -95,14 +95,14 @@ export const useBots = create<BotStore>()(
       const putSchedules = (records: readonly BotScheduleRecord[]) => set((state) => ({ schedules: { ...state.schedules, ...byId(records, (item) => item.id) } }));
       const delegations = createDelegations(
         {
-          all: () => Object.values(get().handed),
-          put: (record) => set((state) => ({ handed: { ...state.handed, [record.delegationId]: record } })),
+          all: () => Object.values(get().deviceWork),
+          put: (record) => set((state) => ({ deviceWork: { ...state.deviceWork, [record.delegationId]: record } })),
         },
         computerOf,
       );
       return {
         bots: [],
-        handed: {},
+        deviceWork: {},
         schedules: {},
         read: {},
         providers: {},
@@ -119,7 +119,7 @@ export const useBots = create<BotStore>()(
               });
             putBots(bots);
             set({ loaded: true });
-            // So the list shows a Bot whose handed-off work needs its owner.
+            // So the list shows a Bot whose work on a device needs its owner.
             for (const bot of bots) if (computerOf(bot.deviceId)?.online) void get().sync(bot);
           } catch (reason) {
             set({ problem: reasonOf(reason) });
@@ -149,16 +149,16 @@ export const useBots = create<BotStore>()(
           note({ loading: true, problem: undefined });
           try {
             const saved = await hostBotStateGet(bot.deviceId, bot.botId);
-            const handed = saved.delegations.map((item) => fromDurableDelegation(item, bot.deviceId));
+            const work = saved.delegations.map((item) => fromDurableDelegation(item, bot.deviceId));
             const folder = saved.folders?.[bot.sessionId];
             set((state) => ({
-              handed: { ...recordsKeptElsewhere(state.handed, bot.botId, bot.deviceId), ...byId(handed, (item) => item.delegationId) },
+              deviceWork: { ...recordsKeptElsewhere(state.deviceWork, bot.botId, bot.deviceId), ...byId(work, (item) => item.delegationId) },
               schedules: { ...recordsKeptElsewhere(state.schedules, bot.botId, bot.deviceId), ...byId(saved.schedules.map((item) => fromDurableSchedule(item, bot.deviceId)), (item) => item.id) },
               bots: folder === undefined ? state.bots : state.bots.map((item) => (item.botId === bot.botId ? { ...item, locationOverride: folder || null } : item)),
             }));
             note({ loading: false, at: Date.now() });
             // Its computer can't be reached now; what is known of the work stays.
-            for (const item of handed) if (delegationIsOpen(item)) void delegations.watch(item.delegationId).catch(() => undefined);
+            for (const item of work) if (delegationIsOpen(item)) void delegations.watch(item.delegationId).catch(() => undefined);
           } catch (reason) {
             note({ loading: false, problem: reasonOf(reason) });
           }
@@ -167,7 +167,7 @@ export const useBots = create<BotStore>()(
           const { providers } = await hostProvidersProbe(computerId, refresh);
           set((state) => ({ providers: { ...state.providers, [computerId]: providers } }));
         },
-        handOff: delegations.dispatch,
+        runOnDevice: delegations.dispatch,
         answer: delegations.answer,
         cancel: delegations.cancel,
         saveSchedule: async (bot, input) => {
@@ -191,7 +191,7 @@ export const useBots = create<BotStore>()(
     {
       name: "bots",
       storage: keptOnPhone(),
-      partialize: ({ bots, handed, schedules }) => ({ bots, handed, schedules }),
+      partialize: ({ bots, deviceWork, schedules }) => ({ bots, deviceWork, schedules }),
     },
   ),
 );

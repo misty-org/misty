@@ -1,7 +1,16 @@
+import type { GitConflictChange, GitConflictFile } from "@misty/ui";
+import type { GitCommitChange, GitCommitState } from "@/features/agents/project_repository";
 import { invoke } from "@/native/invoke";
 import { parseRemoteFolder } from "@/shared/lib/remote_folder";
 import { sendDeviceProjectCall, sshProblem } from "./remote_project_transport";
 import type { ProjectRunRequest, ProjectRunResponse } from "./project_runs";
+import type {
+  ProjectChangeRequest,
+  ProjectChangeResponse,
+  ProjectCommitOutcome,
+  ProjectItemChange,
+  ProjectItemReceipt,
+} from "./project_access_changes";
 
 export type ProjectTarget =
   | { kind: "local"; account: string; root: string }
@@ -419,7 +428,8 @@ export type ProjectRequest =
   | { op: "gitLfsPull" }
   | { op: "gitLfsTrack"; pattern: string }
   | { op: "gitLostCommits"; limit?: number }
-  | { op: "gitRecoverCommit"; sha: string; branchName: string };
+  | { op: "gitRecoverCommit"; sha: string; branchName: string }
+  | ProjectChangeRequest;
 
 export type ProjectResponse =
   | { kind: "dirEntries"; data: ProjectDirEntry[] }
@@ -429,6 +439,7 @@ export type ProjectResponse =
   | { kind: "bytes"; data: ProjectBytes }
   | { kind: "changed"; data: { changed: boolean } }
   | ProjectRunResponse
+  | ProjectChangeResponse
   | { kind: "index"; data: ProjectIndexEntry[] }
   | { kind: "searchHits"; data: ProjectSearchHit[] }
   | { kind: "gitAvailability"; data: ProjectGitAvailability }
@@ -985,6 +996,36 @@ export function createProjectAccess(target: ProjectTarget) {
       return expectKind(
         await callProjectAccess(target, { op: "gitRecoverCommit", sha, branchName }),
         "gitMutation",
+      ).data;
+    },
+    async gitConflict(path: string): Promise<GitConflictFile | null> {
+      return expectKind(await callProjectAccess(target, { op: "gitConflict", path }), "gitConflict")
+        .data;
+    },
+    /** Answers with the saved file, or nothing once it is resolved. */
+    async gitResolveConflict(
+      path: string,
+      expected: string,
+      resolution: GitConflictChange,
+    ): Promise<GitConflictFile | null> {
+      const request = { op: "gitResolveConflict", path, expected, resolution } as const;
+      return expectKind(await callProjectAccess(target, request), "gitConflict").data;
+    },
+    async gitCommitState(): Promise<GitCommitState> {
+      return expectKind(await callProjectAccess(target, { op: "gitCommitState" }), "gitCommitState")
+        .data;
+    },
+    async gitCommitAction(
+      expected: GitCommitState,
+      change: GitCommitChange,
+    ): Promise<ProjectCommitOutcome> {
+      const request = { op: "gitCommitAction", expected, change } as const;
+      return expectKind(await callProjectAccess(target, request), "gitCommitOutcome").data;
+    },
+    async changeItems(change: ProjectItemChange): Promise<ProjectItemReceipt> {
+      return expectKind(
+        await callProjectAccess(target, { op: "changeItems", change }),
+        "itemsChanged",
       ).data;
     },
   };

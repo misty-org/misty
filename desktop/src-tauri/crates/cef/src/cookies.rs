@@ -2,6 +2,7 @@
 //! Everything here runs on Chromium's UI thread.
 
 use crate::live::cookies_on_ui_thread;
+pub use crate::outside_cookies::{OutsideCookie, SameSite};
 use crate::CefBrowserManager;
 use cef::rc::Rc;
 use cef::*;
@@ -19,27 +20,6 @@ pub struct SiteCookie {
     pub http_only: bool,
     expires: Option<i64>,
     same_site: CookieSameSite,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SameSite {
-    Unset,
-    None,
-    Lax,
-    Strict,
-}
-
-/// A cookie read from another browser. `expires` is in seconds since 1970.
-#[derive(Debug, Clone)]
-pub struct OutsideCookie {
-    pub name: String,
-    pub value: String,
-    pub domain: String,
-    pub path: String,
-    pub secure: bool,
-    pub http_only: bool,
-    pub expires: Option<i64>,
-    pub same_site: SameSite,
 }
 
 /// Seconds between 1601, where Chromium's clock starts, and 1970.

@@ -58,6 +58,8 @@ pub fn enable_modern_window_style<R: Runtime>(
     #[cfg(not(target_os = "macos"))]
     {
         let _ = (radius, offset_x, offset_y);
+        #[cfg(not(windows))]
+        let _ = &window;
         #[cfg(windows)]
         apply_windows_rounded_corners(&window);
         Ok(())
@@ -107,18 +109,9 @@ pub(crate) unsafe fn configure_continuous_live_resize(view: &objc2_app_kit::NSVi
     }
 }
 
-#[cfg(any(target_os = "macos", windows))]
 static READY_WINDOWS: std::sync::Mutex<std::collections::BTreeSet<String>> =
     std::sync::Mutex::new(std::collections::BTreeSet::new());
 
-#[cfg(any(target_os = "macos", windows))]
-fn window_ready(label: &str) -> bool {
-    READY_WINDOWS
-        .lock()
-        .is_ok_and(|ready| ready.contains(label))
-}
-
-#[cfg(any(target_os = "macos", windows))]
 fn mark_ready(label: &str) {
     if let Ok(mut ready) = READY_WINDOWS.lock() {
         ready.insert(label.to_owned());
@@ -126,28 +119,19 @@ fn mark_ready(label: &str) {
 }
 
 pub fn window_revealed(label: &str) -> bool {
-    #[cfg(any(target_os = "macos", windows))]
-    return window_ready(label);
-    #[cfg(not(any(target_os = "macos", windows)))]
-    {
-        let _ = label;
-        true
-    }
+    READY_WINDOWS
+        .lock()
+        .is_ok_and(|ready| ready.contains(label))
 }
 
 pub fn forget_window(label: &str) {
-    #[cfg(any(target_os = "macos", windows))]
     if let Ok(mut ready) = READY_WINDOWS.lock() {
         ready.remove(label);
     }
-    let _ = label;
 }
 
 pub fn main_window_ready() -> bool {
-    #[cfg(any(target_os = "macos", windows))]
-    return READY_WINDOWS.lock().is_ok_and(|ready| !ready.is_empty());
-    #[cfg(not(any(target_os = "macos", windows)))]
-    true
+    READY_WINDOWS.lock().is_ok_and(|ready| !ready.is_empty())
 }
 
 #[tauri::command]
@@ -170,7 +154,7 @@ pub async fn reveal_main_window<R: Runtime>(webview: tauri::Webview<R>) -> Resul
         webview
             .with_webview(move |webview| unsafe {
                 let mut held = false;
-                if !window_ready(&label) {
+                if !window_revealed(&label) {
                     let ns_window = webview.ns_window() as id;
                     configure_main_renderer_resize(webview.inner() as id);
                     apply_modern_window_style(ns_window);
@@ -188,7 +172,7 @@ pub async fn reveal_main_window<R: Runtime>(webview: tauri::Webview<R>) -> Resul
             release_traffic_lights_later(webview);
         }
     }
-    #[cfg(windows)]
+    #[cfg(not(target_os = "macos"))]
     {
         let window = webview.window();
         mark_ready(&label);

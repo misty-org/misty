@@ -51,6 +51,7 @@ mod project_bridge;
     clippy::disallowed_types,
     reason = "decides which folders are open from their real paths and the owner's own settings"
 )]
+mod agent_models;
 mod project_folders;
 #[allow(
     clippy::disallowed_methods,

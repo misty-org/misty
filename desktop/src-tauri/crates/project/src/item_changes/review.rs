@@ -1,9 +1,10 @@
 //! Explorer preflight shared by Duplicate and Move. A folder needs its own bounded snapshot since
 //! edits to an existing child don't touch its parent.
 use super::{
-    failure, part, revision, store, workspace_spelling, Access, CheckedDir, Metadata, OsStr, Path,
+    failure, part, revision, workspace_spelling, Access, CheckedDir, Metadata, OsStr, Path,
     PathBuf, CHANGED, INVALID, PROTECTED,
 };
+use crate::path;
 use ::files::disk::CheckedFile;
 use std::{ffi::OsString, io};
 
@@ -18,7 +19,7 @@ pub(super) fn sensitive(relative: &Path) -> bool {
 
 pub(super) fn within(path: &Path, base: &Path) -> bool {
     // Most Mac checkouts are on case-insensitive APFS volumes.
-    store::within(path, base)
+    path::within(path, base)
         || (cfg!(target_os = "macos")
             && Path::new(&path.to_string_lossy().to_lowercase())
                 .starts_with(base.to_string_lossy().to_lowercase()))

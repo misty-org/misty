@@ -2093,7 +2093,7 @@ fn shell_of(env: &[(String, String)]) -> PathBuf {
     #[cfg(windows)]
     {
         let _ = env;
-        PathBuf::from(std::env::var("COMSPEC").unwrap_or_else(|_| "cmd.exe".into()))
+        engine::run_env::windows_shell()
     }
     #[cfg(not(windows))]
     {

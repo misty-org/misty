@@ -116,12 +116,22 @@ fn hidden_by_system(meta: &std::fs::Metadata) -> bool {
     meta.st_flags() & UF_HIDDEN != 0
 }
 
+#[cfg(not(any(target_os = "macos", windows)))]
+fn hidden_by_system(_meta: &std::fs::Metadata) -> bool {
+    false
+}
+
 #[cfg(target_os = "macos")]
 pub(crate) fn hidden_item(_folder: &Path, item: &DirItem) -> bool {
     item.flags & UF_HIDDEN != 0
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", windows)))]
+pub(crate) fn hidden_item(_folder: &Path, _item: &DirItem) -> bool {
+    false
+}
+
+#[cfg(windows)]
 pub(crate) fn hidden_item(folder: &Path, item: &DirItem) -> bool {
     hidden_at(&folder.join(&item.name))
 }

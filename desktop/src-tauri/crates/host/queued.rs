@@ -333,6 +333,7 @@ impl RemoteControl {
                 sender: message.from_device_id.clone(),
                 owner_client: REMOTE_ENGINE_CLIENT,
                 host_label: computer_name(),
+                project: false,
             })
             .await
             .map_err(|(_, why)| Problem::Refused(why))?;

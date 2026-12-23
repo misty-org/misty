@@ -8,10 +8,10 @@ import { lineOf, stateOf } from "@/model/turn_reading";
 
 const faces = { waiting: "needs_you", working: "working", failed: "idle", done: "idle", idle: "idle" } as const;
 
-/** What a Bot is doing: its own thread first, then what it handed to workspaces. */
+/** What a Bot is doing: its own thread first, then what it runs on other devices. */
 export function useBotState(bot?: BotRecord): RunState {
   const thread = useStore((state) => state.conversations.find((item) => item.id === bot?.sessionId));
-  const asks = useBots((state) => Object.values(state.handed).some((item) => item.botId === bot?.botId && item.status === "needs_input"));
+  const asks = useBots((state) => Object.values(state.deviceWork).some((item) => item.botId === bot?.botId && item.status === "needs_input"));
   return asks ? "waiting" : thread ? stateOf(thread) : "idle";
 }
 
@@ -27,7 +27,7 @@ export function BotRow({ bot, onPress }: { bot: BotRecord; onPress: () => void }
   const large = useLargeText();
   const name = computer?.name ?? bot.deviceName;
   const own = thread && stateOf(thread) === "waiting";
-  const line = state === "waiting" && !own ? "Work it handed off needs an answer" : thread?.turns.length || thread?.queued.length ? lineOf(thread, name) : "Nothing asked yet";
+  const line = state === "waiting" && !own ? "Something it runs on a device needs an answer" : thread?.turns.length || thread?.queued.length ? lineOf(thread, name) : "Nothing asked yet";
   const at = thread?.turns.length ? <Text size="meta" tone="muted" className="tabular-nums">{shortTime(Date.parse(thread.updated_at))}</Text> : null;
   return (
     <Press scrolls wash="bg-row-active" className="flex-row gap-3 px-4 py-2.5" onPress={onPress}>

@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::disk;
 use crate::file_ops::{self, ProjectBytes};
 use crate::files::{
     self, ProjectDirEntry, ProjectFileContent, ProjectIndexEntry, ProjectSearchHit,
@@ -12,17 +13,20 @@ use crate::git_advanced::{
     self, GitBisectStatus, GitBlameLine, GitLfsStatus, GitLostCommit, GitSubmoduleItem,
     GitWorktreeItem,
 };
-use crate::git_rebase::{self, GitRebaseStatus, GitRebaseStep};
 use crate::git_client::{
     self, GitCommitDetail, GitFileDiffDetail, GitMutationResult, GitRemoteInfo, GitStashEntry,
     GitTagInfo, MergeOptions, PushOptions,
 };
+use crate::git_commit_actions::{self, Change, CommitState, Outcome};
+use crate::git_conflicts::{self, Conflict, Resolution};
 use crate::git_ops::{
     self, CommitQuery, CommitSelection, GitBranchesSnapshot, GitCommitSummary, GitStatusSnapshot,
 };
 use crate::git_pick;
 use crate::git_preview::{self, GitActionPreview, GitPreviewRequest};
+use crate::git_rebase::{self, GitRebaseStatus, GitRebaseStep};
 use crate::git_recovery::{self, GitRecoveryPoint};
+use crate::item_changes::{self, Mutation, MutationResult, Owner};
 use crate::run_files::RunFiles;
 use crate::run_log::{self, RunSteps};
 
@@ -339,6 +343,25 @@ pub enum ProjectRequest {
         sha: String,
         branch_name: String,
     },
+    /// An unmerged file as it is now.
+    GitConflict {
+        path: String,
+    },
+    GitResolveConflict {
+        path: String,
+        /// The revision the person saw.
+        expected: String,
+        resolution: Resolution,
+    },
+    GitCommitState,
+    GitCommitAction {
+        expected: CommitState,
+        change: Change,
+    },
+    /// Changes items and answers with what undoes it.
+    ChangeItems {
+        change: Mutation,
+    },
 }
 
 fn default_true() -> bool {
@@ -358,9 +381,13 @@ fn default_scope() -> String {
 pub enum ProjectResponse {
     DirEntries(Vec<ProjectDirEntry>),
     FileContent(ProjectFileContent),
-    Revision { revision: String },
+    Revision {
+        revision: String,
+    },
     Bytes(ProjectBytes),
-    Changed { changed: bool },
+    Changed {
+        changed: bool,
+    },
     RunSteps(RunSteps),
     RunFiles(Option<RunFiles>),
     Ok,
@@ -370,7 +397,9 @@ pub enum ProjectResponse {
     GitStatus(GitStatusSnapshot),
     GitCommits(Vec<GitCommitSummary>),
     GitBranches(GitBranchesSnapshot),
-    Diff { patch: String },
+    Diff {
+        patch: String,
+    },
     GitReview(crate::git_review::GitReview),
     GitCommitDetail(GitCommitDetail),
     GitFileDiff(GitFileDiffDetail),
@@ -388,7 +417,14 @@ pub enum ProjectResponse {
     GitSubmodules(Vec<GitSubmoduleItem>),
     GitLfs(GitLfsStatus),
     GitLostCommits(Vec<GitLostCommit>),
-    Text { text: String },
+    /// Nothing once the file is resolved.
+    GitConflict(Option<Conflict>),
+    GitCommitState(CommitState),
+    GitCommitOutcome(Outcome),
+    ItemsChanged(MutationResult),
+    Text {
+        text: String,
+    },
 }
 
 /// Unified transport-independent interface for executing project operations.
@@ -396,15 +432,32 @@ pub trait ProjectAccess {
     fn execute(&self, request: ProjectRequest) -> Result<ProjectResponse, String>;
 }
 
+/// Whose changes a request makes. All of them come from the owner's own devices.
+const ELSEWHERE: Owner<'static> = Owner {
+    window: "elsewhere",
+    account: "owner",
+};
+
 /// Direct local-filesystem & local-git implementation shared by Misty desktop and `misty-agents`.
 #[derive(Debug, Clone)]
 pub struct LocalProjectAccess {
     root: PathBuf,
+    linked: Vec<PathBuf>,
 }
 
 impl LocalProjectAccess {
     pub fn new(root: impl Into<PathBuf>) -> Self {
-        Self { root: root.into() }
+        Self {
+            root: root.into(),
+            linked: Vec::new(),
+        }
+    }
+
+    /// The folders on this computer that are projects of their own, which a change to another
+    /// project must not take along.
+    pub fn with_linked(mut self, linked: Vec<PathBuf>) -> Self {
+        self.linked = linked;
+        self
     }
 
     pub fn root(&self) -> &Path {
@@ -416,9 +469,9 @@ impl ProjectAccess for LocalProjectAccess {
     fn execute(&self, request: ProjectRequest) -> Result<ProjectResponse, String> {
         let root = &self.root;
         match request {
-            ProjectRequest::ListDir { relative } => {
-                Ok(ProjectResponse::DirEntries(files::list_dir(root, &relative)?))
-            }
+            ProjectRequest::ListDir { relative } => Ok(ProjectResponse::DirEntries(
+                files::list_dir(root, &relative)?,
+            )),
             ProjectRequest::ReadFile { relative } => Ok(ProjectResponse::FileContent(
                 files::read_file(root, &relative)?,
             )),
@@ -480,9 +533,9 @@ impl ProjectAccess for LocalProjectAccess {
             ProjectRequest::SearchText { query, options } => Ok(ProjectResponse::SearchHits(
                 files::search_text(root, &query, options, files::Listing::Editor)?,
             )),
-            ProjectRequest::GitAvailability => {
-                Ok(ProjectResponse::GitAvailability(git::check_git_availability()))
-            }
+            ProjectRequest::GitAvailability => Ok(ProjectResponse::GitAvailability(
+                git::check_git_availability(),
+            )),
             ProjectRequest::GitStatus => Ok(ProjectResponse::GitStatus(git_ops::git_status(root)?)),
             ProjectRequest::GitCommits {
                 limit,
@@ -533,13 +586,11 @@ impl ProjectAccess for LocalProjectAccess {
             ProjectRequest::GitCommitDiff { sha, parent_number } => Ok(ProjectResponse::Diff {
                 patch: git_ops::git_commit_diff(root, &sha, parent_number)?,
             }),
-            ProjectRequest::GitCommitDetails { sha, parent_number } => Ok(
-                ProjectResponse::GitCommitDetail(git_client::git_commit_details(
-                    root,
-                    &sha,
-                    parent_number,
-                )?),
-            ),
+            ProjectRequest::GitCommitDetails { sha, parent_number } => {
+                Ok(ProjectResponse::GitCommitDetail(
+                    git_client::git_commit_details(root, &sha, parent_number)?,
+                ))
+            }
             ProjectRequest::GitFileDiff { path, staged } => Ok(ProjectResponse::GitFileDiff(
                 git_client::git_file_diff(root, &path, staged)?,
             )),
@@ -555,23 +606,21 @@ impl ProjectAccess for LocalProjectAccess {
                 git_client::git_branch_create(root, &name, start_point.as_deref(), checkout)?;
                 Ok(ProjectResponse::Ok)
             }
-            ProjectRequest::GitBranchRename { old_name, new_name } => Ok(
-                ProjectResponse::GitMutation(git_client::git_branch_rename(
-                    root,
-                    &old_name,
-                    &new_name,
-                )?),
-            ),
+            ProjectRequest::GitBranchRename { old_name, new_name } => {
+                Ok(ProjectResponse::GitMutation(git_client::git_branch_rename(
+                    root, &old_name, &new_name,
+                )?))
+            }
             ProjectRequest::GitBranchDelete { name, force } => Ok(ProjectResponse::GitMutation(
                 git_client::git_branch_delete(root, &name, force)?,
             )),
-            ProjectRequest::GitCommitAmend { message, stage_all } => Ok(
-                ProjectResponse::GitMutation(git_client::git_commit_amend(
+            ProjectRequest::GitCommitAmend { message, stage_all } => {
+                Ok(ProjectResponse::GitMutation(git_client::git_commit_amend(
                     root,
                     message.as_deref(),
                     stage_all,
-                )?),
-            ),
+                )?))
+            }
             ProjectRequest::GitFetch { remote, prune } => {
                 git_client::git_fetch(root, remote.as_deref(), prune)?;
                 Ok(ProjectResponse::Ok)
@@ -599,12 +648,12 @@ impl ProjectAccess for LocalProjectAccess {
             ProjectRequest::GitContinue => {
                 Ok(ProjectResponse::GitMutation(git_pick::git_continue(root)?))
             }
-            ProjectRequest::GitStop => {
-                Ok(ProjectResponse::GitMutation(git_pick::git_stop(root, None)?))
-            }
-            ProjectRequest::GitStashList => {
-                Ok(ProjectResponse::GitStashes(git_client::git_stash_list(root)?))
-            }
+            ProjectRequest::GitStop => Ok(ProjectResponse::GitMutation(git_pick::git_stop(
+                root, None,
+            )?)),
+            ProjectRequest::GitStashList => Ok(ProjectResponse::GitStashes(
+                git_client::git_stash_list(root)?,
+            )),
             ProjectRequest::GitStashSave {
                 message,
                 include_untracked,
@@ -758,10 +807,46 @@ impl ProjectAccess for LocalProjectAccess {
                     git_advanced::git_recover_commit(root, &sha, &branch_name)?,
                 ))
             }
+            ProjectRequest::GitConflict { path } => Ok(ProjectResponse::GitConflict(Some(
+                git_conflicts::inspect(root, &path)?,
+            ))),
+            ProjectRequest::GitResolveConflict {
+                path,
+                expected,
+                resolution,
+            } => Ok(ProjectResponse::GitConflict(git_conflicts::resolve(
+                root,
+                &path,
+                &expected,
+                resolution,
+                || Ok(()),
+            )?)),
+            ProjectRequest::GitCommitState => Ok(ProjectResponse::GitCommitState(
+                git_commit_actions::commit_state(root, |_| Ok(()))?,
+            )),
+            ProjectRequest::GitCommitAction { expected, change } => {
+                Ok(ProjectResponse::GitCommitOutcome(
+                    git_commit_actions::execute(root, expected, change, |_| Ok(()))?,
+                ))
+            }
+            ProjectRequest::ChangeItems { change } => {
+                let _saves = files::SAVES.lock().map_err(|_| item_changes::CHANGED)?;
+                let _opened = disk::open_checked(root);
+                Ok(ProjectResponse::ItemsChanged(item_changes::apply(
+                    ELSEWHERE,
+                    root,
+                    &change,
+                    &self.linked,
+                    &|| true,
+                )?))
+            }
         }
     }
 }
 
+#[cfg(test)]
+#[path = "access_changes_tests.rs"]
+mod changes_tests;
 #[cfg(test)]
 #[path = "access_tests.rs"]
 mod tests;

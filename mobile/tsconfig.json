@@ -28,6 +28,9 @@
       "@pierre/diffs": [
         "./node_modules/@pierre/diffs"
       ],
+      "livekit-client": [
+        "./node_modules/livekit-client"
+      ],
       "mdast": [
         "./node_modules/@types/mdast"
       ],

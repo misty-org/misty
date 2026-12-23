@@ -4,7 +4,7 @@ import type { BotRecord } from "@/features/sessions";
 import { errorText } from "@/shared/lib/format";
 import type { BotAuthorizedCatalog, BotCatalogWorkspace } from "./bot_catalog";
 import { useBotControllerStore } from "./bot_controller";
-import { handedTo } from "@misty/work/bots/delegations";
+import { workOn } from "@misty/work/bots/delegations";
 
 export type BotDelegationForm = ReturnType<typeof useBotDelegationForm>;
 
@@ -13,7 +13,7 @@ export function workspaceKey(ws: BotCatalogWorkspace): string {
   return `${ws.deviceId}::${ws.workspaceId}`;
 }
 
-/** Work being handed to another workspace; it outlives the panel it is written in. */
+/** Work being sent to another workspace; it outlives the panel it is written in. */
 export function useBotDelegationForm(
   bot: BotRecord | undefined,
   catalog: BotAuthorizedCatalog | null,
@@ -37,7 +37,7 @@ export function useBotDelegationForm(
     setDispatchingDelegation(true);
     try {
       await useBotControllerStore.getState().dispatchDelegation(
-        handedTo(
+        workOn(
           bot,
           {
             computer: { id: targetWs.deviceId, name: targetWs.deviceName },

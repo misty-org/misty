@@ -122,6 +122,9 @@ impl Spawner for LocalSpawner {
                 .stdout(Stdio::piped())
                 .stderr(Stdio::null())
                 .kill_on_drop(true);
+            // Without this, each agent opens an empty console window.
+            #[cfg(windows)]
+            command.creation_flags(0x0800_0000);
             let mut child = command.spawn()?;
             let stdin = child
                 .stdin

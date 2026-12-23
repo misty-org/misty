@@ -149,7 +149,8 @@ fn merge_conflict_and_clean_merge_undo_cleanly() {
             no_ff: true,
             ..Default::default()
         },
-    ).unwrap();
+    )
+    .unwrap();
     assert_eq!(merged.outcome.as_deref(), Some("merged"));
     assert!(dir.path().join("side.txt").exists());
 
@@ -240,7 +241,8 @@ fn stash_save_drop_and_undo_plus_tags_and_remotes() {
             ..Default::default()
         }
     )
-    .unwrap().is_empty());
+    .unwrap()
+    .is_empty());
 }
 
 #[test]
@@ -252,7 +254,10 @@ fn force_push_replaces_only_what_the_person_saw_and_undo_puts_it_back() {
     git_remote_add(mine.path(), "origin", remote).unwrap();
     // A first push publishes the branch.
     git_push(mine.path(), PushOptions::default()).unwrap();
-    assert_eq!(mine.git(&["rev-parse", "@{upstream}"]), mine.git(&["rev-parse", "HEAD"]));
+    assert_eq!(
+        mine.git(&["rev-parse", "@{upstream}"]),
+        mine.git(&["rev-parse", "HEAD"])
+    );
 
     let theirs = TestRepo::at(tempfile::tempdir().unwrap());
     theirs.git(&["clone", "-q", remote, "."]);
@@ -272,7 +277,10 @@ fn force_push_replaces_only_what_the_person_saw_and_undo_puts_it_back() {
         expected,
         ..Default::default()
     };
-    assert!(git_push(mine.path(), force(None)).is_err(), "needs the preview");
+    assert!(
+        git_push(mine.path(), force(None)).is_err(),
+        "needs the preview"
+    );
 
     // A teammate pushes and a background fetch brings it here. The old preview must not cover it.
     let teammate = theirs.commit("t.txt", "t\n", "teammate");
@@ -280,11 +288,25 @@ fn force_push_replaces_only_what_the_person_saw_and_undo_puts_it_back() {
     git_fetch(mine.path(), None, false).unwrap();
     let error = git_push(mine.path(), force(Some(&token))).unwrap_err();
     assert!(error.contains("Someone else pushed"), "{error}");
-    assert_eq!(mine.git(&["ls-remote", remote, "refs/heads/main"]).split('\t').next(), Some(&*teammate));
-    assert!(list_recovery_points(mine.path()).unwrap().len() == 1, "only the amend");
+    assert_eq!(
+        mine.git(&["ls-remote", remote, "refs/heads/main"])
+            .split('\t')
+            .next(),
+        Some(&*teammate)
+    );
+    assert!(
+        list_recovery_points(mine.path()).unwrap().len() == 1,
+        "only the amend"
+    );
 
-    mine.hook("pre-push", "[ -f .git/allowed ] || { echo 'tests failed' >&2; exit 1; }");
-    let token = preview_history_action(mine.path(), &ask).unwrap().token.unwrap();
+    mine.hook(
+        "pre-push",
+        "[ -f .git/allowed ] || { echo 'tests failed' >&2; exit 1; }",
+    );
+    let token = preview_history_action(mine.path(), &ask)
+        .unwrap()
+        .token
+        .unwrap();
     assert_eq!(token, teammate);
     let refused = git_push(mine.path(), force(Some(&token))).unwrap_err();
     assert!(refused.contains("tests failed"), "{refused}");
@@ -298,7 +320,10 @@ fn force_push_replaces_only_what_the_person_saw_and_undo_puts_it_back() {
     assert_eq!(there(), teammate);
 
     // Undo leaves the remote alone once somebody else has pushed.
-    let token = preview_history_action(mine.path(), &ask).unwrap().token.unwrap();
+    let token = preview_history_action(mine.path(), &ask)
+        .unwrap()
+        .token
+        .unwrap();
     let pushed = git_push(mine.path(), force(Some(&token))).unwrap();
     theirs.git(&["fetch", "-q"]);
     theirs.git(&["reset", "-q", "--hard", "origin/main"]);
@@ -317,10 +342,14 @@ fn a_tag_goes_to_the_remote_and_never_replaces_another() {
     let repo = TestRepo::new();
     repo.git(&["init", "-q", "--bare", remote]);
     git_tag_create(repo.path(), "v1", None, None).unwrap();
-    assert!(git_tag_push(repo.path(), "v1", None).unwrap_err().contains("Add a remote"));
+    assert!(git_tag_push(repo.path(), "v1", None)
+        .unwrap_err()
+        .contains("Add a remote"));
     git_remote_add(repo.path(), "origin", remote).unwrap();
     git_tag_push(repo.path(), "v1", None).unwrap();
-    assert!(repo.git(&["ls-remote", "--tags", remote]).contains("refs/tags/v1"));
+    assert!(repo
+        .git(&["ls-remote", "--tags", remote])
+        .contains("refs/tags/v1"));
     repo.commit("b.txt", "b\n", "b");
     repo.git(&["tag", "-f", "v1"]);
     let error = git_tag_push(repo.path(), "v1", Some("origin")).unwrap_err();
@@ -338,7 +367,15 @@ fn commit_details_name_renamed_and_unusual_files() {
     let renamed = detail.files.iter().find(|file| file.status == "R").unwrap();
     assert_eq!(renamed.path, "dir/plain.txt");
     assert_eq!(renamed.previous_path.as_deref(), Some("dir/café \"x\".txt"));
-    assert_eq!(detail.files.iter().find(|f| f.path == "other.txt").unwrap().added, 1);
+    assert_eq!(
+        detail
+            .files
+            .iter()
+            .find(|f| f.path == "other.txt")
+            .unwrap()
+            .added,
+        1
+    );
 
     repo.write("dir/plain.txt", "changed\n");
     let diff = git_file_diff(&repo.path().join("dir"), "dir/plain.txt", false).unwrap();

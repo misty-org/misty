@@ -131,7 +131,10 @@ pub fn git_rebase_status(root: &Path) -> Result<GitRebaseStatus, String> {
         state_file(&repo, "misty-reason")
             .unwrap_or_else(|| "The rebase is paused. Continue when you're ready.".into())
     } else {
-        format!("Resolve and stage {}.", name_files(conflicts.iter().map(String::as_str)))
+        format!(
+            "Resolve and stage {}.",
+            name_files(conflicts.iter().map(String::as_str))
+        )
     };
     Ok(GitRebaseStatus {
         active: true,
@@ -287,7 +290,11 @@ pub fn git_rebase_start(
             branch.as_deref().unwrap_or("This branch")
         ));
     }
-    let steps = if steps.is_empty() { ready.clone() } else { steps };
+    let steps = if steps.is_empty() {
+        ready.clone()
+    } else {
+        steps
+    };
     // Every commit needs a step, so one that arrived after the list was read is never dropped.
     let listed: HashSet<&str> = steps.iter().map(|step| step.sha.as_str()).collect();
     let wanted: HashSet<&str> = ready.iter().map(|step| step.sha.as_str()).collect();
@@ -362,7 +369,9 @@ fn resume(root: &Path, verb: &str) -> Result<GitMutationResult, String> {
         ));
     }
     let open = recovery::waiting(&repo);
-    let mut result = drive(&repo, &["rebase", verb], None, || "The rebase is done.".into())?;
+    let mut result = drive(&repo, &["rebase", verb], None, || {
+        "The rebase is done.".into()
+    })?;
     result.recovery_point = recovery::settle(&repo).or(open);
     Ok(result)
 }

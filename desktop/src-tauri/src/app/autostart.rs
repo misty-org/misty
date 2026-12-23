@@ -34,23 +34,16 @@ pub fn snapshot() -> LaunchOnLoginSnapshot {
     let target = current_target();
     let enabled = is_enabled(&target);
     LaunchOnLoginSnapshot {
-        supported: platform_supported(),
+        supported: true,
         enabled,
         target: target.display().to_string(),
-        detail: if platform_supported() {
-            launch_entry_path()
-                .map(|path| path.display().to_string())
-                .unwrap_or_default()
-        } else {
-            "Launch on login is not supported on this platform yet.".to_owned()
-        },
+        detail: launch_entry_path()
+            .map(|path| path.display().to_string())
+            .unwrap_or_default(),
     }
 }
 
 pub fn apply(enabled: bool) -> Result<LaunchOnLoginSnapshot, String> {
-    if !platform_supported() {
-        return Err("Launch on login is not supported on this platform yet.".to_owned());
-    }
     let target = current_target();
     if enabled {
         enable(&target)?;
@@ -60,31 +53,16 @@ pub fn apply(enabled: bool) -> Result<LaunchOnLoginSnapshot, String> {
     Ok(snapshot())
 }
 
-#[cfg(target_os = "macos")]
-fn platform_supported() -> bool {
-    true
-}
-
-#[cfg(target_os = "windows")]
-fn platform_supported() -> bool {
-    true
-}
-
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
-fn platform_supported() -> bool {
-    false
-}
-
 fn current_target() -> PathBuf {
+    // An AppImage runs from a folder that is gone once it quits, so the file itself is what starts Misty.
+    #[cfg(target_os = "linux")]
+    if let Some(image) = env::var_os("APPIMAGE") {
+        return PathBuf::from(image);
+    }
     env::current_exe().unwrap_or_else(|_| PathBuf::from("misty"))
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
-pub(crate) fn launch_entry_path() -> Option<PathBuf> {
-    None
-}
-
-#[cfg(target_os = "macos")]
+#[cfg(not(windows))]
 fn is_enabled(target: &Path) -> bool {
     let Some(path) = launch_entry_path() else {
         return false;
@@ -92,7 +70,7 @@ fn is_enabled(target: &Path) -> bool {
     let Ok(contents) = fs::read_to_string(path) else {
         return false;
     };
-    contents.contains(&escape_xml(&target.display().to_string()))
+    contents.contains(&entry_for(target))
 }
 
 #[cfg(target_os = "windows")]
@@ -103,21 +81,15 @@ fn is_enabled(target: &Path) -> bool {
         .is_some_and(|command| command.eq_ignore_ascii_case(&run_command(target)))
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
-fn is_enabled(_target: &Path) -> bool {
-    false
-}
-
-#[cfg(target_os = "macos")]
+#[cfg(not(windows))]
 fn enable(target: &Path) -> Result<(), String> {
-    let path =
-        launch_entry_path().ok_or_else(|| "Could not locate LaunchAgents directory.".to_owned())?;
+    let path = launch_entry_path()
+        .ok_or_else(|| "Could not find where programs that open at login are listed.".to_owned())?;
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)
             .map_err(|error| format!("Could not create {}: {error}", parent.display()))?;
     }
-    fs::write(path, macos_launch_agent_plist(target))
-        .map_err(|error| format!("Could not write launch agent: {error}"))
+    fs::write(path, entry_for(target)).map_err(|error| format!("Could not save it: {error}"))
 }
 
 #[cfg(target_os = "windows")]
@@ -126,12 +98,7 @@ fn enable(target: &Path) -> Result<(), String> {
         .map_err(|_| "Could not enable launch on login.".to_owned())
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
-fn enable(_target: &Path) -> Result<(), String> {
-    Err("Launch on login is not supported on this platform yet.".to_owned())
-}
-
-#[cfg(target_os = "macos")]
+#[cfg(not(windows))]
 fn disable() -> Result<(), String> {
     let Some(path) = launch_entry_path() else {
         return Ok(());
@@ -149,13 +116,8 @@ fn disable() -> Result<(), String> {
         .map_err(|_| "Could not disable launch on login.".to_owned())
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
-fn disable() -> Result<(), String> {
-    Ok(())
-}
-
 #[cfg(target_os = "macos")]
-fn macos_launch_agent_plist(target: &Path) -> String {
+fn entry_for(target: &Path) -> String {
     format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -176,6 +138,22 @@ fn macos_launch_agent_plist(target: &Path) -> String {
     )
 }
 
+#[cfg(target_os = "linux")]
+fn entry_for(target: &Path) -> String {
+    // The value is read twice: once as text, then as a command line.
+    let mut quoted = String::new();
+    for letter in target.display().to_string().chars() {
+        match letter {
+            '"' | '`' | '$' => quoted.push_str(r"\\"),
+            '\\' => quoted.push_str(r"\\\"),
+            '%' => quoted.push('%'),
+            _ => {}
+        }
+        quoted.push(letter);
+    }
+    format!("[Desktop Entry]\nType=Application\nName=Misty\nExec=\"{quoted}\"\nTerminal=false\n")
+}
+
 #[cfg(target_os = "macos")]
 fn escape_xml(value: &str) -> String {
     value
@@ -193,10 +171,17 @@ mod tests {
     #[cfg(target_os = "macos")]
     #[test]
     fn macos_plist_escapes_target_path() {
-        let plist = macos_launch_agent_plist(Path::new(
+        let plist = entry_for(Path::new(
             "/Applications/Misty & Test.app/Contents/MacOS/Misty",
         ));
         assert!(plist.contains("Misty &amp; Test.app"));
         assert!(plist.contains("<key>RunAtLoad</key>"));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_linux_entry_quotes_the_target_path() {
+        let entry = entry_for(Path::new("/home/me/My $Apps/Misty 100%.AppImage"));
+        assert!(entry.contains(r#"Exec="/home/me/My \\$Apps/Misty 100%%.AppImage""#));
     }
 }

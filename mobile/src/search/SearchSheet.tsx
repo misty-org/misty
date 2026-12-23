@@ -15,7 +15,7 @@ import { searchKinds, type PhoneHit, type PhoneSearchKind } from "./hits";
 import { useLocalHits } from "./use_local_hits";
 import { useRemoteHits } from "./use_remote_hits";
 
-/** Finds anything in Misty: work, chats, messages, tasks, files, memory, skills and settings. */
+/** Finds anything in Misty: work, chats, messages, tasks, files, memory, skills and settings, and the person's own files. */
 export function SearchSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const navigation = useNavigation<PagesNavigation>();
   const [raw, setRaw] = useState("");
@@ -29,9 +29,9 @@ export function SearchSheet({ open, onClose }: { open: boolean; onClose: () => v
   const typed = Boolean(words);
   const local = useLocalHits(open, words);
   const remote = useRemoteHits(open, words, kind);
-  // The person's own files. They come from each place on its own, so no place waits for another.
   const own = useFilesFound(open && (kind === "all" || kind === "files") ? words : "");
   const looking = own.some((item) => !item.files);
+  const ownShown = own.some((item) => item.files?.length || item.silent);
   const groups = useMemo(
     () => grouped(rankHits<PhoneHit>([...local, ...remote.hits], kind, words, uses).ranked, kind, typed),
     [kind, local, remote.hits, typed, uses, words],
@@ -89,7 +89,7 @@ export function SearchSheet({ open, onClose }: { open: boolean; onClose: () => v
       />
       {remote.waiting || looking ? (
         <View className="items-center py-4"><Spinner label="Searching" /></View>
-      ) : groups.length || remote.problem || own.some((item) => item.files?.length) ? null : (
+      ) : groups.length || ownShown || remote.problem ? null : (
         <Text tone="muted" className="px-6 pt-8 text-center">{empty}</Text>
       )}
     </BottomSheet>

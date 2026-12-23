@@ -139,6 +139,7 @@ pub(super) async fn start_launcher(mut command: tokio::process::Command) -> Resu
 
 #[cfg(not(target_os = "macos"))]
 pub(super) fn program_candidates(preset: &Preset) -> Vec<PathBuf> {
+    #[cfg_attr(not(windows), allow(unused_mut))]
     let mut found: Vec<PathBuf> = preset
         .programs
         .iter()

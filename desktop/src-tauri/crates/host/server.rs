@@ -319,7 +319,7 @@ pub(crate) fn start_with(
     {
         let remote = remote.clone();
         realtime.on_connected(Arc::new(move |device_id| {
-            remote.close_all_streams();
+            remote.close_relay_streams();
             remote.set_device_id(device_id);
             remote.send_hello();
             remote.send_bot_turns();
@@ -541,6 +541,7 @@ impl Host {
         self.engines.client_gone(id);
         self.mcp.client_gone(id);
         self.project_bridge.client_gone(id);
+        self.remote.bridge_gone(id);
         tracing::info!(
             event = "host.client.detach",
             client = id,
@@ -1086,6 +1087,12 @@ impl Host {
                 .answer_part(&client.to_string(), &answer, part)
                 .map(Reply::Json)
                 .map_err(refused)),
+            // Its answers and what follows come as events, in order.
+            ClientMessage::DeviceFrame { frame } => now(self
+                .remote
+                .handle_bridge_frame(client, &frame)
+                .map(|()| Reply::Done)
+                .map_err(refused)),
             ClientMessage::ProjectLspStatus { root, language } => {
                 let bridge = self.project_bridge.clone();
                 self.project(client, req, move || {
@@ -1149,6 +1156,7 @@ impl Host {
             | ClientMessage::ProjectPart { .. }
             | ClientMessage::ProjectCallParts { .. }
             | ClientMessage::ProjectAnswerPart { .. }
+            | ClientMessage::DeviceFrame { .. }
             | ClientMessage::ProjectCall { .. }
             | ClientMessage::ProjectLspStatus { .. }
             | ClientMessage::ProjectLspStart { .. }

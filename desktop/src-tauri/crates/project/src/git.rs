@@ -204,7 +204,12 @@ pub struct GitAvailability {
 pub fn check_git_availability() -> GitAvailability {
     match Git::find() {
         Ok(git) => {
-            let version = git.in_dir(Path::new(".")).arg("--version").run().ok().map(|o| o.text());
+            let version = git
+                .in_dir(Path::new("."))
+                .arg("--version")
+                .run()
+                .ok()
+                .map(|o| o.text());
             GitAvailability {
                 installed: true,
                 version,
@@ -827,7 +832,12 @@ impl Drain {
     /// Everything read. A helper Git left behind can hold the stream open, so stop once nothing
     /// more has arrived for two seconds.
     fn finish(self) -> Vec<u8> {
-        let size = || self.bytes.lock().unwrap_or_else(|err| err.into_inner()).len();
+        let size = || {
+            self.bytes
+                .lock()
+                .unwrap_or_else(|err| err.into_inner())
+                .len()
+        };
         let mut last = (size(), Instant::now());
         while !self.reader.is_finished() {
             std::thread::sleep(Duration::from_millis(2));
@@ -895,7 +905,12 @@ impl Repo {
         let out = git
             .in_dir(root)
             .with_repo_programs()
-            .args(["rev-parse", "--absolute-git-dir", "--show-prefix", "--show-toplevel"])
+            .args([
+                "rev-parse",
+                "--absolute-git-dir",
+                "--show-prefix",
+                "--show-toplevel",
+            ])
             .run()
             .map_err(|e| e.plain(None))?
             .raw();

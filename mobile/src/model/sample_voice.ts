@@ -34,9 +34,13 @@ export function removeFromSample(space: string, channel: string, person: string)
   say(space);
 }
 
+/** A LiveKit server to try real calls on, with a token for one of its rooms. The rest of the app stays invented. */
+export const callServer = process.env.EXPO_PUBLIC_CALL_SERVER;
+const callToken = process.env.EXPO_PUBLIC_CALL_TOKEN;
+
 export const voiceRoutes: Route[] = [
   ["GET", /^\/calls\/config$/, () => ({ enabled: true, url: "", max_people: 8 })],
-  ["POST", /^\/calls\/([^/]+)\/token$/, (_, room) => ({ token: "sample", url: "sample", room: decodeURIComponent(room ?? "") })],
+  ["POST", /^\/calls\/([^/]+)\/token$/, (_, room) => ({ token: callToken ?? "sample", url: callServer ?? "sample", room: decodeURIComponent(room ?? "") })],
   ["POST", /^\/calls\/([^/]+)\/moderate$/, ({ action, person }, room) => {
     const [, space, , channel] = decodeURIComponent(room ?? "").split(":");
     if (!space || !channel) throw refuse("That call is over.", 404);

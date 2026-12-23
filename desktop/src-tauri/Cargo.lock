@@ -4182,6 +4182,7 @@ dependencies = [
  "libc",
  "mac-notification-sys",
  "misty-pty",
+ "notify-rust",
  "project",
  "protocol",
  "regex",
@@ -5947,6 +5948,7 @@ dependencies = [
  "files",
  "flate2",
  "futures-util",
+ "gio",
  "git2",
  "hex",
  "ignore",
@@ -5962,6 +5964,7 @@ dependencies = [
  "misty_page_runtime",
  "ndk-context",
  "notify 6.1.1",
+ "notify-rust",
  "nucleo-matcher",
  "objc",
  "objc2",
@@ -6026,6 +6029,7 @@ dependencies = [
  "url",
  "uuid",
  "wasapi",
+ "webkit2gtk",
  "webview2-com",
  "which",
  "windows 0.62.2",
@@ -8519,6 +8523,7 @@ dependencies = [
  "blake3",
  "dunce",
  "engine",
+ "files",
  "git2",
  "ignore",
  "libc",
@@ -8531,6 +8536,8 @@ dependencies = [
  "trash",
  "uuid",
  "which",
+ "windows-sys 0.59.0",
+ "zeroize",
 ]
 
 [[package]]

@@ -57,10 +57,17 @@ pub(crate) fn default_app_name(path: &Path) -> Option<String> {
     {
         launch_services::default_app(path).map(|app| app_name(&app))
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
     {
         let _ = path;
         None
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
+    {
+        desktop_apps::apps(path)
+            .into_iter()
+            .find(|(_, _, is_default)| *is_default)
+            .map(|(name, _, _)| name)
     }
 }
 
@@ -97,6 +104,17 @@ fn apps_for(path: &Path) -> Vec<AppChoice> {
                 name,
                 path: id,
                 is_default: false,
+            })
+            .collect()
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
+    {
+        desktop_apps::apps(path)
+            .into_iter()
+            .map(|(name, id, is_default)| AppChoice {
+                name,
+                path: id,
+                is_default,
             })
             .collect()
     }
@@ -245,6 +263,51 @@ fn open_with(path: &Path, app: &str) -> Result<(), String> {
 #[cfg(windows)]
 fn open_with(path: &Path, app: &str) -> Result<(), String> {
     shell_handlers::open(path, app).map_err(|error| failed(path, error))
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
+fn open_with(path: &Path, app: &str) -> Result<(), String> {
+    desktop_apps::open(path, app).map_err(|error| failed(path, error))
+}
+
+/// The apps a Linux desktop lists for a kind of file, each known by the name of its desktop entry.
+#[cfg(not(any(target_os = "macos", windows)))]
+mod desktop_apps {
+    use std::path::Path;
+
+    use gio::prelude::*;
+
+    fn listed(path: &Path) -> Vec<(gio::AppInfo, bool)> {
+        let (kind, _) = gio::content_type_guess(Some(path), &[]);
+        let default = gio::AppInfo::default_for_type(&kind, false);
+        let is_default =
+            |app: &gio::AppInfo| default.as_ref().is_some_and(|default| default.equal(app));
+        let mut apps: Vec<_> = gio::AppInfo::all_for_type(&kind)
+            .into_iter()
+            .map(|app| {
+                let first = is_default(&app);
+                (app, first)
+            })
+            .collect();
+        apps.sort_by_key(|(app, first)| (!first, app.name().to_lowercase()));
+        apps
+    }
+
+    pub(super) fn apps(path: &Path) -> Vec<(String, String, bool)> {
+        listed(path)
+            .into_iter()
+            .filter_map(|(app, first)| Some((app.name().into(), app.id()?.into(), first)))
+            .collect()
+    }
+
+    pub(super) fn open(path: &Path, id: &str) -> Result<(), String> {
+        let (app, _) = listed(path)
+            .into_iter()
+            .find(|(app, _)| app.id().as_deref() == Some(id))
+            .ok_or("That app can't open it.")?;
+        app.launch(&[gio::File::for_path(path)], None::<&gio::AppLaunchContext>)
+            .map_err(|error| error.to_string())
+    }
 }
 
 #[cfg(windows)]

@@ -566,6 +566,13 @@ impl Engines {
             )));
         }
         let journal = self.runs.journal().open(&request.run_id, &request.account);
+        if let Some(journal) = &journal {
+            journal.update(|meta| {
+                meta.conversation = Some(request.session.clone());
+                meta.folder = Some(spec.folder.clone());
+                meta.engine.get_or_insert_with(|| spec.engine.id().to_owned());
+            });
+        }
         let slot: Arc<OnceLock<Weak<Session>>> = Arc::new(OnceLock::new());
         let session = Arc::new(Session {
             key: request.session.clone(),
@@ -791,6 +798,13 @@ impl Engines {
             );
         }
         Ok(Reply::Engine(serde_json::json!({ "seq": seq }).to_string()))
+    }
+
+    /// Leaves a session to itself. It then closes once it was idle for a while.
+    pub(crate) fn leave(&self, key: &str) {
+        if let Ok(session) = self.get(key) {
+            lock(&session.state).owner = None;
+        }
     }
 
     pub(crate) fn verdict(&self, key: &str, ask: u64, verdict: &str) -> Result<Reply, HostError> {

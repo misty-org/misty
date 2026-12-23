@@ -12,8 +12,8 @@ export type Pages = {
   Bot: { id: string };
   /** Left out for a new Bot. */
   BotEditor: { id: string } | undefined;
-  /** Work a Bot handed to a workspace. */
-  HandedOff: { id: string };
+  /** What a Bot runs in a workspace on one of the owner's devices. */
+  DeviceWork: { id: string };
   /** What a conversation's agent did and used. */
   Overview: { id: string };
   /** The workspaces of every computer. */

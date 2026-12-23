@@ -170,11 +170,11 @@ impl Caller {
         if let Some(artifacts) = crate::artifacts::tools::instructions(&self.run_id) {
             base = format!("{base} {artifacts}");
         }
+        #[cfg(any(target_os = "macos", windows))]
         if self.buddy() {
-            format!("{base} {}", crate::buddy::tools::INSTRUCTIONS)
-        } else {
-            base
+            return format!("{base} {}", crate::buddy::tools::INSTRUCTIONS);
         }
+        base
     }
 
     fn buddy(&self) -> bool {

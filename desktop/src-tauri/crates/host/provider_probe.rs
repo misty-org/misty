@@ -166,18 +166,17 @@ impl ProviderProbeCache {
 
 pub(crate) fn find_in_path(binary: &str) -> Option<PathBuf> {
     for dir in std::env::split_paths(&engine::run_env::usual_path()) {
+        // First on Windows: npm puts a shell script with the bare name next to the .cmd file.
+        #[cfg(windows)]
+        for ext in ["exe", "cmd", "bat"] {
+            let candidate = dir.join(format!("{binary}.{ext}"));
+            if candidate.is_file() {
+                return Some(candidate);
+            }
+        }
         let candidate = dir.join(binary);
         if is_executable(&candidate) {
             return Some(candidate);
-        }
-        #[cfg(windows)]
-        {
-            for ext in ["exe", "cmd", "bat"] {
-                let win_candidate = dir.join(format!("{binary}.{ext}"));
-                if win_candidate.is_file() {
-                    return Some(win_candidate);
-                }
-            }
         }
     }
     None
@@ -197,15 +196,16 @@ fn is_executable(path: &Path) -> bool {
 }
 
 fn run_with_timeout(program: &Path, args: &[&str], timeout: Duration) -> Option<(i32, String)> {
-    let mut child = Command::new(program)
+    let mut command = Command::new(program);
+    command
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .env("NO_COLOR", "1")
-        .env("GIT_TERMINAL_PROMPT", "0")
-        .spawn()
-        .ok()?;
+        .env("GIT_TERMINAL_PROMPT", "0");
+    crate::processes::hide_console(&mut command);
+    let mut child = command.spawn().ok()?;
 
     let deadline = Instant::now() + timeout;
     loop {
@@ -229,6 +229,12 @@ fn run_with_timeout(program: &Path, args: &[&str], timeout: Duration) -> Option<
             Err(_) => return None,
         }
     }
+}
+
+/// What an agent's program prints about itself, such as its models.
+pub(crate) fn ask_cli(program: &Path, args: &[&str]) -> Option<String> {
+    let (code, text) = run_with_timeout(program, args, Duration::from_secs(8))?;
+    (code == 0).then_some(text)
 }
 
 fn sanitize_version(raw: &str) -> Option<String> {

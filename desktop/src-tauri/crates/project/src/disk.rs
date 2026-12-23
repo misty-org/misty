@@ -29,6 +29,27 @@ fn ask(path: &Path, what: Use) -> io::Result<()> {
     GATE.get().map_or(Ok(()), |gate| gate(path, what))
 }
 
+/// While it lives, checked folders below a project open too.
+pub(crate) struct Opened(Option<PathBuf>);
+
+/// Opens a project its caller has already checked to the file gate, unless the app has a gate of
+/// its own to ask. Hold `SAVES`, so no other change ends it early.
+pub(crate) fn open_checked(root: &Path) -> Opened {
+    if GATE.get().is_some() {
+        return Opened(None);
+    }
+    ::files::allow_linked_folder(root);
+    Opened(Some(root.to_owned()))
+}
+
+impl Drop for Opened {
+    fn drop(&mut self) {
+        if let Some(root) = &self.0 {
+            ::files::revoke_linked_folder(root);
+        }
+    }
+}
+
 /// Whether a folder may be read, for work that reads it another way.
 pub(crate) fn check_read(path: &Path) -> io::Result<()> {
     ask(path, Use::Read)

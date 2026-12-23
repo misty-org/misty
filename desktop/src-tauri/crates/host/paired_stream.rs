@@ -98,6 +98,10 @@ impl RemoteControl {
                 self.emit_stream_close(stream);
                 return false;
             }
+            // Only the relay meters what it carries.
+            if self.over_bridge(stream) {
+                return true;
+            }
             let wait = lock(&self.paired_budget).wait(size, Instant::now());
             let Some(wait) = wait else { return true };
             tokio::time::sleep(wait).await;

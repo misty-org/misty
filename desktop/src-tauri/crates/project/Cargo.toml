@@ -14,6 +14,7 @@ path = "src/lib.rs"
 base64 = "0.22"
 blake3 = "1"
 engine = { path = "../engine" }
+files = { path = "../files" }
 git2 = { version = "0.20", default-features = false, features = ["vendored-libgit2", "https"] }
 ignore = "0.4"
 notify = { version = "6", default-features = false, features = ["macos_fsevent"] }
@@ -24,12 +25,15 @@ sha2 = "0.10"
 trash = "5"
 uuid = { version = "1", features = ["v4"] }
 which = "7"
+zeroize = "1"
 
 [target.'cfg(windows)'.dependencies]
 dunce = "1"
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
 [dev-dependencies]
+files = { path = "../files", features = ["test-fixtures"] }
 tempfile = "3"

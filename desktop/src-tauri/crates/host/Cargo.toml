@@ -55,6 +55,10 @@ security-framework = "3"
 security-framework-sys = "2"
 tempfile = "3"
 
+[target.'cfg(target_os = "linux")'.dependencies]
+notify-rust = "4"
+tempfile = "3"
+
 [target.'cfg(windows)'.dependencies]
 ctrlc = "3"
 files = { path = "../files" }

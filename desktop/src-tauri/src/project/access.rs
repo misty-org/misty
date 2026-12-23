@@ -1,8 +1,8 @@
 //! Unified project access command for Misty desktop.
 //!
 //! Local projects validate the profile window and canonical linked workspace folder before
-//! delegating to the shared `project` crate. Remote Misty computers and SSH hosts route through
-//! this same entrypoint (wired in Slice 5).
+//! delegating to the shared `project` crate. SSH servers go through the same command. The owner's
+//! other computers are asked by the page.
 
 use project::{LocalProjectAccess, ProjectAccess, ProjectRequest, ProjectResponse};
 use serde::Deserialize;
@@ -17,14 +17,9 @@ pub enum ProjectTarget {
         account: String,
         root: String,
     },
-    Device {
-        account: String,
-        #[serde(rename = "deviceId")]
-        device_id: String,
-        root: String,
-    },
+    /// The page asks the computer itself, so this only says no.
+    Device {},
     Ssh {
-        account: String,
         remote: String,
         root: String,
     },

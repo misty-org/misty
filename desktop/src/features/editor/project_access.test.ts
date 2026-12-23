@@ -11,6 +11,24 @@ import {
   type ProjectGitPreviewRequest,
   type ProjectGitRebaseStep,
 } from "./project_access";
+import type { ProjectItemChange } from "./project_access_changes";
+
+const CHANGES: ProjectItemChange[] = [
+  { action: "createFile", relative: "a.ts" },
+  { action: "createFolder", relative: "src" },
+  { action: "rename", relative: "a.ts", name: "b.ts", expected: "r1" },
+  { action: "undoCreate", relative: "a.ts", expected: "r1", directory: false },
+  { action: "duplicate", relative: "a.ts", expected: "r1" },
+  { action: "trash", relative: "a.ts", expected: "r1" },
+  { action: "restoreTrash", relative: "a.ts", receipt: "t1" },
+  { action: "redoTrash", relative: "a.ts", expected: "r1", receipt: "t1" },
+  {
+    action: "move",
+    items: [{ relative: "a.ts", expected: "r1" }],
+    destination: "src",
+    destinationExpected: "r2",
+  },
+];
 
 const PREVIEWS: ProjectGitPreviewRequest[] = [
   { kind: "amend", stageAll: true },
@@ -192,6 +210,26 @@ describe("project_access", () => {
       gitLfsTrack: () => access.gitLfsTrack("*.psd"),
       gitLostCommits: () => access.gitLostCommits(5),
       gitRecoverCommit: () => access.gitRecoverCommit("abc1234", "found"),
+      gitConflict: () => access.gitConflict("a.ts"),
+      gitResolveConflict: async () => {
+        for (const resolution of [
+          { action: "save", content: "a" },
+          { action: "keep_file" },
+        ] as const)
+          await access.gitResolveConflict("a.ts", "r1", resolution).catch(() => {});
+      },
+      gitCommitState: () => access.gitCommitState(),
+      gitCommitAction: async () => {
+        const at = { checkoutId: "c", head: "abc1234", branch: "main" };
+        const paused = { sha: "abc1234", revision: "r1", canContinue: true };
+        const pick = { ...at, paused: { operation: "cherryPick", ...paused } } as const;
+        await access.gitCommitAction(pick, { action: "continue" }).catch(() => {});
+        const change = { action: "branch", sha: "abc1234", name: "topic" } as const;
+        await access.gitCommitAction({ ...at, paused: null }, change);
+      },
+      changeItems: async () => {
+        for (const change of CHANGES) await access.changeItems(change).catch(() => {});
+      },
     };
     invokeMock.mockReset();
     invokeMock.mockResolvedValue({ kind: "none" });

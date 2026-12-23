@@ -7,7 +7,7 @@ const NAME: &str = "draft [test].txt";
 fn fixture(stages: &[u8], text: Option<&[u8]>) -> (tempfile::TempDir, PathBuf) {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().canonicalize().unwrap();
-    let git = require_git().unwrap();
+    let git = Git::find().unwrap();
     git.in_dir(&root)
         .args(["init", "--quiet", "-b", "fixture"])
         .run()
@@ -139,7 +139,7 @@ fn rechecks_unmerged_state_content_owner_and_exact_path_under_lock() {
     .is_err());
     assert_eq!(fs::read_to_string(root.join(NAME)).unwrap(), "new!\n");
     fs::write(root.join(NAME), "same\n").unwrap();
-    require_git()
+    Git::find()
         .unwrap()
         .in_dir(&root)
         .args(["--literal-pathspecs", "add", "--", NAME])

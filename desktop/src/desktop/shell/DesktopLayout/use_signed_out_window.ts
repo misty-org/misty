@@ -1,3 +1,4 @@
+import { desktopOs } from "@/shared/platform/desktop_os";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { LogicalSize, type PhysicalPosition, type PhysicalSize } from "@tauri-apps/api/dpi";
 import { getAllWindows, getCurrentWindow, type Window } from "@tauri-apps/api/window";
@@ -31,8 +32,11 @@ export function useSignedOutWindow(signedOut: boolean) {
         new LogicalSize(SIGNED_OUT_WINDOW_SIZE.width, SIGNED_OUT_WINDOW_SIZE.height),
       );
       await window.center();
-      await window.setResizable(false);
-      await window.setMaximizable(false);
+      // GTK ignores new sizes for a window that can't be resized, and this one still fits its page.
+      if (desktopOs() !== "linux") {
+        await window.setResizable(false);
+        await window.setMaximizable(false);
+      }
       return placement;
     })();
     const stopFitting = fitToSignedOutPage(window, shrink);

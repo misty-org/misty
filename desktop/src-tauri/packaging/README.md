@@ -34,7 +34,7 @@ For Windows, see the [Windows guide](windows/README.md).
 
 ## Linux
 
-Linux bundles are experimental. `misty-agents` runs on Linux, but the document worker does not start there yet. There is no sandbox for agents' shells, so that tool is refused.
+Linux bundles are experimental, and the Browser is off there. The document worker gives up files, the network and starting programs through seccomp, and refuses to run where the kernel has none. There is no sandbox for agents' shells, so that tool is refused.
 
 Release builds keep the key to Misty's secrets in a file only its owner can open. A program that runs as the same person, agents included, can read it.
 

@@ -1,6 +1,6 @@
 import { changedDraft, draftedTask, templatedDraft, type TaskDraft } from "@misty/work/tasks/task_draft";
 import type { TaskChange } from "@misty/work/tasks/task_types";
-import { ActionSheet, BottomSheet, Button, ButtonPair, EmptyState, Icon, Notice, PropertyChip, RowGroup, SwitchRow, Text, useThemeColor } from "@misty/ui-native";
+import { ActionSheet, BottomSheet, Button, ButtonPair, EmptyState, Icon, Notice, PaneLoading, PropertyChip, RowGroup, SwitchRow, Text, useThemeColor } from "@misty/ui-native";
 import { useNavigation } from "@react-navigation/native";
 import { LayoutTemplate } from "lucide-react-native";
 import { useState } from "react";
@@ -18,6 +18,7 @@ export function NewTaskSheet({ open, onClose }: { open: boolean; onClose: () => 
   const all = useTasks((state) => state.projects);
   const scope = useTasks((state) => state.scope);
   const projects = all.filter(isActive);
+  const { ready: read, problem: unread, load } = useTasks();
   const [field, setField] = useState<TaskField>();
   const [templating, setTemplating] = useState(false);
   const [templateId, setTemplateId] = useState<string>();
@@ -108,6 +109,8 @@ export function NewTaskSheet({ open, onClose }: { open: boolean; onClose: () => 
           <View className="pt-3"><RowGroup><SwitchRow label="Create another" on={another} onChange={setAnother} /></RowGroup></View>
           {problem ? <Notice tone="error" message={problem} className="mx-3 mt-3" /> : null}
         </>
+      ) : !read ? (
+        <View className="h-40"><PaneLoading label="Reading your projects" problem={unread} onRetry={() => void load()} /></View>
       ) : (
         <View>
           <EmptyState

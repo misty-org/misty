@@ -17,7 +17,7 @@ export function useTitlebarZoom(
   }, [setIsWindowMaximized]);
   const toggleTitlebarMaximize = useCallback(async () => {
     if (!hasTauriInternals() || isSignedOutWindowLocked()) return;
-    if (desktopPlatform === "windows") {
+    if (desktopPlatform === "windows" || desktopPlatform === "linux") {
       const window = getCurrentWindow();
       await window.toggleMaximize();
       setIsWindowMaximized(await window.isMaximized());

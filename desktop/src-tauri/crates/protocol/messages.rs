@@ -513,6 +513,8 @@ pub enum ClientMessage {
     ProjectCallParts { root: PathBuf, transfer: String },
     /// One part of an answer that is too large for a frame.
     ProjectAnswerPart { answer: String, part: usize },
+    /// What another of the owner's devices would ask over the relay, from a computer that came over SSH.
+    DeviceFrame { frame: String },
 }
 
 /// Which part of the app does what another device asked. The app's own code says so, never a page, and the host
@@ -605,6 +607,7 @@ impl ClientMessage {
             Self::ProjectPart { .. } => "project.part",
             Self::ProjectCallParts { .. } => "project.call",
             Self::ProjectAnswerPart { .. } => "project.answer",
+            Self::DeviceFrame { .. } => "device.frame",
         }
     }
 
@@ -929,5 +932,9 @@ pub enum HostEvent {
         root: String,
         language: String,
         event_json: String,
+    },
+    /// An answer or a stream frame for a computer that asked with `ClientMessage::DeviceFrame`.
+    DeviceFrame {
+        frame: String,
     },
 }

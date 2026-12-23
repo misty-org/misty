@@ -42,3 +42,18 @@ pub fn watch_page_process<R: Runtime>(webview: &Webview<R>) {
         };
     });
 }
+
+#[cfg(target_os = "linux")]
+pub fn watch_page_process<R: Runtime>(webview: &Webview<R>) {
+    use webkit2gtk::{WebProcessTerminationReason, WebViewExt as _};
+    let target = webview.clone();
+    let _ = webview.with_webview(move |platform| {
+        platform
+            .inner()
+            .connect_web_process_terminated(move |_, reason| {
+                if reason != WebProcessTerminationReason::TerminatedByApi {
+                    page_process_ended(&target);
+                }
+            });
+    });
+}

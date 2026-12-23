@@ -8,14 +8,10 @@ const LAYER: &str = "disk";
 
 /// The places outside `files/` that reach the disk layer themselves, each by its exact path.
 /// `permissions/disk.rs` holds the person's answer and turns the gate for Files on and off.
-/// Files' storage places land what they fetch the same way as Files does, and `file_grants.rs` only
-/// asks whether a folder is a whole drive.
-const ALLOWED: [&str; 8] = [
-    "agents/file_grants.rs",
+/// Storage places put down what they fetch the same way as Files does.
+const ALLOWED: [&str; 5] = [
     "engines/skill_manifest.rs",
     "permissions/disk.rs",
-    "project/files/workspace_mutation.rs",
-    "project/files/workspace_mutation/review.rs",
     "project/terminal/workspace_storage.rs",
     "sources_app/transfer/copy.rs",
     "sources_app/transfer/land.rs",
@@ -220,7 +216,7 @@ fn an_offender_is_found_however_it_names_the_disk() {
         "project/files/workspace_mutation/other.rs",
         "use ::files::disk;",
     );
-    put("project/files/workspace_mutation.rs", "use ::files::disk;");
+    put("engines/skill_manifest.rs", "use ::files::disk;");
     put(
         "agents/after_quotes.rs",
         "const Q: char = '\"'; const R: &str = r#\"a \" b\"#; fn a<'a>() { ::files::disk::revoke_files() }",

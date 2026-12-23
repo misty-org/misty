@@ -1,0 +1,149 @@
+//! What the agents on this computer can be asked for: their models and how much they may do alone.
+
+use engine::capabilities::Capabilities;
+use engine::modes::{support, MistyMode};
+use engine::EngineKind;
+use protocol::HostProviderStatus;
+use serde_json::{json, Value};
+
+use crate::environment::approval_policy_rank;
+use crate::provider_probe::{ask_cli, find_in_path};
+
+const LEVELS: [&str; 3] = ["low", "medium", "high"];
+
+/// Each agent another device can start here, with what it can choose.
+pub(crate) fn described(agents: Vec<HostProviderStatus>, most: &str) -> Value {
+    let most = approval_policy_rank(most).unwrap_or(1);
+    agents
+        .into_iter()
+        .map(|agent| {
+            let kind = EngineKind::from_id(&agent.id).filter(|_| agent.installed);
+            let mut shown = json!(agent);
+            if let Some(kind) = kind {
+                shown["runs"] = json!(true);
+                shown["name"] = json!(kind.display_name());
+                shown["modes"] = json!(modes(kind, most));
+                shown["models"] = models(&agent.id);
+            }
+            shown
+        })
+        .collect()
+}
+
+fn modes(kind: EngineKind, most: u8) -> Vec<&'static str> {
+    let support = support(kind, &Capabilities::for_engine(kind), true, &[]);
+    [
+        MistyMode::Supervised,
+        MistyMode::AcceptEdits,
+        MistyMode::Plan,
+        MistyMode::FullAccess,
+    ]
+    .into_iter()
+    .filter(|mode| support.offers(*mode))
+    .map(MistyMode::id)
+    .filter(|id| approval_policy_rank(&id.replace('-', "_")).is_some_and(|rank| rank <= most))
+    .collect()
+}
+
+fn models(agent: &str) -> Value {
+    match agent {
+        "claude" => json!([
+            { "id": "opus", "label": "Opus", "efforts": levels(&LEVELS), "default": false },
+            { "id": "sonnet", "label": "Sonnet", "efforts": levels(&LEVELS), "default": false },
+            { "id": "haiku", "label": "Haiku", "default": false },
+        ]),
+        "codex" => said("codex", &["debug", "models"])
+            .map(|text| codex_models(&text))
+            .unwrap_or_else(|| json!([])),
+        "agy" => said("agy", &["models"])
+            .map(|text| listed_models(&text))
+            .unwrap_or_else(|| json!([])),
+        _ => json!([]),
+    }
+}
+
+fn said(binary: &str, args: &[&str]) -> Option<String> {
+    ask_cli(&find_in_path(binary)?, args)
+}
+
+fn levels(ids: &[&str]) -> Value {
+    ids.iter().map(|id| json!({ "id": id })).collect()
+}
+
+fn codex_models(text: &str) -> Value {
+    let told: Value = serde_json::from_str(text).unwrap_or_default();
+    told["models"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|model| model["visibility"] == "list")
+        .filter_map(|model| {
+            let id = model["slug"].as_str().filter(|id| !id.is_empty())?;
+            let efforts: Vec<&str> = model["supported_reasoning_levels"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|level| level["effort"].as_str())
+                .collect();
+            Some(json!({
+                "id": id,
+                "label": model["display_name"].as_str().unwrap_or(id),
+                "efforts": levels(&efforts),
+                "defaultEffort": model["default_reasoning_level"],
+                "default": false,
+            }))
+        })
+        .collect()
+}
+
+fn listed_models(text: &str) -> Value {
+    text.lines()
+        .filter_map(|line| line.trim().split_once('\t'))
+        .map(|(id, name)| (id.trim(), name.trim()))
+        .filter(|(id, _)| !id.is_empty() && !id.contains(' '))
+        .map(|(id, name)| {
+            let label = if name.is_empty() { id } else { name };
+            json!({ "id": id, "label": label, "default": false })
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_agent_offers_only_what_this_computer_allows() {
+        let most = approval_policy_rank("accept_edits").unwrap();
+        assert_eq!(
+            modes(EngineKind::Claude, most),
+            ["supervised", "accept-edits", "plan"]
+        );
+        assert!(!modes(EngineKind::GEMINI, most).contains(&"accept-edits"));
+    }
+
+    #[test]
+    fn hidden_models_are_left_out() {
+        let text = r#"{"models":[
+            {"slug":"one","display_name":"One","visibility":"list","default_reasoning_level":"medium",
+             "supported_reasoning_levels":[{"effort":"low"},{"effort":"medium"}]},
+            {"slug":"two","visibility":"hide"}]}"#;
+        let models = codex_models(text);
+        assert_eq!(models.as_array().unwrap().len(), 1);
+        assert_eq!(
+            models[0]["efforts"],
+            json!([{ "id": "low" }, { "id": "medium" }])
+        );
+        assert_eq!(models[0]["defaultEffort"], "medium");
+        assert_eq!(codex_models("no")[0], Value::Null);
+    }
+
+    #[test]
+    fn a_plain_list_of_models_is_read() {
+        let models = listed_models("Models\ngemini-x\tGemini X\n");
+        assert_eq!(
+            models,
+            json!([{ "id": "gemini-x", "label": "Gemini X", "default": false }])
+        );
+    }
+}

@@ -58,6 +58,11 @@ the same with `android/` and an emulator. Neither folder is ever committed: chan
   `packages/terminal` are the only pages that use one, and none of them can leave the app
 - `src/terminal`: a shell on one of the owner's computers. The phone has no shell of its own: it draws what
   the computer sends and sends what is typed, over Misty's signed connection
+- `src/calls`: voice channels and the call. `live_engine.tsx` carries a real one with LiveKit, and
+  `packages/work/src/calls` decides everything about it, as on the desktop. On sample data the calls are
+  invented. To try a real one, start Metro with `EXPO_PUBLIC_CALL_SERVER` set to a LiveKit server and
+  `EXPO_PUBLIC_CALL_TOKEN` to a token for the room `space:harbor:voice:lounge` as `me`, then join Lounge.
+  The simulator has no camera, and a Mac may not lend it a microphone, so check those on a phone
 - `src/settings`: the account, and settings such as devices
 - Components come from `misty-ui/native`. Add a missing one there, not here.
 

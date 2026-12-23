@@ -26,7 +26,7 @@ import {
 
 export interface DispatchDelegationInput {
   botId: string;
-  /** The Bot's own computer, which keeps what it handed over. */
+  /** The Bot's own computer, which keeps what it runs elsewhere. */
   botHostDeviceId?: string;
   parentRequestId: string;
   childRequestId?: string;
@@ -43,7 +43,7 @@ export interface DispatchDelegationInput {
 }
 
 /** A new piece of work a Bot's owner hands to one of their workspaces. */
-export function handedTo(
+export function workOn(
   bot: BotRecord,
   target: {
     computer: { id: string; name: string };
@@ -145,7 +145,7 @@ export function delegationAfter(
       return {
         ...next,
         status: "failed",
-        error: asString(payload.error) || "The work that was handed off failed.",
+        error: asString(payload.error) || "The work on that device failed.",
       };
     case "canceled":
       return { ...next, status: "canceled" };

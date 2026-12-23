@@ -20,7 +20,7 @@ pub(in crate::browser) fn remember_main_macos_webview(
         })
         .map_err(|error| error.to_string())?;
     if !renderer(window_label).transparent {
-        if let Err(error) = main_webview.set_background_color(Some(Color(0, 0, 0, 0))) {
+        if let Err(error) = main_webview.set_background_color(Some(tauri::window::Color(0, 0, 0, 0))) {
             return Err(error.to_string());
         }
     }
@@ -61,7 +61,7 @@ pub(in crate::browser) fn remember_main_macos_webview(
     }
     if !renderer(window_label).transparent {
         main_webview
-            .set_background_color(Some(Color(0, 0, 0, 0)))
+            .set_background_color(Some(tauri::window::Color(0, 0, 0, 0)))
             .map_err(|error| error.to_string())?;
         if let Ok(mut map) = renderers().lock() {
             map.entry(window_label.to_owned()).or_default().transparent = true;

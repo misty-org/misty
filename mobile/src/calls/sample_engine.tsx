@@ -142,4 +142,4 @@ function Picture({ video: from }: { video: CallVideo; mirror?: boolean; whole?: 
 
 const OwnCamera = () => <Picture video={video(me)} />;
 
-export const sampleEngine: CallEngine = { Session, Picture, OwnCamera, pickSpeaker: () => undefined, flipCamera: () => undefined };
+export const sampleEngine: CallEngine = { Session, Picture, OwnCamera, pickSpeaker: () => undefined, speakers: async () => ["speaker", "earpiece"], hearOn: () => undefined, flipCamera: () => undefined };

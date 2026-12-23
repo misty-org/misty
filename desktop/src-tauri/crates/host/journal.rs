@@ -75,6 +75,11 @@ pub(crate) struct Meta {
     pub request_id: Option<String>,
     #[serde(default)]
     pub needs_review: bool,
+    /// The conversation an agent's session belongs to, and the folder it works in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conversation: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder: Option<PathBuf>,
 }
 
 impl Meta {
@@ -98,6 +103,8 @@ impl Meta {
             mcp_tokens: Vec::new(),
             request_id: None,
             needs_review: false,
+            conversation: None,
+            folder: None,
         }
     }
 
@@ -665,6 +672,29 @@ impl Journal {
 
     pub(crate) fn get(&self, run_id: &str) -> Option<Arc<RunJournal>> {
         lock(&self.runs).get(run_id).cloned()
+    }
+
+    /// The journal that holds a run. A session keeps one for all of its runs.
+    pub(crate) fn holding(&self, run_id: &str) -> Option<Arc<RunJournal>> {
+        let runs = lock(&self.runs);
+        let holds = |journal: &&Arc<RunJournal>| lock(&journal.meta).runs(run_id);
+        runs.get(run_id)
+            .or_else(|| runs.values().find(holds))
+            .cloned()
+    }
+
+    /// The last session an agent had for a conversation in a folder.
+    pub(crate) fn last_of(&self, conversation: &str, engine: &str, folder: &Path) -> Option<Meta> {
+        lock(&self.runs)
+            .values()
+            .map(|journal| journal.meta())
+            .filter(|meta| {
+                meta.conversation.as_deref() == Some(conversation)
+                    && meta.engine.as_deref() == Some(engine)
+                    && meta.folder.as_deref() == Some(folder)
+                    && meta.session_id.is_some()
+            })
+            .max_by_key(|meta| meta.started_at_ms)
     }
 
     pub(crate) fn list(&self) -> Vec<RunInfo> {

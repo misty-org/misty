@@ -1,6 +1,8 @@
-import type { GitBranchCatalog, GitBranchChange } from "@misty/ui";
+import type { GitBranchCatalog, GitBranchChange, GitConflictChange } from "@misty/ui";
 import type { GitPatchDiff, GitRepoStatus } from "@misty/work/git/repository_types";
 import { useUserStore } from "@/features/account/core";
+import type { GitCommitChange, GitCommitState } from "@/features/agents/project_repository";
+import { hasWorkspaceFileChanges } from "@/features/app-windows";
 import { folderOn, parseRemoteFolder, type RemoteFolder } from "@/shared/lib/remote_folder";
 import type { ElsewhereCall } from "@/shared/platform/native_invoke";
 import { splitPatch } from "./git_patch";
@@ -12,6 +14,7 @@ import {
   type ProjectGitStatusSnapshot,
   type ProjectSearchOptions,
 } from "./project_access";
+import type { ProjectItemChange } from "./project_access_changes";
 import { RemoteProjectError } from "./remote_project_transport";
 
 type Args = Record<string, unknown>;
@@ -179,59 +182,13 @@ async function watchFile({ access, relative, args }: Call) {
   }
 }
 
-type Change =
-  | { action: "createFile" | "createFolder"; relative: string }
-  | { action: "undoCreate" | "trash" | "duplicate"; relative: string; expected: string }
-  | { action: "rename"; relative: string; name: string; expected: string }
-  | { action: "restoreTrash" | "redoTrash"; relative: string }
-  | {
-      action: "move";
-      items: { relative: string; expected: string }[];
-      destination: string;
-    };
-
-const inFolder = (folder: string, name: string) => (folder ? `${folder}/${name}` : name);
-const split = (relative: string) => {
-  const at = relative.lastIndexOf("/");
-  return [relative.slice(0, Math.max(at, 0)), relative.slice(at + 1)] as const;
-};
-
-/** Changes files there. Without a receipt to answer with, the pages here offer no undo for them. */
-async function changeItems({ access, args }: Call) {
-  const change = args.request as Change;
-  switch (change.action) {
-    case "createFile":
-      await access.createFile(change.relative);
-      return null;
-    case "createFolder":
-      await access.createFolder(change.relative);
-      return null;
-    case "rename":
-      await access.renameEntry(
-        change.relative,
-        inFolder(split(change.relative)[0], change.name),
-        change.expected,
-      );
-      return null;
-    case "trash":
-      await access.trashEntry(change.relative, change.expected);
-      return null;
-    case "move": {
-      const revisions: null[] = [];
-      for (const { relative, expected } of change.items) {
-        try {
-          const to = inFolder(change.destination, split(relative)[1]);
-          await access.renameEntry(relative, to, expected);
-          revisions.push(null);
-        } catch (error) {
-          return { revisions, error: error instanceof Error ? error.message : String(error) };
-        }
-      }
-      return { revisions, error: null };
-    }
-    default:
-      return unavailable();
-  }
+/** An action on a commit writes files, so typing that isn't saved has to be settled first. */
+function settled() {
+  if (hasWorkspaceFileChanges())
+    throw new RemoteProjectError(
+      "dirty",
+      "Save editor drafts and commit or stash local changes before applying a commit.",
+    );
 }
 
 async function switchBranch({ access, args }: Call) {
@@ -358,7 +315,8 @@ const COMMANDS: Record<string, (call: Call) => Promise<unknown>> = {
   project_search_text: ({ access, args }) =>
     access.searchText(text(args.query), args.workspaceOptions as ProjectSearchOptions | undefined),
   project_workspace_file_changed: watchFile,
-  project_workspace_mutate: changeItems,
+  project_workspace_mutate: ({ access, args }) =>
+    access.changeItems(args.request as ProjectItemChange),
   project_line_blame: lineBlame,
   // Scripts of a repository run only on the computer the person allowed them on.
   project_misty_json_read: async () => null,
@@ -398,6 +356,18 @@ const COMMANDS: Record<string, (call: Call) => Promise<unknown>> = {
   repo_git_push: ({ access }) => push(access),
   repo_git_commit_and_push: commitAndPush,
   repo_git_remote_info: remoteInfo,
+  repo_git_conflict: ({ access, args }) => access.gitConflict(text(args.path)),
+  repo_git_resolve_conflict: ({ access, args }) =>
+    access.gitResolveConflict(
+      text(args.path),
+      text(args.expected),
+      args.resolution as GitConflictChange,
+    ),
+  repo_git_commit_state: ({ access }) => access.gitCommitState(),
+  repo_git_commit_action: async ({ access, args }) => {
+    settled();
+    return access.gitCommitAction(args.expected as GitCommitState, args.change as GitCommitChange);
+  },
 };
 
 /** Does a command on the computer that has the folder, or says that it can't. Never does it here. */

@@ -55,8 +55,8 @@ export const mentions: OwnerBotMention[] = [
   mention("m3", "s2", "storefront", "published", "Yes. It matches **EU promo codes skip tax**, opened last week.", 60 * 26),
 ];
 
-type Handed = HostDurableBotDelegation;
-const handed = (id: string, workspace: [id: string, name: string, computer: string, computerName: string], prompt: string, status: Handed["status"], minutes: number, more: Partial<Handed> = {}): Handed => ({
+type DeviceWork = HostDurableBotDelegation;
+const deviceWork = (id: string, workspace: [id: string, name: string, computer: string, computerName: string], prompt: string, status: DeviceWork["status"], minutes: number, more: Partial<DeviceWork> = {}): DeviceWork => ({
   delegation_id: id,
   bot_id: "triage",
   parent_request_id: `parent-${id}`,
@@ -77,14 +77,14 @@ const handed = (id: string, workspace: [id: string, name: string, computer: stri
   ...more,
 });
 
-const storefront: Parameters<typeof handed>[1] = [workspaceIds.storefront, "storefront", "mbp", "MacBook Pro"];
-const delegations: Handed[] = [
-  handed("d1", storefront, "Check whether issue 412 still happens on main, and add a failing test if it does.", "needs_input", 6, {
+const storefront: Parameters<typeof deviceWork>[1] = [workspaceIds.storefront, "storefront", "mbp", "MacBook Pro"];
+const delegations: DeviceWork[] = [
+  deviceWork("d1", storefront, "Check whether issue 412 still happens on main, and add a failing test if it does.", "needs_input", 6, {
     output: "It still happens. I wrote a test that fails, and I'd like to push it on its own branch.",
     pending_approvals: [{ request_id: "d1-push", tool: "command", summary: "git push -u origin test/issue-412", status: "pending" }],
   }),
-  handed("d2", [workspaceIds.infra, "infra", "tower", "Linux tower"], "Find out why last night's backup took 3 hours.", "offline_blocked", 90, { error: '"Linux tower" is offline or remote control is off. Nothing was sent to another computer.' }),
-  handed("d3", storefront, "List every place that reads the promo code from the URL.", "completed", 60 * 20, {
+  deviceWork("d2", [workspaceIds.infra, "infra", "tower", "Linux tower"], "Find out why last night's backup took 3 hours.", "offline_blocked", 90, { error: '"Linux tower" is offline or remote control is off. Nothing was sent to another computer.' }),
+  deviceWork("d3", storefront, "List every place that reads the promo code from the URL.", "completed", 60 * 20, {
     output: "Three places read it:\n\n- `src/checkout/promo.ts`\n- `src/cart/CartBanner.tsx`\n- `src/lib/url_state.ts`\n\nOnly the first one checks that it hasn't expired.",
   }),
 ];
@@ -176,7 +176,7 @@ export const botSamples: Record<string, (args: Args) => unknown> = {
   },
   "bot.delegation.dispatch": (args) => {
     const { target_online, target_revoked: _, ...fields } = args;
-    const made = { ...handed("", ["", "", "", ""], "", target_online ? "accepted" : "offline_blocked", 0), ...fields } as Handed;
+    const made = { ...deviceWork("", ["", "", "", ""], "", target_online ? "accepted" : "offline_blocked", 0), ...fields } as DeviceWork;
     delegations.unshift(made);
     return { delegation: made, idempotent_replay: false };
   },

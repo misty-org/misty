@@ -9,7 +9,16 @@ pub fn launch_entry_path() -> Option<PathBuf> {
     })
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "linux")]
+pub fn launch_entry_path() -> Option<PathBuf> {
+    dirs::config_dir().map(|config| {
+        config
+            .join("autostart")
+            .join("com.mistysys.desktop.desktop")
+    })
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 pub fn launch_entry_path() -> Option<PathBuf> {
     None
 }

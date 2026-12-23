@@ -494,5 +494,139 @@
     "op": "gitRecoverCommit",
     "sha": "abc1234",
     "branchName": "found"
+  },
+  {
+    "op": "gitConflict",
+    "path": "a.ts"
+  },
+  {
+    "op": "gitResolveConflict",
+    "path": "a.ts",
+    "expected": "r1",
+    "resolution": {
+      "action": "save",
+      "content": "a"
+    }
+  },
+  {
+    "op": "gitResolveConflict",
+    "path": "a.ts",
+    "expected": "r1",
+    "resolution": {
+      "action": "keep_file"
+    }
+  },
+  {
+    "op": "gitCommitState"
+  },
+  {
+    "op": "gitCommitAction",
+    "expected": {
+      "checkoutId": "c",
+      "head": "abc1234",
+      "branch": "main",
+      "paused": {
+        "operation": "cherryPick",
+        "sha": "abc1234",
+        "revision": "r1",
+        "canContinue": true
+      }
+    },
+    "change": {
+      "action": "continue"
+    }
+  },
+  {
+    "op": "gitCommitAction",
+    "expected": {
+      "checkoutId": "c",
+      "head": "abc1234",
+      "branch": "main",
+      "paused": null
+    },
+    "change": {
+      "action": "branch",
+      "sha": "abc1234",
+      "name": "topic"
+    }
+  },
+  {
+    "op": "changeItems",
+    "change": {
+      "action": "createFile",
+      "relative": "a.ts"
+    }
+  },
+  {
+    "op": "changeItems",
+    "change": {
+      "action": "createFolder",
+      "relative": "src"
+    }
+  },
+  {
+    "op": "changeItems",
+    "change": {
+      "action": "rename",
+      "relative": "a.ts",
+      "name": "b.ts",
+      "expected": "r1"
+    }
+  },
+  {
+    "op": "changeItems",
+    "change": {
+      "action": "undoCreate",
+      "relative": "a.ts",
+      "expected": "r1",
+      "directory": false
+    }
+  },
+  {
+    "op": "changeItems",
+    "change": {
+      "action": "duplicate",
+      "relative": "a.ts",
+      "expected": "r1"
+    }
+  },
+  {
+    "op": "changeItems",
+    "change": {
+      "action": "trash",
+      "relative": "a.ts",
+      "expected": "r1"
+    }
+  },
+  {
+    "op": "changeItems",
+    "change": {
+      "action": "restoreTrash",
+      "relative": "a.ts",
+      "receipt": "t1"
+    }
+  },
+  {
+    "op": "changeItems",
+    "change": {
+      "action": "redoTrash",
+      "relative": "a.ts",
+      "expected": "r1",
+      "receipt": "t1"
+    }
+  },
+  {
+    "op": "changeItems",
+    "change": {
+      "action": "move",
+      "items": [
+        {
+          "relative": "a.ts",
+          "expected": "r1"
+        }
+      ],
+      "destination": "src",
+      "destinationExpected": "r2"
+    }
   }
 ]

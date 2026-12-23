@@ -7,6 +7,11 @@ const MOST_DOCUMENT_BYTES: usize = 50 * 1024 * 1024;
 
 pub fn run() -> i32 {
     let output = answers();
+    #[cfg(target_os = "linux")]
+    if let Err(error) = crate::confine::confine() {
+        eprintln!("misty-agents: the worker can't be confined here: {error}");
+        return 1;
+    }
     protocol::worker::serve(io::stdin(), output, |service, priority, reader, writer| {
         take_priority(priority);
         match service {
@@ -90,7 +95,14 @@ fn take_priority(priority: Priority) {
 }
 
 #[cfg(not(any(target_os = "macos", windows)))]
-fn take_priority(_priority: Priority) {}
+fn take_priority(priority: Priority) {
+    if matches!(priority, Priority::Background) {
+        // SAFETY: lowers the calling thread's own priority; touches no memory.
+        unsafe {
+            libc::setpriority(libc::PRIO_PROCESS, 0, 10);
+        }
+    }
+}
 
 #[cfg(unix)]
 pub(crate) fn answers() -> Box<dyn Write + Send> {

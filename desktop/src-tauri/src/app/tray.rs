@@ -116,6 +116,7 @@ fn build_menu(app: &AppHandle<Wry>, state: &TrayMenuState) -> Result<BuiltMenu, 
     add(&item("tray_version", &version, false, None)?, None)?;
     add(&separator()?, None)?;
 
+    #[cfg(any(target_os = "macos", windows))]
     if crate::buddy::screen_in_use() {
         add(
             &item(STOP_SCREEN, "Device use is on — Stop", true, None)?,
@@ -221,6 +222,7 @@ pub fn handle_menu_event(app: &AppHandle<Wry>, id: &str) {
         }
         RESTART => app.restart(),
         QUIT => app.exit(0),
+        #[cfg(any(target_os = "macos", windows))]
         STOP_SCREEN => crate::buddy::buddy_stop(),
         #[cfg(any(target_os = "macos", windows))]
         BUDDY => {

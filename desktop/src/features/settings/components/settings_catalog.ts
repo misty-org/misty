@@ -1,4 +1,5 @@
 import type { SettingsSection } from "@/features/settings/settings_types";
+import { trayIconLabel } from "@/shared/lib/tray_hidden";
 
 interface SettingsCatalogEntry {
   key: string;
@@ -95,9 +96,9 @@ export const settingsCatalog: readonly SettingsCatalogEntry[] = [
   },
   {
     key: "general.menu_bar",
-    label: "Show the menu bar icon",
+    label: trayIconLabel(),
     page: "general",
-    focus: "Show the menu bar icon",
+    focus: trayIconLabel(),
     keywords: ["tray", "system tray", "dock", "quit"],
   },
   {

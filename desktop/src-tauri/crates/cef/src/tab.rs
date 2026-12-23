@@ -263,6 +263,7 @@ impl TabRegistry {
 ///
 /// Desktop tabs embed as native child views; headless remote Bot tabs use
 /// windowless rendering.
+#[cfg(target_os = "macos")]
 pub fn build_cef_window_info(
     parent_handle: cef::sys::cef_window_handle_t,
     bounds: TabBounds,

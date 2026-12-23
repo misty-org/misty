@@ -7,6 +7,7 @@ pub(crate) mod process;
 mod start;
 
 use std::collections::HashMap;
+#[cfg(unix)]
 use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::Duration;
@@ -324,6 +325,9 @@ fn start_watchdog() {
             if intentional_stop().load(std::sync::atomic::Ordering::SeqCst) || signed().is_none() {
                 continue;
             }
+            // Closing the last terminal sends no event, so Windows asks again here.
+            #[cfg(not(unix))]
+            try_hand_off_later();
             let healthy = match current() {
                 Ok(hub) => {
                     tokio::time::timeout(Duration::from_secs(2), hub.request(ClientMessage::Ping))
@@ -407,7 +411,6 @@ fn binary_newer_than(program: &Path, started_at_ms: u64) -> bool {
     mtime_ms > started_at_ms.saturating_add(2_000)
 }
 
-#[cfg_attr(not(unix), allow(dead_code))]
 pub(crate) fn older(host: &str, app: &str) -> bool {
     fn parts(version: &str) -> (Vec<u64>, bool) {
         let (core, pre) = match version.split_once(['-', '+']) {
@@ -565,8 +568,33 @@ async fn hand_off_later() {
     }
 }
 
+/// Windows can't pass terminals and runs to another program. An older host stops once nothing uses
+/// it, and `self_heal_now` then starts the new one.
 #[cfg(not(unix))]
-async fn hand_off_later() {}
+async fn hand_off_later() {
+    let Ok(hub) = current() else {
+        return;
+    };
+    let Ok(client) = hub.client().await else {
+        return;
+    };
+    if !older(&client.welcome().host_version, APP_VERSION) {
+        handoff_wanted().store(false, std::sync::atomic::Ordering::SeqCst);
+        return;
+    }
+    let Ok(Reply::Info(info)) = client.request(ClientMessage::Info).await else {
+        return;
+    };
+    if info.terminals + info.running + info.waiting + info.shell_jobs > 0 {
+        return;
+    }
+    let stop = ClientMessage::Stop {
+        runs: StopRuns::Keep,
+    };
+    if client.request(stop).await.is_ok() {
+        handoff_wanted().store(false, std::sync::atomic::Ordering::SeqCst);
+    }
+}
 
 async fn provide_session(hub: &Arc<Hub>, api_base: &url::Url, account: &str) -> Result<(), String> {
     let base = api_base.as_str().trim_end_matches('/').to_owned();
@@ -847,6 +875,10 @@ async fn connect(paths: &SessionPaths) -> Result<HostClient, HostError> {
         restart_platform(paths, &program).map_err(|error| HostError::Failed(error.to_string()))?;
         let _ = tokio::time::timeout(START_WAIT * 2, ready).await;
         return connect_session(paths).await;
+    }
+    #[cfg(not(unix))]
+    if older(&welcome.host_version, APP_VERSION) {
+        handoff_wanted().store(true, std::sync::atomic::Ordering::SeqCst);
     }
     if welcome.host_version != APP_VERSION {
         eprintln!(

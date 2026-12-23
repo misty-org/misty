@@ -542,11 +542,9 @@ mod imp {
         }
     }
 
+    #[cfg(target_os = "macos")]
     pub(crate) fn copy_file_flags(to: &File, flags: u32) {
-        #[cfg(target_os = "macos")]
         set_hidden_flag(to.as_raw_fd(), flags);
-        #[cfg(not(target_os = "macos"))]
-        let _ = (to, flags);
     }
 
     pub(crate) fn copy_dir_flags(to: &Dir, flags: u32) {
@@ -886,8 +884,6 @@ mod imp {
         Ok(())
     }
 
-    pub(crate) fn copy_file_flags(_to: &File, _flags: u32) {}
-
     pub(crate) fn copy_dir_flags(_to: &Dir, _flags: u32) {}
 
     fn wide(path: &Path) -> Vec<u16> {
@@ -931,9 +927,9 @@ mod imp {
     }
 }
 
-#[cfg(target_os = "macos")]
-pub(crate) use imp::locked;
 pub(crate) use imp::{
-    clone_file, copy_dir_extended, copy_dir_flags, copy_file_extended, copy_file_flags, dates,
-    file_path, rename, sync_drive, sync_file, Dir,
+    clone_file, copy_dir_extended, copy_dir_flags, copy_file_extended, dates, file_path, rename,
+    sync_drive, sync_file, Dir,
 };
+#[cfg(target_os = "macos")]
+pub(crate) use imp::{copy_file_flags, locked};

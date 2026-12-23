@@ -167,7 +167,11 @@ fn bisect_names_the_first_bad_commit() {
         if status.culprit.is_some() {
             break;
         }
-        assert!(status.message.as_ref().unwrap().contains("Test this commit"));
+        assert!(status
+            .message
+            .as_ref()
+            .unwrap()
+            .contains("Test this commit"));
         let number: u32 = std::fs::read_to_string(root.join("app.txt"))
             .unwrap()
             .trim()
@@ -178,7 +182,10 @@ fn bisect_names_the_first_bad_commit() {
     assert_eq!(status.culprit.as_ref(), Some(&shas[3]));
     assert!(status.message.unwrap().contains("change 3"));
     // The answer is still there after the page opens again.
-    assert_eq!(git_bisect_status(root).unwrap().culprit.as_ref(), Some(&shas[3]));
+    assert_eq!(
+        git_bisect_status(root).unwrap().culprit.as_ref(),
+        Some(&shas[3])
+    );
     let ended = git_bisect_reset(root).unwrap();
     assert!(!ended.active && ended.culprit.is_none());
     assert_eq!(git_cmd(root, &["branch", "--show-current"]), "main");

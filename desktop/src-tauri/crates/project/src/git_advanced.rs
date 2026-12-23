@@ -106,10 +106,7 @@ pub fn git_file_blame(root: &Path, relative: &str) -> Result<Vec<GitBlameLine>, 
     for raw in out.lines() {
         if raw.starts_with('\t') {
             if !sha.is_empty() && final_line > 0 {
-                cache.insert(
-                    sha.clone(),
-                    (author.clone(), author_time, summary.clone()),
-                );
+                cache.insert(sha.clone(), (author.clone(), author_time, summary.clone()));
                 let short_sha = sha.chars().take(7).collect();
                 lines_out.push(GitBlameLine {
                     line: final_line,
@@ -376,7 +373,9 @@ pub fn git_worktree_remove(
     let listed = list_worktrees(&repo)?;
     let item = listed
         .iter()
-        .find(|item| !item.main && (Path::new(&item.path) == folder || same(Path::new(&item.path), &folder)))
+        .find(|item| {
+            !item.main && (Path::new(&item.path) == folder || same(Path::new(&item.path), &folder))
+        })
         .ok_or("That folder isn't one of this repository's worktrees.")?;
     let action = format!("Remove worktree {}", item.path);
     let remove = || {

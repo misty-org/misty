@@ -20,7 +20,11 @@ fn pick(root: &Path, sha: &str, command: &'static str) -> Result<GitMutationResu
     let title = repo
         .ask(["log", "-1", "--format=%h %s", &rev])
         .ok_or("That commit isn't here any more. Refresh history.")?;
-    let verb = if command == "revert" { "Revert" } else { "Cherry-pick" };
+    let verb = if command == "revert" {
+        "Revert"
+    } else {
+        "Cherry-pick"
+    };
     record(&repo, &format!("{verb} {title}"), None, || {
         let mut run = repo
             .run()
@@ -81,7 +85,9 @@ fn settle_pick(
                 .run()
                 .map_err(|e| e.plain(None))?;
         }
-        return Ok(outcome("Those changes are already here, so nothing was committed."));
+        return Ok(outcome(
+            "Those changes are already here, so nothing was committed.",
+        ));
     }
     if repo.unfinished() == Some(command) {
         // Something other than a conflict stopped it, such as a hook. Leave nothing half done.
@@ -129,7 +135,11 @@ pub fn git_continue(root: &Path) -> Result<GitMutationResult, String> {
             ..Default::default()
         }
     } else if let Err(error) = ran {
-        let staged = repo.run().args(["diff", "--cached", "--quiet"]).run().is_err();
+        let staged = repo
+            .run()
+            .args(["diff", "--cached", "--quiet"])
+            .run()
+            .is_err();
         if staged {
             // A hook refused. The resolved files stay as they are.
             return Err(error.detail());
@@ -147,7 +157,10 @@ pub fn git_stop(root: &Path, only: Option<&str>) -> Result<GitMutationResult, St
     let repo = Repo::write_files(root)?;
     match repo.unfinished() {
         Some(what) if only.is_none_or(|only| only == what) => recovery::stop(&repo, what),
-        _ => Err(format!("There is no {} in progress.", only.unwrap_or("Git action"))),
+        _ => Err(format!(
+            "There is no {} in progress.",
+            only.unwrap_or("Git action")
+        )),
     }
 }
 

@@ -1,4 +1,6 @@
 #![cfg_attr(test, allow(clippy::disallowed_methods, clippy::disallowed_types))]
+// Buddy and the Browser are off on Linux, so what only they use is unused there.
+#![cfg_attr(target_os = "linux", allow(dead_code))]
 #[cfg(desktop)]
 use ::files::fs;
 #[cfg(desktop)]
@@ -10,7 +12,7 @@ mod app;
 #[cfg(desktop)]
 #[cfg(desktop)]
 mod artifacts;
-#[cfg(any(target_os = "macos", windows))]
+#[cfg(desktop)]
 mod audio;
 #[cfg(desktop)]
 mod background;

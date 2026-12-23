@@ -408,6 +408,29 @@ describe("joining", () => {
     );
   });
 
+  it("says why a call never connected, though LiveKit first reports it as disconnected", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    lk.configure = (room) => {
+      room.connect = vi.fn(async () => {
+        room.emit("disconnected");
+        throw new lk.ConnectionError("lost");
+      });
+    };
+    useCallStore.setState({ active: makeCall() });
+    const { unmount } = renderHook(() => useLiveKitCall(makeCall(), 4));
+    // The app stops drawing the call as soon as it has ended.
+    const stop = useCallStore.subscribe((state) => {
+      if (!state.active) unmount();
+    });
+    await waitFor(() =>
+      expect(ui.notify).toHaveBeenCalledWith({
+        message: "The call couldn’t connect.",
+        tone: "error",
+      }),
+    );
+    stop();
+  });
+
   it("says when this month's call time is used up", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     api.callToken.mockRejectedValueOnce(

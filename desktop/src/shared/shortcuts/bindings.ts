@@ -10,8 +10,9 @@ export {
   type ShortcutSlot,
 } from "@misty/ui";
 
+/** Linux uses the same keys as Windows. */
 export function detectShortcutPlatform(): ShortcutPlatform {
-  return desktopOs();
+  return desktopOs() === "macos" ? "macos" : "windows";
 }
 
 export function scopesOverlap(left: ShortcutScope, right: ShortcutScope): boolean {

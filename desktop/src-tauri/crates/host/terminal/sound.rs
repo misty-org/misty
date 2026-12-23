@@ -1,11 +1,11 @@
-#[cfg(any(windows, target_os = "macos", test))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux", test))]
 use std::path::Path;
-#[cfg(any(windows, target_os = "macos", test))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux", test))]
 use std::process::Command;
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 use std::process::Output;
 
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 use tracing::warn;
 
 const DISABLE_SOUND_ENV: &str = "MISTY_HOST_DISABLE_SOUND";
@@ -36,9 +36,9 @@ pub fn play(sound: Sound, enabled: bool) {
     if cfg!(test) || !enabled || sound_playback_disabled_by_env() {
         return;
     }
-    #[cfg(not(any(windows, target_os = "macos")))]
+    #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
     let _ = sound;
-    #[cfg(any(windows, target_os = "macos"))]
+    #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
     std::thread::spawn(move || {
         let result = sound_file(sound)
             .map_err(|err| err.to_string())
@@ -53,7 +53,7 @@ fn sound_playback_disabled_by_env() -> bool {
     std::env::var_os(DISABLE_SOUND_ENV).is_some() || std::env::var_os("NEXTEST").is_some()
 }
 
-#[cfg(any(windows, target_os = "macos", test))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux", test))]
 fn sound_file(sound: Sound) -> std::io::Result<tempfile::TempPath> {
     use std::io::Write;
 
@@ -66,7 +66,7 @@ fn sound_file(sound: Sound) -> std::io::Result<tempfile::TempPath> {
     Ok(file.into_temp_path())
 }
 
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 fn play_file(path: &Path) -> Result<(), String> {
     match run_player(path) {
         Ok(output) if output.status.success() => Ok(()),
@@ -75,7 +75,7 @@ fn play_file(path: &Path) -> Result<(), String> {
     }
 }
 
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
 fn playback_error(output: &Output) -> String {
     let stderr = String::from_utf8_lossy(&output.stderr);
     let stderr = stderr.trim();
@@ -97,6 +97,27 @@ fn run_player(path: &Path) -> Result<Output, String> {
         .arg(path)
         .output()
         .map_err(|e| format!("no audio player available: {e}"))
+}
+
+/// The first of these that is installed plays it, since Linux comes with no one player.
+#[cfg(target_os = "linux")]
+fn run_player(path: &Path) -> Result<Output, String> {
+    const PLAYERS: [(&str, &[&str]); 5] = [
+        ("paplay", &[]),
+        ("pw-play", &[]),
+        ("ffplay", &["-nodisp", "-autoexit", "-loglevel", "error"]),
+        ("mpg123", &["-q"]),
+        ("mpv", &["--no-video", "--really-quiet"]),
+    ];
+    let mut last = Err("no audio player is installed".to_owned());
+    for (program, args) in PLAYERS {
+        match Command::new(program).args(args).arg(path).output() {
+            Ok(output) if output.status.success() => return Ok(output),
+            Ok(output) => last = Ok(output),
+            Err(_) => {}
+        }
+    }
+    last
 }
 
 #[cfg(any(windows, test))]

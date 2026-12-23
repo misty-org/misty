@@ -1,8 +1,4 @@
 fn main() {
-    #[cfg(all(desktop, not(target_os = "macos")))]
-    if let Some(code) = misty_cef::run_subprocess_if_helper() {
-        std::process::exit(code);
-    }
     #[cfg(all(target_os = "macos", debug_assertions))]
     dev_responsibility::stand_alone();
     misty_lib::run();

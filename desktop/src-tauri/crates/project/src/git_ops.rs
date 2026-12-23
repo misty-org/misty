@@ -297,8 +297,16 @@ pub fn git_commits(root: &Path, query: &CommitQuery<'_>) -> Result<Vec<GitCommit
     // Git can't match a message or an author in one pass, so collect each and put them back in
     // graph order. A search shows the newest matches rather than pages.
     let matching = [
-        vec!["--fixed-strings".into(), "--regexp-ignore-case".into(), format!("--grep={text}")],
-        vec!["--fixed-strings".into(), "--regexp-ignore-case".into(), format!("--author={text}")],
+        vec![
+            "--fixed-strings".into(),
+            "--regexp-ignore-case".into(),
+            format!("--grep={text}"),
+        ],
+        vec![
+            "--fixed-strings".into(),
+            "--regexp-ignore-case".into(),
+            format!("--author={text}"),
+        ],
     ];
     let wanted = limit.saturating_add(query.offset).min(5000);
     let mut found: Vec<GitCommitSummary> = Vec::new();
@@ -345,7 +353,9 @@ pub fn git_commits(root: &Path, query: &CommitQuery<'_>) -> Result<Vec<GitCommit
 /// Seconds since 1970 for a strict ISO date, so different time zones sort together.
 fn instant(iso: &str) -> i64 {
     let number = |range: std::ops::Range<usize>| -> i64 {
-        iso.get(range).and_then(|part| part.parse().ok()).unwrap_or(0)
+        iso.get(range)
+            .and_then(|part| part.parse().ok())
+            .unwrap_or(0)
     };
     let (year, month, day) = (number(0..4), number(5..7), number(8..10));
     let shifted = if month <= 2 { year - 1 } else { year };
@@ -578,7 +588,14 @@ pub fn git_discard(root: &Path, path: &str, untracked: bool) -> Result<String, S
     let literal = || repo.run().arg("--literal-pathspecs");
     let run = if untracked {
         let listed = literal()
-            .args(["ls-files", "--others", "--exclude-standard", "-z", "--", path])
+            .args([
+                "ls-files",
+                "--others",
+                "--exclude-standard",
+                "-z",
+                "--",
+                path,
+            ])
             .run()
             .map_err(|e| e.plain(None))?
             .raw();
@@ -605,7 +622,11 @@ pub(crate) const DIFF_FLAGS: [&str; 6] = [
     "--unified=3",
 ];
 
-pub fn git_commit_diff(root: &Path, sha: &str, parent_number: Option<u32>) -> Result<String, String> {
+pub fn git_commit_diff(
+    root: &Path,
+    sha: &str,
+    parent_number: Option<u32>,
+) -> Result<String, String> {
     let repo = Repo::read(root)?;
     let clean = check_git_revision(sha)?;
     let run = match parent_number {
@@ -719,7 +740,8 @@ mod tests {
                 all: true,
                 ..Default::default()
             },
-        ).unwrap();
+        )
+        .unwrap();
         assert_eq!(all_commits.len(), 2);
         let branches = git_branches(dir.path()).unwrap();
         assert_eq!(branches.current.as_deref(), Some("main"));

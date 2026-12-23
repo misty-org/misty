@@ -11,7 +11,6 @@ path = "src/programs/misty_cef_helper.rs"
 
 [dependencies]
 base64 = "0.22"
-cef = { version = "158.1.1", default-features = false, features = ["resources"] }
 chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }
 futures-util = "0.3"
 ipnet = "2"
@@ -25,7 +24,9 @@ url = "2"
 uuid = { version = "1", features = ["v4"] }
 zip = { version = "4", default-features = false, features = ["deflate"] }
 
+# Only the Mac build has Chromium's sandbox so far. Elsewhere Misty couldn't start without Chromium's library beside it.
 [target.'cfg(target_os = "macos")'.dependencies]
+cef = { version = "158.1.1", default-features = false, features = ["resources"] }
 libc = "0.2"
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSResponder", "NSView", "NSWindow", "NSApplication"] }

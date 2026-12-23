@@ -9,7 +9,14 @@ fn commit_pull_and_discard_follow_what_the_person_picked() {
     let remote = tempfile::tempdir().unwrap();
     let repo = TestRepo::new();
     let root = repo.path();
-    repo.git(&["init", "--bare", "-q", "-b", "main", remote.path().to_str().unwrap()]);
+    repo.git(&[
+        "init",
+        "--bare",
+        "-q",
+        "-b",
+        "main",
+        remote.path().to_str().unwrap(),
+    ]);
     repo.git(&["remote", "add", "origin", remote.path().to_str().unwrap()]);
     repo.git(&["push", "-q", "-u", "origin", "main"]);
 
@@ -20,7 +27,10 @@ fn commit_pull_and_discard_follow_what_the_person_picked() {
     assert!(git_commit(root, "stale", Some(CommitSelection::All), false).is_err());
     assert!(git_commit(root, "  ", Some(CommitSelection::Staged), false).is_err());
     git_commit(root, "add a", Some(CommitSelection::Staged), false).unwrap();
-    assert_eq!(repo.git(&["show", "--name-only", "--format=%s"]), "add a\n\na.txt");
+    assert_eq!(
+        repo.git(&["show", "--name-only", "--format=%s"]),
+        "add a\n\na.txt"
+    );
     assert_eq!(git_status(root).unwrap().entries.len(), 1);
 
     std::fs::write(root.join("a.txt"), "changed\n").unwrap();
@@ -33,7 +43,12 @@ fn commit_pull_and_discard_follow_what_the_person_picked() {
     // Someone else's commit arrives, then both sides move.
     let other = tempfile::tempdir().unwrap();
     repo.git(&["push", "-q"]);
-    repo.git(&["clone", "-q", remote.path().to_str().unwrap(), other.path().to_str().unwrap()]);
+    repo.git(&[
+        "clone",
+        "-q",
+        remote.path().to_str().unwrap(),
+        other.path().to_str().unwrap(),
+    ]);
     let elsewhere = TestRepo::at(other);
     elsewhere.commit("theirs.txt", "1\n", "theirs");
     elsewhere.git(&["push", "-q"]);
@@ -73,7 +88,10 @@ fn a_folder_inside_the_repository_uses_repository_paths() {
     assert_eq!(paths, ["app/one.txt", "one.txt"]);
 
     git_stage(&app, &["app/one.txt".into()]).unwrap();
-    assert_eq!(repo.git(&["diff", "--cached", "--name-only"]), "app/one.txt");
+    assert_eq!(
+        repo.git(&["diff", "--cached", "--name-only"]),
+        "app/one.txt"
+    );
     git_unstage(&app, &["app/one.txt".into()]).unwrap();
     assert_eq!(repo.git(&["diff", "--cached", "--name-only"]), "");
     git_discard(&app, "app/one.txt", false).unwrap();
@@ -135,13 +153,26 @@ fn a_repositorys_own_programs_never_run() {
     let root = repo.path();
     let ran = root.join("ran");
     let run = format!("touch '{}'; cat", ran.display());
-    std::fs::write(root.join(".gitattributes"), "*.txt filter=own diff=own merge=own\n").unwrap();
+    std::fs::write(
+        root.join(".gitattributes"),
+        "*.txt filter=own diff=own merge=own\n",
+    )
+    .unwrap();
     repo.commit("a.txt", "one\n", "a");
-    for key in ["filter.own.clean", "filter.own.smudge", "diff.own.textconv", "diff.own.command"] {
+    for key in [
+        "filter.own.clean",
+        "filter.own.smudge",
+        "diff.own.textconv",
+        "diff.own.command",
+    ] {
         repo.git(&["config", key, &run]);
     }
     repo.git(&["config", "filter.own.required", "true"]);
-    repo.git(&["config", "merge.own.driver", &format!("touch '{}'", ran.display())]);
+    repo.git(&[
+        "config",
+        "merge.own.driver",
+        &format!("touch '{}'", ran.display()),
+    ]);
     let _ = std::fs::remove_file(&ran);
 
     std::fs::write(root.join("a.txt"), "two\n").unwrap();
@@ -149,10 +180,16 @@ fn a_repositorys_own_programs_never_run() {
     assert!(git_working_diff(root, "all").unwrap().contains("+two"));
     crate::git_advanced::git_file_blame(root, "a.txt").unwrap();
     // Skipping a filter could commit the wrong bytes, so writing refuses instead.
-    assert!(git_stage(root, &["a.txt".into()]).unwrap_err().contains("own"));
+    assert!(git_stage(root, &["a.txt".into()])
+        .unwrap_err()
+        .contains("own"));
     assert!(!ran.exists());
 
-    for key in ["filter.own.clean", "filter.own.smudge", "filter.own.required"] {
+    for key in [
+        "filter.own.clean",
+        "filter.own.smudge",
+        "filter.own.required",
+    ] {
         repo.git(&["config", "--unset", key]);
     }
     for (key, value) in [
@@ -196,9 +233,11 @@ fn a_shared_lock_covers_nested_actions_and_no_others() {
         git_stage(repo.path(), &["a.txt".into()]).unwrap();
         // The nested action must not free the lock for everyone.
         let path = repo.path().to_owned();
-        assert!(std::thread::spawn(move || CheckoutGuard::acquire(&path).is_err())
-            .join()
-            .unwrap());
+        assert!(
+            std::thread::spawn(move || CheckoutGuard::acquire(&path).is_err())
+                .join()
+                .unwrap()
+        );
     });
     assert!(CheckoutGuard::acquire(repo.path()).is_err());
     let brief = std::time::Duration::from_millis(120);
@@ -228,5 +267,7 @@ fn a_failed_push_keeps_the_commit_and_says_so_apart() {
         git_commit_and_push(repo.path(), "Add a", Some(CommitSelection::All), false).unwrap();
     assert!(pushed.is_err());
     assert_eq!(repo.git(&["log", "-1", "--format=%s"]).trim(), "Add a");
-    assert!(git_commit_and_push(repo.path(), "Empty", Some(CommitSelection::Staged), false).is_err());
+    assert!(
+        git_commit_and_push(repo.path(), "Empty", Some(CommitSelection::Staged), false).is_err()
+    );
 }

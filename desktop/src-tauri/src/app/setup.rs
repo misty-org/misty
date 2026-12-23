@@ -11,6 +11,14 @@ use tauri::Manager;
 pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     ::files::configure(app.handle());
     crate::project::files::guard_projects();
+    // An AppImage installs nothing, so Misty tells the system itself that it opens misty:// links.
+    #[cfg(target_os = "linux")]
+    {
+        use tauri_plugin_deep_link::DeepLinkExt;
+        if let Err(error) = app.deep_link().register_all() {
+            eprintln!("misty:// links won't open Misty: {error}");
+        }
+    }
     #[cfg(any(target_os = "macos", windows))]
     crate::buddy::init(app.handle());
     #[cfg(target_os = "macos")]

@@ -4,7 +4,12 @@ use crate::git_recovery::undo_recovery_point;
 use crate::test_repo::TestRepo;
 
 fn point(result: &GitMutationResult) -> String {
-    result.recovery_point.as_ref().expect("recovery point").id.clone()
+    result
+        .recovery_point
+        .as_ref()
+        .expect("recovery point")
+        .id
+        .clone()
 }
 
 #[test]
@@ -80,7 +85,12 @@ fn a_merge_continues_from_here_or_from_a_commit() {
         } else {
             crate::git_ops::git_commit(repo.path(), "merged by hand", None, false).unwrap();
         }
-        assert_eq!(repo.git(&["rev-list", "--parents", "-1", "HEAD"]).split(' ').count(), 3);
+        assert_eq!(
+            repo.git(&["rev-list", "--parents", "-1", "HEAD"])
+                .split(' ')
+                .count(),
+            3
+        );
         let newest = crate::git_recovery::list_recovery_points(repo.path()).unwrap()[0].clone();
         undo_recovery_point(repo.path(), &newest.id, None).unwrap();
         assert_eq!(repo.git(&["rev-parse", "HEAD"]), before);
@@ -100,10 +110,16 @@ fn merging_into_another_branch_and_squashing() {
         ..Default::default()
     };
     let merged = git_merge(repo.path(), "side", into_main).unwrap();
-    assert_eq!(repo.git(&["log", "-1", "--format=%s", "main"]), "Merge side into main");
+    assert_eq!(
+        repo.git(&["log", "-1", "--format=%s", "main"]),
+        "Merge side into main"
+    );
     undo_recovery_point(repo.path(), &point(&merged), None).unwrap();
     assert_eq!(repo.git(&["branch", "--show-current"]), "elsewhere");
-    assert_eq!(repo.git(&["rev-parse", "main"]), repo.git(&["rev-parse", "elsewhere"]));
+    assert_eq!(
+        repo.git(&["rev-parse", "main"]),
+        repo.git(&["rev-parse", "elsewhere"])
+    );
 
     let squash = MergeOptions {
         squash: true,

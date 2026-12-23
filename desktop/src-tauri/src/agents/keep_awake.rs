@@ -213,11 +213,38 @@ mod platform {
     }
 }
 
-#[cfg(not(any(target_os = "macos", windows)))]
+#[cfg(target_os = "linux")]
 mod platform {
+    use std::os::unix::process::CommandExt as _;
+    use std::process::{Child, Command, Stdio};
+    use std::sync::Mutex;
+
+    static HOLD: Mutex<Option<Child>> = Mutex::new(None);
+
     pub fn set(hold: bool) -> Result<(), String> {
+        let mut guard = HOLD.lock().map_err(|_| "keep_awake_unavailable")?;
         if hold {
-            return Err("keep_awake_unavailable".into());
+            let alive = guard
+                .as_mut()
+                .is_some_and(|child| matches!(child.try_wait(), Ok(None)));
+            if !alive {
+                // `tail --pid` ends the hold with Misty, even when Misty crashes.
+                let child = Command::new("systemd-inhibit")
+                    .args(["--what=idle:sleep", "--who=Misty", "--mode=block"])
+                    .args(["--why=An agent is working", "tail", "-f", "/dev/null"])
+                    .arg(format!("--pid={}", std::process::id()))
+                    .stdin(Stdio::null())
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .process_group(0)
+                    .spawn()
+                    .map_err(|error| format!("keep_awake_unavailable: {error}"))?;
+                *guard = Some(child);
+            }
+        } else if let Some(mut child) = guard.take() {
+            // SAFETY: the child leads its own group and hasn't been waited for, so the id is still its own.
+            unsafe { libc::kill(-(child.id() as i32), libc::SIGTERM) };
+            let _ = child.wait();
         }
         Ok(())
     }

@@ -8,8 +8,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, LazyLock, Mutex};
 use tauri::{AppHandle, Manager, Window};
 
-/// Extract the native parent view handle (`NSView*` on macOS, `HWND` on Windows)
-/// from a Tauri `Window` on the main thread.
+/// Extract the native parent view (`NSView*`) from a Tauri `Window` on the main thread.
 #[cfg(target_os = "macos")]
 fn native_parent_handle(window: &Window) -> Result<misty_cef::NativeWindowHandle, String> {
     use objc2::msg_send;
@@ -26,15 +25,9 @@ fn native_parent_handle(window: &Window) -> Result<misty_cef::NativeWindowHandle
     Ok(content_view.cast())
 }
 
-#[cfg(target_os = "windows")]
-fn native_parent_handle(window: &Window) -> Result<misty_cef::NativeWindowHandle, String> {
-    let hwnd = window.hwnd().map_err(|e| e.to_string())?;
-    Ok(misty_cef::window_handle(hwnd.0))
-}
-
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+#[cfg(not(target_os = "macos"))]
 fn native_parent_handle(_window: &Window) -> Result<misty_cef::NativeWindowHandle, String> {
-    Ok(0)
+    Err(misty_cef::UNAVAILABLE.to_owned())
 }
 
 /// Start Chromium. Call once, on the main thread, before the app's event loop runs.
@@ -51,8 +44,10 @@ pub fn start(app: &AppHandle) {
     crate::browser::cef_commands::attach_tauri_event_sink(app.clone(), &manager);
     attach_shortcuts(app.clone(), &manager);
     match manager.initialize_cef() {
-        Ok(true) => start_message_loop_pump(app.clone(), manager.clone()),
-        Ok(false) => {}
+        // Gives Chromium time on the main thread, about 60 times a second.
+        #[cfg(target_os = "macos")]
+        Ok(true) => misty_cef::macos_app::start_pump_timer(),
+        Ok(_) => {}
         Err(error) => eprintln!("Web pages are unavailable: {error}"),
     }
     let services = manager.clone();
@@ -62,28 +57,6 @@ pub fn start(app: &AppHandle) {
         }
     });
     app.manage(manager);
-}
-
-/// Give Chromium time on the main thread, about 60 times a second.
-#[cfg(target_os = "macos")]
-fn start_message_loop_pump(_app: AppHandle, _manager: Arc<CefBrowserManager>) {
-    misty_cef::macos_app::start_pump_timer();
-}
-
-#[cfg(not(target_os = "macos"))]
-fn start_message_loop_pump(app: AppHandle, manager: Arc<CefBrowserManager>) {
-    std::thread::Builder::new()
-        .name("misty-cef-pump".into())
-        .spawn(move || loop {
-            std::thread::sleep(std::time::Duration::from_millis(16));
-            if manager.is_initialized() {
-                let mgr = manager.clone();
-                let _ = app.run_on_main_thread(move || {
-                    mgr.pump_message_loop();
-                });
-            }
-        })
-        .ok();
 }
 
 /// Which Misty window each page belongs to, and how often each window has started over. Pages live

@@ -10,7 +10,7 @@ export function NativeWindowSetup() {
   useEffect(() => {
     if (hasTauriInternals() && platform() === "macos")
       document.documentElement.style.setProperty("--misty-modal-inset-top", "2.75rem");
-    if (!hasTauriInternals() || !["macos", "windows"].includes(platform())) return;
+    if (!hasTauriInternals() || !["macos", "windows", "linux"].includes(platform())) return;
     let disposed = false;
     let lastSurface = "";
     const syncSurface = async () => {
