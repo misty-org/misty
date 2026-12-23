@@ -516,14 +516,12 @@ export function createProjectAccess(target: ProjectTarget) {
         .data;
     },
     async readFile(relative: string): Promise<ProjectFileContent> {
-      return expectKind(await callProjectAccess(target, { op: "readFile", relative }), "fileContent")
-        .data;
+      return expectKind(
+        await callProjectAccess(target, { op: "readFile", relative }),
+        "fileContent",
+      ).data;
     },
-    async writeFile(
-      relative: string,
-      expected: string | null,
-      content: string,
-    ): Promise<string> {
+    async writeFile(relative: string, expected: string | null, content: string): Promise<string> {
       return expectKind(
         await callProjectAccess(target, { op: "writeFile", relative, expected, content }),
         "revision",
@@ -636,10 +634,8 @@ export function createProjectAccess(target: ProjectTarget) {
       ).data.text;
     },
     async gitWorkingDiff(scope = "all"): Promise<string> {
-      return expectKind(
-        await callProjectAccess(target, { op: "gitWorkingDiff", scope }),
-        "diff",
-      ).data.patch;
+      return expectKind(await callProjectAccess(target, { op: "gitWorkingDiff", scope }), "diff")
+        .data.patch;
     },
     async gitReview(scope = "all", base?: string | null): Promise<ProjectGitReview> {
       return expectKind(
@@ -721,8 +717,10 @@ export function createProjectAccess(target: ProjectTarget) {
       ).data;
     },
     async gitCherryPick(sha: string): Promise<ProjectGitMutationResult> {
-      return expectKind(await callProjectAccess(target, { op: "gitCherryPick", sha }), "gitMutation")
-        .data;
+      return expectKind(
+        await callProjectAccess(target, { op: "gitCherryPick", sha }),
+        "gitMutation",
+      ).data;
     },
     async gitRevert(sha: string): Promise<ProjectGitMutationResult> {
       return expectKind(await callProjectAccess(target, { op: "gitRevert", sha }), "gitMutation")
@@ -834,9 +832,7 @@ export function createProjectAccess(target: ProjectTarget) {
         "gitMutation",
       ).data;
     },
-    async gitPreviewAction(
-      preview: ProjectGitPreviewRequest,
-    ): Promise<ProjectGitActionPreview> {
+    async gitPreviewAction(preview: ProjectGitPreviewRequest): Promise<ProjectGitActionPreview> {
       return expectKind(
         await callProjectAccess(target, { op: "gitPreviewAction", preview }),
         "gitPreview",
@@ -878,22 +874,16 @@ export function createProjectAccess(target: ProjectTarget) {
       ).data;
     },
     async gitRebaseContinue(): Promise<ProjectGitMutationResult> {
-      return expectKind(
-        await callProjectAccess(target, { op: "gitRebaseContinue" }),
-        "gitMutation",
-      ).data;
+      return expectKind(await callProjectAccess(target, { op: "gitRebaseContinue" }), "gitMutation")
+        .data;
     },
     async gitRebaseSkip(): Promise<ProjectGitMutationResult> {
-      return expectKind(
-        await callProjectAccess(target, { op: "gitRebaseSkip" }),
-        "gitMutation",
-      ).data;
+      return expectKind(await callProjectAccess(target, { op: "gitRebaseSkip" }), "gitMutation")
+        .data;
     },
     async gitRebaseAbort(): Promise<ProjectGitMutationResult> {
-      return expectKind(
-        await callProjectAccess(target, { op: "gitRebaseAbort" }),
-        "gitMutation",
-      ).data;
+      return expectKind(await callProjectAccess(target, { op: "gitRebaseAbort" }), "gitMutation")
+        .data;
     },
     async gitReset(
       rev: string,
@@ -917,10 +907,8 @@ export function createProjectAccess(target: ProjectTarget) {
       ).data;
     },
     async gitBisectStatus(): Promise<ProjectGitBisectStatus> {
-      return expectKind(
-        await callProjectAccess(target, { op: "gitBisectStatus" }),
-        "gitBisect",
-      ).data;
+      return expectKind(await callProjectAccess(target, { op: "gitBisectStatus" }), "gitBisect")
+        .data;
     },
     async gitBisectStart(bad: string, good: string): Promise<ProjectGitBisectStatus> {
       return expectKind(
@@ -935,16 +923,12 @@ export function createProjectAccess(target: ProjectTarget) {
       ).data;
     },
     async gitBisectReset(): Promise<ProjectGitBisectStatus> {
-      return expectKind(
-        await callProjectAccess(target, { op: "gitBisectReset" }),
-        "gitBisect",
-      ).data;
+      return expectKind(await callProjectAccess(target, { op: "gitBisectReset" }), "gitBisect")
+        .data;
     },
     async gitWorktreeList(): Promise<ProjectGitWorktreeItem[]> {
-      return expectKind(
-        await callProjectAccess(target, { op: "gitWorktreeList" }),
-        "gitWorktrees",
-      ).data;
+      return expectKind(await callProjectAccess(target, { op: "gitWorktreeList" }), "gitWorktrees")
+        .data;
     },
     async gitWorktreeAdd(path: string, branch: string, createBranch = false): Promise<void> {
       expectKind(
@@ -977,10 +961,8 @@ export function createProjectAccess(target: ProjectTarget) {
       return expectKind(await callProjectAccess(target, { op: "gitLfsPull" }), "text").data.text;
     },
     async gitLfsTrack(pattern: string): Promise<string> {
-      return expectKind(
-        await callProjectAccess(target, { op: "gitLfsTrack", pattern }),
-        "text",
-      ).data.text;
+      return expectKind(await callProjectAccess(target, { op: "gitLfsTrack", pattern }), "text")
+        .data.text;
     },
     async gitLostCommits(limit = 60): Promise<ProjectGitLostCommit[]> {
       return expectKind(

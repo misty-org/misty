@@ -37,10 +37,14 @@ impl Snapshot {
     }
 
     pub fn oids(&self) -> impl Iterator<Item = &str> {
-        [Some(self.head.as_str()), self.files.as_deref(), self.index.as_deref()]
-            .into_iter()
-            .flatten()
-            .filter(|oid| !oid.is_empty())
+        [
+            Some(self.head.as_str()),
+            self.files.as_deref(),
+            self.index.as_deref(),
+        ]
+        .into_iter()
+        .flatten()
+        .filter(|oid| !oid.is_empty())
     }
 }
 
@@ -64,7 +68,14 @@ fn diff(repo: &Repo, from: &str, to: &str) -> Result<Vec<Change>, String> {
     let raw = repo
         .run()
         .timeout(LONG)
-        .args(["diff-tree", "-r", "-z", "--raw", "--no-renames", "--no-abbrev"])
+        .args([
+            "diff-tree",
+            "-r",
+            "-z",
+            "--raw",
+            "--no-renames",
+            "--no-abbrev",
+        ])
         .args([format!("{from}^{{tree}}"), format!("{to}^{{tree}}")])
         .run()
         .map_err(|e| e.plain(None))?
@@ -176,7 +187,8 @@ pub fn take(repo: &Repo) -> Result<Snapshot, String> {
 
 pub(crate) fn recovery_dir(repo: &Repo) -> Result<PathBuf, String> {
     let dir = repo.git_dir.join("misty-recovery");
-    std::fs::create_dir_all(&dir).map_err(|e| format!("Couldn't prepare the recovery folder: {e}"))?;
+    std::fs::create_dir_all(&dir)
+        .map_err(|e| format!("Couldn't prepare the recovery folder: {e}"))?;
     Ok(dir)
 }
 
@@ -193,6 +205,11 @@ pub struct Restore {
 }
 
 impl Restore {
+    /// Files this would put back, and files the action added that it would delete.
+    pub fn written_and_deleted(&self) -> (&[String], &[String]) {
+        (&self.write, &self.delete)
+    }
+
     /// Every file this would write or delete.
     pub fn paths(&self) -> impl Iterator<Item = &str> {
         self.write.iter().chain(&self.delete).map(String::as_str)
@@ -200,7 +217,12 @@ impl Restore {
 }
 
 /// Plans to take back what changed between `from` and `to`, given how things look `now`.
-pub fn plan(repo: &Repo, now: &Snapshot, from: &Snapshot, to: &Snapshot) -> Result<Restore, String> {
+pub fn plan(
+    repo: &Repo,
+    now: &Snapshot,
+    from: &Snapshot,
+    to: &Snapshot,
+) -> Result<Restore, String> {
     let current: HashMap<String, Entry> = diff(repo, from.files(), now.files())?
         .into_iter()
         .map(|change| (change.path, change.new))
@@ -245,11 +267,7 @@ pub fn plan(repo: &Repo, now: &Snapshot, from: &Snapshot, to: &Snapshot) -> Resu
 }
 
 /// Ignored files a hard reset to `target` would overwrite. No copy has them.
-pub fn hidden_in_the_way(
-    repo: &Repo,
-    now: &Snapshot,
-    target: &str,
-) -> Result<Vec<String>, String> {
+pub fn hidden_in_the_way(repo: &Repo, now: &Snapshot, target: &str) -> Result<Vec<String>, String> {
     Ok(diff(repo, now.files(), target)?
         .into_iter()
         .filter(|change| {

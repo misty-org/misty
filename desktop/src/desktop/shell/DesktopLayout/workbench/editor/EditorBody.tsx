@@ -57,7 +57,6 @@ import { EditorTerminalHeader } from "./EditorTerminalHeader";
 import { EDITOR_BLOCK_META, EditorToolbarMenu } from "./EditorToolbarMenu";
 import { useEditorReviewTabs } from "./use_editor_review_tabs";
 import { useEditorShortcuts } from "./use_editor_shortcuts";
-import { useWaitingSaves } from "./use_waiting_saves";
 import { useEditorTerminals } from "./use_editor_terminals";
 import { agentTerminalIds, useEditorTerminalTool } from "./use_editor_terminal_tool";
 import { useEditorChat } from "./use_editor_chat";
@@ -437,8 +436,6 @@ export function EditorBody({
       unlinkedFallback={noFolder("files")}
     />
   );
-
-  useWaitingSaves(remoteHealth, fileState);
 
   return (
     <div

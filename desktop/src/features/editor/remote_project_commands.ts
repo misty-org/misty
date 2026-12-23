@@ -1,6 +1,6 @@
 import type { GitBranchCatalog, GitBranchChange } from "@misty/ui";
 import type { GitPatchDiff, GitRepoStatus } from "@misty/work/git/repository_types";
-import { agentAccountId } from "@/features/agents/personal/agent_account";
+import { useUserStore } from "@/features/account/core";
 import { folderOn, parseRemoteFolder, type RemoteFolder } from "@/shared/lib/remote_folder";
 import type { ElsewhereCall } from "@/shared/platform/native_invoke";
 import { splitPatch } from "./git_patch";
@@ -29,6 +29,10 @@ interface Call {
 }
 
 const text = (value: unknown) => (typeof value === "string" ? value : "");
+const signedIn = () => {
+  const { me, accountId } = useUserStore.getState();
+  return me?.id || accountId;
+};
 const plain = (path: string) => path.replaceAll("\\", "/").replace(/\/+$/, "") || "/";
 
 /** The projects opened so far, since some commands name only a file. */
@@ -404,7 +408,7 @@ export const runElsewhere: ElsewhereCall = async (command, args, folder) => {
   const { hostId } = folder;
   const item = plain(parseRemoteFolder(text(args.path))?.path ?? root);
   const relative = item.startsWith(plain(root) + "/") ? item.slice(plain(root).length + 1) : "";
-  const target = resolveProjectTarget(hostId, text(args.account) || agentAccountId(), root);
+  const target = resolveProjectTarget(hostId, text(args.account) || signedIn(), root);
   const answer = await run({
     access: createProjectAccess(target),
     root,

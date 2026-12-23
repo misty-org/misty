@@ -171,7 +171,7 @@ export {
   sendDeviceProjectCall,
   splitPayloadChunks,
   RemoteProjectError,
-  useRemoteOnline,
+  onHostBack,
   useRemoteTargetHealth,
   useSshHealthStore,
   type OpenFolder,

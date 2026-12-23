@@ -11,8 +11,7 @@ import {
   useAgentReviewStore,
   type AgentReview,
 } from "@/features/editor";
-import { agentAccountId } from "@/features/agents/personal/agent_account";
-import { watchAllRunEvents } from "@/features/agents/runs/local-run/local_run_events";
+import { agentAccountId, watchAllRunEvents } from "@/features/agents/run_events";
 import { invoke } from "@/native/invoke";
 import { confirmAction } from "@/shared/lib/confirm_action";
 import { engineOutputOf } from "@misty/work/turns/run_items";

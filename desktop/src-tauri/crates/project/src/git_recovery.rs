@@ -164,7 +164,11 @@ fn pin(repo: &Repo, point: &GitRecoveryPoint, keep: bool) -> Result<(), String> 
         .needs()
         .into_iter()
         .map(|oid| {
-            let object = if keep { format!(" {oid}") } else { String::new() };
+            let object = if keep {
+                format!(" {oid}")
+            } else {
+                String::new()
+            };
             format!("{verb} refs/misty-recovery/{}/{oid}{object}\n", point.id)
         })
         .collect();
@@ -270,10 +274,7 @@ pub(crate) fn begin(
 }
 
 /// Records how an action left the checkout.
-pub(crate) fn finish(
-    repo: &Repo,
-    mut point: GitRecoveryPoint,
-) -> Result<GitRecoveryPoint, String> {
+pub(crate) fn finish(repo: &Repo, mut point: GitRecoveryPoint) -> Result<GitRecoveryPoint, String> {
     if let Undo::History { after, .. } = &mut point.undo {
         *after = Some(snapshot::take(repo)?);
     }
@@ -441,15 +442,16 @@ fn simple(summary: String) -> Result<Planned, String> {
 
 fn plan(repo: &Repo, point: &GitRecoveryPoint) -> Result<Planned, String> {
     match &point.undo {
-        Undo::DeletedBranch { name, oid, .. } => {
-            match repo.oid(&format!("refs/heads/{name}")) {
-                Some(here) if here == *oid => Err(format!("{name} is already back.")),
-                Some(_) => Err(format!(
-                    "There is another branch named {name} now. Rename it first."
-                )),
-                None => simple(format!("Bring back branch {name} at {}.", &oid[..oid.len().min(7)])),
-            }
-        }
+        Undo::DeletedBranch { name, oid, .. } => match repo.oid(&format!("refs/heads/{name}")) {
+            Some(here) if here == *oid => Err(format!("{name} is already back.")),
+            Some(_) => Err(format!(
+                "There is another branch named {name} now. Rename it first."
+            )),
+            None => simple(format!(
+                "Bring back branch {name} at {}.",
+                &oid[..oid.len().min(7)]
+            )),
+        },
         Undo::RenamedBranch { from, to } => {
             if repo.oid(&format!("refs/heads/{to}")).is_none() {
                 return Err(format!("There is no branch named {to} any more."));
@@ -457,7 +459,9 @@ fn plan(repo: &Repo, point: &GitRecoveryPoint) -> Result<Planned, String> {
             if repo.oid(&format!("refs/heads/{from}")).is_some() {
                 return Err(format!("There is another branch named {from} now."));
             }
-            simple(format!("Rename {to} back to {from}. Its newer commits stay."))
+            simple(format!(
+                "Rename {to} back to {from}. Its newer commits stay."
+            ))
         }
         Undo::DeletedTag { name, oid } => match repo.oid(&format!("refs/tags/{name}")) {
             Some(here) if here == *oid => Err(format!("{name} is already back.")),
@@ -546,7 +550,9 @@ fn plan_history(
         }
         let after = after.ok_or_else(switch)?;
         if occupied(repo, name) {
-            return Err(format!("{name} is open in another worktree. Undo it there."));
+            return Err(format!(
+                "{name} is open in another worktree. Undo it there."
+            ));
         }
         if before.files.is_some() || before.index.is_some() {
             return Err(switch());
@@ -609,7 +615,6 @@ fn plan_history(
             name_files(restore.changed_since.iter().map(String::as_str))
         ));
     }
-    let files = restore.paths().count();
     let mut summary = if now.head == before.head {
         String::from("Your branch stays where it is.")
     } else {
@@ -619,15 +624,19 @@ fn plan_history(
             &before.head[..7]
         )
     };
-    summary.push_str(&if files == 0 {
-        " Your files stay as they are.".into()
-    } else {
-        format!(
-            " Restore {}: {}.",
-            count(files, "file"),
-            name_files(restore.paths())
-        )
-    });
+    let (written, deleted) = restore.written_and_deleted();
+    if written.is_empty() && deleted.is_empty() {
+        summary.push_str(" Your files stay as they are.");
+    }
+    for (verb, files) in [("Restore", written), ("Delete", deleted)] {
+        if !files.is_empty() {
+            summary.push_str(&format!(
+                " {verb} {}: {}.",
+                count(files.len(), "file"),
+                name_files(files.iter().map(String::as_str))
+            ));
+        }
+    }
     Ok(Planned {
         newer: if moved {
             titles(repo, &format!("{}..{}", after.head, now.head))
@@ -733,7 +742,12 @@ pub fn undo_recovery_point(
     };
     let result = match (planned.plan, &point.undo) {
         (Plan::Stop(what), _) => return stop(&repo, what),
-        (Plan::StashOnly, Undo::History { stash: Some(stash), .. })
+        (
+            Plan::StashOnly,
+            Undo::History {
+                stash: Some(stash), ..
+            },
+        )
         | (Plan::Simple, Undo::DroppedStash { stash }) => {
             restore_stash(&repo, stash)?;
             done("The stash is back in the list.")
@@ -786,12 +800,22 @@ pub fn undo_recovery_point(
             if let Some(stash) = stash {
                 restore_stash(&repo, stash)?;
             }
-            Ok(done(return_to.as_deref().map_or(
-                "Your branch and files are back.",
-                |_| "Your branch is back.",
-            )))
+            Ok(done(
+                return_to
+                    .as_deref()
+                    .map_or("Your branch and files are back.", |_| {
+                        "Your branch is back."
+                    }),
+            ))
         })?,
-        (Plan::Simple, Undo::DeletedBranch { name, oid, settings }) => {
+        (
+            Plan::Simple,
+            Undo::DeletedBranch {
+                name,
+                oid,
+                settings,
+            },
+        ) => {
             repo.run()
                 .args(["branch", "--no-track", "--", name, oid])
                 .run()
@@ -898,7 +922,9 @@ fn restore_worktree(
 ) -> Result<(), String> {
     let run = repo.run().timeout(LONG).args(["worktree", "add"]);
     let run = match branch {
-        Some(name) if repo.oid(&format!("refs/heads/{name}")).is_some() => run.args(["--", path, name]),
+        Some(name) if repo.oid(&format!("refs/heads/{name}")).is_some() => {
+            run.args(["--", path, name])
+        }
         Some(name) => run.args(["-b", name, "--", path, &before.head]),
         None => run.args(["--detach", "--", path, &before.head]),
     };
@@ -927,7 +953,11 @@ pub(crate) fn stop(repo: &Repo, what: &str) -> Result<GitMutationResult, String>
         .run()
         .map_err(|e| e.plain(None))?;
     if let Some(name) = return_to {
-        let _ = repo.run().timeout(LONG).args(["switch", "--no-guess", &name]).run();
+        let _ = repo
+            .run()
+            .timeout(LONG)
+            .args(["switch", "--no-guess", &name])
+            .run();
     }
     if let Some(point) = open {
         forget(repo, &point.id);

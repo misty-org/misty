@@ -449,7 +449,7 @@ impl ProjectAccess for LocalProjectAccess {
             }
             ProjectRequest::IndexFiles => Ok(ProjectResponse::Index(files::index_files(root)?)),
             ProjectRequest::SearchText { query, options } => Ok(ProjectResponse::SearchHits(
-                files::search_text(root, &query, options)?,
+                files::search_text(root, &query, options, files::Listing::Editor)?,
             )),
             ProjectRequest::GitAvailability => {
                 Ok(ProjectResponse::GitAvailability(git::check_git_availability()))

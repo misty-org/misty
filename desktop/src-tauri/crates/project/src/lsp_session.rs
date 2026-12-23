@@ -19,7 +19,7 @@ const BYE: &str = "$/misty/bye";
 const NOT_FOUND: i64 = -32601;
 const FAILED: i64 = -32803;
 
-struct OpenDoc {
+struct SharedText {
     language_id: String,
     text: String,
     version: i64,
@@ -85,7 +85,7 @@ pub(crate) struct Session {
     setup: Option<Value>,
     setup_answer: Option<Value>,
     setup_waiting: Vec<(String, Value)>,
-    docs: BTreeMap<String, OpenDoc>,
+    docs: BTreeMap<String, SharedText>,
     clients: BTreeSet<String>,
     waiting: HashMap<u64, Waiting>,
     next_id: u64,
@@ -201,7 +201,7 @@ impl Session {
         }));
     }
 
-    fn open_message(uri: &str, doc: &OpenDoc) -> Value {
+    fn open_message(uri: &str, doc: &SharedText) -> Value {
         json!({
             "jsonrpc": "2.0",
             "method": "textDocument/didOpen",
@@ -315,7 +315,7 @@ impl Session {
                 if self.docs.contains_key(&uri) {
                     self.change_text(&uri, text, &mut out);
                 } else {
-                    let doc = OpenDoc {
+                    let doc = SharedText {
                         language_id: opened["languageId"].as_str().unwrap_or_default().into(),
                         text: text.to_owned(),
                         version: 1,

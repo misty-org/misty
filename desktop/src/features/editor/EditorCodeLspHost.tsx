@@ -35,11 +35,12 @@ import {
   lspLanguageId,
   projectTargetKey,
 } from "./editor_lsp_types";
+import type * as CodeHelpCommands from "./code_help_commands";
 import { CONNECTION_LOST, useRemoteTargetHealth } from "./remote_project_transport";
 
 const TRY_AGAIN_MS = 5_000;
 
-type Commands = typeof import("./code_help_commands");
+type Commands = typeof CodeHelpCommands;
 type RenameTarget = Awaited<ReturnType<Commands["renameTarget"]>>;
 
 const say = (error: unknown) =>

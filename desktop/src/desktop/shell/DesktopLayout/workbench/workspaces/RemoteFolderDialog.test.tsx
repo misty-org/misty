@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type * as Account from "@/features/account";
 
 const native = vi.hoisted(() => vi.fn());
 const relay = vi.hoisted(() => vi.fn());
@@ -7,7 +8,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: native }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async () => () => {}) }));
 vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
 vi.mock("@/features/account", async (original) => ({
-  ...(await original<typeof import("@/features/account")>()),
+  ...(await original<typeof Account>()),
   sendHostRequest: relay,
 }));
 

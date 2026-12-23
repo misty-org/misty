@@ -9,13 +9,14 @@ import {
   reviewEdited,
   useAgentReviewStore,
 } from "./agent_review_store";
+import type * as EditorAiBundle from "./editor_ai_bundle";
 import {
   canSendToOpenRouter,
   useEditorAiSettings,
   useOpenRouterHasKey,
 } from "./editor_ai_settings";
 
-type AiBundle = typeof import("./editor_ai_bundle");
+type AiBundle = typeof EditorAiBundle;
 
 let loaded: AiBundle | null = null;
 let loading: Promise<AiBundle> | undefined;

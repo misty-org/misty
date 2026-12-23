@@ -3,7 +3,7 @@ import { invoke } from "@/native/invoke";
 import { accountGlobalKey, createDeviceSettingMap } from "@/shared/lib/device_setting_map";
 import { pickPaths } from "@/shared/lib/file_pick";
 import { isAbsoluteFolder, parseRemoteFolder } from "@/shared/lib/remote_folder";
-import { isOfflineError, useRemoteOnline } from "@/features/editor";
+import { isOfflineError, resolveProjectTarget, useRemoteTargetHealth } from "@/features/editor";
 import { pickRemoteFolder } from "./remote_folder_pick";
 import { failureText } from "@/desktop/shell/DesktopLayout/workbench/worktrees";
 import {
@@ -128,7 +128,11 @@ export function useVerifiedFolder(account: string, path?: string) {
   const [revision, setRevision] = useState(0);
   const refresh = useCallback(() => setRevision((v) => v + 1), []);
   // A computer that is back may have the folder again.
-  const online = useRemoteOnline(parseRemoteFolder(path)?.hostId);
+  const target = useMemo(
+    () => (path && parseRemoteFolder(path) ? resolveProjectTarget(null, account, path) : undefined),
+    [account, path],
+  );
+  const { online } = useRemoteTargetHealth(target);
   const [snapshot, setSnapshot] = useState<{
     account: string;
     path: string;

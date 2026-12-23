@@ -61,7 +61,18 @@ describe("project_access", () => {
   it("dispatches typed requests to project_access_call", async () => {
     invokeMock.mockResolvedValueOnce({
       kind: "gitCommits",
-      data: [{ sha: "abc1234", shortSha: "abc1234", subject: "Init", author: "Me", dateIso: "", parentIds: [], decorations: "", body: "" }],
+      data: [
+        {
+          sha: "abc1234",
+          shortSha: "abc1234",
+          subject: "Init",
+          author: "Me",
+          dateIso: "",
+          parentIds: [],
+          decorations: "",
+          body: "",
+        },
+      ],
     });
     const access = createProjectAccess({ kind: "local", account: "acc", root: "/repo" });
     const commits = await access.gitCommits({ all: true, limit: 50 });

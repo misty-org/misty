@@ -9,7 +9,12 @@ fn preview(repo: &TestRepo, id: &str) -> GitActionPreview {
 }
 
 fn point(result: &GitMutationResult) -> String {
-    result.recovery_point.as_ref().expect("recovery point").id.clone()
+    result
+        .recovery_point
+        .as_ref()
+        .expect("recovery point")
+        .id
+        .clone()
 }
 
 fn head(repo: &TestRepo) -> String {
@@ -35,7 +40,11 @@ fn undo_asks_before_it_leaves_newer_commits_and_can_bring_them_back() {
     let undone = undo_recovery_point(repo.path(), &id, shown.token.as_deref()).unwrap();
     assert_eq!(head(&repo), first);
     assert_eq!(repo.read("note.txt"), "not committed\n");
-    assert_eq!(repo.read("file.txt"), "amended\n", "the edit was there before the amend");
+    assert_eq!(
+        repo.read("file.txt"),
+        "amended\n",
+        "the edit was there before the amend"
+    );
 
     undo_recovery_point(repo.path(), &point(&undone), None).unwrap();
     assert_eq!(head(&repo), later);
@@ -200,18 +209,28 @@ fn branch_tag_and_remote_undo_leave_the_checkout_alone() {
     undo_recovery_point(root, &point(&tag_gone), None).unwrap();
     assert_eq!(head(&repo), later);
     assert_eq!(repo.read("file.txt"), "unsaved\n");
-    assert_eq!(repo.git(&["config", "branch.topic.merge"]), "refs/heads/topic");
+    assert_eq!(
+        repo.git(&["config", "branch.topic.merge"]),
+        "refs/heads/topic"
+    );
     assert_eq!(repo.git(&["rev-parse", "v1"]), tag);
 
     let renamed = git_branch_rename(root, "topic", "feature").unwrap();
     repo.git(&["branch", "-f", "feature", &later]);
     undo_recovery_point(root, &point(&renamed), None).unwrap();
-    assert_eq!(repo.git(&["rev-parse", "topic"]), later, "its newer commits stay");
+    assert_eq!(
+        repo.git(&["rev-parse", "topic"]),
+        later,
+        "its newer commits stay"
+    );
 
     let removed = git_remote_remove(root, "origin").unwrap();
     assert!(git_remotes_list(root).unwrap().is_empty());
     undo_recovery_point(root, &point(&removed), None).unwrap();
-    assert_eq!(repo.git(&["remote", "get-url", "origin"]), "https://example.com/a.git");
+    assert_eq!(
+        repo.git(&["remote", "get-url", "origin"]),
+        "https://example.com/a.git"
+    );
     assert_eq!(repo.git(&["config", "branch.topic.remote"]), "origin");
 }
 
@@ -243,8 +262,14 @@ fn a_force_removed_worktree_comes_back_with_its_changes() {
     let removed = crate::git_advanced::git_worktree_remove(repo.path(), path, true).unwrap();
     assert!(!folder.exists());
     undo_recovery_point(repo.path(), &point(&removed), None).unwrap();
-    assert_eq!(std::fs::read_to_string(folder.join("file.txt")).unwrap(), "edited there\n");
-    assert_eq!(std::fs::read_to_string(folder.join("new.txt")).unwrap(), "new there\n");
+    assert_eq!(
+        std::fs::read_to_string(folder.join("file.txt")).unwrap(),
+        "edited there\n"
+    );
+    assert_eq!(
+        std::fs::read_to_string(folder.join("new.txt")).unwrap(),
+        "new there\n"
+    );
 }
 
 #[test]

@@ -1,10 +1,11 @@
 import { beforeEach, expect, it, vi } from "vitest";
+import type * as Account from "@/features/account";
 
 const relay = vi.hoisted(() => ({ request: vi.fn(), stream: vi.fn(), native: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: relay.native }));
 vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
 vi.mock("@/features/account", async (original) => ({
-  ...(await original<typeof import("@/features/account")>()),
+  ...(await original<typeof Account>()),
   sendHostRequest: relay.request,
   openHostStream: relay.stream,
 }));
@@ -147,7 +148,9 @@ it("tells a lost SSH connection from a server that isn't set up or said no", asy
   expect(isOfflineError(await access.gitPull().catch((error) => error))).toBe(false);
 
   const probe = { reachable: true, hostInstalled: false };
-  relay.native.mockRejectedValueOnce("host_not_ready: Set it up first.").mockResolvedValueOnce(probe);
+  relay.native
+    .mockRejectedValueOnce("host_not_ready: Set it up first.")
+    .mockResolvedValueOnce(probe);
   await connectSsh("box");
   expect(health()).toMatchObject({ online: false, problem: { code: "host_not_ready" }, probe });
   relay.native.mockResolvedValue(undefined);

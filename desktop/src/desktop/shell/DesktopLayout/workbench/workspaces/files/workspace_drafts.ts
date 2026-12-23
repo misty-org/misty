@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { notify } from "@misty/ui";
-import { carryChange, isOfflineError } from "@/features/editor";
+import { carryChange, isOfflineError, onHostBack } from "@/features/editor";
+import { hostOf } from "@/shared/lib/remote_folder";
 import { setWorkspaceFileDirty } from "@/features/app-windows";
 import { isChatEditorDirty } from "@/features/agents/project_repository";
 import { movingPath } from "./editor_path_move";
@@ -106,6 +107,7 @@ export function editFile(
           saving,
           error: previous?.error,
           external: previous?.external,
+          waitingOffline: previous?.waitingOffline,
         },
   );
 }
@@ -201,6 +203,15 @@ export function resolveDraft(draft: Draft, raw: string, keep: boolean) {
   return true;
 }
 
+let stopWaiting: (() => void) | undefined;
+
+/** Saves the files that couldn't be saved while their computer was away, and no others. */
+function saveWaiting(hostId: string) {
+  for (const draft of useWorkspaceDrafts.getState().drafts.values())
+    if (draft.waitingOffline && !draft.saving && hostOf(draft.owner.root) === hostId)
+      void saveFile(draft.owner, draft.relative);
+}
+
 export async function saveFile(
   owner: EditorOwner,
   relative: string,
@@ -244,6 +255,8 @@ export async function saveFile(
     const latest = current(key);
     if (latest) {
       const offline = isOfflineError(cause);
+      // The host's own revision check decides whether the file is still what was edited.
+      if (offline) stopWaiting ??= onHostBack(saveWaiting);
       change(owner, relative, {
         ...latest,
         saving: false,

@@ -1,9 +1,10 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type * as MistyUi from "@misty/ui";
 
 const notify = vi.hoisted(() => vi.fn());
 vi.mock("@misty/ui", async (original) => ({
-  ...(await original<typeof import("@misty/ui")>()),
+  ...(await original<typeof MistyUi>()),
   notify,
   DiffView: ({ input, headerActions }: { input: { after?: string }; headerActions?: unknown }) => (
     <div>

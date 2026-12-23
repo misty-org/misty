@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { createElement, useState, type ReactNode } from "react";
 import { notify } from "@misty/ui";
 import { checkoutChanged } from "@/shared/lib/checkout_updates";
 import { GitActionPreviewDialog } from "./GitActionPreviewDialog";
@@ -82,22 +82,20 @@ export function useGitActions({
     busy,
     ask: setRequest,
     run,
-    dialog: (
-      <GitActionPreviewDialog
-        access={access}
-        request={request}
-        busy={busy}
-        onChange={setRequest}
-        onClose={() => setRequest(null)}
-        onConfirm={({ token, changesFiles }) => {
-          if (!request) return;
-          void run(() => runGitAction(access, request, token), {
-            changesFiles: changesFiles || gitActionWords(request.preview).changesFiles,
-          }).then((ok) => {
-            if (ok) setRequest(null);
-          });
-        }}
-      />
-    ),
+    dialog: createElement(GitActionPreviewDialog, {
+      access,
+      request,
+      busy,
+      onChange: setRequest,
+      onClose: () => setRequest(null),
+      onConfirm: ({ token, changesFiles }) => {
+        if (!request) return;
+        void run(() => runGitAction(access, request, token), {
+          changesFiles: changesFiles || gitActionWords(request.preview).changesFiles,
+        }).then((ok) => {
+          if (ok) setRequest(null);
+        });
+      },
+    }),
   };
 }

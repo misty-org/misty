@@ -206,7 +206,20 @@ pub fn list_folder(
 }
 
 pub fn read_file(root: &Path, relative: &str) -> Result<ProjectFileContent, String> {
-    read_path(&resolve_workspace_path(root, relative)?, true)
+    let mut file = read_path(&resolve_workspace_path(root, relative)?, true)?;
+    // Text that can't be saved back as it was opens as a binary file instead.
+    let exact = |text: &String| {
+        !text.contains('\0')
+            && (file.truncated
+                || file.revision.as_deref()
+                    == Some(blake3::hash(text.as_bytes()).to_hex().as_str()))
+    };
+    if file.text.as_ref().is_some_and(|text| !exact(text)) {
+        file.kind = "binary".into();
+        file.text = None;
+        file.revision = None;
+    }
+    Ok(file)
 }
 
 /// A file as text, or what else it is. Bytes that aren't text are shown as well as they can be, and
@@ -396,19 +409,37 @@ pub fn delete_entry(root: &Path, relative: &str) -> Result<(), String> {
 
 pub fn index_files(root: &Path) -> Result<Vec<ProjectIndexEntry>, String> {
     let canonical_root = disk::canonicalize(root).map_err(|_| "Workspace folder not found.")?;
-    Ok(walk(&canonical_root, true))
+    Ok(walk(&canonical_root, Listing::Editor))
 }
 
-/// Every file and folder that Git wouldn't ignore, up to a limit. A workspace also leaves out links
-/// and names that its other actions refuse.
-pub fn walk(root: &Path, workspace: bool) -> Vec<ProjectIndexEntry> {
+/// Which entries a walk leaves out, besides what Git ignores.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Listing {
+    /// Hidden names.
+    Folder,
+    /// Hidden names, links, and names that a workspace's other actions refuse.
+    Workspace,
+    /// Only Git's own folder and the system's files, so `.github` and `.env.example` are found.
+    Editor,
+}
+
+/// Every file and folder that Git wouldn't ignore, up to a limit.
+pub fn walk(root: &Path, listing: Listing) -> Vec<ProjectIndexEntry> {
+    let editor = listing == Listing::Editor;
     let mut out = Vec::new();
     let walker = WalkBuilder::new(root)
-        .hidden(true)
-        .require_git(false)
+        .hidden(!editor)
+        .require_git(editor)
         .follow_links(false)
         .filter_entry(move |entry| {
-            if workspace
+            if editor {
+                let name = entry.file_name().to_string_lossy();
+                return !(name.eq_ignore_ascii_case(".git")
+                    || name == "node_modules"
+                    || name == "target"
+                    || is_os_junk(&name));
+            }
+            if listing == Listing::Workspace
                 && (!entry
                     .file_type()
                     .is_some_and(|kind| kind.is_dir() || kind.is_file())
@@ -460,6 +491,7 @@ pub fn search_text(
     root: &Path,
     query: &str,
     options: ProjectSearchOptions,
+    listing: Listing,
 ) -> Result<Vec<ProjectSearchHit>, String> {
     if query.trim().is_empty() {
         return Ok(Vec::new());
@@ -503,17 +535,22 @@ pub fn search_text(
     }
     let filters = filters.build().map_err(|_| "Check your file filters.")?;
     let mut hits = Vec::new();
-    for entry in walk(&canonical_root, true) {
+    for entry in walk(&canonical_root, listing) {
         if entry.is_dir || filters.matched(Path::new(&entry.rel), false).is_ignore() {
             continue;
         }
-        let path = canonical_root.join(&entry.rel);
-        if !disk::symlink_metadata(&path)
-            .is_ok_and(|meta| meta.is_file() && meta.len() <= MAX_READ_BYTES as u64)
-        {
-            continue;
-        }
-        let Ok(file) = read_path(&path, true) else {
+        let read = if listing == Listing::Editor {
+            read_file(&canonical_root, &entry.rel)
+        } else {
+            let path = canonical_root.join(&entry.rel);
+            if !disk::symlink_metadata(&path)
+                .is_ok_and(|meta| meta.is_file() && meta.len() <= MAX_READ_BYTES as u64)
+            {
+                continue;
+            }
+            read_path(&path, true)
+        };
+        let Ok(file) = read else {
             continue;
         };
         let Some(content) = file.text.filter(|_| !file.truncated) else {
@@ -562,7 +599,13 @@ mod tests {
             "const hello = 'misty';\n",
         )
         .unwrap();
-        let hits = search_text(dir.path(), "misty", ProjectSearchOptions::default()).unwrap();
+        let hits = search_text(
+            dir.path(),
+            "misty",
+            ProjectSearchOptions::default(),
+            Listing::Workspace,
+        )
+        .unwrap();
         assert_eq!(hits.len(), 1);
         assert_eq!(hits[0].path, "src/app.ts");
         assert_eq!(hits[0].line, 1);
@@ -590,6 +633,7 @@ mod tests {
                 include: r"src/a\,b\[1\]/**".into(),
                 ..Default::default()
             },
+            Listing::Workspace,
         )
         .unwrap();
         assert_eq!(hits.len(), 2);
@@ -620,6 +664,7 @@ mod tests {
                 include: "*.rs".into(),
                 exclude: "other.rs".into(),
             },
+            Listing::Workspace,
         )
         .unwrap();
         assert_eq!(hits.len(), 1);
@@ -633,7 +678,8 @@ mod tests {
             ProjectSearchOptions {
                 regex: true,
                 ..Default::default()
-            }
+            },
+            Listing::Workspace,
         )
         .is_err());
         assert_eq!(
@@ -643,7 +689,8 @@ mod tests {
                 ProjectSearchOptions {
                     whole_word: true,
                     ..Default::default()
-                }
+                },
+                Listing::Workspace
             )
             .unwrap()
             .len(),
@@ -655,7 +702,9 @@ mod tests {
     fn text_that_is_not_utf8_opens_but_never_saves_over_itself() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("old.txt"), [b'a', 0xe9, b'b']).unwrap();
-        let read = read_file(dir.path(), "old.txt").unwrap();
+        assert_eq!(read_file(dir.path(), "old.txt").unwrap().kind, "binary");
+        let path = std::fs::canonicalize(dir.path()).unwrap().join("old.txt");
+        let read = read_path(&path, true).unwrap();
         assert_eq!(read.kind, "text");
         let shown = read.text.unwrap();
         assert!(write_file(dir.path(), "old.txt", Some(&shown), "changed").is_err());
@@ -663,5 +712,30 @@ mod tests {
             std::fs::read(dir.path().join("old.txt")).unwrap(),
             [b'a', 0xe9, b'b']
         );
+    }
+
+    #[test]
+    fn editor_finds_hidden_files_that_a_workspace_leaves_out() {
+        let dir = tempfile::tempdir().unwrap();
+        create_file(dir.path(), ".github/ci.yml", "needle\n").unwrap();
+        std::fs::create_dir(dir.path().join(".git")).unwrap();
+        std::fs::write(dir.path().join(".git/config"), "needle\n").unwrap();
+        let found = |listing| {
+            search_text(
+                dir.path(),
+                "needle",
+                ProjectSearchOptions::default(),
+                listing,
+            )
+            .unwrap()
+            .into_iter()
+            .map(|hit| hit.path)
+            .collect::<Vec<_>>()
+        };
+        assert_eq!(found(Listing::Editor), [".github/ci.yml"]);
+        assert!(found(Listing::Workspace).is_empty());
+        let index = index_files(dir.path()).unwrap();
+        assert!(index.iter().any(|entry| entry.rel == ".github/ci.yml"));
+        assert!(!index.iter().any(|entry| entry.rel.starts_with(".git/")));
     }
 }

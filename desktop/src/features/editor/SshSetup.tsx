@@ -80,7 +80,7 @@ export function SshSetup({ health }: { health: RemoteTargetHealth }) {
               Cancel
             </Button>
             <Button variant="primary" disabled={busy} onClick={() => void install()}>
-              {busy ? "Working…" : update ? "Update" : "Set up"}
+              {update ? "Update" : "Set up"}
             </Button>
           </DialogFooter>
         </DialogContent>

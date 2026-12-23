@@ -5,10 +5,10 @@ use std::path::Path;
 
 use serde::Serialize;
 
+use ::project::files::{Listing, MAX_SEARCH_RESULTS};
 pub use ::project::files::{
     ProjectSearchHit as SearchHit, ProjectSearchOptions as WorkspaceSearchOptions,
 };
-use ::project::files::MAX_SEARCH_RESULTS;
 
 use super::super::{linked_path, person_window};
 use super::{blocking, MAX_READ_BYTES};
@@ -111,7 +111,12 @@ pub async fn project_search_text<R: tauri::Runtime>(
         }
         let root = crate::project::workspace_folder(&webview, &account, &workspace).await?;
         let hits = blocking(move || {
-            ::project::files::search_text(&root, &query, workspace_options.unwrap_or_default())
+            ::project::files::search_text(
+                &root,
+                &query,
+                workspace_options.unwrap_or_default(),
+                Listing::Workspace,
+            )
         })
         .await?;
         // Searches can outlive the active view, Space or account.
@@ -131,7 +136,12 @@ pub(crate) fn file_index_blocking(root: &Path) -> Vec<FileIndexEntry> {
 }
 
 fn index_entries(root: &Path, workspace: bool) -> Vec<FileIndexEntry> {
-    ::project::files::walk(root, workspace)
+    let listing = if workspace {
+        Listing::Workspace
+    } else {
+        Listing::Folder
+    };
+    ::project::files::walk(root, listing)
         .into_iter()
         .map(|entry| FileIndexEntry {
             rel: entry.rel,

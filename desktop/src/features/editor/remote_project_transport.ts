@@ -5,12 +5,7 @@ import { invoke } from "@/native/invoke";
 import { openHostStream, sendHostRequest, useRemoteDevicesStore } from "@/features/account";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import type { ProjectRequest, ProjectResponse, ProjectTarget } from "./project_access";
-import type {
-  LspEvent,
-  LspInstallResult,
-  LspLanguage,
-  LspServerStatus,
-} from "./editor_lsp_types";
+import type { LspEvent, LspInstallResult, LspLanguage, LspServerStatus } from "./editor_lsp_types";
 import {
   deviceError,
   isOfflineError,
@@ -398,18 +393,29 @@ export interface RemoteTargetHealth {
   recheck(): Promise<void>;
 }
 
-/** Whether a folder's computer is known to be there. Undefined for a folder here. */
-export function useRemoteOnline(hostId: string | undefined): boolean | undefined {
-  const [, kind, name = ""] = /^(device|ssh):(.*)$/s.exec(hostId ?? "") ?? [];
-  const device = useRemoteDevicesStore((state) =>
-    kind === "device"
-      ? state.devices.some((item) => item.id === name && item.online && item.remote_control)
-      : undefined,
-  );
-  const server = useSshHealthStore((state) =>
-    kind === "ssh" ? (state.remotes.get(name)?.online ?? false) : undefined,
-  );
-  return device ?? server;
+/** The hosts known to be there now. */
+const hostsOnline = () =>
+  new Set([
+    ...useRemoteDevicesStore
+      .getState()
+      .devices.filter((device) => device.online && device.remote_control)
+      .map((device) => `device:${device.id}`),
+    ...[...useSshHealthStore.getState().remotes]
+      .filter(([, health]) => health.online)
+      .map(([name]) => `ssh:${name}`),
+  ]);
+
+/** Hears each host that comes back, by its id. */
+export function onHostBack(listener: (hostId: string) => void): () => void {
+  let before = hostsOnline();
+  const look = () => {
+    const now = hostsOnline();
+    const back = [...now].filter((host) => !before.has(host));
+    before = now;
+    back.forEach(listener);
+  };
+  const stops = [useRemoteDevicesStore.subscribe(look), useSshHealthStore.subscribe(look)];
+  return () => stops.forEach((stop) => stop());
 }
 
 const FIRST_RETRY_MS = 5_000;

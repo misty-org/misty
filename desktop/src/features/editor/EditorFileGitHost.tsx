@@ -1,3 +1,4 @@
+import type * as CodeMirrorView from "@codemirror/view";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { EditorView } from "@codemirror/view";
 import type { Extension } from "@codemirror/state";
@@ -28,7 +29,7 @@ import type {
   ProjectGitCommitSummary,
 } from "./project_access";
 
-type CodeMirrorViewModule = typeof import("@codemirror/view");
+type CodeMirrorViewModule = typeof CodeMirrorView;
 
 let cachedCmView: CodeMirrorViewModule | null = null;
 

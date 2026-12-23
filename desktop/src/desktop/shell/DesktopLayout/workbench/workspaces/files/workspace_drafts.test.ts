@@ -17,6 +17,8 @@ import {
   reserveMistyUpdate,
 } from "@/features/app-windows/recovery/unsaved_changes";
 
+import { RemoteHostOfflineError, useSshHealthStore } from "@/features/editor";
+
 const local = vi.hoisted(() => ({ invoke: vi.fn(), chatDirty: vi.fn() }));
 vi.mock("@/native/invoke", () => ({ invoke: local.invoke }));
 vi.mock("@/features/agents/project_repository", () => ({ isChatEditorDirty: local.chatDirty }));
@@ -183,4 +185,35 @@ it("changes the disk without saving the rest of the draft", async () => {
   await changeOnDisk(owner, path, typed, typed.replace("agent", "two"));
   expect(disk).toBe("one\r\ntwo\r\nthree\r\n");
   expect(draft()).toMatchObject({ original: disk, text: "one\ntwo\nthree\ntyped\n" });
+});
+
+it("saves what waited for its own computer once that is back, and nothing else", async () => {
+  const far = { ...owner, root: "ssh:box:/srv/site" };
+  const other = { ...owner, root: "ssh:other:/srv/site" };
+  const online = (names: string[]) =>
+    useSshHealthStore.setState({ remotes: new Map(names.map((name) => [name, { online: true }])) });
+  online([]);
+  local.invoke.mockRejectedValue(new RemoteHostOfflineError("box"));
+  for (const who of [far, other]) {
+    editFile(who, path, "before", "after");
+    await saveFile(who, path);
+  }
+  expect(draft(far)).toMatchObject({ text: "after", waitingOffline: true, original: "before" });
+  // Typed while it is away, and another file that was never asked to be saved.
+  editFile(far, path, "before", "after more");
+  editFile(far, "src/b.ts", "before", "typed");
+
+  local.invoke.mockReset().mockResolvedValue(undefined);
+  online(["box"]);
+  await vi.waitFor(() => expect(draft(far)).toBeUndefined());
+  const writes = local.invoke.mock.calls.filter(([command]) => command === "project_write_file");
+  expect(writes).toHaveLength(1);
+  expect(writes[0]![1]).toMatchObject({ expected: "before", content: "after more" });
+  expect(draft(other)).toMatchObject({ waitingOffline: true });
+
+  // It changed there in the meantime: the edits stay, and nothing is overwritten.
+  local.invoke.mockRejectedValue("File changed on disk since it was opened.");
+  online(["other"]);
+  await vi.waitFor(() => expect(draft(other)?.error).toContain("changed on disk"));
+  expect(draft(other)).toMatchObject({ text: "after", waitingOffline: false });
 });
