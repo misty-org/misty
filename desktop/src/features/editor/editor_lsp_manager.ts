@@ -4,6 +4,14 @@ import type { EditorView } from "@codemirror/view";
 import type { LSPClient, Transport, Workspace, WorkspaceFile } from "@codemirror/lsp-client";
 import { invoke } from "@/native/invoke";
 import { hasTauriInternals } from "@/shared/platform/tauri";
+import {
+  pollDeviceLspEvents,
+  sendDeviceLspInstall,
+  sendDeviceLspMessages,
+  sendDeviceLspStart,
+  sendDeviceLspStatus,
+  sendDeviceLspStop,
+} from "./remote_project_transport";
 import type { ProjectTarget } from "./project_access";
 import {
   lspStatusKey,
@@ -33,7 +41,10 @@ export async function lspStatus(
   target: ProjectTarget,
   language: LspLanguage,
 ): Promise<LspServerStatus> {
-  const status = await invoke<LspServerStatus>("editor_lsp_status", { target, language });
+  const status =
+    target.kind === "device"
+      ? await sendDeviceLspStatus(target.deviceId, target.root, language)
+      : await invoke<LspServerStatus>("editor_lsp_status", { target, language });
   setLspServerStatus(projectTargetKey(target), status);
   return status;
 }
@@ -42,7 +53,10 @@ export async function lspStart(
   target: ProjectTarget,
   language: LspLanguage,
 ): Promise<LspServerStatus> {
-  const status = await invoke<LspServerStatus>("editor_lsp_start", { target, language });
+  const status =
+    target.kind === "device"
+      ? await sendDeviceLspStart(target.deviceId, target.root, language)
+      : await invoke<LspServerStatus>("editor_lsp_start", { target, language });
   setLspServerStatus(projectTargetKey(target), status);
   return status;
 }
@@ -52,10 +66,18 @@ export async function lspSend(
   language: LspLanguage,
   message: string,
 ): Promise<void> {
+  if (target.kind === "device") {
+    await sendDeviceLspMessages(target.deviceId, target.root, language, [message]);
+    return;
+  }
   await invoke<void>("editor_lsp_send", { target, language, message });
 }
 
 export async function lspStop(target: ProjectTarget, language: LspLanguage): Promise<void> {
+  if (target.kind === "device") {
+    await sendDeviceLspStop(target.deviceId, target.root, language);
+    return;
+  }
   await invoke<void>("editor_lsp_stop", { target, language });
 }
 
@@ -63,6 +85,9 @@ export async function lspInstall(
   target: ProjectTarget,
   language: LspLanguage,
 ): Promise<LspInstallResult> {
+  if (target.kind === "device") {
+    return sendDeviceLspInstall(target.deviceId, target.root, language);
+  }
   return invoke<LspInstallResult>("editor_lsp_install", { target, language });
 }
 
@@ -73,48 +98,53 @@ interface ManagedClientEntry {
   client: LSPClient;
   handlers: Set<(payload: string) => void>;
   onOpenFile?: (target: OpenFileTarget) => void;
+  stopPolling?: () => void;
 }
 
 const clients = new Map<string, ManagedClientEntry>();
 const pendingClients = new Map<string, Promise<LSPClient | null>>();
 let eventBridgePromise: Promise<void> | null = null;
 
+function dispatchLspEvent(targetKey: string, inner: EditorLspPayload["event"]): void {
+  const key = lspStatusKey(targetKey, inner.language);
+  if (inner.kind === "message") {
+    const entry = clients.get(key);
+    if (!entry) return;
+    for (const handler of entry.handlers) {
+      try {
+        handler(inner.payload);
+      } catch {
+        // Keep message routing resilient if one consumer throws.
+      }
+    }
+    return;
+  }
+  const prev = useEditorDiagnosticsStore.getState().statuses.get(key);
+  setLspServerStatus(targetKey, {
+    language: inner.language,
+    state: inner.state,
+    binary: prev?.binary ?? null,
+    installHint: prev?.installHint ?? null,
+    canInstall: prev?.canInstall ?? false,
+    detail: inner.detail,
+  });
+  if (inner.state === "crashed" || inner.state === "stopped") {
+    const entry = clients.get(key);
+    if (entry) {
+      entry.stopPolling?.();
+      try {
+        entry.client.disconnect();
+      } catch {}
+      clients.delete(key);
+    }
+  }
+}
+
 function ensureLspEventBridge(): Promise<void> {
   if (!hasTauriInternals()) return Promise.resolve();
   if (!eventBridgePromise) {
     eventBridgePromise = listen<EditorLspPayload>(EDITOR_LSP_EVENT, (event) => {
-      const { targetKey, event: inner } = event.payload;
-      const key = lspStatusKey(targetKey, inner.language);
-      if (inner.kind === "message") {
-        const entry = clients.get(key);
-        if (!entry) return;
-        for (const handler of entry.handlers) {
-          try {
-            handler(inner.payload);
-          } catch {
-            // Keep message routing resilient if one consumer throws.
-          }
-        }
-        return;
-      }
-      const prev = useEditorDiagnosticsStore.getState().statuses.get(key);
-      setLspServerStatus(targetKey, {
-        language: inner.language,
-        state: inner.state,
-        binary: prev?.binary ?? null,
-        installHint: prev?.installHint ?? null,
-        canInstall: prev?.canInstall ?? false,
-        detail: inner.detail,
-      });
-      if (inner.state === "crashed" || inner.state === "stopped") {
-        const entry = clients.get(key);
-        if (entry) {
-          try {
-            entry.client.disconnect();
-          } catch {}
-          clients.delete(key);
-        }
-      }
+      dispatchLspEvent(event.payload.targetKey, event.payload.event);
     })
       .then(() => undefined)
       .catch(() => {
@@ -155,10 +185,27 @@ export async function acquireLspClient(
       const lsp = await import("@codemirror/lsp-client");
       const handlers = new Set<(value: string) => void>();
 
-      // Coalesce rapid didChange notifications slightly for remote targets while preserving order.
+      // Coalesce rapid didChange notifications for remote Misty device relay to respect rate limits.
       let sendChain: Promise<void> = Promise.resolve();
+      const deviceOutbox: string[] = [];
+      let flushTimer: ReturnType<typeof setTimeout> | null = null;
+
+      const flushDeviceOutbox = () => {
+        flushTimer = null;
+        if (target.kind !== "device" || deviceOutbox.length === 0) return;
+        const batch = deviceOutbox.splice(0, deviceOutbox.length);
+        sendChain = sendChain
+          .then(() => sendDeviceLspMessages(target.deviceId, target.root, language, batch))
+          .catch(() => undefined);
+      };
+
       const transport: Transport = {
         send(message: string) {
+          if (target.kind === "device") {
+            deviceOutbox.push(message);
+            if (!flushTimer) flushTimer = setTimeout(flushDeviceOutbox, 120);
+            return;
+          }
           sendChain = sendChain
             .then(() => lspSend(target, language, message))
             .catch(() => undefined);
@@ -262,6 +309,28 @@ export async function acquireLspClient(
         },
       });
 
+      let stopPolling: (() => void) | undefined;
+      if (target.kind === "device") {
+        let active = true;
+        let timer: ReturnType<typeof setTimeout> | null = null;
+        const pollLoop = async () => {
+          if (!active) return;
+          try {
+            const events = await pollDeviceLspEvents(target.deviceId, target.root, language, 32);
+            for (const ev of events) dispatchLspEvent(targetKey, ev);
+            timer = setTimeout(pollLoop, events.length > 0 ? 150 : 450);
+          } catch {
+            timer = setTimeout(pollLoop, 1500);
+          }
+        };
+        timer = setTimeout(pollLoop, 200);
+        stopPolling = () => {
+          active = false;
+          if (timer) clearTimeout(timer);
+          if (flushTimer) clearTimeout(flushTimer);
+        };
+      }
+
       const entry: ManagedClientEntry = {
         target,
         targetKey,
@@ -269,6 +338,7 @@ export async function acquireLspClient(
         client,
         handlers,
         onOpenFile,
+        stopPolling,
       };
       entryRef.current = entry;
       clients.set(key, entry);
@@ -302,6 +372,7 @@ export async function restartLspClient(
   const key = lspStatusKey(projectTargetKey(target), language);
   const existing = clients.get(key);
   if (existing) {
+    existing.stopPolling?.();
     try {
       existing.client.disconnect();
     } catch {}

@@ -68,11 +68,6 @@ pub(crate) fn configure_background_command(command: &mut std::process::Command) 
 #[cfg(not(windows))]
 fn configure_background_command_platform(_command: &mut std::process::Command) {}
 
-#[cfg(not(any(windows, target_os = "macos")))]
-pub fn launch_server_daemon_command(command: &mut std::process::Command) -> std::io::Result<u32> {
-    command.spawn().map(|child| child.id())
-}
-
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 pub fn detach_server_daemon_command(command: &mut std::process::Command) {
     use std::os::unix::process::CommandExt;
@@ -96,27 +91,18 @@ mod remote_bridge;
 mod remote_bridge_tests;
 #[cfg(unix)]
 mod unix_common;
-/// Other Unix platforms keep their existing input admission policy.
-/// Their _PC_MAX_CANON values need not describe the actual queue capacity.
-#[cfg(all(unix, not(target_os = "macos")))]
-#[derive(Clone, Default)]
-pub(crate) struct PtyInputGuard;
-
-#[cfg(all(unix, not(target_os = "macos")))]
-impl PtyInputGuard {
-    pub(crate) fn new(_master: &std::sync::Arc<std::fs::File>) -> Self {
-        Self
-    }
-
-    pub(crate) fn validate(&self, _bytes: &[u8]) -> std::io::Result<()> {
-        Ok(())
-    }
-}
 #[cfg(unix)]
-pub(crate) use unix_common::{forward_remote_bridge_stdio, spawn_server_signal_monitor};
+pub(crate) use unix_common::{
+    forward_remote_bridge_stdio, raise_server_nofile_limit, spawn_server_signal_monitor,
+};
 
 mod client_state;
 pub(crate) use client_state::{replace_file, sync_parent_directory};
+
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+pub use linux::*;
 
 #[cfg(target_os = "macos")]
 mod macos;

@@ -26,6 +26,7 @@ import {
 } from "@misty/ui";
 import { relativeTime } from "@misty/work/git/forge_words";
 import { checkoutChanged, useCheckoutUpdates } from "@/shared/lib/checkout_updates";
+import type { GitManagerTab } from "./EditorGitManagerDialog";
 import { MissingGitBanner } from "./MissingGitBanner";
 import type {
   ProjectAccessClient,
@@ -56,7 +57,7 @@ export function EditorHistoryBlock({
   root: string;
   selectedSha?: string;
   onSelectCommit(commit: CommitGraphEntry): void;
-  onOpenGitManager(initialTab?: "branches" | "stashes" | "tags" | "remotes" | "amend" | "recovery"): void;
+  onOpenGitManager(initialTab?: GitManagerTab, initialRef?: string): void;
   onRequestForcePush(): void;
   onExplainCommit?(commit: CommitGraphEntry): void;
   onCreateBranchFromCommit?(sha: string): void;
@@ -205,6 +206,10 @@ export function EditorHistoryBlock({
               ))
             )}
             <MenuItem
+              label="Recover lost commits (reflog & dangling)"
+              onSelect={() => onOpenGitManager("lost")}
+            />
+            <MenuItem
               label="View all recovery points"
               onSelect={() => onOpenGitManager("recovery")}
             />
@@ -258,17 +263,26 @@ export function EditorHistoryBlock({
           </>
         )}
         {onCreateTagFromCommit && selectedSha ? (
-          <div className="mt-1 flex items-center justify-between border-t px-2 pt-2">
+          <div className="mt-1 flex items-center justify-between gap-1 border-t px-2 pt-2">
             <Text size="meta" tone="muted">
               Selected {selectedSha.slice(0, 7)}
             </Text>
-            <Button
-              size="sm"
-              variant="quiet"
-              onClick={() => onCreateTagFromCommit(selectedSha)}
-            >
-              Tag commit
-            </Button>
+            <div className="flex items-center gap-1">
+              <Button
+                size="sm"
+                variant="quiet"
+                onClick={() => onOpenGitManager("rebase", selectedSha)}
+              >
+                Rebase / Reset
+              </Button>
+              <Button
+                size="sm"
+                variant="quiet"
+                onClick={() => onCreateTagFromCommit(selectedSha)}
+              >
+                Tag
+              </Button>
+            </div>
           </div>
         ) : null}
       </div>

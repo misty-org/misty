@@ -7,7 +7,7 @@ use serde::Serialize;
 use tauri::{Emitter, Manager};
 
 use crate::project::access::ProjectTarget;
-use crate::project::workspace_folder;
+use crate::project::{ssh_bridge, workspace_folder};
 
 pub const EDITOR_LSP_EVENT: &str = "misty://editor-lsp";
 
@@ -63,9 +63,13 @@ pub async fn editor_lsp_status<R: tauri::Runtime>(
                 .await
                 .map_err(|err| err.to_string())
         }
-        ProjectTarget::Device { .. } | ProjectTarget::Ssh { .. } => {
+        ProjectTarget::Device { .. } => {
             crate::project::person_window(&webview)?;
-            Err("Remote language servers are enabled in Slice 5.".into())
+            Err("Device LSP requests route over Misty's signed realtime channel.".into())
+        }
+        ProjectTarget::Ssh { remote, root, .. } => {
+            crate::project::person_window(&webview)?;
+            ssh_bridge::ssh_lsp_status(webview.app_handle(), &remote, &root, language).await
         }
     }
 }
@@ -84,9 +88,13 @@ pub async fn editor_lsp_start<R: tauri::Runtime>(
                 .await
                 .map_err(|err| err.to_string())?
         }
-        ProjectTarget::Device { .. } | ProjectTarget::Ssh { .. } => {
+        ProjectTarget::Device { .. } => {
             crate::project::person_window(&webview)?;
-            Err("Remote language servers are enabled in Slice 5.".into())
+            Err("Device LSP requests route over Misty's signed realtime channel.".into())
+        }
+        ProjectTarget::Ssh { remote, root, .. } => {
+            crate::project::person_window(&webview)?;
+            ssh_bridge::ssh_lsp_start(webview.app_handle(), &remote, &root, language).await
         }
     }
 }
@@ -106,9 +114,13 @@ pub async fn editor_lsp_send<R: tauri::Runtime>(
                 .await
                 .map_err(|err| err.to_string())?
         }
-        ProjectTarget::Device { .. } | ProjectTarget::Ssh { .. } => {
+        ProjectTarget::Device { .. } => {
             crate::project::person_window(&webview)?;
-            Err("Remote language servers are enabled in Slice 5.".into())
+            Err("Device LSP requests route over Misty's signed realtime channel.".into())
+        }
+        ProjectTarget::Ssh { remote, root, .. } => {
+            crate::project::person_window(&webview)?;
+            ssh_bridge::ssh_lsp_send(webview.app_handle(), &remote, &root, language, message).await
         }
     }
 }
@@ -128,9 +140,13 @@ pub async fn editor_lsp_stop<R: tauri::Runtime>(
                 .map_err(|err| err.to_string())?;
             Ok(())
         }
-        ProjectTarget::Device { .. } | ProjectTarget::Ssh { .. } => {
+        ProjectTarget::Device { .. } => {
             crate::project::person_window(&webview)?;
             Ok(())
+        }
+        ProjectTarget::Ssh { remote, root, .. } => {
+            crate::project::person_window(&webview)?;
+            ssh_bridge::ssh_lsp_stop(webview.app_handle(), &remote, &root, language).await
         }
     }
 }
@@ -149,9 +165,13 @@ pub async fn editor_lsp_install<R: tauri::Runtime>(
                 .await
                 .map_err(|err| err.to_string())?
         }
-        ProjectTarget::Device { .. } | ProjectTarget::Ssh { .. } => {
+        ProjectTarget::Device { .. } => {
             crate::project::person_window(&webview)?;
-            Err("Remote language server install is enabled in Slice 5.".into())
+            Err("Device LSP requests route over Misty's signed realtime channel.".into())
+        }
+        ProjectTarget::Ssh { remote, root, .. } => {
+            crate::project::person_window(&webview)?;
+            ssh_bridge::ssh_lsp_install(webview.app_handle(), &remote, &root, language).await
         }
     }
 }

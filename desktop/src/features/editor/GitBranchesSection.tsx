@@ -1,5 +1,16 @@
-import { useState } from "react";
-import { Badge, Button, Checkbox, Field, Input, ListRow, Separator, Text } from "@misty/ui";
+import { useEffect, useState } from "react";
+import { GripVertical } from "lucide-react";
+import {
+  Badge,
+  Button,
+  Checkbox,
+  Field,
+  Input,
+  ListRow,
+  Separator,
+  Surface,
+  Text,
+} from "@misty/ui";
 import type { ProjectGitBranchesSnapshot, ProjectGitPreviewRequest } from "./project_access";
 
 export type PendingPreviewAction = {
@@ -16,6 +27,7 @@ export function GitBranchesSection({
   onCreate,
   onSwitch,
   onRequestPreview,
+  onOpenInteractiveRebase,
 }: {
   snapshot: ProjectGitBranchesSnapshot | null;
   busy: boolean;
@@ -23,6 +35,7 @@ export function GitBranchesSection({
   onCreate(name: string, startPoint: string, checkout: boolean): Promise<void>;
   onSwitch(name: string): Promise<void>;
   onRequestPreview(action: PendingPreviewAction): void;
+  onOpenInteractiveRebase?(onto: string): void;
 }) {
   const [newName, setNewName] = useState("");
   const [startPoint, setStartPoint] = useState(initialStartPoint ?? "");
@@ -30,6 +43,22 @@ export function GitBranchesSection({
   const [renaming, setRenaming] = useState<string | null>(null);
   const [renameTo, setRenameTo] = useState("");
   const [forceDelete, setForceDelete] = useState(false);
+  const [draggingBranch, setDraggingBranch] = useState<string | null>(null);
+  const [hoverBranch, setHoverBranch] = useState<string | null>(null);
+  const [dropPair, setDropPair] = useState<{ source: string; target: string } | null>(null);
+
+  useEffect(() => {
+    if (!draggingBranch) return;
+    const onPointerUp = () => {
+      if (hoverBranch && hoverBranch !== draggingBranch) {
+        setDropPair({ source: draggingBranch, target: hoverBranch });
+      }
+      setDraggingBranch(null);
+      setHoverBranch(null);
+    };
+    window.addEventListener("pointerup", onPointerUp, { once: true });
+    return () => window.removeEventListener("pointerup", onPointerUp);
+  }, [draggingBranch, hoverBranch]);
 
   const localBranches = (snapshot?.branches ?? []).filter((b) => !b.remote);
   const remoteBranches = (snapshot?.branches ?? []).filter((b) => b.remote);
@@ -72,7 +101,7 @@ export function GitBranchesSection({
       <Separator />
       <div className="flex items-center justify-between">
         <Text size="meta" tone="muted" weight="medium">
-          Local branches ({localBranches.length})
+          Local branches ({localBranches.length}) — drag one branch onto another to merge or rebase
         </Text>
         <label className="flex cursor-pointer items-center gap-2">
           <Checkbox checked={forceDelete} onCheckedChange={(v) => setForceDelete(Boolean(v))} />
@@ -81,10 +110,76 @@ export function GitBranchesSection({
           </Text>
         </label>
       </div>
+      {dropPair ? (
+        <Surface tone="well" radius="md" className="flex items-center justify-between gap-2 px-3 py-2">
+          <Text size="meta" wrap>
+            Combine {dropPair.source} with {dropPair.target}?
+          </Text>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <Button size="sm" variant="quiet" onClick={() => setDropPair(null)}>
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={busy}
+              onClick={() => {
+                const { source } = dropPair;
+                setDropPair(null);
+                onRequestPreview({
+                  preview: { kind: "merge", source, squash: false },
+                  confirmLabel: `Merge ${source}`,
+                  execute: async () => undefined,
+                });
+              }}
+            >
+              Merge
+            </Button>
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={busy}
+              onClick={() => {
+                const { target } = dropPair;
+                setDropPair(null);
+                if (onOpenInteractiveRebase) onOpenInteractiveRebase(target);
+                else {
+                  onRequestPreview({
+                    preview: { kind: "rebase", onto: target },
+                    confirmLabel: `Rebase onto ${target}`,
+                    execute: async () => undefined,
+                  });
+                }
+              }}
+            >
+              Rebase onto {dropPair.target}
+            </Button>
+          </div>
+        </Surface>
+      ) : null}
       <div className="flex flex-col gap-1">
         {localBranches.map((branch) => (
-          <div key={branch.name} className="flex flex-col gap-1.5">
+          <div
+            key={branch.name}
+            className="flex flex-col gap-1.5"
+            onPointerEnter={() => draggingBranch && setHoverBranch(branch.name)}
+            onPointerLeave={() => hoverBranch === branch.name && setHoverBranch(null)}
+          >
             <ListRow
+              selected={hoverBranch === branch.name && draggingBranch !== branch.name}
+              leading={
+                <span
+                  onPointerDown={(event) => {
+                    if (event.button !== 0 || busy) return;
+                    event.stopPropagation();
+                    setDraggingBranch(branch.name);
+                  }}
+                  aria-hidden="true"
+                  className="flex cursor-grab items-center"
+                >
+                  <GripVertical />
+                </span>
+              }
               label={branch.name}
               badge={branch.current ? <Badge tone="blue">Current</Badge> : undefined}
               description={branch.upstream ? `Tracks ${branch.upstream}` : undefined}
@@ -114,6 +209,16 @@ export function GitBranchesSection({
                       >
                         Merge
                       </Button>
+                      {onOpenInteractiveRebase ? (
+                        <Button
+                          size="sm"
+                          variant="quiet"
+                          disabled={busy}
+                          onClick={() => onOpenInteractiveRebase(branch.name)}
+                        >
+                          Rebase
+                        </Button>
+                      ) : null}
                     </>
                   ) : null}
                   <Button

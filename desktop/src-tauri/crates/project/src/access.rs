@@ -7,6 +7,11 @@ use crate::files::{
     ProjectSearchOptions,
 };
 use crate::git::{self, GitAvailability};
+use crate::git_advanced::{
+    self, GitBisectStatus, GitBlameLine, GitLfsStatus, GitLostCommit, GitSubmoduleItem,
+    GitWorktreeItem,
+};
+use crate::git_rebase::{self, GitRebaseStatus, GitRebaseStep};
 use crate::git_client::{
     self, GitCommitDetail, GitFileDiffDetail, GitMutationResult, GitRemoteInfo, GitStashEntry,
     GitTagInfo,
@@ -173,6 +178,73 @@ pub enum ProjectRequest {
     GitRecoveryUndo {
         id: String,
     },
+    GitRebasePlan {
+        onto: String,
+    },
+    GitRebaseStatus,
+    GitRebaseStart {
+        onto: String,
+        #[serde(default)]
+        steps: Vec<GitRebaseStep>,
+    },
+    GitRebaseContinue,
+    GitRebaseSkip,
+    GitRebaseAbort,
+    GitReset {
+        target: String,
+        mode: String,
+    },
+    GitFileBlame {
+        relative: String,
+    },
+    GitFileHistory {
+        relative: String,
+        #[serde(default = "default_limit")]
+        limit: u32,
+    },
+    GitBisectStatus,
+    GitBisectStart {
+        bad: String,
+        good: String,
+    },
+    GitBisectMark {
+        verdict: String,
+    },
+    GitBisectReset,
+    GitWorktreeList,
+    GitWorktreeAdd {
+        path: String,
+        branch: String,
+        #[serde(default)]
+        create_branch: bool,
+    },
+    GitWorktreeRemove {
+        path: String,
+        #[serde(default)]
+        force: bool,
+    },
+    GitSubmodulesList,
+    GitSubmodulesUpdate {
+        #[serde(default = "default_true")]
+        init: bool,
+    },
+    GitLfsStatus,
+    GitLfsPull,
+    GitLfsTrack {
+        pattern: String,
+    },
+    GitLostCommits {
+        #[serde(default = "default_limit")]
+        limit: u32,
+    },
+    GitRecoverCommit {
+        sha: String,
+        branch_name: String,
+    },
+}
+
+fn default_true() -> bool {
+    true
 }
 
 fn default_limit() -> u32 {
@@ -206,6 +278,15 @@ pub enum ProjectResponse {
     GitPreview(GitActionPreview),
     GitRecoveryPoints(Vec<GitRecoveryPoint>),
     GitRecoveryRestored(GitRecoveryPoint),
+    GitRebasePlan(Vec<GitRebaseStep>),
+    GitRebaseStatus(GitRebaseStatus),
+    GitBlame(Vec<GitBlameLine>),
+    GitBisect(GitBisectStatus),
+    GitWorktrees(Vec<GitWorktreeItem>),
+    GitSubmodules(Vec<GitSubmoduleItem>),
+    GitLfs(GitLfsStatus),
+    GitLostCommits(Vec<GitLostCommit>),
+    Text { text: String },
 }
 
 /// Unified transport-independent interface for executing project operations.
@@ -422,6 +503,82 @@ impl ProjectAccess for LocalProjectAccess {
             ProjectRequest::GitRecoveryUndo { id } => Ok(ProjectResponse::GitRecoveryRestored(
                 git_recovery::undo_recovery_point(root, &id)?,
             )),
+            ProjectRequest::GitRebasePlan { onto } => Ok(ProjectResponse::GitRebasePlan(
+                git_rebase::git_rebase_plan(root, &onto)?,
+            )),
+            ProjectRequest::GitRebaseStatus => Ok(ProjectResponse::GitRebaseStatus(
+                git_rebase::git_rebase_status(root)?,
+            )),
+            ProjectRequest::GitRebaseStart { onto, steps } => Ok(ProjectResponse::GitMutation(
+                git_rebase::git_rebase_start(root, &onto, steps)?,
+            )),
+            ProjectRequest::GitRebaseContinue => Ok(ProjectResponse::GitMutation(
+                git_rebase::git_rebase_continue(root)?,
+            )),
+            ProjectRequest::GitRebaseSkip => Ok(ProjectResponse::GitMutation(
+                git_rebase::git_rebase_skip(root)?,
+            )),
+            ProjectRequest::GitRebaseAbort => Ok(ProjectResponse::GitMutation(
+                git_rebase::git_rebase_abort(root)?,
+            )),
+            ProjectRequest::GitReset { target, mode } => Ok(ProjectResponse::GitMutation(
+                git_rebase::git_reset(root, &target, &mode)?,
+            )),
+            ProjectRequest::GitFileBlame { relative } => Ok(ProjectResponse::GitBlame(
+                git_advanced::git_file_blame(root, &relative)?,
+            )),
+            ProjectRequest::GitFileHistory { relative, limit } => Ok(ProjectResponse::GitCommits(
+                git_advanced::git_file_history(root, &relative, limit)?,
+            )),
+            ProjectRequest::GitBisectStatus => Ok(ProjectResponse::GitBisect(
+                git_advanced::git_bisect_status(root)?,
+            )),
+            ProjectRequest::GitBisectStart { bad, good } => Ok(ProjectResponse::GitBisect(
+                git_advanced::git_bisect_start(root, &bad, &good)?,
+            )),
+            ProjectRequest::GitBisectMark { verdict } => Ok(ProjectResponse::GitBisect(
+                git_advanced::git_bisect_mark(root, &verdict)?,
+            )),
+            ProjectRequest::GitBisectReset => Ok(ProjectResponse::GitBisect(
+                git_advanced::git_bisect_reset(root)?,
+            )),
+            ProjectRequest::GitWorktreeList => Ok(ProjectResponse::GitWorktrees(
+                git_advanced::git_worktree_list(root)?,
+            )),
+            ProjectRequest::GitWorktreeAdd {
+                path,
+                branch,
+                create_branch,
+            } => {
+                git_advanced::git_worktree_add(root, &path, &branch, create_branch)?;
+                Ok(ProjectResponse::Ok)
+            }
+            ProjectRequest::GitWorktreeRemove { path, force } => Ok(ProjectResponse::GitMutation(
+                git_advanced::git_worktree_remove(root, &path, force)?,
+            )),
+            ProjectRequest::GitSubmodulesList => Ok(ProjectResponse::GitSubmodules(
+                git_advanced::git_submodules_list(root)?,
+            )),
+            ProjectRequest::GitSubmodulesUpdate { init } => Ok(ProjectResponse::Text {
+                text: git_advanced::git_submodules_update(root, init)?,
+            }),
+            ProjectRequest::GitLfsStatus => {
+                Ok(ProjectResponse::GitLfs(git_advanced::git_lfs_status(root)?))
+            }
+            ProjectRequest::GitLfsPull => Ok(ProjectResponse::Text {
+                text: git_advanced::git_lfs_pull(root)?,
+            }),
+            ProjectRequest::GitLfsTrack { pattern } => Ok(ProjectResponse::Text {
+                text: git_advanced::git_lfs_track(root, &pattern)?,
+            }),
+            ProjectRequest::GitLostCommits { limit } => Ok(ProjectResponse::GitLostCommits(
+                git_advanced::git_lost_commits(root, limit)?,
+            )),
+            ProjectRequest::GitRecoverCommit { sha, branch_name } => {
+                Ok(ProjectResponse::GitMutation(
+                    git_advanced::git_recover_commit(root, &sha, &branch_name)?,
+                ))
+            }
         }
     }
 }

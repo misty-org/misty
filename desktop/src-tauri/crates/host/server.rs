@@ -20,6 +20,7 @@ use crate::notify::Notices;
 use crate::outbox::{Outbox, OUTBOX_LIMIT};
 use crate::peer::{self, Peer, PeerClass, PeerPolicy};
 use crate::processes::{self, Processes};
+use crate::project_bridge::{parse_lsp_language, validate_bridge_root, ProjectBridge};
 use crate::realtime::Realtime;
 use crate::runs::Runs;
 use crate::settings::Settings;
@@ -75,6 +76,7 @@ pub(crate) struct Host {
     settings: Arc<Settings>,
     realtime: Arc<Realtime>,
     remote: Arc<crate::remote_control::RemoteControl>,
+    project_bridge: Arc<ProjectBridge>,
     providers: Arc<crate::provider_probe::ProviderProbeCache>,
     worktrees: Arc<crate::git::Worktrees>,
     mcp: Arc<crate::mcp_proxy::McpProxy>,
@@ -234,6 +236,7 @@ pub(crate) fn start_with(
         processes.clone(),
         runtime.handle().clone(),
     );
+    let project_bridge = ProjectBridge::new(clients.clone());
     let remote = crate::remote_control::RemoteControl::new(
         &paths.dir,
         settings.clone(),
@@ -241,6 +244,7 @@ pub(crate) fn start_with(
         runs.clone(),
         terminals.clone(),
         engines.clone(),
+        project_bridge.clone(),
         realtime.clone(),
         runtime.handle().clone(),
     );
@@ -276,6 +280,7 @@ pub(crate) fn start_with(
         settings,
         realtime,
         remote: remote.clone(),
+        project_bridge,
         providers: remote.providers(),
         worktrees,
         mcp: Arc::default(),
@@ -447,6 +452,7 @@ impl Host {
         self.processes.client_gone(id);
         self.engines.client_gone(id);
         self.mcp.client_gone(id);
+        self.project_bridge.unsubscribe_client(id);
         tracing::info!(
             event = "host.client.detach",
             client = id,
@@ -943,6 +949,83 @@ impl Host {
             ClientMessage::AppRequestAnswer { id, by, result } => {
                 now(self.remote.answer_app_request(&id, by, result))
             }
+            ClientMessage::ProjectCall { root, request_json } => {
+                let bridge = self.project_bridge.clone();
+                self.later(client, req, move || {
+                    let canonical = validate_bridge_root(&root).map_err(HostError::Denied)?;
+                    bridge
+                        .execute_project_call(&canonical, &request_json)
+                        .map(Reply::Json)
+                        .map_err(HostError::Failed)
+                });
+                Handled::Later
+            }
+            ClientMessage::ProjectLspStatus { root, language } => {
+                let bridge = self.project_bridge.clone();
+                self.later(client, req, move || {
+                    let canonical = validate_bridge_root(&root).map_err(HostError::Denied)?;
+                    let lang = parse_lsp_language(&language).map_err(HostError::Failed)?;
+                    let status = bridge.lsp_status(&canonical, lang);
+                    serde_json::to_string(&status)
+                        .map(Reply::Json)
+                        .map_err(|err| HostError::Failed(err.to_string()))
+                });
+                Handled::Later
+            }
+            ClientMessage::ProjectLspStart { root, language } => {
+                let bridge = self.project_bridge.clone();
+                self.later(client, req, move || {
+                    let canonical = validate_bridge_root(&root).map_err(HostError::Denied)?;
+                    let lang = parse_lsp_language(&language).map_err(HostError::Failed)?;
+                    let status = bridge
+                        .lsp_start(Some(client), &canonical, lang)
+                        .map_err(HostError::Failed)?;
+                    serde_json::to_string(&status)
+                        .map(Reply::Json)
+                        .map_err(|err| HostError::Failed(err.to_string()))
+                });
+                Handled::Later
+            }
+            ClientMessage::ProjectLspSend {
+                root,
+                language,
+                message,
+            } => {
+                let bridge = self.project_bridge.clone();
+                self.later(client, req, move || {
+                    let canonical = validate_bridge_root(&root).map_err(HostError::Denied)?;
+                    let lang = parse_lsp_language(&language).map_err(HostError::Failed)?;
+                    bridge
+                        .lsp_send(&canonical, lang, message)
+                        .map(|()| Reply::Done)
+                        .map_err(HostError::Failed)
+                });
+                Handled::Later
+            }
+            ClientMessage::ProjectLspStop { root, language } => {
+                let bridge = self.project_bridge.clone();
+                self.later(client, req, move || {
+                    let canonical = validate_bridge_root(&root).map_err(HostError::Denied)?;
+                    let lang = parse_lsp_language(&language).map_err(HostError::Failed)?;
+                    bridge.lsp_stop(&canonical, lang);
+                    Ok(Reply::Done)
+                });
+                Handled::Later
+            }
+            ClientMessage::ProjectLspInstall { root, language } => {
+                let bridge = self.project_bridge.clone();
+                self.later(client, req, move || {
+                    let canonical = validate_bridge_root(&root).map_err(HostError::Denied)?;
+                    let lang = parse_lsp_language(&language).map_err(HostError::Failed)?;
+                    let result = bridge
+                        .lsp_install(&canonical, lang)
+                        .map_err(HostError::Failed)?;
+                    serde_json::to_string(&result)
+                        .map(Reply::Json)
+                        .map_err(|err| HostError::Failed(err.to_string()))
+                });
+                Handled::Later
+            }
             other => now(Err(HostError::Unsupported(other.name().to_owned()))),
         }
     }
@@ -953,7 +1036,13 @@ impl Host {
             | ClientMessage::Info
             | ClientMessage::ProvidersProbe { .. }
             | ClientMessage::EnvironmentGet
-            | ClientMessage::EnvironmentApply { .. } => true,
+            | ClientMessage::EnvironmentApply { .. }
+            | ClientMessage::ProjectCall { .. }
+            | ClientMessage::ProjectLspStatus { .. }
+            | ClientMessage::ProjectLspStart { .. }
+            | ClientMessage::ProjectLspSend { .. }
+            | ClientMessage::ProjectLspStop { .. }
+            | ClientMessage::ProjectLspInstall { .. } => true,
             ClientMessage::TerminalOpen { id, .. } => {
                 id.starts_with("bridge-") && !self.terminals.has_terminal(id)
             }
@@ -1011,6 +1100,7 @@ impl Host {
         tracing::info!(event = "host.runs.end", "ending every run and terminal");
         self.processes.end_all();
         self.terminals.close_all();
+        self.project_bridge.stop_all();
     }
 
     #[cfg(unix)]

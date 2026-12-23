@@ -12,10 +12,12 @@ import { BrowserPane } from "@/features/agents";
 import {
   EditorHistoryBlock,
   EditorProblemsBlock,
+  EditorRemoteBanner,
   blockSideOf,
   createProjectAccess,
   resolveProjectTarget,
   useEditorWorkspaceLayout,
+  useRemoteTargetHealth,
   type EditorBlockId,
 } from "@/features/editor";
 import { useWorkspaceViewShown } from "@/features/app-windows";
@@ -29,10 +31,7 @@ import {
   worktreesChanged,
 } from "@/desktop/shell/DesktopLayout/workbench/workspaces/catalog";
 import { useExecutionHostId } from "@/desktop/shell/DesktopLayout/workbench/workspaces/execution_host_terminal";
-import { KillTerminalDialog } from "@/desktop/shell/DesktopLayout/workbench/workspaces/KillTerminalDialog";
 import {
-  DockSlot,
-  RetainedTerminals,
   createTerminalDock,
   isScopedTerminalId,
 } from "@/desktop/shell/DesktopLayout/workbench/workspaces/RetainedTerminals";
@@ -62,8 +61,8 @@ import { useWorkspaceFileState } from "@/desktop/shell/DesktopLayout/workbench/w
 import { useWorkspaceFileTarget } from "@/desktop/shell/DesktopLayout/workbench/workspaces/files/workspace_file_target";
 import { WorkspaceFileTreeBlock } from "@/desktop/shell/DesktopLayout/workbench/workspaces/files/WorkspaceFileTreeBlock";
 import { EditorAgentBlock } from "./EditorAgentBlock";
+import { EditorBodyAux } from "./EditorBodyAux";
 import { EditorCenterCode } from "./EditorCenterCode";
-import { EditorGitOverlays } from "./EditorGitOverlays";
 import { EditorTerminalHeader } from "./EditorTerminalHeader";
 import { EDITOR_BLOCK_META, EditorToolbarMenu } from "./EditorToolbarMenu";
 import { useEditorAgentPrompts } from "./use_editor_agent_prompts";
@@ -162,6 +161,7 @@ export function EditorBody({
     () => (projectTarget ? createProjectAccess(projectTarget) : undefined),
     [projectTarget],
   );
+  const remoteHealth = useRemoteTargetHealth(projectTarget);
 
   const terminals = useEditorTerminals({
     scope,
@@ -318,7 +318,7 @@ export function EditorBody({
             root={checkout}
             selectedSha={activeCommitSha}
             onSelectCommit={reviewTabs.openCommitDiff}
-            onOpenGitManager={(tab) => reviewTabs.openGitManager(tab)}
+            onOpenGitManager={(tab, ref) => reviewTabs.openGitManager(tab, ref)}
             onRequestForcePush={() => reviewTabs.setForcePushOpen(true)}
             onExplainCommit={explainCommit}
             onCreateBranchFromCommit={(sha) => reviewTabs.openGitManager("branches", sha)}
@@ -433,8 +433,24 @@ export function EditorBody({
     />
   );
 
+  const prevRemoteOnline = useRef(remoteHealth.online);
+  useEffect(() => {
+    const wasOffline = !prevRemoteOnline.current;
+    prevRemoteOnline.current = remoteHealth.online;
+    if (wasOffline && remoteHealth.online && remoteHealth.isRemote) {
+      const hasWaiting = [...fileState.drafts.values()].some((draft) => draft.waitingOffline);
+      if (hasWaiting) void fileState.saveAll();
+    }
+  }, [fileState, remoteHealth.isRemote, remoteHealth.online]);
+
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+      <EditorRemoteBanner
+        target={projectTarget}
+        health={remoteHealth}
+        waitingDraftCount={fileState.pending.length}
+        onRetrySaves={() => void fileState.saveAll()}
+      />
       <EditorDockLayout<EditorBlockId>
         areas={layout.areas}
         blocks={blocks}
@@ -445,39 +461,22 @@ export function EditorBody({
         onResetSizes={resetLayout}
         center={centerCode}
       />
-      {!terminalVisible && (
-        <div hidden>
-          <DockSlot dock={dock} />
-        </div>
-      )}
-      {hasTauriInternals() && agentIds.length > 0 && (
-        <RetainedTerminals
-          dock={dock}
-          scope={scope}
-          workspaceId={entry.id}
-          folder={folder ?? ""}
-          ids={agentIds}
-          active={live?.kind === "agent" ? live.target : undefined}
-        />
-      )}
-      <KillTerminalDialog
-        title={killingShell?.title}
-        open={!!killingShell}
-        onClose={() => terminals.setKilling(null)}
-        onKill={async () => {
-          if (terminals.killing) await terminals.killShell(terminals.killing);
-        }}
+      <EditorBodyAux
+        scope={scope}
+        workspaceId={entry.id}
+        folder={folder}
+        checkout={checkout}
+        dock={dock}
+        terminalVisible={terminalVisible}
+        agentIds={agentIds}
+        activeAgentId={live?.kind === "agent" ? live.target : undefined}
+        killingTitle={killingShell?.title}
+        killingId={terminals.killing}
+        onClearKilling={() => terminals.setKilling(null)}
+        onKillShell={(id) => terminals.killShell(id)}
+        projectAccess={projectAccess}
+        reviewTabs={reviewTabs}
       />
-      {projectAccess && checkout ? (
-        <EditorGitOverlays
-          access={projectAccess}
-          checkout={checkout}
-          gitManager={reviewTabs.gitManager}
-          onCloseGitManager={reviewTabs.closeGitManager}
-          forcePushOpen={reviewTabs.forcePushOpen}
-          onCloseForcePush={() => reviewTabs.setForcePushOpen(false)}
-        />
-      ) : null}
     </div>
   );
 }

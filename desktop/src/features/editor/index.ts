@@ -7,21 +7,29 @@ export {
   type ProjectFileContent,
   type ProjectGitActionPreview,
   type ProjectGitAvailability,
+  type ProjectGitBisectStatus,
+  type ProjectGitBlameLine,
   type ProjectGitBranchesSnapshot,
   type ProjectGitBranchInfo,
   type ProjectGitCommitDetail,
   type ProjectGitCommitFileChange,
   type ProjectGitCommitSummary,
   type ProjectGitFileDiffDetail,
+  type ProjectGitLfsStatus,
+  type ProjectGitLostCommit,
   type ProjectGitMutationResult,
   type ProjectGitPreviewRequest,
+  type ProjectGitRebaseStatus,
+  type ProjectGitRebaseStep,
   type ProjectGitRecoveryPoint,
   type ProjectGitRemoteInfo,
   type ProjectGitSavedRef,
   type ProjectGitStashEntry,
   type ProjectGitStatusEntry,
   type ProjectGitStatusSnapshot,
+  type ProjectGitSubmoduleItem,
   type ProjectGitTagInfo,
+  type ProjectGitWorktreeItem,
   type ProjectIndexEntry,
   type ProjectRequest,
   type ProjectResponse,
@@ -47,8 +55,10 @@ export {
 } from "./editor_layout_store";
 
 export { EditorDiffTab, type EditorReviewTab } from "./EditorDiffTab";
+export { useEditorFileGit } from "./EditorFileGitHost";
 export { EditorHistoryBlock } from "./EditorHistoryBlock";
 export { EditorGitManagerDialog, type GitManagerTab } from "./EditorGitManagerDialog";
+export { EditorRebaseDialog } from "./EditorRebaseDialog";
 export { GitActionPreviewDialog } from "./GitActionPreviewDialog";
 export { MissingGitBanner } from "./MissingGitBanner";
 
@@ -142,3 +152,19 @@ export {
 
 export { useEditorCodeLsp } from "./EditorCodeLspHost";
 export { EditorProblemsBlock } from "./EditorProblemsBlock";
+export { EditorRemoteBanner } from "./EditorRemoteBanner";
+export {
+  installSshProjectHost,
+  isOfflineError,
+  markSshRemoteOffline,
+  probeSshProjectHost,
+  RELAY_CHUNK_BYTES,
+  RemoteHostOfflineError,
+  sendDeviceProjectCall,
+  splitPayloadChunks,
+  useRemoteTargetHealth,
+  useSshHealthStore,
+  type RemoteTargetHealth,
+  type SshHostInstallResult,
+  type SshHostProbe,
+} from "./remote_project_transport";

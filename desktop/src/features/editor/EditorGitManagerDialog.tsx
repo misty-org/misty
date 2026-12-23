@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Button,
   ChoiceGroup,
@@ -12,28 +12,38 @@ import {
   notify,
 } from "@misty/ui";
 import { checkoutChanged } from "@/shared/lib/checkout_updates";
-import { GitBranchesSection, type PendingPreviewAction } from "./GitBranchesSection";
+import { EditorRebaseDialog } from "./EditorRebaseDialog";
+import { GitActionPreviewDialog } from "./GitActionPreviewDialog";
+import {
+  GitBisectAndWorktreesSection,
+  GitRebaseAndResetSection,
+  GitSubmodulesLfsAndLostSection,
+} from "./GitAdvancedSections";
+import { GitBranchesSection } from "./GitBranchesSection";
 import {
   GitAmendAndRecoverySection,
   GitStashesSection,
   GitTagsAndRemotesSection,
 } from "./GitExtrasSections";
-import { GitActionPreviewDialog } from "./GitActionPreviewDialog";
-import type {
-  ProjectAccessClient,
-  ProjectGitBranchesSnapshot,
-  ProjectGitMutationResult,
-  ProjectGitRecoveryPoint,
-  ProjectGitRemoteInfo,
-  ProjectGitStashEntry,
-  ProjectGitTagInfo,
-} from "./project_access";
+import type { ProjectAccessClient } from "./project_access";
+import { useGitManagerState } from "./use_git_manager_state";
 
-export type GitManagerTab = "branches" | "stashes" | "tags" | "remotes" | "amend" | "recovery";
+export type GitManagerTab =
+  | "branches"
+  | "rebase"
+  | "stashes"
+  | "tags"
+  | "remotes"
+  | "bisect"
+  | "submodulesLfs"
+  | "amend"
+  | "lost"
+  | "recovery";
 
 /**
- * Full Git management dialog for Editor: branches (create, switch, merge, rename, delete),
- * stashes, tags, remotes, amend, safe force push, and recovery point Undo.
+ * Full Git management dialog for Editor: branches (with drag-to-merge/rebase), interactive rebase,
+ * reset, stashes, tags, remotes, bisect, worktrees, submodules, LFS, amend, lost commit recovery,
+ * and recovery point Undo.
  */
 export function EditorGitManagerDialog({
   open,
@@ -51,195 +61,110 @@ export function EditorGitManagerDialog({
   onClose(): void;
 }) {
   const [tab, setTab] = useState<GitManagerTab>(initialTab);
-  const [loading, setLoading] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [branches, setBranches] = useState<ProjectGitBranchesSnapshot | null>(null);
-  const [stashes, setStashes] = useState<ProjectGitStashEntry[]>([]);
-  const [tags, setTags] = useState<ProjectGitTagInfo[]>([]);
-  const [remotes, setRemotes] = useState<ProjectGitRemoteInfo[]>([]);
-  const [points, setPoints] = useState<ProjectGitRecoveryPoint[]>([]);
-  const [pendingAction, setPendingAction] = useState<PendingPreviewAction | null>(null);
+  const [rebaseDialogOnto, setRebaseDialogOnto] = useState<string | null>(null);
+  const state = useGitManagerState({ open, access, root });
 
   useEffect(() => {
     if (open) setTab(initialTab);
   }, [initialTab, open]);
 
-  const loadAll = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [br, st, tg, rm, pt] = await Promise.all([
-        access.gitBranches(),
-        access.gitStashList(),
-        access.gitTagsList(),
-        access.gitRemotesList(),
-        access.gitRecoveryList(),
-      ]);
-      setBranches(br);
-      setStashes(st);
-      setTags(tg);
-      setRemotes(rm);
-      setPoints(pt);
-    } catch (err) {
-      notify({ tone: "error", message: err instanceof Error ? err.message : String(err) });
-    } finally {
-      setLoading(false);
-    }
-  }, [access]);
-
-  useEffect(() => {
-    if (open) void loadAll();
-  }, [loadAll, open]);
-
-  const undoPoint = useCallback(
-    async (point: ProjectGitRecoveryPoint) => {
-      setBusy(true);
-      try {
-        await access.gitRecoveryUndo(point.id);
-        checkoutChanged(root);
-        await loadAll();
-        notify({ message: `Undid “${point.action}”.` });
-      } catch (err) {
-        notify({ tone: "error", message: err instanceof Error ? err.message : String(err) });
-      } finally {
-        setBusy(false);
-      }
-    },
-    [access, loadAll, root],
-  );
-
-  const announceMutation = useCallback(
-    (message: string, result?: ProjectGitMutationResult) => {
-      const point = result?.recoveryPoint;
-      notify({
-        message,
-        action: point
-          ? { label: "Undo", onSelect: () => void undoPoint(point) }
-          : undefined,
-      });
-    },
-    [undoPoint],
-  );
-
-  const runAction = async (work: () => Promise<void>) => {
-    setBusy(true);
-    try {
-      await work();
-      checkoutChanged(root);
-      await loadAll();
-    } catch (err) {
-      notify({ tone: "error", message: err instanceof Error ? err.message : String(err) });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const openPreview = (req: PendingPreviewAction) => {
-    const wrapped: PendingPreviewAction = {
-      ...req,
-      execute: async () => {
-        const p = req.preview;
-        if (p.kind === "merge") {
-          const res = await access.gitMerge(p.source, { squash: p.squash });
-          if (res.outcome === "conflicts") {
-            announceMutation(
-              `Merge paused with conflicts in ${res.conflictedFiles.length} file${res.conflictedFiles.length === 1 ? "" : "s"}.`,
-              res,
-            );
-          } else {
-            announceMutation(`Merged ${p.source}.`, res);
-          }
-        } else if (p.kind === "deleteBranch") {
-          const res = await access.gitBranchDelete(p.name, p.force);
-          announceMutation(`Deleted branch ${p.name}.`, res);
-        } else if (p.kind === "renameBranch") {
-          const res = await access.gitBranchRename(p.oldName, p.newName);
-          announceMutation(`Renamed ${p.oldName} to ${p.newName}.`, res);
-        } else if (p.kind === "deleteTag") {
-          const res = await access.gitTagDelete(p.name);
-          announceMutation(`Deleted tag ${p.name}.`, res);
-        } else if (p.kind === "dropStash") {
-          const res = await access.gitStashDrop(p.index);
-          announceMutation(`Dropped stash@{${p.index}}.`, res);
-        } else if (p.kind === "forcePush") {
-          const res = await access.gitPushSafe({
-            remote: p.remote,
-            branch: p.branch,
-            forceWithLease: true,
-          });
-          announceMutation("Safe force push completed.", res);
-        } else {
-          await req.execute();
-        }
-      },
-    };
-    setPendingAction(wrapped);
-  };
-
   return (
     <>
       <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-3xl">
           <DialogHeader>
             <DialogTitle>Git repository tools</DialogTitle>
           </DialogHeader>
           <DialogBody className="flex flex-col gap-3">
             <ChoiceGroup
               label="Git sections"
+              size="sm"
               value={tab}
               onChange={(v) => setTab(v as GitManagerTab)}
               options={[
                 { value: "branches", label: "Branches" },
+                { value: "rebase", label: "Rebase & Reset" },
                 { value: "stashes", label: "Stashes" },
                 { value: "tags", label: "Tags" },
                 { value: "remotes", label: "Remotes" },
+                { value: "bisect", label: "Bisect & Worktrees" },
+                { value: "submodulesLfs", label: "Submodules & LFS" },
                 { value: "amend", label: "Amend" },
-                { value: "recovery", label: "Undo history" },
+                { value: "lost", label: "Lost commits" },
+                { value: "recovery", label: "Undo" },
               ]}
             />
-            {loading && !branches ? (
+            {state.loading && !state.branches ? (
               <PaneLoading inline label="Read repository state" />
             ) : (
               <div className="misty-scrollbar max-h-96 overflow-y-auto pr-1">
                 {tab === "branches" ? (
                   <GitBranchesSection
-                    snapshot={branches}
-                    busy={busy}
+                    snapshot={state.branches}
+                    busy={state.busy}
                     initialStartPoint={initialRef}
                     onCreate={(name, start, co) =>
-                      runAction(async () => {
+                      state.runAction(async () => {
                         await access.gitBranchCreate(name, start || null, co);
                         notify({ message: `Created branch ${name}.` });
                       })
                     }
                     onSwitch={(name) =>
-                      runAction(async () => {
+                      state.runAction(async () => {
                         await access.gitSwitchBranch(name, false);
                         notify({ message: `Switched to ${name}.` });
                       })
                     }
-                    onRequestPreview={openPreview}
+                    onRequestPreview={state.openPreview}
+                    onOpenInteractiveRebase={(onto) => setRebaseDialogOnto(onto)}
+                  />
+                ) : tab === "rebase" ? (
+                  <GitRebaseAndResetSection
+                    rebaseStatus={state.rebaseStatus}
+                    initialRef={initialRef}
+                    busy={state.busy}
+                    onOpenInteractiveRebase={(onto) => setRebaseDialogOnto(onto)}
+                    onRebaseContinue={() =>
+                      state.runAction(async () => {
+                        const res = await access.gitRebaseContinue();
+                        state.announceMutation(res.outcome ?? "Continued rebase.", res);
+                      })
+                    }
+                    onRebaseSkip={() =>
+                      state.runAction(async () => {
+                        const res = await access.gitRebaseSkip();
+                        state.announceMutation(res.outcome ?? "Skipped commit.", res);
+                      })
+                    }
+                    onRebaseAbort={() =>
+                      state.runAction(async () => {
+                        const res = await access.gitRebaseAbort();
+                        notify({ message: res.outcome ?? "Aborted rebase." });
+                      })
+                    }
+                    onRequestPreview={state.openPreview}
                   />
                 ) : tab === "stashes" ? (
                   <GitStashesSection
-                    stashes={stashes}
-                    busy={busy}
+                    stashes={state.stashes}
+                    busy={state.busy}
                     onSave={(msg, untracked) =>
-                      runAction(async () => {
+                      state.runAction(async () => {
                         await access.gitStashSave(msg || null, untracked);
                         notify({ message: "Saved changes to stash." });
                       })
                     }
                     onApply={(index, pop) =>
-                      runAction(async () => {
+                      state.runAction(async () => {
                         const res = await access.gitStashApply(index, pop);
-                        announceMutation(
+                        state.announceMutation(
                           pop ? `Popped stash@{${index}}.` : `Applied stash@{${index}}.`,
                           res,
                         );
                       })
                     }
                     onDrop={(index) =>
-                      openPreview({
+                      state.openPreview({
                         preview: { kind: "dropStash", index },
                         confirmLabel: "Drop stash",
                         danger: true,
@@ -250,18 +175,18 @@ export function EditorGitManagerDialog({
                 ) : tab === "tags" || tab === "remotes" ? (
                   <GitTagsAndRemotesSection
                     mode={tab}
-                    tags={tags}
-                    remotes={remotes}
-                    busy={busy}
+                    tags={state.tags}
+                    remotes={state.remotes}
+                    busy={state.busy}
                     initialTagTarget={initialRef}
                     onCreateTag={(name, target, msg) =>
-                      runAction(async () => {
+                      state.runAction(async () => {
                         await access.gitTagCreate(name, target || null, msg || null);
                         notify({ message: `Created tag ${name}.` });
                       })
                     }
                     onDeleteTag={(name) =>
-                      openPreview({
+                      state.openPreview({
                         preview: { kind: "deleteTag", name },
                         confirmLabel: "Delete tag",
                         danger: true,
@@ -269,48 +194,120 @@ export function EditorGitManagerDialog({
                       })
                     }
                     onAddRemote={(name, url) =>
-                      runAction(async () => {
+                      state.runAction(async () => {
                         await access.gitRemoteAdd(name, url);
                         notify({ message: `Added remote ${name}.` });
                       })
                     }
                     onRemoveRemote={(name) =>
-                      runAction(async () => {
+                      state.runAction(async () => {
                         await access.gitRemoteRemove(name);
                         notify({ message: `Removed remote ${name}.` });
                       })
                     }
                     onFetchRemote={(name) =>
-                      runAction(async () => {
+                      state.runAction(async () => {
                         await access.gitFetch(name, true);
                         notify({ message: `Fetched ${name}.` });
                       })
                     }
                     onForcePush={(remote) =>
-                      openPreview({
-                        preview: { kind: "forcePush", remote, branch: branches?.current ?? null },
+                      state.openPreview({
+                        preview: {
+                          kind: "forcePush",
+                          remote,
+                          branch: state.branches?.current ?? null,
+                        },
                         confirmLabel: "Safe force push",
                         danger: true,
                         execute: async () => undefined,
                       })
                     }
                   />
+                ) : tab === "bisect" ? (
+                  <GitBisectAndWorktreesSection
+                    bisect={state.bisect}
+                    worktrees={state.worktrees}
+                    busy={state.busy}
+                    onBisectStart={(bad, good) =>
+                      state.runAction(async () => {
+                        const next = await access.gitBisectStart(bad, good);
+                        notify({ message: next.message || "Started Git bisect." });
+                      })
+                    }
+                    onBisectMark={(verdict) =>
+                      state.runAction(async () => {
+                        const next = await access.gitBisectMark(verdict);
+                        notify({ message: next.message || `Marked commit as ${verdict}.` });
+                      })
+                    }
+                    onBisectReset={() =>
+                      state.runAction(async () => {
+                        await access.gitBisectReset();
+                        notify({ message: "Ended Git bisect." });
+                      })
+                    }
+                    onWorktreeAdd={(path, branch, createBranch) =>
+                      state.runAction(async () => {
+                        await access.gitWorktreeAdd(path, branch, createBranch);
+                        notify({ message: `Added worktree at ${path}.` });
+                      })
+                    }
+                    onWorktreeRemove={(path, force) =>
+                      state.runAction(async () => {
+                        const res = await access.gitWorktreeRemove(path, force);
+                        state.announceMutation(`Removed worktree ${path}.`, res);
+                      })
+                    }
+                  />
+                ) : tab === "submodulesLfs" || tab === "lost" ? (
+                  <GitSubmodulesLfsAndLostSection
+                    mode={tab}
+                    submodules={state.submodules}
+                    lfs={state.lfs}
+                    lostCommits={state.lostCommits}
+                    busy={state.busy}
+                    onUpdateSubmodules={() =>
+                      state.runAction(async () => {
+                        const msg = await access.gitSubmodulesUpdate(true);
+                        notify({ message: msg });
+                      })
+                    }
+                    onLfsPull={() =>
+                      state.runAction(async () => {
+                        const msg = await access.gitLfsPull();
+                        notify({ message: msg });
+                      })
+                    }
+                    onLfsTrack={(pattern) =>
+                      state.runAction(async () => {
+                        const msg = await access.gitLfsTrack(pattern);
+                        notify({ message: msg || `Tracking ${pattern} with Git LFS.` });
+                      })
+                    }
+                    onRecoverCommit={(sha, branchName) =>
+                      state.runAction(async () => {
+                        const res = await access.gitRecoverCommit(sha, branchName);
+                        state.announceMutation(res.outcome ?? `Recovered ${sha.slice(0, 7)}.`, res);
+                      })
+                    }
+                  />
                 ) : (
                   <GitAmendAndRecoverySection
                     mode={tab}
-                    points={points}
-                    busy={busy}
+                    points={state.points}
+                    busy={state.busy}
                     onAmend={(msg, stageAll) =>
-                      setPendingAction({
+                      state.setPendingAction({
                         preview: { kind: "amend", stageAll },
                         confirmLabel: "Amend commit",
                         execute: async () => {
                           const res = await access.gitCommitAmend(msg || null, stageAll);
-                          announceMutation("Amended last commit.", res);
+                          state.announceMutation("Amended last commit.", res);
                         },
                       })
                     }
-                    onUndo={undoPoint}
+                    onUndo={state.undoPoint}
                   />
                 )}
               </div>
@@ -324,20 +321,31 @@ export function EditorGitManagerDialog({
         </DialogContent>
       </Dialog>
       <GitActionPreviewDialog
-        open={Boolean(pendingAction)}
+        open={Boolean(state.pendingAction)}
         access={access}
-        request={pendingAction?.preview ?? null}
-        confirmLabel={pendingAction?.confirmLabel ?? "Continue"}
-        danger={pendingAction?.danger}
-        busy={busy}
-        onClose={() => setPendingAction(null)}
+        request={state.pendingAction?.preview ?? null}
+        confirmLabel={state.pendingAction?.confirmLabel ?? "Continue"}
+        danger={state.pendingAction?.danger}
+        busy={state.busy}
+        onClose={() => state.setPendingAction(null)}
         onConfirm={() => {
-          const action = pendingAction;
+          const action = state.pendingAction;
           if (!action) return;
-          void runAction(async () => {
+          void state.runAction(async () => {
             await action.execute();
-            setPendingAction(null);
+            state.setPendingAction(null);
           });
+        }}
+      />
+      <EditorRebaseDialog
+        open={Boolean(rebaseDialogOnto)}
+        initialOnto={rebaseDialogOnto ?? "main"}
+        access={access}
+        onClose={() => setRebaseDialogOnto(null)}
+        onComplete={(msg, res) => {
+          checkoutChanged(root);
+          void state.loadAll();
+          state.announceMutation(msg, res);
         }}
       />
     </>

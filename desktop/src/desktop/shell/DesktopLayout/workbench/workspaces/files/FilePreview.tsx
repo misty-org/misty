@@ -22,8 +22,10 @@ import { EmptyState, ErrorState, PaneLoading, type DatasetViews, ToolSuspense } 
 import {
   useEditorCodeAi,
   useEditorCodeLsp,
+  useEditorFileGit,
   type EditorInlineFallbackRequest,
   type EditorSelectionContext,
+  type ProjectAccessClient,
   type ProjectTarget,
 } from "@/features/editor";
 import { EmbeddedUniversalPreview } from "@/features/files";
@@ -48,6 +50,8 @@ export function FilePreview({
   onAskSelection,
   onInlineEditFallback,
   projectTarget,
+  projectAccess,
+  onOpenCommit,
 }: {
   owner: EditorOwner;
   datasetViews: DatasetViews;
@@ -60,6 +64,8 @@ export function FilePreview({
   onAskSelection?(selection: EditorSelectionContext): void;
   onInlineEditFallback?(request: EditorInlineFallbackRequest): void;
   projectTarget?: ProjectTarget;
+  projectAccess?: ProjectAccessClient;
+  onOpenCommit?(sha: string): void;
 }) {
   const path = target.relative;
   const docKey = documentKey(owner, path);
@@ -117,15 +123,30 @@ export function FilePreview({
     readOnly: fileText === null || truncated,
     onOpenFile: handleLspOpenFile,
   });
+  const fileGit = useEditorFileGit({
+    access: projectAccess,
+    relative: path,
+    readOnly: fileText === null || truncated,
+    view: editorView,
+    onOpenCommit,
+  });
   const combinedExtensions = useMemo(
-    () => [...ai.extensions, ...lsp.extensions],
-    [ai.extensions, lsp.extensions],
+    () => [...ai.extensions, ...lsp.extensions, ...fileGit.extensions],
+    [ai.extensions, fileGit.extensions, lsp.extensions],
   );
   const combinedTopSlot =
-    lsp.banner || ai.topSlot ? (
+    lsp.banner || ai.topSlot || fileGit.topSlot ? (
       <div className="flex shrink-0 flex-col">
         {lsp.banner}
+        {fileGit.topSlot}
         {ai.topSlot}
+      </div>
+    ) : null;
+  const combinedHeaderExtra =
+    fileGit.headerExtra || ai.headerExtra ? (
+      <div className="flex items-center gap-0.5">
+        {fileGit.headerExtra}
+        {ai.headerExtra}
       </div>
     ) : null;
   if (snapshot === undefined) return <PaneLoading label="Read file" />;
@@ -210,7 +231,7 @@ export function FilePreview({
           },
           extraExtensions: combinedExtensions,
           topSlot: combinedTopSlot,
-          headerExtra: ai.headerExtra,
+          headerExtra: combinedHeaderExtra,
           onEditorView: setEditorView,
         }}
       />
@@ -219,6 +240,7 @@ export function FilePreview({
   return (
     <>
       <WorkspaceFileConflict owner={owner} path={path} disk={disk} />
+      {fileGit.dialogs}
       {isDataset(path) ? (
         <WorkspaceFileDataset
           owner={owner}

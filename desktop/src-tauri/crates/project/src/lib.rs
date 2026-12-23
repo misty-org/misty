@@ -7,8 +7,10 @@
 pub mod access;
 pub mod files;
 pub mod git;
+pub mod git_advanced;
 pub mod git_client;
 pub mod git_ops;
+pub mod git_rebase;
 pub mod git_recovery;
 pub mod lsp;
 pub mod lsp_framing;

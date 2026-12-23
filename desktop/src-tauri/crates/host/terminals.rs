@@ -2102,8 +2102,26 @@ fn shell_of(env: &[(String, String)]) -> PathBuf {
             .map(|(_, value)| PathBuf::from(value))
             .or_else(|| std::env::var_os("SHELL").map(PathBuf::from))
             .filter(|shell| shell.is_absolute() && shell.is_file())
-            .unwrap_or_else(|| PathBuf::from("/bin/zsh"))
+            .unwrap_or_else(default_shell)
     }
+}
+
+#[cfg(target_os = "macos")]
+fn default_shell() -> PathBuf {
+    PathBuf::from("/bin/zsh")
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+#[allow(
+    clippy::disallowed_methods,
+    reason = "checks that the person's login shell is a program before starting it"
+)]
+fn default_shell() -> PathBuf {
+    crate::terminal::platform::login_shell()
+        .into_iter()
+        .chain([PathBuf::from("/bin/bash")])
+        .find(|shell| shell.is_file())
+        .unwrap_or_else(|| PathBuf::from("/bin/sh"))
 }
 
 const PASSED_ON: &[&str] = &[

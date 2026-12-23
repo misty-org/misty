@@ -6,8 +6,9 @@
 
 use project::{LocalProjectAccess, ProjectAccess, ProjectRequest, ProjectResponse};
 use serde::Deserialize;
+use tauri::Manager;
 
-use super::workspace_folder;
+use super::{ssh_bridge, workspace_folder};
 
 #[derive(Debug, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -18,6 +19,7 @@ pub enum ProjectTarget {
     },
     Device {
         account: String,
+        #[serde(rename = "deviceId")]
         device_id: String,
         root: String,
     },
@@ -53,11 +55,11 @@ pub async fn project_access_call<R: tauri::Runtime>(
         }
         ProjectTarget::Device { .. } => {
             super::person_window(&webview)?;
-            Err("Remote Misty computer project access is not enabled for this request yet.".into())
+            Err("Device project calls route directly over Misty's signed realtime channel.".into())
         }
-        ProjectTarget::Ssh { .. } => {
+        ProjectTarget::Ssh { remote, root, .. } => {
             super::person_window(&webview)?;
-            Err("SSH server project access is not enabled for this request yet.".into())
+            ssh_bridge::ssh_project_call(webview.app_handle(), &remote, &root, request).await
         }
     }
 }

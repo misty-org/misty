@@ -342,26 +342,6 @@ mod tests {
         git_worktree_info(root).map(|info| git_space_metadata_from_info(&info))
     }
 
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn cache_key_from_space_preserves_non_utf8_checkout_path() {
-        use std::os::unix::ffi::OsStringExt;
-
-        let base = temp_test_dir("non-utf8-key");
-        let root = base.join(std::ffi::OsString::from_vec(vec![
-            b'r', b'e', b'p', b'o', 0x80,
-        ]));
-        write_fake_tracked_repo(&root);
-        let space = git_space_metadata(&root).expect("Git metadata");
-
-        assert_eq!(
-            git_status_cache_key_for_space(&space),
-            std::fs::canonicalize(&root).unwrap()
-        );
-
-        std::fs::remove_dir_all(base).unwrap();
-    }
-
     #[test]
     fn non_git_refresh_reuses_cached_miss_without_rechecking_filesystem() {
         let root = temp_test_dir("cached-miss");

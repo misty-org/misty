@@ -1,4 +1,9 @@
 import { invoke } from "@/native/invoke";
+import {
+  isOfflineError,
+  markSshRemoteOffline,
+  sendDeviceProjectCall,
+} from "./remote_project_transport";
 
 export type ProjectTarget =
   | { kind: "local"; account: string; root: string }
@@ -167,6 +172,74 @@ export interface ProjectGitFileDiffDetail {
   patch: string;
 }
 
+export interface ProjectGitRebaseStep {
+  sha: string;
+  shortSha: string;
+  subject: string;
+  author: string;
+  action: "pick" | "reword" | "edit" | "squash" | "fixup" | "drop";
+  newMessage?: string;
+}
+
+export interface ProjectGitRebaseStatus {
+  active: boolean;
+  onto: string | null;
+  originalBranch: string | null;
+  remaining: number;
+  recoveryId: string | null;
+  pausedReason: string | null;
+}
+
+export interface ProjectGitBlameLine {
+  line: number;
+  sha: string;
+  shortSha: string;
+  author: string;
+  authorTime: number;
+  summary: string;
+}
+
+export interface ProjectGitBisectStatus {
+  active: boolean;
+  currentSha: string | null;
+  logLines: string[];
+  message: string | null;
+}
+
+export interface ProjectGitWorktreeItem {
+  path: string;
+  head: string;
+  branch: string | null;
+  bare: boolean;
+  detached: boolean;
+  main: boolean;
+}
+
+export interface ProjectGitSubmoduleItem {
+  path: string;
+  sha: string;
+  status: string;
+  describe: string | null;
+}
+
+export interface ProjectGitLfsStatus {
+  installed: boolean;
+  version: string | null;
+  trackedPatterns: string[];
+  files: string[];
+  installHint: string | null;
+}
+
+export interface ProjectGitLostCommit {
+  sha: string;
+  shortSha: string;
+  subject: string;
+  author: string;
+  dateIso: string;
+  source: "reflog" | "dangling";
+  reflogAction?: string;
+}
+
 export interface ProjectGitCommitFileChange {
   path: string;
   previousPath?: string;
@@ -236,7 +309,30 @@ export type ProjectRequest =
     }
   | { op: "gitPreviewAction"; preview: ProjectGitPreviewRequest }
   | { op: "gitRecoveryList" }
-  | { op: "gitRecoveryUndo"; id: string };
+  | { op: "gitRecoveryUndo"; id: string }
+  | { op: "gitRebasePlan"; onto: string }
+  | { op: "gitRebaseStatus" }
+  | { op: "gitRebaseStart"; onto: string; steps?: ProjectGitRebaseStep[] }
+  | { op: "gitRebaseContinue" }
+  | { op: "gitRebaseSkip" }
+  | { op: "gitRebaseAbort" }
+  | { op: "gitReset"; target: string; mode: "soft" | "mixed" | "hard" }
+  | { op: "gitFileBlame"; relative: string }
+  | { op: "gitFileHistory"; relative: string; limit?: number }
+  | { op: "gitBisectStatus" }
+  | { op: "gitBisectStart"; bad: string; good: string }
+  | { op: "gitBisectMark"; verdict: "good" | "bad" | "skip" }
+  | { op: "gitBisectReset" }
+  | { op: "gitWorktreeList" }
+  | { op: "gitWorktreeAdd"; path: string; branch: string; createBranch?: boolean }
+  | { op: "gitWorktreeRemove"; path: string; force?: boolean }
+  | { op: "gitSubmodulesList" }
+  | { op: "gitSubmodulesUpdate"; init?: boolean }
+  | { op: "gitLfsStatus" }
+  | { op: "gitLfsPull" }
+  | { op: "gitLfsTrack"; pattern: string }
+  | { op: "gitLostCommits"; limit?: number }
+  | { op: "gitRecoverCommit"; sha: string; branchName: string };
 
 export type ProjectResponse =
   | { kind: "dirEntries"; data: ProjectDirEntry[] }
@@ -258,14 +354,24 @@ export type ProjectResponse =
   | { kind: "gitRemotes"; data: ProjectGitRemoteInfo[] }
   | { kind: "gitPreview"; data: ProjectGitActionPreview }
   | { kind: "gitRecoveryPoints"; data: ProjectGitRecoveryPoint[] }
-  | { kind: "gitRecoveryRestored"; data: ProjectGitRecoveryPoint };
+  | { kind: "gitRecoveryRestored"; data: ProjectGitRecoveryPoint }
+  | { kind: "gitRebasePlan"; data: ProjectGitRebaseStep[] }
+  | { kind: "gitRebaseStatus"; data: ProjectGitRebaseStatus }
+  | { kind: "gitBlame"; data: ProjectGitBlameLine[] }
+  | { kind: "gitBisect"; data: ProjectGitBisectStatus }
+  | { kind: "gitWorktrees"; data: ProjectGitWorktreeItem[] }
+  | { kind: "gitSubmodules"; data: ProjectGitSubmoduleItem[] }
+  | { kind: "gitLfs"; data: ProjectGitLfsStatus }
+  | { kind: "gitLostCommits"; data: ProjectGitLostCommit[] }
+  | { kind: "text"; data: { text: string } };
 
 /** Resolves a workspace's execution host string into a typed ProjectTarget. */
 export function resolveProjectTarget(
-  executionHostId: string,
+  executionHostId: string | null | undefined,
   account: string,
   root: string,
 ): ProjectTarget {
+  if (!executionHostId) return { kind: "local", account, root };
   if (executionHostId.startsWith("device:")) {
     return {
       kind: "device",
@@ -289,7 +395,19 @@ export async function callProjectAccess(
   target: ProjectTarget,
   request: ProjectRequest,
 ): Promise<ProjectResponse> {
-  return invoke<ProjectResponse>("project_access_call", { target, request });
+  if (target.kind === "device") {
+    return sendDeviceProjectCall(target.deviceId, target.root, request);
+  }
+  try {
+    const response = await invoke<ProjectResponse>("project_access_call", { target, request });
+    if (target.kind === "ssh") markSshRemoteOffline(target.remote, false);
+    return response;
+  } catch (error) {
+    if (target.kind === "ssh" && isOfflineError(error)) {
+      markSshRemoteOffline(target.remote, true);
+    }
+    throw error;
+  }
 }
 
 function expectKind<K extends ProjectResponse["kind"]>(
@@ -560,6 +678,144 @@ export function createProjectAccess(target: ProjectTarget) {
       return expectKind(
         await callProjectAccess(target, { op: "gitRecoveryUndo", id }),
         "gitRecoveryRestored",
+      ).data;
+    },
+    async gitRebasePlan(onto: string): Promise<ProjectGitRebaseStep[]> {
+      return expectKind(
+        await callProjectAccess(target, { op: "gitRebasePlan", onto }),
+        "gitRebasePlan",
+      ).data;
+    },
+    async gitRebaseStatus(): Promise<ProjectGitRebaseStatus> {
+      return expectKind(
+        await callProjectAccess(target, { op: "gitRebaseStatus" }),
+        "gitRebaseStatus",
+      ).data;
+    },
+    async gitRebaseStart(
+      onto: string,
+      steps: ProjectGitRebaseStep[] = [],
+    ): Promise<ProjectGitMutationResult> {
+      return expectKind(
+        await callProjectAccess(target, { op: "gitRebaseStart", onto, steps }),
+        "gitMutation",
+      ).data;
+    },
+    async gitRebaseContinue(): Promise<ProjectGitMutationResult> {
+      return expectKind(
+        await callProjectAccess(target, { op: "gitRebaseContinue" }),
+        "gitMutation",
+      ).data;
+    },
+    async gitRebaseSkip(): Promise<ProjectGitMutationResult> {
+      return expectKind(
+        await callProjectAccess(target, { op: "gitRebaseSkip" }),
+        "gitMutation",
+      ).data;
+    },
+    async gitRebaseAbort(): Promise<ProjectGitMutationResult> {
+      return expectKind(
+        await callProjectAccess(target, { op: "gitRebaseAbort" }),
+        "gitMutation",
+      ).data;
+    },
+    async gitReset(
+      rev: string,
+      mode: "soft" | "mixed" | "hard",
+    ): Promise<ProjectGitMutationResult> {
+      return expectKind(
+        await callProjectAccess(target, { op: "gitReset", target: rev, mode }),
+        "gitMutation",
+      ).data;
+    },
+    async gitFileBlame(relative: string): Promise<ProjectGitBlameLine[]> {
+      return expectKind(
+        await callProjectAccess(target, { op: "gitFileBlame", relative }),
+        "gitBlame",
+      ).data;
+    },
+    async gitFileHistory(relative: string, limit = 100): Promise<ProjectGitCommitSummary[]> {
+      return expectKind(
+        await callProjectAccess(target, { op: "gitFileHistory", relative, limit }),
+        "gitCommits",
+      ).data;
+    },
+    async gitBisectStatus(): Promise<ProjectGitBisectStatus> {
+      return expectKind(
+        await callProjectAccess(target, { op: "gitBisectStatus" }),
+        "gitBisect",
+      ).data;
+    },
+    async gitBisectStart(bad: string, good: string): Promise<ProjectGitBisectStatus> {
+      return expectKind(
+        await callProjectAccess(target, { op: "gitBisectStart", bad, good }),
+        "gitBisect",
+      ).data;
+    },
+    async gitBisectMark(verdict: "good" | "bad" | "skip"): Promise<ProjectGitBisectStatus> {
+      return expectKind(
+        await callProjectAccess(target, { op: "gitBisectMark", verdict }),
+        "gitBisect",
+      ).data;
+    },
+    async gitBisectReset(): Promise<ProjectGitBisectStatus> {
+      return expectKind(
+        await callProjectAccess(target, { op: "gitBisectReset" }),
+        "gitBisect",
+      ).data;
+    },
+    async gitWorktreeList(): Promise<ProjectGitWorktreeItem[]> {
+      return expectKind(
+        await callProjectAccess(target, { op: "gitWorktreeList" }),
+        "gitWorktrees",
+      ).data;
+    },
+    async gitWorktreeAdd(path: string, branch: string, createBranch = false): Promise<void> {
+      expectKind(
+        await callProjectAccess(target, { op: "gitWorktreeAdd", path, branch, createBranch }),
+        "ok",
+      );
+    },
+    async gitWorktreeRemove(path: string, force = false): Promise<ProjectGitMutationResult> {
+      return expectKind(
+        await callProjectAccess(target, { op: "gitWorktreeRemove", path, force }),
+        "gitMutation",
+      ).data;
+    },
+    async gitSubmodulesList(): Promise<ProjectGitSubmoduleItem[]> {
+      return expectKind(
+        await callProjectAccess(target, { op: "gitSubmodulesList" }),
+        "gitSubmodules",
+      ).data;
+    },
+    async gitSubmodulesUpdate(init = true): Promise<string> {
+      return expectKind(
+        await callProjectAccess(target, { op: "gitSubmodulesUpdate", init }),
+        "text",
+      ).data.text;
+    },
+    async gitLfsStatus(): Promise<ProjectGitLfsStatus> {
+      return expectKind(await callProjectAccess(target, { op: "gitLfsStatus" }), "gitLfs").data;
+    },
+    async gitLfsPull(): Promise<string> {
+      return expectKind(await callProjectAccess(target, { op: "gitLfsPull" }), "text").data.text;
+    },
+    async gitLfsTrack(pattern: string): Promise<string> {
+      return expectKind(
+        await callProjectAccess(target, { op: "gitLfsTrack", pattern }),
+        "text",
+      ).data.text;
+    },
+    async gitLostCommits(limit = 60): Promise<ProjectGitLostCommit[]> {
+      return expectKind(
+        await callProjectAccess(target, { op: "gitLostCommits", limit }),
+        "gitLostCommits",
+      ).data;
+    },
+    async gitRecoverCommit(sha: string, branchName: string): Promise<ProjectGitMutationResult> {
+      return expectKind(
+        await callProjectAccess(target, { op: "gitRecoverCommit", sha, branchName }),
+        "gitMutation",
       ).data;
     },
   };

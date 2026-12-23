@@ -13,6 +13,7 @@ import type {
   EditorInlineFallbackRequest,
   EditorReviewTab,
   EditorSelectionContext,
+  ProjectAccessClient,
   ProjectTarget,
 } from "@/features/editor";
 import { isHtmlFile, isMarkdownFile } from "@/features/agents/project_repository";
@@ -42,6 +43,8 @@ export function WorkspaceCodeBlock({
   onAskSelection,
   onInlineEditFallback,
   projectTarget,
+  projectAccess,
+  onOpenCommit,
 }: {
   state: WorkspaceFileState;
   review?: typeof beginWorkspaceReview;
@@ -58,6 +61,8 @@ export function WorkspaceCodeBlock({
   onAskSelection?(selection: EditorSelectionContext): void;
   onInlineEditFallback?(request: EditorInlineFallbackRequest): void;
   projectTarget?: ProjectTarget;
+  projectAccess?: ProjectAccessClient;
+  onOpenCommit?(sha: string): void;
 }) {
   const canSave =
     !!state.pending.length &&
@@ -176,6 +181,8 @@ export function WorkspaceCodeBlock({
             onAskSelection={onAskSelection}
             onInlineEditFallback={onInlineEditFallback}
             projectTarget={projectTarget}
+            projectAccess={projectAccess}
+            onOpenCommit={onOpenCommit}
           />
         ) : (
           <EmptyState

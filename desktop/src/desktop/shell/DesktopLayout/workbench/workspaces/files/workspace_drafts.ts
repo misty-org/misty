@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { notify } from "@misty/ui";
+import { isOfflineError } from "@/features/editor";
 import { setWorkspaceFileDirty } from "@/features/app-windows";
 import { isChatEditorDirty } from "@/features/agents/project_repository";
 import { movingPath } from "./editor_path_move";
@@ -20,6 +21,8 @@ export interface Draft {
   saving: boolean;
   error?: string;
   external?: boolean;
+  /** True when a save could not complete because a remote computer or SSH server is offline. */
+  waitingOffline?: boolean;
 }
 export const useWorkspaceDrafts = create<{ drafts: ReadonlyMap<string, Draft> }>(() => ({
   drafts: new Map(),
@@ -217,17 +220,21 @@ export async function saveFile(
     return content;
   } catch (cause) {
     const latest = current(key);
-    if (latest)
+    if (latest) {
+      const offline = isOfflineError(cause);
       change(owner, relative, {
         ...latest,
         saving: false,
-        error:
-          typeof cause === "string"
+        waitingOffline: offline,
+        error: offline
+          ? "Computer is offline. Your edits are safe here and waiting to save."
+          : typeof cause === "string"
             ? cause
             : cause instanceof Error
               ? cause.message
               : "Couldn't save this file.",
       });
+    }
   }
 }
 

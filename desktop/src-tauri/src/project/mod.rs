@@ -8,6 +8,7 @@ pub mod maintenance_cleanup;
 pub mod misty_json;
 pub mod open_app;
 pub mod reveal;
+pub mod ssh_bridge;
 pub mod terminal;
 
 use std::path::{Path, PathBuf};

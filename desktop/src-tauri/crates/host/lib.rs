@@ -8,6 +8,7 @@ mod bot_memory;
 mod bot_turns;
 mod bot_worker;
 mod clients;
+mod computer;
 mod cron;
 mod engines;
 #[allow(
@@ -39,6 +40,12 @@ mod outbox;
 )]
 mod peer;
 mod processes;
+#[allow(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "project_bridge validates canonical project roots before delegating to the shared project crate"
+)]
+mod project_bridge;
 #[allow(
     clippy::disallowed_methods,
     clippy::disallowed_types,

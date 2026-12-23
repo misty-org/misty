@@ -1,29 +1,31 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { keymap, type EditorView } from "@codemirror/view";
+import type { EditorView } from "@codemirror/view";
 import type { Extension } from "@codemirror/state";
 import { MessageSquarePlus, PenLine } from "lucide-react";
-import {
-  EditorInlineEditBox,
-  EditorKeepUndoBar,
-  IconButton,
-  notify,
-} from "@misty/ui";
+import { EditorInlineEditBox, EditorKeepUndoBar, IconButton, notify } from "@misty/ui";
 import { clearAgentReview, useAgentReviewStore } from "./agent_review_store";
-import {
-  countReviewChunks,
-  createAgentReviewExtension,
-  createOpenRouterAutocompleteExtension,
-  keepAllReviewChunks,
-  runOpenRouterInlineEdit,
-  stepReviewChunk,
-  undoAllReviewChunks,
-} from "./editor_ai_extensions";
 import {
   canSendToOpenRouter,
   isSensitiveFilePath,
   useEditorAiSettings,
   useOpenRouterHasKey,
 } from "./editor_ai_settings";
+
+type AiExtensionsModule = typeof import("./editor_ai_extensions");
+
+let cachedAiModule: AiExtensionsModule | null = null;
+let aiModulePromise: Promise<AiExtensionsModule> | null = null;
+
+function loadAiExtensions(): Promise<AiExtensionsModule> {
+  if (cachedAiModule) return Promise.resolve(cachedAiModule);
+  if (!aiModulePromise) {
+    aiModulePromise = import("./editor_ai_extensions").then((mod) => {
+      cachedAiModule = mod;
+      return mod;
+    });
+  }
+  return aiModulePromise;
+}
 
 export interface EditorSelectionContext {
   path: string;
@@ -51,7 +53,8 @@ function captureSelection(view: EditorView, path: string): EditorSelectionContex
 
 /**
  * Provides CodeMirror AI & in-place review extensions plus Misty UI surfaces (`EditorKeepUndoBar`,
- * `EditorInlineEditBox`, header actions) for an open workspace file.
+ * `EditorInlineEditBox`, header actions) for an open workspace file. Dynamically loads
+ * `@codemirror/merge` and `@marimo-team/codemirror-ai` once an editor mounts so startup stays fast.
  */
 export function useEditorCodeAi({
   view,
@@ -76,6 +79,7 @@ export function useEditorCodeAi({
   const aiSettings = useEditorAiSettings((s) => s.value);
   const hasKey = useOpenRouterHasKey();
 
+  const [aiMod, setAiMod] = useState<AiExtensionsModule | null>(() => cachedAiModule);
   const [inlineOpen, setInlineOpen] = useState(false);
   const [inlinePrompt, setInlinePrompt] = useState("");
   const [inlineBusy, setInlineBusy] = useState(false);
@@ -89,12 +93,23 @@ export function useEditorCodeAi({
   const [chunkCount, setChunkCount] = useState(0);
 
   useEffect(() => {
-    if (!review || !view) {
+    if (readOnly || !view || aiMod) return;
+    let cancelled = false;
+    void loadAiExtensions().then((mod) => {
+      if (!cancelled) setAiMod(mod);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [aiMod, readOnly, view]);
+
+  useEffect(() => {
+    if (!review || !view || !aiMod) {
       setChunkCount(0);
       return;
     }
-    setChunkCount(Math.max(1, countReviewChunks(view)));
-  }, [review, view]);
+    setChunkCount(Math.max(1, aiMod.countReviewChunks(view)));
+  }, [aiMod, review, view]);
 
   const openInlineEdit = useCallback(() => {
     if (readOnly || !view) return;
@@ -129,7 +144,9 @@ export function useEditorCodeAi({
     const openRouterReady = canSendToOpenRouter("inlineEdit", hasKey, relative, aiSettings);
     if (!openRouterReady) {
       if (hasKey && isSensitiveFilePath(relative)) {
-        setInlineError("Sensitive files like .env are never sent to OpenRouter. Delegating to your local agent instead.");
+        setInlineError(
+          "Sensitive files like .env are never sent to OpenRouter. Delegating to your local agent instead.",
+        );
       }
       if (onInlineEditFallback) {
         onInlineEditFallback({
@@ -151,7 +168,8 @@ export function useEditorCodeAi({
     setInlineBusy(true);
     setInlineError(null);
     try {
-      const replacement = await runOpenRouterInlineEdit({
+      const mod = await loadAiExtensions();
+      const replacement = await mod.runOpenRouterInlineEdit({
         filePath: relative,
         instruction,
         selection,
@@ -181,14 +199,14 @@ export function useEditorCodeAi({
   ]);
 
   const handleKeepAll = useCallback(() => {
-    if (view) keepAllReviewChunks(view);
+    if (view && aiMod) aiMod.keepAllReviewChunks(view);
     clearAgentReview(docKey);
-  }, [docKey, view]);
+  }, [aiMod, docKey, view]);
 
   const handleUndoAll = useCallback(async () => {
     if (!review) return;
     const before = review.before;
-    if (view) undoAllReviewChunks(view);
+    if (view && aiMod) aiMod.undoAllReviewChunks(view);
     clearAgentReview(docKey);
     onReplaceText(before);
     if (onSaveTextToDisk) {
@@ -196,43 +214,24 @@ export function useEditorCodeAi({
         notify({ tone: "error", message: err instanceof Error ? err.message : String(err) }),
       );
     }
-  }, [docKey, onReplaceText, onSaveTextToDisk, review, view]);
+  }, [aiMod, docKey, onReplaceText, onSaveTextToDisk, review, view]);
 
   const extensions = useMemo<Extension[]>(() => {
+    if (!aiMod || readOnly) return [];
     const list: Extension[] = [];
-    if (review && !readOnly) {
-      list.push(createAgentReviewExtension(review.before));
+    if (review) {
+      list.push(aiMod.createAgentReviewExtension(review.before));
     }
-    if (!readOnly) {
-      const completion = createOpenRouterAutocompleteExtension({
+    list.push(
+      aiMod.createOpenRouterAutocompleteExtension({
         filePath: relative,
         hasKey,
         settings: aiSettings,
-      });
-      list.push(completion);
-      list.push(
-        keymap.of([
-          {
-            key: "Mod-i",
-            preventDefault: true,
-            run: () => {
-              openInlineEdit();
-              return true;
-            },
-          },
-          {
-            key: "Mod-Shift-l",
-            preventDefault: true,
-            run: () => {
-              triggerAskSelection();
-              return true;
-            },
-          },
-        ]),
-      );
-    }
+      }),
+    );
+    list.push(aiMod.createEditorAiKeymap(openInlineEdit, triggerAskSelection));
     return list;
-  }, [aiSettings, hasKey, openInlineEdit, readOnly, relative, review, triggerAskSelection]);
+  }, [aiMod, aiSettings, hasKey, openInlineEdit, readOnly, relative, review, triggerAskSelection]);
 
   const canUseOpenRouterForInline = canSendToOpenRouter("inlineEdit", hasKey, relative, aiSettings);
   const sourceLabel = canUseOpenRouterForInline
@@ -252,8 +251,8 @@ export function useEditorCodeAi({
           <EditorKeepUndoBar
             label={relative.split("/").pop() ?? relative}
             count={chunkCount || 1}
-            onPrevious={() => stepReviewChunk(view, "prev")}
-            onNext={() => stepReviewChunk(view, "next")}
+            onPrevious={() => aiMod?.stepReviewChunk(view, "prev")}
+            onNext={() => aiMod?.stepReviewChunk(view, "next")}
             onUndoAll={() => void handleUndoAll()}
             onKeepAll={handleKeepAll}
           />

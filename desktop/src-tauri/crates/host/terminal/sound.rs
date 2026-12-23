@@ -1,6 +1,11 @@
+#[cfg(any(windows, target_os = "macos", test))]
 use std::path::Path;
-use std::process::{Command, Output};
+#[cfg(any(windows, target_os = "macos", test))]
+use std::process::Command;
+#[cfg(any(windows, target_os = "macos"))]
+use std::process::Output;
 
+#[cfg(any(windows, target_os = "macos"))]
 use tracing::warn;
 
 const DISABLE_SOUND_ENV: &str = "MISTY_HOST_DISABLE_SOUND";
@@ -31,6 +36,8 @@ pub fn play(sound: Sound, enabled: bool) {
     if cfg!(test) || !enabled || sound_playback_disabled_by_env() {
         return;
     }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    let _ = sound;
     #[cfg(any(windows, target_os = "macos"))]
     std::thread::spawn(move || {
         let result = sound_file(sound)
@@ -59,6 +66,7 @@ fn sound_file(sound: Sound) -> std::io::Result<tempfile::TempPath> {
     Ok(file.into_temp_path())
 }
 
+#[cfg(any(windows, target_os = "macos"))]
 fn play_file(path: &Path) -> Result<(), String> {
     match run_player(path) {
         Ok(output) if output.status.success() => Ok(()),
@@ -67,6 +75,7 @@ fn play_file(path: &Path) -> Result<(), String> {
     }
 }
 
+#[cfg(any(windows, target_os = "macos"))]
 fn playback_error(output: &Output) -> String {
     let stderr = String::from_utf8_lossy(&output.stderr);
     let stderr = stderr.trim();
@@ -88,11 +97,6 @@ fn run_player(path: &Path) -> Result<Output, String> {
         .arg(path)
         .output()
         .map_err(|e| format!("no audio player available: {e}"))
-}
-
-#[cfg(not(any(windows, target_os = "macos")))]
-fn run_player(_path: &Path) -> Result<Output, String> {
-    Err("no audio player on this system".into())
 }
 
 #[cfg(any(windows, test))]

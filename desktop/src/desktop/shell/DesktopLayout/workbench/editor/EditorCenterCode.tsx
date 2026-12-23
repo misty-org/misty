@@ -72,6 +72,8 @@ export function EditorCenterCode({
       onAskSelection={onAskSelection}
       onInlineEditFallback={onInlineEditFallback}
       projectTarget={projectTarget}
+      projectAccess={projectAccess}
+      onOpenCommit={onOpenCommitBySha}
       renderReviewTab={(tab) =>
         projectAccess ? (
           <EditorDiffTab

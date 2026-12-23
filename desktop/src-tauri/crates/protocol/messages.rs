@@ -469,6 +469,32 @@ pub enum ClientMessage {
         /// The answer as JSON, or why there is none.
         result: Result<String, Refusal>,
     },
+    /// Executes a unified `project::ProjectRequest` against a workspace folder on this host.
+    ProjectCall {
+        root: PathBuf,
+        request_json: String,
+    },
+    ProjectLspStatus {
+        root: PathBuf,
+        language: String,
+    },
+    ProjectLspStart {
+        root: PathBuf,
+        language: String,
+    },
+    ProjectLspSend {
+        root: PathBuf,
+        language: String,
+        message: String,
+    },
+    ProjectLspStop {
+        root: PathBuf,
+        language: String,
+    },
+    ProjectLspInstall {
+        root: PathBuf,
+        language: String,
+    },
 }
 
 /// Which part of the app does what another device asked. The app's own code says so, never a page, and the host
@@ -550,6 +576,12 @@ impl ClientMessage {
             Self::QueuedFinish { .. } => "queued.finish",
             Self::AppRequestTake { .. } => "app_request.take",
             Self::AppRequestAnswer { .. } => "app_request.answer",
+            Self::ProjectCall { .. } => "project.call",
+            Self::ProjectLspStatus { .. } => "project.lsp.status",
+            Self::ProjectLspStart { .. } => "project.lsp.start",
+            Self::ProjectLspSend { .. } => "project.lsp.send",
+            Self::ProjectLspStop { .. } => "project.lsp.stop",
+            Self::ProjectLspInstall { .. } => "project.lsp.install",
         }
     }
 
@@ -566,6 +598,9 @@ impl ClientMessage {
                 | Self::ProvidersProbe { .. }
                 | Self::QueuedTake { .. }
                 | Self::QueuedFinish { .. }
+                | Self::ProjectCall { .. }
+                | Self::ProjectLspStart { .. }
+                | Self::ProjectLspInstall { .. }
         )
     }
 
@@ -861,5 +896,11 @@ pub enum HostEvent {
     AppRequest {
         id: String,
         op: String,
+    },
+    /// Language server event emitted by the host's shared `project::LspManager`.
+    ProjectLsp {
+        root: String,
+        language: String,
+        event_json: String,
     },
 }

@@ -190,6 +190,8 @@ macro_rules! with_more_commands {
             crate::app::dropped_files::dropped_file_read,
             crate::project::files::blame::project_line_blame,
             crate::project::access::project_access_call,
+            crate::project::ssh_bridge::project_ssh_probe,
+            crate::project::ssh_bridge::project_ssh_install_host,
             crate::editor::openrouter::editor_openrouter_status,
             crate::editor::openrouter::editor_openrouter_set_key,
             crate::editor::openrouter::editor_openrouter_clear_key,

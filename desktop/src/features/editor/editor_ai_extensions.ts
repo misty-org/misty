@@ -8,12 +8,36 @@ import {
   unifiedMergeView,
 } from "@codemirror/merge";
 import { inlineCompletion } from "@marimo-team/codemirror-ai";
-import type { EditorView } from "@codemirror/view";
+import { keymap, type EditorView } from "@codemirror/view";
 import {
   canSendToOpenRouter,
   openRouterComplete,
   type EditorAiSettings,
 } from "./editor_ai_settings";
+
+export function createEditorAiKeymap(
+  onInlineEdit: () => void,
+  onAskSelection: () => void,
+): Extension {
+  return keymap.of([
+    {
+      key: "Mod-i",
+      preventDefault: true,
+      run: () => {
+        onInlineEdit();
+        return true;
+      },
+    },
+    {
+      key: "Mod-Shift-l",
+      preventDefault: true,
+      run: () => {
+        onAskSelection();
+        return true;
+      },
+    },
+  ]);
+}
 
 /** Builds the `@codemirror/merge` unified in-place review extension with Keep and Undo controls. */
 export function createAgentReviewExtension(original: string): Extension {

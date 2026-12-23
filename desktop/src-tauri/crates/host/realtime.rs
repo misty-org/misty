@@ -137,8 +137,10 @@ impl Realtime {
             .unwrap_or_default();
         let saved = vault
             .load(SERVICE, &session_entry(session))
-            .ok()
-            .flatten()
+            .unwrap_or_else(|error| {
+                eprintln!("misty-agents host: couldn't read its saved session: {error}");
+                None
+            })
             .and_then(|raw| serde_json::from_str::<Saved>(&raw).ok());
         Arc::new(Self {
             session: session.to_owned(),

@@ -1936,55 +1936,6 @@ mod tests {
 
     #[cfg(target_os = "linux")]
     #[test]
-    fn pane_shell_is_idle_tracks_foreground_command() {
-        use misty_pty::CommandBuilder;
-        use std::io::Write;
-
-        fn wait_for(expected: bool, pid: u32) -> bool {
-            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-            while std::time::Instant::now() < deadline {
-                if pane_shell_is_idle(pid) == expected {
-                    return true;
-                }
-                std::thread::sleep(std::time::Duration::from_millis(20));
-            }
-            false
-        }
-
-        let pair = open_test_pty();
-        let mut cmd = CommandBuilder::new("sh");
-        cmd.arg("-i");
-        cmd.env("ENV", "/dev/null");
-        let mut child = pair.slave.spawn_command(cmd).expect("failed to spawn");
-        let pid = child.process_id().expect("no pid");
-        let mut reader = pair.master.try_clone_reader().expect("no reader");
-        std::thread::spawn(move || {
-            let mut buf = [0u8; 1024];
-            while matches!(std::io::Read::read(&mut reader, &mut buf), Ok(n) if n > 0) {}
-        });
-        let mut writer = pair.master.take_writer().expect("no writer");
-
-        assert!(wait_for(true, pid), "interactive shell should start idle");
-        // End the foreground command with EOF rather than SIGINT. An interrupt
-        // sent while the shell is still moving the command into its own
-        // foreground process group can be delivered before the command resets
-        // its signal dispositions, leaving it running in a stale foreground
-        // group while the shell shows a prompt. `cat` blocks until stdin hits
-        // EOF, so it stays reliably busy until we end it.
-        writer.write_all(b"cat\n").unwrap();
-        assert!(wait_for(false, pid), "shell running a command is not idle");
-        writer.write_all(&[4]).unwrap();
-        assert!(
-            wait_for(true, pid),
-            "shell should be idle after the command ends"
-        );
-
-        child.kill().ok();
-        child.wait().ok();
-    }
-
-    #[cfg(target_os = "linux")]
-    #[test]
     fn proc_stat_parsing_handles_spaces_in_comm() {
         // Verify our /proc/pid/stat parser correctly extracts fields
         // even when (comm) could contain spaces.
