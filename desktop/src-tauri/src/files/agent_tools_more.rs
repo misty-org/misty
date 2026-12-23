@@ -1,4 +1,4 @@
-//! The agent file tools after Spacedrive's: `files.stat` gives an item's content hash (BLAKE3) and
+//! The rest of the agent file tools: `files.stat` gives an item's content hash (BLAKE3) and
 //! revision, which a change must name; `files.read` reads a part of a file by bytes or by lines;
 //! `files.glob` and `files.grep` find by pattern and by what files say; `files.write` writes a whole
 //! file or a byte range and never clobbers anything. A write stages its bytes beside the target
@@ -22,7 +22,7 @@ use serde_json::{json, Value};
 use tauri::AppHandle;
 
 use super::{admit, optional, text};
-use crate::files::{agent_authorize, display_name, failed, gated};
+use crate::files::{agent_authorize, agent_reach::ClosedFolders, display_name, failed, gated};
 
 const READ_DEFAULT: u64 = 64 * 1024;
 const READ_MOST: u64 = 1024 * 1024;
@@ -70,6 +70,11 @@ impl State {
             "revision": self.revision,
         })
     }
+}
+
+/// What a file holds now, hashed as each change an agent makes is noted. None when it isn't there.
+pub(in crate::files) fn content_hash(path: &Path) -> Result<Option<Option<String>>, String> {
+    Ok(state_of(path)?.map(|state| state.content_hash))
 }
 
 pub(super) fn state_of(path: &Path) -> Result<Option<State>, String> {
@@ -269,6 +274,7 @@ struct Visit {
     rules: Option<ignore::gitignore::Gitignore>,
     seen: usize,
     complete: bool,
+    closed: ClosedFolders,
 }
 
 impl Visit {
@@ -280,6 +286,9 @@ impl Visit {
         }
         let name = step.item.name.to_string_lossy();
         let folder = step.item.kind == ItemKind::Dir;
+        if folder && self.closed.hold(step.dir, &step.item.name) {
+            return Some(walk::WalkFlow::SkipDir);
+        }
         if (!self.hidden && name.starts_with('.')) || (folder && heavy(&name)) {
             return Some(if folder {
                 walk::WalkFlow::SkipDir
@@ -324,6 +333,7 @@ pub(super) fn glob(input: &Value) -> Result<Value, String> {
         },
         seen: 0,
         complete: true,
+        closed: agent_authorize::closed_folders()?,
     };
     let mut found = Vec::new();
     walk::walk(&root, Access::Read, walk::WalkFor::Agent, &mut |step| {
@@ -375,6 +385,7 @@ pub(super) fn grep(input: &Value) -> Result<Value, String> {
         rules: gitignored(&root),
         seen: 0,
         complete: true,
+        closed: agent_authorize::closed_folders()?,
     };
     let single = fs_disk::metadata(&root)
         .map(|meta| meta.is_file())

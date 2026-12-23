@@ -379,8 +379,13 @@ impl Engine for GrokEngine {
 
     fn host_command(&self, req: &SendRequest, bin: &str) -> Result<BuiltCommand, String> {
         let mut cmd = command_for_binary(bin);
-        for rule in
-            super::transcripts::tool_read_rules(|path| path.to_string_lossy().replace('\\', "/"))
+        let absolute = |path: &std::path::Path| path.to_string_lossy().replace('\\', "/");
+        for rule in super::transcripts::tool_read_rules(absolute)
+            .into_iter()
+            .chain(super::folder_answers::deny_rules(
+                &req.closed_folders,
+                absolute,
+            ))
         {
             cmd.arg("--deny");
             cmd.arg(rule);

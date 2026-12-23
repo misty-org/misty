@@ -1,11 +1,13 @@
+// Adapted from Spacedrive (Apache-2.0, Copyright 2026 Spacedrive Technology Inc.). See NOTICE.
 //! The one check every agent's file tool passes, for every path it names, after the disk gate's
 //! own: the path is spelled without `..`; it resolves, through every link, to where the agent is
-//! allowed (inside a folder lent to it with the access it needs, or its own chat folder); a write never touches the files that tell agents how to work (`AGENTS.md`,
-//! `CLAUDE.md`, `SKILL.md`, `GEMINI.md`, `.cursor/rules`, `.github/workflows`, alongside the
-//! secrets and `.git` the disk gate already closes), however the name is spelled; and the decision,
-//! allowed or not, is written to `agent_file_audit` before the tool answers. A tool call runs on one
-//! blocking thread, so the caller travels with it there (`within`), and every `admit` on that
-//! thread is checked against it.
+//! allowed (inside a folder lent to it with the access it needs, or its own chat folder, and not in
+//! one the person closed to it; `agent_ask.rs` asks them first about any other); a write never
+//! touches the files that tell agents how to work (`AGENTS.md`, `CLAUDE.md`, `SKILL.md`,
+//! `GEMINI.md`, `.cursor/rules`, `.github/workflows`, alongside the secrets and `.git` the disk gate
+//! already closes), however the name is spelled; and the decision, allowed or not, is written to
+//! `agent_file_audit` before the tool answers. A tool call runs on one blocking thread, so the
+//! caller travels with it there (`within`), and every `admit` on that thread is checked against it.
 use std::{
     cell::RefCell,
     ffi::OsStr,
@@ -17,16 +19,48 @@ use rusqlite::params;
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
-use super::db;
-use crate::agents::file_grants;
+use super::{
+    agent_access,
+    agent_reach::{ClosedFolders, Reach, Standing},
+    db,
+};
+
+/// Where the answers about a caller are kept.
+#[derive(Clone)]
+pub(crate) enum Kept {
+    App(AppHandle),
+    #[cfg(test)]
+    Store(storage::store::Store),
+}
 
 #[derive(Clone)]
 pub(crate) struct AgentCaller {
-    pub(crate) app: AppHandle,
+    pub(crate) kept: Kept,
     pub(crate) agent: String,
     pub(crate) chat: String,
     pub(crate) run: String,
     pub(crate) op: String,
+}
+
+impl AgentCaller {
+    pub(crate) fn app(&self) -> Result<&AppHandle, String> {
+        match &self.kept {
+            Kept::App(app) => Ok(app),
+            #[cfg(test)]
+            Kept::Store(_) => Err("Misty isn't running here.".into()),
+        }
+    }
+
+    pub(crate) fn db<T>(
+        &self,
+        work: impl FnOnce(&mut rusqlite::Connection) -> Result<T, String>,
+    ) -> Result<T, String> {
+        match &self.kept {
+            Kept::App(app) => db::with(app, work),
+            #[cfg(test)]
+            Kept::Store(store) => work(&mut store.connect().map_err(|error| error.to_string())?),
+        }
+    }
 }
 
 thread_local! {
@@ -119,6 +153,8 @@ pub(crate) fn inside(path: &Path, root: &Path) -> bool {
     true
 }
 
+/// Where a path really is, with every link followed. This works for places no one has opened yet,
+/// because what an agent asks for has to be known before the person is asked about it.
 pub(crate) fn resolve(path: &Path) -> Result<PathBuf, String> {
     if path
         .components()
@@ -126,36 +162,29 @@ pub(crate) fn resolve(path: &Path) -> Result<PathBuf, String> {
     {
         return Err("Agents name paths without \"..\".".into());
     }
-    let mut existing = path.to_path_buf();
-    let mut rest = Vec::new();
-    loop {
-        if let Ok(meta) = ::files::disk::fs_disk::symlink_metadata(&existing) {
-            if meta.file_type().is_symlink() && ::files::disk::fs_disk::metadata(&existing).is_err()
+    for existing in path.ancestors() {
+        if let Ok(meta) = ::files::disk::fs_disk::symlink_metadata(existing) {
+            if meta.file_type().is_symlink() && ::files::disk::fs_disk::metadata(existing).is_err()
             {
                 return Err("That path goes through a link that points nowhere.".into());
             }
-            let real = crate::agents::canonical(&existing).map_err(|error| error.to_string())?;
-            let mut resolved = real;
-            for part in rest.iter().rev() {
-                resolved.push(part);
-            }
-            return Ok(resolved);
-        }
-        let Some(name) = existing.file_name().map(OsStr::to_owned) else {
-            return Ok(path.to_path_buf());
-        };
-        rest.push(name);
-        if !existing.pop() {
-            return Ok(path.to_path_buf());
+            break;
         }
     }
+    ::files::resolve_real_path(path)
+        .map(|real| crate::agents::shared_folders::plain_path(&real))
+        .map_err(|error| error.to_string())
 }
 
 pub(crate) fn chat_folder(caller: &AgentCaller) -> Option<PathBuf> {
-    let runtime = caller
-        .app
-        .try_state::<crate::app::runtime::MistyRuntime>()?;
-    let store = runtime.environment.store();
+    let store = match &caller.kept {
+        Kept::App(app) => app
+            .try_state::<crate::app::runtime::MistyRuntime>()?
+            .environment
+            .store(),
+        #[cfg(test)]
+        Kept::Store(store) => store.clone(),
+    };
     let folder = if caller.chat.is_empty() {
         crate::engines::chat_folder::run_folder(&store, &caller.run)
     } else {
@@ -168,38 +197,108 @@ pub(crate) struct Decision {
     pub(crate) grant: Option<String>,
 }
 
+/// What the person's answers say about this agent now.
+pub(crate) fn reach(caller: &AgentCaller) -> Result<Reach, String> {
+    let chat = chat_folder(caller);
+    caller.db(|connection| Reach::load(connection, &caller.agent, &caller.run, chat))
+}
+
+/// A folder's path as it is shown to people and agents. Characters that would change how the rest
+/// of it reads are replaced.
+pub(crate) fn shown(path: &Path) -> String {
+    path.to_string_lossy()
+        .chars()
+        .map(|c| {
+            if c.is_control()
+                || ignorable(c)
+                || matches!(c,
+                    '\u{ad}' | '\u{61c}' | '\u{180e}' | '\u{2028}' | '\u{2029}'
+                    | '\u{2060}'..='\u{2069}' | '\u{3164}' | '\u{e0000}'..='\u{e007f}')
+            {
+                '\u{fffd}'
+            } else {
+                c
+            }
+        })
+        .collect()
+}
+
+pub(crate) fn doing(access: Access) -> &'static str {
+    match access {
+        Access::Read => "read",
+        Access::Write => "change",
+    }
+}
+
+pub(crate) fn closed_text(folder: &Path, access: Access) -> String {
+    format!(
+        "The person said you may not {} files in {}, so they aren't asked again. Work without them. \
+Nothing was done.",
+        doing(access),
+        shown(folder)
+    )
+}
+
+/// An agent never changes the files that tell agents how to work.
+pub(crate) fn instructions_stay(
+    path: &Path,
+    resolved: &Path,
+    access: Access,
+) -> Result<(), String> {
+    if access == Access::Write {
+        if let Some(name) = protected(path).or_else(|| protected(resolved)) {
+            return Err(format!(
+                "Agents don't change {name}: it tells agents how to work, so it stays the person's. Nothing was done."
+            ));
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn decide(
     caller: &AgentCaller,
     path: &Path,
     access: Access,
 ) -> Result<Decision, String> {
     let resolved = resolve(path)?;
-    if access == Access::Write {
-        if let Some(name) = protected(path).or_else(|| protected(&resolved)) {
-            return Err(format!(
-                "Agents don't change {name}: it tells agents how to work, so it stays the person's. Nothing was done."
-            ));
+    instructions_stay(path, &resolved, access)?;
+    match reach(caller)?.standing(&resolved, access) {
+        Standing::Open { grant } => Ok(Decision { grant }),
+        Standing::Closed { refusal, folder } => {
+            caller.db(|connection| agent_access::follow(connection, &refusal, &folder))?;
+            Err(closed_text(&folder, access))
         }
+        Standing::Outside => Err(format!(
+            "You may not {} {} now. If you still need it, call the tool again and the person is \
+asked. Nothing was done.",
+            doing(access),
+            shown(&resolved)
+        )),
     }
-    if chat_folder(caller).is_some_and(|folder| inside(&resolved, &folder)) {
-        return Ok(Decision { grant: None });
+}
+
+/// `decide` for a change or a copy that takes a folder with everything in it.
+pub(crate) fn whole(caller: &AgentCaller, path: &Path, access: Access) -> Result<(), String> {
+    match reach(caller)?.closed_within(&resolve(path)?, access)? {
+        Some(folder) => Err(holds_closed_text(&folder, access)),
+        None => Ok(()),
     }
-    let grants = file_grants::live_for(&caller.app, &caller.agent)?;
-    let fitting = grants
-        .iter()
-        .filter(|grant| grant.holds(&resolved))
-        .find(|grant| access == Access::Read || grant.caps.writes());
-    match fitting {
-        Some(grant) => Ok(Decision {
-            grant: Some(grant.id.clone()),
-        }),
-        None if grants.iter().any(|grant| grant.holds(&resolved)) => Err(
-            "You may only read that folder, not change it. Nothing was done.".into(),
-        ),
-        None => Err(
-            "You can't reach that folder. The person adds folders for you in your chat's Activity or Settings › Agents › Folders. Nothing was done."
-                .into(),
-        ),
+}
+
+pub(crate) fn holds_closed_text(folder: &Path, access: Access) -> String {
+    format!(
+        "{} is inside, and the person said you may not {} files there. Take the other items one by \
+one. Nothing was done.",
+        shown(folder),
+        doing(access)
+    )
+}
+
+/// The folders a search on this thread goes past.
+pub(crate) fn closed_folders() -> Result<ClosedFolders, String> {
+    match caller() {
+        Some(caller) => Ok(reach(&caller)?.closed_folders()),
+        None => Ok(ClosedFolders::default()),
     }
 }
 
@@ -240,16 +339,24 @@ pub(crate) struct Entry<'a> {
 }
 
 pub(crate) fn record(caller: &AgentCaller, entry: &Entry<'_>) -> Result<(), String> {
-    db::with(&caller.app, |connection| {
-        connection
+    caller.db(|connection| record_on(connection, &caller.agent, &caller.chat, entry))
+}
+
+pub(crate) fn record_on(
+    connection: &rusqlite::Connection,
+    agent: &str,
+    chat: &str,
+    entry: &Entry<'_>,
+) -> Result<(), String> {
+    connection
             .execute(
                 "INSERT INTO agent_file_audit
                  (at, agent_id, chat_id, grant_id, op, path, result, reason, content_hash, replaced, bytes)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
                 params![
                     db::now_ms(),
-                    caller.agent,
-                    caller.chat,
+                    agent,
+                    chat,
                     entry.grant,
                     entry.op,
                     entry.path.to_string_lossy(),
@@ -261,14 +368,13 @@ pub(crate) fn record(caller: &AgentCaller, entry: &Entry<'_>) -> Result<(), Stri
                 ],
             )
             .map_err(|error| format!("Misty couldn't note what the agent did: {error}"))?;
-        connection
-            .execute(
-                "DELETE FROM agent_file_audit WHERE at < ?1",
-                params![db::now_ms() - 30 * 24 * 60 * 60 * 1000],
-            )
-            .map_err(|error| error.to_string())?;
-        Ok(())
-    })
+    connection
+        .execute(
+            "DELETE FROM agent_file_audit WHERE at < ?1",
+            params![db::now_ms() - 30 * 24 * 60 * 60 * 1000],
+        )
+        .map_err(|error| error.to_string())?;
+    Ok(())
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -329,6 +435,65 @@ pub(crate) fn history(
         rows.collect::<rusqlite::Result<Vec<_>>>()
             .map_err(|error| error.to_string())
     })
+}
+
+#[tauri::command]
+pub async fn files_agent_changes(
+    app: AppHandle,
+    webview: tauri::Webview,
+    path: String,
+) -> Result<Vec<AuditRow>, String> {
+    super::person_window(&webview)?;
+    super::blocking(move || history(&app, Some(&path), None, true, 20)).await
+}
+
+/// Puts back what an agent replaced, unless the item changed after the agent's last change to it.
+fn undo_change(app: &AppHandle, path: &Path, replaced: &str) -> Result<Vec<String>, String> {
+    let changes = history(app, Some(&path.to_string_lossy()), None, true, 200)?;
+    if !changes
+        .iter()
+        .any(|row| row.replaced.as_deref() == Some(replaced))
+    {
+        return Err("That change isn't one an agent made here.".into());
+    }
+    super::trash::attach(app);
+    let left = changes.first().and_then(|row| row.content_hash.as_deref());
+    put_back_replaced(path, replaced, left)
+}
+
+fn put_back_replaced(
+    path: &Path,
+    replaced: &str,
+    left: Option<&str>,
+) -> Result<Vec<String>, String> {
+    if !super::trash::can_put_back(replaced) {
+        return Err("What the agent replaced isn't in the Trash anymore.".into());
+    }
+    if let Some(now) = super::agent_paths::tools::content_hash(path)? {
+        if now.as_deref() != left {
+            return Err(
+                "It has changed since the agent changed it, so Misty left it as it is.".into(),
+            );
+        }
+        return super::trash::trade_back(path, replaced);
+    }
+    let (result, _) = super::trash::put_back_ids(&[replaced.to_owned()]);
+    match result.failed.into_iter().next() {
+        Some(failure) => Err(failure.error),
+        None => Ok(result.created),
+    }
+}
+
+#[tauri::command]
+pub async fn files_agent_change_undo(
+    app: AppHandle,
+    webview: tauri::Webview,
+    path: String,
+    replaced: String,
+) -> Result<Vec<String>, String> {
+    super::person_window(&webview)?;
+    let path = super::asked_path(&path)?;
+    super::blocking(move || undo_change(&app, &path, &replaced)).await
 }
 
 #[cfg(all(test, unix))]

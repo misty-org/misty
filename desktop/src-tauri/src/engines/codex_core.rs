@@ -85,6 +85,11 @@ fn request_for(ask: &GateAsk, roots: &[PathBuf]) -> gate_policy::Request {
     }
 }
 
+pub(super) fn touches(ask: &GateAsk) -> (gate_policy::RequestKind, gate_policy::Touches) {
+    let request = request_for(ask, &[]);
+    (request.kind, request.touches)
+}
+
 pub(super) fn verdict(
     mode: ModeKind,
     planning: bool,

@@ -1,10 +1,16 @@
+use std::ffi::OsStr;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use ::files::disk::{place, Attributes, CheckedDir};
+use ::files::Access;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 use serde_json::Value;
+
+use super::{files_gate, listing::io_text};
 
 const HOUR: i64 = 60 * 60 * 1000;
 const DAY: i64 = 24 * HOUR;
@@ -60,8 +66,7 @@ fn key(path: &Path) -> String {
     path.to_string_lossy().into_owned()
 }
 
-fn hash_of(path: &Path) -> Option<String> {
-    let mut file = ::files::fs::File::open(path).ok()?;
+fn hash_of(mut file: impl io::Read) -> Option<String> {
     let mut hasher = blake3::Hasher::new();
     std::io::copy(&mut file, &mut hasher).ok()?;
     Some(hasher.finalize().to_hex().to_string())
@@ -116,7 +121,7 @@ pub async fn files_set_versions_limit(
         CHOSEN_LIMIT.store(bytes.unwrap_or(u64::MAX), std::sync::atomic::Ordering::SeqCst);
         if let Some(db) = open() {
             let _held = LOCK.lock();
-            cap(&db);
+            cap(&db, None);
         }
         Ok(())
     })
@@ -129,12 +134,42 @@ pub fn keep(path: &Path, who: &str) -> Option<i64> {
         return None;
     }
     let _held = LOCK.lock().ok()?;
-    let hash = hash_of(path)?;
+    let hash = hash_of(::files::fs::File::open(path).ok()?)?;
+    keep_as(path, who, hash, metadata.len(), |partial| {
+        ::files::fs::copy(path, partial).map(drop)
+    })
+}
+
+/// As `keep`, for a change made in the person's Files windows, which reach more than the rest of
+/// Misty does.
+pub(crate) fn keep_for_files(path: &Path, who: &str) -> Option<i64> {
+    let metadata = files_gate::stat(path).ok()?;
+    if !metadata.is_file() || metadata.len() > MOST_FILE {
+        return None;
+    }
+    let _held = LOCK.lock().ok()?;
+    let hash = hash_of(files_gate::open_read(path).ok()?)?;
+    keep_as(path, who, hash, metadata.len(), |partial| {
+        let mut from = files_gate::open_read(path)?;
+        let mut to = ::files::fs::File::create(partial)?;
+        io::copy(&mut from, &mut to)?;
+        to.sync_all()?;
+        ::files::fs::set_permissions(partial, metadata.permissions())
+    })
+}
+
+fn keep_as(
+    path: &Path,
+    who: &str,
+    hash: String,
+    size: u64,
+    store: impl FnOnce(&Path) -> io::Result<()>,
+) -> Option<i64> {
     let stored = blob(&hash)?;
     if !::files::fs::is_file(&stored) {
         ::files::fs::create_dir_all(stored.parent()?).ok()?;
         let partial = stored.with_extension("partial");
-        ::files::fs::copy(path, &partial).ok()?;
+        store(&partial).ok()?;
         ::files::fs::rename(&partial, &stored).ok()?;
     }
     let db = open()?;
@@ -156,12 +191,12 @@ pub fn keep(path: &Path, who: &str) -> Option<i64> {
     }
     db.execute(
         "INSERT INTO version (path, hash, size, at_ms, who) VALUES (?1, ?2, ?3, ?4, ?5)",
-        params![key(path), hash, metadata.len() as i64, at, who],
+        params![key(path), hash, size as i64, at, who],
     )
     .ok()?;
     let id = db.last_insert_rowid();
     thin(&db, &key(path), at);
-    cap(&db);
+    cap(&db, Some(id));
     Some(id)
 }
 
@@ -224,7 +259,9 @@ fn forget(db: &Connection, id: i64) {
     }
 }
 
-fn cap(db: &Connection) {
+/// Drops the oldest versions until the rest fit the limit, but never the one just kept, which
+/// someone may be about to rely on.
+fn cap(db: &Connection, just_kept: Option<i64>) {
     let total = |db: &Connection| -> u64 {
         db.query_row(
             "SELECT COALESCE(sum(size), 0) FROM (SELECT hash, max(size) AS size FROM version GROUP BY hash)",
@@ -237,8 +274,8 @@ fn cap(db: &Connection) {
     while total(db) > most {
         let oldest: Option<i64> = db
             .query_row(
-                "SELECT id FROM version ORDER BY at_ms ASC LIMIT 1",
-                [],
+                "SELECT id FROM version WHERE id IS NOT ?1 ORDER BY at_ms ASC LIMIT 1",
+                [just_kept],
                 |row| row.get(0),
             )
             .optional()
@@ -295,9 +332,6 @@ pub fn bytes_of(path: &Path, id: i64) -> Option<Vec<u8>> {
 
 pub fn restore(path: &Path, id: i64, who: &str) -> Result<(), String> {
     let stored = stored_for(path, id)?;
-    if ::files::fs::is_file(path) {
-        keep(path, who).ok_or("Misty couldn't keep the current version first.")?;
-    }
     let parent = path.parent().ok_or("That file has no folder.")?;
     let name = path
         .file_name()
@@ -305,12 +339,90 @@ pub fn restore(path: &Path, id: i64, who: &str) -> Result<(), String> {
         .to_string_lossy()
         .into_owned();
     let partial = parent.join(format!(".misty-{}.part", uuid::Uuid::new_v4().simple()));
-    ::files::fs::copy(&stored, &partial).map_err(|error| error.to_string())?;
-    if let Err(error) = ::files::fs::rename(&partial, parent.join(&name)) {
+    // Copied before the current bytes are kept, since keeping them may drop an old version, and this
+    // can be the one.
+    let put = ::files::fs::copy(&stored, &partial)
+        .map_err(|error| error.to_string())
+        .and_then(|_| {
+            if ::files::fs::is_file(path) {
+                keep(path, who).ok_or("Misty couldn't keep the current version first.")?;
+            }
+            ::files::fs::rename(&partial, parent.join(&name)).map_err(|error| error.to_string())
+        });
+    if put.is_err() {
         let _ = ::files::fs::remove_file(&partial);
-        return Err(error.to_string());
     }
-    Ok(())
+    put
+}
+
+/// As `restore`, for the person's Files windows. The file keeps its permissions and tags, the
+/// bytes it has now are kept as a version first, and it changes in one step or not at all.
+pub(crate) fn restore_for_files(path: &Path, id: i64, who: &str) -> Result<(), String> {
+    let stored = stored_for(path, id)?;
+    let text = |error: io::Error| io_text(&error);
+    let (dir, name) = files_gate::parent(path, Access::Write).map_err(text)?;
+    let now = match dir.metadata(&name) {
+        Ok(meta) if meta.is_file() => Some(meta),
+        Ok(_) => return Err("That isn't a file any more.".into()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+        Err(error) => return Err(text(error)),
+    };
+    let made = super::unfinished::Unfinished::new(dir.path());
+    let held = made.name();
+    let Some(meta) = now else {
+        return write_new(&dir, held, &stored)
+            .and_then(|()| place::rename_new(&dir, held, &dir, &name))
+            .map_err(text);
+    };
+    // Written out before the current bytes are kept, since keeping them may drop an old version, and
+    // this can be the one.
+    let mut from = ::files::fs::File::open(&stored).map_err(text)?;
+    write_over_copy(&dir, &name, held, &mut from, &meta).map_err(text)?;
+    keep_for_files(path, who).ok_or("Misty couldn't keep the current version first.")?;
+    place::replace_with(&dir, held, &dir, &name).map_err(text)
+}
+
+fn write_new(dir: &CheckedDir, held: &OsStr, stored: &Path) -> io::Result<()> {
+    let mut to = dir.create_file(held)?;
+    let mut from = ::files::fs::File::open(stored)?;
+    io::copy(&mut from, &mut to)?;
+    to.set_permissions(::files::fs::metadata(stored)?.permissions())?;
+    to.sync_all()
+}
+
+/// Writes new bytes into a copy of the file, which brings the file's tags and permissions along.
+pub(super) fn write_over_copy(
+    dir: &CheckedDir,
+    name: &OsStr,
+    held: &OsStr,
+    from: &mut dyn io::Read,
+    now: &std::fs::Metadata,
+) -> io::Result<()> {
+    place::clone_or_copy_new(dir, name, dir, held)?;
+    #[cfg(unix)]
+    let mode = {
+        use std::os::unix::fs::PermissionsExt;
+        Some(now.permissions().mode())
+    };
+    #[cfg(not(unix))]
+    let mode: Option<u32> = {
+        let _ = now;
+        None
+    };
+    let writable = Attributes {
+        mode: mode.map(|mode| mode | 0o200),
+        ..Attributes::default()
+    };
+    dir.set_attributes(held, &writable)?;
+    let mut to = dir.open_write(held)?;
+    to.set_len(0)?;
+    io::copy(from, &mut to)?;
+    let kept = Attributes {
+        mode,
+        ..Attributes::default()
+    };
+    dir.set_attributes(held, &kept)?;
+    to.sync_all()
 }
 
 pub fn copy_of(path: &Path, id: i64) -> Result<PathBuf, String> {
@@ -333,7 +445,7 @@ pub async fn files_versions(webview: tauri::Webview, path: String) -> Result<Vec
         .into_iter()
         .next()
         .ok_or("Name a file.")?;
-    super::gated::stat(&path).map_err(|error| error.to_string())?;
+    files_gate::stat(&path).map_err(|error| error.to_string())?;
     super::blocking(move || Ok(list(&path))).await
 }
 
@@ -348,7 +460,16 @@ pub async fn files_version_restore(
         .into_iter()
         .next()
         .ok_or("Name a file.")?;
-    super::blocking(move || restore(&path, id, "person")).await
+    super::blocking(move || {
+        // Files opens more than the rest of Misty does, except Misty's own folders, where an
+        // agent's chat keeps its files.
+        if files_gate::parent(&path, Access::Write).is_ok() {
+            restore_for_files(&path, id, "person")
+        } else {
+            restore(&path, id, "person")
+        }
+    })
+    .await
 }
 
 #[tauri::command]

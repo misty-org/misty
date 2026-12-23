@@ -375,12 +375,26 @@ impl Gate for MistyGate {
                 return GateVerdict::Deny("This run has ended.".into());
             };
             let facts = RunFacts::of_request(&chat, &body);
+            let folder = std::path::Path::new(&live.folder);
+            let answers = super::folder_answers::now(&chat, folder, &live.roots);
+            let (reach, roots) = match answers {
+                Ok(answers) => answers,
+                Err(error) => return GateVerdict::Deny(error),
+            };
+            let (kind, touches) = match live.kind {
+                EngineKind::Claude => claude_core::touches(&ask),
+                EngineKind::Codex => codex_core::touches(&ask),
+                EngineKind::Acp(_) => acp_core::touches(&ask),
+            };
+            if let Some(why) = super::folder_answers::refusal(&reach, kind, &touches, folder) {
+                return GateVerdict::Deny(why);
+            }
             match live.kind {
                 EngineKind::Claude => claude_core::decide(&ask, &facts, &chat),
                 EngineKind::Codex => {
-                    codex_core::verdict(facts.mode_kind(), facts.planning, &ask, &live.roots)
+                    codex_core::verdict(facts.mode_kind(), facts.planning, &ask, &roots)
                 }
-                EngineKind::Acp(_) => acp_core::verdict(&ask, &live.roots, facts.planning),
+                EngineKind::Acp(_) => acp_core::verdict(&ask, &roots, facts.planning),
             }
         })
     }
@@ -460,7 +474,7 @@ async fn prepare(launch: &Launch) -> Result<Prepared, String> {
         model,
         launch.effort.clone(),
         Some(launch.permission.clone()),
-        super::launch_dirs(state, Some(&launch.run_id)),
+        super::folder_answers::for_launch(state, &launch.run_id, &launch.folder)?,
         launch.profile_id.clone(),
         launch.mcp_servers.clone(),
         launch.system.clone(),
@@ -525,6 +539,9 @@ pub(crate) async fn launch(launch: Launch) -> Result<(), String> {
         "profile": launch.profile_id,
         "tier": prepared.req.service_tier,
         "dirs": prepared.req.additional_dirs,
+        "closed": prepared.req.closed_folders.iter().map(|(root, access)| {
+            json!([root, *access == ::files::Access::Read])
+        }).collect::<Vec<_>>(),
         "identity": prepared.identity,
         "key": launch.key,
         "caps": launch.runner.caps,

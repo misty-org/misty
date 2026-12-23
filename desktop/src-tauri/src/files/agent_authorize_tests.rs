@@ -109,3 +109,28 @@ fn instructions_reached_through_a_harmless_name_are_still_found() {
         assert!(protected(&resolved).is_some(), "{}", resolved.display());
     }
 }
+
+#[test]
+fn undoing_an_agent_s_change_never_covers_newer_words() {
+    let lent = lent();
+    let file = lent.folder.join("notes.md");
+    std::fs::write(&file, "the person's").unwrap();
+    let (trashed, failures) = crate::files::trash::trash_paths(std::slice::from_ref(&file));
+    assert!(failures.is_empty());
+    let replaced = trashed[0].id.clone();
+    std::fs::write(&file, "the agent's").unwrap();
+    let hash = crate::files::agent_paths::tools::content_hash(&file)
+        .unwrap()
+        .flatten();
+
+    std::fs::write(&file, "edited since").unwrap();
+    assert!(put_back_replaced(&file, &replaced, hash.as_deref()).is_err());
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "edited since");
+
+    std::fs::write(&file, "the agent's").unwrap();
+    assert!(put_back_replaced(&file, "not-an-id", hash.as_deref()).is_err());
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "the agent's");
+
+    put_back_replaced(&file, &replaced, hash.as_deref()).unwrap();
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "the person's");
+}

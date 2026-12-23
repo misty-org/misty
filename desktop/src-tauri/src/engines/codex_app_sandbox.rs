@@ -54,6 +54,14 @@ fn profile(req: &SendRequest) -> Value {
             filesystem.insert(dir.to_string(), json!("write"));
         }
     }
+    for (root, access) in &req.closed_folders {
+        let left = if *access == ::files::Access::Read {
+            "deny"
+        } else {
+            "read"
+        };
+        filesystem.insert(root.to_string_lossy().into_owned(), json!(left));
+    }
     for store in crate::engines::transcripts::chat_stores() {
         filesystem.insert(store.path.to_string_lossy().into_owned(), json!("deny"));
     }
@@ -117,5 +125,24 @@ mod tests {
         .unwrap();
         assert!(sets_sandbox_mode(&path));
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_profile_keeps_codex_out_of_closed_folders() {
+        use ::files::Access;
+        let req = SendRequest {
+            permission: Some("bypass".into()),
+            additional_dirs: vec!["/data".into()],
+            closed_folders: vec![
+                ("/data/shut".into(), Access::Read),
+                ("/data/look".into(), Access::Write),
+            ],
+            ..SendRequest::for_test("/work/space", "hi")
+        };
+        let profile = profile(&req);
+        let filesystem = profile["filesystem"].as_object().unwrap();
+        assert_eq!(filesystem["/data"], "write");
+        assert_eq!(filesystem["/data/shut"], "deny");
+        assert_eq!(filesystem["/data/look"], "read");
     }
 }

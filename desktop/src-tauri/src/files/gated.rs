@@ -1,6 +1,5 @@
 use std::{
     ffi::{OsStr, OsString},
-    fs::Metadata,
     io,
     path::Path,
 };
@@ -21,7 +20,9 @@ pub(crate) fn split(path: &Path) -> io::Result<(&Path, &OsStr)> {
 pub(crate) fn dir(path: &Path, access: Access, who: WalkFor) -> io::Result<CheckedDir> {
     match who {
         WalkFor::Person => CheckedDir::open(path, access),
+        WalkFor::Files => CheckedDir::open_for_files(path, access),
         WalkFor::Agent => CheckedDir::open_for_agent(path, access),
+        WalkFor::Trash => CheckedDir::open_in_trash(path, access),
     }
 }
 
@@ -47,7 +48,8 @@ pub(crate) fn open_read_for(path: &Path, who: WalkFor) -> io::Result<File> {
     folder.open_file(&name)
 }
 
-pub(crate) fn stat(path: &Path) -> io::Result<Metadata> {
+#[cfg(test)]
+pub(crate) fn stat(path: &Path) -> io::Result<std::fs::Metadata> {
     let (folder, name) = parent(path, Access::Read)?;
     folder.metadata(&name)
 }

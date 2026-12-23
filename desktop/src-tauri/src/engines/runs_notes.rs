@@ -39,6 +39,7 @@ fn noted(run_id: &str, note: RunNote) {
             });
         }
         RunNote::Parked => {
+            crate::files::agent_ask::run_over(run_id);
             if let Some(app) = APP.get() {
                 crate::engines::thread_turns::end(app, run_id);
             }
@@ -47,6 +48,7 @@ fn noted(run_id: &str, note: RunNote) {
             }
         }
         RunNote::Warm => {
+            crate::files::agent_ask::run_over(run_id);
             if let Some(app) = APP.get() {
                 crate::engines::thread_turns::end(app, run_id);
             }
@@ -81,6 +83,7 @@ fn noted(run_id: &str, note: RunNote) {
                 .unwrap_or_else(|poisoned| poisoned.into_inner())
                 .remove(run_id);
             crate::engines::mcp::forget(run_id);
+            crate::files::agent_ask::run_over(run_id);
             crate::agents::run_control::take_over::release(run_id);
         }
     }

@@ -160,3 +160,63 @@ fn the_size_cap_lets_go_of_the_oldest_first() {
     assert!(list(&older).is_empty());
     assert_eq!(list(&newer).len(), 1);
 }
+
+#[cfg(unix)]
+#[test]
+fn restoring_in_files_keeps_the_mode_and_the_words_it_replaces() {
+    use std::os::unix::fs::PermissionsExt;
+    let _serial = serial();
+    let dir = scratch();
+    let path = dir.path().join("plan.md");
+    std::fs::write(&path, "first").unwrap();
+    let kept = keep_for_files(&path, "files").expect("a version");
+    std::fs::write(&path, "second").unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o440)).unwrap();
+
+    restore_for_files(&path, kept, "person").unwrap();
+    assert_eq!(text(&path), "first");
+    let mode = std::fs::metadata(&path).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o440);
+    let second = list(&path)
+        .into_iter()
+        .find(|version| version.id != kept)
+        .expect("what it replaced is a version");
+
+    std::fs::remove_file(&path).unwrap();
+    restore_for_files(&path, second.id, "person").unwrap();
+    assert_eq!(text(&path), "second");
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+}
+
+#[test]
+fn restoring_a_version_that_keeping_the_current_one_drops_still_works() {
+    let _serial = serial();
+    let dir = scratch();
+    let path = dir.path().join("plan.md");
+    type Restore = fn(&Path, i64, &str) -> Result<(), String>;
+    let ways: [Restore; 2] = [restore, restore_for_files];
+    for (n, restore) in ways.into_iter().enumerate() {
+        std::fs::write(&path, format!("the first draft {n}")).unwrap();
+        let kept = keep(&path, "person").unwrap();
+        let month_ago = now_ms() - (KEEP_DAYS + 1) * DAY;
+        open()
+            .unwrap()
+            .execute(
+                "UPDATE version SET at_ms = ?2 WHERE id = ?1",
+                params![kept, month_ago],
+            )
+            .unwrap();
+        std::fs::write(&path, format!("what it says now {n}")).unwrap();
+        // Room for nothing: only what was just kept stays.
+        let limit = ChosenLimit::set(1);
+        restore(&path, kept, "person").unwrap();
+        drop(limit);
+        assert_eq!(text(&path), format!("the first draft {n}"));
+        let now = list(&path).remove(0);
+        assert_eq!(
+            bytes_of(&path, now.id).unwrap(),
+            format!("what it says now {n}").as_bytes()
+        );
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+}

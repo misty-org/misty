@@ -290,6 +290,7 @@ fn command(folder: &Path, session: Option<&str>, fork: bool) -> Result<BuiltComm
             service_tier: None,
             permission: None,
             additional_dirs: Vec::new(),
+            closed_folders: Vec::new(),
             mcp_servers: None,
             system: None,
         };

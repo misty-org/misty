@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 
 use super::{optional, path_list, text};
 use crate::files::{
-    agent_paths::{admit, admit_path},
+    agent_paths::{admit, admit_path, admit_whole},
     archive::{free_name, pack, unpack_zip, Limits, Naming, Unpacker},
     display_name, failed, gated,
     progress::Stop,
@@ -22,7 +22,7 @@ fn agent_dir(path: &Path) -> Result<::files::disk::CheckedDir, String> {
 pub(super) fn zip(input: &Value) -> Result<Value, String> {
     let sources = path_list(input, "paths")?
         .iter()
-        .map(|path| admit(path, Access::Read))
+        .map(|path| admit_whole(path, Access::Read))
         .collect::<Result<Vec<_>, String>>()?;
     let first = &sources[0];
     let target = match optional(input, "to") {

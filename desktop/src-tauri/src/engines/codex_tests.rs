@@ -261,11 +261,16 @@ fn host_command_follows_tool_list_changes_and_trusts_mistys_own_tools() {
             .and_then(|features| features.get("mcp_tool_list_changed")),
         Some(&toml::Value::Boolean(true)),
     );
+    let misty = settings
+        .get("mcp_servers")
+        .and_then(|servers| servers.get("misty"))
+        .unwrap();
     assert_eq!(
-        settings
-            .get("mcp_servers")
-            .and_then(|servers| servers.get("misty"))
-            .and_then(|misty| misty.get("default_tools_approval_mode")),
+        misty.get("default_tools_approval_mode"),
         Some(&toml::Value::String("approve".into())),
+    );
+    assert_eq!(
+        misty.get("tool_timeout_sec"),
+        Some(&toml::Value::Integer(300))
     );
 }

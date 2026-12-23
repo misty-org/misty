@@ -19,6 +19,7 @@ use super::driver::{
 use crate::agents::run_control::{
     local_tools::{LocalToolCall, LocalToolOutcome},
     tool_gate::{self, Admission},
+    tool_policy::COMPUTER_ACTS,
 };
 
 pub(crate) const INSTRUCTIONS: &str = "The computer_ tools see and control the person's real \
@@ -232,6 +233,7 @@ enum SequenceAction {
 }
 
 fn run_sequence_step(action: &SequenceAction, display: Option<u32>) -> Result<String, String> {
+    crate::files::agent_ask::hands_off()?;
     match action {
         SequenceAction::LeftClick { x, y } => {
             action_click(Button::Left, "Left", Some(*x), Some(*y), 1, display)
@@ -324,6 +326,9 @@ fn click(input: &Value, button: Button, label: &str, times: u32) -> Result<Value
 }
 
 fn run(name: &str, input: &Value) -> Result<Value, String> {
+    if COMPUTER_ACTS.contains(&name) {
+        crate::files::agent_ask::hands_off()?;
+    }
     let display = display_of(input);
     match name {
         "computer.screenshot" => {

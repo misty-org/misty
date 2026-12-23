@@ -15,6 +15,7 @@ const CHANGES: &[&str] = &[
 
 const READS: &[&str] = &[
     "files.list",
+    "files.places",
     "files.search",
     "files.info",
     "files.read",
@@ -183,4 +184,22 @@ fn the_delete_switch_comes_from_the_device_never_the_request() {
         &json!({ "agent_delete": true, "permission_mode": "bypass" }),
     );
     assert!(!facts.agent_delete);
+}
+
+#[test]
+fn an_approval_names_the_other_computer() {
+    let said = |input: serde_json::Value| other_computers(&input);
+    assert_eq!(said(json!({ "paths": ["/x"] })), "");
+    assert_eq!(
+        said(json!({ "computer": "Studio Mac" })),
+        "This is on Studio Mac, not on this computer."
+    );
+    assert_eq!(
+        said(json!({ "to_computer": "Studio Mac" })),
+        "This goes from this computer to Studio Mac."
+    );
+    assert_eq!(
+        said(json!({ "computer": "Studio Mac", "to_computer": "this" })),
+        "This goes from Studio Mac to this computer."
+    );
 }

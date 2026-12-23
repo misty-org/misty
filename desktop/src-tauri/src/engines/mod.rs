@@ -27,6 +27,7 @@ mod codex_read_only;
 pub(crate) mod codex_rpc;
 pub mod commands;
 mod core_runner;
+mod folder_answers;
 pub mod folder_grant;
 pub(crate) mod gate_policy;
 pub(crate) mod gemini;
@@ -129,6 +130,7 @@ pub struct SendRequest {
     pub service_tier: Option<String>,
     pub permission: Option<String>,
     pub additional_dirs: Vec<String>,
+    pub closed_folders: Vec<folder_answers::ClosedFolder>,
     pub mcp_servers: Option<Value>,
     pub system: Option<String>,
 }
@@ -146,6 +148,7 @@ impl SendRequest {
             service_tier: None,
             permission: None,
             additional_dirs: Vec::new(),
+            closed_folders: Vec::new(),
             mcp_servers: None,
             system: None,
         }
@@ -653,7 +656,7 @@ fn prepare_launch(
     model: Option<String>,
     effort: Option<String>,
     permission: Option<String>,
-    additional_dirs: Vec<String>,
+    folders: folder_answers::Folders,
     provider_id: Option<String>,
     mcp_servers: Option<Value>,
     system: Option<String>,
@@ -727,12 +730,14 @@ fn prepare_launch(
             _ => None,
         },
         permission: permission.filter(|p| !p.trim().is_empty()),
-        additional_dirs: additional_dirs
+        additional_dirs: folders
+            .dirs
             .into_iter()
             .map(|d| d.trim().to_string())
             .filter(|d| !d.is_empty() && Path::new(d).is_absolute())
             .take(32)
             .collect(),
+        closed_folders: folders.closed,
         mcp_servers: mcp_servers.filter(|_| engine_impl.supports_mcp()),
         system: system.filter(|text| !text.trim().is_empty()),
     };
@@ -770,17 +775,6 @@ fn prepare_launch(
         return Err(error);
     }
     Ok(Launch { req, bin, built })
-}
-
-fn launch_dirs(state: &crate::engines::support::EngineState, run_id: Option<&str>) -> Vec<String> {
-    let mut dirs = state.db.granted_roots().unwrap_or_default();
-    if let Some(run_id) = run_id {
-        let attached = run_prompt::attached_files_dir(run_id);
-        if ::files::fs::is_dir(&attached) {
-            dirs.push(attached.to_string_lossy().into_owned());
-        }
-    }
-    dirs
 }
 
 pub async fn answer_question(

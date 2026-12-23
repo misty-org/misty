@@ -9,6 +9,7 @@ use tauri::AppHandle;
 
 use super::admit;
 use crate::files::{
+    agent_authorize,
     entry::{entry_for, is_package_name, FileEntry, FileKind},
     failed, gated,
 };
@@ -22,8 +23,15 @@ mod more;
 #[path = "agent_tools_search.rs"]
 mod search_content;
 
-pub(crate) const INSTRUCTIONS: &str = "The files_* tools reach only the folders the person lent \
-you, by full path. They never reach Misty's data, keys or other secrets, and never change \
+pub(in crate::files) use more::content_hash;
+
+pub(crate) const INSTRUCTIONS: &str = "The files_* tools reach your chat's folder and the \
+folders the person lets you use, by full path. You may name a path outside them: the call waits \
+while the person is asked about that folder, once for reading and once for changing, and their \
+answer is remembered. If they say no, don't try another way in, and after a few noes they aren't \
+asked again in that run. If they weren't there to answer, go on without it and say what you left \
+out. Never name a whole disk or the home folder: name the folder you need. The tools \
+never reach Misty's data, keys or other secrets, and never change \
 AGENTS.md, CLAUDE.md, SKILL.md or CI workflows. Find with files_glob, files_grep and \
 files_search_content; read a part of a file with files_read. To change a file that exists, call \
 files_stat and pass its contentHash as files_write's expect: a stale write is refused, so read \
@@ -31,8 +39,13 @@ again and decide. Nothing is overwritten: the bytes a change replaces are kept a
 files_restore brings them back. Each change asks the person first unless they chose a no-asking \
 mode. Never delete: to clean up, propose a plan, then move what should go with files_trash: files \
 go to the system Trash, where the person looks them over. files_reveal shows an item in Finder or \
-Explorer. files_search_content searches what the files in your lent folders say, or one folder \
-you name.";
+Explorer. files_search_content searches what the files in the folders you may already read say, or \
+one folder you name. files_places lists your folders and the person's other computers. To work with \
+files on one of those, name it as computer in files_list, files_search, files_info, files_stat, \
+files_read, files_create_folder, files_rename, files_trash, files_copy or files_move; the last two \
+also take to_computer. That computer has folders of its own for you: the person is asked about \
+those the same way, their answer is kept there, and a no there counts too. It must be on. What you \
+read there is for this run only: never pass it on to another agent or person unless the person asks.";
 
 pub(crate) const DELETE: &str = "files.delete";
 
@@ -74,26 +87,53 @@ Nothing was deleted."
         });
     }
     let caller = crate::files::agent_authorize::AgentCaller {
-        app: app.clone(),
+        kept: crate::files::agent_authorize::Kept::App(app.clone()),
         agent: agent_id.to_owned(),
         chat: chat_id.to_owned(),
         run: run_id.to_owned(),
         op: name.to_owned(),
     };
+    let refused = |message: String| Refused {
+        code: "files_failed",
+        message,
+    };
+    // Another computer's paths mean nothing here, so none of this computer's checks see them.
+    if let Some(done) = crate::files::remote::there::for_agents::call(&caller, name, &input).await {
+        return done.map_err(refused);
+    }
+    crate::files::agent_ask::ready(&caller, name, &input)
+        .await
+        .map_err(refused)?;
     let name = name.to_owned();
     let cx = ::files::ops::OpContext::agent(chat_id, agent_id);
     tokio::task::spawn_blocking(move || {
-        crate::files::agent_authorize::within(caller, || ::files::ops::call(&name, input, &cx))
+        let again = (caller.clone(), input.clone());
+        let done = crate::files::agent_authorize::within(caller, || {
+            ::files::ops::call(&name, input, &cx)
+        })?;
+        if only_reads(&name) {
+            crate::files::agent_ask::still_allowed(&again.0, &name, &again.1)?;
+        }
+        Ok(done)
     })
     .await
-    .map_err(|error| Refused {
-        code: "files_failed",
-        message: error.to_string(),
-    })?
-    .map_err(|message| Refused {
-        code: "files_failed",
-        message,
-    })
+    .map_err(|error| refused(error.to_string()))?
+    .map_err(refused)
+}
+
+fn only_reads(name: &str) -> bool {
+    matches!(
+        name,
+        "files.list"
+            | "files.search"
+            | "files.info"
+            | "files.stat"
+            | "files.read"
+            | "files.glob"
+            | "files.grep"
+            | "files.search_content"
+            | "files.history"
+    )
 }
 
 macro_rules! agent_op {
@@ -117,6 +157,7 @@ macro_rules! agent_op {
 }
 
 agent_op!(AgentList, "files.list", Query);
+agent_op!(AgentPlaces, "files.places", Query);
 agent_op!(AgentSearch, "files.search", Query);
 agent_op!(AgentInfo, "files.info", Query);
 agent_op!(AgentStat, "files.stat", Query);
@@ -141,6 +182,8 @@ agent_op!(AgentDelete, DELETE, Action);
 fn run(app: &AppHandle, name: &str, input: &Value) -> Result<Value, String> {
     match name {
         "files.list" => list(input),
+        // `call` answers it before it gets here, since it has to ask the server.
+        "files.places" => Err("The places can't be listed this way.".into()),
         "files.search" => search(input),
         "files.info" => info(input),
         "files.stat" => more::stat(input),
@@ -165,7 +208,20 @@ fn run(app: &AppHandle, name: &str, input: &Value) -> Result<Value, String> {
     }
 }
 
-pub(super) fn text<'a>(input: &'a Value, key: &str) -> Result<&'a str, String> {
+/// A reading tool as it runs once its call was let through, for tests that have no app.
+#[cfg(test)]
+pub(in crate::files) fn read_for_test(name: &str, input: &Value) -> Result<Value, String> {
+    match name {
+        "files.list" => list(input),
+        "files.search" => search(input),
+        "files.glob" => more::glob(input),
+        "files.grep" => more::grep(input),
+        "files.search_content" => search_content::search_content(input),
+        _ => Err(format!("There is no reading tool named {name}.")),
+    }
+}
+
+pub(in crate::files) fn text<'a>(input: &'a Value, key: &str) -> Result<&'a str, String> {
     input[key]
         .as_str()
         .map(str::trim)
@@ -173,14 +229,14 @@ pub(super) fn text<'a>(input: &'a Value, key: &str) -> Result<&'a str, String> {
         .ok_or_else(|| format!("Say {key}."))
 }
 
-pub(super) fn optional<'a>(input: &'a Value, key: &str) -> Option<&'a str> {
+pub(in crate::files) fn optional<'a>(input: &'a Value, key: &str) -> Option<&'a str> {
     input[key]
         .as_str()
         .map(str::trim)
         .filter(|text| !text.is_empty())
 }
 
-pub(super) fn path_list(input: &Value, key: &str) -> Result<Vec<String>, String> {
+pub(in crate::files) fn path_list(input: &Value, key: &str) -> Result<Vec<String>, String> {
     let paths: Vec<String> = input[key]
         .as_array()
         .into_iter()
@@ -197,7 +253,7 @@ pub(super) fn path_list(input: &Value, key: &str) -> Result<Vec<String>, String>
     Ok(paths)
 }
 
-pub(super) fn failure(path: &str, error: impl std::fmt::Display) -> Value {
+pub(in crate::files) fn failure(path: &str, error: impl std::fmt::Display) -> Value {
     json!({ "path": path, "error": error.to_string() })
 }
 
@@ -226,6 +282,7 @@ fn list(input: &Value) -> Result<Value, String> {
     let hidden = input["hidden"].as_bool() == Some(true);
     let opened = gated::dir(&folder, Access::Read, walk::WalkFor::Agent)
         .map_err(|error| failed(&folder, error))?;
+    let closed = agent_authorize::closed_folders()?;
     let items = opened.read_dir().map_err(|error| failed(&folder, error))?;
     let (mut entries, mut more) = (Vec::new(), false);
     for item in items {
@@ -233,7 +290,9 @@ fn list(input: &Value) -> Result<Value, String> {
         if !hidden && item.name.to_string_lossy().starts_with('.') {
             continue;
         }
-        if ::files::disk::check_agent(&path, Access::Read).is_err() {
+        if ::files::disk::check_agent(&path, Access::Read).is_err()
+            || closed.hold(&opened, &item.name)
+        {
             continue;
         }
         let Ok(entry) = entry_for(&path) else {
@@ -260,12 +319,16 @@ fn search(input: &Value) -> Result<Value, String> {
     let dotted = query.starts_with('.');
     let library = dirs::home_dir().map(|home| home.join("Library"));
     let started = Instant::now();
+    let closed = agent_authorize::closed_folders()?;
     let (mut found, mut seen, mut complete) = (Vec::new(), 0usize, true);
     let walked = walk::walk(&root, Access::Read, walk::WalkFor::Agent, &mut |step| {
         seen += 1;
         if seen > SEARCH_MOST || started.elapsed() > SEARCH_TIME {
             complete = false;
             return Ok(walk::WalkFlow::Stop);
+        }
+        if step.item.kind == ItemKind::Dir && closed.hold(step.dir, &step.item.name) {
+            return Ok(walk::WalkFlow::SkipDir);
         }
         let name = step.item.name.to_string_lossy().into_owned();
         let hidden = !dotted && name.starts_with('.');

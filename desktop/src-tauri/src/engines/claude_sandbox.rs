@@ -1,6 +1,7 @@
 use serde_json::Value;
 
 use super::SendRequest;
+use crate::engines::folder_answers::{deny_rules, ClosedFolder};
 
 pub(super) fn extra_dirs(req: &SendRequest) -> Vec<String> {
     let workspace = req.workspace.to_string_lossy();
@@ -77,6 +78,32 @@ pub(super) fn hide_chat_transcripts(settings: &mut Value) {
     extend_list(object_at(sandbox, "filesystem"), "denyRead", paths);
 }
 
+/// Keeps Claude Code out of the folders the person closed to the agent: its own file tools by rule,
+/// and what it runs by the sandbox, where it runs one.
+pub(super) fn close_folders(settings: &mut Value, closed: &[ClosedFolder]) {
+    if closed.is_empty() {
+        return;
+    }
+    let rules = deny_rules(closed, crate::engines::transcripts::rule_path);
+    extend_list(object_at(settings, "permissions"), "deny", rules);
+    let Some(sandbox) = settings
+        .get_mut("sandbox")
+        .filter(|sandbox| sandbox.is_object())
+    else {
+        return;
+    };
+    let paths = |all: bool| {
+        closed
+            .iter()
+            .filter(|(_, access)| all || *access == ::files::Access::Read)
+            .map(|(root, _)| root.to_string_lossy().into_owned())
+            .collect::<Vec<_>>()
+    };
+    let filesystem = object_at(sandbox, "filesystem");
+    extend_list(filesystem, "denyRead", paths(false));
+    extend_list(filesystem, "denyWrite", paths(true));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -103,5 +130,36 @@ mod tests {
         hide_chat_transcripts(&mut plain);
         assert!(plain.get("sandbox").is_none());
         assert!(!plain["permissions"]["deny"].as_array().unwrap().is_empty());
+    }
+
+    #[test]
+    fn closed_folders_are_denied_by_rule_and_by_the_sandbox() {
+        use ::files::Access;
+        let closed = [
+            ("/data/shut".into(), Access::Read),
+            ("/data/look".into(), Access::Write),
+        ];
+        let rules = serde_json::json!([
+            "Read(//data/shut/**)",
+            "Edit(//data/shut/**)",
+            "Edit(//data/look/**)"
+        ]);
+        let mut settings = folder_sandbox_settings(&[]);
+        close_folders(&mut settings, &closed);
+        assert_eq!(settings["permissions"]["deny"], rules);
+        let filesystem = &settings["sandbox"]["filesystem"];
+        assert_eq!(filesystem["denyRead"], serde_json::json!(["/data/shut"]));
+        assert_eq!(
+            filesystem["denyWrite"],
+            serde_json::json!(["/data/shut", "/data/look"])
+        );
+
+        let mut plain = serde_json::json!({});
+        close_folders(&mut plain, &closed);
+        assert!(plain.get("sandbox").is_none());
+        assert_eq!(plain["permissions"]["deny"], rules);
+        let mut nothing = serde_json::json!({});
+        close_folders(&mut nothing, &[]);
+        assert_eq!(nothing, serde_json::json!({}));
     }
 }

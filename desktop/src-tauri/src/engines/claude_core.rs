@@ -20,6 +20,11 @@ const FRAMES: [&str; 4] = [
     "system/task_updated",
 ];
 
+pub(super) fn touches(ask: &GateAsk) -> (gate_policy::RequestKind, gate_policy::Touches) {
+    let request = gate_policy::claude_request(&ask.tool, &ask.input);
+    (request.kind, request.touches)
+}
+
 fn claude_verdict(mode: ModeKind, planning: bool, ask: &GateAsk, roots: &[PathBuf]) -> GateVerdict {
     let after_plan = planning && ask.plan_approved;
     let mut request = match ask.kind {

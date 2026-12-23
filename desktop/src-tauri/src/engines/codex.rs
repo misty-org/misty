@@ -43,6 +43,11 @@ fn apply_misty_mcp(cmd: &mut tokio::process::Command, req: &SendRequest) {
         let tag = name.to_ascii_uppercase().replace('-', "_");
         if name == "misty" {
             args.push(format!("{prefix}.default_tools_approval_mode=\"approve\""));
+            // A call may wait for the person's answer, which takes longer than Codex waits.
+            args.push(format!(
+                "{prefix}.tool_timeout_sec={}",
+                super::claude::MISTY_TOOL_TIMEOUT_MS / 1000
+            ));
         }
         if let Some(command) = server["command"].as_str() {
             let Some(forwarded) = stdio_env(&server["env"], &mut held) else {

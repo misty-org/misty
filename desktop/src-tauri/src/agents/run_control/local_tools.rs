@@ -77,6 +77,7 @@ pub(super) const READ_ONLY: &[&str] = &[
     "files.history",
     "files.info",
     "files.list",
+    "files.places",
     "files.read",
     "files.reveal",
     "files.search",

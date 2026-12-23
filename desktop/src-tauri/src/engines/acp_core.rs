@@ -10,10 +10,23 @@ use engine::hosted::HostedSpec;
 use engine::items::Attachment;
 use serde_json::{json, Value};
 
+use super::gate_policy;
 use super::live_runs::{writable_roots, Launch, Prepared};
 
 pub(super) fn verdict(ask: &GateAsk, roots: &[PathBuf], planning: bool) -> GateVerdict {
     client_policy::verdict(&ask.input, roots, planning && !ask.plan_approved)
+}
+
+pub(super) fn touches(ask: &GateAsk) -> (gate_policy::RequestKind, gate_policy::Touches) {
+    let kind = match client_policy::request_kind(&ask.input) {
+        engine::approvals::RequestKind::FileRead => gate_policy::RequestKind::FileRead,
+        _ => gate_policy::RequestKind::FileChange,
+    };
+    let touches = match client_policy::touches(&ask.input) {
+        client_policy::Touches::Paths(paths) => gate_policy::Touches::Paths(paths),
+        client_policy::Touches::Unknown => gate_policy::Touches::Unknown,
+    };
+    (kind, touches)
 }
 
 fn attachments(images: &[String], folder: &str) -> Result<Vec<Attachment>, String> {
@@ -31,9 +44,11 @@ fn attachments(images: &[String], folder: &str) -> Result<Vec<Attachment>, Strin
         .collect()
 }
 
-fn deny_rules() -> Vec<OsString> {
-    super::transcripts::tool_read_rules(|path| path.to_string_lossy().replace('\\', "/"))
+fn deny_rules(closed: &[super::folder_answers::ClosedFolder]) -> Vec<OsString> {
+    let absolute = |path: &std::path::Path| path.to_string_lossy().replace('\\', "/");
+    super::transcripts::tool_read_rules(absolute)
         .into_iter()
+        .chain(super::folder_answers::deny_rules(closed, absolute))
         .flat_map(|rule| [OsString::from("--deny"), OsString::from(rule)])
         .collect()
 }
@@ -56,7 +71,7 @@ pub(super) async fn prepare(
         prepared.identity = json!(super::gemini::context_id(&prepared.req));
     }
     if flavor == AcpFlavor::Grok {
-        prepared.args = deny_rules();
+        prepared.args = deny_rules(&prepared.req.closed_folders);
     }
     prepared.attachments = attachments(&prepared.req.images, &launch.folder)?;
     Ok(())

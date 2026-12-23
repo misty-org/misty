@@ -1,30 +1,82 @@
-//! The files agents reach and the person's own picks: the agent file tools, lent folders'
-//! versions and the Trash for agents' changes, picked files, and `misty-disk` for previews.
+//! Files, Misty's own file manager: folders kept live, Get Info, tags, starred and recent items,
+//! search, copying and moving, undo, thumbnails and previews, and handing files to other apps. It opens the
+//! whole computer once the person allows it (`grant.rs`), through `files_gate.rs`.
+//!
+//! Also the files agents reach and the person's own picks: the agent file tools, lent folders'
+//! versions and the Trash for agents' changes, and picked files. Those keep to the narrower gates
+//! in `gated.rs`, whatever the person allowed Files.
 //!
 //! Every path a window names reaches the disk only through `::files::disk`, which this folder
 //! alone may use (`gate_tests.rs` holds the rest of the code to that), as open, checked folder
-//! handles (`gated.rs`) rather than path strings, and every command first checks it came from a
-//! person's own window. Agents reach the same code only through `agent_paths::admit` and the
+//! handles rather than path strings, and every command first checks it came from a person's own
+//! window. Agents reach the same code only through `agent_paths::admit` and the
 //! agent gate.
 
+pub mod clipboard;
+mod date_added;
+pub mod drag_out;
+#[cfg(target_os = "macos")]
+pub(crate) mod drive_events;
+#[cfg(any(target_os = "macos", test))]
+mod ds_store;
 pub mod entry;
+pub(crate) mod files_gate;
+#[cfg(target_os = "macos")]
+mod finder_trash;
+mod fs_events;
 pub(crate) mod gated;
+pub mod grant;
+pub mod info;
 pub mod listing;
+pub mod open;
+mod paste_new;
 pub mod pick;
+pub mod places;
 pub mod progress;
 pub mod protocol;
+#[cfg(target_os = "macos")]
+mod quick_look_thumbnail;
+pub mod share;
+#[cfg(windows)]
+pub(crate) mod shell_thumbnail;
+mod system_clipboard;
+#[cfg(target_os = "macos")]
+mod system_thumbnail;
+pub mod terminal;
+pub mod thumbnail_cache;
 pub mod transfer;
 pub mod trash;
 pub mod versions;
+#[cfg(target_os = "macos")]
+pub(crate) mod video_frames;
 pub(crate) mod volume;
+pub mod watch;
 
 pub mod archive;
+pub mod archive_look;
+pub mod arrange;
+pub mod compress;
 pub mod db;
+pub mod jobs;
+pub mod ops;
+pub mod power;
+pub mod registered_ops;
+pub(crate) mod remote;
+pub mod runtime;
+pub mod search;
+pub mod starred;
+pub(crate) mod swap;
 pub mod tags;
+pub mod text_file;
+pub mod undo;
+pub(crate) mod unfinished;
 
+pub mod agent_access;
+pub mod agent_ask;
 pub mod agent_authorize;
 pub mod agent_delete;
 pub mod agent_paths;
+pub(crate) mod agent_reach;
 pub mod agent_trash;
 
 #[cfg(test)]

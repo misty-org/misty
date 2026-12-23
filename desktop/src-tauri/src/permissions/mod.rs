@@ -7,7 +7,10 @@ use std::{
     sync::{LazyLock, Mutex},
 };
 
-pub use disk::{agent_delete_on, allow_agent_delete_async, stop_agent_delete};
+pub use disk::{
+    agent_delete_on, allow_agent_delete_async, allow_disk, disk_access, open_full_disk_settings,
+    remember_opened, revoke_disk, stop_agent_delete,
+};
 use downloads::restore_downloads_grant;
 pub use downloads::{downloads_granted, revoke_downloads_folder};
 use tauri::AppHandle;
@@ -58,6 +61,7 @@ pub fn is_on(app: &AppHandle, permission: Permission) -> bool {
 
 pub fn restore(app: &AppHandle) {
     restore_downloads_grant(app);
+    disk::restore_disk(app);
 }
 
 pub(crate) struct Asking(&'static str);

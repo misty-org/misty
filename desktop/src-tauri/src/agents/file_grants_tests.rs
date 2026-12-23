@@ -176,3 +176,16 @@ fn a_grant_request_may_change_things_unless_it_says_read_only() {
     .unwrap();
     assert_eq!(read.caps(), Caps::Read);
 }
+
+#[cfg(unix)]
+#[test]
+fn a_whole_disk_or_the_home_folder_is_never_given() {
+    let home = Path::new("/Users/ana");
+    for root in ["/", "/Volumes/Work", "/Users", "/Users/ana"] {
+        assert!(
+            not_everything(Path::new(root), Some(home)).is_err(),
+            "{root}"
+        );
+    }
+    assert!(not_everything(Path::new("/Users/ana/Budget"), Some(home)).is_ok());
+}

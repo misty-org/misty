@@ -5,12 +5,13 @@ use std::{
     sync::{LazyLock, Mutex},
 };
 
+use ::files::disk::CheckedFile;
 use tauri::Webview;
 use tauri_plugin_dialog::{DialogExt, FilePath};
 use tokio::sync::oneshot;
 
 use super::listing::io_text;
-use super::{asked_path, blocking, failed, gated, person_window};
+use super::{asked_path, blocking, failed, files_gate, gated, person_window};
 
 #[derive(Clone, Default)]
 pub struct Pick {
@@ -136,7 +137,11 @@ pub async fn pick_one(webview: &Webview, pick: Pick) -> Result<Option<PathBuf>, 
 pub(crate) const MAX_PICKED: u64 = 100 * 1024 * 1024;
 
 pub(crate) fn read_picked(path: &Path) -> Result<Vec<u8>, String> {
-    let file = gated::open_read(path).map_err(|error| failed(path, io_text(&error)))?;
+    read_whole(path, gated::open_read(path))
+}
+
+fn read_whole(path: &Path, opened: std::io::Result<CheckedFile>) -> Result<Vec<u8>, String> {
+    let file = opened.map_err(|error| failed(path, io_text(&error)))?;
     let meta = file
         .metadata()
         .map_err(|error| failed(path, io_text(&error)))?;
@@ -220,7 +225,7 @@ pub async fn files_read_bytes<R: tauri::Runtime>(
 ) -> Result<tauri::ipc::Response, String> {
     person_window(&webview)?;
     let path = asked_path(&path)?;
-    blocking(move || read_picked(&path))
+    blocking(move || read_whole(&path, files_gate::open_read(&path)))
         .await
         .map(tauri::ipc::Response::new)
 }

@@ -82,6 +82,11 @@ async fn family(app: &AppHandle, facts: &RunFacts) -> Vec<String> {
     .await
 }
 
+/// The run the person started, which a run is or works for.
+pub(crate) async fn root_run(app: &AppHandle, facts: &RunFacts) -> String {
+    family(app, facts).await.pop().unwrap_or_default()
+}
+
 async fn family_with<F, Parent>(facts: &RunFacts, mut parent_of: F) -> Vec<String>
 where
     F: FnMut(String) -> Parent,

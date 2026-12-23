@@ -31,7 +31,8 @@ fn roots() -> Result<Vec<PathBuf>, String> {
         agent_authorize::caller().ok_or("Say folder: the full path of the folder to search.")?;
     let mut roots: Vec<PathBuf> = agent_authorize::chat_folder(&caller).into_iter().collect();
     roots.extend(
-        crate::agents::file_grants::live_for(&caller.app, &caller.agent)?
+        caller
+            .db(|connection| crate::agents::file_grants::live_on(connection, &caller.agent))?
             .into_iter()
             .map(|grant| grant.root),
     );
@@ -120,16 +121,19 @@ pub(super) fn search_content(input: &Value) -> Result<Value, String> {
         None => roots()?,
     };
     let started = Instant::now();
+    let closed = agent_authorize::closed_folders()?;
     let (mut seen, mut complete) = (0usize, true);
     let mut search = Search {
         words: &words,
         limit,
         found: Vec::new(),
     };
+    let mut searched = Vec::new();
     for root in &roots {
         if !complete {
             break;
         }
+        let before = search.found.len();
         walk::walk(root, Access::Read, walk::WalkFor::Agent, &mut |step| {
             seen += 1;
             if seen > VISIT_MOST || started.elapsed() > SEARCH_TIME {
@@ -139,7 +143,9 @@ pub(super) fn search_content(input: &Value) -> Result<Value, String> {
             let name = step.item.name.to_string_lossy();
             let relative = relative_text(step.relative);
             let folder = step.item.kind == ItemKind::Dir;
-            if skipped(&name, &relative, folder) {
+            if (folder && closed.hold(step.dir, &step.item.name))
+                || skipped(&name, &relative, folder)
+            {
                 return Ok(if folder {
                     walk::WalkFlow::SkipDir
                 } else {
@@ -156,10 +162,16 @@ pub(super) fn search_content(input: &Value) -> Result<Value, String> {
             Ok(walk::WalkFlow::Continue)
         })
         .map_err(|error| failed(root, error))?;
+        // A folder the person took back while it was searched gives nothing away.
+        if crate::files::agent_paths::admit_path(root, Access::Read).is_ok() {
+            searched.push(root);
+        } else {
+            search.found.truncate(before);
+        }
     }
     Ok(json!({
         "query": query,
-        "searched": roots.iter().map(|root| root.display().to_string()).collect::<Vec<_>>(),
+        "searched": searched.iter().map(|root| root.display().to_string()).collect::<Vec<_>>(),
         "results": search.found,
         "complete": complete,
     }))

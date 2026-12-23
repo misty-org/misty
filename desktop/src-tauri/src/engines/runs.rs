@@ -96,6 +96,7 @@ pub(crate) fn cancel(run_id: &str) -> bool {
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
         .insert(run_id.to_string());
+    crate::files::agent_ask::run_over(run_id);
     if super::live_runs::stop(run_id) {
         return true;
     }

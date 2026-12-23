@@ -1,14 +1,18 @@
-//! Zip archives for agents' files.zip and files.extract: a zip is written and read here through
-//! open, checked folder handles, with caps on the bytes and items one archive may unpack to. Links
-//! inside archives are left out.
+// Adapted from Kura (MIT, Copyright (c) 2026 Kura contributors). See NOTICE.
+//! Zip archives, for agents' files.zip and files.extract and for the person's Compress and Extract
+//! (`compress`): a zip is written and read here through open, checked folder handles, with caps on
+//! the bytes and items one archive may unpack to. For the person, links that stay inside the folder
+//! are made once everything else is there, so nothing is ever written through one; for an agent
+//! every link is left out. Whatever is left out is counted.
 use std::{
+    collections::HashSet,
     ffi::{OsStr, OsString},
     io::{self, Read, Write},
     path::{Component, Path, PathBuf},
     time::SystemTime,
 };
 
-use ::files::disk::{walk, CheckedDir, CheckedFile as File, ItemKind};
+use ::files::disk::{place, walk, CheckedDir, CheckedFile as File, ItemKind};
 use ::files::Access;
 use zip::{write::SimpleFileOptions, ZipArchive, ZipWriter};
 
@@ -54,21 +58,21 @@ pub(crate) struct Tally {
     pub skipped: u64,
 }
 
-fn too_big() -> io::Error {
+pub(super) fn too_big() -> io::Error {
     io::Error::new(
         io::ErrorKind::InvalidData,
         "it unpacks to more than there is room for here",
     )
 }
 
-fn too_many() -> io::Error {
+pub(super) fn too_many() -> io::Error {
     io::Error::new(
         io::ErrorKind::InvalidData,
         "it holds more items than can be unpacked here",
     )
 }
 
-fn outside() -> io::Error {
+pub(super) fn outside() -> io::Error {
     io::Error::new(
         io::ErrorKind::InvalidData,
         "an item in it would land outside its folder",
@@ -113,9 +117,37 @@ fn open_inside(root: &CheckedDir, relative: &Path) -> io::Result<Option<CheckedD
     Ok(current)
 }
 
+/// Whether a link `depth` folders down can only lead to something in the same folder tree. Going up
+/// after going down is refused, since what it went down into may be a link itself.
+pub(crate) fn link_stays_inside(depth: usize, target: &Path) -> bool {
+    let (mut level, mut went_down) = (depth, false);
+    for part in target.components() {
+        match part {
+            Component::Normal(_) => went_down = true,
+            Component::CurDir => {}
+            Component::ParentDir if level > 0 && !went_down => level -= 1,
+            _ => return false,
+        }
+    }
+    true
+}
+
+fn split(relative: &Path) -> io::Result<(&Path, &OsStr)> {
+    match (relative.parent(), relative.file_name()) {
+        (Some(parent), Some(name)) => Ok((parent, name)),
+        _ => Err(outside()),
+    }
+}
+
 pub(crate) struct Unpacker<'a> {
     root: &'a CheckedDir,
+    /// None leaves every link out. Otherwise the ones still to be made, and where each points.
+    links: Option<Vec<(PathBuf, PathBuf)>>,
     last: Option<(PathBuf, Option<CheckedDir>)>,
+    /// The items to unpack, with all they hold. None unpacks everything.
+    only: Option<HashSet<PathBuf>>,
+    /// How many items of the archive were among those.
+    pub picked: usize,
     limits: Limits,
     pub tally: Tally,
     stop: &'a Stop,
@@ -131,12 +163,41 @@ impl<'a> Unpacker<'a> {
     ) -> Self {
         Self {
             root,
+            links: None,
             last: None,
+            only: None,
+            picked: 0,
             limits,
             tally: Tally::default(),
             stop,
             progress,
         }
+    }
+
+    /// For the person's own archives: makes the links in them too.
+    pub(crate) fn with_links(mut self) -> Self {
+        self.links = Some(Vec::new());
+        self
+    }
+
+    pub(crate) fn only(mut self, only: Option<HashSet<PathBuf>>) -> Self {
+        self.only = only;
+        self
+    }
+
+    /// Whether an item is to be unpacked. One that isn't still counts toward the most an archive
+    /// may hold.
+    pub(crate) fn wants(&mut self, relative: &Path) -> io::Result<bool> {
+        let wanted = self
+            .only
+            .as_ref()
+            .is_none_or(|only| relative.ancestors().any(|above| only.contains(above)));
+        if wanted {
+            self.picked += 1;
+        } else {
+            self.counted()?;
+        }
+        Ok(wanted)
     }
 
     fn counted(&mut self) -> io::Result<()> {
@@ -223,6 +284,104 @@ impl<'a> Unpacker<'a> {
         self.tally.skipped += 1;
         Ok(())
     }
+
+    /// Passes over what only describes the archive, which the person has no use for.
+    pub(crate) fn pass_over(&mut self) -> io::Result<()> {
+        match self.links {
+            Some(_) => self.counted(),
+            None => self.skip(),
+        }
+    }
+
+    pub(crate) fn link(&mut self, relative: &Path, points: &Path) -> io::Result<()> {
+        let depth = relative.components().count().saturating_sub(1);
+        match &mut self.links {
+            Some(links) if !points.as_os_str().is_empty() && link_stays_inside(depth, points) => {
+                links.push((relative.to_path_buf(), points.to_path_buf()));
+                self.counted()
+            }
+            _ => self.skip(),
+        }
+    }
+
+    /// A second name for a file already unpacked, which gets a copy of it.
+    pub(crate) fn same_as(&mut self, relative: &Path, first: &Path) -> io::Result<()> {
+        if self.links.is_none() {
+            return self.skip();
+        }
+        self.counted()?;
+        let (from, from_name) = split(first)?;
+        let (into, name) = split(relative)?;
+        let mut folder = None;
+        for part in from.components() {
+            match folder
+                .as_ref()
+                .unwrap_or(self.root)
+                .child(part.as_os_str(), Access::Read)
+            {
+                Ok(next) => folder = Some(next),
+                Err(_) => {
+                    self.tally.skipped += 1;
+                    return Ok(());
+                }
+            }
+        }
+        let folder = folder.as_ref().unwrap_or(self.root);
+        let size = match folder.metadata(from_name) {
+            Ok(meta) if meta.is_file() => meta.len(),
+            _ => {
+                self.tally.skipped += 1;
+                return Ok(());
+            }
+        };
+        self.tally.bytes = self.tally.bytes.saturating_add(size);
+        if self.tally.bytes > self.limits.bytes {
+            return Err(too_big());
+        }
+        match place::clone_or_copy_new(folder, from_name, self.folder(into)?, name) {
+            Ok(_) => self.tally.files += 1,
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => self.tally.skipped += 1,
+            Err(error) => return Err(error),
+        }
+        Ok(())
+    }
+
+    /// Makes the links, now that nothing more will be written.
+    pub(crate) fn finish(&mut self) -> io::Result<()> {
+        for (relative, points) in self.links.take().unwrap_or_default() {
+            if self.stop.stopped() {
+                return Err(gated::cancelled());
+            }
+            let (into, name) = split(&relative)?;
+            // A folder in the way that is itself a link by now is never gone through.
+            let made = self
+                .folder(into)
+                .and_then(|folder| folder.create_link(name, &points));
+            if made.is_err() {
+                self.tally.skipped += 1;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Where a link in a zip points, which the zip keeps as the link's own bytes.
+fn points_at(entry: &mut impl Read) -> Option<PathBuf> {
+    const LONGEST: u64 = 4096;
+    let mut text = String::new();
+    entry.take(LONGEST + 1).read_to_string(&mut text).ok()?;
+    (text.len() as u64 <= LONGEST).then(|| PathBuf::from(text))
+}
+
+pub(super) fn unreadable(error: zip::result::ZipError) -> io::Error {
+    use zip::result::ZipError;
+    match error {
+        ZipError::UnsupportedArchive(ZipError::PASSWORD_REQUIRED) => io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "it's locked with a password, which Files can't open",
+        ),
+        other => io::Error::other(other),
+    }
 }
 
 pub(crate) fn unpack_zip(file: File, into: &mut Unpacker<'_>) -> io::Result<()> {
@@ -231,10 +390,23 @@ pub(crate) fn unpack_zip(file: File, into: &mut Unpacker<'_>) -> io::Result<()> 
         return Err(too_many());
     }
     for index in 0..zip.len() {
-        let mut entry = zip.by_index(index).map_err(io::Error::other)?;
-        let relative = safe_relative(entry.name()).ok_or_else(outside)?;
-        if relative.starts_with("__MACOSX") || entry.is_symlink() {
-            into.skip()?;
+        let relative = zip
+            .name_for_index(index)
+            .and_then(safe_relative)
+            .ok_or_else(outside)?;
+        if !into.wants(&relative)? {
+            continue;
+        }
+        let mut entry = zip.by_index(index).map_err(unreadable)?;
+        if relative.starts_with("__MACOSX") {
+            into.pass_over()?;
+            continue;
+        }
+        if entry.is_symlink() {
+            match points_at(&mut entry) {
+                Some(points) => into.link(&relative, &points)?,
+                None => into.skip()?,
+            }
             continue;
         }
         if entry.is_dir() {
@@ -244,7 +416,7 @@ pub(crate) fn unpack_zip(file: File, into: &mut Unpacker<'_>) -> io::Result<()> 
             into.file(&relative, &mut entry, executable)?;
         }
     }
-    Ok(())
+    into.finish()
 }
 
 fn zip_time(modified: Option<SystemTime>) -> Option<zip::DateTime> {
@@ -402,7 +574,27 @@ impl<'a> Packer<'a> {
         }
         self.folder(&inside, modified, mode_of(&meta))?;
         let who = self.who;
+        // A walk passes over what it can't read. The person's zip has everything or isn't made, so
+        // what each folder holds is counted against what came by.
+        let whole = who == walk::WalkFor::Files;
+        let mut owed = if whole {
+            super::files_gate::dir(source, Access::Read)?
+                .read_dir()?
+                .len()
+        } else {
+            0
+        };
         walk::walk(source, Access::Read, who, &mut |step| {
+            if whole {
+                owed = owed.saturating_sub(1);
+                if step.item.kind == ItemKind::Dir {
+                    owed += step
+                        .dir
+                        .child(&step.item.name, Access::Read)?
+                        .read_dir()?
+                        .len();
+                }
+            }
             if step.item.name == ".DS_Store" {
                 return Ok(walk::WalkFlow::Continue);
             }
@@ -427,7 +619,13 @@ impl<'a> Packer<'a> {
                 ItemKind::Other => self.tally.skipped += 1,
             }
             Ok(walk::WalkFlow::Continue)
-        })
+        })?;
+        if owed > 0 {
+            return Err(io::Error::other(
+                "Some of what is in it can't be read, so it wasn't compressed.",
+            ));
+        }
+        Ok(())
     }
 }
 

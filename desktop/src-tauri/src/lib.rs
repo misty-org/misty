@@ -13,6 +13,8 @@ mod artifacts;
 #[cfg(any(target_os = "macos", windows))]
 mod audio;
 #[cfg(desktop)]
+mod background;
+#[cfg(desktop)]
 mod browser;
 #[cfg(any(target_os = "macos", windows))]
 mod buddy;
@@ -41,6 +43,8 @@ mod repository;
 mod server_api;
 #[cfg(desktop)]
 mod sessions;
+#[cfg(desktop)]
+mod sources_app;
 #[cfg(desktop)]
 mod voice;
 

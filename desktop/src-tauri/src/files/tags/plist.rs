@@ -1,3 +1,4 @@
+// Adapted from Kura (MIT, Copyright (c) 2026 Kura contributors). See NOTICE.
 //! The one binary property list Finder tags need: an array of strings, read and written.
 
 pub(super) fn parse_strings(data: &[u8]) -> Option<Vec<String>> {

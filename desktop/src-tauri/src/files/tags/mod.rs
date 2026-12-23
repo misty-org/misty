@@ -1,13 +1,18 @@
+// Adapted from Kura (MIT, Copyright (c) 2026 Kura contributors). See NOTICE.
 //! Finder tags, the system's own, so Finder and Files agree. macOS keeps a file's tags in the
 //! `com.apple.metadata:_kMDItemUserTags` extended attribute: a binary property list holding an
 //! array of strings like "Red\n6" (the name, a newline, Finder's color number). Files reads and
-//! writes that attribute directly. Off macOS there are no tags: every list is empty and setting them
-//! does nothing.
-use std::path::Path;
+//! writes that attribute directly, and finds tagged items through Spotlight (`mdfind`). Off macOS
+//! there are no tags: every list is empty and setting them does nothing.
+use std::path::{Path, PathBuf};
 
-use ::files::{disk::check_disk_link, Access};
+use ::files::{
+    disk::{check_disk_link, check_files_link, DiskFolder},
+    Access,
+};
 
-use super::entry::FinderTag;
+use super::entry::{files_entry_for, FileEntry, FinderTag};
+use super::{blocking, failed, person_window};
 
 mod plist;
 
@@ -21,11 +26,29 @@ pub const COLOR_TAGS: [(&str, u8); 7] = [
     ("Gray", 1),
 ];
 
+const MOST_FOUND: usize = 2_000;
+
 #[cfg(target_os = "macos")]
 const TAGS_ATTRIBUTE: &[u8] = b"com.apple.metadata:_kMDItemUserTags\0";
 
+/// An item's tags as projects and agents may read them.
 pub fn read_tags(path: &Path) -> Vec<FinderTag> {
     if check_disk_link(path, Access::Read).is_err() {
+        return Vec::new();
+    }
+    parse_attribute(path)
+}
+
+/// An item's tags as the person's Files windows may read them.
+pub fn files_read_tags(path: &Path) -> Vec<FinderTag> {
+    if check_files_link(path, Access::Read).is_err() {
+        return Vec::new();
+    }
+    parse_attribute(path)
+}
+
+pub fn read_tags_in(folder: &DiskFolder, name: &str, path: &Path) -> Vec<FinderTag> {
+    if !folder.allows(name, Access::Read) {
         return Vec::new();
     }
     parse_attribute(path)
@@ -42,6 +65,15 @@ fn parse_attribute(path: &Path) -> Vec<FinderTag> {
 
 pub fn write_tags(path: &Path, tags: &[FinderTag]) -> std::io::Result<()> {
     check_disk_link(path, Access::Write)?;
+    set_attribute(path, tags)
+}
+
+pub fn files_write_tags(path: &Path, tags: &[FinderTag]) -> std::io::Result<()> {
+    check_files_link(path, Access::Write)?;
+    set_attribute(path, tags)
+}
+
+fn set_attribute(path: &Path, tags: &[FinderTag]) -> std::io::Result<()> {
     if tags.is_empty() {
         return remove_attribute(path);
     }
@@ -180,6 +212,160 @@ fn remove_attribute(_path: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
+pub(crate) async fn spotlight(query: String, wait: std::time::Duration) -> Vec<PathBuf> {
+    if !cfg!(target_os = "macos") {
+        return Vec::new();
+    }
+    let Some(home) = dirs::home_dir() else {
+        return Vec::new();
+    };
+    let mut command = tokio::process::Command::new("/usr/bin/mdfind");
+    command
+        .arg("-onlyin")
+        .arg(&home)
+        .arg(query)
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .kill_on_drop(true);
+    let Ok(Ok(output)) = tokio::time::timeout(wait, command.output()).await else {
+        return Vec::new();
+    };
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .filter(|line| !line.is_empty())
+        .map(PathBuf::from)
+        .filter(|path| ::files::protected::may_read_unasked(path))
+        .take(MOST_FOUND)
+        .collect()
+}
+
+fn quoted(name: &str) -> String {
+    let mut quoted = String::with_capacity(name.len() + 2);
+    quoted.push('"');
+    for character in name.chars() {
+        if matches!(character, '"' | '\\' | '*' | '?') {
+            quoted.push('\\');
+        }
+        quoted.push(character);
+    }
+    quoted.push('"');
+    quoted
+}
+
+fn tag_list(found: impl IntoIterator<Item = FinderTag>) -> Vec<FinderTag> {
+    let mut tags: Vec<FinderTag> = COLOR_TAGS
+        .iter()
+        .map(|(name, color)| FinderTag {
+            name: (*name).to_owned(),
+            color: *color,
+        })
+        .collect();
+    let mut others: Vec<FinderTag> = Vec::new();
+    for tag in found {
+        if tag.name.trim().is_empty() {
+            continue;
+        }
+        let same = |known: &FinderTag| known.name.to_lowercase() == tag.name.to_lowercase();
+        if tags.iter().any(same) {
+            continue;
+        }
+        match others.iter_mut().find(|known| same(known)) {
+            Some(known) if known.color == 0 => known.color = tag.color,
+            Some(_) => {}
+            None => others.push(tag),
+        }
+    }
+    others.sort_by_key(|tag| tag.name.to_lowercase());
+    tags.extend(others);
+    tags
+}
+
+#[tauri::command]
+pub async fn files_tags(webview: tauri::Webview) -> Result<Vec<FinderTag>, String> {
+    person_window(&webview)?;
+    if !cfg!(target_os = "macos") {
+        return Ok(Vec::new());
+    }
+    let paths = spotlight(
+        "kMDItemUserTags == *".to_owned(),
+        std::time::Duration::from_secs(2),
+    )
+    .await;
+    blocking(move || {
+        Ok(tag_list(
+            paths.iter().flat_map(|path| files_read_tags(path)),
+        ))
+    })
+    .await
+}
+
+pub(crate) fn set_tags(paths: &[PathBuf], tags: &[FinderTag]) -> Result<(), String> {
+    let mut first_failure = None;
+    for path in paths {
+        if let Err(error) = files_write_tags(path, tags) {
+            first_failure.get_or_insert_with(|| failed(path, error));
+        }
+    }
+    first_failure.map_or(Ok(()), Err)
+}
+
+pub(crate) fn tagged(name: &str) -> Vec<FileEntry> {
+    if !cfg!(target_os = "macos") || name.trim().is_empty() {
+        return Vec::new();
+    }
+    let query = format!("kMDItemUserTags == {}", quoted(name));
+    let paths = tauri::async_runtime::block_on(spotlight(query, std::time::Duration::from_secs(5)));
+    paths
+        .iter()
+        .filter(|path| ::files::disk::check_files(path, Access::Read).is_ok())
+        .filter_map(|path| files_entry_for(path).ok())
+        .filter(|entry| entry.tags.iter().any(|tag| tag.name == name))
+        .collect()
+}
+
+fn change_everywhere(name: &str, to: Option<&FinderTag>) -> Result<(), String> {
+    let mut first_failure = None;
+    for entry in tagged(name) {
+        let path = PathBuf::from(&entry.path);
+        let mut tags = files_read_tags(&path);
+        match to {
+            Some(next) => {
+                for tag in tags.iter_mut().filter(|tag| tag.name == name) {
+                    *tag = next.clone();
+                }
+                let mut seen = std::collections::HashSet::new();
+                tags.retain(|tag| seen.insert(tag.name.clone()));
+            }
+            None => tags.retain(|tag| tag.name != name),
+        }
+        if let Err(error) = files_write_tags(&path, &tags) {
+            first_failure.get_or_insert_with(|| failed(&path, error));
+        }
+    }
+    first_failure.map_or(Ok(()), Err)
+}
+
+#[tauri::command]
+pub async fn files_tag_change(
+    webview: tauri::Webview,
+    name: String,
+    to: Option<FinderTag>,
+) -> Result<(), String> {
+    person_window(&webview)?;
+    if to.as_ref().is_some_and(|tag| tag.name.trim().is_empty()) {
+        return Err("A tag needs a name.".into());
+    }
+    blocking(move || {
+        let kept = to.as_ref().map(|tag| sources::store::Tag {
+            name: tag.name.clone(),
+            color: tag.color.into(),
+        });
+        let elsewhere = crate::sources_app::items::change_tag(&name, kept.as_ref());
+        change_everywhere(&name, to.as_ref()).and(elsewhere)
+    })
+    .await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -228,6 +414,38 @@ mod tests {
                 name: "Mine".into(),
                 color: 3
             }
+        );
+    }
+
+    #[test]
+    fn spotlight_values_are_escaped() {
+        assert_eq!(quoted(r#"a "b" *c?\"#), r#""a \"b\" \*c\?\\""#);
+    }
+
+    #[test]
+    fn the_tag_list_puts_finders_first_and_names_each_once() {
+        let found = vec![
+            FinderTag {
+                name: "zeta".into(),
+                color: 0,
+            },
+            FinderTag {
+                name: "red".into(),
+                color: 6,
+            },
+            FinderTag {
+                name: "Zeta".into(),
+                color: 3,
+            },
+            FinderTag {
+                name: "alpha".into(),
+                color: 0,
+            },
+        ];
+        let names: Vec<String> = tag_list(found).into_iter().map(|tag| tag.name).collect();
+        assert_eq!(
+            names,
+            ["Red", "Orange", "Yellow", "Green", "Blue", "Purple", "Gray", "alpha", "zeta"]
         );
     }
 }

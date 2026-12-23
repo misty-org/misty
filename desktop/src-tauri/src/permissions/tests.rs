@@ -83,3 +83,45 @@ fn one_prompt_at_a_time_per_permission() {
     drop(first);
     assert!(super::Asking::start(scope).is_some());
 }
+
+#[test]
+fn files_access_is_off_until_answered_and_off_again_when_turned_off() {
+    use super::disk::{DiskAccess, DISK, OPENED};
+
+    assert_eq!(DiskAccess::of(false, true).name(), "off");
+    assert_eq!(DiskAccess::of(true, false).name(), "system");
+    assert_eq!(DiskAccess::of(true, true).name(), "on");
+    for scope in [DISK, OPENED] {
+        assert!(crate::settings::profile_store::is_protected_scope(scope));
+    }
+    let connection = database();
+    assert!(!read_answer(&connection, DISK).unwrap());
+    write_answer(&connection, DISK, true).unwrap();
+    assert!(read_answer(&connection, DISK).unwrap());
+    write_answer(&connection, DISK, false).unwrap();
+    assert!(!read_answer(&connection, DISK).unwrap());
+}
+
+#[test]
+fn folders_the_person_opened_are_kept_once_each() {
+    use super::store::{add_path, read_paths};
+    use std::path::{Path, PathBuf};
+
+    let mut connection = database();
+    let scope = super::disk::OPENED;
+    assert!(read_paths(&connection, scope).unwrap().is_empty());
+    for path in [
+        "/Users/me/Documents",
+        "/Volumes/Backup",
+        "/Users/me/Documents",
+    ] {
+        add_path(&mut connection, scope, Path::new(path)).unwrap();
+    }
+    assert_eq!(
+        read_paths(&connection, scope).unwrap(),
+        [
+            PathBuf::from("/Users/me/Documents"),
+            PathBuf::from("/Volumes/Backup")
+        ]
+    );
+}

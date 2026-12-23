@@ -9,7 +9,7 @@ use tauri::AppHandle;
 
 use super::{all_failed, failure, path_list, text};
 use crate::files::{
-    agent_paths::{admit, admit_path},
+    agent_paths::{admit, admit_path, admit_whole},
     agent_trash::{move_to_trash_for_agent, Landed},
     display_name,
     entry::{entry_for, FinderTag},
@@ -67,7 +67,7 @@ pub(super) fn create_folder(input: &Value) -> Result<Value, String> {
 }
 
 pub(super) fn rename(input: &Value) -> Result<Value, String> {
-    let path = admit(text(input, "path")?, Access::Write)?;
+    let path = admit_whole(text(input, "path")?, Access::Write)?;
     let name = valid_name(text(input, "name")?)?;
     let folder = path
         .parent()
@@ -94,7 +94,7 @@ fn copy_item(source: &Path, target: &Path) -> std::io::Result<()> {
 }
 
 fn transfer_one(source: &str, folder: &Path, copy: bool) -> Result<Value, String> {
-    let source = admit(source, if copy { Access::Read } else { Access::Write })?;
+    let source = admit_whole(source, if copy { Access::Read } else { Access::Write })?;
     let name = display_name(&source);
     let target = admit_path(&folder.join(&name), Access::Write)?;
     if target == source {
@@ -154,7 +154,7 @@ pub(super) fn trash(app: &AppHandle, input: &Value) -> Result<Value, String> {
     let paths = path_list(input, "paths")?;
     let (mut done, mut failures) = (Vec::new(), Vec::new());
     for asked in &paths {
-        let moved = admit(asked, Access::Write).and_then(|path| {
+        let moved = admit_whole(asked, Access::Write).and_then(|path| {
             let landed = move_to_trash_for_agent(app, &path)?;
             Ok((path, landed))
         });
@@ -217,7 +217,7 @@ pub(super) fn delete(input: &Value) -> Result<Value, String> {
     let paths = path_list(input, "paths")?;
     let (mut done, mut failures) = (Vec::new(), Vec::new());
     for asked in &paths {
-        let gone = admit(asked, Access::Write).and_then(|path| {
+        let gone = admit_whole(asked, Access::Write).and_then(|path| {
             walk::remove_tree_checked(&path, walk::WalkFor::Agent, &mut |_| true)
                 .map_err(|error| failed(&path, error))?;
             Ok(shown(&path))

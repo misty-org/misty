@@ -1,10 +1,10 @@
 //! Folders the person gives an agent access to. A grant names one agent, one folder, and whether
 //! it may change things there or only read. It is given once and kept until the person removes it;
-//! nothing about it runs out. While an agent holds any, it reaches only those folders and its own
-//! chat folder. The person's own windows may open such a folder too, so its versions and an agent's
-//! changes there can be looked over. A removed grant stays as a row marked removed, so the changes
-//! an agent made there while it had access still show. Grants live in `misty.db` on this computer
-//! and never sync.
+//! nothing about it runs out. Outside those folders and its own chat folder an agent has to ask
+//! (`files/agent_ask.rs`), and a no is kept in `files/agent_access.rs`. The person's own windows
+//! may open such a folder too, so its versions and an agent's changes there can be looked over. A
+//! removed grant stays as a row marked removed, so the changes an agent made there while it had
+//! access still show. Grants live in `misty.db` on this computer and never sync.
 use std::path::{Path, PathBuf};
 
 use rusqlite::{params, Connection, Row};
@@ -89,7 +89,20 @@ fn folder_root(agent_id: &str, folder: &Path) -> Result<PathBuf, String> {
     if !::files::fs::is_dir(&root) {
         return Err("Only a folder can be given to an agent.".into());
     }
+    let home = dirs::home_dir().and_then(|home| crate::agents::canonical(home).ok());
+    not_everything(&root, home.as_deref())?;
     Ok(root)
+}
+
+/// No agent is given a whole disk or the home folder, whoever would give it.
+fn not_everything(root: &Path, home: Option<&Path>) -> Result<(), String> {
+    if ::files::disk::is_drive_root(root) {
+        return Err("Pick a folder, not a whole disk.".into());
+    }
+    if home.is_some_and(|home| home.starts_with(root)) {
+        return Err("Pick a folder inside your home folder, not the home folder itself.".into());
+    }
+    Ok(())
 }
 
 fn fresh(agent_id: &str, root: PathBuf, caps: Caps, label: &str, now: i64) -> Grant {
@@ -113,10 +126,32 @@ pub(crate) fn create(
 ) -> Result<Grant, String> {
     let root = folder_root(agent_id, folder)?;
     crate::files::agent_paths::admit_path(&root, ::files::Access::Read)?;
-    let grant = fresh(agent_id, root, caps, label, db::now_ms());
-    let kept = db::with(app, |connection| keep_on(connection, grant))?;
+    let access = if caps.writes() {
+        ::files::Access::Write
+    } else {
+        ::files::Access::Read
+    };
+    let kept = db::with(app, |connection| {
+        // What the person gives takes back the no they gave before. This may also lower a grant to
+        // reading, which an answer to an agent's question never does.
+        keep(connection, agent_id, &root, caps, label)?;
+        crate::files::agent_access::allow(connection, agent_id, &root, access)
+    })?;
     ::files::allow_shared_folder(&kept.root, ::files::Access::Write);
     Ok(kept)
+}
+
+pub(crate) fn keep(
+    connection: &Connection,
+    agent_id: &str,
+    root: &Path,
+    caps: Caps,
+    label: &str,
+) -> Result<Grant, String> {
+    keep_on(
+        connection,
+        fresh(agent_id, root.to_path_buf(), caps, label, db::now_ms()),
+    )
 }
 
 fn keep_on(connection: &Connection, grant: Grant) -> Result<Grant, String> {
@@ -181,7 +216,11 @@ pub(crate) fn listed(
     })
 }
 
-fn listed_on(
+pub(crate) fn live_on(connection: &Connection, agent_id: &str) -> Result<Vec<Grant>, String> {
+    listed_on(connection, Some(agent_id), false)
+}
+
+pub(crate) fn listed_on(
     connection: &Connection,
     agent_id: Option<&str>,
     include_ended: bool,
@@ -220,10 +259,19 @@ pub(crate) fn live_in(store: &storage::store::Store, agent_id: &str) -> Result<V
 
 pub(crate) fn revoke(app: &tauri::AppHandle, id: &str) -> Result<(), String> {
     let now = db::now_ms();
-    db::with(app, |connection| revoke_on(connection, id, now))
+    db::with(app, |connection| {
+        revoke_on(connection, id, now)?;
+        if let Some(grant) = listed_on(connection, None, true)?
+            .iter()
+            .find(|grant| grant.id == id)
+        {
+            crate::files::agent_reach::forget_once(&grant.agent_id, &grant.root);
+        }
+        Ok(())
+    })
 }
 
-fn revoke_on(connection: &Connection, id: &str, now: i64) -> Result<(), String> {
+pub(crate) fn revoke_on(connection: &Connection, id: &str, now: i64) -> Result<(), String> {
     connection
         .execute(
             "UPDATE agent_file_grants SET revoked_at = ?2 WHERE id = ?1 AND revoked_at IS NULL",
