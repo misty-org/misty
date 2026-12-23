@@ -49,25 +49,21 @@ pub fn resolve_workspace_path(root: &Path, relative: &str) -> Result<PathBuf, St
     }
 }
 
-/// Validates a relative path argument before passing it to `git`.
+/// Validates a repository path. It names one entry and is always passed after `--` as a literal,
+/// so spaces, brackets and leading dashes are fine.
 pub fn check_git_rel_path(path: &str) -> Result<&str, String> {
+    const DENIED: &str = "Select a file inside the repository.";
     if path.is_empty()
-        || path.contains('\0')
-        || path.starts_with('-')
-        || path.starts_with('/')
-        || path.contains('\\')
+        || path.contains(['\0', '\u{fffd}'])
+        || (cfg!(windows) && path.contains('\\'))
+        || path
+            .split('/')
+            .any(|part| matches!(part, "" | "." | "..") || part.eq_ignore_ascii_case(".git"))
+        || Path::new(path)
+            .components()
+            .any(|part| !matches!(part, Component::Normal(_)))
     {
-        return Err("Invalid repository path.".into());
-    }
-    for component in Path::new(path).components() {
-        match component {
-            Component::Normal(part) => {
-                if part.to_string_lossy().eq_ignore_ascii_case(".git") {
-                    return Err("Invalid repository path.".into());
-                }
-            }
-            _ => return Err("Invalid repository path.".into()),
-        }
+        return Err(DENIED.into());
     }
     Ok(path)
 }
@@ -116,7 +112,12 @@ mod tests {
         assert!(resolve_workspace_path(dir.path(), "../etc/passwd").is_err());
         assert!(resolve_workspace_path(dir.path(), ".git/config").is_err());
         assert!(resolve_workspace_path(dir.path(), "src/.GIT/HEAD").is_err());
-        assert!(check_git_rel_path("--flag").is_err());
+        for path in ["", "..", "/abs", "directory/", "f/../g", ".git/config", "./other"] {
+            assert!(check_git_rel_path(path).is_err(), "{path}");
+        }
+        for path in ["file..ts", "-a", "file name", "lib/[ab].js"] {
+            assert!(check_git_rel_path(path).is_ok(), "{path}");
+        }
         assert!(check_git_ref_arg("-evil", "branch").is_err());
         assert!(check_git_ref_arg("feature/editor", "branch").is_ok());
     }

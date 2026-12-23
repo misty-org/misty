@@ -82,7 +82,7 @@ pub fn git_file_blame(root: &Path, relative: &str) -> Result<Vec<GitBlameLine>, 
     let git = Git::find().map_err(|e| e.plain(None))?;
     let out = git
         .in_dir(root)
-        .args(["blame", "--porcelain", "--", rel])
+        .args(["blame", "--no-textconv", "--porcelain", "--", rel])
         .run()
         .map_err(|e| e.plain(None))?
         .text();

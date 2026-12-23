@@ -20,6 +20,7 @@ export function workspaceTerminalTool({
   onGone,
   onClose,
   onAgain,
+  onCloseAgent = () => useSidePanel.getState().close("terminal"),
 }: {
   scope: string;
   workspaceId: string;
@@ -34,6 +35,8 @@ export function workspaceTerminalTool({
   onGone(id: string): void;
   onClose(id: string): void;
   onAgain(): void;
+  /** Closes the terminal while the agent in it keeps running. */
+  onCloseAgent?(): void;
 }): NonNullable<WorkspaceTools["terminal"]> {
   // The Toolkit is the only visible host for a retained agent PTY.
   // Structured sessions (sess_*) do not own a PTY, so Terminal falls back to the workspace shell.
@@ -78,7 +81,7 @@ export function workspaceTerminalTool({
         if (id !== agent?.target) selectWorkspaceShell(scope, workspaceId, id);
       },
       close: (id) => {
-        if (id === agent?.target) useSidePanel.getState().close("terminal");
+        if (id === agent?.target) onCloseAgent();
         else onClose(id);
       },
     },

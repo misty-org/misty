@@ -4,6 +4,7 @@ import {
   MessageCircle,
   PanelsTopLeft,
   RotateCcw,
+  Smartphone,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
@@ -24,20 +25,24 @@ import {
   type EditorBlockId,
   type EditorLayoutPresetName,
 } from "@/features/editor";
+import { useShortcutLabel } from "@/features/shortcuts";
 import { browserAvailable } from "@/shared/platform/os";
+import { hasTauriInternals } from "@/shared/platform/tauri";
 import { requestOpenRoute } from "@/shared/lib/open_route";
-import { editorPath, workspacePath } from "@/desktop/shell/DesktopLayout/workbench/workspaces/catalog";
+import {
+  editorPath,
+  workspacePath,
+} from "@/desktop/shell/DesktopLayout/workbench/workspaces/catalog";
+import { EDITOR_BLOCK_COMMANDS } from "./use_editor_shortcuts";
 
-export const EDITOR_BLOCK_META: Record<
-  EditorBlockId,
-  { name: string; icon: LucideIcon; shortcut?: string }
-> = {
-  files: { name: "Files", icon: chatToolIcons.files, shortcut: "⇧⌘E" },
-  changes: { name: "Changes", icon: chatToolIcons.changes, shortcut: "⇧⌘G" },
+export const EDITOR_BLOCK_META: Record<EditorBlockId, { name: string; icon: LucideIcon }> = {
+  files: { name: "Files", icon: chatToolIcons.files },
+  changes: { name: "Changes", icon: chatToolIcons.changes },
   history: { name: "History", icon: GitGraph },
   problems: { name: "Problems", icon: CircleAlert },
-  terminal: { name: "Terminal", icon: chatToolIcons.terminal, shortcut: "⌘J" },
-  browser: { name: "Browser", icon: chatToolIcons.browser, shortcut: "⇧⌘B" },
+  terminal: { name: "Terminal", icon: chatToolIcons.terminal },
+  browser: { name: "Browser", icon: chatToolIcons.browser },
+  simulator: { name: "Simulator", icon: Smartphone },
   agent: { name: "Agent", icon: MessageCircle },
 };
 
@@ -48,10 +53,33 @@ const BLOCK_ORDER: readonly EditorBlockId[] = [
   "problems",
   "terminal",
   "browser",
+  "simulator",
   "agent",
 ];
 
 const PRESET_NAMES = Object.keys(EDITOR_LAYOUT_PRESETS) as EditorLayoutPresetName[];
+
+function BlockItem({
+  id,
+  shown,
+  onToggle,
+}: {
+  id: EditorBlockId;
+  shown: boolean;
+  onToggle(): void;
+}) {
+  const shortcut = useShortcutLabel(EDITOR_BLOCK_COMMANDS[id]);
+  const { icon, name } = EDITOR_BLOCK_META[id];
+  return (
+    <MenuCheckItem
+      icon={icon}
+      label={name}
+      shortcut={shortcut || undefined}
+      checked={shown}
+      onCheckedChange={onToggle}
+    />
+  );
+}
 
 export function EditorToolbarMenu({
   entry,
@@ -70,7 +98,9 @@ export function EditorToolbarMenu({
   onApplyPreset(preset: EditorLayoutPresetName): void;
   onResetLayout(): void;
 }) {
-  const visibleBlocks = BLOCK_ORDER.filter((id) => id !== "browser" || browserAvailable());
+  const visibleBlocks = BLOCK_ORDER.filter(
+    (id) => (id !== "browser" || browserAvailable()) && (id !== "simulator" || hasTauriInternals()),
+  );
   const activeWorkspaces = entries.filter((item) => !item.archived);
 
   return (
@@ -97,19 +127,14 @@ export function EditorToolbarMenu({
       <DropdownMenu>
         <MenuTrigger iconOnly icon={Wrench} label="Editor layout and blocks" />
         <DropdownMenuContent align="end">
-          {visibleBlocks.map((id) => {
-            const meta = EDITOR_BLOCK_META[id];
-            return (
-              <MenuCheckItem
-                key={id}
-                icon={meta.icon}
-                label={meta.name}
-                shortcut={meta.shortcut}
-                checked={Boolean(blockSideOf(areas, id))}
-                onCheckedChange={() => onToggleBlock(id)}
-              />
-            );
-          })}
+          {visibleBlocks.map((id) => (
+            <BlockItem
+              key={id}
+              id={id}
+              shown={Boolean(blockSideOf(areas, id))}
+              onToggle={() => onToggleBlock(id)}
+            />
+          ))}
           <DropdownMenuSeparator />
           {PRESET_NAMES.map((preset) => (
             <MenuCheckItem

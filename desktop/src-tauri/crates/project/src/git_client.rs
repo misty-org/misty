@@ -294,7 +294,7 @@ pub fn git_commit_amend(
 pub fn git_fetch(root: &Path, remote: Option<&str>, prune: bool) -> Result<(), String> {
     let _guard = CheckoutGuard::acquire(root)?;
     let git = Git::find().map_err(|e| e.plain(None))?;
-    let mut run = git.in_dir(root).network().arg("fetch");
+    let mut run = git.in_dir(root).person_remote().arg("fetch");
     if prune {
         run = run.arg("--prune");
     }
@@ -634,7 +634,7 @@ pub fn git_push_safe(
         None
     };
 
-    let mut run = git.in_dir(root).network().arg("push");
+    let mut run = git.in_dir(root).person_remote().with_hooks().arg("push");
     if force_with_lease {
         run = run.arg("--force-with-lease");
     }

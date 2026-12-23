@@ -10,6 +10,8 @@ export function useFileCommands(
   git: boolean,
   blocked: boolean,
   simulator: () => void,
+  /** Brings the tree on screen where opening a file wouldn't. */
+  showTree?: () => void,
 ) {
   const { source, owner, focused, pending } = explorer;
   const tree = useRef<WorkspaceFileTreeCommands | null>(null);
@@ -38,6 +40,7 @@ export function useFileCommands(
       tree.current[command]();
     } else {
       queued.current = { owner, command };
+      showTree?.();
       source!.open();
     }
   }

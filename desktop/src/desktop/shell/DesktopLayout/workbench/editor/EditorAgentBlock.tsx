@@ -1,4 +1,4 @@
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import type { ResourceSession, WorkspaceEntry } from "@misty/ui";
 import { openSettings } from "@/features/settings";
 import type { Space } from "@/features/spaces";
@@ -27,6 +27,7 @@ export function EditorAgentBlock({
   launcher,
   textareaRef,
   busy,
+  overview,
   onLaunchSession,
   onEditWorkspace,
 }: {
@@ -42,6 +43,8 @@ export function EditorAgentBlock({
   launcher: ReturnType<typeof useWorkspaceAgentLauncher>;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
   busy: boolean;
+  /** What is running in the workspace, shown in the chat's Overview. */
+  overview?: ReactNode;
   onLaunchSession(item: ResourceSession): void;
   onEditWorkspace(): void;
 }) {
@@ -87,6 +90,7 @@ export function EditorAgentBlock({
           provider:
             live.provider || sessions.find((item) => item.id === live.target)?.agent || undefined,
         }}
+        overview={overview}
       />
     );
   }
@@ -108,6 +112,7 @@ export function EditorAgentBlock({
       entry={entry}
       folder={folder}
       busy={busy}
+      overview={overview}
       verifiedBusy={verifiedBusy}
       onEditWorkspace={onEditWorkspace}
       onManageEngines={() => openSettings("engines-clis")}

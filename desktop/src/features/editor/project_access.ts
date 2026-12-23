@@ -65,12 +65,19 @@ export interface ProjectGitStatusEntry {
   conflicted: boolean;
 }
 
+/** The action Git is in the middle of. */
+export type ProjectGitUnfinished = "merge" | "rebase" | "cherry-pick" | "revert";
+
 export interface ProjectGitStatusSnapshot {
   branch: string;
   upstream?: string;
   ahead: number;
   behind: number;
   headOid?: string | null;
+  /** Where the opened folder sits inside the repository. Every path starts at the repository. */
+  prefix: string;
+  hasRemotes: boolean;
+  unfinished?: ProjectGitUnfinished;
   entries: ProjectGitStatusEntry[];
 }
 
@@ -90,6 +97,8 @@ export interface ProjectGitBranchInfo {
   localName: string;
   remote: boolean;
   current: boolean;
+  /** Checked out in another worktree. */
+  occupied: boolean;
   oid: string;
   upstream?: string;
   committedAt?: number;
@@ -273,10 +282,25 @@ export type ProjectRequest =
   | { op: "searchText"; query: string; options?: ProjectSearchOptions }
   | { op: "gitAvailability" }
   | { op: "gitStatus" }
-  | { op: "gitCommits"; limit?: number; offset?: number; all?: boolean; anchor?: string | null }
+  | {
+      op: "gitCommits";
+      limit?: number;
+      offset?: number;
+      all?: boolean;
+      anchor?: string | null;
+      search?: string | null;
+    }
   | { op: "gitBranches" }
   | { op: "gitStage"; paths: string[] }
   | { op: "gitUnstage"; paths: string[] }
+  | {
+      op: "gitCommit";
+      message: string;
+      selection?: "staged" | "all" | null;
+      signed?: boolean;
+    }
+  | { op: "gitPull" }
+  | { op: "gitDiscard"; path: string; untracked?: boolean }
   | { op: "gitWorkingDiff"; scope?: string }
   | { op: "gitCommitDiff"; sha: string; parentNumber?: number | null }
   | { op: "gitCommitDetails"; sha: string; parentNumber?: number | null }
@@ -477,6 +501,7 @@ export function createProjectAccess(target: ProjectTarget) {
       offset?: number;
       all?: boolean;
       anchor?: string | null;
+      search?: string | null;
     }): Promise<ProjectGitCommitSummary[]> {
       return expectKind(
         await callProjectAccess(target, {
@@ -485,6 +510,7 @@ export function createProjectAccess(target: ProjectTarget) {
           offset: opts?.offset ?? 0,
           all: opts?.all ?? false,
           anchor: opts?.anchor ?? null,
+          search: opts?.search ?? null,
         }),
         "gitCommits",
       ).data;
@@ -497,6 +523,32 @@ export function createProjectAccess(target: ProjectTarget) {
     },
     async gitUnstage(paths: string[]): Promise<void> {
       expectKind(await callProjectAccess(target, { op: "gitUnstage", paths }), "ok");
+    },
+    /** Commits with the person's own hooks and signing. Push separately with `gitPushSafe`. */
+    async gitCommit(
+      message: string,
+      opts?: { selection?: "staged" | "all" | null; signed?: boolean },
+    ): Promise<string> {
+      return expectKind(
+        await callProjectAccess(target, {
+          op: "gitCommit",
+          message,
+          selection: opts?.selection ?? null,
+          signed: opts?.signed ?? false,
+        }),
+        "text",
+      ).data.text;
+    },
+    /** Brings in the upstream's commits. Fails when both sides have new ones. */
+    async gitPull(): Promise<string> {
+      return expectKind(await callProjectAccess(target, { op: "gitPull" }), "text").data.text;
+    },
+    /** Throws away one file's unstaged changes, or deletes one untracked file. */
+    async gitDiscard(path: string, untracked = false): Promise<string> {
+      return expectKind(
+        await callProjectAccess(target, { op: "gitDiscard", path, untracked }),
+        "text",
+      ).data.text;
     },
     async gitWorkingDiff(scope = "all"): Promise<string> {
       return expectKind(

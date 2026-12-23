@@ -2,7 +2,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use crate::git::{CheckoutGuard, Git};
+use crate::git::{Repo, LONG};
 use crate::path::{check_git_ref_arg, check_git_rel_path, check_git_revision};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -38,7 +38,19 @@ pub struct GitStatusSnapshot {
     pub ahead: u32,
     pub behind: u32,
     pub head_oid: Option<String>,
+    /// Where the opened folder sits inside the repository. Every path starts at the repository.
+    #[serde(default)]
+    pub prefix: String,
+    #[serde(default = "yes")]
+    pub has_remotes: bool,
+    /// The merge, rebase, cherry-pick or revert Git is in the middle of.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unfinished: Option<String>,
     pub entries: Vec<GitStatusEntry>,
+}
+
+fn yes() -> bool {
+    true
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -48,6 +60,9 @@ pub struct GitBranchInfo {
     pub local_name: String,
     pub remote: bool,
     pub current: bool,
+    /// Checked out in another worktree.
+    #[serde(default)]
+    pub occupied: bool,
     pub oid: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub upstream: Option<String>,
@@ -65,9 +80,9 @@ pub struct GitBranchesSnapshot {
 }
 
 pub fn git_status(root: &Path) -> Result<GitStatusSnapshot, String> {
-    let git = Git::find().map_err(|e| e.plain(None))?;
-    let out = git
-        .in_dir(root)
+    let repo = Repo::read(root)?;
+    let out = repo
+        .run()
         .args([
             "status",
             "--porcelain=v2",
@@ -167,257 +182,427 @@ pub fn git_status(root: &Path) -> Result<GitStatusSnapshot, String> {
         ahead,
         behind,
         head_oid,
+        // A remote that can't be read is not evidence that there is none.
+        has_remotes: repo
+            .run()
+            .arg("remote")
+            .run()
+            .map_or(true, |out| !out.lines().is_empty()),
+        unfinished: repo.unfinished().map(str::to_owned),
+        prefix: repo.prefix,
         entries,
     })
 }
 
-pub fn git_commits(
-    root: &Path,
-    limit: u32,
-    offset: u32,
-    all: bool,
-    anchor: Option<&str>,
-) -> Result<Vec<GitCommitSummary>, String> {
-    let git = Git::find().map_err(|e| e.plain(None))?;
-    let cap = limit.clamp(1, 500).to_string();
-    let skip = format!("--skip={offset}");
-    let mut run = git.in_dir(root).args([
-        "log",
-        "--no-color",
-        "--no-show-signature",
-        "-n",
-        &cap,
-        &skip,
-        "--topo-order",
-        "--decorate=full",
-        "-z",
-        "--pretty=format:%H%x00%h%x00%s%x00%an%x00%aI%x00%P%x00%D%x00%b",
-    ]);
-    if all {
-        run = run.args(["--all", "--tags"]);
-    } else if let Some(rev) = anchor {
-        let checked = check_git_revision(rev)?;
-        run = run.arg(checked);
-    } else {
-        if git2::Repository::discover(root).is_ok_and(|repo| {
-            repo.head()
-                .is_err_and(|e| e.code() == git2::ErrorCode::UnbornBranch)
-        }) {
-            return Ok(Vec::new());
-        }
-        run = run.arg("HEAD");
-    }
-    let out = match run.arg("--").run() {
-        Ok(o) => o,
-        Err(err) if err.stderr().contains("does not have any commits yet") => {
-            return Ok(Vec::new());
-        }
-        Err(err) => return Err(err.plain(None)),
-    };
-    let raw = out.raw();
+/// Which commits to read, newest first.
+#[derive(Debug, Clone, Default)]
+pub struct CommitQuery<'a> {
+    pub limit: u32,
+    pub offset: u32,
+    pub all: bool,
+    pub anchor: Option<&'a str>,
+    /// Words to find in messages, authors, branch names or hashes, across the whole history.
+    pub search: Option<&'a str>,
+}
+
+const COMMIT_FORMAT: &str = "--pretty=format:%H%x00%h%x00%s%x00%an%x00%aI%x00%P%x00%D%x00%b";
+/// Misty's own recovery points are not part of the person's history.
+const HIDDEN: &str = "refs/misty-recovery/*";
+
+fn parse_commits(raw: &str) -> Vec<GitCommitSummary> {
     let fields: Vec<&str> = raw.split('\0').collect();
-    let mut commits = Vec::new();
-    for parts in fields.chunks_exact(8) {
-        if parts[0].is_empty() {
-            continue;
-        }
-        commits.push(GitCommitSummary {
+    fields
+        .chunks_exact(8)
+        .filter(|parts| !parts[0].is_empty())
+        .map(|parts| GitCommitSummary {
             sha: parts[0].to_owned(),
             short_sha: parts[1].to_owned(),
             subject: parts[2].to_owned(),
             author: parts[3].to_owned(),
             date_iso: parts[4].to_owned(),
-            parent_ids: parts[5]
-                .split_whitespace()
-                .map(str::to_owned)
-                .collect(),
+            parent_ids: parts[5].split_whitespace().map(str::to_owned).collect(),
             decorations: parts[6].to_owned(),
-            body: parts[7].trim_end().to_owned(),
-        });
+            body: parts[7].trim_end().chars().take(16384).collect(),
+        })
+        .collect()
+}
+
+fn is_hash(text: &str) -> bool {
+    (4..=64).contains(&text.len()) && text.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+pub fn git_commits(root: &Path, query: &CommitQuery<'_>) -> Result<Vec<GitCommitSummary>, String> {
+    let repo = Repo::read(root)?;
+    let search = query.search.map(str::trim).filter(|text| !text.is_empty());
+    let scope: Vec<String> = match query.anchor {
+        Some(rev) => vec![check_git_revision(rev)?],
+        None if query.all => vec![format!("--exclude={HIDDEN}"), "--all".into()],
+        None if repo.head().is_none() => return Ok(Vec::new()),
+        None => vec!["HEAD".into()],
+    };
+    let log = |extra: &[String], limit: u32, offset: u32, scope: &[String]| {
+        repo.run()
+            .args([
+                "log",
+                "--no-color",
+                "--no-show-signature",
+                "--topo-order",
+                "--decorate=full",
+                "-z",
+                COMMIT_FORMAT,
+            ])
+            .arg(format!("--decorate-refs-exclude={HIDDEN}"))
+            .arg(format!("--max-count={limit}"))
+            .arg(format!("--skip={offset}"))
+            .args(extra)
+            .args(scope)
+            .arg("--")
+            .run()
+            .map(|out| parse_commits(&out.raw()))
+            .map_err(|e| e.plain(None))
+    };
+    let limit = query.limit.clamp(1, 500);
+    let Some(text) = search else {
+        return log(&[], limit, query.offset, &scope);
+    };
+
+    // Git can't match a message or an author in one pass, so collect each and put them back in
+    // graph order. A search shows the newest matches rather than pages.
+    let matching = [
+        vec!["--fixed-strings".into(), "--regexp-ignore-case".into(), format!("--grep={text}")],
+        vec!["--fixed-strings".into(), "--regexp-ignore-case".into(), format!("--author={text}")],
+    ];
+    let wanted = limit.saturating_add(query.offset).min(5000);
+    let mut found: Vec<GitCommitSummary> = Vec::new();
+    for extra in &matching {
+        found.extend(log(extra, wanted, 0, &scope)?);
     }
-    Ok(commits)
+    if is_hash(text) {
+        if let Some(sha) = repo.oid(&format!("{text}^{{commit}}")) {
+            found.extend(log(&[], 1, 0, &[sha])?);
+        }
+    }
+    let needle = text.to_lowercase();
+    let refs = repo
+        .run()
+        .args([
+            "for-each-ref",
+            "--format=%(refname:short)",
+            "refs/heads",
+            "refs/remotes",
+            "refs/tags",
+        ])
+        .run()
+        .map_err(|e| e.plain(None))?;
+    for name in refs
+        .lines()
+        .iter()
+        .filter(|name| name.to_lowercase().contains(&needle))
+        .take(50)
+    {
+        if let Some(sha) = repo.oid(&format!("{name}^{{commit}}")) {
+            found.extend(log(&[], 1, 0, &[sha])?);
+        }
+    }
+    let mut seen = std::collections::HashSet::new();
+    found.retain(|commit| seen.insert(commit.sha.clone()));
+    found.sort_by(|a, b| instant(&b.date_iso).cmp(&instant(&a.date_iso)));
+    Ok(found
+        .into_iter()
+        .skip(query.offset as usize)
+        .take(limit as usize)
+        .collect())
+}
+
+/// Seconds since 1970 for a strict ISO date, so different time zones sort together.
+fn instant(iso: &str) -> i64 {
+    let number = |range: std::ops::Range<usize>| -> i64 {
+        iso.get(range).and_then(|part| part.parse().ok()).unwrap_or(0)
+    };
+    let (year, month, day) = (number(0..4), number(5..7), number(8..10));
+    let shifted = if month <= 2 { year - 1 } else { year };
+    let era = shifted.div_euclid(400);
+    let year_of_era = shifted - era * 400;
+    let day_of_year = (153 * ((month + 9) % 12) + 2) / 5 + day - 1;
+    let days =
+        era * 146_097 + year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
+    let zone = match iso.as_bytes().get(19) {
+        Some(sign @ (b'+' | b'-')) => {
+            let away = number(20..22) * 3600 + number(23..25) * 60;
+            if *sign == b'-' {
+                -away
+            } else {
+                away
+            }
+        }
+        _ => 0,
+    };
+    days * 86_400 + number(11..13) * 3600 + number(14..16) * 60 + number(17..19) - zone
 }
 
 pub fn git_branches(root: &Path) -> Result<GitBranchesSnapshot, String> {
-    let git = Git::find().map_err(|e| e.plain(None))?;
-    let head = git
-        .in_dir(root)
-        .args(["rev-parse", "HEAD"])
+    let repo = Repo::read(root)?;
+    let remotes = repo
         .run()
-        .map(|o| o.text())
-        .unwrap_or_default();
-    let current = git
-        .in_dir(root)
-        .args(["symbolic-ref", "--short", "HEAD"])
+        .arg("remote")
         .run()
-        .ok()
-        .map(|o| o.text())
-        .filter(|s| !s.is_empty());
-    let upstream = git
-        .in_dir(root)
-        .args(["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"])
+        .map_err(|e| e.plain(None))?
+        .lines();
+    let out = repo
         .run()
-        .ok()
-        .map(|o| o.text())
-        .filter(|s| !s.is_empty());
-    let out = git
-        .in_dir(root)
         .args([
             "for-each-ref",
             "--sort=-committerdate",
-            "--format=%(refname)%09%(refname:short)%09%(objectname)%09%(upstream:short)%09%(committerdate:unix)%09%(HEAD)",
-            "refs/heads",
-            "refs/remotes",
+            "--format=%(refname)%00%(objectname)%00%(upstream:short)%00%(committerdate:unix)%00%(HEAD)%00%(if)%(worktreepath)%(then)1%(end)%00%(symref)",
+            "refs/heads/",
+            "refs/remotes/",
         ])
         .run()
         .map_err(|e| e.plain(None))?;
     let mut branches = Vec::new();
     for line in out.lines() {
-        let parts: Vec<&str> = line.split('\t').collect();
-        if parts.len() < 6 {
+        let parts: Vec<&str> = line.split('\0').collect();
+        // A symbolic ref is only another name for a branch that is already listed.
+        if parts.len() < 7 || !parts[6].is_empty() || line.contains('\u{fffd}') {
             continue;
         }
-        let full = parts[0];
-        let short = parts[1];
-        if full.ends_with("/HEAD") {
-            continue;
-        }
-        let remote = full.starts_with("refs/remotes/");
-        let local_name = if remote {
-            short
-                .split_once('/')
-                .map(|(_, rest)| rest)
-                .unwrap_or(short)
-                .to_owned()
+        let (name, local_name, remote) = if let Some(name) = parts[0].strip_prefix("refs/heads/") {
+            (name, name, false)
+        } else if let Some(name) = parts[0].strip_prefix("refs/remotes/") {
+            // A remote's own name may contain a slash.
+            let local = remotes
+                .iter()
+                .filter_map(|remote| name.strip_prefix(remote.as_str())?.strip_prefix('/'))
+                .min_by_key(|rest| rest.len());
+            let Some(local) = local else { continue };
+            (name, local, true)
         } else {
-            short.to_owned()
+            continue;
         };
+        let current = parts[4] == "*";
         branches.push(GitBranchInfo {
-            name: short.to_owned(),
-            local_name,
+            name: name.to_owned(),
+            local_name: local_name.to_owned(),
             remote,
-            current: parts[5] == "*",
-            oid: parts[2].to_owned(),
-            upstream: (!parts[3].is_empty()).then(|| parts[3].to_owned()),
-            committed_at: parts[4].parse().ok(),
+            current,
+            occupied: !remote && !current && parts[5] == "1",
+            oid: parts[1].to_owned(),
+            upstream: (!parts[2].is_empty()).then(|| parts[2].to_owned()),
+            committed_at: parts[3].parse().ok(),
         });
     }
+    let current = repo.branch();
     Ok(GitBranchesSnapshot {
+        upstream: branches
+            .iter()
+            .find(|branch| branch.current)
+            .and_then(|branch| branch.upstream.clone()),
         current,
-        upstream,
-        head,
+        head: repo.head().unwrap_or_default(),
         branches,
     })
 }
 
-pub fn git_stage(root: &Path, paths: &[String]) -> Result<(), String> {
-    let _guard = CheckoutGuard::acquire(root)?;
-    let git = Git::find().map_err(|e| e.plain(None))?;
+fn edit_index(root: &Path, paths: &[String], stage: bool) -> Result<(), String> {
+    let repo = Repo::write_files(root)?;
     for path in paths {
         check_git_rel_path(path)?;
     }
-    let mut run = git.in_dir(root).args(["--literal-pathspecs", "add", "-A", "--"]);
-    run = run.args(paths);
-    run.run().map_err(|e| e.plain(None))?;
+    let run = repo.run().timeout(LONG).arg("--literal-pathspecs");
+    let run = if stage {
+        run.args(["add", "-A", "--"])
+    } else if repo.head().is_some() {
+        run.args(["reset", "-q", "HEAD", "--"])
+    } else {
+        // A branch without commits has no HEAD to reset to.
+        let run = run.args(["rm", "--cached", "-r", "-q", "--"]);
+        if paths.is_empty() {
+            run.arg(".")
+        } else {
+            run
+        }
+    };
+    run.args(paths).run().map_err(|e| e.plain(None))?;
     Ok(())
+}
+
+/// Stages repository paths, or everything when none are named.
+pub fn git_stage(root: &Path, paths: &[String]) -> Result<(), String> {
+    edit_index(root, paths, true)
 }
 
 pub fn git_unstage(root: &Path, paths: &[String]) -> Result<(), String> {
-    let _guard = CheckoutGuard::acquire(root)?;
-    let git = Git::find().map_err(|e| e.plain(None))?;
-    for path in paths {
-        check_git_rel_path(path)?;
-    }
-    let has_head = git
-        .in_dir(root)
-        .args(["rev-parse", "--verify", "HEAD"])
-        .run()
-        .is_ok();
-    let mut run = if has_head {
-        git.in_dir(root)
-            .args(["--literal-pathspecs", "reset", "-q", "HEAD", "--"])
-    } else {
-        git.in_dir(root)
-            .args(["--literal-pathspecs", "rm", "--cached", "-q", "--"])
-    };
-    run = run.args(paths);
-    run.run().map_err(|e| e.plain(None))?;
-    Ok(())
+    edit_index(root, paths, false)
 }
 
-pub fn git_commit_diff(root: &Path, sha: &str, parent_number: Option<u32>) -> Result<String, String> {
-    let git = Git::find().map_err(|e| e.plain(None))?;
-    let clean = check_git_revision(sha)?;
-    let out = if let Some(num) = parent_number {
-        if num == 0 {
-            return Err("Choose a parent of the selected commit.".into());
+/// What a commit takes in. The person picked one, so a changed staging area is an error rather
+/// than a reason to take in something else.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CommitSelection {
+    /// Only what is staged.
+    Staged,
+    /// Every change, when nothing is staged.
+    All,
+}
+
+/// Commits, with the person's own hooks and signing.
+pub fn git_commit(
+    root: &Path,
+    message: &str,
+    selection: Option<CommitSelection>,
+    signed: bool,
+) -> Result<String, String> {
+    let message = message.trim();
+    if message.is_empty() {
+        return Err("Write a commit message first.".into());
+    }
+    let repo = Repo::write_files(root)?;
+    let staged = !repo
+        .run()
+        .args(["diff", "--cached", "--name-only", "-z"])
+        .run()
+        .map_err(|e| e.plain(None))?
+        .stdout
+        .is_empty();
+    match (selection, staged) {
+        (Some(CommitSelection::Staged), false) | (Some(CommitSelection::All), true) => {
+            return Err("The staging area changed. Refresh changes before committing.".into());
         }
-        git.in_dir(root)
-            .args([
-                "diff",
-                "--no-color",
-                "--no-ext-diff",
-                "--no-textconv",
-                "--src-prefix=a/",
-                "--dst-prefix=b/",
-                "--unified=3",
-                &format!("{clean}^{num}"),
-                &clean,
-                "--",
-            ])
+        (None | Some(CommitSelection::All), false) => {
+            repo.run()
+                .timeout(LONG)
+                .args(["add", "-A"])
+                .run()
+                .map_err(|e| e.plain(None))?;
+        }
+        (None | Some(CommitSelection::Staged), true) => {}
+    }
+    let mut run = repo.run().with_hooks().arg("commit");
+    if signed {
+        run = run.arg("-S");
+    }
+    // A failing hook says why in its own words, so pass them on.
+    run.args(["-m", message])
+        .run()
+        .map(|out| out.raw())
+        .map_err(|e| e.detail())
+}
+
+/// Brings in the upstream's commits when the branch has none of its own to combine with them.
+pub fn git_pull(root: &Path) -> Result<String, String> {
+    let repo = Repo::write_files(root)?;
+    repo.run()
+        .person_remote()
+        .with_hooks()
+        .args(["pull", "--ff-only"])
+        .run()
+        .map(|out| out.raw())
+        .map_err(|e| {
+            let said = e.stderr().to_ascii_lowercase();
+            if said.contains("not possible to fast-forward") || said.contains("diverging branches")
+            {
+                "This branch and its remote both have new commits. Merge or rebase to combine them."
+                    .into()
+            } else {
+                e.plain(None)
+            }
+        })
+}
+
+/// Throws away the unstaged changes in one repository file, or deletes one untracked file.
+pub fn git_discard(root: &Path, path: &str, untracked: bool) -> Result<String, String> {
+    check_git_rel_path(path)?;
+    let repo = Repo::write_files(root)?;
+    let literal = || repo.run().arg("--literal-pathspecs");
+    let run = if untracked {
+        let listed = literal()
+            .args(["ls-files", "--others", "--exclude-standard", "-z", "--", path])
             .run()
             .map_err(|e| e.plain(None))?
+            .raw();
+        if listed != format!("{path}\0") {
+            return Err(
+                "That path is no longer a single untracked file. Refresh the changes.".into(),
+            );
+        }
+        // Let Git check the index and ignore rules again as it removes the file.
+        literal().args(["clean", "-f", "--", path])
     } else {
-        git.in_dir(root)
-            .args([
-                "show",
-                "--no-color",
-                "--no-ext-diff",
-                "--no-textconv",
-                "--src-prefix=a/",
-                "--dst-prefix=b/",
-                "--unified=3",
-                "--format=",
-                "--patch",
-                &clean,
-                "--",
-            ])
-            .run()
-            .map_err(|e| e.plain(None))?
+        literal().args(["checkout", "--", path])
     };
-    Ok(out.raw())
+    run.run().map(|out| out.raw()).map_err(|e| e.plain(None))
+}
+
+/// Standard diff output, whatever the repository's own diff settings say.
+pub(crate) const DIFF_FLAGS: [&str; 6] = [
+    "--no-color",
+    "--no-ext-diff",
+    "--no-textconv",
+    "--src-prefix=a/",
+    "--dst-prefix=b/",
+    "--unified=3",
+];
+
+pub fn git_commit_diff(root: &Path, sha: &str, parent_number: Option<u32>) -> Result<String, String> {
+    let repo = Repo::read(root)?;
+    let clean = check_git_revision(sha)?;
+    let run = match parent_number {
+        Some(0) => return Err("Choose a parent of the selected commit.".into()),
+        // A two-way patch also shows merges that combined output would leave empty.
+        Some(number) => repo
+            .run()
+            .arg("diff")
+            .args(DIFF_FLAGS)
+            .args([format!("{clean}^{number}"), clean]),
+        None => repo
+            .run()
+            .arg("show")
+            .args(DIFF_FLAGS)
+            .args(["--format=", "--patch", &clean]),
+    };
+    run.arg("--")
+        .run()
+        .map(|out| out.raw())
+        .map_err(|e| e.plain(None))
+}
+
+/// The tree to compare with: the last commit, or an empty one before the first commit.
+pub(crate) fn base_tree(repo: &Repo) -> Result<String, String> {
+    if repo.head().is_some() {
+        return Ok("HEAD".into());
+    }
+    repo.run()
+        .args(["hash-object", "-t", "tree", "--stdin"])
+        .input(Vec::new())
+        .run()
+        .map(|out| out.text())
+        .map_err(|e| e.plain(None))
 }
 
 pub fn git_working_diff(root: &Path, scope: &str) -> Result<String, String> {
-    let git = Git::find().map_err(|e| e.plain(None))?;
-    let mut args = vec![
-        "diff",
-        "--no-color",
-        "--no-ext-diff",
-        "--no-textconv",
-        "--src-prefix=a/",
-        "--dst-prefix=b/",
-        "--unified=3",
-    ];
+    let repo = Repo::read(root)?;
+    let mut run = repo.run().arg("diff").args(DIFF_FLAGS);
     match scope {
-        "staged" => args.push("--cached"),
+        "staged" => run = run.arg("--cached"),
         "unstaged" => {}
-        _ => args.push("HEAD"),
+        _ => run = run.arg(base_tree(&repo)?),
     }
-    args.push("--");
-    let out = git
-        .in_dir(root)
-        .args(args)
+    run.arg("--")
         .run()
-        .map_err(|e| e.plain(None))?;
-    Ok(out.raw())
+        .map(|out| out.raw())
+        .map_err(|e| e.plain(None))
 }
 
 pub fn git_switch_branch(root: &Path, name: &str, create: bool) -> Result<(), String> {
-    let _guard = CheckoutGuard::acquire(root)?;
-    let git = Git::find().map_err(|e| e.plain(None))?;
+    let repo = Repo::write_files(root)?;
     let branch = check_git_ref_arg(name, "branch name")?;
-    let mut run = git.in_dir(root).arg("switch");
+    let mut run = repo.run().timeout(LONG).args([
+        "switch",
+        "--no-guess",
+        "--no-overwrite-ignore",
+        "--no-recurse-submodules",
+    ]);
     if create {
         run = run.arg("-c");
     }
@@ -428,6 +613,7 @@ pub fn git_switch_branch(root: &Path, name: &str, create: bool) -> Result<(), St
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::git::Git;
 
     fn init_repo(dir: &Path) {
         let git = Git::find().unwrap();
@@ -465,10 +651,21 @@ mod tests {
             .run()
             .unwrap();
         git_switch_branch(dir.path(), "main", false).unwrap();
-        let all_commits = git_commits(dir.path(), 50, 0, true, None).unwrap();
+        let all_commits = git_commits(
+            dir.path(),
+            &CommitQuery {
+                limit: 50,
+                all: true,
+                ..Default::default()
+            },
+        ).unwrap();
         assert_eq!(all_commits.len(), 2);
         let branches = git_branches(dir.path()).unwrap();
         assert_eq!(branches.current.as_deref(), Some("main"));
         assert_eq!(branches.branches.len(), 2);
     }
 }
+
+#[cfg(test)]
+#[path = "git_ops_tests.rs"]
+mod more_tests;

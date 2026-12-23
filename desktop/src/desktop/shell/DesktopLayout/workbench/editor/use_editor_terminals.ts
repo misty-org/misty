@@ -96,7 +96,7 @@ export function useEditorTerminals({
       else await terminalAPI.close(id).catch(() => undefined);
       closeShell(id);
     },
-    [closeShell],
+    [closeShell, scope],
   );
 
   const launch = useCallback(

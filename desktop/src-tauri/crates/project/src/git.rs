@@ -1,9 +1,9 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::ffi::{OsStr, OsString};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::{mpsc, LazyLock, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
@@ -11,6 +11,8 @@ use serde::{Deserialize, Serialize};
 pub const NO_GIT: &str = "Git isn't installed on this computer.";
 pub const QUICK: Duration = Duration::from_secs(30);
 pub const NETWORK: Duration = Duration::from_secs(120);
+/// Room for the person's own hooks, large checkouts and slow uploads.
+pub const LONG: Duration = Duration::from_secs(15 * 60);
 
 #[cfg(windows)]
 const NULL_DEVICE: &str = "NUL";
@@ -49,31 +51,81 @@ const CLEARED: &[&str] = &[
 
 static WRITING: LazyLock<Mutex<HashSet<PathBuf>>> = LazyLock::new(Default::default);
 
-pub struct CheckoutGuard(PathBuf);
+const LOCKED: &str = "A Git action is already running in this checkout. Wait for it to finish and review the latest changes.";
+
+/// The one write lock for a checkout. Every Git writer in Misty holds it, in this program and in
+/// `misty-agents`, so two actions never change the same checkout at once.
+#[derive(Debug)]
+pub struct CheckoutGuard {
+    key: PathBuf,
+    // The lock that other Misty programs see.
+    file: Option<std::fs::File>,
+}
 
 impl CheckoutGuard {
     pub fn acquire(folder: &Path) -> Result<Self, String> {
         let path = folder.canonicalize().map_err(|err| err.to_string())?;
+        // A linked worktree has a .git file. Nested folders of one checkout share its lock, and
+        // separate worktrees can proceed.
         let key = path
             .ancestors()
             .find(|dir| dir.join(".git").exists())
             .unwrap_or(&path)
             .to_owned();
-        let mut busy = WRITING.lock().unwrap_or_else(|err| err.into_inner());
-        if !busy.insert(key.clone()) {
-            return Err("A Git action is already running in this checkout. Wait for it to finish and try again.".into());
+        if !WRITING
+            .lock()
+            .unwrap_or_else(|err| err.into_inner())
+            .insert(key.clone())
+        {
+            return Err(LOCKED.into());
         }
-        Ok(Self(key))
+        // From here on, dropping the guard frees the key again.
+        let mut guard = Self { key, file: None };
+        if let Some(file) = admin_dir(&guard.key).and_then(|dir| lock_file(&dir)) {
+            match file.try_lock() {
+                Ok(()) => guard.file = Some(file),
+                Err(std::fs::TryLockError::WouldBlock) => return Err(LOCKED.into()),
+                // A disk without file locks still has the lock inside this program.
+                Err(std::fs::TryLockError::Error(_)) => {}
+            }
+        }
+        Ok(guard)
     }
 }
 
 impl Drop for CheckoutGuard {
     fn drop(&mut self) {
+        // Unlock it by name. A program starting at this moment briefly shares the open file, and
+        // only closing ours would leave the lock held until that program is up.
+        if let Some(file) = &self.file {
+            let _ = file.unlock();
+        }
         WRITING
             .lock()
             .unwrap_or_else(|err| err.into_inner())
-            .remove(&self.0);
+            .remove(&self.key);
     }
+}
+
+/// The checkout's own Git folder, read without starting Git.
+fn admin_dir(checkout: &Path) -> Option<PathBuf> {
+    let dot = checkout.join(".git");
+    let dir = if dot.is_dir() {
+        dot
+    } else {
+        let text = std::fs::read_to_string(&dot).ok()?;
+        checkout.join(text.trim().strip_prefix("gitdir:")?.trim())
+    };
+    dir.join("HEAD").is_file().then_some(dir)
+}
+
+fn lock_file(admin: &Path) -> Option<std::fs::File> {
+    std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(admin.join("misty-write.lock"))
+        .ok()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -123,6 +175,16 @@ pub fn missing_git_install_steps() -> &'static str {
 pub struct Git {
     program: PathBuf,
     path_env: OsString,
+    programs: Arc<Mutex<HashMap<PathBuf, Arc<RepoPrograms>>>>,
+}
+
+/// Programs that only this repository's own settings ask Git to run. The person's global settings
+/// are trusted, and so are the standard Git LFS commands.
+#[derive(Debug, Default)]
+pub struct RepoPrograms {
+    off: Vec<(String, String)>,
+    /// Names of filters that would have changed what gets written.
+    pub filters: Vec<String>,
 }
 
 #[derive(Debug)]
@@ -154,7 +216,11 @@ impl Output {
 pub enum Failure {
     Missing,
     TimedOut,
-    Failed { code: Option<i32>, stderr: String },
+    Failed {
+        code: Option<i32>,
+        stderr: String,
+        stdout: String,
+    },
 }
 
 impl Failure {
@@ -165,11 +231,40 @@ impl Failure {
         }
     }
 
+    pub fn stdout(&self) -> &str {
+        match self {
+            Self::Failed { stdout, .. } => stdout,
+            _ => "",
+        }
+    }
+
+    pub fn exited_with(&self, wanted: i32) -> bool {
+        matches!(self, Self::Failed { code: Some(code), .. } if *code == wanted)
+    }
+
+    /// Everything Git and the person's hooks said, for actions where that is the reason.
+    pub fn detail(&self) -> String {
+        let said = match (self.stderr().trim(), self.stdout().trim()) {
+            ("", "") => return self.plain(None),
+            ("", out) => out,
+            (err, _) => err,
+        };
+        let count = said.chars().count();
+        said.chars().skip(count.saturating_sub(4000)).collect()
+    }
+
     pub fn plain(&self, reaching: Option<&str>) -> String {
         match self {
             Self::Missing => format!("{NO_GIT} {}", missing_git_install_steps()),
             Self::TimedOut => "Git took too long. Try again.".into(),
-            Self::Failed { stderr, .. } => plain_error(stderr, reaching),
+            Self::Failed { stderr, stdout, .. } => plain_error(
+                if stderr.trim().is_empty() {
+                    stdout
+                } else {
+                    stderr
+                },
+                reaching,
+            ),
         }
     }
 }
@@ -200,7 +295,10 @@ fn plain_error(stderr: &str, reaching: Option<&str>) -> String {
     if lower.contains("dubious ownership") {
         return "Git won't work in that folder because another user owns it.".into();
     }
-    if lower.contains("stale info") || lower.contains("fetch first") || lower.contains("non-fast-forward") {
+    if lower.contains("stale info") {
+        return "Someone else pushed to this branch since you last looked. Fetch and review it before pushing.".into();
+    }
+    if lower.contains("fetch first") || lower.contains("non-fast-forward") {
         return "The remote branch has newer commits you don't have yet. Fetch or pull before pushing.".into();
     }
     let first = stderr
@@ -245,14 +343,24 @@ pub struct Run<'a> {
     timeout: Duration,
     network: bool,
     hooks: bool,
+    person_remote: bool,
+    repo_programs: bool,
 }
 
 impl Git {
     pub fn find() -> Result<Self, Failure> {
-        let path_env = augmented_path();
+        Self::find_in(augmented_path())
+    }
+
+    /// Finds Git on a search path the caller already worked out.
+    pub fn find_in(path_env: OsString) -> Result<Self, Failure> {
         let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
         let program = which::which_in("git", Some(&path_env), &cwd).map_err(|_| Failure::Missing)?;
-        Ok(Self { program, path_env })
+        Ok(Self {
+            program,
+            path_env,
+            programs: Arc::default(),
+        })
     }
 
     pub fn in_dir(&self, dir: &Path) -> Run<'_> {
@@ -265,8 +373,108 @@ impl Git {
             timeout: QUICK,
             network: false,
             hooks: false,
+            person_remote: false,
+            repo_programs: false,
         }
     }
+
+    /// What this repository's own settings would run, read once for each action.
+    pub fn repo_programs(&self, dir: &Path) -> Arc<RepoPrograms> {
+        if let Some(found) = self
+            .programs
+            .lock()
+            .unwrap_or_else(|err| err.into_inner())
+            .get(dir)
+        {
+            return found.clone();
+        }
+        let found = Arc::new(self.read_repo_programs(dir));
+        self.programs
+            .lock()
+            .unwrap_or_else(|err| err.into_inner())
+            .insert(dir.to_owned(), found.clone());
+        found
+    }
+
+    fn read_repo_programs(&self, dir: &Path) -> RepoPrograms {
+        const RUNS: &str = r"^(filter\..*\.(clean|smudge|process)|merge\..*\.driver|diff\..*\.(textconv|command))$";
+        let read = |scope: &[&str]| -> Vec<(String, String)> {
+            self.in_dir(dir)
+                .with_repo_programs()
+                .args(["config", "--includes", "-z"])
+                .args(scope)
+                .args(["--get-regexp", RUNS])
+                .run()
+                .map(|out| {
+                    out.raw()
+                        .split_terminator('\0')
+                        .map(|entry| {
+                            let (key, value) = entry.split_once('\n').unwrap_or((entry, ""));
+                            (key.to_owned(), value.to_owned())
+                        })
+                        .collect()
+                })
+                .unwrap_or_default()
+        };
+        let mut local = read(&["--local"]);
+        local.extend(read(&["--worktree"]));
+        if local.is_empty() {
+            return RepoPrograms::default();
+        }
+        let mut trusted = read(&["--system"]);
+        trusted.extend(read(&["--global"]));
+        let mut found = RepoPrograms::default();
+        let mut seen = HashSet::new();
+        for (key, value) in local {
+            if trusted.contains(&(key.clone(), value.clone()))
+                || is_standard_lfs(&key, &value)
+                || !seen.insert(key.clone())
+            {
+                continue;
+            }
+            let Some((name, what)) = key.rsplit_once('.') else {
+                continue;
+            };
+            // Fall back to the person's own program of the same name, or to none.
+            let own = trusted
+                .iter()
+                .rev()
+                .find(|(other, _)| *other == key)
+                .map(|(_, value)| value.as_str());
+            match what {
+                "driver" => found.off.push((
+                    key.clone(),
+                    own.unwrap_or("git merge-file -q --marker-size=%L %A %O %B")
+                        .into(),
+                )),
+                "clean" | "smudge" | "process" => {
+                    found.off.push((key.clone(), own.unwrap_or("").into()));
+                    if own.is_none() {
+                        found.off.push((format!("{name}.required"), "false".into()));
+                    }
+                    let filter = name.trim_start_matches("filter.").to_owned();
+                    if !found.filters.contains(&filter) {
+                        found.filters.push(filter);
+                    }
+                }
+                _ => found.off.push((key.clone(), own.unwrap_or("").into())),
+            }
+        }
+        found
+    }
+}
+
+fn is_standard_lfs(key: &str, value: &str) -> bool {
+    let words: Vec<&str> = value
+        .split_whitespace()
+        .filter(|word| !matches!(*word, "--" | "--skip" | "%f"))
+        .collect();
+    matches!(
+        (key, words.as_slice()),
+        ("filter.lfs.clean", ["git-lfs", "clean"])
+            | ("filter.lfs.smudge", ["git-lfs", "smudge"])
+            | ("filter.lfs.process", ["git-lfs", "filter-process"])
+    )
 }
 
 impl<'a> Run<'a> {
@@ -299,8 +507,23 @@ impl<'a> Run<'a> {
         self
     }
 
+    /// Talks to a remote the person set up, which may be a folder on this computer. Submodule
+    /// addresses come from the repository instead, so they never get this.
+    pub fn person_remote(mut self) -> Self {
+        self.person_remote = true;
+        self.network()
+    }
+
     pub fn with_hooks(mut self) -> Self {
         self.hooks = true;
+        self.timeout = LONG;
+        self
+    }
+
+    /// Lets the repository's own filters, merge drivers and text converters run. Only for actions
+    /// the person starts in a checkout they already work in.
+    pub fn with_repo_programs(mut self) -> Self {
+        self.repo_programs = true;
         self
     }
 
@@ -309,7 +532,19 @@ impl<'a> Run<'a> {
         self
     }
 
-    pub fn run(self) -> Result<Output, Failure> {
+    fn wants_batch_ssh(&self) -> bool {
+        if std::env::var_os("GIT_SSH_COMMAND").is_some() || std::env::var_os("GIT_SSH").is_some() {
+            return false;
+        }
+        self.git
+            .in_dir(&self.dir)
+            .with_repo_programs()
+            .args(["config", "--get", "core.sshCommand"])
+            .run()
+            .is_err()
+    }
+
+    fn command(&self) -> Command {
         let mut cmd = Command::new(&self.git.program);
         cmd.current_dir(&self.dir);
         for var in CLEARED {
@@ -321,26 +556,27 @@ impl<'a> Run<'a> {
         cmd.env("GIT_ASKPASS", "");
         cmd.env("SSH_ASKPASS", "");
         cmd.env("SSH_ASKPASS_REQUIRE", "never");
-        cmd.env("GIT_PROTOCOL_FROM_USER", "0");
         cmd.env("LC_ALL", "C");
         cmd.env("LANGUAGE", "C");
-        if self.network {
-            cmd.env("GIT_SSH_COMMAND", "ssh -o BatchMode=yes");
-        } else {
+        if !self.person_remote {
+            cmd.env("GIT_PROTOCOL_FROM_USER", "0");
+        }
+        if !self.network {
             cmd.env("GIT_OPTIONAL_LOCKS", "0");
+        } else if self.wants_batch_ssh() {
+            cmd.env("GIT_SSH_COMMAND", "ssh -o BatchMode=yes");
         }
         for (k, v) in &self.env_extra {
             cmd.env(k, v);
         }
-
         cmd.args([
             "-c",
             "core.fsmonitor=false",
             "-c",
             "protocol.ext.allow=never",
             "-c",
-            if cfg!(test) {
-                "protocol.file.allow=always"
+            if self.person_remote {
+                "protocol.file.allow=user"
             } else {
                 "protocol.file.allow=never"
             },
@@ -350,8 +586,33 @@ impl<'a> Run<'a> {
         if !self.hooks {
             cmd.args(["-c", &format!("core.hooksPath={NULL_DEVICE}")]);
         }
+        if !self.repo_programs {
+            let programs = self.git.repo_programs(&self.dir);
+            for (at, (key, value)) in programs.off.iter().enumerate() {
+                // The environment form also covers names with "=" in them, and the plain form
+                // covers versions of Git from before it.
+                cmd.env(format!("GIT_CONFIG_KEY_{at}"), key);
+                cmd.env(format!("GIT_CONFIG_VALUE_{at}"), value);
+                if !key.contains('=') {
+                    cmd.args(["-c", &format!("{key}={value}")]);
+                }
+            }
+            if !programs.off.is_empty() {
+                cmd.env("GIT_CONFIG_COUNT", programs.off.len().to_string());
+            }
+        }
         cmd.args(&self.args);
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            cmd.creation_flags(CREATE_NO_WINDOW);
+        }
+        cmd
+    }
 
+    pub fn run(self) -> Result<Output, Failure> {
+        let mut cmd = self.command();
         cmd.stdin(if self.input.is_some() {
             Stdio::piped()
         } else {
@@ -359,57 +620,79 @@ impl<'a> Run<'a> {
         });
         cmd.stdout(Stdio::piped());
         cmd.stderr(Stdio::piped());
-
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-            cmd.creation_flags(CREATE_NO_WINDOW);
-        }
-
         let mut child = cmd.spawn().map_err(|err| {
             if err.kind() == std::io::ErrorKind::NotFound {
                 Failure::Missing
             } else {
-                Failure::Failed {
-                    code: None,
-                    stderr: err.to_string(),
-                }
+                failed(None, err.to_string())
             }
         })?;
-
-        if let Some(bytes) = self.input {
-            if let Some(mut stdin) = child.stdin.take() {
+        if let (Some(bytes), Some(mut stdin)) = (self.input, child.stdin.take()) {
+            // Git can answer before it has read everything, so write from another thread.
+            std::thread::spawn(move || {
                 let _ = stdin.write_all(&bytes);
-            }
+            });
         }
-
         drain_with_timeout(&mut child, self.timeout)
     }
 }
 
+fn failed(code: Option<i32>, stderr: String) -> Failure {
+    Failure::Failed {
+        code,
+        stderr,
+        stdout: String::new(),
+    }
+}
+
+/// Collects one stream as it arrives.
+struct Drain {
+    bytes: Arc<Mutex<Vec<u8>>>,
+    reader: std::thread::JoinHandle<()>,
+}
+
+impl Drain {
+    fn start(source: Option<impl Read + Send + 'static>) -> Self {
+        let bytes: Arc<Mutex<Vec<u8>>> = Arc::default();
+        let sink = bytes.clone();
+        let reader = std::thread::spawn(move || {
+            let Some(mut source) = source else { return };
+            let mut chunk = [0u8; 64 * 1024];
+            while let Ok(count) = source.read(&mut chunk) {
+                if count == 0 {
+                    break;
+                }
+                sink.lock()
+                    .unwrap_or_else(|err| err.into_inner())
+                    .extend_from_slice(&chunk[..count]);
+            }
+        });
+        Self { bytes, reader }
+    }
+
+    /// Everything read. A helper Git left behind can hold the stream open, so stop once nothing
+    /// more has arrived for two seconds.
+    fn finish(self) -> Vec<u8> {
+        let size = || self.bytes.lock().unwrap_or_else(|err| err.into_inner()).len();
+        let mut last = (size(), Instant::now());
+        while !self.reader.is_finished() {
+            std::thread::sleep(Duration::from_millis(2));
+            let now = size();
+            if now != last.0 {
+                last = (now, Instant::now());
+            } else if last.1.elapsed() > Duration::from_secs(2) {
+                break;
+            }
+        }
+        std::mem::take(&mut *self.bytes.lock().unwrap_or_else(|err| err.into_inner()))
+    }
+}
+
 fn drain_with_timeout(child: &mut Child, timeout: Duration) -> Result<Output, Failure> {
-    let stdout = child.stdout.take();
-    let stderr = child.stderr.take();
-    let (out_tx, out_rx) = mpsc::channel();
-    let (err_tx, err_rx) = mpsc::channel();
-
-    std::thread::spawn(move || {
-        let mut buf = Vec::new();
-        if let Some(mut r) = stdout {
-            let _ = r.read_to_end(&mut buf);
-        }
-        let _ = out_tx.send(buf);
-    });
-    std::thread::spawn(move || {
-        let mut buf = Vec::new();
-        if let Some(mut r) = stderr {
-            let _ = r.read_to_end(&mut buf);
-        }
-        let _ = err_tx.send(buf);
-    });
-
+    let stdout = Drain::start(child.stdout.take());
+    let stderr = Drain::start(child.stderr.take());
     let deadline = Instant::now() + timeout;
+    let mut pause = Duration::from_millis(1);
     let status = loop {
         match child.try_wait() {
             Ok(Some(status)) => break status,
@@ -419,27 +702,146 @@ fn drain_with_timeout(child: &mut Child, timeout: Duration) -> Result<Output, Fa
                     let _ = child.wait();
                     return Err(Failure::TimedOut);
                 }
-                std::thread::sleep(Duration::from_millis(15));
+                std::thread::sleep(pause);
+                pause = (pause * 2).min(Duration::from_millis(15));
             }
-            Err(err) => {
-                return Err(Failure::Failed {
-                    code: None,
-                    stderr: err.to_string(),
-                });
-            }
+            Err(err) => return Err(failed(None, err.to_string())),
         }
     };
-
-    let stdout_bytes = out_rx.recv_timeout(Duration::from_secs(2)).unwrap_or_default();
-    let stderr_bytes = err_rx.recv_timeout(Duration::from_secs(2)).unwrap_or_default();
+    let stdout = stdout.finish();
+    let stderr = stderr.finish();
     if status.success() {
-        Ok(Output {
-            stdout: stdout_bytes,
-        })
+        Ok(Output { stdout })
     } else {
         Err(Failure::Failed {
             code: status.code(),
-            stderr: String::from_utf8_lossy(&stderr_bytes).into_owned(),
+            stderr: String::from_utf8_lossy(&stderr).into_owned(),
+            stdout: String::from_utf8_lossy(&stdout).into_owned(),
         })
     }
+}
+
+/// One checkout, opened for one action.
+pub struct Repo {
+    pub git: Git,
+    /// The repository's top folder. Every path Git reports starts here.
+    pub top: PathBuf,
+    /// Where the opened folder sits inside the repository, such as `app/`, or empty.
+    pub prefix: String,
+    pub git_dir: PathBuf,
+    _guard: Option<CheckoutGuard>,
+}
+
+impl Repo {
+    /// Opens a checkout to look at it.
+    pub fn read(root: &Path) -> Result<Self, String> {
+        let git = Git::find().map_err(|e| e.plain(None))?;
+        let out = git
+            .in_dir(root)
+            .with_repo_programs()
+            .args(["rev-parse", "--absolute-git-dir", "--show-prefix", "--show-toplevel"])
+            .run()
+            .map_err(|e| e.plain(None))?
+            .raw();
+        let mut lines = out.lines();
+        let git_dir = PathBuf::from(lines.next().unwrap_or_default());
+        let prefix = lines.next().unwrap_or_default().to_owned();
+        let top = lines.next().map_or_else(|| root.to_owned(), PathBuf::from);
+        Ok(Self {
+            git,
+            top,
+            prefix,
+            git_dir,
+            _guard: None,
+        })
+    }
+
+    /// Opens a checkout to change its branches, tags, remotes or stash list.
+    pub fn write(root: &Path) -> Result<Self, String> {
+        let guard = CheckoutGuard::acquire(root)?;
+        let mut repo = Self::read(root)?;
+        repo._guard = Some(guard);
+        Ok(repo)
+    }
+
+    /// Opens a checkout to change its files. Refuses when the repository's own settings filter
+    /// file contents, because skipping that filter could write or commit the wrong bytes.
+    pub fn write_files(root: &Path) -> Result<Self, String> {
+        let repo = Self::write(root)?;
+        let programs = repo.git.repo_programs(&repo.top);
+        if let Some(name) = programs.filters.first() {
+            return Err(format!(
+                "This repository runs its own program on files (the “{name}” filter). Use Terminal, or add the filter to your own Git settings to trust it."
+            ));
+        }
+        Ok(repo)
+    }
+
+    pub fn run(&self) -> Run<'_> {
+        self.git.in_dir(&self.top)
+    }
+
+    /// The trimmed answer, or nothing when Git has none.
+    pub fn ask<A: AsRef<OsStr>>(&self, args: impl IntoIterator<Item = A>) -> Option<String> {
+        self.run()
+            .args(args)
+            .run()
+            .ok()
+            .map(|out| out.text())
+            .filter(|text| !text.is_empty())
+    }
+
+    pub fn oid(&self, rev: &str) -> Option<String> {
+        self.ask(["rev-parse", "--verify", "--quiet", rev])
+    }
+
+    pub fn head(&self) -> Option<String> {
+        self.oid("HEAD")
+    }
+
+    pub fn branch(&self) -> Option<String> {
+        self.ask(["symbolic-ref", "--quiet", "--short", "HEAD"])
+    }
+
+    /// Files with unresolved conflicts, from the top folder.
+    pub fn conflicts(&self) -> Vec<String> {
+        self.run()
+            .args(["diff", "--name-only", "--diff-filter=U", "-z"])
+            .run()
+            .map(|out| nul_list(&out.raw()))
+            .unwrap_or_default()
+    }
+
+    pub fn has(&self, marker: &str) -> bool {
+        self.git_dir.join(marker).exists()
+    }
+
+    /// The action Git is in the middle of, in words for the person.
+    pub fn unfinished(&self) -> Option<&'static str> {
+        if self.has("rebase-merge") || self.has("rebase-apply") {
+            Some("rebase")
+        } else if self.has("MERGE_HEAD") {
+            Some("merge")
+        } else if self.has("CHERRY_PICK_HEAD") {
+            Some("cherry-pick")
+        } else if self.has("REVERT_HEAD") {
+            Some("revert")
+        } else {
+            None
+        }
+    }
+
+    pub fn ensure_idle(&self) -> Result<(), String> {
+        match self.unfinished() {
+            Some(what) => Err(format!("Finish or stop the {what} in progress first.")),
+            None => Ok(()),
+        }
+    }
+}
+
+pub(crate) fn nul_list(raw: &str) -> Vec<String> {
+    raw.split('\0')
+        .filter(|part| !part.is_empty())
+        .map(str::to_owned)
+        .collect()
 }

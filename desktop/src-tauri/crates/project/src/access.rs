@@ -16,7 +16,7 @@ use crate::git_client::{
     self, GitCommitDetail, GitFileDiffDetail, GitMutationResult, GitRemoteInfo, GitStashEntry,
     GitTagInfo,
 };
-use crate::git_ops::{self, GitBranchesSnapshot, GitCommitSummary, GitStatusSnapshot};
+use crate::git_ops::{self, CommitQuery, CommitSelection, GitBranchesSnapshot, GitCommitSummary, GitStatusSnapshot};
 use crate::git_recovery::{self, GitActionPreview, GitPreviewRequest, GitRecoveryPoint};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -65,6 +65,8 @@ pub enum ProjectRequest {
         #[serde(default)]
         all: bool,
         anchor: Option<String>,
+        #[serde(default)]
+        search: Option<String>,
     },
     GitBranches,
     GitStage {
@@ -72,6 +74,19 @@ pub enum ProjectRequest {
     },
     GitUnstage {
         paths: Vec<String>,
+    },
+    GitCommit {
+        message: String,
+        #[serde(default)]
+        selection: Option<CommitSelection>,
+        #[serde(default)]
+        signed: bool,
+    },
+    GitPull,
+    GitDiscard {
+        path: String,
+        #[serde(default)]
+        untracked: bool,
     },
     GitWorkingDiff {
         #[serde(default = "default_scope")]
@@ -358,12 +373,16 @@ impl ProjectAccess for LocalProjectAccess {
                 offset,
                 all,
                 anchor,
+                search,
             } => Ok(ProjectResponse::GitCommits(git_ops::git_commits(
                 root,
-                limit,
-                offset,
-                all,
-                anchor.as_deref(),
+                &CommitQuery {
+                    limit,
+                    offset,
+                    all,
+                    anchor: anchor.as_deref(),
+                    search: search.as_deref(),
+                },
             )?)),
             ProjectRequest::GitBranches => {
                 Ok(ProjectResponse::GitBranches(git_ops::git_branches(root)?))
@@ -376,6 +395,19 @@ impl ProjectAccess for LocalProjectAccess {
                 git_ops::git_unstage(root, &paths)?;
                 Ok(ProjectResponse::Ok)
             }
+            ProjectRequest::GitCommit {
+                message,
+                selection,
+                signed,
+            } => Ok(ProjectResponse::Text {
+                text: git_ops::git_commit(root, &message, selection, signed)?,
+            }),
+            ProjectRequest::GitPull => Ok(ProjectResponse::Text {
+                text: git_ops::git_pull(root)?,
+            }),
+            ProjectRequest::GitDiscard { path, untracked } => Ok(ProjectResponse::Text {
+                text: git_ops::git_discard(root, &path, untracked)?,
+            }),
             ProjectRequest::GitWorkingDiff { scope } => Ok(ProjectResponse::Diff {
                 patch: git_ops::git_working_diff(root, &scope)?,
             }),

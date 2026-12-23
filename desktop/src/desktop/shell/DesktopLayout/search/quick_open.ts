@@ -7,7 +7,7 @@ import type { WorkspaceView } from "@/features/app-windows";
 import { fieldScore } from "@/features/search";
 import {
   useWorkspaceCatalog,
-  workspacePath,
+  workspacePathFrom,
 } from "@/desktop/shell/DesktopLayout/workbench/workspaces/catalog";
 import { icon } from "./SearchIcons";
 import type { OpenIn, SearchHit } from "./search_types";
@@ -96,7 +96,7 @@ export function useQuickOpenRows(
     }
     for (const item of items) {
       if (item.archived) continue;
-      const route = workspacePath(spaceId, item.id);
+      const route = workspacePathFrom(active?.route, spaceId, item.id);
       if (!words && active?.route === route) continue;
       const status = workspaceStatus(item.status);
       const match = words ? fieldScore(words, item.name, status.label, "Workspace") : 1;

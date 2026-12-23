@@ -31,7 +31,7 @@ vi.mock("@/features/app-windows", async (original) => ({
 }));
 function Frame({ tools = true }: { tools?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
-  useChatToolShortcuts(ref, tools, "chat");
+  useChatToolShortcuts(ref, tools);
   const open = useSidePanel(sidePanelShown);
   return (
     <TooltipProvider>

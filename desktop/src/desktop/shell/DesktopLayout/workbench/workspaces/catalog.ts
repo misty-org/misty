@@ -109,6 +109,12 @@ export function workspacePath(_spaceId: string | null, id: string) {
 export function editorPath(_spaceId: string | null, id: string) {
   return globalPagePath("editor") + "?" + new URLSearchParams({ workspace: id });
 }
+/** Opens a workspace on the page the person is on: Editor from Editor, else Work. */
+export function workspacePathFrom(route: string | undefined, spaceId: string | null, id: string) {
+  return route?.split(/[?#]/)[0] === globalPagePath("editor")
+    ? editorPath(spaceId, id)
+    : workspacePath(spaceId, id);
+}
 export function workspaceRouteId(route?: string) {
   const [path, query] = route?.split("?") ?? [];
   if (

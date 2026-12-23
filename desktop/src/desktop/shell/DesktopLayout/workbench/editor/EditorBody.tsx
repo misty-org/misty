@@ -9,6 +9,8 @@ import {
   type WorkspaceEntry,
 } from "@misty/ui";
 import { BrowserPane } from "@/features/agents";
+import { ToolHostContext } from "@/features/agents/tool_host";
+import { SimulatorSection } from "@/features/devices/hub";
 import {
   EditorHistoryBlock,
   EditorProblemsBlock,
@@ -20,7 +22,7 @@ import {
   useRemoteTargetHealth,
   type EditorBlockId,
 } from "@/features/editor";
-import { useWorkspaceViewShown } from "@/features/app-windows";
+import { useWorkspaceViewFocused, useWorkspaceViewShown } from "@/features/app-windows";
 import { useProjectListResource, useProjectRepositoryStore, type Space } from "@/features/spaces";
 import { useCheckoutUpdates } from "@/shared/lib/checkout_updates";
 import { browserAvailable } from "@/shared/platform/os";
@@ -28,6 +30,7 @@ import { hasTauriInternals } from "@/shared/platform/tauri";
 import { useNavigationOwner } from "@/desktop/shell/DesktopLayout/shell_modes";
 import {
   requestWorkspace,
+  updateLocalWorkspace,
   worktreesChanged,
 } from "@/desktop/shell/DesktopLayout/workbench/workspaces/catalog";
 import { useExecutionHostId } from "@/desktop/shell/DesktopLayout/workbench/workspaces/execution_host_terminal";
@@ -38,7 +41,10 @@ import {
 import { useChatDrafts } from "@/desktop/shell/DesktopLayout/workbench/workspaces/use_chat_drafts";
 import { useWorkspaceAgentLauncher } from "@/desktop/shell/DesktopLayout/workbench/workspaces/use_workspace_agent_launcher";
 import { useWorkspaceSessions } from "@/desktop/shell/DesktopLayout/workbench/workspaces/use_workspace_sessions";
-import { takeWaitingDraft, useWaitingDraft } from "@/desktop/shell/DesktopLayout/workbench/workspaces/work_draft";
+import {
+  takeWaitingDraft,
+  useWaitingDraft,
+} from "@/desktop/shell/DesktopLayout/workbench/workspaces/work_draft";
 import { useWorkspaceCheckoutStatus } from "@/desktop/shell/DesktopLayout/workbench/workspaces/workspace_checkout_status";
 import {
   useVerifiedFolder,
@@ -53,6 +59,10 @@ import {
   sessionKey,
 } from "@/desktop/shell/DesktopLayout/workbench/workspaces/workspace_sessions";
 import { useWorkspaceShells } from "@/desktop/shell/DesktopLayout/workbench/workspaces/workspace_terminals";
+import { RunningSessions } from "@/desktop/shell/DesktopLayout/workbench/workspaces/RunningSessions";
+import { useWorkspaceConversation } from "@/desktop/shell/DesktopLayout/workbench/workspaces/use_workspace_conversation";
+import { useWorkspacePreview } from "@/desktop/shell/DesktopLayout/workbench/workspaces/WorkspacePreview";
+import { WorkspaceRecovery } from "@/desktop/shell/DesktopLayout/workbench/workspaces/WorkspaceRecovery";
 import { WorkspaceChangesPane } from "@/desktop/shell/DesktopLayout/workbench/workspaces/WorkspaceChangesPane";
 import { UnlinkedFolder } from "@/desktop/shell/DesktopLayout/workbench/workspaces/WorkspaceFilesPane";
 import { workspaceTerminalTool } from "@/desktop/shell/DesktopLayout/workbench/workspaces/WorkspaceTerminalTool";
@@ -62,13 +72,15 @@ import { useWorkspaceFileTarget } from "@/desktop/shell/DesktopLayout/workbench/
 import { WorkspaceFileTreeBlock } from "@/desktop/shell/DesktopLayout/workbench/workspaces/files/WorkspaceFileTreeBlock";
 import { EditorAgentBlock } from "./EditorAgentBlock";
 import { EditorBodyAux } from "./EditorBodyAux";
+import { EditorBrowserHeader } from "./EditorBrowserHeader";
 import { EditorCenterCode } from "./EditorCenterCode";
 import { EditorTerminalHeader } from "./EditorTerminalHeader";
 import { EDITOR_BLOCK_META, EditorToolbarMenu } from "./EditorToolbarMenu";
 import { useEditorAgentPrompts } from "./use_editor_agent_prompts";
 import { useEditorReviewTabs } from "./use_editor_review_tabs";
-import { useEditorBlockShortcuts } from "./use_editor_shortcuts";
+import { useEditorShortcuts } from "./use_editor_shortcuts";
 import { useEditorTerminals } from "./use_editor_terminals";
+import { useEditorTools } from "./use_editor_tools";
 
 export function EditorBody({
   entry,
@@ -142,10 +154,17 @@ export function EditorBody({
   useEffect(() => {
     if (verified.folder && !explorer.request) explorer.browse();
   }, [verified.folder, explorer]);
+  // The folder can be moved or unmounted while another app is in front.
+  useEffect(() => {
+    if (!checkout) return;
+    window.addEventListener("focus", refreshFolder);
+    return () => window.removeEventListener("focus", refreshFolder);
+  }, [checkout, refreshFolder]);
 
   const shown = useWorkspaceViewShown();
+  const focused = useWorkspaceViewFocused();
   const key = sessionKey(scope, entry.id);
-  const { sessions, refresh } = useWorkspaceSessions(scope, key);
+  const { sessions, error, refresh, stop } = useWorkspaceSessions(scope, key);
   const session = useWorkspaceSession(scope, entry.id);
   const shells = useWorkspaceShells(scope, entry.id);
   const folder = verified.folder?.path ?? checkout;
@@ -182,10 +201,9 @@ export function EditorBody({
     explorer,
     !!verified.folder?.git,
     !shown || terminals.busy || verified.busy,
-    () => undefined,
+    () => toggleBlock("simulator"),
+    () => showBlock("files"),
   );
-
-  useEditorBlockShortcuts(toggleBlock, shown);
 
   const launcher = useWorkspaceAgentLauncher(
     account,
@@ -200,10 +218,30 @@ export function EditorBody({
   const composing = Boolean(chats.current);
   const { setPrompt } = chats;
   useLayoutEffect(() => {
-    if (waitingDraft === undefined || !composing || live) return;
+    if (waitingDraft === undefined || !composing || live || !shown) return;
     const text = takeWaitingDraft(scope, entry.id);
     if (text) setPrompt((before) => (before.trim() ? `${before}\n\n${text}` : text));
-  }, [waitingDraft, composing, live, setPrompt, scope, entry.id]);
+  }, [waitingDraft, composing, live, shown, setPrompt, scope, entry.id]);
+
+  const { effectiveConversationId: conversationId } = useWorkspaceConversation(
+    entry.id,
+    live?.target,
+    account || "local",
+  );
+  const toolHost = useEditorTools({ areas: layout.areas, conversationId, focused, showBlock });
+  // A running project page an agent opens is shown in the Browser block.
+  const preview = useWorkspacePreview(
+    scope,
+    entry.id,
+    explorer.viewId,
+    shown ? verified.folder?.path : undefined,
+    () => showBlock("terminal"),
+    { account, entries },
+  );
+  const previewing = Boolean(preview.surface);
+  useEffect(() => {
+    if (previewing) showBlock("browser");
+  }, [previewing, showBlock]);
 
   const { explainCommit, askSelection, inlineEditFallback } = useEditorAgentPrompts({
     scope,
@@ -230,6 +268,19 @@ export function EditorBody({
     history: explorer.history,
     target: explorer.request?.target,
   });
+  // A file opened from a link or a search is meant to be seen, even behind a diff.
+  const { setActiveId: showReviewTab } = reviewTabs;
+  const requested = explorer.request?.target;
+  useEffect(() => {
+    if (requested) showReviewTab(null);
+  }, [requested, showReviewTab]);
+  const onShortcut = useEditorShortcuts({
+    focused,
+    toggleBlock,
+    quickOpen: fileState.quickOpen,
+  });
+  const { history } = explorer;
+  const rememberFile = useCallback((path: string) => history?.remember(path), [history]);
 
   const terminalTool = useMemo(
     () =>
@@ -248,9 +299,21 @@ export function EditorBody({
             onGone: terminals.closeShell,
             onClose: terminals.setKilling,
             onAgain: () => void terminals.launch(verified.folder ? "project" : "scratch"),
+            onCloseAgent: () => closeBlock("terminal"),
           })
         : undefined,
-    [scope, entry.id, folder, dock, shells, live, terminals, verified.busy, verified.folder],
+    [
+      closeBlock,
+      scope,
+      entry.id,
+      folder,
+      dock,
+      shells,
+      live,
+      terminals,
+      verified.busy,
+      verified.folder,
+    ],
   );
 
   const terminalHeader = terminalTool?.tabs ? (
@@ -260,6 +323,26 @@ export function EditorBody({
   const activeCommitSha = reviewTabs.activeId?.startsWith("commit:")
     ? reviewTabs.activeId.slice("commit:".length)
     : undefined;
+
+  const showRunningSessions =
+    shown &&
+    sessions.length > 0 &&
+    (!live ||
+      sessions.length > 1 ||
+      sessions.some((item) => item.binding === "unbound" || item.binding === "pending"));
+  const overview = showRunningSessions ? (
+    <RunningSessions
+      sessions={sessions}
+      busy={terminals.busy}
+      onRefresh={() => void refresh()}
+      onResume={(item) => void terminals.launch(item)}
+      onStop={async (item) => {
+        await stop(item);
+        updateLocalWorkspace(scope, entry.id, { lastActivityAt: Date.now() });
+      }}
+    />
+  ) : undefined;
+  const unsavedElsewhere = !verified.busy && explorer.unavailable.length > 0;
 
   const blocks: Partial<Record<EditorBlockId, EditorDockBlock<EditorBlockId>>> = {
     files: {
@@ -361,7 +444,25 @@ export function EditorBody({
             id: "browser" as const,
             name: EDITOR_BLOCK_META.browser.name,
             icon: EDITOR_BLOCK_META.browser.icon,
-            content: <BrowserPane conversationId={live?.target ?? key} />,
+            header: preview.surface ? undefined : (
+              <EditorBrowserHeader
+                conversationId={conversationId}
+                onEmpty={() => closeBlock("browser")}
+              />
+            ),
+            content: preview.surface ?? <BrowserPane conversationId={conversationId} />,
+          },
+        }
+      : {}),
+    ...(hasTauriInternals()
+      ? {
+          simulator: {
+            id: "simulator" as const,
+            name: EDITOR_BLOCK_META.simulator.name,
+            icon: EDITOR_BLOCK_META.simulator.icon,
+            content: (
+              <SimulatorSection simulator={{ workspaceName: entry.name, active: focused }} />
+            ),
           },
         }
       : {}),
@@ -370,22 +471,25 @@ export function EditorBody({
       name: EDITOR_BLOCK_META.agent.name,
       icon: EDITOR_BLOCK_META.agent.icon,
       content: (
-        <EditorAgentBlock
-          scope={scope}
-          account={account}
-          space={space}
-          entry={entry}
-          folder={verified.folder}
-          verifiedBusy={verified.busy}
-          sessions={sessions}
-          live={live}
-          chats={chats}
-          launcher={launcher}
-          textareaRef={textareaRef}
-          busy={terminals.busy}
-          onLaunchSession={(item) => void terminals.launch(item)}
-          onEditWorkspace={editWorkspace}
-        />
+        <ToolHostContext value={toolHost}>
+          <EditorAgentBlock
+            scope={scope}
+            account={account}
+            space={space}
+            entry={entry}
+            folder={verified.folder}
+            verifiedBusy={verified.busy}
+            sessions={sessions}
+            live={live}
+            chats={chats}
+            launcher={launcher}
+            textareaRef={textareaRef}
+            busy={terminals.busy}
+            overview={overview}
+            onLaunchSession={(item) => void terminals.launch(item)}
+            onEditWorkspace={editWorkspace}
+          />
+        </ToolHostContext>
       ),
     },
   };
@@ -415,7 +519,7 @@ export function EditorBody({
     <EditorCenterCode
       hasFolder={Boolean(verified.folder && fileRoot)}
       fileState={fileState}
-      onRead={(path) => explorer.history?.remember(path)}
+      onRead={rememberFile}
       split={layout.splitCode}
       onToggleSplit={toggleSplitCode}
       toolbarMenu={toolbarMenu}
@@ -444,13 +548,29 @@ export function EditorBody({
   }, [fileState, remoteHealth.isRemote, remoteHealth.online]);
 
   return (
-    <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+    <div
+      className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+      onKeyDownCapture={onShortcut}
+    >
       <EditorRemoteBanner
         target={projectTarget}
         health={remoteHealth}
         waitingDraftCount={fileState.pending.length}
         onRetrySaves={() => void fileState.saveAll()}
       />
+      {error || preview.recovery || verified.error || unsavedElsewhere ? (
+        <div className="shrink-0 border-b px-3 py-2">
+          <WorkspaceRecovery
+            preview={preview.recovery}
+            folderError={verified.error}
+            onRetryFolder={verified.refresh}
+            unsavedElsewhere={unsavedElsewhere}
+            onDiscardUnsaved={() => void explorer.discardUnavailable()}
+            terminalsError={!!error}
+            onRetryTerminals={() => void refresh()}
+          />
+        </div>
+      ) : null}
       <EditorDockLayout<EditorBlockId>
         areas={layout.areas}
         blocks={blocks}

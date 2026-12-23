@@ -2,7 +2,7 @@ use std::path::Path;
 
 use crate::git::Git;
 use crate::git_client::*;
-use crate::git_ops::{git_branches, git_commits, git_stage, git_switch_branch};
+use crate::git_ops::{git_branches, git_commits, git_stage, git_switch_branch, CommitQuery};
 use crate::git_recovery::{
     list_recovery_points, preview_history_action, undo_recovery_point, GitPreviewRequest,
 };
@@ -225,7 +225,15 @@ fn stash_save_drop_and_undo_plus_tags_and_remotes() {
     assert!(git_remotes_list(dir.path()).unwrap().is_empty());
 
     assert!(!list_recovery_points(dir.path()).unwrap().is_empty());
-    assert!(!git_commits(dir.path(), 20, 0, true, None).unwrap().is_empty());
+    assert!(!git_commits(
+        dir.path(),
+        &CommitQuery {
+            limit: 20,
+            all: true,
+            ..Default::default()
+        }
+    )
+    .unwrap().is_empty());
 }
 
 #[test]

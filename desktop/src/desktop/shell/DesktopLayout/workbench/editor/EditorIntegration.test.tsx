@@ -9,6 +9,7 @@ import {
   TooltipProvider,
   type EditorDockBlock,
   type EditorRebaseEntry,
+  type WorkspaceEntry,
 } from "@misty/ui";
 import {
   EDITOR_LAYOUT_PRESETS,
@@ -17,10 +18,18 @@ import {
   moveBlockInAreas,
   type EditorBlockId,
 } from "@/features/editor";
-import { EditorToolbarMenu } from "./EditorToolbarMenu";
+import { EDITOR_BLOCK_META, EditorToolbarMenu } from "./EditorToolbarMenu";
 
 vi.mock("@/shared/platform/os", () => ({ browserAvailable: () => false }));
 vi.mock("@/shared/lib/open_route", () => ({ requestOpenRoute: vi.fn() }));
+
+const workspace: WorkspaceEntry = {
+  id: "ws-1",
+  name: "Misty",
+  status: "in-progress",
+  archived: false,
+  lastActivityAt: 1,
+};
 
 afterEach(cleanup);
 
@@ -31,13 +40,21 @@ describe("Editor full IDE experience integration", () => {
     const onCloseBlock = vi.fn();
 
     const blocks: Partial<Record<EditorBlockId, EditorDockBlock<EditorBlockId>>> = {
-      files: { id: "files", name: "Files", content: <div>File tree ready</div> },
-      changes: { id: "changes", name: "Changes", content: <div>Git changes ready</div> },
-      terminal: { id: "terminal", name: "Terminal", content: <div>Terminal ready</div> },
-      agent: { id: "agent", name: "Agent", content: <div>Agent chat ready</div> },
+      files: { id: "files", ...EDITOR_BLOCK_META.files, content: <div>File tree ready</div> },
+      changes: {
+        id: "changes",
+        ...EDITOR_BLOCK_META.changes,
+        content: <div>Git changes ready</div>,
+      },
+      terminal: {
+        id: "terminal",
+        ...EDITOR_BLOCK_META.terminal,
+        content: <div>Terminal ready</div>,
+      },
+      agent: { id: "agent", ...EDITOR_BLOCK_META.agent, content: <div>Agent chat ready</div> },
       problems: {
         id: "problems",
-        name: "Problems",
+        ...EDITOR_BLOCK_META.problems,
         content: (
           <EditorErrorList
             items={[
@@ -73,8 +90,8 @@ describe("Editor full IDE experience integration", () => {
             center={
               <div>
                 <EditorToolbarMenu
-                  entry={{ id: "ws-1", name: "Misty", folder: "/repo", archived: false }}
-                  entries={[{ id: "ws-1", name: "Misty", folder: "/repo", archived: false }]}
+                  entry={workspace}
+                  entries={[workspace]}
                   areas={withProblems}
                   activePreset={null}
                   onToggleBlock={() => undefined}

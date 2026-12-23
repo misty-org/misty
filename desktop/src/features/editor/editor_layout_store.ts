@@ -10,6 +10,7 @@ export type EditorBlockId =
   | "problems"
   | "terminal"
   | "browser"
+  | "simulator"
   | "agent";
 
 export type EditorLayoutPresetName =
@@ -33,6 +34,7 @@ const VALID_BLOCKS = new Set<EditorBlockId>([
   "problems",
   "terminal",
   "browser",
+  "simulator",
   "agent",
 ]);
 
@@ -68,6 +70,7 @@ export const DEFAULT_EDITOR_LAST_SIDE: Record<EditorBlockId, EditorDockSide> = {
   problems: "bottom",
   terminal: "bottom",
   browser: "right",
+  simulator: "right",
   agent: "right",
 };
 
