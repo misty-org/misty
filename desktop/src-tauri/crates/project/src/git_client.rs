@@ -397,17 +397,26 @@ pub fn git_branch_create(
         .filter(|s| !s.is_empty())
         .map(check_git_revision)
         .transpose()?;
+    // A start point named in full is the remote's branch itself, so follow it.
+    let track = start.as_ref().is_some_and(|rev| rev.starts_with("refs/remotes/"));
     let (repo, run_args): (Repo, &[&str]) = if checkout {
         (
             Repo::write_files(root)?,
-            &["switch", "--no-overwrite-ignore", "-c"],
+            &[
+                "switch",
+                "--no-guess",
+                "--no-overwrite-ignore",
+                "--no-recurse-submodules",
+            ],
         )
     } else {
         (Repo::write(root)?, &["branch"])
     };
     repo.run()
-        .timeout(LONG)
+        .with_hooks()
         .args(run_args)
+        .args(track.then_some("--track"))
+        .args(checkout.then_some("-c"))
         .arg(&branch)
         .args(start.as_ref())
         .run()
@@ -734,32 +743,35 @@ pub struct PushOptions<'a> {
 
 /// Pushes a branch, with the person's own hooks.
 pub fn git_push(root: &Path, options: PushOptions<'_>) -> Result<GitMutationResult, String> {
-    let repo = Repo::write(root)?;
+    push_in(&Repo::write(root)?, options)
+}
+
+pub(crate) fn push_in(repo: &Repo, options: PushOptions<'_>) -> Result<GitMutationResult, String> {
     if options.force {
-        return force_push(&repo, &options);
+        return force_push(repo, &options);
     }
     if options.remote.is_none() && options.branch.is_none() && !options.set_upstream {
         // Follow the person's own push settings, and publish a branch that has no upstream yet.
         let pushed = repo.run().person_remote().with_hooks().arg("push").run();
         return match pushed {
-            Ok(_) => Ok(done(&repo, "pushed", None)),
+            Ok(_) => Ok(done(repo, "pushed", None)),
             Err(error)
                 if error.stderr().contains("has no upstream branch")
                     || error.stderr().contains("no upstream configured") =>
             {
-                let remote = usual_remote(&repo)?;
+                let remote = usual_remote(repo)?;
                 repo.run()
                     .person_remote()
                     .with_hooks()
                     .args(["push", "-u", &remote, "HEAD"])
                     .run()
                     .map_err(|e| e.push_error(&remote))?;
-                Ok(done(&repo, "pushed", None))
+                Ok(done(repo, "pushed", None))
             }
             Err(error) => Err(error.push_error("the remote")),
         };
     }
-    let target = push_target(&repo, options.remote, options.branch)?;
+    let target = push_target(repo, options.remote, options.branch)?;
     let mut run = repo.run().person_remote().with_hooks().arg("push");
     if options.set_upstream {
         run = run.arg("--set-upstream");
@@ -770,7 +782,7 @@ pub fn git_push(root: &Path, options: PushOptions<'_>) -> Result<GitMutationResu
     ])
     .run()
     .map_err(|e| e.push_error(&target.remote))?;
-    Ok(done(&repo, "pushed", None))
+    Ok(done(repo, "pushed", None))
 }
 
 fn force_push(repo: &Repo, options: &PushOptions<'_>) -> Result<GitMutationResult, String> {

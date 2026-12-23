@@ -52,6 +52,19 @@ export function RootLayout(props: {
     setupLoadStarted.current = true;
     void loadSystem();
   }, [loadSystem]);
+  // Runs are watched from the start: an agent may change files before anybody opens one.
+  useEffect(() => {
+    if (!hasTauriInternals()) return;
+    let stop: (() => void) | undefined;
+    let left = false;
+    void import("./DesktopLayout/workbench/workspaces/files/agent_reviews").then((reviews) => {
+      if (!left) stop = reviews.watchAgentEdits();
+    });
+    return () => {
+      left = true;
+      stop?.();
+    };
+  }, []);
   return (
     <>
       <AuthProvider>

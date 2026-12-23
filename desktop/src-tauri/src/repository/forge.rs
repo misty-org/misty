@@ -92,18 +92,6 @@ pub(crate) fn run_cli(program: &str, args: &[&str], cwd: &Path) -> Result<String
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
-fn push_with_upstream_fallback(cwd: &Path) -> Result<String, String> {
-    match run_cli("git", &["push"], cwd) {
-        Ok(out) => Ok(out),
-        Err(err)
-            if err.contains("has no upstream branch") || err.contains("no upstream configured") =>
-        {
-            run_cli("git", &["push", "-u", "origin", "HEAD"], cwd)
-        }
-        Err(err) => Err(err),
-    }
-}
-
 pub(crate) fn detect_forge_url(raw: &str) -> &'static str {
     let trimmed = raw.trim();
     let host = if let Some((_, after)) = trimmed.split_once("://") {
@@ -139,8 +127,12 @@ pub(crate) fn detect_forge_url(raw: &str) -> &'static str {
     }
 }
 
+fn origin_url(cwd: &Path) -> String {
+    ::project::git_remote::git_remote_url(cwd).unwrap_or_default()
+}
+
 pub(crate) fn detect_forge(cwd: &Path) -> &'static str {
-    let url = run_cli("git", &["remote", "get-url", "origin"], cwd).unwrap_or_default();
+    let url = origin_url(cwd);
     detect_forge_url(&url)
 }
 
@@ -164,7 +156,7 @@ pub async fn repo_pr_list(
     let (forge, remote_url) = tokio::task::spawn_blocking(move || {
         let cwd = validate_folder(&folder_for_detect)?;
         let forge = detect_forge(cwd);
-        let url = run_cli("git", &["remote", "get-url", "origin"], cwd).unwrap_or_default();
+        let url = origin_url(cwd);
         Ok::<(&'static str, String), String>((forge, url))
     })
     .await
@@ -582,7 +574,7 @@ pub async fn repo_issue_list(
     let (forge, remote_url) = tokio::task::spawn_blocking(move || {
         let cwd = validate_folder(&folder_for_detect)?;
         let forge = detect_forge(cwd);
-        let url = run_cli("git", &["remote", "get-url", "origin"], cwd).unwrap_or_default();
+        let url = origin_url(cwd);
         Ok::<(&'static str, String), String>((forge, url))
     })
     .await

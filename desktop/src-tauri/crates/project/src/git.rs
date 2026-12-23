@@ -1,3 +1,4 @@
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::ffi::{OsStr, OsString};
 use std::io::{Read, Write};
@@ -13,6 +14,7 @@ pub const QUICK: Duration = Duration::from_secs(30);
 pub const NETWORK: Duration = Duration::from_secs(120);
 /// Room for the person's own hooks, large checkouts and slow uploads.
 pub const LONG: Duration = Duration::from_secs(15 * 60);
+pub const CLONE: Duration = Duration::from_secs(60 * 60);
 
 #[cfg(windows)]
 const NULL_DEVICE: &str = "NUL";
@@ -49,9 +51,28 @@ const CLEARED: &[&str] = &[
     "GIT_QUARANTINE_PATH",
 ];
 
+thread_local! {
+    /// Checkouts whose lock this thread holds and shares with the actions it calls.
+    static LENT: RefCell<Vec<PathBuf>> = const { RefCell::new(Vec::new()) };
+    static TRUSTED: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Runs `work` in a checkout the person already works in, where the programs its own settings
+/// name may run, as they do when the person types the same Git command.
+pub fn with_trusted_programs<T>(work: impl FnOnce() -> T) -> T {
+    struct Restore(bool);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            TRUSTED.set(self.0);
+        }
+    }
+    let _restore = Restore(TRUSTED.replace(true));
+    work()
+}
+
 static WRITING: LazyLock<Mutex<HashSet<PathBuf>>> = LazyLock::new(Default::default);
 
-const LOCKED: &str = "A Git action is already running in this checkout. Wait for it to finish and review the latest changes.";
+const LOCKED: &str = "A Git or pull request action is already running in this checkout. Wait for it to finish and review the latest changes.";
 
 /// The one write lock for a checkout. Every Git writer in Misty holds it, in this program and in
 /// `misty-agents`, so two actions never change the same checkout at once.
@@ -60,6 +81,8 @@ pub struct CheckoutGuard {
     key: PathBuf,
     // The lock that other Misty programs see.
     file: Option<std::fs::File>,
+    // Someone further up holds the lock and frees it.
+    borrowed: bool,
 }
 
 impl CheckoutGuard {
@@ -72,6 +95,13 @@ impl CheckoutGuard {
             .find(|dir| dir.join(".git").exists())
             .unwrap_or(&path)
             .to_owned();
+        if LENT.with_borrow(|lent| lent.contains(&key)) {
+            return Ok(Self {
+                key,
+                file: None,
+                borrowed: true,
+            });
+        }
         if !WRITING
             .lock()
             .unwrap_or_else(|err| err.into_inner())
@@ -80,7 +110,11 @@ impl CheckoutGuard {
             return Err(LOCKED.into());
         }
         // From here on, dropping the guard frees the key again.
-        let mut guard = Self { key, file: None };
+        let mut guard = Self {
+            key,
+            file: None,
+            borrowed: false,
+        };
         if let Some(file) = admin_dir(&guard.key).and_then(|dir| lock_file(&dir)) {
             match file.try_lock() {
                 Ok(()) => guard.file = Some(file),
@@ -91,10 +125,39 @@ impl CheckoutGuard {
         }
         Ok(guard)
     }
+
+    /// Waits for another action to finish instead of refusing. For work nobody has to review again.
+    pub fn wait(folder: &Path, most: Duration) -> Result<Self, String> {
+        let deadline = Instant::now() + most;
+        loop {
+            match Self::acquire(folder) {
+                Err(why) if why == LOCKED && Instant::now() < deadline => {
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+                other => return other,
+            }
+        }
+    }
+
+    /// Lets the actions `work` calls on this thread run under this lock.
+    pub fn share<T>(&self, work: impl FnOnce() -> T) -> T {
+        struct Take;
+        impl Drop for Take {
+            fn drop(&mut self) {
+                LENT.with_borrow_mut(|lent| lent.pop());
+            }
+        }
+        LENT.with_borrow_mut(|lent| lent.push(self.key.clone()));
+        let _take = Take;
+        work()
+    }
 }
 
 impl Drop for CheckoutGuard {
     fn drop(&mut self) {
+        if self.borrowed {
+            return;
+        }
         // Unlock it by name. A program starting at this moment briefly shares the open file, and
         // only closing ours would leave the lock held until that program is up.
         if let Some(file) = &self.file {
@@ -176,7 +239,22 @@ pub struct Git {
     program: PathBuf,
     path_env: OsString,
     programs: Arc<Mutex<HashMap<PathBuf, Arc<RepoPrograms>>>>,
+    isolated: bool,
 }
+
+/// Cleared as well for an isolated Git.
+const ISOLATED: &[&str] = &[
+    "GIT_TEMPLATE_DIR",
+    "GIT_EXEC_PATH",
+    "GIT_SSL_NO_VERIFY",
+    "GIT_PROXY_COMMAND",
+    "GIT_CONFIG_SYSTEM",
+    "GIT_DEFAULT_HASH",
+    "GIT_DEFAULT_REF_FORMAT",
+    "GIT_ALLOW_PROTOCOL",
+    "GH_REPO",
+    "GH_DEBUG",
+];
 
 /// Programs that only this repository's own settings ask Git to run. The person's global settings
 /// are trusted, and so are the standard Git LFS commands.
@@ -399,12 +477,26 @@ impl Git {
     /// Finds Git on a search path the caller already worked out.
     pub fn find_in(path_env: OsString) -> Result<Self, Failure> {
         let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-        let program = which::which_in("git", Some(&path_env), &cwd).map_err(|_| Failure::Missing)?;
+        // Windows also finds scripts called git, which can't take arguments safely.
+        let name = if cfg!(windows) { "git.exe" } else { "git" };
+        let program = which::which_in(name, Some(&path_env), &cwd).map_err(|_| Failure::Missing)?;
         Ok(Self {
             program,
             path_env,
             programs: Arc::default(),
+            isolated: false,
         })
+    }
+
+    pub fn program(&self) -> &Path {
+        &self.program
+    }
+
+    /// For a checkout Misty makes for itself. It takes no address rewrites, filters or sign-in
+    /// helpers from the person's own settings.
+    pub fn isolated(mut self) -> Self {
+        self.isolated = true;
+        self
     }
 
     pub fn in_dir(&self, dir: &Path) -> Run<'_> {
@@ -602,11 +694,25 @@ impl<'a> Run<'a> {
         cmd.env("SSH_ASKPASS_REQUIRE", "never");
         cmd.env("LC_ALL", "C");
         cmd.env("LANGUAGE", "C");
+        if self.git.isolated {
+            for name in ISOLATED {
+                cmd.env_remove(name);
+            }
+            cmd.env("GIT_CONFIG_GLOBAL", NULL_DEVICE)
+                .env("GIT_CONFIG_NOSYSTEM", "1")
+                .env("GIT_ATTR_NOSYSTEM", "1")
+                .env("GH_PROMPT_DISABLED", "1");
+        }
         if !self.person_remote {
             cmd.env("GIT_PROTOCOL_FROM_USER", "0");
         }
         if !self.network {
             cmd.env("GIT_OPTIONAL_LOCKS", "0");
+        } else if self.git.isolated {
+            cmd.env_remove("GIT_SSH").env("GIT_SSH_VARIANT", "ssh").env(
+                "GIT_SSH_COMMAND",
+                "ssh -F none -o BatchMode=yes -o StrictHostKeyChecking=yes -o UpdateHostKeys=no",
+            );
         } else if self.wants_batch_ssh() {
             cmd.env("GIT_SSH_COMMAND", "ssh -o BatchMode=yes");
         }
@@ -653,6 +759,10 @@ impl<'a> Run<'a> {
             cmd.creation_flags(CREATE_NO_WINDOW);
         }
         cmd
+    }
+
+    pub fn ok(self) -> bool {
+        self.run().is_ok()
     }
 
     pub fn run(self) -> Result<Output, Failure> {
@@ -773,6 +883,8 @@ pub struct Repo {
     /// Where the opened folder sits inside the repository, such as `app/`, or empty.
     pub prefix: String,
     pub git_dir: PathBuf,
+    /// The programs its own settings name may run.
+    trusted: bool,
     _guard: Option<CheckoutGuard>,
 }
 
@@ -796,6 +908,7 @@ impl Repo {
             top,
             prefix,
             git_dir,
+            trusted: TRUSTED.get(),
             _guard: None,
         })
     }
@@ -812,6 +925,9 @@ impl Repo {
     /// file contents, because skipping that filter could write or commit the wrong bytes.
     pub fn write_files(root: &Path) -> Result<Self, String> {
         let repo = Self::write(root)?;
+        if repo.trusted {
+            return Ok(repo);
+        }
         let programs = repo.git.repo_programs(&repo.top);
         if let Some(name) = programs.filters.first() {
             return Err(format!(
@@ -822,7 +938,12 @@ impl Repo {
     }
 
     pub fn run(&self) -> Run<'_> {
-        self.git.in_dir(&self.top)
+        let run = self.git.in_dir(&self.top);
+        if self.trusted {
+            run.with_repo_programs()
+        } else {
+            run
+        }
     }
 
     /// The trimmed answer, or nothing when Git has none.

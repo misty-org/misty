@@ -1,6 +1,11 @@
 // No arbitrary revision expressions, refspecs, force switches, remote fetches or worktree paths
 // cross the IPC boundary.
-use super::{forge::run_cli, write_guard::CheckoutWrite};
+use super::write_guard::CheckoutWrite;
+use ::project::{
+    git::{with_trusted_programs, Repo},
+    git_client::git_branch_create,
+    git_ops::{git_branches, git_switch_branch},
+};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
@@ -43,82 +48,31 @@ pub struct BranchChange {
 }
 
 fn read(root: &Path) -> Result<BranchCatalog, String> {
-    let repo = git2::Repository::open(root).map_err(|_| "Choose a Git checkout.")?;
-    let workdir = repo.workdir().and_then(|p| p.canonicalize().ok());
-    if workdir.is_none() || workdir != root.canonicalize().ok() {
+    let repo = Repo::read(root).map_err(|_| "Choose a Git checkout.")?;
+    if !repo.prefix.is_empty() || repo.top.canonicalize().ok() != root.canonicalize().ok() {
         return Err("Open the repository root to switch branches.".into());
     }
-    let head = repo
-        .head()
-        .map_err(|_| "Create a commit before switching branches.")?;
-    let current = head
-        .is_branch()
-        .then(|| head.shorthand().map(str::to_owned))
-        .flatten();
-    let head = head
-        .peel_to_commit()
-        .map_err(|e| e.to_string())?
-        .id()
-        .to_string();
-    let remotes = run_cli("git", &["remote"], root)?;
-    // Return occupancy only. A worktree outside this grant stays private.
-    let refs = run_cli("git", &[
-        "for-each-ref", "--sort=-committerdate",
-        "--format=%(refname)%00%(objectname)%00%(committerdate:unix)%00%(if)%(worktreepath)%(then)1%(end)%00%(symref)%00%(upstream)",
-        "refs/heads/", "refs/remotes/",
-    ], root)?;
-    let mut branches = Vec::new();
-    let mut upstream = None;
-    for row in refs.lines() {
-        let mut fields = row.split('\0');
-        let (Some(reference), Some(oid), Some(date), Some(used), Some("")) = (
-            fields.next(),
-            fields.next(),
-            fields.next(),
-            fields.next(),
-            fields.next(),
-        ) else {
-            continue;
-        };
-        let (name, local_name, remote) = if let Some(name) = reference.strip_prefix("refs/heads/") {
-            (name, name, false)
-        } else if let Some(name) = reference.strip_prefix("refs/remotes/") {
-            let Some(local) = remotes
-                .lines()
-                .filter_map(|remote| name.strip_prefix(remote)?.strip_prefix('/'))
-                .min_by_key(|value| value.len())
-            else {
-                continue;
-            };
-            (name, local, true)
-        } else {
-            continue;
-        };
-        if name.contains('\u{fffd}') {
-            continue;
-        }
-        // Only the checked-out branch can supply the initial worktree base.
-        // Never fetch or expose another checkout's path or remote URL.
-        if !remote && current.as_deref() == Some(name) {
-            upstream = fields
-                .next()
-                .filter(|value| value.starts_with("refs/remotes/") && !value.contains('\u{fffd}'))
-                .map(str::to_owned);
-        }
-        branches.push(Branch {
-            name: name.into(),
-            local_name: local_name.into(),
-            remote,
-            oid: oid.into(),
-            committed_at: date.parse().ok(),
-            occupied: !remote && used == "1" && current.as_deref() != Some(name),
-        });
+    if repo.head().is_none() {
+        return Err("Create a commit before switching branches.".into());
     }
+    // Return occupancy only. A worktree outside this grant stays private.
+    let live = git_branches(root)?;
     Ok(BranchCatalog {
-        current,
-        upstream,
-        head,
-        branches,
+        current: live.current,
+        upstream: live.upstream_ref,
+        head: live.head,
+        branches: live
+            .branches
+            .into_iter()
+            .map(|branch| Branch {
+                name: branch.name,
+                local_name: branch.local_name,
+                oid: branch.oid,
+                remote: branch.remote,
+                occupied: branch.occupied,
+                committed_at: branch.committed_at,
+            })
+            .collect(),
     })
 }
 
@@ -132,7 +86,7 @@ pub(super) fn valid_name(name: &str) -> bool {
 }
 
 fn switch(root: &Path, change: BranchChange) -> Result<(), String> {
-    let _guard = CheckoutWrite::acquire(root)?;
+    let guard = CheckoutWrite::acquire(root)?;
     if !valid_name(&change.name) {
         return Err("Choose a valid branch name.".into());
     }
@@ -140,13 +94,9 @@ fn switch(root: &Path, change: BranchChange) -> Result<(), String> {
     if live.current != change.current || live.head != change.head {
         return Err("The checkout changed. Reopen the branch picker.".into());
     }
-    let mut args = vec![
-        "switch",
-        "--no-guess",
-        "--no-overwrite-ignore",
-        "--no-recurse-submodules",
-    ];
-    let full_name;
+    let act = |work: &dyn Fn() -> Result<(), String>| {
+        guard.share(|| with_trusted_programs(|| work()))
+    };
     if change.kind == Kind::New {
         if change.target_oid.is_some()
             || live
@@ -156,36 +106,33 @@ fn switch(root: &Path, change: BranchChange) -> Result<(), String> {
         {
             return Err("A branch with that name already exists.".into());
         }
-        args.extend(["-c", change.name.as_str()]);
-    } else {
-        let remote = change.kind == Kind::Remote;
-        let branch = live
+        return act(&|| git_switch_branch(root, &change.name, true));
+    }
+    let remote = change.kind == Kind::Remote;
+    let branch = live
+        .branches
+        .iter()
+        .find(|branch| branch.name == change.name && branch.remote == remote)
+        .ok_or("That branch is no longer available.")?;
+    if change.target_oid.as_ref() != Some(&branch.oid) {
+        return Err("The branch changed. Review it again.".into());
+    }
+    if branch.occupied {
+        return Err("That branch is open in another worktree.".into());
+    }
+    if !remote {
+        return act(&|| git_switch_branch(root, &branch.name, false));
+    }
+    if !valid_name(&branch.local_name)
+        || live
             .branches
             .iter()
-            .find(|branch| branch.name == change.name && branch.remote == remote)
-            .ok_or("That branch is no longer available.")?;
-        if change.target_oid.as_ref() != Some(&branch.oid) {
-            return Err("The branch changed. Review it again.".into());
-        }
-        if branch.occupied {
-            return Err("That branch is open in another worktree.".into());
-        }
-        if remote {
-            if !valid_name(&branch.local_name)
-                || live
-                    .branches
-                    .iter()
-                    .any(|other| !other.remote && other.name == branch.local_name)
-            {
-                return Err("Choose the existing local branch instead.".into());
-            }
-            full_name = format!("refs/remotes/{}", branch.name);
-            args.extend(["--track", "-c", &branch.local_name, &full_name]);
-        } else {
-            args.extend(["--", &branch.name]);
-        }
+            .any(|other| !other.remote && other.name == branch.local_name)
+    {
+        return Err("Choose the existing local branch instead.".into());
     }
-    run_cli("git", &args, root).map(|_| ())
+    let start = format!("refs/remotes/{}", branch.name);
+    act(&|| git_branch_create(root, &branch.local_name, Some(&start), true))
 }
 
 #[tauri::command]
@@ -215,6 +162,7 @@ pub async fn repo_git_switch_branch<R: tauri::Runtime>(
 
 #[cfg(test)]
 mod tests {
+    use super::super::forge::run_cli;
     use super::*;
 
     fn fixture() -> tempfile::TempDir {

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { notify } from "@misty/ui";
-import { mergeTextThreeWay, recordAgentEdit } from "@/features/editor";
+import { isOfflineError, mergeTextThreeWay } from "@/features/editor";
 import { useWorkspaceViewFocused } from "@/features/app-windows";
+import { diskChanged, registerOpenFile, reviewOpenFile } from "./agent_reviews";
 import { createEditorWatcherReloadCoalescer } from "./editor_watcher_reload_coalescer";
 import { movingPath } from "./editor_path_move";
 import {
@@ -69,16 +70,20 @@ export function useWorkspaceDisk(owner: EditorOwner, path: string, onRead: (path
     reportRead.current = onRead;
   });
   const key = documentKey(owner, path);
+  const absolute = workspaceAbsolutePath(owner, path);
   const getDraft = useCallback(() => useWorkspaceDrafts.getState().drafts.get(key), [key]);
   const draft = useWorkspaceDrafts((state) => state.drafts.get(key));
   const retry = () => setReload((n) => n + 1);
   const lastDiskText = useRef<string | null>(null);
+  const missing = useRef(false);
   const apply = useCallback(
     (file: WorkspaceFile | null, url?: string, mime?: string) => {
       const existing = getDraft();
       if (editable(file)) {
         hostRevisions.current = !!file.revision;
         const prevDisk = lastDiskText.current;
+        lastDiskText.current = file.text;
+        missing.current = false;
         if (existing && !existing.saving && file.text !== existing.original) {
           // Plain-text drafts attempt a 3-way merge automatically; overlapping edits fall back
           // to the existing conflict view (`markDiskState` sets `external = true`).
@@ -89,10 +94,9 @@ export function useWorkspaceDisk(owner: EditorOwner, path: string, onRead: (path
               normalizedText(file.text),
             );
             if (merged.kind === "clean") {
-              recordAgentEdit(key, path, normalizedText(existing.original), normalizedText(file.text));
               applyAutoMerge(owner, path, file.text, merged.merged);
+              diskChanged(absolute, existing.text, normalizedText(merged.merged));
               notify({ message: "Combined your edits with changes on disk." });
-              lastDiskText.current = file.text;
               setSnapshot({ file });
               return file;
             }
@@ -100,14 +104,14 @@ export function useWorkspaceDisk(owner: EditorOwner, path: string, onRead: (path
           markDiskState(owner, path, file.text);
         } else {
           if (!existing && prevDisk !== null && prevDisk !== file.text) {
-            recordAgentEdit(key, path, normalizedText(prevDisk), normalizedText(file.text));
+            diskChanged(absolute, normalizedText(prevDisk), normalizedText(file.text));
           }
           markDiskState(owner, path, file.text);
         }
-        lastDiskText.current = file.text;
         setSnapshot({ file });
         return file;
       }
+      missing.current = true;
       // A missing or replaced file cannot erase the last editable version.
       markDiskState(owner, path, null);
       setSnapshot((previous) => {
@@ -127,30 +131,52 @@ export function useWorkspaceDisk(owner: EditorOwner, path: string, onRead: (path
       });
       return null;
     },
-    [getDraft, key, owner, path],
+    [absolute, getDraft, owner, path],
   );
 
-  const refresh = useCallback(async () => {
-    const session = active.current;
-    if (
-      !session ||
-      !live.current ||
-      getDraft()?.saving ||
-      movingPath(workspaceAbsolutePath(owner, path))
-    )
-      return;
-    const token = ++sequence.current;
-    const file = await readWorkspaceVersion(owner, path).catch(() => null);
-    if (
-      active.current !== session ||
-      !live.current ||
-      sequence.current !== token ||
-      getDraft()?.saving ||
-      movingPath(workspaceAbsolutePath(owner, path))
-    )
-      return;
-    return apply(file);
-  }, [owner, path, getDraft, apply]);
+  const reread = useCallback(
+    async (hidden: boolean) => {
+      const session = active.current;
+      if (
+        (!session && !hidden) ||
+        !live.current ||
+        getDraft()?.saving ||
+        movingPath(workspaceAbsolutePath(owner, path))
+      )
+        return;
+      const token = ++sequence.current;
+      const file = await readWorkspaceVersion(owner, path).catch((error) =>
+        isOfflineError(error) ? undefined : null,
+      );
+      // What the file is now can't be known while its computer is away, so nothing about it changed.
+      if (file === undefined) return;
+      if (
+        (active.current !== session && !hidden) ||
+        !live.current ||
+        sequence.current !== token ||
+        getDraft()?.saving ||
+        movingPath(workspaceAbsolutePath(owner, path))
+      )
+        return;
+      return apply(file);
+    },
+    [owner, path, getDraft, apply],
+  );
+  const refresh = useCallback(() => reread(false), [reread]);
+
+  // An agent's edits are taken in even while the person looks at something else.
+  useEffect(
+    () =>
+      registerOpenFile(absolute, {
+        refresh: () => reread(true),
+        text: () => {
+          if (missing.current || lastDiskText.current === null) return undefined;
+          return getDraft()?.text ?? normalizedText(lastDiskText.current);
+        },
+      }),
+    [absolute, getDraft, reread],
+  );
+  useEffect(() => reviewOpenFile(absolute), [absolute, draft, snapshot]);
 
   useLayoutEffect(() => {
     live.current = true;

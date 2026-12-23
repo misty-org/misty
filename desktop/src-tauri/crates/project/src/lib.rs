@@ -15,6 +15,8 @@ pub mod git_pick;
 pub mod git_preview;
 pub mod git_rebase;
 pub mod git_recovery;
+pub mod git_remote;
+pub mod git_review;
 pub mod git_snapshot;
 pub mod lsp;
 pub mod lsp_framing;

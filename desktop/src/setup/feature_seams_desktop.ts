@@ -40,6 +40,7 @@ import { linkPreviewPort } from "@/shared/lib/link_preview_port";
 import { workspaceViewTitlePort } from "@/shared/lib/workspace_title_port";
 import { shellNavigationPort } from "@/shell/shell_navigation_port";
 import { requestOpenRoute } from "@/shared/lib/open_route";
+import { elsewherePort } from "@/shared/platform/native_invoke";
 import { liveAgentsPort } from "@/shared/lib/live_agents_port";
 import {
   listLiveAgents,
@@ -116,6 +117,10 @@ if (import.meta.hot)
     diagnostics.stop();
     checkouts.stop();
   });
+elsewherePort.call = async (command, args, folder) => {
+  const { runElsewhere } = await import("@/features/editor/remote_project_commands");
+  return runElsewhere(command, args, folder);
+};
 signOutSheetPort.provide(openSignOutSheet);
 screenAudioPort.provide(async (room, onStopped) => {
   const { shareScreenAudio } = await import("@/features/voice/calls/screen_audio");

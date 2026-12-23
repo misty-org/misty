@@ -24,6 +24,9 @@ import {
   lspLanguageId,
   projectTargetKey,
 } from "./editor_lsp_types";
+import { CONNECTION_LOST, useRemoteTargetHealth } from "./remote_project_transport";
+
+const TRY_AGAIN_MS = 5_000;
 
 /**
  * Connects an open workspace file to Misty's language server manager when trusted, and renders a
@@ -76,6 +79,26 @@ export function useEditorCodeLsp({
       cancelled = true;
     };
   }, [language, onOpenFile, target, trusted]);
+
+  // Code help ended with the connection to its computer, so it starts again once that is back.
+  const { online } = useRemoteTargetHealth(target);
+  const lost = status?.state === "stopped" && status.detail === CONNECTION_LOST;
+  useEffect(() => {
+    if (!lost || !online || !target || !language || !trusted) return;
+    let timer: ReturnType<typeof setTimeout>;
+    let stopped = false;
+    const start = async () => {
+      const acquired = await acquireLspClient(target, language, onOpenFile);
+      if (stopped) return;
+      if (acquired) setClient(acquired);
+      else timer = setTimeout(() => void start(), TRY_AGAIN_MS);
+    };
+    void start();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [language, lost, onOpenFile, online, target, trusted]);
 
   const handleTrustProject = useCallback(() => {
     if (!targetKey) return;

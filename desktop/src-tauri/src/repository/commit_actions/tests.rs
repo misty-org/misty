@@ -1,6 +1,15 @@
 use super::*;
 use std::{fs, path::PathBuf};
 
+fn run(root: &Path, args: &[&str]) -> Result<(), String> {
+    let git = crate::repository::clones::require_git()?;
+    git.in_dir(root)
+        .args(args)
+        .run()
+        .map(|_| ())
+        .map_err(|e| e.plain(None))
+}
+
 fn open(root: &Path) -> Result<Repository, String> {
     open_scoped(root, &|_| Ok(()))
 }

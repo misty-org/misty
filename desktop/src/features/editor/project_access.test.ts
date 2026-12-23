@@ -50,6 +50,12 @@ describe("project_access", () => {
       remote: "prod-box",
       root: "/srv/app",
     });
+    expect(resolveProjectTarget("local", "acc-1", "ssh:prod-box:/srv/app")).toEqual({
+      kind: "ssh",
+      account: "acc-1",
+      remote: "prod-box",
+      root: "/srv/app",
+    });
   });
 
   it("dispatches typed requests to project_access_call", async () => {
@@ -74,6 +80,7 @@ describe("project_access", () => {
       shortSha: "abc1234",
       subject: "Init",
       author: "Me",
+      message: "Init",
       action: "reword",
       newMessage: "Start",
     };
@@ -83,7 +90,11 @@ describe("project_access", () => {
       writeFile: () => access.writeFile("a.ts", "rev", "text"),
       createFile: () => access.createFile("a.ts", "text"),
       createFolder: () => access.createFolder("src"),
-      renameEntry: () => access.renameEntry("a.ts", "b.ts"),
+      saveFile: () => access.saveFile("a.ts", "rev", "text"),
+      readBytes: () => access.readBytes("a.png", 5, 10),
+      waitForChange: () => access.waitForChange("a.ts", "rev"),
+      trashEntry: () => access.trashEntry("a.ts", "rev"),
+      renameEntry: () => access.renameEntry("a.ts", "b.ts", "rev"),
       deleteEntry: () => access.deleteEntry("a.ts"),
       indexFiles: () => access.indexFiles(),
       searchText: () =>
@@ -105,6 +116,7 @@ describe("project_access", () => {
       gitPull: () => access.gitPull(),
       gitDiscard: () => access.gitDiscard("a.ts", true),
       gitWorkingDiff: () => access.gitWorkingDiff("staged"),
+      gitReview: () => access.gitReview("base", "main"),
       gitCommitDiff: () => access.gitCommitDiff("abc1234", 1),
       gitCommitDetails: () => access.gitCommitDetails("abc1234", 1),
       gitFileDiff: () => access.gitFileDiff("a.ts", true),

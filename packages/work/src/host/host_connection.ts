@@ -217,7 +217,7 @@ export function createHostConnection(port: HostConnectionPort): HostConnection {
             : message.reason === "off"
               ? "Remote control is off on that device."
               : "That device is not reachable right now.";
-        settle(text(message.request_id))?.reject(new Error(words));
+        settle(text(message.request_id))?.reject(new Refused(words, "unavailable"));
         return;
       }
       case "host.stream": {
@@ -261,7 +261,9 @@ export function createHostConnection(port: HostConnectionPort): HostConnection {
         proof,
       });
       if (!sent)
-        settle(requestId)?.reject(new Error("Misty is not connected to the server right now."));
+        settle(requestId)?.reject(
+          new Refused("Misty is not connected to the server right now.", "unavailable"),
+        );
     });
   };
 
@@ -292,7 +294,7 @@ export function createHostConnection(port: HostConnectionPort): HostConnection {
     disconnect: (reason) => {
       generation++;
       const message = reason === "signed_out" ? "Signed out." : "The computer disconnected.";
-      for (const requestId of [...pending.keys()]) settle(requestId)?.reject(new Error(message));
+      for (const requestId of [...pending.keys()]) settle(requestId)?.reject(new Refused(message, "unavailable"));
       const closing = [...streams];
       for (const [id, stream] of closing) release(id, stream);
       for (const [, stream] of closing) stream.onClose?.(reason);

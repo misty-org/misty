@@ -119,6 +119,13 @@ pub enum ProjectRequest {
         #[serde(default = "default_scope")]
         scope: String,
     },
+    /// Everything a review shows, with new files in it.
+    GitReview {
+        #[serde(default = "default_scope")]
+        scope: String,
+        #[serde(default)]
+        base: Option<String>,
+    },
     GitCommitDiff {
         sha: String,
         parent_number: Option<u32>,
@@ -345,6 +352,7 @@ pub enum ProjectResponse {
     GitCommits(Vec<GitCommitSummary>),
     GitBranches(GitBranchesSnapshot),
     Diff { patch: String },
+    GitReview(crate::git_review::GitReview),
     GitCommitDetail(GitCommitDetail),
     GitFileDiff(GitFileDiffDetail),
     GitMutation(GitMutationResult),
@@ -490,6 +498,9 @@ impl ProjectAccess for LocalProjectAccess {
             ProjectRequest::GitWorkingDiff { scope } => Ok(ProjectResponse::Diff {
                 patch: git_ops::git_working_diff(root, &scope)?,
             }),
+            ProjectRequest::GitReview { scope, base } => Ok(ProjectResponse::GitReview(
+                crate::git_review::git_review(root, &scope, base.as_deref())?,
+            )),
             ProjectRequest::GitCommitDiff { sha, parent_number } => Ok(ProjectResponse::Diff {
                 patch: git_ops::git_commit_diff(root, &sha, parent_number)?,
             }),

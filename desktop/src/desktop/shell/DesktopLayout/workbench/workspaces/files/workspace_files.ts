@@ -1,5 +1,6 @@
 import { isDataset } from "./editor_tabs";
 import { invoke } from "@/native/invoke";
+import { isAbsoluteFolder } from "@/shared/lib/remote_folder";
 import {
   audioMimeTypes,
   imageMimeTypes,
@@ -44,9 +45,7 @@ export function validRelative(path: string) {
 function location({ account, root }: WorkspaceRoot, relative: string) {
   if (
     !account ||
-    !/^(?:\/|[a-zA-Z]:[\\/]|\\\\)/.test(root) ||
-    root.includes("\0") ||
-    root.split(/[\\/]/).includes("..") ||
+    !isAbsoluteFolder(root) ||
     (relative !== "" && !validRelative(relative))
   )
     throw new Error("Choose a file in this workspace.");

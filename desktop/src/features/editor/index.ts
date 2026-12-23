@@ -58,10 +58,10 @@ export { useEditorFileGit } from "./EditorFileGitHost";
 export { EditorHistoryBlock } from "./EditorHistoryBlock";
 export { EditorGitManagerDialog, type GitManagerTab } from "./EditorGitManagerDialog";
 export { EditorRebaseDialog } from "./EditorRebaseDialog";
-export { GitActionPreviewDialog } from "./GitActionPreviewDialog";
 export { MissingGitBanner } from "./MissingGitBanner";
 
 export {
+  carryChange,
   mergeTextThreeWay,
   type MergeConflictRange,
   type ThreeWayMergeResult,
@@ -92,16 +92,19 @@ export {
 export { OpenRouterSettingsSection } from "./OpenRouterSettingsSection";
 
 export {
-  clearAgentReview,
+  agentChanged,
+  fileSeen,
+  finishAgentReview,
   getAgentReview,
-  recordAgentEdit,
+  otherChanged,
   useAgentReviewStore,
-  type AgentEditReview,
+  type AgentReview,
 } from "./agent_review_store";
 
 export {
   useEditorCodeAi,
   type EditorInlineFallbackRequest,
+  type EditorReviewActions,
   type EditorSelectionContext,
 } from "./EditorCodeAiHost";
 
@@ -153,17 +156,22 @@ export { useEditorCodeLsp } from "./EditorCodeLspHost";
 export { EditorProblemsBlock } from "./EditorProblemsBlock";
 export { EditorRemoteBanner } from "./EditorRemoteBanner";
 export {
+  allowSshFolder,
   installSshProjectHost,
   isOfflineError,
-  markSshRemoteOffline,
-  probeSshProjectHost,
+  listDeviceFolders,
+  listSshFolders,
   RELAY_CHUNK_BYTES,
   RemoteHostOfflineError,
   sendDeviceProjectCall,
   splitPayloadChunks,
+  RemoteProjectError,
+  useRemoteOnline,
   useRemoteTargetHealth,
   useSshHealthStore,
+  type OpenFolder,
   type RemoteTargetHealth,
+  type SshFolders,
   type SshHostInstallResult,
   type SshHostProbe,
 } from "./remote_project_transport";

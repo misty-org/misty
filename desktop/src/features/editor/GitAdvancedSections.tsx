@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Badge,
   Button,
@@ -8,39 +8,31 @@ import {
   Field,
   Input,
   ListRow,
+  PaneLoading,
   Separator,
   Surface,
   Text,
 } from "@misty/ui";
 import { GitBranch, History, Layers, Package, RotateCcw } from "lucide-react";
-import type { PendingPreviewAction } from "./GitBranchesSection";
 import type {
   ProjectGitBisectStatus,
   ProjectGitLfsStatus,
   ProjectGitLostCommit,
-  ProjectGitRebaseStatus,
+  ProjectGitPreviewRequest,
   ProjectGitSubmoduleItem,
   ProjectGitWorktreeItem,
 } from "./project_access";
 
 export function GitRebaseAndResetSection({
-  rebaseStatus,
   initialRef,
   busy,
-  onOpenInteractiveRebase,
-  onRebaseContinue,
-  onRebaseSkip,
-  onRebaseAbort,
-  onRequestPreview,
+  onPlanRebase,
+  onPreview,
 }: {
-  rebaseStatus: ProjectGitRebaseStatus | null;
   initialRef?: string;
   busy: boolean;
-  onOpenInteractiveRebase(onto: string): void;
-  onRebaseContinue(): Promise<void>;
-  onRebaseSkip(): Promise<void>;
-  onRebaseAbort(): Promise<void>;
-  onRequestPreview(action: PendingPreviewAction): void;
+  onPlanRebase(onto: string): void;
+  onPreview(preview: ProjectGitPreviewRequest): void;
 }) {
   const [onto, setOnto] = useState(initialRef || "main");
   const [resetTarget, setResetTarget] = useState(initialRef || "HEAD~1");
@@ -48,54 +40,27 @@ export function GitRebaseAndResetSection({
 
   return (
     <div className="flex flex-col gap-3">
-      {rebaseStatus?.active ? (
-        <Surface tone="well" radius="md" className="flex flex-col gap-2 p-3">
-          <div className="flex items-center justify-between gap-2">
-            <Text size="control" weight="semibold">
-              Rebase in progress
-            </Text>
-            <Badge tone="amber">{rebaseStatus.remaining} remaining</Badge>
-          </div>
-          {rebaseStatus.pausedReason ? (
-            <Text size="meta" tone="muted" wrap>
-              {rebaseStatus.pausedReason}
-            </Text>
-          ) : null}
-          <div className="flex justify-end gap-2">
-            <Button size="sm" variant="danger" disabled={busy} onClick={() => void onRebaseAbort()}>
-              Abort and restore
-            </Button>
-            <Button size="sm" variant="secondary" disabled={busy} onClick={() => void onRebaseSkip()}>
-              Skip commit
-            </Button>
-            <Button size="sm" variant="primary" disabled={busy} onClick={() => void onRebaseContinue()}>
-              Continue rebase
-            </Button>
-          </div>
-        </Surface>
-      ) : (
-        <div className="flex flex-col gap-2">
-          <Text size="meta" tone="muted" weight="medium">
-            Interactive rebase
-          </Text>
-          <div className="flex items-end gap-2">
-            <Field label="Rebase onto" className="flex-1">
-              <Input
-                value={onto}
-                onChange={(e) => setOnto(e.target.value)}
-                placeholder="main or HEAD~5"
-              />
-            </Field>
-            <Button
-              variant="primary"
-              disabled={busy || !onto.trim()}
-              onClick={() => onOpenInteractiveRebase(onto.trim())}
-            >
-              Plan rebase…
-            </Button>
-          </div>
+      <div className="flex flex-col gap-2">
+        <Text size="meta" tone="muted" weight="medium">
+          Interactive rebase
+        </Text>
+        <div className="flex items-end gap-2">
+          <Field label="Rebase onto" className="flex-1">
+            <Input
+              value={onto}
+              onChange={(e) => setOnto(e.target.value)}
+              placeholder="main or HEAD~5"
+            />
+          </Field>
+          <Button
+            variant="primary"
+            disabled={busy || !onto.trim()}
+            onClick={() => onPlanRebase(onto.trim())}
+          >
+            Plan rebase…
+          </Button>
         </div>
-      )}
+      </div>
       <Separator />
       <div className="flex flex-col gap-2">
         <Text size="meta" tone="muted" weight="medium">
@@ -123,12 +88,7 @@ export function GitRebaseAndResetSection({
             variant={resetMode === "hard" ? "danger" : "primary"}
             disabled={busy || !resetTarget.trim()}
             onClick={() =>
-              onRequestPreview({
-                preview: { kind: "reset", target: resetTarget.trim(), mode: resetMode },
-                confirmLabel: `Reset (${resetMode})`,
-                danger: resetMode === "hard",
-                execute: async () => undefined,
-              })
+              onPreview({ kind: "reset", target: resetTarget.trim(), mode: resetMode })
             }
           >
             Reset branch
@@ -143,26 +103,27 @@ export function GitBisectAndWorktreesSection({
   bisect,
   worktrees,
   busy,
-  onBisectStart,
+  onPreview,
   onBisectMark,
   onBisectReset,
-  onWorktreeAdd,
-  onWorktreeRemove,
 }: {
   bisect: ProjectGitBisectStatus | null;
   worktrees: readonly ProjectGitWorktreeItem[];
   busy: boolean;
-  onBisectStart(bad: string, good: string): Promise<void>;
-  onBisectMark(verdict: "good" | "bad" | "skip"): Promise<void>;
-  onBisectReset(): Promise<void>;
-  onWorktreeAdd(path: string, branch: string, createBranch: boolean): Promise<void>;
-  onWorktreeRemove(path: string, force: boolean): Promise<void>;
+  onPreview(preview: ProjectGitPreviewRequest): void;
+  onBisectMark(verdict: "good" | "bad" | "skip"): Promise<boolean>;
+  onBisectReset(): Promise<boolean>;
 }) {
   const [badRef, setBadRef] = useState("HEAD");
   const [goodRef, setGoodRef] = useState("");
   const [wtPath, setWtPath] = useState("");
   const [wtBranch, setWtBranch] = useState("");
   const [wtCreate, setWtCreate] = useState(true);
+
+  useEffect(() => {
+    setWtPath("");
+    setWtBranch("");
+  }, [worktrees.length]);
 
   return (
     <div className="flex flex-col gap-3">
@@ -171,34 +132,56 @@ export function GitBisectAndWorktreesSection({
           <Text size="meta" tone="muted" weight="medium">
             Git bisect
           </Text>
-          {bisect?.active ? <Badge tone="amber">Active at {bisect.currentSha}</Badge> : null}
+          {bisect?.culprit ? (
+            <Badge tone="green">Found</Badge>
+          ) : bisect?.active ? (
+            <Badge tone="amber">In progress</Badge>
+          ) : null}
         </div>
         {bisect?.active ? (
           <Surface tone="well" radius="md" className="flex flex-col gap-2 p-3">
             {bisect.message ? (
-              <Text size="meta" tone="muted" wrap>
+              <Text role="status" size="control" wrap>
                 {bisect.message}
               </Text>
             ) : null}
+            {!bisect.culprit && bisect.currentSha ? (
+              <Text size="meta" tone="muted" wrap>
+                {bisect.currentSha} {bisect.currentSubject}
+              </Text>
+            ) : null}
             <div className="flex justify-end gap-1.5">
-              <Button size="sm" variant="quiet" disabled={busy} onClick={() => void onBisectReset()}>
+              <Button
+                size="sm"
+                variant="quiet"
+                disabled={busy}
+                onClick={() => void onBisectReset()}
+              >
                 End bisect
               </Button>
-              <Button size="sm" variant="secondary" disabled={busy} onClick={() => void onBisectMark("skip")}>
-                Skip
-              </Button>
-              <Button size="sm" variant="danger" disabled={busy} onClick={() => void onBisectMark("bad")}>
-                Mark bad
-              </Button>
-              <Button size="sm" variant="primary" disabled={busy} onClick={() => void onBisectMark("good")}>
-                Mark good
-              </Button>
+              {!bisect.culprit
+                ? (["skip", "bad", "good"] as const).map((verdict) => (
+                    <Button
+                      key={verdict}
+                      size="sm"
+                      variant="secondary"
+                      disabled={busy}
+                      onClick={() => void onBisectMark(verdict)}
+                    >
+                      {verdict === "skip" ? "Skip" : `Mark ${verdict}`}
+                    </Button>
+                  ))
+                : null}
             </div>
           </Surface>
         ) : (
           <div className="flex items-end gap-2">
             <Field label="Bad commit" className="flex-1">
-              <Input value={badRef} onChange={(e) => setBadRef(e.target.value)} placeholder="HEAD" />
+              <Input
+                value={badRef}
+                onChange={(e) => setBadRef(e.target.value)}
+                placeholder="HEAD"
+              />
             </Field>
             <Field label="Known good commit" className="flex-1">
               <Input
@@ -210,7 +193,9 @@ export function GitBisectAndWorktreesSection({
             <Button
               variant="primary"
               disabled={busy || !badRef.trim() || !goodRef.trim()}
-              onClick={() => void onBisectStart(badRef.trim(), goodRef.trim())}
+              onClick={() =>
+                onPreview({ kind: "bisectStart", bad: badRef.trim(), good: goodRef.trim() })
+              }
             >
               Start bisect
             </Button>
@@ -247,9 +232,11 @@ export function GitBisectAndWorktreesSection({
             variant="primary"
             disabled={busy || !wtPath.trim() || !wtBranch.trim()}
             onClick={() =>
-              void onWorktreeAdd(wtPath.trim(), wtBranch.trim(), wtCreate).then(() => {
-                setWtPath("");
-                setWtBranch("");
+              onPreview({
+                kind: "worktreeAdd",
+                path: wtPath.trim(),
+                branch: wtBranch.trim(),
+                createBranch: wtCreate,
               })
             }
           >
@@ -271,7 +258,7 @@ export function GitBisectAndWorktreesSection({
                     size="sm"
                     variant="danger"
                     disabled={busy}
-                    onClick={() => void onWorktreeRemove(wt.path, false)}
+                    onClick={() => onPreview({ kind: "worktreeRemove", path: wt.path })}
                   >
                     Remove
                   </Button>
@@ -299,12 +286,13 @@ export function GitSubmodulesLfsAndLostSection({
   mode: "submodulesLfs" | "lost";
   submodules: readonly ProjectGitSubmoduleItem[];
   lfs: ProjectGitLfsStatus | null;
-  lostCommits: readonly ProjectGitLostCommit[];
+  /** Missing while Misty looks for them. */
+  lostCommits?: readonly ProjectGitLostCommit[];
   busy: boolean;
-  onUpdateSubmodules(): Promise<void>;
-  onLfsPull(): Promise<void>;
-  onLfsTrack(pattern: string): Promise<void>;
-  onRecoverCommit(sha: string, branchName: string): Promise<void>;
+  onUpdateSubmodules(): Promise<boolean>;
+  onLfsPull(): Promise<boolean>;
+  onLfsTrack(pattern: string): Promise<boolean>;
+  onRecoverCommit(sha: string, branchName: string): Promise<boolean>;
 }) {
   const [lfsPattern, setLfsPattern] = useState("");
   const [recovering, setRecovering] = useState<string | null>(null);
@@ -334,7 +322,9 @@ export function GitSubmodulesLfsAndLostSection({
               key={sub.path}
               label={sub.path}
               description={`${sub.sha.slice(0, 7)}${sub.describe ? ` (${sub.describe})` : ""}`}
-              badge={<Badge tone={sub.status === "clean" ? undefined : "amber"}>{sub.status}</Badge>}
+              badge={
+                <Badge tone={sub.status === "clean" ? undefined : "amber"}>{sub.status}</Badge>
+              }
             />
           ))
         )}
@@ -368,7 +358,11 @@ export function GitSubmodulesLfsAndLostSection({
               <Button
                 variant="primary"
                 disabled={busy || !lfsPattern.trim()}
-                onClick={() => void onLfsTrack(lfsPattern.trim()).then(() => setLfsPattern(""))}
+                onClick={() =>
+                  void onLfsTrack(lfsPattern.trim()).then((ok) => {
+                    if (ok) setLfsPattern("");
+                  })
+                }
               >
                 Track
               </Button>
@@ -387,10 +381,12 @@ export function GitSubmodulesLfsAndLostSection({
   return (
     <div className="flex flex-col gap-2">
       <Text size="meta" tone="muted" wrap>
-        Recover commits from Git reflog or unreachable/dangling objects into a new branch.
+        Commits no branch points at any more. Recover one onto a new branch.
       </Text>
-      {lostCommits.length === 0 ? (
-        <EmptyState icon={History} title="No reflog or dangling commits found" />
+      {!lostCommits ? (
+        <PaneLoading inline label="Look for lost commits" />
+      ) : lostCommits.length === 0 ? (
+        <EmptyState icon={History} title="No lost commits" />
       ) : (
         lostCommits.map((item) => (
           <div key={item.sha} className="flex flex-col gap-1.5">
@@ -433,9 +429,9 @@ export function GitSubmodulesLfsAndLostSection({
                   variant="primary"
                   disabled={busy || !branchName.trim()}
                   onClick={() =>
-                    void onRecoverCommit(item.sha, branchName.trim()).then(() =>
-                      setRecovering(null),
-                    )
+                    void onRecoverCommit(item.sha, branchName.trim()).then((ok) => {
+                      if (ok) setRecovering(null);
+                    })
                   }
                 >
                   Create branch

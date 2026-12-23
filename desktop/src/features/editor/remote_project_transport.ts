@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect } from "react";
 import { create } from "zustand";
+import { listen } from "@tauri-apps/api/event";
 import { invoke } from "@/native/invoke";
-import { sendHostRequest, useRemoteDevicesStore } from "@/features/account";
+import { openHostStream, sendHostRequest, useRemoteDevicesStore } from "@/features/account";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import type { ProjectRequest, ProjectResponse, ProjectTarget } from "./project_access";
 import type {
@@ -10,56 +11,258 @@ import type {
   LspLanguage,
   LspServerStatus,
 } from "./editor_lsp_types";
+import {
+  deviceError,
+  isOfflineError,
+  RemoteHostOfflineError,
+  RemoteProjectError,
+  sshError,
+} from "./remote_project_error";
 
-/**
- * Misty's server relay enforces a 12 KiB argument cap per `host_command`.
- * Keep raw JSON chunks safely below 7.5 KiB so JSON escaping and envelope keys never exceed 12 KiB.
- */
-export const RELAY_CHUNK_BYTES = 7500;
+export { isOfflineError, RemoteHostOfflineError, RemoteProjectError };
 
-export class RemoteHostOfflineError extends Error {
-  readonly remoteLabel: string;
-  constructor(remoteLabel: string, detail?: string) {
-    super(
-      detail ??
-        `${remoteLabel} is offline. Your typing stays safe on this computer and saving will wait until it reconnects.`,
-    );
-    this.name = "RemoteHostOfflineError";
-    this.remoteLabel = remoteLabel;
-  }
+/** The server takes 12 KiB of arguments. This leaves room for the names around the text. */
+export const RELAY_CHUNK_BYTES = 10_500;
+const PARTS_AT_ONCE = 6;
+const TRIES_WHEN_BUSY = 6;
+
+/** The bytes one character takes inside a JSON string, written the longest way either side writes it. */
+function sentSize(code: number): number {
+  if (code === 0x22 || code === 0x5c) return 2;
+  if (code < 0x20 || code === 0x3c || code === 0x3e || code === 0x26) return 6;
+  if (code < 0x80) return 1;
+  if (code < 0x800) return 2;
+  if (code === 0x2028 || code === 0x2029 || (code >= 0xd800 && code <= 0xdfff)) return 6;
+  return code > 0xffff ? 4 : 3;
 }
 
-export function isOfflineError(error: unknown): boolean {
-  if (error instanceof RemoteHostOfflineError) return true;
-  const text = error instanceof Error ? error.message : String(error ?? "");
-  return /offline|unreachable|connection refused|timed out|closed the connection|host is gone/i.test(
-    text,
-  );
-}
-
-/** Splits a string into UTF-8 safe slices each within `maxBytes` bytes. */
+/** Splits text into parts that each fit in one request once they are written as JSON. */
 export function splitPayloadChunks(payload: string, maxBytes = RELAY_CHUNK_BYTES): string[] {
-  if (!payload) return [""];
-  const encoder = new TextEncoder();
-  if (encoder.encode(payload).length <= maxBytes) return [payload];
   const chunks: string[] = [];
-  let start = 0;
-  while (start < payload.length) {
-    let end = Math.min(payload.length, start + maxBytes);
-    while (end > start && encoder.encode(payload.slice(start, end)).length > maxBytes) {
-      end = Math.max(start + 1, Math.floor((start + end) / 2));
+  let [start, size, at] = [0, 0, 0];
+  while (at < payload.length) {
+    const code = payload.codePointAt(at)!;
+    const more = sentSize(code);
+    if (size + more > maxBytes && at > start) {
+      chunks.push(payload.slice(start, at));
+      [start, size] = [at, 0];
     }
-    // Avoid splitting UTF-16 surrogate pairs across chunks.
-    if (end < payload.length && end > start) {
-      const code = payload.charCodeAt(end - 1);
-      if (code >= 0xd800 && code <= 0xdbff) end -= 1;
-    }
-    if (end <= start) end = start + 1;
-    chunks.push(payload.slice(start, end));
-    start = end;
+    size += more;
+    at += code > 0xffff ? 2 : 1;
   }
+  chunks.push(payload.slice(start));
   return chunks;
 }
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export function deviceLabel(deviceId: string): string {
+  const { devices } = useRemoteDevicesStore.getState();
+  return devices.find((device) => device.id === deviceId)?.name || "That computer";
+}
+
+/** Asks one computer, and only that one. Work that takes long is waited for there. */
+async function ask<T>(deviceId: string, op: string, args: Record<string, unknown>): Promise<T> {
+  const label = deviceLabel(deviceId);
+  const known = useRemoteDevicesStore.getState().devices.find((device) => device.id === deviceId);
+  if (known && !known.online) throw new RemoteHostOfflineError(label);
+  const send = async (name: string, sent: Record<string, unknown>) => {
+    for (let tries = 1; ; tries++) {
+      try {
+        return await sendHostRequest<T | { stillWorking: string }>(deviceId, name, sent);
+      } catch (error) {
+        const failure = deviceError(label, error);
+        if (failure.code !== "rate_limited" || tries === TRIES_WHEN_BUSY) throw failure;
+        await wait(150 * 2 ** tries);
+      }
+    }
+  };
+  let answer = await send(op, args);
+  while (answer && typeof answer === "object" && "stillWorking" in answer)
+    answer = await send("app.wait", { id: answer.stillWorking });
+  return answer as T;
+}
+
+/** Sends text of any size ahead of the request that uses it. */
+async function sendParts(deviceId: string, text: string): Promise<string> {
+  const chunks = splitPayloadChunks(text);
+  const transfer_id = crypto.randomUUID();
+  let next = 0;
+  const work = async () => {
+    while (next < chunks.length) {
+      const index = next++;
+      const part = { transfer_id, index, total: chunks.length, chunk: chunks[index] };
+      await ask(deviceId, "project.part", part);
+    }
+  };
+  await Promise.all(Array.from({ length: PARTS_AT_ONCE }, work));
+  return transfer_id;
+}
+
+/** Does one project request on another of the person's computers. It never moves to another one. */
+export async function sendDeviceProjectCall(
+  deviceId: string,
+  root: string,
+  request: ProjectRequest,
+): Promise<ProjectResponse> {
+  const request_json = JSON.stringify(request);
+  // The folder takes room in the same request.
+  const small = splitPayloadChunks(request_json + root).length === 1;
+  const how = small ? { request_json } : { transfer_id: await sendParts(deviceId, request_json) };
+  const answer = await ask<{ response: ProjectResponse }>(deviceId, "project.call", {
+    root,
+    ...how,
+  });
+  return answer.response;
+}
+
+/** A folder the owner lets their other devices open there. */
+export interface OpenFolder {
+  path: string;
+  name: string;
+  /** The folders inside it open too. */
+  whole: boolean;
+}
+
+export const listDeviceFolders = async (deviceId: string) =>
+  (await ask<{ folders: OpenFolder[] }>(deviceId, "project.folders", {})).folders;
+
+// Code help on another computer. It pushes what its language servers say.
+
+interface OpenProject {
+  streamId: string;
+  running: Set<LspLanguage>;
+  close(): void;
+}
+
+type LspListener = (targetKey: string, event: LspEvent) => void;
+
+const openProjects = new Map<string, Promise<OpenProject>>();
+let lspListener: LspListener | undefined;
+
+/** Hears what language servers on other computers say. */
+export function onDeviceLspEvent(listener: LspListener): void {
+  lspListener = listener;
+}
+
+function openProject(deviceId: string, root: string): Promise<OpenProject> {
+  const key = `device:${deviceId}:${root}`;
+  const already = openProjects.get(key);
+  if (already) return already;
+  const running = new Set<LspLanguage>();
+  const opening = openHostStream<unknown, { event: string; lsp?: LspEvent }>(
+    deviceId,
+    "project.subscribe",
+    { root },
+    {
+      onData: ({ event, lsp }) => {
+        if (event === "lsp" && lsp) lspListener?.(key, lsp);
+      },
+      onClose: () => {
+        if (openProjects.get(key) === opening) openProjects.delete(key);
+        // They end with the stream there, and start again once the computer is back.
+        for (const language of running)
+          lspListener?.(key, {
+            kind: "status",
+            root,
+            language,
+            state: "stopped",
+            detail: CONNECTION_LOST,
+          });
+      },
+    },
+  ).then(
+    ({ streamId, close }) => ({ streamId, running, close }),
+    (error) => {
+      if (openProjects.get(key) === opening) openProjects.delete(key);
+      throw deviceError(deviceLabel(deviceId), error);
+    },
+  );
+  openProjects.set(key, opening);
+  return opening;
+}
+
+/** Why code help stopped when its computer went away. */
+export const CONNECTION_LOST = "connection_lost";
+
+async function askLsp<T>(
+  deviceId: string,
+  root: string,
+  what: "status" | "start" | "send" | "stop" | "install",
+  language: LspLanguage,
+  more: Record<string, unknown> = {},
+): Promise<T> {
+  const { streamId, running } = await openProject(deviceId, root);
+  if (what === "start") running.add(language);
+  try {
+    const args = { stream_id: streamId, language, ...more };
+    return await ask<T>(deviceId, `project.lsp.${what}`, args);
+  } catch (error) {
+    if (what === "start") running.delete(language);
+    if (error instanceof RemoteProjectError && error.code === "stream_gone")
+      openProjects.delete(`device:${deviceId}:${root}`);
+    throw error;
+  }
+}
+
+export const sendDeviceLspStatus = (deviceId: string, root: string, language: LspLanguage) =>
+  askLsp<LspServerStatus>(deviceId, root, "status", language);
+
+/** `allow` says the person trusts this project's code to run there. */
+export const sendDeviceLspStart = (
+  deviceId: string,
+  root: string,
+  language: LspLanguage,
+  allow: boolean,
+) => askLsp<LspServerStatus>(deviceId, root, "start", language, { allow });
+
+export const sendDeviceLspInstall = (
+  deviceId: string,
+  root: string,
+  language: LspLanguage,
+  allow: boolean,
+) => askLsp<LspInstallResult>(deviceId, root, "install", language, { allow });
+
+/** Sends messages in order, as many at once as fit. */
+export async function sendDeviceLspMessages(
+  deviceId: string,
+  root: string,
+  language: LspLanguage,
+  messages: readonly string[],
+): Promise<void> {
+  let batch: string[] = [];
+  const flush = async () => {
+    if (!batch.length) return;
+    const sent = batch;
+    batch = [];
+    await askLsp(deviceId, root, "send", language, { messages: sent });
+  };
+  for (const message of messages) {
+    if (batch.length && splitPayloadChunks([...batch, message].join('","')).length > 1)
+      await flush();
+    if (splitPayloadChunks(message).length > 1) {
+      const transfer_id = await sendParts(deviceId, message);
+      await askLsp(deviceId, root, "send", language, { transfer_id });
+    } else batch.push(message);
+  }
+  await flush();
+}
+
+export async function sendDeviceLspStop(
+  deviceId: string,
+  root: string,
+  language: LspLanguage,
+): Promise<void> {
+  const key = `device:${deviceId}:${root}`;
+  const opened = await openProjects.get(key);
+  if (!opened?.running.delete(language)) return;
+  if (opened.running.size) return askLsp(deviceId, root, "stop", language);
+  // Its last language server ends with the stream.
+  openProjects.delete(key);
+  opened.close();
+}
+
+// SSH servers.
 
 export interface SshHostProbe {
   remote: string;
@@ -69,6 +272,8 @@ export interface SshHostProbe {
   arch: string | null;
   hostInstalled: boolean;
   hostRunning: boolean;
+  /** Another version of Misty is there. */
+  outdated: boolean;
   canInstall: boolean;
   installSummary: string;
   error: string | null;
@@ -80,272 +285,200 @@ export interface SshHostInstallResult {
   message: string;
 }
 
-interface SshHealthState {
-  probes: ReadonlyMap<string, SshHostProbe>;
-  offlineRemotes: ReadonlySet<string>;
+export interface SshHealth {
+  online: boolean;
+  /** Why the server can't be used, when it isn't just offline. */
+  problem?: RemoteProjectError;
+  /** What is there, once something was missing. */
+  probe?: SshHostProbe;
 }
 
-export const useSshHealthStore = create<SshHealthState>(() => ({
-  probes: new Map(),
-  offlineRemotes: new Set(),
+export const useSshHealthStore = create<{ remotes: ReadonlyMap<string, SshHealth> }>(() => ({
+  remotes: new Map(),
 }));
 
-export function markSshRemoteOffline(remote: string, offline: boolean): void {
-  useSshHealthStore.setState((state) => {
-    const has = state.offlineRemotes.has(remote);
-    if (has === offline) return state;
-    const next = new Set(state.offlineRemotes);
-    if (offline) next.add(remote);
-    else next.delete(remote);
-    return { offlineRemotes: next };
+function setSshHealth(remote: string, next: SshHealth): void {
+  useSshHealthStore.setState(({ remotes }) => ({ remotes: new Map(remotes).set(remote, next) }));
+}
+
+const NOT_SET_UP = new Set(["host_not_ready", "host_outdated"]);
+
+/** A failed SSH request in plain words. The server counts as offline only when its connection is gone. */
+export function sshProblem(remote: string, error: unknown): RemoteProjectError {
+  const problem = sshError(remote, error);
+  if (isOfflineError(problem)) setSshHealth(remote, { online: false });
+  else if (NOT_SET_UP.has(problem.code)) setSshHealth(remote, { online: false, problem });
+  return problem;
+}
+
+let followingSsh: Promise<unknown> | undefined;
+function followSsh(): void {
+  followingSsh ??= listen<{ remote: string; online: boolean }>(
+    "misty://project-ssh-connection",
+    ({ payload: { remote, online } }) => {
+      const now = useSshHealthStore.getState().remotes.get(remote);
+      if (now?.online !== online) setSshHealth(remote, { online });
+    },
+  ).catch(() => {
+    followingSsh = undefined;
   });
 }
 
-export async function probeSshProjectHost(remote: string): Promise<SshHostProbe> {
-  const probe = await invoke<SshHostProbe>("project_ssh_probe", { remote });
-  useSshHealthStore.setState((state) => {
-    const probes = new Map(state.probes);
-    probes.set(remote, probe);
-    const offlineRemotes = new Set(state.offlineRemotes);
-    if (probe.reachable && probe.hostRunning) offlineRemotes.delete(remote);
-    else offlineRemotes.add(remote);
-    return { probes, offlineRemotes };
-  });
-  return probe;
+const connecting = new Map<string, Promise<void>>();
+
+/** Connects to a server, and looks at what is there when Misty can't be used yet. */
+export function connectSsh(remote: string): Promise<void> {
+  followSsh();
+  const already = connecting.get(remote);
+  if (already) return already;
+  const work = (async () => {
+    try {
+      await invoke<void>("project_ssh_connect", { remote });
+      setSshHealth(remote, { online: true });
+    } catch (error) {
+      const problem = sshProblem(remote, error);
+      if (isOfflineError(problem)) return;
+      const probe = NOT_SET_UP.has(problem.code)
+        ? await invoke<SshHostProbe>("project_ssh_probe", { remote }).catch(() => undefined)
+        : undefined;
+      setSshHealth(remote, { online: false, problem, probe });
+    }
+  })().finally(() => connecting.delete(remote));
+  connecting.set(remote, work);
+  return work;
 }
 
+/** Sets up or updates Misty on a server. Only after the person agreed. */
 export async function installSshProjectHost(remote: string): Promise<SshHostInstallResult> {
-  const result = await invoke<SshHostInstallResult>("project_ssh_install_host", { remote });
-  if (result.running) markSshRemoteOffline(remote, false);
-  return result;
-}
-
-function assertDeviceOnline(deviceId: string): void {
-  const devices = useRemoteDevicesStore.getState().devices;
-  const match = devices.find((item) => item.id === deviceId);
-  if (match && (!match.online || !match.remote_control)) {
-    throw new RemoteHostOfflineError(match.name || deviceId);
+  try {
+    const result = await invoke<SshHostInstallResult>("project_ssh_install_host", { remote });
+    if (result.running) await connectSsh(remote);
+    return result;
+  } catch (error) {
+    throw sshProblem(remote, error);
   }
 }
 
-function makeTransferId(prefix: string): string {
-  const rand =
-    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-      ? crypto.randomUUID()
-      : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-  return `${prefix}-${rand}`;
+export interface SshFolders {
+  path: string;
+  parent: string | null;
+  git: boolean;
+  folders: { name: string; git: boolean }[];
+  /** There are more than were listed. */
+  more: boolean;
 }
 
-/**
- * Executes a `ProjectRequest` on another computer running Misty over the signed server relay.
- * Never falls back to another computer if the target computer is offline.
- */
-export async function sendDeviceProjectCall(
-  deviceId: string,
-  root: string,
-  request: ProjectRequest,
-): Promise<ProjectResponse> {
-  assertDeviceOnline(deviceId);
-  const requestJson = JSON.stringify(request);
-  const chunks = splitPayloadChunks(requestJson);
-
-  if (chunks.length === 1) {
-    const res = await sendHostRequest<{ response: ProjectResponse }>(deviceId, "project.call", {
-      root,
-      request_json: requestJson,
-    });
-    return res.response;
+/** The folders inside a folder on a server, or inside the person's home folder there. */
+export async function listSshFolders(remote: string, folder?: string): Promise<SshFolders> {
+  try {
+    return await invoke<SshFolders>("project_ssh_folders", { remote, folder: folder ?? null });
+  } catch (error) {
+    throw sshProblem(remote, error);
   }
+}
 
-  const transferId = makeTransferId("proj");
-  for (let index = 0; index < chunks.length; index++) {
-    const res = await sendHostRequest<{
-      accepted: boolean;
-      complete: boolean;
-      response?: ProjectResponse;
-    }>(deviceId, "project.call.chunk", {
-      root,
-      transfer_id: transferId,
-      index,
-      total: chunks.length,
-      chunk: chunks[index],
-    });
-    if (res.complete && res.response) return res.response;
+/** Lets Misty work in one folder on a server. Answers its real path. */
+export async function allowSshFolder(remote: string, folder: string): Promise<string> {
+  try {
+    return await invoke<string>("project_ssh_allow_folder", { remote, folder });
+  } catch (error) {
+    throw sshProblem(remote, error);
   }
-  throw new Error("Remote project call finished without returning a response.");
 }
 
-export async function sendDeviceLspStatus(
-  deviceId: string,
-  root: string,
-  language: LspLanguage,
-): Promise<LspServerStatus> {
-  assertDeviceOnline(deviceId);
-  return sendHostRequest<LspServerStatus>(deviceId, "project.lsp.status", { root, language });
-}
-
-export async function sendDeviceLspStart(
-  deviceId: string,
-  root: string,
-  language: LspLanguage,
-): Promise<LspServerStatus> {
-  assertDeviceOnline(deviceId);
-  return sendHostRequest<LspServerStatus>(deviceId, "project.lsp.start", { root, language });
-}
-
-export async function sendDeviceLspMessages(
-  deviceId: string,
-  root: string,
-  language: LspLanguage,
-  messages: readonly string[],
-): Promise<void> {
-  assertDeviceOnline(deviceId);
-  const smallBatch: string[] = [];
-  let smallBytes = 0;
-
-  const flushSmall = async () => {
-    if (smallBatch.length === 0) return;
-    const batch = smallBatch.splice(0, smallBatch.length);
-    smallBytes = 0;
-    await sendHostRequest(deviceId, "project.lsp.send", { root, language, messages: batch });
-  };
-
-  for (const msg of messages) {
-    const chunks = splitPayloadChunks(msg);
-    if (chunks.length > 1) {
-      await flushSmall();
-      const transferId = makeTransferId("lsp");
-      for (let index = 0; index < chunks.length; index++) {
-        await sendHostRequest(deviceId, "project.lsp.send.chunk", {
-          root,
-          language,
-          transfer_id: transferId,
-          index,
-          total: chunks.length,
-          chunk: chunks[index],
-        });
-      }
-      continue;
-    }
-    if (smallBytes + msg.length > RELAY_CHUNK_BYTES && smallBatch.length > 0) {
-      await flushSmall();
-    }
-    smallBatch.push(msg);
-    smallBytes += msg.length;
-  }
-  await flushSmall();
-}
-
-export async function pollDeviceLspEvents(
-  deviceId: string,
-  root: string,
-  language: LspLanguage,
-  max = 32,
-): Promise<LspEvent[]> {
-  assertDeviceOnline(deviceId);
-  const res = await sendHostRequest<{ events: LspEvent[] }>(deviceId, "project.lsp.poll", {
-    root,
-    language,
-    max,
-  });
-  return Array.isArray(res.events) ? res.events : [];
-}
-
-export async function sendDeviceLspStop(
-  deviceId: string,
-  root: string,
-  language: LspLanguage,
-): Promise<void> {
-  await sendHostRequest(deviceId, "project.lsp.stop", { root, language });
-}
-
-export async function sendDeviceLspInstall(
-  deviceId: string,
-  root: string,
-  language: LspLanguage,
-): Promise<LspInstallResult> {
-  assertDeviceOnline(deviceId);
-  return sendHostRequest<LspInstallResult>(deviceId, "project.lsp.install", { root, language });
-}
+// Whether a project's computer is there.
 
 export interface RemoteTargetHealth {
   isRemote: boolean;
   kind: ProjectTarget["kind"];
   label: string;
   online: boolean;
+  problem?: RemoteProjectError;
   sshProbe: SshHostProbe | null;
   recheck(): Promise<void>;
 }
 
-/** Reactive health state for local, Misty computer, and SSH targets. */
-export function useRemoteTargetHealth(target?: ProjectTarget): RemoteTargetHealth {
-  const devices = useRemoteDevicesStore((s) => s.devices);
-  const sshProbes = useSshHealthStore((s) => s.probes);
-  const offlineRemotes = useSshHealthStore((s) => s.offlineRemotes);
-  const [probing, setProbing] = useState(false);
+/** Whether a folder's computer is known to be there. Undefined for a folder here. */
+export function useRemoteOnline(hostId: string | undefined): boolean | undefined {
+  const [, kind, name = ""] = /^(device|ssh):(.*)$/s.exec(hostId ?? "") ?? [];
+  const device = useRemoteDevicesStore((state) =>
+    kind === "device"
+      ? state.devices.some((item) => item.id === name && item.online && item.remote_control)
+      : undefined,
+  );
+  const server = useSshHealthStore((state) =>
+    kind === "ssh" ? (state.remotes.get(name)?.online ?? false) : undefined,
+  );
+  return device ?? server;
+}
 
-  const sshRemote = target?.kind === "ssh" ? target.remote : null;
-  const sshProbe = sshRemote ? (sshProbes.get(sshRemote) ?? null) : null;
+const FIRST_RETRY_MS = 5_000;
+const LONGEST_RETRY_MS = 60_000;
+
+/** Whether a project's computer is there now. A server that went away is tried again by itself. */
+export function useRemoteTargetHealth(target?: ProjectTarget): RemoteTargetHealth {
+  const deviceId = target?.kind === "device" ? target.deviceId : undefined;
+  const remote = target?.kind === "ssh" ? target.remote : undefined;
+  const device = useRemoteDevicesStore((state) =>
+    deviceId ? state.devices.find((item) => item.id === deviceId) : undefined,
+  );
+  const devicesLoaded = useRemoteDevicesStore((state) => state.loaded);
+  const ssh = useSshHealthStore((state) => (remote ? state.remotes.get(remote) : undefined));
 
   const recheck = useCallback(async () => {
-    if (!target) return;
-    if (target.kind === "device") {
-      await useRemoteDevicesStore.getState().load();
-      return;
-    }
-    if (target.kind === "ssh" && hasTauriInternals() && !probing) {
-      setProbing(true);
-      try {
-        await probeSshProjectHost(target.remote);
-      } catch {
-        markSshRemoteOffline(target.remote, true);
-      } finally {
-        setProbing(false);
-      }
-    }
-  }, [probing, target]);
+    if (deviceId) await useRemoteDevicesStore.getState().load();
+    if (remote && hasTauriInternals()) await connectSsh(remote);
+  }, [deviceId, remote]);
 
   useEffect(() => {
-    if (sshRemote && !sshProbe && hasTauriInternals()) {
-      void probeSshProjectHost(sshRemote).catch(() => markSshRemoteOffline(sshRemote, true));
-    }
-  }, [sshProbe, sshRemote]);
+    if (deviceId && !devicesLoaded) void recheck().catch(() => undefined);
+  }, [deviceId, devicesLoaded, recheck]);
 
-  if (!target || target.kind === "local") {
-    return {
-      isRemote: false,
-      kind: "local",
-      label: "This computer",
-      online: true,
-      sshProbe: null,
-      recheck,
+  const retrying = Boolean(remote) && (!ssh || (!ssh.online && !ssh.problem));
+  useEffect(() => {
+    if (!retrying) return;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const attempt = async (pause: number) => {
+      await recheck();
+      if (!stopped)
+        timer = setTimeout(() => void attempt(Math.min(pause * 2, LONGEST_RETRY_MS)), pause);
     };
-  }
+    void attempt(FIRST_RETRY_MS);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [recheck, retrying]);
 
-  if (target.kind === "device") {
-    const match = devices.find((item) => item.id === target.deviceId);
-    const label = match?.name || target.deviceId;
-    const online = match ? Boolean(match.online && match.remote_control) : true;
+  if (deviceId) {
+    // A computer that left the person's account can't come back by itself.
+    const online = device ? device.online && device.remote_control === true : !devicesLoaded;
+    const problem =
+      device?.online && !device.remote_control
+        ? deviceError(device.name || "That computer", { code: "remote_control_off" })
+        : devicesLoaded && !device
+          ? new RemoteProjectError("removed", "This computer is no longer in your account.")
+          : undefined;
+    const label = device?.name || "That computer";
+    return { isRemote: true, kind: "device", label, online, problem, sshProbe: null, recheck };
+  }
+  if (remote)
     return {
       isRemote: true,
-      kind: "device",
-      label,
-      online,
-      sshProbe: null,
+      kind: "ssh",
+      label: remote,
+      online: ssh?.online ?? true,
+      problem: ssh?.problem,
+      sshProbe: ssh?.probe ?? null,
       recheck,
     };
-  }
-
-  const online = sshProbe
-    ? sshProbe.reachable && sshProbe.hostRunning && !offlineRemotes.has(target.remote)
-    : !offlineRemotes.has(target.remote);
-
   return {
-    isRemote: true,
-    kind: "ssh",
-    label: sshProbe?.remote || target.remote,
-    online,
-    sshProbe,
+    isRemote: false,
+    kind: "local",
+    label: "This computer",
+    online: true,
+    sshProbe: null,
     recheck,
   };
 }

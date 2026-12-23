@@ -75,6 +75,9 @@ pub struct GitBranchInfo {
 pub struct GitBranchesSnapshot {
     pub current: Option<String>,
     pub upstream: Option<String>,
+    /// The upstream's full name, when it is a branch on a remote.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub upstream_ref: Option<String>,
     pub head: String,
     pub branches: Vec<GitBranchInfo>,
 }
@@ -378,17 +381,18 @@ pub fn git_branches(root: &Path) -> Result<GitBranchesSnapshot, String> {
         .args([
             "for-each-ref",
             "--sort=-committerdate",
-            "--format=%(refname)%00%(objectname)%00%(upstream:short)%00%(committerdate:unix)%00%(HEAD)%00%(if)%(worktreepath)%(then)1%(end)%00%(symref)",
+            "--format=%(refname)%00%(objectname)%00%(upstream:short)%00%(committerdate:unix)%00%(HEAD)%00%(if)%(worktreepath)%(then)1%(end)%00%(symref)%00%(upstream)",
             "refs/heads/",
             "refs/remotes/",
         ])
         .run()
         .map_err(|e| e.plain(None))?;
     let mut branches = Vec::new();
+    let mut upstream_ref = None;
     for line in out.lines() {
         let parts: Vec<&str> = line.split('\0').collect();
         // A symbolic ref is only another name for a branch that is already listed.
-        if parts.len() < 7 || !parts[6].is_empty() || line.contains('\u{fffd}') {
+        if parts.len() < 8 || !parts[6].is_empty() || line.contains('\u{fffd}') {
             continue;
         }
         let (name, local_name, remote) = if let Some(name) = parts[0].strip_prefix("refs/heads/") {
@@ -405,6 +409,9 @@ pub fn git_branches(root: &Path) -> Result<GitBranchesSnapshot, String> {
             continue;
         };
         let current = parts[4] == "*";
+        if current && parts[7].starts_with("refs/remotes/") {
+            upstream_ref = Some(parts[7].to_owned());
+        }
         branches.push(GitBranchInfo {
             name: name.to_owned(),
             local_name: local_name.to_owned(),
@@ -422,6 +429,7 @@ pub fn git_branches(root: &Path) -> Result<GitBranchesSnapshot, String> {
             .iter()
             .find(|branch| branch.current)
             .and_then(|branch| branch.upstream.clone()),
+        upstream_ref,
         current,
         head: repo.head().unwrap_or_default(),
         branches,
@@ -478,11 +486,33 @@ pub fn git_commit(
     selection: Option<CommitSelection>,
     signed: bool,
 ) -> Result<String, String> {
+    commit_in(&Repo::write_files(root)?, message, selection, signed)
+}
+
+/// Commits, then pushes without letting another action in between. A push that fails leaves the
+/// commit in place, so its reason comes back beside what the commit said.
+pub fn git_commit_and_push(
+    root: &Path,
+    message: &str,
+    selection: Option<CommitSelection>,
+    signed: bool,
+) -> Result<(String, Result<(), String>), String> {
+    let repo = Repo::write_files(root)?;
+    let said = commit_in(&repo, message, selection, signed)?;
+    let pushed = crate::git_client::push_in(&repo, Default::default()).map(|_| ());
+    Ok((said, pushed))
+}
+
+fn commit_in(
+    repo: &Repo,
+    message: &str,
+    selection: Option<CommitSelection>,
+    signed: bool,
+) -> Result<String, String> {
     let message = message.trim();
     if message.is_empty() {
         return Err("Write a commit message first.".into());
     }
-    let repo = Repo::write_files(root)?;
     let staged = !repo
         .run()
         .args(["diff", "--cached", "--name-only", "-z"])
@@ -515,7 +545,7 @@ pub fn git_commit(
         .map(|out| out.raw())
         .map_err(|e| e.detail())?;
     if finishing {
-        crate::git_recovery::settle(&repo);
+        crate::git_recovery::settle(repo);
     }
     Ok(said)
 }
@@ -560,7 +590,7 @@ pub fn git_discard(root: &Path, path: &str, untracked: bool) -> Result<String, S
         // Let Git check the index and ignore rules again as it removes the file.
         literal().args(["clean", "-f", "--", path])
     } else {
-        literal().args(["checkout", "--", path])
+        literal().with_hooks().args(["checkout", "--", path])
     };
     run.run().map(|out| out.raw()).map_err(|e| e.plain(None))
 }
@@ -628,7 +658,7 @@ pub fn git_working_diff(root: &Path, scope: &str) -> Result<String, String> {
 pub fn git_switch_branch(root: &Path, name: &str, create: bool) -> Result<(), String> {
     let repo = Repo::write_files(root)?;
     let branch = check_git_ref_arg(name, "branch name")?;
-    let mut run = repo.run().timeout(LONG).args([
+    let mut run = repo.run().with_hooks().args([
         "switch",
         "--no-guess",
         "--no-overwrite-ignore",

@@ -20,6 +20,8 @@ import {
   notify,
 } from "@misty/ui";
 import { relativeTime } from "@misty/work/git/forge_words";
+import { useCheckoutUpdates } from "@/shared/lib/checkout_updates";
+import { checkoutOf } from "./git_actions";
 import type {
   ProjectAccessClient,
   ProjectGitBlameLine,
@@ -103,6 +105,11 @@ export function useEditorFileGit({
   const [blameLines, setBlameLines] = useState<ProjectGitBlameLine[]>([]);
   const [cmView, setCmView] = useState<CodeMirrorViewModule | null>(() => cachedCmView);
   const [activeLine, setActiveLine] = useState(1);
+  const [reloadKey, setReloadKey] = useState(0);
+  useCheckoutUpdates(
+    access ? checkoutOf(access) : "",
+    useCallback(() => setReloadKey((value) => value + 1), []),
+  );
 
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -135,7 +142,7 @@ export function useEditorFileGit({
     return () => {
       cancelled = true;
     };
-  }, [access, blameOn, cmView, readOnly, relative]);
+  }, [access, blameOn, cmView, readOnly, relative, reloadKey]);
 
   useEffect(() => {
     if (!view || !blameOn) return;

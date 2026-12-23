@@ -23,9 +23,32 @@
     "relative": "src"
   },
   {
+    "op": "writeFile",
+    "relative": "a.ts",
+    "expectedRevision": "rev",
+    "content": "text"
+  },
+  {
+    "op": "readBytes",
+    "relative": "a.png",
+    "offset": 5,
+    "length": 10
+  },
+  {
+    "op": "waitForChange",
+    "relative": "a.ts",
+    "revision": "rev"
+  },
+  {
+    "op": "trashEntry",
+    "relative": "a.ts",
+    "expected": "rev"
+  },
+  {
     "op": "renameEntry",
     "from": "a.ts",
-    "to": "b.ts"
+    "to": "b.ts",
+    "expected": "rev"
   },
   {
     "op": "deleteEntry",
@@ -91,6 +114,11 @@
   {
     "op": "gitWorkingDiff",
     "scope": "staged"
+  },
+  {
+    "op": "gitReview",
+    "scope": "base",
+    "base": "main"
   },
   {
     "op": "gitCommitDiff",
@@ -371,6 +399,7 @@
         "shortSha": "abc1234",
         "subject": "Init",
         "author": "Me",
+        "message": "Init",
         "action": "reword",
         "newMessage": "Start"
       }

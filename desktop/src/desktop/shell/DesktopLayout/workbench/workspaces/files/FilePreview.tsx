@@ -11,8 +11,10 @@ import {
   normalizedText,
   draftBytes,
   editFile,
+  changeOnDisk,
   saveFile,
 } from "./workspace_drafts";
+import { keepAgentEdits, undoAgentEdits } from "./agent_reviews";
 import { isDataset, type EditorTarget } from "./editor_tabs";
 import { WorkspaceFileDataset } from "./WorkspaceFileDataset";
 import type { useWorkspaceTabs } from "./use_workspace_tabs";
@@ -24,6 +26,7 @@ import {
   useEditorCodeLsp,
   useEditorFileGit,
   type EditorInlineFallbackRequest,
+  type EditorReviewActions,
   type EditorSelectionContext,
   type ProjectAccessClient,
   type ProjectTarget,
@@ -68,7 +71,6 @@ export function FilePreview({
   onOpenCommit?(sha: string): void;
 }) {
   const path = target.relative;
-  const docKey = documentKey(owner, path);
   const [editorView, setEditorView] = useState<EditorView | null>(null);
   const symbols = useMemo(() => workspaceSymbols(owner, path, onOpen), [owner, path, onOpen]);
   const disk = useWorkspaceDisk(owner, path, onRead);
@@ -85,29 +87,21 @@ export function FilePreview({
       ? snapshot.file.text
       : null;
   const truncated = snapshot?.file.truncated ?? true;
-  const originalForAi = draft?.original ?? fileText ?? "";
-  const handleReplaceText = useCallback(
-    (nextText: string) => {
-      if (fileText === null || truncated) return;
-      editFile(owner, path, originalForAi, nextText);
-    },
-    [fileText, originalForAi, owner, path, truncated],
-  );
-  const handleSaveTextToDisk = useCallback(
-    async (nextText: string) => {
-      if (fileText === null || truncated || external) return;
-      editFile(owner, path, originalForAi, nextText);
-      await saveFile(owner, path);
-    },
-    [external, fileText, originalForAi, owner, path, truncated],
+  const reviewActions = useMemo<EditorReviewActions>(
+    () => ({
+      undo: (before, after) => changeOnDisk(owner, path, before, after),
+      undoAll: () => undoAgentEdits(owner, path),
+      keepAll: () => keepAgentEdits(owner, path),
+    }),
+    [owner, path],
   );
   const ai = useEditorCodeAi({
     view: editorView,
-    docKey,
+    reviewPath: workspaceAbsolutePath(owner, path),
     relative: path,
+    workspaceRoot: owner.root,
     readOnly: fileText === null || truncated,
-    onReplaceText: handleReplaceText,
-    onSaveTextToDisk: handleSaveTextToDisk,
+    review: reviewActions,
     onAskSelection,
     onInlineEditFallback,
   });

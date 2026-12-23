@@ -4,21 +4,7 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct GitCommitItem {
-    pub sha: String,
-    pub short_sha: String,
-    pub subject: String,
-    pub author: String,
-    pub date_iso: String,
-    #[serde(default)]
-    pub parent_ids: Vec<String>,
-    #[serde(default)]
-    pub decorations: String,
-    #[serde(default)]
-    pub body: String,
-}
+pub use ::project::git_ops::GitCommitSummary as GitCommitItem;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

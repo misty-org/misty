@@ -71,8 +71,6 @@ export function EditorBodyAux({
           checkout={checkout}
           gitManager={reviewTabs.gitManager}
           onCloseGitManager={reviewTabs.closeGitManager}
-          forcePushOpen={reviewTabs.forcePushOpen}
-          onCloseForcePush={() => reviewTabs.setForcePushOpen(false)}
         />
       ) : null}
     </>

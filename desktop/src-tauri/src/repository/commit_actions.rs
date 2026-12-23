@@ -1,4 +1,5 @@
-use super::{branches::valid_name, clones::require_git, write_guard::CheckoutWrite};
+use super::{branches::valid_name, write_guard::CheckoutWrite};
+use ::project::{git_client::git_branch_create, git_pick};
 use crate::project::{files::workspace_save, workspace_folder};
 use git2::{Oid, Repository, RepositoryState};
 use serde::{Deserialize, Serialize};
@@ -167,84 +168,13 @@ fn commit<'a>(repo: &'a Repository, sha: &str) -> Result<git2::Commit<'a>, Strin
         .map_err(|_| STALE.into())
 }
 
-// Git may invoke arbitrary local filter, merge and signing programs. Leave those
-// checkouts to a terminal. Do not bypass the person's commit signing preference.
-fn ensure_builtin_git(repo: &Repository) -> Result<(), String> {
-    let config = repo.config().map_err(|_| INVALID)?;
-    let mut entries = config.entries(None).map_err(|_| INVALID)?;
-    while let Some(entry) = entries.next() {
-        let entry = entry.map_err(|_| INVALID)?;
-        let name = entry.name().ok_or(INVALID)?.to_ascii_lowercase();
-        if name.starts_with("filter.")
-            || (name.starts_with("merge.") && name.ends_with(".driver"))
-            || name == "core.attributesfile" && entry.level() == git2::ConfigLevel::Local
-        {
-            return Err(
-                "Use Terminal for a checkout with custom Git filters or merge drivers.".into(),
-            );
-        }
-    }
-    match config.get_bool("commit.gpgsign") {
-        Ok(false) => {}
-        Err(err) if err.code() == git2::ErrorCode::NotFound => {}
-        _ => return Err("Use Terminal to create a signed commit.".into()),
-    }
-    Ok(())
-}
-
-fn run(root: &Path, args: &[&str]) -> Result<(), String> {
-    invoke(root, args, &mut false)
-}
-
-fn invoke(root: &Path, args: &[&str], empty: &mut bool) -> Result<(), String> {
-    require_git()?
-        .in_dir(root)
-        .args([
-            "-c",
-            "core.editor=true",
-            "-c",
-            "submodule.recurse=false",
-            "-c",
-            "rerere.enabled=false",
-            "-c",
-            "maintenance.auto=false",
-            "-c",
-            "gc.auto=0",
-            "-c",
-            "protocol.allow=never",
-            "--no-replace-objects",
-        ])
-        .args(args)
-        .inspect_failure(|code, stdout, stderr| {
-            // Keep the NOTHING_TO_COMMIT check. A failed empty revert can have no REVERT_HEAD.
-            // Never convert other Git errors into success.
-            let text = String::from_utf8_lossy(stdout);
-            *empty = code == Some(1)
-                && text.lines().chain(stderr.lines()).any(|line| {
-                    [
-                        "nothing to commit",
-                        "nothing added to commit",
-                        "no changes added to commit",
-                    ]
-                    .iter()
-                    .any(|prefix| {
-                        line.strip_prefix(prefix).is_some_and(|tail| {
-                            tail.is_empty() || tail.starts_with([',', ' ', '.'])
-                        })
-                    })
-                });
-        })
-        .map(|_| ())
-        .map_err(|e| e.plain(None))
-}
-
 fn execute(
     root: &Path,
     expected: CommitState,
     change: Change,
     allowed: impl Fn(&Path) -> Result<(), String>,
 ) -> Result<Outcome, String> {
-    let _guard = CheckoutWrite::acquire(root)?;
+    let guard = CheckoutWrite::acquire(root)?;
     let _save = workspace_save::SAVES.lock().map_err(|_| DIRTY)?;
     let repo = open_scoped(root, &allowed)?;
     let recheck = || -> Result<(), String> {
@@ -265,16 +195,16 @@ fn execute(
         if !valid_name(name) || name.trim() != name || name.len() > 240 {
             return Err("Choose a valid branch name.".into());
         }
-        let target = commit(&repo, sha)?;
+        commit(&repo, sha)?;
         recheck()?;
         if state(&repo)? != live {
             return Err(STALE.into());
         }
-        repo.branch(name, &target, false)
+        guard
+            .share(|| git_branch_create(root, name, Some(sha), false))
             .map_err(|_| "Choose an unused local branch name.")?;
         return Ok(Outcome::BranchCreated);
     }
-    ensure_builtin_git(&repo)?;
     let (operation, sha) = match &change {
         Change::Continue {} | Change::Abort {} => {
             let paused = live.paused.as_ref().ok_or(STALE)?;
@@ -287,7 +217,7 @@ fn execute(
                 return Err(STALE.into());
             }
             if abort {
-                run(root, &[paused.operation.command(), "--abort"])?;
+                guard.share(|| git_pick::git_stop(root, Some(paused.operation.command())))?;
                 return Ok(Outcome::Aborted);
             }
             (paused.operation, None)
@@ -314,11 +244,11 @@ fn execute(
     if state(&repo)? != live {
         return Err(STALE.into());
     }
-    let mut empty = false;
-    let result = match sha {
-        Some(id) => invoke(root, &[operation.command(), "--no-edit", id], &mut empty),
-        None => invoke(root, &[operation.command(), "--continue"], &mut empty),
-    };
+    let result = guard.share(|| match (sha, operation) {
+        (Some(sha), Operation::CherryPick) => git_pick::git_cherry_pick(root, sha),
+        (Some(sha), Operation::Revert) => git_pick::git_revert(root, sha),
+        (None, _) => git_pick::git_continue(root),
+    });
     let after = open_scoped(root, &allowed)?;
     let current = state(&after)?;
     if current.checkout_id != live.checkout_id || current.branch != live.branch {
@@ -335,21 +265,6 @@ fn execute(
         if !paused.can_continue {
             return Ok(Outcome::Conflict);
         }
-        // Recover from an empty action. Never skip staged work or a different run.
-        if identity::statuses(&after)?.is_empty() {
-            recheck()?;
-            if state(&after)? != current {
-                return Err(STALE.into());
-            }
-            run(root, &[operation.command(), "--skip"])?;
-            return Ok(Outcome::Empty);
-        }
-    } else if empty && identity::statuses(&after)?.is_empty() {
-        recheck()?;
-        if state(&after)? != current {
-            return Err(STALE.into());
-        }
-        return Ok(Outcome::Empty);
     }
     result?;
     Ok(Outcome::Empty)

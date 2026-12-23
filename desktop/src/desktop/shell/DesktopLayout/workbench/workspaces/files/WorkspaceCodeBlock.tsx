@@ -18,6 +18,7 @@ import type {
 } from "@/features/editor";
 import { isHtmlFile, isMarkdownFile } from "@/features/agents/project_repository";
 import { FileNameIcon } from "@/features/files";
+import { AgentReviewFiles } from "./AgentReviewFiles";
 import { FilePreview } from "./FilePreview";
 import { documentKey } from "./workspace_drafts";
 import { isDataset, type EditorTabs, type EditorTarget } from "./editor_tabs";
@@ -201,31 +202,50 @@ export function WorkspaceCodeBlock({
     );
   };
 
+  const awaitingReview = (
+    <AgentReviewFiles
+      owner={state.owner}
+      active={activeReview ? undefined : state.primary.active?.relative}
+      onOpen={(relative) => {
+        onSelectReviewTab?.(null);
+        state.openInSplit({ relative }, "primary");
+      }}
+    />
+  );
+
   if (!split) {
-    return renderPane("primary", state.primary.tabs, state.primary.active, true);
+    return (
+      <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        {renderPane("primary", state.primary.tabs, state.primary.active, true)}
+        {awaitingReview}
+      </div>
+    );
   }
 
   return (
-    <SplitPanes direction="horizontal" className="h-full min-h-0 min-w-0 flex-1 overflow-hidden">
-      <SplitPane
-        id="code-split-primary"
-        order={0}
-        minSize={25}
-        defaultSize={50}
-        className="flex min-h-0 min-w-0 flex-col overflow-hidden"
-      >
-        {renderPane("primary", state.primary.tabs, state.primary.active, false)}
-      </SplitPane>
-      <SplitHandle seam direction="horizontal" label="Resize split editor" />
-      <SplitPane
-        id="code-split-secondary"
-        order={1}
-        minSize={25}
-        defaultSize={50}
-        className="flex min-h-0 min-w-0 flex-col overflow-hidden"
-      >
-        {renderPane("secondary", state.splitTabs, state.splitActive, true)}
-      </SplitPane>
-    </SplitPanes>
+    <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+      <SplitPanes direction="horizontal" className="min-h-0 min-w-0 flex-1 overflow-hidden">
+        <SplitPane
+          id="code-split-primary"
+          order={0}
+          minSize={25}
+          defaultSize={50}
+          className="flex min-h-0 min-w-0 flex-col overflow-hidden"
+        >
+          {renderPane("primary", state.primary.tabs, state.primary.active, false)}
+        </SplitPane>
+        <SplitHandle seam direction="horizontal" label="Resize split editor" />
+        <SplitPane
+          id="code-split-secondary"
+          order={1}
+          minSize={25}
+          defaultSize={50}
+          className="flex min-h-0 min-w-0 flex-col overflow-hidden"
+        >
+          {renderPane("secondary", state.splitTabs, state.splitActive, true)}
+        </SplitPane>
+      </SplitPanes>
+      {awaitingReview}
+    </div>
   );
 }

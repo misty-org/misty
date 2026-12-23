@@ -1,9 +1,6 @@
 import { invoke } from "@/native/invoke";
-import {
-  isOfflineError,
-  markSshRemoteOffline,
-  sendDeviceProjectCall,
-} from "./remote_project_transport";
+import { parseRemoteFolder } from "@/shared/lib/remote_folder";
+import { sendDeviceProjectCall, sshProblem } from "./remote_project_transport";
 
 export type ProjectTarget =
   | { kind: "local"; account: string; root: string }
@@ -125,6 +122,8 @@ export interface ProjectGitActionPreview {
   affectedCommits: string[];
   warnings: string[];
   createsRecoveryPoint: boolean;
+  /** Undo writes files, so unsaved edits have to be settled first. */
+  changesFiles: boolean;
   /** Why the action can't run right now. */
   blocked?: string;
   /** Goes back with the action, so it stops when things moved on since the preview. */
@@ -200,6 +199,8 @@ export interface ProjectGitRebaseStep {
   shortSha: string;
   subject: string;
   author: string;
+  /** The whole message, to start a reword from. */
+  message: string;
   action: "pick" | "reword" | "edit" | "squash" | "fixup" | "drop";
   newMessage?: string;
 }
@@ -291,13 +292,41 @@ export interface ProjectGitCommitDetail {
   files: ProjectGitCommitFileChange[];
 }
 
+/** Everything a review shows of a checkout, with its new files. */
+export interface ProjectGitReview {
+  /** What the changes are compared with. */
+  label: string;
+  /** The branch this repository's work goes into. */
+  base: string;
+  patch: string;
+}
+
+export interface ProjectBytes {
+  base64: string;
+  size: number;
+  /** Changes when the file does. */
+  version: string;
+}
+
 export type ProjectRequest =
   | { op: "listDir"; relative?: string }
   | { op: "readFile"; relative: string }
-  | { op: "writeFile"; relative: string; expected?: string | null; content: string }
+  | {
+      op: "writeFile";
+      relative: string;
+      expected?: string | null;
+      /** The revision the text was read at, in place of the old text. */
+      expectedRevision?: string;
+      content: string;
+    }
+  | { op: "readBytes"; relative: string; offset?: number; length?: number }
+  /** Answers when the file differs from a revision, or after some seconds. */
+  | { op: "waitForChange"; relative: string; revision: string }
+  /** Puts an item in that computer's Trash. */
+  | { op: "trashEntry"; relative: string; expected?: string }
   | { op: "createFile"; relative: string; content?: string }
   | { op: "createFolder"; relative: string }
-  | { op: "renameEntry"; from: string; to: string }
+  | { op: "renameEntry"; from: string; to: string; expected?: string }
   | { op: "deleteEntry"; relative: string }
   | { op: "indexFiles" }
   | { op: "searchText"; query: string; options?: ProjectSearchOptions }
@@ -323,6 +352,7 @@ export type ProjectRequest =
   | { op: "gitPull" }
   | { op: "gitDiscard"; path: string; untracked?: boolean }
   | { op: "gitWorkingDiff"; scope?: string }
+  | { op: "gitReview"; scope?: string; base?: string | null }
   | { op: "gitCommitDiff"; sha: string; parentNumber?: number | null }
   | { op: "gitCommitDetails"; sha: string; parentNumber?: number | null }
   | { op: "gitFileDiff"; path: string; staged?: boolean }
@@ -394,6 +424,8 @@ export type ProjectResponse =
   | { kind: "fileContent"; data: ProjectFileContent }
   | { kind: "revision"; data: { revision: string } }
   | { kind: "ok" }
+  | { kind: "bytes"; data: ProjectBytes }
+  | { kind: "changed"; data: { changed: boolean } }
   | { kind: "index"; data: ProjectIndexEntry[] }
   | { kind: "searchHits"; data: ProjectSearchHit[] }
   | { kind: "gitAvailability"; data: ProjectGitAvailability }
@@ -401,6 +433,7 @@ export type ProjectResponse =
   | { kind: "gitCommits"; data: ProjectGitCommitSummary[] }
   | { kind: "gitBranches"; data: ProjectGitBranchesSnapshot }
   | { kind: "diff"; data: { patch: string } }
+  | { kind: "gitReview"; data: ProjectGitReview }
   | { kind: "gitCommitDetail"; data: ProjectGitCommitDetail }
   | { kind: "gitFileDiff"; data: ProjectGitFileDiffDetail }
   | { kind: "gitMutation"; data: ProjectGitMutationResult }
@@ -419,12 +452,17 @@ export type ProjectResponse =
   | { kind: "gitLostCommits"; data: ProjectGitLostCommit[] }
   | { kind: "text"; data: { text: string } };
 
-/** Resolves a workspace's execution host string into a typed ProjectTarget. */
+/** Where a project is. A folder's own address says it, before the host kept for its repository. */
 export function resolveProjectTarget(
   executionHostId: string | null | undefined,
   account: string,
   root: string,
 ): ProjectTarget {
+  const elsewhere = parseRemoteFolder(root);
+  if (elsewhere) {
+    executionHostId = elsewhere.hostId;
+    root = elsewhere.path;
+  }
   if (!executionHostId) return { kind: "local", account, root };
   if (executionHostId.startsWith("device:")) {
     return {
@@ -453,14 +491,9 @@ export async function callProjectAccess(
     return sendDeviceProjectCall(target.deviceId, target.root, request);
   }
   try {
-    const response = await invoke<ProjectResponse>("project_access_call", { target, request });
-    if (target.kind === "ssh") markSshRemoteOffline(target.remote, false);
-    return response;
+    return await invoke<ProjectResponse>("project_access_call", { target, request });
   } catch (error) {
-    if (target.kind === "ssh" && isOfflineError(error)) {
-      markSshRemoteOffline(target.remote, true);
-    }
-    throw error;
+    throw target.kind === "ssh" ? sshProblem(target.remote, error) : error;
   }
 }
 
@@ -502,8 +535,30 @@ export function createProjectAccess(target: ProjectTarget) {
     async createFolder(relative: string): Promise<void> {
       expectKind(await callProjectAccess(target, { op: "createFolder", relative }), "ok");
     },
-    async renameEntry(from: string, to: string): Promise<void> {
-      expectKind(await callProjectAccess(target, { op: "renameEntry", from, to }), "ok");
+    /** Saves text that was read at a revision. Sending it twice is fine. */
+    async saveFile(relative: string, expectedRevision: string, content: string): Promise<string> {
+      return expectKind(
+        await callProjectAccess(target, { op: "writeFile", relative, expectedRevision, content }),
+        "revision",
+      ).data.revision;
+    },
+    async readBytes(relative: string, offset = 0, length?: number): Promise<ProjectBytes> {
+      return expectKind(
+        await callProjectAccess(target, { op: "readBytes", relative, offset, length }),
+        "bytes",
+      ).data;
+    },
+    async waitForChange(relative: string, revision: string): Promise<boolean> {
+      return expectKind(
+        await callProjectAccess(target, { op: "waitForChange", relative, revision }),
+        "changed",
+      ).data.changed;
+    },
+    async trashEntry(relative: string, expected?: string): Promise<void> {
+      expectKind(await callProjectAccess(target, { op: "trashEntry", relative, expected }), "ok");
+    },
+    async renameEntry(from: string, to: string, expected?: string): Promise<void> {
+      expectKind(await callProjectAccess(target, { op: "renameEntry", from, to, expected }), "ok");
     },
     async deleteEntry(relative: string): Promise<void> {
       expectKind(await callProjectAccess(target, { op: "deleteEntry", relative }), "ok");
@@ -585,6 +640,12 @@ export function createProjectAccess(target: ProjectTarget) {
         await callProjectAccess(target, { op: "gitWorkingDiff", scope }),
         "diff",
       ).data.patch;
+    },
+    async gitReview(scope = "all", base?: string | null): Promise<ProjectGitReview> {
+      return expectKind(
+        await callProjectAccess(target, { op: "gitReview", scope, base }),
+        "gitReview",
+      ).data;
     },
     async gitCommitDiff(sha: string, parentNumber?: number | null): Promise<string> {
       return expectKind(

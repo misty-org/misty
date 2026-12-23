@@ -10,7 +10,6 @@ export function useEditorReviewTabs() {
     tab: GitManagerTab;
     initialRef?: string;
   }>({ open: false, tab: "branches" });
-  const [forcePushOpen, setForcePushOpen] = useState(false);
 
   const openCommitDiff = useCallback((commit: CommitGraphEntry) => {
     const id = `commit:${commit.sha}`;
@@ -82,7 +81,5 @@ export function useEditorReviewTabs() {
     gitManager,
     openGitManager,
     closeGitManager,
-    forcePushOpen,
-    setForcePushOpen,
   };
 }

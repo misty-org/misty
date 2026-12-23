@@ -44,6 +44,7 @@ import { useWorkspacePreview } from "@/desktop/shell/DesktopLayout/workbench/wor
 import { WorkspaceRecovery } from "@/desktop/shell/DesktopLayout/workbench/workspaces/WorkspaceRecovery";
 import { WorkspaceChangesPane } from "@/desktop/shell/DesktopLayout/workbench/workspaces/WorkspaceChangesPane";
 import { UnlinkedFolder } from "@/desktop/shell/DesktopLayout/workbench/workspaces/WorkspaceFilesPane";
+import { hasPendingEditsIn } from "@/desktop/shell/DesktopLayout/workbench/workspaces/files/pending_edits";
 import { useFileCommands } from "@/desktop/shell/DesktopLayout/workbench/workspaces/files/use_file_commands";
 import { useWorkspaceFileState } from "@/desktop/shell/DesktopLayout/workbench/workspaces/files/use_workspace_file_state";
 import { useWorkspaceFileTarget } from "@/desktop/shell/DesktopLayout/workbench/workspaces/files/workspace_file_target";
@@ -314,7 +315,7 @@ export function EditorBody({
             selectedSha={activeCommitSha}
             onSelectCommit={reviewTabs.openCommitDiff}
             onOpenGitManager={(tab, ref) => reviewTabs.openGitManager(tab, ref)}
-            onRequestForcePush={() => reviewTabs.setForcePushOpen(true)}
+            hasPendingEdits={() => hasPendingEditsIn(checkout)}
             onExplainCommit={prompts.explainCommit}
             onCreateBranchFromCommit={(sha) => reviewTabs.openGitManager("branches", sha)}
             onCreateTagFromCommit={(sha) => reviewTabs.openGitManager("tags", sha)}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Button,
   DiffView,
@@ -12,12 +12,19 @@ import {
   type CommitGraphEntry,
 } from "@misty/ui";
 import { relativeTime } from "@misty/work/git/forge_words";
+import { useCheckoutUpdates } from "@/shared/lib/checkout_updates";
 import type { EditorReviewTab } from "./EditorDiffTab";
+import { checkoutOf } from "./git_actions";
 import type {
   ProjectAccessClient,
   ProjectGitCommitDetail,
   ProjectGitFileDiffDetail,
 } from "./project_access";
+
+/** The path from the opened folder. Nothing when the file sits outside it. */
+function insideFolder(path: string, prefix: string) {
+  return path.startsWith(prefix) ? path.slice(prefix.length) : undefined;
+}
 
 export default function EditorDiffTabInner({
   tab,
@@ -45,9 +52,20 @@ export default function EditorDiffTabInner({
     setParentNumber(1);
   }, [tab.id]);
 
+  // A commit never changes, but a file's diff does.
+  useCheckoutUpdates(
+    checkoutOf(access),
+    useCallback(() => {
+      if (tab.kind === "file") setReloadKey((value) => value + 1);
+    }, [tab.kind]),
+  );
+
+  const shown = useRef("");
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
+    // Keep the diff on screen while it reads again, so the page doesn't jump.
+    const key = `${tab.id}:${parentNumber}`;
+    if (shown.current !== key) setLoading(true);
     setError(null);
     const run = async () => {
       if (tab.kind === "commit") {
@@ -72,12 +90,23 @@ export default function EditorDiffTabInner({
         if (!cancelled) setError(err instanceof Error ? err.message : String(err));
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (cancelled) return;
+        shown.current = key;
+        setLoading(false);
       });
     return () => {
       cancelled = true;
     };
   }, [access, parentNumber, reloadKey, tab]);
+
+  const openFile = (path: string, prefix: string) => {
+    const relative = insideFolder(path, prefix);
+    return relative ? (
+      <Button size="sm" variant="quiet" onClick={() => onOpenFile(relative)}>
+        Open file
+      </Button>
+    ) : undefined;
+  };
 
   if (loading) return <PaneLoading label="Read diff" />;
   if (error) {
@@ -117,9 +146,7 @@ export default function EditorDiffTabInner({
           parentLoaded={(sha) => knownCommitShas?.has(sha) ?? true}
           onParent={onSelectCommit}
           comparison={
-            commit.parentIds.length > 1
-              ? { parentNumber, onChange: setParentNumber }
-              : undefined
+            commit.parentIds.length > 1 ? { parentNumber, onChange: setParentNumber } : undefined
           }
           actions={
             onExplainCommit
@@ -136,11 +163,7 @@ export default function EditorDiffTabInner({
               <DiffView
                 key={filePatch.path}
                 input={{ patch: commit.patch, path: filePatch.path }}
-                headerActions={
-                  <Button size="sm" variant="quiet" onClick={() => onOpenFile(filePatch.path)}>
-                    Open file
-                  </Button>
-                }
+                headerActions={openFile(filePatch.path, commit.prefix)}
               />
             ))
           ) : (
@@ -162,11 +185,7 @@ export default function EditorDiffTabInner({
                 ? { path: fileDiff.path, before: fileDiff.before, after: fileDiff.after }
                 : { patch: fileDiff.patch, path: fileDiff.path }
             }
-            headerActions={
-              <Button size="sm" variant="quiet" onClick={() => onOpenFile(fileDiff.path)}>
-                Open file
-              </Button>
-            }
+            headerActions={openFile(fileDiff.path, fileDiff.prefix)}
           />
         ) : (
           <EmptyState title="No changes left in this file" />

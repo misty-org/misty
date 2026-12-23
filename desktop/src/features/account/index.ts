@@ -28,6 +28,7 @@ export { SessionsSection } from "./settings/SessionsSection";
 export {
   computerDevicesOf,
   installRemoteControlRealtime,
+  openHostStream,
   sendHostRequest,
   useHostsStore,
   useRemoteDevicesStore,

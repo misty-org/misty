@@ -2,7 +2,7 @@ import { FileDiff } from "lucide-react";
 import { EmptyState } from "@misty/ui";
 import { ProjectDiffsView } from "@/features/spaces/space_screens";
 import type { ComponentProps } from "react";
-import { useWorkspaceDrafts } from "./files/workspace_drafts";
+import { hasPendingEditsIn } from "./files/pending_edits";
 import { readWorkspaceVersion } from "./files/workspace_files";
 import type { useVerifiedFolder } from "./workspace_folder";
 
@@ -43,11 +43,7 @@ export function WorkspaceChangesPane({
       spaceId={spaceId}
       workspaceAccount={account}
       readConflictFile={readWorkspaceVersion}
-      hasPendingEdits={() =>
-        [...useWorkspaceDrafts.getState().drafts.values()].some(
-          (draft) => draft.owner.root === checkout,
-        )
-      }
+      hasPendingEdits={() => hasPendingEditsIn(checkout)}
       checkout={checkout}
       repoLabel={folder.git.repo_name}
       defaultBranch={project?.repository_default_branch ?? ""}

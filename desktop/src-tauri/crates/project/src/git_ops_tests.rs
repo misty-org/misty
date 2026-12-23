@@ -185,3 +185,48 @@ fn one_lock_covers_the_checkout_and_other_programs() {
     file.unlock().unwrap();
     assert!(CheckoutGuard::acquire(root).is_ok());
 }
+
+#[test]
+fn a_shared_lock_covers_nested_actions_and_no_others() {
+    let repo = TestRepo::new();
+    std::fs::write(repo.path().join("a.txt"), "a\n").unwrap();
+    let guard = CheckoutGuard::acquire(repo.path()).unwrap();
+    assert!(git_stage(repo.path(), &["a.txt".into()]).is_err());
+    guard.share(|| {
+        git_stage(repo.path(), &["a.txt".into()]).unwrap();
+        // The nested action must not free the lock for everyone.
+        let path = repo.path().to_owned();
+        assert!(std::thread::spawn(move || CheckoutGuard::acquire(&path).is_err())
+            .join()
+            .unwrap());
+    });
+    assert!(CheckoutGuard::acquire(repo.path()).is_err());
+    let brief = std::time::Duration::from_millis(120);
+    assert!(CheckoutGuard::wait(repo.path(), brief).is_err());
+    drop(guard);
+    assert!(CheckoutGuard::wait(repo.path(), brief).is_ok());
+}
+
+#[test]
+fn a_repositorys_own_filter_runs_only_where_the_person_trusts_it() {
+    let repo = TestRepo::new();
+    repo.git(&["config", "filter.shout.clean", "tr a-z A-Z"]);
+    std::fs::write(repo.path().join(".gitattributes"), "*.txt filter=shout\n").unwrap();
+    std::fs::write(repo.path().join("b.txt"), "quiet\n").unwrap();
+    assert!(git_stage(repo.path(), &["b.txt".into()]).is_err());
+    crate::git::with_trusted_programs(|| git_stage(repo.path(), &["b.txt".into()])).unwrap();
+    assert_eq!(repo.git(&["show", ":b.txt"]).trim(), "QUIET");
+    assert!(git_stage(repo.path(), &["b.txt".into()]).is_err());
+}
+
+#[test]
+fn a_failed_push_keeps_the_commit_and_says_so_apart() {
+    let repo = TestRepo::new();
+    repo.git(&["remote", "add", "origin", "./nowhere"]);
+    std::fs::write(repo.path().join("a.txt"), "a\n").unwrap();
+    let (_, pushed) =
+        git_commit_and_push(repo.path(), "Add a", Some(CommitSelection::All), false).unwrap();
+    assert!(pushed.is_err());
+    assert_eq!(repo.git(&["log", "-1", "--format=%s"]).trim(), "Add a");
+    assert!(git_commit_and_push(repo.path(), "Empty", Some(CommitSelection::Staged), false).is_err());
+}

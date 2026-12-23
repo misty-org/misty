@@ -13,36 +13,29 @@ import {
 } from "@misty/ui";
 import type { ProjectGitBranchesSnapshot, ProjectGitPreviewRequest } from "./project_access";
 
-export type PendingPreviewAction = {
-  preview: ProjectGitPreviewRequest;
-  confirmLabel: string;
-  danger?: boolean;
-  execute(): Promise<void>;
-};
-
 export function GitBranchesSection({
   snapshot,
   busy,
   initialStartPoint,
   onCreate,
   onSwitch,
-  onRequestPreview,
-  onOpenInteractiveRebase,
+  onPreview,
+  onPlanRebase,
 }: {
   snapshot: ProjectGitBranchesSnapshot | null;
   busy: boolean;
   initialStartPoint?: string;
-  onCreate(name: string, startPoint: string, checkout: boolean): Promise<void>;
-  onSwitch(name: string): Promise<void>;
-  onRequestPreview(action: PendingPreviewAction): void;
-  onOpenInteractiveRebase?(onto: string): void;
+  onCreate(name: string, startPoint: string, checkout: boolean): Promise<boolean>;
+  onSwitch(name: string): Promise<boolean>;
+  onPreview(preview: ProjectGitPreviewRequest): void;
+  /** Rebases `branch`, or the open one, onto another. */
+  onPlanRebase(onto: string, branch?: string): void;
 }) {
   const [newName, setNewName] = useState("");
   const [startPoint, setStartPoint] = useState(initialStartPoint ?? "");
   const [checkout, setCheckout] = useState(true);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [renameTo, setRenameTo] = useState("");
-  const [forceDelete, setForceDelete] = useState(false);
   const [draggingBranch, setDraggingBranch] = useState<string | null>(null);
   const [hoverBranch, setHoverBranch] = useState<string | null>(null);
   const [dropPair, setDropPair] = useState<{ source: string; target: string } | null>(null);
@@ -91,7 +84,9 @@ export function GitBranchesSection({
             variant="primary"
             disabled={busy || !newName.trim()}
             onClick={() =>
-              void onCreate(newName.trim(), startPoint.trim(), checkout).then(() => setNewName(""))
+              void onCreate(newName.trim(), startPoint.trim(), checkout).then((ok) => {
+                if (ok) setNewName("");
+              })
             }
           >
             Create branch
@@ -99,21 +94,17 @@ export function GitBranchesSection({
         </div>
       </div>
       <Separator />
-      <div className="flex items-center justify-between">
-        <Text size="meta" tone="muted" weight="medium">
-          Local branches ({localBranches.length}) — drag one branch onto another to merge or rebase
-        </Text>
-        <label className="flex cursor-pointer items-center gap-2">
-          <Checkbox checked={forceDelete} onCheckedChange={(v) => setForceDelete(Boolean(v))} />
-          <Text size="meta" tone="muted">
-            Force delete unmerged
-          </Text>
-        </label>
-      </div>
+      <Text size="meta" tone="muted" weight="medium" wrap>
+        Local branches ({localBranches.length}). Drag one onto another to merge or rebase.
+      </Text>
       {dropPair ? (
-        <Surface tone="well" radius="md" className="flex items-center justify-between gap-2 px-3 py-2">
+        <Surface
+          tone="well"
+          radius="md"
+          className="flex items-center justify-between gap-2 px-3 py-2"
+        >
           <Text size="meta" wrap>
-            Combine {dropPair.source} with {dropPair.target}?
+            What should happen with {dropPair.source} and {dropPair.target}?
           </Text>
           <div className="flex shrink-0 items-center gap-1.5">
             <Button size="sm" variant="quiet" onClick={() => setDropPair(null)}>
@@ -124,32 +115,21 @@ export function GitBranchesSection({
               variant="secondary"
               disabled={busy}
               onClick={() => {
-                const { source } = dropPair;
+                const { source, target } = dropPair;
                 setDropPair(null);
-                onRequestPreview({
-                  preview: { kind: "merge", source, squash: false },
-                  confirmLabel: `Merge ${source}`,
-                  execute: async () => undefined,
-                });
+                onPreview({ kind: "merge", source, into: target });
               }}
             >
-              Merge
+              Merge into {dropPair.target}
             </Button>
             <Button
               size="sm"
-              variant="primary"
+              variant="secondary"
               disabled={busy}
               onClick={() => {
-                const { target } = dropPair;
+                const { source, target } = dropPair;
                 setDropPair(null);
-                if (onOpenInteractiveRebase) onOpenInteractiveRebase(target);
-                else {
-                  onRequestPreview({
-                    preview: { kind: "rebase", onto: target },
-                    confirmLabel: `Rebase onto ${target}`,
-                    execute: async () => undefined,
-                  });
-                }
+                onPlanRebase(target, source);
               }}
             >
               Rebase onto {dropPair.target}
@@ -181,7 +161,13 @@ export function GitBranchesSection({
                 </span>
               }
               label={branch.name}
-              badge={branch.current ? <Badge tone="blue">Current</Badge> : undefined}
+              badge={
+                branch.current ? (
+                  <Badge tone="blue">Current</Badge>
+                ) : branch.occupied ? (
+                  <Badge>In another worktree</Badge>
+                ) : undefined
+              }
               description={branch.upstream ? `Tracks ${branch.upstream}` : undefined}
               trailing={
                 <div className="flex items-center gap-1">
@@ -190,7 +176,7 @@ export function GitBranchesSection({
                       <Button
                         size="sm"
                         variant="quiet"
-                        disabled={busy}
+                        disabled={busy || branch.occupied}
                         onClick={() => void onSwitch(branch.name)}
                       >
                         Switch
@@ -199,26 +185,19 @@ export function GitBranchesSection({
                         size="sm"
                         variant="quiet"
                         disabled={busy}
-                        onClick={() =>
-                          onRequestPreview({
-                            preview: { kind: "merge", source: branch.name, squash: false },
-                            confirmLabel: `Merge ${branch.name}`,
-                            execute: async () => undefined,
-                          })
-                        }
+                        onClick={() => onPreview({ kind: "merge", source: branch.name })}
                       >
                         Merge
                       </Button>
-                      {onOpenInteractiveRebase ? (
-                        <Button
-                          size="sm"
-                          variant="quiet"
-                          disabled={busy}
-                          onClick={() => onOpenInteractiveRebase(branch.name)}
-                        >
-                          Rebase
-                        </Button>
-                      ) : null}
+                      <Button
+                        size="sm"
+                        variant="quiet"
+                        disabled={busy}
+                        aria-label={`Rebase the current branch onto ${branch.name}`}
+                        onClick={() => onPlanRebase(branch.name)}
+                      >
+                        Rebase onto
+                      </Button>
                     </>
                   ) : null}
                   <Button
@@ -236,15 +215,8 @@ export function GitBranchesSection({
                     <Button
                       size="sm"
                       variant="danger"
-                      disabled={busy}
-                      onClick={() =>
-                        onRequestPreview({
-                          preview: { kind: "deleteBranch", name: branch.name, force: forceDelete },
-                          confirmLabel: "Delete branch",
-                          danger: true,
-                          execute: async () => undefined,
-                        })
-                      }
+                      disabled={busy || branch.occupied}
+                      onClick={() => onPreview({ kind: "deleteBranch", name: branch.name })}
                     >
                       Delete
                     </Button>
@@ -270,11 +242,7 @@ export function GitBranchesSection({
                   onClick={() => {
                     const target = renameTo.trim();
                     setRenaming(null);
-                    onRequestPreview({
-                      preview: { kind: "renameBranch", oldName: branch.name, newName: target },
-                      confirmLabel: "Rename branch",
-                      execute: async () => undefined,
-                    });
+                    onPreview({ kind: "renameBranch", oldName: branch.name, newName: target });
                   }}
                 >
                   Rename
@@ -301,13 +269,7 @@ export function GitBranchesSection({
                       size="sm"
                       variant="quiet"
                       disabled={busy}
-                      onClick={() =>
-                        onRequestPreview({
-                          preview: { kind: "merge", source: branch.name, squash: false },
-                          confirmLabel: `Merge ${branch.name}`,
-                          execute: async () => undefined,
-                        })
-                      }
+                      onClick={() => onPreview({ kind: "merge", source: branch.name })}
                     >
                       Merge
                     </Button>
@@ -315,9 +277,13 @@ export function GitBranchesSection({
                       size="sm"
                       variant="quiet"
                       disabled={busy}
-                      onClick={() => void onCreate(branch.localName, branch.name, true)}
+                      onClick={() =>
+                        void (localBranches.some((local) => local.name === branch.localName)
+                          ? onSwitch(branch.localName)
+                          : onCreate(branch.localName, branch.name, true))
+                      }
                     >
-                      Checkout
+                      Check out
                     </Button>
                   </div>
                 }

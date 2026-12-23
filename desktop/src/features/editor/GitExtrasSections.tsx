@@ -1,5 +1,16 @@
-import { useState } from "react";
-import { Badge, Button, Checkbox, Field, Input, ListRow, Separator, Text, Textarea } from "@misty/ui";
+import { useState, type ReactNode } from "react";
+import {
+  Badge,
+  Button,
+  Checkbox,
+  Field,
+  Input,
+  ListRow,
+  OptionSelect,
+  Separator,
+  Text,
+  Textarea,
+} from "@misty/ui";
 import { relativeTime } from "@misty/work/git/forge_words";
 import type {
   ProjectGitRecoveryPoint,
@@ -17,8 +28,8 @@ export function GitStashesSection({
 }: {
   stashes: readonly ProjectGitStashEntry[];
   busy: boolean;
-  onSave(message: string, includeUntracked: boolean): Promise<void>;
-  onApply(index: number, pop: boolean): Promise<void>;
+  onSave(message: string, includeUntracked: boolean): Promise<boolean>;
+  onApply(stash: ProjectGitStashEntry, pop: boolean): Promise<boolean>;
   onDrop(index: number): void;
 }) {
   const [message, setMessage] = useState("");
@@ -45,7 +56,11 @@ export function GitStashesSection({
           <Button
             variant="primary"
             disabled={busy}
-            onClick={() => void onSave(message.trim(), includeUntracked).then(() => setMessage(""))}
+            onClick={() =>
+              void onSave(message.trim(), includeUntracked).then((ok) => {
+                if (ok) setMessage("");
+              })
+            }
           >
             Stash changes
           </Button>
@@ -69,7 +84,7 @@ export function GitStashesSection({
                     size="sm"
                     variant="quiet"
                     disabled={busy}
-                    onClick={() => void onApply(stash.index, false)}
+                    onClick={() => void onApply(stash, false)}
                   >
                     Apply
                   </Button>
@@ -77,7 +92,7 @@ export function GitStashesSection({
                     size="sm"
                     variant="secondary"
                     disabled={busy}
-                    onClick={() => void onApply(stash.index, true)}
+                    onClick={() => void onApply(stash, true)}
                   >
                     Pop
                   </Button>
@@ -99,6 +114,44 @@ export function GitStashesSection({
   );
 }
 
+/** A name to change in place, under its row. */
+function RenameRow({
+  label,
+  initial,
+  busy,
+  onRename,
+  onClose,
+}: {
+  label: string;
+  initial: string;
+  busy: boolean;
+  onRename(name: string): Promise<boolean>;
+  onClose(): void;
+}): ReactNode {
+  const [name, setName] = useState(initial);
+  return (
+    <div className="flex items-center justify-end gap-2 px-2 pb-1">
+      <Input
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        aria-label={label}
+        className="flex-1"
+      />
+      <Button size="sm" variant="quiet" onClick={onClose}>
+        Cancel
+      </Button>
+      <Button
+        size="sm"
+        variant="primary"
+        disabled={busy || !name.trim() || name.trim() === initial}
+        onClick={() => void onRename(name.trim()).then((ok) => ok && onClose())}
+      >
+        Rename
+      </Button>
+    </div>
+  );
+}
+
 export function GitTagsAndRemotesSection({
   mode,
   tags,
@@ -107,7 +160,9 @@ export function GitTagsAndRemotesSection({
   initialTagTarget,
   onCreateTag,
   onDeleteTag,
+  onPushTag,
   onAddRemote,
+  onRenameRemote,
   onRemoveRemote,
   onFetchRemote,
   onForcePush,
@@ -117,11 +172,13 @@ export function GitTagsAndRemotesSection({
   remotes: readonly ProjectGitRemoteInfo[];
   busy: boolean;
   initialTagTarget?: string;
-  onCreateTag(name: string, target: string, message: string): Promise<void>;
+  onCreateTag(name: string, target: string, message: string): Promise<boolean>;
   onDeleteTag(name: string): void;
-  onAddRemote(name: string, url: string): Promise<void>;
-  onRemoveRemote(name: string): Promise<void>;
-  onFetchRemote(name: string): Promise<void>;
+  onPushTag(name: string, remote?: string): Promise<boolean>;
+  onAddRemote(name: string, url: string): Promise<boolean>;
+  onRenameRemote(name: string, newName: string): Promise<boolean>;
+  onRemoveRemote(name: string): void;
+  onFetchRemote(name: string): Promise<boolean>;
   onForcePush(remote: string): void;
 }) {
   const [tagName, setTagName] = useState("");
@@ -129,6 +186,12 @@ export function GitTagsAndRemotesSection({
   const [tagMessage, setTagMessage] = useState("");
   const [remoteName, setRemoteName] = useState("");
   const [remoteUrl, setRemoteUrl] = useState("");
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [pushTo, setPushTo] = useState<string>();
+  const tagRemote =
+    remotes.find((remote) => remote.name === pushTo) ??
+    remotes.find((remote) => remote.name === "origin") ??
+    remotes[0];
 
   if (mode === "tags") {
     return (
@@ -161,7 +224,8 @@ export function GitTagsAndRemotesSection({
             variant="primary"
             disabled={busy || !tagName.trim()}
             onClick={() =>
-              void onCreateTag(tagName.trim(), tagTarget.trim(), tagMessage.trim()).then(() => {
+              void onCreateTag(tagName.trim(), tagTarget.trim(), tagMessage.trim()).then((ok) => {
+                if (!ok) return;
                 setTagName("");
                 setTagMessage("");
               })
@@ -171,6 +235,15 @@ export function GitTagsAndRemotesSection({
           </Button>
         </div>
         <Separator />
+        {tags.length > 0 && remotes.length > 1 && tagRemote ? (
+          <Field label="Push tags to" className="w-48">
+            <OptionSelect
+              value={tagRemote.name}
+              onValueChange={setPushTo}
+              options={remotes.map(({ name }) => ({ value: name, label: name }))}
+            />
+          </Field>
+        ) : null}
         {tags.length === 0 ? (
           <Text size="meta" tone="muted">
             No tags in this repository.
@@ -184,14 +257,26 @@ export function GitTagsAndRemotesSection({
                 description={tag.message || tag.targetOid.slice(0, 7)}
                 badge={tag.annotated ? <Badge tone="violet">Annotated</Badge> : undefined}
                 trailing={
-                  <Button
-                    size="sm"
-                    variant="danger"
-                    disabled={busy}
-                    onClick={() => onDeleteTag(tag.name)}
-                  >
-                    Delete
-                  </Button>
+                  <div className="flex items-center gap-1">
+                    {tagRemote ? (
+                      <Button
+                        size="sm"
+                        variant="quiet"
+                        disabled={busy}
+                        onClick={() => void onPushTag(tag.name, tagRemote.name)}
+                      >
+                        Push to {tagRemote.name}
+                      </Button>
+                    ) : null}
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      disabled={busy}
+                      onClick={() => onDeleteTag(tag.name)}
+                    >
+                      Delete
+                    </Button>
+                  </div>
                 }
               />
             ))}
@@ -224,7 +309,8 @@ export function GitTagsAndRemotesSection({
           variant="primary"
           disabled={busy || !remoteName.trim() || !remoteUrl.trim()}
           onClick={() =>
-            void onAddRemote(remoteName.trim(), remoteUrl.trim()).then(() => {
+            void onAddRemote(remoteName.trim(), remoteUrl.trim()).then((ok) => {
+              if (!ok) return;
               setRemoteName("");
               setRemoteUrl("");
             })
@@ -241,39 +327,57 @@ export function GitTagsAndRemotesSection({
       ) : (
         <div className="flex flex-col gap-1">
           {remotes.map((remote) => (
-            <ListRow
-              key={remote.name}
-              label={remote.name}
-              description={remote.fetchUrl || remote.pushUrl}
-              trailing={
-                <div className="flex items-center gap-1">
-                  <Button
-                    size="sm"
-                    variant="quiet"
-                    disabled={busy}
-                    onClick={() => void onFetchRemote(remote.name)}
-                  >
-                    Fetch
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    disabled={busy}
-                    onClick={() => onForcePush(remote.name)}
-                  >
-                    Safe force push
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="danger"
-                    disabled={busy}
-                    onClick={() => void onRemoveRemote(remote.name)}
-                  >
-                    Remove
-                  </Button>
-                </div>
-              }
-            />
+            <div key={remote.name} className="flex flex-col gap-1.5">
+              <ListRow
+                label={remote.name}
+                description={remote.fetchUrl || remote.pushUrl}
+                trailing={
+                  <div className="flex items-center gap-1">
+                    <Button
+                      size="sm"
+                      variant="quiet"
+                      disabled={busy}
+                      onClick={() => void onFetchRemote(remote.name)}
+                    >
+                      Fetch
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={busy}
+                      onClick={() => onForcePush(remote.name)}
+                    >
+                      Force push
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="quiet"
+                      disabled={busy}
+                      onClick={() => setRenaming(remote.name)}
+                    >
+                      Rename
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      disabled={busy}
+                      onClick={() => onRemoveRemote(remote.name)}
+                    >
+                      Remove
+                    </Button>
+                  </div>
+                }
+              />
+              {renaming === remote.name ? (
+                <RenameRow
+                  label="New remote name"
+                  initial={remote.name}
+                  busy={busy}
+                  onRename={(name) => onRenameRemote(remote.name, name)}
+                  onClose={() => setRenaming(null)}
+                />
+              ) : null}
+            </div>
           ))}
         </div>
       )}
@@ -292,7 +396,7 @@ export function GitAmendAndRecoverySection({
   points: readonly ProjectGitRecoveryPoint[];
   busy: boolean;
   onAmend(message: string, stageAll: boolean): void;
-  onUndo(point: ProjectGitRecoveryPoint): Promise<void>;
+  onUndo(point: ProjectGitRecoveryPoint): void;
 }) {
   const [message, setMessage] = useState("");
   const [stageAll, setStageAll] = useState(false);
@@ -313,7 +417,11 @@ export function GitAmendAndRecoverySection({
             <Checkbox checked={stageAll} onCheckedChange={(v) => setStageAll(Boolean(v))} />
             <Text size="meta">Stage all modified tracked files</Text>
           </label>
-          <Button variant="primary" disabled={busy} onClick={() => onAmend(message.trim(), stageAll)}>
+          <Button
+            variant="primary"
+            disabled={busy}
+            onClick={() => onAmend(message.trim(), stageAll)}
+          >
             Preview amend
           </Button>
         </div>
@@ -324,12 +432,12 @@ export function GitAmendAndRecoverySection({
   return (
     <div className="flex flex-col gap-2">
       <Text size="meta" tone="muted" wrap>
-        Every history-changing Git action saves a pinned recovery point before running. Restoring a
-        point brings back your previous branch, commit, and uncommitted changes.
+        Undo takes back one action and keeps the work you did after it. You see what it will do
+        first.
       </Text>
       {points.length === 0 ? (
         <Text size="meta" tone="muted">
-          No recovery points saved in this repository yet.
+          Nothing to undo yet.
         </Text>
       ) : (
         <div className="flex flex-col gap-1">
@@ -339,13 +447,8 @@ export function GitAmendAndRecoverySection({
               label={point.action}
               description={`${point.branch ? `${point.branch}, ` : ""}${point.headOid.slice(0, 7)}, ${relativeTime(new Date(point.createdAtMs).toISOString())}`}
               trailing={
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={busy}
-                  onClick={() => void onUndo(point)}
-                >
-                  Undo to here
+                <Button size="sm" variant="secondary" disabled={busy} onClick={() => onUndo(point)}>
+                  Undo…
                 </Button>
               }
             />

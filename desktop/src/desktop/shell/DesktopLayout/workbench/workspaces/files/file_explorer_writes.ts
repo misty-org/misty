@@ -1,5 +1,6 @@
 import type { WorkspaceFileChoice } from "@misty/ui";
 import { hasPendingChatEditsIn, isChatEditorDirty } from "@/features/agents/project_repository";
+import { RemoteProjectError } from "@/features/editor";
 import { invoke } from "@/native/invoke";
 import {
   inside,
@@ -143,6 +144,8 @@ export type MoveRequest = {
 };
 export type MoveResult = { revisions: (string | null)[]; error: string | null };
 export function writeError(error: unknown) {
+  // Another computer says why in words of its own, such as that it is offline.
+  if (error instanceof RemoteProjectError) return error;
   const message = error instanceof Error ? error.message : String(error);
   return Error(
     safeMessages.has(message)

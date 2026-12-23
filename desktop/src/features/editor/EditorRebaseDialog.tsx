@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Button,
   Dialog,
@@ -14,66 +14,69 @@ import {
   PaneLoading,
   Surface,
   Text,
-  notify,
   type EditorRebaseEntry,
 } from "@misty/ui";
 import { GitBranch } from "lucide-react";
 import type {
   ProjectAccessClient,
-  ProjectGitMutationResult,
+  ProjectGitActionPreview,
   ProjectGitRebaseStep,
 } from "./project_access";
+import type { GitActions } from "./use_git_actions";
 
-/**
- * Interactive Git rebase dialog built on `@misty/ui`'s `EditorRebaseList` (pointer drag +
- * Alt+Shift+Arrow reorder + pick/reword/edit/squash/fixup/drop). Saves a pinned recovery point
- * before rewriting history so Undo works afterwards.
- */
+/** Plan a rebase: reorder, reword, fold or drop commits before Git replays them. */
 export function EditorRebaseDialog({
   open,
   initialOnto = "main",
+  branch,
   access,
+  git,
   onClose,
-  onComplete,
 }: {
   open: boolean;
   initialOnto?: string;
+  /** The branch to replay. The open one when missing. */
+  branch?: string;
   access: ProjectAccessClient;
+  git: GitActions;
   onClose(): void;
-  onComplete(message: string, result?: ProjectGitMutationResult): void;
 }) {
   const [onto, setOnto] = useState(initialOnto);
+  /** What the commits on screen were read for. */
+  const [planned, setPlanned] = useState("");
+  const [preview, setPreview] = useState<ProjectGitActionPreview | null>(null);
   const [entries, setEntries] = useState<EditorRebaseEntry[]>([]);
   const [loading, setLoading] = useState(false);
-  const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const latest = useRef(0);
+  const running = git.busy;
 
   const loadPlan = useCallback(
     async (rev: string) => {
       const target = rev.trim();
       if (!target) return;
+      const mine = ++latest.current;
       setLoading(true);
       setError(null);
       try {
-        const plan = await access.gitRebasePlan(target);
-        setEntries(
-          plan.map((step) => ({
-            sha: step.sha,
-            shortSha: step.shortSha,
-            subject: step.subject,
-            author: step.author,
-            action: step.action,
-            newMessage: step.newMessage,
-          })),
-        );
+        const [plan, shown] = await Promise.all([
+          access.gitRebasePlan(target, branch),
+          access.gitPreviewAction({ kind: "rebase", onto: target, branch }),
+        ]);
+        if (mine !== latest.current) return;
+        setEntries(plan);
+        setPreview(shown);
+        setPlanned(target);
       } catch (err) {
+        if (mine !== latest.current) return;
         setEntries([]);
+        setPreview(null);
         setError(err instanceof Error ? err.message : String(err));
       } finally {
-        setLoading(false);
+        if (mine === latest.current) setLoading(false);
       }
     },
-    [access],
+    [access, branch],
   );
 
   useEffect(() => {
@@ -83,28 +86,19 @@ export function EditorRebaseDialog({
   }, [initialOnto, loadPlan, open]);
 
   const handleStart = async () => {
-    if (!onto.trim()) return;
-    setRunning(true);
-    setError(null);
-    try {
-      const steps: ProjectGitRebaseStep[] = entries.map((e) => ({
-        sha: e.sha,
-        shortSha: e.shortSha,
-        subject: e.subject,
-        author: e.author ?? "",
-        action: e.action,
-        newMessage: e.newMessage,
-      }));
-      const res = await access.gitRebaseStart(onto.trim(), steps);
-      onComplete(res.outcome ?? `Rebased onto ${onto.trim()}.`, res);
-      onClose();
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      setError(msg);
-      notify({ tone: "error", message: msg });
-    } finally {
-      setRunning(false);
-    }
+    const steps: ProjectGitRebaseStep[] = entries.map((entry) => ({
+      ...entry,
+      author: entry.author ?? "",
+      message: entry.message ?? entry.subject,
+    }));
+    const started = await git.run(
+      async () => {
+        const result = await access.gitRebaseStart(planned, steps, branch);
+        return { said: result.outcome ?? `Rebased onto ${planned}.`, result };
+      },
+      { changesFiles: true },
+    );
+    if (started) onClose();
   };
 
   const droppedCount = entries.filter((e) => e.action === "drop").length;
@@ -114,7 +108,7 @@ export function EditorRebaseDialog({
     <Dialog open={open} onOpenChange={(next) => !next && !running && onClose()}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Interactive rebase</DialogTitle>
+          <DialogTitle>{preview?.title ?? "Rebase"}</DialogTitle>
         </DialogHeader>
         <DialogBody className="flex flex-col gap-3">
           <div className="flex items-end gap-2">
@@ -144,24 +138,37 @@ export function EditorRebaseDialog({
             <EmptyState
               icon={GitBranch}
               title="No commits to replay"
-              line={`There are no commits ahead of ${onto || "this target"}.`}
+              line={`${branch ?? "This branch"} has nothing that ${onto || "the target"} doesn’t have.`}
             />
           ) : (
             <div className="misty-scrollbar max-h-80 overflow-y-auto pr-1">
               <EditorRebaseList entries={entries} onChange={setEntries} disabled={running} />
             </div>
           )}
-          <Surface tone="well" radius="md" className="px-3 py-2">
-            <Text size="meta" tone="muted" wrap>
-              Misty saves a pinned recovery point before starting so Undo restores your exact
-              branch and working tree.
-              {entries.length > 0
-                ? ` Plan: ${entries.length} commit${entries.length === 1 ? "" : "s"}${
-                    squashedCount > 0 ? `, ${squashedCount} folded` : ""
-                  }${droppedCount > 0 ? `, ${droppedCount} dropped` : ""}.`
-                : ""}
-            </Text>
-          </Surface>
+          {preview && entries.length > 0 ? (
+            <Surface tone="well" radius="md" className="flex flex-col gap-1 px-3 py-2">
+              {[preview.summary, ...preview.warnings].map((line) => (
+                <Text key={line} size="meta" tone="muted" wrap>
+                  {line}
+                </Text>
+              ))}
+              {squashedCount + droppedCount > 0 ? (
+                <Text size="meta" tone="muted" wrap>
+                  {[
+                    squashedCount > 0 && `${squashedCount} folded`,
+                    droppedCount > 0 && `${droppedCount} dropped`,
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
+                </Text>
+              ) : null}
+              {preview.blocked ? (
+                <Text role="alert" size="control" tone="danger" wrap>
+                  {preview.blocked}
+                </Text>
+              ) : null}
+            </Surface>
+          ) : null}
         </DialogBody>
         <DialogFooter>
           <Button variant="quiet" disabled={running} onClick={onClose}>
@@ -169,7 +176,14 @@ export function EditorRebaseDialog({
           </Button>
           <Button
             variant="primary"
-            disabled={running || loading || !onto.trim() || entries.length === 0}
+            disabled={
+              running ||
+              loading ||
+              // The list belongs to another target until it loads again.
+              onto.trim() !== planned ||
+              entries.length === 0 ||
+              Boolean(preview?.blocked)
+            }
             onClick={() => void handleStart()}
           >
             Start rebase

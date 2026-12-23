@@ -5,7 +5,7 @@ import type { LSPClient, Transport, Workspace, WorkspaceFile } from "@codemirror
 import { invoke } from "@/native/invoke";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import {
-  pollDeviceLspEvents,
+  onDeviceLspEvent,
   sendDeviceLspInstall,
   sendDeviceLspMessages,
   sendDeviceLspStart,
@@ -13,6 +13,7 @@ import {
   sendDeviceLspStop,
 } from "./remote_project_transport";
 import type { ProjectTarget } from "./project_access";
+import { isProjectLspTrusted } from "./editor_lsp_trust";
 import {
   lspStatusKey,
   publishLspDiagnostics,
@@ -53,10 +54,12 @@ export async function lspStart(
   target: ProjectTarget,
   language: LspLanguage,
 ): Promise<LspServerStatus> {
+  // The computer with the project checks this too, and remembers it there.
+  const allow = isProjectLspTrusted(projectTargetKey(target));
   const status =
     target.kind === "device"
-      ? await sendDeviceLspStart(target.deviceId, target.root, language)
-      : await invoke<LspServerStatus>("editor_lsp_start", { target, language });
+      ? await sendDeviceLspStart(target.deviceId, target.root, language, allow)
+      : await invoke<LspServerStatus>("editor_lsp_start", { target, language, allow });
   setLspServerStatus(projectTargetKey(target), status);
   return status;
 }
@@ -85,10 +88,11 @@ export async function lspInstall(
   target: ProjectTarget,
   language: LspLanguage,
 ): Promise<LspInstallResult> {
+  const allow = isProjectLspTrusted(projectTargetKey(target));
   if (target.kind === "device") {
-    return sendDeviceLspInstall(target.deviceId, target.root, language);
+    return sendDeviceLspInstall(target.deviceId, target.root, language, allow);
   }
-  return invoke<LspInstallResult>("editor_lsp_install", { target, language });
+  return invoke<LspInstallResult>("editor_lsp_install", { target, language, allow });
 }
 
 interface ManagedClientEntry {
@@ -98,7 +102,7 @@ interface ManagedClientEntry {
   client: LSPClient;
   handlers: Set<(payload: string) => void>;
   onOpenFile?: (target: OpenFileTarget) => void;
-  stopPolling?: () => void;
+  release?: () => void;
 }
 
 const clients = new Map<string, ManagedClientEntry>();
@@ -131,7 +135,7 @@ function dispatchLspEvent(targetKey: string, inner: EditorLspPayload["event"]): 
   if (inner.state === "crashed" || inner.state === "stopped") {
     const entry = clients.get(key);
     if (entry) {
-      entry.stopPolling?.();
+      entry.release?.();
       try {
         entry.client.disconnect();
       } catch {}
@@ -143,6 +147,7 @@ function dispatchLspEvent(targetKey: string, inner: EditorLspPayload["event"]): 
 function ensureLspEventBridge(): Promise<void> {
   if (!hasTauriInternals()) return Promise.resolve();
   if (!eventBridgePromise) {
+    onDeviceLspEvent(dispatchLspEvent);
     eventBridgePromise = listen<EditorLspPayload>(EDITOR_LSP_EVENT, (event) => {
       dispatchLspEvent(event.payload.targetKey, event.payload.event);
     })
@@ -309,27 +314,9 @@ export async function acquireLspClient(
         },
       });
 
-      let stopPolling: (() => void) | undefined;
-      if (target.kind === "device") {
-        let active = true;
-        let timer: ReturnType<typeof setTimeout> | null = null;
-        const pollLoop = async () => {
-          if (!active) return;
-          try {
-            const events = await pollDeviceLspEvents(target.deviceId, target.root, language, 32);
-            for (const ev of events) dispatchLspEvent(targetKey, ev);
-            timer = setTimeout(pollLoop, events.length > 0 ? 150 : 450);
-          } catch {
-            timer = setTimeout(pollLoop, 1500);
-          }
-        };
-        timer = setTimeout(pollLoop, 200);
-        stopPolling = () => {
-          active = false;
-          if (timer) clearTimeout(timer);
-          if (flushTimer) clearTimeout(flushTimer);
-        };
-      }
+      const release = () => {
+        if (flushTimer) clearTimeout(flushTimer);
+      };
 
       const entry: ManagedClientEntry = {
         target,
@@ -338,7 +325,7 @@ export async function acquireLspClient(
         client,
         handlers,
         onOpenFile,
-        stopPolling,
+        release,
       };
       entryRef.current = entry;
       clients.set(key, entry);
@@ -372,7 +359,7 @@ export async function restartLspClient(
   const key = lspStatusKey(projectTargetKey(target), language);
   const existing = clients.get(key);
   if (existing) {
-    existing.stopPolling?.();
+    existing.release?.();
     try {
       existing.client.disconnect();
     } catch {}

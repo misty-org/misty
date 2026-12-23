@@ -1,10 +1,15 @@
 import { create } from "zustand";
 import { notify } from "@misty/ui";
-import { isOfflineError } from "@/features/editor";
+import { carryChange, isOfflineError } from "@/features/editor";
 import { setWorkspaceFileDirty } from "@/features/app-windows";
 import { isChatEditorDirty } from "@/features/agents/project_repository";
 import { movingPath } from "./editor_path_move";
-import { workspaceAbsolutePath, saveWorkspaceFile, type WorkspaceRoot } from "./workspace_files";
+import {
+  readWorkspaceVersion,
+  saveWorkspaceFile,
+  workspaceAbsolutePath,
+  type WorkspaceRoot,
+} from "./workspace_files";
 
 export interface EditorOwner extends WorkspaceRoot {
   scope: string;
@@ -128,6 +133,13 @@ export function onFileSaved(
   };
 }
 
+const anySaved = new Set<(path: string, text: string) => void>();
+/** Hears about every file saved from this window, by its absolute path. */
+export function onAnyFileSaved(listener: (path: string, text: string) => void) {
+  anySaved.add(listener);
+  return () => void anySaved.delete(listener);
+}
+
 // Only a verified reread may update the comparison state. Never move the
 // draft's original baseline without an explicit Keep my edits or a clean 3-way auto-merge.
 export function markDiskState(owner: EditorOwner, relative: string, raw: string | null) {
@@ -192,7 +204,12 @@ export function resolveDraft(draft: Draft, raw: string, keep: boolean) {
 export async function saveFile(
   owner: EditorOwner,
   relative: string,
-  reviewed?: { draft: Draft; disk: string },
+  reviewed?: {
+    draft: Draft;
+    disk: string;
+    /** Saves this instead of the whole draft. */
+    text?: string;
+  },
 ) {
   const key = documentKey(owner, relative);
   const draft = current(key);
@@ -206,14 +223,19 @@ export async function saveFile(
       throw new Error(
         "This file has unsaved changes in the chat editor. Finish those edits first.",
       );
-    const content = draftBytes(draft, original);
+    const content =
+      reviewed?.text === undefined
+        ? draftBytes(draft, original)
+        : draftBytes({ ...draft, text: reviewed.text, serialized: undefined }, original);
     await saveWorkspaceFile(owner, relative, original, content);
     for (const listener of saved.get(key) ?? []) listener(content);
+    for (const listener of anySaved) listener(absolute, normalizedText(content));
     const latest = current(key);
     change(
       owner,
       relative,
-      latest && (latest.text !== draft.text || latest.serialized !== draft.serialized)
+      latest &&
+        (latest.serialized !== draft.serialized || latest.text !== (reviewed?.text ?? draft.text))
         ? { ...latest, original: content, saving: false, external: false }
         : undefined,
     );
@@ -236,6 +258,49 @@ export async function saveFile(
       });
     }
   }
+}
+
+function whenSaved(key: string) {
+  return new Promise<void>((resolve) => {
+    const done = () => !current(key)?.saving;
+    if (done()) return resolve();
+    const stop = useWorkspaceDrafts.subscribe(() => {
+      if (!done()) return;
+      stop();
+      resolve();
+    });
+  });
+}
+
+/**
+ * Changes a file on disk from `before` to `after`, as the editor shows it. Other edits that aren't
+ * saved yet stay unsaved, and what changed on disk in the meantime stays there.
+ */
+export async function changeOnDisk(
+  owner: EditorOwner,
+  relative: string,
+  before: string,
+  after: string,
+) {
+  const key = documentKey(owner, relative);
+  await whenSaved(key);
+  if (current(key)?.external)
+    throw new Error("This file also changed on disk. Compare the two versions first.");
+  const file = await readWorkspaceVersion(owner, relative);
+  if (file.kind !== "text" || file.text === null || file.truncated)
+    throw new Error("Couldn’t read this file. Nothing was changed.");
+  const raw = file.text;
+  const disk = normalizedText(raw);
+  const shown = current(key)?.text ?? disk;
+  if (shown !== after) editFile(owner, relative, raw, carryChange(shown, before, after));
+  const text = disk === before ? after : carryChange(disk, before, after);
+  const draft = current(key);
+  if (!draft || text === disk) return;
+  if (draft.original !== raw)
+    throw new Error("This file changed again. Your edits are kept; try once more.");
+  await saveFile(owner, relative, { draft, disk: raw, text });
+  const error = current(key)?.error;
+  if (error) throw new Error(error);
 }
 
 export function canArchiveWorkspace(scope: string, workspaceId: string) {
