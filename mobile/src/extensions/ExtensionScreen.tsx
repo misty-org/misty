@@ -30,7 +30,7 @@ export function ExtensionScreen({ route, navigation }: NativeStackScreenProps<Pa
   const busy = Boolean(doing);
   const remove = item?.connected ? "Disconnect" : "Uninstall";
   return (
-    <AskedPage title={item?.name ?? "Extension"} line={computer?.name} onBack={navigation.goBack} label="Reading this extension" computer={computer} asked={asked} problem={problem}>
+    <AskedPage title={item?.name ?? "Extension"} line={computer?.name} onBack={navigation.goBack} label="Reading this extension" computer={computer} nowhere="This computer isn’t yours anymore" asked={asked} problem={problem}>
       {({ bots }) => {
         if (!item) return <EmptyState title="That computer doesn’t have this anymore" />;
         const place = extensionPlace(item);

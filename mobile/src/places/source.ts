@@ -76,7 +76,12 @@ export const wasStopped = (error: unknown) => error instanceof FilesProblem && e
 /** What tells one version of a file from another. */
 export type Version = Pick<PhoneFile, "size" | "modifiedAt">;
 /** Contents on this phone, and the file as it was when they were made. */
-export type Brought = { uri: string; file: PhoneFile };
+export type Brought = {
+  uri: string;
+  file: PhoneFile;
+  /** There is more to it in its place than these contents, as with a Live Photo, so a move leaves it there. */
+  part?: boolean;
+};
 
 /**
  * Ends a move once the copy is whole: the original goes, but only while all of it is still as it was `copied`. If it

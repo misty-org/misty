@@ -13,7 +13,7 @@ const store = vi.hoisted(() => {
     },
   };
 });
-vi.mock("./call_store", () => ({ useCallStore: store.useCallStore }));
+vi.mock("@misty/work/calls/call_store", () => ({ useCallStore: store.useCallStore }));
 
 import { endCallsForAccountReset } from "./call_reset";
 

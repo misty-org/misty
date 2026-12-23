@@ -5,7 +5,7 @@ import { openSettings } from "@/features/settings";
 import type { Space } from "@/features/spaces/api/dto/entities";
 import { useSettingsDraftEntry } from "@/features/spaces/components/SettingsDrafts";
 import { errorText } from "@/shared/lib/format";
-import { canManageSecurity } from "./space_settings_pages";
+import { canManageSecurity } from "@misty/work/spaces/space_settings_pages";
 import {
   isSecondFactorNeeded,
   spaceSecurityAPI,

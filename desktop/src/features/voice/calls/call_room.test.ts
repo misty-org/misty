@@ -1,9 +1,9 @@
 import { afterEach, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({ callToken: vi.fn() }));
-vi.mock("./call_api", () => ({ callAPI: api }));
+vi.mock("@misty/work/calls/call_api", () => ({ callAPI: api }));
 
-import { checkCallRoom } from "./call_room";
+import { checkCallRoom } from "@misty/work/calls/call_room";
 
 afterEach(() => {
   api.callToken.mockReset();

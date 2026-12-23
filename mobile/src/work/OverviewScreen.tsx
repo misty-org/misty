@@ -24,8 +24,7 @@ import {
   Receipt,
   SquareTerminal,
   TimerReset,
-  type LucideIcon,
-} from "lucide-react-native";
+  type LucideIcon, CircleDot } from "lucide-react-native";
 import { useEffect, useMemo, type ReactNode } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -95,6 +94,7 @@ function Overview({ conversation, navigation }: { conversation: Conversation; na
         <GroupRow icon={FileDiff} label="Changes" value={conversation.branch} onPress={() => navigation.navigate("Changes", { workspaceId })} />
         <GroupRow icon={GitCommitHorizontal} label="Commits" onPress={() => navigation.navigate("Commits", { workspaceId })} />
         <GroupRow icon={GitPullRequest} label="Pull requests" onPress={() => navigation.navigate("PullRequests", { workspaceId })} />
+        <GroupRow icon={CircleDot} label="Issues" onPress={() => navigation.navigate("Issues", { workspaceId })} />
       </Group>
       <Group title="Session">
         <GroupRow icon={Bot} label="Agent" value={[engineName(conversation.engine_id), model].filter(Boolean).join(" · ")} />

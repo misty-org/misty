@@ -308,6 +308,9 @@ pub(crate) struct TransferJob {
     result: TransferResult,
     moved: Vec<(PathBuf, PathBuf)>,
     copied: Vec<PathBuf>,
+    /// What was replaced, by its id in the Trash.
+    #[serde(default)]
+    replaced: Vec<String>,
     #[serde(default)]
     trash_after: Vec<PathBuf>,
     #[serde(default)]
@@ -342,6 +345,7 @@ impl TransferJob {
             result: TransferResult::default(),
             moved: Vec::new(),
             copied: Vec::new(),
+            replaced: Vec::new(),
             trash_after: Vec::new(),
             title: None,
             saved: Saved::default(),
@@ -580,7 +584,7 @@ impl TransferJob {
         let existing = dir.join(&step.name);
         let swap = self.swap(step, &existing, target, (from, held));
         if step.replace && swap.begun()? {
-            swap.run()?;
+            self.replaced.push(swap.replace()?);
             return Ok(existing);
         }
         if let Phase::Landing { name } = &self.phase {
@@ -594,7 +598,7 @@ impl TransferJob {
             };
             self.save_now(cx);
             let _ = super::versions::keep_for_files(&existing, "files");
-            swap.run()?;
+            self.replaced.push(swap.replace()?);
             return Ok(existing);
         }
         let wanted = step.name.to_string_lossy().into_owned();
@@ -607,9 +611,14 @@ impl TransferJob {
             let more = place::keep_both_names(&wanted).map(OsString::from);
             Box::new(std::iter::once(step.name.clone()).chain(more))
         };
-        for name in names {
+        for (tried, name) in names.enumerate() {
             self.phase = Phase::Landing { name: name.clone() };
-            self.save(cx);
+            // The note must never name an item that was there before for the copy.
+            if tried == 0 {
+                self.save(cx);
+            } else {
+                self.save_now(cx);
+            }
             match take_name(from, held, target, std::iter::once(name)) {
                 Ok(name) => return Ok(dir.join(name)),
                 Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
@@ -670,8 +679,12 @@ impl TransferJob {
         let checked = match checked {
             Some(checked) => Ok(checked),
             None => match files_gate::stat(&step.source) {
-                // It was removed just before Misty stopped.
-                Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                // It was removed just before Misty stopped. Without its folder, its drive may only
+                // be away.
+                Err(error)
+                    if error.kind() == io::ErrorKind::NotFound
+                        && files_gate::parent(&step.source, Access::Read).is_ok() =>
+                {
                     self.note_moved(step, path);
                     return Ok(());
                 }
@@ -771,7 +784,7 @@ impl TransferJob {
         }
         self.phase = Phase::Landed { path: path.clone() };
         settle::flush_folder(&target)?;
-        self.save(cx);
+        self.save_now(cx);
         self.remove_original(step, &path, checked, cx)
     }
 
@@ -813,10 +826,12 @@ impl TransferJob {
                     .push(Failure::new(&step.source, io_text(&error)));
             }
             self.next += 1;
+            // Done again after a crash, a move whose original is gone would count as failed.
+            let removed = matches!(self.phase, Phase::Landed { .. });
             self.phase = Phase::Working;
             self.done_before = self.done_before.saturating_add(step.size);
             cx.set_done(self.done_before, None);
-            if step.replace {
+            if step.replace || removed {
                 self.save_now(cx);
             } else {
                 self.save(cx);
@@ -836,8 +851,20 @@ impl TransferJob {
             return;
         }
         let dir = self.step_dir(step);
-        if let (true, Ok(target)) = (step.replace, files_gate::dir(&dir, Access::Write)) {
-            let existing = dir.join(&step.name);
+        let existing = dir.join(&step.name);
+        let target = files_gate::dir(&dir, Access::Write);
+        if step.replace && target.is_err() && matches!(self.phase, Phase::Landing { .. }) {
+            let aside = aside_name(&format!("{}-{}", self.mark, self.next));
+            self.result.failed.push(Failure::new(
+                &existing,
+                format!(
+                    "Its folder can't be opened now. If it isn't there later, look in the hidden \
+                     folder {} beside it.",
+                    aside.to_string_lossy()
+                ),
+            ));
+        }
+        if let (true, Ok(target)) = (step.replace, target) {
             let held = self.held();
             let source = files_gate::parent(&step.source, Access::Write).ok();
             let from = match &source {
@@ -859,19 +886,25 @@ impl TransferJob {
     }
 
     fn record(&mut self) {
-        if !self.copied.is_empty() {
-            undo::record(
-                &self.window,
+        let copied = std::mem::take(&mut self.copied);
+        let moved = std::mem::take(&mut self.moved);
+        // What was replaced comes back with the change that is undone last.
+        let mut replaced = std::mem::take(&mut self.replaced);
+        for (label, change) in [
+            (
                 "Copy",
-                Change::Copied(std::mem::take(&mut self.copied)),
-            );
-        }
-        if !self.moved.is_empty() {
-            undo::record(
-                &self.window,
-                "Move",
-                Change::Moved(std::mem::take(&mut self.moved)),
-            );
+                (!copied.is_empty()).then_some(Change::Copied(copied)),
+            ),
+            ("Move", (!moved.is_empty()).then_some(Change::Moved(moved))),
+        ] {
+            let Some(change) = change else { continue };
+            let change = if replaced.is_empty() {
+                change
+            } else {
+                let back = Change::Trashed(std::mem::take(&mut replaced));
+                Change::Both(Box::new(change), Box::new(back))
+            };
+            undo::record(&self.window, label, change);
         }
     }
 }

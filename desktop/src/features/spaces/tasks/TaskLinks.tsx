@@ -17,20 +17,10 @@ import {
   notify,
 } from "@misty/ui";
 import { openExternalLink } from "@/shared/platform/open_external_link";
+import { linkHost, linkHref } from "@misty/work/tasks/task_links";
 import { failed } from "./task_errors";
 import { tasksAPI } from "./tasks_api";
-import { type SpaceTask, type TaskLink } from "./task_types";
-
-function linkHost(url: string) {
-  try {
-    const parsed = new URL(url);
-    if (parsed.protocol === "http:" || parsed.protocol === "https:")
-      return parsed.host.replace(/^www\./, "");
-    return parsed.protocol.replace(/:$/, "");
-  } catch {
-    return url;
-  }
-}
+import { type SpaceTask, type TaskLink } from "@misty/work/tasks/task_types";
 
 export function AddLinkDialog({
   onAdd,
@@ -46,7 +36,7 @@ export function AddLinkDialog({
   const submit = async () => {
     const raw = url.trim();
     if (!raw || busy) return;
-    const href = /^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : `https://${raw}`;
+    const href = linkHref(raw);
     setBusy(true);
     setError("");
     try {

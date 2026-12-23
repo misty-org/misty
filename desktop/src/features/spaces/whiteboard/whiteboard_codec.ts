@@ -1,4 +1,5 @@
 import type * as Y from "yjs";
+import { whiteboardText } from "@misty/work/files/whiteboard_file";
 import type { RoomCodec } from "@/features/spaces/rooms/use_json_room";
 
 export const ELEMENTS_MAP = "elements";
@@ -60,7 +61,7 @@ export function saveWhiteboard(doc: Y.Doc): string {
   for (const [id, file] of doc.getMap<StoredFile>(FILES_MAP)) {
     files[id] = file;
   }
-  return `${JSON.stringify({ type: "excalidraw", version: 2, source: "misty", elements, appState: {}, files }, null, 2)}\n`;
+  return whiteboardText(elements, files);
 }
 
 export const whiteboardCodec: RoomCodec = {

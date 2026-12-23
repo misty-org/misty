@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@misty/ui";
 import { ProjectPicker } from "./TasksRail";
-import type { SpaceProject } from "./task_types";
+import type { SpaceProject } from "@misty/work/tasks/task_types";
 
 afterEach(cleanup);
 

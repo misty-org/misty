@@ -17,8 +17,8 @@ import {
   Tooltip,
 } from "@misty/ui";
 import type { TaskDisplay, TaskLayout, TaskShown } from "./task_display";
-import type { TaskSortField } from "./task_view";
-import type { ProjectField } from "./task_types";
+import type { TaskSortField } from "@misty/work/tasks/task_view";
+import type { ProjectField } from "@misty/work/tasks/task_types";
 
 const sortFields: { value: TaskSortField; label: string }[] = [
   { value: "manual", label: "Manual" },

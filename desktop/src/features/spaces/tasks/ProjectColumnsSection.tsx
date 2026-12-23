@@ -13,9 +13,16 @@ import {
   TaskStatusMark,
   taskStatusName,
 } from "@misty/ui";
-import { type ColumnKind } from "./task_types";
-
-const kinds: ColumnKind[] = ["todo", "in_progress", "in_review", "done"];
+import {
+  addedColumn,
+  changedColumn,
+  columnKinds,
+  columnNameLimit,
+  fewestColumns,
+  movedColumn,
+  type ColumnDraft,
+} from "@misty/work/tasks/project_columns";
+import { type ColumnKind } from "@misty/work/tasks/task_types";
 
 function RenameColumn({ name, onRename }: { name: string; onRename(name: string): void }) {
   const [open, setOpen] = useState(false);
@@ -38,7 +45,7 @@ function RenameColumn({ name, onRename }: { name: string; onRename(name: string)
           autoFocus
           aria-label="Column name"
           value={draft}
-          maxLength={40}
+          maxLength={columnNameLimit}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter" && draft.trim()) {
@@ -57,9 +64,9 @@ export function ProjectColumnsSection({
   manage,
   onSave,
 }: {
-  columns: { id: string; name: string; kind: ColumnKind }[];
+  columns: ColumnDraft[];
   manage: boolean;
-  onSave(next: { id: string; name: string; kind: ColumnKind }[]): void;
+  onSave(next: ColumnDraft[]): void;
 }) {
   return (
     <SettingsSection
@@ -69,7 +76,7 @@ export function ProjectColumnsSection({
           ? {
               label: "Add column",
               icon: Plus,
-              onSelect: () => onSave([...columns, { id: "", name: "New column", kind: "todo" }]),
+              onSelect: () => onSave(addedColumn(columns)),
             }
           : undefined
       }
@@ -87,13 +94,9 @@ export function ProjectColumnsSection({
                 <OptionSelect
                   value={column.kind}
                   onValueChange={(kind) =>
-                    onSave(
-                      columns.map((item, at) =>
-                        at === index ? { ...item, kind: kind as ColumnKind } : item,
-                      ),
-                    )
+                    onSave(changedColumn(columns, index, { kind: kind as ColumnKind }))
                   }
-                  options={kinds.map((kind) => ({
+                  options={columnKinds.map((kind) => ({
                     value: kind,
                     label: `Counts as ${taskStatusName(kind).toLowerCase()}`,
                   }))}
@@ -101,35 +104,25 @@ export function ProjectColumnsSection({
                 <RowTools>
                   <RenameColumn
                     name={column.name}
-                    onRename={(name) =>
-                      onSave(columns.map((item, at) => (at === index ? { ...item, name } : item)))
-                    }
+                    onRename={(name) => onSave(changedColumn(columns, index, { name }))}
                   />
                   <IconButton
                     label="Move up"
                     disabled={index === 0}
-                    onClick={() => {
-                      const next = [...columns];
-                      [next[index - 1], next[index]] = [next[index], next[index - 1]];
-                      onSave(next);
-                    }}
+                    onClick={() => onSave(movedColumn(columns, index, -1))}
                   >
                     <ArrowUp />
                   </IconButton>
                   <IconButton
                     label="Move down"
                     disabled={index === columns.length - 1}
-                    onClick={() => {
-                      const next = [...columns];
-                      [next[index + 1], next[index]] = [next[index], next[index + 1]];
-                      onSave(next);
-                    }}
+                    onClick={() => onSave(movedColumn(columns, index, 1))}
                   >
                     <ArrowDown />
                   </IconButton>
                   <IconButton
                     label="Remove column"
-                    disabled={columns.length <= 2}
+                    disabled={columns.length <= fewestColumns}
                     onClick={() => onSave(columns.filter((_, at) => at !== index))}
                   >
                     <Trash2 />

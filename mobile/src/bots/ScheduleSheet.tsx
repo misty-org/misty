@@ -1,6 +1,6 @@
 import type { BotRecord } from "@misty/work/bots/bot_identity";
 import type { BotScheduleRecord } from "@misty/work/bots/bot_records";
-import { NEW_SCHEDULE_CRON } from "@misty/work/bots/schedules";
+import { NEW_SCHEDULE_CRON, newScheduleRules } from "@misty/work/bots/schedules";
 import { cronOf, timeOfCron, WEEK_DAYS, whenText, type ScheduleEvery, type ScheduleTime } from "@misty/work/bots/schedule_times";
 import { BottomSheet, Button, ButtonPair, ChoiceGroup, Field, Notice, OptionRow, SectionHeading, Stepper, Text } from "@misty/ui-native";
 import { useState } from "react";
@@ -14,7 +14,6 @@ const every: { value: ScheduleEvery; label: string }[] = [
   { value: "weekdays", label: "Weekdays" },
   { value: "week", label: "Weekly" },
 ];
-const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 const formOf = (schedule?: BotScheduleRecord) => ({
   name: schedule?.name ?? "",
@@ -34,6 +33,7 @@ export function ScheduleSheet({ bot, schedule, open, onClose }: { bot: BotRecord
       setProblem(undefined);
     }
   }
+  const { timezone, retryLimit, missedRunPolicy, enabled } = schedule ?? newScheduleRules();
   const time = timeOfCron(form.cron);
   const change = (edit: Partial<typeof form>) => setForm({ ...form, ...edit });
   const pick = (edit: Partial<ScheduleTime>) => time && change({ cron: cronOf({ ...time, ...edit }) });
@@ -42,10 +42,10 @@ export function ScheduleSheet({ bot, schedule, open, onClose }: { bot: BotRecord
       await useBots.getState().saveSchedule(bot, {
         ...form,
         id: schedule?.id,
-        timezone: schedule?.timezone ?? zone(),
-        retryLimit: schedule?.retryLimit ?? 1,
-        missedRunPolicy: schedule?.missedRunPolicy ?? "run_once",
-        enabled: schedule?.enabled ?? true,
+        timezone,
+        retryLimit,
+        missedRunPolicy,
+        enabled,
       });
       onClose();
     });
@@ -73,7 +73,7 @@ export function ScheduleSheet({ bot, schedule, open, onClose }: { bot: BotRecord
           <View className="px-3"><ChoiceGroup label="How often" value={time.every} options={every} onChange={(value) => pick({ every: value })} /></View>
           {time.every === "hour" ? null : <Stepper label="Hour" value={time.hour} min={0} max={23} onChange={(hour) => pick({ hour })} />}
           <Stepper label="Minute" value={time.minute} min={0} max={59} step={5} onChange={(minute) => pick({ minute })} />
-          <Text size="meta" tone="muted" className="px-4">{`${whenText(form.cron)}, ${schedule?.timezone ?? zone()}`}</Text>
+          <Text size="meta" tone="muted" className="px-4">{`${whenText(form.cron)}, ${timezone}`}</Text>
           {time.every === "week" ? (
             <View accessibilityRole="radiogroup" accessibilityLabel="Day">
               <SectionHeading title="Day" />

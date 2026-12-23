@@ -1,5 +1,6 @@
 import type { ResourceSession } from "@misty/ui";
 import { useSidePanel } from "@/features/agents";
+import { openTool } from "@/features/agents/tool_host";
 import { getWorkspaceCatalog, workspacePath } from "./catalog";
 import { isWorkspaceAgentSession, sessionIds, sessionKey } from "./workspace_sessions";
 import { showWorkspaceSession } from "./workspace_session_view";
@@ -28,7 +29,9 @@ export function openWorkspaceSession(scope: string, workspace: string, session: 
       title: session.label || "Terminal",
       folder: session.folder,
     });
+    // Work shows it in the Toolkit, and Editor in its own block.
     useSidePanel.getState().open("terminal");
+    openTool("terminal");
   }
 }
 

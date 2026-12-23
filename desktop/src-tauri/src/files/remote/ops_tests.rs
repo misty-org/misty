@@ -540,3 +540,35 @@ fn a_no_the_person_gave_here_counts_for_an_agent_on_another_computer() {
     assert!(super::agents::lend(store, "scout", &pay, false).is_err());
     ask("files.list", json!({ "path": pay })).unwrap_err();
 }
+
+#[test]
+fn an_agent_on_another_computer_makes_no_instructions_here() {
+    let world = World::new();
+    world.write("lent/gh/workflows/x.yml", "on: push");
+    world.write("lent/kit/AGENTS.md", "how to work");
+    world.write("lent/kit/notes.txt", "words");
+    let (store, lent) = (&world.desk.store, world.root.join("lent"));
+    super::agents::lend(store, "scout", &lent, true).unwrap();
+    let ask = |op: &str, mut args: Value| {
+        args["agent"] = json!("scout");
+        world.desk.call(op, args)
+    };
+    ask(
+        "files.create_folder",
+        json!({ "dir": lent, "name": "into" }),
+    )
+    .unwrap();
+    let copy = |path: std::path::PathBuf| json!({ "paths": [path], "into": lent.join("into"), "move": false, "conflict": "skip" });
+    for (op, args) in [
+        (
+            "files.rename",
+            json!({ "path": lent.join("gh"), "name": ".github" }),
+        ),
+        ("files.transfer", copy(lent.join("kit"))),
+        ("files.transfer", copy(lent.join("kit/AGENTS.md"))),
+    ] {
+        let refused = ask(op, args.clone()).unwrap_err();
+        assert_eq!(refused.code, "agent_not_allowed", "{op} {args}");
+    }
+    assert!(lent.join("gh/workflows/x.yml").exists());
+}

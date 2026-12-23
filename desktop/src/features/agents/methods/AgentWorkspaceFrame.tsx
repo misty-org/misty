@@ -1,4 +1,5 @@
-import { useId, useMemo, useRef, type ReactNode } from "react";
+import { useCallback, useContext, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { X } from "lucide-react";
 import { readAPISessionGeneration } from "@/api/client/session";
 import { TaskParentContext } from "@/features/agents/conversations/view/open_helper";
 import { ChatId, ChatMessages } from "@/features/agents/conversations/state/chat_messages";
@@ -21,11 +22,16 @@ import {
   useChatToolShortcuts,
   useHelperPane,
 } from "@/features/agents/context-panel/ChatTools";
-import { ChatSidePanel, ChatSidePanelHeader } from "@/features/agents/context-panel/ChatSidePanel";
+import {
+  BackgroundTasks,
+  ChatSidePanel,
+  ChatSidePanelHeader,
+} from "@/features/agents/context-panel/ChatSidePanel";
+import { ToolHostContext } from "@/features/agents/tool_host";
 import { ChatActivity } from "@/features/agents/context-panel/ChatActivity";
 import { ChatDialogs } from "@/features/agents/context-panel/ChatDialogs";
 import { TurnReviewOwner } from "@/features/agents/turns/turn_review_context";
-import { FramedPage } from "@misty/ui";
+import { FramedBar, FramedPage, IconButton, Text } from "@misty/ui";
 
 const noMessages: readonly GlobalAiMessage[] = [];
 
@@ -70,14 +76,30 @@ export function AgentWorkspaceFrame({
     agent.id,
     conversationId,
   ]);
+  // The page around the chat draws the tools, so only the chat's own tasks open here.
+  const hosted = useContext(ToolHostContext) !== null;
+  const [tasksOpen, setTasksOpen] = useState(false);
+  const showTasks = useCallback(() => {
+    useSidePanel.getState().closeActivity();
+    setTasksOpen(true);
+  }, []);
   const taskParent = useMemo(
-    () => ({ scope, conversationId, transcript }),
-    [scope, conversationId],
+    () => ({
+      scope,
+      conversationId,
+      transcript,
+      ...(hosted ? { closeTasks: () => setTasksOpen(false) } : {}),
+    }),
+    [scope, conversationId, hosted],
   );
-  useChatToolShortcuts(frameRef, tools, conversationId);
-  useBrowserPaneSync(conversationId, tools);
-  useHelperPane(conversationId, tools, scope);
-  const sideShown = useSidePanel(sidePanelShown) && tools;
+  useChatToolShortcuts(
+    frameRef,
+    tools,
+    hosted ? () => (tasksOpen ? setTasksOpen(false) : showTasks()) : undefined,
+  );
+  useBrowserPaneSync(conversationId, tools && !hosted);
+  useHelperPane(conversationId, tools, scope, hosted ? showTasks : undefined);
+  const sideShown = useSidePanel(sidePanelShown) && tools && !hosted;
   const widened = useSidePanel(sidePanelWidened);
   const activity = useSidePanel((state) => state.activity) && tools;
   return (
@@ -114,23 +136,55 @@ export function AgentWorkspaceFrame({
                       />
                     ),
                   }
-                : sideShown
+                : hosted && tasksOpen
                   ? {
-                      id: "side-panel",
-                      label: "Resize the side panel",
-                      width: SIDE_PANEL_WIDTH,
-                      minWidth: SIDE_PANEL_MIN_WIDTH,
-                      maxWidth: SIDE_PANEL_MAX_WIDTH,
+                      id: "tasks",
+                      label: "Resize the background tasks",
+                      width: ACTIVITY_WIDTH,
+                      minWidth: ACTIVITY_MIN_WIDTH,
+                      maxWidth: ACTIVITY_MAX_WIDTH,
                       narrow: "cover",
-                      expanded: widened,
-                      header: <ChatSidePanelHeader conversationId={conversationId} />,
+                      onClose: () => setTasksOpen(false),
+                      header: (
+                        <FramedBar
+                          aria-label="Background tasks"
+                          start={
+                            <Text size="control" weight="semibold">
+                              Background tasks
+                            </Text>
+                          }
+                        >
+                          <IconButton
+                            label="Close background tasks"
+                            onClick={() => setTasksOpen(false)}
+                          >
+                            <X />
+                          </IconButton>
+                        </FramedBar>
+                      ),
                       content: (
                         <TaskParentContext.Provider value={taskParent}>
-                          <ChatSidePanel conversationId={conversationId} agent={agent} />
+                          <BackgroundTasks conversationId={conversationId} />
                         </TaskParentContext.Provider>
                       ),
                     }
-                  : null
+                  : sideShown
+                    ? {
+                        id: "side-panel",
+                        label: "Resize the side panel",
+                        width: SIDE_PANEL_WIDTH,
+                        minWidth: SIDE_PANEL_MIN_WIDTH,
+                        maxWidth: SIDE_PANEL_MAX_WIDTH,
+                        narrow: "cover",
+                        expanded: widened,
+                        header: <ChatSidePanelHeader conversationId={conversationId} />,
+                        content: (
+                          <TaskParentContext.Provider value={taskParent}>
+                            <ChatSidePanel conversationId={conversationId} agent={agent} />
+                          </TaskParentContext.Provider>
+                        ),
+                      }
+                    : null
             }
           >
             <div className="flex min-h-0 min-w-0 flex-1">

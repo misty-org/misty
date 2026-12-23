@@ -1,7 +1,7 @@
 import { notify } from "@misty/ui";
 import { spacesAPI } from "@/features/spaces/api/api";
 import type { SpaceChannelCategory, SpaceConversation } from "@/features/spaces/api/dto/entities";
-import { isPrivateAudience } from "@/features/spaces/api/channel_audience";
+import { isPrivateAudience } from "@misty/work/spaces/channel_audience";
 import {
   peekSpaceConversation,
   reloadSpaceConversations,

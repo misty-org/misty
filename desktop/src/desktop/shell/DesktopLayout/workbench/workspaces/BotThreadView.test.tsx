@@ -58,6 +58,28 @@ vi.mock("@/features/account/devices/host_transport", () => ({
   hostBotScheduleDelete: mocks.hostBotScheduleDelete,
   hostBotScheduleRun: mocks.hostBotScheduleRun,
 }));
+vi.mock("@misty/work/host/host_requests", async (original) => ({
+  ...(await original<object>()),
+  hostRemoteTurnStart: mocks.hostRemoteTurnStart,
+  hostRemoteTurnAnswer: mocks.hostRemoteTurnAnswer,
+  hostStopTurn: mocks.hostStopTurn,
+  hostSubscribe: mocks.hostSubscribe,
+  hostEnvironmentGet: mocks.hostEnvironmentGet,
+  hostProvidersProbe: mocks.hostProvidersProbe,
+  hostBotStateGet: mocks.hostBotStateGet,
+  hostBotDelegationDispatch: mocks.hostBotDelegationDispatch,
+  hostBotDelegationEvent: mocks.hostBotDelegationEvent,
+  hostBotDelegationAnswer: mocks.hostBotDelegationAnswer,
+  hostBotDelegationCancel: mocks.hostBotDelegationCancel,
+  hostBotScheduleUpsert: mocks.hostBotScheduleUpsert,
+  hostBotScheduleSetEnabled: mocks.hostBotScheduleSetEnabled,
+  hostBotScheduleDelete: mocks.hostBotScheduleDelete,
+  hostBotScheduleRun: mocks.hostBotScheduleRun,
+}));
+vi.mock("@misty/work/host/app_requests", async (original) => ({
+  ...(await original<object>()),
+  askApp: vi.fn(async () => ({ folder: "/work/orbit" })),
+}));
 
 vi.mock("./WorkComposerControls", () => ({
   useWorkComposerControls: () => ({ items: [], deviceControl: null }),
@@ -326,7 +348,7 @@ describe("BotThreadView", () => {
 
     const { rerender } = render(<BotThreadView botId={unknownBot.botId} />);
     expect(screen.getByTestId("bot-blocked-banner")).toBeTruthy();
-    expect(screen.getByText(/"Old Mac" is offline \(read-only\)/i)).toBeTruthy();
+    expect(screen.getByText(/Old Mac is asleep or offline/i)).toBeTruthy();
     expect((screen.getByLabelText("Bot composer") as HTMLInputElement).disabled).toBe(true);
 
     // Offline dedicated computer
@@ -337,7 +359,7 @@ describe("BotThreadView", () => {
     });
     useBotsStore.setState({ botsById: { [offlineBot.botId]: offlineBot } });
     rerender(<BotThreadView botId={offlineBot.botId} />);
-    expect(screen.getByText(/is offline \(read-only\)/i)).toBeTruthy();
+    expect(screen.getByText(/Mac Studio is asleep or offline/i)).toBeTruthy();
     expect(screen.getByText(/works only there/i)).toBeTruthy();
     expect((screen.getByLabelText("Bot composer") as HTMLInputElement).disabled).toBe(true);
   });

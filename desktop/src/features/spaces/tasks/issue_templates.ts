@@ -10,25 +10,9 @@ import {
   onSpaceWindowSwitch,
   spaceWindow,
 } from "@/features/app-windows";
+import type { IssueTemplates } from "@misty/work/git/issue_draft";
 import { invoke } from "@/native/invoke";
 import { reviewThreadOwner } from "./inline_review_threads";
-
-export interface IssueTemplate {
-  key: string;
-  name: string;
-  about: string;
-  title: string;
-  body: string;
-  labels: string[];
-  assignees: string[];
-}
-
-export interface IssueTemplates {
-  viewer: string;
-  revision: string;
-  blankIssuesEnabled: boolean;
-  templates: IssueTemplate[];
-}
 
 interface Draft {
   revision: string;

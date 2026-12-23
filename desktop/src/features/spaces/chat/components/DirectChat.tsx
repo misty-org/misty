@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { Users } from "lucide-react";
 import { ChannelWelcome, composerDockClass, Text } from "@misty/ui";
 import { useAuth } from "@/features/account";
-import { channelAudience } from "@/features/spaces/api/channel_audience";
+import { channelAudience } from "@misty/work/spaces/channel_audience";
 import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { useMemberPicture } from "@/features/spaces/members/member_pictures";

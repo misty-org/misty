@@ -1,11 +1,14 @@
 //! What a files tool call is going to touch, worked out before any of it is done, so that every
 //! folder it needs is asked for first and one no stops the whole call.
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 use ::files::Access;
 use serde_json::Value;
 
-use super::for_folder;
+use super::{for_folder, AWAY};
 use crate::agents::shared_folders::check_root;
 use crate::files::{
     agent_authorize::{self as authorize, inside, shown, AgentCaller, Entry},
@@ -15,6 +18,9 @@ use crate::files::{
 
 /// Folders one call may ask about. Someone who has to answer more stops reading the questions.
 const FOLDERS_MOST: usize = 5;
+/// How long one call waits for all its answers. An engine gives up on a tool after five minutes
+/// (`MISTY_TOOL_TIMEOUT_MS`), and a question must not stay open after that.
+const CALL_WAIT: Duration = Duration::from_secs(270);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Want {
@@ -236,12 +242,15 @@ pub(crate) async fn ready_for(caller: &AgentCaller, wants: Vec<Want>) -> Result<
     }
     let asked_by = caller.clone();
     let folders = crate::files::blocking(move || {
-        needed(&authorize::reach(&asked_by)?, &wants)
+        let reach = authorize::reach(&asked_by)?;
+        authorize::looking_for(&asked_by, || needed(&reach, &wants))
             .map_err(|(path, reason)| refused(&asked_by, &path, reason))
     })
     .await?;
+    let ends = tokio::time::Instant::now() + CALL_WAIT;
     for (folder, access) in folders {
-        if let Err(reason) = for_folder(caller, None, &folder, access).await {
+        let asked = tokio::time::timeout_at(ends, for_folder(caller, None, &folder, access));
+        if let Err(reason) = asked.await.unwrap_or_else(|_| Err(AWAY.into())) {
             let caller = caller.clone();
             return crate::files::blocking(move || Err(refused(&caller, &folder, reason))).await;
         }

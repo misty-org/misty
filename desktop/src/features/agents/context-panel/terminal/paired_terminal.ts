@@ -54,9 +54,4 @@ export const connectPairedShell = (
   write: (bytes: Uint8Array, reset: boolean) => void,
   interrupt: (error: unknown) => void,
 ) =>
-  connectShell(
-    shellOf(shell),
-    () => requireMachine(shell.scope, shell.machine),
-    write,
-    interrupt,
-  );
+  connectShell(shellOf(shell), () => requireMachine(shell.scope, shell.machine), write, interrupt);

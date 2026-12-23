@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { notify } from "@misty/ui";
 import type { BotRecord } from "@/features/sessions";
-import { NEW_SCHEDULE_CRON } from "@misty/work/bots/schedules";
+import { NEW_SCHEDULE_CRON, newScheduleRules } from "@misty/work/bots/schedules";
 import { errorText } from "@/shared/lib/format";
 import { useBotControllerStore } from "./bot_controller";
 
@@ -25,10 +25,7 @@ export function useBotScheduleForm(bot: BotRecord | undefined) {
         name: scheduleName,
         prompt: schedulePrompt,
         cron: scheduleCron,
-        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
-        retryLimit: 1,
-        missedRunPolicy: "run_once",
-        enabled: true,
+        ...newScheduleRules(),
       });
     } catch (err) {
       notify({ tone: "error", message: errorText(err) });

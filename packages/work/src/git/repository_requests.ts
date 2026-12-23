@@ -1,16 +1,32 @@
 import type {
   BlockChoice,
+  CheckJob,
+  CheckLogDetails,
+  CheckViewer,
   ConflictResolution,
   GitBranchCatalog,
   GitBranchChange,
   GitConflictFile,
+  GitHubItemDetails,
+  GitHubItemUpdate,
   GitHubPRMergeMethod,
+  GithubCommentChange,
+  IssueReactionPage,
+  ItemField,
+  ItemFieldChange,
+  ItemFieldPage,
   PullRequestMergeOptions,
   PullRequestThread,
+  ReviewerChange,
+  ReviewerPage,
+  ReviewReactionAction,
   ReviewThreadAction,
 } from "@misty/ui/review";
 import type { ForgeKind } from "./forge_words";
+import type { IssueTemplates } from "./issue_draft";
+import type { IssueStateFilter } from "./issue_list";
 import type {
+  ForgeIssue,
   ForgePullRequest,
   GitCommitItem,
   GitDiffFile,
@@ -48,6 +64,9 @@ type In<Args = object> = { workspace: string } & Args;
 type OnPull<Args = object> = In<{ number: number } & Args>;
 /** The revision that was reviewed. The computer refuses when the pull request has changed since. */
 type Reviewed = { url: string; headSha: string; cursor: string | null };
+/** An issue or a pull request on GitHub or GitLab. An issue has no revision to have looked at. */
+type OnItem<Args = object> = OnPull<{ url: string; headSha: string | null } & Args>;
+type OnRevision<Args = object> = OnPull<{ url: string; headSha: string } & Args>;
 type Done = Record<string, never>;
 /** GitLab gives a thread a revision, which has to come back with what is done to it. */
 export type ReviewThread = PullRequestThread & { revision?: string };
@@ -112,4 +131,44 @@ export interface RepositoryRequests {
     args: OnPull<Reviewed & { thread: string; revision?: string; action: ReviewThreadAction }>;
     answer: Done;
   };
+  "pulls.reviewers": { args: OnRevision<{ page: number }>; answer: ReviewerPage };
+  "pulls.reviewer": { args: OnRevision<{ change: ReviewerChange }>; answer: Done };
+  /** What a check's jobs printed. Without `job`, the one that says most. */
+  "pulls.check": {
+    args: OnRevision<{ name: string; checkUrl: string; job?: number }>;
+    answer: CheckLogDetails;
+  };
+  "pulls.check.rerun": {
+    args: OnRevision<{ name: string; checkUrl: string; job: CheckJob; viewer: CheckViewer }>;
+    answer: Done;
+  };
+  /** Descriptions and comments are left out. */
+  "issues.list": { args: In<{ filter: IssueStateFilter }>; answer: { issues: ForgeIssue[] } };
+  "issues.get": { args: OnPull<{ filter: IssueStateFilter }>; answer: ForgeIssue };
+  /** Only GitHub has them. */
+  "issues.templates": { args: In; answer: { offered?: IssueTemplates } };
+  "issues.create": {
+    args: In<{
+      title: string;
+      body: string;
+      labels: string[];
+      /** What it was started from. GitHub's are checked again before it is made. */
+      from?: { revision: string; template: string | null; assignees: string[] };
+    }>;
+    answer: { metadataApplied: boolean };
+  };
+  "issues.comment": { args: OnPull<{ body: string }>; answer: Done };
+  "issues.comment.change": { args: OnItem<{ change: GithubCommentChange }>; answer: Done };
+  /** For a repository somewhere other than GitHub or GitLab, whose issues are only opened and closed. */
+  "issues.state": { args: OnPull<{ state: "open" | "closed" }>; answer: Done };
+  "issues.reactions": { args: OnItem; answer: IssueReactionPage };
+  "issues.react": {
+    args: OnItem<{ change: Omit<ReviewReactionAction, "kind"> }>;
+    answer: Done;
+  };
+  /** An issue or a pull request as it is now, or the issue it is a duplicate of. */
+  "items.details": { args: OnItem<{ duplicate?: number }>; answer: GitHubItemDetails };
+  "items.update": { args: OnItem<{ update: GitHubItemUpdate }>; answer: Done };
+  "items.fields": { args: OnItem<{ field: ItemField; page: number }>; answer: ItemFieldPage };
+  "items.field": { args: OnItem<{ change: ItemFieldChange }>; answer: Done };
 }

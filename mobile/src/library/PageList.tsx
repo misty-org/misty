@@ -1,8 +1,9 @@
 import { Text } from "@misty/ui-native";
 import { Image } from "expo-image";
 import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
-import { FlatList, PixelRatio, Pressable, View, useWindowDimensions, type FlatList as FlatListInstance, type GestureResponderEvent } from "react-native";
+import { PixelRatio, Pressable, View, useWindowDimensions, type GestureResponderEvent } from "react-native";
 import { dropFile, pictureFile } from "./contents";
+import { ZoomList, type ZoomHandle, type Zoomed } from "./ZoomList";
 
 /** Paper is white in any theme: it is the file's color, not the app's. */
 export const paper = "#ffffff";
@@ -66,7 +67,7 @@ export function PagePicture({
 }
 
 /** What of the pages is on screen: how far they are scrolled and zoomed, and the room they have. */
-export type PageView = { x: number; y: number; zoom: number; width: number; height: number };
+export type PageView = Zoomed & { width: number; height: number };
 
 /** A file's pages down the screen, zoomed with two fingers. A page is drawn again when it is zoomed, so it stays sharp. */
 export function PageList({
@@ -87,7 +88,7 @@ export function PageList({
   onView,
   onRest,
 }: {
-  ref?: Ref<FlatListInstance>;
+  ref?: Ref<ZoomHandle>;
   pages: readonly Page[];
   /** Says which contents a page has. A new name draws it again. */
   name: string | ((index: number) => string);
@@ -133,10 +134,10 @@ export function PageList({
     }, 90);
   };
   useEffect(() => () => clearTimeout(resting.current), []);
-  const settle = (zoom: number | undefined) => setSharp(Math.min(3, Math.max(1, Math.ceil((zoom ?? 1) - 0.15))));
   return (
-    <FlatList
+    <ZoomList
       ref={ref}
+      most={4}
       data={pages}
       keyExtractor={(_, index) => String(index)}
       className="flex-1"
@@ -148,8 +149,6 @@ export function PageList({
           <Pressable accessible={false} onPress={({ nativeEvent }) => onBelow(nativeEvent.locationX / screen)} style={{ flexGrow: 1, minHeight: room }} />
         ) : undefined
       }
-      minimumZoomScale={1}
-      maximumZoomScale={4}
       initialNumToRender={2}
       maxToRenderPerBatch={2}
       windowSize={3}
@@ -157,17 +156,15 @@ export function PageList({
       scrollEnabled={!still}
       keyboardShouldPersistTaps="handled"
       onLayout={(event) => moved({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height })}
-      onScroll={(event) => {
-        const { contentOffset, layoutMeasurement, zoomScale } = event.nativeEvent;
-        moved({ x: contentOffset.x, y: contentOffset.y, zoom: zoomScale || 1 });
-        const middle = (contentOffset.y + layoutMeasurement.height / 2) / (zoomScale || 1);
+      onMove={(to) => {
+        moved(to);
+        const middle = (to.y + view.current.height / 2) / to.zoom;
         let end = top;
         const at = heights.findIndex((height, index) => (end += (measured.current[index] ?? height) + gap) > middle);
         onPage?.(at < 0 ? pages.length - 1 : at);
       }}
       onScrollToIndexFailed={() => undefined}
-      onScrollEndDrag={(event) => settle(event.nativeEvent.zoomScale)}
-      onMomentumScrollEnd={(event) => settle(event.nativeEvent.zoomScale)}
+      onSettle={(zoom) => setSharp(Math.min(3, Math.max(1, Math.ceil(zoom - 0.15))))}
       renderItem={({ item, index }) => {
         const height = heights[index]!;
         const at = ({ nativeEvent }: GestureResponderEvent) => [index, nativeEvent.locationX / across, nativeEvent.locationY / height] as const;

@@ -206,3 +206,53 @@ fn attributes_changed_since_are_left_alone() {
     assert!(here.undo().is_err());
     assert_eq!(mode(), 0o640);
 }
+
+#[test]
+fn an_item_renamed_with_its_folder_gets_both_names_back() {
+    let scratch = scratch();
+    let inside = scratch.file("A/x.txt", "inside");
+    let folder = scratch.root.join("A");
+    let rule: crate::files::power::RenameRule = serde_json::from_value(
+        serde_json::json!({ "kind": "add", "text": "new ", "at": "before" }),
+    )
+    .unwrap();
+    let paths = [folder.clone(), inside.clone()];
+    let renamed = crate::files::power::rename_many(&scratch.window, &paths, &rule).unwrap();
+    assert!(renamed.failed.is_empty());
+    let now = scratch.root.join("new A/new x.txt");
+    assert!(renamed.created.contains(&now.display().to_string()));
+    assert_eq!(read(&now), "inside");
+    scratch.undo().unwrap();
+    assert_eq!(read(&inside), "inside");
+    scratch.redo().unwrap();
+    assert_eq!(read(&now), "inside");
+}
+
+#[test]
+fn what_a_copy_replaced_comes_back_and_goes_again() {
+    let scratch = scratch();
+    let old = scratch.file("into/plan.txt", "old");
+    let (trashed, _) = trash::trash_for(std::slice::from_ref(&old), WalkFor::Files);
+    scratch.file("into/plan.txt", "new");
+    record(
+        &scratch.window,
+        "Copy",
+        Change::Both(
+            Box::new(Change::Copied(vec![old.clone()])),
+            Box::new(Change::Trashed(vec![trashed[0].id.clone()])),
+        ),
+    );
+    scratch.undo().unwrap();
+    assert_eq!(read(&old), "old");
+    scratch.redo().unwrap();
+    assert_eq!(read(&old), "new");
+    std::fs::write(&old, "edited").unwrap();
+    assert!(scratch.undo().is_err());
+    assert_eq!(read(&old), "edited");
+    assert_eq!(
+        std::fs::read_dir(scratch.root.join("into"))
+            .unwrap()
+            .count(),
+        1
+    );
+}

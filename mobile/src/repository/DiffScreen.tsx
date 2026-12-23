@@ -9,7 +9,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { create } from "zustand";
-import { askWorkspace, useAsked, useDoing } from "@/model/asked";
+import { askWorkspace, useAsked, useDoing, workspaceGone } from "@/model/asked";
 import { useStore } from "@/model/store";
 import { readTurn } from "@/model/turn_reading";
 import type { Pages } from "@/shell/pages";
@@ -65,7 +65,7 @@ function InRepository({ workspaceId, source, path, onBack, onGo }: Going & { wor
       onBack={onBack}
       onGo={onGo}
       problem={problem}
-      waiting={asked.answer ? undefined : <PaneLoading label="Reading the changes" problem={why} onRetry={() => void asked.reload()} />}
+      waiting={!computer ? <EmptyState title={workspaceGone} /> : asked.answer ? undefined : <PaneLoading label="Reading the changes" problem={why} onRetry={() => void asked.reload()} />}
       nothing={file ? (file.tooLarge ? "Too much changed to show here" : "No text preview available") : "This file isn’t changed anymore"}
       action={area && file ? <Button label={area === "staged" ? "Unstage" : "Stage"} busy={doing === "stage"} onPress={stage} /> : undefined}
     />

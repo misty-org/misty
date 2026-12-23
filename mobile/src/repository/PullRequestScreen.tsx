@@ -1,4 +1,6 @@
-import { forgeKindFromUrl, forgeLabelName, forgeLabelTone, prStateLabel, prStateTone, pullRequestMoves, relativeTime, reviewBadge } from "@misty/work/git/forge_words";
+import { itemRemote, readsCheckLog } from "@misty/work/git/forge_items";
+import { forgeKindFromUrl, forgeLabelName, prStateLabel, prStateTone, pullRequestMoves, relativeTime, reviewBadge } from "@misty/work/git/forge_words";
+import { sourceBranch, sourceName } from "@misty/work/workspaces/workspace_name";
 import type { ForgePullRequest } from "@misty/work/git/repository_types";
 import { getCheckStatusLabel, checkList, pullRequestActionTitles, type PullRequestAction } from "@misty/ui/review";
 import {
@@ -18,19 +20,25 @@ import {
   SectionHeading,
   Spinner,
   Text,
-  TextField,
   type ItemTone,
+  keyboardDismissMode,
 } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import * as Clipboard from "expo-clipboard";
-import { ArrowUp, Ellipsis, ExternalLink, GitBranch, Link2, CircleCheck, CircleDot, CircleX, CircleMinus, MessageSquare, CircleSlash } from "lucide-react-native";
+import { Ellipsis, ExternalLink, GitBranch, Link2, CircleCheck, CircleDot, CircleX, CircleMinus, MessageSquare, CircleSlash, FolderGit2, Pencil, Tag, UserRoundPlus, Users } from "lucide-react-native";
 import { useState, type ReactNode } from "react";
 import { Linking, RefreshControl, ScrollView, View } from "react-native";
 import { askWorkspace, useAsked, useDoing } from "@/model/asked";
 import type { Pages } from "@/shell/pages";
 import { AskedPage, useWorkspace } from "./AskedPage";
 import { Byline } from "./Byline";
+import { CommentBox } from "./CommentBox";
+import { isOpen, providerOf, type ForgeItem } from "./forge_item";
+import { ForgeLabels } from "./ForgeLabels";
+import { ItemFieldSheet } from "./ItemFieldSheet";
+import { EditItemSheet } from "./ItemSheets";
 import { MergeSheet, MoveSheet, ReviewSheet, type ReviewKind } from "./PullRequestSheets";
+import { ReviewersSheet } from "./ReviewersSheet";
 import { Threads } from "./PullRequestThreads";
 
 const copy = (text: string) => void Clipboard.setStringAsync(text);
@@ -45,11 +53,17 @@ export function PullRequestScreen({ route, navigation }: NativeStackScreenProps<
   const [last, setLast] = useState<ForgePullRequest>();
   if (asked.answer && asked.answer !== last) setLast(asked.answer);
   const [menu, setMenu] = useState(false);
-  const [sheet, setSheet] = useState<ReviewKind | PullRequestAction>();
+  const [sheet, setSheet] = useState<ReviewKind | PullRequestAction | "edit" | "labels" | "assignees" | "reviewers">();
   const { problem, run } = useDoing();
   const pull = asked.answer ?? last;
   const next = (to: typeof sheet) => afterSheet(() => setSheet(to));
   const site = pull ? forgeLabelName(forgeKindFromUrl(pull.url)) : "";
+  // GitLab's own revision comes from its pipelines.
+  const provider = pull && providerOf(pull);
+  const headSha = (provider === "GitLab" ? pull?.ciHeadSha : pull?.headSha) ?? null;
+  const item: ForgeItem | undefined = pull && { kind: "pull", number, url: pull.url, headSha, state: pull.state };
+  const remote = provider && pull && itemRemote(pull.url, number);
+  const changes = provider && headSha && item && isOpen(item);
   const checkOut = async () => {
     if (await run("checkout", () => askWorkspace(workspaceId, "pulls.checkout", { number }))) navigation.navigate("Changes", { workspaceId });
   };
@@ -75,6 +89,14 @@ export function PullRequestScreen({ route, navigation }: NativeStackScreenProps<
             onRefresh={asked.reload}
             onReview={() => setSheet("choose")}
             onMerge={() => setSheet("merge")}
+            onCheck={
+              remote && headSha
+                ? ({ name, url }) => {
+                    if (url && readsCheckLog(remote, url)) navigation.navigate("Check", { workspaceId, number, url: item.url, headSha, name, checkUrl: url, open: isOpen(item) });
+                    else if (url) void Linking.openURL(url);
+                  }
+                : undefined
+            }
             onFile={(path) => navigation.navigate("Diff", { workspaceId, path, source: { kind: "pull", number } })}
           />
         )}
@@ -93,6 +115,19 @@ export function PullRequestScreen({ route, navigation }: NativeStackScreenProps<
                     { label: `Open on ${site}`, icon: ExternalLink, onPress: () => void Linking.openURL(pull.url) },
                   ]
                 : []),
+              ...(changes
+                ? [
+                    { label: "Edit title and description", icon: Pencil, onPress: () => next("edit") },
+                    { label: "Reviewers", icon: UserRoundPlus, onPress: () => next("reviewers") },
+                    { label: "Labels", icon: Tag, onPress: () => next("labels") },
+                    ...(provider === "GitHub" ? [{ label: "Assignees", icon: Users, onPress: () => next("assignees") }] : []),
+                  ]
+                : []),
+              {
+                label: "New worktree from it",
+                icon: FolderGit2,
+                onPress: () => navigation.navigate("NewWorktree", { workspaceId, branch: sourceBranch(sourceName({ key: `pr-${number}`, title: pull.title })), base: pull.headSha ?? undefined }),
+              },
               ...pullRequestMoves(pull).map((move) => ({ label: pullRequestActionTitles[move], icon: move === "close" ? CircleSlash : CircleDot, danger: move === "close", onPress: () => next(move) })),
             ]}
           />
@@ -106,6 +141,13 @@ export function PullRequestScreen({ route, navigation }: NativeStackScreenProps<
               { label: "Comment on the whole", icon: MessageSquare, onPress: () => next("comment") },
             ]}
           />
+          {item && headSha ? (
+            <>
+              <EditItemSheet open={sheet === "edit"} item={item} workspaceId={workspaceId} onClose={() => setSheet(undefined)} />
+              <ItemFieldSheet field={sheet === "labels" || sheet === "assignees" ? sheet : undefined} item={item} workspaceId={workspaceId} onClose={() => setSheet(undefined)} />
+              <ReviewersSheet open={sheet === "reviewers"} pull={pull} headSha={headSha} workspaceId={workspaceId} onClose={() => setSheet(undefined)} />
+            </>
+          ) : null}
           <ReviewSheet kind={sheet} pull={pull} workspaceId={workspaceId} onClose={() => setSheet(undefined)} />
           <MergeSheet key={sheet === "merge" ? "merge" : "none"} open={sheet === "merge"} pull={pull} workspaceId={workspaceId} onClose={() => setSheet(undefined)} onMerged={() => moved("merged")} />
           <MoveSheet
@@ -135,6 +177,7 @@ function PullRequest({
   onReview,
   onMerge,
   onFile,
+  onCheck,
 }: {
   pull: ForgePullRequest;
   workspaceId: string;
@@ -142,6 +185,8 @@ function PullRequest({
   onReview: () => void;
   onMerge: () => void;
   onFile: (path: string) => void;
+  /** Shows what a check's jobs printed. */
+  onCheck?: (check: PullCheck) => void;
 }) {
   const [refreshing, setRefreshing] = useState(false);
   const open = pull.state.toLowerCase() === "open";
@@ -149,11 +194,11 @@ function PullRequest({
   const added = pull.additions ?? 0;
   const removed = pull.deletions ?? 0;
   return (
-    <KeyboardPage foot={<CommentBox workspaceId={workspaceId} number={pull.number} />}>
+    <KeyboardPage foot={<CommentBox onPost={(body) => askWorkspace(workspaceId, "pulls.comment", { number: pull.number, body })} />}>
       <ScrollView
         className="flex-1"
         contentContainerClassName="gap-5 py-4"
-        keyboardDismissMode="interactive"
+        keyboardDismissMode={keyboardDismissMode}
         keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
@@ -172,10 +217,7 @@ function PullRequest({
             <Badge label={prStateLabel(pull)} tone={prStateTone(pull)} />
             {review ? <Badge {...review} /> : null}
             {pull.autoMerge ? <Badge label="Auto-merge on" tone="blue" /> : null}
-            {pull.labels?.map((label) => {
-              const color = pull.labelColors?.[label]?.replace("#", "");
-              return <Badge key={label} label={label} tone={color ? undefined : forgeLabelTone(label)} mark={color ? <View className="size-2 rounded-full" style={{ backgroundColor: `#${color}` }} /> : undefined} />;
-            })}
+            <ForgeLabels labels={pull.labels ?? []} colors={pull.labelColors} />
           </View>
           <View className="flex-row flex-wrap items-center gap-2">
             <Badge label={`${pull.headRef} → ${pull.baseRef}`} tone="blue" />
@@ -191,7 +233,7 @@ function PullRequest({
         <View className="px-4">
           {pull.body?.trim() ? <Markdown text={pull.body} onCopy={copy} /> : <Text tone="muted">No description provided.</Text>}
         </View>
-        {pull.checks?.length ? <Checks checks={pull.checks} /> : null}
+        {pull.checks?.length ? <Checks checks={pull.checks} onOpen={onCheck} /> : null}
         <Files workspaceId={workspaceId} number={pull.number} onFile={onFile} />
         {pull.headSha ? <Threads pull={{ number: pull.number, url: pull.url, headSha: pull.headSha }} workspaceId={workspaceId} /> : null}
         <Section title="Activity" count={pull.reviewComments?.length}>
@@ -218,7 +260,8 @@ const Section = ({ title, count, children }: { title: string; count?: number; ch
   </View>
 );
 
-function Checks({ checks }: { checks: NonNullable<ForgePullRequest["checks"]> }) {
+type PullCheck = NonNullable<ForgePullRequest["checks"]>[number];
+function Checks({ checks, onOpen }: { checks: PullCheck[]; onOpen?: (check: PullCheck) => void }) {
   const { label, rows } = checkList(checks);
   const toneOf = (check: (typeof rows)[number]["item"]): ItemTone | undefined => checkList([{ name: check.name, status: check.conclusion ?? check.status }]).tone;
   return (
@@ -227,7 +270,7 @@ function Checks({ checks }: { checks: NonNullable<ForgePullRequest["checks"]> })
         {rows.map(({ key, item }) => {
           const tone = toneOf(item);
           const mark = tone && tone in checkMarks ? checkMarks[tone as keyof typeof checkMarks] : undefined;
-          return <GroupRow key={key} label={item.name} icon={mark?.icon ?? CircleMinus} iconColor={mark?.color} value={getCheckStatusLabel(item)} acts onPress={item.url ? () => void Linking.openURL(item.url ?? "") : undefined} />;
+          return <GroupRow key={key} label={item.name} icon={mark?.icon ?? CircleMinus} iconColor={mark?.color} value={getCheckStatusLabel(item)} onPress={item.url ? () => (onOpen ? onOpen(item) : void Linking.openURL(item.url ?? "")) : undefined} />;
         })}
       </RowGroup>
     </Section>
@@ -251,26 +294,5 @@ function Files({ workspaceId, number, onFile }: { workspaceId: string; number: n
       )}
       {shown.length < files.length ? <Button variant="quiet" label={`Show ${files.length - shown.length} more`} className="self-center" onPress={() => setAll(true)} /> : null}
     </Section>
-  );
-}
-
-function CommentBox({ workspaceId, number }: { workspaceId: string; number: number }) {
-  const [text, setText] = useState("");
-  const { doing, problem, run } = useDoing();
-  const send = () =>
-    void run("comment", async () => {
-      await askWorkspace(workspaceId, "pulls.comment", { number, body: text.trim() });
-      setText("");
-    });
-  return (
-    <View className="gap-2 border-t-[0.5px] border-charcoal-border px-3 pt-2.5">
-      {problem ? <Notice tone="error" message={problem} /> : null}
-      <View className="flex-row items-end gap-2">
-        <TextField multiline label="Leave a comment" value={text} onChangeText={setText} editable={!doing} className="max-h-32 flex-1" />
-        <View className="min-h-10 justify-center">
-          {doing ? <View className="size-8 items-center justify-center"><Spinner label="Posting" /></View> : <IconButton label="Post comment" icon={ArrowUp} variant={text.trim() ? "primary" : "secondary"} disabled={!text.trim()} onPress={send} />}
-        </View>
-      </View>
-    </View>
   );
 }

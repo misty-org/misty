@@ -11,7 +11,7 @@ import {
   Field,
   Input,
 } from "@misty/ui";
-import { inviteToken } from "./invite_token";
+import { inviteToken } from "@misty/work/spaces/invite_token";
 
 export function JoinWithInvite({ onJoin }: { onJoin?: () => void } = {}) {
   const navigate = useNavigate();

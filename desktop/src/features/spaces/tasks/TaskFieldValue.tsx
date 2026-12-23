@@ -18,8 +18,8 @@ import {
   SearchablePicker,
 } from "@misty/ui";
 import { TaskDatePicker } from "./TaskPickers";
-import { plainDay } from "./task_dates";
-import type { FieldKind, ProjectField } from "./task_types";
+import { offeredOptions, picks, toggledPick, typedValue } from "@misty/work/tasks/task_fields";
+import type { FieldKind, ProjectField } from "@misty/work/tasks/task_types";
 
 export const fieldIcons: Record<FieldKind, typeof Type> = {
   text: Type,
@@ -29,31 +29,6 @@ export const fieldIcons: Record<FieldKind, typeof Type> = {
   multiselect: List,
   checkbox: CheckSquare,
 };
-
-export function picks(value: string): string[] {
-  try {
-    const parsed = JSON.parse(value) as unknown;
-    return Array.isArray(parsed)
-      ? parsed.filter((item): item is string => typeof item === "string")
-      : [];
-  } catch {
-    return [];
-  }
-}
-
-export function fieldWords(field: ProjectField, value: string | undefined) {
-  if (!value) return "";
-  switch (field.kind) {
-    case "date":
-      return plainDay(value);
-    case "checkbox":
-      return value === "true" ? "Yes" : "No";
-    case "multiselect":
-      return picks(value).join(", ");
-    default:
-      return value;
-  }
-}
 
 function TextFieldEditor({
   field,
@@ -69,9 +44,8 @@ function TextFieldEditor({
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(value);
   const save = () => {
-    const next = draft.trim();
-    if (field.kind === "number" && next && Number.isNaN(Number(next))) return;
-    if (field.required && !next) return;
+    const next = typedValue(field, draft);
+    if (next === undefined) return;
     if (next !== value) onChange(next);
     setOpen(false);
   };
@@ -126,15 +100,10 @@ function MultiFieldEditor({
   trigger: React.ReactElement;
 }) {
   const picked = picks(value);
-  const offered = field.options.filter(
-    (option) => !field.hidden_options.includes(option) || picked.includes(option),
-  );
+  const offered = offeredOptions(field, value);
   const toggle = (option: string) => {
-    const next = picked.includes(option)
-      ? picked.filter((item) => item !== option)
-      : [...picked, option];
-    if (!next.length && field.required) return;
-    onChange(next.length ? JSON.stringify(next) : "");
+    const next = toggledPick(field, value, option);
+    if (next !== undefined) onChange(next);
   };
   return (
     <Popover>
@@ -205,9 +174,7 @@ export function TaskFieldValue({
           label={field.name}
           value={current}
           options={[
-            ...field.options
-              .filter((option) => !field.hidden_options.includes(option) || option === current)
-              .map((option) => ({ value: option, label: option })),
+            ...offeredOptions(field, current).map((option) => ({ value: option, label: option })),
             ...(current && !field.required ? [{ value: "", label: "Clear" }] : []),
           ]}
           searchLabel={`${field.name}…`}

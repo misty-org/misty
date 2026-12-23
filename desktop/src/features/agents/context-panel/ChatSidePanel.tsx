@@ -215,6 +215,15 @@ function OpenPane(props: {
   );
 }
 
+/** What the agent left running, for a chat whose page draws every other tool itself. */
+export function BackgroundTasks({ conversationId }: { conversationId: string }) {
+  return (
+    <ToolSuspense label="Loading background tasks" what="background tasks">
+      <TasksPane conversationId={conversationId} />
+    </ToolSuspense>
+  );
+}
+
 function closeExtraBrowserTabs(conversationId: string, tabId: string) {
   const scope = browserPaneKey(conversationId, tabId);
   const chat = useAgentBrowser.getState().chats[scope];

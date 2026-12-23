@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { shortAgo } from "@/features/agents";
 import { markSlotClass } from "@/shared/lib/mark_slot";
-import { markParts, type Part } from "./search_rank";
+import { markParts, type Part } from "@misty/work/search/search_rank";
 import type { SearchHit } from "./search_types";
 import {
   useNow,

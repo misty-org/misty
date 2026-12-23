@@ -23,6 +23,7 @@ import {
 import {
   fromDurableDelegation,
   fromDurableSchedule,
+  recordsKeptElsewhere,
   type BotDelegationRecord,
   type BotScheduleInput,
   type BotScheduleRecord,
@@ -125,23 +126,17 @@ export const useBotControllerStore = create<BotControllerStoreState>((set, get) 
     async syncFromBotHost(botId, botHostDeviceId) {
       if (!botId || !botHostDeviceId) return;
       const snap = await hostBotStateGet(botHostDeviceId, botId);
-      const others = <T extends { botId: string; botHostDeviceId?: string }>(
-        records: Record<string, T>,
-      ) =>
-        Object.entries(records).filter(
-          ([, item]) => item.botId !== botId || item.botHostDeviceId !== botHostDeviceId,
-        );
       // What was deleted on another device is gone here too.
       set((state) => ({
         delegationsById: Object.fromEntries([
-          ...others(state.delegationsById),
+          ...Object.entries(recordsKeptElsewhere(state.delegationsById, botId, botHostDeviceId)),
           ...(snap.delegations ?? []).map((item) => {
             const record = fromDurableDelegation(item, botHostDeviceId);
             return [record.delegationId, record] as const;
           }),
         ]),
         schedulesById: Object.fromEntries([
-          ...others(state.schedulesById),
+          ...Object.entries(recordsKeptElsewhere(state.schedulesById, botId, botHostDeviceId)),
           ...(snap.schedules ?? []).map((item) => {
             const record = fromDurableSchedule(item, botHostDeviceId);
             return [record.id, record] as const;

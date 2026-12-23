@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { ArrowLeft, Square, SquareArrowOutUpRight, Wrench } from "lucide-react";
 import {
   ChannelHeader,
@@ -20,6 +29,7 @@ import {
   sidePanelShown,
   useSidePanel,
 } from "@/features/agents";
+import { ToolHostContext } from "@/features/agents/tool_host";
 import { AgentWorkspaceFrame } from "@/features/agents/work_screens";
 import { AgentAvatar } from "@/features/agents";
 import { engineDisplayName } from "@/features/agents/engine_catalog";
@@ -30,15 +40,19 @@ import {
   type TurnAnswers,
 } from "@/features/agents/transcript";
 import { useFavoriteEditor } from "@/features/agents/project_repository";
-import { spaceWindow, useWorkspaceViewFocused } from "@/features/app-windows";
-import { useSessionRegistry } from "@/features/sessions";
-import { useConversationDevice } from "./conversations_elsewhere";
+import {
+  spaceWindow,
+  useWorkspaceViewFocused,
+  useWorkspaceViewShown,
+} from "@/features/app-windows";
+import { useSessionDraft } from "./use_session_draft";
+import { useWorkspaceConversation } from "./use_workspace_conversation";
 import { parsePairedTarget } from "./execution_host_terminal";
 import { moveSavedConversation } from "./session_saving";
 import { useSlashCommandMenu } from "@/features/agents/composer_controls";
 import { takeWaitingDraft, useWaitingDraft } from "./work_draft";
 import { useWorkComposerControls } from "./WorkComposerControls";
-import { workspaceAgentProfile, workspaceChatId } from "./workspace_agent_profile";
+import { workspaceAgentProfile } from "./workspace_agent_profile";
 import { PendingPromptBar } from "./PendingPromptBar";
 import { useTranscriptScroll } from "./use_transcript_scroll";
 import { useWorkspaceStructuredSession } from "./use_workspace_structured_session";
@@ -82,13 +96,17 @@ export function WorkspaceSessionView({
   const { kind, target } = session;
   const overviewOpen = useSidePanel((state) => state.activity);
   const sideShown = useSidePanel(sidePanelShown);
-  const registrySession = useSessionRegistry((s) => s.findByRuntimeId(target));
+  // The Editor draws the tools as its own blocks, so its chat offers no Toolkit.
+  const hosted = useContext(ToolHostContext) !== null;
+  const viewShown = useWorkspaceViewShown();
+  const viewerUserId = account || "local";
+  const { registrySession, elsewhere, fallbackConversationId, effectiveConversationId } =
+    useWorkspaceConversation(workspaceId, target, viewerUserId);
   const agent = kind === "agent";
   const paired = parsePairedTarget(target);
   const structuredSupported = supportsStructuredSession(session, registrySession, paired);
   const inChat = structuredSupported;
 
-  const viewerUserId = account || "local";
   const engine = registrySession?.provider || session.provider || undefined;
   const given = registrySession?.agentName || session.title || "Agent";
   const agentLabel = engineDisplayName(engine || given);
@@ -102,14 +120,6 @@ export function WorkspaceSessionView({
       }),
     [account, engine, agentLabel, registrySession?.linkedSpaceId, spaceId, workspaceId],
   );
-
-  const fallbackConversationId = target
-    ? `${workspaceChatId(workspaceId)}:${target}`
-    : workspaceChatId(workspaceId);
-  const elsewhere = useConversationDevice(viewerUserId, target);
-  const effectiveConversationId = elsewhere
-    ? target
-    : (registrySession?.sessionId ?? fallbackConversationId);
 
   useEffect(() => {
     if (registrySession?.sessionId && registrySession.sessionId !== fallbackConversationId) {
@@ -139,15 +149,15 @@ export function WorkspaceSessionView({
   const OverviewIcon = chatToolInfo.activity.icon;
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useSessionDraft(scope, workspaceId, target);
   const waitingDraft = useWaitingDraft(scope, workspaceId);
   useLayoutEffect(() => {
-    if (waitingDraft === undefined || !structuredSupported || elsewhere) return;
+    if (waitingDraft === undefined || !viewShown || !structuredSupported || elsewhere) return;
     const text = takeWaitingDraft(scope, workspaceId);
     if (!text) return;
     setDraft((before) => (before.trim() ? `${before}\n\n${text}` : text));
     requestAnimationFrame(() => textareaRef.current?.focus());
-  }, [elsewhere, scope, structuredSupported, waitingDraft, workspaceId]);
+  }, [elsewhere, scope, setDraft, structuredSupported, viewShown, waitingDraft, workspaceId]);
   const slashMenu = useSlashCommandMenu({
     value: draft,
     onChange: setDraft,
@@ -203,7 +213,7 @@ export function WorkspaceSessionView({
         refreshPrompt((n) => n + 1);
       }
     },
-    [elsewhere, structured, structuredSupported, target],
+    [elsewhere, setDraft, structured, structuredSupported, target],
   );
 
   // One-shot dispatch of a staged prompt from WorkspaceAgentChat through the native structured engine runner.
@@ -272,7 +282,7 @@ export function WorkspaceSessionView({
       pressed: overviewOpen,
       onSelect: () => useSidePanel.getState().toggleActivity(),
     });
-    if (!sideShown || overviewOpen) {
+    if (!hosted && (!sideShown || overviewOpen)) {
       items.push({
         id: "tools",
         icon: Wrench,
@@ -283,7 +293,7 @@ export function WorkspaceSessionView({
       });
     }
     return items;
-  }, [editorFolder, overviewOpen, sideShown]);
+  }, [editorFolder, hosted, overviewOpen, sideShown]);
 
   const localDevice = useMemo(() => localPlatformInfo(), []);
   const { items: composerItems, deviceControl } = useWorkComposerControls({
@@ -323,7 +333,7 @@ export function WorkspaceSessionView({
       >
         <OverviewIcon />
       </IconButton>
-      {(!sideShown || overviewOpen) && (
+      {!hosted && (!sideShown || overviewOpen) && (
         <IconButton
           label="Toolkit"
           aria-pressed={false}

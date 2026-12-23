@@ -6,13 +6,7 @@ vi.mock("@/shared/platform/native_invoke", () => ({
 }));
 vi.mock("@/shared/platform/desktop_os", () => ({ microphoneSettingsHint: () => "Allow it." }));
 
-import {
-  canPickSpeaker,
-  microphoneFailure,
-  rememberSpeaker,
-  useCallDevices,
-  useSavedSpeaker,
-} from "./call_devices";
+import { canPickSpeaker, useCallDevices } from "./call_devices";
 
 const device = (kind: MediaDeviceKind, deviceId: string, label = "") =>
   ({ kind, deviceId, label, groupId: "" }) as MediaDeviceInfo;
@@ -32,7 +26,6 @@ function media(lists: MediaDeviceInfo[][]) {
 
 afterEach(() => {
   Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: undefined });
-  useSavedSpeaker.setState({ value: "" });
   vi.spyOn(console, "warn").mockImplementation(() => undefined);
 });
 
@@ -80,24 +73,6 @@ it("lists nothing when the devices can't be read, and again when they change", a
 it("lists nothing without media devices", () => {
   const { result } = renderHook(() => useCallDevices("audioinput"));
   expect(result.current).toEqual([]);
-});
-
-it("remembers a speaker", async () => {
-  await rememberSpeaker("spk-1");
-  expect(useSavedSpeaker.getState().value).toBe("spk-1");
-});
-
-it("explains why the microphone failed", () => {
-  const named = (name: string) => Object.assign(new Error("x"), { name });
-  expect(microphoneFailure(named("NotAllowedError"), "fallback")).toBe(
-    "Misty isn’t allowed to use the microphone. Allow it.",
-  );
-  expect(microphoneFailure(named("NotFoundError"), "fallback")).toBe("No microphone was found.");
-  expect(microphoneFailure(named("OverconstrainedError"), "fallback")).toBe(
-    "No microphone was found.",
-  );
-  expect(microphoneFailure(named("NotReadableError"), "fallback")).toMatch(/Another app/);
-  expect(microphoneFailure("odd", "fallback")).toBe("fallback");
 });
 
 it("can pick a speaker only where media elements can", () => {

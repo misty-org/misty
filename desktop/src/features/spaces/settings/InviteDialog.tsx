@@ -12,9 +12,10 @@ import {
   RowGroupLabel,
   notify,
 } from "@misty/ui";
+import { inviteTyped } from "@misty/work/spaces/invitations";
 import { spacesAPI } from "@/features/spaces/api/api";
 import type { Space } from "@/features/spaces/api/dto/entities";
-import { spaceNavigationName } from "@/features/spaces/routes/space_lifecycle";
+import { spaceNavigationName } from "@misty/work/spaces/space_lifecycle";
 import { reloadSpaceInvitations } from "./space_people";
 
 export function InviteDialog(props: {
@@ -39,10 +40,6 @@ export function InviteDialog(props: {
   );
 }
 
-function looksLikeEmail(value: string): boolean {
-  return /^[^\s@]+@[^\s@]+$/.test(value);
-}
-
 function InviteBody({ space }: { space: Space }) {
   const [who, setWho] = useState("");
   const [error, setError] = useState("");
@@ -50,21 +47,16 @@ function InviteBody({ space }: { space: Space }) {
 
   const send = async (event: FormEvent) => {
     event.preventDefault();
-    const typed = who.trim();
-    if (!typed || sending) return;
-    const email = looksLikeEmail(typed);
-    const username = typed.replace(/^@/, "");
+    if (!who.trim() || sending) return;
     setSending(true);
     setError("");
     try {
-      const invite = email
-        ? await spacesAPI.invite(space.id, typed)
-        : await spacesAPI.inviteByUsername(space.id, username);
+      const { who: invited, invitation } = await inviteTyped(spacesAPI, space.id, who);
       setWho("");
       void reloadSpaceInvitations(space.id).catch(() => undefined);
-      const link = invite.link;
+      const link = invitation.link;
       notify({
-        message: `Invitation sent to ${email ? typed : username}`,
+        message: `Invitation sent to ${invited}`,
         action: link
           ? {
               label: "Copy link",

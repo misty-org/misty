@@ -9,6 +9,7 @@ use std::{
 
 use super::{check, check_link, real_path, refused, secrets, Access, Reach, POLICY};
 
+pub mod agent_rule;
 pub mod checked;
 mod extras;
 pub mod place;
@@ -17,6 +18,7 @@ mod sys;
 pub mod walk;
 
 pub use crate::paths::normalize_asked;
+pub use agent_rule::{in_agents_own, with_agent_rule, without_agent_shut, AgentRule};
 pub use checked::{is_held, Attributes, CheckedDir, CheckedFile, DirItem, ItemKind};
 pub use walk::{CopyOutcome, WalkFlow, WalkFor, WalkStep};
 
@@ -105,7 +107,7 @@ fn folded(path: &Path) -> PathBuf {
     PathBuf::from(path.to_string_lossy().to_lowercase())
 }
 
-fn under(path: &Path, folder: &Path) -> bool {
+pub(crate) fn under(path: &Path, folder: &Path) -> bool {
     path.starts_with(folder)
         || (cfg!(target_os = "macos") && folded(path).starts_with(folded(folder)))
 }
@@ -165,7 +167,7 @@ impl ClosedPlaces {
     }
 
     fn why(&self, real: &Path, access: Access) -> Option<&'static str> {
-        if self.is_misty_data(real) {
+        if self.is_misty_data(real) && !agent_rule::is_own(real) {
             return Some("That folder holds Misty's own data.");
         }
         if self.keychains.iter().any(|folder| under(real, folder)) {
@@ -777,6 +779,25 @@ mod tests {
         assert!(check_disk(&root.join("misty.conf"), Access::Read).is_err());
         #[cfg(unix)]
         assert!(check_agent(Path::new("/usr/bin/true"), Access::Write).is_err());
+    }
+
+    #[test]
+    fn a_chat_reaches_its_own_folder_and_no_other_misty_data() {
+        let root = real_path::resolve(&super::super::paths::misty_root_dir().unwrap()).unwrap();
+        let chats = root.join("dev").join("misty-disk-test").join("chats");
+        let rule = AgentRule {
+            own: Some(chats.join("a")),
+            shut: None,
+        };
+        let mine = chats.join("a").join("notes.txt");
+        assert!(check_agent(&mine, Access::Read).is_err());
+        with_agent_rule(rule, || {
+            assert!(check_agent(&mine, Access::Read).is_ok());
+            assert!(check_agent(&chats.join("a").join(".env"), Access::Read).is_err());
+            assert!(check_agent(&chats.join("b").join("notes.txt"), Access::Read).is_err());
+            assert!(check_agent(&root.join("misty.conf"), Access::Read).is_err());
+        });
+        assert!(check_agent(&mine, Access::Read).is_err());
     }
 
     #[cfg(unix)]

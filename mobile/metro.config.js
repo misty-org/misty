@@ -19,6 +19,7 @@ const uiParts = {
   "@misty/ui/conversation": "src/patterns/channel/conversation_contract.ts",
   "@misty/ui/diff-input": "src/patterns/diff_input.ts",
   "@misty/ui/review": "src/patterns/review_contract.ts",
+  "@misty/ui/tasks": "src/patterns/task_contract.ts",
   "@misty/ui/usage": "src/patterns/usage_contract.ts",
 };
 // The desktop draws diffs with the rest of this package, which needs a page. The phone only reads them with it.

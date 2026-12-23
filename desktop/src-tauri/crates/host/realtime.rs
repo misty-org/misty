@@ -10,16 +10,24 @@ use session::{ProofKey, Request as ProofRequest};
 use tokio::sync::{mpsc, watch, Notify};
 use tokio_tungstenite::tungstenite::{client::IntoClientRequest as _, Message};
 
-const SERVICE: &str = "com.mistysys.desktop";
+use crate::sign_in::owner_session::OwnerSession;
+
+pub(crate) const SERVICE: &str = "com.mistysys.desktop";
 const FIRST_RETRY: Duration = Duration::from_millis(500);
 const LAST_RETRY: Duration = Duration::from_secs(120);
-const REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
+pub(crate) const REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
 const PING_EVERY: Duration = Duration::from_secs(20);
 const PONG_WAIT: Duration = Duration::from_secs(45);
 const MOST_NONCE: usize = 64;
 const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
-const HOST_SESSION_PATH: &str = "/me/sessions/host";
+pub(crate) const HOST_SESSION_PATH: &str = "/me/sessions/host";
 const SIGN_OUT_WAIT: Duration = Duration::from_secs(5);
+/// The server drops a session nobody refreshed for 30 days.
+const OWNER_REFRESH_EVERY: Duration = Duration::from_secs(6 * 60 * 60);
+/// A lost answer may have replaced the token. The server takes the old one for only 2 more minutes,
+/// then ends the sign-in, so the first tries follow each other closely.
+const FIRST_OWNER_RETRY: Duration = Duration::from_secs(15);
+const LAST_OWNER_RETRY: Duration = Duration::from_secs(5 * 60);
 
 fn session_entry(session: &str) -> String {
     format!("agents-host/{session}")
@@ -33,6 +41,19 @@ pub(crate) trait Vault: Send + Sync {
 
 #[cfg_attr(test, allow(dead_code))]
 pub(crate) struct Keychain;
+
+/// The credential vault in a session's own folder. A program uses one.
+#[cfg_attr(test, allow(dead_code))]
+pub(crate) fn open_vault(paths: &protocol::SessionPaths) -> Result<Arc<dyn Vault>, String> {
+    static OPENED: Mutex<Option<std::path::PathBuf>> = Mutex::new(None);
+    let root = paths.dir.join("vault");
+    let mut opened = lock(&OPENED);
+    if opened.as_ref() != Some(&root) {
+        storage::keychain::configure_root(root.clone()).map_err(|error| error.to_string())?;
+        *opened = Some(root);
+    }
+    Ok(Arc::new(Keychain))
+}
 
 impl Vault for Keychain {
     fn load(&self, service: &str, account: &str) -> Result<Option<String>, String> {
@@ -59,18 +80,20 @@ struct Saved {
 struct State {
     saved: Option<Saved>,
     access: Option<String>,
-    nonce: Option<String>,
+    owner: Option<Arc<OwnerSession>>,
     keys: HashMap<String, Arc<ProofKey>>,
 }
 
 pub(crate) type HostControlHook = Arc<dyn Fn(&serde_json::Value) + Send + Sync>;
 pub(crate) type ConnectedHook = Arc<dyn Fn(Option<String>) + Send + Sync>;
+pub(crate) type OwnerEndedHook = Arc<dyn Fn() + Send + Sync>;
 
 pub(crate) struct Realtime {
     session: String,
     vault: Arc<dyn Vault>,
     http: reqwest::Client,
     state: Mutex<State>,
+    nonce: Nonce,
     outgoing: Mutex<Option<mpsc::UnboundedSender<String>>>,
     connection: watch::Sender<Option<String>>,
     wake: Notify,
@@ -78,32 +101,33 @@ pub(crate) struct Realtime {
     runtime: Mutex<Option<tokio::runtime::Handle>>,
     host_control: std::sync::OnceLock<HostControlHook>,
     connected: std::sync::OnceLock<ConnectedHook>,
+    owner_ended: std::sync::OnceLock<OwnerEndedHook>,
     refreshing: tokio::sync::Mutex<()>,
 }
 
-fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+pub(crate) fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-fn now() -> u64 {
+pub(crate) fn now() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|elapsed| elapsed.as_secs())
         .unwrap_or(0)
 }
 
-fn origin_of(url: &url::Url) -> String {
+pub(crate) fn origin_of(url: &url::Url) -> String {
     url.origin().ascii_serialization()
 }
 
-fn endpoint(base: &url::Url, path: &str) -> url::Url {
+pub(crate) fn endpoint(base: &url::Url, path: &str) -> url::Url {
     let mut endpoint = base.clone();
     endpoint.set_path(&format!("{}{path}", base.path().trim_end_matches('/')));
     endpoint.set_query(None);
     endpoint
 }
 
-fn base_of(raw: &str) -> Result<url::Url, HostError> {
+pub(crate) fn base_of(raw: &str) -> Result<url::Url, HostError> {
     let url = url::Url::parse(raw)
         .map_err(|_| HostError::Denied("that isn't a server address".into()))?;
     if !matches!(url.scheme(), "http" | "https")
@@ -122,16 +146,192 @@ pub(crate) enum Failure {
     Server(String),
 }
 
+pub(crate) type Nonce = Mutex<Option<String>>;
+pub(crate) type Socket =
+    tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
+
+pub(crate) fn http_client() -> reqwest::ClientBuilder {
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    reqwest::Client::builder()
+        .user_agent(format!(
+            "MistyHost/{APP_VERSION} ({})",
+            std::env::consts::OS
+        ))
+        .redirect(reqwest::redirect::Policy::none())
+        .connect_timeout(Duration::from_secs(15))
+}
+
+pub(crate) fn unreachable(error: reqwest::Error) -> Failure {
+    Failure::Server(format!(
+        "couldn't reach the server: {}",
+        error.without_url()
+    ))
+}
+
+/// Keeps the nonce the server sent, and says whether it wants the request again with it. Another
+/// request may have kept the same one already, so what counts is the nonce this one used.
+fn heard(nonce: &Nonce, used: Option<&str>, response: &reqwest::Response) -> bool {
+    let sent = response
+        .headers()
+        .get(session::NONCE_HEADER)
+        .and_then(|value| value.to_str().ok())
+        .map(str::trim)
+        .filter(|nonce| !nonce.is_empty() && nonce.len() <= MOST_NONCE)
+        .map(str::to_owned);
+    let Some(sent) = sent else {
+        return false;
+    };
+    let fresh = used != Some(sent.as_str());
+    *lock(nonce) = Some(sent);
+    response.status().as_u16() == 401
+        && fresh
+        && response
+            .headers()
+            .get_all(reqwest::header::WWW_AUTHENTICATE)
+            .iter()
+            .filter_map(|value| value.to_str().ok())
+            .any(session::wants_nonce)
+}
+
+pub(crate) struct Call<'a> {
+    pub method: reqwest::Method,
+    pub url: &'a url::Url,
+    pub credential: Option<&'a str>,
+    pub access: Option<&'a str>,
+    pub body: &'a serde_json::Value,
+}
+
+/// Sends a request proved by a session's key. The flag says the server wants it again with the
+/// nonce it just sent.
+pub(crate) async fn send_once(
+    http: &reqwest::Client,
+    key: &ProofKey,
+    nonce: &Nonce,
+    call: &Call<'_>,
+) -> Result<(reqwest::Response, bool), Failure> {
+    let used = lock(nonce).clone();
+    let proof = key
+        .proof(&ProofRequest {
+            method: call.method.as_str(),
+            url: call.url.as_str(),
+            access_token: call.access,
+            nonce: used.as_deref(),
+            issued_at: now(),
+        })
+        .map_err(|error| Failure::Server(error.to_string()))?;
+    let mut request = http
+        .request(call.method.clone(), call.url.clone())
+        .header("x-misty-token-transport", "bearer")
+        .header("X-Misty-CSRF", "1")
+        .header("X-Misty-App-Version", APP_VERSION)
+        .header("X-Misty-Platform", std::env::consts::OS)
+        .header(session::HEADER, proof);
+    if call.method != reqwest::Method::GET {
+        request = request.json(call.body);
+    }
+    if let Some(credential) = call.credential {
+        request = request.header(
+            reqwest::header::AUTHORIZATION,
+            format!("{} {credential}", session::SCHEME),
+        );
+    }
+    let response = request.send().await.map_err(unreachable)?;
+    let again = heard(nonce, used.as_deref(), &response);
+    Ok((response, again))
+}
+
+pub(crate) async fn send_proved(
+    http: &reqwest::Client,
+    key: &ProofKey,
+    nonce: &Nonce,
+    call: Call<'_>,
+) -> Result<reqwest::Response, Failure> {
+    for _ in 0..2 {
+        let (response, again) = send_once(http, key, nonce, &call).await?;
+        if !again {
+            return Ok(response);
+        }
+    }
+    Err(Failure::Server(
+        "the server kept asking for a fresh proof".into(),
+    ))
+}
+
+/// The new access and refresh tokens, or `SignedOut` when the server has ended the session.
+pub(crate) fn refreshed(response: &reqwest::Response) -> Result<(String, String), Failure> {
+    let header = |name: &str| {
+        response
+            .headers()
+            .get(name)
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_owned)
+    };
+    if header("x-misty-session-ended").is_some() || response.status().as_u16() == 401 {
+        return Err(Failure::SignedOut);
+    }
+    match (
+        header("x-misty-access-token"),
+        header("x-misty-refresh-token"),
+    ) {
+        (Some(access), Some(refresh)) => Ok((access, refresh)),
+        _ => Err(Failure::Server(format!(
+            "the server didn't refresh the session ({})",
+            response.status()
+        ))),
+    }
+}
+
+pub(crate) async fn open_socket(
+    base: &url::Url,
+    ticket: &str,
+    host: bool,
+    key: &ProofKey,
+    nonce: &Nonce,
+) -> Result<Socket, Failure> {
+    let mut target = endpoint(base, "/realtime");
+    let used = lock(nonce).clone();
+    let proof = key
+        .proof(&ProofRequest {
+            method: "GET",
+            url: target.as_str(),
+            access_token: None,
+            nonce: used.as_deref(),
+            issued_at: now(),
+        })
+        .map_err(|error| Failure::Server(error.to_string()))?;
+    let secure = target.scheme() == "https";
+    let _ = target.set_scheme(if secure { "wss" } else { "ws" });
+    target
+        .query_pairs_mut()
+        .append_pair("ticket", ticket)
+        .append_pair("live", "1");
+    if host {
+        target.query_pairs_mut().append_pair("client", "host");
+    }
+    let mut request = target
+        .as_str()
+        .into_client_request()
+        .map_err(|error| Failure::Server(error.to_string()))?;
+    if let Ok(value) = proof.parse() {
+        request.headers_mut().insert(session::HEADER, value);
+    }
+    let connector = if secure {
+        let config =
+            <rustls::ClientConfig as rustls_platform_verifier::ConfigVerifierExt>::with_platform_verifier()
+                .map_err(|error| Failure::Server(error.to_string()))?;
+        Some(tokio_tungstenite::Connector::Rustls(Arc::new(config)))
+    } else {
+        None
+    };
+    tokio_tungstenite::connect_async_tls_with_config(request, None, false, connector)
+        .await
+        .map(|(socket, _)| socket)
+        .map_err(|error| Failure::Server(format!("the realtime connection failed: {error}")))
+}
+
 impl Realtime {
     pub(crate) fn new(session: &str, vault: Arc<dyn Vault>) -> Arc<Self> {
-        let _ = rustls::crypto::ring::default_provider().install_default();
-        let http = reqwest::Client::builder()
-            .user_agent(format!(
-                "MistyHost/{APP_VERSION} ({})",
-                std::env::consts::OS
-            ))
-            .redirect(reqwest::redirect::Policy::none())
-            .connect_timeout(Duration::from_secs(15))
+        let http = http_client()
             .timeout(REQUEST_TIMEOUT)
             .build()
             .unwrap_or_default();
@@ -142,14 +342,17 @@ impl Realtime {
                 None
             })
             .and_then(|raw| serde_json::from_str::<Saved>(&raw).ok());
+        let owner = OwnerSession::load(&vault, session).ok().flatten();
         Arc::new(Self {
             session: session.to_owned(),
             vault,
             http,
             state: Mutex::new(State {
                 saved,
+                owner,
                 ..State::default()
             }),
+            nonce: Nonce::default(),
             outgoing: Mutex::new(None),
             connection: watch::channel(None).0,
             wake: Notify::new(),
@@ -157,6 +360,7 @@ impl Realtime {
             runtime: Mutex::new(None),
             host_control: std::sync::OnceLock::new(),
             connected: std::sync::OnceLock::new(),
+            owner_ended: std::sync::OnceLock::new(),
             refreshing: tokio::sync::Mutex::new(()),
         })
     }
@@ -165,6 +369,8 @@ impl Realtime {
         *lock(&self.runtime) = Some(runtime.clone());
         let realtime = self.clone();
         runtime.spawn(async move { realtime.keep_connected().await });
+        let realtime = self.clone();
+        runtime.spawn(async move { realtime.keep_owner().await });
     }
 
     pub(crate) fn on_host_control(&self, hook: HostControlHook) {
@@ -173,6 +379,11 @@ impl Realtime {
 
     pub(crate) fn on_connected(&self, hook: ConnectedHook) {
         let _ = self.connected.set(hook);
+    }
+
+    /// Called once the server ended this computer's own sign-in.
+    pub(crate) fn on_owner_ended(&self, hook: OwnerEndedHook) {
+        let _ = self.owner_ended.set(hook);
     }
 
     pub(crate) fn send_raw(&self, text: String) {
@@ -200,10 +411,15 @@ impl Realtime {
 
     pub(crate) fn status(&self) -> HostSessionState {
         let state = lock(&self.state);
+        let known = match (&state.saved, &state.owner) {
+            (Some(saved), _) => Some((saved.api_base.clone(), saved.account.clone())),
+            (None, Some(owner)) => Some((owner.api_base(), owner.account())),
+            (None, None) => None,
+        };
         HostSessionState {
-            api_base: state.saved.as_ref().map(|saved| saved.api_base.clone()),
-            account: state.saved.as_ref().map(|saved| saved.account.clone()),
-            signed_in: state.saved.is_some(),
+            signed_in: known.is_some(),
+            api_base: known.as_ref().map(|(api_base, _)| api_base.clone()),
+            account: known.map(|(_, account)| account),
             connected: self.connection.borrow().is_some(),
         }
     }
@@ -285,27 +501,35 @@ impl Realtime {
         if access.is_empty() || refresh.is_empty() {
             return Err(HostError::Denied("a session needs its tokens".into()));
         }
-        let saved = Saved {
-            api_base,
-            account,
-            refresh,
-        };
-        let raw =
-            serde_json::to_string(&saved).map_err(|error| HostError::Failed(error.to_string()))?;
-        self.vault
-            .store(SERVICE, &session_entry(&self.session), &raw)
-            .map_err(HostError::Failed)?;
-        {
-            let mut state = lock(&self.state);
-            state.saved = Some(saved);
-            state.access = Some(access);
-        }
+        self.save(
+            Saved {
+                api_base,
+                account,
+                refresh,
+            },
+            access,
+        )?;
         self.hang_up.notify_waiters();
         self.wake.notify_one();
         Ok(())
     }
 
-    pub(crate) async fn sign_out(&self) {
+    fn save(&self, saved: Saved, access: String) -> Result<(), HostError> {
+        let raw =
+            serde_json::to_string(&saved).map_err(|error| HostError::Failed(error.to_string()))?;
+        self.vault
+            .store(SERVICE, &session_entry(&self.session), &raw)
+            .map_err(HostError::Failed)?;
+        let mut state = lock(&self.state);
+        state.saved = Some(saved);
+        state.access = Some(access);
+        Ok(())
+    }
+
+    /// Ends the host's session, and the one it lives under when this computer signed in without
+    /// the app. False when the server didn't confirm it.
+    pub(crate) async fn sign_out(&self) -> bool {
+        let mut confirmed = true;
         if let Some(saved) = self.saved() {
             if let Ok(base) = base_of(&saved.api_base) {
                 let revoked = tokio::time::timeout(
@@ -318,18 +542,33 @@ impl Realtime {
                     ),
                 )
                 .await;
-                if !matches!(revoked, Ok(Ok(ref response)) if response.status().is_success()) {
-                    tracing::warn!(
-                        event = "host.session.unrevoked",
-                        "the server didn't confirm the end of the host's session; it ends on its own once idle"
-                    );
-                }
+                confirmed =
+                    matches!(revoked, Ok(Ok(ref response)) if response.status().is_success());
             }
         }
+        if let Some(owner) = self.owner() {
+            confirmed = tokio::time::timeout(SIGN_OUT_WAIT, owner.sign_out())
+                .await
+                .unwrap_or(false);
+        }
+        if !confirmed {
+            tracing::warn!(
+                event = "host.session.unrevoked",
+                "the server didn't confirm the end of the host's session; it ends on its own once idle"
+            );
+        }
         self.end();
+        confirmed
     }
 
     pub(crate) fn end(&self) {
+        if lock(&self.state).owner.take().is_some() {
+            let _ = OwnerSession::forget(self.vault.as_ref(), &self.session);
+        }
+        self.drop_session();
+    }
+
+    fn drop_session(&self) {
         let _ = self.vault.delete(SERVICE, &session_entry(&self.session));
         {
             let mut state = lock(&self.state);
@@ -337,6 +576,77 @@ impl Realtime {
             state.access = None;
         }
         self.hang_up.notify_waiters();
+    }
+
+    fn owner(&self) -> Option<Arc<OwnerSession>> {
+        lock(&self.state).owner.clone()
+    }
+
+    /// Keeps the session above the host's alive; the host's session ends when that one does.
+    async fn keep_owner(&self) {
+        let mut retry = FIRST_OWNER_RETRY;
+        while let Some(owner) = self.owner() {
+            let wait = match owner.refresh().await {
+                Ok(_) => {
+                    retry = FIRST_OWNER_RETRY;
+                    OWNER_REFRESH_EVERY
+                }
+                Err(Failure::SignedOut) => return self.owner_ended(),
+                Err(Failure::Server(error)) => {
+                    tracing::warn!(%error, "couldn't refresh this computer's sign-in");
+                    let wait = retry;
+                    retry = (retry * 2).min(LAST_OWNER_RETRY);
+                    wait
+                }
+            };
+            tokio::time::sleep(wait).await;
+        }
+    }
+
+    fn owner_ended(&self) {
+        use std::io::Write as _;
+        let ended = self.owner().is_some();
+        self.end();
+        if !ended {
+            return;
+        }
+        tracing::warn!(event = "host.owner.ended", "this computer was signed out");
+        // The terminal that started the host may be gone.
+        let _ = writeln!(
+            std::io::stderr(),
+            "This computer was signed out of Misty. Run `misty-agents host sign-out`, then sign in again."
+        );
+        if let Some(hook) = self.owner_ended.get() {
+            hook();
+        }
+    }
+
+    /// Asks for a new host session under this computer's own sign-in. False when it has none.
+    async fn renew(&self) -> Result<bool, Failure> {
+        let Some(owner) = self.owner() else {
+            return Ok(false);
+        };
+        let api_base = owner.api_base();
+        let started = owner
+            .start_host_session(|url, nonce| self.proof("POST", url, nonce))
+            .await;
+        let (access, refresh) = match started {
+            Err(Failure::SignedOut) => {
+                self.owner_ended();
+                return Err(Failure::SignedOut);
+            }
+            started => started?,
+        };
+        self.save(
+            Saved {
+                api_base,
+                account: owner.account(),
+                refresh,
+            },
+            access,
+        )
+        .map(|()| true)
+        .map_err(|error| Failure::Server(error.to_string()))
     }
 
     fn saved(&self) -> Option<Saved> {
@@ -348,34 +658,7 @@ impl Realtime {
             event = "host.session.ended",
             "the host's session ended; Misty gives it a new one when it opens"
         );
-        self.end();
-    }
-
-    fn heard(&self, response: &reqwest::Response) -> bool {
-        let nonce = response
-            .headers()
-            .get(session::NONCE_HEADER)
-            .and_then(|value| value.to_str().ok())
-            .map(str::trim)
-            .filter(|nonce| !nonce.is_empty() && nonce.len() <= MOST_NONCE)
-            .map(str::to_owned);
-        let Some(nonce) = nonce else {
-            return false;
-        };
-        let fresh = {
-            let mut state = lock(&self.state);
-            let fresh = state.nonce.as_deref() != Some(nonce.as_str());
-            state.nonce = Some(nonce);
-            fresh
-        };
-        response.status().as_u16() == 401
-            && fresh
-            && response
-                .headers()
-                .get_all(reqwest::header::WWW_AUTHENTICATE)
-                .iter()
-                .filter_map(|value| value.to_str().ok())
-                .any(session::wants_nonce)
+        self.drop_session();
     }
 
     async fn post(
@@ -397,39 +680,20 @@ impl Realtime {
         access: Option<&str>,
         body: &serde_json::Value,
     ) -> Result<reqwest::Response, Failure> {
-        for _ in 0..2 {
-            let nonce = lock(&self.state).nonce.clone();
-            let proof = self
-                .sign(method.as_str(), url, access, nonce.as_deref())
-                .map_err(Failure::Server)?;
-            let mut request = self
-                .http
-                .request(method.clone(), url.clone())
-                .header("x-misty-token-transport", "bearer")
-                .header("X-Misty-CSRF", "1")
-                .header("X-Misty-App-Version", APP_VERSION)
-                .header(session::HEADER, proof);
-            if method != reqwest::Method::GET {
-                request = request.json(body);
-            }
-            if let Some(credential) = credential {
-                request = request.header(
-                    reqwest::header::AUTHORIZATION,
-                    format!("{} {credential}", session::SCHEME),
-                );
-            }
-            let response = request
-                .send()
-                .await
-                .map_err(|error| Failure::Server(format!("couldn't reach the server: {error}")))?;
-            if self.heard(&response) {
-                continue;
-            }
-            return Ok(response);
-        }
-        Err(Failure::Server(
-            "the server kept asking for a fresh proof".into(),
-        ))
+        let key = self.key_for(&origin_of(url)).map_err(Failure::Server)?;
+        send_proved(
+            &self.http,
+            &key,
+            &self.nonce,
+            Call {
+                method,
+                url,
+                credential,
+                access,
+                body,
+            },
+        )
+        .await
     }
 
     async fn fresh_access(&self, stale: Option<&str>) -> Result<String, Failure> {
@@ -452,25 +716,12 @@ impl Realtime {
                 &serde_json::json!({}),
             )
             .await?;
-        let header = |name: &str| {
-            response
-                .headers()
-                .get(name)
-                .and_then(|value| value.to_str().ok())
-                .map(str::to_owned)
-        };
-        if header("x-misty-session-ended").is_some() || response.status().as_u16() == 401 {
-            self.signed_out();
-            return Err(Failure::SignedOut);
-        }
-        let (Some(access), Some(refresh)) = (
-            header("x-misty-access-token"),
-            header("x-misty-refresh-token"),
-        ) else {
-            return Err(Failure::Server(format!(
-                "the server didn't refresh the host's session ({})",
-                response.status()
-            )));
+        let (access, refresh) = match refreshed(&response) {
+            Err(Failure::SignedOut) => {
+                self.signed_out();
+                return Err(Failure::SignedOut);
+            }
+            tokens => tokens?,
         };
         let saved = Saved { refresh, ..saved };
         {
@@ -573,20 +824,27 @@ impl Realtime {
     async fn keep_connected(self: Arc<Self>) {
         let mut delay = FIRST_RETRY;
         loop {
-            if self.saved().is_none() {
-                self.wake.notified().await;
-                continue;
-            }
-            match self.connect_once().await {
+            let ready = match self.saved() {
+                Some(_) => Ok(true),
+                None => self.renew().await,
+            };
+            let connected = match ready {
+                Ok(true) => self.connect_once().await,
+                Ok(false) => {
+                    self.wake.notified().await;
+                    continue;
+                }
+                Err(error) => Err(error),
+            };
+            match connected {
                 Ok(true) => delay = FIRST_RETRY,
-                Ok(false) => {}
-                Err(Failure::SignedOut) => continue,
+                Ok(false) | Err(Failure::SignedOut) => {}
                 Err(Failure::Server(error)) => {
                     tracing::warn!(%error, "the host couldn't reach the Space server");
                 }
             }
             self.dropped();
-            if self.saved().is_none() {
+            if self.saved().is_none() && self.owner().is_none() {
                 continue;
             }
             tokio::select! {
@@ -618,38 +876,8 @@ impl Realtime {
             .ok_or_else(|| Failure::Server("the server sent no ticket".into()))?;
         let base = base_of(&self.saved().ok_or(Failure::SignedOut)?.api_base)
             .map_err(|_| Failure::SignedOut)?;
-        let mut target = endpoint(&base, "/realtime");
-        let nonce = lock(&self.state).nonce.clone();
-        let proof = self
-            .sign("GET", &target, None, nonce.as_deref())
-            .map_err(Failure::Server)?;
-        let secure = target.scheme() == "https";
-        let _ = target.set_scheme(if secure { "wss" } else { "ws" });
-        target
-            .query_pairs_mut()
-            .append_pair("ticket", &ticket)
-            .append_pair("live", "1")
-            .append_pair("client", "host");
-        let mut request = target
-            .as_str()
-            .into_client_request()
-            .map_err(|error| Failure::Server(error.to_string()))?;
-        if let Ok(value) = proof.parse() {
-            request.headers_mut().insert(session::HEADER, value);
-        }
-        let connector = if secure {
-            let config = <rustls::ClientConfig as rustls_platform_verifier::ConfigVerifierExt>::with_platform_verifier()
-                .map_err(|error| Failure::Server(error.to_string()))?;
-            Some(tokio_tungstenite::Connector::Rustls(Arc::new(config)))
-        } else {
-            None
-        };
-        let (mut socket, _) =
-            tokio_tungstenite::connect_async_tls_with_config(request, None, false, connector)
-                .await
-                .map_err(|error| {
-                    Failure::Server(format!("the realtime connection failed: {error}"))
-                })?;
+        let key = self.key_for(&origin_of(&base)).map_err(Failure::Server)?;
+        let mut socket = open_socket(&base, &ticket, true, &key, &self.nonce).await?;
         let (connection_id, device_id) = loop {
             match tokio::time::timeout(REQUEST_TIMEOUT, socket.next()).await {
                 Ok(Some(Ok(Message::Text(text)))) => {
@@ -753,6 +981,10 @@ pub(crate) struct MemoryVault(Mutex<HashMap<(String, String), String>>);
 impl MemoryVault {
     pub(crate) fn new() -> Self {
         Self(Mutex::new(HashMap::new()))
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        lock(&self.0).is_empty()
     }
 }
 

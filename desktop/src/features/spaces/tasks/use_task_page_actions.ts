@@ -2,10 +2,10 @@ import { useEffect, useRef } from "react";
 import { notify } from "@misty/ui";
 import { useShortcutHandler } from "@/features/shortcuts";
 import type { TaskChipContext } from "./TaskFacts";
-import { sortTasks } from "./task_view";
+import { sortTasks } from "@misty/work/tasks/task_view";
 import { tasksAPI } from "./tasks_api";
-import { statusChoiceChange } from "./task_columns";
-import { type SpaceTask, type TaskChange } from "./task_types";
+import { statusChoiceChange } from "@misty/work/tasks/task_columns";
+import { type SpaceTask, type TaskChange } from "@misty/work/tasks/task_types";
 import type { TasksPageState } from "./use_tasks_page_state";
 import type { TaskPageGroups } from "./use_task_page_groups";
 

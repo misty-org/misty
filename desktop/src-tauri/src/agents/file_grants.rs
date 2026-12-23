@@ -131,12 +131,20 @@ pub(crate) fn create(
     } else {
         ::files::Access::Read
     };
-    let kept = db::with(app, |connection| {
+    let (kept, lowered) = db::with(app, |connection| {
+        let lowered = !caps.writes()
+            && live_on(connection, agent_id)?
+                .iter()
+                .any(|held| held.root == root && held.caps.writes());
         // What the person gives takes back the no they gave before. This may also lower a grant to
         // reading, which an answer to an agent's question never does.
         keep(connection, agent_id, &root, caps, label)?;
-        crate::files::agent_access::allow(connection, agent_id, &root, access)
+        let kept = crate::files::agent_access::allow(connection, agent_id, &root, access)?;
+        Ok((kept, lowered))
     })?;
+    if lowered {
+        taken_back(agent_id, &root);
+    }
     ::files::allow_shared_folder(&kept.root, ::files::Access::Write);
     Ok(kept)
 }
@@ -259,16 +267,24 @@ pub(crate) fn live_in(store: &storage::store::Store, agent_id: &str) -> Result<V
 
 pub(crate) fn revoke(app: &tauri::AppHandle, id: &str) -> Result<(), String> {
     let now = db::now_ms();
-    db::with(app, |connection| {
+    let taken = db::with(app, |connection| {
         revoke_on(connection, id, now)?;
-        if let Some(grant) = listed_on(connection, None, true)?
-            .iter()
-            .find(|grant| grant.id == id)
-        {
-            crate::files::agent_reach::forget_once(&grant.agent_id, &grant.root);
-        }
-        Ok(())
-    })
+        Ok(listed_on(connection, None, true)?
+            .into_iter()
+            .find(|grant| grant.id == id))
+    })?;
+    if let Some(grant) = taken {
+        taken_back(&grant.agent_id, &grant.root);
+    }
+    Ok(())
+}
+
+/// Ends what an agent does with a folder the person just took back: its copies, and the agent's
+/// runs, since an engine keeps the folders it was opened with. The answer has to be kept first.
+pub(crate) fn taken_back(agent: &str, root: &Path) {
+    crate::files::agent_reach::forget_once(agent, root);
+    crate::files::remote::stop_for_agent(agent, root);
+    crate::engines::runs::stop_agent(agent);
 }
 
 pub(crate) fn revoke_on(connection: &Connection, id: &str, now: i64) -> Result<(), String> {

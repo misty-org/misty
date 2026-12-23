@@ -41,16 +41,18 @@ import {
   type SpaceTask,
   type TaskLabel,
   type TaskTemplate,
-} from "./task_types";
+} from "@misty/work/tasks/task_types";
 import { exportTasks, importTasks } from "./project_transfer";
 import { failed } from "./task_errors";
-import { FieldDialog, fieldKindNames } from "./ProjectFieldDialog";
+import { withSaved } from "@misty/work/tasks/project_setup";
+import { typedProjectKey } from "@misty/work/tasks/project_source";
+import { fieldKindNames, orderedFields } from "@misty/work/tasks/task_fields";
+import { FieldDialog } from "./ProjectFieldDialog";
 import { ProjectColumnsSection } from "./ProjectColumnsSection";
 import { ProjectMembersSection } from "./ProjectMembersSection";
 import { ProjectRepositorySection } from "./ProjectRepositorySection";
 import { TemplateDialog } from "./ProjectTemplateDialog";
 import { LabelsPage } from "./LabelsPage";
-import { orderedFields } from "./TaskDraftChips";
 import {
   useSettingsDraft,
   useSettingsDraftsHost,
@@ -202,7 +204,7 @@ export function ProjectSettings({
                       label="Key"
                       value={project.key}
                       maxLength={5}
-                      transform={(value) => value.toUpperCase().replace(/[^A-Z0-9]/g, "")}
+                      transform={typedProjectKey}
                       onSave={(key) => tasksAPI.updateProject(spaceId, project.id, { key })}
                     />
                   </SettingsRow>
@@ -432,13 +434,7 @@ export function ProjectSettings({
       {editing ? (
         <FieldDialog
           start={editing === "new" ? undefined : editing}
-          onSave={(field) =>
-            saveFields(
-              editing === "new"
-                ? [...fields, field]
-                : fields.map((item) => (item.id === field.id ? field : item)),
-            )
-          }
+          onSave={(field) => saveFields(withSaved<Omit<ProjectField, "position">>(fields, field))}
           onClose={() => setEditing(null)}
         />
       ) : null}
@@ -450,11 +446,7 @@ export function ProjectSettings({
           labels={labels}
           onLabelMade={onLabelMade}
           onSave={(saved) =>
-            saveTemplates(
-              template === "new"
-                ? [...templates, saved]
-                : templates.map((item) => (item.id === saved.id ? saved : item)),
-            )
+            saveTemplates(withSaved<Omit<TaskTemplate, "position">>(templates, saved))
           }
           onClose={() => setTemplate(null)}
         />

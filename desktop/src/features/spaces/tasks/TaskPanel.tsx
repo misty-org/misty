@@ -35,7 +35,7 @@ import type {
   TaskChange,
   TaskLabel,
   TaskRelationKind,
-} from "./task_types";
+} from "@misty/work/tasks/task_types";
 import { useTaskDetail, useTaskKeys } from "./use_task_panel";
 import { useTaskDraft } from "./use_task_draft";
 import { TaskWork } from "./TaskWork";

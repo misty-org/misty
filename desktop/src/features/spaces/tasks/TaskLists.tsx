@@ -20,7 +20,7 @@ import type { ProjectRepositoryViews, StartRepositoryWorkspace } from "./Project
 import type { WorkbenchTrackerInbox } from "./WorkbenchTrackerInbox";
 import { spaceTasksPath } from "./tasks_route";
 import { tasksAPI } from "./tasks_api";
-import type { SpaceProject, SpaceTask } from "./task_types";
+import type { SpaceProject, SpaceTask } from "@misty/work/tasks/task_types";
 import { useTasksData } from "./use_tasks";
 import { useProjectRepositoryStore } from "./project_repository_store";
 import { useSpaceCan } from "@/features/spaces/roles/use_space_roles";

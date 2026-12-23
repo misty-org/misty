@@ -414,6 +414,14 @@ mod imp {
             .nodes
             .get(ref_id)
             .ok_or_else(|| format!("no element [{ref_id}] in state '{state_id}'"))?;
+        let mut pid: i32 = 0;
+        // SAFETY: the state keeps the element, and pid is writable.
+        let status = unsafe { AXUIElementGetPid(node.element.0, &mut pid) };
+        if status != AX_SUCCESS || u32::try_from(pid) == Ok(std::process::id()) {
+            return Err(
+                "that element is in one of Misty's own windows, which agents can't control".into(),
+            );
+        }
         Ok((node.element.0, node.actions))
     }
 
@@ -674,6 +682,7 @@ mod imp {
             (node.runtime_id.clone(), node.rect, node.name.clone())
         };
         with_uia(|uia| {
+            super::super::own_windows::not_in_front()?;
             let el = find_by_runtime_id(uia, &rid)?;
             let inv: IUIAutomationInvokePattern =
                 unsafe { el.GetCurrentPatternAs(UIA_InvokePatternId) }
@@ -704,6 +713,7 @@ mod imp {
                 .clone()
         };
         with_uia(|uia| {
+            super::super::own_windows::not_in_front()?;
             let el = find_by_runtime_id(uia, &rid)?;
             let vp: IUIAutomationValuePattern =
                 unsafe { el.GetCurrentPatternAs(UIA_ValuePatternId) }

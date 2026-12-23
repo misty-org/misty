@@ -1,0 +1,73 @@
+import { withSaved } from "@misty/work/tasks/project_setup";
+import { filledFields, fieldWords, orderedFields } from "@misty/work/tasks/task_fields";
+import { shortNameLimit, type ProjectSetup, type SpaceProject, type TaskTemplate } from "@misty/work/tasks/task_types";
+import { Button, ButtonPair, EmptyState, Field, FormBody, GroupRow, Notice, RowGroup, taskPriorityName } from "@misty/ui-native";
+import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { useState } from "react";
+import { View } from "react-native";
+import type { Pages } from "@/shell/pages";
+import { TaskFieldSheet, type TaskField } from "@/tasks/TaskFieldSheet";
+import { useTagsOf } from "@/tasks/TaskItem";
+import { ProjectPage, useProjectChanges } from "./ProjectPage";
+
+/** Makes something tasks can start from, or changes it. */
+export function ProjectTemplateScreen({ route, navigation }: NativeStackScreenProps<Pages, "ProjectTemplate">) {
+  const { id, templateId } = route.params;
+  return (
+    <ProjectPage id={id} title={templateId ? "Edit template" : "New template"} onBack={navigation.goBack}>
+      {(project, setup) => {
+        const template = setup?.templates?.find((item) => item.id === templateId);
+        return templateId && !template ? <EmptyState title="This template was deleted" /> : <TemplateForm project={project} setup={setup} start={template} onDone={navigation.goBack} />;
+      }}
+    </ProjectPage>
+  );
+}
+
+function TemplateForm({ project, setup, start, onDone }: { project: SpaceProject; setup?: ProjectSetup; start?: TaskTemplate; onDone: () => void }) {
+  const templates = setup?.templates ?? [];
+  const [draft, setDraft] = useState<TaskTemplate>(start ?? { id: "", name: "", title: "", description: "", priority: "none", label_ids: [], fields: {}, position: templates.length });
+  const [field, setField] = useState<TaskField>();
+  const { doing, problem, arrange } = useProjectChanges();
+  const labels = useTagsOf(draft.label_ids);
+  const fields = orderedFields(setup?.fields);
+  const edit = (next: Partial<TaskTemplate>) => setDraft((now) => ({ ...now, ...next }));
+  const save = () =>
+    void arrange("save", project, {
+      templates: withSaved(templates, { ...draft, name: draft.name.trim(), title: draft.title.trim(), description: draft.description.trim(), fields: filledFields(draft.fields, fields) }),
+    }).then((worked) => worked && onDone());
+  return (
+    <>
+      <FormBody
+        contentStyle={{ paddingTop: 14, paddingBottom: 18, gap: 16 }}
+        footClassName="px-3"
+        foot={
+          <>
+            {problem ? <Notice tone="error" message={problem} /> : null}
+            <ButtonPair>
+              <Button size="lg" variant="quiet" label="Cancel" disabled={Boolean(doing)} onPress={onDone} />
+              <Button size="lg" variant="primary" label="Save" busy={Boolean(doing)} disabled={!draft.name.trim()} onPress={save} />
+            </ButtonPair>
+          </>
+        }
+      >
+        <View className="gap-3 px-3">
+          <Field autoFocus={!start} label="Name" value={draft.name} onChangeText={(name) => edit({ name })} placeholder="Bug report" maxLength={shortNameLimit} />
+          <Field label="Task title" value={draft.title} onChangeText={(title) => edit({ title })} maxLength={240} />
+          <Field multiline label="Description" value={draft.description} onChangeText={(description) => edit({ description })} placeholder="Add a description for tasks made from this template…" />
+        </View>
+        <RowGroup>
+          <GroupRow label="Priority" value={taskPriorityName(draft.priority)} acts onPress={() => setField("priority")} />
+          <GroupRow label="Labels" value={labels.map((label) => label.name).join(", ") || "None"} acts onPress={() => setField("labels")} />
+          {fields.map((item) => <GroupRow key={item.id} label={item.name} value={fieldWords(item, draft.fields[item.id]) || "None"} acts onPress={() => setField(`field:${item.id}`)} />)}
+        </RowGroup>
+      </FormBody>
+      <TaskFieldSheet
+        field={field}
+        task={{ project_id: project.id, status: "todo", priority: draft.priority, label_ids: draft.label_ids, fields: draft.fields }}
+        onChange={({ priority, label_ids, fields: given }) => edit({ priority: priority ?? draft.priority, label_ids: label_ids ?? draft.label_ids, fields: { ...draft.fields, ...given } })}
+        onMove={() => undefined}
+        onClose={() => setField(undefined)}
+      />
+    </>
+  );
+}

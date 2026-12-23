@@ -1,8 +1,8 @@
-import { useThemeColor } from "@misty/ui-native";
+import { KeyboardPage, useThemeColor } from "@misty/ui-native";
 import { useNavigation, usePreventRemove, type NavigationAction } from "@react-navigation/native";
 import { File } from "expo-file-system";
-import { useEffect, useRef, useState } from "react";
-import { AppState, Linking, useColorScheme } from "react-native";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { AppState, Linking, Platform, useColorScheme } from "react-native";
 import { me, useChats } from "@/model/chat_store";
 import { PackedPage, useAppColors, type PackedPageHandle } from "@/shell/PackedPage";
 import page from "../../assets/boards/boards.html";
@@ -28,6 +28,8 @@ export type BoardPlace = {
 const opens = /^(https?|mailto|tel):/i;
 /** How long leaving waits for a page that doesn't answer. */
 const patience = 1500;
+/** A web page on iOS makes room for the keyboard itself. This goes around the whole page, because it measures from what holds it. */
+const Room = Platform.OS === "ios" ? Fragment : KeyboardPage;
 
 /** A canvas or a whiteboard, in the desktop's own editor on a page packed into the app. The page has no network and no other files. */
 export function BoardViewer({ board, uri, kind, keep, onProblem }: { board: BoardPlace; uri: string; kind: Opening["kind"]; keep?: Keeper; onProblem: (error: unknown) => void }) {
@@ -44,7 +46,7 @@ export function BoardViewer({ board, uri, kind, keep, onProblem }: { board: Boar
   const [unsent, setUnsent] = useState(false);
   /** What Done or going back still has to do, once the page has sent everything. */
   const after = useRef<() => void>(undefined);
-  /** The newest contents, for opening again if iOS ends the page to save memory. */
+  /** The newest contents, for opening again if the phone ends the page to save memory. */
   const contents = useRef<string>(undefined);
 
   useEffect(() => {
@@ -96,6 +98,10 @@ export function BoardViewer({ board, uri, kind, keep, onProblem }: { board: Boar
       }),
   });
 
+  const ended = () => {
+    setShown(false);
+    setUnsent(false);
+  };
   const open = () => {
     const people = useChats.getState().people.filter((person) => !person.ownerId).map(({ id, name }) => ({ id, name, color: accent }));
     const opening: Opening = {
@@ -153,16 +159,15 @@ export function BoardViewer({ board, uri, kind, keep, onProblem }: { board: Boar
   };
 
   return (
-    <PackedPage
-      ref={web}
-      page={read ? page : undefined}
-      shown={shown}
-      onHear={hear}
-      onEnded={() => {
-        setShown(false);
-        setUnsent(false);
-      }}
-      onProblem={onProblem}
-    />
+    <Room>
+      <PackedPage
+        ref={web}
+        page={read ? page : undefined}
+        shown={shown}
+        onHear={hear}
+        onEnded={ended}
+        onProblem={onProblem}
+      />
+    </Room>
   );
 }

@@ -181,21 +181,4 @@ export function useProjectCheckout(projectId: string | undefined): string | unde
   );
 }
 
-export function shortRepoName(url: string | undefined): string {
-  if (!url) return "";
-  const cleaned = url
-    .trim()
-    .replace(/\/+$/, "")
-    .replace(/\.git$/i, "");
-  const match = cleaned.match(/[:/]([^/:]+\/[^/:]+)$/);
-  return match ? match[1] : cleaned;
-}
-
-export function repoWebUrl(raw: string): string | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  if (/^https?:\/\//i.test(trimmed)) return trimmed.replace(/\.git$/i, "");
-  const ssh = /^git@([^:]+):(.+?)(?:\.git)?$/i.exec(trimmed);
-  if (ssh) return `https://${ssh[1]}/${ssh[2]}`;
-  return null;
-}
+export { repoWebUrl, shortRepoName } from "@misty/work/tasks/project_source";

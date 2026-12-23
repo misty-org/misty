@@ -2,7 +2,7 @@ import { prStateLabel, prStateTone, relativeTime, reviewBadge } from "@misty/wor
 import type { PullRequestFilter } from "@misty/work/git/repository_requests";
 import type { ForgePullRequest } from "@misty/work/git/repository_types";
 import { checkList, hasMergeConflict } from "@misty/ui/review";
-import { Badge, Button, ChoiceGroup, ConfirmSheet, EmptyState, Field, Icon, IconButton, Press, RowGroup, SearchField, SwitchRow, Text } from "@misty/ui-native";
+import { Badge, Button, ChoiceGroup, ConfirmSheet, EmptyState, Field, Icon, IconButton, Press, RowGroup, SearchField, SwitchRow, Text, keyboardDismissMode } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, Plus } from "lucide-react-native";
 import { useState } from "react";
@@ -81,7 +81,7 @@ function List({
       data={shown}
       keyExtractor={(item) => String(item.number)}
       contentContainerClassName="pb-10"
-      keyboardDismissMode="interactive"
+      keyboardDismissMode={keyboardDismissMode}
       keyboardShouldPersistTaps="handled"
       refreshing={refreshing}
       onRefresh={() => {

@@ -18,6 +18,7 @@ import {
   ThinkingStep,
 } from "@/features/agents/conversations/view/engine/EngineThinking";
 import {
+  looksLikePath,
   runSummary,
   stepArgs,
   stepTarget,
@@ -169,9 +170,6 @@ function Explore({ steps }: { steps: ProgressStep[] }) {
     </li>
   );
 }
-
-const looksLikePath = (text: string) =>
-  /[\\/]/.test(text) && !/\s/.test(text) && !/^https?:/.test(text);
 
 function Step({ step }: { step: ProgressStep }) {
   const [open, setOpen] = useState(false);

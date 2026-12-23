@@ -1,22 +1,27 @@
 import type { OwnerBotMention, ServerBot } from "@misty/work/bots/bots_api";
 import { mentions, serverBots } from "./sample_bots";
 import { ownMemory, spaceMemory } from "./sample_memory";
+import { now, refuse, type Body, type Route } from "./sample_route";
+import { searchRoutes } from "./sample_search";
+import { spaceRoutes } from "./sample_spaces";
+import { taskRoutes } from "./sample_tasks";
+import { voiceRoutes } from "./sample_voice";
 import { syncedWorkspaces } from "./sample_workspaces";
 
 // An invented server that answers like Misty's does. Delete this file when the real client lands.
 
-const refuse = (message: string, status: number) => Object.assign(new Error(message), { status });
-const now = () => new Date().toISOString();
-
-type Body = Record<string, never>;
-const routes: [method: string, path: RegExp, answer: (body: Body, ...parts: string[]) => unknown][] = [
+const routes: Route[] = [
+  ...searchRoutes,
+  ...spaceRoutes,
+  ...taskRoutes,
+  ...voiceRoutes,
   ["GET", /^\/me\/work-sync$/, () => ({ revision: 1, workspaces: syncedWorkspaces })],
   ["GET", /^\/me\/bots$/, () => ({ bots: serverBots })],
   ["PUT", /^\/me\/bots$/, ({ expected_revision, archived, ...fields }) => {
     const change = fields as unknown as ServerBot;
     const known = serverBots.find((bot) => bot.id === change.id);
     if ((known?.revision ?? 0) !== expected_revision) throw refuse("This Bot was changed on another device.", 409);
-    const saved: ServerBot = { created_at: now(), ...known, ...change, updated_at: now(), revision: expected_revision + 1, archived_at: archived ? now() : null };
+    const saved: ServerBot = { ...known, ...change, created_at: known?.created_at ?? now(), updated_at: now(), revision: expected_revision + 1, archived_at: archived ? now() : null };
     if (known) Object.assign(known, saved);
     else serverBots.push(saved);
     return saved;
@@ -24,6 +29,7 @@ const routes: [method: string, path: RegExp, answer: (body: Body, ...parts: stri
   ["GET", /^\/me\/bots\/([^/]+)\/mentions$/, (_, bot) => ({ mentions: mentions.filter((item) => item.bot_id === bot) })],
   ["PATCH", /^\/me\/bots\/[^/]+\/mentions\/([^/]+)$/, ({ status, draft_body }, id) => change(id, { ...(status ? { status } : { status: "draft_ready" }), ...(draft_body === undefined ? {} : { draft_body }) })],
   ["POST", /^\/me\/bots\/[^/]+\/mentions\/([^/]+)\/publish$/, ({ body }, id) => ({ mention: change(id, { status: "published", draft_body: body }), message: {} })],
+  ["PUT", /^\/me\/sessions\/current\/push\/(filter|seen)$/, () => ({})],
   ["GET", /^\/me\/memory$/, () => ({ items: ownMemory })],
   ["POST", /^\/me\/memory$/, (body) => remember(ownMemory, { server_id: "sample", owner_user_id: "me", visibility: "private", source_ref: "", ...body })],
   ["PATCH", /^\/me\/memory\/([^/]+)$/, (body, id) => rewrite(ownMemory, id, body)],

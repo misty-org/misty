@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 use super::super::entry::{extension, is_package_name};
 use super::super::files_gate;
 use super::super::transfer::{Failure, TransferResult};
+use super::super::undo::taken_along;
 use super::steps::{Steps, Typed};
 use super::{display_name, failed, record, Change};
 
@@ -209,10 +210,12 @@ pub(super) fn rename_many(
     paths: &[PathBuf],
     rule: &RenameRule,
 ) -> Result<TransferResult, String> {
-    let mut created = Vec::new();
     let mut failures = Vec::new();
-    let mut moved = Vec::new();
-    for Plan { path, preview } in plan(paths, rule)? {
+    let mut moved: Vec<(PathBuf, PathBuf)> = Vec::new();
+    let mut plans = plan(paths, rule)?;
+    // What is in a folder goes before the folder, whose new name would take the path away.
+    plans.sort_by_key(|plan| std::cmp::Reverse(plan.path.components().count()));
+    for Plan { path, preview } in plans {
         if preview.from == preview.to {
             continue;
         }
@@ -228,7 +231,6 @@ pub(super) fn rename_many(
         match done {
             Ok(target) => {
                 super::super::search::note_renamed(&path, &target);
-                created.push(target.display().to_string());
                 moved.push((path.clone(), target));
             }
             Err(error) => failures.push(Failure {
@@ -238,6 +240,11 @@ pub(super) fn rename_many(
             }),
         }
     }
+    let created = moved
+        .iter()
+        .enumerate()
+        .map(|(at, (_, to))| taken_along(to, &moved[at + 1..]).display().to_string())
+        .collect();
     if !moved.is_empty() {
         record(window, "Rename Items", Change::Moved(moved));
     }

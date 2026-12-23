@@ -8,7 +8,7 @@ import {
   MenuTrigger,
   createUiMemory,
 } from "@misty/ui";
-import type { SpaceProject } from "./task_types";
+import type { SpaceProject } from "@misty/work/tasks/task_types";
 
 export type ProjectTool = "artifacts";
 

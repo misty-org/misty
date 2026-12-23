@@ -58,7 +58,7 @@ export function FolderSheets({
           if (naming?.do === "createFile") onMade(path);
         }}
       >
-        <TextField label={words.label} value={name} onChangeText={setName} autoFocus autoCapitalize="none" autoCorrect={false} spellCheck={false} />
+        {(submit) => <TextField label={words.label} value={name} onChangeText={setName} autoFocus autoCapitalize="none" autoCorrect={false} spellCheck={false} returnKeyType="done" submitBehavior="submit" onSubmitEditing={submit} />}
       </ConfirmSheet>
       <ConfirmSheet
         open={step?.do === "duplicate"}

@@ -16,10 +16,13 @@ fn what_cannot_be_trashed_says_why_and_nothing_moves() {
     let (trashed, failures) = trash_paths(&[PathBuf::from("/"), missing.clone()]);
     assert!(trashed.is_empty());
     assert_eq!(failures.len(), 2);
-    assert!(failures[0]
+    let drive = failures.iter().find(|failure| failure.path == "/").unwrap();
+    assert!(drive
         .error
         .ends_with("A whole drive can't be removed here."));
-    assert_eq!(failures[1].path, missing.display().to_string());
+    assert!(failures
+        .iter()
+        .any(|failure| failure.path == missing.display().to_string()));
     assert!(trash_now("trash-tests", &[missing]).is_err());
 
     let home = dirs::home_dir().unwrap();

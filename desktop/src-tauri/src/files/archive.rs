@@ -19,7 +19,7 @@ use ::files::Access;
 use zip::{write::SimpleFileOptions, ZipArchive, ZipWriter};
 
 use super::gated;
-use super::progress::{Refuse, Stop};
+use super::progress::Stop;
 
 const ENTRIES_MOST: usize = 200_000;
 const BYTES_MOST: u64 = 50 << 30;
@@ -94,14 +94,6 @@ pub(crate) fn safe_relative(name: &str) -> Option<PathBuf> {
     (!relative.as_os_str().is_empty()).then_some(relative)
 }
 
-/// Says which item can't be made, and that it stopped everything.
-pub(super) fn refused(relative: &Path, what: &str) -> io::Error {
-    io::Error::other(format!(
-        "\u{201c}{}\u{201d} in it would add or change {what}, so nothing was unpacked",
-        relative.display()
-    ))
-}
-
 fn open_inside(
     root: &CheckedDir,
     relative: &Path,
@@ -157,6 +149,12 @@ fn split(relative: &Path) -> io::Result<(&Path, &OsStr)> {
     }
 }
 
+/// Names what a path would add or change, when nothing may be made there.
+pub(crate) type Refuse = fn(&Path) -> Option<String>;
+
+/// How many of the items left out are named.
+const LEFT_OUT_SHOWN: usize = 20;
+
 pub(crate) struct Unpacker<'a> {
     root: &'a CheckedDir,
     /// None leaves every link out. Otherwise the ones still to be made, and where each points.
@@ -164,8 +162,10 @@ pub(crate) struct Unpacker<'a> {
     last: Option<(PathBuf, Option<CheckedDir>)>,
     /// The items to unpack, with all they hold. None unpacks everything.
     only: Option<HashSet<PathBuf>>,
-    /// Where the items will be once they have their final place, and what may not be made there.
-    refuse: Option<(PathBuf, Refuse)>,
+    /// Where the items go, and which of them aren't made there. The rest are unpacked.
+    leave: Option<(PathBuf, Refuse)>,
+    /// The first of the items left out.
+    pub left_out: Vec<String>,
     mark: Option<Mark>,
     /// How many items of the archive were among those.
     pub picked: usize,
@@ -187,7 +187,8 @@ impl<'a> Unpacker<'a> {
             links: None,
             last: None,
             only: None,
-            refuse: None,
+            leave: None,
+            left_out: Vec::new(),
             mark: None,
             picked: 0,
             limits,
@@ -208,10 +209,26 @@ impl<'a> Unpacker<'a> {
         self
     }
 
-    /// Stops at the first item whose final path, in `place`, is one that may not be made.
-    pub(crate) fn refusing(mut self, place: PathBuf, refuse: Option<Refuse>) -> Self {
-        self.refuse = refuse.map(|refuse| (place, refuse));
+    /// Unpacks all but the items whose final path, in `place`, is one that may not be made.
+    pub(crate) fn leaving_out(mut self, place: PathBuf, leave: Refuse) -> Self {
+        self.leave = Some((place, leave));
         self
+    }
+
+    fn left(&mut self, relative: &Path) -> bool {
+        let left = self.leave.as_ref().is_some_and(|(place, leave)| {
+            relative
+                .ancestors()
+                .filter(|item| *item != Path::new(""))
+                .any(|item| leave(&place.join(item)).is_some())
+        });
+        if left {
+            self.tally.skipped += 1;
+            if self.left_out.len() < LEFT_OUT_SHOWN {
+                self.left_out.push(relative.display().to_string());
+            }
+        }
+        left
     }
 
     /// Puts the archive's own mark on every file and folder made.
@@ -220,25 +237,14 @@ impl<'a> Unpacker<'a> {
         self
     }
 
-    fn allowed(&self, relative: &Path) -> io::Result<()> {
-        let Some((place, refuse)) = &self.refuse else {
-            return Ok(());
-        };
-        for item in relative.ancestors().filter(|item| *item != Path::new("")) {
-            if let Some(what) = refuse(&place.join(item)) {
-                return Err(refused(item, &what));
-            }
-        }
-        Ok(())
-    }
-
     /// Whether an item is to be unpacked. One that isn't still counts toward the most an archive
     /// may hold.
     pub(crate) fn wants(&mut self, relative: &Path) -> io::Result<bool> {
         let wanted = self
             .only
             .as_ref()
-            .is_none_or(|only| relative.ancestors().any(|above| only.contains(above)));
+            .is_none_or(|only| relative.ancestors().any(|above| only.contains(above)))
+            && !self.left(relative);
         if wanted {
             self.picked += 1;
         } else {
@@ -261,7 +267,6 @@ impl<'a> Unpacker<'a> {
     fn folder(&mut self, relative: &Path) -> io::Result<&CheckedDir> {
         let fresh = !matches!(&self.last, Some((path, _)) if path.as_path() == relative);
         if fresh {
-            self.allowed(relative)?;
             let opened = open_inside(self.root, relative, self.mark.as_ref())?;
             self.last = Some((relative.to_path_buf(), opened));
         }
@@ -283,7 +288,6 @@ impl<'a> Unpacker<'a> {
         executable: bool,
     ) -> io::Result<()> {
         self.counted()?;
-        self.allowed(relative)?;
         let (Some(name), parent) = (
             relative.file_name().map(OsStr::to_owned),
             relative.parent().unwrap_or(Path::new("")).to_path_buf(),
@@ -346,7 +350,6 @@ impl<'a> Unpacker<'a> {
     }
 
     pub(crate) fn link(&mut self, relative: &Path, points: &Path) -> io::Result<()> {
-        self.allowed(relative)?;
         let depth = relative.components().count().saturating_sub(1);
         match &mut self.links {
             Some(links) if !points.as_os_str().is_empty() && link_stays_inside(depth, points) => {
@@ -363,7 +366,6 @@ impl<'a> Unpacker<'a> {
             return self.skip();
         }
         self.counted()?;
-        self.allowed(relative)?;
         let (from, from_name) = split(first)?;
         let (into, name) = split(relative)?;
         let mut folder = None;

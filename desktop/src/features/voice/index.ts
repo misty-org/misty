@@ -1,5 +1,11 @@
+import "./calls/call_home";
+
 export { VoiceAudioSection, VoiceVideoSection } from "./VoiceSettingsSection";
-export { joinVoiceChannel, useActiveVoiceChannel, useCallSpeaking } from "./calls/voice_channels";
+export {
+  joinVoiceChannel,
+  useActiveVoiceChannel,
+  useCallSpeaking,
+} from "@misty/work/calls/voice_channels";
 export { CallDock } from "./calls/CallDock";
 export { VoiceLobbySheet } from "./calls/VoiceLobbySheet";
 export { CallAudioControls } from "./calls/CallAudioControls";

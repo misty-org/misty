@@ -1,4 +1,4 @@
-import { runSummary, stepArgs, stepTarget, toolParts, type ProgressStep } from "@misty/work/progress/progress_timeline";
+import { looksLikePath, runSummary, stepArgs, stepTarget, toolParts, type ProgressStep } from "@misty/work/progress/progress_timeline";
 import {
   exploreGroups,
   exploreSummary,
@@ -55,8 +55,6 @@ function Explored({ steps }: { steps: ProgressStep[] }) {
     </ToolRow>
   );
 }
-
-const looksLikePath = (text: string) => /[\\/]/.test(text) && !/\s/.test(text) && !/^https?:/.test(text);
 
 function Step({ step }: { step: ProgressStep }) {
   const { verb, said, target, lines, end, failed, running } = stepView(step);

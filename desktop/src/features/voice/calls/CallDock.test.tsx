@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { CallDock } from "./CallDock";
 import { useCallSession, type CallWhere } from "./call_session_store";
-import type { CallControls } from "./use_live_kit_call";
+import type { CallControls } from "@misty/work/calls/call_types";
 
 const where = (live: boolean): CallWhere => ({
   kind: "people",

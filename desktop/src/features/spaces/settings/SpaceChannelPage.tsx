@@ -19,25 +19,17 @@ import type {
   SpacePermission,
 } from "@/features/spaces/api/dto/entities";
 import { useSettingsDraftEntry } from "@/features/spaces/components/SettingsDrafts";
-import { channelPermissionGroups } from "@/features/spaces/roles/role_permissions";
+import { channelPermissionGroups } from "@misty/work/spaces/role_permissions";
 import {
+  accessEntries,
   choiceOf,
+  sameOverwrites,
   whoKey,
-  whoOf,
   withChoice,
   withoutEntry,
   type Who,
-} from "@/features/spaces/roles/channel_access";
+} from "@misty/work/spaces/channel_access";
 import type { SpaceRolesState } from "./RolesPage";
-
-function sameOverwrites(a: readonly ChannelOverwrite[], b: readonly ChannelOverwrite[]) {
-  if (a.length !== b.length) return false;
-  const key = (item: ChannelOverwrite) =>
-    `${item.role_id ?? ""}:${item.user_id ?? ""}:${[...item.allow].sort().join(",")}:${[...item.deny].sort().join(",")}`;
-  const left = a.map(key).sort();
-  const right = b.map(key).sort();
-  return left.every((item, index) => item === right[index]);
-}
 
 export function SpaceChannelPage(props: {
   channel: SpaceConversation;
@@ -79,19 +71,13 @@ export function SpaceChannelPage(props: {
 
   const groups = channelPermissionGroups(channel.kind);
 
-  const entries: Who[] = [];
-  const seen = new Set<string>();
-  const push = (who: Who | null) => {
-    if (!who || seen.has(whoKey(who))) return;
-    seen.add(whoKey(who));
-    entries.push(who);
-  };
-  if (everyoneId) push({ kind: "role", id: everyoneId });
-  for (const role of state.custom) {
-    if (overwrites.some((item) => item.role_id === role.id)) push({ kind: "role", id: role.id });
-  }
-  for (const overwrite of overwrites) if (overwrite.user_id) push(whoOf(overwrite));
-  for (const who of added) push(who);
+  const entries = accessEntries(
+    overwrites,
+    everyoneId,
+    state.custom.map((role) => role.id),
+    added,
+  );
+  const seen = new Set(entries.map(whoKey));
 
   const activeWho = entries.find((item) => whoKey(item) === selectedKey) ?? entries[0];
   const activeKey = activeWho ? whoKey(activeWho) : "";

@@ -3,7 +3,12 @@ import type { AppRequests } from "@misty/work/host/app_requests";
 import { applyEdits, type WorkspaceFileRequests } from "@misty/work/files/workspace_files";
 import { hasPendingChatEditsIn } from "@/features/agents/project_repository";
 import { checkoutChanged } from "@/shared/lib/checkout_updates";
-import { hasDirtyAt, mutate, requireClosed } from "./files/file_explorer_writes";
+import {
+  hasDirtyAt,
+  mutate,
+  requireClosed,
+  type Request as WriteRequest,
+} from "./files/file_explorer_writes";
 import type { EditorOwner } from "./files/workspace_drafts";
 import {
   listWorkspaceDirectory,
@@ -108,7 +113,7 @@ export const fileAnswers: {
       if (hasPendingChatEditsIn(workspaceAbsolutePath(root, relative)))
         throw new Refused("Save or discard the changes in open editors on that computer first.");
     }
-    await mutate(root, { ...rest, relative } as Parameters<typeof mutate>[1]);
+    await mutate(root, { ...rest, relative } as WriteRequest);
     checkoutChanged(root.root);
     return { done: true };
   },

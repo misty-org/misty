@@ -15,6 +15,7 @@ import {
   PageHeader,
   PaneLoading,
   Text,
+  keyboardDismissMode,
 } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { FileDiff, Info } from "lucide-react-native";
@@ -223,7 +224,7 @@ function Transcript({ conversation, navigation, bot }: { conversation: Conversat
             ref={scroller}
             className="flex-1"
             contentContainerClassName="gap-6 px-4 py-4"
-            keyboardDismissMode="interactive"
+            keyboardDismissMode={keyboardDismissMode}
             keyboardShouldPersistTaps="handled"
             // Only while earlier turns go in above: otherwise opening a fold would move the line that was pressed.
             maintainVisibleContentPosition={adding ? { minIndexForVisible: 1 } : undefined}

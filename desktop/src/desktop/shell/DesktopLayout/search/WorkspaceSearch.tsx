@@ -20,7 +20,7 @@ import {
 } from "@/desktop/shell/DesktopLayout/space_navigation";
 import { matchScore } from "@/features/search";
 import { SearchControls } from "./SearchControls";
-import { grouped } from "@/features/search/search_groups";
+import { grouped } from "@misty/work/search/search_groups";
 import { readQuery } from "./search_query";
 import { icon } from "./SearchIcons";
 import { useSearchDialog, useSearchUses } from "./search_store";

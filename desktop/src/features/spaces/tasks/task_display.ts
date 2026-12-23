@@ -6,7 +6,7 @@ import {
   type SubjectFilter,
   type TaskFilter,
   type TaskSort,
-} from "./task_view";
+} from "@misty/work/tasks/task_view";
 
 export type TaskLayout = "list" | "board" | "calendar" | "timeline";
 export type TaskShown = "key" | "assignee" | "due" | "labels" | "priority" | "checklist";

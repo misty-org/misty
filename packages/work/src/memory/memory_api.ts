@@ -197,6 +197,16 @@ export async function saveMemory(
   };
 }
 
+/** The list with a saved entry first. A Space keeps a corrected version as a new entry, so the old one goes. */
+export const withSavedMemory = (
+  entries: readonly MemoryEntry[],
+  saved: MemoryEntry,
+  beforeId?: string,
+): MemoryEntry[] => [
+  saved,
+  ...entries.filter(({ item }) => item.id !== saved.item.id && item.id !== beforeId),
+];
+
 export const deleteMemory = (api: MemoryApi, entry: MemoryEntry): Promise<unknown> =>
   entry.scope === "space"
     ? api.withdrawSpaceMemory(entry.spaceId, entry.item.id)

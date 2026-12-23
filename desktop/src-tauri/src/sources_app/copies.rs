@@ -204,9 +204,25 @@ async fn trash_after_proof(path: PathBuf, keep: &Keeping<'_>) -> Result<(), Stri
     blocking(move || trash_local(&path)).await
 }
 
+/// Whether a copy that stepped aside is still what was read under its own name. A storage may give
+/// it a new time when it moves, and then its bytes are read again.
+async fn as_it_was(
+    source: &Source,
+    away: &str,
+    (hash, stat): &(blake3::Hash, bytes::Stat),
+) -> Result<(), String> {
+    let provider = bytes::direct_provider_for(source).map_err(text)?;
+    let now = provider.stat(away).await.map_err(text)?;
+    if now.same_version(stat) || whole_hash(source, away).await?.0 == *hash {
+        return Ok(());
+    }
+    Err("It changed a moment ago, so it was left alone.".into())
+}
+
 async fn delete_after_proof(
     storage: &cloud::CloudProvider,
-    path: &str,
+    (source, path): (&Source, &str),
+    seen: &(blake3::Hash, bytes::Stat),
     keep: &Keeping<'_>,
 ) -> Result<(), String> {
     let path = path.trim_matches('/');
@@ -214,6 +230,9 @@ async fn delete_after_proof(
     let away = format!("{}{}", &path[..path.len() - name.len()], aside(name));
     storage.carry(path, &away).await.map_err(text)?;
     let mut gone = keep.still_there().await;
+    if gone.is_ok() && !storage.keeps_trash() {
+        gone = as_it_was(source, &away, seen).await;
+    }
     if gone.is_ok() && !storage.keeps_trash() {
         gone = storage.delete(&away).await.map_err(text);
         if gone.is_ok() {
@@ -237,15 +256,15 @@ async fn trash_copy(copy: &CopyAt, keep: &Keeping<'_>) -> Result<(), String> {
     {
         return Err(SAME_FILE.into());
     }
-    let (hash, _) = whole_hash(&source, &copy.path).await?;
-    if hash != keep.hash {
+    let seen = whole_hash(&source, &copy.path).await?;
+    if seen.0 != keep.hash {
         return Err("Its bytes differ from the copy you keep, so it was left alone.".into());
     }
     match local {
         Some(path) => trash_after_proof(path, keep).await,
         None => {
             let storage = cloud::CloudProvider::for_source(&source).map_err(text)?;
-            delete_after_proof(&storage, &copy.path, keep).await
+            delete_after_proof(&storage, (&source, &copy.path), &seen, keep).await
         }
     }
 }

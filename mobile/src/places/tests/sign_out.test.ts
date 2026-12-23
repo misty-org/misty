@@ -1,13 +1,13 @@
 import { File } from "expo-file-system";
 import { beforeEach, expect, test, vi } from "vitest";
 
-const kept = vi.hoisted(() => ({ added: [] as { name: string; words: string }[], full: false, forgotten: 0 }));
+const kept = vi.hoisted(() => ({ added: [] as { name: string; words: string }[], full: false, none: false, forgotten: 0 }));
 vi.mock("expo-file-system", () => import("./phone_files"));
 vi.mock("expo-image", () => ({ Image: { clearMemoryCache: async () => true, clearDiskCache: async () => true } }));
 vi.mock("@/library/contents", () => ({ dropPages: () => undefined }));
 vi.mock("../file_places", () => ({ forgetSources: () => kept.forgotten++ }));
 vi.mock("../phone", () => ({
-  mistyFolder: () => ({
+  mistyFolder: () => (kept.none ? undefined : {
     place: { id: "misty", kind: "misty", name: "Misty", root: "/" },
     source: {
       add: async (uri: string, name: string) => {
@@ -42,7 +42,7 @@ async function change(placeId: string, words: string) {
 
 beforeEach(() => {
   useCopies.setState({ copies: [] });
-  Object.assign(kept, { added: [], full: false, forgotten: 0 });
+  Object.assign(kept, { added: [], full: false, none: false, forgotten: 0 });
   for (const item of unsavedFiles()) if (!item.name.endsWith(".json")) forgetUnsaved(item.uri);
 });
 
@@ -117,4 +117,34 @@ test("an open file gets its last change saved first", async () => {
   expect(await forgetComputers("keep")).toEqual([]);
   expect(kept.added).toEqual([{ name: "a (my changes).md", words: "two" }]);
   close();
+});
+
+test("where Misty has no folder of its own, a change to keep stays in its storage", async () => {
+  kept.none = true;
+  const unsaved = await change("computer:mini", "mine");
+  offerUnsaved(mini, nowhere, unsaved, "Mac mini is asleep or offline.", false);
+  expect(await forgetComputers("keep")).toEqual([]);
+  expect(kept.forgotten).toBe(1);
+  expect(useCopies.getState().copies).toHaveLength(0);
+  expect(await new File(unsaved.uri).text()).toBe("mine");
+});
+
+test("a last change that can't be written down can be tried again after its page is closed", async () => {
+  let full = true;
+  const saved: string[] = [];
+  const source: FileSource = { ...nowhere, save: async (over, uri) => (saved.push(await new File(uri).text()), over) };
+  const keeper = makeFileKeeper({ place: mini, source, file, folder: "/Notes" }, () => ({ onSaved: () => undefined, onProblem: () => undefined }), () => true);
+  keeper.changed(async (uri) => {
+    if (full) throw new Error("There isn't enough room.");
+    await new File(uri).write("last words");
+    return 10;
+  });
+  await keeper.flush();
+  const [row] = useCopies.getState().copies;
+  expect(row).toMatchObject({ state: "failed", loses: { title: "Discard your changes?" } });
+  expect(useCopies.getState().copies).toHaveLength(1);
+  full = false;
+  row!.again!.act();
+  await vi.waitFor(() => expect(saved).toEqual(["last words"]));
+  expect(useCopies.getState().copies).toHaveLength(0);
 });

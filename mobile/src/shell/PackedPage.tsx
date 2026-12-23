@@ -40,12 +40,14 @@ export function PackedPage<Told>({
   /** It said that it is ready to be seen. */
   shown: boolean;
   onHear: (told: Told) => void;
-  /** iOS ended the page to save memory, so it starts again. */
+  /** The phone ended the page to save memory, so it starts again. */
   onEnded: () => void;
   onProblem: (error: Error) => void;
 }) {
   const web = useRef<WebView<object>>(null);
   const [address, setAddress] = useState<string>();
+  /** Counts the web views. Android can't use one again after its page was ended. */
+  const [life, setLife] = useState(0);
   useImperativeHandle(
     ref,
     () => ({
@@ -71,10 +73,12 @@ export function PackedPage<Told>({
     <View className="flex-1 bg-charcoal-bg">
       {address ? (
         <WebView<object>
+          key={life}
           ref={web}
           source={{ uri: address }}
           originWhitelist={["file://*"]}
           allowingReadAccessToURL={address}
+          allowFileAccess
           // The page never leaves itself.
           onShouldStartLoadWithRequest={({ url }) => url === address || url === "about:blank"}
           setSupportMultipleWindows={false}
@@ -87,10 +91,16 @@ export function PackedPage<Told>({
           keyboardDisplayRequiresUserAction={false}
           contentInsetAdjustmentBehavior="never"
           webviewDebuggingEnabled={__DEV__}
+          textZoom={100}
+          overScrollMode="never"
           onMessage={({ nativeEvent }) => onHear(JSON.parse(nativeEvent.data) as Told)}
           onContentProcessDidTerminate={() => {
             onEnded();
             web.current?.reload();
+          }}
+          onRenderProcessGone={() => {
+            onEnded();
+            setLife((count) => count + 1);
           }}
           onError={() => onProblem(new Error("This file couldn't be opened."))}
           style={{ flex: 1, backgroundColor: "transparent", opacity: shown ? 1 : 0 }}

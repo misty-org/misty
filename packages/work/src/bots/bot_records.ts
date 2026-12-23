@@ -131,3 +131,15 @@ export function makeBotId(prefix: string): string {
   }
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
 }
+
+/** The records left once those one computer keeps for a Bot are taken out, before its current ones go in. */
+export const recordsKeptElsewhere = <T extends { botId: string; botHostDeviceId?: string }>(
+  records: Record<string, T>,
+  botId: string,
+  hostId: string,
+): Record<string, T> =>
+  Object.fromEntries(
+    Object.entries(records).filter(
+      ([, item]) => item.botId !== botId || item.botHostDeviceId !== hostId,
+    ),
+  );

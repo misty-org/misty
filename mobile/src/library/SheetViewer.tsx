@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Keyboard, ScrollView, View, type ScrollViewInstance, type TextInputInstance } from "react-native";
 import { sheetCell, sheetGrid, type OfficeFile, type SheetCell, type SheetGrid } from "../../modules/office";
 import { useEditFrame } from "./edit/frame";
+import { useFreshKeyboard } from "./edit/fresh_keyboard";
 import { cellClipboard } from "./edit/cell_clipboard";
 import type { Keeper } from "./edit/keeper";
 import { useSortedKeys } from "./edit/next_words";
@@ -35,6 +36,8 @@ export function SheetViewer({ book, plain, keep }: { book: OfficeFile<"sheets">;
     showTyped(next);
   };
   const keys = useSortedKeys();
+  const inField = typed ?? (moving ? "" : (cell?.input ?? ""));
+  const heard = useFreshKeyboard(inField);
   const [typing, setTyping] = useState(false);
   const [problem, setProblem] = useState<string>();
   const [menu, setMenu] = useState<number>();
@@ -264,8 +267,11 @@ export function SheetViewer({ book, plain, keep }: { book: OfficeFile<"sheets">;
                     ref={field}
                     label="Empty"
                     accessibilityLabel={`Cell ${place(cell.row, cell.col)}`}
-                    value={typed ?? (moving ? "" : cell.input)}
-                    onChangeText={(text) => setTyped(keys.read(text))}
+                    value={inField}
+                    onChangeText={(text) => {
+                      heard(text);
+                      setTyped(keys.read(text));
+                    }}
                     onFocus={() => setTyping(true)}
                     onBlur={() => setTyping(false)}
                     onSubmitEditing={down}

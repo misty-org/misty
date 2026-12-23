@@ -6,7 +6,7 @@ use std::{
     time::SystemTime,
 };
 
-use super::{closed, closed_places, files_allowed, owned_by_person, same_place, sys};
+use super::{agent_rule, closed, closed_places, files_allowed, owned_by_person, same_place, sys};
 use crate::{paths::normalize_asked, real_path, secrets, Access, POLICY};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -167,7 +167,10 @@ impl Gate {
                 if secrets::closed_to_agents(real) {
                     return Verdict::Closed(AGENT_SECRET);
                 }
-                Verdict::Open
+                match agent_rule::shut(real, access) {
+                    Some(why) => Verdict::Closed(why),
+                    None => Verdict::Open,
+                }
             }
         }
     }
@@ -240,6 +243,14 @@ impl CheckedDir {
 
     pub fn open_for_agent(path: &Path, access: Access) -> io::Result<CheckedDir> {
         Self::open_with(path, access, Gate::Agent)
+    }
+
+    /// The folder an item is in, for that item alone: the folder itself may be closed to the agent.
+    pub fn open_parent_for_agent(
+        path: &Path,
+        access: Access,
+    ) -> io::Result<(CheckedDir, OsString)> {
+        Self::open_parent(path, access, Gate::Agent)
     }
 
     pub(crate) fn open_with(path: &Path, access: Access, gate: Gate) -> io::Result<CheckedDir> {

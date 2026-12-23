@@ -14,13 +14,14 @@ import { useSpaceCan } from "@/features/spaces/roles/use_space_roles";
 import { ProjectStarters } from "./ProjectStarters";
 import { TaskBoardView } from "./TaskBoardView";
 import { TaskList } from "./TaskList";
-import { filterCount } from "./task_view";
-import { type SpaceTask } from "./task_types";
+import { filterCount } from "@misty/work/tasks/task_view";
+import { type SpaceTask } from "@misty/work/tasks/task_types";
 import type { TasksPageState } from "./use_tasks_page_state";
 import type { TaskPageGroups } from "./use_task_page_groups";
 import type { TaskPageActions } from "./use_task_page_actions";
 import { sortWords } from "./task_page_keys";
-import { gettingStarted, gettingStartedCards } from "./getting_started";
+import { gettingStartedCards } from "@misty/work/tasks/getting_started";
+import { gettingStarted } from "./getting_started";
 
 const cardIcons = [spaceIcons.agents, spaceIcons.chat, spaceIcons.artifacts, spaceIcons.projects];
 

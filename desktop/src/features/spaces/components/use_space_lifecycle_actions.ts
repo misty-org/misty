@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useShallow } from "zustand/react/shallow";
-import { canManageSpaceLifecycle } from "@/features/spaces/routes/space_lifecycle";
+import { canManageSpaceLifecycle } from "@misty/work/spaces/space_lifecycle";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { defaultSpaceRoute } from "@/features/spaces/routes/default_space_route";
 

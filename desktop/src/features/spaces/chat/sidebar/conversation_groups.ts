@@ -1,5 +1,5 @@
 import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
-import { channelAudience } from "@/features/spaces/api/channel_audience";
+import { channelAudience } from "@misty/work/spaces/channel_audience";
 
 export function directPeer(conversation: SpaceConversation, currentUserId?: string) {
   return conversation.participants.find(

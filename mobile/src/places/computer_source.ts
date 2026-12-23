@@ -77,6 +77,11 @@ const isSent = (there: PhoneFile, sent: { size: number; modifiedMs: number }) =>
   return there.size === sent.size && (off === 0 || (there.modifiedAt % 1000 === 0 && off <= 2000));
 };
 
+/** What a file that is to be replaced should still be. A folder has no size and date that say so. */
+const stillIs = (over?: PhoneFile) => (over && !over.folder ? { size: over.size, modified_ms: over.modifiedAt } : undefined);
+const newer = (over: PhoneFile, computer: string) =>
+  new FilesProblem("newer", `“${over.name}” changed on ${computer} after you were asked, so it wasn't replaced. Try again to keep both.`);
+
 /** The most pictures asked for at once. */
 const mostPictures = 4;
 const mostFound = 200;
@@ -89,6 +94,8 @@ export function computerSource(computer: Computer, carrier: Carrier): ComputerSo
   const { id } = computer;
   let started: Started | undefined;
   let isOpen = false;
+  /** Goes up when the person signs out. What was asked for before that is never written down after it. */
+  let life = 0;
   const pictures = new Map<string, Promise<string | undefined>>();
   let drawing = 0;
   const waiting: (() => void)[] = [];
@@ -121,8 +128,10 @@ export function computerSource(computer: Computer, carrier: Carrier): ComputerSo
     const known = openedFile(keyFor(file.path, size, modifiedAt), file.name);
     if (known.exists) return { uri: known.uri, file: { ...file, size, modifiedAt } };
     const coming = comingFile(file.name);
+    const turn = life;
     try {
       const item = await takeFile(carrier, id, file.path, coming.uri, progress, signal);
+      if (turn !== life) throw new FilesProblem("stopped", "Stopped.");
       const kept = openedFile(keyFor(file.path, item.size, item.modified_ms), file.name);
       dropFile(kept);
       await coming.move(kept);
@@ -146,11 +155,13 @@ export function computerSource(computer: Computer, carrier: Carrier): ComputerSo
       const kept = thumbnailFile(key, type);
       if (kept.exists) return kept.uri;
     }
+    const turn = life;
     if (drawing >= mostPictures) await new Promise<void>((go) => waiting.push(go));
     drawing++;
     try {
+      if (turn !== life) return undefined;
       const picture = await remoteThumbnail(id, file.path, size);
-      if (!picture) return undefined;
+      if (!picture || turn !== life) return undefined;
       const to = thumbnailFile(key, picture.mime === "image/png" ? "png" : "jpg");
       await to.write(picture.data, { encoding: "base64" });
       return to.uri;
@@ -212,6 +223,7 @@ export function computerSource(computer: Computer, carrier: Carrier): ComputerSo
     started: () => started,
     isOpen: () => isOpen,
     forget: () => {
+      life++;
       started = undefined;
       isOpen = false;
       pictures.clear();
@@ -278,6 +290,19 @@ export function computerSource(computer: Computer, carrier: Carrier): ComputerSo
     },
     put: async (files, into, how, progress, signal, over) => {
       const folder = await at(into);
+      for (const file of files) {
+        const old = over?.get(file.path);
+        if (!old || old.folder) continue;
+        // One that is gone by now is no trouble: its name is free.
+        const now = await say(infoOf(old.path)).catch(async (error: unknown) => {
+          if (error instanceof FilesProblem && error.code === "failed" && (await isMissing(old.path))) return undefined;
+          throw error;
+        });
+        if (!now || (now.size === old.size && now.modifiedAt === old.modifiedAt)) continue;
+        // Nothing has begun yet, so trying again does all of it and keeps both of this one.
+        over?.delete(file.path);
+        throw newer(old, computer.name);
+      }
       const copies = (["replace", "keep_both"] as const).flatMap((conflict) => {
         const paths = files.filter((file) => Boolean(over?.has(file.path)) === (conflict === "replace")).map((file) => file.path);
         return paths.length ? [new InsideTransfer(id, paths, { into: folder, move: how === "move", conflict })] : [];
@@ -293,9 +318,13 @@ export function computerSource(computer: Computer, carrier: Carrier): ComputerSo
     add: async (uri, name, into, progress, signal, over) => {
       const folder = await at(into);
       const { size, lastModified } = new File(uri);
-      const file = { uri, name, size, modifiedMs: lastModified ?? Date.now() };
-      const path = await say(sendFile(carrier, id, file, folder, over ? "replace" : "keep_both", progress, signal), signal);
-      const added: PhoneFile = { path: path ?? "", name, folder: false, size, modifiedAt: file.modifiedMs };
+      // On a disk that tells capitals apart, only the old one's own name replaces it.
+      const file = { uri, name: over?.name ?? name, size, modifiedMs: lastModified ?? Date.now() };
+      const sending = sendFile(carrier, id, file, folder, over ? "replace" : "keep_both", progress, signal, stillIs(over));
+      const path = await say(sending, signal).catch((error: unknown) => {
+        throw over && error instanceof FilesProblem && error.code === "changed" ? newer(over, computer.name) : error;
+      });
+      const added: PhoneFile = { path: path ?? "", name: file.name, folder: false, size, modifiedAt: file.modifiedMs };
       if (!path) return added;
       // It is there, so a question that gets no answer must not look like a file that has to be added again.
       return remoteInfo(id, path).then(({ entry }) => fileOf(entry)).catch(() => added);
@@ -309,6 +338,7 @@ export function computerSource(computer: Computer, carrier: Carrier): ComputerSo
       await say(remoteRename(id, path, over.name));
     },
     save: async (file, uri, sent = []) => {
+      const turn = life;
       const changed = () => new FilesProblem("changed", `“${file.name}” changed on ${computer.name} while you were editing it.`);
       // The computer looks again before it replaces anything. Asking first saves sending a large file for nothing.
       const now = await say(infoOf(file.path)).catch(async (error: unknown) => {
@@ -328,6 +358,7 @@ export function computerSource(computer: Computer, carrier: Carrier): ComputerSo
       // Someone can have changed it again already. The next save has to find what was sent here, not theirs.
       const saved = there && isSent(there, mine) ? there : { ...(there ?? file), ...version };
       // It is here already, so opening or sharing it doesn't bring it again.
+      if (turn !== life) return saved;
       const kept = openedFile(keyFor(file.path, saved.size, saved.modifiedAt), file.name);
       await new File(uri).copy(kept, { overwrite: true }).catch(() => dropFile(kept));
       return saved;
@@ -336,25 +367,27 @@ export function computerSource(computer: Computer, carrier: Carrier): ComputerSo
 }
 
 /**
- * Copies a file or a folder from one computer to another. Its contents don't come to this phone. With `replaces`, what
- * has its name there goes to the Trash there once the new one is whole.
+ * Copies a file or a folder from one computer to another. Its contents don't come to this phone. `over` has its name
+ * there and goes to the Trash there once the new one is whole, if it is still what it was.
  */
 export async function copyBetween(
   from: ComputerSource,
   file: PhoneFile,
   to: ComputerSource,
   into: string,
-  replaces: boolean,
+  over: PhoneFile | undefined,
   progress?: Progress,
   signal?: AbortSignal,
 ) {
   const names = { [from.computer.id]: from.computer.name, [to.computer.id]: to.computer.name };
   try {
     const folder = into || (await to.start()).home;
-    await sendBetween(from.carrier, { computer: from.computer.id, path: file.path }, { computer: to.computer.id, into: folder }, replaces ? "replace" : "keep_both", progress, signal);
+    await sendBetween(from.carrier, { computer: from.computer.id, path: file.path }, { computer: to.computer.id, into: folder }, over ? "replace" : "keep_both", progress, signal, stillIs(over));
   } catch (cause) {
     if (cause instanceof FilesProblem) throw cause;
     const error: RemoteFilesError = asRemoteFilesError(cause);
+    // The computer it comes from says the same word when the file itself changed.
+    if (over && error.code === "changed" && (error.computer ?? to.computer.id) === to.computer.id) throw newer(over, to.computer.name);
     throw problemWith(error, names[error.computer ?? to.computer.id] ?? to.computer.name, signal);
   }
 }

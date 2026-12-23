@@ -15,37 +15,16 @@ import {
   Segment,
   SegmentTrack,
 } from "@misty/ui";
-import type { TaskRecurrence } from "./task_types";
-
-const weekdayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const units: Record<TaskRecurrence["frequency"], [string, string]> = {
-  daily: ["day", "days"],
-  weekly: ["week", "weeks"],
-  monthly: ["month", "months"],
-  yearly: ["year", "years"],
-};
-
-export function recurrenceWords(rule: TaskRecurrence | undefined | null) {
-  if (!rule) return "Doesn't repeat";
-  const [one, many] = units[rule.frequency];
-  const every =
-    rule.interval === 1
-      ? { daily: "Every day", weekly: "Every week", monthly: "Every month", yearly: "Every year" }[
-          rule.frequency
-        ]
-      : `Every ${rule.interval} ${rule.interval === 1 ? one : many}`;
-  if (rule.frequency === "weekly" && rule.weekdays?.length)
-    return `${every} on ${rule.weekdays.map((day) => weekdayNames[day]).join(", ")}`;
-  return every;
-}
-
-function zone() {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone;
-  } catch {
-    return undefined;
-  }
-}
+import {
+  everyFrequency,
+  recurrenceWords,
+  repeatChoice,
+  repeatRule,
+  units,
+  weekdayNames,
+  type Frequency,
+} from "@misty/work/tasks/recurrence";
+import type { TaskRecurrence } from "@misty/work/tasks/task_types";
 
 function RepeatDialog({
   start,
@@ -56,9 +35,7 @@ function RepeatDialog({
   onSave(rule: TaskRecurrence): void;
   onClose(): void;
 }) {
-  const [frequency, setFrequency] = useState<TaskRecurrence["frequency"]>(
-    start?.frequency ?? "weekly",
-  );
+  const [frequency, setFrequency] = useState<Frequency>(start?.frequency ?? "weekly");
   const [interval, setInterval] = useState(String(start?.interval ?? 1));
   const [weekdays, setWeekdays] = useState<number[]>(start?.weekdays ?? []);
   const count = Math.min(99, Math.max(1, Number(interval) || 1));
@@ -80,8 +57,8 @@ function RepeatDialog({
             <Field label="Unit">
               <OptionSelect
                 value={frequency}
-                onValueChange={(value) => setFrequency(value as TaskRecurrence["frequency"])}
-                options={(Object.keys(units) as TaskRecurrence["frequency"][]).map((value) => ({
+                onValueChange={(value) => setFrequency(value as Frequency)}
+                options={everyFrequency.map((value) => ({
                   value,
                   label: units[value][count === 1 ? 0 : 1],
                 }))}
@@ -116,12 +93,7 @@ function RepeatDialog({
           <Button
             variant="primary"
             onClick={() => {
-              onSave({
-                frequency,
-                interval: count,
-                ...(frequency === "weekly" && weekdays.length ? { weekdays } : {}),
-                time_zone: zone(),
-              });
+              onSave(repeatRule(frequency, count, weekdays));
               onClose();
             }}
           >
@@ -143,23 +115,12 @@ export function TaskRepeatPicker({
   trigger: React.ReactElement;
 }) {
   const [custom, setCustom] = useState(false);
-  const simple = (frequency: TaskRecurrence["frequency"]): TaskRecurrence => ({
-    frequency,
-    interval: 1,
-    time_zone: zone(),
-  });
   return (
     <>
       <SearchablePicker
         label="Repeat"
         icon={Repeat}
-        value={
-          value
-            ? value.interval === 1 && !value.weekdays?.length
-              ? value.frequency
-              : "custom"
-            : "none"
-        }
+        value={repeatChoice(value)}
         options={[
           { value: "none", label: "Doesn't repeat" },
           { value: "daily", label: "Every day" },
@@ -168,10 +129,7 @@ export function TaskRepeatPicker({
           { value: "yearly", label: "Every year" },
           {
             value: "custom",
-            label:
-              value && (value.interval > 1 || value.weekdays?.length)
-                ? recurrenceWords(value)
-                : "Custom…",
+            label: repeatChoice(value) === "custom" ? recurrenceWords(value) : "Custom…",
           },
         ]}
         searchLabel="Repeat…"
@@ -179,7 +137,7 @@ export function TaskRepeatPicker({
         onPick={(picked) => {
           if (picked === "none") onChange(null);
           else if (picked === "custom") setCustom(true);
-          else onChange(simple(picked as TaskRecurrence["frequency"]));
+          else onChange(repeatRule(picked as Frequency));
         }}
         trigger={trigger}
       />

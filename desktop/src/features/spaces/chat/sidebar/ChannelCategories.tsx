@@ -23,7 +23,7 @@ import {
   dropChannel,
   neighbour,
 } from "./channel_drag";
-import type { ChannelCategoryGroup, ChannelLayout } from "./channel_layout";
+import type { ChannelCategoryGroup, ChannelLayout } from "@misty/work/spaces/channel_layout";
 import { toggleCategory, useCollapsedCategories } from "./collapsed_categories";
 import { CreateEditConversationDialog } from "./CreateEditConversationDialog";
 import { useCanCreateChannels, useCanManageChannels } from "./NewChannelButton";

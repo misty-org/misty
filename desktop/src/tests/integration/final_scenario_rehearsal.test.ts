@@ -198,6 +198,16 @@ function installSimulatedMultiHostNetwork(): SimulatedMultiHostNetwork {
       return true;
     }
 
+    if (frame.op === "workspace.terminal") {
+      dispatchRealtimeExtra({
+        type: "host.answer",
+        request_id: frame.request_id,
+        ok: true,
+        result: { folder: "/work/orbit" },
+      } as Record<string, unknown>);
+      return true;
+    }
+
     if (frame.op === "remote.turn.start") {
       const args = frame.args ?? {};
       const turnRequestId = String(args.request_id ?? "");

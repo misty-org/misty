@@ -20,6 +20,16 @@
     "remark-parse": "^11.0.0",
     "unified": "^11.0.5"
   },
+  "peerDependencies": {
+    "livekit-client": "^2.15.7",
+    "react": "^19.2.8",
+    "zustand": "^5.0.14"
+  },
+  "peerDependenciesMeta": {
+    "livekit-client": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@types/mdast": "^4.0.4"
   }

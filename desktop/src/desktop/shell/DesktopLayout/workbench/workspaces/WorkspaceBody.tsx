@@ -169,10 +169,10 @@ export function WorkspaceBody({
   const composing = Boolean(chats.current);
   const { setPrompt } = chats;
   useLayoutEffect(() => {
-    if (waitingDraft === undefined || !composing) return;
+    if (waitingDraft === undefined || !composing || !shown) return;
     const text = takeWaitingDraft(scope, entry.id);
     if (text) setPrompt((before) => (before.trim() ? `${before}\n\n${text}` : text));
-  }, [waitingDraft, composing, setPrompt, scope, entry.id]);
+  }, [waitingDraft, composing, shown, setPrompt, scope, entry.id]);
   const shells = useWorkspaceShells(scope, entry.id);
   const focused = useWorkspaceViewFocused();
   const widened = useSidePanel(sidePanelWidened);

@@ -9,11 +9,11 @@ import { TaskFace, type TaskPeople } from "./TaskFace";
 import { assigneeChange, assigneeValue } from "./TaskMenus";
 import { assigneeOptions, priorityOptions } from "./TaskProperties";
 import { TaskDatePicker, TaskLabelPicker } from "./TaskPickers";
-import { dueState, dueWords, fullDay } from "./task_dates";
+import { dueState, dueWords, fullDay } from "@misty/work/tasks/task_dates";
 import type { TaskShown } from "./task_display";
-import { checklistOf } from "./task_view";
-import { fieldWords } from "./TaskFieldValue";
-import { recurrenceWords } from "./TaskRepeat";
+import { checklistOf } from "@misty/work/tasks/task_view";
+import { fieldWords } from "@misty/work/tasks/task_fields";
+import { recurrenceWords } from "@misty/work/tasks/recurrence";
 import {
   taskIsOpen,
   type ProjectField,
@@ -22,7 +22,7 @@ import {
   type TaskChange,
   type TaskLabel,
   type TaskPriority,
-} from "./task_types";
+} from "@misty/work/tasks/task_types";
 
 export function shortDue(due?: string, closed = false) {
   return due ? dueWords(due, closed) : undefined;

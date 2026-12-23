@@ -1,8 +1,9 @@
 import type { AppRequests } from "@misty/work/host/app_requests";
 import type { ChangedPath, DiffSource, RepositoryRequests, ReviewThread } from "@misty/work/git/repository_requests";
-import type { ForgePullRequest, GitCommitItem, GitDiffFile, WorkingDiffScope } from "@misty/work/git/repository_types";
+import type { ForgeIssue, ForgePullRequest, GitCommitItem, GitDiffFile, WorkingDiffScope } from "@misty/work/git/repository_types";
 import { bothSidesChanged } from "@misty/work/git/working_tree";
-import { resolveBlocks } from "@misty/ui/review";
+import type { IssueTemplates } from "@misty/work/git/issue_draft";
+import { resolveBlocks, type CheckJob, type CommentReaction, type ItemField, type ReviewerPerson } from "@misty/ui/review";
 import { Refused } from "@misty/work/host/refused";
 import { createTwoFilesPatch } from "diff";
 import { workspaceIds } from "./sample_ids";
@@ -18,6 +19,7 @@ type Repository = {
   files: Record<string, Kept>;
   commits: GitCommitItem[];
   pulls: ForgePullRequest[];
+  issues: ForgeIssue[];
   threads: ReviewThread[];
   /** The first push is turned away, to see what that looks like. */
   refusesPush?: boolean;
@@ -95,6 +97,18 @@ const pull = (number: number, title: string, more: Partial<ForgePullRequest>): F
   ...more,
 });
 
+const issue = (number: number, title: string, more: Partial<ForgeIssue> = {}): ForgeIssue => ({
+  number,
+  title,
+  state: "OPEN",
+  author: "mira",
+  url: `https://github.com/acme/storefront/issues/${number}`,
+  labels: [],
+  createdAt: ago(200),
+  updatedAt: ago(3),
+  ...more,
+});
+
 const storefront: Repository = {
   branch: "fix/eu-promo",
   ahead: 2,
@@ -139,6 +153,21 @@ const storefront: Repository = {
     pull(209, "Update Stripe", { state: "MERGED", updatedAt: ago(90), checks: [{ name: "test", status: "completed", providerStatus: "SUCCESS", url: null }] }),
     pull(204, "Move prices to the edge", { state: "CLOSED", author: "leo", updatedAt: ago(200) }),
   ],
+  issues: [
+    issue(231, "Promo codes vanish when the region changes", {
+      labels: ["bug", "checkout"],
+      labelColors: { bug: "d73a4a" },
+      assignees: ["mira"],
+      body: "1. Add a promo code\n2. Change the region to **Germany**\n\nThe code is gone and the total jumps back up.",
+      comments: [
+        { id: "ic1", author: "leo", body: "I can see this on staging too.", createdAt: ago(9) },
+        { id: "ic2", author: "you", body: "It only happens when tax is included in the price.", createdAt: ago(3) },
+      ],
+    }),
+    issue(228, "Let people pay with a bank transfer", { author: "ada", labels: ["enhancement"], updatedAt: ago(30) }),
+    issue(224, "Slow first load on older phones", { author: "leo", labels: ["performance", "mobile", "help wanted", "checkout"], updatedAt: ago(80) }),
+    issue(219, "Typo on the receipt", { state: "CLOSED", labels: ["bug"], updatedAt: ago(120) }),
+  ],
   threads: [
     {
       id: "t1",
@@ -166,14 +195,15 @@ const orders: Repository = {
   },
   commits: storefront.commits.slice(4, 12),
   pulls: [],
+  issues: [],
   threads: [],
 };
 
 const repositories: Record<string, Repository> = { [workspaceIds.storefront]: storefront, [workspaceIds.api]: orders };
 /** Gives a new checkout a repository of its own, with the commits of the one it came from. */
 export function checkOut(workspace: string, branch: string, from?: string) {
-  const { commits = [], pulls = [] } = repositories[from ?? ""] ?? {};
-  repositories[workspace] = { branch, ahead: 0, behind: 0, files: {}, commits: from ? [...commits] : storefront.commits.slice(9), pulls, threads: [] };
+  const { commits = [], pulls = [], issues = [] } = repositories[from ?? ""] ?? {};
+  repositories[workspace] = { branch, ahead: 0, behind: 0, files: {}, commits: from ? [...commits] : storefront.commits.slice(9), pulls, issues, threads: [] };
 }
 checkOut(workspaceIds.currency, "feat/currency", workspaceIds.storefront);
 export const sampleBranch = (workspace: string) => repositories[workspace]?.branch;
@@ -242,6 +272,36 @@ const onPull = (args: { workspace: string; number: number }) => {
   return found;
 };
 const threadsOf = (args: { workspace: string; number: number }) => (args.number === 218 ? repository(args).threads : []);
+
+const onIssue = (args: { workspace: string; number: number }) => {
+  const found = repository(args).issues.find((item) => item.number === args.number);
+  if (!found) throw new Error("This issue isn’t in that list anymore.");
+  return found;
+};
+/** An issue's number is never a pull request's too. */
+const onItem = (args: { workspace: string; number: number }) => repository(args).issues.find((item) => item.number === args.number) ?? onPull(args);
+/** Changes with every change to an item, so a stale one is refused as the provider would. */
+const revision = "a".repeat(64);
+const viewer = { id: 1, name: "you" };
+const choices: Record<ItemField, string[]> = {
+  labels: ["bug", "checkout", "enhancement", "help wanted", "mobile", "payments", "performance"],
+  assignees: ["ada", "leo", "mira", "you"],
+};
+const entry = (field: ItemField, name: string) => ({ id: choices[field].indexOf(name) + 1 || 90 + name.length, name });
+const namesOf = (args: { workspace: string; number: number }, field: ItemField) => (onItem(args) as ForgeIssue)[field] ?? [];
+const reactionsTo: Record<string, CommentReaction[]> = { ic1: [{ content: "+1", count: 2, viewerHasReacted: false }], "231": [{ content: "eyes", count: 1, viewerHasReacted: true }] };
+const askedToReview: Record<number, ReviewerPerson[]> = { 218: [{ id: 2, login: "leo" }] };
+const reviewers = [{ id: 3, login: "ada" }, { id: 2, login: "leo" }, { id: 5, login: "sam" }, { id: 9, login: "acme/payments" }];
+const checkJobs: CheckJob[] = [
+  { id: 41, name: "unit", state: "failure", failedSteps: ["Run tests"] },
+  { id: 42, name: "browser", state: "success", failedSteps: [] },
+];
+const templates: IssueTemplates = {
+  viewer: "you",
+  revision,
+  blankIssuesEnabled: true,
+  templates: [{ key: "bug", name: "Bug report", about: "Something doesn’t work", title: "", body: "**What happened**\n\n**What you expected**\n", labels: ["bug"], assignees: [] }],
+};
 
 export const repositorySamples: { [Op in keyof RepositoryRequests]: (args: AppRequests[Op]["args"]) => AppRequests[Op]["answer"] } = {
   "git.changes": ({ scope, ...args }) => {
@@ -359,6 +419,96 @@ export const repositorySamples: { [Op in keyof RepositoryRequests]: (args: AppRe
     const found = threadsOf(args).find((item) => item.id === thread);
     if (action.kind === "reply") found?.comments.push({ id: `${Date.now()}`, author: "you", body: action.body, createdAt: ago(0) });
     else if (found) found.resolved = action.kind === "resolve";
+    return {};
+  },
+  "pulls.reviewers": ({ number }) => {
+    const requested = askedToReview[number] ?? [];
+    return { viewer: { id: 1, login: "you" }, requested, candidates: reviewers.filter(({ id }) => !requested.some((one) => one.id === id)), hasMore: false, teamsAvailable: true };
+  },
+  "pulls.reviewer": ({ number, change: { action, person } }) => {
+    const rest = (askedToReview[number] ?? []).filter(({ id }) => id !== person.id);
+    askedToReview[number] = action === "request" ? [...rest, person] : rest;
+    return {};
+  },
+  "pulls.check": ({ job = 41 }) => ({
+    jobs: checkJobs,
+    selected: job,
+    viewer: { id: 1, login: "you" },
+    excerpt: job === 41 ? { text: "✓ retries a webhook that timed out\n✗ gives up after three tries\n\n  expected 3 calls, got 4\n    at src/payments/retry.test.ts:41:18\n\n1 failed, 86 passed", truncated: true } : null,
+    logUnavailable: job !== 41,
+    hasMore: false,
+  }),
+  "pulls.check.rerun": ({ job }) => {
+    const found = checkJobs.find((item) => item.id === job.id);
+    if (found) Object.assign(found, { state: "in_progress", failedSteps: [] });
+    return {};
+  },
+  "issues.list": ({ filter, ...args }) => ({
+    issues: repository(args).issues.filter((item) => filter === "all" || item.state.toLowerCase() === filter).map(({ body: _body, comments: _comments, ...item }) => item),
+  }),
+  "issues.get": ({ filter, ...args }) => {
+    const found = onIssue(args);
+    if (filter !== "all" && found.state.toLowerCase() !== filter) throw new Refused("This issue isn’t in that list anymore.");
+    return { ...found };
+  },
+  "issues.templates": () => ({ offered: templates }),
+  "issues.create": ({ title, body, labels, from, ...args }) => {
+    const { issues } = repository(args);
+    issues.unshift(issue(240 + issues.length, title, { body, labels, assignees: from?.assignees, author: "you", createdAt: ago(0), updatedAt: ago(0) }));
+    return { metadataApplied: true };
+  },
+  "issues.comment": ({ body, ...args }) => {
+    const item = onIssue(args);
+    item.comments = [...(item.comments ?? []), { id: `${Date.now()}`, author: "you", body, createdAt: ago(0) }];
+    return {};
+  },
+  "issues.comment.change": ({ change, ...args }) => {
+    const item = onIssue(args);
+    item.comments = item.comments?.flatMap((comment) => (comment.id !== change.commentId ? comment : change.kind === "edit" ? { ...comment, body: change.body } : []));
+    return {};
+  },
+  "issues.state": ({ state, ...args }) => {
+    onIssue(args).state = state.toUpperCase();
+    return {};
+  },
+  "issues.reactions": (args) => {
+    const { title, state, author, number, body = "", comments = [] } = onIssue(args);
+    return {
+      title,
+      state,
+      rows: [{ id: `${number}`, author, body }, ...comments].map((row) => ({
+        id: row.id,
+        author: row.author,
+        body: row.body,
+        summary: { revision, viewer: "you", items: [...(reactionsTo[row.id] ?? [])] },
+        canUpdate: row.author === "you",
+        canDelete: row.author === "you",
+      })),
+    };
+  },
+  "issues.react": ({ change: { commentId, content, reacted } }) => {
+    const before = reactionsTo[commentId] ?? [];
+    const count = (before.find((item) => item.content === content)?.count ?? 0) + (reacted ? 1 : -1);
+    reactionsTo[commentId] = [...before.filter((item) => item.content !== content), ...(count > 0 ? [{ content, count, viewerHasReacted: reacted }] : [])];
+    return {};
+  },
+  "items.details": ({ duplicate, ...args }) => {
+    const { number, title, body = "", state } = onItem({ ...args, number: duplicate ?? args.number });
+    return { number, title, body, state: state.toLowerCase() === "open" ? "open" : "closed", viewer, revision };
+  },
+  "items.update": ({ update: { operation }, ...args }) => {
+    const item = onItem(args);
+    if (operation.action === "edit") Object.assign(item, { title: operation.title ?? item.title, body: operation.body ?? item.body });
+    else item.state = operation.action === "reopen" ? "OPEN" : "CLOSED";
+    return {};
+  },
+  "items.fields": ({ field, ...args }) => {
+    const set = namesOf(args, field);
+    return { viewer, revision, selected: set.map((name) => entry(field, name)), candidates: choices[field].filter((name) => !set.includes(name)).map((name) => entry(field, name)), hasMore: false };
+  },
+  "items.field": ({ change: { field, action, value }, ...args }) => {
+    const rest = namesOf(args, field).filter((name) => name !== value.name);
+    Object.assign(onItem(args), { [field]: action === "add" ? [...rest, value.name] : rest });
     return {};
   },
 };

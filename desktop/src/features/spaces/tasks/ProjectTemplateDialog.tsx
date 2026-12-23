@@ -19,8 +19,15 @@ import {
 } from "@misty/ui";
 import { TaskTextEditor } from "./TaskTextEditor";
 import { PriorityMenuItems } from "./TaskMenus";
-import { ChipRow, ChipRows, FieldChip, LabelsChip, orderedFields } from "./TaskDraftChips";
-import type { ProjectField, TaskLabel, TaskPriority, TaskTemplate } from "./task_types";
+import { ChipRow, ChipRows, FieldChip, LabelsChip } from "./TaskDraftChips";
+import { filledFields, orderedFields } from "@misty/work/tasks/task_fields";
+import {
+  shortNameLimit,
+  type ProjectField,
+  type TaskLabel,
+  type TaskPriority,
+  type TaskTemplate,
+} from "@misty/work/tasks/task_types";
 
 export function TemplateDialog({
   spaceId,
@@ -61,11 +68,7 @@ export function TemplateDialog({
         description: description.trim(),
         priority,
         label_ids: labelIds,
-        fields: Object.fromEntries(
-          Object.entries(values).filter(
-            ([id, value]) => value && shownFields.some((field) => field.id === id),
-          ),
-        ),
+        fields: filledFields(values, shownFields),
       });
       onClose();
     } catch (cause) {
@@ -86,7 +89,7 @@ export function TemplateDialog({
             <Input
               autoFocus
               value={name}
-              maxLength={40}
+              maxLength={shortNameLimit}
               placeholder="Bug report"
               onChange={(event) => setName(event.target.value)}
               onKeyDown={(event) => {

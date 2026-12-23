@@ -212,13 +212,17 @@ fn remove_attribute(_path: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-pub(crate) async fn spotlight(query: String, wait: std::time::Duration) -> Vec<PathBuf> {
+/// What Spotlight finds in the home folder, without what macOS would ask the person about.
+async fn found_by_spotlight(
+    query: String,
+    wait: std::time::Duration,
+    most: usize,
+) -> Result<Vec<PathBuf>, String> {
+    const SILENT: &str = "Spotlight didn't answer, so Misty couldn't look for the files.";
     if !cfg!(target_os = "macos") {
-        return Vec::new();
+        return Ok(Vec::new());
     }
-    let Some(home) = dirs::home_dir() else {
-        return Vec::new();
-    };
+    let home = dirs::home_dir().ok_or(SILENT)?;
     let mut command = tokio::process::Command::new("/usr/bin/mdfind");
     command
         .arg("-onlyin")
@@ -228,15 +232,24 @@ pub(crate) async fn spotlight(query: String, wait: std::time::Duration) -> Vec<P
         .stderr(std::process::Stdio::null())
         .kill_on_drop(true);
     let Ok(Ok(output)) = tokio::time::timeout(wait, command.output()).await else {
-        return Vec::new();
+        return Err(SILENT.into());
     };
-    String::from_utf8_lossy(&output.stdout)
+    if !output.status.success() {
+        return Err(SILENT.into());
+    }
+    Ok(String::from_utf8_lossy(&output.stdout)
         .lines()
         .filter(|line| !line.is_empty())
         .map(PathBuf::from)
         .filter(|path| ::files::protected::may_read_unasked(path))
-        .take(MOST_FOUND)
-        .collect()
+        .take(most)
+        .collect())
+}
+
+pub(crate) async fn spotlight(query: String, wait: std::time::Duration) -> Vec<PathBuf> {
+    found_by_spotlight(query, wait, MOST_FOUND)
+        .await
+        .unwrap_or_default()
 }
 
 fn quoted(name: &str) -> String {
@@ -309,23 +322,28 @@ pub(crate) fn set_tags(paths: &[PathBuf], tags: &[FinderTag]) -> Result<(), Stri
     first_failure.map_or(Ok(()), Err)
 }
 
-pub(crate) fn tagged(name: &str) -> Vec<FileEntry> {
+pub(crate) fn tagged(name: &str) -> Result<Vec<FileEntry>, String> {
+    tagged_at_most(name, MOST_FOUND, 5)
+}
+
+fn tagged_at_most(name: &str, most: usize, seconds: u64) -> Result<Vec<FileEntry>, String> {
     if !cfg!(target_os = "macos") || name.trim().is_empty() {
-        return Vec::new();
+        return Ok(Vec::new());
     }
     let query = format!("kMDItemUserTags == {}", quoted(name));
-    let paths = tauri::async_runtime::block_on(spotlight(query, std::time::Duration::from_secs(5)));
-    paths
+    let wait = std::time::Duration::from_secs(seconds);
+    let paths = tauri::async_runtime::block_on(found_by_spotlight(query, wait, most))?;
+    Ok(paths
         .iter()
         .filter(|path| ::files::disk::check_files(path, Access::Read).is_ok())
         .filter_map(|path| files_entry_for(path).ok())
         .filter(|entry| entry.tags.iter().any(|tag| tag.name == name))
-        .collect()
+        .collect())
 }
 
 fn change_everywhere(name: &str, to: Option<&FinderTag>) -> Result<(), String> {
     let mut first_failure = None;
-    for entry in tagged(name) {
+    for entry in tagged_at_most(name, usize::MAX, 30)? {
         let path = PathBuf::from(&entry.path);
         let mut tags = files_read_tags(&path);
         match to {

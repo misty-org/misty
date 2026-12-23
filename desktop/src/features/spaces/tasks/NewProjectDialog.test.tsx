@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@misty/ui";
 import { LinkRepositoryDialog, NewProjectDialog } from "./NewProjectDialog";
 import { useProjectRepositoryStore } from "./project_repository_store";
-import type { SpaceProject } from "./task_types";
+import type { SpaceProject } from "@misty/work/tasks/task_types";
 
 const api = vi.hoisted(() => ({
   updateProject: vi.fn(),

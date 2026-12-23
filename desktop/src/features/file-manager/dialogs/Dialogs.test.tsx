@@ -247,7 +247,24 @@ describe("ArrangeDialog", () => {
       { from: "/a/2.jpg", to: "/a/2026", name: "2.jpg", replace: true },
     ],
     skipped: ["/a/x"],
+    trashAfter: ["/a"],
   };
+
+  it("tells what the list doesn't show", async () => {
+    const moves = Array.from({ length: 201 }, (_, at) => ({
+      ...plan.moves[0]!,
+      from: `/a/${at}.jpg`,
+      replace: at === 0,
+    }));
+    answer("op:files.organize_plan", { ...plan, moves });
+    show(
+      <ArrangeDialog ask={{ kind: "organize", dir: "/a" }} onApply={vi.fn()} onClose={vi.fn()} />,
+    );
+    const line = await screen.findByText(/The first 200 are listed\./);
+    expect(line.textContent).toContain("Replaced items go to the Trash.");
+    expect(line.textContent).toContain("1 item stays in place");
+    expect(line.textContent).toContain("Folders with nothing left in them go to the Trash.");
+  });
 
   it("organizes a folder by the plan it shows", async () => {
     answer("op:files.organize_plan", plan);

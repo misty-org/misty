@@ -12,7 +12,7 @@ use std::{
 };
 
 use ::files::{
-    disk::{fs_files, settle::identity, walk::WalkFor, CheckedDir},
+    disk::{settle::identity, walk::WalkFor, CheckedDir},
     Access,
 };
 
@@ -46,7 +46,7 @@ fn roots() -> Vec<Root> {
         trash: home.join(".Trash"),
         drive: PathBuf::from("/"),
     }];
-    let Ok(me) = fs_files::metadata(&home).map(|meta| meta.uid()) else {
+    let Ok(me) = ::files::disk::fs_files::metadata(&home).map(|meta| meta.uid()) else {
         return roots;
     };
     let drives = files_gate::dir(Path::new("/Volumes"), Access::Read)

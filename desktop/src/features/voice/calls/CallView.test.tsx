@@ -22,7 +22,7 @@ vi.mock("./call_devices", async (original) => ({
 
 import { CallFullscreen, CallMiniPlayer, CallStageView } from "./CallView";
 import { useCallSession, type CallWhere } from "./call_session_store";
-import type { CallControls, CallPerson, CallVideo } from "./use_live_kit_call";
+import type { CallControls, CallPerson, CallVideo } from "@misty/work/calls/call_types";
 
 const video = () =>
   ({ attach: vi.fn(), detach: vi.fn() }) as unknown as CallVideo & {

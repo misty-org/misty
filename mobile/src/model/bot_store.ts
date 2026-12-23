@@ -1,6 +1,6 @@
 import { botWorkspaceId, type BotRecord } from "@misty/work/bots/bot_identity";
 import { deleteServerBot, listServerBots, recordOfServerBot, saveBot } from "@misty/work/bots/bots_api";
-import { fromDurableDelegation, fromDurableSchedule, makeBotId, type BotDelegationRecord, type BotScheduleInput, type BotScheduleRecord } from "@misty/work/bots/bot_records";
+import { fromDurableDelegation, fromDurableSchedule, makeBotId, recordsKeptElsewhere, type BotDelegationRecord, type BotScheduleInput, type BotScheduleRecord } from "@misty/work/bots/bot_records";
 import { createDelegations, delegationIsOpen, type DispatchDelegationInput } from "@misty/work/bots/delegations";
 import { endBotSchedules, refreshBotSchedules, saveBotSchedule } from "@misty/work/bots/schedules";
 import type { EngineId } from "@misty/work/engines/engine_names";
@@ -149,13 +149,11 @@ export const useBots = create<BotStore>()(
           note({ loading: true, problem: undefined });
           try {
             const saved = await hostBotStateGet(bot.deviceId, bot.botId);
-            const others = <T extends { botId: string; botHostDeviceId?: string }>(records: Record<string, T>) =>
-              Object.fromEntries(Object.entries(records).filter(([, item]) => item.botId !== bot.botId || item.botHostDeviceId !== bot.deviceId));
             const handed = saved.delegations.map((item) => fromDurableDelegation(item, bot.deviceId));
             const folder = saved.folders?.[bot.sessionId];
             set((state) => ({
-              handed: { ...others(state.handed), ...byId(handed, (item) => item.delegationId) },
-              schedules: { ...others(state.schedules), ...byId(saved.schedules.map((item) => fromDurableSchedule(item, bot.deviceId)), (item) => item.id) },
+              handed: { ...recordsKeptElsewhere(state.handed, bot.botId, bot.deviceId), ...byId(handed, (item) => item.delegationId) },
+              schedules: { ...recordsKeptElsewhere(state.schedules, bot.botId, bot.deviceId), ...byId(saved.schedules.map((item) => fromDurableSchedule(item, bot.deviceId)), (item) => item.id) },
               bots: folder === undefined ? state.bots : state.bots.map((item) => (item.botId === bot.botId ? { ...item, locationOverride: folder || null } : item)),
             }));
             note({ loading: false, at: Date.now() });
@@ -172,7 +170,9 @@ export const useBots = create<BotStore>()(
         handOff: delegations.dispatch,
         answer: delegations.answer,
         cancel: delegations.cancel,
-        saveSchedule: async (bot, input) => putSchedules([await saveBotSchedule(bot, input)]),
+        saveSchedule: async (bot, input) => {
+          putSchedules([await saveBotSchedule(bot, input)]);
+        },
         setScheduleOn: async ({ id, botHostDeviceId = "" }, on) => {
           const { schedule } = await hostBotScheduleSetEnabled(botHostDeviceId, id, on);
           putSchedules([fromDurableSchedule(schedule, botHostDeviceId)]);

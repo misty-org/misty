@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { TrackerPage } from "@misty/ui";
 import { WorkbenchTrackerInbox } from "./WorkbenchTrackerInbox";
 import { followProjectCheckouts, useProjectRepositoryStore } from "./project_repository_store";
-import type { SpaceProject } from "./task_types";
+import type { SpaceProject } from "@misty/work/tasks/task_types";
 
 const trackerList = vi.hoisted(() => vi.fn());
 vi.mock("@/features/agents/project_repository", () => ({ repositoryForgeAPI: { trackerList } }));

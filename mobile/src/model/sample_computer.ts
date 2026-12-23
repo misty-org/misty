@@ -89,7 +89,7 @@ addSamples("", {
   },
   stream: async (computerId: string, op: string, args: Record<string, unknown>, handlers: HostStreamHandlers<never>) => {
     if (!computers.find((computer) => computer.id === computerId)?.online) throw new Error("That device is asleep.");
-    if (op === "host.subscribe") return sampleEvents(handlers as HostStreamHandlers<never>) as never;
+    if (op === "host.subscribe") return sampleEvents(handlers as unknown as Parameters<typeof sampleEvents>[0]) as never;
     return (await sampleStream(op, args, handlers as HostStreamHandlers<unknown>)) as never;
   },
 });

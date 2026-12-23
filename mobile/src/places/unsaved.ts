@@ -88,6 +88,18 @@ export function offerUnsaved(place: FilePlace, source: FileSource, unsaved: Unsa
   });
 }
 
+/** Lists a change that couldn't even be written down on this phone before its file was closed, as when it is full. */
+export function offerUnwritten(place: FilePlace, name: string, problem: string, again: () => void, forget: () => void) {
+  addFailed({
+    label: `Your last changes to “${name}” aren't kept yet`,
+    problem: `${problem} Keep Misty open, or they are lost.`,
+    places: [place.id],
+    again: { label: "Try again", act: again },
+    loses: { title: "Discard your changes?", body: `Your last changes to “${name}” aren't written down anywhere. You can't get them back.` },
+    forget,
+  });
+}
+
 /** The changes that were already here when Misty started. Those of files that are open now aren't among them. */
 let before: Promise<Unsaved[]> | undefined;
 

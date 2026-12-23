@@ -13,7 +13,7 @@ import {
 import type { TaskPeople } from "./TaskFace";
 import { DueMenuItems, LabelMenuItems, assigneeChange } from "./TaskMenus";
 import { assigneeOptions, priorityOptions, statusOptions } from "./TaskProperties";
-import type { TaskChange, TaskLabel, TaskPriority, TaskStatus } from "./task_types";
+import type { TaskChange, TaskLabel, TaskPriority, TaskStatus } from "@misty/work/tasks/task_types";
 
 export function TaskBulkBar({
   count,

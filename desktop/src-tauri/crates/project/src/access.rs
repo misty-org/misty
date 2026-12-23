@@ -20,7 +20,7 @@ use crate::git_ops::{self, GitBranchesSnapshot, GitCommitSummary, GitStatusSnaps
 use crate::git_recovery::{self, GitActionPreview, GitPreviewRequest, GitRecoveryPoint};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(tag = "op", rename_all = "camelCase")]
+#[serde(tag = "op", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum ProjectRequest {
     ListDir {
         #[serde(default)]

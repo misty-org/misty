@@ -40,11 +40,11 @@ export function ChatFace({ chat, people, size = "md" }: { chat: Chat; people: Pe
 }
 
 /** Small overlapping faces, such as who is in a voice channel. */
-export function Faces({ people, speaking = [], label }: { people: Person[]; speaking?: string[]; label: string }) {
+export function Faces({ people, speaking = [], label, size = "xs" }: { people: Person[]; speaking?: string[]; label: string; size?: FaceSize }) {
   return (
     <FaceStack
       label={label}
-      faces={people.map((person) => ({ id: person.id, face: <Face person={person} size="xs" />, speaking: speaking.includes(person.id) }))}
+      faces={people.map((person) => ({ id: person.id, face: <Face person={person} size={size} />, speaking: speaking.includes(person.id) }))}
     />
   );
 }

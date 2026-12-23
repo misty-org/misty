@@ -4,6 +4,7 @@ import { documentKey, discardFile, useWorkspaceDrafts, pendingPaths } from "./wo
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { create } from "zustand";
 import { useWorkspaceViewFocused, useWorkspaceViewId } from "@/features/app-windows";
+import { focusFileOpener } from "@/features/agents/tool_host";
 import type { FileTarget, WorkspaceRoot } from "./workspace_files";
 
 type WorkspaceAction = "agent" | "review";
@@ -16,6 +17,12 @@ interface FileSource extends WorkspaceRoot {
   open(target?: FileTarget): void;
 }
 export const useFileTarget = create<{ source?: FileSource }>(() => ({}));
+
+function pathInside(root: string, path: string) {
+  const folder = root.replaceAll("\\", "/").replace(/\/+$/, "") + "/";
+  const file = path.replaceAll("\\", "/");
+  return file.startsWith(folder) ? file.slice(folder.length) : undefined;
+}
 
 export function useWorkspaceFileTarget(
   scope: string,
@@ -100,6 +107,16 @@ export function useWorkspaceFileTarget(
     return () => {
       if (useFileTarget.getState().source === source) useFileTarget.setState({ source: undefined });
     };
+  }, [source]);
+  // A file link in this workspace's chat or terminal opens in its own editor.
+  useLayoutEffect(() => {
+    if (!source) return;
+    return focusFileOpener((path, line) => {
+      const relative = pathInside(source.root, path);
+      if (!relative) return false;
+      source.open({ relative, line });
+      return true;
+    });
   }, [source]);
   return {
     viewId,

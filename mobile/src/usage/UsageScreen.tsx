@@ -57,7 +57,7 @@ function LimitsPage({ computer, line, choose, onBack, over }: PageProps) {
       await askAgain(computer.id, "usage.limits", {});
     });
   return (
-    <AskedPage title="Usage" line={line} onPress={choose} onBack={onBack} over={over} label="Reading usage" computer={computer} asked={asked} problem={problem}>
+    <AskedPage title="Usage" line={line} onPress={choose} onBack={onBack} over={over} label="Reading usage" computer={computer} nowhere="None of your computers has Misty yet" asked={asked} problem={problem}>
       {({ providers }) => (
         <ScrollView
           className="flex-1"
@@ -91,7 +91,7 @@ function HistoryPage({ computer, line, choose, onBack, over, metric }: PageProps
     </View>
   );
   return (
-    <AskedPage title="Usage" line={line} onPress={choose} onBack={onBack} over={period} label="Reading usage" computer={computer} asked={asked}>
+    <AskedPage title="Usage" line={line} onPress={choose} onBack={onBack} over={period} label="Reading usage" computer={computer} nowhere="None of your computers has Misty yet" asked={asked}>
       {({ truncated }) => {
         if (!report) return null;
         const { models, priced, headline, beside, runs, savings, unpricedNote } = usageSummary(report, metric);

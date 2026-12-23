@@ -1,4 +1,4 @@
-export type SpaceRole = "owner" | "member";
+export type { SpaceRole } from "@misty/work/spaces/member_types";
 
 export type MessageSpan =
   | { type: "text"; text: string }

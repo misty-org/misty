@@ -14,15 +14,17 @@ import {
 } from "@misty/ui";
 import { assigneeName, TaskPersonFace, type TaskPeople } from "./TaskFace";
 import { assigneeChange, assigneeValue } from "./TaskMenus";
-import { dueState, dueWords, plainDay } from "./task_dates";
-import { fieldIcons, fieldWords, TaskFieldValue } from "./TaskFieldValue";
-import { recurrenceWords, TaskRepeatPicker } from "./TaskRepeat";
+import { dueState, dueWords, plainDay } from "@misty/work/tasks/task_dates";
+import { fieldWords } from "@misty/work/tasks/task_fields";
+import { fieldIcons, TaskFieldValue } from "./TaskFieldValue";
+import { recurrenceWords } from "@misty/work/tasks/recurrence";
+import { TaskRepeatPicker } from "./TaskRepeat";
 import {
   statusChoiceChange,
   statusChoiceName,
   statusChoiceValue,
   statusChoices,
-} from "./task_columns";
+} from "@misty/work/tasks/task_columns";
 import {
   taskIsOpen,
   type ProjectSetup,
@@ -31,7 +33,7 @@ import {
   type TaskChange,
   type TaskLabel,
   type TaskPriority,
-} from "./task_types";
+} from "@misty/work/tasks/task_types";
 import { TaskDatePicker, TaskLabelPicker } from "./TaskPickers";
 
 function PropertyButton({

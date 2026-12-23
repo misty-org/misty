@@ -26,9 +26,7 @@ mod tasks;
 
 use tasks::{record_background_tasks, record_task_update};
 
-use sandbox::{
-    close_folders, extra_dirs, folder_sandbox_runs, folder_sandbox_settings, hide_chat_transcripts,
-};
+use sandbox::{extra_dirs, folder_sandbox_runs, folder_sandbox_settings, keep_out};
 
 pub(super) const MISTY_TOOL_TIMEOUT_MS: u64 = 300_000;
 
@@ -111,8 +109,7 @@ impl Engine for ClaudeEngine {
             "bypass" => {
                 cmd.arg("--dangerously-skip-permissions");
                 let mut settings = folder_sandbox_settings(&extra_dirs);
-                hide_chat_transcripts(&mut settings);
-                close_folders(&mut settings, &req.closed_folders);
+                keep_out(&mut settings, req)?;
                 cmd.arg("--settings");
                 cmd.arg(settings.to_string());
                 settings_passed = true;
@@ -131,8 +128,7 @@ impl Engine for ClaudeEngine {
         }
         if !settings_passed {
             let mut settings = serde_json::json!({});
-            hide_chat_transcripts(&mut settings);
-            close_folders(&mut settings, &req.closed_folders);
+            keep_out(&mut settings, req)?;
             cmd.arg("--settings");
             cmd.arg(settings.to_string());
         }

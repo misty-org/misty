@@ -16,21 +16,14 @@ import { useMemberPicture, useSpacesStore, useVoicePresence } from "@/features/s
 import { useSignedInUserId } from "@/shared/lib/signed_in_account";
 import { personInitials } from "@/shared/lib/person_initials";
 import { personTone } from "@/shared/lib/person_tone";
-import { MicrophoneMenu, useCallAudio } from "./CallAudioControls";
+import { useCallAudio } from "@misty/work/calls/call_audio";
+import { MicrophoneMenu } from "./CallAudioControls";
 import { DeviceChoices } from "./DeviceChoices";
+import { whoIsHere } from "@misty/work/calls/call_words";
 import { OwnCallFace, useOwnCallName } from "./OwnCallFace";
 import { useSavedCamera } from "./call_devices";
 
 const nobody: string[] = [];
-
-function whoIsHere(names: string[]): string {
-  const [first, second, third] = names;
-  if (names.length === 0) return "No one’s here yet";
-  if (names.length === 1) return `${first} is here`;
-  if (names.length === 2) return `${first} and ${second} are here`;
-  if (names.length === 3) return `${first}, ${second} and ${third} are here`;
-  return `${first}, ${second} and ${names.length - 2} others are here`;
-}
 
 function LobbyAvatar({
   userId,

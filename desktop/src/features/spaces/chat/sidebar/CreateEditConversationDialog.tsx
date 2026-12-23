@@ -17,7 +17,7 @@ import {
   type ChoiceGroupOption,
 } from "@misty/ui";
 import { spacesAPI } from "@/features/spaces/api/api";
-import { channelAudience } from "@/features/spaces/api/channel_audience";
+import { channelAudience } from "@misty/work/spaces/channel_audience";
 import { SystemErrorNotice } from "@/shared/platform/system_errors";
 import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
 import { useSpaceRoles } from "@/features/spaces/roles/use_space_roles";
@@ -25,20 +25,22 @@ import { useAuth } from "@/features/account";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { loadSpaceMembers } from "@/features/spaces/chat/load_space_members";
 import { useBlockedIds } from "@/features/spaces/members/blocks";
-import { channelLayout, channelsIn } from "./channel_layout";
 import { useSpaceConversations } from "./use_space_conversations";
 import { useChannelCreation } from "./NewChannelButton";
 import { ChannelAccessRows } from "./ChannelAccessRows";
 import { DirectPersonField } from "./DirectPersonField";
+import { readAllowedRoles, type RoleAccess } from "@misty/work/spaces/channel_role_access";
 import {
-  accessChanged,
-  applyRoleAccess,
-  readAllowedRoles,
-  type RoleAccess,
-} from "./channel_role_access";
+  allowedModes,
+  channelNameLimit,
+  channelProblem,
+  saveChannel,
+  type ChannelDraft,
+  type ChannelMode,
+} from "@misty/work/spaces/save_channel";
 
 type Kind = "text" | "voice";
-type Mode = "group" | "direct" | "space_group" | "voice";
+type Mode = ChannelMode;
 
 const kindOptions: ChoiceGroupOption<Kind>[] = [
   { value: "text", label: "Text", icon: spaceIcons.channel },
@@ -53,13 +55,6 @@ const modeOptions: Record<Kind, ChoiceGroupOption<Mode>[]> = {
   ],
   voice: [{ value: "voice", label: "Voice" }],
 };
-
-function allowedModes(can: { manage: boolean; direct: boolean }): Mode[] {
-  return [
-    ...(can.manage ? (["group", "voice"] as const) : []),
-    ...(can.direct ? (["direct", "space_group"] as const) : []),
-  ];
-}
 
 const kindOf = (mode: Mode): Kind => (mode === "voice" ? "voice" : "text");
 
@@ -142,72 +137,29 @@ export function CreateEditConversationDialog({
     onOpenChange(false);
   };
 
-  const createProblem = () => {
-    if (mode === "direct") return peer ? "" : "Pick who to talk to.";
-    if (mode === "space_group")
-      return groupPeers.length > 0 ? "" : "Pick at least one person in this Space.";
-    return "";
-  };
-
-  const create = async (name: string, categoryId: string | null) => {
-    if (mode === "direct")
-      return spacesAPI.createConversation(spaceId, "", {
-        audience: "direct",
-        userId: peer,
-        categoryId,
-      });
-    if (mode === "space_group")
-      return spacesAPI.createConversation(spaceId, name, {
-        audience: "group",
-        participantUserIds: groupPeers,
-        categoryId,
-      });
-    return spacesAPI.createConversation(spaceId, name, {
-      kind,
-      categoryId,
-    });
-  };
-
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (saving) return;
-    const problem = editing ? "" : createProblem();
-    if (problem) {
-      setPickError(problem);
-      return;
-    }
-    if (mode !== "direct" && mode !== "space_group" && !title.trim()) {
-      setNameError("Give the channel a name.");
-      return;
-    }
+    const draft: ChannelDraft = {
+      title,
+      mode,
+      people: mode === "direct" ? (peer ? [peer] : []) : groupPeers,
+      categoryId: category,
+      access,
+    };
+    const problem = channelProblem(draft, editing);
+    setPickError(problem?.people ?? "");
+    setNameError(problem?.title ?? "");
+    if (problem) return;
     setSaving(true);
     setError("");
     try {
-      const name = title.trim().slice(0, 80);
-      const known = categories.some((item) => item.id === category) ? category : "";
-      let saved = conversation
-        ? await spacesAPI.updateConversation(spaceId, conversation.id, name)
-        : await create(name, known || null);
-      if (conversation && known !== (conversation.category_id ?? "")) {
-        const target = channelsIn(channelLayout(conversations, categories), known).filter(
-          (item) =>
-            item.id !== conversation.id &&
-            (channelAudience(item) === "space") === (channelAudience(conversation) === "space"),
-        );
-        saved = await spacesAPI.placeConversation(
-          spaceId,
-          conversation.id,
-          known || null,
-          target.at(-1)?.id ?? null,
-        );
-      }
-      const before = readAllowedRoles(conversation, defaultRoleId, customRoles);
-      if (!personal && defaultRoleId && shared && accessChanged(before, access))
-        saved = await spacesAPI.setChannelOverwrites(
-          spaceId,
-          saved.id,
-          applyRoleAccess(saved.overwrites, defaultRoleId, customRoles, access, user?.id),
-        );
+      const saved = await saveChannel(
+        spacesAPI,
+        draft,
+        { id: spaceId, personal, conversations, categories, roles, me: user?.id },
+        conversation,
+      );
       onSaved(saved);
       onOpenChange(false);
     } catch (reason) {
@@ -319,7 +271,7 @@ export function CreateEditConversationDialog({
               >
                 <Input
                   autoFocus
-                  maxLength={80}
+                  maxLength={channelNameLimit}
                   placeholder={namePlaceholder}
                   value={title}
                   onChange={(event) => {

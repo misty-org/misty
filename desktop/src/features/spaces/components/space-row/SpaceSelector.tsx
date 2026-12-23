@@ -9,7 +9,7 @@ import {
   ProfileCardHeader,
   ProfileCardName,
 } from "@misty/ui";
-import { spaceNavigationName } from "@/features/spaces/routes/space_lifecycle";
+import { spaceNavigationName } from "@misty/work/spaces/space_lifecycle";
 import { SpaceDialogs, type SpaceDialog } from "./SpaceDialogs";
 import { SpaceSettingsItems } from "./SpaceMenuItems";
 import { SpaceAvatar, spaceTone } from "@/features/spaces/components/SpaceAvatar";

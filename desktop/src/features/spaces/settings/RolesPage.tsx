@@ -1,5 +1,5 @@
 import { Plus, X } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   Button,
   ChoiceGroup,
@@ -21,6 +21,8 @@ import {
   useConfirmDelete,
   type ChoiceGroupOption,
 } from "@misty/ui";
+import { rolePatch, withPermission, type RoleDraft } from "@misty/work/spaces/role_draft";
+import { movedRole, peopleWithRole, roleRights, withRole } from "@misty/work/spaces/space_rights";
 import { useAuth } from "@/features/account";
 import { spacesAPI } from "@/features/spaces/api/api";
 import type {
@@ -32,18 +34,10 @@ import type {
 } from "@/features/spaces/api/dto/entities";
 import { useSettingsDraftEntry } from "@/features/spaces/components/SettingsDrafts";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
-import { permissionGroups } from "@/features/spaces/roles/role_permissions";
-import {
-  spaceCan,
-  useSpaceRoles,
-  useSpaceRolesStore,
-} from "@/features/spaces/roles/use_space_roles";
+import { permissionGroups } from "@misty/work/spaces/role_permissions";
+import { useSpaceRoles, useSpaceRolesStore } from "@/features/spaces/roles/use_space_roles";
 import { avatarOutline } from "@/shared/lib/avatar_decoration";
 import { PersonFace } from "./PersonFace";
-
-export function peopleWithRole(members: SpaceMember[] | undefined, roleId: string) {
-  return (members ?? []).filter((member) => member.role_ids?.includes(roleId));
-}
 
 export function useSpaceRolesState(space: Space) {
   const roles = useSpaceRoles(space.id);
@@ -60,22 +54,7 @@ export function useSpaceRolesState(space: Space) {
   }, [members, space.id]);
 
   const me = members?.find((member) => member.user_id === user?.id);
-  const above = space.role === "owner" || spaceCan(space, "administrator");
-  const canRoles = spaceCan(space, "roles.manage");
-  const myTop = useMemo(
-    () =>
-      Math.max(
-        0,
-        ...(roles ?? [])
-          .filter((role) => me?.role_ids?.includes(role.id))
-          .map((role) => role.position),
-      ),
-    [me, roles],
-  );
-  const editable = (role: SpaceRoleDef) =>
-    canRoles && (above || role.position < myTop || (role.is_default && myTop > 0));
-  const custom = (roles ?? []).filter((role) => !role.is_default);
-  const everyone = (roles ?? []).find((role) => role.is_default);
+  const { custom, everyone, canRoles, editable } = roleRights(space, roles, me?.role_ids);
 
   const reload = () =>
     useSpaceRolesStore
@@ -119,11 +98,8 @@ export function useSpaceRolesState(space: Space) {
   };
 
   const move = (role: SpaceRoleDef, by: -1 | 1) => {
-    const order = custom.map((item) => item.id);
-    const from = order.indexOf(role.id);
-    const to = from + by;
-    if (to < 0 || to >= order.length) return;
-    [order[from], order[to]] = [order[to]!, order[from]!];
+    const order = movedRole(custom, role.id, by);
+    if (!order) return;
     void run(() => spacesAPI.reorderRoles(space.id, order), "The roles weren't reordered.");
   };
 
@@ -140,8 +116,7 @@ export function useSpaceRolesState(space: Space) {
 
   const setMember = (role: SpaceRoleDef, userId: string, has: boolean) => {
     const member = members?.find((item) => item.user_id === userId);
-    const current = member?.role_ids ?? [];
-    const next = has ? [...new Set([...current, role.id])] : current.filter((id) => id !== role.id);
+    const next = withRole(member?.role_ids, role.id, has);
     void run(async () => {
       await spacesAPI.setMemberRoles(space.id, userId, next);
       await useSpacesStore.getState().loadMembers(space.id);
@@ -169,12 +144,6 @@ export type SpaceRolesState = ReturnType<typeof useSpaceRolesState>;
 
 type RoleTab = "permissions" | "members" | "customize";
 
-function samePermissions(a: readonly SpacePermission[], b: readonly SpacePermission[]) {
-  if (a.length !== b.length) return false;
-  const set = new Set(a);
-  return b.every((item) => set.has(item));
-}
-
 export function SpaceRolePage(props: {
   role: SpaceRoleDef;
   state: SpaceRolesState;
@@ -188,13 +157,7 @@ export function SpaceRolePage(props: {
     role.is_default ? "permissions" : (props.initialTab ?? "permissions"),
   );
   const [query, setQuery] = useState("");
-  const [draft, setDraft] = useState<{
-    name?: string;
-    color?: string;
-    hoist?: boolean;
-    mentionable?: boolean;
-    permissions?: SpacePermission[];
-  }>({});
+  const [draft, setDraft] = useState<RoleDraft>({});
 
   const name = draft.name ?? role.name;
   const color = draft.color ?? role.color;
@@ -202,14 +165,7 @@ export function SpaceRolePage(props: {
   const mentionable = draft.mentionable ?? role.mentionable;
   const permissions = draft.permissions ?? role.permissions;
 
-  const trimmedName = name.trim().slice(0, 64);
-  const patch: RoleInput = {};
-  if (!role.is_default && trimmedName && trimmedName !== role.name) patch.name = trimmedName;
-  if (!role.is_default && color !== role.color) patch.color = color;
-  if (!role.is_default && hoist !== role.hoist) patch.hoist = hoist;
-  if (!role.is_default && mentionable !== role.mentionable) patch.mentionable = mentionable;
-  if (!samePermissions(permissions, role.permissions)) patch.permissions = permissions;
-
+  const patch = rolePatch(role, draft);
   const dirty = Object.keys(patch).length > 0;
 
   useSettingsDraftEntry(
@@ -227,9 +183,7 @@ export function SpaceRolePage(props: {
 
   const admin = permissions.includes("administrator");
   const togglePermission = (permission: SpacePermission, on: boolean) => {
-    const next = on
-      ? [...new Set([...permissions, permission])]
-      : permissions.filter((item) => item !== permission);
+    const next = withPermission(permissions, permission, on);
     setDraft((current) => ({ ...current, permissions: next }));
   };
 

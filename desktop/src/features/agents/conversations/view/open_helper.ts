@@ -7,6 +7,8 @@ export const TaskParentContext = createContext<{
   scope: string;
   conversationId: string;
   transcript: RefObject<HTMLDivElement | null>;
+  /** Set where the tasks cover the chat instead of sitting in the side panel. */
+  closeTasks?(): void;
 } | null>(null);
 
 export interface OpenHelper {

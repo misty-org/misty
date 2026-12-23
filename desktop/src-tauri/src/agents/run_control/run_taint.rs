@@ -25,7 +25,8 @@ pub(crate) fn reads_private(name: &str, input: &Value) -> bool {
             crate::agents::connected_apps::policy::classify(slug, &[])
                 == crate::agents::connected_apps::policy::Kind::Read
         }
-        _ => false,
+        // What Files' tools answer comes from the person's files, names and matches too.
+        _ => name.starts_with("files.") && !matches!(name, "files.write" | "files.create_folder"),
     }
 }
 
@@ -267,6 +268,14 @@ mod tests {
             private_read: true,
             ..Taint::default()
         }
+    }
+
+    #[test]
+    fn what_files_tools_answer_is_private() {
+        for name in ["files.read", "files.grep", "files.list", "files.history"] {
+            assert!(reads_private(name, &json!({})), "{name}");
+        }
+        assert!(!reads_private("files.write", &json!({})));
     }
 
     #[test]

@@ -119,6 +119,18 @@ pub fn add_project(store: &Store, account: &str, path: &str) -> Result<(), Strin
         .map_err(text)
 }
 
+pub(crate) fn remove_project(store: &Store, account: &str, path: &str) -> Result<(), String> {
+    store
+        .connect()
+        .map_err(text)?
+        .execute(
+            "DELETE FROM project_folders WHERE account = ?1 AND path = ?2",
+            [account, path],
+        )
+        .map(|_| ())
+        .map_err(text)
+}
+
 pub fn forget_chat(store: &Store, account: &str, conversation: &str) -> Result<(), String> {
     let mut db = store.connect().map_err(text)?;
     let tx = db

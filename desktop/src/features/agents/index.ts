@@ -28,6 +28,9 @@ export { chatToolInfo } from "./context-panel/chat_tools";
 export { WorkspaceToolsContext, type WorkspaceTools } from "./context-panel/workspace_tools";
 export { modeTerminalFolder } from "./context-panel/terminal/terminal_store";
 export { sidePanelWidened } from "./context-panel/side_panel_store";
+export { useBrowserPaneSync } from "./context-panel/ChatTools";
+export { useBrowserPages, browserPageScope } from "./agent-browser/AgentBrowserTabs";
+export { chatKey } from "./conversations/state/draft_chat";
 export {
   modelEffortItem,
   useEngineModels,

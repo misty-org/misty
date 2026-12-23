@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
 import { TextInput, type TextInputInstance } from "react-native";
+import { useFreshKeyboard } from "./fresh_keyboard";
 
 /**
  * The words around the caret, and what is selected of them. A new `key` is another piece of text. When
@@ -69,6 +70,7 @@ export function KeyboardInput({
 }) {
   const input = useRef<TextInputInstance>(null);
   const [shown, setShown] = useState(guard + spot.text);
+  const heard = useFreshKeyboard(shown);
   const [turn, setTurn] = useState(0);
   const typed = useRef<Typed>({ text: guard + spot.text, start: spot.start + 1, end: spot.end + 1 });
   const engine = useRef(spot);
@@ -220,7 +222,10 @@ export function KeyboardInput({
       caretHidden
       value={shown}
       accessibilityLabel={label}
-      onChangeText={(value) => {
+      importantForAutofill="no"
+      disableFullscreenUI
+      onChange={({ nativeEvent: { text: value, selection: at } }) => {
+        heard(value);
         const old = swapped.current;
         const late = old && changeOf(old.from, value);
         if (old && late && cost(late) < cost(changeOf(old.to, value))) {
@@ -233,9 +238,9 @@ export function KeyboardInput({
         } else {
           swapped.current = undefined;
           settling.current = undefined;
-          // Its caret is told a moment later. Until then it is where the change ends.
-          const change = changeOf(typed.current.text, value);
-          const caret = change.start + change.text.length;
+          // Android tells the caret with it, and iOS a moment later. Until then it is where the change ends.
+          const change = changeOf(typed.current.text, value, at?.end);
+          const caret = at?.end ?? change.start + change.text.length;
           typed.current = { text: value, start: caret, end: caret };
           setShown(value);
         }

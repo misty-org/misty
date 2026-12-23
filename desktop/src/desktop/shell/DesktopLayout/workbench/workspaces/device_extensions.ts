@@ -6,7 +6,7 @@ import type {
 } from "@misty/work/extensions/extension_requests";
 import { Refused } from "@misty/work/host/refused";
 import { directAppsAPI } from "@/features/agents";
-import { mcpAPI } from "@/features/engine-config/mcp/api";
+import { mcpAPI } from "@/features/engine-config/mcp";
 import { readonlyReasonText } from "@/features/engine-config/mcp_inventory";
 import {
   fetchAndScanGitHubRepo,

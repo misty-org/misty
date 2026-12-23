@@ -2,8 +2,9 @@ import type { ReactElement, ReactNode } from "react";
 import { Button, SidewaysScroll, TagDots, useTouch } from "@misty/ui";
 import { Tag } from "lucide-react";
 import { TaskLabelPicker } from "./TaskPickers";
-import { fieldIcons, fieldWords, TaskFieldValue } from "./TaskFieldValue";
-import type { ProjectField, TaskLabel } from "./task_types";
+import { fieldWords } from "@misty/work/tasks/task_fields";
+import { fieldIcons, TaskFieldValue } from "./TaskFieldValue";
+import type { ProjectField, TaskLabel } from "@misty/work/tasks/task_types";
 
 export function ChipRows({ children }: { children: ReactNode }) {
   return <div className="flex min-w-0 flex-col gap-2">{children}</div>;
@@ -16,12 +17,6 @@ export function ChipRow({ children }: { children: ReactNode }) {
     <SidewaysScroll fade className="gap-2">
       {children}
     </SidewaysScroll>
-  );
-}
-
-export function orderedFields(fields: ProjectField[] | undefined) {
-  return [...(fields ?? [])].sort(
-    (a, b) => Number(b.required) - Number(a.required) || a.position - b.position,
   );
 }
 

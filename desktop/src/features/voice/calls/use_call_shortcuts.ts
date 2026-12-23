@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useShortcutHandler } from "@/features/shortcuts";
-import { useCallStore } from "./call_store";
-import type { CallControls } from "./use_live_kit_call";
+import { useCallStore } from "@misty/work/calls/call_store";
+import type { CallControls } from "@misty/work/calls/call_types";
 
 export function useCallShortcuts(controls: CallControls, live: boolean) {
   const current = useRef(controls);

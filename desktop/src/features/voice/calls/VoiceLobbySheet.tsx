@@ -9,8 +9,8 @@ import {
 } from "@misty/ui";
 import { watchVoicePresence } from "@/features/spaces";
 import { useSignedInUserId } from "@/shared/lib/signed_in_account";
-import { useCallStore } from "./call_store";
-import { joinVoiceChannel, type VoiceChannel } from "./voice_channels";
+import { useCallStore } from "@misty/work/calls/call_store";
+import { joinVoiceChannel, type VoiceChannel } from "@misty/work/calls/voice_channels";
 
 const VoiceLobby = lazyTool(() =>
   import("./VoiceLobby").then((module) => ({ default: module.VoiceLobby })),

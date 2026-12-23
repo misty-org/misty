@@ -20,9 +20,24 @@ export function useWorkspaceTabs(
   pending: readonly string[],
   target?: EditorTarget,
 ) {
-  const [snapshot] = useState(() => memory?.read(ownerKey));
+  const load = () => {
+    const snapshot = memory?.read(ownerKey);
+    return {
+      memory,
+      ownerKey,
+      snapshot,
+      history: snapshot?.navigation ?? new EditorNavigationHistory(),
+    };
+  };
+  const [loaded, setLoaded] = useState(load);
+  const { snapshot, history } = loaded;
   const [tabs, commit] = useState(() => initialTabs(pending, snapshot?.tabs, target));
-  const [history] = useState(() => snapshot?.navigation ?? new EditorNavigationHistory());
+  // Saved tabs can arrive after the page. Take them before anything remembers the empty ones.
+  if (loaded.memory !== memory || loaded.ownerKey !== ownerKey) {
+    const next = load();
+    setLoaded(next);
+    commit(initialTabs(pending, next.snapshot?.tabs, target));
+  }
   const [available, setAvailable] = useState(0);
   const [jump, setJump] = useState(0);
   const active = tabs.files.find((file) => file.relative === tabs.active);

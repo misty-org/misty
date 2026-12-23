@@ -2,7 +2,7 @@ import type { Keeper, Write } from "@/library/edit/keeper";
 import { useFiles } from "./files_store";
 import { unsavedFile } from "./phone_cache";
 import { FilesProblem, type FilePlace, type FileSource, type PhoneFile, type Version } from "./source";
-import { changedSince, forgetNote, forgetUnsaved, keepBoth, noteUnsaved, offerUnsaved, type Unsaved } from "./unsaved";
+import { changedSince, forgetNote, forgetUnsaved, keepBoth, noteUnsaved, offerUnsaved, offerUnwritten, type Unsaved } from "./unsaved";
 
 export type FileKeeper = Keeper & {
   /** Saves now, and answers with the file as it is saved. Nothing when its last change isn't. */
@@ -51,6 +51,8 @@ export function makeFileKeeper(
   let target = file;
   const wait = place.kind === "computer" ? later : soon;
   let waiting: Write | undefined;
+  /** The change that is on the list as not written down. Saving writes twice, and it is listed once. */
+  let listed: Write | undefined;
   let writing = false;
   /** What isn't saved yet, on this phone. */
   let draft: Unsaved | undefined;
@@ -88,7 +90,20 @@ export function makeFileKeeper(
       : error instanceof Error ? error.message : "Try again.";
     told().onProblem({ message: changed ? message : `Not saved. ${message}`, changed });
     // While another save is on its way, that one says how it ended.
-    if (left() && draft && !queued) {
+    if (!left() || queued) return;
+    if (waiting) {
+      // The newest change isn't even on this phone's disk, so it is here only as long as Misty stays open.
+      if (listed === waiting) return;
+      listed = waiting;
+      offerUnwritten(place, target.name, message, () => {
+        listed = undefined;
+        void made.flush();
+      }, () => {
+        waiting = undefined;
+        // What was written down before that is still to be saved.
+        void next(save);
+      });
+    } else if (draft) {
       offerUnsaved(place, source, draft, message, changed);
       draft = undefined;
     }

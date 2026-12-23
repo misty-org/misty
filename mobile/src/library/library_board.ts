@@ -1,3 +1,4 @@
+import { typeOfName } from "@misty/work/files/file_kinds";
 import { File } from "expo-file-system";
 import { latest, useLibrary } from "@/model/library_store";
 import type { LibraryFile } from "@/model/library_types";
@@ -5,10 +6,6 @@ import type { BoardPlace } from "./BoardViewer";
 import { contentsOf, keptFile } from "./contents";
 import { kindOf, renamed, titleOf } from "./kinds";
 
-const types: Record<string, string> = {
-  png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", heic: "image/heic", svg: "image/svg+xml",
-  mp4: "video/mp4", mov: "video/quicktime", mp3: "audio/mpeg", m4a: "audio/mp4", wav: "audio/wav", pdf: "application/pdf",
-};
 /** The largest file a board shows from the Library. A page holds it in memory whole. */
 const largest = 20_000_000;
 
@@ -36,8 +33,7 @@ export function libraryBoard(file: LibraryFile, openFile: (id: string) => void):
       const found = here().find((item) => item.id === id);
       const version = found && latest(found);
       if (!found || !version || version.size > largest) return null;
-      const type = types[/\.([^.]+)$/.exec(found.name)?.[1]?.toLowerCase() ?? ""] ?? "application/octet-stream";
-      return `data:${type};base64,${await new File(await contentsOf(version)).base64()}`;
+      return `data:${typeOfName(found.name)};base64,${await new File(await contentsOf(version)).base64()}`;
     },
   };
 }

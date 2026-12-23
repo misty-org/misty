@@ -10,9 +10,10 @@ import {
 } from "@misty/ui-native";
 import { memo, useMemo } from "react";
 import { View } from "react-native";
-import { me, useChats } from "@/model/chat_store";
-import type { Message, Person } from "@/model/chat_types";
+import { me, messageLine, useChats } from "@/model/chat_store";
+import type { Message, MessageFile, Person } from "@/model/chat_types";
 import { Face, Faces } from "./Face";
+import { MessageFiles } from "./MessageFiles";
 import { clock } from "./time";
 
 export type MessageRowProps = {
@@ -20,6 +21,8 @@ export type MessageRowProps = {
   grouped: boolean;
   /** Being answered or edited, or just jumped to. */
   active: boolean;
+  /** Their role's color. */
+  nameColor?: string;
   /** The names that count as mentions in this chat. */
   mentions: readonly string[];
   /** The replies in its thread. Left out inside a thread. */
@@ -29,9 +32,9 @@ export type MessageRowProps = {
   onPerson: (id: string) => void;
   onThread: (id: string) => void;
   onJump: (id: string) => void;
+  onFile: (file: MessageFile) => void;
+  onLibrary: (id: string) => void;
 };
-
-const plain = (text: string) => text.replace(/[`*]/g, "").replace(/\s+/g, " ");
 
 /** A message as its chat draws it, with what it answers, its reactions and its thread. */
 export const MessageRow = memo(function MessageRow({
@@ -45,6 +48,9 @@ export const MessageRow = memo(function MessageRow({
   onPerson,
   onThread,
   onJump,
+  onFile,
+  onLibrary,
+  nameColor,
 }: MessageRowProps) {
   const people = useChats((state) => state.people);
   const messages = useChats((state) => state.messages);
@@ -66,8 +72,9 @@ export const MessageRow = memo(function MessageRow({
     <ChannelMessage
       avatar={<Face person={author} />}
       name={author.name}
+      nameColor={nameColor}
       time={clock(message.at)}
-      spoken={`${author.name}, ${clock(message.at)}. ${plain(message.text)}${message.edited ? ", edited" : ""}`}
+      spoken={`${author.name}, ${clock(message.at)}. ${messageLine(message)}${message.edited ? ", edited" : ""}`}
       grouped={grouped}
       active={active}
       mentioned={mentioned}
@@ -77,7 +84,7 @@ export const MessageRow = memo(function MessageRow({
             <ChannelReply
               avatar={<Face person={answeredAuthor} size="xs" />}
               name={answeredAuthor.name}
-              text={plain(answered.text)}
+              text={messageLine(answered)}
               onPress={() => onJump(answered.id)}
             />
           ) : (
@@ -118,15 +125,18 @@ export const MessageRow = memo(function MessageRow({
       accessibilityActions={message.draft ? undefined : [{ name: "reply", label: "Reply" }, { name: "more", label: "Message actions" }]}
       onAccessibilityAction={(event) => (event.nativeEvent.actionName === "reply" ? onReply(message) : onHold(message))}
     >
-      <MessageText
-        text={message.text}
-        mentions={mentions}
-        edited={message.edited}
-        onMention={(name) => {
-          const person = people.find((item) => item.name === name);
-          if (person) onPerson(person.id);
-        }}
-      />
+      {message.text ? (
+        <MessageText
+          text={message.text}
+          mentions={mentions}
+          edited={message.edited}
+          onMention={(name) => {
+            const person = people.find((item) => item.name === name);
+            if (person) onPerson(person.id);
+          }}
+        />
+      ) : null}
+      <MessageFiles message={message} onFile={onFile} onLibrary={onLibrary} />
     </ChannelMessage>
   );
   return message.draft ? row : <SwipeToReply onReply={() => onReply(message)}>{row}</SwipeToReply>;

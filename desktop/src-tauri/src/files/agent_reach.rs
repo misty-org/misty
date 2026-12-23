@@ -1,6 +1,7 @@
 //! What an agent may do at a path: its own chat folder, the folders the person gave it, the ones
 //! they closed to it, and the ones they let one run use. The answer nearest to the item counts.
 use std::{
+    cell::OnceCell,
     path::{Path, PathBuf},
     sync::{Mutex, PoisonError},
 };
@@ -67,6 +68,8 @@ pub(crate) struct Reach {
     grants: Vec<Grant>,
     refusals: Vec<Refusal>,
     once: Vec<(PathBuf, Access)>,
+    /// The closed folders that aren't where they were closed. Only these have to be looked for.
+    moved: OnceCell<Vec<String>>,
 }
 
 fn depth(path: &Path) -> usize {
@@ -101,6 +104,7 @@ impl Reach {
                 .filter(|kept| kept.run == run && kept.agent == agent)
                 .map(|kept| (kept.root.clone(), kept.access))
                 .collect(),
+            moved: OnceCell::new(),
         })
     }
 
@@ -147,14 +151,29 @@ impl Reach {
         if closing.is_empty() {
             return None;
         }
-        let above: Vec<(PathBuf, String)> = path
-            .ancestors()
-            .filter_map(|folder| Some((folder.to_path_buf(), identity_of(folder)?)))
-            .collect();
+        let above: Vec<(PathBuf, String)> = if self.moved().is_empty() {
+            Vec::new()
+        } else {
+            path.ancestors()
+                .filter_map(|folder| Some((folder.to_path_buf(), identity_of(folder)?)))
+                .collect()
+        };
         closing
             .into_iter()
             .filter_map(|refusal| Some((refusal.clone(), closed_at(refusal, path, &above)?)))
             .max_by_key(|(_, folder)| depth(folder))
+    }
+
+    fn moved(&self) -> &[String] {
+        self.moved.get_or_init(|| {
+            self.refusals
+                .iter()
+                .filter_map(|refusal| {
+                    let identity = refusal.identity.clone()?;
+                    (identity_of(&refusal.root).as_ref() != Some(&identity)).then_some(identity)
+                })
+                .collect()
+        })
     }
 
     /// A closed folder somewhere inside `path`, for a change or a copy that takes all of it.
@@ -180,7 +199,7 @@ impl Reach {
             return Ok(None);
         }
         let (mut seen, mut found) = (0, None);
-        walk::walk(path, Access::Read, walk::WalkFor::Agent, &mut |step| {
+        let mut look = |step: walk::WalkStep<'_>| {
             seen += 1;
             if step.item.kind != ItemKind::Dir {
                 return Ok(walk::WalkFlow::Continue);
@@ -194,6 +213,9 @@ impl Reach {
             } else {
                 walk::WalkFlow::Continue
             })
+        };
+        ::files::disk::without_agent_shut(|| {
+            walk::walk(path, Access::Read, walk::WalkFor::Agent, &mut look)
         })
         .map_err(|error| super::failed(path, error))?;
         if found.is_none() && seen > LOOKED_AT_MOST {

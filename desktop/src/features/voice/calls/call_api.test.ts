@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const spaces = vi.hoisted(() => ({ spaceRequest: vi.fn() }));
-vi.mock("@/features/spaces", () => spaces);
+import { callAPI } from "@misty/work/calls/call_api";
+import { provideCalls, type CallHome } from "@misty/work/calls/call_home";
 
-import { callAPI } from "./call_api";
+const spaces = { spaceRequest: vi.fn() };
+provideCalls({ request: spaces.spaceRequest } as unknown as CallHome);
 
 const sent = () => spaces.spaceRequest.mock.calls.at(-1) as [string, RequestInit | undefined];
 const body = () => JSON.parse(String(sent()[1]?.body));

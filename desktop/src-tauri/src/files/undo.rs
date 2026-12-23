@@ -40,8 +40,48 @@ pub enum Change {
         before: Kept,
         after: Kept,
     },
+    /// Two parts of one change. The second is undone once nothing of the first is in the way: what a
+    /// copy replaced comes back when the copy is gone.
+    Both(Box<Change>, Box<Change>),
     /// A change that touched another of the person's computers.
     Elsewhere(Elsewhere),
+}
+
+impl Change {
+    /// Each item the change left somewhere: its path in the change, where it is now, and whether
+    /// what is inside it counts.
+    fn items(&self, note: &mut dyn FnMut(&Path, &Path, bool)) {
+        match self {
+            Change::Created(path) => note(path, path, true),
+            Change::Copied(paths) => paths.iter().for_each(|path| note(path, path, true)),
+            // A folder may gain files where it is now: moving it back takes them along.
+            Change::Renamed { to, .. } => note(to, to, false),
+            Change::Moved(pairs) => {
+                for (at, (_, to)) in pairs.iter().enumerate() {
+                    note(to, &taken_along(to, &pairs[at + 1..]), false);
+                }
+            }
+            Change::Both(first, second) => {
+                first.items(note);
+                second.items(note);
+            }
+            Change::Elsewhere(change) => change.here().for_each(|path| note(path, path, true)),
+            Change::Trashed(_) | Change::Attributes { .. } => {}
+        }
+    }
+}
+
+/// Where an item is after the moves that came later: one of its folder took it along.
+pub(super) fn taken_along(path: &Path, later: &[(PathBuf, PathBuf)]) -> PathBuf {
+    if later.is_empty() || ::files::fs::symlink_metadata(path).is_ok() {
+        return path.to_path_buf();
+    }
+    later.iter().fold(path.to_path_buf(), |path, (from, to)| {
+        match path.strip_prefix(from) {
+            Ok(rest) if !rest.as_os_str().is_empty() => to.join(rest),
+            _ => path,
+        }
+    })
 }
 
 const MOST: usize = 50;
@@ -59,20 +99,12 @@ struct Entry {
 impl Entry {
     fn new(label: &'static str, change: Change) -> Self {
         let mut left = HashMap::new();
-        let mut note = |path: &Path, inside| {
-            if let Ok(stamp) = stamp(path, WalkFor::Files, inside) {
+        let mut note = |path: &Path, now: &Path, inside| {
+            if let Ok(stamp) = stamp(now, WalkFor::Files, inside) {
                 left.insert(path.to_path_buf(), stamp);
             }
         };
-        match &change {
-            Change::Created(path) => note(path, true),
-            Change::Copied(paths) => paths.iter().for_each(|path| note(path, true)),
-            // A folder may gain files where it is now: moving it back takes them along.
-            Change::Renamed { to, .. } => note(to, false),
-            Change::Moved(pairs) => pairs.iter().for_each(|(_, to)| note(to, false)),
-            Change::Elsewhere(change) => change.here().for_each(|path| note(path, true)),
-            Change::Trashed(_) | Change::Attributes { .. } => {}
-        }
+        change.items(&mut note);
         Self {
             label,
             change,
@@ -249,6 +281,7 @@ fn revert(entry: &Entry) -> Reverted {
             Err(why) => Reverted::stopped(Change::Renamed { from, to }, why),
         },
         Change::Moved(pairs) => revert_moves(entry, pairs),
+        Change::Both(first, second) => revert_both(entry, *first, *second),
         Change::Elsewhere(change) => revert_elsewhere(entry, change),
         Change::Attributes {
             path,
@@ -287,6 +320,36 @@ fn revert(entry: &Entry) -> Reverted {
                     .map(|failure| failure.error),
             }
         }
+    }
+}
+
+fn revert_both(entry: &Entry, first: Change, second: Change) -> Reverted {
+    let part = |change| {
+        revert(&Entry {
+            change,
+            ..entry.clone()
+        })
+    };
+    let both = |first, second| Change::Both(Box::new(first), Box::new(second));
+    let one = part(first);
+    if let Some(left) = one.left {
+        return Reverted {
+            left: Some(both(left, second)),
+            ..one
+        };
+    }
+    if one.opposite.is_none() {
+        // Everything changed since and stays, so nothing comes back beside it.
+        return one;
+    }
+    let other = part(second);
+    Reverted {
+        opposite: match (other.opposite, one.opposite) {
+            (Some(other), Some(one)) => Some(both(other, one)),
+            (other, one) => other.or(one),
+        },
+        left: other.left,
+        error: one.error.or(other.error),
     }
 }
 

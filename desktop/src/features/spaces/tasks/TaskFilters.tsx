@@ -39,9 +39,9 @@ import {
   type FilterSubject,
   type SubjectFilter,
   type TaskFilter,
-} from "./task_view";
-import { picks } from "./TaskFieldValue";
-import type { ProjectField, SpaceTask, TaskLabel } from "./task_types";
+} from "@misty/work/tasks/task_view";
+import { picks } from "@misty/work/tasks/task_fields";
+import type { ProjectField, SpaceTask, TaskLabel } from "@misty/work/tasks/task_types";
 
 interface Option {
   value: string;

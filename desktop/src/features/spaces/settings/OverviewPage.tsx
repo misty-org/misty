@@ -6,7 +6,7 @@ import { DeleteSpaceDialog } from "@/features/spaces/components/SpaceLifecycleDi
 import { useSpaceLifecycleActions } from "@/features/spaces/components/use_space_lifecycle_actions";
 import { useSpacePictureEditor } from "@/features/spaces/components/UseSpacePictureEditor";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
-import { canDeleteSpace, canEditSpace } from "./space_settings_pages";
+import { canDeleteSpace, canEditSpace } from "@misty/work/spaces/space_settings_pages";
 
 export function SpaceGeneralSection({ space }: { space: Space }) {
   if (!canEditSpace(space)) return null;

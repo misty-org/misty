@@ -161,7 +161,7 @@ impl SendJob {
 
     fn write_file<'a>(
         &self,
-        mut file: std::fs::File,
+        mut file: ::files::disk::CheckedFile,
         mut writer: PartWriter<'a>,
         moved: &dyn Fn(u64, &str) -> bool,
     ) -> io::Result<PartWriter<'a>> {

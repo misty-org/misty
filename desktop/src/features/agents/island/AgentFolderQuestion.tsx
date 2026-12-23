@@ -62,7 +62,9 @@ function FolderQuestionCard({ question }: { question: FolderQuestion }) {
             <span className="block">{question.path}</span>
             <span className="block">
               {question.change ? "This lets it read them too. " : ""}
-              Misty remembers your answer. Change it in Settings, Files.
+              {question.computer
+                ? `Misty on ${question.computer} remembers your answer. Change it there in Settings, Files.`
+                : "Misty remembers your answer. Change it in Settings, Files."}
             </span>
           </>
         }

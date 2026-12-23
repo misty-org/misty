@@ -458,12 +458,19 @@ pub(super) struct Prepared {
 async fn prepare(launch: &Launch) -> Result<Prepared, String> {
     let engine = launch.kind.id();
     let gemini = launch.kind == EngineKind::Acp(AcpFlavor::Gemini);
-    let state = support::state().ok_or_else(super::not_ready)?;
+    support::state().ok_or_else(super::not_ready)?;
     let model = match launch.model.clone() {
         Some(model) => Some(model),
         None if gemini => None,
         None => super::models::usable::model_for_run(engine).await,
     };
+    let folders = super::folder_answers::for_launch(&launch.run_id, &launch.folder)?;
+    let full_access = mode_of(&launch.permission) == MistyMode::FullAccess;
+    if let Some(refusal) =
+        super::folder_answers::cannot_start(launch.kind, full_access, &launch.folder, &folders)
+    {
+        return Err(refusal);
+    }
     let mut started = super::prepare_launch(
         engine,
         &launch.folder,
@@ -474,7 +481,7 @@ async fn prepare(launch: &Launch) -> Result<Prepared, String> {
         model,
         launch.effort.clone(),
         Some(launch.permission.clone()),
-        super::folder_answers::for_launch(state, &launch.run_id, &launch.folder)?,
+        folders,
         launch.profile_id.clone(),
         launch.mcp_servers.clone(),
         launch.system.clone(),
@@ -812,6 +819,20 @@ pub(crate) fn stop(run_id: &str) -> bool {
         super::core_runner::stop_hosted(hosted, &by, &run).await;
     });
     true
+}
+
+/// Stops a run's turn, when it has one, and then closes its engine with all it left running.
+pub(crate) fn end(run_id: &str) {
+    let Some(live) = live_of(run_id) else {
+        return;
+    };
+    let run = run_id.to_owned();
+    tokio::spawn(async move {
+        if live.hosted.open_turn().is_some() {
+            super::core_runner::stop_hosted(Arc::clone(&live.hosted), &live.account, &run).await;
+        }
+        close(live);
+    });
 }
 
 pub(crate) async fn answer_question(

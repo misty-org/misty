@@ -33,7 +33,7 @@ import {
   VoiceFaces,
 } from "@misty/ui";
 import { SidebarTextChannel } from "./SidebarTextChannel";
-import { isPrivateAudience } from "@/features/spaces/api/channel_audience";
+import { isPrivateAudience } from "@misty/work/spaces/channel_audience";
 import { spaceThreadPath } from "@/features/spaces/chat/chat_route";
 import { chatSectionClass, sidebarMarkSlotClass } from "./styles";
 

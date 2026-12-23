@@ -1,5 +1,5 @@
-export type * from "./member_types";
-export type * from "./conversation_types";
+export type * from "@misty/work/spaces/member_types";
+export type * from "@misty/work/spaces/conversation_types";
 
 export interface StorageQuotaDimension {
   percentage_used?: number;

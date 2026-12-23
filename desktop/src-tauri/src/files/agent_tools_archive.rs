@@ -1,16 +1,22 @@
 use std::path::Path;
 
 use ::files::disk::{fs_disk, walk};
-use ::files::Access;
+use ::files::{secrets::closed_to_agents, Access};
 use serde_json::{json, Value};
 
 use super::{optional, path_list, text};
 use crate::files::{
+    agent_authorize::{protected, resolve},
     agent_paths::{admit, admit_path, admit_whole},
     archive::{free_name, pack, unpack_zip, Limits, Naming, Unpacker},
     display_name, failed, gated,
     progress::Stop,
 };
+
+/// Secrets, and what tells agents how to work, are never an agent's to make.
+fn never_made(path: &Path) -> Option<String> {
+    protected(path).or_else(|| closed_to_agents(path).then(|| "secrets".to_owned()))
+}
 
 const ENTRIES_MOST: usize = 100_000;
 const BYTES_MOST: u64 = 8 << 30;
@@ -120,13 +126,17 @@ pub(super) fn extract(input: &Value) -> Result<Value, String> {
     };
     let stop = Stop::default();
     let mut progress = |_: u64, _: &str| {};
-    let mut unpacker = Unpacker::new(&root, limits, &stop, &mut progress);
+    let mut unpacker =
+        Unpacker::new(&root, limits, &stop, &mut progress).leaving_out(resolve(&into)?, never_made);
     let unpacked = unpack_zip(file, &mut unpacker);
     let tally = std::mem::take(&mut unpacker.tally);
+    let left_out = std::mem::take(&mut unpacker.left_out);
     unpacked.map_err(|error| failed(&archive, error))?;
     Ok(json!({
         "folder": into.display().to_string(),
         "files": tally.files,
         "skipped": tally.skipped,
+        // Secrets and files that tell agents how to work: the person unpacks those.
+        "leftOut": left_out,
     }))
 }

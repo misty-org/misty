@@ -56,7 +56,20 @@ fn sql(error: rusqlite::Error) -> String {
 
 /// What stays the same about a folder when it is renamed or moved. None when it isn't there.
 pub(crate) fn identity_of(folder: &Path) -> Option<String> {
-    settle::identity(folder, WalkFor::Agent).ok().flatten()
+    ::files::disk::without_agent_shut(|| settle::identity(folder, WalkFor::Agent))
+        .ok()
+        .flatten()
+}
+
+/// Where a closed folder went, when something else or nothing is at its place now.
+pub(crate) fn moved_to(refusal: &Refusal) -> Option<PathBuf> {
+    let identity = refusal.identity.as_deref()?;
+    if identity_of(&refusal.root).as_deref() == Some(identity) {
+        return None;
+    }
+    ::files::disk::without_agent_shut(|| {
+        settle::moved_from(&refusal.root, identity, WalkFor::Agent)
+    })
 }
 
 fn row(row: &Row<'_>) -> rusqlite::Result<Refusal> {
@@ -237,7 +250,7 @@ pub(crate) fn follow(connection: &Connection, refusal: &Refusal, now: &Path) -> 
 }
 
 /// What an agent may do with one folder, in the words of the settings list.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Allowed {
     /// Read and change.
@@ -320,12 +333,27 @@ fn listed(connection: &Connection, agent: Option<&str>) -> Result<Vec<FolderAcce
         .collect())
 }
 
+/// What an agent may do with a folder of this computer, when the person answered about it.
+fn answered(connection: &Connection, agent: &str, root: &Path) -> Result<Option<Allowed>, String> {
+    Ok(listed(connection, Some(agent))?
+        .into_iter()
+        .find(|folder| folder.computer.is_none() && Path::new(&folder.path) == root)
+        .map(|folder| folder.allowed))
+}
+
+/// Whether an agent lets go of something when an answer changes to `now`, or is forgotten.
+fn lower(before: Option<Allowed>, now: Option<Allowed>) -> bool {
+    // `Allowed` goes from the most to the least.
+    let reads = |allowed: Option<Allowed>| allowed.is_some_and(|allowed| allowed <= Allowed::Read);
+    match now {
+        Some(now) => before.is_some_and(|before| now > before),
+        None => reads(before),
+    }
+}
+
 fn set(connection: &Connection, agent: &str, root: &Path, allowed: Allowed) -> Result<(), String> {
     // A window may only change an answer that is there, so it can't open a folder by naming it.
-    let known = listed(connection, Some(agent))?
-        .iter()
-        .any(|folder| folder.computer.is_none() && Path::new(&folder.path) == root);
-    if !known {
+    if answered(connection, agent, root)?.is_none() {
         return Err("That folder isn't in the list any more.".into());
     }
     match allowed {
@@ -374,9 +402,16 @@ pub async fn agent_folder_access_set(
 ) -> Result<(), String> {
     super::person_window(&webview)?;
     super::blocking(move || {
-        db::with(&app, |connection| {
-            set(connection, &agent_id, Path::new(&path), allowed)
-        })
+        let root = Path::new(&path);
+        let before = db::with(&app, |connection| {
+            let before = answered(connection, &agent_id, root)?;
+            set(connection, &agent_id, root, allowed)?;
+            Ok(before)
+        })?;
+        if lower(before, Some(allowed)) {
+            file_grants::taken_back(&agent_id, root);
+        }
+        Ok(())
     })
     .await
 }
@@ -395,9 +430,16 @@ pub async fn agent_folder_access_remove(
             id,
             name: String::new(),
         });
-        db::with(&app, |connection| {
-            forget(connection, &agent_id, computer.as_ref(), Path::new(&path))
-        })
+        let root = Path::new(&path);
+        let before = db::with(&app, |connection| {
+            let before = answered(connection, &agent_id, root)?;
+            forget(connection, &agent_id, computer.as_ref(), root)?;
+            Ok(before)
+        })?;
+        if computer.is_none() && lower(before, None) {
+            file_grants::taken_back(&agent_id, root);
+        }
+        Ok(())
     })
     .await
 }

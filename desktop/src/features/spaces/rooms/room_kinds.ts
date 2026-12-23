@@ -1,4 +1,5 @@
 import { Blocks, FileText, PenTool, Presentation, Sheet, type LucideIcon } from "lucide-react";
+import { whiteboardText } from "@misty/work/files/whiteboard_file";
 
 export type RoomKind = "docs" | "slides" | "sheets" | "canvas" | "whiteboard";
 
@@ -61,7 +62,7 @@ export const roomKinds: Record<RoomKind, RoomKindInfo> = {
     extension: "excalidraw",
     mime: "application/vnd.excalidraw+json",
     icon: PenTool,
-    starter: `${JSON.stringify({ type: "excalidraw", version: 2, source: "misty", elements: [], appState: {}, files: {} }, null, 2)}\n`,
+    starter: whiteboardText(),
     opens: (name) => /\.(excalidraw|board|whiteboard)$/i.test(name),
   },
 };

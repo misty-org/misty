@@ -524,6 +524,17 @@ async fn handshake(shared: &Arc<Shared>) -> Result<(), String> {
         .call(method, params, Some(THREAD_TIMEOUT))
         .await
         .map_err(|error| error.to_string())?;
+    // A version that doesn't know the rules, or a setting that counts before them, would open
+    // folders that are closed to the agent.
+    if let Some(wanted) = args::profile_name(&shared.thread_config) {
+        if opened["activePermissionProfile"]["id"].as_str() != Some(wanted) {
+            return Err(
+                "Codex started without Misty's rules for folders, so Misty stopped it. Update \
+                 Codex and try again."
+                    .into(),
+            );
+        }
+    }
     let thread = opened["thread"]["id"]
         .as_str()
         .filter(|id| !id.is_empty())

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect } from "react";
 import { ViewportLayer } from "@misty/ui";
 import { CallFullscreen, CallMiniPlayer } from "./CallView";
-import { useCallStore } from "./call_store";
+import { useCallStore } from "@misty/work/calls/call_store";
 
 const CallSession = lazy(() =>
   import("./CallSession").then((module) => ({ default: module.CallSession })),

@@ -6,7 +6,7 @@ import {
 } from "@/features/agents/context-panel/chat_activity_api";
 import { useEditorReveal } from "@/features/agents/context-panel/editor/editor_reveal";
 import { useFilesStore } from "@/features/agents/context-panel/files/files_store";
-import { useSidePanel } from "@/features/agents/context-panel/side_panel_store";
+import { openInWorkspace, openTool } from "@/features/agents/tool_host";
 import { useChatFolders } from "@/features/agents/shared-folders/chat_folder";
 import type { Item } from "@misty/work/turns/turn_item_types";
 
@@ -180,6 +180,8 @@ export function turnWorkingFile(scope: Scope): TurnWorkingFileResolver {
         patch.split(/^\+\+\+ /m).length <= 2 &&
         /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/m.exec(patch);
       const line = hunk ? Number(hunk[1]) : 1;
+      // In a workspace its own editor shows the file, and reads it under its own folder grant.
+      if (openInWorkspace(path, line)) return true;
       // Passing verified contents commits synchronously without a second
       // less restricted read. A dirty editor must never be unmounted.
       void useFilesStore.getState().openFile(path, content);
@@ -187,7 +189,7 @@ export function turnWorkingFile(scope: Scope): TurnWorkingFileResolver {
       if (opened.activeFilePath !== path || opened.fileStates[path]?.content !== content)
         return false;
       useEditorReveal.getState().reveal(path, Number.isSafeInteger(line) && line > 0 ? line : 1);
-      useSidePanel.getState().open("files");
+      openTool("files");
       return true;
     };
   };

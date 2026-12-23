@@ -15,7 +15,7 @@ import { itemToneClass } from "@misty/ui";
 import { excerpt, fieldScore, matchScore } from "@/features/search";
 import { useSearchUses } from "./search_store";
 import { icon } from "./SearchIcons";
-import { rankHits } from "@/features/search/search_groups";
+import { rankHits } from "@misty/work/search/search_groups";
 import { useRemoteHits } from "./UseRemoteHits";
 import type { SearchQuery } from "./search_query";
 import type { SearchPlace } from "./search_places";
@@ -214,7 +214,7 @@ export function useSearchHits(context: SearchContext): SearchResults {
     enabled,
   ]);
 
-  const { remote, remoteKey } = useRemoteHits({
+  const remote = useRemoteHits({
     spaceId,
     filesOnly: kind === "files",
     words,
@@ -228,13 +228,12 @@ export function useSearchHits(context: SearchContext): SearchResults {
       ...(context.quickHits ?? []),
       ...(context.personalFiles ?? []),
       ...local,
-      ...(remote.key === remoteKey ? remote.hits : []),
+      ...remote.hits,
     ];
     return rankHits(found, kind, words, uses, context.here, now).ranked;
   }, [
     local,
-    remote,
-    remoteKey,
+    remote.hits,
     kind,
     uses,
     words,
@@ -245,10 +244,6 @@ export function useSearchHits(context: SearchContext): SearchResults {
 
   return {
     hits,
-    waiting:
-      (remote.key !== remoteKey && words.length >= 2) ||
-      remote.waiting > 0 ||
-      gallery.loading ||
-      (words.length > 0 && found.loading),
+    waiting: remote.waiting || gallery.loading || (words.length > 0 && found.loading),
   };
 }

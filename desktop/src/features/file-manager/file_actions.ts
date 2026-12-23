@@ -244,7 +244,9 @@ export function createFileActions(deps: ActionDeps) {
       if (conflicts.length) {
         const answers = await ask().conflicts(conflicts, op, dir);
         if (!answers) return false;
-        if (Object.values(answers).includes("replace") && !(await trashReady())) return false;
+        // What is replaced on another computer goes to that computer's Trash.
+        const trashesHere = to === null && Object.values(answers).includes("replace");
+        if (trashesHere && !(await trashReady())) return false;
         resolutions = answers;
       }
       const result = await deps.run(

@@ -95,9 +95,34 @@ fn sandbox(name: &str) -> wire::SandboxMode {
     }
 }
 
+/// The host's rules for what Codex may reach, by the name it opens them under.
+pub fn profile_name(extra: &Value) -> Option<&str> {
+    extra["default_permissions"].as_str()
+}
+
+/// The rules are written for a mode that may change files. In one that only reads, nothing in them
+/// may be changed either.
+fn fit_profile(profile: &mut Value, sandbox: &str) {
+    if sandbox != "read-only" {
+        return;
+    }
+    profile["extends"] = json!(":read-only");
+    if let Some(filesystem) = profile["filesystem"].as_object_mut() {
+        for left in filesystem.values_mut().filter(|left| *left == "write") {
+            *left = json!("read");
+        }
+    }
+}
+
+/// The config a thread opens with, and whether to name a sandbox beside it. Codex drops the host's
+/// rules when it is given both.
 pub fn thread_config(open: &OpenSession, extra: &Value, mode: &CodexMode) -> (Option<Value>, bool) {
     let mut config = extra.as_object().cloned().unwrap_or_default();
-    let profiled = config.contains_key("default_permissions");
+    let profile = profile_name(extra);
+    if let Some(rules) = profile.and_then(|name| config.get_mut(&format!("permissions.{name}"))) {
+        fit_profile(rules, &mode.sandbox);
+    }
+    let profiled = profile.is_some();
     if mode.sandbox == "workspace-write" && !profiled {
         let folder = open.folder.to_string_lossy().into_owned();
         let mut roots: Vec<String> = Vec::new();
@@ -114,11 +139,10 @@ pub fn thread_config(open: &OpenSession, extra: &Value, mode: &CodexMode) -> (Op
             );
         }
     }
-    let keep_sandbox = !(profiled && mode.sandbox == "workspace-write");
     if config.is_empty() {
-        (None, keep_sandbox)
+        (None, !profiled)
     } else {
-        (Some(Value::Object(config)), keep_sandbox)
+        (Some(Value::Object(config)), !profiled)
     }
 }
 
@@ -263,4 +287,33 @@ pub fn native_call(
         wire::client_request::REVIEW_START,
         json!({ "threadId": thread, "target": target, "delivery": "inline" }),
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_host_s_rules_fit_the_mode() {
+        let rules = json!({
+            "default_permissions": "misty",
+            "permissions.misty": {
+                "extends": ":workspace",
+                "filesystem": { "/given": "write", "/shut": "deny" },
+            },
+        });
+        assert_eq!(profile_name(&rules), Some("misty"));
+        for (sandbox, extends, given) in [
+            ("workspace-write", ":workspace", "write"),
+            ("read-only", ":read-only", "read"),
+        ] {
+            let mut config = rules.as_object().unwrap().clone();
+            let profile = config.get_mut("permissions.misty").unwrap();
+            fit_profile(profile, sandbox);
+            assert_eq!(profile["extends"], extends);
+            assert_eq!(profile["filesystem"]["/given"], given);
+            assert_eq!(profile["filesystem"]["/shut"], "deny");
+        }
+        assert_eq!(profile_name(&Value::Null), None);
+    }
 }

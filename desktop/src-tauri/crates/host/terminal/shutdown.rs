@@ -11,6 +11,7 @@ pub(crate) enum ShutdownReason {
     Signal(ServerQuitSignal),
     ApiStop { caller: Option<String> },
     Handoff,
+    SignedOut,
     Unknown,
 }
 
@@ -23,6 +24,7 @@ impl std::fmt::Display for ShutdownReason {
             } => write!(f, "server.stop request from {caller}"),
             Self::ApiStop { caller: None } => f.write_str("server.stop request"),
             Self::Handoff => f.write_str("handed over to a newer host"),
+            Self::SignedOut => f.write_str("the server signed this computer out"),
             Self::Unknown => f.write_str("unknown"),
         }
     }

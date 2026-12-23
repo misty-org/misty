@@ -19,7 +19,7 @@ import { useAuth } from "@/features/account";
 import { chatMuteId, useMuted } from "@/shared/lib/message_notices";
 import { spacesAPI } from "@/features/spaces/api/api";
 import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
-import { channelAudience } from "@/features/spaces/api/channel_audience";
+import { channelAudience } from "@misty/work/spaces/channel_audience";
 import {
   SpaceDialogs,
   type SpaceDialog,

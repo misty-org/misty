@@ -24,6 +24,17 @@ vi.mock("@/features/account/devices/host_transport", () => ({
   hostStopTurn: mocks.hostStopTurn,
   hostSubscribe: mocks.hostSubscribe,
 }));
+vi.mock("@misty/work/host/host_requests", async (original) => ({
+  ...(await original<object>()),
+  hostRemoteTurnStart: mocks.hostRemoteTurnStart,
+  hostRemoteTurnAnswer: mocks.hostRemoteTurnAnswer,
+  hostStopTurn: mocks.hostStopTurn,
+  hostSubscribe: mocks.hostSubscribe,
+}));
+vi.mock("@misty/work/host/app_requests", async (original) => ({
+  ...(await original<object>()),
+  askApp: vi.fn(async () => ({ folder: "/work/orbit" })),
+}));
 
 function makeHost(id: string, name: string, online = true, remote_control = true) {
   return {
@@ -262,7 +273,7 @@ describe("bot_controller", () => {
     });
 
     expect(delB.status).toBe("offline_blocked");
-    expect(delB.error).toMatch(/No fallback device/i);
+    expect(delB.error).toMatch(/Nothing was sent to another computer/);
     // hostRemoteTurnStart was called ONLY for dev-a, never falling back for dev-b!
     expect(mocks.hostRemoteTurnStart).toHaveBeenCalledTimes(1);
     expect(mocks.hostRemoteTurnStart).toHaveBeenCalledWith("dev-a", expect.any(Object));

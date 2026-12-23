@@ -1,11 +1,15 @@
 import { Refused } from "@misty/work/host/refused";
 import { resolveBlocks } from "@misty/ui/review";
+import { itemRemote } from "@misty/work/git/forge_items";
 import { forgeKindFromUrl } from "@misty/work/git/forge_words";
 import type {
   ChangedPath,
   DiffSource,
   RepositoryRequests,
 } from "@misty/work/git/repository_requests";
+import { repoWebUrl } from "@misty/work/tasks/project_source";
+import { spaceWindow } from "@/features/app-windows";
+import { issueTemplateSource } from "@/features/spaces";
 import { bothSidesChanged, committedBeforePushFailed } from "@misty/work/git/working_tree";
 import {
   hasPendingChatEditsIn,
@@ -55,6 +59,23 @@ function gitlabTarget(
 ) {
   const [remote, rest] = url.split("/-/merge_requests/");
   return rest ? { folder, account, remote: remote!, number, url, headSha } : undefined;
+}
+/** An issue or a pull request, with the address of the repository it is in. */
+function itemTarget<Sha extends string | null>(
+  { account }: Owner,
+  folder: string,
+  { number, url, headSha }: { number: number; url: string; headSha: Sha },
+) {
+  const remote = itemRemote(url, number);
+  if (!remote) throw new Refused("Refresh this list before you change something in it.");
+  return { account, folder, remote, number, url, headSha };
+}
+/** GitHub's templates are read, and its issues made, for the window that asks. */
+async function issueSource(folder: string) {
+  const { url } = await repositoryForgeAPI.remoteInfo(folder);
+  const page = repoWebUrl(url);
+  if (!page || forgeKindFromUrl(page) !== "github") return undefined;
+  return issueTemplateSource(folder, page, spaceWindow().spaceId ?? undefined);
 }
 const pageOf = (cursor: string | null) => Number(cursor) || 1;
 
@@ -238,6 +259,87 @@ export const repositoryAnswers: {
         action,
       });
     else throw new Refused("Refresh this pull request first.");
+    return {};
+  },
+  "pulls.reviewers": async (owner, { workspace, page, ...pull }) =>
+    repositoryForgeAPI.reviewers(itemTarget(owner, await folderOf(owner, workspace), pull), page),
+  "pulls.reviewer": async (owner, { workspace, change: to, ...pull }) => {
+    const target = itemTarget(owner, await folderOf(owner, workspace), pull);
+    await repositoryForgeAPI.changeReviewer(target, to);
+    return {};
+  },
+  "pulls.check": async (owner, { workspace, name, checkUrl, job, ...pull }) => {
+    const target = itemTarget(owner, await folderOf(owner, workspace), pull);
+    return repositoryForgeAPI.checkDetails({ ...target, name, checkUrl }, job);
+  },
+  "pulls.check.rerun": async (owner, { workspace, name, checkUrl, job, viewer, ...pull }) => {
+    const target = itemTarget(owner, await folderOf(owner, workspace), pull);
+    await repositoryForgeAPI.rerunCheck({ ...target, name, checkUrl }, job, viewer);
+    return {};
+  },
+  "issues.list": async (owner, { workspace, filter }) => {
+    const issues = await repositoryForgeAPI.issues(await folderOf(owner, workspace), filter);
+    return { issues: issues.map(({ body: _body, comments: _comments, ...issue }) => issue) };
+  },
+  "issues.get": async (owner, { workspace, number, filter }) => {
+    const issues = await repositoryForgeAPI.issues(await folderOf(owner, workspace), filter);
+    const issue = issues.find((item) => item.number === number);
+    if (!issue) throw new Refused("This issue isn’t in that list anymore.");
+    return issue;
+  },
+  "issues.templates": async (owner, { workspace }) => {
+    const source = await issueSource(await folderOf(owner, workspace));
+    return { offered: await source?.read() };
+  },
+  "issues.create": async (owner, { workspace, title, body, labels, from }) => {
+    const folder = await folderOf(owner, workspace);
+    if (!from) {
+      await repositoryForgeAPI.createIssue(folder, title, body, labels);
+      return { metadataApplied: true };
+    }
+    const source = await issueSource(folder);
+    if (!source || (await source.read()).revision !== from.revision)
+      throw new Refused("The GitHub account or templates changed. Start this issue again.");
+    const { revision, template: templateKey, assignees } = from;
+    return source.create({ revision, templateKey, title, body, labels, assignees });
+  },
+  "issues.comment": async (owner, { workspace, number, body }) => {
+    await repositoryForgeAPI.commentIssue(await folderOf(owner, workspace), number, body);
+    return {};
+  },
+  "issues.comment.change": async (owner, { workspace, change: to, ...issue }) => {
+    const target = itemTarget(owner, await folderOf(owner, workspace), issue);
+    await repositoryForgeAPI.changeIssueComment(target, to);
+    return {};
+  },
+  "issues.state": async (owner, { workspace, number, state }) => {
+    await repositoryForgeAPI.setIssueState(await folderOf(owner, workspace), number, state);
+    return {};
+  },
+  "issues.reactions": async (owner, { workspace, ...issue }) =>
+    repositoryForgeAPI.issueReactions(itemTarget(owner, await folderOf(owner, workspace), issue)),
+  "issues.react": async (owner, { workspace, change: to, ...issue }) => {
+    const target = itemTarget(owner, await folderOf(owner, workspace), issue);
+    await repositoryForgeAPI.reactToIssue(target, to);
+    return {};
+  },
+  "items.details": async (owner, { workspace, duplicate, ...item }) =>
+    repositoryForgeAPI.trackerDetails(
+      itemTarget(owner, await folderOf(owner, workspace), item),
+      duplicate,
+    ),
+  "items.update": async (owner, { workspace, update, ...item }) => {
+    const target = itemTarget(owner, await folderOf(owner, workspace), item);
+    await repositoryForgeAPI.updateTrackerDetails(target, update);
+    return {};
+  },
+  "items.fields": async (owner, { workspace, field, page, ...item }) => {
+    const target = itemTarget(owner, await folderOf(owner, workspace), item);
+    return repositoryForgeAPI.trackerFields(target, field, page);
+  },
+  "items.field": async (owner, { workspace, change: to, ...item }) => {
+    const target = itemTarget(owner, await folderOf(owner, workspace), item);
+    await repositoryForgeAPI.changeTrackerField(target, to);
     return {};
   },
 };

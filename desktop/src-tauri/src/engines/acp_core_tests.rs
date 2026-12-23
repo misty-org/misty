@@ -3,13 +3,14 @@ use engine::{EngineKind, ThreadId, TurnId};
 
 #[test]
 fn grok_runs_keep_the_engines_transcripts_denied() {
-    let rules: Vec<String> = deny_rules(&[])
+    let rules: Vec<String> = deny_rules(&crate::engines::SendRequest::for_test("/w", "hi"))
+        .unwrap()
         .iter()
         .map(|rule| rule.to_string_lossy().into_owned())
         .collect();
     assert!(rules
         .chunks(2)
-        .all(|pair| pair[0] == "--deny" && pair[1].starts_with("Read(")));
+        .all(|pair| pair[0] == "--deny" && pair[1].ends_with(')')));
     assert!(rules.iter().any(|rule| rule.contains("/.grok/sessions/")));
 }
 

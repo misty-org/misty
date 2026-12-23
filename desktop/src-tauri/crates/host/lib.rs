@@ -73,6 +73,12 @@ mod runs;
 mod server;
 mod settings;
 pub mod shells;
+#[allow(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "the owner's commands keep this computer's record and allowed folders in ~/.misty"
+)]
+mod sign_in;
 pub(crate) mod terminal;
 mod terminals;
 
@@ -95,6 +101,8 @@ pub const USAGE: &str = "misty-agents host --session <name> --channel <channel>,
 const OK: i32 = 0;
 const FAILED: i32 = 1;
 const USAGE_ERROR: i32 = 2;
+/// The Linux service doesn't start the host again after this.
+const SIGNED_OUT: i32 = 3;
 
 #[derive(Debug, PartialEq, Eq)]
 enum Mode {
@@ -112,16 +120,18 @@ struct Command {
     channel: String,
 }
 
-fn parse(args: &[OsString]) -> Result<Command, String> {
-    let args: Vec<String> = args
-        .iter()
+fn texts(args: &[OsString]) -> Result<Vec<String>, String> {
+    args.iter()
         .map(|arg| {
             arg.to_str()
                 .map(str::to_owned)
                 .ok_or_else(|| "arguments must be text".to_owned())
         })
-        .collect::<Result<_, _>>()?;
-    let mut rest = args.as_slice();
+        .collect()
+}
+
+fn parse(args: &[String]) -> Result<Command, String> {
+    let mut rest = args;
     let mut mode = Mode::Serve;
     match rest.first().map(String::as_str) {
         Some("stop") => {
@@ -178,10 +188,28 @@ fn parse(args: &[OsString]) -> Result<Command, String> {
 }
 
 pub fn run(args: &[OsString]) -> i32 {
-    let command = match parse(args) {
+    let args = match texts(args) {
+        Ok(args) => args,
+        Err(error) => {
+            eprintln!("misty-agents host: {error}");
+            return USAGE_ERROR;
+        }
+    };
+    match sign_in::read(&args) {
+        Some(Ok(order)) => return sign_in::run(order),
+        Some(Err(error)) => {
+            eprintln!("misty-agents host: {error}\nusage: {}", sign_in::USAGE);
+            return USAGE_ERROR;
+        }
+        None => {}
+    }
+    let command = match parse(&args) {
         Ok(command) => command,
         Err(error) => {
-            eprintln!("misty-agents host: {error}\nusage: {USAGE}");
+            eprintln!(
+                "misty-agents host: {error}\nusage: {USAGE}\n   or: {}",
+                sign_in::USAGE
+            );
             return USAGE_ERROR;
         }
     };
@@ -344,8 +372,8 @@ fn serve_with(paths: SessionPaths, carried: Carried) -> i32 {
 mod parse_tests {
     use super::*;
 
-    fn args(list: &[&str]) -> Vec<OsString> {
-        list.iter().map(OsString::from).collect()
+    fn args(list: &[&str]) -> Vec<String> {
+        list.iter().map(|arg| (*arg).to_owned()).collect()
     }
 
     #[test]

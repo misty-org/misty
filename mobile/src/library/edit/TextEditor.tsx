@@ -1,9 +1,10 @@
 import { EditBar, EditBarGap, IconButton, KeyboardPage, cn, useThemeColor } from "@misty/ui-native";
 import { Bold, Code, Heading, Italic, Link, List, ListChecks, ListOrdered, Strikethrough, TextQuote } from "lucide-react-native";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { TextInput, View, type TextInputInstance } from "react-native";
+import { Platform, TextInput, View, type TextInputInstance } from "react-native";
 import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";
 import { useEditFrame } from "./frame";
+import { useFreshKeyboard } from "./fresh_keyboard";
 import { changeOf, cost } from "./KeyboardInput";
 import { goOn, heading, link, markLines, wrap, type Written } from "./markdown";
 
@@ -19,8 +20,10 @@ const plain: Record<string, string> = { "“": '"', "”": '"', "‘": "'", "’
 export function TextEditor({ text, markdown, prose, onChange, onDone }: { text: string; markdown: boolean; /** Words, not data. */ prose: boolean; onChange: (text: string) => void; onDone: () => void }) {
   const input = useRef<TextInputInstance>(null);
   const [shown, setShown] = useState(text);
+  const heardKeys = useFreshKeyboard(shown);
   const [turn, setTurn] = useState(0);
-  /** iOS puts the caret behind the text when the keyboard comes. */
+  /** iOS puts the caret behind the text when the keyboard comes. Android has to be told once. */
+  const placed = useRef(Platform.OS === "ios");
   const now = useRef<Written>({ text, start: text.length, end: text.length });
   const [past, setPast] = useState<{ back: Written[]; on: Written[] }>({ back: [], on: [] });
   const last = useRef(0);
@@ -91,7 +94,8 @@ export function TextEditor({ text, markdown, prose, onChange, onDone }: { text: 
   };
   useEditFrame(true, { canUndo: past.back.length > 0, canRedo: past.on.length > 0, undo: () => history("back"), redo: () => history("on"), done: () => (settle(), onDone()) });
 
-  const typed = (value: string) => {
+  const typed = (value: string, at?: number) => {
+    heardKeys(value);
     // iOS reports a new line twice.
     if (value === now.current.text) return;
     const late = made.current;
@@ -101,7 +105,7 @@ export function TextEditor({ text, markdown, prose, onChange, onDone }: { text: 
     }
     made.current = undefined;
     const before = now.current;
-    const { start, text: added } = changeOf(before.text, value);
+    const { start, text: added } = changeOf(before.text, value, at);
     const caret = start + added.length;
     remember(before, false);
     now.current = { text: value, start: caret, end: caret };
@@ -150,7 +154,11 @@ export function TextEditor({ text, markdown, prose, onChange, onDone }: { text: 
         spellCheck={prose}
         autoCapitalize={prose ? "sentences" : "none"}
         textAlignVertical="top"
-        onChangeText={typed}
+        onChange={({ nativeEvent: { text: value, selection: at } }) => typed(value, at?.end)}
+        onFocus={() => {
+          if (!placed.current) input.current?.setSelection(now.current.start, now.current.end);
+          placed.current = true;
+        }}
         onSelectionChange={({ nativeEvent: { selection: at } }) => {
           now.current = { ...now.current, start: at.start, end: at.end };
         }}

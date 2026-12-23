@@ -1,5 +1,5 @@
 import { ProjectTrackerPicker } from "./ProjectTrackerPicker";
-import type { SpaceProject } from "./task_types";
+import type { SpaceProject } from "@misty/work/tasks/task_types";
 import { includeTrackerSelection, type LocalTrackerTarget as TrackerTarget } from "./tracker_pages";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { EmptyState, SplitHandle, SplitPane, SplitPanes, TabStrip, notify } from "@misty/ui";
@@ -7,7 +7,8 @@ import { forgeKindFromUrl, forgeLabelName, formatForgeError } from "@misty/work/
 import { openExternalLink } from "@/shared/platform/open_external_link";
 import { repositoryForgeAPI, type ForgeIssue } from "@/features/agents/project_repository";
 import { IssueStateIcon } from "./ForgeVisuals";
-import { IssueList, type IssueStateFilter } from "./IssueList";
+import type { IssueStateFilter } from "@misty/work/git/issue_list";
+import { IssueList } from "./IssueList";
 import { IssueOverview } from "./IssueOverview";
 import { IssueDialog } from "./IssueDialog";
 import { trackerFieldLookup } from "./tracker_field_lookup";

@@ -10,6 +10,7 @@ import { DropdownControl } from "@/features/settings/SettingsControls";
 import { pickPaths } from "@/shared/lib/file_pick";
 import { liveAgentName } from "@/shared/lib/live_agents_port";
 import { hasTauriInternals } from "@/shared/platform/tauri";
+import { LinkedFolders } from "./LinkedFolders";
 
 const allowedLabels: Record<FolderAllowed, string> = {
   change: "Read and change",
@@ -85,14 +86,16 @@ export function FoldersSection() {
   const agents = byAgent(listing.data ?? []);
   return (
     <>
-      {agents.length ? null : (
-        <Row
-          label="No folders yet"
-          description="When an agent asks for a folder, your answer shows here."
-        >
-          {null}
-        </Row>
-      )}
+      <Row
+        label={agents.length ? "Folders agents asked for" : "No folders yet"}
+        description={
+          agents.length
+            ? "Taking a folder back stops the agent if it is working."
+            : "When an agent asks for a folder, your answer shows here."
+        }
+      >
+        {null}
+      </Row>
       {agents.map(({ id, name, own }) => (
         <Fragment key={id}>
           <Row label={name}>{null}</Row>
@@ -141,6 +144,7 @@ export function FoldersSection() {
           ))}
         </Fragment>
       ))}
+      <LinkedFolders />
       {adding ? (
         <GiveFolderDialog
           path={adding}

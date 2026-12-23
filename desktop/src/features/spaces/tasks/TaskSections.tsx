@@ -34,7 +34,7 @@ import {
   type TaskLabel,
   type TaskRelation,
   type TaskRelationKind,
-} from "./task_types";
+} from "@misty/work/tasks/task_types";
 
 export function TaskSubtasks({
   subtasks,

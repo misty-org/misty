@@ -45,7 +45,7 @@ export type Folders = {
   bring: (id: string, path: string, job: string) => Promise<{ uri: string; size: number; modifiedAt: number }>;
   thumbnail: (id: string, path: string, size: number) => Promise<string>;
   /** The same for a picture or video in Photos. */
-  bringPhoto: (id: string, name: string, job: string) => Promise<string>;
+  bringPhoto: (id: string, name: string, job: string) => Promise<{ uri: string; part: boolean }>;
   /** Shows iOS's question about which pictures Misty may see, and ends when it is closed. */
   choosePhotos: () => Promise<void>;
   /** Stops the work that was given this `job`. */

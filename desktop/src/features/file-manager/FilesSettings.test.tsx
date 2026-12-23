@@ -117,6 +117,18 @@ describe("versions setting", () => {
 describe("backups", () => {
   const settings = { folder: "/Volumes/Backup/Misty", daily: false, versions: false, lastAt: null };
 
+  it("shows no made-up settings when they can't be read", async () => {
+    answer("files_backup_settings", () => {
+      throw "The settings are locked.";
+    });
+    show(<FilesBackupsSection {...props} />);
+    expect(await screen.findByText("The settings are locked.")).toBeTruthy();
+    expect(screen.queryByRole("switch")).toBeNull();
+    answer("files_backup_settings", settings);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("button", { name: "Misty" })).toBeTruthy();
+  });
+
   it("chooses where backups go and backs up now", async () => {
     answer("files_backup_settings", { ...settings, folder: null });
     answer("files_set_backup_settings", (args: Record<string, unknown>) => args.settings);
@@ -161,12 +173,12 @@ describe("backups", () => {
   it("says when a backup or a change fails", async () => {
     refuse("files_backup_settings", "");
     show(<FilesBackupsSection {...props} />);
-    expect(await screen.findByRole("button", { name: "Choose folder" })).toBeTruthy();
-    cleanup();
+    expect(await screen.findByText("The backup settings couldn't be read")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Choose folder" })).toBeNull();
     answer("files_backup_settings", settings);
     refuse("files_back_up_now", "disk full");
     refuse("files_set_backup_settings", "read only");
-    show(<FilesBackupsSection {...props} />);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     fireEvent.click(await screen.findByRole("button", { name: "Back up" }));
     expect(await screen.findByText("disk full")).toBeTruthy();
     fireEvent.click(screen.getAllByRole("checkbox", { name: "Toggle" })[0]);

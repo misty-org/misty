@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useSearchSources, type SearchSource } from "@misty/work/search/search_sources";
+import { useLayoutEffect, useRef } from "react";
 import { openFolderFile, searchFolderFiles } from "@/features/agents";
 import { FileNameIcon } from "@/features/files";
 import { searchSpaceText, useSpacesStore, type SpaceSearchHit } from "@/features/spaces";
@@ -21,26 +22,20 @@ export function useRemoteHits({
   openRoute(route: string): void;
   openIn(route: string, place: OpenIn): void;
 }) {
-  const [remote, setRemote] = useState<{ key: string; hits: SearchHit[]; waiting: number }>({
-    key: "",
-    hits: [],
-    waiting: 0,
-  });
   const spaces = useSpacesStore((state) => state.spaces);
   const others = spaces
     .filter((space) => !space.is_personal && space.id !== spaceId)
     .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
     .slice(0, 16);
   const spacesKey = others.map((space) => space.id).join(",");
-  const remoteKey = `${spaceId}\n${spacesKey}\n${filesOnly ? "files" : "all"}\n${words}`;
-  useEffect(() => {
-    if (words.length < 2) {
-      setRemote({ key: remoteKey, hits: [], waiting: 0 });
-      return;
-    }
-    const controller = new AbortController();
-    const { signal } = controller;
-    const sources: (() => Promise<SearchHit[]>)[] = [];
+  const go = useRef({ openRoute, openIn });
+  useLayoutEffect(() => {
+    go.current = { openRoute, openIn };
+  }, [openRoute, openIn]);
+  const key =
+    words.length < 2 ? "" : `${spaceId}\n${spacesKey}\n${filesOnly ? "files" : "all"}\n${words}`;
+  return useSearchSources<SearchHit>(key, () => {
+    const sources: SearchSource<SearchHit>[] = [];
     const spaceHit = (
       hit: SpaceSearchHit,
       match: number,
@@ -68,13 +63,13 @@ export function useRemoteHits({
             ? [{ label: message ? "Sent" : "Space", value: message ? when : where.name }]
             : [],
         },
-        open: () => openRoute(hit.href),
-        openIn: (place) => openIn(hit.href, place),
+        open: () => go.current.openRoute(hit.href),
+        openIn: (place) => go.current.openIn(hit.href, place),
       };
     };
     const current = spaces.find((space) => space.id === spaceId);
     if (current && !filesOnly) {
-      sources.push(async () =>
+      sources.push(async (signal) =>
         (await searchSpaceText(spaceId, words, signal))
           .filter((hit) => !current.is_personal || hit.kind !== "message")
           .map((hit, index) =>
@@ -87,7 +82,7 @@ export function useRemoteHits({
       );
     }
     for (const space of filesOnly ? [] : others)
-      sources.push(async () =>
+      sources.push(async (signal) =>
         (await searchSpaceText(space.id, words, signal, { tasks: false, limit: 6 })).map(
           (hit, index) =>
             spaceHit(hit, Math.max(fieldScore(words, hit.title, hit.text), 5 - index * 0.2), space),
@@ -105,39 +100,10 @@ export function useRemoteHits({
         icon: <FileNameIcon name={file.name} />,
         match: file.match,
         open: () => {
-          openRoute(openFolderFile(file.path));
+          go.current.openRoute(openFolderFile(file.path));
         },
       })),
     );
-    setRemote((current) => ({
-      key: remoteKey,
-      hits: current.key === remoteKey ? current.hits : [],
-      waiting: sources.length,
-    }));
-    const timer = window.setTimeout(() => {
-      for (const source of sources)
-        void source()
-          .then((hits) => {
-            if (signal.aborted) return;
-            setRemote((current) =>
-              current.key === remoteKey
-                ? { ...current, hits: [...current.hits, ...hits], waiting: current.waiting - 1 }
-                : current,
-            );
-          })
-          .catch(() => {
-            if (signal.aborted) return;
-            setRemote((current) =>
-              current.key === remoteKey ? { ...current, waiting: current.waiting - 1 } : current,
-            );
-          });
-    }, 180);
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [remoteKey, openRoute, openIn]);
-
-  return { remote, remoteKey };
+    return sources;
+  });
 }

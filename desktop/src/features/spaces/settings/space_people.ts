@@ -2,6 +2,8 @@ import { spacesAPI } from "@/features/spaces/api/api";
 import type { SpaceInvitation } from "@/features/spaces/api/dto/entities";
 import { refreshSpaceResource, useSpaceResource } from "@/features/spaces/api/space_resource";
 
+export { expiresLine, invitationName } from "@misty/work/spaces/invitations";
+
 const invitationsPath = (spaceId: string) => `/spaces/${encodeURIComponent(spaceId)}/invitations`;
 
 const loadInvitations = (spaceId: string) => () =>
@@ -16,15 +18,4 @@ export function useSpaceInvitations(spaceId: string, enabled: boolean) {
 
 export function reloadSpaceInvitations(spaceId: string) {
   return refreshSpaceResource(invitationsPath(spaceId), loadInvitations(spaceId));
-}
-
-export function invitationName(invitation: SpaceInvitation): string {
-  return invitation.invited_user_name || invitation.invited_email;
-}
-
-export function expiresLine(expiresAt: string, now: number): string {
-  const days = Math.ceil((Date.parse(expiresAt) - now) / 86_400_000);
-  if (days <= 1) return "Expires today";
-  if (days === 2) return "Expires tomorrow";
-  return `Expires in ${days} days`;
 }

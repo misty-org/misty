@@ -5,6 +5,8 @@ expo-env.d.ts
 /android/
 # Built by `npm run engines`.
 /modules/office/ios/MistyOfficeEngine.xcframework/
+/modules/office/android/src/main/jniLibs/
+/modules/*/android/build/
 # Built by `npm run boards`.
 /assets/boards/
 /assets/code/

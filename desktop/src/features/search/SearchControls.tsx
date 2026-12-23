@@ -14,7 +14,7 @@ import {
 } from "@misty/ui";
 import type { SearchScope } from "@/shared/lib/scoped_search";
 import { searchKinds, type SearchKind, type SearchHit } from "./search_types";
-import { prefixes, jumpPrefix } from "./search_query";
+import { prefixes, jumpPrefix } from "@misty/work/search/search_query";
 
 const prefixNames: Record<string, string> = {
   "/": "Commands",

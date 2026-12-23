@@ -18,7 +18,7 @@ import {
   Text,
   projectIcons,
 } from "@misty/ui";
-import type { ProjectSetup, SpaceProject } from "./task_types";
+import type { ProjectSetup, SpaceProject } from "@misty/work/tasks/task_types";
 
 type Shortcut = { label: string; keys: string[] };
 

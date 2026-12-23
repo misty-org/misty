@@ -11,9 +11,9 @@ import {
 } from "@misty/ui";
 import { MistyMarkdown } from "@/features/agents";
 import { TaskPersonFace, assigneeName, useTaskPeople } from "./TaskFace";
-import { fullDay } from "./task_dates";
+import { fullDay } from "@misty/work/tasks/task_dates";
 import { tasksAPI } from "./tasks_api";
-import type { TaskDetail } from "./task_types";
+import type { TaskDetail } from "@misty/work/tasks/task_types";
 
 type Loaded = { key: string; detail?: TaskDetail; failed?: boolean };
 

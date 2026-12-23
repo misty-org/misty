@@ -4,6 +4,7 @@ import { FolderPlus, X } from "lucide-react-native";
 import { useLayoutEffect, useMemo, useState, type ReactElement } from "react";
 import { FlatList, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useBack } from "@/shell/back";
 import type { Pages, PagesNavigation } from "@/shell/pages";
 import { useClashes } from "./ClashSheet";
 import { isComputer } from "./computer_source";
@@ -134,6 +135,7 @@ function Destination({
   const back = () => {
     if (!looking) onBack();
   };
+  useBack(true, back);
   const moving = useMemo(() => new Set(same ? files.map((file) => file.path) : []), [files, same]);
   // A folder can't go inside itself.
   const folders = useMemo(() => sorted((found ?? []).filter((file) => file.folder && !file.readOnly && !moving.has(file.path)), "name"), [found, moving]);

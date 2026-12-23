@@ -1,7 +1,7 @@
 import { brokenPullRequestChecks } from "@misty/ui";
 import type { ForgePullRequest } from "@/features/agents/project_repository";
 import { canGuide } from "./source_drafts";
-import { trackerProvider } from "./project_source";
+import { trackerProvider } from "@misty/work/tasks/project_source";
 
 export function checkFixTarget(pr: ForgePullRequest, remote: string) {
   // The scoped native read can verify GitHub.com. Other providers currently

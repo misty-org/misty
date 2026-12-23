@@ -140,10 +140,10 @@ describe("a folder on this phone", () => {
     const { source: other } = phone();
     const leave = await source.setOut!(file("/Trip", true), other, "/", "move");
     const copied = [file("/Trip", true), file("/Trip/a.txt")];
-    await expect(leave(copied, "/Trip")).resolves.toBeUndefined();
+    await expect(leave!(copied, "/Trip")).resolves.toBeUndefined();
     expect(removeCopied).toHaveBeenCalledWith("misty", "/Trip", copied.map(({ path, folder, size, modifiedAt }) => ({ path, folder, size, modifiedAt })), "misty", "/Trip");
     kept = 2;
-    await expect(leave(copied, "/Trip")).resolves.toBe("2 things in it weren't copied");
+    await expect(leave!(copied, "/Trip")).resolves.toBe("2 things in it weren't copied");
     expect(did).toEqual([]);
   });
 

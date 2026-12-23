@@ -1,8 +1,8 @@
 import { voicePath } from "@/shared/lib/voice_path";
 import { create } from "zustand";
 import type { PipCorner } from "@misty/ui";
-import type { ActiveCall } from "./call_store";
-import type { CallControls } from "./use_live_kit_call";
+import type { ActiveCall } from "@misty/work/calls/call_store";
+import type { CallControls } from "@misty/work/calls/call_types";
 
 export type CallFace = { avatar_version?: number; avatar_decoration?: unknown };
 

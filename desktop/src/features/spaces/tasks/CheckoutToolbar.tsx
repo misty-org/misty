@@ -9,7 +9,7 @@ import {
 } from "@misty/ui";
 import { repositoryForgeAPI, type GitRepoStatus } from "@/features/agents/project_repository";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import type { SpaceProject } from "./task_types";
+import type { SpaceProject } from "@misty/work/tasks/task_types";
 
 // The personal publication surface is loaded only for a known local repository
 // with no remotes. No host lookup or sign-in check runs on opening a checkout.

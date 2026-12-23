@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Button, notify, PaneLoading, useConfirmDelete } from "@misty/ui";
+import { useCallback, useEffect, useState } from "react";
+import { Button, ErrorState, notify, PaneLoading, useConfirmDelete } from "@misty/ui";
 import { disk, type BackupSettings } from "@/features/files";
 import { DesktopSettingsRow as SettingsRow, type SettingsContentProps } from "@/features/settings";
 import { DropdownControl, SwitchControl } from "@/features/settings/SettingsControls";
@@ -54,17 +54,27 @@ const nameOfFolder = (path: string) => path.split(/[\\/]/).filter(Boolean).pop()
 
 export function FilesBackupsSection(props: SettingsContentProps) {
   const [settings, setSettings] = useState<BackupSettings | null>(null);
+  const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const { confirm, dialog } = useConfirmDelete();
 
-  useEffect(() => {
+  const read = useCallback(() => {
+    setError("");
     void disk
       .backupSettings()
-      .then(setSettings, () =>
-        setSettings({ folder: null, daily: false, versions: false, lastAt: null }),
-      );
+      .then(setSettings, (cause) => setError(messageOf(cause, "Misty couldn't read them.")));
   }, []);
+  useEffect(read, [read]);
 
+  if (error)
+    return (
+      <ErrorState
+        inline
+        title="The backup settings couldn't be read"
+        line={error}
+        action={{ label: "Try again", variant: "secondary", onClick: read }}
+      />
+    );
   if (!settings) return <PaneLoading label="Back up to" inline />;
 
   const save = (next: BackupSettings) =>

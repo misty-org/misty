@@ -60,6 +60,25 @@ struct HostFile<'a> {
     api_socket: &'a Path,
 }
 
+/// What the owner's `misty-agents host` commands may ask of a running host.
+pub(crate) fn terminal_may(body: &ClientMessage) -> bool {
+    match body {
+        ClientMessage::Ping
+        | ClientMessage::Info
+        | ClientMessage::RemoteControlGet
+        | ClientMessage::HostSession(protocol::HostSessionRequest::Status)
+        | ClientMessage::Stop { .. } => true,
+        ClientMessage::Settings(patch) => {
+            *patch
+                == protocol::HostSettingsPatch {
+                    remote_control: patch.remote_control,
+                    ..Default::default()
+                }
+        }
+        _ => false,
+    }
+}
+
 pub(crate) struct Host {
     paths: SessionPaths,
     policy: PeerPolicy,
@@ -130,6 +149,29 @@ fn private_dir(path: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(path)
 }
 
+fn lock_file_of(paths: &SessionPaths) -> std::io::Result<File> {
+    #[cfg(unix)]
+    unsafe {
+        libc::umask(0o077);
+    }
+    private_dir(&paths.dir)?;
+    File::options()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(&paths.lock)
+}
+
+/// Holds a session's folder while the file lives. None when its host is running.
+pub(crate) fn try_hold(paths: &SessionPaths) -> std::io::Result<Option<File>> {
+    let file = lock_file_of(paths)?;
+    match file.try_lock() {
+        Ok(()) => Ok(Some(file)),
+        Err(std::fs::TryLockError::WouldBlock) => Ok(None),
+        Err(std::fs::TryLockError::Error(error)) => Err(error),
+    }
+}
+
 #[cfg(test)]
 pub(crate) fn start(paths: SessionPaths, policy: PeerPolicy) -> std::io::Result<Start> {
     start_with(paths, policy, &std::collections::HashSet::new(), false)
@@ -141,28 +183,19 @@ pub(crate) fn start_with(
     carried: &std::collections::HashSet<String>,
     wait_for_lock: bool,
 ) -> std::io::Result<Start> {
-    #[cfg(unix)]
-    unsafe {
-        libc::umask(0o077);
-    }
-    private_dir(&paths.dir)?;
+    let lock_file = if wait_for_lock {
+        let file = lock_file_of(&paths)?;
+        file.lock()?;
+        file
+    } else {
+        match try_hold(&paths)? {
+            Some(file) => file,
+            None => return Ok(Start::AlreadyRunning),
+        }
+    };
     for socket in [&paths.client_socket, &paths.api_socket] {
         if let Some(parent) = socket.parent() {
             private_dir(parent)?;
-        }
-    }
-    let lock_file = File::options()
-        .create(true)
-        .truncate(false)
-        .write(true)
-        .open(&paths.lock)?;
-    if wait_for_lock {
-        lock_file.lock()?;
-    } else {
-        match lock_file.try_lock() {
-            Ok(()) => {}
-            Err(std::fs::TryLockError::WouldBlock) => return Ok(Start::AlreadyRunning),
-            Err(std::fs::TryLockError::Error(error)) => return Err(error),
         }
     }
     crate::terminal::socket_paths::prepare_socket_path(&paths.client_socket)?;
@@ -220,12 +253,10 @@ pub(crate) fn start_with(
     )
     .bind(&paths.api_socket)?;
     #[cfg(not(test))]
-    let vault: Arc<dyn crate::realtime::Vault> = {
-        if let Err(error) = storage::keychain::configure_root(paths.dir.join("vault")) {
-            tracing::warn!(%error, "couldn't configure the host's credential vault directory");
-        }
+    let vault = crate::realtime::open_vault(&paths).unwrap_or_else(|error| {
+        tracing::warn!(%error, "couldn't configure the host's credential vault directory");
         Arc::new(crate::realtime::Keychain)
-    };
+    });
     #[cfg(test)]
     let vault: Arc<dyn crate::realtime::Vault> = Arc::new(crate::realtime::MemoryVault::new());
     let realtime = Realtime::new(&paths.session, vault);
@@ -264,7 +295,6 @@ pub(crate) fn start_with(
             remote.handle_frame(frame);
         }));
     }
-    realtime.start(runtime.handle());
     let host = Arc::new(Host {
         paths,
         policy,
@@ -288,7 +318,25 @@ pub(crate) fn start_with(
         runtime,
         next_client: AtomicU64::new(1),
     });
+    end_with_the_sign_in(&host);
+    host.realtime.start(host.runtime.handle());
     Ok(Start::Serving(host, listener, lock_file))
+}
+
+/// Once the server signs this computer out, nothing here may run for that account, schedules included.
+fn end_with_the_sign_in(host: &Arc<Host>) {
+    let realtime = host.realtime.clone();
+    let host = Arc::downgrade(host);
+    realtime.on_owner_ended(Arc::new(move || {
+        let host = host.clone();
+        // The host holds its runtime, which can't be dropped on one of its own threads.
+        let _ = crate::terminal::thread_spawn::spawn_named("misty-host-signed-out", move || {
+            if let Some(host) = host.upgrade() {
+                lock(&host.stop_runs).get_or_insert(StopRuns::End);
+                host.request_stop(ShutdownReason::SignedOut);
+            }
+        });
+    }));
 }
 
 impl Host {
@@ -448,6 +496,9 @@ impl Host {
         }
         greeted.store(true, Ordering::SeqCst);
         self.clients.remove(id);
+        if self.clients.apps() == 0 {
+            self.remote.apps_gone();
+        }
         self.terminals.client_gone(id);
         self.processes.client_gone(id);
         self.engines.client_gone(id);
@@ -498,7 +549,7 @@ impl Host {
             }
             let kind = match peer.class {
                 PeerClass::Bridge => ClientKind::Bridge,
-                PeerClass::App | PeerClass::Tool => *kind,
+                PeerClass::App | PeerClass::Tool | PeerClass::Terminal => *kind,
             };
             if kind == ClientKind::Bridge
                 && !admits(PeerClass::Bridge, self.settings.kept().remote_control)
@@ -528,8 +579,12 @@ impl Host {
         if self.handing_off.load(Ordering::SeqCst) {
             return Handled::Now(Err(HostError::Gone), true);
         }
-        let tool_may = matches!(body, ClientMessage::Ping | ClientMessage::Info);
-        if peer.class == PeerClass::Tool && !tool_may {
+        let may = match peer.class {
+            PeerClass::App | PeerClass::Bridge => true,
+            PeerClass::Tool => matches!(body, ClientMessage::Ping | ClientMessage::Info),
+            PeerClass::Terminal => terminal_may(&body),
+        };
+        if !may {
             return Handled::Now(
                 Err(HostError::Denied(format!(
                     "{} is only for Misty itself",

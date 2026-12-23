@@ -3,8 +3,8 @@ import type { Space } from "@/features/spaces/api/dto/entities";
 import type { ReactNode } from "react";
 import { DropdownMenuSeparator, MenuCheckItem, MenuItem, ProfileCardGroup } from "@misty/ui";
 import { setMutedWithNotice, useMessageNotices } from "@/shared/lib/message_notices";
-import { canManageSpaceLifecycle } from "@/features/spaces/routes/space_lifecycle";
-import { spaceSettingsPages } from "@/features/spaces/settings/space_settings_pages";
+import { canManageSpaceLifecycle } from "@misty/work/spaces/space_lifecycle";
+import { spaceSettingsPages } from "@misty/work/spaces/space_settings_pages";
 import { spaceCan } from "@/features/spaces/roles/use_space_roles";
 import type { SpaceDialog } from "./SpaceDialogs";
 

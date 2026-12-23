@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SpaceChannelCategory, SpaceConversation } from "@/features/spaces/api/dto/entities";
-import { channelLayout, channelsIn } from "./channel_layout";
+import { channelLayout, channelsIn } from "@misty/work/spaces/channel_layout";
 import { conversationName, isPrivateChannel } from "./conversation_groups";
 
 const conversation = (id: string, patch: Partial<SpaceConversation> = {}) =>

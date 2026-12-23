@@ -1,7 +1,6 @@
 import { openExternalLink } from "@/shared/platform/open_external_link";
-import { useSidePanel } from "@/features/agents/context-panel/side_panel_store";
+import { openFileTool } from "@/features/agents/tool_host";
 import { filesAPI } from "@/features/agents/context-panel/files/files_api";
-import { useFilesStore } from "@/features/agents/context-panel/files/files_store";
 import { notify } from "@misty/ui";
 
 export function openTerminalPath(target: { path: string; isDir: boolean }): void {
@@ -11,8 +10,7 @@ export function openTerminalPath(target: { path: string; isDir: boolean }): void
       .catch(() => notify({ message: "Couldn't show that folder.", tone: "error" }));
     return;
   }
-  void useFilesStore.getState().openFile(target.path);
-  useSidePanel.getState().open("files");
+  openFileTool(target.path);
 }
 
 export function openTerminalUrl(url: string): void {

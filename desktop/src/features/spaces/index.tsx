@@ -11,7 +11,7 @@ export { handoffGateway } from "./handoffs/handoff_gateway";
 export { artifactGateway } from "./artifacts/artifact_gateway";
 export { spaceRequest, spacesAPI } from "./api/api";
 export { loadSpaceMembers } from "./chat/load_space_members";
-export { spaceNavigationName } from "./routes/space_lifecycle";
+export { spaceNavigationName } from "@misty/work/spaces/space_lifecycle";
 export { refreshSpaceResource, useSpaceResource } from "./api/space_resource";
 export {
   onRealtimeMessage,
@@ -50,14 +50,14 @@ export { canChangeSpacePicture, useSpacePictureEditor } from "./components/UseSp
 export { GlobalCreateSpaceDialog } from "./create/GlobalCreateSpaceDialog";
 export { NoSpaces } from "./create/NoSpaces";
 export { NewSpaceRequests } from "./create/NewSpaceRequests";
-export { inviteToken } from "./create/invite_token";
+export { inviteToken } from "@misty/work/spaces/invite_token";
 export { connectStatusControl } from "./rooms/status_control";
 export { artifactIdFromRoute, useAgentPaceStore } from "./rooms/agent_pace";
 export { roomKinds } from "./rooms/room_kinds";
 export { preloadSpaceSection } from "./overview/SpaceSectionView";
 export { useSpaceConversations } from "./chat/sidebar/use_space_conversations";
 export { ChannelCategoryList } from "./chat/sidebar/ChannelCategories";
-export { channelLayout } from "./chat/sidebar/channel_layout";
+export { channelLayout } from "@misty/work/spaces/channel_layout";
 export { ChannelRowMenu } from "./chat/sidebar/SidebarChannelTools";
 export { SidebarTextThreads } from "./chat/sidebar/SidebarTextThreads";
 export { useSpaceThreads } from "./chat/sidebar/use_space_threads";
@@ -79,7 +79,7 @@ export {
 } from "./members/blocks";
 export { MemberFace } from "./members/MemberFace";
 export { conversationName, directPeer } from "./chat/sidebar/conversation_groups";
-export { channelAudience } from "./api/channel_audience";
+export { channelAudience } from "@misty/work/spaces/channel_audience";
 export { conversationPath, spaceChatPath } from "./chat/chat_route";
 export { spaceTasksPath } from "./tasks/tasks_route";
 export { useProjectListResource } from "./tasks/use_tasks";
@@ -87,7 +87,7 @@ export {
   followProjectCheckouts,
   useProjectRepositoryStore,
 } from "./tasks/project_repository_store";
-export type { SpaceProject } from "./tasks/task_types";
+export type { SpaceProject } from "@misty/work/tasks/task_types";
 export { projectArtifacts, type ProjectPartProps } from "./tasks/project_ports";
 export { remoteBotsPort, teamHandoff } from "./chat/chat_agent_ports";
 export { beginTeamHandoff } from "./chat/mention_runs";
@@ -124,5 +124,6 @@ export { SpaceInvitations } from "./components/SpaceInvitations";
 
 export { projectRepositoryPort } from "./tasks/project_ports";
 export { SourceControlSection } from "./tasks/SourceControlSection";
-export { isPrivateAudience } from "./api/channel_audience";
+export { isPrivateAudience } from "@misty/work/spaces/channel_audience";
 export { GlobalWorkbenchTasksPage } from "./tasks/TaskLists";
+export { issueTemplateSource } from "./tasks/issue_templates";

@@ -379,7 +379,8 @@ impl ParleyShaper {
     /// missing the font — the bundled resolution stands, so nothing changes there.
     fn pick_family<'r>(&'r self, fonts: &mut FontContext, run: &'r StyledRun<'_>) -> &'r str {
         if let Some(name) = run.requested_family.as_deref() {
-            if fonts.collection.family_id(name).is_some() {
+            // Android knows Arial and others by name alone, without a face.
+            if fonts.collection.family_by_name(name).is_some() {
                 return name;
             }
             self.note_unresolved_family(name);

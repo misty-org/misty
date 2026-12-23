@@ -60,6 +60,23 @@ const OPS: &[&str] = &[
     "pulls.checkout",
     "pulls.threads",
     "pulls.thread",
+    "pulls.reviewers",
+    "pulls.reviewer",
+    "pulls.check",
+    "pulls.check.rerun",
+    "issues.list",
+    "issues.get",
+    "issues.templates",
+    "issues.create",
+    "issues.comment",
+    "issues.comment.change",
+    "issues.state",
+    "issues.reactions",
+    "issues.react",
+    "items.details",
+    "items.update",
+    "items.fields",
+    "items.field",
     "extensions.list",
     "extensions.change",
     "extensions.repo.scan",
@@ -311,7 +328,11 @@ impl RemoteControl {
                 self.reply_ok(&request_id, json!({ "stillWorking": id }));
                 return;
             }
-            Ok(Err(_)) | Err(_) => Err((
+            Ok(Err(_)) => Err((
+                "app_closed".to_owned(),
+                "Misty on that computer closed before it answered.".to_owned(),
+            )),
+            Err(_) => Err((
                 "timeout".to_owned(),
                 "Misty on that computer took too long to answer.".to_owned(),
             )),
@@ -330,6 +351,11 @@ impl RemoteControl {
                 self.reply_error(&request_id, &code, &why);
             }
         }
+    }
+
+    /// Ends what an app took and can't answer any more, now that the last one is gone.
+    pub(crate) fn apps_gone(&self) {
+        lock(&self.app_requests.waiting).retain(|_, waiting| waiting.asked.is_some());
     }
 
     /// Gives a request to the first window or the first Files that asks for it, and nothing to the rest.
@@ -530,6 +556,13 @@ mod tests {
         let answer = next_frame(&runtime, &mut sent);
         assert_eq!(answer["result"]["pushed"], true);
         assert!(lock(&remote.app_requests.waiting).is_empty());
+
+        ask(true);
+        let id = asked_id(&app);
+        remote.take_app_request(&id, AppSide::Window).unwrap();
+        remote.apps_gone();
+        let refused = next_frame(&runtime, &mut sent);
+        assert_eq!(refused["error"]["code"], "app_closed");
         assert!(lock(&remote.app_requests.working).is_empty());
     }
 

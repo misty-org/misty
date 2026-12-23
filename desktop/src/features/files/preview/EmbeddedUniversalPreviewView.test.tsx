@@ -90,12 +90,9 @@ describe("a Markdown file", () => {
 });
 
 describe("a sound", () => {
-  const play = vi.spyOn(HTMLMediaElement.prototype, "play");
-  const pause = vi.spyOn(HTMLMediaElement.prototype, "pause");
-
   it("plays, moves and says when it can't be played", () => {
-    play.mockResolvedValue(undefined);
-    pause.mockReturnValue(undefined);
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+    const pause = vi.spyOn(HTMLMediaElement.prototype, "pause").mockReturnValue(undefined);
     const { container } = show("song.mp3", { url: "file://song.mp3" });
     const audio = container.querySelector("audio") as HTMLAudioElement;
     Object.defineProperty(audio, "duration", { value: 100, configurable: true });

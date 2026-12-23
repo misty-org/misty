@@ -360,13 +360,30 @@ fn a_backup_comes_back_whole_and_lets_no_one_do_anything() {
     write(&pending.join(BACKUP_SETTINGS), &saved.to_string());
 
     let forgotten = std::cell::RefCell::new(Vec::new());
-    put_back(&pending, &places, &versions, &store, |id| {
-        forgotten.borrow_mut().push(id.to_owned());
-        Ok(())
-    })
-    .unwrap();
+    let given = std::cell::RefCell::new(Vec::new());
+    let sign_ins = SignIns {
+        take: &|id| {
+            forgotten.borrow_mut().push(id.to_owned());
+            Ok(Some(format!("sign-in of {id}")))
+        },
+        give: &|id, secret| {
+            given.borrow_mut().push((id.to_owned(), secret.to_owned()));
+            Ok(())
+        },
+    };
+    // A restore that can't happen costs no sign-in.
+    let in_the_way = places.with_extension("before-restore");
+    write(&in_the_way, "a file where the old places would step aside");
+    assert!(put_back(&pending, &places, &versions, &store, &sign_ins).is_err());
+    std::fs::remove_file(&in_the_way).unwrap();
+    assert_eq!(given.borrow().len(), 2);
+    forgotten.borrow_mut().clear();
+    given.borrow_mut().clear();
+
+    put_back(&pending, &places, &versions, &store, &sign_ins).unwrap();
 
     assert_eq!(*forgotten.borrow(), vec!["src_2", "src_new"]);
+    assert!(given.borrow().is_empty());
     assert!(!places.join("src_new").exists());
     let db = rusqlite::Connection::open(places.join("src_1/source.db")).unwrap();
     let name: String = db

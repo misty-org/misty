@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { deferred } from "@/tests/deferred";
 import { apiSessionInvalidEvent } from "@/api/client/session";
 import { ProjectDiffsView } from "./ProjectDiffsView";
-import type { SpaceProject } from "./task_types";
+import type { SpaceProject } from "@misty/work/tasks/task_types";
 
 const api = vi.hoisted(() => ({
   account: "local",

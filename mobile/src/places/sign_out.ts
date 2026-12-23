@@ -24,6 +24,8 @@ const longest = 10_000;
  * of their files. Ask the person then, and call it again with their choice:
  * - "keep" puts them in Misty's folder on this phone, as "Notes (my changes).md". Use it too when there is nobody to
  *   ask, such as when the server ended the sign-in.
+ *   Android has no such folder yet. There they stay in Misty's own storage, which no page shows to anyone else, and come
+ *   up again when the same computers do.
  * - "discard" loses them, so it needs a clear yes.
  *
  * With an empty answer everything is cleared: opened files, pictures of them, folder lists, copies that were going on
@@ -46,9 +48,9 @@ export async function forgetComputers(unsaved?: "keep" | "discard"): Promise<str
     if (behind) throw new FilesProblem("unsaved", `Your last changes to “${behind}” are still being written down. Make sure there is room on this phone, then try again.`);
   }
   if (changes.length && !unsaved) return changes.map(({ file }) => file.name);
-  if (changes.length && unsaved === "keep") {
-    const misty = mistyFolder();
-    if (!misty?.source.add) throw new FilesProblem("app_old", "Your changes couldn't be kept on this phone. Update Misty, then try again.");
+  const misty = mistyFolder();
+  const stay = unsaved === "keep" && !misty?.source.add;
+  if (changes.length && unsaved === "keep" && misty?.source.add) {
     try {
       for (const { file, uri } of changes) {
         await misty.source.add(uri, mineName(file.name), misty.place.root);
@@ -60,13 +62,13 @@ export async function forgetComputers(unsaved?: "keep" | "discard"): Promise<str
   }
 
   // The person can have gone on writing in the meantime.
-  if (unsaved !== "discard" && (openKeepers(onComputer).some((keeper) => keeper.behind()) || (await unsavedOf(onComputer)).length))
+  if (unsaved !== "discard" && (openKeepers(onComputer).some((keeper) => keeper.behind()) || (!stay && (await unsavedOf(onComputer)).length)))
     return forgetComputers(unsaved);
 
-  // From here on, nothing is left that only this phone has.
-  keepers.forEach((keeper) => keeper.drop());
+  // From here on, nothing is left that only this phone has, apart from what stays.
+  if (!stay) keepers.forEach((keeper) => keeper.drop());
   endCopies(onComputer);
-  changes.forEach(({ uri }) => forgetUnsaved(uri));
+  if (!stay) changes.forEach(({ uri }) => forgetUnsaved(uri));
   forgetTrashed(onComputer);
   forgetFolders(onComputer);
   useFiles.getState().forgetViews(onComputer);

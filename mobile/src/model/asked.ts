@@ -11,6 +11,8 @@ const useAnswers = create<Record<string, Entry>>(() => ({}));
 const onScreen = new Map<string, { question: Question; pages: number }>();
 const latest = new Map<string, symbol>();
 
+export const workspaceGone = "This workspace isn’t on any of your computers anymore";
+
 export const reasonOf = (reason: unknown) =>
   reason instanceof Error && reason.message ? reason.message : String(reason || "Something went wrong. Try again.");
 
@@ -66,7 +68,7 @@ export function useAsked<Op extends AppRequestOp>(
 
 /** Asks a computer again after something changed there, for every page that shows the answer. */
 export const askAgain = <Op extends AppRequestOp>(computerId: string, op: Op, args: AppRequests[Op]["args"]) =>
-  ask(JSON.stringify([computerId, op, args]), { computerId, op, args }) as Promise<AppRequests[Op]["answer"] | undefined>;
+  ask(JSON.stringify([computerId, op, args]), { computerId, op, args: args as Question["args"] }) as Promise<AppRequests[Op]["answer"] | undefined>;
 
 /** Something changed in a workspace: what is on screen about it is asked again, and the rest is forgotten. */
 export function workspaceChanged(workspace: string) {
@@ -88,7 +90,7 @@ type Asks = { [Op in AppRequestOp]: AppRequests[Op]["args"] extends { workspace:
 /** Does something in a workspace on its computer, then shows what that changed. */
 export async function askWorkspace<Op extends Asks>(workspace: string, op: Op, args: Omit<AppRequests[Op]["args"], "workspace">) {
   const computerId = useStore.getState().workspaces.find((item) => item.id === workspace)?.computerId;
-  if (!computerId) throw new Error("This workspace isn’t on any of your computers anymore.");
+  if (!computerId) throw new Error(`${workspaceGone}.`);
   try {
     return await askApp(computerId, op, { ...args, workspace } as AppRequests[Op]["args"]);
   } finally {

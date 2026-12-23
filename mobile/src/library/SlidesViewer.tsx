@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Keyboard, Modal, PixelRatio, Pressable, View, useWindowDimensions, type TextInputInstance, type ViewInstance } from "react-native";
 import type { OfficeFile, SlideShape } from "../../modules/office";
 import { useEditFrame } from "./edit/frame";
+import { useFreshKeyboard } from "./edit/fresh_keyboard";
 import { KeyboardInput, type KeyboardHandle } from "./edit/KeyboardInput";
 import type { Keeper } from "./edit/keeper";
 import { fromField, spotOf, toCount, useSlideWriter, wordAt, type Scene, type SlideWriter } from "./edit/slide_writer";
@@ -14,6 +15,7 @@ import { SlideMarks, within, type Box } from "./edit/SlideMarks";
 import { SlideTools } from "./edit/SlideTools";
 import { FileTools, useToolsRoom } from "./FileTools";
 import { PageList, PagePicture, type DrawPage, type PageView } from "./PageList";
+import type { ZoomHandle } from "./ZoomList";
 
 const gap = 13.5;
 
@@ -40,7 +42,7 @@ export function SlidesViewer({ deck, format, keep }: { deck: OfficeFile<"slides"
   const draw = useCallback((index: number, pixels: number, to: string) => deck.drawPage(index, pixels, to), [deck]);
   const pages = useMemo(() => slides.map(({ notes, hidden }) => ({ width, height, note: notes, hidden })), [height, slides, width]);
 
-  const list = useRef<FlatList>(null);
+  const list = useRef<ZoomHandle>(null);
   const area = useRef<ViewInstance>(null);
   const edited = useRef<ViewInstance>(null);
   const view = useRef<PageView>({ x: 0, y: 0, zoom: 1, width: screen, height: 0 });
@@ -243,7 +245,7 @@ export function SlidesViewer({ deck, format, keep }: { deck: OfficeFile<"slides"
       {scene && shape && words ? (
         <KeyboardInput ref={keyboard} onWork={keep?.hold} label="Words on the slide" spot={spotOf(scene.at, shape.node, words)} onReplace={write} onSelect={select} onBack={async () => spotOf(scene.at, shape.node, words)} />
       ) : null}
-      <Modal visible={showing !== undefined} animationType="fade" supportedOrientations={["portrait"]} onShow={() => setShown(true)} onRequestClose={stop}>
+      <Modal visible={showing !== undefined} animationType="fade" supportedOrientations={["portrait"]} statusBarTranslucent navigationBarTranslucent onShow={() => setShown(true)} onRequestClose={stop}>
         {shown ? <StatusBar hidden /> : null}
         <Show nameOf={nameOf} slides={slides} shape={width / height} first={showing ?? 0} draw={draw} onClose={stop} />
       </Modal>
@@ -274,6 +276,8 @@ function CellField({
   const keys = useSortedKeys();
   const [now, setNow] = useState<{ cell: Cell; typed?: string }>({ cell: first });
   const textOf = ({ row, col }: Cell) => cells[row]?.[col] ?? "";
+  const shown = now.typed ?? textOf(now.cell);
+  const heard = useFreshKeyboard(shown);
   // Enter can come before the last letter is drawn, so what is kept is read from here.
   const last = useRef({ now, textOf, onLeave });
   useEffect(() => {
@@ -323,8 +327,11 @@ function CellField({
         ref={ref}
         label="Empty"
         accessibilityLabel="Cell"
-        value={now.typed ?? textOf(now.cell)}
-        onChangeText={(text) => go({ cell: last.current.now.cell, typed: keys.read(text) })}
+        value={shown}
+        onChangeText={(text) => {
+          heard(text);
+          go({ cell: last.current.now.cell, typed: keys.read(text) });
+        }}
         autoFocus
         submitBehavior="submit"
         returnKeyType="next"

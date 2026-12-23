@@ -95,7 +95,10 @@ public class FoldersModule: Module {
     }
 
     AsyncFunction("bringPhoto") { (id: String, name: String, job: String) in
-      try await self.follow(job) { job in try await bringPhoto(id, name: name, job).absoluteString }
+      try await self.follow(job) { job in
+        let (place, part) = try await bringPhoto(id, name: name, job)
+        return ["uri": place.absoluteString, "part": part] as [String: Any]
+      }
     }
     AsyncFunction("choosePhotos") { (promise: Promise) in
       guard let page = self.appContext?.utilities?.currentViewController() else { return promise.reject(coded(FolderProblem.failed)) }

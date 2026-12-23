@@ -12,7 +12,7 @@ import {
   dayLabel,
   dayString,
 } from "@misty/ui";
-import type { DateCondition } from "./task_view";
+import type { DateCondition } from "@misty/work/tasks/task_view";
 
 export function conditionWords(condition: DateCondition) {
   switch (condition.kind) {

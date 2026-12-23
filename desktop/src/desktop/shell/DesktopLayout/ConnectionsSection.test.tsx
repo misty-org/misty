@@ -47,6 +47,10 @@ vi.mock("@/features/account", async () => ({
   ServerSection: () => <div>Misty server</div>,
   hostTransport: () => ({ request: test.inventory }),
 }));
+vi.mock("@misty/work/host/host_requests", async (original) => ({
+  ...(await original<object>()),
+  hostTransport: () => ({ request: test.inventory }),
+}));
 vi.mock("@/features/agents", async () => ({
   ...(await import("@/features/agents/context-panel/terminal/TerminalConnectionCheck")),
   useAgentAccountId: () => test.account,

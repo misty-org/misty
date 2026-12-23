@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import type { Space } from "@/features/spaces/api/dto/entities";
 import { spaceCan } from "@/features/spaces/roles/use_space_roles";
-import type { SpaceSettingsPage } from "@/features/spaces/settings/space_settings_pages";
+import type { SpaceSettingsPage } from "@misty/work/spaces/space_settings_pages";
 import { LeaveSpaceDialog } from "@/features/spaces/components/SpaceLifecycleDialogs";
 import { useSpaceLifecycleActions } from "@/features/spaces/components/use_space_lifecycle_actions";
 

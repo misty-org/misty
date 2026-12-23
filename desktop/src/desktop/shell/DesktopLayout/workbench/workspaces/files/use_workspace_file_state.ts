@@ -11,7 +11,6 @@ import { useWorkspaceSearch } from "./use_workspace_search";
 import { useWorkspaceTabs } from "./use_workspace_tabs";
 import {
   closeFiles,
-  initialTabs,
   moveFile,
   openFile,
   type createEditorMemory,
@@ -26,6 +25,7 @@ import {
   useWorkspaceDrafts,
   type EditorOwner,
 } from "./workspace_drafts";
+import type { Retarget } from "./editor_path_move";
 import { listWorkspaceDirectory, workspaceAbsolutePath, type FileTarget } from "./workspace_files";
 
 export interface UseWorkspaceFileStateArgs {
@@ -37,6 +37,19 @@ export interface UseWorkspaceFileStateArgs {
   memory?: ReturnType<typeof createEditorMemory>;
   history?: { recent(): readonly string[]; clearRecent(): void };
   target?: FileTarget;
+}
+
+const noPending: readonly string[] = [];
+
+function splitEditorMemory(
+  memory: ReturnType<typeof createEditorMemory>,
+): ReturnType<typeof createEditorMemory> {
+  return {
+    read: (key) => ({ tabs: memory.read(key)?.split }),
+    remember: (key, { tabs }) => {
+      if (tabs) memory.remember(key, { split: tabs });
+    },
+  };
 }
 
 export function useWorkspaceFileState({
@@ -74,36 +87,60 @@ export function useWorkspaceFileState({
   );
 
   const primary = useWorkspaceTabs(ownerKey, memory, pending, target);
-  const [splitTabs, setSplitTabs] = useState<EditorTabs>(() => initialTabs([]));
+  // The second pane keeps its own tabs and place in each file, saved beside the first pane's.
+  const splitMemory = useMemo(() => memory && splitEditorMemory(memory), [memory]);
+  const secondary = useWorkspaceTabs(ownerKey, splitMemory, noPending);
+  const { tabs: splitTabs, active: splitActive, setTabs: setSplitTabs } = secondary;
   const [focusedSplit, setFocusedSplit] = useState<"primary" | "secondary">("primary");
-  const splitActive = splitTabs.files.find((file) => file.relative === splitTabs.active);
 
   const closeCleanTab = useCallback(
     (id: string) => {
       primary.setTabs((current) => closeFiles(current, new Set([id])));
       setSplitTabs((current) => closeFiles(current, new Set([id])));
     },
-    [primary],
+    [primary, setSplitTabs],
+  );
+  const { retarget: retargetPrimary } = primary;
+  const { retarget: retargetSplit, open: openSplit } = secondary;
+  const retarget = useCallback<Retarget>(
+    (moves, remapped) => {
+      retargetPrimary(moves, remapped);
+      retargetSplit(moves, remapped);
+    },
+    [retargetPrimary, retargetSplit],
+  );
+  // Renaming or deleting checks every open file, whichever pane shows it.
+  const everyTab = useMemo<EditorTabs>(
+    () => ({
+      ...primary.tabs,
+      files: [
+        ...primary.tabs.files,
+        ...splitTabs.files.filter(
+          (file) => !primary.tabs.files.some((other) => other.relative === file.relative),
+        ),
+      ],
+    }),
+    [primary.tabs, splitTabs.files],
   );
 
   const openInSplit = useCallback(
     (next: EditorTarget, split: "primary" | "secondary" = focusedSplit) => {
       if (split === "secondary") {
-        setSplitTabs((current) => openFile(current, next));
+        openSplit(next);
       } else {
         primary.open(next);
       }
     },
-    [focusedSplit, primary],
+    [focusedSplit, openSplit, primary],
   );
 
   const prepareAction = useExplorerMutations(
     owner,
-    primary.tabs,
+    everyTab,
     primary.open,
     checkoutVersion,
     fileHistory,
-    primary.retarget,
+    retarget,
     closeCleanTab,
   );
   const prepareMove = useMemo(
@@ -155,7 +192,7 @@ export function useWorkspaceFileState({
         primary.setTabs((current) => closeFiles(current, new Set([id])));
       }
     },
-    [discard, owner, primary, splitTabs.files],
+    [discard, owner, primary, setSplitTabs, splitTabs.files],
   );
 
   const closeGroup = useCallback(
@@ -170,7 +207,7 @@ export function useWorkspaceFileState({
       if (pane === "secondary") setSplitTabs((current) => closeFiles(current, remove));
       else primary.setTabs((current) => closeFiles(current, remove));
     },
-    [owner, primary, splitTabs],
+    [owner, primary, setSplitTabs, splitTabs],
   );
 
   const reopen = useCallback(
@@ -232,7 +269,7 @@ export function useWorkspaceFileState({
       if (pane === "secondary") setSplitTabs((current) => moveFile(current, id, index));
       else primary.setTabs((current) => moveFile(current, id, index));
     },
-    [primary],
+    [primary, setSplitTabs],
   );
 
   const selectTab = useCallback(
@@ -241,15 +278,30 @@ export function useWorkspaceFileState({
       if (pane === "secondary") setSplitTabs((current) => ({ ...current, active: id }));
       else primary.setTabs((current) => ({ ...current, active: id }));
     },
-    [primary],
+    [primary, setSplitTabs],
   );
 
   const seedSplitFromPrimary = useCallback(() => {
     if (splitTabs.files.length > 0) return;
     const candidate =
       primary.tabs.files.find((f) => f.relative !== primary.active?.relative) ?? primary.active;
-    if (candidate) setSplitTabs((current) => openFile(current, candidate));
-  }, [primary.active, primary.tabs.files, splitTabs.files.length]);
+    if (candidate) openSplit(candidate);
+  }, [openSplit, primary.active, primary.tabs.files, splitTabs.files.length]);
+
+  // Closing the second pane must not hide a file with unsaved edits.
+  const leaveSplit = useCallback(() => {
+    setFocusedSplit("primary");
+    const dirty = new Set(pendingPaths(useWorkspaceDrafts.getState().drafts, owner));
+    const stranded = splitTabs.files.filter((file) => dirty.has(file.relative));
+    if (!stranded.length) return;
+    primary.setTabs((current) => {
+      const missing = stranded.filter(
+        (file) => !current.files.some((open) => open.relative === file.relative),
+      );
+      const next = missing.reduce<EditorTabs>((tabs, file) => openFile(tabs, file), current);
+      return { ...next, active: current.active ?? next.active };
+    });
+  }, [owner, primary, splitTabs.files]);
 
   return {
     owner,
@@ -265,12 +317,14 @@ export function useWorkspaceFileState({
     fileHistory,
     available,
     primary,
+    secondary,
     splitTabs,
     splitActive,
     focusedSplit,
     setFocusedSplit,
     openInSplit,
     seedSplitFromPrimary,
+    leaveSplit,
     moveSplitTab,
     selectTab,
     prepareAction,

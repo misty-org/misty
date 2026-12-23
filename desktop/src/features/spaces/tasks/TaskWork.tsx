@@ -4,14 +4,19 @@ import { Button, InlineLink, SidewaysScroll, Surface, Text, notify } from "@mist
 import { workDraftPort } from "@/shared/lib/work_draft_port";
 import { tasksAPI } from "./tasks_api";
 import { WorkDraftDialog } from "./WorkDraftDialog";
-import { taskPrompt } from "./task_prompt";
+import { taskPrompt } from "@misty/work/tasks/task_prompt";
 import { TaskConversation } from "./TaskConversation";
 import { TaskProperties } from "./TaskProperties";
 import { TaskFiles, TaskRelations, TaskSubtasks } from "./TaskSections";
 import { AddLinkDialog, TaskLinks } from "./TaskLinks";
 import { TaskDescription, TaskTitleField } from "./TaskWriting";
 import { uploadTaskFiles } from "./task_files";
-import type { SpaceTask, TaskChange, TaskDetail, TaskRelationKind } from "./task_types";
+import type {
+  SpaceTask,
+  TaskChange,
+  TaskDetail,
+  TaskRelationKind,
+} from "@misty/work/tasks/task_types";
 import type { TaskViewProps } from "./TaskPanel";
 
 export function TaskWork({

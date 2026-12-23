@@ -1,3 +1,4 @@
+import type { IssueStateFilter } from "@misty/work/git/issue_list";
 import type { DiffSource, PullRequestFilter } from "@misty/work/git/repository_requests";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { Step } from "@/places/file_words";
@@ -20,8 +21,8 @@ export type Pages = {
   /** `problem` is what went wrong while it was made. */
   Workspace: { id: string; problem?: string };
   AddWorkspace: { computerId?: string } | undefined;
-  /** Another checkout of a workspace's repository. */
-  NewWorktree: { workspaceId: string };
+  /** Another checkout of a workspace's repository. `branch` and `base` are what it starts with, such as for an issue. */
+  NewWorktree: { workspaceId: string; branch?: string; base?: string };
   /** A folder of a workspace, by its place in it. The workspace's own is "". */
   Folder: { workspaceId: string; path: string };
   WorkspaceFile: { workspaceId: string; path: string; line?: number };
@@ -36,13 +37,44 @@ export type Pages = {
   Commit: { workspaceId: string; sha: string };
   PullRequests: { workspaceId: string };
   PullRequest: { workspaceId: string; number: number; filter: PullRequestFilter };
+  /** What a check's jobs printed, for the revision that was looked at. */
+  Check: { workspaceId: string; number: number; url: string; headSha: string; name: string; checkUrl: string; open: boolean };
+  /** The issues of a workspace's repository, where it is kept. */
+  Issues: { workspaceId: string };
+  Issue: { workspaceId: string; number: number; filter: IssueStateFilter };
+  NewIssue: { workspaceId: string };
   /** `messageId` is a message to bring into view. */
   Chat: { id: string; messageId?: string };
+  /** The voice call this phone is in. */
+  Call: undefined;
   /** The message the thread hangs from. */
   Thread: { id: string; messageId?: string };
   ChatMembers: { id: string };
   ChatMessages: { id: string; kind: "pinned" | "threads" };
-  Task: { id: string };
+  /** A file that went with a message. `uri` is left out while it isn't on this phone. */
+  Attachment: { id: string; name: string; size: number; uri?: string };
+  /** A Space's settings. */
+  Space: { id: string };
+  SpacePeople: { id: string };
+  SpaceRoles: { id: string };
+  SpaceRole: { spaceId: string; roleId: string };
+  /** Without `id`, a new one. */
+  ChannelEditor: { spaceId: string; id?: string; categoryId?: string };
+  ChannelAccess: { spaceId: string; id: string };
+  /** Its Space is needed for a task that isn't on a list this phone read. */
+  Task: { id: string; spaceId: string };
+  /** The projects of every Space, with the ones put away. */
+  Projects: undefined;
+  NewProject: undefined;
+  /** How a project is set up. */
+  Project: { id: string };
+  ProjectPeople: { id: string };
+  ProjectWorkflow: { id: string };
+  /** Without `fieldId`, a new one. */
+  ProjectField: { id: string; fieldId?: string };
+  ProjectTemplate: { id: string; templateId?: string };
+  /** A Space's labels. */
+  Labels: { spaceId: string };
   /** `version` is an older one to look at. */
   File: { id: string; version?: number };
   /** One of the person's own places in Files, or with a `trail` the last folder of it. */
@@ -52,6 +84,8 @@ export type Pages = {
   /** Where these files should go. */
   PickFolder: { placeId: string; files: PhoneFile[]; how: "copy" | "move" };
   Settings: undefined;
+  /** What may reach the lock screen. */
+  Notifications: undefined;
   /** What the owner's agents remember. */
   Memory: undefined;
   /** Left out for something new. */

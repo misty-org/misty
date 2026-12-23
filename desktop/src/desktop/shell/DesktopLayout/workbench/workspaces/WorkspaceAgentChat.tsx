@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useContext, useMemo, useState, type ReactNode } from "react";
 import { Wrench } from "lucide-react";
 import {
   Button,
@@ -17,6 +17,7 @@ import {
   useSidePanel,
   type TerminalAgentId,
 } from "@/features/agents";
+import { ToolHostContext } from "@/features/agents/tool_host";
 import { AgentWorkspaceFrame } from "@/features/agents/work_screens";
 import type { AgentProfile } from "@/shared/schemas";
 import { failureText } from "@/desktop/shell/DesktopLayout/workbench/worktrees";
@@ -99,6 +100,8 @@ export function WorkspaceAgentChat({
   const conversationId = workspaceChatId(entry.id);
   const sideShown = useSidePanel(sidePanelShown);
   const overviewOpen = useSidePanel((state) => state.activity);
+  // The Editor draws the tools as its own blocks, so its chat offers no Toolkit.
+  const hosted = useContext(ToolHostContext) !== null;
 
   const agentProfile = useMemo<AgentProfile>(
     () =>
@@ -139,7 +142,7 @@ export function WorkspaceAgentChat({
         pressed: overviewOpen,
         onSelect: () => useSidePanel.getState().toggleActivity(),
       },
-      ...(!sideShown || overviewOpen
+      ...(!hosted && (!sideShown || overviewOpen)
         ? [
             {
               id: "tools",
@@ -152,7 +155,7 @@ export function WorkspaceAgentChat({
           ]
         : []),
     ];
-  }, [overviewOpen, sideShown]);
+  }, [hosted, overviewOpen, sideShown]);
 
   const header = (
     <ChannelHeader

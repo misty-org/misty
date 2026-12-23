@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button, PersonRow, RowGroupSection, notify } from "@misty/ui";
+import { requestLine } from "@misty/work/spaces/invitations";
 import type { Space, SpaceEvent } from "@/features/spaces/api/dto/entities";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { spaceCan } from "@/features/spaces/roles/use_space_roles";
@@ -73,10 +74,6 @@ export function useJoinRequests(space: Space) {
     [],
   );
   return { requests: allowed && loaded.spaceId === spaceId ? loaded.requests : [], settle };
-}
-
-function requestLine(request: SpaceJoinRequest) {
-  return request.invited_by_name ? `Invited by ${request.invited_by_name}` : "Waiting to join";
 }
 
 export function JoinRequestsSection(props: {

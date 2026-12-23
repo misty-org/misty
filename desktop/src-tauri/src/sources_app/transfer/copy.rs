@@ -27,6 +27,51 @@ fn changed_since(name: &str) -> JobError {
     ))
 }
 
+/// What a whole file holds.
+async fn whole(
+    cx: &JobContext,
+    reader: &dyn ByteProvider,
+    path: &str,
+    size: u64,
+) -> Result<blake3::Hash, JobError> {
+    let mut hasher = blake3::Hasher::new();
+    let mut at = 0;
+    while at < size {
+        cx.check()?;
+        let chunk = reader
+            .read_range(path, at, CHUNK.min(size - at))
+            .await
+            .map_err(fail)?;
+        if chunk.is_empty() {
+            break;
+        }
+        at += chunk.len() as u64;
+        hasher.update(&chunk);
+    }
+    Ok(hasher.finalize())
+}
+
+/// What has a new file's name already, if it holds the same bytes: Misty may have stopped after the
+/// file went up and before it noted that. Anything else keeps its name, and the step fails.
+async fn sent_before(
+    cx: &JobContext,
+    to: &CloudProvider,
+    step: &Step,
+    size: u64,
+    ours: blake3::Hash,
+) -> Result<Stat, JobError> {
+    let there = to.stat(&step.to).await.map_err(fail)?;
+    if step.twins > 0
+        || there.folder
+        || there.size != size
+        || whole(cx, to, &step.to, size).await? != ours
+    {
+        let name = store::name_of(&step.to).to_owned();
+        return Err(fail(SourceError::Taken(name)));
+    }
+    Ok(there)
+}
+
 /// Whether one of these names is a step's own, made on an earlier try. A place that takes no note of
 /// capitals or accents answers to a step's name with a twin that went before it, and then there
 /// are no more of them than those.
@@ -212,22 +257,24 @@ impl SourceTransferJob {
     }
 
     /// Starts a file in a storage. One an earlier try left under this job's own hidden name makes
-    /// way for it, but never a twin that went before it.
+    /// way for it, but never a twin that went before it. None when something has the final name a
+    /// file goes straight to.
     async fn begin(
         &self,
         to: &CloudProvider,
         step: &Step,
         size: u64,
-    ) -> Result<sources::cloud::Upload, JobError> {
+    ) -> Result<Option<sources::cloud::Upload>, JobError> {
         let group = &self.groups[self.group];
         let path = &step.to;
         match to.upload(path, size).await {
             Err(SourceError::Taken(_)) if group.build != group.to => {
                 not_a_twin(to, step).await?;
                 to.delete(path).await.map_err(fail)?;
-                to.upload(path, size).await.map_err(fail)
+                to.upload(path, size).await.map(Some).map_err(fail)
             }
-            other => other.map_err(fail),
+            Err(SourceError::Taken(_)) => Ok(None),
+            other => other.map(Some).map_err(fail),
         }
     }
 
@@ -263,7 +310,25 @@ impl SourceTransferJob {
         let was = file.metadata().map_err(fail)?;
         cx.set_done(self.done_before, Some(shown));
         let mut sums = Summed::of([to.sum_kind()]);
-        let mut upload = self.begin(to, step, was.len()).await?;
+        let Some(mut upload) = self.begin(to, step, was.len()).await? else {
+            let mut ours = blake3::Hasher::new();
+            let mut buffer = vec![0u8; UPLOAD_PART];
+            loop {
+                cx.check()?;
+                match file.read(&mut buffer) {
+                    Ok(0) => break,
+                    Ok(read) => ours.update(&buffer[..read]),
+                    Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+                    Err(error) => return Err(fail(error)),
+                };
+            }
+            let made = sent_before(cx, to, step, was.len(), ours.finalize()).await?;
+            let now = file.metadata().map_err(fail)?;
+            if now.len() != was.len() || now.modified().ok() != was.modified().ok() {
+                return Err(changed_since(shown));
+            }
+            return Ok((seen_here(from, &was), made));
+        };
         let sent: Result<(), JobError> = async {
             let mut buffer = vec![0u8; UPLOAD_PART];
             loop {
@@ -309,7 +374,15 @@ impl SourceTransferJob {
         let from = ends.from.as_deref();
         cx.set_done(self.done_before, Some(shown));
         let mut sums = Summed::of([from.and_then(CloudProvider::sum_kind), to.sum_kind()]);
-        let mut upload = self.begin(to, step, step.size).await?;
+        let Some(mut upload) = self.begin(to, step, step.size).await? else {
+            let ours = whole(cx, reader, &step.from, step.size).await?;
+            let made = sent_before(cx, to, step, step.size, ours).await?;
+            let now = reader.stat(&step.from).await.map_err(fail)?;
+            if !now.same_version(&step.was) {
+                return Err(changed_since(shown));
+            }
+            return Ok(made);
+        };
         let carried: Result<(), JobError> = async {
             let mut at = 0;
             while at < step.size {

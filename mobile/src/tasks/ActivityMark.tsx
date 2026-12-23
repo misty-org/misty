@@ -1,8 +1,8 @@
+import type { TaskActivity, TaskPriority, TaskStatus } from "@misty/work/tasks/task_types";
 import { Icon, PriorityMark, TaskStatusMark } from "@misty/ui-native";
-import { Archive, CalendarDays, CalendarRange, FolderKanban, Pencil, Plus, Tag, UserRound } from "lucide-react-native";
-import type { TaskEventPart } from "@/model/task_types";
+import { Archive, CalendarDays, CalendarRange, CircleDot, Columns3, CornerDownRight, FolderKanban, GitPullRequest, Link2, Paperclip, Pencil, Plus, Repeat, SlidersHorizontal, Tag, UserRound, type LucideIcon } from "lucide-react-native";
 
-const icons = {
+const icons: Record<string, LucideIcon> = {
   created: Plus,
   title: Pencil,
   description: Pencil,
@@ -10,13 +10,21 @@ const icons = {
   labels: Tag,
   start: CalendarRange,
   due: CalendarDays,
-  project: FolderKanban,
+  moved: FolderKanban,
   archived: Archive,
+  restored: Archive,
+  column: Columns3,
+  field: SlidersHorizontal,
+  recurrence: Repeat,
+  parent: CornerDownRight,
+  relation: Link2,
+  link: Link2,
+  attachment: Paperclip,
 };
 
 /** What a line of a task's activity is about: the status or priority it became, or the icon of the part that changed. */
-export function ActivityMark({ part }: { part: TaskEventPart }) {
-  if (part.kind === "status") return <TaskStatusMark status={part.to} bare />;
-  if (part.kind === "priority") return <PriorityMark priority={part.to} bare />;
-  return <Icon icon={icons[part.kind]} size="detail" color="cream-muted" />;
+export function ActivityMark({ entry: { kind, data } }: { entry: TaskActivity }) {
+  if (kind === "status" && data.to) return <TaskStatusMark status={data.to as TaskStatus} bare />;
+  if (kind === "priority" && data.to) return <PriorityMark priority={data.to as TaskPriority} bare />;
+  return <Icon icon={icons[kind] ?? (kind.startsWith("pr_") ? GitPullRequest : CircleDot)} size="detail" color="cream-muted" />;
 }

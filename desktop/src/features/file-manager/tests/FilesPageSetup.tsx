@@ -85,7 +85,9 @@ export const page = () =>
 
 export const row = (name: string) => {
   const label = screen.getAllByText(name)[0];
-  return (label.closest("[role='row']") ?? label.closest("[data-item-id]") ?? label) as HTMLElement;
+  return (label.closest("tr, [role='row']") ??
+    label.closest("[data-item-id]") ??
+    label) as HTMLElement;
 };
 
 export async function openHome() {

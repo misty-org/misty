@@ -34,4 +34,24 @@ For Windows, see the [Windows guide](windows/README.md).
 
 ## Linux
 
-Linux bundles are experimental. The build runs for GNU targets, but the desktop host and the document worker do not start on Linux yet, and there is no sandbox for shells there.
+Linux bundles are experimental. `misty-agents` runs on Linux, but the document worker does not start there yet. There is no sandbox for agents' shells, so that tool is refused.
+
+Release builds keep the key to Misty's secrets in a file only its owner can open. A program that runs as the same person, agents included, can read it.
+
+## Add a computer without the desktop app
+
+Run these on that computer, in its own terminal. They refuse to run from an agent or inside Misty.
+
+```sh
+misty-agents host sign-in --server https://misty.example
+misty-agents host folder allow ~/projects/site
+misty-agents host remote-control on
+misty-agents host start
+```
+
+- `sign-in` shows a code. Approve it in Misty on a device you already use. Control from your other devices stays off until you turn it on here.
+- `host start` is for Linux with systemd. It also starts Misty whenever you sign in to that computer. To keep it running while you are signed out there, run `loginctl enable-linger`. `host stop` ends it.
+- Elsewhere, or in a container, use `host run`. It runs until you press Control-C.
+- `host status` shows the account, the connection and the allowed folders. `host folder remove` takes a folder back.
+- `host sign-out` ends the sign-in here and on the server. Use it before signing in to another account.
+- Without a terminal, add `--without-terminal`.

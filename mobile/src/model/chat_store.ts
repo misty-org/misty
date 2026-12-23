@@ -20,15 +20,13 @@ type Store = {
   read: (chatId: string) => void;
   setMuted: (chatId: string, muted: boolean) => void;
   setDraft: (key: string, text: string) => void;
-  send: (chatId: string, text: string, to?: { replyTo?: string; threadOf?: string }) => void;
+  send: (chatId: string, text: string, to?: Pick<Message, "replyTo" | "threadOf" | "attachments" | "libraryIds">) => void;
   edit: (id: string, text: string) => void;
   remove: (id: string) => void;
   react: (id: string, emoji: string) => void;
   setPinned: (id: string, pinned: boolean) => void;
   /** Posts a Bot's reply once its owner has approved it. */
   post: (id: string) => void;
-  /** Opens the chat with exactly these people, made if there is none yet. */
-  direct: (personIds: string[]) => string;
 };
 
 let made = 0;
@@ -99,27 +97,12 @@ export const useChats = create<Store>((set, get) => {
         const rest = state.messages.filter((item) => item !== posted);
         return { messages: [...rest, { ...posted, draft: false, at: Date.now() }] };
       }),
-    direct: (personIds) => {
-      const { chats, spaceId } = get();
-      const memberIds = [me, ...personIds];
-      const known = chats.find(
-        (item) =>
-          item.spaceId === spaceId &&
-          (item.kind === "direct" || item.kind === "group") &&
-          item.memberIds.length === memberIds.length &&
-          memberIds.every((id) => item.memberIds.includes(id)),
-      );
-      if (known) return known.id;
-      const id = newId();
-      const kind = personIds.length > 1 ? "group" : "direct";
-      set({ chats: [...chats, { id, spaceId, kind, name: "", memberIds, unread: 0 }] });
-      return id;
-    },
   };
 });
 
 export const isDirect = (chat: Chat) => chat.kind === "direct" || chat.kind === "group";
-export const unreadIn = (chats: Chat[]) => chats.reduce((sum, chat) => sum + (chat.muted ? 0 : chat.unread), 0);
+export const unreadIn = (chats: Chat[], mutedSpaces: readonly string[] = []) =>
+  chats.reduce((sum, chat) => sum + (chat.muted || mutedSpaces.includes(chat.spaceId) ? 0 : chat.unread), 0);
 
 /** The people in a chat other than the one holding the phone. */
 export const othersIn = (chat: Chat, people: Person[]) =>
@@ -139,4 +122,11 @@ export function useMessages(chatId: string, threadOf?: string) {
     () => messages.filter((item) => item.chatId === chatId && item.threadOf === threadOf).sort((a, b) => a.at - b.at),
     [chatId, messages, threadOf],
   );
+}
+
+/** A message in one line: its words without their marks, and what went with it. */
+export function messageLine({ text, attachments = [], libraryIds = [] }: Message) {
+  const count = attachments.length + libraryIds.length;
+  const files = count === 1 && attachments[0] ? attachments[0].name : count ? `${count} ${count === 1 ? "file" : "files"}` : "";
+  return [text.replace(/[`*]/g, "").replace(/\s+/g, " ").trim(), files].filter(Boolean).join(" · ");
 }

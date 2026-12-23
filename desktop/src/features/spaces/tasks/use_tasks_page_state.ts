@@ -11,9 +11,9 @@ import {
   useTaskFilterMemory,
   type TaskLayout,
 } from "./task_display";
-import { filterTasks, sortTasks, type TaskFilter } from "./task_view";
+import { filterTasks, sortTasks, taskInScope, type TaskFilter } from "@misty/work/tasks/task_view";
 import { useTasksData } from "./use_tasks";
-import { type SpaceTask, type TaskStatus } from "./task_types";
+import { type SpaceTask, type TaskStatus } from "@misty/work/tasks/task_types";
 
 export type View = "tasks" | "schedule";
 
@@ -97,11 +97,7 @@ export function useTasksPageState(spaceId: string, initialSearch?: string) {
   const archivedList = data.archived[scopeId];
 
   const inScope = (task: SpaceTask) =>
-    scope.kind === "project" || scope.kind === "settings"
-      ? task.project_id === scope.id
-      : scope.kind === "mine"
-        ? task.assignee_user_id === me
-        : true;
+    taskInScope(task, scopeId || (scope.kind === "mine" ? "mine" : "all"), me);
   const subtaskRows = (task: SpaceTask) => display.includeSubtasks || !task.parent_task_id;
   const pick = (tasks: SpaceTask[]) =>
     sortTasks(

@@ -26,7 +26,15 @@ import { formatForgeError } from "@misty/work/git/forge_words";
 import { desktopOs } from "@/shared/platform/desktop_os";
 import { repositoryForgeAPI } from "@/features/agents/project_repository";
 import { IssueTemplatePicker } from "./IssueTemplatePicker";
-import { issueTemplateSource, type IssueTemplate, type IssueTemplates } from "./issue_templates";
+import {
+  issueMade,
+  labelsTyped,
+  namesTyped,
+  startedIssue,
+  type IssueTemplate,
+  type IssueTemplates,
+} from "@misty/work/git/issue_draft";
+import { issueTemplateSource } from "./issue_templates";
 import { reviewThreadOwner } from "./inline_review_threads";
 import { ForgeLabelBadge, ForgeMarkdown } from "./ForgeVisuals";
 
@@ -47,15 +55,6 @@ export function issueSubmitShortcut(event: KeyboardEvent, eitherModifier = false
     : event.ctrlKey && !event.metaKey;
 }
 
-function labelList(value: string, literal: string[] = []) {
-  const names = new Map<string, string>();
-  for (const raw of [...value.split(","), ...literal]) {
-    const name = raw.trim();
-    if (name && !names.has(name.toLowerCase())) names.set(name.toLowerCase(), name);
-  }
-  return [...names.values()];
-}
-
 interface Props {
   checkout: string;
   repoLabel: string;
@@ -65,22 +64,6 @@ interface Props {
   labels: Map<string, string | undefined>;
   onClose(): void;
   onCreated(): void;
-}
-
-function labelFields(labels: string[]) {
-  return {
-    labelText: labels.filter((l) => !l.includes(",")).join(", "),
-    literal: labels.filter((l) => l.includes(",")),
-  };
-}
-
-function initialDraft(template?: IssueTemplate) {
-  return {
-    title: template?.title ?? "",
-    body: template?.body ?? "",
-    ...labelFields(template?.labels ?? []),
-    assigneeText: template?.assignees.join(", ") ?? "",
-  };
 }
 
 export function IssueDialog(props: Props) {
@@ -103,7 +86,7 @@ function IssueDraft({
   const [templateKey, setTemplateKey] = useState<string>();
   const [failed, setFailed] = useState("");
   const [request, reload] = useState(0);
-  const [draft, setDraft] = useState(initialDraft());
+  const [draft, setDraft] = useState(startedIssue());
   const { title, body, labelText, literal, assigneeText } = draft;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -111,7 +94,7 @@ function IssueDraft({
   const source = useRef<ReturnType<typeof issueTemplateSource> | undefined>(undefined);
   const owner = useRef<symbol | undefined>(undefined);
   const lastRevision = useRef<string | undefined>(undefined);
-  const drafts = useRef(new Map<string, ReturnType<typeof initialDraft>>());
+  const drafts = useRef(new Map<string, ReturnType<typeof startedIssue>>());
   const posting = useRef(false);
   const close = useRef(onClose);
   useLayoutEffect(() => {
@@ -131,7 +114,7 @@ function IssueDraft({
       source.current = undefined;
       drafts.current.clear();
       lastRevision.current = undefined;
-      setDraft(initialDraft());
+      setDraft(startedIssue());
       setTemplateKey(undefined);
       setPage(undefined);
       setBusy(false);
@@ -155,7 +138,7 @@ function IssueDraft({
             if (!next.current()) return invalidate();
             if (lastRevision.current && lastRevision.current !== result.revision) {
               drafts.current.clear();
-              setDraft(initialDraft());
+              setDraft(startedIssue());
               setTemplateKey(undefined);
               setMode("write");
               setError(
@@ -186,11 +169,11 @@ function IssueDraft({
     if (!source.current?.current() || posting.current) return;
     drafts.current.set(templateKey ?? "", draft);
     setTemplateKey(next?.key);
-    setDraft(drafts.current.get(next?.key ?? "") ?? initialDraft(next));
+    setDraft(drafts.current.get(next?.key ?? "") ?? startedIssue(next));
     setError("");
     setMode("write");
   };
-  const selected = labelList(labelText, literal);
+  const selected = namesTyped(labelText, literal);
   const submit = async () => {
     const token = owner.current;
     const active = source.current;
@@ -209,19 +192,17 @@ function IssueDraft({
           title: title.trim(),
           body: body.trim(),
           labels: selected,
-          assignees: labelList(assigneeText),
+          assignees: namesTyped(assigneeText),
         });
         metadataApplied = created.metadataApplied;
       } else await repositoryForgeAPI.createIssue(checkout, title.trim(), body.trim(), selected);
       if (token !== owner.current || (active && !active.current())) return;
       drafts.current.clear();
-      setDraft(initialDraft());
+      setDraft(startedIssue());
       setTemplateKey(undefined);
       setMode("write");
       notify({
-        message: metadataApplied
-          ? "Issue created."
-          : "Issue created. GitHub didn’t apply all labels or assignees.",
+        message: issueMade(metadataApplied),
       });
       onClose();
       onCreated();
@@ -347,7 +328,7 @@ function IssueDraft({
                               onCheckedChange={(checked) =>
                                 setDraft({
                                   ...draft,
-                                  ...labelFields(checked ? [...without, label] : without),
+                                  ...labelsTyped(checked ? [...without, label] : without),
                                 })
                               }
                               label={<ForgeLabelBadge name={label} color={color} />}

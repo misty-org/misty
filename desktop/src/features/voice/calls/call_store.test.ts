@@ -1,8 +1,8 @@
 import { afterEach, expect, it, vi } from "vitest";
 
-vi.mock("./call_api", () => ({ callAPI: { callConfig: vi.fn() } }));
+vi.mock("@misty/work/calls/call_api", () => ({ callAPI: { callConfig: vi.fn() } }));
 
-import { useCallStore, voiceRoom } from "./call_store";
+import { useCallStore, voiceRoom } from "@misty/work/calls/call_store";
 
 afterEach(() => {
   useCallStore.setState({ active: null });

@@ -9,7 +9,7 @@ import {
   type TrackerState,
 } from "@misty/ui";
 import { WorkbenchTrackerInbox } from "./WorkbenchTrackerInbox";
-import type { SpaceProject } from "./task_types";
+import type { SpaceProject } from "@misty/work/tasks/task_types";
 import type { LocalTrackerTarget } from "./tracker_pages";
 
 // The normal project view keeps detailed records and comment drafts. The

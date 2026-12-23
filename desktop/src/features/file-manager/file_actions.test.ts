@@ -432,7 +432,12 @@ describe("item actions", () => {
     actions.compress([file("/a/x"), file("/a/y")]);
     await flush();
     expect(selected()).toEqual(["/a/Archive.zip"]);
-    expect(run.mock.calls[0][2]).toEqual({ from: "/a", to: "/a", items: 2 });
+    expect(run.mock.calls[0][2]).toEqual({
+      from: "/a",
+      to: "/a",
+      items: 2,
+      again: { kind: "compress", paths: ["/a/x", "/a/y"] },
+    });
     actions.extract(file("/a/x.zip"));
     await flush();
     expect(selected()).toEqual(["/a/x"]);

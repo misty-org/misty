@@ -1,4 +1,4 @@
-import { memoryScopeLine } from "@misty/work/memory/memory_api";
+import { memoryScopeLine, type MemoryEntry } from "@misty/work/memory/memory_api";
 import { EmptyState, GroupRow, IconButton, Notice, PageHeader, PaneLoading, RowGroup, SectionHeading } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Globe, Lock, Plus } from "lucide-react-native";
@@ -18,7 +18,7 @@ export function MemoryScreen({ navigation }: NativeStackScreenProps<Pages, "Memo
   useEffect(() => void load(), [load]);
   const compose = () => navigation.navigate("MemoryEditor");
   const mine = entries?.filter((entry) => entry.scope === "private") ?? [];
-  const group = (title: string, line: string, icon: typeof Lock, items: typeof mine) =>
+  const group = (title: string, line: string, icon: typeof Lock, items: MemoryEntry[]) =>
     items.length ? (
       <View key={title}>
         <SectionHeading title={title} />

@@ -1,7 +1,10 @@
-# Misty for iPhone
+# Misty for iPhone and Android
 
-The phone app, in React Native with Expo. It needs Xcode 26, CocoaPods, Rust with the
-`aarch64-apple-ios` and `aarch64-apple-ios-sim` targets, and `misty-ui` beside the `misty` folder.
+The phone app, in React Native with Expo. It needs Rust and `misty-ui` beside the `misty` folder.
+
+- For iOS: Xcode 26, CocoaPods, and Rust's `aarch64-apple-ios` and `aarch64-apple-ios-sim` targets.
+- For Android: JDK 17, Rust's `aarch64-linux-android` target, and Google's SDK in `ANDROID_HOME` with
+  platform 37.0, build tools 37.0.0 and NDK 27.1.12297006. The build script runs on a Mac.
 
 ```sh
 npm install
@@ -12,6 +15,8 @@ npm run terminal
 npm run ios
 ```
 
+On Android the engines are built with `npm run engines -- --android`, and `npm run android` runs the app.
+
 `npm run engines` builds the Docs, Sheets and Slides engines. Run it once, and again after changing
 anything in `packages/office` or the engines under it.
 
@@ -21,8 +26,10 @@ and `npm run terminal` for the terminal's screen, into `assets/terminal`, from `
 It uses the desktop app's own editors, so run `npm install` in the `misty` folder first, and run it
 again after changing any of them. No build is committed.
 
-`npm run ios` generates `ios/`, builds the app and opens it in the simulator. `ios/` is never
-committed: change `app.json` instead. After that, `npm start` is enough unless a native package changes.
+`npm run ios` generates `ios/`, builds the app and opens it in the simulator, and `npm run android` does
+the same with `android/` and an emulator. Neither folder is ever committed: change `app.json` instead, or
+`plugins/android.js` for what it has no setting for. The Android app is for 64-bit ARM alone. After that,
+`npm start` is enough unless a native package changes.
 
 **It runs on sample data.** Nothing connects to a server yet. In `src/model`, `sample.ts`,
 `chat_sample.ts`, `task_sample.ts` and `library_sample.ts` hold the invented content, and
@@ -54,5 +61,5 @@ committed: change `app.json` instead. After that, `npm start` is enough unless a
 - `src/settings`: the account, and settings such as devices
 - Components come from `misty-ui/native`. Add a missing one there, not here.
 
-Code for one platform goes in its own file beside the shared one: `Name.ios.tsx`, `Name.android.tsx`.
-Only iOS is built today.
+Code for one platform goes in its own file beside the shared one: `Name.android.tsx` beside `Name.tsx`.
+Use one only where the phones truly differ. Today those are the views that zoom and scroll both ways.

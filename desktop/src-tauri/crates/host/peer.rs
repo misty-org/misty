@@ -8,6 +8,8 @@ use crate::terminal::ipc::LocalStream;
 pub(crate) enum PeerClass {
     App,
     Tool,
+    /// The owner's own `misty-agents host` commands.
+    Terminal,
     Bridge,
 }
 
@@ -81,20 +83,34 @@ impl PeerPolicy {
             ));
         }
         if exe != self.agents_exe {
+            if cfg!(target_os = "linux") && !cfg!(debug_assertions) && !is_the_app(&exe) {
+                return Err(format!("{} isn't Misty's app", exe.display()));
+            }
             return Ok(PeerClass::App);
         }
-        let bridge = argv.is_some_and(|argv| {
-            argv.iter()
-                .skip(1)
-                .take(2)
-                .map(String::as_str)
-                .eq(["host", "bridge"])
-        });
-        Ok(if bridge {
-            PeerClass::Bridge
-        } else {
-            PeerClass::Tool
+        let mode = argv
+            .filter(|argv| argv.get(1).is_some_and(|arg| arg == "host"))
+            .and_then(|argv| argv.get(2))
+            .map(String::as_str);
+        Ok(match mode {
+            Some("bridge") => PeerClass::Bridge,
+            Some("sign-out" | "status" | "remote-control" | "stop") => PeerClass::Terminal,
+            _ => PeerClass::Tool,
         })
+    }
+}
+
+/// Linux programs carry no signature to check, and the folder may be one like /usr/bin.
+fn is_the_app(exe: &Path) -> bool {
+    exe.file_name().is_some_and(|name| name == "misty-desktop")
+}
+
+/// What Misty started, such as an agent's command, gets less than the same program would from its owner.
+fn narrowed(class: PeerClass, started_by_misty: bool, started_by_host: bool) -> PeerClass {
+    match class {
+        PeerClass::Terminal | PeerClass::Bridge if started_by_misty => PeerClass::Tool,
+        PeerClass::App if cfg!(target_os = "linux") && started_by_host => PeerClass::Tool,
+        class => class,
     }
 }
 
@@ -132,7 +148,11 @@ pub(crate) fn check(stream: &LocalStream, policy: &PeerPolicy) -> Result<Peer, S
         }
     }
     let (pid, exe, argv) = identify(stream, &creds)?;
-    let class = policy.classify(&exe, argv.as_deref())?;
+    let class = narrowed(
+        policy.classify(&exe, argv.as_deref())?,
+        crate::sign_in::guard::started_by_misty(pid),
+        crate::sign_in::guard::started_by_host(pid),
+    );
     Ok(Peer {
         class,
         pid: Some(pid),
@@ -561,7 +581,7 @@ mod tests {
     fn misty_agents_is_a_tool_unless_it_bridges() {
         let exe = Path::new("/Applications/Misty.app/Contents/MacOS/misty-agents");
         assert_eq!(
-            policy().classify(exe, Some(&argv(&["misty-agents", "host", "stop"]))),
+            policy().classify(exe, Some(&argv(&["misty-agents", "host"]))),
             Ok(PeerClass::Tool)
         );
         assert_eq!(policy().classify(exe, None), Ok(PeerClass::Tool));
@@ -581,6 +601,43 @@ mod tests {
     }
 
     #[test]
+    fn only_the_owners_commands_that_ask_a_running_host_count_as_a_terminal() {
+        let exe = Path::new("/Applications/Misty.app/Contents/MacOS/misty-agents");
+        let class = |args: &[&str]| policy().classify(exe, Some(&argv(args)));
+        for mode in ["sign-out", "status", "remote-control", "stop"] {
+            assert_eq!(
+                class(&["misty-agents", "host", mode]),
+                Ok(PeerClass::Terminal)
+            );
+        }
+        for args in [
+            &["misty-agents", "host", "sign-in"][..],
+            &["misty-agents", "host", "folder", "allow"],
+            &["misty-agents", "status"],
+            &["misty-agents", "run", "host", "status"],
+        ] {
+            assert_eq!(class(args), Ok(PeerClass::Tool));
+        }
+    }
+
+    #[test]
+    fn what_misty_started_never_gets_the_owners_or_another_devices_access() {
+        for class in [PeerClass::Terminal, PeerClass::Bridge] {
+            assert_eq!(narrowed(class, true, true), PeerClass::Tool);
+            assert_eq!(narrowed(class, false, false), class);
+        }
+        let app = if cfg!(target_os = "linux") {
+            PeerClass::Tool
+        } else {
+            PeerClass::App
+        };
+        assert_eq!(narrowed(PeerClass::App, true, true), app);
+        assert_eq!(narrowed(PeerClass::App, true, false), PeerClass::App);
+        assert!(is_the_app(Path::new("/usr/bin/misty-desktop")));
+        assert!(!is_the_app(Path::new("/usr/bin/python3")));
+    }
+
+    #[test]
     fn linux_proc_cmdline_parsing_classifies_bridge_and_tool() {
         let exe = Path::new("/Applications/Misty.app/Contents/MacOS/misty-agents");
         let bridge_argv =
@@ -589,7 +646,7 @@ mod tests {
             policy().classify(exe, Some(&bridge_argv)),
             Ok(PeerClass::Bridge)
         );
-        let tool_argv = parse_proc_cmdline(b"/usr/bin/misty-agents\0host\0status\0").unwrap();
+        let tool_argv = parse_proc_cmdline(b"/usr/bin/misty-agents\0host\0start\0").unwrap();
         assert_eq!(
             policy().classify(exe, Some(&tool_argv)),
             Ok(PeerClass::Tool)

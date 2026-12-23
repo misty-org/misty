@@ -317,7 +317,8 @@ async fn a_file_and_a_folder_of_one_name_are_never_taken_for_each_other() {
         .rename_as("photos", "trip", Some(true))
         .await
         .unwrap();
-    assert_eq!(keys(&bucket), ["photos", "trip/x.jpg"]);
+    // The empty mark keeps the folder there once its last file is gone.
+    assert_eq!(keys(&bucket), ["photos", "trip/", "trip/x.jpg"]);
 }
 
 #[tokio::test(flavor = "multi_thread")]

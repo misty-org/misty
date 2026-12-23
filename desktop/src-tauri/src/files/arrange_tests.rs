@@ -196,6 +196,30 @@ fn a_package_is_one_item_and_never_taken_apart() {
 }
 
 #[test]
+fn a_file_never_replaces_a_folder_and_hidden_items_are_named() {
+    let root = scratch();
+    let (from, into) = (root.path().join("from"), root.path().join("into"));
+    write(&into.join("data/kept.txt"), "kept");
+    write(&into.join("Tool.app/old"), "old");
+    write(&from.join("data"), "a file");
+    write(&from.join("Tool.app/new"), "new");
+    write(&from.join(".env"), "hidden");
+    write(&from.join(".DS_Store"), "junk");
+    for policy in [MergePolicy::KeepNewer, MergePolicy::Replace] {
+        let plan = merge_plan(&from, &into, policy).unwrap();
+        let data = plan.moves.iter().find(|one| one.from.ends_with("data"));
+        let data = data.unwrap();
+        assert_eq!((data.name.as_str(), data.replace), ("data 2", false));
+        assert_eq!(plan.skipped, vec![from.join(".env").display().to_string()]);
+    }
+    let newer = merge_plan(&from, &into, MergePolicy::KeepNewer).unwrap();
+    assert!(newer
+        .moves
+        .iter()
+        .any(|one| one.name == "Tool 2.app" && !one.replace));
+}
+
+#[test]
 fn merging_follows_its_policy_for_names_already_there() {
     let root = scratch();
     let from = root.path().join("from");

@@ -64,6 +64,28 @@ pub async fn space_folders_linked(
     .map_err(|error| error.to_string())?
 }
 
+/// Forgets a linked folder, and ends what runs in it. Nothing in the folder is touched.
+#[tauri::command]
+pub async fn space_folder_forget(
+    webview: tauri::Webview,
+    state: State<'_, MistyRuntime>,
+    account: String,
+    path: String,
+) -> Result<(), String> {
+    person_window(&webview)?;
+    let db = state.environment.store();
+    crate::files::blocking(move || {
+        store::remove_project(&db, &account, &path)?;
+        let folder = Path::new(&path);
+        if !store::all_folders(&db)?.iter().any(|kept| kept == folder) {
+            ::files::revoke_linked_folder(folder);
+        }
+        super::runs::stop_in(&account, folder);
+        Ok(())
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn space_folder_grant(
     app: tauri::AppHandle,
@@ -83,8 +105,8 @@ pub async fn space_folder_grant(
     let (send, receive) = tokio::sync::oneshot::channel();
     app.dialog()
         .message(format!(
-            "Your agents will be able to read and change files in \u{201c}{}\u{201d}. \
-             You can forget it from your projects at any time.",
+            "Agents you start in \u{201c}{}\u{201d} will be able to read and change its files. \
+             You can remove it in Settings, under Files.",
             folder.display()
         ))
         .title("Allow folder")
@@ -117,11 +139,6 @@ pub async fn space_folder_grant(
     tokio::task::spawn_blocking(move || store::add_project(&db, &account, &kept))
         .await
         .map_err(|error| error.to_string())??;
-    if let Some(engines) = super::support::state() {
-        if let Err(error) = engines.db.add_granted_root(&text) {
-            eprintln!("[folder grant] engines won't see {text} yet: {error}");
-        }
-    }
     Ok(Some(text))
 }
 

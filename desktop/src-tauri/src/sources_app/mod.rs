@@ -374,7 +374,7 @@ async fn add_cloud(mut request: CloudRequest) -> Result<Source, String> {
 #[tauri::command]
 pub async fn sources_add_cloud(
     webview: tauri::Webview,
-    request: CloudRequest,
+    mut request: CloudRequest,
 ) -> Result<Source, String> {
     person_window(&webview)?;
     if oauth::is_known(&request.service) {

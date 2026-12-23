@@ -1,4 +1,10 @@
-import { hostAttachTerminal, hostTerminalClose, hostTerminalInput, hostTerminalResize, hostTransport } from "../host/host_requests";
+import {
+  hostAttachTerminal,
+  hostTerminalClose,
+  hostTerminalInput,
+  hostTerminalResize,
+  hostTransport,
+} from "../host/host_requests";
 import type { HostStreamHandle, HostTerminalInfo, TerminalStreamEvent } from "../host/host_types";
 
 /** A shell that runs on one of the owner's computers. This device only shows it and types into it. */
@@ -9,6 +15,7 @@ type Inventory = { scope: string; folders: string[]; terminals: HostTerminalInfo
 export type ShellCheck = () => void;
 
 const validId = /^paired-[a-f0-9]{32}-[a-f0-9]{32}$/;
+export const shellEnded = "The shell ended on that computer.";
 export const disconnected =
   "The paired computer disconnected. Reconnect to the same shell when it is online.";
 const snapshotChunk = 4096;
@@ -191,7 +198,7 @@ export function connectShell(
         pending.push(event);
         return;
       }
-      if (event.event === "closed") throw new Error("The shell ended on that computer.");
+      if (event.event === "closed") throw new Error(shellEnded);
       if (event.event === "state") return;
       const reset = event.event === "snapshot";
       if (!reset && event.event !== "output") throw new Error(disconnected);
@@ -252,7 +259,7 @@ export function connectShell(
         // Keep sustained typing below the relay's request budget. The xterm
         // input queue coalesces subsequent keys while this request is pending.
         const delay = nextWrite - performance.now();
-        if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
+        if (delay > 0) await new Promise<void>((resolve) => setTimeout(resolve, delay));
         checkAttached();
         nextWrite = performance.now() + 330;
         await hostTerminalInput(computerId, id, chunk);

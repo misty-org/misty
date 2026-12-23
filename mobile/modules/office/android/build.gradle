@@ -1,0 +1,15 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.mistysys'
+version = '0.1.0'
+
+if (!file('src/main/jniLibs/arm64-v8a/libmisty_office.so').exists()) {
+  throw new GradleException("The engines aren't built yet. Run `npm run engines -- --android` in misty/mobile, then try again.")
+}
+
+android {
+  namespace 'com.mistysys.office'
+}

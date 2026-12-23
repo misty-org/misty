@@ -1,4 +1,5 @@
 import type { CheckLogLookup } from "@misty/ui";
+import { readsCheckLog } from "@misty/work/git/forge_items";
 import { repositoryForgeAPI } from "@/features/agents/project_repository";
 import { pullRequestScope } from "./pull_request_scope";
 
@@ -14,12 +15,8 @@ export function checkLogLookup(
   const { owner, gitlab, current, verify, onInvalidate, target: base } = scope;
   const { remote, headSha } = base;
   return (name, checkUrl) => {
-    const path = checkUrl.slice(remote.length);
     if (
-      !checkUrl.toLowerCase().startsWith(remote.toLowerCase() + "/") ||
-      !(
-        gitlab ? /^\/-\/pipelines\/[1-9]\d*$/ : /^\/actions\/runs\/[1-9]\d*(?:\/job\/[1-9]\d*)?$/
-      ).test(path) ||
+      !readsCheckLog(remote, checkUrl) ||
       pr.checks?.filter((row) => row.name === name && row.url === checkUrl).length !== 1
     )
       return;

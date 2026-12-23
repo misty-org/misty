@@ -28,6 +28,7 @@ import {
   memoryDeleteLine,
   memoryScopeLine,
   saveMemory,
+  withSavedMemory,
   type MemoryEntry as Entry,
 } from "@misty/work/memory/memory_api";
 import { memoryAPI } from "./memory_api";
@@ -86,10 +87,7 @@ export function MemoryModal({ spaceId, onClose }: { spaceId?: string; onClose():
         { ...draft, spaceId: draft.scope === "space" ? spaceId : undefined },
         selected,
       );
-      setEntries((all) => [
-        saved,
-        ...all.filter(({ item }) => item.id !== saved.item.id && item.id !== selectedId),
-      ]);
+      setEntries((all) => withSavedMemory(all, saved, selectedId ?? undefined));
       open(saved);
     } catch (reason) {
       notify({ message: errorText(reason), tone: "error" });

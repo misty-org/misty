@@ -202,6 +202,7 @@ pub(super) fn protected(path: &Path) -> Option<&'static str> {
     if misty
         .as_ref()
         .is_some_and(|misty| misty.starts_with(path) || path.starts_with(misty))
+        && !::files::disk::in_agents_own(path)
     {
         return Some(MISTY);
     }
@@ -479,8 +480,10 @@ pub(crate) fn trash_for(paths: &[PathBuf], who: WalkFor) -> (Vec<TrashedItem>, V
 
 /// Trashes an item that stepped aside for the one replacing it. Put Back takes it to where the
 /// person had it, `was_at`.
-pub(super) fn trash_from(path: &Path, was_at: &Path, who: WalkFor) -> Result<(), String> {
-    put_in_trash(path, was_at, who).map(|item| note(&[item]))
+pub(super) fn trash_from(path: &Path, was_at: &Path, who: WalkFor) -> Result<String, String> {
+    let item = put_in_trash(path, was_at, who)?;
+    note(std::slice::from_ref(&item));
+    Ok(item.id)
 }
 
 fn note(trashed: &[TrashedItem]) {
@@ -726,15 +729,28 @@ pub(super) fn trade_back(path: &Path, id: &str) -> Result<Vec<String>, String> {
 }
 
 /// Moves items to the Trash for a Files window, and notes it for Undo. If any couldn't go, the
-/// error says so, though the rest went.
+/// error says how many and why the first one couldn't, though the rest went.
 pub(crate) fn trash_now(window: &str, paths: &[PathBuf]) -> Result<Vec<TrashedItem>, String> {
     let (trashed, failures) = trash_for(paths, WalkFor::Files);
     if !trashed.is_empty() {
         let ids = trashed.iter().map(|item| item.id.clone()).collect();
         undo::record(window, "Move to Trash", Change::Trashed(ids));
     }
+    let count = failures.len();
     match failures.into_iter().next() {
-        Some(failure) => Err(failure.error),
+        Some(failure) if paths.len() == 1 => Err(failure.error),
+        Some(failure) => {
+            let rest = if trashed.is_empty() {
+                ""
+            } else {
+                " The rest did."
+            };
+            Err(format!(
+                "{count} of {} items couldn't go to the Trash.{rest} The first: {}",
+                paths.len(),
+                failure.error
+            ))
+        }
         None => Ok(trashed),
     }
 }

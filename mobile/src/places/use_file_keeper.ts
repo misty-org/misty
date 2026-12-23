@@ -23,7 +23,7 @@ export function useFileKeeper(place: FilePlace, source: FileSource, file: PhoneF
     return () => {
       left.current = true;
       // It stays listed until its last change is settled, so signing out in the meantime still finds it.
-      void keeper.flush().finally(() => left.current && unlist());
+      void keeper.flush().finally(() => left.current && !keeper.behind() && unlist());
     };
   }, [keeper, place.id]);
   return keeper;

@@ -44,13 +44,12 @@ fn attachments(images: &[String], folder: &str) -> Result<Vec<Attachment>, Strin
         .collect()
 }
 
-fn deny_rules(closed: &[super::folder_answers::ClosedFolder]) -> Vec<OsString> {
+fn deny_rules(req: &super::SendRequest) -> Result<Vec<OsString>, String> {
     let absolute = |path: &std::path::Path| path.to_string_lossy().replace('\\', "/");
-    super::transcripts::tool_read_rules(absolute)
+    Ok(super::folder_answers::rules_for(req, absolute)?
         .into_iter()
-        .chain(super::folder_answers::deny_rules(closed, absolute))
         .flat_map(|rule| [OsString::from("--deny"), OsString::from(rule)])
-        .collect()
+        .collect())
 }
 
 pub(super) async fn prepare(
@@ -71,7 +70,7 @@ pub(super) async fn prepare(
         prepared.identity = json!(super::gemini::context_id(&prepared.req));
     }
     if flavor == AcpFlavor::Grok {
-        prepared.args = deny_rules(&prepared.req.closed_folders);
+        prepared.args = deny_rules(&prepared.req)?;
     }
     prepared.attachments = attachments(&prepared.req.images, &launch.folder)?;
     Ok(())

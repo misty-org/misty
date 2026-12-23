@@ -11,7 +11,7 @@ import {
   saveEditorRecovery,
 } from "./editor_recovery";
 import { useEffect, useState } from "react";
-import { createEditorMemory, isDataset, type EditorSnapshot } from "./editor_tabs";
+import { createEditorMemory, isDataset, type EditorSnapshot, type EditorTabs } from "./editor_tabs";
 import { documentKey, type EditorOwner } from "./workspace_drafts";
 import { scopeKeys } from "@/desktop/shell/DesktopLayout/workbench/workspaces/workspace_recovery";
 import { validRelative } from "./workspace_files";
@@ -61,24 +61,27 @@ function targets(raw: unknown, seen: Set<string>) {
 // Only file editor tabs can be serialized. Recreate the shape rather than
 // spreading a draft, transient diff/preview document or any extra fields.
 function normalizeSnapshot(raw: unknown): EditorSnapshot {
-  const { explorerWidth, tabs } = record(raw);
+  const { explorerWidth, tabs, split } = record(raw);
   const snapshot: EditorSnapshot = {};
   if (typeof explorerWidth === "number" && explorerWidth >= 20 && explorerWidth <= 55)
     snapshot.explorerWidth = explorerWidth;
-  if (tabs) {
-    const { files, closed, active } = record(tabs);
-    const seen = new Set<string>();
-    const open = targets(files, seen).sort((a, b) => Number(b.pinned) - Number(a.pinned));
-    const selected = open.find((file) => file.relative === active);
-    const bounded = open.slice(0, MAX_TABS);
-    if (selected && !bounded.includes(selected)) bounded[MAX_TABS - 1] = selected;
-    snapshot.tabs = {
-      files: bounded,
-      active: selected?.relative ?? bounded[0]?.relative,
-      closed: targets(closed, seen).slice(0, 20),
-    };
-  }
+  if (tabs) snapshot.tabs = normalizeTabs(tabs);
+  if (split) snapshot.split = normalizeTabs(split);
   return snapshot;
+}
+
+function normalizeTabs(raw: unknown): EditorTabs {
+  const { files, closed, active } = record(raw);
+  const seen = new Set<string>();
+  const open = targets(files, seen).sort((a, b) => Number(b.pinned) - Number(a.pinned));
+  const selected = open.find((file) => file.relative === active);
+  const bounded = open.slice(0, MAX_TABS);
+  if (selected && !bounded.includes(selected)) bounded[MAX_TABS - 1] = selected;
+  return {
+    files: bounded,
+    active: selected?.relative ?? bounded[0]?.relative,
+    closed: targets(closed, seen).slice(0, 20),
+  };
 }
 
 interface HistoryEntry {
@@ -142,6 +145,7 @@ export async function createEditorHistory(owner: EditorOwner) {
       for (const [id, snapshot] of views) {
         if (!snapshot.tabs) continue;
         snapshot.tabs = remapOpenEditorTabs(snapshot.tabs, moves);
+        if (snapshot.split) snapshot.split = remapOpenEditorTabs(snapshot.split, moves);
         void saveEditorRecovery(id, snapshot);
       }
     }
@@ -187,10 +191,10 @@ export async function createEditorHistory(owner: EditorOwner) {
       remember(ownerKey: string, state: EditorSnapshot) {
         if (key !== ownerKey) return;
         const previous = memory.read(key);
-        if (!state.tabs && previous?.explorerWidth === state.explorerWidth) return;
+        if (!state.tabs && !state.split && previous?.explorerWidth === state.explorerWidth) return;
         memory.remember(key, state);
         clearTimeout(resizing);
-        if (state.tabs) {
+        if (state.tabs || state.split) {
           resizing = undefined;
           save();
         } else
@@ -207,6 +211,7 @@ export async function createEditorHistory(owner: EditorOwner) {
         remapped?.add(state.navigation);
       }
       if (state?.tabs) memory.remember(key, { tabs: remapOpenEditorTabs(state.tabs, moves) });
+      if (state?.split) memory.remember(key, { split: remapOpenEditorTabs(state.split, moves) });
       recent = [...new Set(recent.map((path) => movedPath(path, moves)))];
       save(undefined, moves, remapped);
     },

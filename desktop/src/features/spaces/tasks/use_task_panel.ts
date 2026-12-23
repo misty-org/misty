@@ -3,7 +3,12 @@ import { notify } from "@misty/ui";
 import { tasksAPI } from "./tasks_api";
 import { useTaskEvents } from "./use_tasks";
 import { taskViewKey, type TaskViewAction } from "./task_keys";
-import type { SpaceTask, TaskChange, TaskDetail, TaskRelationKind } from "./task_types";
+import type {
+  SpaceTask,
+  TaskChange,
+  TaskDetail,
+  TaskRelationKind,
+} from "@misty/work/tasks/task_types";
 import type { TaskViewProps } from "./TaskPanel";
 
 export function useTaskDetail(spaceId: string, taskId: string) {

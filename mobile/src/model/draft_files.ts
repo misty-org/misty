@@ -1,6 +1,6 @@
 import { File } from "expo-file-system";
 import { launchImageLibraryAsync, UIImagePickerPreferredAssetRepresentationMode } from "expo-image-picker";
-import { largestAttachment, type QueuedAttachment } from "@misty/work/host/queued_messages";
+import { checkAttachment, type QueuedAttachment } from "@misty/work/host/queued_messages";
 import { create } from "zustand";
 import { newId } from "./turn_events";
 
@@ -21,8 +21,7 @@ type Picked = Pick<DraftFile, "name" | "mime" | "size" | "uri">;
 
 /** Hands a file to the server ahead of its message. The samples only wait a moment. */
 async function upload({ name, mime, size }: DraftFile): Promise<QueuedAttachment> {
-  if (!size) throw new Error(`${name} is empty.`);
-  if (size > largestAttachment) throw new Error(`${name} is larger than 10 MB.`);
+  checkAttachment({ name, size });
   await new Promise((done) => setTimeout(done, 700));
   return { id: newId(), name, mime, sha256: "" };
 }

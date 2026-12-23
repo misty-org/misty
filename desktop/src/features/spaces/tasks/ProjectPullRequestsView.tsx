@@ -1,5 +1,5 @@
 import { ProjectTrackerPicker } from "./ProjectTrackerPicker";
-import type { SpaceProject } from "./task_types";
+import type { SpaceProject } from "@misty/work/tasks/task_types";
 import type { LocalTrackerTarget as TrackerTarget } from "./tracker_pages";
 import { usePullRequestStack } from "./use_pull_request_stack";
 import { usePullRequestList } from "./use_pull_request_list";

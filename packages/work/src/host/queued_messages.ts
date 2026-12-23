@@ -133,14 +133,19 @@ export async function sendQueuedMessage(
 /** The most one attached file can hold. */
 export const largestAttachment = 10 * 1024 * 1024;
 
+/** Refuses a file that can't go with a message, and says why. */
+export function checkAttachment({ name, size }: { name: string; size: number }) {
+  if (!size) throw new Error(`${name} is empty.`);
+  if (size > largestAttachment) throw new Error(`${name} is larger than 10 MB.`);
+}
+
 /** Sends a file ahead of the message it goes with. `sha256` is what the message is signed with, in hex. */
 export async function uploadAttachment(
   request: ServerRequest,
   file: { name: string; mime: string; sha256: string; bytes: Uint8Array<ArrayBuffer> },
 ): Promise<QueuedAttachment> {
   const { name, mime, sha256, bytes } = file;
-  if (!bytes.length) throw new Error(`${name} is empty.`);
-  if (bytes.length > largestAttachment) throw new Error(`${name} is larger than 10 MB.`);
+  checkAttachment({ name, size: bytes.length });
   const id = randomRequestId();
   await request(`/me/queued-attachments/${id}`, {
     method: "PUT",

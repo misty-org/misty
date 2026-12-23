@@ -14,7 +14,7 @@ import {
 } from "@misty/ui";
 import { SearchControls } from "@/features/search/SearchControls";
 import { SearchGroups } from "@/features/search/SearchGroups";
-import { grouped, rankHits } from "@/features/search/search_groups";
+import { grouped, rankHits } from "@misty/work/search/search_groups";
 import type { SearchHit as Hit } from "@/features/search/search_types";
 import { icon, spaceGroups, spaceIcons as resultIcons } from "@/features/search/SearchIcons";
 import { useAuth } from "@/features/account";

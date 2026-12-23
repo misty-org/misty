@@ -12,10 +12,10 @@ use tauri::{AppHandle, Manager};
 use xcap::Monitor;
 
 use super::driver::{
-    action_click, action_drag, action_key, action_move, action_scroll, action_type, capture_frame,
-    display_info_of, require_accessibility, require_screen_recording, screen_recording_granted,
-    DisplayInfo,
+    action_move, action_scroll, capture_frame, display_info_of, require_accessibility,
+    require_screen_recording, screen_recording_granted, DisplayInfo,
 };
+use super::own_windows;
 use crate::agents::run_control::{
     local_tools::{LocalToolCall, LocalToolOutcome},
     tool_gate::{self, Admission},
@@ -236,13 +236,13 @@ fn run_sequence_step(action: &SequenceAction, display: Option<u32>) -> Result<St
     crate::files::agent_ask::hands_off()?;
     match action {
         SequenceAction::LeftClick { x, y } => {
-            action_click(Button::Left, "Left", Some(*x), Some(*y), 1, display)
+            own_windows::click(Button::Left, "Left", Some(*x), Some(*y), 1, display)
         }
         SequenceAction::RightClick { x, y } => {
-            action_click(Button::Right, "Right", Some(*x), Some(*y), 1, display)
+            own_windows::click(Button::Right, "Right", Some(*x), Some(*y), 1, display)
         }
         SequenceAction::DoubleClick { x, y } => {
-            action_click(Button::Left, "Double", Some(*x), Some(*y), 2, display)
+            own_windows::click(Button::Left, "Double", Some(*x), Some(*y), 2, display)
         }
         SequenceAction::MouseMove { x, y } => action_move(*x, *y, display),
         SequenceAction::Drag {
@@ -250,12 +250,12 @@ fn run_sequence_step(action: &SequenceAction, display: Option<u32>) -> Result<St
             from_y,
             to_x,
             to_y,
-        } => action_drag(*from_x, *from_y, *to_x, *to_y, display),
+        } => own_windows::drag((*from_x, *from_y), (*to_x, *to_y), display),
         SequenceAction::Scroll { delta_x, delta_y } => {
             action_scroll(None, None, *delta_x, *delta_y, display)
         }
-        SequenceAction::Type { text } => action_type(text),
-        SequenceAction::Key { key } => action_key(key),
+        SequenceAction::Type { text } => own_windows::type_text(text),
+        SequenceAction::Key { key } => own_windows::press_key(key),
         SequenceAction::Wait { ms } => {
             let ms = (*ms).min(10_000);
             std::thread::sleep(Duration::from_millis(ms));
@@ -314,7 +314,7 @@ fn display_of(input: &Value) -> Option<u32> {
 
 fn click(input: &Value, button: Button, label: &str, times: u32) -> Result<Value, String> {
     let display = display_of(input);
-    let message = action_click(
+    let message = own_windows::click(
         button,
         label,
         number(input, "x"),
@@ -359,11 +359,9 @@ fn run(name: &str, input: &Value) -> Result<Value, String> {
         "computer.middle_click" => click(input, Button::Middle, "Middle", 1),
         "computer.double_click" => click(input, Button::Left, "Double", 2),
         "computer.drag" => {
-            let message = action_drag(
-                required(input, "from_x")?,
-                required(input, "from_y")?,
-                required(input, "to_x")?,
-                required(input, "to_y")?,
+            let message = own_windows::drag(
+                (required(input, "from_x")?, required(input, "from_y")?),
+                (required(input, "to_x")?, required(input, "to_y")?),
                 display,
             )?;
             Ok(action_result(message, display))
@@ -386,14 +384,15 @@ fn run(name: &str, input: &Value) -> Result<Value, String> {
         }
         "computer.type_text" => {
             let text = input["text"].as_str().ok_or("text is missing.")?;
-            Ok(action_result(action_type(text)?, display))
+            Ok(action_result(own_windows::type_text(text)?, display))
         }
         "computer.press_key" => {
             let key = input["key"].as_str().ok_or("key is missing.")?;
-            Ok(action_result(action_key(key)?, display))
+            Ok(action_result(own_windows::press_key(key)?, display))
         }
         "computer.get_app_state" => {
             require_accessibility()?;
+            own_windows::not_in_front()?;
             Ok(json!({ "content": [text_block(super::ax::app_state()?)] }))
         }
         "computer.press_element" | "computer.set_element_value" => {

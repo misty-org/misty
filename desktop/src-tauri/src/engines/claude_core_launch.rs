@@ -1,9 +1,9 @@
 use serde_json::Value;
 
 use super::{
-    close_folders, extra_dirs, extract_absolute_path, folder_sandbox_settings,
-    hide_chat_transcripts, looks_like_permission_denial, record_background_tasks,
-    record_task_update, stage_private_json, stage_private_text, SendRequest, MISTY_TOOL_TIMEOUT_MS,
+    extra_dirs, extract_absolute_path, folder_sandbox_settings, keep_out,
+    looks_like_permission_denial, record_background_tasks, record_task_update, stage_private_json,
+    stage_private_text, SendRequest, MISTY_TOOL_TIMEOUT_MS,
 };
 
 pub(crate) struct CoreLaunch {
@@ -22,8 +22,7 @@ pub(crate) fn core_launch(req: &SendRequest, launch: &str) -> Result<CoreLaunch,
     } else {
         serde_json::json!({})
     };
-    hide_chat_transcripts(&mut settings);
-    close_folders(&mut settings, &req.closed_folders);
+    keep_out(&mut settings, req)?;
     args.push("--settings".into());
     args.push(settings.to_string().into());
     let mut mcp_servers = req

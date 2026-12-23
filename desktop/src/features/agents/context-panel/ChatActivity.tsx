@@ -34,7 +34,6 @@ import { FileNameIcon } from "@/features/files";
 import { useChatMessages } from "@/features/agents/conversations/state/chat_messages";
 import type { EngineTodo } from "@misty/work/runs/invocation_event_types";
 import { filesAPI } from "./files/files_api";
-import { useFilesStore } from "./files/files_store";
 import {
   chatActivityAPI,
   useChatChanges,
@@ -46,7 +45,7 @@ import { useSavedOutput } from "./use_saved_output";
 import { useLatestTurn } from "./chat_session";
 import { turnFacts, turnStats } from "@misty/work/conversation/chat_usage";
 import { tookText } from "@misty/work/progress/step_view";
-import { useSidePanel } from "./side_panel_store";
+import { openFileTool, openTool } from "@/features/agents/tool_host";
 import { ContextSection, SessionSection } from "./ActivitySessionSections";
 import { useChatFolder } from "@/features/agents/shared-folders/chat_folder";
 
@@ -145,7 +144,7 @@ function EnvironmentSection({
           leading={<FileNameIcon name={nameOf(grant.root)} kind="folder" />}
           label={nameOf(grant.root)}
           value={grant.caps === "read" ? "Read only" : undefined}
-          onOpen={() => useSidePanel.getState().open("files")}
+          onOpen={() => openTool("files")}
           menuLabel={`${nameOf(grant.root)} actions`}
           menu={<GrantMenu grant={grant} />}
         />
@@ -192,8 +191,7 @@ function TurnStatsSection() {
 }
 
 export function openInFilesPane(path: string) {
-  void useFilesStore.getState().openFile(path);
-  useSidePanel.getState().open("files");
+  openFileTool(path);
 }
 
 export function useOutputActions(conversationId: string, agent: AgentProfile) {
@@ -306,7 +304,7 @@ function ChangeSection({ conversationId }: { conversationId: string }) {
               removed={place.files.reduce((sum, file) => sum + file.removed, 0)}
             />
           }
-          onOpen={() => useSidePanel.getState().open("changes")}
+          onOpen={() => openTool("changes")}
         />
       ))}
     </ActivitySection>

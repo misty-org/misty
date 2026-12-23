@@ -9,16 +9,19 @@ import {
   FileVideo,
   type LucideIcon,
 } from "lucide-react";
-import { formatBytes } from "@/shared/lib/format";
+import {
+  agoText,
+  extensionOf,
+  fileKind,
+  fileKindNames,
+  fileTitle,
+  formatBytes,
+  type FileKind,
+} from "@misty/work/files/file_kinds";
 import type { Artifact } from "./artifact_types";
 
 export type ArtifactKind =
   "image" | "video" | "audio" | "pdf" | "text" | "data" | "sheet" | "archive" | "other";
-
-const extensionOf = (name: string) => {
-  const dot = name.lastIndexOf(".");
-  return dot > 0 && dot < name.length - 1 ? name.slice(dot + 1).toLowerCase() : "";
-};
 
 const byExtension: Record<string, ArtifactKind> = {
   html: "text",
@@ -101,42 +104,14 @@ export function formatArtifactDate(at: string): string {
 export const artifactVersionsText = (count: number) =>
   count === 1 ? "1 version" : `${count} versions`;
 
-export type ArtifactVisualKind =
-  "docs" | "canvas" | "whiteboard" | "sheets" | "slides" | "video" | "image" | "note" | "file";
+export type ArtifactVisualKind = FileKind;
 
-const STRIP_EXTENSIONS =
-  /\.(docx|doc|odt|rtf|canvas|excalidraw|board|whiteboard|xlsx|xlsm|ods|pptx|ppsx|potx|md|markdown)$/i;
+export const artifactDisplayTitle = fileTitle;
 
-export function artifactDisplayTitle(name: string): string {
-  const stripped = name.replace(STRIP_EXTENSIONS, "").trim();
-  return stripped || name;
-}
+export const artifactVisualKind = (artifact: Pick<Artifact, "mime" | "name">): FileKind =>
+  fileKind(artifact.name, artifact.mime);
 
-export function artifactVisualKind(artifact: Pick<Artifact, "mime" | "name">): ArtifactVisualKind {
-  const ext = extensionOf(artifact.name);
-  if (ext === "docx" || ext === "doc" || ext === "odt" || ext === "rtf") return "docs";
-  if (ext === "canvas") return "canvas";
-  if (ext === "excalidraw" || ext === "board" || ext === "whiteboard") return "whiteboard";
-  if (ext === "xlsx" || ext === "xlsm" || ext === "ods" || ext === "csv" || ext === "tsv")
-    return "sheets";
-  if (ext === "pptx" || ext === "ppsx" || ext === "potx") return "slides";
-  if (artifact.mime.toLowerCase().startsWith("video/")) return "video";
-  if (artifact.mime.toLowerCase().startsWith("image/")) return "image";
-  if (ext === "md" || ext === "markdown" || ext === "txt") return "note";
-  return "file";
-}
-
-export const ARTIFACT_VISUAL_LABELS: Record<ArtifactVisualKind, string> = {
-  docs: "Doc",
-  canvas: "Canvas",
-  whiteboard: "Whiteboard",
-  sheets: "Sheet",
-  slides: "Slides",
-  video: "Video",
-  image: "Image",
-  note: "Note",
-  file: "File",
-};
+export const ARTIFACT_VISUAL_LABELS = fileKindNames;
 
 export function artifactTypeLabel(artifact: Pick<Artifact, "mime" | "name">): string {
   const visual = artifactVisualKind(artifact);
@@ -144,22 +119,7 @@ export function artifactTypeLabel(artifact: Pick<Artifact, "mime" | "name">): st
   return artifactKindNames[artifactKind(artifact)];
 }
 
-const shortDateFormat = new Intl.DateTimeFormat([], { month: "short", day: "numeric" });
-
-export function formatArtifactRelativeDate(at: string): string {
-  const ms = Date.parse(at);
-  if (!Number.isFinite(ms)) return "";
-  const diffSec = Math.round((Date.now() - ms) / 1000);
-  if (diffSec < 60) return "Just now";
-  const diffMin = Math.round(diffSec / 60);
-  if (diffMin < 60) return `${diffMin}m ago`;
-  const diffHr = Math.round(diffMin / 60);
-  if (diffHr < 24) return `${diffHr}h ago`;
-  const diffDay = Math.round(diffHr / 24);
-  if (diffDay === 1) return "Yesterday";
-  if (diffDay < 7) return `${diffDay}d ago`;
-  return shortDateFormat.format(ms);
-}
+export const formatArtifactRelativeDate = (at: string): string => agoText(Date.parse(at));
 
 export type ArtifactSortOrder = "updated" | "name" | "type" | "size";
 

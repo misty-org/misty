@@ -9,17 +9,12 @@ import { cachedRequest } from "@/api/cache/cached_request";
 import { accountLimitMessages } from "@/api/client/account_limits";
 import { isSpaceReferenceOnly, isSpaceWriteRequest, setSpaceReferenceOnly } from "./connectivity";
 import { createSpaceConversationsAPI } from "./conversations";
+import { createSpaceChannelsAPI } from "@misty/work/spaces/channels_api";
+import { createSpaceLifecycleAPI } from "@misty/work/spaces/spaces_api";
 import { createSpacePinsAPI } from "./pins";
-import type {
-  CreateSpaceRequest,
-  CreateSpaceResult,
-  Space,
-  SpaceInvitationPreview,
-  SpacePerson,
-  SpacesSnapshot,
-} from "./dto/entities";
-import { createSpaceMembersAPI } from "./members";
-import { createSpaceRolesAPI } from "./roles";
+import type { CreateSpaceRequest, CreateSpaceResult, SpacesSnapshot } from "./dto/entities";
+import { createSpaceMembersAPI } from "@misty/work/spaces/members_api";
+import { createSpaceRolesAPI } from "@misty/work/spaces/roles_api";
 import { createSpaceChatAPI } from "./chat";
 import { spaceAttachmentsAPI } from "./attachments";
 import { fetchProtectedBlob } from "./protected_download";
@@ -78,14 +73,12 @@ function createSpaceRequest(request: CreateSpaceRequest): Promise<CreateSpaceRes
   const fingerprint = JSON.stringify(request);
   const idempotencyKey = pendingSpaceCreationKeys.get(fingerprint) ?? crypto.randomUUID();
   pendingSpaceCreationKeys.set(fingerprint, idempotencyKey);
-  return spaceRequest<CreateSpaceResult>("/spaces", {
-    method: "POST",
-    headers: { "Idempotency-Key": idempotencyKey },
-    body: JSON.stringify(request),
-  }).then((result) => {
-    pendingSpaceCreationKeys.delete(fingerprint);
-    return result;
-  });
+  return createSpaceLifecycleAPI(spaceRequest)
+    .createSpace(request, idempotencyKey)
+    .then((result) => {
+      pendingSpaceCreationKeys.delete(fingerprint);
+      return result;
+    });
 }
 
 export function assertStableSpaceAccount(generation: number): void {
@@ -172,29 +165,6 @@ export const spacesAPI = {
   snapshot: (onCached?: (value: SpacesSnapshot) => void) =>
     spaceRequest<SpacesSnapshot>("/spaces", { onCached }),
   create: createSpaceRequest,
-  people: () => spaceRequest<{ people: SpacePerson[] }>("/me/space-people"),
-  invitationPreview: (token: string) =>
-    spaceRequest<SpaceInvitationPreview>(`/space-invitations/${encodeURIComponent(token)}`),
-  redeemInvitation: (token: string) =>
-    spaceRequest<Space>(`/space-invitations/${encodeURIComponent(token)}`, {
-      method: "POST",
-      body: JSON.stringify({ accept: true }),
-    }),
-  rename: (spaceId: string, name: string) =>
-    spaceRequest<Space>(`/spaces/${encodeURIComponent(spaceId)}`, {
-      method: "PATCH",
-      body: JSON.stringify({ name }),
-    }),
-  renameGeneralChannel: (spaceId: string, name: string) =>
-    spaceRequest<Space>(`/spaces/${encodeURIComponent(spaceId)}`, {
-      method: "PATCH",
-      body: JSON.stringify({ general_channel_name: name }),
-    }),
-  delete: (spaceId: string, confirmation: string) =>
-    spaceRequest(`/spaces/${encodeURIComponent(spaceId)}`, {
-      method: "DELETE",
-      body: JSON.stringify({ confirmation }),
-    }),
   spacePicture: (spaceId: string, version?: number) =>
     fetchProtectedBlob(
       `/spaces/${encodeURIComponent(spaceId)}/avatar${version ? `?v=${version}` : ""}`,
@@ -223,8 +193,14 @@ export const spacesAPI = {
     }));
     return avatar_decoration;
   },
-  ...createSpaceMembersAPI(spaceRequest, fetchProtectedBlob),
+  personAvatar: (userId: string, version?: number) =>
+    fetchProtectedBlob(
+      `/people/${encodeURIComponent(userId)}/avatar${version ? `?v=${version}` : ""}`,
+    ),
+  ...createSpaceLifecycleAPI(spaceRequest),
+  ...createSpaceMembersAPI(spaceRequest),
   ...createSpaceRolesAPI(spaceRequest),
+  ...createSpaceChannelsAPI(spaceRequest),
   ...createSpaceConversationsAPI(spaceRequest),
   ...createSpacePinsAPI(spaceRequest),
   ...createSpaceChatAPI(spaceRequest),

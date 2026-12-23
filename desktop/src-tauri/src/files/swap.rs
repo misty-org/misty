@@ -58,9 +58,18 @@ impl Swap<'_> {
         self.run_if(&|_| Ok(()))
     }
 
+    /// `run`, with the id the old item has in the Trash, for Undo.
+    pub(crate) fn replace(&self) -> io::Result<String> {
+        self.replace_if(&|_| Ok(()))
+    }
+
     /// Asks once more about the old item when it has stepped aside, where nothing reaches it by its
     /// name any more. If the answer is no, it goes back and the new one doesn't land.
     pub(crate) fn run_if(&self, still: &dyn Fn(&CheckedDir) -> io::Result<()>) -> io::Result<()> {
+        self.replace_if(still).map(drop)
+    }
+
+    fn replace_if(&self, still: &dyn Fn(&CheckedDir) -> io::Result<()>) -> io::Result<String> {
         let _whole = ::files::disk::during_swap();
         let aside = match self.waiting()? {
             Some(aside) => aside,
@@ -75,10 +84,10 @@ impl Swap<'_> {
             }
         }
         let _ = settle::flush_folder(self.target);
-        let Err(why) = self.trash(&aside) else {
-            return Ok(());
+        let why = match self.trash(&aside) {
+            Ok(id) => return Ok(id),
+            Err(why) => io::Error::other(why),
         };
-        let why = io::Error::other(why);
         match place::rename_new(self.target, self.name, self.from, self.held) {
             Ok(()) => Err(self.give_back(&aside, why)),
             Err(_) => Err(add(why, &self.where_it_waits())),
@@ -104,10 +113,10 @@ impl Swap<'_> {
         Ok(aside)
     }
 
-    fn trash(&self, aside: &CheckedDir) -> Result<(), String> {
-        super::trash::trash_from(&aside.path().join(self.name), self.existing, self.who)?;
+    fn trash(&self, aside: &CheckedDir) -> Result<String, String> {
+        let id = super::trash::trash_from(&aside.path().join(self.name), self.existing, self.who)?;
         let _ = self.target.remove_dir(&self.aside);
-        Ok(())
+        Ok(id)
     }
 
     fn where_it_waits(&self) -> String {

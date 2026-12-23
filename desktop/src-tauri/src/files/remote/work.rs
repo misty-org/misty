@@ -217,7 +217,7 @@ pub(super) fn stop_for(device: &str) {
 
 /// Stops what an agent has running that reads or changes `root`, whether its run is here or on
 /// another computer. Its yes has to be gone before this is called.
-pub(super) fn stop_for_agent(agent: &str, root: &Path) {
+pub(crate) fn stop_for_agent(agent: &str, root: &Path) {
     let roots = spellings(root);
     let ids = {
         let mut started = started();

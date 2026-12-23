@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { createDeviceSetting } from "@/shared/lib/device_setting";
 import { useSavedInputDevice } from "@/features/voice/input_device";
-import { microphoneSettingsHint } from "@/shared/platform/desktop_os";
-
-export type CallDeviceKind = "audioinput" | "audiooutput" | "videoinput";
+import type { CallAudio, CallDeviceKind } from "@misty/work/calls/call_home";
 
 const normalize = (stored: unknown) => (typeof stored === "string" ? stored.trim() : "");
 
@@ -13,11 +11,6 @@ export const useSavedSpeaker = createDeviceSetting<string>({
   normalize,
 });
 
-export interface CallAudio {
-  muted: boolean;
-  deafened: boolean;
-}
-
 export const useSavedCallAudio = createDeviceSetting<CallAudio>({
   scope: "call-audio-state",
   defaults: { muted: false, deafened: false },
@@ -26,10 +19,6 @@ export const useSavedCallAudio = createDeviceSetting<CallAudio>({
     return { muted: value.muted === true, deafened: value.deafened === true };
   },
 });
-
-export async function rememberSpeaker(deviceId: string) {
-  useSavedSpeaker.getState().set(deviceId);
-}
 
 export const useSavedCamera = createDeviceSetting<string>({
   scope: "call-video-input-device",
@@ -53,18 +42,6 @@ const fallbackName: Record<CallDeviceKind, string> = {
   audiooutput: "Speaker",
   videoinput: "Camera",
 };
-
-export function microphoneFailure(error: unknown, fallback: string): string {
-  console.warn("Call microphone failed", error);
-  const name = typeof error === "object" && error && "name" in error ? String(error.name) : "";
-  if (name === "NotAllowedError")
-    return `Misty isn’t allowed to use the microphone. ${microphoneSettingsHint()}`;
-  if (name === "NotFoundError" || name === "OverconstrainedError")
-    return "No microphone was found.";
-  if (name === "NotReadableError")
-    return "The microphone couldn’t be opened. Another app may be using it.";
-  return fallback;
-}
 
 export const canPickSpeaker = () =>
   typeof HTMLMediaElement !== "undefined" && "setSinkId" in HTMLMediaElement.prototype;

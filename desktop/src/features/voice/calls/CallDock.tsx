@@ -1,6 +1,7 @@
 import { MonitorUp, Video, VideoOff } from "lucide-react";
 import { CallDockCard, CallLeave, CallReactions, IconButton } from "@misty/ui";
-import { callReactions } from "./call_reactions";
+import { callLine } from "@misty/work/calls/call_words";
+import { callReactions } from "@misty/work/calls/call_reactions";
 import { useCallSession } from "./call_session_store";
 
 export function CallDock() {
@@ -8,11 +9,7 @@ export function CallDock() {
   const controls = useCallSession((state) => state.controls);
   if (!where || !controls) return null;
   const waiting = controls.reconnecting || !where.live;
-  const line = controls.reconnecting
-    ? "Reconnecting"
-    : where.live
-      ? "Voice connected"
-      : "Connecting";
+  const line = callLine(where.live, controls.reconnecting);
   return (
     <div className="flex min-w-0 shrink-0 flex-col" data-sidebar>
       <CallDockCard

@@ -8,6 +8,15 @@ import { fromDurableSchedule, type BotScheduleInput, type BotScheduleRecord } fr
 
 export const NEW_SCHEDULE_CRON = "0 9 * * *";
 
+/** How a new schedule runs. */
+export const newScheduleRules = () =>
+  ({
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+    retryLimit: 1,
+    missedRunPolicy: "run_once",
+    enabled: true,
+  }) as const;
+
 /** Saves a schedule on the Bot's computer, with what that computer needs to start the Bot. */
 export async function saveBotSchedule(
   bot: BotRecord,

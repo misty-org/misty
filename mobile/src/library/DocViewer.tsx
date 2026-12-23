@@ -3,7 +3,7 @@ import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
 import { BookOpen, FileText, TableOfContents } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Linking, Pressable, ScrollView, View, useWindowDimensions, type FlatList, type GestureResponderEvent, type ScrollViewInstance } from "react-native";
+import { Linking, Pressable, ScrollView, View, useWindowDimensions, type GestureResponderEvent, type ScrollViewInstance } from "react-native";
 import { docLinkAt, drawDocTable, layOutDoc, type DocInfo, type OfficeFile, type Place, type WideTable } from "../../modules/office";
 import { spotOf, useDocWriter } from "./edit/doc_writer";
 import { DocMarks } from "./edit/DocMarks";
@@ -13,6 +13,7 @@ import { KeyboardInput, type KeyboardHandle } from "./edit/KeyboardInput";
 import type { Keeper } from "./edit/keeper";
 import { FileTools, useToolsRoom } from "./FileTools";
 import { PageList, PagePicture, paper, type PageView } from "./PageList";
+import type { ZoomHandle } from "./ZoomList";
 
 /** Twips to the point that show a document's usual 11pt text as the app's 16pt body text. */
 const twips = 13.75;
@@ -27,7 +28,7 @@ export function DocViewer({ doc, keep }: { doc: OfficeFile<"docs">; keep?: Keepe
   const [reading, setReading] = useState(true);
   const [page, setPage] = useState(0);
   const [contents, setContents] = useState(false);
-  const list = useRef<FlatList>(null);
+  const list = useRef<ZoomHandle>(null);
   const parts = useRef(new Map<string, TableParts>());
   const room = useToolsRoom();
 

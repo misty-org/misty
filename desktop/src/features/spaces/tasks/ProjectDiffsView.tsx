@@ -40,7 +40,7 @@ import { WorkingTreePatches } from "./WorkingTreePatches";
 import { WorkingTreeConflict, type ReadConflictFile } from "./WorkingTreeConflict";
 import { ResolveWorkspaceConflict } from "./ResolveWorkspaceConflict";
 import { SourceDraftAction } from "./SourceDraftAction";
-import type { SpaceProject } from "./task_types";
+import type { SpaceProject } from "@misty/work/tasks/task_types";
 import { CheckoutToolbar } from "./CheckoutToolbar";
 import { spaceTasksPath } from "./tasks_route";
 

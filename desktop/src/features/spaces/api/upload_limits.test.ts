@@ -4,7 +4,7 @@ import {
   UPLOAD_LIMIT_BYTES,
   formatUploadLimit,
   uploadLimitError,
-} from "@/features/spaces/api/upload_limits";
+} from "@misty/work/spaces/upload_limits";
 
 const MB = 1024 * 1024;
 

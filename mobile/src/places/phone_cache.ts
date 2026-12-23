@@ -45,6 +45,17 @@ export function dropFile(file: File) {
   }
 }
 
+const inUse = new Map<string, number>();
+/** Keeps an opened file while a page reads from it, until what this returns is called. */
+export function holdOpened(uri: string) {
+  inUse.set(uri, (inUse.get(uri) ?? 0) + 1);
+  return () => {
+    const left = (inUse.get(uri) ?? 1) - 1;
+    if (left) inUse.set(uri, left);
+    else inUse.delete(uri);
+  };
+}
+
 /** Forgets the files that were opened longest ago, once they take up too much. */
 export function trimOpened(keep: string) {
   const files = opened()
@@ -55,7 +66,7 @@ export function trimOpened(keep: string) {
   let total = 0;
   for (const { file, size } of files) {
     total += size;
-    if (total > most && file.uri !== keep) dropFile(file);
+    if (total > most && file.uri !== keep && !inUse.has(file.uri)) dropFile(file);
   }
 }
 

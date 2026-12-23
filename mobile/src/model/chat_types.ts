@@ -20,17 +20,23 @@ export type Chat = {
   kind: "text" | "voice" | "direct" | "group";
   /** Empty for a direct chat, which is named after the people in it. */
   name: string;
-  category?: string;
   topic?: string;
   memberIds: string[];
   unread: number;
   muted?: boolean;
-  /** Who is in a voice channel right now, and who of them is speaking. */
-  inVoice?: string[];
-  speaking?: string[];
 };
 
 export type Reaction = { emoji: string; by: string[] };
+
+/** A file that went with a message. */
+export type MessageFile = {
+  id: string;
+  name: string;
+  mime: string;
+  size: number;
+  /** Where it is on this phone. Left out until it is fetched. */
+  uri?: string;
+};
 
 export type Message = {
   id: string;
@@ -45,6 +51,12 @@ export type Message = {
   reactions?: Reaction[];
   edited?: boolean;
   pinned?: boolean;
+  attachments?: MessageFile[];
+  /** Files of the Space's Library it points to. */
+  libraryIds?: string[];
   /** A Bot's reply its owner hasn't approved. Nobody else sees it. */
   draft?: boolean;
 };
+
+/** Every Space has one channel that isn't one of its conversations. This is its ID here. */
+export const defaultChatId = (spaceId: string) => `${spaceId}:general`;

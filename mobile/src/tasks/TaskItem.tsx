@@ -1,33 +1,36 @@
+import { dueState, dueWords } from "@misty/work/tasks/task_dates";
+import { taskIsOpen, type SpaceTask } from "@misty/work/tasks/task_types";
 import { TaskRow, type RowActions } from "@misty/ui-native";
 import { useChats } from "@/model/chat_store";
-import { isOpen, taskKey, useTasks } from "@/model/task_store";
-import type { Task } from "@/model/task_types";
+import { useTasks } from "@/model/task_store";
 import { TaskFace } from "./TaskFace";
-import { dueTone, dueWords } from "./due";
+
+/** A task's labels as the marks beside it. */
+export const useTagsOf = (labelIds: readonly string[]) => {
+  const labels = useTasks((state) => state.labels);
+  return labels.filter((label) => labelIds.includes(label.id)).map(({ name, tone }) => ({ name, color: tone }));
+};
 
 /** A task as every list draws it. */
 export function TaskItem({
   task,
   mine,
   ...presses
-}: { task: Task; /** The list is only the person's own, so whose it is goes without saying. */ mine?: boolean; onPress: () => void; onLongPress?: () => void; onStatus?: () => void } & RowActions) {
-  const projects = useTasks((state) => state.projects);
-  const labels = useTasks((state) => state.labels);
-  const tasks = useTasks((state) => state.tasks);
-  const assignee = useChats((state) => state.people.find((person) => person.id === task.assigneeId));
-  const parts = tasks.filter((item) => item.parentId === task.id && item.status !== "canceled" && !item.archived);
-  const open = isOpen(task);
+}: { task: SpaceTask; /** The list is only the person's own, so whose it is goes without saying. */ mine?: boolean; onPress: () => void; onLongPress?: () => void; onStatus?: () => void } & RowActions) {
+  const labels = useTagsOf(task.label_ids);
+  const assignee = useChats((state) => state.people.find((person) => person.id === task.assignee_user_id));
+  const closed = !taskIsOpen(task);
   return (
     <TaskRow
       {...presses}
-      taskKey={taskKey(task, projects)}
+      taskKey={task.key}
       title={task.title}
       status={task.status}
       priority={task.priority}
-      labels={labels.filter((label) => task.labelIds.includes(label.id))}
-      subtasks={parts.length ? { done: parts.filter((item) => item.status === "done").length, total: parts.length } : undefined}
-      due={task.dueOn && dueWords(task.dueOn, open)}
-      dueTone={task.dueOn ? dueTone(task.dueOn, open) : undefined}
+      labels={labels}
+      subtasks={task.subtask_count ? { done: task.subtasks_done, total: task.subtask_count } : undefined}
+      due={task.due_on && dueWords(task.due_on, closed)}
+      dueTone={dueState(task.due_on, closed)}
       assignee={assignee && !mine ? <TaskFace personId={assignee.id} /> : undefined}
       assigneeName={mine ? undefined : assignee?.name}
     />

@@ -16,6 +16,11 @@ use axum::{
 };
 
 pub(super) const TRANSFER: &str = "transfer-0001";
+
+/// Each transfer has its own ID, so that the end of one never reaches the next.
+fn transfer_id(made: u32) -> String {
+    format!("transfer-{:04}", made.max(1))
+}
 const LOOK: Duration = Duration::from_millis(3);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -44,6 +49,8 @@ struct Offer {
 
 #[derive(Default)]
 struct Inside {
+    /// How many transfers were asked for.
+    made: u32,
     offered: Option<Offer>,
     /// The offers that didn't get through, and what their sender hears.
     lost: Vec<(u64, u16, &'static str)>,
@@ -191,9 +198,10 @@ async fn computers(
             let faults = std::mem::take(&mut inside.faults);
             *inside = Inside {
                 faults,
+                made: inside.made + 1,
                 ..Inside::default()
             };
-            Some(told(&json!({ "id": TRANSFER })))
+            Some(told(&json!({ "id": transfer_id(inside.made) })))
         }
         (&Method::POST, _) => {
             let device = path
@@ -246,7 +254,15 @@ async fn handle(
     if let Some(answer) = computers(&stand_in, &method, &path, &body).await {
         return answer;
     }
-    let whole = format!("/v1/me/files/transfers/{TRANSFER}");
+    let whole = format!(
+        "/v1/me/files/transfers/{}",
+        transfer_id(stand_in.inside().made)
+    );
+    let mine = path == whole || path.starts_with(&format!("{whole}/"));
+    if !mine && path.starts_with("/v1/me/files/transfers/transfer-") {
+        let ends = method == Method::DELETE;
+        return if ends { done() } else { answer(410, "stopped") };
+    }
     if path == whole && method == Method::DELETE {
         let mut inside = stand_in.inside();
         inside.done = true;

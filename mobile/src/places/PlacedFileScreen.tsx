@@ -6,6 +6,7 @@ import { View } from "react-native";
 import { FrameContext, type EditFrame } from "@/library/edit/frame";
 import { FileContents } from "@/library/FileContents";
 import { agoText, titleOf } from "@/library/kinds";
+import { useBack } from "@/shell/back";
 import type { Pages, PagesNavigation } from "@/shell/pages";
 import { useClashes } from "./ClashSheet";
 import { startCopy, startDuplicate, type OpenPlace } from "./copies";
@@ -14,6 +15,7 @@ import type { FileKeeper } from "./file_keeper";
 import { FileSheets, type FarAct, type FilesStep } from "./FileSheets";
 import { useFilePlaces, usePlaceAt } from "./file_places";
 import { bytesText, farText, keyOf, markOf, shownAs, type Step } from "./file_words";
+import { holdOpened } from "./phone_cache";
 import type { Brought, PhoneFile } from "./source";
 import { useFileKeeper } from "./use_file_keeper";
 import { asProblem } from "./use_folder";
@@ -54,6 +56,7 @@ function FilePage({ at, opened, trail }: { at: OpenPlace; opened: PhoneFile; tra
   const keeper = useRef<FileKeeper>(undefined);
   const { askThen, clashSheet } = useClashes();
   const editing = Boolean(frame);
+  useBack(editing, () => frame?.done());
   // Dragging a selection sideways must not also swipe the page away. The screen's edge still does.
   useLayoutEffect(() => navigation.setOptions({ fullScreenGestureEnabled: !editing }), [editing, navigation]);
 
@@ -229,6 +232,7 @@ function PlacedContents({ at: { place, source }, file, trail, keeper, uri, onSav
   useEffect(() => {
     keeper.current = keep;
   }, [keep, keeper]);
+  useEffect(() => holdOpened(uri), [uri]);
   const contents = useCallback(() => Promise.resolve(uri), [uri]);
   return (
     <FileContents

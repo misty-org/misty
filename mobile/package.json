@@ -7,11 +7,12 @@
   "scripts": {
     "start": "expo start --port 8090",
     "ios": "expo run:ios --port 8090",
+    "android": "expo run:android --port 8090",
     "engines": "node modules/office/engine/build.mjs",
     "boards": "node ../packages/boards/build.mjs",
     "code": "node ../packages/code/build.mjs",
     "terminal": "node ../packages/terminal/build.mjs",
-    "prebuild": "expo prebuild --platform ios",
+    "prebuild": "expo prebuild",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --config src/places/phone/tests/vitest.config.mjs",
     "test:folders": "sh modules/folders/tests/run.sh"

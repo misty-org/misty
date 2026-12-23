@@ -1,18 +1,15 @@
 import type { EngineId } from "@misty/work/engines/engine_names";
-import { ActionSheet, afterSheet, ComposerFiles, IconButton, MessageComposer, Notice, SuggestionRows } from "@misty/ui-native";
-import { Image } from "expo-image";
-import { FileText, FolderSearch, ImagePlus, Plus, SquareSlash } from "lucide-react-native";
+import { ActionSheet, afterSheet, IconButton, MessageComposer, Notice, SuggestionRows } from "@misty/ui-native";
+import { FolderSearch, Plus, SquareSlash } from "lucide-react-native";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ScrollView, View, type TextInputInstance } from "react-native";
-import { kindName, kindOf, sizeText } from "@/library/kinds";
+import { DraftFiles, useFilePicks, useFilesOf } from "@/files/DraftFiles";
 import { useAgents, useAgentSettings } from "@/model/agent_store";
-import { pickFiles, pickPhotos, useDraftFiles, type DraftFile } from "@/model/draft_files";
+import { useDraftFiles } from "@/model/draft_files";
 import { policyOf, type Message } from "@/model/store";
 import type { Computer } from "@/model/types";
 import { AgentChips } from "./AgentChips";
 import { useSuggestions } from "./use_suggestions";
-
-const noFiles: DraftFile[] = [];
 
 /** What an agent is told: words, files, and the model and mode to use. What isn't sent yet is kept. */
 export function WorkComposer({
@@ -55,17 +52,17 @@ export function WorkComposer({
   const own = useRef<TextInputInstance>(null);
   const input = inputRef ?? own;
   const text = useAgents((state) => state.drafts[draft] ?? "");
-  const files = useDraftFiles((state) => state.byDraft[draft]) ?? noFiles;
+  const files = useFilesOf(draft);
   // A draft of its own, such as for a task, starts with the settings used last.
   const settingsOf = conversationId ?? "new";
   const settings = useAgentSettings(settingsOf, (!bot && computer?.id) || "", engine, conversationId);
   const [caret, setCaret] = useState(text.length);
   const [adding, setAdding] = useState(false);
-  const [problem, setProblem] = useState<string>();
+  const { problem, rows } = useFilePicks(draft);
   useEffect(() => {
     if (autoFocus) input.current?.focus();
   }, [autoFocus, input]);
-  const { add, remove, retry, put } = useDraftFiles.getState();
+  const { put } = useDraftFiles.getState();
   const write = (next: string) => {
     // The caret stays as far from the end as it was, also when a suggestion fills in a word.
     setCaret((at) => next.length - (text.length - Math.min(at, text.length)));
@@ -78,11 +75,6 @@ export function WorkComposer({
     setCaret(joined.length);
     afterSheet(() => input.current?.focus());
   };
-  const choose = (pick: typeof pickFiles) =>
-    afterSheet(() => {
-      setProblem(undefined);
-      pick().then((picked) => picked.length && add(draft, picked), (reason: Error) => setProblem(reason.message));
-    });
   const submit = async () => {
     const { model, effort, mode, picked } = settings;
     const attachments = files.flatMap((file) => file.sent ?? []);
@@ -117,18 +109,7 @@ export function WorkComposer({
         context={
           <>
             {context}
-            {plain ? null : (
-              <ComposerFiles
-                files={files.map(({ uri, mime, size, sent: _, ...file }) => ({
-                  ...file,
-                  kind: kindOf(file.name),
-                  details: size ? sizeText(size) : kindName(file.name),
-                  picture: uri && mime.startsWith("image/") ? <Image source={{ uri }} contentFit="cover" style={{ width: "100%", height: "100%" }} /> : undefined,
-                }))}
-                onRemove={(id) => remove(draft, id)}
-                onRetry={(id) => retry(draft, id)}
-              />
-            )}
+            {plain ? null : <DraftFiles draft={draft} />}
           </>
         }
         onSend={() => void submit()}
@@ -151,8 +132,7 @@ export function WorkComposer({
         onClose={() => setAdding(false)}
         label="Add"
         rows={[
-          { label: "Photos", icon: ImagePlus, onPress: () => choose(pickPhotos) },
-          { label: "Files", icon: FileText, onPress: () => choose(pickFiles) },
+          ...rows,
           ...(bot
             ? []
             : [

@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { followProjectCheckouts, useProjectRepositoryStore } from "./project_repository_store";
-import type { SpaceProject } from "./task_types";
+import type { SpaceProject } from "@misty/work/tasks/task_types";
 import { ProjectIssuesView } from "./ProjectIssuesView";
 
 const api = vi.hoisted(() => ({

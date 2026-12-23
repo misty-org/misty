@@ -1,11 +1,11 @@
 import { checkoutNote } from "@misty/work/workspaces/worktree_names";
 import { EmptyState, GroupRow, IconButton, NavRow, Icon, Notice, PageHeader, RowGroup, SectionHeading, Spinner, Text } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { Ellipsis, FileDiff, Folder, FolderGit2, GitBranch, GitCommitHorizontal, GitPullRequest, Plus, SquareTerminal } from "lucide-react-native";
+import { Ellipsis, FileDiff, Folder, FolderGit2, GitBranch, GitCommitHorizontal, GitPullRequest, Plus, SquareTerminal, CircleDot } from "lucide-react-native";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useAsked, useDoing } from "@/model/asked";
+import { useAsked, useDoing, workspaceGone } from "@/model/asked";
 import { useStore } from "@/model/store";
 import { askWorkspaces, useWorkspaceTree } from "@/model/workspace_store";
 import type { Workspace } from "@/model/types";
@@ -24,7 +24,7 @@ export function WorkspaceScreen({ route, navigation }: NativeStackScreenProps<Pa
   return (
     <View className="flex-1 bg-charcoal-bg">
       <PageHeader title="Workspace" onBack={navigation.goBack} />
-      <EmptyState title="This workspace isn’t on any of your computers anymore" />
+      <EmptyState title={workspaceGone} />
     </View>
   );
 }
@@ -72,6 +72,7 @@ function Opened({ workspace, problem: made, navigation }: { workspace: Workspace
               <>
                 <GroupRow icon={GitCommitHorizontal} label="Commits" onPress={() => navigation.navigate("Commits", { workspaceId: id })} />
                 {changes.answer?.forge ? <GroupRow icon={GitPullRequest} label="Pull requests" onPress={() => navigation.navigate("PullRequests", { workspaceId: id })} /> : null}
+                {changes.answer?.forge ? <GroupRow icon={CircleDot} label="Issues" onPress={() => navigation.navigate("Issues", { workspaceId: id })} /> : null}
               </>
             ) : null}
           </RowGroup>

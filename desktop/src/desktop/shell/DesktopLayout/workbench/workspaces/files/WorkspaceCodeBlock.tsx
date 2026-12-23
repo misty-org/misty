@@ -151,7 +151,8 @@ export function WorkspaceCodeBlock({
                   label={split ? "Close split editor" : "Split editor right"}
                   aria-pressed={split}
                   onClick={() => {
-                    if (!split) state.seedSplitFromPrimary();
+                    if (split) state.leaveSplit();
+                    else state.seedSplitFromPrimary();
                     onToggleSplit();
                   }}
                 >
@@ -171,7 +172,7 @@ export function WorkspaceCodeBlock({
             target={active}
             datasetViews={state.datasetViews}
             review={review}
-            navigation={state.primary.navigation}
+            navigation={(pane === "secondary" ? state.secondary : state.primary).navigation}
             onSearchWorkspace={(query) => state.searchFiles.current?.(query)}
             onOpen={(next) => {
               if (pane === "primary") onSelectReviewTab?.(null);

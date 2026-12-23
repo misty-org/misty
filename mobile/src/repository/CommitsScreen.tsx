@@ -1,6 +1,6 @@
 import { relativeTime } from "@misty/work/git/forge_words";
 import type { GitCommitItem } from "@misty/work/git/repository_types";
-import { ChangedFileRow, Icon, IconButton, Press, SearchField, SectionHeading, Spinner, Text, useLargeText } from "@misty/ui-native";
+import { ChangedFileRow, Icon, IconButton, Press, SearchField, SectionHeading, Spinner, Text, useLargeText, keyboardDismissMode } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import * as Clipboard from "expo-clipboard";
 import { Check, Copy, GitCommitHorizontal } from "lucide-react-native";
@@ -59,7 +59,7 @@ function History({ first, more, onOpen }: { first: GitCommitItem[]; more: (offse
       data={shown}
       keyExtractor={(item) => item.sha}
       contentContainerClassName="grow pb-10"
-      keyboardDismissMode="interactive"
+      keyboardDismissMode={keyboardDismissMode}
       keyboardShouldPersistTaps="handled"
       onEndReached={problem ? undefined : read}
       onEndReachedThreshold={0.6}

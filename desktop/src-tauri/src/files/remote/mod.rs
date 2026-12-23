@@ -32,7 +32,7 @@ use serde_json::Value;
 pub(crate) use receive::ReceiveJob;
 pub(crate) use send::SendJob;
 pub(crate) use there::between::BetweenJob;
-pub(crate) use work::leave;
+pub(crate) use work::{leave, stop_for_agent};
 
 /// Why a request wasn't done. The other device shows its own words for the codes it knows.
 #[derive(Clone, Debug, PartialEq, Eq)]

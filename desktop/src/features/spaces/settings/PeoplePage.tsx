@@ -22,6 +22,7 @@ import {
   notify,
   useConfirmDelete,
 } from "@misty/ui";
+import { memberLine, roleRights, withRole } from "@misty/work/spaces/space_rights";
 import { useAuth } from "@/features/account";
 import { useNow } from "@/shared/hooks/use_now";
 import { spacesAPI } from "@/features/spaces/api/api";
@@ -32,7 +33,7 @@ import type {
   SpaceRoleDef,
 } from "@/features/spaces/api/dto/entities";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
-import { canManageSpaceLifecycle } from "@/features/spaces/routes/space_lifecycle";
+import { canManageSpaceLifecycle } from "@misty/work/spaces/space_lifecycle";
 import { spaceCan, useSpaceRoles } from "@/features/spaces/roles/use_space_roles";
 import { InviteDialog } from "./InviteDialog";
 import { JoinRequestsSection, useJoinRequests } from "./JoinRequestsSection";
@@ -226,18 +227,6 @@ export function SpaceInvitationsPage({
   );
 }
 
-function memberLine(member: SpaceMember, roles: SpaceRoleDef[], me: boolean) {
-  const named =
-    member.role === "owner"
-      ? ["Owner"]
-      : roles
-          .filter((role) => !role.is_default && member.role_ids?.includes(role.id))
-          .sort((left, right) => right.position - left.position)
-          .map((role) => role.name);
-  const line = named.length ? named.join(", ") : "Member";
-  return me ? `${line}, you` : line;
-}
-
 function MemberPerson(props: {
   space: Space;
   member: SpaceMember;
@@ -249,20 +238,14 @@ function MemberPerson(props: {
 }) {
   const { space, member, me } = props;
   const owner = member.role === "owner";
-  const custom = props.roles.filter((role) => !role.is_default);
-  const above = space.role === "owner" || spaceCan(space, "administrator");
-  const myTop = Math.max(
-    0,
-    ...custom.filter((role) => props.myRoleIds?.includes(role.id)).map((role) => role.position),
-  );
+  const { custom, canGive } = roleRights(space, props.roles, props.myRoleIds);
   const canRoles = spaceCan(space, "roles.manage") && custom.length > 0;
   const canTransfer =
     !owner && space.role === "owner" && canManageSpaceLifecycle(space, "transfer");
   const canRemove = !owner && !me && spaceCan(space, "members.remove");
 
   const toggle = (roleId: string, on: boolean) => {
-    const current = member.role_ids ?? [];
-    const next = on ? [...new Set([...current, roleId])] : current.filter((id) => id !== roleId);
+    const next = withRole(member.role_ids, roleId, on);
     void spacesAPI
       .setMemberRoles(space.id, member.user_id, next)
       .then(() => useSpacesStore.getState().loadMembers(space.id))
@@ -282,7 +265,7 @@ function MemberPerson(props: {
                 icon={<RoleDot color={role.color} />}
                 label={role.name}
                 checked={Boolean(member.role_ids?.includes(role.id))}
-                disabled={!above && role.position >= myTop}
+                disabled={!canGive(role)}
                 reason="Only roles below your own can be given"
                 onCheckedChange={(on) => toggle(role.id, on)}
               />

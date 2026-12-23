@@ -28,7 +28,7 @@ import { Button } from "@misty/ui";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { useSpaceRolesStore } from "@/features/spaces/roles/use_space_roles";
 import { ChannelCategoryList, ChannelHeadingTools, ChannelList } from "./ChannelCategories";
-import { channelLayout } from "./channel_layout";
+import { channelLayout } from "@misty/work/spaces/channel_layout";
 import { useCollapsedCategories } from "./collapsed_categories";
 import { useSpaceConversations } from "./use_space_conversations";
 

@@ -1,3 +1,4 @@
+import { peopleWithRole } from "@misty/work/spaces/space_rights";
 import { ArrowDown, ArrowUp, Link2, Lock, Plus, SlidersHorizontal, Users, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import {
@@ -23,17 +24,17 @@ import type {
   Space,
   SpaceConversation,
 } from "@/features/spaces/api/dto/entities";
-import { channelLayout } from "@/features/spaces/chat/sidebar/channel_layout";
-import { channelAudience } from "@/features/spaces/api/channel_audience";
+import { channelLayout } from "@misty/work/spaces/channel_layout";
+import { channelAudience } from "@misty/work/spaces/channel_audience";
 import { useSpaceConversations } from "@/features/spaces/chat/sidebar/use_space_conversations";
 import { useSettingsDraftsHost } from "@/features/spaces/components/SettingsDrafts";
-import { isPrivate } from "@/features/spaces/roles/channel_access";
+import { isPrivate } from "@misty/work/spaces/channel_access";
 import { spaceCan } from "@/features/spaces/roles/use_space_roles";
-import { spaceNavigationName } from "@/features/spaces/routes/space_lifecycle";
+import { spaceNavigationName } from "@misty/work/spaces/space_lifecycle";
 import { SpaceDangerSection, SpaceGeneralSection } from "./OverviewPage";
 import { SpaceSecuritySection } from "./SpaceSecuritySection";
 import { SpaceInvitationsPage, SpacePeoplePage } from "./PeoplePage";
-import { SpaceRolePage, peopleWithRole, useSpaceRolesState } from "./RolesPage";
+import { SpaceRolePage, useSpaceRolesState } from "./RolesPage";
 import { SpaceChannelPage } from "./SpaceChannelPage";
 import { useRolesView } from "./roles_view_store";
 import { useSpaceInvitations } from "./space_people";
@@ -43,7 +44,7 @@ import {
   canManageSecurity,
   spaceSettingsPages,
   type SpaceSettingsPage,
-} from "./space_settings_pages";
+} from "@misty/work/spaces/space_settings_pages";
 
 type Route =
   | { kind: "general" }

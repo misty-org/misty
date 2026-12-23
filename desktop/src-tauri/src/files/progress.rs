@@ -65,9 +65,6 @@ static RUNNING: LazyLock<Mutex<HashMap<String, Arc<Stop>>>> = LazyLock::new(Mute
 static STOPPED_EARLY: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(Mutex::default);
 const STOPPED_EARLY_KEPT: usize = 64;
 
-/// Names what a path would add or change, when nothing may be made there.
-pub(crate) type Refuse = fn(&std::path::Path) -> Option<String>;
-
 pub struct Op {
     app: Option<AppHandle>,
     window: String,
@@ -77,7 +74,6 @@ pub struct Op {
     total: u64,
     done: u64,
     last: Instant,
-    refuse: Option<Refuse>,
 }
 
 impl Op {
@@ -104,7 +100,6 @@ impl Op {
             total,
             done: 0,
             last: Instant::now() - Duration::from_secs(1),
-            refuse: None,
         };
         op.emit(None);
         op
@@ -116,16 +111,6 @@ impl Op {
 
     pub fn stop(&self) -> Arc<Stop> {
         self.stop.clone()
-    }
-
-    /// Unpacking asks this about the final path of every item it makes. When it answers with a name,
-    /// unpacking stops and nothing is kept.
-    pub(crate) fn refuse_with(&mut self, refuse: Refuse) {
-        self.refuse = Some(refuse);
-    }
-
-    pub(super) fn refuses(&self) -> Option<Refuse> {
-        self.refuse
     }
 
     pub fn window(&self) -> &str {
@@ -155,7 +140,6 @@ impl Op {
             total: 0,
             done: 0,
             last: Instant::now(),
-            refuse: None,
         }
     }
 

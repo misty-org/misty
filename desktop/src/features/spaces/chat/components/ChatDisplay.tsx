@@ -4,6 +4,7 @@ import { personPortrait } from "@/shared/lib/person_portrait";
 import { memberPicture } from "@/features/spaces/members/member_pictures";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
+import { goesOn, isSameDay } from "@misty/work/spaces/message_groups";
 import { avatarOutline } from "@/shared/lib/avatar_decoration";
 import { usePicturePreviews } from "@/shared/lib/picture_previews";
 import { readyPicture } from "@/shared/lib/versioned_picture";
@@ -14,8 +15,6 @@ interface ChatDisplayRow {
   dateLabel: string;
 }
 
-const MESSAGE_GROUP_WINDOW_MS = 7 * 60 * 1000;
-
 interface MemberAvatarRequest {
   memberId: string;
   version: number;
@@ -24,18 +23,9 @@ interface MemberAvatarRequest {
 export function buildChatDisplayRows(messages: SpaceMessage[]): ChatDisplayRow[] {
   return messages.map((message, index) => {
     const previous = messages[index - 1];
-    const beginsDate = !previous || !sameLocalDate(previous.created_at, message.created_at);
-    const elapsed = previous
-      ? new Date(message.created_at).getTime() - new Date(previous.created_at).getTime()
-      : Number.POSITIVE_INFINITY;
-    const compact = Boolean(
-      previous &&
-      !beginsDate &&
-      !message.reply_to_message_id &&
-      messageIdentity(previous) === messageIdentity(message) &&
-      elapsed >= 0 &&
-      elapsed <= MESSAGE_GROUP_WINDOW_MS,
-    );
+    const beginsDate =
+      !previous || !isSameDay(Date.parse(previous.created_at), Date.parse(message.created_at));
+    const compact = goesOn(previous && groupedAs(previous), groupedAs(message));
     return {
       message,
       compact,
@@ -52,19 +42,11 @@ function formatChatDateDivider(value: string): string {
   }).format(new Date(value));
 }
 
-function sameLocalDate(left: string, right: string): boolean {
-  const leftDate = new Date(left);
-  const rightDate = new Date(right);
-  return (
-    leftDate.getFullYear() === rightDate.getFullYear() &&
-    leftDate.getMonth() === rightDate.getMonth() &&
-    leftDate.getDate() === rightDate.getDate()
-  );
-}
-
-function messageIdentity(message: SpaceMessage): string {
-  return [message.sender_kind, message.sender_user_id || message.sender_name].join(":");
-}
+const groupedAs = (message: SpaceMessage) => ({
+  author: [message.sender_kind, message.sender_user_id || message.sender_name].join(":"),
+  at: Date.parse(message.created_at),
+  reply: Boolean(message.reply_to_message_id),
+});
 
 export function messageSenderOutline(message: SpaceMessage): string | undefined {
   if (message.sender_kind !== "person" || message.origin?.author_avatar_url) return undefined;

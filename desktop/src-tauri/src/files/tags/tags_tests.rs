@@ -96,6 +96,6 @@ fn a_name_holding_nul_cannot_be_tagged() {
 
 #[test]
 fn nothing_is_searched_for_a_blank_tag() {
-    assert!(tagged("").is_empty());
-    assert!(tagged("   ").is_empty());
+    assert!(tagged("").unwrap().is_empty());
+    assert!(tagged("   ").unwrap().is_empty());
 }

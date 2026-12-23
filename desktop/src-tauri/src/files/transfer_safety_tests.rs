@@ -477,6 +477,27 @@ async fn two_items_replacing_one_name_both_stay() {
     assert_eq!(now, ["a", "b"]);
 }
 
+/// Work of another part of Misty that goes on until it is stopped.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct Other;
+
+impl jobs::Job for Other {
+    const KIND: &'static str = "tests.other";
+
+    fn label(&self) -> String {
+        "Other".into()
+    }
+
+    fn run<'a>(&'a mut self, cx: &'a jobs::JobContext) -> jobs::JobFuture<'a> {
+        Box::pin(async move {
+            loop {
+                cx.check()?;
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        })
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn closing_the_computer_to_files_stops_its_work() {
     let scratch = scratch();
@@ -484,7 +505,10 @@ async fn closing_the_computer_to_files_stops_its_work() {
     write(&file, "a");
     let mut kinds = Kinds::new();
     super::super::jobs::register(&mut kinds);
-    let jobs = Jobs::in_memory(kinds, tokio::runtime::Handle::current(), 2).unwrap();
+    kinds.add::<Other>();
+    let jobs = Jobs::in_memory(kinds, tokio::runtime::Handle::current(), 1).unwrap();
+    // It has the only place, so the copy can't be done before it is stopped.
+    let other = jobs.dispatch(Other).unwrap();
     let into = scratch.root.join("into");
     let job = TransferJob::new(
         TransferOp::Copy,
@@ -495,7 +519,48 @@ async fn closing_the_computer_to_files_stops_its_work() {
     );
     let id = jobs.dispatch(job).unwrap();
     super::super::jobs::stop_all(&jobs);
-    jobs.start().unwrap();
     assert!(matches!(jobs.wait(id).await, Outcome::Cancelled));
     assert!(names(&into).is_empty());
+    // Work that isn't Files' goes on.
+    let status = jobs.get(other).unwrap().unwrap().status;
+    assert!(!status.finished(), "{status:?}");
+    jobs.cancel(other).unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[allow(clippy::await_holding_lock)]
+async fn undo_brings_back_what_a_copy_replaced() {
+    let _serial = super::super::versions::tests::serial();
+    let scratch = scratch();
+    let into = scratch.root.join("into");
+    let source = scratch.root.join("from/plan.md");
+    write(&source, "new");
+    write(&into.join("plan.md"), "old");
+    let mut job = replacing(TransferOp::Copy, &source, &into);
+    job.window = format!("safety-{}", uuid::Uuid::new_v4());
+    let window = job.window.clone();
+    assert!(run(job).await.failed.is_empty());
+    assert_eq!(read(&into.join("plan.md")), "new");
+    undo::step(&window, true).unwrap();
+    assert_eq!(names(&into), ["plan.md"]);
+    assert_eq!(read(&into.join("plan.md")), "old");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_move_isnt_called_done_while_its_drive_is_away() {
+    let scratch = scratch();
+    let into = scratch.root.join("into");
+    write(&into.join("plan.md"), "landed");
+    for (folder_there, failures) in [(false, 1), (true, 0)] {
+        if folder_there {
+            std::fs::create_dir_all(scratch.root.join("drive")).unwrap();
+        }
+        let mut job = across(&scratch.root.join("drive/plan.md"), &into);
+        job.phase = Phase::Landed {
+            path: into.join("plan.md"),
+        };
+        let result = run(job).await;
+        assert_eq!(result.failed.len(), failures, "{:?}", result.failed);
+        assert_eq!(read(&into.join("plan.md")), "landed");
+    }
 }

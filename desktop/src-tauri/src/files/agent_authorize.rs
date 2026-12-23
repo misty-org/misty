@@ -3,18 +3,23 @@
 //! own: the path is spelled without `..`; it resolves, through every link, to where the agent is
 //! allowed (inside a folder lent to it with the access it needs, or its own chat folder, and not in
 //! one the person closed to it; `agent_ask.rs` asks them first about any other); a write never
-//! touches the files that tell agents how to work (`AGENTS.md`, `CLAUDE.md`, `SKILL.md`,
-//! `GEMINI.md`, `.cursor/rules`, `.github/workflows`, alongside the secrets and `.git` the disk gate
-//! already closes), however the name is spelled; and the decision, allowed or not, is written to
+//! touches the files that tell agents how to work (`AGENT_FILES` and `AGENT_FOLDERS`, alongside the
+//! secrets and `.git` the disk gate already closes), however the name is spelled; and the decision, allowed or not, is written to
 //! `agent_file_audit` before the tool answers. A tool call runs on one blocking thread, so the
-//! caller travels with it there (`within`), and every `admit` on that thread is checked against it.
+//! caller travels with it there (`within`), and every `admit` on that thread is checked against it, as
+//! is every folder and file the tool then opens.
 use std::{
     cell::RefCell,
     ffi::OsStr,
     path::{Component, Path, PathBuf},
+    rc::Rc,
+    time::{Duration, Instant},
 };
 
-use ::files::Access;
+use ::files::{
+    disk::{agent_rule::Shut, walk, with_agent_rule, AgentRule},
+    Access,
+};
 use rusqlite::params;
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
@@ -75,10 +80,50 @@ impl Drop for Clear {
     }
 }
 
+/// Does an agent's work on this thread. What it opens is checked against the person's answers where
+/// it really is, and not only by the path the call named.
 pub(crate) fn within<T>(caller: AgentCaller, work: impl FnOnce() -> T) -> T {
+    let rule = AgentRule {
+        own: own_folder(&caller),
+        shut: Some(shut_to(&caller)),
+    };
     CALLER.with(|slot| *slot.borrow_mut() = Some(caller));
     let _clear = Clear;
-    work()
+    with_agent_rule(rule, work)
+}
+
+/// Looks at paths for an agent, before its call is let through.
+pub(crate) fn looking_for<T>(caller: &AgentCaller, work: impl FnOnce() -> T) -> T {
+    let rule = AgentRule {
+        own: own_folder(caller),
+        shut: None,
+    };
+    with_agent_rule(rule, work)
+}
+
+/// How long a call goes by the answers it read. One that takes long sees a folder taken back.
+const ANSWERS_HOLD: Duration = Duration::from_secs(1);
+
+fn shut_to(caller: &AgentCaller) -> Shut {
+    let caller = caller.clone();
+    let known: RefCell<Option<(Instant, Option<Reach>)>> = RefCell::new(None);
+    Rc::new(move |path, access| {
+        if access == Access::Write && protected(path).is_some() {
+            return Some("It tells agents how to work, so it stays the person's.");
+        }
+        let mut known = known.borrow_mut();
+        if known
+            .as_ref()
+            .is_none_or(|(read, _)| read.elapsed() > ANSWERS_HOLD)
+        {
+            *known = Some((Instant::now(), reach(&caller).ok()));
+        }
+        let reach = known.as_ref().and_then(|(_, reach)| reach.as_ref());
+        match reach.map(|reach| reach.standing(path, access)) {
+            Some(Standing::Open { .. }) => None,
+            _ => Some("The person hasn't let you use that folder."),
+        }
+    })
 }
 
 pub(crate) fn caller() -> Option<AgentCaller> {
@@ -94,9 +139,28 @@ const AGENT_FILES: &[&str] = &[
     "agents~1.md",
     "claude~1.md",
     "git~1",
+    ".mcp.json",
+    ".cursorrules",
 ];
 
-const AGENT_FOLDERS: &[(&str, &str)] = &[(".cursor", "rules"), (".github", "workflows")];
+/// What is in these folders tells an agent how to work, or what it runs without asking.
+const AGENT_FOLDERS: &[(&str, &str)] = &[
+    (".agents", "skills"),
+    (".claude", "agents"),
+    (".claude", "commands"),
+    (".claude", "hooks"),
+    (".claude", "settings.json"),
+    (".claude", "settings.local.json"),
+    (".claude", "skills"),
+    (".codex", "config.toml"),
+    (".codex", "rules"),
+    (".cursor", "hooks.json"),
+    (".cursor", "mcp.json"),
+    (".cursor", "rules"),
+    (".gemini", "settings.json"),
+    (".github", "workflows"),
+    (".grok", "config.toml"),
+];
 
 fn ignorable(c: char) -> bool {
     matches!(c,
@@ -193,6 +257,14 @@ pub(crate) fn chat_folder(caller: &AgentCaller) -> Option<PathBuf> {
     folder.and_then(|folder| crate::agents::canonical(folder).ok())
 }
 
+/// The chat's own folder, when it is one Misty made for it among its own data.
+fn own_folder(caller: &AgentCaller) -> Option<PathBuf> {
+    let folder = chat_folder(caller)?;
+    let misty =
+        ::files::paths::misty_root_dir().and_then(|root| ::files::resolve_real_path(&root).ok())?;
+    (inside(&folder, &misty) && !inside(&misty, &folder)).then_some(folder)
+}
+
 pub(crate) struct Decision {
     pub(crate) grant: Option<String>,
 }
@@ -279,7 +351,13 @@ asked. Nothing was done.",
 
 /// `decide` for a change or a copy that takes a folder with everything in it.
 pub(crate) fn whole(caller: &AgentCaller, path: &Path, access: Access) -> Result<(), String> {
-    match reach(caller)?.closed_within(&resolve(path)?, access)? {
+    let real = resolve(path)?;
+    if access == Access::Write && own_folder(caller).is_some_and(|own| inside(&own, &real)) {
+        return Err(
+            "That folder is this chat's own, so it stays where it is. Nothing was done.".into(),
+        );
+    }
+    match reach(caller)?.closed_within(&real, access)? {
         Some(folder) => Err(holds_closed_text(&folder, access)),
         None => Ok(()),
     }
@@ -292,6 +370,55 @@ one. Nothing was done.",
         shown(folder),
         doing(access)
     )
+}
+
+/// How many items of a folder are looked at before it is moved or removed.
+const LOOKED_AT_MOST: usize = 1_000_000;
+
+/// What installed packages bring along is theirs, and an install brings it back.
+fn installed(path: &Path) -> bool {
+    path.components()
+        .any(|part| part.as_os_str() == "node_modules")
+}
+
+/// Refuses to move, rename or remove a folder when that would take away a file that tells agents
+/// how to work, or make one: `target` is where the folder goes, if anywhere.
+pub(crate) fn instructions_inside(source: &Path, target: Option<&Path>) -> Result<(), String> {
+    let source = &resolve(source)?;
+    if !::files::disk::fs_disk::symlink_metadata(source).is_ok_and(|meta| meta.is_dir()) {
+        return Ok(());
+    }
+    let (mut seen, mut found) = (0, None);
+    walk::walk(source, Access::Read, walk::WalkFor::Agent, &mut |step| {
+        seen += 1;
+        let ends = [Some(source.as_path()), target]
+            .into_iter()
+            .flatten()
+            .map(|end| end.join(step.relative));
+        for path in ends {
+            if protected(&path).is_some() && !installed(&path) {
+                found = Some(step.relative.to_path_buf());
+            }
+        }
+        Ok(if found.is_some() || seen > LOOKED_AT_MOST {
+            walk::WalkFlow::Stop
+        } else {
+            walk::WalkFlow::Continue
+        })
+    })
+    .map_err(|error| super::failed(source, error))?;
+    let name = super::display_name(source);
+    match found {
+        Some(inside) => Err(format!(
+            "{name} holds {}, which tells agents how to work, so it stays the person's. Take the \
+other items one by one, or ask the person to do it. Nothing was done.",
+            shown(&inside)
+        )),
+        None if seen > LOOKED_AT_MOST => Err(format!(
+            "{name} holds too much to look through. Take a smaller folder. Nothing was done."
+        )),
+        None => Ok(()),
+    }
 }
 
 /// The folders a search on this thread goes past.

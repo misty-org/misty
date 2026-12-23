@@ -1,3 +1,4 @@
+import { isMarkdownFile } from "@misty/work/files/file_kinds";
 import { editBetween, folderOf, nameOf, type TextEdit, type WorkspaceContents } from "@misty/work/files/workspace_files";
 import { Refused } from "@misty/work/host/refused";
 import { afterSheet, Button, ConfirmSheet, EditBar, EditBarGap, EmptyState, IconButton, KeyboardPage, Markdown, Notice, Press, SearchField, Text } from "@misty/ui-native";
@@ -14,7 +15,6 @@ import { BinaryFile } from "./BinaryFile";
 import { CodeEditor, type CodeEditorHandle, type EditorState, type FoundState } from "./CodeEditor";
 import { SaveConflict } from "./SaveConflict";
 
-const isMarkdown = (path: string) => /\.(md|markdown|mdx)$/i.test(path);
 /** What code is full of and a phone's keyboard hides. */
 const keys = ["(", "[", "{", '"', "'", "`", "<", ">", "/", "=", ";", ":", "_", "|", "&", "$"];
 
@@ -27,7 +27,7 @@ export function WorkspaceFileScreen({ route, navigation }: NativeStackScreenProp
   const [finding, setFinding] = useState(false);
   const [words, setWords] = useState("");
   /** Markdown opens as it reads, unless a line of it was asked for. */
-  const [source, setSource] = useState(!isMarkdown(path) || line !== undefined);
+  const [source, setSource] = useState(!isMarkdownFile(path) || line !== undefined);
   const [state, setState] = useState<EditorState>({ dirty: false, canUndo: false, canRedo: false });
   const [found, setFound] = useState<FoundState>();
   const [leaving, setLeaving] = useState<NavigationAction>();
@@ -127,7 +127,7 @@ export function WorkspaceFileScreen({ route, navigation }: NativeStackScreenProp
         ) : isText ? (
           <>
             {source ? <IconButton label="Find in this file" icon={Search} active={finding} onPress={() => (finding ? stopFinding() : setFinding(true))} /> : null}
-            {isMarkdown(path) ? <Button size="sm" variant="quiet" label={source ? "Read" : "Source"} onPress={() => { stopFinding(); setSource(!source); }} /> : null}
+            {isMarkdownFile(path) ? <Button size="sm" variant="quiet" label={source ? "Read" : "Source"} onPress={() => { stopFinding(); setSource(!source); }} /> : null}
             {canEdit ? <IconButton label="Edit" icon={Pencil} onPress={() => { setSource(true); setEditing(true); }} /> : null}
           </>
         ) : undefined

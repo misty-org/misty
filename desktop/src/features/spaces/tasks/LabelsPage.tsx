@@ -25,10 +25,11 @@ import {
   tagToneName,
   useConfirmDelete,
 } from "@misty/ui";
+import { tagToneNumbers } from "@misty/ui/tasks";
 import { tasksAPI } from "./tasks_api";
-import type { SpaceTask, TaskLabel } from "./task_types";
+import { shortNameLimit, type SpaceTask, type TaskLabel } from "@misty/work/tasks/task_types";
 
-const tones = [1, 2, 3, 4, 5, 6, 7];
+const tones = tagToneNumbers;
 
 function NewLabelDialog({ spaceId, onClose }: { spaceId: string; onClose(): void }) {
   const [name, setName] = useState("");
@@ -54,7 +55,7 @@ function NewLabelDialog({ spaceId, onClose }: { spaceId: string; onClose(): void
             <Input
               autoFocus
               value={name}
-              maxLength={40}
+              maxLength={shortNameLimit}
               onChange={(event) => setName(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === "Enter") void save();

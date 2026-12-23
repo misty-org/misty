@@ -1,20 +1,24 @@
-import { BottomSheet, Button, ChatRow, CheckMark, SearchField, Text } from "@misty/ui-native";
+import { BottomSheet, Button, ChatRow, CheckMark, Notice, SearchField, Text } from "@misty/ui-native";
 import { useState } from "react";
 import { View } from "react-native";
+import { useDoing } from "@/model/asked";
 import { me, useChats } from "@/model/chat_store";
+import { openDirect } from "@/model/space_store";
 import { Face } from "./Face";
 
 /** Picks who to write to in the open Space. More than one makes a group. */
 export function NewMessageSheet({ open, onClose, onOpen }: { open: boolean; onClose: () => void; onOpen: (chatId: string) => void }) {
-  const { people, spaces, spaceId, direct } = useChats();
+  const { people, spaces, spaceId } = useChats();
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
+  const { doing, problem, setProblem, run } = useDoing();
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {
       setQuery("");
       setPicked([]);
+      setProblem(undefined);
     }
   }
   const space = spaces.find((item) => item.id === spaceId);
@@ -38,15 +42,20 @@ export function NewMessageSheet({ open, onClose, onOpen }: { open: boolean; onCl
             label={picked.length > 1 ? "Start group" : "Message"}
             className="flex-1"
             disabled={!picked.length}
-            onPress={() => {
-              onClose();
-              onOpen(direct(picked));
-            }}
+            busy={Boolean(doing)}
+            onPress={() =>
+              void run("open", async () => {
+                const id = await openDirect(picked);
+                onClose();
+                onOpen(id);
+              })
+            }
           />
         </View>
       }
     >
       <SearchField label={`Search people in ${space?.name}`} value={query} onChangeText={setQuery} className="mx-3 mb-2" />
+      {problem ? <Notice tone="error" message={problem} className="mx-3 mb-2" /> : null}
       {shown.map((person) => {
         const checked = picked.includes(person.id);
         return (

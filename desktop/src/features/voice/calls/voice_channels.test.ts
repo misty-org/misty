@@ -25,22 +25,30 @@ vi.mock("@/features/spaces", async () => {
       realtime.sent.push(message);
       return true;
     },
+    memberCan: () => false,
+    prepareMemberCan: async () => undefined,
+    spaceRequest: vi.fn(),
   };
 });
 
 const room = vi.hoisted(() => ({
   checkCallRoom: vi.fn(() => Promise.resolve<{ full: boolean }>({ full: false })),
 }));
-vi.mock("./call_room", () => room);
+vi.mock("@misty/work/calls/call_room", () => room);
 
-vi.mock("./call_api", () => ({ callAPI: {} }));
+vi.mock("@misty/work/calls/call_api", () => ({ callAPI: {} }));
 
 const ui = vi.hoisted(() => ({ notify: vi.fn() }));
 vi.mock("@misty/ui", async (original) => ({ ...(await original<object>()), notify: ui.notify }));
 
+import "./call_home";
 import { useVoicePresence } from "@/features/spaces";
-import { useCallStore, voiceRoom } from "./call_store";
-import { joinVoiceChannel, useActiveVoiceChannel, useCallSpeaking } from "./voice_channels";
+import { useCallStore, voiceRoom } from "@misty/work/calls/call_store";
+import {
+  joinVoiceChannel,
+  useActiveVoiceChannel,
+  useCallSpeaking,
+} from "@misty/work/calls/voice_channels";
 
 const general = { spaceId: "sp_1", channelId: "ch_1", name: "General" };
 const lounge = { spaceId: "sp_1", channelId: "ch_2", name: "Lounge" };

@@ -1,10 +1,10 @@
 import { renderHook } from "@testing-library/react";
 import { expect, it } from "vitest";
-import { featured, STRIP_SEEN, useStableOrder } from "./call_stage_order";
-import type { CallPerson, CallVideo } from "./use_live_kit_call";
+import { featured, STRIP_SEEN, useStableOrder } from "@misty/work/calls/call_stage_order";
+import type { CallPerson, CallVideo } from "@misty/work/calls/call_types";
 
 const video = (name: string): CallVideo =>
-  ({ name, attach: () => undefined, detach: () => undefined }) as CallVideo;
+  ({ name, attach: () => undefined, detach: () => undefined }) as unknown as CallVideo;
 
 const person = (id: string, extra: Partial<CallPerson> = {}): CallPerson => ({
   id,

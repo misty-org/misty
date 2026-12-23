@@ -1,23 +1,9 @@
 import { requestWorkspace, type WorkspaceCatalog } from "./catalog";
-import { slugifyForWorkspaceName } from "./workspace_name";
+import { sourceBranch, sourceName } from "@misty/work/workspaces/workspace_name";
 
 type TaskSource = { id: string; key: string; title: string; projectId: string };
 
-function seedName(task: Pick<TaskSource, "key" | "title">, items: WorkspaceCatalog["items"]) {
-  const key = task.key.trim();
-  const title = task.title.trim();
-  const subject =
-    title.slice(0, key.length).toLowerCase() === key.toLowerCase() &&
-    /^[\s:-]/.test(title.slice(key.length))
-      ? title.slice(key.length).replace(/^[\s:-]+/, "")
-      : title;
-  const seed = slugifyForWorkspaceName([key, subject].join(" ")) || "task";
-  const used = new Set(items.map((item) => item.name.trim().toLowerCase()));
-  if (!used.has(seed)) return seed;
-  let suffix = 2;
-  while (used.has(seed + "-" + suffix)) suffix++;
-  return seed + "-" + suffix;
-}
+const namesOf = (catalog: WorkspaceCatalog) => catalog.items.map((item) => item.name);
 
 export function taskWorkspaceActions(scope: string, catalog: WorkspaceCatalog) {
   const existing = new Map<string, string>();
@@ -39,7 +25,7 @@ export function taskWorkspaceActions(scope: string, catalog: WorkspaceCatalog) {
             ? { kind: "resumeTask", id, projectId: task.projectId, taskId: task.id }
             : {
                 kind: "new",
-                suggestedName: seedName(task, catalog.items),
+                suggestedName: sourceName(task, namesOf(catalog)),
                 taskId: task.id,
                 projectId: task.projectId,
               },
@@ -66,11 +52,11 @@ export function repositoryWorkspaceActions(scope: string, catalog: WorkspaceCata
       source.number < 1
     )
       return;
-    const name = seedName(
+    const name = sourceName(
       { key: source.type + "-" + source.number, title: source.title },
-      catalog.items,
+      namesOf(catalog),
     );
-    const branch = name.endsWith(".lock") ? name + "-work" : name;
+    const branch = sourceBranch(name);
     const base =
       source.type === "pr" &&
       source.headSha &&

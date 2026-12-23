@@ -11,14 +11,8 @@ import {
   Text,
   Slider,
 } from "@misty/ui";
-import type { CallControls, CallPerson } from "./use_live_kit_call";
-
-const volumeLevels = [
-  { value: "1.5", label: "Volume 150%" },
-  { value: "1", label: "Volume 100%" },
-  { value: "0.5", label: "Volume 50%" },
-  { value: "0.25", label: "Volume 25%" },
-];
+import { volumeLevels } from "@misty/work/calls/call_words";
+import type { CallControls, CallPerson } from "@misty/work/calls/call_types";
 
 export function CallPersonMenu({
   person,
@@ -72,7 +66,7 @@ export function CallPersonMenu({
               onValueChange={(value) => controls.setVolume(person.id, Number(value))}
             >
               {volumeLevels.map((level) => (
-                <MenuRadioItem key={level.value} value={level.value} label={level.label} />
+                <MenuRadioItem key={level.value} value={String(level.value)} label={level.label} />
               ))}
             </MenuRadioGroup>
             <MenuCheckItem

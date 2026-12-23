@@ -319,7 +319,7 @@ op!(
     Query,
     NameInput,
     Vec<FileEntry>,
-    |input, cx| Ok(super::tags::tagged(&input.name))
+    |input, cx| super::tags::tagged(&input.name)
 );
 
 op!(

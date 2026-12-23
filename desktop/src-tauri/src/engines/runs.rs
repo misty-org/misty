@@ -1,5 +1,5 @@
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
 
 use engine::attached_files::with_attached_files;
@@ -88,15 +88,19 @@ pub(crate) fn is_live(run_id: &str) -> bool {
     live().get(run_id).is_some_and(|run| !run.parked)
 }
 
-pub(crate) fn cancel(run_id: &str) -> bool {
-    if !is_live(run_id) {
-        return false;
-    }
+fn stopped(run_id: &str) {
     STOPPED
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
         .insert(run_id.to_string());
     crate::files::agent_ask::run_over(run_id);
+}
+
+pub(crate) fn cancel(run_id: &str) -> bool {
+    if !is_live(run_id) {
+        return false;
+    }
+    stopped(run_id);
     if super::live_runs::stop(run_id) {
         return true;
     }
@@ -114,6 +118,32 @@ pub fn stop_all() {
         cancel(&run);
     }
     super::live_runs::close_all();
+}
+
+/// Ends what runs for an agent. Its engine keeps the folders it was opened with, so only this takes
+/// one away from it before the next message.
+pub(crate) fn stop_agent(agent: &str) {
+    end_where(|run| run.body["agent_id"].as_str() == Some(agent));
+}
+
+/// Ends what runs in a folder, or inside it, for one account.
+pub(crate) fn stop_in(account: &str, folder: &Path) {
+    end_where(|run| run.account == account && store::within(Path::new(&run.folder), folder));
+}
+
+fn end_where(ends: impl Fn(&LiveRun) -> bool) {
+    let runs: Vec<(String, bool)> = live()
+        .iter()
+        .filter(|(_, run)| ends(run))
+        .map(|(id, run)| (id.clone(), run.parked))
+        .collect();
+    for (run, parked) in runs {
+        if !parked {
+            stopped(&run);
+            bridge::cancel(&run);
+        }
+        super::live_runs::end(&run);
+    }
 }
 
 pub fn stop_parked() {

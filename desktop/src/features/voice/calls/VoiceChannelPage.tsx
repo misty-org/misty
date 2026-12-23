@@ -13,9 +13,9 @@ import {
 import { useWorkspaceViewShown, useWorkspaceViewTitle } from "@/features/app-windows";
 import { useSpaceConversations, watchVoicePresence } from "@/features/spaces";
 import { useSignedInUserId } from "@/shared/lib/signed_in_account";
-import { useCallStore } from "./call_store";
+import { useCallStore } from "@misty/work/calls/call_store";
 import { useCallSession } from "./call_session_store";
-import { joinVoiceChannel } from "./voice_channels";
+import { joinVoiceChannel } from "@misty/work/calls/voice_channels";
 import { VoiceLobby } from "./VoiceLobby";
 
 const LazyCallStageView = lazyTool(() =>

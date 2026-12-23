@@ -1,11 +1,11 @@
+import type { FoundHit, SearchKind } from "@misty/work/search/search_types";
 import type { ReactNode } from "react";
 import type { Artifact } from "@/features/spaces";
 import type { Part } from "@/features/search";
 
-export type OpenIn = "left" | "right" | "up" | "down";
+export type { SearchKind };
 
-export type SearchKind =
-  "workspaces" | "all" | "chats" | "space" | "settings" | "commands" | "files" | "messages";
+export type OpenIn = "left" | "right" | "up" | "down";
 
 export const searchKinds: { id: SearchKind; label: string; placeholder: string }[] = [
   { id: "all", label: "All", placeholder: "Search" },
@@ -18,19 +18,9 @@ export const searchKinds: { id: SearchKind; label: string; placeholder: string }
   { id: "files", label: "Files", placeholder: "Search files" },
 ];
 
-export interface SearchHit {
-  id: string;
-  kind: Exclude<SearchKind, "all">;
-  group: string;
-  title: string;
-  detail?: string;
-  excerpt?: Part[];
+export interface SearchHit extends FoundHit {
   icon: ReactNode;
-  updatedAt?: string;
-  match: number;
   localOnly?: boolean;
-  shortcutId?: string;
-  also?: SearchKind[];
   openIn?(place: OpenIn): void;
   link?: string;
   preview?: SearchPreview;

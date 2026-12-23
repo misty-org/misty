@@ -13,7 +13,7 @@ export function FoundFiles({ found, words, go }: { found: readonly PlaceFound[];
   if (!shown.length && !silent.length) return null;
   return (
     <>
-      <SectionHeading title="Files" />
+      <SectionHeading title="Your files" />
       {shown.map(({ place, source, files, more }) => [
         ...files!.map((file) => (
           <FileItem

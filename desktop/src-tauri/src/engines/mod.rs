@@ -37,6 +37,7 @@ pub mod images;
 mod item_projection;
 #[cfg(windows)]
 pub(crate) mod job;
+mod kept_out;
 pub(crate) mod live_runs;
 pub(crate) mod mcp;
 pub mod models;

@@ -1,5 +1,5 @@
 import { createInputQueue } from "@misty/work/terminal/input_queue";
-import { connectShell, closeShell, openShell, shellInventory, type DeviceShell } from "@misty/work/terminal/device_shell";
+import { connectShell, closeShell, openShell, shellEnded, shellInventory, type DeviceShell } from "@misty/work/terminal/device_shell";
 import { askApp } from "@misty/work/host/app_requests";
 import {
   ActionSheet,
@@ -24,13 +24,11 @@ import * as Clipboard from "expo-clipboard";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ClipboardPaste, Copy, Ellipsis, KeyboardOff, Plus, SquareTerminal, X } from "lucide-react-native";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { AppState, Keyboard, View } from "react-native";
-import { reasonOf } from "@/model/asked";
+import { reasonOf, workspaceGone } from "@/model/asked";
 import { useStore } from "@/model/store";
 import { useWorkspace } from "@/repository/AskedPage";
 import type { Pages } from "@/shell/pages";
 import { TerminalView, type TerminalViewHandle } from "./TerminalView";
-
-const ended = "The shell ended on that computer.";
 
 /**
  * A shell in a workspace's folder, on the computer that holds the workspace. The phone draws what the shell
@@ -112,7 +110,9 @@ export function TerminalScreen({ route, navigation }: NativeStackScreenProps<Pag
         }
       />
       {problem && shells ? <Notice tone="error" message={problem} className="mx-3 mt-3" /> : null}
-      {asleep || (!shells && problem) ? (
+      {!computer ? (
+        <EmptyState title={workspaceGone} />
+      ) : asleep || (!shells && problem) ? (
         <PaneLoading label="Opening the terminal" problem={asleep || problem} onRetry={() => void load()} />
       ) : shell ? (
         <ShellView key={shell.id} ref={view} shell={shell} check={check} onEnded={() => gone(shell.id)} onText={setText} />
@@ -213,7 +213,7 @@ function ShellView({
     setProblem(undefined);
     const interrupt = (reason: unknown) => {
       if (!wanted) return;
-      if (reasonOf(reason) === ended) return over.current();
+      if (reasonOf(reason) === shellEnded) return over.current();
       setProblem(reasonOf(reason));
       setState("lost");
     };
@@ -221,7 +221,7 @@ function ShellView({
     peer.current = connected;
     queue.current = createInputQueue({
       write: (data) => connected.input(data),
-      reopen: () => Promise.reject(new Error(ended)),
+      reopen: () => Promise.reject(new Error(shellEnded)),
       isSessionGone: () => false,
       onWriteError: interrupt,
     });

@@ -4,7 +4,7 @@ import { ProjectRepositorySection } from "./ProjectRepositorySection";
 import { pickPaths } from "@/shared/lib/file_pick";
 import { followProjectCheckouts, useProjectRepositoryStore } from "./project_repository_store";
 import { saveProjectRepository } from "./use_tasks";
-import type { SpaceProject } from "./task_types";
+import type { SpaceProject } from "@misty/work/tasks/task_types";
 
 const api = vi.hoisted(() => ({
   clone: vi.fn(),

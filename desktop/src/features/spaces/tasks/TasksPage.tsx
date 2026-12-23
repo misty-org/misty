@@ -14,7 +14,7 @@ import { projectArtifacts, projectRepositoryPort } from "./project_ports";
 import { TaskMenuItems } from "./TaskMenus";
 import { ProjectJumpDialog, TaskShortcutsDialog } from "./TaskShortcuts";
 import { tasksAPI } from "./tasks_api";
-import { type SpaceTask } from "./task_types";
+import { type SpaceTask } from "@misty/work/tasks/task_types";
 import { useTasksPageState } from "./use_tasks_page_state";
 import { useTaskPageGroups } from "./use_task_page_groups";
 import { useTaskPageActions } from "./use_task_page_actions";

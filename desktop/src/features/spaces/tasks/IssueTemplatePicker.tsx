@@ -1,6 +1,6 @@
 // Keep repository text inert here. The existing preview action handles Markdown in the draft.
 import { Button, FieldError, OptionSelect, Spinner, Text } from "@misty/ui";
-import type { IssueTemplate, IssueTemplates } from "./issue_templates";
+import type { IssueTemplate, IssueTemplates } from "@misty/work/git/issue_draft";
 
 export function IssueTemplatePicker({
   page,

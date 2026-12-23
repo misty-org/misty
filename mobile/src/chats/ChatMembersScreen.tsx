@@ -1,9 +1,11 @@
+import { peopleWithRole } from "@misty/work/spaces/space_rights";
 import { ChatRow, PageHeader, SectionHeading } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useChats } from "@/model/chat_store";
+import { useNameColors, useSpace } from "@/model/space_store";
 import type { Person } from "@/model/chat_types";
 import type { Pages } from "@/shell/pages";
 import { Face, aboutPerson } from "./Face";
@@ -16,8 +18,19 @@ export function ChatMembersScreen({ route, navigation }: NativeStackScreenProps<
   const people = useChats((state) => state.people);
   const [personId, setPersonId] = useState<string>();
   const inside = people.filter((person) => chat?.memberIds.includes(person.id));
+  const record = useSpace(chat?.spaceId);
+  const colors = useNameColors(chat?.spaceId ?? "");
+  // As on the desktop: roles listed apart come first, with whoever is around under the highest one they have.
+  const placed = new Set<string>();
+  const apart = (record?.roles ?? []).filter((role) => role.hoist && !role.is_default).map((role): [string, Person[]] => {
+    const having = new Set(peopleWithRole(record?.members, role.id).map((member) => member.user_id));
+    const shown = inside.filter((person) => having.has(person.id) && person.presence !== "offline" && !placed.has(person.id));
+    for (const person of shown) placed.add(person.id);
+    return [role.name, shown];
+  });
   const groups: [string, Person[]][] = [
-    ["Online", inside.filter((person) => person.presence !== "offline")],
+    ...apart,
+    ["Online", inside.filter((person) => person.presence !== "offline" && !placed.has(person.id))],
     ["Offline", inside.filter((person) => person.presence === "offline")],
   ];
   return (
@@ -33,6 +46,7 @@ export function ChatMembersScreen({ route, navigation }: NativeStackScreenProps<
                   key={person.id}
                   face={<Face person={person} presence />}
                   name={person.name}
+                  nameColor={colors.get(person.id)}
                   line={aboutPerson(person, people)}
                   onPress={() => setPersonId(person.id)}
                 />

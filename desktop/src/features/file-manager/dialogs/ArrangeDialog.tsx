@@ -48,6 +48,25 @@ const policyOptions: { value: MergePolicy; label: string }[] = [
 
 const SHOWN = 200;
 
+/** What the list doesn't show: what stays, what goes to the Trash, and how much more there is. */
+function planText(plan: Plan, kind: ArrangeAsk["kind"]): string {
+  const { moves, skipped, trashAfter } = plan;
+  return [
+    moves.length > SHOWN ? `The first ${SHOWN} are listed.` : "",
+    moves.some((move) => move.replace) ? "Replaced items go to the Trash." : "",
+    skipped.length
+      ? `${countText(skipped.length, "item")} ${skipped.length === 1 ? "stays" : "stay"} in place, hidden ones included.`
+      : "",
+    trashAfter.length
+      ? kind === "merge"
+        ? "The other folder goes to the Trash if nothing is left in it."
+        : "Folders with nothing left in them go to the Trash."
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
 export function ArrangeDialog({
   ask,
   onApply,
@@ -175,11 +194,7 @@ export function ArrangeDialog({
             ) : (
               <RowGroupSection
                 title={`${countText(plan.moves.length, "file")} to move`}
-                description={
-                  plan.skipped.length
-                    ? `${countText(plan.skipped.length, "file")} stay where they are.`
-                    : undefined
-                }
+                description={planText(plan, ask.kind)}
               >
                 {plan.moves.slice(0, SHOWN).map((move) => (
                   <ListRow

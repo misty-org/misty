@@ -72,6 +72,10 @@ function pathOf(args: unknown): string | undefined {
   return typeof path === "string" && path ? path : undefined;
 }
 
+/** Whether what a step acted on is a path rather than a sentence or an address. */
+export const looksLikePath = (text: string) =>
+  /[\\/]/.test(text) && !/\s/.test(text) && !/^https?:/.test(text);
+
 export function settleProgress(progress: AiProgressItem[] | undefined) {
   return progress?.map((item) =>
     item.type === "tool" && item.state === "running" ? { ...item, state: "failed" as const } : item,

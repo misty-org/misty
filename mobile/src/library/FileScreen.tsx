@@ -6,6 +6,7 @@ import { View } from "react-native";
 import { me, useChats } from "@/model/chat_store";
 import { latest, useLibrary } from "@/model/library_store";
 import type { FileVersion, LibraryFile } from "@/model/library_types";
+import { useBack } from "@/shell/back";
 import type { Pages, PagesNavigation } from "@/shell/pages";
 import { contentsOf } from "./contents";
 import { FrameContext, type EditFrame } from "./edit/frame";
@@ -32,6 +33,7 @@ export function FileScreen() {
   const [frame, setFrame] = useState<EditFrame>();
   const [problem, setProblem] = useState<string>();
   const editing = !!frame;
+  useBack(editing, () => frame?.done());
   // Dragging a selection or a shape sideways must not also swipe the page away. The screen's edge still does.
   useLayoutEffect(() => navigation.setOptions({ fullScreenGestureEnabled: !editing }), [editing, navigation]);
   if (!file) return <View className="flex-1 bg-charcoal-bg"><PageHeader title="File" onBack={navigation.goBack} /><EmptyState title="This file was deleted" /></View>;
@@ -94,8 +96,8 @@ export function FileScreen() {
   );
 }
 
-/** One version's contents, saved as a new version when they are changed. */
-function VersionContents({
+/** One version's contents, saved as a new version when they are changed. Without `onSaved` it is only read. */
+export function VersionContents({
   file,
   version,
   onSaved,
@@ -105,7 +107,7 @@ function VersionContents({
   version: FileVersion;
   /** Given when it can be changed. */
   onSaved?: (version: number, uri: string) => void;
-  onUnsaved: (problem?: string) => void;
+  onUnsaved?: (problem?: string) => void;
 }) {
   const navigation = useNavigation<PagesNavigation>();
   // What it opened with. The file's name can change while it is open.

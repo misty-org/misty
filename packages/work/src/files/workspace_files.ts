@@ -71,7 +71,12 @@ export function applyEdits(text: string, edits: readonly TextEdit[]): string {
   let made = "";
   let from = 0;
   for (const { at, remove, insert } of edits) {
-    if (![at, remove].every(Number.isSafeInteger) || at < from || remove < 0 || at + remove > text.length)
+    if (
+      ![at, remove].every(Number.isSafeInteger) ||
+      at < from ||
+      remove < 0 ||
+      at + remove > text.length
+    )
       throw new Error("These changes don't fit the file.");
     made += text.slice(from, at) + insert;
     from = at + remove;

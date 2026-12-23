@@ -36,37 +36,38 @@ export const spaces: Space[] = [
   { id: "trail", name: "Trail Club", memberIds: club },
 ];
 
-export const chats: Chat[] = [
-  { id: "general", spaceId: "harbor", kind: "text", name: "general", category: "Text Channels", topic: "Anything the whole team should know", memberIds: team, unread: 0 },
+/** `category` is where the server puts the channel. */
+export const chats: (Chat & { category?: string })[] = [
+  { id: "harbor:general", spaceId: "harbor", kind: "text", name: "general", category: "Text Channels", topic: "Anything the whole team should know", memberIds: team, unread: 0 },
   { id: "launch", spaceId: "harbor", kind: "text", name: "winter-launch", category: "Text Channels", topic: "Winter collection goes live January 12", memberIds: team, unread: 3 },
   { id: "design", spaceId: "harbor", kind: "text", name: "design", category: "Text Channels", memberIds: ["me", "ana", "lena", "noor"], unread: 0 },
   { id: "random", spaceId: "harbor", kind: "text", name: "random", category: "Text Channels", memberIds: team, unread: 1, muted: true },
   { id: "storefront", spaceId: "harbor", kind: "text", name: "storefront", category: "Engineering", topic: "The shop, checkout and everything a customer sees", memberIds: ["me", "ana", "theo", "priya", "triage", "release"], unread: 1 },
   { id: "orders", spaceId: "harbor", kind: "text", name: "orders-api", category: "Engineering", memberIds: ["me", "theo", "priya", "marcus", "triage", "scout"], unread: 0 },
   { id: "incidents", spaceId: "harbor", kind: "text", name: "incidents", category: "Engineering", memberIds: ["me", "theo", "priya", "marcus", "scout"], unread: 0 },
-  { id: "lounge", spaceId: "harbor", kind: "voice", name: "Lounge", category: "Voice Channels", memberIds: team, unread: 0, inVoice: ["priya", "lena", "marcus", "ana"], speaking: ["lena"] },
-  { id: "standup", spaceId: "harbor", kind: "voice", name: "Standup", category: "Voice Channels", memberIds: team, unread: 0, inVoice: [] },
+  { id: "lounge", spaceId: "harbor", kind: "voice", name: "Lounge", category: "Voice Channels", memberIds: team, unread: 0 },
+  { id: "standup", spaceId: "harbor", kind: "voice", name: "Standup", category: "Voice Channels", memberIds: team, unread: 0 },
   { id: "dm-ana", spaceId: "harbor", kind: "direct", name: "", memberIds: ["me", "ana"], unread: 2 },
   { id: "dm-theo", spaceId: "harbor", kind: "direct", name: "", memberIds: ["me", "theo"], unread: 0 },
   { id: "dm-photos", spaceId: "harbor", kind: "group", name: "", memberIds: ["me", "lena", "noor"], unread: 0 },
   { id: "dm-marcus", spaceId: "harbor", kind: "direct", name: "", memberIds: ["me", "marcus"], unread: 0 },
-  { id: "trail-general", spaceId: "trail", kind: "text", name: "general", category: "Text Channels", memberIds: club, unread: 0 },
+  { id: "trail:general", spaceId: "trail", kind: "text", name: "general", category: "Text Channels", memberIds: club, unread: 0 },
   { id: "trail-routes", spaceId: "trail", kind: "text", name: "routes", category: "Text Channels", topic: "Where we're walking next", memberIds: club, unread: 1 },
-  { id: "trail-carpool", spaceId: "trail", kind: "voice", name: "Carpool", category: "Voice Channels", memberIds: club, unread: 0, inVoice: [] },
+  { id: "trail-carpool", spaceId: "trail", kind: "voice", name: "Carpool", category: "Voice Channels", memberIds: club, unread: 0 },
   { id: "trail-sam", spaceId: "trail", kind: "direct", name: "", memberIds: ["me", "sam"], unread: 0 },
 ];
 
 export const messages: Message[] = [
   // #general
-  { id: "g1", chatId: "general", authorId: "marcus", at: on(2, 9, 4), text: "Morning all. The new packing tables arrive Thursday, so the back room will be a mess until Friday." },
-  { id: "g2", chatId: "general", authorId: "lena", at: on(2, 9, 11), text: "Noted, I'll shoot the product photos upstairs then", reactions: [{ emoji: "👍", by: ["marcus", "ana"] }] },
-  { id: "g3", chatId: "general", authorId: "ana", at: on(1, 16, 20), text: "Checkout conversion is up 6% since the new address form went out 🎉", reactions: [{ emoji: "🎉", by: ["theo", "priya", "me", "lena"] }, { emoji: "🔥", by: ["marcus"] }], pinned: true },
-  { id: "g4", chatId: "general", authorId: "theo", at: on(1, 16, 24), text: "That form was worth every argument we had about it" },
-  { id: "g5", chatId: "general", authorId: "me", at: ago(95), text: "Reminder that Friday's demo is at 11, not 10. Priya goes first." },
-  { id: "g6", chatId: "general", authorId: "priya", at: ago(92), text: "Ready when you are 👋" },
+  { id: "g1", chatId: "harbor:general", authorId: "marcus", at: on(2, 9, 4), text: "Morning all. The new packing tables arrive Thursday, so the back room will be a mess until Friday." },
+  { id: "g2", chatId: "harbor:general", authorId: "lena", at: on(2, 9, 11), text: "Noted, I'll shoot the product photos upstairs then", reactions: [{ emoji: "👍", by: ["marcus", "ana"] }] },
+  { id: "g3", chatId: "harbor:general", authorId: "ana", at: on(1, 16, 20), text: "Checkout conversion is up 6% since the new address form went out 🎉", reactions: [{ emoji: "🎉", by: ["theo", "priya", "me", "lena"] }, { emoji: "🔥", by: ["marcus"] }], pinned: true },
+  { id: "g4", chatId: "harbor:general", authorId: "theo", at: on(1, 16, 24), text: "That form was worth every argument we had about it" },
+  { id: "g5", chatId: "harbor:general", authorId: "me", at: ago(95), text: "Reminder that Friday's demo is at 11, not 10. Priya goes first." },
+  { id: "g6", chatId: "harbor:general", authorId: "priya", at: ago(92), text: "Ready when you are 👋" },
 
   // #winter-launch
-  { id: "w1", chatId: "launch", authorId: "lena", at: on(1, 14, 2), text: "Final photos are in the shared folder. 48 products, two crops each." },
+  { id: "w1", chatId: "launch", authorId: "lena", at: on(1, 14, 2), text: "Final photos are in the shared folder. 48 products, two crops each.", attachments: [{ id: "a-crops", name: "Crop list.pdf", mime: "application/pdf", size: 184_320 }] },
   { id: "w2", chatId: "launch", authorId: "ana", at: on(1, 14, 9), text: "These look great. The wool blankets especially.", replyTo: "w1" },
   { id: "w3", chatId: "launch", authorId: "me", at: on(1, 14, 15), text: "Can we get the landing page on staging by Tuesday? I'd like a full week with it.", reactions: [{ emoji: "👍", by: ["ana"] }] },
   { id: "w4", chatId: "launch", authorId: "ana", at: ago(74), text: "Landing page is on staging: https://staging.harborgoods.example/winter\n\nStill missing the size guide. I'll have it in by tonight." },
@@ -116,8 +117,8 @@ export const messages: Message[] = [
   { id: "m1", chatId: "dm-marcus", authorId: "marcus", at: on(5, 9, 15), text: "Forklift training is booked for the 14th." },
 
   // Trail Club
-  { id: "k1", chatId: "trail-general", authorId: "sam", at: on(3, 19, 12), text: "Six people for Sunday. That's a record for December." },
-  { id: "k2", chatId: "trail-general", authorId: "theo", at: on(3, 19, 30), text: "👏👏" },
+  { id: "k1", chatId: "trail:general", authorId: "sam", at: on(3, 19, 12), text: "Six people for Sunday. That's a record for December." },
+  { id: "k2", chatId: "trail:general", authorId: "theo", at: on(3, 19, 30), text: "👏👏" },
   { id: "k3", chatId: "trail-routes", authorId: "lena", at: on(2, 20, 5), text: "Two options for Sunday: the lake loop (11 km, flat) or the ridge (9 km, 600 m up)." },
   { id: "k4", chatId: "trail-routes", authorId: "sam", at: ago(150), text: "Ridge, if the ice is gone. I'll check the webcam on Saturday." },
   { id: "k5", chatId: "trail-sam", authorId: "sam", at: on(2, 21, 15), text: "Can I borrow your spare poles?" },

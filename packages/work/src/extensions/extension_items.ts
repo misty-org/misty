@@ -60,6 +60,10 @@ export const verdictBadges = {
   blocked: { label: "Blocked", tone: "red" },
 } as const;
 
+/** "A, B, and C". React Native has no `Intl.ListFormat`. */
+const allOf = (names: readonly string[]) =>
+  names.length > 2 ? `${names.slice(0, -1).join(", ")}, and ${names.at(-1)}` : names.join(" and ");
+
 export function extensionFacts(item: ExtensionItem): string {
   const facts = [
     item.builtin ? null : kindLabel(item.kind),
@@ -69,9 +73,7 @@ export function extensionFacts(item: ExtensionItem): string {
   if (item.installed && !item.builtin && item.enabledEngines.length > 0) {
     const all = item.enabledEngines.length === OFFERED_ENGINES.length;
     const names = item.enabledEngines.map((id) => ENGINE_NAMES[id as EngineId] ?? id);
-    facts.push(
-      `on ${all ? "all engines" : new Intl.ListFormat("en", { type: "conjunction" }).format(names)}`,
-    );
+    facts.push(`on ${all ? "all engines" : allOf(names)}`);
   }
   return facts.filter(Boolean).join(", ");
 }

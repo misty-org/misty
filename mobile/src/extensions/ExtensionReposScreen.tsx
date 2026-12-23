@@ -38,7 +38,7 @@ export function ExtensionReposScreen({ route, navigation }: NativeStackScreenPro
       await read();
     });
   return (
-    <AskedPage title="Extension repos" line={computer?.name} onBack={navigation.goBack} label="Reading extension repos" computer={computer} asked={asked} problem={problem}>
+    <AskedPage title="Extension repos" line={computer?.name} onBack={navigation.goBack} label="Reading extension repos" computer={computer} nowhere="This computer isn’t yours anymore" asked={asked} problem={problem}>
       {({ repos }) => (
         <>
           <FormBody

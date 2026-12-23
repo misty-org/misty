@@ -624,7 +624,7 @@ async fn a_folder_that_changes_while_it_is_sent_is_not_kept_there() {
     let folder = scratch.root.join("plans");
     std::fs::create_dir_all(folder.join("deep")).unwrap();
     std::fs::write(folder.join("deep/a.txt"), "words").unwrap();
-    let stand_in = StandIn::new().await;
+    let stand_in = StandIn::start(&[]).await;
     let (mut job, item) = sending(&stand_in, &folder);
     // By then all of it was read.
     job.before_last = Some(Box::new(|folder| {

@@ -691,7 +691,11 @@ impl Copying<'_> {
     async fn trash_here(&self, path: &str, mark: Option<&String>) -> Result<(), String> {
         let (caller, asked, mark) = (self.caller.clone(), path.to_owned(), mark.cloned());
         blocking(move || {
-            let path = authorize::within(caller, || admit_whole(&asked, Access::Write))?;
+            let path = authorize::within(caller, || {
+                let path = admit_whole(&asked, Access::Write)?;
+                authorize::instructions_inside(&path, None)?;
+                Ok::<_, String>(path)
+            })?;
             if mark.is_none() || mark_of(&path) != mark {
                 return Err("It changed since, or Misty can't tell whether it did.".to_owned());
             }

@@ -209,6 +209,7 @@ fn stopped(error: &JobError) -> Option<Interrupt> {
 }
 
 impl SourceTransferJob {
+    #[cfg(test)]
     pub(crate) fn new(direction: Direction) -> Result<Self, String> {
         Self::with(direction, TransferOp::Copy, None, "")
     }

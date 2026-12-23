@@ -36,38 +36,6 @@ impl Db {
     pub fn open_at(path: &std::path::Path) -> rusqlite::Result<Self> {
         Self::open_store(&storage::store::Store::at(path))
     }
-
-    pub fn granted_roots(&self) -> Result<Vec<String>, String> {
-        let conn = self.read();
-        let mut stmt = conn
-            .prepare("SELECT path FROM cli_granted_roots ORDER BY granted_at")
-            .map_err(|e| e.to_string())?;
-        let rows = stmt
-            .query_map([], |r| r.get::<_, String>(0))
-            .map_err(|e| e.to_string())?;
-        let mut out = Vec::new();
-        for row in rows {
-            match row {
-                Ok(path) => out.push(path),
-                Err(e) => eprintln!("[db] skipping undecodable cli_granted_roots row: {e}"),
-            }
-        }
-        Ok(out)
-    }
-
-    pub fn add_granted_root(&self, path: &str) -> Result<(), String> {
-        let conn = self.0.lock();
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_millis() as i64)
-            .unwrap_or(0);
-        conn.execute(
-            "INSERT OR IGNORE INTO cli_granted_roots(path, granted_at) VALUES(?1, ?2)",
-            rusqlite::params![path, now],
-        )
-        .map_err(|e| e.to_string())?;
-        Ok(())
-    }
 }
 
 fn migrate(conn: &Connection) -> rusqlite::Result<()> {
@@ -83,10 +51,6 @@ fn migrate(conn: &Connection) -> rusqlite::Result<()> {
         CREATE TABLE IF NOT EXISTS cli_meta(
             key TEXT PRIMARY KEY,
             value TEXT
-        );
-        CREATE TABLE IF NOT EXISTS cli_granted_roots(
-            path TEXT PRIMARY KEY,
-            granted_at INTEGER NOT NULL
         );
         -- The source of truth for plan reviews (engine/plan_review.rs).
         CREATE TABLE IF NOT EXISTS cli_plan_reviews(
@@ -130,6 +94,8 @@ const RETIRED_TABLES: &[&str] = &[
     "cli_session_messages",
     "cli_sessions",
     "cli_workspaces",
+    // It opened each linked folder to every agent.
+    "cli_granted_roots",
 ];
 
 fn retire_unused(conn: &Connection) -> rusqlite::Result<()> {

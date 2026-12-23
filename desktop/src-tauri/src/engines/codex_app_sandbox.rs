@@ -1,49 +1,13 @@
+//! What Codex may reach. Misty always starts it with its own rules, which count before a sandbox a
+//! config file pins, in the person's settings or in the project. The engine crate fits them to the
+//! mode and checks that Codex took them (`codex::args`).
 use serde_json::{json, Value};
 
 use super::codex_read_only;
 use super::SendRequest;
-
-pub(super) fn sandbox_for(permission: Option<&str>) -> &'static str {
-    match permission {
-        Some(codex_read_only::PERMISSION | crate::engines::codex::READ_ONLY) => "read-only",
-        _ => "workspace-write",
-    }
-}
+use crate::engines::{folder_answers::closed_to_reading, kept_out};
 
 const PROFILE: &str = "misty";
-
-#[allow(
-    clippy::disallowed_methods,
-    reason = "reads the person's own Codex config to see whether it pins the older sandbox"
-)]
-fn sets_sandbox_mode(path: &std::path::Path) -> bool {
-    let Ok(text) = std::fs::read_to_string(path) else {
-        return false;
-    };
-    let Ok(config) = text.parse::<toml::Table>() else {
-        return true;
-    };
-    if config.contains_key("sandbox_mode") || config.contains_key("sandbox_workspace_write") {
-        return true;
-    }
-    let Some(profile) = config.get("profile").and_then(toml::Value::as_str) else {
-        return false;
-    };
-    config
-        .get("profiles")
-        .and_then(|profiles| profiles.get(profile))
-        .and_then(toml::Value::as_table)
-        .is_some_and(|profile| profile.contains_key("sandbox_mode"))
-}
-
-fn older_sandbox_pinned(req: &SendRequest) -> bool {
-    [
-        crate::config::support::codex_home().join("config.toml"),
-        req.workspace.join(".codex").join("config.toml"),
-    ]
-    .iter()
-    .any(|path| sets_sandbox_mode(path))
-}
 
 fn profile(req: &SendRequest) -> Value {
     let mut filesystem = serde_json::Map::new();
@@ -54,9 +18,13 @@ fn profile(req: &SendRequest) -> Value {
             filesystem.insert(dir.to_string(), json!("write"));
         }
     }
+    // The narrowest rule counts, so a folder that is only closed to changes isn't named inside one
+    // that is closed to reading: that would open it.
     for (root, access) in &req.closed_folders {
         let left = if *access == ::files::Access::Read {
             "deny"
+        } else if closed_to_reading(&req.closed_folders, root) {
+            continue;
         } else {
             "read"
         };
@@ -65,11 +33,20 @@ fn profile(req: &SendRequest) -> Value {
     for store in crate::engines::transcripts::chat_stores() {
         filesystem.insert(store.path.to_string_lossy().into_owned(), json!("deny"));
     }
+    let places = kept_out::places();
+    for place in &places {
+        filesystem.insert(place.to_string_lossy().into_owned(), json!("deny"));
+    }
+    // The chat's own folder is in Misty's data.
+    for own in kept_out::open_inside(req, &places) {
+        filesystem.insert(own.to_string_lossy().into_owned(), json!("write"));
+    }
     json!({ "extends": ":workspace", "filesystem": filesystem })
 }
 
 pub(in crate::engines) fn permission_profile(req: &SendRequest) -> Option<Value> {
-    if sandbox_for(req.permission.as_deref()) != "workspace-write" || older_sandbox_pinned(req) {
+    // These runs get a config of their own.
+    if codex_read_only::requested(req) {
         return None;
     }
     let mut config = serde_json::Map::new();
@@ -81,16 +58,6 @@ pub(in crate::engines) fn permission_profile(req: &SendRequest) -> Option<Value>
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn sandbox_for_keeps_every_mode_inside_the_folder() {
-        assert_eq!(sandbox_for(Some("bypass")), "workspace-write");
-        assert_eq!(sandbox_for(Some("manual")), "workspace-write");
-        assert_eq!(sandbox_for(Some("auto")), "workspace-write");
-        assert_eq!(sandbox_for(Some("plan")), "workspace-write");
-        assert_eq!(sandbox_for(None), "workspace-write");
-        assert_eq!(sandbox_for(Some(codex_read_only::PERMISSION)), "read-only");
-    }
 
     #[test]
     fn the_profile_denies_every_chat_store_and_keeps_extra_folders_writable() {
@@ -110,21 +77,34 @@ mod tests {
     }
 
     #[test]
-    fn a_pinned_older_sandbox_keeps_the_older_settings() {
-        let dir = std::env::temp_dir().join(format!("misty-codex-pin-{}", uuid::Uuid::new_v4()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("config.toml");
-        std::fs::write(&path, "model = \"o3\"\n").unwrap();
-        assert!(!sets_sandbox_mode(&path));
-        std::fs::write(&path, "sandbox_mode = \"danger-full-access\"\n").unwrap();
-        assert!(sets_sandbox_mode(&path));
-        std::fs::write(
-            &path,
-            "profile = \"p\"\n[profiles.p]\nsandbox_mode = \"read-only\"\n",
-        )
-        .unwrap();
-        assert!(sets_sandbox_mode(&path));
-        std::fs::remove_dir_all(&dir).unwrap();
+    fn every_mode_starts_with_the_rules() {
+        for mode in [
+            Some("bypass"),
+            Some("auto"),
+            Some("plan"),
+            Some("read-only"),
+            None,
+        ] {
+            let req = SendRequest {
+                permission: mode.map(str::to_owned),
+                ..SendRequest::for_test("/work/space", "hi")
+            };
+            let config = permission_profile(&req).unwrap();
+            assert_eq!(config["default_permissions"], PROFILE, "{mode:?}");
+        }
+    }
+
+    #[test]
+    fn a_chat_reaches_its_own_folder_in_misty_s_data_and_nothing_beside_it() {
+        let places = kept_out::places();
+        let chats = places
+            .iter()
+            .find(|place| place.ends_with("chats"))
+            .unwrap();
+        let own = chats.join("sess_1").to_string_lossy().into_owned();
+        let profile = profile(&SendRequest::for_test(&own, "hi"));
+        assert_eq!(profile["filesystem"][&own], "write");
+        assert_eq!(profile["filesystem"][chats.to_str().unwrap()], "deny");
     }
 
     #[test]
@@ -136,6 +116,7 @@ mod tests {
             closed_folders: vec![
                 ("/data/shut".into(), Access::Read),
                 ("/data/look".into(), Access::Write),
+                ("/data/shut/look".into(), Access::Write),
             ],
             ..SendRequest::for_test("/work/space", "hi")
         };
@@ -144,5 +125,6 @@ mod tests {
         assert_eq!(filesystem["/data"], "write");
         assert_eq!(filesystem["/data/shut"], "deny");
         assert_eq!(filesystem["/data/look"], "read");
+        assert!(!filesystem.contains_key("/data/shut/look"));
     }
 }

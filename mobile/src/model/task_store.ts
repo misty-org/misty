@@ -1,135 +1,253 @@
-import { taskPriorityName, taskStatusName } from "@misty/ui-native";
+import { filterTasks, manualSort, noFilter, sortTasks, taskInScope, type TaskFilter, type TaskSort } from "@misty/work/tasks/task_view";
+import { shownChange } from "@misty/work/tasks/task_lists";
+import { createTasksAPI, type TasksAPI } from "@misty/work/tasks/tasks_api";
+import { taskIsOpen, type ProjectSetup, type SpaceProject, type SpaceTask, type TaskChange, type TaskDetail, type TaskLabel } from "@misty/work/tasks/task_types";
+import { useCallback, useMemo } from "react";
 import { create } from "zustand";
-import { plainDay } from "@/tasks/due";
+import { reasonOf } from "./asked";
 import { me, useChats } from "./chat_store";
-import * as sample from "./task_sample";
-import type { Label, Project, Task, TaskChange, TaskComment, TaskEvent, TaskEventPart, TaskFields, TaskFilter, TaskGrouping, TaskRelation } from "./task_types";
+import { server } from "./server";
+
+export const tasksApi: TasksAPI = createTasksAPI((path, init) => server(path, init));
 
 /** The person's own tasks in every Space, everyone's, or one project's by its ID. */
 export type TaskScope = "mine" | "all" | (string & {});
+export type TaskGrouping = "status" | "due" | "project";
 
-export const noFilter: TaskFilter = { priorities: [], labelIds: [], assigneeIds: [] };
+/** Finished and archived tasks are read when someone looks at them, a page at a time. */
+type Pages = Record<string, { next?: string }>;
 
 type Store = {
-  projects: Project[];
-  labels: Label[];
-  tasks: Task[];
-  comments: TaskComment[];
-  events: TaskEvent[];
-  relations: TaskRelation[];
+  /** Set once the server answered. */
+  ready: boolean;
+  /** Why the last thing asked of the server failed. */
+  problem?: string;
+  projects: SpaceProject[];
+  setups: ProjectSetup[];
+  labels: TaskLabel[];
+  /** Every task this phone knows: the open ones, and what it read of the others. */
+  tasks: SpaceTask[];
+  details: Record<string, TaskDetail>;
+  /** What was read of the finished tasks, by the scope that asked. */
+  finished: Pages;
+  archived: Pages;
   scope: TaskScope;
   groupBy: TaskGrouping;
+  sort: TaskSort;
   filter: TaskFilter;
   show: (scope: TaskScope) => void;
   setGroupBy: (groupBy: TaskGrouping) => void;
+  setSort: (sort: TaskSort) => void;
   setFilter: (filter: TaskFilter) => void;
-  add: (task: TaskFields & { title: string; description?: string; parentId?: string }) => string;
-  update: (id: string, change: TaskChange) => void;
-  comment: (taskId: string, text: string) => void;
-  editComment: (id: string, text: string) => void;
-  removeComment: (id: string) => void;
+  /** Comments that were typed and not posted, by their task. */
+  drafts: Record<string, string>;
+  setDraft: (taskId: string, text: string) => void;
+  dismiss: () => void;
+  load: () => Promise<void>;
+  loadFinished: (more?: boolean) => Promise<void>;
+  loadArchived: () => Promise<void>;
+  /** Reads a task in full. `spaceId` is needed only for one that was never on a list. */
+  read: (id: string, spaceId?: string) => Promise<TaskDetail>;
+  /** Shows a change at once and takes it back when the server refuses it. */
+  change: (id: string, change: TaskChange) => Promise<SpaceTask>;
+  /** Does something else to a task, then shows how the server has it now. */
+  act: (id: string, work: (api: TasksAPI, task: SpaceTask) => Promise<unknown>) => Promise<void>;
+  create: (spaceId: string, input: TaskChange & { project_id: string; title: string }) => Promise<SpaceTask>;
+  move: (id: string, projectId: string) => Promise<SpaceTask>;
+  duplicate: (id: string) => Promise<SpaceTask>;
+  remove: (id: string) => Promise<void>;
 };
 
-let made = 0;
-const newId = () => `local-task-${++made}`;
+const put = <Item extends { id: string }>(list: readonly Item[], items: readonly Item[]) => {
+  const next = new Map(list.map((item) => [item.id, item]));
+  for (const item of items) next.set(item.id, item);
+  return [...next.values()];
+};
 
-type Said = TaskEventPart & { text: string };
+let latest = 0;
+const isKept = (task: SpaceTask) => taskIsOpen(task) && !task.archived_at;
 
-/** What a change says in a task's activity, one line for each thing changed. */
-function wordsFor(task: Task, change: TaskChange, { projects, labels }: Pick<Store, "projects" | "labels">): Said[] {
-  const said: Said[] = [];
-  const has = (key: keyof TaskChange) => key in change && change[key] !== task[key];
-  if (has("title")) said.push({ kind: "title", text: `renamed it from “${task.title}” to “${change.title}”` });
-  if (has("description")) said.push({ kind: "description", text: "changed the description" });
-  if (has("status")) said.push({ kind: "status", to: change.status!, text: `moved it to ${taskStatusName(change.status!)}` });
-  if (has("priority")) said.push({ kind: "priority", to: change.priority!, text: `set the priority to ${taskPriorityName(change.priority!)}` });
-  if (has("assigneeId")) {
-    const name = useChats.getState().people.find((person) => person.id === change.assigneeId)?.name;
-    said.push({ kind: "assignee", text: !name ? "took it off whoever had it" : change.assigneeId === me ? "took it on" : `gave it to ${name}` });
-  }
-  if (has("labelIds")) {
-    const names = labels.filter((label) => change.labelIds?.includes(label.id)).map((label) => label.name);
-    said.push({ kind: "labels", text: names.length ? `labeled it ${names.join(", ")}` : "took its labels off" });
-  }
-  if (has("startOn")) said.push({ kind: "start", text: change.startOn ? `set it to start ${plainDay(change.startOn)}` : "took its start date off" });
-  if (has("dueOn")) said.push({ kind: "due", text: change.dueOn ? `set it due ${plainDay(change.dueOn)}` : "took its due date off" });
-  if (has("projectId")) said.push({ kind: "project", text: `moved it to ${projects.find((project) => project.id === change.projectId)?.name}` });
-  if (has("archived")) said.push({ kind: "archived", text: change.archived ? "archived it" : "brought it back" });
-  return said;
-}
-
-/** The events with the task's last one dropped when it says the same again, such as ticking a second box. */
-function withoutRepeat({ events, comments }: Pick<Store, "events" | "comments">, taskId: string, said: Said[]) {
-  const last = events.findLast((event) => event.taskId === taskId);
-  const answered = last && comments.some((comment) => comment.taskId === taskId && comment.at > last.at);
-  const repeats = last?.actorId === me && said.length === 1 && last.text === said[0]?.text && !answered;
-  return repeats ? events.filter((event) => event !== last) : events;
-}
-
-/** Everything Tasks reads. It holds sample data until the real client replaces it. */
+/** Everything Tasks reads. The server keeps it, so no computer has to be awake. */
 export const useTasks = create<Store>((set, get) => {
-  const nextNumber = (projectId: string) =>
-    Math.max(0, ...get().tasks.filter((task) => task.projectId === projectId).map((task) => task.number)) + 1;
-  const eventsOf = (taskId: string, said: Said[]): TaskEvent[] =>
-    said.map((item) => ({ ...item, id: newId(), taskId, actorId: me, at: Date.now() }));
+  const taskOf = (id: string) => {
+    const task = get().tasks.find((item) => item.id === id);
+    if (!task) throw new Error("This task no longer exists.");
+    return task;
+  };
+  const know = (tasks: SpaceTask[]) => set((state) => ({ tasks: put(state.tasks, tasks) }));
+  /** The Spaces a list reaches into, and the one project it is about. */
+  const reach = () => {
+    const { scope, projects } = get();
+    const project = projects.find((item) => item.id === scope);
+    const spaces = project ? [project.space_id] : useChats.getState().spaces.map((space) => space.id);
+    return { key: scope, spaces, projectId: project?.id ?? "" };
+  };
+  const guarded = async (work: () => Promise<void>) => {
+    try {
+      await work();
+      set({ problem: undefined });
+    } catch (reason) {
+      set({ problem: reasonOf(reason) });
+    }
+  };
+  const readAgain = async (id: string) => {
+    if (get().details[id]) await get().read(id).catch(() => undefined);
+  };
   return {
-    projects: sample.projects,
-    labels: sample.labels,
-    tasks: sample.tasks,
-    comments: sample.comments,
-    events: sample.events,
-    relations: sample.relations,
+    ready: false,
+    projects: [],
+    setups: [],
+    labels: [],
+    tasks: [],
+    details: {},
+    finished: {},
+    archived: {},
     scope: "mine",
     groupBy: "status",
+    sort: manualSort,
     filter: noFilter,
     show: (scope) => set({ scope, filter: noFilter }),
     setGroupBy: (groupBy) => set({ groupBy }),
+    setSort: (sort) => set({ sort }),
     setFilter: (filter) => set({ filter }),
-    add: (input) => {
-      const id = newId();
-      const task: Task = { description: "", ...input, id, number: nextNumber(input.projectId) };
-      set((state) => ({ tasks: [task, ...state.tasks], events: [...state.events, ...eventsOf(id, [{ kind: "created", text: "made this" }])] }));
-      return id;
+    drafts: {},
+    setDraft: (taskId, text) => set((state) => ({ drafts: { ...state.drafts, [taskId]: text } })),
+    dismiss: () => set({ problem: undefined }),
+    load: async () => {
+      const asked = ++latest;
+      const spaces = useChats.getState().spaces.map((space) => space.id);
+      const results = await Promise.allSettled(
+        spaces.map(async (id) => {
+          const [{ projects }, { setups }, { labels }, { tasks }] = await Promise.all([tasksApi.projects(id), tasksApi.setups(id), tasksApi.labels(id), tasksApi.openTasks(id)]);
+          return { id, projects, setups, labels, tasks };
+        }),
+      );
+      // A newer question's answer must not be replaced by an older one.
+      if (asked !== latest) return;
+      const read = results.flatMap((result) => (result.status === "fulfilled" ? result.value : []));
+      const failed = results.find((result) => result.status === "rejected");
+      const again = new Set(read.map((space) => space.id));
+      // A Space that didn't answer keeps what was last known of it. One the person left goes.
+      const stays = (space: string) => spaces.includes(space) && !again.has(space);
+      set((state) => {
+        const kept = state.projects.filter((item) => stays(item.space_id));
+        return {
+          ready: state.ready || read.length > 0 || !spaces.length,
+          problem: failed && reasonOf(failed.reason),
+          projects: [...kept, ...read.flatMap((space) => space.projects)].sort((a, b) => a.position - b.position),
+          setups: [...state.setups.filter((item) => kept.some((project) => project.id === item.project_id)), ...read.flatMap((space) => space.setups)],
+          labels: [...state.labels.filter((item) => stays(item.space_id)), ...read.flatMap((space) => space.labels)],
+          tasks: put(state.tasks.filter((task) => spaces.includes(task.space_id) && (stays(task.space_id) || !isKept(task))), read.flatMap((space) => space.tasks)),
+        };
+      });
     },
-    update: (id, change) => {
-      const task = get().tasks.find((item) => item.id === id);
-      if (!task) return;
-      const said = wordsFor(task, change, get());
-      if (!said.length) return;
-      // A task takes the next number in the project it moves to, since its key names the project.
-      const moved = change.projectId && change.projectId !== task.projectId ? { number: nextNumber(change.projectId) } : {};
-      set((state) => ({
-        tasks: state.tasks.map((item) => (item.id === id ? { ...item, ...change, ...moved } : item)),
-        events: [...withoutRepeat(state, id, said), ...eventsOf(id, said)],
-      }));
+    loadFinished: (more) =>
+      guarded(async () => {
+        const { key, spaces, projectId } = reach();
+        const pages = await Promise.all(
+          spaces.map(async (space) => {
+            const at = `${key}/${space}`;
+            const before = more ? get().finished[at]?.next : undefined;
+            return more && !before ? { at, tasks: [] } : { at, ...(await tasksApi.closedTasks(space, projectId, before)) };
+          }),
+        );
+        know(pages.flatMap((page) => page.tasks));
+        set((state) => ({ finished: { ...state.finished, ...Object.fromEntries(pages.map(({ at, next }) => [at, { next }])) } }));
+      }),
+    loadArchived: () =>
+      guarded(async () => {
+        const { key, spaces, projectId } = reach();
+        const pages = await Promise.all(spaces.map((space) => tasksApi.archivedTasks(space, projectId)));
+        know(pages.flatMap((page) => page.tasks));
+        set((state) => ({ archived: { ...state.archived, [key]: {} } }));
+      }),
+    read: async (id, spaceId) => {
+      const space = get().tasks.find((item) => item.id === id)?.space_id ?? spaceId;
+      if (!space) throw new Error("This task no longer exists.");
+      const detail = await tasksApi.task(space, id);
+      set((state) => ({ details: { ...state.details, [id]: detail }, tasks: put(state.tasks, [detail.task, ...detail.subtasks]) }));
+      return detail;
     },
-    comment: (taskId, text) =>
-      set((state) => ({ comments: [...state.comments, { id: newId(), taskId, authorId: me, at: Date.now(), text }] })),
-    editComment: (id, text) =>
-      set((state) => ({
-        comments: state.comments.map((item) => (item.id === id && item.text !== text ? { ...item, text, edited: true } : item)),
-      })),
-    removeComment: (id) => set((state) => ({ comments: state.comments.filter((item) => item.id !== id) })),
+    change: async (id, change) => {
+      const before = taskOf(id);
+      know([{ ...before, ...shownChange(change) }]);
+      try {
+        const saved = await tasksApi.updateTask(before.space_id, id, change);
+        know([saved]);
+        set({ problem: undefined });
+        void readAgain(id);
+        // A finished task that repeats leaves its next one behind, and its parent counts it.
+        if (change.status || change.column_id) void get().load();
+        return saved;
+      } catch (reason) {
+        know([before]);
+        set({ problem: reasonOf(reason) });
+        throw reason;
+      }
+    },
+    act: async (id, work) => {
+      const task = taskOf(id);
+      await work(tasksApi, task);
+      await get().read(id);
+    },
+    create: async (spaceId, input) => {
+      const made = await tasksApi.createTask(spaceId, input);
+      know([made]);
+      if (input.parent_task_id) void readAgain(input.parent_task_id);
+      return made;
+    },
+    move: async (id, projectId) => {
+      const moved = await tasksApi.move(taskOf(id).space_id, id, projectId);
+      know([moved]);
+      void readAgain(id);
+      return moved;
+    },
+    duplicate: async (id) => {
+      const made = await tasksApi.duplicate(taskOf(id).space_id, id);
+      know([made]);
+      return made;
+    },
+    remove: async (id) => {
+      const task = taskOf(id);
+      await tasksApi.deleteTask(task.space_id, id);
+      set((state) => ({ tasks: state.tasks.filter((item) => item.id !== id) }));
+      if (task.parent_task_id) void readAgain(task.parent_task_id);
+    },
   };
 });
 
-export const isOpen = (task: Task) => task.status !== "done" && task.status !== "canceled";
+export const inScope = (task: SpaceTask, scope: TaskScope) => taskInScope(task, scope, me);
 
-/** A task's short name, such as STO-41. */
-export const taskKey = (task: Task, projects: readonly Project[]) =>
-  `${projects.find((project) => project.id === task.projectId)?.key ?? "?"}-${task.number}`;
+/** Whether a project isn't put away. */
+export const isActive = (project: SpaceProject) => !project.archived_at;
 
-export const inScope = (task: Task, scope: TaskScope) =>
-  scope === "all" || (scope === "mine" ? task.assigneeId === me : task.projectId === scope);
+export const useProject = (id: string | undefined) => useTasks((state) => state.projects.find((item) => item.id === id));
+export const useSetup = (projectId: string | undefined) => useTasks((state) => state.setups.find((item) => item.project_id === projectId));
 
-/** What an agent is told when a task is handed to it. */
-export function taskPrompt(task: Task, projects: readonly Project[]) {
-  const key = taskKey(task, projects);
-  const place = projects.find((project) => project.id === task.projectId)?.name;
-  const about = task.description.trim() ? `\n\n${task.description.trim()}` : "";
-  return (
-    `Work on ${key}: ${task.title}${place ? ` in ${place}` : ""}.${about}\n\n` +
-    `Read it in full with task_get ${key}, and keep it current: set its status with task_update as you go, ` +
-    `and comment on the task with what you did.`
-  );
+/** A Space's people as the task words need them. */
+export function useTaskPeople() {
+  const people = useChats((state) => state.people);
+  return useMemo(() => ({ members: people.map(({ id, name }) => ({ user_id: id, name })) }), [people]);
 }
+
+/** The tasks the open list shows, before they are put under headings. */
+export function useListedTasks() {
+  const { tasks, scope, filter, sort, projects, setups } = useTasks();
+  return useMemo(() => {
+    const putAway = new Set(projects.filter((project) => project.archived_at).map((project) => project.id));
+    const plain = setups.find((setup) => setup.project_id === scope)?.include_subtasks === false;
+    const inside = tasks.filter((task) => inScope(task, scope) && !putAway.has(task.project_id) && !(plain && task.parent_task_id));
+    return sortTasks(filterTasks(inside, filter), sort);
+  }, [filter, projects, scope, setups, sort, tasks]);
+}
+
+/** A task in full, and what reads it again. */
+export function useTaskDetail(id: string, spaceId?: string) {
+  const detail = useTasks((state) => state.details[id]);
+  const read = useTasks((state) => state.read);
+  const load = useCallback(() => read(id, spaceId), [id, read, spaceId]);
+  return { detail, load };
+}
+
+/** Changes a task from a row or a menu. Why it failed is shown where the tasks are. */
+export const changeTask = (id: string, change: TaskChange) => void useTasks.getState().change(id, change).catch(() => undefined);

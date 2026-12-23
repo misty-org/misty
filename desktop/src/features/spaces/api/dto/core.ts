@@ -1,64 +1,11 @@
 import type { AvatarDecoration } from "@/shared/lib/avatar_decoration";
-import type { MessageSpan, SpaceRole } from "./common";
-import type { SpacePermission } from "./role_types";
+import type { MessageSpan } from "./common";
 import type { MessageAttachment, StorageQuotaDimension } from "./library";
-import type { SpaceMessageSender } from "./conversation_types";
-export type * from "./member_types";
-export type * from "./conversation_types";
-
-export interface Space {
-  general_channel_name?: string;
-  id: string;
-  security_domain_id?: string;
-  owner_user_id: string;
-  name: string;
-  role: SpaceRole;
-  member_count: number;
-  pending_count: number;
-  is_shared: boolean;
-  is_personal?: boolean;
-  avatar_version?: number;
-  avatar_decoration?: AvatarDecoration;
-  permissions?: SpacePermission[];
-  created_at: string;
-  updated_at: string;
-}
-
-export interface SpaceInvitation {
-  id: string;
-  space_id: string;
-  space_name: string;
-  invited_user_id?: string;
-  invited_user_name?: string;
-  invited_email: string;
-  by_account?: boolean;
-  invited_by_user_id: string;
-  inviter_name?: string;
-  link?: string;
-  expires_at: string;
-  created_at: string;
-}
-
-export interface CreateSpaceRequest {
-  name: string;
-}
-
-export interface SpacePerson {
-  user_id: string;
-  name: string;
-  email: string;
-}
-
-export interface CreateSpaceResult {
-  space: Space;
-}
-
-export interface SpaceInvitationPreview {
-  space_name: string;
-  inviter_name: string;
-  invited_email: string;
-  expires_at: string;
-}
+import type { SpaceMessageSender } from "@misty/work/spaces/conversation_types";
+import type { Space, SpaceInvitation } from "@misty/work/spaces/space_types";
+export type * from "@misty/work/spaces/space_types";
+export type * from "@misty/work/spaces/member_types";
+export type * from "@misty/work/spaces/conversation_types";
 
 export interface SpaceMessageArtifact {
   id: string;

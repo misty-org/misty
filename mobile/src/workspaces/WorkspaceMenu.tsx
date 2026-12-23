@@ -49,7 +49,7 @@ export function WorkspaceMenu({
         ]}
       />
       <ConfirmSheet open={step === "rename"} onClose={close} title="Rename workspace" confirm="Rename" disabled={!name.trim() || name.trim() === on.name} onConfirm={() => renameWorkspace(on, name.trim())}>
-        <TextField label="Name" value={name} onChangeText={setName} maxLength={MAX_WORKSPACE_NAME} autoFocus autoCorrect={false} />
+        {(submit) => <TextField label="Name" value={name} onChangeText={setName} maxLength={MAX_WORKSPACE_NAME} autoFocus autoCorrect={false} returnKeyType="done" submitBehavior="submit" onSubmitEditing={submit} />}
       </ConfirmSheet>
       <ConfirmSheet
         open={step === "archive"}

@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, expect, it } from "vitest";
-import { inviteToken } from "./invite_token";
+import { inviteToken } from "@misty/work/spaces/invite_token";
 import { JoinWithInvite } from "./JoinWithInvite";
 
 afterEach(cleanup);

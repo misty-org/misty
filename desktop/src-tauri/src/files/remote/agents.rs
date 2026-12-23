@@ -86,6 +86,8 @@ struct Wanted {
     whole: bool,
     /// It would be named, moved or taken away, which changes the folder it is in.
     itself: bool,
+    /// Where it, with everything in it, would be afterwards.
+    lands: Option<PathBuf>,
 }
 
 struct Paths<'a> {
@@ -114,6 +116,7 @@ impl Paths<'_> {
             access,
             whole,
             itself,
+            lands: None,
         });
         Ok(())
     }
@@ -169,6 +172,7 @@ fn paths(op: &str, args: &Value) -> Result<Vec<Wanted>, Refusal> {
             crate::files::ops::valid_name(&name).map_err(refused)?;
             let new = asked_path(&path).map_err(refused)?.with_file_name(name);
             paths.add(&new.to_string_lossy(), Access::Write, false, false)?;
+            paths.wanted[0].lands = Some(new);
         }
         // It tells whether anything in it changed, so all of it counts.
         "files.marks" => paths.list("paths", Access::Read, true)?,
@@ -177,6 +181,10 @@ fn paths(op: &str, args: &Value) -> Result<Vec<Wanted>, Refusal> {
             let moves = args.get("move").and_then(Value::as_bool).unwrap_or(true);
             let access = if moves { Access::Write } else { Access::Read };
             paths.list("paths", access, true)?;
+            let into = asked_path(paths.text("into")?).map_err(refused)?;
+            for wanted in &mut paths.wanted {
+                wanted.lands = wanted.path.file_name().map(|name| into.join(name));
+            }
             paths.one("into", Access::Write)?;
         }
         "files.send" => {
@@ -218,14 +226,18 @@ fn closed_name(relative: &Path, changes: bool) -> bool {
 }
 
 /// Whether a folder holds anything an agent may not have. One too large to look through counts.
-fn holds_closed(path: &Path, changes: bool) -> Result<(), Refusal> {
+/// `lands` is where the folder would be afterwards.
+fn holds_closed(path: &Path, changes: bool, lands: Option<&Path>) -> Result<(), Refusal> {
     if !fs_files::symlink_metadata(path).is_ok_and(|meta| meta.is_dir()) {
         return Ok(());
     }
     let started = Instant::now();
     let mut found = None;
     walk(path, Access::Read, WalkFor::Files, &mut |step| {
-        if closed_name(step.relative, changes) {
+        let there = lands.map(|lands| lands.join(step.relative));
+        if closed_name(step.relative, changes)
+            || there.is_some_and(|there| protected(&there).is_some())
+        {
             found = Some("That folder holds something agents can't have, such as keys, .git or the files that tell agents how to work.");
         } else if started.elapsed() > LONGEST_LOOK {
             found = Some("That folder is too large to check for an agent.");
@@ -257,6 +269,12 @@ impl Agent {
         if closed_name(&wanted.path, changes) || closed_name(&real, changes) {
             return Err(refused("That stays closed to agents."));
         }
+        if let Some(lands) = &wanted.lands {
+            let there = resolve(lands)?;
+            if closed_name(lands, true) || closed_name(&there, true) {
+                return Err(refused("Agents can't make that there."));
+            }
+        }
         let mut needed = vec![real.as_path()];
         // Naming, moving or taking an item away changes the folder it is in.
         if wanted.itself {
@@ -275,7 +293,7 @@ impl Agent {
             }
         }
         if wanted.whole {
-            holds_closed(&real, changes)?;
+            holds_closed(&real, changes, wanted.lands.as_deref())?;
             let closed = self.reach.closed_within(&real, wanted.access);
             if let Some(folder) = closed.map_err(refused)? {
                 return Err(refused(holds_closed_text(&folder, wanted.access)));
@@ -307,6 +325,7 @@ pub(super) fn admits(store: &Store, agent: &str) -> Admits {
             access,
             whole: access == Access::Read,
             itself: false,
+            lands: None,
         };
         let agent = load(&store, id.clone())?;
         agent

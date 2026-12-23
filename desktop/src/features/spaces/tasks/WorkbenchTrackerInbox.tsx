@@ -10,7 +10,7 @@ import {
   type TrackerScan,
 } from "@misty/ui";
 import { openSystemExternalLink } from "@/shared/platform/open_external_link";
-import { trackerProvider } from "./project_source";
+import { trackerProvider } from "@misty/work/tasks/project_source";
 import { useAgentAccountId } from "@/features/agents";
 import { repositoryForgeAPI } from "@/features/agents/project_repository";
 import { useProjectRepositoryStore } from "./project_repository_store";
@@ -20,7 +20,7 @@ import {
   type LocalTrackerTarget as TrackerTarget,
 } from "./tracker_pages";
 import { useTrackerViews } from "./use_tracker_views";
-import type { SpaceProject } from "./task_types";
+import type { SpaceProject } from "@misty/work/tasks/task_types";
 
 interface InboxProps {
   spaceId: string;

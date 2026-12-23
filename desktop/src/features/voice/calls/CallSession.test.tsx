@@ -34,7 +34,7 @@ vi.mock("@/features/spaces", () => ({
     select({ membersBySpace: { sp_1: [{ user_id: "ben", name: "Ben" }] } }),
 }));
 const live = vi.hoisted(() => ({ controls: {} as Record<string, unknown> }));
-vi.mock("./use_live_kit_call", () => ({ useLiveKitCall: () => live.controls }));
+vi.mock("@misty/work/calls/use_live_kit_call", () => ({ useLiveKitCall: () => live.controls }));
 vi.mock("./CallView", () => ({ CallFullscreen: () => null, CallMiniPlayer: () => null }));
 const shortcuts = vi.hoisted(() => ({ live: [] as boolean[] }));
 vi.mock("./use_call_shortcuts", () => ({
@@ -44,7 +44,7 @@ vi.mock("./use_call_shortcuts", () => ({
 import { CallSession } from "./CallSession";
 import { CallHost } from "./CallHost";
 import { useCallSession } from "./call_session_store";
-import { useCallStore, type ActiveCall } from "./call_store";
+import { useCallStore, type ActiveCall } from "@misty/work/calls/call_store";
 
 const track = (id: string) => ({
   sid: id,

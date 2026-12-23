@@ -160,15 +160,61 @@ async fn add_read<W: Write + Seek>(
     copied
 }
 
+/// The storage an export reads, which says what in it are links to other places.
+fn server_of(from: &ExportFrom) -> Result<Option<cloud::CloudProvider>, String> {
+    let ExportFrom::Place { source, .. } = from else {
+        return Ok(None);
+    };
+    let source = source_named(source)?;
+    if source.local_root().is_some() {
+        return Ok(None);
+    }
+    cloud::CloudProvider::for_source(&source)
+        .map(Some)
+        .map_err(text)
+}
+
+fn left_out(path: &str, why: impl std::fmt::Display) -> Failure {
+    Failure {
+        path: path.to_owned(),
+        error: why.to_string(),
+        code: None,
+    }
+}
+
 impl ExportJob {
     async fn work(&mut self, cx: &JobContext) -> Result<Value, JobError> {
         let (reader, root, name) = reader_of(&self.from).map_err(JobError::failed)?;
+        let server = server_of(&self.from).map_err(JobError::failed)?;
         let mut files = Vec::new();
+        let mut failed = Vec::new();
         let mut folders = vec![root.clone()];
         while let Some(folder) = folders.pop() {
             cx.check()?;
-            for stat in reader.list(&folder).await.map_err(JobError::failed)? {
+            let looked = async {
+                let links = match &server {
+                    Some(server) => server.links(&folder).await?,
+                    None => Vec::new(),
+                };
+                Ok::<_, sources::SourceError>((links, reader.list(&folder).await?))
+            }
+            .await;
+            let (links, items) = match looked {
+                Ok(found) => found,
+                Err(error) if folder == root || error.stops_all() => {
+                    return Err(JobError::failed(error));
+                }
+                Err(error) => {
+                    failed.push(left_out(&folder, error));
+                    continue;
+                }
+            };
+            for stat in items {
                 if stat.name.starts_with(".misty-") {
+                    continue;
+                }
+                if links.contains(&stat.name) {
+                    failed.push(left_out(&stat.path, "It only leads to another place."));
                     continue;
                 }
                 if stat.folder {
@@ -182,7 +228,6 @@ impl ExportJob {
         let (held, file) = Held::create(Path::new(&self.to)).map_err(JobError::failed)?;
         let mut zip = ZipWriter::new(io::BufWriter::new(file));
         let mut listed = Vec::new();
-        let mut failed = Vec::new();
         let mut done = 0;
         for stat in &files {
             let inside = stat.path.strip_prefix(&root).unwrap_or(&stat.path);
@@ -194,11 +239,7 @@ impl ExportJob {
                     tags: tags_of(&self.from, &stat.path),
                 }),
                 Err(stop @ JobError::Interrupted(_)) => return Err(stop),
-                Err(error) => failed.push(Failure {
-                    path: stat.path.clone(),
-                    error: error.to_string(),
-                    code: None,
-                }),
+                Err(error) => failed.push(left_out(&stat.path, error)),
             }
             done += stat.size;
             cx.set_done(done, None);
@@ -589,26 +630,44 @@ fn origins_in(dir: &Path) -> Result<BTreeMap<String, String>, String> {
     rows.collect::<Result<_, _>>().map_err(text)
 }
 
+/// The sign-ins of the places. One is taken out before the places change, so a stop in between
+/// costs a sign-in and never gives it to another place.
+struct SignIns<'a> {
+    take: &'a dyn Fn(&str) -> Result<Option<String>, String>,
+    give: &'a dyn Fn(&str, &str) -> Result<(), String>,
+}
+
 fn put_back(
     pending: &Path,
     sources: &Path,
     versions: &Path,
     settings: &storage::store::Store,
-    forget: impl Fn(&str) -> Result<(), String>,
+    sign_ins: &SignIns,
 ) -> Result<(), String> {
     let places = pending.join("sources");
     let _ = ::files::fs::remove_file(places.join("known_hosts"));
+    let mut taken = Vec::new();
     if ::files::fs::is_dir(&places) {
         // A sign-in stays only with the very place it was given to: not when the backup lacks that
         // place, and not when the backup says it is somewhere else.
         let after = origins_in(&places)?;
         for (id, origin) in origins_in(sources)? {
             if after.get(&id) != Some(&origin) {
-                forget(&id)?;
+                match (sign_ins.take)(&id) {
+                    Ok(secret) => taken.extend(secret.map(|secret| (id, secret))),
+                    Err(error) => {
+                        give_all(sign_ins, taken);
+                        return Err(error);
+                    }
+                }
             }
         }
     }
-    swap_in(&places, sources).map_err(text)?;
+    if let Err(error) = swap_in(&places, sources) {
+        // The places are the ones they were.
+        give_all(sign_ins, taken);
+        return Err(text(error));
+    }
     swap_in(&pending.join("versions"), versions).map_err(text)?;
     let saved = ::files::fs::read_to_string(pending.join(BACKUP_SETTINGS)).map_err(text)?;
     let saved: BTreeMap<String, Value> = serde_json::from_str(&saved).map_err(text)?;
@@ -618,6 +677,14 @@ fn put_back(
         }
     }
     Ok(())
+}
+
+fn give_all(sign_ins: &SignIns, taken: Vec<(String, String)>) {
+    for (id, secret) in taken {
+        if (sign_ins.give)(&id, &secret).is_err() {
+            eprintln!("Misty couldn't keep the sign-in of a place, so it asks for it again.");
+        }
+    }
 }
 
 /// Puts a staged backup in place. Called at launch, before anything opens what it replaces.
@@ -633,11 +700,16 @@ pub(crate) fn apply_pending_restore(settings: &storage::store::Store) {
     if !::files::fs::is_file(pending.join(BACKUP_MANIFEST)) {
         return;
     }
-    let forget = |id: &str| {
-        credential_store::delete(SECRETS, id)
-            .map_err(|_| "a sign-in couldn't be deleted".to_owned())
+    let sign_ins = SignIns {
+        take: &|id| {
+            let secret = credential_store::load(SECRETS, id).ok().flatten();
+            credential_store::delete(SECRETS, id)
+                .map_err(|_| "a sign-in couldn't be deleted".to_owned())?;
+            Ok(secret)
+        },
+        give: &|id, secret| credential_store::store(SECRETS, id, secret).map_err(text),
     };
-    if let Err(error) = put_back(&pending, &sources, &versions, settings, forget) {
+    if let Err(error) = put_back(&pending, &sources, &versions, settings, &sign_ins) {
         eprintln!("Misty couldn't put all of the backup back: {error}");
     }
     let _ = ::files::fs::remove_dir_all(&pending);

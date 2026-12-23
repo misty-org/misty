@@ -15,14 +15,14 @@ import { PlacePicker, placeOf, trailText, type Trail } from "./PlacePicker";
 
 /** Makes another checkout of a repository on its computer, on a branch of its own. */
 export function NewWorktreeScreen({ route, navigation }: NativeStackScreenProps<Pages, "NewWorktree">) {
-  const { workspaceId } = route.params;
+  const { workspaceId, branch: named, base: from } = route.params;
   const { computer, where } = useWorkspace(workspaceId);
   const defaults = useAsked(computer?.id, "workspaces.worktree.defaults", { workspace: workspaceId });
   const branches = useAsked(computer?.id, "git.branches", { workspace: workspaceId });
   const [mode, setMode] = useState<"new" | "existing">("new");
   const [typed, setTyped] = useState<string>();
   const [existing, setExisting] = useState("");
-  const [picked, setPicked] = useState<string>();
+  const [picked, setPicked] = useState(from);
   const [trail, setTrail] = useState<Trail>([]);
   const [sheet, setSheet] = useState<"base" | "existing" | "folder">();
   const [made, setMade] = useState<{ id: string; setup: WorktreeSetup }>();
@@ -31,7 +31,8 @@ export function NewWorktreeScreen({ route, navigation }: NativeStackScreenProps<
   const { answer } = defaults;
   const close = () => setSheet(undefined);
 
-  const branch = mode === "new" ? (typed ?? answer?.prefix ?? "").trim() : existing;
+  const start = named === undefined ? (answer?.prefix ?? "") : `${answer?.prefix ?? ""}${named}`;
+  const branch = mode === "new" ? (typed ?? start).trim() : existing;
   const base = picked ?? (answer?.startFromRemote && branches.answer ? suggestedWorktreeBase(branches.answer) : "");
   const place = placeOf(trail);
   const wrong = mode === "new" ? branchProblem(branch) : undefined;
@@ -80,7 +81,7 @@ export function NewWorktreeScreen({ route, navigation }: NativeStackScreenProps<
             </View>
             {mode === "new" ? (
               <View className="px-3">
-                <Field autoFocus label="Branch name" error={wrong} value={typed ?? answer?.prefix ?? ""} onChangeText={setTyped} autoCapitalize="none" autoCorrect={false} spellCheck={false} returnKeyType="done" />
+                <Field autoFocus={!named} label="Branch name" error={wrong} value={typed ?? start} onChangeText={setTyped} autoCapitalize="none" autoCorrect={false} spellCheck={false} returnKeyType="done" />
               </View>
             ) : null}
             <RowGroup note={ready ? `Its folder is named ${worktreeFolderName(branch)}.` : beside ? undefined : "Misty isn’t allowed in the folder that holds this repository, so pick another one."}>

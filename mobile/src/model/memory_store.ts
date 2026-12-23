@@ -1,4 +1,4 @@
-import { createMemoryApi, deleteMemory, listMemory, saveMemory, type MemoryEntry } from "@misty/work/memory/memory_api";
+import { createMemoryApi, deleteMemory, listMemory, saveMemory, withSavedMemory, type MemoryEntry } from "@misty/work/memory/memory_api";
 import { create } from "zustand";
 import { reasonOf } from "./asked";
 import { useChats } from "./chat_store";
@@ -27,8 +27,7 @@ export const useMemory = create<MemoryState>((set) => ({
   },
   save: async (text, before) => {
     const saved = await saveMemory(api, text, before);
-    // A Space keeps a corrected version as a new one.
-    set(({ entries = [] }) => ({ entries: [saved, ...entries.filter(({ item }) => item.id !== saved.item.id && item.id !== before?.item.id)] }));
+    set(({ entries = [] }) => ({ entries: withSavedMemory(entries, saved, before?.item.id) }));
   },
   remove: async (entry) => {
     await deleteMemory(api, entry);

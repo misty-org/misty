@@ -198,7 +198,10 @@ export function sendFile(
   });
 }
 
-/** Copies one file or folder from one computer to another. Its bytes don't come to this device. */
+/**
+ * Copies one file or folder from one computer to another. Its bytes don't come to this device. With
+ * `expected` it only replaces a file that is still that one, and fails with "changed" otherwise.
+ */
 export function sendBetween(
   carrier: Carrier,
   from: { computer: string; path: string },
@@ -206,13 +209,14 @@ export function sendBetween(
   conflict: RemoteConflict,
   moved?: Moved,
   signal?: StopSignal,
+  expected?: RemoteExpected,
 ): Promise<string | undefined> {
   const ends = { from: from.computer, to: to.computer };
   return within(carrier, ends, signal, async (transfer) => {
     const item = await unless(signal, remoteSend(from.computer, transfer, from.path));
     const { job } = await unless(
       signal,
-      remoteReceive(to.computer, transfer, to.into, item, conflict),
+      remoteReceive(to.computer, transfer, to.into, item, conflict, expected),
     );
     try {
       return (await jobsDone(to.computer, [job], moved, signal))[0];

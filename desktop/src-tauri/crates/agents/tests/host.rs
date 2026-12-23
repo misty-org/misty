@@ -1,4 +1,4 @@
-#![cfg(target_os = "macos")]
+#![cfg(any(target_os = "macos", target_os = "linux"))]
 #![allow(clippy::disallowed_methods, clippy::disallowed_types)]
 
 use std::path::{Path, PathBuf};
@@ -22,14 +22,17 @@ struct Host {
 
 impl Host {
     fn start() -> Self {
+        let session = format!("a-{:016x}", std::process::id());
+        Self::start_in(tempfile::tempdir().unwrap(), &session)
+    }
+
+    fn start_in(root: tempfile::TempDir, session: &str) -> Self {
         let beside = std::env::current_exe().unwrap();
         let program = beside.parent().unwrap().join("misty-agents");
         std::fs::copy(env!("CARGO_BIN_EXE_misty-agents"), &program).unwrap();
-        let root = tempfile::tempdir().unwrap();
-        let session = format!("a-{:016x}", std::process::id());
-        let paths = SessionPaths::new(&root.path().join(".misty"), "dev-test", &session).unwrap();
+        let paths = SessionPaths::new(&root.path().join(".misty"), "dev-test", session).unwrap();
         let process = std::process::Command::new(&program)
-            .args(["host", "--session", &session, "--channel", "dev-test"])
+            .args(["host", "--session", session, "--channel", "dev-test"])
             .env("MISTY_DATA_ROOT", root.path())
             .spawn()
             .unwrap();
@@ -78,7 +81,7 @@ async fn the_host_program_runs_shells_processes_and_terminals_for_misty() {
         .join("profile")
         .join("agent-workspaces")
         .join("a".repeat(64));
-    let Reply::Shell(ran) = client
+    let ran = client
         .request_within(
             ClientMessage::ShellRun {
                 job: "job-1".into(),
@@ -89,18 +92,28 @@ async fn the_host_program_runs_shells_processes_and_terminals_for_misty() {
             },
             Duration::from_secs(40),
         )
-        .await
-        .unwrap()
-    else {
-        panic!("a shell run answers with its outcome");
-    };
-    assert_eq!(ran.stdout, "from-the-host\n");
-    assert_ne!(
-        ran.exit_code,
-        Some(0),
-        "the agent's shell still sees nothing else"
-    );
-    assert!(workspace.join("note.txt").exists());
+        .await;
+    if cfg!(target_os = "linux") {
+        assert_eq!(
+            ran,
+            Err(protocol::HostError::Failed(
+                "shell_unsupported_platform".into()
+            )),
+            "there is no sandbox for an agent's shell on Linux"
+        );
+        assert!(!workspace.join("note.txt").exists());
+    } else {
+        let Ok(Reply::Shell(ran)) = ran else {
+            panic!("a shell run answers with its outcome");
+        };
+        assert_eq!(ran.stdout, "from-the-host\n");
+        assert_ne!(
+            ran.exit_code,
+            Some(0),
+            "the agent's shell still sees nothing else"
+        );
+        assert!(workspace.join("note.txt").exists());
+    }
 
     let socket = host.paths.client_socket.clone();
     let hub = Hub::new(
@@ -625,4 +638,46 @@ async fn signing_out_ends_the_hosts_session_and_what_it_runs_and_a_terminal_name
     );
     assert!(!Path::new(&host.paths.client_socket).exists());
     assert!(matches!(hub.client().await, Err(protocol::HostError::Gone)));
+}
+
+// A release build on macOS would put its key in the person's own keychain.
+#[cfg(any(debug_assertions, target_os = "linux"))]
+#[tokio::test(flavor = "multi_thread")]
+async fn the_hosts_saved_session_is_still_there_after_a_restart() {
+    use protocol::HostSessionRequest;
+
+    let _serial = SERIAL.lock().await;
+    let api_base = "http://127.0.0.1:9";
+    let session = protocol::paths::session_name(api_base, "acct");
+    let mut host = Host::start_in(tempfile::tempdir().unwrap(), &session);
+    let client = connect(&host.paths).await;
+    client
+        .request(ClientMessage::HostSession(HostSessionRequest::Keep {
+            api_base: api_base.into(),
+            account: "acct".into(),
+            access: "test-access".into(),
+            refresh: "test-refresh".into(),
+        }))
+        .await
+        .unwrap();
+    client
+        .request(ClientMessage::Stop {
+            runs: StopRuns::End,
+        })
+        .await
+        .unwrap();
+    assert!(host.process.wait().unwrap().success());
+
+    let root = std::mem::replace(&mut host.root, tempfile::tempdir().unwrap());
+    drop(host);
+    let host = Host::start_in(root, &session);
+    let client = connect(&host.paths).await;
+    let Ok(Reply::Session(state)) = client
+        .request(ClientMessage::HostSession(HostSessionRequest::Status))
+        .await
+    else {
+        panic!("the host says who it is signed in as");
+    };
+    assert!(state.signed_in);
+    assert_eq!(state.account.as_deref(), Some("acct"));
 }

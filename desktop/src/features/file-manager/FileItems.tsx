@@ -1,7 +1,6 @@
 import { Cloud } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import {
-  glyphSize,
   TagDots,
   Text,
   Tooltip,
@@ -70,8 +69,14 @@ function itemMarks(item: FileItem): ReactNode {
     <span className="flex items-center gap-1">
       {online ? (
         <Tooltip content="Only online">
-          <Text bare tone="muted" role="img" aria-label="Only online">
-            <Cloud aria-hidden="true" size={glyphSize.detail} />
+          <Text
+            bare
+            tone="muted"
+            role="img"
+            aria-label="Only online"
+            className="inline-flex text-micro"
+          >
+            <Cloud aria-hidden="true" />
           </Text>
         </Tooltip>
       ) : null}

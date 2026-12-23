@@ -10,7 +10,7 @@ import { turnPhrase } from "@misty/work/progress/turn_model";
 import { EngineThinking } from "@/features/agents/conversations/view/engine/EngineThinking";
 import { EngineTasks } from "@/features/agents/conversations/view/engine/EngineTodos";
 import { LiveStatus } from "@/features/agents/conversations/view/status/LiveStatus";
-import { useSidePanel } from "@/features/agents/context-panel/side_panel_store";
+import { openTool } from "@/features/agents/tool_host";
 import type { Item } from "@misty/work/turns/turn_item_types";
 import { cardLine, turnBody, type TurnBody } from "@misty/work/turns/turn_body";
 import { TurnApprovalCard } from "./TurnApprovalCard";
@@ -183,7 +183,7 @@ function ReviewableChanges({ view, conversationId, runId }: ReviewProps) {
       <TurnChanges
         files={view.changes.map((file) => ({ ...file, onOpen: () => setSelected(file.path) }))}
         action={
-          <Button size="sm" onClick={() => useSidePanel.getState().open("changes")}>
+          <Button size="sm" onClick={() => openTool("changes")}>
             Review changes
           </Button>
         }

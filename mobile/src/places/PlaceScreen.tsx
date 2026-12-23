@@ -6,6 +6,7 @@ import {
   EmptyState,
   Icon,
   IconButton,
+  keyboardDismissMode,
   NavRow,
   Notice,
   PageHeader,
@@ -19,6 +20,7 @@ import { ArrowDownToLine, CircleCheck, Copy, Ellipsis, Eye, FileUp, Folder, Fold
 import { useCallback, useMemo, useState } from "react";
 import { FlatList, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useBack } from "@/shell/back";
 import type { Pages, PagesNavigation } from "@/shell/pages";
 import { useClashes } from "./ClashSheet";
 import { isComputer } from "./computer_source";
@@ -116,6 +118,7 @@ function FolderPage({ at, trail, find = "" }: { at: OpenPlace; trail: readonly S
     [navigation, place.id, trail],
   );
   const selecting = picked !== undefined;
+  useBack(selecting, () => setPicked(undefined));
   const press = useCallback(
     (file: PhoneFile) => {
       if (!selecting) return openFile(file);
@@ -273,7 +276,7 @@ function FolderPage({ at, trail, find = "" }: { at: OpenPlace; trail: readonly S
           className="flex-1"
           contentContainerStyle={{ flexGrow: 1, paddingBottom: bottom + 18 }}
           keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
+          keyboardDismissMode={keyboardDismissMode}
           initialNumToRender={16}
           windowSize={9}
           ListHeaderComponent={header}

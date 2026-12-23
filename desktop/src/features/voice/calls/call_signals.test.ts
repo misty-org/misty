@@ -1,7 +1,7 @@
 import { EventEmitter } from "events";
 import { RoomEvent, type Room } from "livekit-client";
 import { expect, it, vi } from "vitest";
-import { CallSignals } from "./call_signals";
+import { CallSignals } from "@misty/work/calls/call_signals";
 
 class FakeRoom extends EventEmitter {
   peers: FakeRoom[] = [];

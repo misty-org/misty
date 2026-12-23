@@ -7,11 +7,12 @@ import { BoardViewer, type BoardPlace } from "./BoardViewer";
 import { DocViewer } from "./DocViewer";
 import type { Keeper } from "./edit/keeper";
 import { titleOf, type Shown } from "./kinds";
-import { ImageViewer, VideoViewer } from "./MediaViewer";
+import { ImageViewer } from "./ImageViewer";
 import { PdfViewer } from "./PdfViewer";
 import { SheetViewer } from "./SheetViewer";
 import { SlidesViewer } from "./SlidesViewer";
 import { TextViewer } from "./TextViewer";
+import { VideoViewer } from "./VideoViewer";
 
 type Open = { uri: string; office?: OfficeFile };
 type Opening = {

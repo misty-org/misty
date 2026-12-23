@@ -13,6 +13,7 @@ vi.mock("@/shared/lib/live_agents_port", () => ({
   liveAgents: () => [],
   liveAgentName: (id: string) => ({ a1: "Scout", a2: "Atlas" })[id] ?? "",
 }));
+vi.mock("@/features/agents/personal/agent_account", () => ({ useAgentAccountId: () => "me" }));
 
 import { clearCachedResources } from "@/api/cache/cached_resource";
 import { FoldersSection } from "./FoldersSection";
@@ -109,6 +110,25 @@ describe("FoldersSection", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Remove Budget from Scout" }));
     expect(await screen.findByText("That folder isn't in the list any more.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Remove Budget from Scout" })).toBeTruthy();
+  });
+
+  it("lists the folders the person works in, and forgets one", async () => {
+    let linked = ["/Users/ana/Site"];
+    mocks.invoke.mockImplementation(async (name: string) => {
+      if (name === "agent_folder_access_list") return [];
+      if (name === "space_folders_linked") return linked;
+      linked = [];
+    });
+    ui();
+    const remove = await screen.findByRole("button", {
+      name: "Remove Site from the folders you work in",
+    });
+    fireEvent.click(remove);
+    await waitFor(() => expect(screen.queryByText("/Users/ana/Site")).toBeNull());
+    expect(mocks.invoke).toHaveBeenCalledWith("space_folder_forget", {
+      account: "me",
+      path: "/Users/ana/Site",
+    });
   });
 
   it("says so when the list can't be read", async () => {

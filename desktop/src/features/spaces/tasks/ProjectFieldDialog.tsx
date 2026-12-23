@@ -17,16 +17,15 @@ import {
   Text,
   Textarea,
 } from "@misty/ui";
-import { type FieldKind, type ProjectField } from "./task_types";
-
-export const fieldKindNames: Record<FieldKind, string> = {
-  text: "Text",
-  number: "Number",
-  date: "Date",
-  select: "Dropdown",
-  multiselect: "Dropdown, several",
-  checkbox: "Checkbox",
-};
+import {
+  fieldFrom,
+  fieldKindNames,
+  fieldProblem,
+  isChoice,
+  kindsFor,
+  optionLines,
+} from "@misty/work/tasks/task_fields";
+import { shortNameLimit, type FieldKind, type ProjectField } from "@misty/work/tasks/task_types";
 
 export function FieldDialog({
   start,
@@ -44,36 +43,19 @@ export function FieldDialog({
   const [required, setRequired] = useState(start?.required ?? false);
   const [fallback, setFallback] = useState(start?.default_value ?? "");
   const [error, setError] = useState("");
-  const choice = kind === "select" || kind === "multiselect";
-  const list = options
-    .split("\n")
-    .map((option) => option.trim())
-    .filter((option, index, all) => option && all.indexOf(option) === index);
-  const kindsAllowed: FieldKind[] = start
-    ? start.kind === "select" || start.kind === "multiselect"
-      ? ["select", "multiselect"]
-      : [start.kind]
-    : (Object.keys(fieldKindNames) as FieldKind[]);
+  const draft = { name, kind, options, hidden, required, fallback };
+  const choice = isChoice(kind);
+  const list = optionLines(options);
+  const kindsAllowed = kindsFor(start);
   const save = async () => {
     if (!name.trim()) return;
-    if (choice && !list.length) {
-      setError("A dropdown needs at least one option.");
-      return;
-    }
-    if (required && !fallback.trim()) {
-      setError("A required field needs a default, given to tasks without a value.");
+    const problem = fieldProblem(draft);
+    if (problem) {
+      setError(problem);
       return;
     }
     try {
-      await onSave({
-        id: start?.id ?? "",
-        name: name.trim(),
-        kind,
-        options: choice ? list : [],
-        hidden_options: choice ? hidden.filter((item) => list.includes(item)) : [],
-        required,
-        default_value: fallback.trim(),
-      });
+      await onSave(fieldFrom(draft, start));
       onClose();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "The field couldn't be saved.");
@@ -91,7 +73,7 @@ export function FieldDialog({
               <Input
                 autoFocus
                 value={name}
-                maxLength={40}
+                maxLength={shortNameLimit}
                 onChange={(event) => setName(event.target.value)}
               />
             </Field>

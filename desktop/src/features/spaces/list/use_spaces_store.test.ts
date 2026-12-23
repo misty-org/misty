@@ -25,6 +25,7 @@ const apiMocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/features/spaces/api/api", () => ({
+  spaceRequest: vi.fn(),
   resolveSpacesAPIBase: vi.fn(async () => "http://localhost:8081/api"),
   SpaceRequestError: class SpaceRequestError extends Error {
     constructor(

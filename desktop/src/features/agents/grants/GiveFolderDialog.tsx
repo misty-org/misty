@@ -4,6 +4,7 @@ import {
   Dialog,
   DialogBody,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -51,9 +52,13 @@ export function GiveFolderDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent aria-describedby={undefined}>
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>{`Give an agent ${folderName(path)}`}</DialogTitle>
+          <DialogDescription>
+            The agent can read and change everything in this folder, until you take it back in
+            Settings, Files.
+          </DialogDescription>
         </DialogHeader>
         <DialogBody>
           <Field label="Agent" error={error ?? undefined}>

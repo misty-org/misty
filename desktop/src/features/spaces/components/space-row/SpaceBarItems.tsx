@@ -10,10 +10,10 @@ import {
   Tooltip,
 } from "@misty/ui";
 import { avatarOutline } from "@/shared/lib/avatar_decoration";
-import type { SpaceMember } from "@/features/spaces/api/dto/member_types";
+import type { SpaceMember } from "@misty/work/spaces/member_types";
 import { ChatAvatar } from "@/features/spaces/chat/components/ChatAvatar";
 import { useMemberPicture } from "@/features/spaces/members/member_pictures";
-import { spaceNavigationName } from "@/features/spaces/routes/space_lifecycle";
+import { spaceNavigationName } from "@misty/work/spaces/space_lifecycle";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { SpaceAvatar } from "@/features/spaces/components/SpaceAvatar";
 import { useWindowSpace } from "./use_window_space";

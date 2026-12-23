@@ -23,7 +23,7 @@ import { checkoutChanged, useCheckoutUpdates } from "@/shared/lib/checkout_updat
 import { openExternalLink } from "@/shared/platform/open_external_link";
 import { useProjectRepositoryStore } from "./project_repository_store";
 import { publicationSource, type PublicationOwner } from "./repository_publish";
-import type { SpaceProject } from "./task_types";
+import type { SpaceProject } from "@misty/work/tasks/task_types";
 
 type Props = Pick<PublicationOwner, "account" | "spaceId" | "folder"> & {
   branch: string;

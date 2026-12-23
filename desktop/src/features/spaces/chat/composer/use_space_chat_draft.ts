@@ -4,7 +4,7 @@ import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { readAPISessionGeneration } from "@/api/client/session";
 import type { Dispatch, SetStateAction } from "react";
 import type { LibraryUploadResult } from "@/features/spaces/api/dto/entities";
-import { MAX_CHAT_ATTACHMENTS } from "./chat_draft_constants";
+import { MAX_CHAT_ATTACHMENTS } from "@misty/work/spaces/upload_limits";
 type DraftState = {
   text: string;
   selectedArtifacts: SpaceMessageArtifact[];

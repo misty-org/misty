@@ -10,13 +10,19 @@ import { spaceTaskEvent } from "@/features/spaces/list/apply_realtime_event";
 import { useProjectRepositoryStore } from "./project_repository_store";
 import { tasksAPI } from "./tasks_api";
 import {
-  taskIsOpen,
+  placeArchived,
+  placeClosed,
+  placeTask,
+  shownChange,
+  type ClosedPages,
+} from "@misty/work/tasks/task_lists";
+import {
   type ProjectSetup,
   type SpaceProject,
   type SpaceTask,
   type TaskChange,
   type TaskLabel,
-} from "./task_types";
+} from "@misty/work/tasks/task_types";
 
 const projectsKey = (spaceId: string) => `tasks:projects:${spaceId}`;
 const openKey = (spaceId: string) => `tasks:open:${spaceId}`;
@@ -29,38 +35,6 @@ const noProjects: SpaceProject[] = [];
 const noTasks: SpaceTask[] = [];
 const noLabels: TaskLabel[] = [];
 const noSetups: ProjectSetup[] = [];
-
-function placeTask(list: SpaceTask[], task: SpaceTask): SpaceTask[] {
-  const known = list.find((item) => item.id === task.id);
-  if (known && known.revision > task.revision) return list;
-  const rest = list.filter((item) => item.id !== task.id);
-  return taskIsOpen(task) && !task.archived_at ? [...rest, task] : rest;
-}
-
-type ClosedPages = Record<string, { tasks: SpaceTask[]; next?: string }>;
-
-function placeClosed(pages: ClosedPages, task: SpaceTask): ClosedPages {
-  let next = pages;
-  for (const key of [task.project_id, ""]) {
-    const page = next[key];
-    if (!page) continue;
-    const rest = page.tasks.filter((item) => item.id !== task.id);
-    const keep = !taskIsOpen(task) && !task.archived_at;
-    next = { ...next, [key]: { ...page, tasks: keep ? [task, ...rest] : rest } };
-  }
-  return next;
-}
-
-function placeArchived(pages: Record<string, SpaceTask[]>, task: SpaceTask) {
-  let next = pages;
-  for (const key of [task.project_id, ""]) {
-    const page = next[key];
-    if (!page) continue;
-    const rest = page.filter((item) => item.id !== task.id);
-    next = { ...next, [key]: task.archived_at ? [task, ...rest] : rest };
-  }
-  return next;
-}
 
 export function useTaskEvents(spaceId: string, onEvent: (event: SpaceEvent) => void) {
   const handler = useRef(onEvent);
@@ -184,15 +158,7 @@ export function useTasksData(spaceId: string) {
 
   const update = useCallback(
     async (task: SpaceTask, change: TaskChange) => {
-      const optimistic: Partial<SpaceTask> = {};
-      if (change.status) optimistic.status = change.status;
-      if (change.priority) optimistic.priority = change.priority;
-      if (change.title) optimistic.title = change.title;
-      if (change.label_ids) optimistic.label_ids = change.label_ids;
-      if (change.due_on !== undefined) optimistic.due_on = change.due_on || undefined;
-      if (change.start_on !== undefined) optimistic.start_on = change.start_on || undefined;
-      if (change.assignee_user_id !== undefined)
-        optimistic.assignee_user_id = change.assignee_user_id;
+      const optimistic = shownChange(change);
       if (Object.keys(optimistic).length) patchLocal(task.id, optimistic);
       try {
         const saved = await tasksAPI.updateTask(spaceId, task.id, change);

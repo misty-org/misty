@@ -20,18 +20,21 @@ import {
   type ForgeKind,
   type ActionBarItem,
 } from "@misty/ui";
+import {
+  everyIssue,
+  issueAuthors,
+  issueLabels,
+  issueSorts,
+  issueStates,
+  narrowsIssues,
+  shownIssues,
+  type IssueSearch,
+  type IssueSort,
+  type IssueStateFilter,
+} from "@misty/work/git/issue_list";
 import { forgeLabelName, relativeTime } from "@misty/work/git/forge_words";
 import type { ForgeIssue } from "@/features/agents/project_repository";
 import { ForgeLabelBadge, ForgeUserAvatar, IssueStateIcon } from "./ForgeVisuals";
-
-export type IssueStateFilter = "open" | "closed" | "all";
-type IssueSort = "newest" | "updated" | "oldest";
-const statuses: Record<IssueStateFilter, string> = { open: "Open", closed: "Closed", all: "All" };
-const sorts: Record<IssueSort, string> = {
-  newest: "Newest",
-  updated: "Recently updated",
-  oldest: "Oldest",
-};
 
 function menuAction<T extends string>(
   id: string,
@@ -96,61 +99,15 @@ export function IssueList({
   load(): void;
   onCreate(): void;
 }) {
-  const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<IssueSort>("newest");
-  const [labelFilter, setLabel] = useState("");
-  const [authorFilter, setAuthor] = useState("");
-  const labels = useMemo(
-    () =>
-      Array.from(new Set(issues.flatMap((issue) => issue.labels)))
-        .filter(Boolean)
-        .sort((a, b) => a.localeCompare(b)),
-    [issues],
-  );
-  const authors = useMemo(() => {
-    const seen = new Set<string>();
-    const logins: string[] = [];
-    for (const item of issues) {
-      if (!item.author) continue;
-      const key = item.author.toLowerCase();
-      if (seen.has(key)) continue;
-      seen.add(key);
-      logins.push(item.author);
-    }
-    return logins.sort((a, b) => a.localeCompare(b));
-  }, [issues]);
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const list = issues.filter((item) => {
-      if (labelFilter && !item.labels.includes(labelFilter)) return false;
-      if (authorFilter && item.author.toLowerCase() !== authorFilter.toLowerCase()) return false;
-      if (!q) return true;
-      if (/^#\d+$/.test(q)) return String(item.number) === q.slice(1);
-      return (
-        item.title.toLowerCase().includes(q) ||
-        String(item.number).includes(q) ||
-        item.author.toLowerCase().includes(q) ||
-        item.labels.some((label) => label.toLowerCase().includes(q)) ||
-        item.assignees?.some((login) => login.toLowerCase().includes(q)) ||
-        (item.body ?? "").toLowerCase().includes(q)
-      );
-    });
-    return list.sort((a, b) => {
-      if (sort === "oldest") return a.number - b.number;
-      if (sort === "updated") {
-        const ta = Date.parse(a.updatedAt || a.createdAt || "") || 0;
-        const tb = Date.parse(b.updatedAt || b.createdAt || "") || 0;
-        return tb - ta || b.number - a.number;
-      }
-      return b.number - a.number;
-    });
-  }, [issues, labelFilter, authorFilter, query, sort]);
-  const filtering = Boolean(query || labelFilter || authorFilter);
-  const reset = () => {
-    setLabel("");
-    setAuthor("");
-    setQuery("");
-  };
+  const [search, setSearch] = useState(everyIssue);
+  const { query, sort, label: labelFilter, author: authorFilter } = search;
+  const change = (next: Partial<IssueSearch>) => setSearch((now) => ({ ...now, ...next }));
+  const setQuery = (next: string) => change({ query: next });
+  const labels = useMemo(() => issueLabels(issues), [issues]);
+  const authors = useMemo(() => issueAuthors(issues), [issues]);
+  const filtered = useMemo(() => shownIssues(issues, search), [issues, search]);
+  const filtering = narrowsIssues(search);
+  const reset = () => change({ query: "", label: "", author: "" });
   const choices = (all: string, items: string[]): [string, string][] => [
     ["", all],
     ...items.map((item): [string, string] => [item, item]),
@@ -161,16 +118,16 @@ export function IssueList({
       "Sort",
       ArrowUpDown,
       1,
-      Object.entries(sorts) as [IssueSort, string][],
+      Object.entries(issueSorts) as [IssueSort, string][],
       sort,
-      setSort,
+      (next) => change({ sort: next }),
     ),
     menuAction(
       "state",
-      statuses[stateFilter],
+      issueStates[stateFilter],
       Filter,
       4,
-      Object.entries(statuses) as [IssueStateFilter, string][],
+      Object.entries(issueStates) as [IssueStateFilter, string][],
       stateFilter,
       setStateFilter,
     ),
@@ -184,7 +141,7 @@ export function IssueList({
         labelFilter ? 3 : 2,
         choices("All labels", labels),
         labelFilter,
-        setLabel,
+        (next) => change({ label: next }),
         Boolean(labelFilter),
       ),
     );
@@ -197,7 +154,7 @@ export function IssueList({
         authorFilter ? 3 : 1,
         choices("All authors", authors),
         authorFilter,
-        setAuthor,
+        (next) => change({ author: next }),
         Boolean(authorFilter),
       ),
     );

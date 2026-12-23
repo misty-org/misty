@@ -210,3 +210,27 @@ fn another_computer_s_folders_are_kept_apart() {
     forget(&desk.data, "scout", Some(&studio), &folder).unwrap();
     assert_eq!(desk.allowed(&folder), Some(Allowed::Change));
 }
+
+#[test]
+fn only_an_answer_that_takes_something_away_ends_the_agent_s_runs() {
+    use Allowed::{Ask, Change, NeverChange, Nothing, Read};
+    for (before, now) in [
+        (Change, Some(Ask)),
+        (Change, Some(Nothing)),
+        (Ask, Some(Read)),
+        (Read, Some(NeverChange)),
+        (Read, None),
+        (Change, None),
+    ] {
+        assert!(lower(Some(before), now), "{before:?} {now:?}");
+    }
+    for (before, now) in [
+        (Some(Nothing), Some(Change)),
+        (Some(Ask), Some(Ask)),
+        (Some(Nothing), None),
+        (Some(NeverChange), None),
+        (None, None),
+    ] {
+        assert!(!lower(before, now), "{before:?} {now:?}");
+    }
+}

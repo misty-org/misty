@@ -4,10 +4,11 @@ import { Image } from "expo-image";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PixelRatio, View, useWindowDimensions } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
-import Animated, { scrollTo, useAnimatedReaction, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useFrameCallback, useSharedValue } from "react-native-reanimated";
+import Animated, { useAnimatedReaction, useAnimatedStyle, useFrameCallback, useSharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { drawSheet, type OfficeFile, type SheetGrid } from "../../modules/office";
 import { pictureFile } from "./contents";
+import { GridScroller, useGridScroller } from "./GridScroller";
 import { paper } from "./PageList";
 
 /** A tile's side in the sheet's own points. */
@@ -95,10 +96,7 @@ export function SheetGridView({
       if (!before || now.x0 !== before.x0 || now.x1 !== before.x1 || now.y0 !== before.y0 || now.y1 !== before.y1) scheduleOnRN(setRange, now);
     },
   );
-  const scroll = useAnimatedScrollHandler((event) => {
-    x.set(event.contentOffset.x);
-    y.set(event.contentOffset.y);
-  });
+  const { scrollGrid, scroller } = useGridScroller(x, y);
   const alongX = useAnimatedStyle(() => ({ transform: [{ translateX: -x.get() }] }));
   const alongY = useAnimatedStyle(() => ({ transform: [{ translateY: -y.get() }] }));
 
@@ -116,7 +114,6 @@ export function SheetGridView({
     if (atX < width && atY < height) onCell(lineAt(rows, atY), lineAt(cols, atX));
   };
 
-  const scroller = useAnimatedRef<Animated.ScrollView>();
   const place = picked && {
     x: cols[picked.col]!,
     y: rows[picked.row]!,
@@ -152,7 +149,7 @@ export function SheetGridView({
     const dx = step(at.x, origin.get().x, size.width, stillX);
     const dy = step(at.y, origin.get().y, size.height, stillY);
     if (dx || dy)
-      scrollTo(scroller, Math.min(Math.max(0, width - size.width), Math.max(0, x.get() + dx)), Math.min(Math.max(0, height - size.height), Math.max(0, y.get() + dy)), false);
+      scrollGrid(Math.min(Math.max(0, width - size.width), Math.max(0, x.get() + dx)), Math.min(Math.max(0, height - size.height), Math.max(0, y.get() + dy)));
     scheduleOnRN(stretch, at.x < stillX ? at.x : at.x + x.get(), at.y < stillY ? at.y : at.y + y.get());
   }, false);
   // On its own, so the gesture doesn't take the whole callback with it.
@@ -284,19 +281,9 @@ export function SheetGridView({
         </View>
         <GestureDetector gesture={Gesture.Simultaneous(Gesture.Exclusive(longPress, tap), drag)}>
           <View className="flex-1 overflow-hidden" onLayout={(event) => setSize({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height })}>
-            <Animated.ScrollView
-              ref={scroller}
-              bounces={false}
-              directionalLockEnabled
-              scrollEventThrottle={16}
-              onScroll={scroll}
-              onScrollBeginDrag={closeMenu}
-              keyboardShouldPersistTaps="handled"
-              style={{ flex: 1 }}
-              contentContainerStyle={{ width, height }}
-            >
+            <GridScroller scroller={scroller} width={width} height={height} onDrag={closeMenu}>
               <View style={{ width, height, backgroundColor: paper }} className="overflow-hidden">{layer(around)}</View>
-            </Animated.ScrollView>
+            </GridScroller>
             {stillY ? (
               <View pointerEvents="none" style={{ left: 0, right: 0, top: 0, height: stillY }} className={clip}>
                 <Animated.View style={[{ width, height, backgroundColor: paper }, alongX]}>{layer({ ...around, y0: 0, y1: endY })}</Animated.View>

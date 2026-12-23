@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { isPrivateAudience } from "@/features/spaces/api/channel_audience";
+import { isPrivateAudience } from "@misty/work/spaces/channel_audience";
 import type { SpaceConversation } from "@/features/spaces/api/dto/entities";
 
 const newestFirst = (a: SpaceConversation, b: SpaceConversation) =>

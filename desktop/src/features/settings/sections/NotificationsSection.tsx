@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { spaceNoticeChoices } from "@misty/work/spaces/message_notices";
 import { Button, notify, useTouch } from "@misty/ui";
 import {
   DesktopSettingsRow as Row,
@@ -15,12 +16,6 @@ import {
 import { useTaskNotices, type DueReminder } from "@/shared/lib/task_notices";
 import { PreferenceRow } from "./PreferenceRow";
 import { SoundPreviews } from "./SoundPreviews";
-
-const spaceChoices = [
-  { value: "mentions", label: "Mentions" },
-  { value: "all", label: "All" },
-  { value: "off", label: "Off" },
-];
 
 const dueChoices = [
   { value: "off", label: "Off" },
@@ -110,7 +105,7 @@ export function NotificationsSection() {
         <Row label="Space messages">
           <ChoiceControl
             value={prefs.spaces}
-            options={spaceChoices}
+            options={spaceNoticeChoices}
             disabled={false}
             onValueChange={(spaces) => change({ spaces: spaces as typeof prefs.spaces })}
           />

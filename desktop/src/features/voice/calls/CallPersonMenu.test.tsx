@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { CallPersonMenu } from "./CallPersonMenu";
-import type { CallControls, CallPerson } from "./use_live_kit_call";
+import type { CallControls, CallPerson } from "@misty/work/calls/call_types";
 
 const person = (extra: Partial<CallPerson> = {}): CallPerson => ({
   id: "ana",

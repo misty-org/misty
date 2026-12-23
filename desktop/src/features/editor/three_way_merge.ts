@@ -1,10 +1,11 @@
 /**
- * Pure line-based 3-way merge for combining unsaved user typing (`local`) with external/agent
- * disk writes (`incoming`) relative to their common ancestor (`base`).
+ * Line-based 3-way merge for combining unsaved typing (`local`) with a change on disk (`incoming`)
+ * relative to their common ancestor (`base`).
  *
- * Non-overlapping edits (and identical overlapping edits) merge cleanly. Any overlapping edit
- * region where `local` and `incoming` produce different content returns `{ kind: "conflict" }`
- * so the caller opens the existing conflict resolution view without silently losing typing.
+ * A clean result never depends on how repeated lines happen to be paired up: only lines that every
+ * shortest comparison pairs the same way count as unchanged. Changes that overlap, touch, or sit
+ * inside lines that could be paired in more than one way return `{ kind: "conflict" }`, so the
+ * caller opens the conflict view and nothing is lost quietly.
  */
 
 export interface MergeConflictRange {
@@ -26,124 +27,275 @@ export type ThreeWayMergeResult =
       conflicts: MergeConflictRange[];
     };
 
-interface LineEdit {
+/** Replaces base lines `[baseStart, baseEnd)` with `[start, end)` of the other text. */
+interface Hunk {
   baseStart: number;
   baseEnd: number;
-  replacement: string[];
+  start: number;
+  end: number;
 }
 
-function splitLines(text: string): { lines: string[]; trailingNewline: boolean; crlf: boolean } {
-  const crlf = text.includes("\r\n") && !/(^|[^\r])\n/.test(text);
-  const normalized = text.replace(/\r\n/g, "\n");
-  if (normalized.length === 0) {
-    return { lines: [], trailingNewline: false, crlf };
+/** Most pairs of lines compared one by one. Larger stretches are split at lines that appear once. */
+const MOST_PAIRS = 4_000_000;
+
+const plain = (text: string) => text.replace(/\r\n/g, "\n");
+const usesCrlf = (text: string) => text.includes("\r\n") && !/(^|[^\r])\n/.test(text);
+
+/** Lines with their line break, so a missing final line break is a difference like any other. */
+function splitLines(text: string): string[] {
+  const lines: string[] = [];
+  let from = 0;
+  while (from < text.length) {
+    const at = text.indexOf("\n", from);
+    const to = at < 0 ? text.length : at + 1;
+    lines.push(text.slice(from, to));
+    from = to;
   }
-  const trailingNewline = normalized.endsWith("\n");
-  const body = trailingNewline ? normalized.slice(0, -1) : normalized;
-  return { lines: body.split("\n"), trailingNewline, crlf };
+  return lines;
 }
 
-function joinLines(lines: string[], trailingNewline: boolean, crlf: boolean): string {
-  if (lines.length === 0) return "";
-  const joined = lines.join("\n") + (trailingNewline ? "\n" : "");
-  return crlf ? joined.replace(/\n/g, "\r\n") : joined;
+/** Gives every distinct line a number, so comparing lines is comparing numbers. */
+function numberLines(...texts: readonly (readonly string[])[]): Int32Array[] {
+  const known = new Map<string, number>();
+  return texts.map((lines) => {
+    const ids = new Int32Array(lines.length);
+    for (let i = 0; i < lines.length; i++) {
+      let id = known.get(lines[i]!);
+      if (id === undefined) {
+        id = known.size;
+        known.set(lines[i]!, id);
+      }
+      ids[i] = id;
+    }
+    return ids;
+  });
+}
+
+interface Region {
+  aStart: number;
+  aEnd: number;
+  bStart: number;
+  bEnd: number;
 }
 
 /**
- * Computes minimal line-level edit hunks transforming `base` into `target` using Myers diff
- * (with patience/trimming of common prefix & suffix for O(ND) speed on real source files).
+ * Pairs of lines that every longest common subsequence of the region contains. `undefined` when the
+ * region is too large to compare.
  */
-function diffLineEdits(base: readonly string[], target: readonly string[]): LineEdit[] {
-  let prefix = 0;
-  const minLen = Math.min(base.length, target.length);
-  while (prefix < minLen && base[prefix] === target[prefix]) prefix++;
-
-  let suffix = 0;
-  while (
-    suffix < base.length - prefix &&
-    suffix < target.length - prefix &&
-    base[base.length - 1 - suffix] === target[target.length - 1 - suffix]
-  ) {
-    suffix++;
-  }
-
-  const a = base.slice(prefix, base.length - suffix);
-  const b = target.slice(prefix, target.length - suffix);
-  if (a.length === 0 && b.length === 0) return [];
-  if (a.length === 0) {
-    return [{ baseStart: prefix, baseEnd: prefix, replacement: [...b] }];
-  }
-  if (b.length === 0) {
-    return [{ baseStart: prefix, baseEnd: prefix + a.length, replacement: [] }];
-  }
-
-  // LCS DP for moderate slices; fallback to single hunk for massive divergent files (> 2500 lines changed).
-  const n = a.length;
-  const m = b.length;
-  if (n * m > 4_000_000) {
-    return [{ baseStart: prefix, baseEnd: prefix + n, replacement: [...b] }];
-  }
-
-  const dp = new Int32Array((n + 1) * (m + 1));
+function certainPairs(
+  a: Int32Array,
+  b: Int32Array,
+  region: Region,
+): [number, number][] | undefined {
+  const n = region.aEnd - region.aStart;
+  const m = region.bEnd - region.bStart;
+  if (!n || !m) return [];
+  if (n * m > MOST_PAIRS) return undefined;
   const cols = m + 1;
-  for (let i = n - 1; i >= 0; i--) {
-    const row = i * cols;
-    const nextRow = (i + 1) * cols;
-    for (let j = m - 1; j >= 0; j--) {
-      if (a[i] === b[j]) {
-        dp[row + j] = dp[nextRow + j + 1]! + 1;
-      } else {
-        dp[row + j] = Math.max(dp[nextRow + j]!, dp[row + j + 1]!);
-      }
+  const before = new Int32Array((n + 1) * cols);
+  const after = new Int32Array((n + 1) * cols);
+  const at = (i: number) => a[region.aStart + i]!;
+  const bt = (j: number) => b[region.bStart + j]!;
+  for (let i = 1; i <= n; i++)
+    for (let j = 1; j <= m; j++)
+      before[i * cols + j] =
+        at(i - 1) === bt(j - 1)
+          ? before[(i - 1) * cols + j - 1]! + 1
+          : Math.max(before[(i - 1) * cols + j]!, before[i * cols + j - 1]!);
+  for (let i = n - 1; i >= 0; i--)
+    for (let j = m - 1; j >= 0; j--)
+      after[i * cols + j] =
+        at(i) === bt(j)
+          ? after[(i + 1) * cols + j + 1]! + 1
+          : Math.max(after[(i + 1) * cols + j]!, after[i * cols + j + 1]!);
+  const longest = after[0]!;
+  // The k-th pair is certain when only one pair can be k-th.
+  const pairs: ([number, number] | null | undefined)[] = new Array(longest);
+  for (let i = 0; i < n; i++)
+    for (let j = 0; j < m; j++) {
+      if (at(i) !== bt(j)) continue;
+      const rank = before[i * cols + j]!;
+      if (rank + 1 + after[(i + 1) * cols + j + 1]! !== longest) continue;
+      pairs[rank] = pairs[rank] === undefined ? [region.aStart + i, region.bStart + j] : null;
+    }
+  return pairs.filter((pair): pair is [number, number] => !!pair);
+}
+
+function sameLines(a: Int32Array, b: Int32Array, region: Region): boolean {
+  const count = region.aEnd - region.aStart;
+  if (count !== region.bEnd - region.bStart) return false;
+  for (let k = 0; k < count; k++) if (a[region.aStart + k] !== b[region.bStart + k]) return false;
+  return true;
+}
+
+/** Lines that appear exactly once on both sides and never cross another such line. */
+function singleLinePairs(a: Int32Array, b: Int32Array, region: Region): [number, number][] {
+  const once = (ids: Int32Array, from: number, to: number) => {
+    const places = new Map<number, number>();
+    for (let i = from; i < to; i++) places.set(ids[i]!, places.has(ids[i]!) ? -1 : i);
+    return places;
+  };
+  const inA = once(a, region.aStart, region.aEnd);
+  const inB = once(b, region.bStart, region.bEnd);
+  const pairs: [number, number][] = [];
+  for (let i = region.aStart; i < region.aEnd; i++) {
+    if (inA.get(a[i]!) !== i) continue;
+    const j = inB.get(a[i]!);
+    if (j !== undefined && j >= 0) pairs.push([i, j]);
+  }
+  const lowestAfter = new Array<number>(pairs.length + 1).fill(Number.MAX_SAFE_INTEGER);
+  for (let k = pairs.length - 1; k >= 0; k--)
+    lowestAfter[k] = Math.min(lowestAfter[k + 1]!, pairs[k]![1]);
+  const kept: [number, number][] = [];
+  let highest = -1;
+  pairs.forEach((pair, k) => {
+    if (pair[1] > highest && lowestAfter[k + 1]! > pair[1]) kept.push(pair);
+    highest = Math.max(highest, pair[1]);
+  });
+  return kept;
+}
+
+/** The changes from `a` to `b`, each as wide as the lines whose pairing is uncertain. */
+function findHunks(a: Int32Array, b: Int32Array): Hunk[] {
+  const shortest = Math.min(a.length, b.length);
+  let prefix = 0;
+  while (prefix < shortest && a[prefix] === b[prefix]) prefix++;
+  if (prefix === a.length && prefix === b.length) return [];
+  let suffix = 0;
+  while (suffix < shortest - prefix && a[a.length - 1 - suffix] === b[b.length - 1 - suffix])
+    suffix++;
+
+  // Equal lines right beside a change may be part of it when they repeat. Look further out until the
+  // outermost line on each side is certain.
+  let pairs: [number, number][] | undefined;
+  let region: Region;
+  let above = 4;
+  let below = 4;
+  for (;;) {
+    const top = Math.max(0, prefix - above);
+    const bottom = Math.max(0, suffix - below);
+    region = { aStart: top, aEnd: a.length - bottom, bStart: top, bEnd: b.length - bottom };
+    pairs = certainPairs(a, b, region);
+    if (!pairs) break;
+    const first = pairs[0];
+    const last = pairs[pairs.length - 1];
+    const topDone = top === 0 || (first?.[0] === top && first[1] === top);
+    const bottomDone =
+      bottom === 0 || (last?.[0] === region.aEnd - 1 && last[1] === region.bEnd - 1);
+    if (topDone && bottomDone) break;
+    if (!topDone) above *= 2;
+    if (!bottomDone) below *= 2;
+  }
+  if (!pairs) {
+    region = { aStart: 0, aEnd: a.length, bStart: 0, bEnd: b.length };
+    const singles = singleLinePairs(a, b, region);
+    pairs = [];
+    let aFrom = 0;
+    let bFrom = 0;
+    for (const [i, j] of [...singles, [a.length, b.length] as [number, number]]) {
+      const between = { aStart: aFrom, aEnd: i, bStart: bFrom, bEnd: j };
+      if (sameLines(a, b, between))
+        for (let k = 0; aFrom + k < i; k++) pairs.push([aFrom + k, bFrom + k]);
+      else for (const pair of certainPairs(a, b, between) ?? []) pairs.push(pair);
+      if (i < a.length) pairs.push([i, j]);
+      aFrom = i + 1;
+      bFrom = j + 1;
     }
   }
 
-  // Walk DP table to collect equal anchor indices, then emit edits between anchors.
-  const edits: LineEdit[] = [];
-  let i = 0;
-  let j = 0;
-  while (i < n || j < m) {
-    if (i < n && j < m && a[i] === b[j]) {
-      i++;
-      j++;
+  const hunks: Hunk[] = [];
+  let baseStart = region.aStart;
+  let start = region.bStart;
+  const close = (baseEnd: number, end: number) => {
+    if (baseEnd > baseStart || end > start) hunks.push({ baseStart, baseEnd, start, end });
+  };
+  for (const [i, j] of pairs) {
+    close(i, j);
+    baseStart = i + 1;
+    start = j + 1;
+  }
+  close(region.aEnd, region.bEnd);
+  return hunks;
+}
+
+type Piece =
+  | { kind: "same" | "local" | "incoming"; lines: string[] }
+  | ({ kind: "conflict" } & MergeConflictRange);
+
+/**
+ * Walks both sets of changes in order. With `touching`, changes right next to each other count as
+ * overlapping, which is what a merge needs; without it only shared lines do.
+ */
+function mergePieces(
+  base: readonly string[],
+  local: readonly string[],
+  incoming: readonly string[],
+  touching: boolean,
+): Piece[] {
+  const [baseIds, localIds, incomingIds] = numberLines(base, local, incoming);
+  const mine = findHunks(baseIds!, localIds!);
+  const theirs = findHunks(baseIds!, incomingIds!);
+  const isBefore = (x: Hunk, y: Hunk) =>
+    touching
+      ? x.baseEnd < y.baseStart
+      : x.baseEnd <= y.baseStart && !(x.baseStart === y.baseStart && x.baseEnd === y.baseEnd);
+  const pieces: Piece[] = [];
+  let at = 0;
+  let m = 0;
+  let t = 0;
+  const same = (to: number) => {
+    if (to > at) pieces.push({ kind: "same", lines: base.slice(at, to) });
+  };
+  while (m < mine.length || t < theirs.length) {
+    const mineNext = mine[m];
+    const theirsNext = theirs[t];
+    if (mineNext && (!theirsNext || isBefore(mineNext, theirsNext))) {
+      same(mineNext.baseStart);
+      pieces.push({ kind: "local", lines: local.slice(mineNext.start, mineNext.end) });
+      at = mineNext.baseEnd;
+      m++;
       continue;
     }
-    const startI = i;
-    const startJ = j;
-    while (i < n || j < m) {
-      if (i < n && j < m && a[i] === b[j]) break;
-      if (i < n && (j === m || dp[(i + 1) * cols + j]! >= dp[i * cols + (j + 1)]!)) {
-        i++;
-      } else {
-        j++;
-      }
+    if (theirsNext && (!mineNext || isBefore(theirsNext, mineNext))) {
+      same(theirsNext.baseStart);
+      pieces.push({ kind: "incoming", lines: incoming.slice(theirsNext.start, theirsNext.end) });
+      at = theirsNext.baseEnd;
+      t++;
+      continue;
     }
-    edits.push({
-      baseStart: prefix + startI,
-      baseEnd: prefix + i,
-      replacement: b.slice(startJ, j),
-    });
+    // Take in everything that overlaps, on either side.
+    const baseStart = Math.min(mineNext!.baseStart, theirsNext!.baseStart);
+    let baseEnd = Math.max(mineNext!.baseEnd, theirsNext!.baseEnd);
+    const mineFrom = m++;
+    const theirsFrom = t++;
+    const joins = (hunk: Hunk | undefined) =>
+      !!hunk && (touching ? hunk.baseStart <= baseEnd : hunk.baseStart < baseEnd);
+    for (;;) {
+      if (joins(mine[m])) baseEnd = Math.max(baseEnd, mine[m++]!.baseEnd);
+      else if (joins(theirs[t])) baseEnd = Math.max(baseEnd, theirs[t++]!.baseEnd);
+      else break;
+    }
+    const side = (lines: readonly string[], hunks: Hunk[], from: number, to: number) => {
+      const first = hunks[from]!;
+      const last = hunks[to - 1]!;
+      return lines.slice(
+        first.start - (first.baseStart - baseStart),
+        last.end + (baseEnd - last.baseEnd),
+      );
+    };
+    const localLines = side(local, mine, mineFrom, m);
+    const incomingLines = side(incoming, theirs, theirsFrom, t);
+    same(baseStart);
+    pieces.push(
+      localLines.length === incomingLines.length &&
+        localLines.every((line, index) => line === incomingLines[index])
+        ? { kind: "local", lines: localLines }
+        : { kind: "conflict", baseStart, baseEnd, localLines, incomingLines },
+    );
+    at = baseEnd;
   }
-  return edits;
-}
-
-function sameStringArray(a: readonly string[], b: readonly string[]): boolean {
-  return a.length === b.length && a.every((v, idx) => v === b[idx]);
-}
-
-function editsOverlap(a: LineEdit, b: LineEdit): boolean {
-  // Pure insertions at the exact same base offset overlap.
-  if (a.baseStart === a.baseEnd && b.baseStart === b.baseEnd) {
-    return a.baseStart === b.baseStart;
-  }
-  if (a.baseStart === a.baseEnd) {
-    return a.baseStart >= b.baseStart && a.baseStart <= b.baseEnd;
-  }
-  if (b.baseStart === b.baseEnd) {
-    return b.baseStart >= a.baseStart && b.baseStart <= a.baseEnd;
-  }
-  // Half-open base intervals [baseStart, baseEnd) overlap iff start < otherEnd && otherStart < end.
-  return a.baseStart < b.baseEnd && b.baseStart < a.baseEnd;
+  same(base.length);
+  return pieces;
 }
 
 export function mergeTextThreeWay(
@@ -151,153 +303,63 @@ export function mergeTextThreeWay(
   localText: string,
   incomingText: string,
 ): ThreeWayMergeResult {
-  const normBase = baseText.replace(/\r\n/g, "\n");
-  const normLocal = localText.replace(/\r\n/g, "\n");
-  const normIncoming = incomingText.replace(/\r\n/g, "\n");
-
-  if (normLocal === normIncoming) {
-    return {
-      kind: "clean",
-      merged: localText,
-      localChanged: normLocal !== normBase,
-      incomingChanged: normIncoming !== normBase,
-    };
-  }
-  if (normLocal === normBase) {
-    return {
-      kind: "clean",
-      merged: incomingText,
-      localChanged: false,
-      incomingChanged: true,
-    };
-  }
-  if (normIncoming === normBase) {
-    return {
-      kind: "clean",
-      merged: localText,
-      localChanged: true,
-      incomingChanged: false,
-    };
-  }
-
-  const base = splitLines(baseText);
-  const local = splitLines(localText);
-  const incoming = splitLines(incomingText);
-
-  const localEdits = diffLineEdits(base.lines, local.lines);
-  const incomingEdits = diffLineEdits(base.lines, incoming.lines);
-
-  const conflicts: MergeConflictRange[] = [];
-  const mergedLines: string[] = [];
-
-  let basePos = 0;
-  let li = 0;
-  let ii = 0;
-
-  while (li < localEdits.length || ii < incomingEdits.length) {
-    const l = localEdits[li];
-    const r = incomingEdits[ii];
-
-    if (l && (!r || (l.baseEnd <= r.baseStart && !editsOverlap(l, r)))) {
-      mergedLines.push(...base.lines.slice(basePos, l.baseStart));
-      mergedLines.push(...l.replacement);
-      basePos = l.baseEnd;
-      li++;
-      continue;
-    }
-
-    if (r && (!l || (r.baseEnd <= l.baseStart && !editsOverlap(l, r)))) {
-      mergedLines.push(...base.lines.slice(basePos, r.baseStart));
-      mergedLines.push(...r.replacement);
-      basePos = r.baseEnd;
-      ii++;
-      continue;
-    }
-
-    // Overlapping edits: collect the full connected overlapping cluster across both sides.
-    let clusterStart = Math.min(l!.baseStart, r!.baseStart);
-    let clusterEnd = Math.max(l!.baseEnd, r!.baseEnd);
-    const lGroup: LineEdit[] = [];
-    const rGroup: LineEdit[] = [];
-
-    let expanded = true;
-    while (expanded) {
-      expanded = false;
-      while (
-        li < localEdits.length &&
-        (localEdits[li]!.baseStart < clusterEnd ||
-          (localEdits[li]!.baseStart === clusterEnd &&
-            localEdits[li]!.baseStart === localEdits[li]!.baseEnd))
-      ) {
-        const next = localEdits[li++]!;
-        lGroup.push(next);
-        if (next.baseEnd > clusterEnd) {
-          clusterEnd = next.baseEnd;
-          expanded = true;
-        }
-        if (next.baseStart < clusterStart) clusterStart = next.baseStart;
-      }
-      while (
-        ii < incomingEdits.length &&
-        (incomingEdits[ii]!.baseStart < clusterEnd ||
-          (incomingEdits[ii]!.baseStart === clusterEnd &&
-            incomingEdits[ii]!.baseStart === incomingEdits[ii]!.baseEnd))
-      ) {
-        const next = incomingEdits[ii++]!;
-        rGroup.push(next);
-        if (next.baseEnd > clusterEnd) {
-          clusterEnd = next.baseEnd;
-          expanded = true;
-        }
-        if (next.baseStart < clusterStart) clusterStart = next.baseStart;
-      }
-    }
-
-    const materialize = (group: LineEdit[]): string[] => {
-      const out: string[] = [];
-      let cursor = clusterStart;
-      for (const edit of group) {
-        out.push(...base.lines.slice(cursor, edit.baseStart));
-        out.push(...edit.replacement);
-        cursor = edit.baseEnd;
-      }
-      out.push(...base.lines.slice(cursor, clusterEnd));
-      return out;
-    };
-
-    const localSlice = materialize(lGroup);
-    const incomingSlice = materialize(rGroup);
-
-    if (sameStringArray(localSlice, incomingSlice)) {
-      mergedLines.push(...base.lines.slice(basePos, clusterStart));
-      mergedLines.push(...localSlice);
-      basePos = clusterEnd;
-    } else {
-      conflicts.push({
-        baseStart: clusterStart,
-        baseEnd: clusterEnd,
-        localLines: localSlice,
-        incomingLines: incomingSlice,
-      });
-      basePos = clusterEnd;
-    }
-  }
-
-  if (conflicts.length > 0) {
-    return { kind: "conflict", conflicts };
-  }
-
-  mergedLines.push(...base.lines.slice(basePos));
-  const trailingNewline =
-    local.trailingNewline !== base.trailingNewline
-      ? local.trailingNewline
-      : incoming.trailingNewline;
-  const crlf = base.crlf;
-
-  return {
+  const base = plain(baseText);
+  const local = plain(localText);
+  const incoming = plain(incomingText);
+  const localChanged = local !== base;
+  const incomingChanged = incoming !== base;
+  const clean = (merged: string): ThreeWayMergeResult => ({
     kind: "clean",
-    merged: joinLines(mergedLines, trailingNewline, crlf),
-    localChanged: true,
-    incomingChanged: true,
-  };
+    merged,
+    localChanged,
+    incomingChanged,
+  });
+  if (local === incoming || !incomingChanged) return clean(localText);
+  if (!localChanged) return clean(incomingText);
+
+  const pieces = mergePieces(splitLines(base), splitLines(local), splitLines(incoming), true);
+  const withoutBreaks = (lines: string[]) => lines.map((line) => line.replace(/\n$/, ""));
+  const conflicts = pieces.flatMap((piece) =>
+    piece.kind === "conflict"
+      ? [
+          {
+            baseStart: piece.baseStart,
+            baseEnd: piece.baseEnd,
+            localLines: withoutBreaks(piece.localLines),
+            incomingLines: withoutBreaks(piece.incomingLines),
+          },
+        ]
+      : [],
+  );
+  if (conflicts.length) return { kind: "conflict", conflicts };
+  const merged = pieces
+    .map((piece) => (piece.kind === "conflict" ? "" : piece.lines.join("")))
+    .join("");
+  return clean(usesCrlf(baseText) ? merged.replace(/\n/g, "\r\n") : merged);
+}
+
+/**
+ * Carries the change `previous` → `next` over to `text`, a version of `previous` that lacks some
+ * edits. Where the change falls on those same lines, `text` stays as it is.
+ */
+export function carryChange(text: string, previous: string, next: string): string {
+  if (previous === next || text === next) return text;
+  if (text === previous) return next;
+  const pieces = mergePieces(splitLines(previous), splitLines(text), splitLines(next), false);
+  return pieces
+    .flatMap((piece) => {
+      if (piece.kind !== "conflict") return piece.lines;
+      // Both only add lines at one place, so both belong there.
+      return piece.baseStart === piece.baseEnd
+        ? [...piece.localLines, ...piece.incomingLines]
+        : piece.localLines;
+    })
+    .join("");
+}
+
+/** How many separate changes there are between two texts. */
+export function countChanges(before: string, after: string): number {
+  if (before === after) return 0;
+  const [a, b] = numberLines(splitLines(before), splitLines(after));
+  return findHunks(a!, b!).length;
 }

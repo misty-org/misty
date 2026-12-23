@@ -1,5 +1,9 @@
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { mergeTextThreeWay } from "./three_way_merge";
+import { carryChange, countChanges, mergeTextThreeWay } from "./three_way_merge";
 
 describe("mergeTextThreeWay", () => {
   it("merges non-overlapping edits at the top and bottom of a file cleanly", () => {
@@ -118,5 +122,113 @@ describe("mergeTextThreeWay", () => {
 
     const result = mergeTextThreeWay(base, local, incoming);
     expect(result.kind).toBe("conflict");
+  });
+});
+
+describe("repeated lines", () => {
+  it("keeps every line when both sides change text that repeats", () => {
+    const base = "}\n}\nfn b\n}\n";
+    const local = "}\nfn b\n}\n";
+    const incoming = "}\n}\n}\nfn b\n}\n";
+    expect(mergeTextThreeWay(base, local, incoming).kind).toBe("conflict");
+  });
+
+  it("asks when a change sits right beside another one", () => {
+    expect(mergeTextThreeWay("a\nb\nc\n", "A\nb\nc\n", "a\nB\nc\n").kind).toBe("conflict");
+  });
+
+  it("asks when both sides add to a file without a final line break", () => {
+    expect(mergeTextThreeWay("a\nb", "a\nb\nmine", "a\nb\ntheirs").kind).toBe("conflict");
+  });
+});
+
+describe("large files", () => {
+  it("merges 200,000 lines without running out of stack", () => {
+    const lines = Array.from({ length: 200_000 }, (_, i) => `line ${i % 90_000} ${i}`);
+    const local = ["mine", ...lines, ""].join("\n");
+    const incoming = [...lines, "theirs", ""].join("\n");
+    const result = mergeTextThreeWay([...lines, ""].join("\n"), local, incoming);
+    expect(result).toMatchObject({ kind: "clean" });
+    if (result.kind === "clean")
+      expect(result.merged === ["mine", ...lines, "theirs", ""].join("\n")).toBe(true);
+  });
+
+  it("merges changes at both ends of a long file on one side", () => {
+    const lines = Array.from({ length: 6000 }, (_, i) => (i % 3 ? `line ${i}` : "}"));
+    const mine = lines.with(10, "mine top").with(5990, "mine bottom");
+    const theirs = lines.with(3001, "theirs");
+    const result = mergeTextThreeWay(lines.join("\n"), mine.join("\n"), theirs.join("\n"));
+    expect(result.kind === "clean" && result.merged).toBe(mine.with(3001, "theirs").join("\n"));
+  });
+});
+
+describe("compared with git merge-file", () => {
+  it("only calls a merge clean when git does too, with the same text", () => {
+    let seed = 20261223;
+    const random = (below: number) => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return Math.floor((seed / 2 ** 32) * below);
+    };
+    const folder = mkdtempSync(join(tmpdir(), "misty-merge-"));
+    const git = (base: string, local: string, incoming: string) => {
+      const files = [local, base, incoming].map((text, i) => {
+        const path = join(folder, String(i));
+        writeFileSync(path, text);
+        return path;
+      });
+      const run = spawnSync("git", ["merge-file", "-p", ...files], { encoding: "utf8" });
+      return run.status === 0 ? run.stdout : null;
+    };
+    let clean = 0;
+    let bothClean = 0;
+    try {
+      for (let round = 0; round < 250; round++) {
+        // Few different lines, so most of them repeat.
+        const alphabet = 2 + random(12);
+        const line = () => `${"abcdefghijklmn"[random(alphabet)]}\n`;
+        const base = Array.from({ length: random(14) }, line);
+        const edit = () => {
+          const next = [...base];
+          for (let n = 1 + random(2); n > 0; n--)
+            next.splice(
+              random(next.length + 1),
+              random(3),
+              ...Array.from({ length: random(3) }, line),
+            );
+          const text = next.join("");
+          return random(8) ? text : text.replace(/\n$/, "");
+        };
+        const [b, l, i] = [base.join(""), edit(), edit()];
+        const ours = mergeTextThreeWay(b, l, i);
+        const theirs = git(b, l, i);
+        if (theirs !== null) bothClean++;
+        if (ours.kind !== "clean") continue;
+        clean++;
+        expect({ b, l, i, merged: ours.merged }).toEqual({ b, l, i, merged: theirs });
+      }
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+    expect(clean).toBeGreaterThan(bothClean * 0.4);
+  }, 60_000);
+});
+
+describe("carryChange", () => {
+  it("moves later typing into the text an agent started from", () => {
+    const before = "one\ntwo\nthree\n";
+    const agent = "one\nadded\ntwo\nthree\n";
+    const typed = "one\nadded\ntwo\nthree\nmine\n";
+    expect(carryChange(before, agent, typed)).toBe("one\ntwo\nthree\nmine\n");
+  });
+
+  it("keeps typing right beside an agent's change", () => {
+    expect(carryChange("one\ntwo\n", "one\nadded\ntwo\n", "one\nadded\nmine\ntwo\n")).toBe(
+      "one\nmine\ntwo\n",
+    );
+  });
+
+  it("leaves lines alone that the agent changed too", () => {
+    expect(carryChange("one\ntwo\n", "one\nagent\n", "one\nagent!\n")).toBe("one\ntwo\n");
+    expect(countChanges("one\ntwo\n", "one\nagent!\n")).toBe(1);
   });
 });

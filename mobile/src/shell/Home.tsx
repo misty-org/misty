@@ -8,11 +8,13 @@ import { NewMessageSheet } from "@/chats/NewMessageSheet";
 import { LibraryScreen } from "@/library/LibraryScreen";
 import { NewFileSheet } from "@/library/NewFileSheet";
 import { unreadIn, useChats } from "@/model/chat_store";
+import { useNotices } from "@/model/notice_store";
 import { useBots } from "@/model/bot_store";
 import { useStore } from "@/model/store";
 import { stateOf } from "@/model/turn_reading";
+import { useBack } from "@/shell/back";
 import type { PagesNavigation } from "@/shell/pages";
-import { SearchSheet } from "@/shell/SearchSheet";
+import { SearchSheet } from "@/search/SearchSheet";
 import { NewTaskSheet } from "@/tasks/NewTaskSheet";
 import { TasksScreen } from "@/tasks/TasksScreen";
 import { NewConversationSheet } from "@/work/NewConversationSheet";
@@ -33,7 +35,8 @@ export function Home() {
   const bots = useBots((state) => state.bots);
   const threads = useStore((state) => state.conversations.filter((item) => stateOf(item) === "waiting").length);
   const asking = useBots((state) => new Set(Object.values(state.handed).flatMap((item) => (item.status === "needs_input" ? [item.botId] : []))).size);
-  const unread = useChats((state) => unreadIn(state.chats));
+  const mutedSpaces = useNotices((state) => state.mutedSpaces);
+  const unread = useChats((state) => unreadIn(state.chats, mutedSpaces));
   const walkers = useMemo(
     () => ["engine:claude", "engine:codex", "engine:gemini", ...bots.map((bot) => `bot:${bot.botId}:${bot.avatar ?? ""}`)],
     [bots],
@@ -45,6 +48,7 @@ export function Home() {
     { value: "library", label: "Library", icon: Library },
   ];
   const close = () => setSheet(undefined);
+  useBack(tab !== "work", () => setTab("work"));
   return (
     <View className="flex-1 bg-charcoal-bg">
       <TopBar

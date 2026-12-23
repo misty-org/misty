@@ -1,131 +1,135 @@
+import { taskPrompt } from "@misty/work/tasks/task_prompt";
+import type { SpaceTask, TaskComment, TaskRelationKind } from "@misty/work/tasks/task_types";
 import {
-  afterSheet,
   ActionSheet,
-  ActivityComment,
-  ActivityLine,
+  afterSheet,
   Button,
+  ButtonPair,
   ComposerContext,
   EmptyState,
-  Icon,
   IconButton,
   KeyboardPage,
   MessageComposer,
-  MessageText,
+  Notice,
   PageHeader,
+  PaneLoading,
   Press,
-  SectionHeading,
   SuggestionRows,
   TaskDescription,
   Text,
-  useThemeColor,
+  keyboardDismissMode,
 } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import * as Clipboard from "expo-clipboard";
-import { Copy, Ellipsis, Pencil, Play, Plus, Trash2 } from "lucide-react-native";
-import { useMemo, useRef, useState } from "react";
-import { ScrollView, TextInput, View, type ScrollViewInstance, type TextInputInstance } from "react-native";
+import { Ban, CornerDownRight, CornerLeftUp, Ellipsis, Link2, ListTree, OctagonX, Play, Plus, Waypoints } from "lucide-react-native";
+import { useEffect, useRef, useState } from "react";
+import { ScrollView, View, type ScrollViewInstance, type TextInputInstance } from "react-native";
 import { Face } from "@/chats/Face";
-import { PersonSheet } from "@/chats/PersonSheet";
 import { askedFor, withMention } from "@/chats/mention";
-import { shortTime } from "@/chats/time";
+import { useFilePicks } from "@/files/DraftFiles";
+import { reasonOf, useDoing } from "@/model/asked";
 import { me, useChats } from "@/model/chat_store";
-import { taskKey, taskPrompt, useTasks } from "@/model/task_store";
-import type { Task, TaskComment } from "@/model/task_types";
+import { changeTask, useProject, useTaskDetail, useTasks } from "@/model/task_store";
+import { useBack } from "@/shell/back";
 import type { Pages } from "@/shell/pages";
 import { NewConversationSheet } from "@/work/NewConversationSheet";
-import { ActivityMark } from "./ActivityMark";
+import { Activity } from "./detail/Activity";
+import { Files, taskFilesDraft } from "./detail/Files";
+import { AddLinkSheet, Links } from "./detail/Links";
+import { Relations, relationTitles } from "./detail/Relations";
+import { Rewriter, type Rewriting } from "./detail/Rewriter";
+import { Subtasks } from "./detail/Subtasks";
+import { TaskActions, type TaskStep } from "./TaskActions";
 import { TaskChips } from "./TaskChips";
-import { TaskFieldSheet, type TaskField } from "./TaskFieldSheet";
-import { TaskItem } from "./TaskItem";
+import { TaskPickSheet } from "./TaskPickSheet";
 
 type Props = NativeStackScreenProps<Pages, "Task">;
 
 /** One task: what it is, how it stands, its parts, and everything said and done about it. */
 export function TaskScreen({ route, navigation }: Props) {
-  const task = useTasks((state) => state.tasks.find((item) => item.id === route.params.id));
+  const { id, spaceId } = route.params;
+  const task = useTasks((state) => state.tasks.find((item) => item.id === id));
+  const { detail, load } = useTaskDetail(id, spaceId);
+  const [unread, setUnread] = useState<string>();
+  const again = () => {
+    setUnread(undefined);
+    load().catch((reason) => setUnread(reasonOf(reason)));
+  };
+  useEffect(again, [load]);
   return (
     <View className="flex-1 bg-charcoal-bg">
       {task ? (
-        <Opened task={task} navigation={navigation} />
+        <Opened task={task} detail={detail} unread={unread} onRetry={again} navigation={navigation} />
       ) : (
         <>
           <PageHeader title="Task" onBack={navigation.goBack} />
-          <EmptyState title="This task is gone" />
+          {detail ? <EmptyState title="This task is gone" /> : <PaneLoading label="Opening the task" problem={unread} onRetry={again} />}
         </>
       )}
     </View>
   );
 }
 
-function Opened({ task, navigation }: { task: Task; navigation: Props["navigation"] }) {
-  const { projects, tasks, relations, update, comment, editComment } = useTasks();
+function Opened({ task, detail, unread, onRetry, navigation }: { task: SpaceTask; unread?: string; onRetry: () => void; navigation: Props["navigation"] } & Pick<ReturnType<typeof useTaskDetail>, "detail">) {
+  const project = useProject(task.project_id);
+  const known = useTasks((state) => state.tasks);
+  const { problem: refused, dismiss, act, setDraft } = useTasks();
+  const text = useTasks((state) => state.drafts[task.id] ?? "");
   const people = useChats((state) => state.people);
-  const spaces = useChats((state) => state.spaces);
-  const [field, setField] = useState<TaskField | "menu">();
-  const [rewriting, setRewriting] = useState<{ title: string; description: string; at: "title" | "description" }>();
+  const members = useChats((state) => state.spaces.find((space) => space.id === task.space_id)?.memberIds) ?? [];
+  const [step, setStep] = useState<TaskStep>();
+  const [adding, setAdding] = useState<"menu" | "subtask" | "link" | "parent" | TaskRelationKind>();
+  const [rewriting, setRewriting] = useState<Rewriting>();
   const [running, setRunning] = useState(false);
-  const [text, setText] = useState("");
   const [editing, setEditing] = useState<{ comment: TaskComment; text: string }>();
+  const { doing, problem, run } = useDoing();
+  const picks = useFilePicks(taskFilesDraft(task.id));
   const scroller = useRef<ScrollViewInstance>(null);
   const input = useRef<TextInputInstance>(null);
   // Set when a comment is posted, so the page follows it down once it is drawn.
   const follows = useRef(false);
 
-  const parent = tasks.find((item) => item.id === task.parentId);
-  const subtasks = tasks.filter((item) => item.parentId === task.id && !item.archived);
-  const linked = (title: string, ids: string[]) => ({ title, tasks: tasks.filter((item) => ids.includes(item.id)) });
-  const links = [
-    linked("Blocked by", relations.filter((item) => item.kind === "blocks" && item.toId === task.id).map((item) => item.fromId)),
-    linked("Blocks", relations.filter((item) => item.kind === "blocks" && item.fromId === task.id).map((item) => item.toId)),
-    linked("Related", relations.flatMap((item) => (item.kind !== "related" ? [] : item.fromId === task.id ? [item.toId] : item.toId === task.id ? [item.fromId] : []))),
-  ].filter((group) => group.tasks.length);
-
-  const spaceId = projects.find((project) => project.id === task.projectId)?.spaceId;
-  const members = spaces.find((space) => space.id === spaceId)?.memberIds ?? [];
   const inside = people.filter((person) => members.includes(person.id) && !person.ownerId);
   const names = inside.map((person) => person.name);
+  const parent = detail?.ancestors.at(-1);
+  const subtasks = known.filter((item) => item.parent_task_id === task.id && !item.archived_at);
 
-  const open = (id: string) => navigation.push("Task", { id });
+  const open = (id: string) => navigation.push("Task", { id, spaceId: task.space_id });
   const written = editing?.text ?? text;
-  const write = (value: string) => (editing ? setEditing({ ...editing, text: value }) : setText(value));
+  const write = (value: string) => (editing ? setEditing({ ...editing, text: value }) : setDraft(task.id, value));
   const asked = askedFor(written);
   const suggested = asked === undefined ? [] : inside.filter((person) => person.id !== me && person.name.toLowerCase().startsWith(asked)).slice(0, 4);
   const submit = () => {
-    if (editing) {
-      editComment(editing.comment.id, editing.text.trim());
-      setEditing(undefined);
-      return;
-    }
-    follows.current = true;
-    comment(task.id, text.trim());
-    setText("");
+    const said = written.trim();
+    if (!said || doing === "comment") return;
+    follows.current = !editing;
+    void run("comment", () => act(task.id, (api) => (editing ? api.editComment(task.space_id, editing.comment.id, said) : api.comment(task.space_id, task.id, said)))).then((worked) => {
+      if (!worked) return;
+      if (editing) setEditing(undefined);
+      else setDraft(task.id, "");
+    });
   };
-  const rewrite = (at: "title" | "description") => setRewriting({ title: task.title, description: task.description, at });
+  const rewrite = (at: Rewriting["at"]) => setRewriting({ title: task.title, description: task.description, at });
+  const save = () => {
+    if (!rewriting) return;
+    void run("save", () => useTasks.getState().change(task.id, { title: rewriting.title.trim() || task.title, description: rewriting.description.trim() })).then((worked) => {
+      if (worked) setRewriting(undefined);
+    });
+  };
+  useBack(Boolean(rewriting), save);
+  const relate = (kind: TaskRelationKind) => ({ label: relationTitles[kind], icon: kind === "blocked_by" ? Ban : kind === "blocks" ? OctagonX : Waypoints, onPress: () => afterSheet(() => setAdding(kind)) });
+  const wrong = problem ?? picks.problem ?? refused;
+  const picking = adding === "parent" ? "Make it a subtask of" : adding === "blocks" || adding === "blocked_by" || adding === "related" ? relationTitles[adding] : undefined;
 
   return (
     <>
-      <PageHeader
-        title={taskKey(task, projects)}
-        onBack={navigation.goBack}
-        actions={rewriting ? undefined : <IconButton label="Task actions" icon={Ellipsis} onPress={() => setField("menu")} />}
-      />
+      <PageHeader title={task.key} line={project?.name} onBack={navigation.goBack} actions={rewriting ? undefined : <IconButton label="Task actions" icon={Ellipsis} onPress={() => setStep("menu")} />} />
       <KeyboardPage
         foot={
           rewriting ? (
-            <View className="flex-row gap-2 px-3 pt-2">
-              <Button size="lg" variant="quiet" label="Cancel" className="flex-1" onPress={() => setRewriting(undefined)} />
-              <Button
-                size="lg"
-                variant="primary"
-                label="Save"
-                className="flex-1"
-                disabled={!rewriting.title.trim()}
-                onPress={() => {
-                  update(task.id, { title: rewriting.title.trim(), description: rewriting.description.trim() });
-                  setRewriting(undefined);
-                }}
-              />
-            </View>
+            <ButtonPair className="px-3 pt-2">
+              <Button size="lg" variant="quiet" label="Cancel" disabled={doing === "save"} onPress={() => setRewriting(undefined)} />
+              <Button size="lg" variant="primary" label="Save" busy={doing === "save"} disabled={!rewriting.title.trim()} onPress={save} />
+            </ButtonPair>
           ) : (
             <View className="pt-1.5">
               <SuggestionRows
@@ -142,11 +146,7 @@ function Opened({ task, navigation }: { task: Task; navigation: Props["navigatio
                 prompt="Leave a comment"
                 onSend={submit}
                 sendLabel={editing ? "Save" : "Comment"}
-                context={
-                  editing ? (
-                    <ComposerContext label="Editing" text={editing.comment.text.replace(/\s+/g, " ")} onCancel={() => setEditing(undefined)} />
-                  ) : undefined
-                }
+                context={editing ? <ComposerContext label="Editing" text={editing.comment.body.replace(/\s+/g, " ")} onCancel={() => setEditing(undefined)} /> : undefined}
               />
             </View>
           )
@@ -156,22 +156,18 @@ function Opened({ task, navigation }: { task: Task; navigation: Props["navigatio
           ref={scroller}
           className="flex-1"
           contentContainerClassName="pt-4 pb-6"
-          keyboardDismissMode="interactive"
+          keyboardDismissMode={keyboardDismissMode}
           keyboardShouldPersistTaps="handled"
           onContentSizeChange={() => {
             if (follows.current) scroller.current?.scrollToEnd({ animated: true });
             follows.current = false;
           }}
         >
+          {wrong ? <Notice tone="error" message={wrong} action={problem || picks.problem ? undefined : { label: "Dismiss", onPress: dismiss }} className="mx-3 mb-3" /> : null}
+          {unread ? <Notice tone="error" message={unread} action={{ label: "Try again", onPress: onRetry }} className="mx-3 mb-3" /> : null}
           {parent ? (
-            <Press
-              accessibilityLabel={`Subtask of ${parent.title}`}
-              hitSlop={9}
-              wash="rounded-md bg-row-active"
-              className="mx-3 mb-1 max-w-full self-start rounded-md px-1"
-              onPress={() => open(parent.id)}
-            >
-              <Text oneLine size="meta" tone="muted">{`Subtask of ${taskKey(parent, projects)} ${parent.title}`}</Text>
+            <Press accessibilityLabel={`Subtask of ${parent.title}`} hitSlop={9} wash="rounded-md bg-row-active" className="mx-3 mb-1 max-w-full self-start rounded-md px-1" onPress={() => open(parent.id)}>
+              <Text oneLine size="meta" tone="muted">{`Subtask of ${parent.key} ${parent.title}`}</Text>
             </Press>
           ) : null}
           {rewriting ? (
@@ -181,219 +177,70 @@ function Opened({ task, navigation }: { task: Task; navigation: Props["navigatio
               <Text size="title" tone="bright" weight="semibold" accessibilityRole="header" accessibilityHint="Edits the title" className="px-4" onPress={() => rewrite("title")}>
                 {task.title}
               </Text>
-              <View className="pt-3 pb-3"><TaskChips task={task} onOpen={setField} /></View>
+              <View className="pt-3 pb-3"><TaskChips task={task} onOpen={setStep} /></View>
               <View className="px-4">
                 {task.description ? (
-                  <TaskDescription text={task.description} onChange={(description) => update(task.id, { description })} onPress={() => rewrite("description")} />
+                  <TaskDescription text={task.description} onChange={(description) => changeTask(task.id, { description })} onPress={() => rewrite("description")} />
                 ) : (
                   <Text size="body" tone="muted" accessibilityRole="button" className="py-1" onPress={() => rewrite("description")}>Add description…</Text>
                 )}
               </View>
-              <Button label="Run in Work" icon={Play} className="mx-4 mt-3 self-start" onPress={() => setRunning(true)} />
+              <View className="mx-4 mt-3 flex-row flex-wrap gap-2">
+                <Button label="Run in Work" icon={Play} onPress={() => setRunning(true)} />
+                <Button label="Add" icon={Plus} onPress={() => setAdding("menu")} />
+              </View>
             </>
           )}
-          <Subtasks task={task} subtasks={subtasks} onOpen={open} />
-          {links.map((group) => (
-            <View key={group.title} className="pt-2">
-              <SectionHeading title={group.title} />
-              {group.tasks.map((item) => <TaskItem key={item.id} task={item} onPress={() => open(item.id)} />)}
-            </View>
-          ))}
-          <Activity
-            taskId={task.id}
-            names={names}
-            editingId={editing?.comment.id}
-            onEdit={(item) => {
-              setEditing({ comment: item, text: item.text });
-              input.current?.focus();
-            }}
-          />
+          <Subtasks task={task} subtasks={subtasks} adding={adding === "subtask"} onAdding={(on) => setAdding(on ? "subtask" : undefined)} onOpen={open} />
+          {detail ? (
+            <>
+              <Relations detail={detail} onOpen={open} />
+              <Links task={task} links={detail.links} />
+              <Files task={task} attachments={detail.attachments} />
+              <Activity
+                detail={detail}
+                names={names}
+                editingId={editing?.comment.id}
+                onEdit={(comment) => {
+                  setEditing({ comment, text: comment.body });
+                  input.current?.focus();
+                }}
+              />
+            </>
+          ) : unread ? null : (
+            <PaneLoading label="Reading its activity" />
+          )}
         </ScrollView>
       </KeyboardPage>
-      <TaskFieldSheet
-        field={field}
-        task={task}
-        menu={["start", "project"]}
-        onChange={(change) => {
-          update(task.id, change);
-          if (change.archived) navigation.goBack();
-        }}
-        onClose={() => setField(undefined)}
-      />
-      <NewConversationSheet
-        open={running}
-        prompt={taskPrompt(task, projects)}
-        onClose={() => setRunning(false)}
-        onStarted={(id) => navigation.navigate("Conversation", { id })}
-      />
-    </>
-  );
-}
-
-type Rewriting = { title: string; description: string; at: "title" | "description" };
-
-/** The title and description as fields, saved together from the foot of the page. */
-function Rewriter({ value, onChange }: { value: Rewriting; onChange: (value: Rewriting) => void }) {
-  const muted = useThemeColor("cream-muted");
-  const bright = useThemeColor("cream-bright");
-  return (
-    <View className="px-4 pb-2">
-      <TextInput
-        multiline
-        submitBehavior="blurAndSubmit"
-        scrollEnabled={false}
-        autoFocus={value.at === "title"}
-        value={value.title}
-        onChangeText={(title) => onChange({ ...value, title })}
-        placeholder="Task title"
-        accessibilityLabel="Task title"
-        placeholderTextColor={muted}
-        selectionColor={bright}
-        maxLength={240}
-        className="font-sans text-[20px] font-semibold text-cream-bright"
-      />
-      <TextInput
-        multiline
-        scrollEnabled={false}
-        autoFocus={value.at === "description"}
-        value={value.description}
-        onChangeText={(description) => onChange({ ...value, description })}
-        placeholder="Add description…"
-        accessibilityLabel="Description"
-        placeholderTextColor={muted}
-        selectionColor={bright}
-        className="mt-3 min-h-24 font-sans text-[16px] text-cream"
-      />
-    </View>
-  );
-}
-
-function Subtasks({ task, subtasks, onOpen }: { task: Task; subtasks: Task[]; onOpen: (id: string) => void }) {
-  const add = useTasks((state) => state.add);
-  const update = useTasks((state) => state.update);
-  const [draft, setDraft] = useState<string>();
-  const [changingId, setChangingId] = useState<string>();
-  const [changing, setChanging] = useState(false);
-  const muted = useThemeColor("cream-muted");
-  const bright = useThemeColor("cream-bright");
-  const changed = subtasks.find((item) => item.id === changingId);
-  const create = () => {
-    const title = draft?.trim();
-    if (!title) return setDraft(undefined);
-    add({ projectId: task.projectId, status: "todo", priority: "none", labelIds: [], title, parentId: task.id });
-    // Ready for the next one.
-    setDraft("");
-  };
-  return (
-    <View className="pt-2">
-      {subtasks.length ? <SectionHeading title="Subtasks" count={subtasks.length} /> : null}
-      {[...subtasks].sort((a, b) => a.number - b.number).map((item) => (
-        <TaskItem
-          key={item.id}
-          task={item}
-          onPress={() => onOpen(item.id)}
-          onStatus={() => {
-            setChangingId(item.id);
-            setChanging(true);
-          }}
-        />
-      ))}
-      {draft === undefined ? (
-        <Press accessibilityLabel="Add subtask" wash="bg-row-active" className="min-h-10 flex-row items-center gap-3 px-4" onPress={() => setDraft("")}>
-          <Icon icon={Plus} color="cream-muted" />
-          <Text tone="muted">Add subtask</Text>
-        </Press>
-      ) : (
-        <View className="min-h-10 flex-row items-center gap-3 px-4">
-          <Icon icon={Plus} color="cream-muted" />
-          <TextInput
-            autoFocus
-            value={draft}
-            onChangeText={setDraft}
-            placeholder="Subtask title"
-            accessibilityLabel="Subtask title"
-            placeholderTextColor={muted}
-            selectionColor={bright}
-            maxLength={240}
-            returnKeyType="next"
-            submitBehavior="submit"
-            onSubmitEditing={create}
-            onBlur={() => {
-              create();
-              setDraft(undefined);
-            }}
-            className="min-w-0 flex-1 py-2 font-sans text-[16px] text-cream"
-          />
-        </View>
-      )}
-      {changed ? (
-        <TaskFieldSheet field={changing ? "status" : undefined} task={changed} onChange={(change) => update(changed.id, change)} onClose={() => setChanging(false)} />
-      ) : null}
-    </View>
-  );
-}
-
-/** What was done to the task and said about it, oldest first. */
-function Activity({ taskId, names, editingId, onEdit }: { taskId: string; names: string[]; editingId?: string; onEdit: (comment: TaskComment) => void }) {
-  const { events, comments, removeComment } = useTasks();
-  const people = useChats((state) => state.people);
-  const [held, setHeld] = useState<{ comment: TaskComment; open: boolean }>();
-  const [personId, setPersonId] = useState<string>();
-  const items = useMemo(
-    () =>
-      [
-        ...events.filter((item) => item.taskId === taskId).map((event) => ({ id: event.id, at: event.at, event, comment: undefined })),
-        ...comments.filter((item) => item.taskId === taskId).map((comment) => ({ id: comment.id, at: comment.at, event: undefined, comment })),
-      ].sort((a, b) => a.at - b.at),
-    [comments, events, taskId],
-  );
-  if (!items.length) return null;
-  return (
-    <View className="pt-2">
-      <SectionHeading title="Activity" />
-      {items.map(({ id, at, event, comment }) => {
-        const person = people.find((item) => item.id === (event?.actorId ?? comment?.authorId));
-        if (!person) return null;
-        if (event) return <ActivityLine key={id} mark={<ActivityMark part={event} />} name={person.name} text={event.text} when={shortTime(at)} />;
-        if (!comment) return null;
-        return (
-          <ActivityComment
-            key={id}
-            face={<Face person={person} size="xs" />}
-            name={person.name}
-            when={shortTime(at)}
-            spoken={`${person.name}, ${shortTime(at)}. ${comment.text.replace(/[`*]/g, "")}${comment.edited ? ", edited" : ""}`}
-            active={id === editingId}
-            onOpenPerson={() => setPersonId(person.id)}
-            onLongPress={() => setHeld({ comment, open: true })}
-            accessibilityActions={[{ name: "more", label: "Comment actions" }]}
-            onAccessibilityAction={() => setHeld({ comment, open: true })}
-          >
-            <MessageText
-              text={comment.text}
-              mentions={names}
-              edited={comment.edited}
-              onMention={(name) => setPersonId(people.find((item) => item.name === name)?.id)}
-            />
-          </ActivityComment>
-        );
-      })}
+      <TaskActions task={task} step={step} fields={["project"]} onStep={setStep} onOpen={open} onGone={navigation.goBack} />
       <ActionSheet
-        open={Boolean(held?.open)}
-        onClose={() => setHeld((now) => now && { ...now, open: false })}
-        label="Comment actions"
-        rows={
-          held
-            ? [
-                // The message box can't take focus until the sheet over it is gone.
-                ...(held.comment.authorId === me ? [{ label: "Edit", icon: Pencil, onPress: () => afterSheet(() => onEdit(held.comment)) }] : []),
-                { label: "Copy", icon: Copy, onPress: () => void Clipboard.setStringAsync(held.comment.text) },
-                ...(held.comment.authorId === me ? [{ label: "Delete", icon: Trash2, danger: true, onPress: () => removeComment(held.comment.id) }] : []),
-              ]
-            : []
-        }
+        open={adding === "menu"}
+        onClose={() => setAdding(undefined)}
+        label="Add to the task"
+        rows={[
+          { label: "Subtask", icon: ListTree, onPress: () => afterSheet(() => setAdding("subtask")) },
+          ...picks.rows,
+          { label: "Link", icon: Link2, onPress: () => afterSheet(() => setAdding("link")) },
+          relate("blocked_by"),
+          relate("blocks"),
+          relate("related"),
+          task.parent_task_id
+            ? { label: "Make it a task of its own", icon: CornerLeftUp, onPress: () => changeTask(task.id, { parent_task_id: "" }) }
+            : { label: "Make it a subtask", icon: CornerDownRight, onPress: () => afterSheet(() => setAdding("parent")) },
+        ]}
       />
-      <PersonSheet personId={personId} onClose={() => setPersonId(undefined)} />
-    </View>
+      <TaskPickSheet
+        title={picking}
+        task={task}
+        leaveOut={adding === "parent" ? subtasks.map((item) => item.id) : (detail?.relations.map((relation) => relation.task.id) ?? [])}
+        onPick={(other) => {
+          if (adding === "parent") changeTask(task.id, { parent_task_id: other.id });
+          else if (adding && adding in relationTitles) void run("relate", () => act(task.id, (api) => api.addRelation(task.space_id, task.id, other.id, adding as TaskRelationKind)));
+        }}
+        onClose={() => setAdding(undefined)}
+      />
+      <AddLinkSheet task={task} open={adding === "link"} onClose={() => setAdding(undefined)} />
+      <NewConversationSheet open={running} prompt={taskPrompt(task, project)} onClose={() => setRunning(false)} onStarted={(id) => navigation.navigate("Conversation", { id })} />
+    </>
   );
 }

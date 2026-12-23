@@ -50,12 +50,16 @@ final class IncomingFile: UIDocument {
   }
 }
 
-/// Writes a picture or video as it is in Photos, with its edits, fetching it from iCloud if it is only there.
-func bringPhoto(_ id: String, name: String, _ job: Job) async throws -> URL {
+/// Writes a picture or video as it is in Photos, with its edits, fetching it from iCloud if it is only there. `part` says
+/// that Photos has more of it: a Live Photo's video, what it was before its edits, or a RAW file.
+func bringPhoto(_ id: String, name: String, _ job: Job) async throws -> (place: URL, part: Bool) {
   guard let photo = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject else { throw FolderProblem.gone }
   let parts = PHAssetResource.assetResources(for: photo)
   let wanted: [PHAssetResourceType] = [.fullSizePhoto, .fullSizeVideo, .photo, .video]
   guard let part = wanted.lazy.compactMap({ kind in parts.first { $0.type == kind } }).first else { throw FolderProblem.gone }
+
+  let more: [PHAssetResourceType] = wanted + [.pairedVideo, .fullSizePairedVideo, .alternatePhoto, .audio]
+  let isPart = parts.contains { $0 !== part && more.contains($0.type) }
 
   // An edited picture can be of another kind than the one it was made from.
   let ending = (part.originalFilename as NSString).pathExtension
@@ -84,5 +88,5 @@ func bringPhoto(_ id: String, name: String, _ job: Job) async throws -> URL {
     try? FileManager.default.removeItem(at: place)
     throw error
   }
-  return place
+  return (place, isPart)
 }

@@ -14,7 +14,7 @@ vi.mock("./api", async (original) => ({
 vi.mock("@/api/client/device_headers", () => ({ readDeviceHeaders: async () => ({}) }));
 
 import { SpaceRequestError } from "./api";
-import { artifactsAPI, mimeOfName } from "./artifacts";
+import { artifactsAPI } from "./artifacts";
 
 const opened = { id: "art_1", name: "plan.md", mime: "text/markdown" };
 
@@ -104,10 +104,5 @@ describe("reading artifacts", () => {
     expect(mocks.invoke).toHaveBeenCalledWith("project_artifact_open", {
       artifact: { id: "art_1", meta: "TVNEMQ==" },
     });
-  });
-
-  it("guesses a file's type from its name", () => {
-    expect(mimeOfName("Photo.JPG")).toBe("image/jpeg");
-    expect(mimeOfName("notes")).toBe("application/octet-stream");
   });
 });

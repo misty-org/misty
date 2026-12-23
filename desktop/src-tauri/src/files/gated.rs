@@ -35,6 +35,9 @@ pub(crate) fn parent_for(
     access: Access,
     who: WalkFor,
 ) -> io::Result<(CheckedDir, OsString)> {
+    if who == WalkFor::Agent {
+        return CheckedDir::open_parent_for_agent(path, access);
+    }
     let (folder, name) = split(path)?;
     Ok((dir(folder, access, who)?, name.to_owned()))
 }

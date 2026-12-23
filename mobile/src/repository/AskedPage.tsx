@@ -1,7 +1,7 @@
-import { Notice, PageHeader, PaneLoading } from "@misty/ui-native";
+import { EmptyState, Notice, PageHeader, PaneLoading } from "@misty/ui-native";
 import type { ReactNode } from "react";
 import { View } from "react-native";
-import type { useAsked } from "@/model/asked";
+import { workspaceGone, type useAsked } from "@/model/asked";
 import { useStore } from "@/model/store";
 
 /** A workspace and the computer it is on. */
@@ -20,6 +20,8 @@ export type AskedPageProps<Answer> = {
   /** What is being read, for the spinner. */
   label: string;
   computer?: { name: string; online: boolean };
+  /** Said when there is no computer to ask. */
+  nowhere?: string;
   asked: Pick<ReturnType<typeof useAsked>, "problem" | "loading"> & { answer?: Answer; reload: () => unknown };
   /** Why the last thing done here failed. */
   problem?: string;
@@ -29,7 +31,7 @@ export type AskedPageProps<Answer> = {
 };
 
 /** A page about something only a computer knows, so it has to be awake. What it said last stays while it is asked again. */
-export function AskedPage<Answer>({ title, line, onBack, onPress, actions, label, computer, asked, problem, over, children }: AskedPageProps<Answer>) {
+export function AskedPage<Answer>({ title, line, onBack, onPress, actions, label, computer, nowhere = workspaceGone, asked, problem, over, children }: AskedPageProps<Answer>) {
   const { answer, reload } = asked;
   const why = computer?.online === false ? `${computer.name} is asleep or offline. This is read from it, so it has to be awake.` : asked.problem;
   const wrong = problem ?? (answer === undefined ? undefined : why);
@@ -38,7 +40,7 @@ export function AskedPage<Answer>({ title, line, onBack, onPress, actions, label
       <PageHeader title={title} line={line} onBack={onBack} onPress={onPress} actions={answer === undefined ? undefined : actions} />
       {over}
       {wrong ? <Notice tone="error" message={wrong} action={problem ? undefined : { label: "Try again", onPress: () => void reload() }} className="mx-3 mt-3" /> : null}
-      {answer === undefined ? <PaneLoading label={label} problem={why} onRetry={() => void reload()} /> : children(answer)}
+      {!computer ? <EmptyState title={nowhere} /> : answer === undefined ? <PaneLoading label={label} problem={why} onRetry={() => void reload()} /> : children(answer)}
     </View>
   );
 }

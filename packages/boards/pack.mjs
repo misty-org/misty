@@ -24,7 +24,7 @@ export async function pack(from, to, plugins = []) {
     define: { "process.env.NODE_ENV": '"production"', "process.env.IS_PREACT": '"false"' },
     build: {
       write: false,
-      target: "safari16.4",
+      target: ["safari16.4", "chrome111"],
       assetsInlineLimit: Number.MAX_SAFE_INTEGER,
       cssCodeSplit: false,
       modulePreload: false,

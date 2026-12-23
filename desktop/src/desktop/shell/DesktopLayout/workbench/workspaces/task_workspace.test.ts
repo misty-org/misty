@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { requestWorkspace, type WorkspaceCatalog } from "./catalog";
 import { taskWorkspaceActions, repositoryWorkspaceActions } from "./task_workspace";
-import { slugifyForWorkspaceName } from "./workspace_name";
+import { slugifyForWorkspaceName } from "@misty/work/workspaces/workspace_name";
 
 vi.mock("@/desktop/shell/DesktopLayout/shell_modes", () => ({ localPagePath: () => "" }));
 const task = {

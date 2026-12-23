@@ -62,6 +62,12 @@ export function useWorkspaceDisk(owner: EditorOwner, path: string, onRead: (path
       active.current = null;
     };
   }, [visible]);
+  // A caller may pass a new function on every render, which must never read the file again: that
+  // would take down the editor in the middle of a word.
+  const reportRead = useRef(onRead);
+  useLayoutEffect(() => {
+    reportRead.current = onRead;
+  });
   const key = documentKey(owner, path);
   const getDraft = useCallback(() => useWorkspaceDrafts.getState().drafts.get(key), [key]);
   const draft = useWorkspaceDrafts((state) => state.drafts.get(key));
@@ -183,7 +189,7 @@ export function useWorkspaceDisk(owner: EditorOwner, path: string, onRead: (path
         if (!live.current || token !== sequence.current) return;
         if (blob) url = URL.createObjectURL(blob);
         apply(file, url, mime);
-        onRead(path);
+        reportRead.current(path);
       },
       () => {
         if (live.current && token === sequence.current) apply(null);
@@ -192,7 +198,7 @@ export function useWorkspaceDisk(owner: EditorOwner, path: string, onRead: (path
     return () => {
       if (url) URL.revokeObjectURL(url);
     };
-  }, [owner, path, reload, onRead, apply]);
+  }, [owner, path, reload, apply]);
 
   const enabled = visible && !snapshot?.blocked && editable(snapshot?.file);
   const revision = enabled ? snapshot?.file.revision : undefined;

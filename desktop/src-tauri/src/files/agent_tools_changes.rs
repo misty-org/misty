@@ -9,6 +9,7 @@ use tauri::AppHandle;
 
 use super::{all_failed, failure, path_list, text};
 use crate::files::{
+    agent_authorize::instructions_inside,
     agent_paths::{admit, admit_path, admit_whole},
     agent_trash::{move_to_trash_for_agent, Landed},
     display_name,
@@ -76,6 +77,7 @@ pub(super) fn rename(input: &Value) -> Result<Value, String> {
     if target == path {
         return Ok(json!({ "renamed": { "from": shown(&path), "to": shown(&target) } }));
     }
+    instructions_inside(&path, Some(&target))?;
     let (from_dir, from) = agent_parent(&path)?;
     let (to_dir, to) = agent_parent(&target)?;
     place::rename_new(&from_dir, &from, &to_dir, &to).map_err(|error| {
@@ -88,10 +90,21 @@ pub(super) fn rename(input: &Value) -> Result<Value, String> {
     Ok(json!({ "renamed": { "from": shown(&path), "to": shown(&target) } }))
 }
 
-fn copy_item(source: &Path, target: &Path) -> std::io::Result<()> {
+/// Copies an item, and answers with what was left out of it and why.
+fn copy_item(source: &Path, target: &Path) -> std::io::Result<Vec<Value>> {
     let (folder, name) = gated::split(target)?;
-    walk::copy_tree_checked(source, folder, name, walk::WalkFor::Agent, &mut |_, _| true).map(drop)
+    let done =
+        walk::copy_tree_checked(source, folder, name, walk::WalkFor::Agent, &mut |_, _| true)?;
+    Ok(done
+        .skipped
+        .iter()
+        .take(LEFT_OUT_SHOWN)
+        .map(|(path, why)| json!({ "path": shown(path), "why": why }))
+        .collect())
 }
+
+/// How many of the items a copy left out are named.
+const LEFT_OUT_SHOWN: usize = 20;
 
 fn transfer_one(source: &str, folder: &Path, copy: bool) -> Result<Value, String> {
     let source = admit_whole(source, if copy { Access::Read } else { Access::Write })?;
@@ -104,8 +117,9 @@ fn transfer_one(source: &str, folder: &Path, copy: bool) -> Result<Value, String
         return Err(format!("{name} can't go inside itself."));
     }
     let taken = || format!("An item named {name} is in that folder already. Rename one first.");
+    let mut left_out = Vec::new();
     if copy {
-        copy_item(&source, &target).map_err(|error| {
+        left_out = copy_item(&source, &target).map_err(|error| {
             if error.kind() == std::io::ErrorKind::AlreadyExists {
                 taken()
             } else {
@@ -113,6 +127,7 @@ fn transfer_one(source: &str, folder: &Path, copy: bool) -> Result<Value, String
             }
         })?;
     } else {
+        instructions_inside(&source, Some(&target))?;
         let (from_dir, from) = agent_parent(&source)?;
         let (to_dir, to) = agent_parent(&target)?;
         place::rename_new(&from_dir, &from, &to_dir, &to).map_err(|error| {
@@ -128,7 +143,11 @@ original. Copy it instead."
             }
         })?;
     }
-    Ok(json!({ "from": shown(&source), "to": shown(&target) }))
+    let mut went = json!({ "from": shown(&source), "to": shown(&target) });
+    if !left_out.is_empty() {
+        went["leftOut"] = json!(left_out);
+    }
+    Ok(went)
 }
 
 pub(super) fn transfer(input: &Value, copy: bool) -> Result<Value, String> {
@@ -155,6 +174,9 @@ pub(super) fn trash(app: &AppHandle, input: &Value) -> Result<Value, String> {
     let (mut done, mut failures) = (Vec::new(), Vec::new());
     for asked in &paths {
         let moved = admit_whole(asked, Access::Write).and_then(|path| {
+            instructions_inside(&path, None)?;
+            // The Trash takes paths, so the folder the item is in is opened and checked first.
+            agent_parent(&path)?;
             let landed = move_to_trash_for_agent(app, &path)?;
             Ok((path, landed))
         });
@@ -218,6 +240,7 @@ pub(super) fn delete(input: &Value) -> Result<Value, String> {
     let (mut done, mut failures) = (Vec::new(), Vec::new());
     for asked in &paths {
         let gone = admit_whole(asked, Access::Write).and_then(|path| {
+            instructions_inside(&path, None)?;
             walk::remove_tree_checked(&path, walk::WalkFor::Agent, &mut |_| true)
                 .map_err(|error| failed(&path, error))?;
             Ok(shown(&path))

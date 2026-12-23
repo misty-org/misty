@@ -17,6 +17,8 @@ export interface EditorTabs {
 
 export interface EditorSnapshot {
   tabs?: EditorTabs;
+  /** The second code pane's files. */
+  split?: EditorTabs;
   explorerWidth?: number;
   // Stays in the live workspace view. normalizeSnapshot excludes it from session storage.
   navigation?: EditorNavigationHistory;

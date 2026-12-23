@@ -168,7 +168,7 @@ fn validate_safe_text(field: &str, value: &str, allow_empty: bool) -> Result<(),
     Ok(())
 }
 
-fn validate_safe_path(field: &str, raw: &str) -> Result<String, String> {
+pub(crate) fn validate_safe_path(field: &str, raw: &str) -> Result<String, String> {
     let trimmed = raw.trim();
     validate_safe_text(field, trimmed, false)?;
     if trimmed.starts_with('-') {

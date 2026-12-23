@@ -1,4 +1,4 @@
-import { readQuery } from "@/features/search/search_query";
+import { readQuery } from "@misty/work/search/search_query";
 
 // The phone only offers settings under / and uses @ for Bots.
 export const mobileFilters = [

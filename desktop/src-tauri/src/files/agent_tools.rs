@@ -450,3 +450,7 @@ mod tests {
         assert!(include_str!("agent_tools_changes.rs").contains("move_to_trash_for_agent("));
     }
 }
+
+#[cfg(all(test, unix))]
+#[path = "agent_tools_reach_tests.rs"]
+mod reach_tests;

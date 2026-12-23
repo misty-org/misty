@@ -1,3 +1,5 @@
+import { isJoinPending } from "@misty/work/spaces/spaces_api";
+import { createJoinRequestsAPI, createSpaceSecurityAPI } from "@misty/work/spaces/security_api";
 import { useEffect, useRef, useState } from "react";
 import { notify } from "@misty/ui";
 import { useUserStore } from "@/features/account";
@@ -5,53 +7,15 @@ import { APIRequestError } from "@/api/client/errors";
 import { openSettings } from "@/features/settings";
 import { spaceRequest } from "@/features/spaces/api/api";
 
-export interface SpaceSecurity {
-  approve_joins: boolean;
-  require_second_factor: boolean;
-}
+export type { SpaceJoinRequest, SpaceSecurity } from "@misty/work/spaces/security_api";
 
-const securityPath = (spaceId: string) => `/spaces/${encodeURIComponent(spaceId)}/security`;
-
-export const spaceSecurityAPI = {
-  get: (spaceId: string) => spaceRequest<SpaceSecurity>(securityPath(spaceId)),
-  set: (spaceId: string, settings: SpaceSecurity) =>
-    spaceRequest<SpaceSecurity>(securityPath(spaceId), {
-      method: "PUT",
-      body: JSON.stringify(settings),
-    }),
-};
-
-export interface SpaceJoinRequest {
-  user_id: string;
-  name: string;
-  avatar_version: number;
-  invited_by_user_id: string;
-  invited_by_name: string;
-  created_at: string;
-}
-
-const joinRequestsPath = (spaceId: string) =>
-  `/spaces/${encodeURIComponent(spaceId)}/join-requests`;
-
-export const spaceJoinRequestsAPI = {
-  list: (spaceId: string) =>
-    spaceRequest<{ requests?: SpaceJoinRequest[] } | undefined>(joinRequestsPath(spaceId)).then(
-      (result) => (Array.isArray(result?.requests) ? result.requests : []),
-    ),
-  decide: (spaceId: string, userId: string, approve: boolean) =>
-    spaceRequest(`${joinRequestsPath(spaceId)}/${encodeURIComponent(userId)}`, {
-      method: "POST",
-      body: JSON.stringify({ approve }),
-    }),
-};
+export const spaceSecurityAPI = createSpaceSecurityAPI(spaceRequest);
+export const spaceJoinRequestsAPI = createJoinRequestsAPI(spaceRequest);
 
 export const isSecondFactorNeeded = (error: unknown) =>
   error instanceof APIRequestError && error.code === "second_factor_needed";
 
-export const isJoinPending = (value: unknown) =>
-  Boolean(value) &&
-  typeof value === "object" &&
-  (value as { code?: unknown }).code === "join_pending";
+export { isJoinPending };
 
 export async function blockedBySecondFactor(spaceId: string): Promise<boolean> {
   try {

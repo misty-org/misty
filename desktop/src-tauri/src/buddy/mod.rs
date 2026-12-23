@@ -20,6 +20,7 @@ pub(crate) mod hotkeys;
 pub(crate) mod local_commands;
 pub(crate) mod macos_onboarding;
 pub(crate) mod overlay;
+mod own_windows;
 pub(crate) mod proactive;
 pub(crate) mod rich_card;
 pub(crate) mod safety_gate;

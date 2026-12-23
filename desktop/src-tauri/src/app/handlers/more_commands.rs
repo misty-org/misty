@@ -184,6 +184,7 @@ macro_rules! with_more_commands {
             crate::engines::commands::engine_context_usage,
             crate::engines::folder_grant::space_folder_grant,
             crate::engines::folder_grant::space_folder_grant_scope,
+            crate::engines::folder_grant::space_folder_forget,
             crate::engines::folder_grant::space_folders_linked,
             crate::project::files::project_list_dir,
             crate::project::files::search::project_find_files,

@@ -36,10 +36,13 @@ import {
 import { CalendarDays, CalendarRange, FolderKanban, LayoutTemplate, Repeat } from "lucide-react";
 import { tasksAPI } from "./tasks_api";
 import { TaskDatePicker } from "./TaskPickers";
-import { recurrenceWords, TaskRepeatPicker } from "./TaskRepeat";
+import { recurrenceWords } from "@misty/work/tasks/recurrence";
+import { TaskRepeatPicker } from "./TaskRepeat";
 import { TaskTextEditor } from "./TaskTextEditor";
-import { ChipRow, ChipRows, FieldChip, LabelsChip, orderedFields } from "./TaskDraftChips";
-import { plainDay } from "./task_dates";
+import { ChipRow, ChipRows, FieldChip, LabelsChip } from "./TaskDraftChips";
+import { draftedTask } from "@misty/work/tasks/task_draft";
+import { orderedFields } from "@misty/work/tasks/task_fields";
+import { plainDay } from "@misty/work/tasks/task_dates";
 import { assigneeName, TaskPersonFace, type TaskPeople } from "./TaskFace";
 import { AssigneeMenuItems, PriorityMenuItems, StatusMenuItems, assigneeChange } from "./TaskMenus";
 import type {
@@ -51,7 +54,7 @@ import type {
   TaskRecurrence,
   TaskStatus,
   TaskTemplate,
-} from "./task_types";
+} from "@misty/work/tasks/task_types";
 
 export interface NewTaskStart {
   projectId: string;
@@ -113,11 +116,6 @@ export function NewTaskDialog({
   const template = templates.find((item) => item.id === templateId);
   const ProjectGlyph = setup?.icon ? projectIcons[setup.icon] : undefined;
   const projectFields = orderedFields(setup?.fields);
-  const fieldValues = Object.fromEntries(
-    Object.entries(fields).filter(
-      ([id, value]) => value && projectFields.some((field) => field.id === id),
-    ),
-  );
   const dirty = Boolean(
     (title.trim() && title.trim() !== template?.title) ||
     (description.trim() && description.trim() !== startingText.trim()),
@@ -141,23 +139,28 @@ export function NewTaskDialog({
     setBusy(true);
     setError("");
     try {
-      const made = await tasksAPI.createTask(spaceId, {
-        project_id: projectId,
-        title: title.trim(),
-        ...(description.trim() ? { description: description.trim() } : {}),
-        status,
-        ...(start.columnId && status === start.status && projectId === start.projectId
-          ? { column_id: start.columnId }
-          : {}),
-        priority,
-        ...(assignee ? assigneePreview : {}),
-        ...(labelIds.length ? { label_ids: labelIds } : {}),
-        ...(startOn ? { start_on: startOn } : {}),
-        ...(dueOn ? { due_on: dueOn } : {}),
-        ...(recurrence ? { recurrence } : {}),
-        ...(Object.keys(fieldValues).length ? { fields: fieldValues } : {}),
-        ...(start.parent ? { parent_task_id: start.parent.id } : {}),
-      });
+      const made = await tasksAPI.createTask(
+        spaceId,
+        draftedTask(
+          {
+            project_id: projectId,
+            title,
+            description,
+            status,
+            column_id:
+              status === start.status && projectId === start.projectId ? start.columnId : undefined,
+            priority,
+            assignee_user_id: assigneePreview.assignee_user_id,
+            label_ids: labelIds,
+            start_on: startOn,
+            due_on: dueOn,
+            recurrence,
+            fields,
+          },
+          setup,
+          start.parent?.id,
+        ),
+      );
       if (another) {
         lastMade.current = made;
         setTitle(template?.title ?? "");

@@ -1,6 +1,6 @@
 import { cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { SpaceConversation } from "@/features/spaces/api/dto/conversation_types";
+import type { SpaceConversation } from "@misty/work/spaces/conversation_types";
 
 const api = vi.hoisted(() => ({ deleteOrClearConversation: vi.fn() }));
 const list = vi.hoisted(() => ({

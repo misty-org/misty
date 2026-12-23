@@ -4,7 +4,7 @@ import { ActivityRow, IconButton, RowTools, ToolLines, Tooltip } from "@misty/ui
 import { useSessionRegistry } from "@/features/sessions";
 import { useChatChanges } from "./chat_activity_api";
 import { repositoryForgeAPI, type GitRepoStatus } from "./repository_forge_api";
-import { useSidePanel } from "./side_panel_store";
+import { openTool } from "@/features/agents/tool_host";
 
 function useEnvironmentGitStatus(folder?: string | null) {
   const [status, setStatus] = useState<{ folder: string; data: GitRepoStatus } | null>(null);
@@ -105,7 +105,7 @@ function EnvironmentGitRows({
               </IconButton>
             </RowTools>
           }
-          onOpen={() => useSidePanel.getState().open("changes")}
+          onOpen={() => openTool("changes")}
         />
       ) : null}
       {hasDiffs ? (
@@ -113,7 +113,7 @@ function EnvironmentGitRows({
           icon={FileDiff}
           label="Changes"
           value={<ToolLines added={added} removed={removed} />}
-          onOpen={() => useSidePanel.getState().open("changes")}
+          onOpen={() => openTool("changes")}
         />
       ) : null}
     </>

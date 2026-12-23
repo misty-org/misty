@@ -1,4 +1,4 @@
-import type { SpaceConversation } from "@/features/spaces/api/dto/conversation_types";
+import type { SpaceConversation } from "@misty/work/spaces/conversation_types";
 import type { ItemVisibility, VisibilityItemKind } from "@/features/spaces/api/visibility";
 import { conversationPath } from "@/features/spaces/chat/chat_route";
 

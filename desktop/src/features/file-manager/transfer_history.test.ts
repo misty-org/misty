@@ -12,6 +12,8 @@ vi.mock("@/shared/platform/tauri", () => ({
   safeTauriAssetUrl: (path: string) => path,
 }));
 
+// The modules start over in every test, but what stands in for the app has to stay the same one.
+import "@tauri-apps/api/webview";
 import { canDoAgain, doAgain, readAgain, type Again } from "./transfer_again";
 import { readHistory } from "./transfer_history";
 import type { Transfer } from "./transfers";

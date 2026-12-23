@@ -17,7 +17,11 @@ export type FileEntry = {
   size: number,
   modifiedMs: number,
   createdMs: number,
-  addedMs?: number,
+  /**
+ * When it came to its folder. Only macOS keeps that,
+  and not on every drive.
+ */
+addedMs?: number,
   hidden: boolean,
   ext?: string,
   linkTarget?: string,
@@ -88,7 +92,10 @@ export type Conflict = {
 export type Failure = {
   path: string,
   error: string,
-  code?: string,
+  /**
+ * Tells an error another computer has a code for from the others.
+ */
+code?: string,
 };
 // prettier-ignore
 export type TransferResult = {

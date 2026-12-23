@@ -1,6 +1,6 @@
 import type { LibraryUploadResult } from "./dto/entities";
 import { isAPISessionTransitioning, readAPISessionGeneration } from "@/api/client/session";
-import { assertUploadLimit } from "./upload_limits";
+import { assertUploadLimit } from "@misty/work/spaces/upload_limits";
 import { safeTauriAssetUrl } from "@/shared/platform/tauri";
 
 import { assertStableSpaceAccount, spaceRequest, SpaceRequestError } from "./api";

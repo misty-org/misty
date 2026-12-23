@@ -44,13 +44,13 @@ import { personTone } from "@/shared/lib/person_tone";
 import { personInitials } from "@/shared/lib/person_initials";
 import { OwnCallFace, useOwnCallName } from "./OwnCallFace";
 import { useCallSession } from "./call_session_store";
-import type { CallPerson, CallVideo, ScreenSharePreset } from "./use_live_kit_call";
+import type { CallPerson, CallVideo, ScreenSharePreset } from "@misty/work/calls/call_types";
 import { CallFullscreenFrame } from "./CallFullscreenFrame";
 import { DeviceChoices } from "./DeviceChoices";
 import { MicrophoneMenu, SpeakerMenu } from "./CallAudioControls";
-import { callReactions } from "./call_reactions";
+import { callReactions } from "@misty/work/calls/call_reactions";
 import { CallPersonMenu } from "./CallPersonMenu";
-import { featured, useStableOrder } from "./call_stage_order";
+import { featured, useCallStage } from "@misty/work/calls/call_stage_order";
 
 const playing = new Map<CallVideo, HTMLVideoElement>();
 
@@ -104,17 +104,13 @@ export function CallStageView() {
   const voiceSpaceId = where?.voiceSpaceId;
   const moderator = useSpaceCan(voiceSpaceId ?? "", "members.remove");
   const everyone = controls?.people ?? [];
-  const sharers = everyone.filter((person) => !person.self && person.sharing);
-  const sharer = sharers.find((person) => person.id === selectedSharerId) ?? sharers[0];
+  const stage = useCallStage(everyone, pinned, selectedSharerId);
+  const { people, sharers, sharer, rest } = stage;
   const sharerId = sharer?.id ?? null;
   useEffect(() => {
     useCallSession.getState().setScreenZoom(1);
   }, [sharerId]);
-  const pickedNow = everyone.find((person) => person.id === pinned);
-  const sharingNow = sharers.length > 0;
-  const ordered = useStableOrder(everyone, Boolean(pickedNow || sharingNow));
   if (!controls) return null;
-  const people = ordered;
   const { pin, setFullscreen, setDevicesOpen, setScreenZoom } = useCallSession.getState();
   const label = (person: CallPerson) =>
     person.self ? ownName || nameOf(person.id) : nameOf(person.id);
@@ -150,16 +146,15 @@ export function CallStageView() {
     />
   );
 
-  const picked = people.find((person) => person.id === pinned);
   let focus: ReactNode;
-  if (picked) focus = tile(picked, true);
-  else if (sharer?.watching && sharer.screen)
+  if (stage.focus?.kind === "person") focus = tile(stage.focus.person, true);
+  else if (sharer && stage.focus?.kind === "screen")
     focus = (
       <CallTile
         name={`${label(sharer)}’s screen`}
         fit="contain"
         zoom={screenZoom}
-        picture={<TrackVideo track={sharer.screen} self={false} />}
+        picture={sharer.screen ? <TrackVideo track={sharer.screen} self={false} /> : undefined}
         actions={
           <>
             {sharers.length > 1
@@ -212,14 +207,7 @@ export function CallStageView() {
         </div>
       </CallTile>
     );
-  const selfPerson = people.find((person) => person.self);
-  const oneOnOne = !focus && people.length === 2 && Boolean(selfPerson);
-  const rest = picked
-    ? people.filter((person) => person.id !== picked.id)
-    : oneOnOne
-      ? people.filter((person) => !person.self)
-      : people;
-  const pipTile = oneOnOne && selfPerson ? tile(selfPerson, false) : undefined;
+  const pipTile = stage.corner ? tile(stage.corner, false) : undefined;
   const video = featured(people, pinned);
   const pictureInPicture =
     typeof document !== "undefined" && document.pictureInPictureEnabled && video

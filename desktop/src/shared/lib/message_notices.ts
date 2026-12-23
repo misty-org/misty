@@ -1,8 +1,11 @@
 import { notify } from "@misty/ui";
+import { withMuted, type SpaceNotices } from "@misty/work/spaces/message_notices";
 import { createDeviceSetting } from "@/shared/lib/device_setting";
 
+export { chatMuteId, noticesMuted } from "@misty/work/spaces/message_notices";
+
 export interface MessageNoticePrefs {
-  spaces: "mentions" | "all" | "off";
+  spaces: SpaceNotices;
   sound: boolean;
   badge: boolean;
   muted: string[];
@@ -27,9 +30,7 @@ export const useMessageNotices = createDeviceSetting<MessageNoticePrefs>({
 export function setMuted(spaceId: string, muted: boolean): void {
   useMessageNotices.getState().set((current) => ({
     ...current,
-    muted: muted
-      ? [...current.muted.filter((id) => id !== spaceId), spaceId]
-      : current.muted.filter((id) => id !== spaceId),
+    muted: withMuted(current.muted, spaceId, muted),
   }));
 }
 
@@ -40,19 +41,6 @@ export function setMutedWithNotice(muteId: string, muted: boolean, what: string)
     message: `Notifications ${muted ? "off" : "on"} for ${what}`,
     action: { label: "Undo", onSelect: () => setMuted(muteId, !muted) },
   });
-}
-
-export function chatMuteId(spaceId: string, conversationId = ""): string {
-  return `${spaceId}/${conversationId || "everyone"}`;
-}
-
-export function noticesMuted(
-  prefs: MessageNoticePrefs,
-  spaceId: string,
-  conversationId?: string,
-): boolean {
-  if (prefs.muted.includes(spaceId)) return true;
-  return conversationId !== undefined && prefs.muted.includes(chatMuteId(spaceId, conversationId));
 }
 
 export function useMuted(spaceId: string, muteId: string, what: string) {

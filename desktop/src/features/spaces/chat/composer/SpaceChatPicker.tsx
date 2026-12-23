@@ -5,7 +5,7 @@ import type { SpaceMessageArtifact } from "@/features/spaces/api/dto/entities";
 import { ArtifactPickerDialog } from "@/features/spaces/artifacts/ArtifactPickerDialog";
 import { pickPaths } from "@/shared/lib/file_pick";
 import { errorText } from "@/shared/lib/format";
-import { MAX_CHAT_ATTACHMENTS } from "./chat_draft_constants";
+import { MAX_CHAT_ATTACHMENTS } from "@misty/work/spaces/upload_limits";
 
 export function SpaceChatPicker({
   spaceId,

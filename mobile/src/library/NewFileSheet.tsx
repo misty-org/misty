@@ -1,12 +1,11 @@
 import { afterSheet, ActionSheet } from "@misty/ui-native";
+import { whiteboardText } from "@misty/work/files/whiteboard_file";
 import { File } from "expo-file-system";
 import { FileText, Frame, NotebookText, PenLine, Presentation, Table2, Upload } from "lucide-react-native";
 import { useChats } from "@/model/chat_store";
 import { useLibrary } from "@/model/library_store";
 import { OfficeFile, type OfficeKind } from "../../modules/office";
 import { keptFile } from "./contents";
-
-const emptyBoard = `${JSON.stringify({ type: "excalidraw", version: 2, source: "misty", elements: [], appState: {}, files: {} })}\n`;
 
 /** Adds to the open Space's Library. */
 export function NewFileSheet({ open, onClose, onAdded }: { open: boolean; onClose: () => void; onAdded: (id: string) => void }) {
@@ -54,7 +53,7 @@ export function NewFileSheet({ open, onClose, onAdded }: { open: boolean; onClos
         { label: "New slides", icon: Presentation, onPress: () => void makeOffice("slides", "Untitled slides", "pptx") },
         { label: "New note", icon: NotebookText, onPress: () => makeText("Untitled note", ".md") },
         { label: "New canvas", icon: Frame, onPress: () => makeText("Untitled canvas", ".canvas") },
-        { label: "New whiteboard", icon: PenLine, onPress: () => makeText("Untitled whiteboard", ".excalidraw", emptyBoard) },
+        { label: "New whiteboard", icon: PenLine, onPress: () => makeText("Untitled whiteboard", ".excalidraw", whiteboardText()) },
         // The phone's own file picker can't rise while this sheet is leaving.
         { label: "Upload a file", icon: Upload, onPress: () => afterSheet(upload) },
       ]}

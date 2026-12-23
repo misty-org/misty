@@ -93,6 +93,8 @@ type Job = {
   whole?: boolean;
   /** Called again when the person tries again, and then does only what is left. It can answer with other words for how it ended. */
   act: (progress: Told, signal: AbortSignal) => Promise<Pick<Copy, "label" | "note"> | void>;
+  /** Called when it is off the list and won't be tried again, with some of it not done. */
+  given?: () => void;
 };
 
 function run(job: Job) {
@@ -111,7 +113,7 @@ function run(job: Job) {
     change(id, { done: now, total, counts });
   };
   const start = async () => {
-    if (turn.signal.aborted) return;
+    if (turn.signal.aborted) return job.given?.();
     change(id, { state: "running" });
     try {
       const ending = (await job.act(progress, turn.signal)) || undefined;
@@ -119,8 +121,8 @@ function run(job: Job) {
       // Words about what was left out wait to be read.
       if (!ending?.note) setTimeout(() => drop(id), seen);
     } catch (error) {
-      if (turn.signal.aborted) return;
-      if (wasStopped(error)) return drop(id);
+      if (turn.signal.aborted) return job.given?.();
+      if (wasStopped(error)) return (drop(id), job.given?.());
       const again = () => {
         drop(id);
         run(job);
@@ -129,7 +131,7 @@ function run(job: Job) {
         state: "failed",
         label: failed,
         problem: error instanceof Error ? error.message : "Something went wrong. Try again.",
-        end: () => drop(id),
+        end: () => (drop(id), job.given?.()),
         // Nobody can tell what is done already, and doing it twice is worse than asking the person to look.
         again: error instanceof FilesProblem && error.rest === null ? undefined : { label: "Try again", act: again },
       });
@@ -167,7 +169,19 @@ export function endCopies(reaches: (placeId: string) => boolean) {
 }
 
 /** `made` is where it is in the new place, and `whole` says that all of it is there. Both outlast a problem. */
-type Branch = { file: PhoneFile; inside: Branch[]; made?: string; whole?: boolean };
+type Branch = {
+  file: PhoneFile;
+  inside: Branch[];
+  made?: string;
+  whole?: boolean;
+  /** The name a folder is about to get for good. */
+  named?: string;
+  /** Its place has more to it than what was copied. */
+  part?: boolean;
+};
+
+/** What a folder is called until all of it is there, so a copy that was cut off never looks whole. */
+const unfinished = (name: string) => `${name} (not finished)`;
 
 /** What a computer keeps in folders for itself. Nobody misses it. */
 const leavings = /^(\.ds_store|\.localized|desktop\.ini|thumbs\.db)$/i;
@@ -209,11 +223,27 @@ async function orBoth<Answer>(work: Promise<Answer>, path: string, over: Over) {
   }
 }
 
+/** Gives a folder its own name, now that all of it is there. */
+async function giveName(to: FileSource, branch: Branch, into: string, signal: AbortSignal) {
+  if (!to.rename || branch.made === undefined) return;
+  const { file, made, named } = branch;
+  const there = await to.list(into, signal);
+  const now = there.find((item) => item.path === made);
+  // An answer can get lost after the work was done, so trying again looks for the name it was to get.
+  const done = now || !named ? undefined : there.find((item) => item.name === named);
+  if (done) {
+    branch.made = done.path;
+    return;
+  }
+  branch.named = freeName(file.name, new Set(there.map((item) => item.name)), true);
+  branch.made = (await to.rename(now ?? { ...file, path: made }, branch.named)).path;
+}
+
 /**
  * Copies files one by one through this phone, into new folders of the same names. After a problem it goes on where it
- * was. A folder that replaces another one gets its name only once everything is in it.
+ * was. A folder gets its name, or the one of what it replaces, only once everything is in it.
  */
-async function carry(from: FileSource, to: FileSource, branch: Branch, into: string, tally: Tally, signal: AbortSignal, over: Over) {
+async function carry(from: FileSource, to: FileSource, branch: Branch, into: string, tally: Tally, signal: AbortSignal, over: Over, nested = false) {
   if (signal.aborted) throw new FilesProblem("stopped", "The copy was stopped.");
   if (branch.whole) return;
   const { file, inside } = branch;
@@ -221,15 +251,16 @@ async function carry(from: FileSource, to: FileSource, branch: Branch, into: str
     if (!to.createFolder) throw new FilesProblem("no_folders", "Folders can't be copied there. Pick the files in it instead.");
     if (branch.made === undefined) {
       const taken = new Set((await to.list(into, signal)).map((item) => item.name));
-      branch.made = (await to.createFolder(into, freeName(file.name, taken, true))).path;
+      const name = nested || !to.rename ? file.name : unfinished(file.name);
+      branch.made = (await to.createFolder(into, freeName(name, taken, true))).path;
     }
-    for (const item of inside) await carry(from, to, item, branch.made, tally, signal, over);
+    for (const item of inside) await carry(from, to, item, branch.made, tally, signal, over, true);
     const old = over.get(file.path);
     if (old && to.swap) {
       if (signal.aborted) throw new FilesProblem("stopped", "The copy was stopped.");
       await orBoth(to.swap(branch.made, old), file.path, over);
       branch.made = old.path;
-    }
+    } else if (!nested) await giveName(to, branch, into, signal);
     branch.whole = true;
     return;
   }
@@ -237,10 +268,10 @@ async function carry(from: FileSource, to: FileSource, branch: Branch, into: str
   // Most of the wait is on the way from or to a computer, or from iCloud, so that part is counted.
   const away = isComputer(to);
   const progress: Progress = (done, total) => tally.show(total ? done / total : 0, file);
-  const { uri, file: now } = await from.contents(file, away ? undefined : progress, signal, true);
+  const { uri, file: now, part } = await from.contents(file, away ? undefined : progress, signal, true);
   if (signal.aborted) throw new FilesProblem("stopped", "The copy was stopped.");
   const added = await orBoth(to.add(uri, file.name, into, away ? progress : undefined, signal, over.get(file.path)), file.path, over);
-  [branch.file, branch.made, branch.whole] = [now, added.path, true];
+  [branch.file, branch.made, branch.whole, branch.part] = [now, added.path, true, part];
   tally.bytes += file.size;
   tally.files++;
   tally.show(0);
@@ -295,7 +326,19 @@ export function startCopy(
       }
       left.shift();
     }
+    let kept = false;
+    if (how === "move" && source.iosAsks) {
+      const going = files.filter((file) => !stayed.has(file));
+      try {
+        if (going.length) await leave(going, signal);
+      } catch (error) {
+        // The person said no to iOS. The copies are there and the photos stayed, so it became a copy.
+        if (!wasStopped(error) || signal.aborted) throw error;
+        kept = true;
+      }
+    }
     const [first] = stayed;
+    if (kept) return { label: `Copied ${what} to ${toName}` };
     if (first) {
       const at = `stayed ${isComputer(source) ? "on" : "in"} ${from.place.name}`;
       const note =
@@ -303,14 +346,6 @@ export function startCopy(
         : stayed.size === 1 ? `“${first[0].name}” also ${at} because ${first[1]}.`
         : `${countText(stayed.size, "item")} also ${at}, because they changed or weren't copied whole.`;
       return { label: stayed.size === files.length ? `Copied ${what} to ${toName}` : labels.done, note };
-    }
-    if (how !== "move" || !source.iosAsks) return;
-    try {
-      await leave([...files], signal);
-    } catch (error) {
-      // The person said no to iOS. The copies are there and the photos stayed, so it became a copy.
-      if (wasStopped(error) && !signal.aborted) return { label: `Copied ${what} to ${toName}` };
-      throw error;
     }
   };
   const places = [from.place.id, to.place.id];
@@ -337,10 +372,10 @@ export function startCopy(
           if (ends) leaves.set(file, ends);
           const rest = left.slice(1).reduce((all, item) => all + item.size, 0);
           let size = file.size;
-          await copyBetween(source, file, target, into, over.has(file.path), (done, total) => {
+          await orBoth(copyBetween(source, file, target, into, over.get(file.path), (done, total) => {
             size = total;
             progress(before + done, before + total + rest);
-          }, signal);
+          }, signal), file.path, over);
           before += size;
         }, async (file) => {
           const ends = leaves.get(file);
@@ -373,7 +408,11 @@ export function startCopy(
         };
         const ending = await each(
           signal,
-          (file) => carry(source, target, branches.get(file)!, into, tally, signal, over),
+          async (file) => {
+            const branch = branches.get(file)!;
+            await carry(source, target, branch, into, tally, signal, over);
+            if (how === "move" && branch.part) stayed.set(file, "it has more to it than what was copied, such as a Live Photo's video");
+          },
           async (file) => {
             const branch = branches.get(file)!;
             const ends = leaves.get(file);
@@ -444,14 +483,25 @@ export function startAdding(files: readonly Going[], to: OpenPlace, into: string
     places: [to.place.id],
     here: true,
     alone: false,
+    given: () => dropPicked(left),
     act: async (progress, signal) => {
       const total = files.reduce((sum, file) => sum + file.size, 0);
+      const added = () => {
+        const file = left.shift();
+        if (file) dropPicked([file]);
+      };
       while (left[0]) {
         const before = total - left.reduce((sum, file) => sum + file.size, 0);
         const { path: uri, name, size } = left[0];
-        await orBoth(add(uri, name, into, (done, all) => progress(before + (all ? (size * done) / all : 0), total), signal, over.get(uri)), uri, over);
-        dropFile(new File(uri));
-        left.shift();
+        try {
+          await orBoth(add(uri, name, into, (done, all) => progress(before + (all ? (size * done) / all : 0), total), signal, over.get(uri)), uri, over);
+        } catch (error) {
+          // It may have landed, so adding it once more could make a second one. The others can still go.
+          if (!(error instanceof FilesProblem) || error.rest !== null || signal.aborted || left.length < 2) throw error;
+          added();
+          throw new FilesProblem(error.code, `“${name}”: ${error.message} Trying again goes on with the others.`);
+        }
+        added();
       }
     },
   });

@@ -1,16 +1,23 @@
 //! What the person's answers about folders mean for an engine's own file tools, which don't go
 //! through Misty's. An engine gets the folders the agent may change as extra folders to work in, and
 //! is told to keep out of the ones closed to the agent. Both are read again for each message, and a
-//! changed list opens the engine anew, so an answer counts from the next message on. What an engine
-//! asks Misty about in between is checked against the answers of that moment.
+//! changed list opens the engine anew, so a new folder counts from the next message on. Taking one
+//! back ends the agent's runs (`file_grants::taken_back`). What an engine asks Misty about in between
+//! is checked against the answers of that moment.
+//!
+//! An engine that can't be told about a closed folder doesn't start where it could reach it
+//! (`cannot_start`).
 use std::path::{Path, PathBuf};
 
 use ::files::Access;
 
+use engine::engine::{AcpFlavor, EngineKind};
+
 use super::gate_policy::{real_path, RequestKind, Touches};
+use super::{kept_out, SendRequest};
 use crate::agents::file_grants;
 use crate::files::{
-    agent_access::{self, Refusal},
+    agent_access,
     agent_authorize::{closed_text, inside},
     agent_reach::{Reach, Standing},
 };
@@ -55,30 +62,69 @@ pub(super) fn for_agent(
             dirs.push(root);
         }
     }
-    // An engine can't open a folder inside one it is kept out of, so a closed folder that holds
-    // the run's own folder, or one the person gave, isn't passed on.
-    let holds_open = |root: &Path| {
-        inside(workspace, root) || dirs.iter().any(|dir| inside(Path::new(dir), root))
-    };
-    let closed = agent_access::refusals(connection, agent, None)?
-        .into_iter()
-        .filter(|refusal| !holds_open(&refusal.root))
-        .map(|Refusal { root, access, .. }| (root, access))
-        .collect();
+    // An engine can't open a folder inside one it is kept out of. Where a closed folder holds the
+    // run's own folder, or one the person gave, everything beside that one is closed instead.
+    let mut used: Vec<PathBuf> = dirs.iter().map(PathBuf::from).collect();
+    used.push(workspace.to_path_buf());
+    let mut closed = Vec::new();
+    for refusal in agent_access::refusals(connection, agent, None)? {
+        let moved = agent_access::moved_to(&refusal);
+        if let Some(now) = &moved {
+            agent_access::follow(connection, &refusal, now)?;
+        }
+        for root in std::iter::once(refusal.root).chain(moved) {
+            for shut in kept_out::around(&root, &used)? {
+                closed.push((shut, refusal.access));
+            }
+        }
+    }
     Ok(Folders { dirs, closed })
 }
 
-pub(super) fn for_launch(
-    state: &super::support::EngineState,
-    run_id: &str,
+/// Why an engine can't start: a folder is closed to the agent, and the engine could still get in.
+/// Claude Code and Codex are kept out by their sandbox. Grok's own tools take rules, but what it
+/// runs doesn't. The others take neither, and only ask before they leave the folders they work in.
+pub(super) fn cannot_start(
+    kind: EngineKind,
+    full_access: bool,
     workspace: &str,
-) -> Result<Folders, String> {
+    folders: &Folders,
+) -> Option<String> {
+    let (told, name) = match kind {
+        EngineKind::Claude | EngineKind::Codex => return None,
+        EngineKind::Acp(flavor) => (flavor == AcpFlavor::Grok, super::engine_name(kind.id())),
+    };
+    if full_access {
+        let (folder, _) = folders.closed.first()?;
+        return Some(format!(
+            "\u{201c}{}\u{201d} is closed to this agent, and {name} can't be kept out of it in Full \
+             access. Choose another mode, or change the folder in Settings, under Files.",
+            folder.display()
+        ));
+    }
+    let works_in = |folder: &Path| {
+        let own = std::iter::once(workspace).chain(folders.dirs.iter().map(String::as_str));
+        own.map(Path::new)
+            .any(|dir| inside(folder, &real_path(dir).unwrap_or_else(|| dir.to_path_buf())))
+    };
+    let (folder, _) = folders
+        .closed
+        .iter()
+        .find(|(folder, _)| !told && works_in(folder))?;
+    Some(format!(
+        "\u{201c}{}\u{201d} is closed to this agent and is in a folder it works in, and {name} can't \
+         be kept out of it. Use Claude Code or Codex here, or change the folder in Settings, under \
+         Files.",
+        folder.display()
+    ))
+}
+
+pub(super) fn for_launch(run_id: &str, workspace: &str) -> Result<Folders, String> {
     let mut shared = Vec::new();
     let attached = super::run_prompt::attached_files_dir(run_id);
     if ::files::fs::is_dir(&attached) {
         shared.push(attached.to_string_lossy().into_owned());
     }
-    shared.extend(state.db.granted_roots().unwrap_or_default());
     let agent = agent_of(run_id);
     let Some(app) = super::runs::app() else {
         return Ok(Folders {
@@ -109,7 +155,12 @@ fn pattern(path: &str) -> String {
     text
 }
 
-/// Rules in the form Claude Code and Grok share, that keep their file tools out of a folder.
+/// Rules in the form Claude Code and Grok share, that keep their file tools out of a folder, or away
+/// from a file.
+#[allow(
+    clippy::disallowed_methods,
+    reason = "looks only at whether a path that is closed to the agent is a file"
+)]
 pub(super) fn deny_rules(
     closed: &[ClosedFolder],
     absolute: impl Fn(&Path) -> String,
@@ -117,11 +168,37 @@ pub(super) fn deny_rules(
     closed
         .iter()
         .flat_map(|(root, access)| {
-            let path = pattern(&absolute(root));
-            let read = (*access == Access::Read).then(|| format!("Read({path}/**)"));
-            read.into_iter().chain([format!("Edit({path}/**)")])
+            let mut path = pattern(&absolute(root));
+            if !root.is_file() {
+                path.push_str("/**");
+            }
+            let read = (*access == Access::Read).then(|| format!("Read({path})"));
+            read.into_iter().chain([format!("Edit({path})")])
         })
         .collect()
+}
+
+/// Every rule a run of Claude Code or Grok starts with: other chats, what no engine may read, and
+/// the folders closed to the agent.
+pub(super) fn rules_for(
+    req: &SendRequest,
+    absolute: impl Fn(&Path) -> String,
+) -> Result<Vec<String>, String> {
+    let mut closed: Vec<ClosedFolder> = kept_out::apart(req)?
+        .into_iter()
+        .map(|place| (place, Access::Read))
+        .collect();
+    closed.extend(req.closed_folders.iter().cloned());
+    let mut rules = super::transcripts::tool_read_rules(&absolute);
+    rules.extend(deny_rules(&closed, &absolute));
+    Ok(rules)
+}
+
+/// Whether a folder is inside one that is closed to reading.
+pub(super) fn closed_to_reading(closed: &[ClosedFolder], folder: &Path) -> bool {
+    closed
+        .iter()
+        .any(|(root, access)| *access == Access::Read && inside(folder, root))
 }
 
 /// Why an engine may not do what it asks Misty about, when that is in a closed folder.

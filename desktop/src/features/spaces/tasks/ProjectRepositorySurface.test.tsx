@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ProjectRepositorySurface } from "./ProjectRepositorySurface";
-import type { SpaceProject } from "./task_types";
+import type { SpaceProject } from "@misty/work/tasks/task_types";
 
 const open = vi.hoisted(() => vi.fn());
 vi.mock("./project_ports", () => ({ projectRepositoryPort: { maybe: () => undefined } }));

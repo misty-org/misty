@@ -5,9 +5,10 @@ import { requestOpenRoute } from "@/shared/lib/open_route";
 import { useTouch, useNotice } from "@misty/ui";
 import { useUserStore } from "@/features/account";
 import { useSpacesStore } from "@/features/spaces";
-import type { ActiveCall } from "./call_store";
+import type { ActiveCall } from "@misty/work/calls/call_store";
 import { callPath, useCallSession } from "./call_session_store";
-import { useLiveKitCall } from "./use_live_kit_call";
+import { useLiveKitCall } from "@misty/work/calls/use_live_kit_call";
+import { callNotices } from "@misty/work/calls/call_words";
 import { useCallShortcuts } from "./use_call_shortcuts";
 
 function TrackAudio({ track, muted }: { track: Track; muted: boolean }) {
@@ -72,20 +73,20 @@ export function CallSession({ call, maxPeople }: { call: ActiveCall; maxPeople: 
   }, [where, controls, nameOf, faceOf]);
   useEffect(() => () => useCallSession.getState().clear(), []);
   useNotice(controls.reconnecting, {
-    message: "Reconnecting. Your audio and video come back on their own.",
+    message: callNotices.reconnecting,
   });
   useNotice(Boolean(controls.audioBlocked) && !controls.deafened, {
-    message: "Call audio was paused by the browser.",
-    action: { label: "Enable audio", onSelect: () => controls.startAudio?.() },
+    message: callNotices.audioBlocked.message,
+    action: { label: callNotices.audioBlocked.action, onSelect: () => controls.startAudio?.() },
   });
   useNotice(controls.offerLowerHand, {
-    message: "You’re talking with your hand up.",
-    action: { label: "Lower hand", onSelect: controls.toggleHand },
+    message: callNotices.handUp.message,
+    action: { label: callNotices.handUp.action, onSelect: controls.toggleHand },
   });
   useNotice(controls.silentMic && controls.micOn && !controls.reconnecting, {
-    message: "Your microphone isn’t picking anything up.",
+    message: callNotices.silentMic.message,
     action: {
-      label: "Choose another",
+      label: callNotices.silentMic.action,
       onSelect: () => useCallSession.getState().setDevicesOpen("audio"),
     },
   });

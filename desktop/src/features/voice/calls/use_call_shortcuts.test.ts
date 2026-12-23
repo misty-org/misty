@@ -19,10 +19,10 @@ vi.mock("@/features/shortcuts", () => ({
 const store = vi.hoisted(() => ({
   mic: null as null | { on: boolean; set: ReturnType<typeof vi.fn> },
 }));
-vi.mock("./call_store", () => ({ useCallStore: { getState: () => store } }));
+vi.mock("@misty/work/calls/call_store", () => ({ useCallStore: { getState: () => store } }));
 
 import { useCallShortcuts } from "./use_call_shortcuts";
-import type { CallControls } from "./use_live_kit_call";
+import type { CallControls } from "@misty/work/calls/call_types";
 
 const controls = (micOn = false) =>
   ({

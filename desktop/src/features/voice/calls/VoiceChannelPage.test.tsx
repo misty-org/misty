@@ -22,14 +22,14 @@ vi.mock("@/features/spaces", () => ({
   watchVoicePresence: () => () => undefined,
 }));
 vi.mock("@/shared/lib/signed_in_account", () => ({ useSignedInUserId: () => "me" }));
-vi.mock("./CallAudioControls", () => ({
+vi.mock("@misty/work/calls/call_audio", () => ({
   useCallAudio: () => ({ micOn: true, toggleMic: vi.fn() }),
-  MicrophoneMenu: () => null,
 }));
+vi.mock("./CallAudioControls", () => ({ MicrophoneMenu: () => null }));
 vi.mock("./call_devices", () => ({ useSavedCamera: () => model.camera }));
 vi.mock("./DeviceChoices", () => ({ DeviceChoices: () => null }));
 vi.mock("./OwnCallFace", () => ({ OwnCallFace: () => null, useOwnCallName: () => "You" }));
-vi.mock("./voice_channels", () => ({ joinVoiceChannel: model.join }));
+vi.mock("@misty/work/calls/voice_channels", () => ({ joinVoiceChannel: model.join }));
 
 const originalMedia = Object.getOwnPropertyDescriptor(navigator, "mediaDevices");
 const lobby = (channelId = "room") => <VoiceChannelPage spaceId="space" channelId={channelId} />;

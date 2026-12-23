@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { assigneeChange, assigneeValue } from "./TaskMenus";
-import { checklistOf, filterTasks, noFilter, sortTasks, type TaskSortField } from "./task_view";
-import type { SpaceTask } from "./task_types";
+import {
+  checklistOf,
+  filterTasks,
+  noFilter,
+  sortTasks,
+  type TaskSortField,
+} from "@misty/work/tasks/task_view";
+import type { SpaceTask } from "@misty/work/tasks/task_types";
 
 function task(fields: Partial<SpaceTask>): SpaceTask {
   return {

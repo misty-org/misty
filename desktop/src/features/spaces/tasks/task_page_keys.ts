@@ -1,5 +1,5 @@
 import { notify } from "@misty/ui";
-import { type SpaceTask } from "./task_types";
+import { type SpaceTask } from "@misty/work/tasks/task_types";
 import type { TasksPageState } from "./use_tasks_page_state";
 import type { TaskPageGroups } from "./use_task_page_groups";
 import type { TaskPageActions } from "./use_task_page_actions";

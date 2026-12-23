@@ -61,9 +61,7 @@ export async function askApp<Op extends AppRequestOp>(
   args: AppRequests[Op]["args"],
 ): Promise<AppRequests[Op]["answer"]> {
   if (new TextEncoder().encode(JSON.stringify(args)).length > ARGS_LIMIT)
-    throw new Error(
-      "That is too long to send from this phone. Shorten it, or do it on the computer.",
-    );
+    throw new Error("That is too long to send. Shorten it, or do it on that computer.");
   const { request } = hostTransport();
   type Answer = AppRequests[Op]["answer"] | { stillWorking: string };
   let answer = await request<Answer>(computerId, op, { ...args });

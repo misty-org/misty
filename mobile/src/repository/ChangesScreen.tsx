@@ -16,6 +16,7 @@ import {
   SwipeRow,
   Text,
   type SwipeAction,
+  keyboardDismissMode,
 } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { ArrowDown, ArrowUp, GitBranch, GitCommitHorizontal, GitMerge, GitPullRequest, Minus, Plus, Undo2 } from "lucide-react-native";
@@ -143,7 +144,7 @@ function Changes({
         keyExtractor={(row) => ("heading" in row ? row.area : `${row.area}/${row.entry.path}`)}
         className="flex-1"
         contentContainerClassName="grow pb-4"
-        keyboardDismissMode="interactive"
+        keyboardDismissMode={keyboardDismissMode}
         keyboardShouldPersistTaps="handled"
         refreshing={refreshing}
         onRefresh={() => {

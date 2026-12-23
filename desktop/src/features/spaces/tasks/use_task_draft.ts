@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { SpaceTask, TaskChange } from "./task_types";
+import type { SpaceTask, TaskChange } from "@misty/work/tasks/task_types";
 
 export function applyTaskChange(task: SpaceTask, change: TaskChange): SpaceTask {
   const next: SpaceTask = { ...task };

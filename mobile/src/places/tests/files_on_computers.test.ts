@@ -449,6 +449,43 @@ test("a file from another computer replaces only what was chosen", async () => {
   expect((await to.source.list(inHome("Backups"))).filter((item) => item.name.startsWith("Read me"))).toHaveLength(1);
 });
 
+test("a folder that comes through the phone isn't called whole before it is", async () => {
+  const { source, place } = open("mini");
+  const names = async () => (await source.list(inHome("Backups"))).map((file) => file.name).filter((name) => name.startsWith("Hike"));
+  const hike: PhoneFile = { path: "/Hike", name: "Hike", folder: true, size: 0, modifiedAt: 1 };
+  const map: PhoneFile = { path: "/Hike/map.md", name: "map.md", folder: false, size: 3, modifiedAt: 1 };
+  let broken = true;
+  const phone: FileSource = {
+    list: async () => [map],
+    contents: async (file) => {
+      if (broken) throw new FilesProblem("offline", "It couldn't be fetched.");
+      return { uri: await draft("map"), file };
+    },
+  };
+  startCopy({ place: { id: "misty", kind: "misty", name: "Misty", root: "/" }, source: phone }, [hike], { place, source }, inHome("Backups"), "Backups", "copy");
+  const failed = await ended();
+  expect(await names()).toEqual(["Hike (not finished)"]);
+  broken = false;
+  failed.again!.act();
+  expect(await ended()).toMatchObject({ state: "done" });
+  expect(await names()).toEqual(["Hike"]);
+});
+
+test("a file that changed after the question isn't replaced, and trying again keeps both", async () => {
+  const { source, place } = open("mini");
+  const old = await source.add!(await draft("old"), "plan.md", inHome("Backups"));
+  await source.save!(old, await draft("newer words"));
+  const phone: FileSource = { list: async () => [], contents: async (file) => ({ uri: await draft("mine"), file }) };
+  const mine: PhoneFile = { path: "/plan.md", name: "plan.md", folder: false, size: 4, modifiedAt: 1 };
+  startCopy({ place: { id: "misty", kind: "misty", name: "Misty", root: "/" }, source: phone }, [mine], { place, source }, inHome("Backups"), "Backups", "copy", new Map([["/plan.md", old]]));
+  const failed = await ended();
+  expect(failed).toMatchObject({ state: "failed" });
+  expect(failed.problem).toContain("Try again to keep both");
+  failed.again!.act();
+  expect(await ended()).toMatchObject({ state: "done" });
+  expect((await source.list(inHome("Backups"))).filter((file) => file.name.startsWith("plan"))).toHaveLength(2);
+});
+
 test("a folder that comes through the phone takes the old one's name once all of it is there", async () => {
   const { source, place } = open("mini");
   await source.createFolder!(inHome("Backups"), "Trip");

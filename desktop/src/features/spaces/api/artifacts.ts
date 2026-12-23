@@ -1,3 +1,4 @@
+import { typeOfName } from "@misty/work/files/file_kinds";
 import { invoke } from "@tauri-apps/api/core";
 import { readDeviceHeaders } from "@/api/client/device_headers";
 import { isMobileApp } from "@/shared/platform/mobile";
@@ -71,35 +72,6 @@ const header = (value: string | undefined) => encodeURIComponent(value ?? "");
 
 const open = (artifact: unknown) => native<Artifact>("project_artifact_open", { artifact });
 
-export function mimeOfName(name: string): string {
-  const extension = name.split(".").pop()?.toLowerCase() ?? "";
-  return mimeByExtension[extension] ?? "application/octet-stream";
-}
-
-const mimeByExtension: Record<string, string> = {
-  png: "image/png",
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  gif: "image/gif",
-  webp: "image/webp",
-  svg: "image/svg+xml",
-  heic: "image/heic",
-  mp4: "video/mp4",
-  mov: "video/quicktime",
-  webm: "video/webm",
-  mp3: "audio/mpeg",
-  wav: "audio/wav",
-  m4a: "audio/mp4",
-  ogg: "audio/ogg",
-  pdf: "application/pdf",
-  json: "application/json",
-  csv: "text/csv",
-  md: "text/markdown",
-  txt: "text/plain",
-  html: "text/html",
-  zip: "application/zip",
-};
-
 export const artifactsAPI = {
   list: (spaceId: string): Promise<Artifact[]> =>
     native<Artifact[]>("project_artifacts_list", {
@@ -120,7 +92,7 @@ export const artifactsAPI = {
     bytes: ArtifactBytes,
     options: ArtifactTags & { mime?: string } = {},
   ): Promise<Artifact> {
-    const mime = options.mime || (bytes instanceof Blob && bytes.type) || mimeOfName(name);
+    const mime = options.mime || (bytes instanceof Blob && bytes.type) || typeOfName(name);
     const raw = await bytesOf(bytes);
     const made = await native<Artifact>("project_artifact_create", raw, {
       headers: {

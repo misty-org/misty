@@ -333,6 +333,33 @@ pub fn identity(path: &Path, who: WalkFor) -> io::Result<Option<String>> {
     identity_at(&parent, &name)
 }
 
+/// Where the folder that was at `was` is now, when it was renamed or moved on its drive. Only macOS
+/// can ask a drive for an item by its number. Those two questions go to the system itself, as the
+/// gate knows no such path. What comes back is checked at the gate, by `identity`.
+#[allow(
+    clippy::disallowed_methods,
+    reason = "asks for an item by its number, and only for where it is"
+)]
+pub fn moved_from(was: &Path, wanted: &str, who: WalkFor) -> Option<PathBuf> {
+    #[cfg(target_os = "macos")]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let number = wanted.split(':').next()?.parse::<u64>().ok()?;
+        let drive = was
+            .ancestors()
+            .find_map(|dir| std::fs::metadata(dir).ok())?
+            .dev();
+        let file = std::fs::File::open(format!("/.vol/{drive}/{number}")).ok()?;
+        let now = super::sys::file_path(&file).ok()??;
+        (now != was && identity(&now, who).ok()?.as_deref() == Some(wanted)).then_some(now)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (was, wanted, who);
+        None
+    }
+}
+
 /// `identity` for an item of a folder that is open already.
 pub fn identity_at(parent: &CheckedDir, name: &std::ffi::OsStr) -> io::Result<Option<String>> {
     let stat = parent.stat_at(name)?;

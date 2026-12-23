@@ -5,7 +5,7 @@ vi.mock("@/shared/platform/native_invoke", () => ({
   invoke: vi.fn(() => new Promise(() => undefined)),
 }));
 vi.mock("@/native/invoke", () => ({ invoke: vi.fn(() => Promise.resolve()) }));
-vi.mock("./call_store", async () => {
+vi.mock("@misty/work/calls/call_store", async () => {
   const { create } = await import("zustand");
   return { useCallStore: create(() => ({ audio: null as unknown })) };
 });
@@ -13,8 +13,20 @@ vi.mock("./call_store", async () => {
 import { RailAudioControls } from "@misty/ui";
 import { useSavedInputDevice } from "@/features/voice/input_device";
 import { CallAudioControls } from "./CallAudioControls";
-import { useSavedCallAudio, useSavedNoiseReduction, useSavedSpeaker } from "./call_devices";
-import { useCallStore } from "./call_store";
+import {
+  savedCallDevice,
+  useSavedCallAudio,
+  useSavedNoiseReduction,
+  useSavedSpeaker,
+} from "./call_devices";
+import { provideCalls, type CallHome } from "@misty/work/calls/call_home";
+import { useCallStore } from "@misty/work/calls/call_store";
+
+provideCalls({
+  audio: useSavedCallAudio,
+  noiseReduction: useSavedNoiseReduction,
+  device: savedCallDevice,
+} as unknown as CallHome);
 
 const device = (kind: MediaDeviceKind, deviceId: string, label: string) =>
   ({ kind, deviceId, label, groupId: "" }) as MediaDeviceInfo;

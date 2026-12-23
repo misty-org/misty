@@ -51,6 +51,7 @@ export function ExtensionsScreen({ route, navigation }: NativeStackScreenProps<P
         onBack={navigation.goBack}
         label="Reading skills and MCP servers"
         computer={computer}
+        nowhere="None of your computers has Misty yet"
         asked={asked}
         problem={problem}
         actions={

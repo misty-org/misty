@@ -9,7 +9,7 @@ import { spaceTaskEvent } from "@/features/spaces/list/apply_realtime_event";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { tasksAPI } from "./tasks_api";
 import { spaceTasksPath } from "./tasks_route";
-import type { SpaceTask, TaskComment } from "./task_types";
+import type { SpaceTask, TaskComment } from "@misty/work/tasks/task_types";
 
 type Known = { assignee: string; status: string };
 

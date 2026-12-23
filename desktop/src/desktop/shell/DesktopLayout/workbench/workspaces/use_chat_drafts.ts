@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState, type SetStateAction } from "react";
+import { create } from "zustand";
 import type { TerminalAgentId } from "@/features/agents";
 
 interface ChatDraft {
@@ -6,6 +7,16 @@ interface ChatDraft {
   prompt: string;
   engine: TerminalAgentId;
 }
+interface WorkspaceChats {
+  drafts: readonly ChatDraft[];
+  selected: string;
+}
+const none: WorkspaceChats = { drafts: [], selected: "" };
+
+// In memory only. Work and Editor show the same unsent chats, and hiding one keeps its text.
+const useWorkspaceChats = create<Record<string, WorkspaceChats>>(() => ({}));
+const change = (key: string, next: (chats: WorkspaceChats) => WorkspaceChats) =>
+  useWorkspaceChats.setState((all) => ({ ...all, [key]: next(all[key] ?? none) }));
 
 // The keyed workspace owns unsent prompts. Only engine-backed drafts become tabs.
 export function useChatDrafts(
@@ -13,8 +24,11 @@ export function useChatDrafts(
   initialEngine: TerminalAgentId | undefined,
   live?: string,
 ) {
-  const [drafts, setDrafts] = useState<ChatDraft[]>([]);
-  const [selected, select] = useState("");
+  const { drafts, selected } = useWorkspaceChats((all) => all[workspaceKey] ?? none);
+  const select = useCallback(
+    (id: string) => change(workspaceKey, (chats) => ({ ...chats, selected: id })),
+    [workspaceKey],
+  );
   // Closing a tab detaches its view. Overview and the Agents list still own the live session.
   const closedKey = workspaceKey + ".closed-tabs";
   const [closed, setClosed] = useState<Set<string>>(() => {
@@ -42,30 +56,37 @@ export function useChatDrafts(
   const initialized = useRef(false);
   const current = drafts.find((draft) => draft.id === selected) ?? drafts[0];
   const id = current?.id;
-  const create = useCallback((engine: TerminalAgentId) => {
-    initialized.current = true;
-    const next = { id: "draft-" + crypto.randomUUID(), prompt: "", engine };
-    setDrafts((all) => [...all, next]);
-    select(next.id);
-  }, []);
+  const create = useCallback(
+    (engine: TerminalAgentId) => {
+      initialized.current = true;
+      const next = { id: "draft-" + crypto.randomUUID(), prompt: "", engine };
+      change(workspaceKey, (chats) => ({ drafts: [...chats.drafts, next], selected: next.id }));
+    },
+    [workspaceKey],
+  );
   useLayoutEffect(() => {
-    if (live) initialized.current = true;
+    // The other page showing this workspace may have started the first chat already.
+    if (live || useWorkspaceChats.getState()[workspaceKey]?.drafts.length)
+      initialized.current = true;
     if (!initialized.current && initialEngine) create(initialEngine);
-  }, [initialEngine, live, create]);
+  }, [initialEngine, live, create, workspaceKey]);
   const setPrompt = useCallback(
-    (value: SetStateAction<string>) => {
-      setDrafts((all) =>
-        all.map((draft) =>
+    (value: SetStateAction<string>) =>
+      change(workspaceKey, (chats) => ({
+        ...chats,
+        drafts: chats.drafts.map((draft) =>
           draft.id === id
             ? { ...draft, prompt: typeof value === "function" ? value(draft.prompt) : value }
             : draft,
         ),
-      );
-    },
-    [id],
+      })),
+    [workspaceKey, id],
   );
   function remove(target: string) {
-    setDrafts((all) => all.filter((draft) => draft.id !== target));
+    change(workspaceKey, (chats) => ({
+      ...chats,
+      drafts: chats.drafts.filter((draft) => draft.id !== target),
+    }));
   }
   function detach(id: string) {
     setClosed((before) => new Set(before).add(id));

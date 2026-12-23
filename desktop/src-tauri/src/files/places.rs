@@ -299,11 +299,13 @@ pub(crate) fn speed_test(path: &Path, op: &mut super::progress::Op) -> Result<Sp
     let stop = op.stop();
     let dir = ::files::disk::CheckedDir::open_for_files(path, ::files::Access::Write)
         .map_err(|error| super::failed(path, error))?;
-    let name = std::ffi::OsString::from(format!(".misty-speed-{}", uuid::Uuid::new_v4().simple()));
+    // Cleared when this ends, or at the next start if Misty stops before that.
+    let made = super::unfinished::Unfinished::new(dir.path());
+    let name = made.name();
     let chunk: Vec<u8> = (0..SPEED_CHUNK).map(|index| (index % 251) as u8).collect();
     let measured = (|| -> std::io::Result<Speed> {
         let started = std::time::Instant::now();
-        let mut file = dir.create_file(&name)?;
+        let mut file = dir.create_file(name)?;
         let mut written = 0u64;
         while written < SPEED_BYTES {
             if stop.stopped() {
@@ -315,7 +317,7 @@ pub(crate) fn speed_test(path: &Path, op: &mut super::progress::Op) -> Result<Sp
         file.sync_all()?;
         let wrote = started.elapsed().as_secs_f64().max(0.001);
         drop(file);
-        let mut file = dir.open_file(&name)?;
+        let mut file = dir.open_file(name)?;
         #[cfg(target_os = "macos")]
         {
             use std::os::fd::AsRawFd;
@@ -342,7 +344,7 @@ pub(crate) fn speed_test(path: &Path, op: &mut super::progress::Op) -> Result<Sp
             read_mbps: megabytes(read) / took,
         })
     })();
-    let _ = dir.remove_file(&name);
+    drop(made);
     measured.map_err(|error| super::failed(path, error))
 }
 

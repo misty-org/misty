@@ -1,10 +1,11 @@
+import { issueTask } from "@misty/work/git/issue_draft";
 import { GithubProjectButton } from "./GithubProjectButton";
 import { useState } from "react";
 import { formatForgeError } from "@misty/work/git/forge_words";
 import { useUserStore } from "@/features/account/core";
 import { useProfileWindowStore } from "@/features/app-windows";
 import type { LocalTrackerTarget as TrackerTarget } from "./tracker_pages";
-import { trackerProvider } from "./project_source";
+import { trackerProvider } from "@misty/work/tasks/project_source";
 import { WorkbenchTrackerInbox } from "./WorkbenchTrackerInbox";
 import { ExternalLink, GitBranch } from "lucide-react";
 import { Button, FramedBar, IconButton, RowGroup, Text, notify } from "@misty/ui";
@@ -16,7 +17,7 @@ import { tasksAPI } from "./tasks_api";
 import { ProjectDiffsView } from "./ProjectDiffsView";
 import { ProjectIssuesView } from "./ProjectIssuesView";
 import { ProjectPullRequestsView } from "./ProjectPullRequestsView";
-import { type SpaceProject } from "./task_types";
+import { type SpaceProject } from "@misty/work/tasks/task_types";
 import {
   shortRepoName,
   repoWebUrl,
@@ -90,8 +91,7 @@ function ScopedProjectRepositoryViews({
     try {
       const created = await tasksAPI.createTask(spaceId, {
         project_id: project.id,
-        title: `#${issue.number} ${issue.title}`,
-        description: issue.url ? `Linked issue: ${issue.url}` : "",
+        ...issueTask(issue),
       });
       notify({ message: `Created task ${created.key}.` });
       onTaskCreated?.(created.id);

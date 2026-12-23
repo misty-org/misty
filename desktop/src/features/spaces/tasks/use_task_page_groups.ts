@@ -3,14 +3,15 @@ import { addDays, dayString, type ScheduledTask } from "@misty/ui";
 import { type BoardColumn } from "./TaskBoardView";
 import { assigneeName } from "./TaskFace";
 import { type TaskListGroup } from "./TaskList";
-import { plainDay } from "./task_dates";
+import { plainDay } from "@misty/work/tasks/task_dates";
+import { defaultColumns, type SpaceTask, type TaskStatus } from "@misty/work/tasks/task_types";
 import {
-  defaultColumns,
-  taskColumn,
-  type ProjectColumn,
-  type SpaceTask,
-  type TaskStatus,
-} from "./task_types";
+  columnGroups,
+  columnKey,
+  dueGroups,
+  projectGroups,
+  taskColumnKey,
+} from "@misty/work/tasks/task_groups";
 import type { TasksPageState } from "./use_tasks_page_state";
 
 export function useTaskPageGroups(s: TasksPageState) {
@@ -36,30 +37,21 @@ export function useTaskPageGroups(s: TasksPageState) {
   } = s;
   const setup = project ? data.setups.find((item) => item.project_id === project.id) : undefined;
   const columnList = setup?.columns ?? defaultColumns;
-  const columnKey = (column: ProjectColumn) => column.id || `kind:${column.kind}`;
-  const keyOf = (task: SpaceTask) => {
-    const column = taskColumn(task, setup);
-    return column ? columnKey(column) : `kind:${task.status}`;
-  };
+  const keyOf = (task: SpaceTask) => taskColumnKey(task, setup);
   const boardOpen = openTasks.filter((task) => task.status !== "backlog");
   const boardDone = closedTasks?.filter((task) => task.status === "done") ?? [];
-  const boardColumns: BoardColumn[] = columnList.map((column) => {
-    const key = columnKey(column);
-    const pool = column.kind === "done" ? boardDone : boardOpen;
-    const tasks = pool.filter((task) => keyOf(task) === key);
-    return {
+  const boardColumns: BoardColumn[] = columnGroups([...boardOpen, ...boardDone], setup).map(
+    ({ key, title, kind, tasks }) => ({
       id: key,
-      title: column.name,
-      kind: column.kind,
+      title,
+      kind,
       tasks,
       count:
-        column.kind === "done" &&
-        project &&
-        columnList.filter((item) => item.kind === "done").length === 1
+        kind === "done" && project && columnList.filter((item) => item.kind === "done").length === 1
           ? project.done_count
           : tasks.length,
-    };
-  });
+    }),
+  );
   const listGroups: TaskListGroup[] = [
     ...boardColumns
       .filter((column) => column.kind !== "done")
@@ -117,63 +109,22 @@ export function useTaskPageGroups(s: TasksPageState) {
   const groupedBy = layout === "list" ? display.groupBy : "status";
   if (groupedBy === "due") {
     const open = openTasks.filter((task) => task.status !== "backlog");
-    const bucket = (test: (task: SpaceTask) => boolean) => open.filter(test);
     listGroups.splice(
       0,
       listGroups.length,
-      {
-        key: "due:overdue",
-        status: "todo",
-        plain: true,
-        title: "Overdue",
-        tasks: bucket((task) => Boolean(task.due_on && task.due_on < today)),
-      },
-      {
-        key: "due:today",
-        status: "todo",
-        plain: true,
-        title: "Today",
-        tasks: bucket((task) => task.due_on === today),
-      },
-      {
-        key: "due:week",
-        status: "todo",
-        plain: true,
-        title: "This week",
-        tasks: bucket((task) =>
-          Boolean(task.due_on && task.due_on > today && task.due_on <= weekEnd),
-        ),
-      },
-      {
-        key: "due:later",
-        status: "todo",
-        plain: true,
-        title: "Later",
-        tasks: bucket((task) => Boolean(task.due_on && task.due_on > weekEnd)),
-      },
-      {
-        key: "due:none",
-        status: "todo",
-        plain: true,
-        title: "No due date",
-        tasks: bucket((task) => !task.due_on),
-      },
+      ...dueGroups(open).map((group) => ({ ...group, status: "todo" as TaskStatus, plain: true })),
     );
   } else if (groupedBy === "project") {
     const open = openTasks.filter((task) => task.status !== "backlog");
     listGroups.splice(
       0,
       listGroups.length,
-      ...projects
-        .map((item) => ({
-          key: `project:${item.id}`,
-          status: "todo" as TaskStatus,
-          plain: true,
-          title: item.name,
-          tasks: open.filter((task) => task.project_id === item.id),
-          onAdd: () => setCreating({ projectId: item.id, status: "todo" }),
-        }))
-        .filter((group) => group.tasks.length),
+      ...projectGroups(open, projects).map(({ projectId, ...group }) => ({
+        ...group,
+        status: "todo" as TaskStatus,
+        plain: true,
+        onAdd: () => setCreating({ projectId, status: "todo" }),
+      })),
     );
   }
   const ordered: SpaceTask[] =

@@ -596,10 +596,6 @@ fn write_attaching(input: &Value, attach: impl FnOnce()) -> Result<Value, String
         if let Some(version) = crate::files::versions::keep(&path, "agent") {
             replaced = Some(format!("version:{version}"));
             kept_as_version = true;
-            if let Err(error) = folder.remove_file(&name) {
-                let _ = folder.remove_file(&part);
-                return Err(failed(&path, error));
-            }
         } else {
             attach();
             let (trashed, failures) = crate::files::trash::trash_paths(std::slice::from_ref(&path));
@@ -613,9 +609,17 @@ fn write_attaching(input: &Value, attach: impl FnOnce()) -> Result<Value, String
     let wanted = name.to_string_lossy().into_owned();
     let mut landed = None;
     let mut conflict = false;
+    if kept_as_version {
+        // In one step, so a failure leaves the old file where it was.
+        if let Err(error) = place::replace_with(&folder, &part, &folder, &name) {
+            let _ = folder.remove_file(&part);
+            return Err(failed(&path, error));
+        }
+        landed = Some(folder.path().join(&name));
+    }
     for candidate in std::iter::once(wanted.clone())
         .chain(conflict_names(&wanted))
-        .take(1000)
+        .take(if landed.is_some() { 0 } else { 1000 })
     {
         let candidate = OsString::from(candidate);
         match place::rename_new(&folder, &part, &folder, &candidate) {

@@ -41,7 +41,7 @@ pub struct GitActionPreview {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "camelCase")]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum GitPreviewRequest {
     Amend {
         #[serde(default)]

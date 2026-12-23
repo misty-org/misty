@@ -242,11 +242,11 @@ pub fn unit_path(paths: &SessionPaths) -> Option<PathBuf> {
 /// `KillMode=process` leaves the host's terminals and runs alone when it hands them to a newer host,
 /// as `AbandonProcessGroup` does on macOS.
 #[cfg(target_os = "linux")]
-pub fn unit(paths: &SessionPaths, program: &Path) -> io::Result<String> {
+pub fn unit(program: &Path, args: &[String]) -> io::Result<String> {
     let mut command = quoted(&program.to_string_lossy())?;
-    for arg in host_args(paths) {
+    for arg in args {
         command.push(' ');
-        command.push_str(&quoted(&arg)?);
+        command.push_str(&quoted(arg)?);
     }
     let mut unit = String::from("[Unit]\nDescription=Misty agents host\n\n[Service]\n");
     if let Some(root) = std::env::var_os("MISTY_DATA_ROOT") {
@@ -257,6 +257,8 @@ pub fn unit(paths: &SessionPaths, program: &Path) -> io::Result<String> {
     unit.push_str(&format!("ExecStart=:{command}\n"));
     unit.push_str(concat!(
         "Restart=on-failure\n",
+        // Wrong arguments and a computer that was signed out don't fix themselves.
+        "RestartPreventExitStatus=2 3\n",
         "RestartSec=5\n",
         "KillMode=process\n",
         "\n[Install]\n",
@@ -290,13 +292,19 @@ fn quoted(text: &str) -> io::Result<String> {
 }
 
 #[cfg(target_os = "linux")]
+pub fn install(paths: &SessionPaths, program: &Path) -> io::Result<()> {
+    install_with(paths, program, &host_args(paths))
+}
+
+/// Installs the host's service with other arguments, for a computer without the desktop app.
+#[cfg(target_os = "linux")]
 #[allow(
     clippy::disallowed_methods,
     reason = "the host's service lives in ~/.config/systemd/user, which no grant covers"
 )]
-pub fn install(paths: &SessionPaths, program: &Path) -> io::Result<()> {
+pub fn install_with(paths: &SessionPaths, program: &Path, args: &[String]) -> io::Result<()> {
     let path = unit_path(paths).ok_or_else(|| io::Error::other("no home folder"))?;
-    let unit = unit(paths, program)?;
+    let unit = unit(program, args)?;
     if std::fs::read_to_string(&path).ok().as_deref() != Some(unit.as_str()) {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
@@ -605,7 +613,8 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn the_service_starts_at_login_restarts_on_failure_and_leaves_what_it_handed_over() {
-        let unit = unit(&paths(), Path::new("/opt/My $Apps/100%/misty-agents")).unwrap();
+        let program = Path::new("/opt/My $Apps/100%/misty-agents");
+        let unit = unit(program, &host_args(&paths())).unwrap();
         assert!(unit.contains(concat!(
             "ExecStart=:\"/opt/My $Apps/100%%/misty-agents\" \"host\" ",
             "\"--session\" \"a-0123456789abcdef\" \"--channel\" \"rel\"\n"

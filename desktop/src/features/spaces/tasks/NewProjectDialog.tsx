@@ -24,10 +24,10 @@ import { projectRepositoryPort } from "./project_ports";
 import { addGettingStarted } from "./getting_started";
 import { saveProjectRepository } from "./use_tasks";
 import { tasksAPI } from "./tasks_api";
-import type { SpaceProject } from "./task_types";
+import type { SpaceProject } from "@misty/work/tasks/task_types";
 import { shortRepoName, useProjectRepositoryStore } from "./project_repository_store";
 
-import { normalizeGithubRepo, shareableRemote } from "./project_source";
+import { shareableRemote, typedRepository } from "@misty/work/tasks/project_source";
 
 import { useRepositoryKey } from "./use_checkout_picker";
 
@@ -135,21 +135,18 @@ function ProjectSourceDialog(props: CreateProjectProps | LinkRepositoryProps) {
     setStep("sources");
   };
 
+  const typed = step === "github" ? githubSlug : repoUrl;
   const effectiveRepoUrl = useMemo(() => {
-    if (step === "github") return normalizeGithubRepo(githubSlug)?.url ?? "";
+    if (step === "github" || step === "url") return typedRepository(step, typed).url;
     if (step === "local") return localUrl.trim();
-    if (step === "url") return repoUrl.trim();
     return "";
-  }, [githubSlug, localUrl, repoUrl, step]);
+  }, [localUrl, step, typed]);
 
   const effectiveName = useMemo(() => {
     if (name.trim()) return name.trim();
-    if (step === "github") return normalizeGithubRepo(githubSlug)?.suggestedName ?? "";
-    if (step === "url" && repoUrl.trim()) {
-      return shortRepoName(repoUrl).split("/").pop() ?? "";
-    }
+    if (step === "github" || step === "url") return typedRepository(step, typed).name;
     return "";
-  }, [githubSlug, name, repoUrl, step]);
+  }, [name, step, typed]);
 
   const ready =
     step !== "sources" &&
@@ -159,12 +156,9 @@ function ProjectSourceDialog(props: CreateProjectProps | LinkRepositoryProps) {
 
   const submit = async () => {
     if (busy || picking) return;
-    if (step === "github" && !normalizeGithubRepo(githubSlug)) {
-      setError("Enter a GitHub repository as owner/repo.");
-      return;
-    }
-    if (effectiveRepoUrl && !shareableRemote(effectiveRepoUrl)) {
-      setError("Enter an HTTPS or SSH remote without credentials or query parameters.");
+    const wrong = step === "github" || step === "url" ? typedRepository(step, typed).problem : "";
+    if (wrong) {
+      setError(wrong);
       return;
     }
     if (!ready) return;

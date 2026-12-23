@@ -380,13 +380,7 @@ impl Engine for GrokEngine {
     fn host_command(&self, req: &SendRequest, bin: &str) -> Result<BuiltCommand, String> {
         let mut cmd = command_for_binary(bin);
         let absolute = |path: &std::path::Path| path.to_string_lossy().replace('\\', "/");
-        for rule in super::transcripts::tool_read_rules(absolute)
-            .into_iter()
-            .chain(super::folder_answers::deny_rules(
-                &req.closed_folders,
-                absolute,
-            ))
-        {
+        for rule in super::folder_answers::rules_for(req, absolute)? {
             cmd.arg("--deny");
             cmd.arg(rule);
         }
@@ -490,7 +484,9 @@ mod tests {
             .any(|rule| rule.contains("/.grok/sessions/**")));
         assert!(denied
             .iter()
-            .all(|rule| rule.starts_with("Read(") && !rule.starts_with("Read(//")));
+            .all(|rule| rule.starts_with("Read(") || rule.starts_with("Edit(")));
+        // Grok takes one slash for the top of the drive, where Claude Code takes two.
+        assert!(!denied.iter().any(|rule| rule.contains("(//")));
         assert!(args.iter().rposition(|a| a == "--deny") < args.iter().position(|a| a == "agent"));
         let sandboxed = built.command.as_std().get_envs().any(|(key, value)| {
             key == "GROK_SANDBOX" && value == Some(std::ffi::OsStr::new("workspace"))

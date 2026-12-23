@@ -38,7 +38,7 @@ import type {
   TaskLabel,
   TaskPriority,
   TaskStatus,
-} from "./task_types";
+} from "@misty/work/tasks/task_types";
 
 export function StatusMenuItems({
   value,

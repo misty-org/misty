@@ -576,6 +576,7 @@
     "agent_working_files",
     "space_tools_offer",
     "space_tools_withdraw",
+    "space_folder_forget",
     "space_folder_grant",
     "space_folder_grant_scope",
     "space_folders_linked",

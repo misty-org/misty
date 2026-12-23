@@ -125,14 +125,18 @@ fn files_in(folder: &Path) -> io::Result<Vec<Found<OsString>>> {
         .collect())
 }
 
-/// Every file in a folder and the folders in it, with a package counting as one file.
-fn files_under(root: &Path) -> io::Result<Vec<Found<PathBuf>>> {
-    let mut found = Vec::new();
+/// Every file in a folder and the folders in it, with a package counting as one file, and the hidden
+/// items, which stay.
+fn files_under(root: &Path) -> io::Result<(Vec<Found<PathBuf>>, Vec<String>)> {
+    let (mut found, mut hidden) = (Vec::new(), Vec::new());
     let mut folders = vec![(root.to_path_buf(), PathBuf::new())];
     while let Some((folder, relative)) = folders.pop() {
         let dir = files_gate::dir(&folder, Access::Read)?;
         for item in dir.read_dir()? {
             if item.name.to_string_lossy().starts_with('.') {
+                if !is_os_junk(&item.name.to_string_lossy()) {
+                    hidden.push(folder.join(&item.name).display().to_string());
+                }
                 continue;
             }
             let path = folder.join(&item.name);
@@ -150,7 +154,7 @@ fn files_under(root: &Path) -> io::Result<Vec<Found<PathBuf>>> {
             }
         }
     }
-    Ok(found)
+    Ok((found, hidden))
 }
 
 fn millis(time: Option<SystemTime>) -> Option<i64> {
@@ -256,7 +260,9 @@ pub(crate) fn flatten_plan(dir: &Path) -> io::Result<Plan> {
         .collect();
     let mut plan = Plan::default();
     for folder in &folders {
-        for (path, _, _, _) in files_under(folder)? {
+        let (files, hidden) = files_under(folder)?;
+        plan.skipped.extend(hidden);
+        for (path, _, _, _) in files {
             let name = path
                 .file_name()
                 .map(|name| name.to_string_lossy().into_owned())
@@ -299,7 +305,9 @@ pub(crate) fn merge_plan(from: &Path, into: &Path, policy: MergePolicy) -> io::R
     }
     let mut plan = Plan::default();
     let mut taken: HashMap<PathBuf, HashSet<String>> = HashMap::new();
-    for (path, relative, _, modified) in files_under(from)? {
+    let (files, hidden) = files_under(from)?;
+    plan.skipped.extend(hidden);
+    for (path, relative, _, modified) in files {
         let parent = relative.parent().map(Path::to_path_buf).unwrap_or_default();
         let target_dir = into.join(&parent);
         let name = relative
@@ -311,6 +319,18 @@ pub(crate) fn merge_plan(from: &Path, into: &Path, policy: MergePolicy) -> io::R
         let mut chosen = name.clone();
         let mut replace = false;
         if let Some(there) = there {
+            // A file never takes the place of a folder, or the other way round. And when a package
+            // was changed says little about what is inside it.
+            let ours = fs_files::symlink_metadata(&path)?;
+            let policy = match policy {
+                MergePolicy::Replace | MergePolicy::KeepNewer
+                    if ours.is_dir() != there.is_dir() =>
+                {
+                    MergePolicy::KeepBoth
+                }
+                MergePolicy::KeepNewer if ours.is_dir() => MergePolicy::KeepBoth,
+                policy => policy,
+            };
             match policy {
                 MergePolicy::Skip => {
                     plan.skipped.push(path.display().to_string());

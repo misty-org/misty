@@ -1,6 +1,5 @@
 import { revealInSystem } from "@/shared/platform/open_external_link";
-import { useSidePanel } from "@/features/agents/context-panel/side_panel_store";
-import { useFilesStore } from "@/features/agents/context-panel/files/files_store";
+import { openFileTool } from "@/features/agents/tool_host";
 import { useChatId } from "@/features/agents/conversations/state/chat_messages";
 import { useChatFolder } from "@/features/agents/shared-folders/chat_folder";
 import { resolveChatFileLink } from "./file_link_resolution";
@@ -12,9 +11,7 @@ export function useReplyFolder(): string {
 
 export function openChatFilePath(rawPath: string, folder: string): void {
   void resolveChatFileLink(rawPath, folder).then((path) => {
-    if (!path) return;
-    void useFilesStore.getState().openFile(path);
-    useSidePanel.getState().open("files");
+    if (path) openFileTool(path);
   });
 }
 

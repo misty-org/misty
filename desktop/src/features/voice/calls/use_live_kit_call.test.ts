@@ -147,7 +147,7 @@ const signals = vi.hoisted(() => ({
     dispose: ReturnType<typeof vi.fn>;
   }>,
 }));
-vi.mock("./call_signals", () => ({
+vi.mock("@misty/work/calls/call_signals", () => ({
   CallSignals: class {
     view = {
       hands: new Map<string, number>(),
@@ -191,7 +191,7 @@ const api = vi.hoisted(() => ({
   callToken: vi.fn(async () => ({ token: "t", url: "wss://calls", room: "dm:d1" })),
   moderateCall: vi.fn(async () => undefined),
 }));
-vi.mock("./call_api", () => ({ callAPI: api }));
+vi.mock("@misty/work/calls/call_api", () => ({ callAPI: api }));
 
 const sounds = vi.hoisted(() => ({ playCallSound: vi.fn() }));
 vi.mock("./call_sounds", () => sounds);
@@ -215,7 +215,15 @@ const moderators = vi.hoisted(() => ({
   moderatesVoice: vi.fn(() => true),
   prepareVoiceModerators: vi.fn(),
 }));
-vi.mock("./call_moderators", () => moderators);
+vi.mock("@/features/spaces", () => ({
+  memberCan: moderators.moderatesVoice,
+  prepareMemberCan: async (spaceId: string) => moderators.prepareVoiceModerators(spaceId),
+  onRealtimeMessage: vi.fn(),
+  onRealtimeOpen: vi.fn(),
+  sendRealtimeMessage: vi.fn(),
+  spaceRequest: vi.fn(),
+  useVoicePresence: { getState: () => ({ bySpace: {} }), subscribe: vi.fn() },
+}));
 
 const devices = vi.hoisted(() => ({ speakerPickable: true }));
 vi.mock("./call_devices", async () => {
@@ -237,20 +245,19 @@ vi.mock("./call_devices", async () => {
       audiooutput: setting(""),
       videoinput: setting(""),
     },
-    rememberSpeaker: vi.fn(async () => undefined),
     canPickSpeaker: () => devices.speakerPickable,
-    microphoneFailure: (_error: unknown, fallback: string) => fallback,
   };
 });
 
-vi.mock("./call_room", async (importOriginal) => ({
+vi.mock("@misty/work/calls/call_room", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   checkCallRoom: vi.fn(),
 }));
 
-import { useCallStore, type ActiveCall } from "./call_store";
+import "./call_home";
+import { useCallStore, type ActiveCall } from "@misty/work/calls/call_store";
 import { savedCallDevice, useSavedCallAudio, useSavedNoiseReduction } from "./call_devices";
-import { AGENT_VOICE_PREFIX, useLiveKitCall } from "./use_live_kit_call";
+import { AGENT_VOICE_PREFIX, useLiveKitCall } from "@misty/work/calls/use_live_kit_call";
 
 type FakeRoom = InstanceType<typeof lk.Room>;
 
@@ -342,9 +349,7 @@ describe("joining", () => {
 
   it("says the microphone couldn't start and joins muted", async () => {
     lk.configure = (room) => {
-      room.localParticipant.micFails = Object.assign(new Error("denied"), {
-        name: "NotAllowedError",
-      });
+      room.localParticipant.micFails = new Error("busy");
     };
     const { result } = await joined();
     await waitFor(() =>
@@ -702,7 +707,7 @@ describe("controls", () => {
     expect(moderators.prepareVoiceModerators).toHaveBeenCalledWith("sp1");
     const made = signals.made.at(-1)!;
     expect(made.mayModerate?.("ana")).toBe(true);
-    expect(moderators.moderatesVoice).toHaveBeenCalledWith("sp1", "ana");
+    expect(moderators.moderatesVoice).toHaveBeenCalledWith("sp1", "ana", "members.remove");
     act(() => made.events.muted());
     expect(useSavedCallAudio.getState().value.muted).toBe(true);
     expect(ui.notify).toHaveBeenCalledWith({ message: "A moderator muted you." });
@@ -717,7 +722,7 @@ describe("controls", () => {
     const track = room.localParticipant.getTrackPublication(lk.Source.Microphone)
       ?.track as InstanceType<typeof lk.LocalAudioTrack>;
     act(() => room.emit("localTrackPublished", { source: lk.Source.Microphone, track }));
-    expect(noise.applyNoiseReduction).toHaveBeenCalledWith(track, true);
+    await waitFor(() => expect(noise.applyNoiseReduction).toHaveBeenCalledWith(track, true));
 
     act(() => result.current.setNoiseReduction(false));
     await waitFor(() => expect(noise.applyNoiseReduction).toHaveBeenLastCalledWith(track, false));

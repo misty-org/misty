@@ -3,7 +3,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { deferred } from "@/tests/deferred";
 import { IssueDialog } from "./IssueDialog";
-import { issueTemplateSource, type IssueTemplates } from "./issue_templates";
+import type { IssueTemplates } from "@misty/work/git/issue_draft";
+import { issueTemplateSource } from "./issue_templates";
 
 const fixture = vi.hoisted(() => ({
   account: "person",

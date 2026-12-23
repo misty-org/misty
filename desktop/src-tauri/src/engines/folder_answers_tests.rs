@@ -86,8 +86,68 @@ fn a_closed_folder_inside_an_open_one_is_passed_on_as_closed() {
 #[test]
 fn an_engine_is_never_kept_out_of_the_folder_it_works_in() {
     let desk = desk();
+    let beside = desk.folder("beside");
+    std::fs::write(desk.root.join("note.txt"), "x").unwrap();
     refuse(&desk.data, "scout", None, &desk.root, Access::Read).unwrap();
-    assert!(desk.folders(&[]).closed.is_empty());
+    let closed = desk.folders(&[]).closed;
+    assert!(!closed.iter().any(|(root, _)| root.ends_with("chat")));
+    // But of everything beside it.
+    for shut in [beside, desk.root.join("note.txt")] {
+        assert!(closed.contains(&(shut, Access::Read)));
+    }
+    refuse(
+        &desk.data,
+        "scout",
+        None,
+        &desk.folder("chat"),
+        Access::Read,
+    )
+    .unwrap();
+    let closed = desk.folders(&[]).closed;
+    assert!(!closed.iter().any(|(root, _)| root.ends_with("chat")));
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_closed_folder_that_was_renamed_is_passed_on_where_it_is_now() {
+    let desk = desk();
+    let work = desk.folder("work");
+    let (old, new) = (desk.folder("work/private"), work.join("renamed"));
+    allow(&desk.data, "scout", &work, Access::Write).unwrap();
+    refuse(&desk.data, "scout", None, &old, Access::Read).unwrap();
+    std::fs::rename(&old, &new).unwrap();
+    let shut = (new, Access::Read);
+    assert!(desk.folders(&[]).closed.contains(&shut));
+    // The answer went with it.
+    assert_eq!(desk.folders(&[]).closed, [shut]);
+}
+
+#[test]
+fn an_engine_that_can_t_be_kept_out_doesn_t_start() {
+    use AcpFlavor::{Agy, Gemini, Grok};
+    let start = |kind, full, closed: &str| {
+        let folders = Folders {
+            dirs: vec!["/given".into()],
+            closed: vec![(closed.into(), Access::Read)],
+        };
+        cannot_start(kind, full, "/work", &folders).is_none()
+    };
+    for kind in [EngineKind::Claude, EngineKind::Codex] {
+        assert!(start(kind, true, "/work/shut"));
+    }
+    assert!(start(EngineKind::Acp(Grok), false, "/work/shut"));
+    assert!(!start(EngineKind::Acp(Grok), true, "/else"));
+    for flavor in [Agy, Gemini] {
+        assert!(start(EngineKind::Acp(flavor), false, "/else"));
+        assert!(!start(EngineKind::Acp(flavor), true, "/else"));
+        assert!(!start(EngineKind::Acp(flavor), false, "/work/shut"));
+        assert!(!start(EngineKind::Acp(flavor), false, "/given/shut"));
+    }
+    let none = Folders::default();
+    assert_eq!(
+        cannot_start(EngineKind::Acp(Agy), true, "/work", &none),
+        None
+    );
 }
 
 #[test]
@@ -105,6 +165,9 @@ fn rules_close_reading_and_changing_or_changing_alone() {
             "Edit(//c/**)"
         ]
     );
+    let file = tempfile::NamedTempFile::new().unwrap();
+    let rules = deny_rules(&[(file.path().into(), Access::Write)], text);
+    assert_eq!(rules, [format!("Edit({})", text(file.path()))]);
 }
 
 #[test]
