@@ -109,10 +109,10 @@ rusqlite = { version = "0.32", features = ["bundled"] }
 # The terminal panel beside a chat runs the person's shell on a real pseudo-terminal.
 misty-pty = { path = "crates/pty" }
 # The panels beside a chat: libgit2 for reading a folder's Git state and writing its index
-# (MIT/Apache-2.0 bindings; libgit2 is GPL-2.0 with the linking exception; its HTTPS transport
-# pushes a Project to its mirror), ripgrep's walker for .gitignore-aware search (MIT/Unlicense)
-# and the OS trash (MIT).
-git2 = { version = "0.20", default-features = false, features = ["vendored-libgit2", "https"] }
+# (MIT/Apache-2.0 bindings; libgit2 is GPL-2.0 with the linking exception), ripgrep's walker for
+# .gitignore-aware search (MIT/Unlicense) and the OS trash (MIT). Fetching and pushing run the git
+# program. libgit2's HTTPS would link OpenSSL, which most Macs don't have.
+git2 = { version = "0.20", default-features = false, features = ["vendored-libgit2"] }
 ignore = "0.4"
 trash = "5"
 zeroize = "1"

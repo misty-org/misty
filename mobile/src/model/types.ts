@@ -6,7 +6,8 @@ import type { QueuedMessage } from "@misty/work/host/queued_messages";
 // These mirror the shapes the computers and the server send, so real data can replace the samples
 // without touching a screen.
 
-export type Computer = { id: string; name: string; online: boolean; lastSeen?: string };
+/** `main` is the one that runs what isn't sent to another. */
+export type Computer = { id: string; name: string; online: boolean; lastSeen?: string; main?: boolean };
 export type Workspace = { id: string; name: string; computerId: string };
 
 export type Conversation = ServerConversation & {

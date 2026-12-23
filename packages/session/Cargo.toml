@@ -1,0 +1,31 @@
+[package]
+name = "misty-session"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "AGPL-3.0-or-later"
+description = "Signs the phone in to a Misty server and makes its requests. The app never sees a token."
+
+[workspace]
+
+[dependencies]
+base64 = "0.22"
+percent-encoding = "2"
+reqwest = { version = "0.13.4", default-features = false, features = ["rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+session = { path = "../../desktop/src-tauri/crates/session" }
+tokio = { version = "1", features = ["fs", "macros", "rt-multi-thread", "sync", "time"] }
+url = "2"
+uuid = { version = "1", features = ["v4"] }
+
+[target.'cfg(target_vendor = "apple")'.dependencies]
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFBase", "CFData", "CFDictionary", "CFError", "CFNumber", "CFString"] }
+objc2-security = { version = "0.3.2", default-features = false, features = ["std", "SecAccessControl", "SecBase", "SecItem", "SecKey"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["io-util", "net"] }
+
+[profile.release]
+opt-level = "s"

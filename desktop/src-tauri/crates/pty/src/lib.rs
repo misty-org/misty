@@ -1,5 +1,4 @@
-//! Pseudo-terminals on macOS, Linux and Windows. Adapted from the MIT-licensed `portable-pty` crate of
-//! https://github.com/wezterm/wezterm; see LICENSE.
+//! Pseudo-terminals on macOS, Linux and Windows.
 //!
 //! ```no_run
 //! use misty_pty::{CommandBuilder, PtySize, native_pty_system, PtySystem};

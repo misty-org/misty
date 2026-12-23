@@ -19,3 +19,7 @@ export { chatEffort } from "./conversations/composer/controls/engine_options";
 export { engineModesFor, useEngineModes } from "./engines/engine_modes";
 export { chooseMode, effectivePermissionMode, usePermissionMode } from "./plans/permission_mode";
 export { useCollaborationStore } from "./plans/store";
+export { dataUrl as attachmentDataUrl } from "./conversations/composer/local_attachments";
+export { maxMistyDraftAttachments as mostDraftAttachments } from "./conversations/composer/misty_image_values";
+export type { EngineRunFile } from "./engines/engine_run";
+export type { MistyImageAttachment } from "@misty/work/conversation/conversation_types";

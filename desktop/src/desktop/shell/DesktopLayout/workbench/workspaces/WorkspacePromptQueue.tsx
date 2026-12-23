@@ -101,7 +101,8 @@ export function WorkspacePromptQueue({
                   </>
                 ) : (
                   <>
-                    {canSteer ? (
+                    {/* A run under way takes words only. */}
+                    {canSteer && !item.files ? (
                       <Button
                         size="sm"
                         variant="quiet"
@@ -159,7 +160,8 @@ export function WorkspacePromptQueue({
                   }}
                 />
               ) : (
-                item.text
+                item.text +
+                (item.files ? ` (with ${item.files.map(({ name }) => name).join(", ")})` : "")
               )}
             </ComposerStatusRow>
           </div>

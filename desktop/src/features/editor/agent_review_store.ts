@@ -22,6 +22,8 @@ export interface AgentReview {
   crlf?: boolean;
   /** The runs that made the edits. An edit asked for in the editor has none. */
   runs?: AgentRun[];
+  /** The project folder, when a model changed the file from the editor. No run has a copy then. */
+  askedIn?: string;
 }
 
 export const useAgentReviewStore = create<{ reviews: ReadonlyMap<string, AgentReview> }>(() => ({
@@ -49,15 +51,24 @@ export function agentChanged(
   path: string,
   before: string | null,
   after: string | null,
-  { crlf, run }: { crlf?: boolean; run?: AgentRun } = {},
+  { crlf, run, askedIn }: { crlf?: boolean; run?: AgentRun; askedIn?: string } = {},
 ) {
   const review = getAgentReview(path);
   const runs = [...(review?.runs ?? [])];
   if (run && !runs.some((it) => it.runId === run.runId)) runs.push(run);
-  if (!review) return put(path, measured({ path, base: before, text: after, crlf, runs }));
+  if (!review) return put(path, measured({ path, base: before, text: after, crlf, runs, askedIn }));
   // Somebody may have typed on since: the review then already holds the newer text.
   const text = review.text === before ? after : review.text;
-  put(path, measured({ ...review, text, crlf: review.crlf ?? crlf, runs }));
+  put(
+    path,
+    measured({
+      ...review,
+      text,
+      crlf: review.crlf ?? crlf,
+      runs,
+      askedIn: review.askedIn ?? askedIn,
+    }),
+  );
 }
 
 /** Puts back a review from before the page was reloaded. */

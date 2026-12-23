@@ -195,6 +195,27 @@ describe("after a reload", () => {
     expect(getAgentReview("/kept/a.ts")).toBeUndefined();
   });
 
+  it("brings back an edit asked for in the editor, with only the lines it replaced", async () => {
+    // Nothing changed on disk until the person saves.
+    const after = ONE.replace("two\nthree", "TWO");
+    agentChanged("/kept/a.ts", ONE, after, { askedIn: "/kept" });
+    at("").disk.set("a.ts", after);
+    await saved("/kept/a.ts");
+    const [review] = Object.values(JSON.parse(localStorage.getItem(KEY)!) as object);
+    expect(review).toMatchObject({ lines: "two\nthree\n" });
+    reload();
+    await vi.waitFor(() =>
+      expect(getAgentReview("/kept/a.ts")).toMatchObject({ base: ONE, text: after, changes: 1 }),
+    );
+    // An agent goes on with the same file, and both edits still come back.
+    edit("a.ts", after.replace("five", "FIVE"), "later");
+    await vi.waitFor(() => expect(localStorage.getItem(KEY)).toContain("later"));
+    reload();
+    await vi.waitFor(() => expect(getAgentReview("/kept/a.ts")).toMatchObject({ base: ONE }));
+    finishAgentReview("/kept/a.ts");
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
   it("forgets a review the person finished", async () => {
     edit("a.ts", "x\n");
     await saved("/kept/a.ts");

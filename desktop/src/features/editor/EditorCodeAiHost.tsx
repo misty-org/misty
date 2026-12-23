@@ -213,7 +213,8 @@ export function useEditorCodeAi({
       if (replacement === inline.text) throw new Error("The model changed nothing.");
       const before = view.state.doc.toString();
       const after = before.slice(0, target.from) + replacement + before.slice(target.to);
-      if (!getAgentReview(reviewPath)) agentChanged(reviewPath, before, after);
+      if (!getAgentReview(reviewPath))
+        agentChanged(reviewPath, before, after, { askedIn: workspaceRoot });
       view.dispatch({
         changes: { ...target, insert: replacement },
         selection: { anchor: target.from },

@@ -1,6 +1,8 @@
 // Keeps which files still wait for review across a reload or a restart. Only paths, runs, line
 // numbers and checksums are kept here. The texts come from the file itself and from what was saved
 // before the run on its own computer, and a review comes back only when both are exactly as before.
+// An edit asked for in the editor has no run, so the lines it replaced are kept until it is decided
+// about. Files that may hold secrets never go to a model, so they have none of those.
 import {
   carryChange,
   getAgentReview,
@@ -11,7 +13,7 @@ import {
 import { agentAccountId } from "@/features/agents/run_events";
 import { hostOf } from "@/shared/lib/remote_folder";
 import { pathInFolder } from "./agent_edit_items";
-import { copiedParts, joinedParts, type CopiedPart } from "./copied_parts";
+import { copiedParts, joinedParts, linesOnlyIn, type CopiedPart } from "./copied_parts";
 import { runFileVersions } from "./run_file_versions";
 import { draftAt, normalizedText, onAnyFileSaved } from "./workspace_drafts";
 import { readFileText } from "./workspace_files";
@@ -22,14 +24,18 @@ interface KeptReview {
   text: string | null;
   /** Checksum of the file without the edits, `null` when the agent made it. */
   base: string | null;
-  /** The file without the edits, from the file itself and then from before each run. */
+  /** The file without the edits, from the file itself, from before each run and from `lines`. */
   parts: CopiedPart[];
+  /** Lines an edit asked for in the editor replaced, which are nowhere else. */
+  lines?: string;
+  askedIn?: string;
   crlf?: boolean;
   at: number;
 }
 type Kept = Record<string, KeptReview>;
 
 const SAVE_MS = 250;
+const MOST_LINES = 200_000;
 const MOST_KEPT = 500;
 /** Snapshots of runs are kept this long. */
 const KEPT_MS = 30 * 24 * 60 * 60 * 1000;
@@ -79,7 +85,8 @@ async function beforeRun(run: AgentRun, path: string): Promise<string | null | u
 /** What to keep of a review, or nothing when it couldn't be brought back from that. */
 async function toKeep(path: string): Promise<KeptReview | undefined> {
   const review = getAgentReview(path);
-  if (!review?.runs?.length) return undefined;
+  if (!review || (!review.runs?.length && !review.askedIn)) return undefined;
+  const { runs = [], askedIn } = review;
   let { base, text } = review;
   const draft = draftAt(path);
   if (draft && text !== null) {
@@ -89,13 +96,17 @@ async function toKeep(path: string): Promise<KeptReview | undefined> {
     text = disk;
   }
   if (base === text) return undefined;
-  const before = await Promise.all(review.runs.map((run) => beforeRun(run, path)));
+  const before = await Promise.all(runs.map((run) => beforeRun(run, path)));
   if (base === null && !before.includes(null)) return undefined;
-  const parts =
-    base === null ? [] : copiedParts(base, [text ?? "", ...before.map((it) => it ?? "")]);
+  const sources = [text ?? "", ...before.map((it) => it ?? "")];
+  const lines = askedIn && base !== null ? linesOnlyIn(base, sources) : "";
+  if (lines.length > MOST_LINES) return undefined;
+  const parts = base === null ? [] : copiedParts(base, [...sources, lines]);
   if (!parts) return undefined;
   return {
-    runs: review.runs,
+    runs,
+    ...(askedIn ? { askedIn } : {}),
+    ...(lines ? { lines } : {}),
     text: text === null ? null : await checksum(text),
     base: base === null ? null : await checksum(base),
     parts,
@@ -147,19 +158,20 @@ export function keepReviews(account: () => string) {
  * when that can't be told at the moment.
  */
 async function rebuilt(path: string, kept: KeptReview) {
-  const folder = (await runFileVersions(kept.runs[0]!, []))?.folder;
+  const folder = kept.askedIn ?? (await runFileVersions(kept.runs[0]!, []))?.folder;
   const relative = folder && pathInFolder(folder, path);
   if (!relative) return null;
   const now = await readFileText({ account: agentAccountId(), root: folder }, relative);
   if (!now) return undefined;
   if ((now.text === null ? null : await checksum(now.text)) !== kept.text) return null;
   const before = await Promise.all(kept.runs.map((run) => beforeRun(run, path)));
-  const { runs, crlf } = kept;
+  const { runs, crlf, askedIn } = kept;
   if (kept.base === null)
-    return before.includes(null) ? { path, base: null, text: now.text, crlf, runs } : null;
-  const base = joinedParts(kept.parts, [now.text ?? "", ...before.map((it) => it ?? "")]);
+    return before.includes(null) ? { path, base: null, text: now.text, crlf, runs, askedIn } : null;
+  const sources = [now.text ?? "", ...before.map((it) => it ?? ""), kept.lines ?? ""];
+  const base = joinedParts(kept.parts, sources);
   if (base === undefined || (await checksum(base)) !== kept.base) return null;
-  return { path, base, text: now.text, crlf, runs };
+  return { path, base, text: now.text, crlf, runs, askedIn };
 }
 
 /**

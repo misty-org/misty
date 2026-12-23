@@ -1,13 +1,4 @@
-import {
-  useCallback,
-  useContext,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { ArrowLeft, Square, SquareArrowOutUpRight, Wrench } from "lucide-react";
 import {
   ChannelHeader,
@@ -51,6 +42,8 @@ import { useWorkspaceConversation } from "./use_workspace_conversation";
 import { parsePairedTarget } from "./execution_host_terminal";
 import { moveSavedConversation } from "./session_saving";
 import { useSlashCommandMenu } from "@/features/agents/composer_controls";
+import { useChatFiles } from "./chat_files";
+import { useSessionPrompts } from "./use_session_prompts";
 import { takeWaitingDraft, useWaitingDraft } from "./work_draft";
 import { useWorkComposerControls } from "./WorkComposerControls";
 import { workspaceAgentProfile } from "./workspace_agent_profile";
@@ -61,12 +54,8 @@ import { useWorkspaceStructuredSessionStore } from "./workspace_structured_sessi
 import { localPlatformInfo, supportsStructuredSession } from "./workspace_session_support";
 import { WorkspacePromptQueue } from "./WorkspacePromptQueue";
 import {
-  canAutoSendWorkspacePrompt,
-  claimWorkspacePrompt,
   clearWorkspacePrompt,
   leaveWorkspaceSession,
-  readWorkspacePrompt,
-  restoreWorkspacePrompt,
   type WorkspaceSession,
 } from "./workspace_session_view";
 
@@ -152,6 +141,7 @@ export function WorkspaceSessionView({
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [draft, setDraft] = useSessionDraft(scope, workspaceId, target);
+  const { files, setFiles, composer: fileProps } = useChatFiles(scope, workspaceId, target);
   const waitingDraft = useWaitingDraft(scope, workspaceId);
   useLayoutEffect(() => {
     if (waitingDraft === undefined || !viewShown || !structuredSupported || elsewhere) return;
@@ -169,10 +159,6 @@ export function WorkspaceSessionView({
     // The commands listed here are this computer's own.
     disabled: !structuredSupported || remote,
   });
-  const [, refreshPrompt] = useState(0);
-  const pendingPrompt = readWorkspacePrompt(target);
-  const [sendingPending, setSendingPending] = useState(false);
-
   const { transcriptRef, showEarlier } = useTranscriptScroll({
     shown: inChat,
     conversationId: effectiveConversationId,
@@ -187,62 +173,26 @@ export function WorkspaceSessionView({
     leaveWorkspaceSession(scope, workspaceId);
   };
 
-  const deliverPrompt = useCallback(
-    async (text: string, automatic: boolean, fromComposer = false) => {
-      if (!structuredSupported || elsewhere) return;
-      if (automatic) setSendingPending(true);
-      if (fromComposer) setDraft("");
-      refreshPrompt((n) => n + 1);
-      try {
-        const result = await structured.sendPrompt(text);
-        if (!result.ok && result.error) {
-          if (automatic) restoreWorkspacePrompt(target, text);
-          if (fromComposer) {
-            setDraft((current) => current || text);
-          }
-          notify({ tone: "error", message: result.error });
-          return;
-        }
-        clearWorkspacePrompt(target);
-      } catch (cause) {
-        const message = cause instanceof Error ? cause.message : String(cause);
-        if (automatic) restoreWorkspacePrompt(target, text);
-        if (fromComposer) {
-          setDraft((current) => current || text);
-        }
-        notify({ tone: "error", message });
-      } finally {
-        if (automatic) setSendingPending(false);
-        refreshPrompt((n) => n + 1);
-      }
-    },
-    [elsewhere, setDraft, structured, structuredSupported, target],
-  );
-
-  // One-shot dispatch of a staged prompt from WorkspaceAgentChat through the native structured engine runner.
-  useEffect(() => {
-    if (!structuredSupported || !pendingPrompt || sendingPending) return;
-    if (!canAutoSendWorkspacePrompt(target)) return;
-    const claimed = claimWorkspacePrompt(target);
-    if (claimed) void deliverPrompt(claimed, true);
-  }, [deliverPrompt, pendingPrompt, sendingPending, structuredSupported, target]);
-
-  function sendPendingPrompt() {
-    if (!pendingPrompt || sendingPending || !structuredSupported) return;
-    const claimed = claimWorkspacePrompt(target) ?? pendingPrompt;
-    void deliverPrompt(claimed, true);
-  }
-
-  function submitDraft() {
-    const trimmed = draft.trim();
-    if (!trimmed || !structuredSupported) return;
-    void deliverPrompt(trimmed, false, true);
-  }
-
-  function dismissPrompt() {
-    clearWorkspacePrompt(target);
-    refreshPrompt((n) => n + 1);
-  }
+  const {
+    pendingPrompt,
+    sendingPending,
+    deliverPrompt,
+    sendPendingPrompt,
+    submitDraft,
+    retry,
+    dismissPrompt,
+  } = useSessionPrompts({
+    target,
+    enabled: structuredSupported,
+    elsewhere: Boolean(elsewhere),
+    runs: structured.runs,
+    send: structured.sendPrompt,
+    draft,
+    setDraft,
+    files,
+    setFiles,
+    textareaRef,
+  });
 
   const turnAnswers = useMemo<TurnAnswers>(
     () => ({
@@ -404,7 +354,7 @@ export function WorkspaceSessionView({
                       conversation: structured.conversation,
                       agent: profile,
                       working: structured.working,
-                      onRetry: (retryPrompt) => void deliverPrompt(retryPrompt, false),
+                      onRetry: retry,
                     }}
                   />
                 </TurnAnswersContext.Provider>
@@ -448,6 +398,8 @@ export function WorkspaceSessionView({
                 <MistyComposer
                   value={draft}
                   onChange={setDraft}
+                  {...fileProps}
+                  onError={(message) => notify({ tone: "error", message })}
                   textareaRef={textareaRef}
                   onKeyDown={slashMenu.onKeyDown}
                   popup={slashMenu.popup}

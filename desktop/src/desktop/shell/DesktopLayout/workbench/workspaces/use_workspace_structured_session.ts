@@ -4,7 +4,7 @@ import { turnsConversation } from "@misty/work/conversation/turns_conversation";
 import { notify } from "@misty/ui";
 import { invoke } from "@/native/invoke";
 import { parseRemoteFolder } from "@/shared/lib/remote_folder";
-import { aiSurfaceAPI } from "@/features/agents";
+import { aiSurfaceAPI, type EngineRunFile } from "@/features/agents";
 import {
   answerHere,
   type ApprovalDecision,
@@ -113,7 +113,7 @@ export function useWorkspaceStructuredSession({
   }, [adapted.perTurn]);
 
   const sendPrompt = useCallback(
-    async (text: string) => {
+    async (text: string, files?: EngineRunFile[]) => {
       // The agent is told what was said before, so the saved turns have to be here first.
       await ready();
       return runPrompt(
@@ -129,6 +129,7 @@ export function useWorkspaceStructuredSession({
           registrySessionId,
         },
         text,
+        { files },
       );
     },
     [

@@ -9,7 +9,7 @@ import type { Computer, Conversation, Workspace } from "./types";
 // Invented content for designing the screens. Delete this file when the real client lands.
 
 export const computers: Computer[] = [
-  { id: "mbp", name: "MacBook Pro", online: true },
+  { id: "mbp", name: "MacBook Pro", online: true, main: true },
   { id: "mini", name: "Mac mini", online: true },
   { id: "tower", name: "Linux tower", online: false, lastSeen: "yesterday" },
 ];

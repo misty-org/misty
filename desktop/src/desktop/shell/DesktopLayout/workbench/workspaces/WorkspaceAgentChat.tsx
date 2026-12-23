@@ -22,6 +22,7 @@ import { AgentWorkspaceFrame } from "@/features/agents/work_screens";
 import type { AgentProfile } from "@/shared/schemas";
 import { failureText } from "@/desktop/shell/DesktopLayout/workbench/worktrees";
 import { useSlashCommandMenu } from "@/features/agents/composer_controls";
+import { filesToSend, useChatFiles, wordsFor } from "./chat_files";
 import { useWorkComposerControls } from "./WorkComposerControls";
 import type { WorkspaceAgentLauncher } from "./use_workspace_agent_launcher";
 import type { useVerifiedFolder } from "./workspace_folder";
@@ -85,6 +86,8 @@ export function WorkspaceAgentChat({
   const { options: engineOptions, launching, elsewhere } = launcher;
   const [launchError, setLaunchError] = useState<string | null>(null);
 
+  const { files, setFiles, composer: fileProps } = useChatFiles(scope, entry.id);
+
   const activeOption = engineOptions.find((option) => option.value === selectedEngine);
   const activeEngine = activeOption?.value;
   const activeEngineLabel = activeOption?.label;
@@ -115,7 +118,7 @@ export function WorkspaceAgentChat({
   );
 
   async function submitPrompt() {
-    const trimmed = prompt.trim();
+    const words = wordsFor(prompt, files);
     if (launching || busy || verifiedBusy || launcher.loading) return;
     if (!folder?.path) {
       setLaunchError("Link a local folder to start an agent in this workspace.");
@@ -131,7 +134,9 @@ export function WorkspaceAgentChat({
     }
     setLaunchError(null);
     try {
-      if (await launcher.start(activeEngine, trimmed)) onSessionStarted();
+      if (!(await launcher.start(activeEngine, words, filesToSend(files)))) return;
+      setFiles([]);
+      onSessionStarted();
     } catch (cause) {
       setLaunchError(failureText(cause));
     }
@@ -260,6 +265,8 @@ export function WorkspaceAgentChat({
               disabled={!selectedEngine}
               value={prompt}
               onChange={setPrompt}
+              {...fileProps}
+              onError={setLaunchError}
               textareaRef={textareaRef}
               onKeyDown={slashMenu.onKeyDown}
               popup={slashMenu.popup}

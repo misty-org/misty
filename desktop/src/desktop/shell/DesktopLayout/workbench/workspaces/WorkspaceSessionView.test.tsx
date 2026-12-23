@@ -8,7 +8,7 @@ import { useTerminalLive } from "@/features/agents/context-panel/terminal/termin
 import { useTurnItemsStore } from "@/features/agents/turns/turn_items_store";
 import { WorkspaceSessionView } from "./WorkspaceSessionView";
 import { useWorkspaceStructuredSessionStore } from "./workspace_structured_session_store";
-import { clearWorkspacePrompt } from "./workspace_session_view";
+import { clearWorkspacePrompt, stageWorkspacePrompt } from "./workspace_session_view";
 
 const mocks = vi.hoisted(() => ({
   runOnEngine: vi.fn(),
@@ -383,6 +383,78 @@ describe("WorkspaceSessionView structured sessions", () => {
       mocks.request.mockResolvedValueOnce({ turns: [answered("r1", "10", "Here again")] });
       fireEvent.click(screen.getByRole("button", { name: "Try again" }));
       expect(await screen.findByText("Here again")).toBeTruthy();
+    });
+  });
+
+  describe("files", () => {
+    const composer = () => screen.getByRole<HTMLTextAreaElement>("textbox");
+    const attach = (...files: File[]) =>
+      fireEvent.paste(composer(), { clipboardData: { files, items: [], getData: () => "" } });
+    const notes = () => new File(["hello"], "notes.txt", { type: "text/plain" });
+    const asData = {
+      name: "notes.txt",
+      mimeType: "text/plain",
+      dataUrl: "data:text/plain;base64,aGVsbG8=",
+    };
+    const send = () =>
+      fireEvent.click(screen.getByRole("button", { name: /^(Send message|Queue)$/ }));
+
+    it("sends a file without words, and puts it back when that fails", async () => {
+      mocks.runOnEngine.mockResolvedValueOnce({ text: "", error: "No room." });
+      renderSession();
+      attach(notes());
+      await screen.findByText("notes.txt");
+      send();
+      await waitFor(() => expect(mocks.runOnEngine).toHaveBeenCalledOnce());
+      expect(mocks.runOnEngine.mock.calls[0][0]).toMatchObject({
+        prompt: "Look at the attached file.",
+        files: [asData],
+      });
+      await waitFor(() => expect(mocks.notify).toHaveBeenCalled());
+      expect(composer().value).toBe("");
+      mocks.runOnEngine.mockResolvedValueOnce({ text: "Read it" });
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: /Remove notes.txt/ })).toBeTruthy(),
+      );
+      send();
+      await waitFor(() => expect(mocks.runOnEngine).toHaveBeenCalledTimes(2));
+      expect(mocks.runOnEngine.mock.calls[1][0].files).toEqual([asData]);
+      await waitFor(() =>
+        expect(screen.queryByRole("button", { name: /Remove notes.txt/ })).toBeNull(),
+      );
+    });
+
+    it("keeps a queued message's file with it", async () => {
+      let finish = (_: { text: string }) => {};
+      mocks.runOnEngine.mockImplementationOnce(() => new Promise((done) => (finish = done)));
+      renderSession();
+      fireEvent.change(composer(), { target: { value: "first" } });
+      send();
+      await waitFor(() => expect(mocks.runOnEngine).toHaveBeenCalledOnce());
+      attach(notes());
+      await screen.findByText("notes.txt");
+      fireEvent.change(composer(), { target: { value: "then this" } });
+      send();
+      expect(await screen.findByText("then this (with notes.txt)")).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Steer" })).toBeNull();
+      mocks.runOnEngine.mockResolvedValueOnce({ text: "ok" });
+      await act(async () => finish({ text: "done" }));
+      await waitFor(() => expect(mocks.runOnEngine).toHaveBeenCalledTimes(2));
+      expect(mocks.runOnEngine.mock.calls[1][0]).toMatchObject({
+        prompt: "then this",
+        files: [asData],
+      });
+    });
+
+    it("sends a new chat's first message with its files", async () => {
+      mocks.runOnEngine.mockResolvedValue({ text: "ok" });
+      stageWorkspacePrompt(sessionId, "read this", [asData]);
+      renderSession();
+      await waitFor(() => expect(mocks.runOnEngine).toHaveBeenCalledOnce());
+      expect(mocks.runOnEngine.mock.calls[0][0]).toMatchObject({
+        prompt: "read this",
+        files: [asData],
+      });
     });
   });
 });

@@ -5,11 +5,13 @@ import {
   type ConversationTurn,
   type TurnStatus,
 } from "@misty/work/conversation/saved_turns";
+import type { EngineRunFile } from "@/features/agents";
 import type { StructuredRunDescriptor, StructuredRunEvent } from "@/features/agents/transcript";
 
 export interface PersonalQueuedPrompt {
   id: string;
   text: string;
+  files?: EngineRunFile[];
   ownerUserId: string;
   createdAt: number;
 }
@@ -41,7 +43,12 @@ interface WorkspaceStructuredSessionStore {
     opts?: { status?: WorkspaceRunStatus; clearActive?: boolean; error?: string | null },
   ): void;
   recordStructuredEvent(conversationId: string, event: StructuredRunEvent): void;
-  enqueuePrompt(conversationId: string, text: string, ownerUserId: string): PersonalQueuedPrompt;
+  enqueuePrompt(
+    conversationId: string,
+    text: string,
+    ownerUserId: string,
+    files?: EngineRunFile[],
+  ): PersonalQueuedPrompt;
   reorderQueue(
     conversationId: string,
     itemId: string,
@@ -251,10 +258,11 @@ export const useWorkspaceStructuredSessionStore = create<WorkspaceStructuredSess
       });
     },
 
-    enqueuePrompt(conversationId, text, ownerUserId) {
+    enqueuePrompt(conversationId, text, ownerUserId, files) {
       const item: PersonalQueuedPrompt = {
         id: makeSessionItemId("q"),
         text: text.trim(),
+        ...(files?.length ? { files } : {}),
         ownerUserId,
         createdAt: Date.now(),
       };

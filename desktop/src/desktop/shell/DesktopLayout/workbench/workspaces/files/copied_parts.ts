@@ -38,6 +38,14 @@ export function copiedParts(text: string, sources: readonly string[]): CopiedPar
   return parts;
 }
 
+/** The lines of a text that none of the others has. */
+export function linesOnlyIn(text: string, others: readonly string[]): string {
+  const known = new Set(others.flatMap(linesOf));
+  return linesOf(text)
+    .filter((line) => !known.has(line))
+    .join("");
+}
+
 /** The text again, or `undefined` when a source no longer has those lines. */
 export function joinedParts(
   parts: readonly CopiedPart[],

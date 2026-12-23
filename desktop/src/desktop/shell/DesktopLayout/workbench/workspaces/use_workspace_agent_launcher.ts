@@ -2,6 +2,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   openWorkspaceAgent,
   useEnginesList,
+  type EngineRunFile,
   type InstalledTerminalAgent,
   type TerminalAgentId,
 } from "@/features/agents";
@@ -69,7 +70,7 @@ export function useWorkspaceAgentLauncher(
     [engines.data, extras, hostId, there.agents],
   );
 
-  async function start(engine: TerminalAgentId, prompt = "") {
+  async function start(engine: TerminalAgentId, prompt = "", files?: EngineRunFile[]) {
     if (pending.current) return false;
     if (!folder) throw new Error("Link a local folder to start an agent in this workspace.");
     const selected = options.find((option) => option.value === engine);
@@ -126,7 +127,7 @@ export function useWorkspaceAgentLauncher(
               ],
         });
       }
-      if (trimmed) stageWorkspacePrompt(id, trimmed);
+      if (trimmed) stageWorkspacePrompt(id, trimmed, files);
       showWorkspaceSession(scope, workspaceId, {
         kind: "agent",
         title: selected.label,

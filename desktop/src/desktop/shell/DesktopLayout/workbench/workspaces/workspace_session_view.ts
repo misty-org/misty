@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import type { EngineRunFile } from "@/features/agents";
 import { createDeviceSettingMap } from "@/shared/lib/device_setting_map";
 
 export type SessionViewMode = "chat" | "terminal";
@@ -46,12 +47,18 @@ export function showWorkspaceSession(scope: string, workspace: string, session: 
 
 // In-memory only: prompts never enter device storage or leave this window.
 const stagedPrompts = new Map<string, string>();
+const stagedFiles = new Map<string, EngineRunFile[]>();
 const autoSendAttempted = new Set<string>();
 
-export function stageWorkspacePrompt(sessionId: string, prompt: string) {
+export function stageWorkspacePrompt(
+  sessionId: string,
+  prompt: string,
+  files: EngineRunFile[] = [],
+) {
   const trimmed = prompt.trim();
   if (sessionId && trimmed) {
     stagedPrompts.set(sessionId, trimmed);
+    stagedFiles.set(sessionId, files);
     autoSendAttempted.delete(sessionId);
   }
 }
@@ -59,6 +66,9 @@ export function stageWorkspacePrompt(sessionId: string, prompt: string) {
 export function readWorkspacePrompt(sessionId: string): string | undefined {
   return stagedPrompts.get(sessionId);
 }
+
+/** The files that go with it. They stay until the prompt was sent or dropped. */
+export const workspacePromptFiles = (sessionId: string) => stagedFiles.get(sessionId);
 
 export function canAutoSendWorkspacePrompt(sessionId: string): boolean {
   return stagedPrompts.has(sessionId) && !autoSendAttempted.has(sessionId);
@@ -81,6 +91,7 @@ export function restoreWorkspacePrompt(sessionId: string, prompt: string) {
 
 export function clearWorkspacePrompt(sessionId: string) {
   stagedPrompts.delete(sessionId);
+  stagedFiles.delete(sessionId);
   autoSendAttempted.delete(sessionId);
 }
 

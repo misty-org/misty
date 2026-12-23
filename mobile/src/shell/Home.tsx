@@ -10,6 +10,7 @@ import { NewFileSheet } from "@/library/NewFileSheet";
 import { unreadIn, useChats } from "@/model/chat_store";
 import { useNotices } from "@/model/notice_store";
 import { useBots } from "@/model/bot_store";
+import { useMe } from "@/model/account_store";
 import { useStore } from "@/model/store";
 import { stateOf } from "@/model/turn_reading";
 import { useBack } from "@/shell/back";
@@ -32,6 +33,7 @@ export function Home() {
   const [returns, setReturns] = useState(0);
   const focused = useIsFocused();
   const navigation = useNavigation<PagesNavigation>();
+  const account = useMe();
   const bots = useBots((state) => state.bots);
   const threads = useStore((state) => state.conversations.filter((item) => stateOf(item) === "waiting").length);
   const asking = useBots((state) => state.bots.filter((bot) => Object.values(state.deviceWork).some((item) => item.botId === bot.botId && item.status === "needs_input")).length);
@@ -56,7 +58,7 @@ export function Home() {
         paused={!focused || Boolean(sheet)}
         leading={
           <Press accessibilityLabel="Account and settings" hitSlop={12} wash="rounded-full bg-control-active" className="ml-2" onPress={() => navigation.navigate("Settings")}>
-            <Avatar id="me" name="You" size="xs" />
+            <Avatar id={account.id} name={account.username} picture={account.picture} size="xs" />
           </Press>
         }
         trailing={<IconButton label="Search" icon={Search} onPress={() => setSheet("search")} />}

@@ -96,7 +96,34 @@ export type Pages = {
   ExtensionRepos: { computerId: string };
   /** What is left of the agents' plans on a computer, and what its runs used. */
   Usage: { computerId?: string } | undefined;
-  Devices: undefined;
+  Profile: undefined;
+  DeleteAccount: undefined;
+  Status: undefined;
+  Security: undefined;
+  Password: undefined;
+  TwoFactor: undefined;
+  /** Everywhere the account is signed in. */
+  Sessions: undefined;
+  /** Lets another device in. */
+  ApproveSignIn: undefined;
+  Computers: undefined;
+  ConnectComputer: undefined;
+  Appearance: undefined;
+  Blocked: undefined;
+  About: undefined;
+  // Before anyone is signed in.
+  Welcome: undefined;
+  CreateAccount: undefined;
+  CheckEmail: { email: string };
+  SignIn: undefined;
+  SecondFactor: undefined;
+  ForgotPassword: { email?: string } | undefined;
+  ComputerSignIn: undefined;
+  Server: undefined;
+  /** What a new account still needs. */
+  Setup: undefined;
+  /** Covers the app while nothing in it can be used. */
+  Stopped: undefined;
 };
 
 export type PagesNavigation = NativeStackNavigationProp<Pages>;

@@ -93,7 +93,7 @@ export async function runPrompt(
   const store = useWorkspaceStructuredSessionStore.getState();
   const existing = store.sessions[conversationId];
   if (existing?.activeRunId) {
-    store.enqueuePrompt(conversationId, trimmed, account);
+    store.enqueuePrompt(conversationId, trimmed, account, options.files);
     return { ok: true };
   }
 
@@ -245,7 +245,7 @@ export async function runPrompt(
       .getState()
       .popNextQueuedPrompt(conversationId, account);
     if (nextQueued) {
-      void runPrompt(session, nextQueued.text);
+      void runPrompt(session, nextQueued.text, { files: nextQueued.files });
     }
     return { ok: true };
   } catch (cause) {

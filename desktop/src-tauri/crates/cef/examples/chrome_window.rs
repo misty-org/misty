@@ -1,4 +1,4 @@
-//! Proof for `cef-plan.md`: a Chrome style page with no toolbar, laid over the page area of a
+//! Proof of a Chrome style page with no toolbar, laid over the page area of a
 //! window of our own. It never touches Misty or its profiles. `chrome_window.sh` bundles and
 //! opens it; with `--check` it measures everything by itself and quits.
 #[cfg(not(all(debug_assertions, target_os = "macos")))]

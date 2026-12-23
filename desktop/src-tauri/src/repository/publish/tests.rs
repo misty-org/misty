@@ -1,5 +1,4 @@
-//! Adapted from SourceControlRepositoryService.test.ts. The provider
-//! boundary is replaced. The checkout, window registry and database are real.
+//! The provider boundary is replaced. The checkout, window registry and database are real.
 use super::*;
 
 use serde_json::{json, Value};

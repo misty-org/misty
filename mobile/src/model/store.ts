@@ -37,6 +37,9 @@ type Store = {
   ran: (id: string, prompt: string) => void;
   start: (input: { message: Message; workspaceId: string; engine: EngineId }) => string;
   archive: (id: string) => void;
+  makeMain: (computerId: string) => void;
+  /** Takes a computer off the account, and what it holds off this phone. */
+  removeComputer: (computerId: string) => void;
 };
 
 const soon = (ms = 250) => new Promise((done) => setTimeout(done, ms));
@@ -156,7 +159,18 @@ export const useStore = create<Store>((set, get) => {
       void get().send(conversation.id, message);
       return conversation.id;
     },
-    archive: (id) => set((state) => ({ conversations: state.conversations.filter((item) => item.id !== id) })),
+    archive: (id) =>
+      set((state) => ({ conversations: state.conversations.filter((item) => item.id !== id) })),
+    makeMain: (computerId) =>
+      set((state) => ({ computers: state.computers.map((item) => ({ ...item, main: item.id === computerId })) })),
+    removeComputer: (computerId) =>
+      set((state) => {
+        return {
+          computers: state.computers.filter((item) => item.id !== computerId),
+          workspaces: state.workspaces.filter((item) => item.computerId !== computerId),
+          conversations: state.conversations.filter((item) => item.device_id !== computerId),
+        };
+      }),
   };
 });
 
