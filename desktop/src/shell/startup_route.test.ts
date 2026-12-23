@@ -8,6 +8,7 @@ describe("where Misty opens", () => {
     expect(resolveStartupRoute("/agents?agent=scout")).toBe("/work");
     expect(resolveStartupRoute("/spaces/team/files")).toBe("/spaces/team/files");
     expect(resolveStartupRoute("/work")).toBe("/work");
+    expect(resolveStartupRoute("/files")).toBe("/files");
     expect(resolveStartupRoute("/settings")).toBe("/work");
   });
 

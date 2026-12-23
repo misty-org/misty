@@ -12,6 +12,7 @@ const workspaceRoutes = [
   "/hub",
   "/chats",
   "/library",
+  "/files",
   "/mobile",
 ];
 

@@ -39,12 +39,21 @@ describe("browser workspace deep links", () => {
     "doesn't take %s for a web page's route",
     (route) => expect(isRetiredWebRoute(route)).toBe(false),
   );
-  it.each(["/files", "/apps/files"])(
-    "no longer opens %s as a tool; Files moved to Kura",
-    (route) => {
-      expect(workspaceSurfaceFromRoute(`${route}?path=%2FUsers%2Fada&select=notes.txt`)).toBeNull();
-    },
-  );
+  it("no longer opens the old /apps/files link as a tool", () => {
+    expect(workspaceSurfaceFromRoute("/apps/files?path=%2FUsers%2Fada")).toBeNull();
+  });
+  it("keeps Files in one tab, whichever folder its route names", () => {
+    const route = "/files?path=%2FUsers%2Fada";
+    expect(workspaceSurfaceFromRoute(route)).toMatchObject({
+      surfaceId: "work",
+      groupKey: "app:files",
+      instanceKey: "files",
+      instancePolicy: "single",
+      title: "Files",
+      route,
+    });
+    expect(isRetiredWebRoute(route)).toBe(false);
+  });
   it("keeps agent run links intact", () => {
     expect(workspaceSurfaceFromRoute("/agents?run=task-1")).toMatchObject({
       surfaceId: "agents",

@@ -1,24 +1,46 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { FolderPlus } from "lucide-react";
-import { Button, PaneLoading, useNotice } from "@misty/ui";
+import { Button, ErrorState, PaneLoading, useNotice } from "@misty/ui";
 import { refreshWatchedCachedResources, useCachedResource } from "@/api/cache/cached_resource";
 import { GiveFolderDialog } from "@/features/agents/grants/GiveFolderDialog";
-import { liveAgentName } from "@/shared/lib/live_agents_port";
-import { disk, type FolderGrant } from "@/features/files";
+import { folderName, messageOf } from "@/features/agents/grants/folder_words";
+import { disk, type FolderAccess, type FolderAllowed } from "@/features/files";
 import { DesktopSettingsRow as Row, useSettingsSectionAction } from "@/features/settings";
+import { DropdownControl } from "@/features/settings/SettingsControls";
 import { pickPaths } from "@/shared/lib/file_pick";
+import { liveAgentName } from "@/shared/lib/live_agents_port";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 
-const nameOf = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
+const allowedLabels: Record<FolderAllowed, string> = {
+  change: "Read and change",
+  ask: "Read, ask to change",
+  read: "Read, never change",
+  never_change: "Ask to read, never change",
+  nothing: "Not allowed",
+};
 
-function grantLine(grant: FolderGrant, agent: string) {
-  return grant.caps === "read_write" ? `${agent} can read and change it` : `${agent} can read it`;
+const choices = (current: FolderAllowed) =>
+  (Object.keys(allowedLabels) as FolderAllowed[])
+    .filter((allowed) => allowed !== "never_change" || allowed === current)
+    .map((value) => ({ value, label: allowedLabels[value] }));
+
+const keyOf = (folder: FolderAccess) =>
+  [folder.agentId, folder.computer ?? "", folder.path].join("\n");
+
+function byAgent(folders: FolderAccess[]) {
+  const agents = new Map<string, FolderAccess[]>();
+  for (const folder of folders)
+    agents.set(folder.agentId, [...(agents.get(folder.agentId) ?? []), folder]);
+  return [...agents]
+    .map(([id, own]) => ({ id, name: liveAgentName(id) || "An agent that was removed", own }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** Every answer about agents and folders. Settings shows it under Agents and under Files. */
 export function FoldersSection() {
   const native = hasTauriInternals();
-  const listing = useCachedResource(native ? "agents/folder-grants:all" : null, () =>
-    disk.folderGrants(),
+  const listing = useCachedResource(native ? "agents/folder-grants:access" : null, () =>
+    disk.folderAccess(),
   );
   const [adding, setAdding] = useState<string | null>(null);
   const [working, setWorking] = useState("");
@@ -40,31 +62,84 @@ export function FoldersSection() {
   );
   if (!native) return null;
   if (listing.loading && !listing.data) return <PaneLoading label="Folders" inline />;
-  const grants = listing.data ?? [];
-  const remove = async (grant: FolderGrant) => {
-    setWorking(grant.id);
+  if (listing.error && !listing.data)
+    return (
+      <ErrorState
+        inline
+        title="The folders couldn't be loaded"
+        line={messageOf(listing.error, "Try again.")}
+        action={{ label: "Try again", variant: "secondary", onClick: () => void reload() }}
+      />
+    );
+  const change = async (folder: FolderAccess, work: () => Promise<void>, fallback: string) => {
+    setWorking(keyOf(folder));
+    setError("");
     try {
-      await disk.removeFolderGrant(grant.id);
-      await reload();
-    } catch {
-      setError("The folder couldn't be removed. Try again.");
-    } finally {
-      setWorking("");
+      await work();
+    } catch (cause) {
+      setError(messageOf(cause, fallback));
     }
+    await reload();
+    setWorking("");
   };
+  const agents = byAgent(listing.data ?? []);
   return (
     <>
-      {grants.length ? null : <Row label="No folders yet">{null}</Row>}
-      {grants.map((grant) => (
+      {agents.length ? null : (
         <Row
-          key={grant.id}
-          label={nameOf(grant.root)}
-          description={grantLine(grant, liveAgentName(grant.agentId) || "An agent")}
+          label="No folders yet"
+          description="When an agent asks for a folder, your answer shows here."
         >
-          <Button disabled={Boolean(working)} onClick={() => void remove(grant)}>
-            Remove
-          </Button>
+          {null}
         </Row>
+      )}
+      {agents.map(({ id, name, own }) => (
+        <Fragment key={id}>
+          <Row label={name}>{null}</Row>
+          {own.map((folder) => (
+            <Row
+              key={keyOf(folder)}
+              indent
+              label={folderName(folder.path)}
+              description={
+                folder.computer
+                  ? `${folder.path} on ${folder.computerName || "another computer"}`
+                  : folder.path
+              }
+            >
+              {folder.computer ? (
+                allowedLabels[folder.allowed]
+              ) : (
+                <DropdownControl
+                  label={`What ${name} can do in ${folderName(folder.path)}`}
+                  value={folder.allowed}
+                  options={choices(folder.allowed)}
+                  disabled={Boolean(working)}
+                  onValueChange={(allowed) =>
+                    void change(
+                      folder,
+                      () => disk.setFolderAccess(folder, allowed as FolderAllowed),
+                      "The access couldn't be changed. Try again.",
+                    )
+                  }
+                />
+              )}
+              <Button
+                aria-label={`Remove ${folderName(folder.path)} from ${name}`}
+                disabled={Boolean(working)}
+                onClick={() =>
+                  void change(
+                    folder,
+                    () => disk.removeFolderAccess(folder),
+                    "The folder couldn't be removed. Try again.",
+                  )
+                }
+              >
+                Remove
+              </Button>
+            </Row>
+          ))}
+        </Fragment>
       ))}
       {adding ? (
         <GiveFolderDialog

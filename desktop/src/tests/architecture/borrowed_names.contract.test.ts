@@ -3,11 +3,12 @@ import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const borrowed =
-  /t3 ?code|herdr|\borca\b|casual ?office|\bcasual[-_](?:doc|calc|slide)|opencalc|opencanvas|openslide|openpresent|\bopendoc\b|skydive|heyclicky/i;
+  /t3 ?code|herdr|\borca\b|casual ?office|\bcasual[-_](?:doc|calc|slide)|opencalc|opencanvas|openslide|openpresent|\bopendoc\b|skydive|heyclicky|spacedrive/i;
 
-// Copyright lines the original authors wrote have to stay, and documents saved by earlier
-// versions still carry the old format names.
-const allowed = /copyright|org\.casualoffice\.normalized-json|vnd\.casualoffice\.document\+json/i;
+// Copyright lines the original authors wrote have to stay, with the "adapted from" line some of
+// them start on, and documents saved by earlier versions still carry the old format names.
+const allowed =
+  /copyright|^\/\/ .*adapted from spacedrive's crates\/|org\.casualoffice\.normalized-json|vnd\.casualoffice\.document\+json/i;
 
 const skipped = /(^|\/)NOTICE$|lock(?:\.json)?$|borrowed_names\.contract\.test\.ts$/;
 

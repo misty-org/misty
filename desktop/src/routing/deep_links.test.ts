@@ -131,6 +131,11 @@ describe("Misty deep links", () => {
     useDeviceApprovalStore.setState({ open: false });
   });
 
+  it("never opens Files from a link outside Misty", () => {
+    expect(isDeepLinkRouteAllowed("/files")).toBe(false);
+    expect(isDeepLinkRouteAllowed("/files?path=/")).toBe(false);
+  });
+
   it("does not route retired device pairing links", () => {
     expect(
       routeForMistyDeepLink(

@@ -106,13 +106,15 @@ export function workspaceSurfaceFromRoute(pathname: string): OpenWorkspaceSurfac
   return null;
 }
 
-export type DesktopPage = "workbench" | "skills" | "agent-tasks" | "hub" | "browser" | "mobile";
+export type DesktopPage =
+  "workbench" | "skills" | "agent-tasks" | "hub" | "browser" | "files" | "mobile";
 const TOP_LEVEL_DESKTOP_PAGES: Record<string, DesktopPage> = {
   "/work": "workbench",
   "/workbench": "workbench",
   // Retired pages. A saved tab or an old link lands on Work.
   "/terminal": "workbench",
   "/browser": "browser",
+  "/files": "files",
   "/tasks": "agent-tasks",
   "/agent-tasks": "agent-tasks",
   "/hub": "hub",
@@ -144,6 +146,7 @@ const spaceToolTitles: Record<SpaceWorkspaceTool, string> = {
   mobile: "Mobile",
   hub: "Hub",
   browser: "Browser",
+  files: "Files",
   agents: "Agents",
   tasks: "Tasks",
   artifacts: "Library",

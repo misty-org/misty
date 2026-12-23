@@ -18,7 +18,6 @@ describe("workspace route memory", () => {
   it("does not remember retired tools, overlays, or external URLs", () => {
     useAppRouteMemoryStore.getState().rememberAppRoute("/agents");
     for (const route of [
-      "/files",
       "/code",
       "/store",
       "/discover",
@@ -48,8 +47,7 @@ describe("workspace route memory", () => {
   );
 });
 
-it("remembers Space tool routes across reloads", async () => {
-  const route = "/spaces/project/files";
+it.each(["/spaces/project/files", "/files"])("remembers %s across reloads", async (route) => {
   useAppRouteMemoryStore.getState().rememberAppRoute(route);
   await useAppRouteMemoryStore.persist.rehydrate();
   expect(useAppRouteMemoryStore.getState().lastAppRoute).toBe(route);

@@ -13,15 +13,7 @@ import {
 } from "@misty/ui";
 import { liveAgents } from "@/shared/lib/live_agents_port";
 import { disk } from "@/features/files";
-
-const nameOf = (path: string) => {
-  const trimmed = path.replace(/[\\/]+$/, "");
-  return trimmed.split(/[\\/]/).pop() || trimmed || path;
-};
-
-const messageOf = (cause: unknown, fallback: string) =>
-  (cause instanceof Error ? cause.message : typeof cause === "string" ? cause : "").trim() ||
-  fallback;
+import { folderName, messageOf } from "./folder_words";
 
 export function GiveFolderDialog({
   path,
@@ -61,7 +53,7 @@ export function GiveFolderDialog({
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent aria-describedby={undefined}>
         <DialogHeader>
-          <DialogTitle>{`Give an agent ${nameOf(path)}`}</DialogTitle>
+          <DialogTitle>{`Give an agent ${folderName(path)}`}</DialogTitle>
         </DialogHeader>
         <DialogBody>
           <Field label="Agent" error={error ?? undefined}>

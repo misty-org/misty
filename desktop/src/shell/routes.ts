@@ -8,6 +8,7 @@ export const routes = {
   mobile: "/mobile",
   chats: "/chats",
   library: "/library",
+  files: "/files",
   agents: "/agents",
   invite: "/invite",
   newTab: "/new",

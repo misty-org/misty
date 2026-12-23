@@ -28,14 +28,34 @@ export function useNavigationOwner() {
   return { account, profile: profile.id, windowId };
 }
 
-export const defaultPins = ["work", "browser", "tasks", "hub", "chats", "library"];
-export const railPins = createDeviceSettingMap<string[]>({
-  scope: "shell.rail-pins.v4",
-  normalize: (raw) =>
-    Array.isArray(raw)
-      ? [...new Set(raw.filter((id): id is string => typeof id === "string"))]
-      : undefined,
-});
+const defaultPins = ["work", "tasks", "hub", "chats", "library", "browser", "files"];
+const pinSetting = (scope: string) =>
+  createDeviceSettingMap<string[]>({
+    scope,
+    normalize: (raw) =>
+      Array.isArray(raw)
+        ? [...new Set(raw.filter((id): id is string => typeof id === "string"))]
+        : undefined,
+  });
+const railPins = pinSetting("shell.rail-pins.v5");
+// Pins saved before Files existed. Nothing writes these again, so Files is added only until the
+// person next changes a pin, and unpinning it sticks.
+const pinsBeforeFiles = pinSetting("shell.rail-pins.v4");
+
+function withFiles(saved: readonly string[]): string[] {
+  const last = ["browser", "files"];
+  const kept = saved.filter((id) => !last.includes(id));
+  return [...kept, ...(saved.includes("browser") ? ["browser"] : []), "files"];
+}
+
+export function useRailPins(owner: string) {
+  const current = railPins.useEntry(owner);
+  const before = pinsBeforeFiles.useEntry(owner);
+  return {
+    pinned: current ?? (before ? withFiles(before) : defaultPins),
+    setPinned: (next: string[]) => railPins.set(owner, next),
+  };
+}
 
 export type SocialSection = "chats" | "library";
 export const lastSocialSection = createDeviceSettingMap<SocialSection>({
@@ -66,6 +86,7 @@ export function dedicatedMode(route: string): ShellMode | null {
     page === "agent-tasks" ||
     page === "hub" ||
     page === "browser" ||
+    page === "files" ||
     page === "mobile"
   )
     return "workbench";

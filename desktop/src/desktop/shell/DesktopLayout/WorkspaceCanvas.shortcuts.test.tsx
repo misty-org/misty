@@ -1,4 +1,5 @@
 import { useUserStore } from "@/features/account/core";
+import { FILES_ROUTE, openFilesPage } from "@/features/file-manager";
 import { invokeShortcutCommand } from "@/features/shortcuts";
 import "@/setup/feature_seams_desktop";
 import {
@@ -135,6 +136,25 @@ describe("WorkspaceCanvas virtual window shortcuts", () => {
       );
       expect(view.getByTestId("location").textContent).toBe("/agents");
     });
+  });
+
+  it("gives Files the whole window, without the shell's sidebar", async () => {
+    useUserStore.setState({ accountId: "test-owner" });
+    const ui = render(
+      <MemoryRouter initialEntries={["/work"]}>
+        <WorkspaceCanvas />
+        <LocationProbe />
+      </MemoryRouter>,
+    );
+    const railOnly = () => ui.container.querySelector("[data-rail-only]");
+    fireEvent.click(ui.getByRole("button", { name: "Work" }));
+    expect(railOnly()).toBeNull();
+    act(() => void invokeShortcutCommand("app.open_files"));
+    expect(ui.getByTestId("location").textContent).toBe(FILES_ROUTE);
+    expect(railOnly()).not.toBeNull();
+    fireEvent.click(ui.getByRole("button", { name: "Work" }));
+    act(() => openFilesPage());
+    expect(ui.getByTestId("location").textContent).toBe(FILES_ROUTE);
   });
 
   it("has no tabs, and switches pages from the rail without losing one", () => {

@@ -1,0 +1,50 @@
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { NoticeViewport, TooltipProvider } from "@misty/ui";
+
+const mocks = vi.hoisted(() => ({ invoke: vi.fn() }));
+
+vi.mock("@/shared/platform/native_invoke", () => ({ invoke: mocks.invoke }));
+vi.mock("@/shared/lib/live_agents_port", () => ({ liveAgentName: () => "Atlas" }));
+
+const { useFolderQuestion } = await import("./folder_questions");
+const { AgentControlQuestions } = await import("./AgentControlQuestions");
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  mocks.invoke.mockReset();
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+it("still says why an answer didn't count once the question is gone", async () => {
+  mocks.invoke.mockImplementation(async (name: string) => {
+    if (name === "agent_folder_answer") throw "That folder was moved.";
+    return null;
+  });
+  useFolderQuestion.setState({
+    question: {
+      id: "q1",
+      agentId: "a1",
+      place: "Documents › Budget",
+      path: "/Users/ana/Documents/Budget",
+      change: false,
+      computer: null,
+      once: true,
+    },
+  });
+  render(
+    <TooltipProvider>
+      <AgentControlQuestions />
+      <NoticeViewport />
+    </TooltipProvider>,
+  );
+  const settle = () => act(async () => void (await vi.advanceTimersByTimeAsync(600)));
+  await settle();
+  fireEvent.click(screen.getByRole("button", { name: "Allow" }));
+  await settle();
+  expect(screen.queryByText(/wants to read/)).toBeNull();
+  expect(screen.getByText("That folder was moved.")).toBeTruthy();
+});

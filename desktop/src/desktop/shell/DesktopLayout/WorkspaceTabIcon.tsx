@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  Folder,
   Globe,
   ListChecks,
   MessagesSquare,
@@ -27,6 +28,7 @@ export function WorkspaceTabIcon({ view }: { view?: WorkspaceView }) {
   const page = desktopPageFromRoute(view.route);
   if (page === "workbench") return <Glyph icon={PanelsTopLeft} />;
   if (page === "browser") return <Glyph icon={Globe} />;
+  if (page === "files") return <Glyph icon={Folder} />;
   if (page === "skills") return <Glyph icon={BookOpen} />;
   if (page === "agent-tasks") return <Glyph icon={ListChecks} />;
   if (page === "hub") return <Glyph icon={Waypoints} />;

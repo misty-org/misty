@@ -1,6 +1,8 @@
 import { useEffect } from "react";
 import { cn, Surface } from "@misty/ui";
 import { AgentActionQuestions } from "./AgentActionQuestions";
+import { AgentFolderQuestion } from "./AgentFolderQuestion";
+import { listenForFolderQuestions, useFolderQuestion } from "./folder_questions";
 import { listenForActionQuestions, useActionQuestions } from "./action_questions";
 
 const islandClass = cn(
@@ -10,8 +12,12 @@ const islandClass = cn(
 
 export function AgentControlQuestions() {
   const questions = useActionQuestions((state) => state.items).length;
-  useEffect(() => listenForActionQuestions(), []);
-  if (!questions) return null;
+  const folder = useFolderQuestion((state) => Boolean(state.question));
+  useEffect(() => {
+    listenForFolderQuestions();
+    listenForActionQuestions();
+  }, []);
+  if (!questions && !folder) return null;
   return (
     <Surface
       as="aside"
@@ -21,6 +27,7 @@ export function AgentControlQuestions() {
       className={islandClass}
     >
       <AgentActionQuestions />
+      <AgentFolderQuestion />
     </Surface>
   );
 }

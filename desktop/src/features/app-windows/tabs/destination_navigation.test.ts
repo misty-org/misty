@@ -1,6 +1,7 @@
 import { beforeEach, expect, it } from "vitest";
 import { useWorkspaceStore } from "./use_workspace_store";
 import { workspaceSurfaceFromRoute } from "./route_surface";
+import { pageOfRoute } from "./pages";
 import {
   activeLayoutView,
   allLayoutViews,
@@ -52,6 +53,14 @@ it("fills a fresh split and later restores the whole split without replacing occ
   expect(store().layout.activeTabId).toBe(splitTabId);
   expect(dockLeaves(store().layout.root)).toHaveLength(2);
   expect(findDockLeaf(store().layout.root, pane)?.views[0].id).toBe(second.id);
+});
+
+it("keeps Files on one page of its own", () => {
+  go("/work");
+  const files = go("/files");
+  expect(pageOfRoute(files.route)).toBe("files");
+  expect(go("/files?path=%2FUsers%2Fada").id).toBe(files.id);
+  expect(layoutTabs(store().layout)).toHaveLength(2);
 });
 
 it("keeps destination reuse inside the current window", () => {

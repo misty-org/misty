@@ -5,6 +5,7 @@ export type ShortcutScope =
   | "workspace"
   | "tool:space"
   | "tool:browser"
+  | "tool:files"
   | "tool:terminal"
   | "tool:model-picker"
   | "tool:usage"

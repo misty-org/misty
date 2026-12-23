@@ -9,7 +9,7 @@ import {
   useWindowSpace,
 } from "@/features/spaces";
 import { spaceIcons } from "@misty/ui";
-import { Globe } from "lucide-react";
+import { Folder, Globe } from "lucide-react";
 import { openWorkspaceRoute } from "@/desktop/shell/DesktopLayout/space_navigation";
 
 export interface SearchPlace {
@@ -26,32 +26,37 @@ export function useSearchPlaces(onOpen: (view: WorkspaceView) => void): SearchPl
   const spaceId = space?.id ?? "";
   return useMemo(() => {
     const go = (route: string) => openWorkspaceRoute(route, onOpen);
-    const places: SearchPlace[] = spaceId
-      ? [
-          {
-            id: "chat",
-            label: "Chat",
-            icon: spaceIcons.chat,
-            shortcutId: "app.open_chat",
-            open: () => go(spaceChatPath(spaceId)),
-          },
-        ]
-      : [];
+    const places: SearchPlace[] = [
+      {
+        id: "agents",
+        label: "Work",
+        icon: spaceIcons.agents,
+        open: () => go(spaceId ? spaceAgentsPath(spaceId) : "/work"),
+      },
+    ];
     if (spaceId)
-      places.push({
-        id: "projects",
-        label: "Projects",
-        icon: spaceIcons.projects,
-        shortcutId: "space.open_tasks",
-        open: () => go(spaceTasksPath(spaceId)),
-      });
-    if (spaceId)
-      places.push({
-        id: "artifacts",
-        label: "Library",
-        icon: spaceIcons.artifacts,
-        open: () => go(spaceArtifactsPath(spaceId)),
-      });
+      places.push(
+        {
+          id: "projects",
+          label: "Projects",
+          icon: spaceIcons.projects,
+          shortcutId: "space.open_tasks",
+          open: () => go(spaceTasksPath(spaceId)),
+        },
+        {
+          id: "chat",
+          label: "Chat",
+          icon: spaceIcons.chat,
+          shortcutId: "app.open_chat",
+          open: () => go(spaceChatPath(spaceId)),
+        },
+        {
+          id: "artifacts",
+          label: "Library",
+          icon: spaceIcons.artifacts,
+          open: () => go(spaceArtifactsPath(spaceId)),
+        },
+      );
     if (browserAvailable())
       places.push({
         id: "browser",
@@ -60,10 +65,12 @@ export function useSearchPlaces(onOpen: (view: WorkspaceView) => void): SearchPl
         open: () => go("/browser"),
       });
     places.push({
-      id: "agents",
-      label: "Work",
-      icon: spaceIcons.agents,
-      open: () => go(spaceId ? spaceAgentsPath(spaceId) : "/work"),
+      id: "files",
+      label: "Files",
+      icon: Folder,
+      shortcutId: "app.open_files",
+      keywords: ["folders", "documents", "downloads", "finder", "disk"],
+      open: () => go("/files"),
     });
     return places;
   }, [spaceId, onOpen]);

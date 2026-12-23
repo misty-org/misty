@@ -10,7 +10,6 @@ export { EditorSection } from "./settings/EditorSection";
 export { AgentGrantsSection } from "./settings/AgentGrantsSection";
 export { AgentDeleteSection } from "./settings/AgentDeleteSection";
 export { FoldersSection } from "./settings/FoldersSection";
-export { VersionsSection } from "./settings/VersionsSection";
 export { SandboxPermissionsSection } from "./settings/SandboxPermissionsSection";
 export { useAwakeStatus, refreshAwakeStatus, changeAwakeMode } from "./runs/jobs/keep_awake";
 export { KeepAwakeSection } from "./settings/KeepAwakeSection";

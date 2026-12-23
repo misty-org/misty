@@ -35,6 +35,7 @@ interface SearchContext {
   openIn(route: string, place: OpenIn): void;
   places: SearchPlace[];
   quickHits?: readonly SearchHit[];
+  personalFiles?: readonly SearchHit[];
 }
 
 interface SearchResults {
@@ -225,11 +226,22 @@ export function useSearchHits(context: SearchContext): SearchResults {
     const now = Date.now();
     const found = [
       ...(context.quickHits ?? []),
+      ...(context.personalFiles ?? []),
       ...local,
       ...(remote.key === remoteKey ? remote.hits : []),
     ];
     return rankHits(found, kind, words, uses, context.here, now).ranked;
-  }, [local, remote, remoteKey, kind, uses, words, context.here, context.quickHits]);
+  }, [
+    local,
+    remote,
+    remoteKey,
+    kind,
+    uses,
+    words,
+    context.here,
+    context.quickHits,
+    context.personalFiles,
+  ]);
 
   return {
     hits,

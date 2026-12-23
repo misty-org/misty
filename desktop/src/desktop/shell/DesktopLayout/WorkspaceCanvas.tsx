@@ -156,11 +156,12 @@ export function WorkspaceCanvas(props: {
   const windowSpace = useWindowSpace();
   const defaultSpaceId = useSpacesStore((s) => s.spaces[0]?.id ?? null);
   const navigation = useShellNavigation(openTab);
-  // Tasks, Hub, and Library use full-width center canvas; Work keeps its sidebar.
+  // Tasks, Hub, Library and Files fill the window. Files has a sidebar of its own.
   const hideSidebar =
     navigation.section === "tasks" ||
     navigation.section === "hub" ||
-    navigation.section === "library";
+    navigation.section === "library" ||
+    navigation.section === "files";
   const collapsed = useSidebarCollapsedStore((s) => s.collapsed);
   const railAutoHide = useRailAutoHide(navigation.mode);
   const compactSidebar = collapsed || hideSidebar;

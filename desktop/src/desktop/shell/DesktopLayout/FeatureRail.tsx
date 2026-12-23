@@ -1,6 +1,6 @@
 import { browserAvailable } from "@/shared/platform/os";
 import { useEffect } from "react";
-import { Blocks, Globe, List, MessagesSquare, PanelsTopLeft } from "lucide-react";
+import { Blocks, Folder, Globe, List, MessagesSquare, PanelsTopLeft } from "lucide-react";
 import { AppRail, MenuCheckItem, spaceIcons, type AppRailItem } from "@misty/ui";
 import { type WorkspaceView } from "@/features/app-windows";
 import { spaceArtifactsPath, useSpacesStore } from "@/features/spaces";
@@ -10,10 +10,9 @@ import { useSidebarCollapsedStore } from "@/shell/sidebar_collapsed";
 import { openProjectsEvent } from "@/shared/lib/open_projects";
 import { useShellUnread } from "./StatusActions";
 import {
-  defaultPins,
   globalPagePath,
-  railPins,
   useNavigationOwner,
+  useRailPins,
   useStatusBarVisibility,
   type ShellMode,
 } from "./shell_modes";
@@ -53,7 +52,7 @@ export function FeatureRail({
 }) {
   const { account, profile } = useNavigationOwner();
   const owner = JSON.stringify([account, profile]);
-  const pinned = railPins.useEntry(owner) ?? defaultPins;
+  const { pinned, setPinned } = useRailPins(owner);
   const status = useStatusBarVisibility();
   const collapsed = useSidebarCollapsedStore((s) => s.collapsed);
   const workbench = mode === "workbench";
@@ -64,7 +63,9 @@ export function FeatureRail({
   const open = (route: string) => revealPage(route, onOpen);
   const tasksPath = globalPagePath("agent-tasks");
   const hubPath = globalPagePath("hub");
+  const filesPath = globalPagePath("files");
   useShortcutHandler("space.open_tasks", () => open(tasksPath), true);
+  useShortcutHandler("app.open_files", () => open(filesPath), true);
   useEffect(() => {
     const openTasks = () => revealDestination(tasksPath, onOpen, true);
     window.addEventListener(openProjectsEvent, openTasks);
@@ -82,17 +83,6 @@ export function FeatureRail({
       active: section === "work",
       onSelect: () => openSurface("workbench"),
     },
-    ...(browserAvailable()
-      ? [
-          {
-            id: "browser",
-            label: "Browser",
-            icon: <Globe />,
-            active: section === "browser",
-            onSelect: () => open(globalPagePath("browser")),
-          },
-        ]
-      : []),
     {
       id: "tasks",
       label: "Tasks",
@@ -122,6 +112,24 @@ export function FeatureRail({
       active: section === "library",
       onSelect: () => open(library),
     },
+    ...(browserAvailable()
+      ? [
+          {
+            id: "browser",
+            label: "Browser",
+            icon: <Globe />,
+            active: section === "browser",
+            onSelect: () => open(globalPagePath("browser")),
+          },
+        ]
+      : []),
+    {
+      id: "files",
+      label: "Files",
+      icon: <Folder />,
+      active: section === "files",
+      onSelect: () => open(filesPath),
+    },
   ];
 
   return (
@@ -140,7 +148,7 @@ export function FeatureRail({
         }
         items={items}
         pinned={pinned}
-        onPinnedChange={(next) => railPins.set(owner, next)}
+        onPinnedChange={setPinned}
       />
     </>
   );

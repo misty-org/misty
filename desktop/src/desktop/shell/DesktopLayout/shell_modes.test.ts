@@ -6,5 +6,6 @@ describe("shell_modes", () => {
     expect(dedicatedMode("/hub")).toBe("workbench");
     expect(dedicatedMode("/hub?tab=mcp")).toBe("workbench");
     expect(dedicatedMode("/work/")).toBe("workbench");
+    expect(dedicatedMode("/files")).toBe("workbench");
   });
 });

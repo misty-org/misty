@@ -7,6 +7,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { ScrollText, SquareSlash } from "lucide-react";
 import { SuggestionItem, SuggestionList } from "@misty/ui";
 import { engineCatalog } from "@/features/agents/engines/engines_api";
 import type { EngineCatalog } from "@misty/work/composer/engine_catalog_types";
@@ -150,6 +151,7 @@ export function useSlashCommandMenu({
         {items.map((item, index) => (
           <SuggestionItem
             key={item.id}
+            icon={item.type === "skill" ? ScrollText : SquareSlash}
             label={item.label}
             detail={item.description}
             selected={index === safeIndex}

@@ -11,6 +11,7 @@ const appPageTitles = new Map<string, string>([
   [routes.hub, "Misty - Hub"],
   [routes.chats, "Misty - Chats"],
   [routes.library, "Misty - Library"],
+  [routes.files, "Misty - Files"],
   [routes.spaces, "Misty - Spaces"],
   [routes.agents, "Misty - Agents"],
   [routes.signIn, "Misty - Sign in"],

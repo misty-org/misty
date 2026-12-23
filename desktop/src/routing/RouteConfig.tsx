@@ -55,6 +55,7 @@ export const router = createBrowserRouter([
               { path: "mobile/*", element: null },
               { path: "chats/*", element: null },
               { path: "library/*", element: null },
+              { path: "files/*", element: null },
               { path: "draft/:draftId?", element: null },
               { path: "spaces/*", element: null },
               {

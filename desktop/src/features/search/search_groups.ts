@@ -8,6 +8,7 @@ const weights: Record<string, number> = {
   Agents: 1.1,
   Space: 1,
   Files: 0.9,
+  "On this computer": 0.85,
   Artifacts: 0.95,
   Settings: 0.9,
   Commands: 0.9,

@@ -11,6 +11,10 @@ const calls = vi.hoisted(() => ({
   fileOpen: vi.fn(),
   selected: vi.fn(),
   routes: [] as string[],
+  granted: vi.fn(),
+  places: vi.fn(),
+  names: vi.fn(),
+  shown: vi.fn(),
 }));
 
 vi.mock("@/native/invoke", () => ({ invoke: calls.invoke }));
@@ -41,7 +45,9 @@ vi.mock("@/desktop/shell/DesktopLayout/space_navigation", () => ({
 }));
 vi.mock("@/features/files", () => ({
   FileNameIcon: () => null,
+  disk: { granted: calls.granted, places: calls.places, search: calls.names },
 }));
+vi.mock("@/features/file-manager/show_in_files", () => ({ showInFiles: calls.shown }));
 vi.mock("@/features/agents", () => ({
   folderName: (path: string) => path,
   openFolderFile: calls.fileOpen,
@@ -108,6 +114,10 @@ beforeEach(() => {
   calls.selected.mockClear();
   calls.fileOpen.mockReset().mockReturnValue("/agents");
   calls.fileSearch.mockReset().mockResolvedValue([]);
+  calls.granted.mockReset().mockResolvedValue("off");
+  calls.places.mockReset().mockResolvedValue({ home: "/Users/me", drives: [] });
+  calls.names.mockReset().mockResolvedValue([]);
+  calls.shown.mockReset();
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -283,4 +293,62 @@ it("cannot reuse a file target from a background pane, account or Space", async 
     expect(rows()).not.toContain("private.txt");
     expect(calls.invoke).not.toHaveBeenCalledWith("project_file_index", expect.anything());
   }
+});
+
+describe("the person's own files", () => {
+  const file = {
+    name: "budget.xlsx",
+    path: "/Users/me/Documents/budget.xlsx",
+    kind: "file",
+    size: 1,
+    modifiedMs: 1,
+    createdMs: 0,
+    hidden: false,
+  };
+
+  it("asks for nothing and shows nothing before they let Files in", async () => {
+    calls.names.mockResolvedValue([file]);
+    type("budget");
+    await settle();
+    expect(calls.granted).toHaveBeenCalled();
+    expect(calls.names).not.toHaveBeenCalled();
+    expect(calls.places).not.toHaveBeenCalled();
+    expect(rows()).not.toContain("budget.xlsx");
+    type("trash");
+    await settle();
+    expect(rows()).not.toContain("Trash");
+  });
+
+  it("finds a file by name and shows it in its folder in Files", async () => {
+    calls.granted.mockResolvedValue("on");
+    calls.names.mockResolvedValue([file]);
+    type("budget");
+    await settle();
+    expect(rows()).toContain("budget.xlsx");
+    act(() => document.querySelector<HTMLElement>(".misty-search-item")!.click());
+    expect(calls.shown).toHaveBeenCalledWith({ kind: "disk", path: "/Users/me/Documents" }, [
+      file.path,
+    ]);
+    expect(calls.routes).toEqual(["/files"]);
+  });
+
+  it("goes to one of Files' places", async () => {
+    calls.granted.mockResolvedValue("system");
+    calls.places.mockResolvedValue({
+      home: "/Users/me",
+      drives: [{ path: "/Volumes/Backup", name: "Backup" }],
+    });
+    type("~ backup");
+    await settle();
+    expect(rows()).toEqual(["Backup"]);
+    act(() => document.querySelector<HTMLElement>(".misty-search-item")!.click());
+    expect(calls.shown).toHaveBeenCalledWith({ kind: "disk", path: "/Volumes/Backup" }, undefined);
+  });
+
+  it("keeps out of a search for commands", async () => {
+    calls.granted.mockResolvedValue("on");
+    type("/ dark");
+    await settle();
+    expect(calls.granted).not.toHaveBeenCalled();
+  });
 });

@@ -45,6 +45,9 @@ const WorkspaceHome = lazy(() =>
 const BrowserPage = lazy(() =>
   import("@/features/browser/place").then((place) => ({ default: place.BrowserPage })),
 );
+const FilesPage = lazy(() =>
+  import("@/features/file-manager").then((files) => ({ default: files.FilesPage })),
+);
 
 export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage }) {
   const { account, profile, windowId } = useNavigationOwner();
@@ -57,6 +60,7 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
     "skills",
     "hub",
     "browser",
+    "files",
     "mobile",
   ]);
   const scope = globalPages.has(page)
@@ -94,6 +98,7 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
       "agent-tasks": "Tasks",
       hub: "Hub",
       browser: "Browser",
+      files: "Files",
       mobile: "Mobile",
     }[page],
   );
@@ -111,6 +116,8 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
       <Suspense fallback={null}>
         {page === "browser" ? (
           <BrowserPage />
+        ) : page === "files" ? (
+          <FilesPage />
         ) : page === "mobile" ? (
           <MobileSettingsRedirect />
         ) : page === "hub" || page === "skills" ? (
@@ -148,7 +155,14 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
   );
 }
 
-const keptPages = new Set<DesktopPage>(["workbench", "browser", "agent-tasks", "hub", "skills"]);
+const keptPages = new Set<DesktopPage>([
+  "workbench",
+  "browser",
+  "files",
+  "agent-tasks",
+  "hub",
+  "skills",
+]);
 
 function Workbench({ space, scope }: { space?: Space; scope: string }) {
   const navigate = useNavigate();
