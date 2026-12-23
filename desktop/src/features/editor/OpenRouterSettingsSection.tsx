@@ -55,15 +55,18 @@ export function OpenRouterSettingsSection() {
   useEffect(() => {
     if (!hasTauriInternals()) return;
     void openRouterStatus()
-      .then((status) => {
-        setHasKey(status.hasKey);
-        if (status.hasKey) void loadSpending();
-      })
+      .then((status) => setHasKey(status.hasKey))
       .catch(() => undefined);
+  }, []);
+
+  // Nothing goes to OpenRouter before there is a key.
+  useEffect(() => {
+    if (!hasKey || !hasTauriInternals()) return;
+    void loadSpending();
     void openRouterModels()
-      .then((list) => setModels(list))
+      .then(setModels)
       .catch(() => undefined);
-  }, [loadSpending]);
+  }, [hasKey, loadSpending]);
 
   const modelOptions = useMemo(() => {
     const seen = new Set<string>();
@@ -88,15 +91,17 @@ export function OpenRouterSettingsSection() {
 
   const saveKey = async (value: string) => {
     const next = await openRouterSetKey(value.trim());
+    // Another key has its own spending and models.
+    if (next.hasKey && hasKey) void loadSpending();
     setHasKey(next.hasKey);
     notify({ message: "Saved OpenRouter API key on this computer." });
-    void loadSpending();
   };
 
   const clearKey = async () => {
     await openRouterClearKey();
     setHasKey(false);
     setSpending(null);
+    setModels([]);
     notify({ message: "Removed OpenRouter API key." });
   };
 
@@ -111,7 +116,7 @@ export function OpenRouterSettingsSection() {
   return (
     <SettingsSection
       title="OpenRouter (AI in code)"
-      description="Requests go straight from this computer to OpenRouter using providers that do not collect code. Sensitive files like .env are never sent."
+      description="Requests go straight from this computer to OpenRouter using providers that do not collect code. Files that may hold secrets, like .env, are never sent."
     >
       <SettingsRow
         label="OpenRouter API key"
@@ -151,7 +156,9 @@ export function OpenRouterSettingsSection() {
       >
         <Switch
           checked={settings.inlineEditEnabled}
-          onCheckedChange={(checked) => setSettings((prev) => ({ ...prev, inlineEditEnabled: checked }))}
+          onCheckedChange={(checked) =>
+            setSettings((prev) => ({ ...prev, inlineEditEnabled: checked }))
+          }
         />
       </SettingsRow>
       <SettingsRow

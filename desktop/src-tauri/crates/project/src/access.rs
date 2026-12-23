@@ -15,10 +15,14 @@ use crate::git_advanced::{
 use crate::git_rebase::{self, GitRebaseStatus, GitRebaseStep};
 use crate::git_client::{
     self, GitCommitDetail, GitFileDiffDetail, GitMutationResult, GitRemoteInfo, GitStashEntry,
-    GitTagInfo,
+    GitTagInfo, MergeOptions, PushOptions,
 };
-use crate::git_ops::{self, CommitQuery, CommitSelection, GitBranchesSnapshot, GitCommitSummary, GitStatusSnapshot};
-use crate::git_recovery::{self, GitActionPreview, GitPreviewRequest, GitRecoveryPoint};
+use crate::git_ops::{
+    self, CommitQuery, CommitSelection, GitBranchesSnapshot, GitCommitSummary, GitStatusSnapshot,
+};
+use crate::git_pick;
+use crate::git_preview::{self, GitActionPreview, GitPreviewRequest};
+use crate::git_recovery::{self, GitRecoveryPoint};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase", rename_all_fields = "camelCase")]
@@ -160,12 +164,24 @@ pub enum ProjectRequest {
     },
     GitMerge {
         source: String,
+        /// The branch that receives the merge. The open one when missing.
+        #[serde(default)]
+        into: Option<String>,
         #[serde(default)]
         no_ff: bool,
         #[serde(default)]
         squash: bool,
     },
-    GitMergeAbort,
+    GitCherryPick {
+        sha: String,
+    },
+    GitRevert {
+        sha: String,
+    },
+    /// Finishes the merge, rebase, cherry-pick or revert in progress.
+    GitContinue,
+    /// Stops the action in progress and goes back to where it started.
+    GitStop,
     GitStashList,
     GitStashSave {
         message: Option<String>,
@@ -174,11 +190,16 @@ pub enum ProjectRequest {
     },
     GitStashApply {
         index: u32,
+        /// The stash the person picked, in case the list moved.
+        #[serde(default)]
+        oid: Option<String>,
         #[serde(default)]
         pop: bool,
     },
     GitStashDrop {
         index: u32,
+        #[serde(default)]
+        oid: Option<String>,
     },
     GitTagsList,
     GitTagCreate {
@@ -188,6 +209,11 @@ pub enum ProjectRequest {
     },
     GitTagDelete {
         name: String,
+    },
+    GitTagPush {
+        name: String,
+        #[serde(default)]
+        remote: Option<String>,
     },
     GitRemotesList,
     GitRemoteAdd {
@@ -206,6 +232,9 @@ pub enum ProjectRequest {
         branch: Option<String>,
         #[serde(default)]
         force_with_lease: bool,
+        /// The remote's commit from the preview. A force push needs it.
+        #[serde(default)]
+        expected_remote_sha: Option<String>,
         #[serde(default)]
         set_upstream: bool,
     },
@@ -215,13 +244,20 @@ pub enum ProjectRequest {
     GitRecoveryList,
     GitRecoveryUndo {
         id: String,
+        /// The preview's token, needed when the branch has newer commits.
+        #[serde(default)]
+        token: Option<String>,
     },
     GitRebasePlan {
         onto: String,
+        #[serde(default)]
+        branch: Option<String>,
     },
     GitRebaseStatus,
     GitRebaseStart {
         onto: String,
+        #[serde(default)]
+        branch: Option<String>,
         #[serde(default)]
         steps: Vec<GitRebaseStep>,
     },
@@ -317,7 +353,6 @@ pub enum ProjectResponse {
     GitRemotes(Vec<GitRemoteInfo>),
     GitPreview(GitActionPreview),
     GitRecoveryPoints(Vec<GitRecoveryPoint>),
-    GitRecoveryRestored(GitRecoveryPoint),
     GitRebasePlan(Vec<GitRebaseStep>),
     GitRebaseStatus(GitRebaseStatus),
     GitBlame(Vec<GitBlameLine>),
@@ -503,14 +538,29 @@ impl ProjectAccess for LocalProjectAccess {
             }
             ProjectRequest::GitMerge {
                 source,
+                into,
                 no_ff,
                 squash,
             } => Ok(ProjectResponse::GitMutation(git_client::git_merge(
-                root, &source, no_ff, squash,
+                root,
+                &source,
+                MergeOptions {
+                    into: into.as_deref(),
+                    no_ff,
+                    squash,
+                },
             )?)),
-            ProjectRequest::GitMergeAbort => {
-                git_client::git_merge_abort(root)?;
-                Ok(ProjectResponse::Ok)
+            ProjectRequest::GitCherryPick { sha } => Ok(ProjectResponse::GitMutation(
+                git_pick::git_cherry_pick(root, &sha)?,
+            )),
+            ProjectRequest::GitRevert { sha } => Ok(ProjectResponse::GitMutation(
+                git_pick::git_revert(root, &sha)?,
+            )),
+            ProjectRequest::GitContinue => {
+                Ok(ProjectResponse::GitMutation(git_pick::git_continue(root)?))
+            }
+            ProjectRequest::GitStop => {
+                Ok(ProjectResponse::GitMutation(git_pick::git_stop(root, None)?))
             }
             ProjectRequest::GitStashList => {
                 Ok(ProjectResponse::GitStashes(git_client::git_stash_list(root)?))
@@ -523,11 +573,11 @@ impl ProjectAccess for LocalProjectAccess {
                 message.as_deref(),
                 include_untracked,
             )?)),
-            ProjectRequest::GitStashApply { index, pop } => Ok(ProjectResponse::GitMutation(
-                git_client::git_stash_apply(root, index, pop)?,
+            ProjectRequest::GitStashApply { index, oid, pop } => Ok(ProjectResponse::GitMutation(
+                git_client::git_stash_apply(root, index, oid.as_deref(), pop)?,
             )),
-            ProjectRequest::GitStashDrop { index } => Ok(ProjectResponse::GitMutation(
-                git_client::git_stash_drop(root, index)?,
+            ProjectRequest::GitStashDrop { index, oid } => Ok(ProjectResponse::GitMutation(
+                git_client::git_stash_drop(root, index, oid.as_deref())?,
             )),
             ProjectRequest::GitTagsList => {
                 Ok(ProjectResponse::GitTags(git_client::git_tags_list(root)?))
@@ -543,6 +593,9 @@ impl ProjectAccess for LocalProjectAccess {
             ProjectRequest::GitTagDelete { name } => Ok(ProjectResponse::GitMutation(
                 git_client::git_tag_delete(root, &name)?,
             )),
+            ProjectRequest::GitTagPush { name, remote } => Ok(ProjectResponse::GitMutation(
+                git_client::git_tag_push(root, &name, remote.as_deref())?,
+            )),
             ProjectRequest::GitRemotesList => Ok(ProjectResponse::GitRemotes(
                 git_client::git_remotes_list(root)?,
             )),
@@ -554,40 +607,50 @@ impl ProjectAccess for LocalProjectAccess {
                 git_client::git_remote_rename(root, &old_name, &new_name)?;
                 Ok(ProjectResponse::Ok)
             }
-            ProjectRequest::GitRemoteRemove { name } => {
-                git_client::git_remote_remove(root, &name)?;
-                Ok(ProjectResponse::Ok)
-            }
+            ProjectRequest::GitRemoteRemove { name } => Ok(ProjectResponse::GitMutation(
+                git_client::git_remote_remove(root, &name)?,
+            )),
             ProjectRequest::GitPushSafe {
                 remote,
                 branch,
                 force_with_lease,
+                expected_remote_sha,
                 set_upstream,
-            } => Ok(ProjectResponse::GitMutation(git_client::git_push_safe(
+            } => Ok(ProjectResponse::GitMutation(git_client::git_push(
                 root,
-                remote.as_deref(),
-                branch.as_deref(),
-                force_with_lease,
-                set_upstream,
+                PushOptions {
+                    remote: remote.as_deref(),
+                    branch: branch.as_deref(),
+                    force: force_with_lease,
+                    expected: expected_remote_sha.as_deref(),
+                    set_upstream,
+                },
             )?)),
             ProjectRequest::GitPreviewAction { preview } => Ok(ProjectResponse::GitPreview(
-                git_recovery::preview_history_action(root, &preview)?,
+                git_preview::preview_history_action(root, &preview)?,
             )),
             ProjectRequest::GitRecoveryList => Ok(ProjectResponse::GitRecoveryPoints(
                 git_recovery::list_recovery_points(root)?,
             )),
-            ProjectRequest::GitRecoveryUndo { id } => Ok(ProjectResponse::GitRecoveryRestored(
-                git_recovery::undo_recovery_point(root, &id)?,
+            ProjectRequest::GitRecoveryUndo { id, token } => Ok(ProjectResponse::GitMutation(
+                git_recovery::undo_recovery_point(root, &id, token.as_deref())?,
             )),
-            ProjectRequest::GitRebasePlan { onto } => Ok(ProjectResponse::GitRebasePlan(
-                git_rebase::git_rebase_plan(root, &onto)?,
+            ProjectRequest::GitRebasePlan { onto, branch } => Ok(ProjectResponse::GitRebasePlan(
+                git_rebase::git_rebase_plan(root, &onto, branch.as_deref())?,
             )),
             ProjectRequest::GitRebaseStatus => Ok(ProjectResponse::GitRebaseStatus(
                 git_rebase::git_rebase_status(root)?,
             )),
-            ProjectRequest::GitRebaseStart { onto, steps } => Ok(ProjectResponse::GitMutation(
-                git_rebase::git_rebase_start(root, &onto, steps)?,
-            )),
+            ProjectRequest::GitRebaseStart {
+                onto,
+                branch,
+                steps,
+            } => Ok(ProjectResponse::GitMutation(git_rebase::git_rebase_start(
+                root,
+                &onto,
+                branch.as_deref(),
+                steps,
+            )?)),
             ProjectRequest::GitRebaseContinue => Ok(ProjectResponse::GitMutation(
                 git_rebase::git_rebase_continue(root)?,
             )),
@@ -658,3 +721,7 @@ impl ProjectAccess for LocalProjectAccess {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "access_tests.rs"]
+mod tests;

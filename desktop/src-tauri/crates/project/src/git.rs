@@ -253,6 +253,34 @@ impl Failure {
         said.chars().skip(count.saturating_sub(4000)).collect()
     }
 
+    /// Hooks explain themselves in full. Git's own errors read better in plain words.
+    pub fn detail_or_plain(&self) -> String {
+        let git_said = ["fatal: ", "error: "];
+        if self
+            .stderr()
+            .lines()
+            .any(|line| git_said.iter().any(|sign| line.starts_with(sign)))
+        {
+            self.plain(None)
+        } else {
+            self.detail()
+        }
+    }
+
+    /// A push also fails when the person's own hook or the remote's rules refuse it.
+    pub fn push_error(&self, remote: &str) -> String {
+        let plain = self.plain(Some(remote));
+        let lower = self.stderr().to_ascii_lowercase();
+        let known = ["stale info", "fetch first", "non-fast-forward"];
+        if !known.iter().any(|sign| lower.contains(sign))
+            && (lower.contains("remote rejected") || lower.contains("failed to push some refs"))
+        {
+            self.detail()
+        } else {
+            plain
+        }
+    }
+
     pub fn plain(&self, reaching: Option<&str>) -> String {
         match self {
             Self::Missing => format!("{NO_GIT} {}", missing_git_install_steps()),
@@ -294,6 +322,22 @@ fn plain_error(stderr: &str, reaching: Option<&str>) -> String {
     }
     if lower.contains("dubious ownership") {
         return "Git won't work in that folder because another user owns it.".into();
+    }
+    let named: Vec<&str> = stderr
+        .lines()
+        .filter_map(|line| line.strip_prefix('\t'))
+        .map(str::trim)
+        .collect();
+    if lower.contains("would be overwritten by") && !named.is_empty() {
+        let files = crate::git_snapshot::name_files(named);
+        return if lower.contains("untracked working tree files") {
+            format!("Move {files} first. Git would overwrite files it doesn't track.")
+        } else {
+            format!("Commit or stash your changes to {files} first.")
+        };
+    }
+    if lower.contains("cannot rebase:") || lower.contains("cannot pull with rebase:") {
+        return "Commit or stash your changes first.".into();
     }
     if lower.contains("stale info") {
         return "Someone else pushed to this branch since you last looked. Fetch and review it before pushing.".into();

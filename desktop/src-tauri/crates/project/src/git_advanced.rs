@@ -2,15 +2,15 @@
 //! submodules, LFS, and lost-commit recovery.
 
 use std::collections::HashSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::git::{CheckoutGuard, Git};
+use crate::git::{CheckoutGuard, Repo, LONG};
 use crate::git_client::GitMutationResult;
 use crate::git_ops::GitCommitSummary;
-use crate::git_rebase::{git_dir_path, mutation_ok};
-use crate::git_recovery::save_recovery_point;
+use crate::git_recovery::{self as recovery, Undo};
+use crate::git_snapshot;
 use crate::path::{check_git_ref_arg, check_git_rel_path, check_git_revision};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -29,8 +29,14 @@ pub struct GitBlameLine {
 pub struct GitBisectStatus {
     pub active: bool,
     pub current_sha: Option<String>,
+    #[serde(default)]
+    pub current_subject: Option<String>,
     pub log_lines: Vec<String>,
+    /// What to do next, or the commit that was found.
     pub message: Option<String>,
+    /// The first bad commit, once the search is over.
+    #[serde(default)]
+    pub culprit: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -79,10 +85,11 @@ pub struct GitLostCommit {
 /// Returns line-by-line Git blame annotations for a file inside the checkout.
 pub fn git_file_blame(root: &Path, relative: &str) -> Result<Vec<GitBlameLine>, String> {
     let rel = check_git_rel_path(relative)?;
-    let git = Git::find().map_err(|e| e.plain(None))?;
-    let out = git
-        .in_dir(root)
-        .args(["blame", "--no-textconv", "--porcelain", "--", rel])
+    let repo = Repo::read(root)?;
+    let out = repo
+        .run()
+        .args(["blame", "--no-textconv", "--porcelain", "--"])
+        .arg(format!("{}{rel}", repo.prefix))
         .run()
         .map_err(|e| e.plain(None))?
         .text();
@@ -119,7 +126,7 @@ pub fn git_file_blame(root: &Path, relative: &str) -> Result<Vec<GitBlameLine>, 
         if let (Some(first), Some(_orig), Some(final_s)) =
             (parts.next(), parts.next(), parts.next())
         {
-            if first.len() == 40 && first.chars().all(|c| c.is_ascii_hexdigit()) {
+            if matches!(first.len(), 40 | 64) && first.chars().all(|c| c.is_ascii_hexdigit()) {
                 if let Ok(num) = final_s.parse::<u32>() {
                     sha = first.to_owned();
                     final_line = num;
@@ -147,134 +154,139 @@ pub fn git_file_blame(root: &Path, relative: &str) -> Result<Vec<GitBlameLine>, 
     Ok(lines_out)
 }
 
-/// Returns commit history following renames for one workspace-relative file (`git log --follow`).
+/// Returns commit history following renames for one file of the opened folder.
 pub fn git_file_history(
     root: &Path,
     relative: &str,
     limit: u32,
 ) -> Result<Vec<GitCommitSummary>, String> {
     let rel = check_git_rel_path(relative)?;
-    let git = Git::find().map_err(|e| e.plain(None))?;
-    let max_arg = format!("--max-count={}", limit.clamp(1, 500));
-    let out = git
-        .in_dir(root)
-        .args([
-            "log",
-            "--follow",
-            &max_arg,
-            "--format=%H%x1f%h%x1f%s%x1f%an%x1f%aI%x1f%P%x1f%D%x1f%b%x1e",
-            "--",
-            rel,
-        ])
-        .run()
-        .map_err(|e| e.plain(None))?
-        .text();
-    let mut commits = Vec::new();
-    for rec in out.split('\x1e') {
-        let trimmed = rec.trim();
-        if trimmed.is_empty() {
-            continue;
-        }
-        let parts: Vec<&str> = trimmed.split('\x1f').collect();
-        if parts.len() < 7 {
-            continue;
-        }
-        commits.push(GitCommitSummary {
-            sha: parts[0].to_owned(),
-            short_sha: parts[1].to_owned(),
-            subject: parts[2].to_owned(),
-            author: parts[3].to_owned(),
-            date_iso: parts[4].to_owned(),
-            parent_ids: parts[5]
-                .split_whitespace()
-                .map(str::to_owned)
-                .collect(),
-            decorations: parts[6].to_owned(),
-            body: parts.get(7).copied().unwrap_or("").trim().to_owned(),
-        });
+    let repo = Repo::read(root)?;
+    if repo.head().is_none() {
+        return Ok(Vec::new());
     }
-    Ok(commits)
+    let path = format!("{}{rel}", repo.prefix);
+    crate::git_ops::log_file(&repo, &path, limit)
 }
 
 pub fn git_bisect_status(root: &Path) -> Result<GitBisectStatus, String> {
-    let git = Git::find().map_err(|e| e.plain(None))?;
-    let gdir = git_dir_path(&git, root)?;
-    let active = gdir.join("BISECT_START").exists();
-    let current_sha = git
-        .in_dir(root)
-        .args(["rev-parse", "--short", "HEAD"])
-        .run()
-        .ok()
-        .map(|o| o.text());
-    let log_lines = if active {
-        git.in_dir(root)
+    bisect_status(&Repo::read(root)?)
+}
+
+fn bisect_status(repo: &Repo) -> Result<GitBisectStatus, String> {
+    let active = repo.has("BISECT_START");
+    let log_lines: Vec<String> = if active {
+        repo.run()
             .args(["bisect", "log"])
             .run()
-            .map(|o| o.text().lines().map(str::to_owned).collect())
+            .map(|o| o.lines())
             .unwrap_or_default()
     } else {
         Vec::new()
     };
+    // Git writes "# first bad commit: [sha] subject" once it knows.
+    let found = log_lines
+        .iter()
+        .rev()
+        .find_map(|line| line.strip_prefix("# first bad commit: ["))
+        .and_then(|rest| rest.split_once(']'))
+        .map(|(sha, subject)| (sha.to_owned(), subject.trim().to_owned()));
+    let message = match &found {
+        Some((sha, subject)) => Some(format!(
+            "Found it. {} {subject} is the first bad commit.",
+            &sha[..sha.len().min(7)]
+        )),
+        None if active => Some(match steps_to_go(repo) {
+            Some(0) | None => "Test this commit, then mark it good or bad.".into(),
+            Some(steps) => format!(
+                "Test this commit, then mark it good or bad. About {steps} more step{} after this one.",
+                if steps == 1 { "" } else { "s" }
+            ),
+        }),
+        None => None,
+    };
     Ok(GitBisectStatus {
         active,
-        current_sha,
+        current_sha: repo.ask(["rev-parse", "--short", "HEAD"]),
+        current_subject: repo.ask(["log", "-1", "--format=%s", "HEAD"]),
         log_lines,
-        message: None,
+        message,
+        culprit: found.map(|(sha, _)| sha),
     })
 }
 
-pub fn git_bisect_start(root: &Path, bad: &str, good: &str) -> Result<GitBisectStatus, String> {
-    check_git_revision(bad)?;
-    check_git_revision(good)?;
-    let _guard = CheckoutGuard::acquire(root)?;
-    let git = Git::find().map_err(|e| e.plain(None))?;
-    let _ = save_recovery_point(&git, root, "Start bisect", &[])?;
-    let out = git
-        .in_dir(root)
-        .args(["bisect", "start", bad, good])
+fn steps_to_go(repo: &Repo) -> Option<u32> {
+    let refs = repo
         .run()
-        .map_err(|e| e.plain(None))?
-        .text();
-    let mut status = git_bisect_status(root)?;
-    status.message = Some(out);
-    Ok(status)
+        .args(["for-each-ref", "--format=%(refname)", "refs/bisect"])
+        .run()
+        .ok()?
+        .lines();
+    let mut run = repo.run().args(["rev-list", "--bisect-vars"]);
+    for name in &refs {
+        if name == "refs/bisect/bad" {
+            run = run.arg(name);
+        } else if name.starts_with("refs/bisect/good-") {
+            run = run.arg(format!("^{name}"));
+        }
+    }
+    let vars = run.run().ok()?.lines();
+    vars.iter()
+        .find_map(|line| line.strip_prefix("bisect_steps="))?
+        .parse()
+        .ok()
+}
+
+fn bisect(root: &Path, args: &[&str]) -> Result<GitBisectStatus, String> {
+    let repo = Repo::write_files(root)?;
+    if args[0] == "start" {
+        repo.ensure_idle()?;
+        if repo.has("BISECT_START") {
+            return Err("End the bisect in progress first.".into());
+        }
+    }
+    let run = repo.run().timeout(LONG).arg("bisect").args(args).run();
+    if let Err(error) = run {
+        if args[0] == "start" {
+            // A start Git refused still leaves its own notes behind.
+            let _ = repo.run().args(["bisect", "reset"]).run();
+        }
+        // Git also stops with an error when only skipped commits are left.
+        let said = error.stdout();
+        if said.contains("only 'skip'ped commits left") {
+            let mut status = bisect_status(&repo)?;
+            status.message =
+                Some("Only skipped commits are left, so the first bad one is among them.".into());
+            return Ok(status);
+        }
+        return Err(error.plain(None));
+    }
+    bisect_status(&repo)
+}
+
+pub fn git_bisect_start(root: &Path, bad: &str, good: &str) -> Result<GitBisectStatus, String> {
+    let (bad, good) = (check_git_revision(bad)?, check_git_revision(good)?);
+    bisect(root, &["start", &bad, &good])
 }
 
 pub fn git_bisect_mark(root: &Path, verdict: &str) -> Result<GitBisectStatus, String> {
     if !matches!(verdict, "good" | "bad" | "skip") {
-        return Err("Bisect mark must be good, bad, or skip.".into());
+        return Err("Mark the commit good, bad or skip.".into());
     }
-    let _guard = CheckoutGuard::acquire(root)?;
-    let git = Git::find().map_err(|e| e.plain(None))?;
-    let out = git
-        .in_dir(root)
-        .args(["bisect", verdict])
-        .run()
-        .map_err(|e| e.plain(None))?
-        .text();
-    let mut status = git_bisect_status(root)?;
-    status.message = Some(out);
-    Ok(status)
+    bisect(root, &[verdict])
 }
 
 pub fn git_bisect_reset(root: &Path) -> Result<GitBisectStatus, String> {
-    let _guard = CheckoutGuard::acquire(root)?;
-    let git = Git::find().map_err(|e| e.plain(None))?;
-    let out = git
-        .in_dir(root)
-        .args(["bisect", "reset"])
-        .run()
-        .map_err(|e| e.plain(None))?
-        .text();
-    let mut status = git_bisect_status(root)?;
-    status.message = Some(out);
-    Ok(status)
+    bisect(root, &["reset"])
 }
 
 pub fn git_worktree_list(root: &Path) -> Result<Vec<GitWorktreeItem>, String> {
-    let git = Git::find().map_err(|e| e.plain(None))?;
-    let out = git
-        .in_dir(root)
+    list_worktrees(&Repo::read(root)?)
+}
+
+fn list_worktrees(repo: &Repo) -> Result<Vec<GitWorktreeItem>, String> {
+    let out = repo
+        .run()
         .args(["worktree", "list", "--porcelain"])
         .run()
         .map_err(|e| e.plain(None))?
@@ -321,29 +333,32 @@ pub fn git_worktree_list(root: &Path) -> Result<Vec<GitWorktreeItem>, String> {
     Ok(items)
 }
 
+/// A worktree's folder. A relative one starts at the opened folder.
+pub(crate) fn worktree_path(root: &Path, path: &str) -> Result<PathBuf, String> {
+    let path = path.trim();
+    if path.is_empty() || path.starts_with('-') || path.contains('\0') {
+        return Err("Enter a folder for the worktree.".into());
+    }
+    Ok(root.join(path))
+}
+
 pub fn git_worktree_add(
     root: &Path,
     path: &str,
     branch: &str,
     create_branch: bool,
 ) -> Result<(), String> {
-    let target_path = path.trim();
-    if target_path.is_empty() || target_path.starts_with('-') {
-        return Err("Enter a valid folder path for the new worktree.".into());
-    }
-    let clean_branch = check_git_ref_arg(branch, "branch name")?;
-    let _guard = CheckoutGuard::acquire(root)?;
-    let git = Git::find().map_err(|e| e.plain(None))?;
-    let mut args: Vec<&str> = vec!["worktree", "add"];
-    if create_branch {
-        args.extend(["-b", &clean_branch, target_path]);
+    let folder = worktree_path(root, path)?;
+    let branch = check_git_ref_arg(branch, "branch name")?;
+    // This writes files, but only in the new folder.
+    let repo = Repo::write_files(root)?;
+    let run = repo.run().timeout(LONG).args(["worktree", "add"]);
+    let run = if create_branch {
+        run.args(["-b", &branch, "--"]).arg(&folder)
     } else {
-        args.extend([target_path, &clean_branch]);
-    }
-    git.in_dir(root)
-        .args(args)
-        .run()
-        .map_err(|e| e.plain(None))?;
+        run.arg("--").arg(&folder).arg(&branch)
+    };
+    run.run().map_err(|e| e.plain(None))?;
     Ok(())
 }
 
@@ -352,35 +367,63 @@ pub fn git_worktree_remove(
     path: &str,
     force: bool,
 ) -> Result<GitMutationResult, String> {
-    let target_path = path.trim();
-    if target_path.is_empty() || target_path.starts_with('-') {
-        return Err("Invalid worktree path.".into());
+    let folder = worktree_path(root, path)?;
+    let repo = Repo::write(root)?;
+    let same = |one: &Path, two: &Path| one.canonicalize().ok() == two.canonicalize().ok();
+    if same(&folder, &repo.top) {
+        return Err("You have this worktree open. Remove it from another one.".into());
     }
-    let _guard = CheckoutGuard::acquire(root)?;
-    let git = Git::find().map_err(|e| e.plain(None))?;
-    let recovery = save_recovery_point(&git, root, &format!("Remove worktree {target_path}"), &[])?;
-    let mut args = vec!["worktree", "remove"];
-    if force {
-        args.push("--force");
+    let listed = list_worktrees(&repo)?;
+    let item = listed
+        .iter()
+        .find(|item| !item.main && (Path::new(&item.path) == folder || same(Path::new(&item.path), &folder)))
+        .ok_or("That folder isn't one of this repository's worktrees.")?;
+    let action = format!("Remove worktree {}", item.path);
+    let remove = || {
+        let mut run = repo.run().timeout(LONG).args(["worktree", "remove"]);
+        if force {
+            run = run.arg("--force");
+        }
+        run.arg("--")
+            .arg(&item.path)
+            .run()
+            .map(|_| ())
+            .map_err(|e| e.plain(None))
+    };
+    let mut point = None;
+    if folder.is_dir() {
+        // Nothing else may write there while its last state is copied.
+        let _guard = CheckoutGuard::acquire(&folder)?;
+        let inside = Repo::read(&folder)?;
+        let before = git_snapshot::take(&inside)?;
+        let saved = recovery::save(
+            &repo,
+            &action,
+            Undo::RemovedWorktree {
+                path: item.path.clone(),
+                branch: item.branch.clone(),
+                before,
+            },
+        )?;
+        recovery::forget_all(&inside, || remove()).inspect_err(|_| {
+            recovery::forget(&repo, &saved.id);
+        })?;
+        point = Some(saved);
+    } else {
+        remove()?;
     }
-    args.push("--");
-    args.push(target_path);
-    git.in_dir(root)
-        .args(args)
-        .run()
-        .map_err(|e| e.plain(None))?;
-    Ok(mutation_ok(
-        &git,
-        root,
-        format!("Removed worktree {target_path}."),
-        Some(recovery),
-    ))
+    Ok(GitMutationResult {
+        sha: repo.head(),
+        recovery_point: point,
+        outcome: Some(format!("Removed worktree {}.", item.path)),
+        ..Default::default()
+    })
 }
 
 pub fn git_submodules_list(root: &Path) -> Result<Vec<GitSubmoduleItem>, String> {
-    let git = Git::find().map_err(|e| e.plain(None))?;
-    let out = git
-        .in_dir(root)
+    let repo = Repo::read(root)?;
+    let out = repo
+        .run()
         .args(["submodule", "status", "--recursive"])
         .run()
         .map_err(|e| e.plain(None))?
@@ -415,16 +458,16 @@ pub fn git_submodules_list(root: &Path) -> Result<Vec<GitSubmoduleItem>, String>
 }
 
 pub fn git_submodules_update(root: &Path, init: bool) -> Result<String, String> {
-    let _guard = CheckoutGuard::acquire(root)?;
-    let git = Git::find().map_err(|e| e.plain(None))?;
+    let repo = Repo::write_files(root)?;
     let mut args = vec!["submodule", "update", "--recursive"];
     if init {
         args.push("--init");
     }
-    let out = git
-        .in_dir(root)
+    let out = repo
+        .run()
         .args(args)
         .network()
+        .timeout(LONG)
         .run()
         .map_err(|e| e.plain(None))?
         .text();
@@ -436,9 +479,9 @@ pub fn git_submodules_update(root: &Path, init: bool) -> Result<String, String> 
 }
 
 pub fn git_lfs_status(root: &Path) -> Result<GitLfsStatus, String> {
-    let git = Git::find().map_err(|e| e.plain(None))?;
-    let version = git
-        .in_dir(root)
+    let repo = Repo::read(root)?;
+    let version = repo
+        .run()
         .args(["lfs", "version"])
         .run()
         .ok()
@@ -455,8 +498,8 @@ pub fn git_lfs_status(root: &Path) -> Result<GitLfsStatus, String> {
             ),
         });
     };
-    let tracked_raw = git
-        .in_dir(root)
+    let tracked_raw = repo
+        .run()
         .args(["lfs", "track"])
         .run()
         .map(|o| o.text())
@@ -467,8 +510,8 @@ pub fn git_lfs_status(root: &Path) -> Result<GitLfsStatus, String> {
         .filter(|l| !l.is_empty() && !l.starts_with("Listing tracked patterns"))
         .map(str::to_owned)
         .collect();
-    let files_raw = git
-        .in_dir(root)
+    let files_raw = repo
+        .run()
         .args(["lfs", "ls-files", "--name-only"])
         .run()
         .map(|o| o.text())
@@ -489,12 +532,12 @@ pub fn git_lfs_status(root: &Path) -> Result<GitLfsStatus, String> {
 }
 
 pub fn git_lfs_pull(root: &Path) -> Result<String, String> {
-    let _guard = CheckoutGuard::acquire(root)?;
-    let git = Git::find().map_err(|e| e.plain(None))?;
-    let out = git
-        .in_dir(root)
+    let repo = Repo::write_files(root)?;
+    let out = repo
+        .run()
         .args(["lfs", "pull"])
         .network()
+        .timeout(LONG)
         .run()
         .map_err(|e| e.plain(None))?
         .text();
@@ -510,10 +553,9 @@ pub fn git_lfs_track(root: &Path, pattern: &str) -> Result<String, String> {
     if trimmed.is_empty() || trimmed.starts_with('-') {
         return Err("Enter a valid file pattern (for example `*.psd`).".into());
     }
-    let _guard = CheckoutGuard::acquire(root)?;
-    let git = Git::find().map_err(|e| e.plain(None))?;
-    let out = git
-        .in_dir(root)
+    let repo = Repo::write_files(root)?;
+    let out = repo
+        .run()
         .args(["lfs", "track", "--", trimmed])
         .run()
         .map_err(|e| e.plain(None))?
@@ -521,15 +563,16 @@ pub fn git_lfs_track(root: &Path, pattern: &str) -> Result<String, String> {
     Ok(out)
 }
 
-/// Lists recent reflog commits and dangling/unreachable commits so lost work can be recovered.
+/// Lists commits that only the reflog or nothing at all points at, so lost work can come back.
+/// This reads every object, so ask only when the person opens the list.
 pub fn git_lost_commits(root: &Path, limit: u32) -> Result<Vec<GitLostCommit>, String> {
-    let git = Git::find().map_err(|e| e.plain(None))?;
+    let repo = Repo::read(root)?;
     let max = limit.clamp(1, 200);
     let mut seen = HashSet::new();
     let mut results = Vec::new();
 
-    let reflog_out = git
-        .in_dir(root)
+    let reflog_out = repo
+        .run()
         .args([
             "log",
             "-g",
@@ -563,8 +606,9 @@ pub fn git_lost_commits(root: &Path, limit: u32) -> Result<Vec<GitLostCommit>, S
         });
     }
 
-    let fsck_out = git
-        .in_dir(root)
+    let fsck_out = repo
+        .run()
+        .timeout(LONG)
         .args(["fsck", "--no-reflogs", "--unreachable", "--no-progress"])
         .run()
         .map(|o| o.text())
@@ -582,8 +626,8 @@ pub fn git_lost_commits(root: &Path, limit: u32) -> Result<Vec<GitLostCommit>, S
         if results.len() >= max as usize {
             break;
         }
-        if let Ok(info) = git
-            .in_dir(root)
+        if let Ok(info) = repo
+            .run()
             .args(["log", "-1", "--format=%H%x1f%h%x1f%s%x1f%an%x1f%aI", sha])
             .run()
         {
@@ -606,32 +650,24 @@ pub fn git_lost_commits(root: &Path, limit: u32) -> Result<Vec<GitLostCommit>, S
     Ok(results)
 }
 
-/// Recovers any commit (reflog or dangling) safely by creating a new branch pointing at it.
+/// Recovers any commit by making a new branch that points at it.
 pub fn git_recover_commit(
     root: &Path,
     sha: &str,
     branch_name: &str,
 ) -> Result<GitMutationResult, String> {
-    check_git_revision(sha)?;
-    let clean_branch = check_git_ref_arg(branch_name, "branch name")?;
-    let _guard = CheckoutGuard::acquire(root)?;
-    let git = Git::find().map_err(|e| e.plain(None))?;
-    let recovery = save_recovery_point(
-        &git,
-        root,
-        &format!("Recover {sha} to {clean_branch}"),
-        &[],
-    )?;
-    git.in_dir(root)
-        .args(["branch", "--", &clean_branch, sha])
+    let sha = check_git_revision(sha)?;
+    let branch = check_git_ref_arg(branch_name, "branch name")?;
+    let repo = Repo::write(root)?;
+    repo.run()
+        .args(["branch", "--no-track", "--", &branch, &sha])
         .run()
         .map_err(|e| e.plain(None))?;
-    Ok(mutation_ok(
-        &git,
-        root,
-        format!("Recovered commit into new branch `{clean_branch}`."),
-        Some(recovery),
-    ))
+    Ok(GitMutationResult {
+        sha: Some(sha),
+        outcome: Some(format!("The commit is on the new branch {branch}.")),
+        ..Default::default()
+    })
 }
 
 #[cfg(test)]

@@ -94,7 +94,7 @@ fn a_snapshot_needs_misty_running() {
 }
 
 #[tokio::test]
-async fn only_a_chats_own_top_run_with_a_folder_is_snapshotted() {
+async fn only_a_chats_run_with_a_folder_that_may_write_is_snapshotted() {
     let fixture = Fixture::new();
     let app = fixture.handle();
     let root = root(&app).unwrap();

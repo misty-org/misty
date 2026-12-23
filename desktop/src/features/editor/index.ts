@@ -23,7 +23,6 @@ export {
   type ProjectGitRebaseStep,
   type ProjectGitRecoveryPoint,
   type ProjectGitRemoteInfo,
-  type ProjectGitSavedRef,
   type ProjectGitStashEntry,
   type ProjectGitStatusEntry,
   type ProjectGitStatusSnapshot,

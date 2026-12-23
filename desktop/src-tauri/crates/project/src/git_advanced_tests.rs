@@ -2,7 +2,7 @@ use std::path::Path;
 use std::process::Command;
 
 use super::*;
-use crate::git_rebase::{git_rebase_plan, git_rebase_start, git_reset};
+use crate::git_rebase::{git_rebase_plan, git_rebase_start, git_reset, RebaseAction};
 use crate::git_recovery::undo_recovery_point;
 
 fn git_cmd(dir: &Path, args: &[&str]) -> String {
@@ -53,16 +53,16 @@ fn interactive_rebase_reorders_squashes_drops_and_undoes_cleanly() {
     git_cmd(root, &["commit", "-m", "commit C"]);
 
     let before_head = git_cmd(root, &["rev-parse", "HEAD"]);
-    let mut plan = git_rebase_plan(root, &base_sha).expect("plan");
+    let mut plan = git_rebase_plan(root, &base_sha, None).expect("plan");
     assert_eq!(plan.len(), 3);
     // Reorder C first (reworded), fold A into C (squash), drop B!
-    plan[2].action = "reword".into();
+    plan[2].action = RebaseAction::Reword;
     plan[2].new_message = Some("commit C reworded".into());
-    plan[0].action = "squash".into();
-    plan[1].action = "drop".into();
+    plan[0].action = RebaseAction::Squash;
+    plan[1].action = RebaseAction::Drop;
     let custom = vec![plan[2].clone(), plan[0].clone(), plan[1].clone()];
 
-    let res = git_rebase_start(root, &base_sha, custom).expect("rebase");
+    let res = git_rebase_start(root, &base_sha, None, custom).expect("rebase");
     let rec = res.recovery_point.expect("recovery point saved");
 
     // b.txt was dropped, a.txt & c.txt kept, and history collapsed to 1 commit on top of base!
@@ -73,7 +73,7 @@ fn interactive_rebase_reorders_squashes_drops_and_undoes_cleanly() {
     assert!(log.contains("commit C reworded"));
 
     // Undo recovery point restores the exact 3-commit history AND b.txt!
-    undo_recovery_point(root, &rec.id).expect("undo rebase");
+    undo_recovery_point(root, &rec.id, None).expect("undo rebase");
     assert_eq!(git_cmd(root, &["rev-parse", "HEAD"]), before_head);
     assert!(root.join("b.txt").exists());
 }
@@ -97,7 +97,7 @@ fn reset_hard_saves_recovery_point_and_undo_restores_commit_and_dirty_file() {
     let rec = res.recovery_point.expect("recovery point");
     assert_eq!(git_cmd(root, &["rev-parse", "HEAD"]), first);
 
-    undo_recovery_point(root, &rec.id).expect("undo reset");
+    undo_recovery_point(root, &rec.id, None).expect("undo reset");
     assert_eq!(git_cmd(root, &["rev-parse", "HEAD"]), second);
     assert!(std::fs::read_to_string(root.join("app.txt"))
         .unwrap()
@@ -147,4 +147,39 @@ fn blame_file_history_worktrees_bisect_and_lost_commit_recovery() {
     assert!(lost.iter().any(|item| item.sha == c2));
     git_recover_commit(root, &c2, "recovered-c2").expect("recover");
     assert_eq!(git_cmd(root, &["rev-parse", "recovered-c2"]), c2);
+}
+
+#[test]
+fn bisect_names_the_first_bad_commit() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    init_repo(root);
+    let good = git_cmd(root, &["rev-parse", "HEAD"]);
+    let mut shas = Vec::new();
+    for number in 0..6 {
+        std::fs::write(root.join("app.txt"), format!("{number}\n")).unwrap();
+        git_cmd(root, &["commit", "-qam", &format!("change {number}")]);
+        shas.push(git_cmd(root, &["rev-parse", "HEAD"]));
+    }
+    let mut status = git_bisect_start(root, "HEAD", &good).unwrap();
+    assert!(git_bisect_start(root, "HEAD", &good).is_err());
+    for _ in 0..6 {
+        if status.culprit.is_some() {
+            break;
+        }
+        assert!(status.message.as_ref().unwrap().contains("Test this commit"));
+        let number: u32 = std::fs::read_to_string(root.join("app.txt"))
+            .unwrap()
+            .trim()
+            .parse()
+            .unwrap();
+        status = git_bisect_mark(root, if number >= 3 { "bad" } else { "good" }).unwrap();
+    }
+    assert_eq!(status.culprit.as_ref(), Some(&shas[3]));
+    assert!(status.message.unwrap().contains("change 3"));
+    // The answer is still there after the page opens again.
+    assert_eq!(git_bisect_status(root).unwrap().culprit.as_ref(), Some(&shas[3]));
+    let ended = git_bisect_reset(root).unwrap();
+    assert!(!ended.active && ended.culprit.is_none());
+    assert_eq!(git_cmd(root, &["branch", "--show-current"]), "main");
 }

@@ -2,8 +2,9 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use crate::git::{CheckoutGuard, Git};
-use crate::git_recovery::{save_recovery_point, GitRecoveryPoint};
+use crate::git::{nul_list, Repo, LONG};
+use crate::git_ops::{base_tree, DIFF_FLAGS};
+use crate::git_recovery::{self as recovery, record, record_on, GitRecoveryPoint, SavedStash, Undo};
 use crate::path::{check_git_ref_arg, check_git_rel_path, check_git_revision};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -34,7 +35,7 @@ pub struct GitRemoteInfo {
     pub push_url: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GitMutationResult {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -45,12 +46,18 @@ pub struct GitMutationResult {
     pub outcome: Option<String>,
     #[serde(default)]
     pub conflicted_files: Vec<String>,
+    /// Git waits for the person to resolve something, then continue or stop.
+    #[serde(default)]
+    pub paused: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GitFileDiffDetail {
     pub path: String,
+    /// Where the opened folder sits inside the repository.
+    #[serde(default)]
+    pub prefix: String,
     pub before: Option<String>,
     pub after: Option<String>,
     pub patch: String,
@@ -79,6 +86,9 @@ pub struct GitCommitDetail {
     pub decorations: String,
     pub body: String,
     pub patch: String,
+    /// Where the opened folder sits inside the repository.
+    #[serde(default)]
+    pub prefix: String,
     pub files: Vec<GitCommitFileChange>,
 }
 
@@ -100,31 +110,35 @@ fn check_remote_url(url: &str) -> Result<String, String> {
 }
 
 pub fn git_stash_list(root: &Path) -> Result<Vec<GitStashEntry>, String> {
-    let git = Git::find().map_err(|e| e.plain(None))?;
-    let out = git
-        .in_dir(root)
-        .args(["stash", "list", "--pretty=format:%gd%x00%H%x00%gs%x00%aI"])
+    let repo = Repo::read(root)?;
+    let out = repo
+        .run()
+        .args(["stash", "list", "--pretty=format:%H%x00%gs%x00%aI"])
         .run()
         .map_err(|e| e.plain(None))?;
-    let mut entries = Vec::new();
-    for line in out.lines() {
-        let parts: Vec<&str> = line.split('\0').collect();
-        if parts.len() < 4 {
-            continue;
-        }
-        let index = parts[0]
-            .strip_prefix("stash@{")
-            .and_then(|s| s.strip_suffix('}'))
-            .and_then(|s| s.parse::<u32>().ok())
-            .unwrap_or(entries.len() as u32);
-        entries.push(GitStashEntry {
-            index,
-            oid: parts[1].to_owned(),
-            message: parts[2].to_owned(),
-            date_iso: parts[3].to_owned(),
-        });
+    Ok(out
+        .lines()
+        .iter()
+        .enumerate()
+        .filter_map(|(index, line)| {
+            let mut parts = line.split('\0');
+            Some(GitStashEntry {
+                index: index as u32,
+                oid: parts.next()?.to_owned(),
+                message: parts.next()?.to_owned(),
+                date_iso: parts.next()?.to_owned(),
+            })
+        })
+        .collect())
+}
+
+fn done(repo: &Repo, outcome: impl Into<String>, point: Option<GitRecoveryPoint>) -> GitMutationResult {
+    GitMutationResult {
+        sha: repo.head(),
+        recovery_point: point,
+        outcome: Some(outcome.into()),
+        ..Default::default()
     }
-    Ok(entries)
 }
 
 pub fn git_stash_save(
@@ -132,128 +146,114 @@ pub fn git_stash_save(
     message: Option<&str>,
     include_untracked: bool,
 ) -> Result<GitMutationResult, String> {
-    let _guard = CheckoutGuard::acquire(root)?;
-    let git = Git::find().map_err(|e| e.plain(None))?;
-    let mut run = git.in_dir(root).args(["stash", "push"]);
+    let repo = Repo::write_files(root)?;
+    let before = repo.oid("refs/stash");
+    let mut run = repo.run().timeout(LONG).args(["stash", "push"]);
     if include_untracked {
         run = run.arg("--include-untracked");
     }
     if let Some(msg) = message.map(str::trim).filter(|m| !m.is_empty()) {
         run = run.args(["-m", msg]);
     }
-    let out = run.run().map_err(|e| e.plain(None))?;
-    Ok(GitMutationResult {
-        sha: None,
-        recovery_point: None,
-        outcome: Some(out.text()),
-        conflicted_files: Vec::new(),
-    })
+    run.run().map_err(|e| e.plain(None))?;
+    if repo.oid("refs/stash") == before {
+        return Err("There are no changes to stash.".into());
+    }
+    Ok(done(&repo, "Stashed your changes.", None))
+}
+
+/// Finds a stash by its place in the list, and checks it is still the one the person picked.
+fn find_stash(repo: &Repo, index: u32, oid: Option<&str>) -> Result<(String, SavedStash), String> {
+    let spec = format!("stash@{{{index}}}");
+    let here = repo
+        .oid(&spec)
+        .ok_or("That stash isn't in the list any more. Refresh it.")?;
+    if oid.is_some_and(|oid| oid != here) {
+        return Err("The stash list changed. Refresh it and pick the stash again.".into());
+    }
+    let message = repo
+        .ask(["log", "-g", "-1", "--format=%gs", &spec])
+        .unwrap_or_else(|| "Stash".into());
+    Ok((spec, SavedStash { oid: here, message }))
 }
 
 pub fn git_stash_apply(
     root: &Path,
     index: u32,
+    oid: Option<&str>,
     pop: bool,
 ) -> Result<GitMutationResult, String> {
-    let _guard = CheckoutGuard::acquire(root)?;
-    let git = Git::find().map_err(|e| e.plain(None))?;
-    let spec = format!("stash@{{{index}}}");
-    let recovery = if pop {
-        let stash_oid = git
-            .in_dir(root)
-            .args(["rev-parse", "--verify", &spec])
+    let repo = Repo::write_files(root)?;
+    let (spec, stash) = find_stash(&repo, index, oid)?;
+    let verb = if pop { "Pop" } else { "Apply" };
+    let mut result = record(&repo, &format!("{verb} stash: {}", stash.message), None, || {
+        // Apply first, so a stash with conflicts stays in the list.
+        let applied = repo
             .run()
-            .map_err(|e| e.plain(None))?
-            .text();
-        let mut pt = save_recovery_point(&git, root, &format!("Pop {spec}"), &[])?;
-        pt.saved_refs.push(crate::git_recovery::SavedRef {
-            refname: "refs/stash".into(),
-            oid: stash_oid.clone(),
-        });
-        let _ = git
-            .in_dir(root)
-            .args([
-                "update-ref",
-                &format!("refs/misty-recovery/{}-stash-entry", pt.id),
-                &stash_oid,
-            ])
-            .run();
-        Some(pt)
-    } else {
-        None
-    };
-    let verb = if pop { "pop" } else { "apply" };
-    git.in_dir(root)
-        .args(["stash", verb, &spec])
-        .run()
-        .map_err(|e| e.plain(None))?;
-    Ok(GitMutationResult {
-        sha: None,
-        recovery_point: recovery,
-        outcome: Some(verb.into()),
-        conflicted_files: Vec::new(),
-    })
+            .timeout(LONG)
+            .args(["stash", "apply", "--index", &stash.oid])
+            .run()
+            .or_else(|error| {
+                if repo.conflicts().is_empty() && error.stderr().contains("index") {
+                    repo.run()
+                        .timeout(LONG)
+                        .args(["stash", "apply", &stash.oid])
+                        .run()
+                } else {
+                    Err(error)
+                }
+            });
+        if let Err(error) = applied {
+            let conflicts = repo.conflicts();
+            if conflicts.is_empty() {
+                return Err(error.plain(None));
+            }
+            return Ok(GitMutationResult {
+                conflicted_files: conflicts,
+                ..done(&repo, "conflicts", None)
+            });
+        }
+        if pop {
+            repo.run()
+                .args(["stash", "drop", "-q", &spec])
+                .run()
+                .map_err(|e| e.plain(None))?;
+        }
+        Ok(done(&repo, if pop { "pop" } else { "apply" }, None))
+    })?;
+    if let (true, Some(point)) = (pop && result.conflicted_files.is_empty(), &result.recovery_point) {
+        result.recovery_point = Some(recovery::with_stash(&repo, point.clone(), stash)?);
+    }
+    Ok(result)
 }
 
-pub fn git_stash_drop(root: &Path, index: u32) -> Result<GitMutationResult, String> {
-    let _guard = CheckoutGuard::acquire(root)?;
-    let git = Git::find().map_err(|e| e.plain(None))?;
-    let spec = format!("stash@{{{index}}}");
-    let stash_oid = git
-        .in_dir(root)
-        .args(["rev-parse", "--verify", &spec])
-        .run()
-        .map_err(|e| e.plain(None))?
-        .text();
+pub fn git_stash_drop(
+    root: &Path,
+    index: u32,
+    oid: Option<&str>,
+) -> Result<GitMutationResult, String> {
+    let repo = Repo::write(root)?;
+    let (spec, stash) = find_stash(&repo, index, oid)?;
+    let action = format!("Drop stash: {}", stash.message);
+    remove(&repo, &action, Undo::DroppedStash { stash }, &["stash", "drop", "-q", &spec], "dropped")
+}
 
-    // Save recovery point with exact stash commit pinned so Undo restores it via `git stash store`.
-    let recovery_dir = git
-        .in_dir(root)
-        .args(["rev-parse", "--git-dir"])
-        .run()
-        .map_err(|e| e.plain(None))?
-        .text();
-    let mut point = save_recovery_point(&git, root, &format!("Drop {spec}"), &[])?;
-    point.saved_refs.push(crate::git_recovery::SavedRef {
-        refname: "refs/stash".into(),
-        oid: stash_oid.clone(),
-    });
-    let _ = git
-        .in_dir(root)
-        .args([
-            "update-ref",
-            &format!("refs/misty-recovery/{}-ref-stash", point.id),
-            &stash_oid,
-        ])
-        .run();
-    // Persist the updated saved_refs into points.json.
-    let points_path = {
-        let dir = std::path::PathBuf::from(&recovery_dir);
-        let abs = if dir.is_absolute() { dir } else { root.join(dir) };
-        abs.join("misty-recovery").join("points.json")
-    };
-    if let Ok(bytes) = std::fs::read(&points_path) {
-        if let Ok(mut list) = serde_json::from_slice::<Vec<GitRecoveryPoint>>(&bytes) {
-            if let Some(first) = list.iter_mut().find(|p| p.id == point.id) {
-                first.saved_refs = point.saved_refs.clone();
-            }
-            if let Ok(encoded) = serde_json::to_vec_pretty(&list) {
-                let _ = std::fs::write(&points_path, encoded);
-            }
+/// Runs a command that removes something, with a point that can bring it back.
+fn remove(
+    repo: &Repo,
+    action: &str,
+    undo: Undo,
+    args: &[&str],
+    outcome: &str,
+) -> Result<GitMutationResult, String> {
+    let point = recovery::save(repo, action, undo)?;
+    match repo.run().args(args).run() {
+        Ok(_) => Ok(done(repo, outcome, Some(point))),
+        Err(error) => {
+            recovery::forget(repo, &point.id);
+            Err(error.plain(None))
         }
     }
-
-    git.in_dir(root)
-        .args(["stash", "drop", &spec])
-        .run()
-        .map_err(|e| e.plain(None))?;
-
-    Ok(GitMutationResult {
-        sha: Some(stash_oid),
-        recovery_point: Some(point),
-        outcome: Some("dropped".into()),
-        conflicted_files: Vec::new(),
-    })
 }
 
 pub fn git_commit_amend(
@@ -261,46 +261,40 @@ pub fn git_commit_amend(
     message: Option<&str>,
     stage_all: bool,
 ) -> Result<GitMutationResult, String> {
-    let _guard = CheckoutGuard::acquire(root)?;
-    let git = Git::find().map_err(|e| e.plain(None))?;
-    let point = save_recovery_point(&git, root, "Amend last commit", &[])?;
-    if stage_all {
-        git.in_dir(root)
-            .args(["add", "-u"])
-            .run()
-            .map_err(|e| e.plain(None))?;
-    }
-    let mut run = git.in_dir(root).with_hooks().args(["commit", "--amend"]);
-    if let Some(msg) = message.map(str::trim).filter(|m| !m.is_empty()) {
-        run = run.args(["-m", msg]);
-    } else {
-        run = run.arg("--no-edit");
-    }
-    run.run().map_err(|e| e.plain(None))?;
-    let sha = git
-        .in_dir(root)
-        .args(["rev-parse", "HEAD"])
-        .run()
-        .map(|o| o.text())
-        .ok();
-    Ok(GitMutationResult {
-        sha,
-        recovery_point: Some(point),
-        outcome: Some("amended".into()),
-        conflicted_files: Vec::new(),
+    let repo = Repo::write_files(root)?;
+    repo.ensure_idle()?;
+    record(&repo, "Amend last commit", None, || {
+        let staged = repo.ask(["write-tree"]);
+        if stage_all {
+            repo.run()
+                .timeout(LONG)
+                .args(["add", "-u"])
+                .run()
+                .map_err(|e| e.plain(None))?;
+        }
+        let run = repo.run().with_hooks().args(["commit", "--amend"]);
+        let run = match message.map(str::trim).filter(|m| !m.is_empty()) {
+            Some(msg) => run.args(["-m", msg]),
+            None => run.arg("--no-edit"),
+        };
+        if let Err(error) = run.run() {
+            if let (true, Some(tree)) = (stage_all, &staged) {
+                let _ = repo.run().args(["read-tree", tree]).run();
+            }
+            return Err(error.detail());
+        }
+        Ok(done(&repo, "amended", None))
     })
 }
 
 pub fn git_fetch(root: &Path, remote: Option<&str>, prune: bool) -> Result<(), String> {
-    let _guard = CheckoutGuard::acquire(root)?;
-    let git = Git::find().map_err(|e| e.plain(None))?;
-    let mut run = git.in_dir(root).person_remote().arg("fetch");
+    let repo = Repo::write(root)?;
+    let mut run = repo.run().person_remote().arg("fetch");
     if prune {
         run = run.arg("--prune");
     }
     if let Some(rem) = remote.map(str::trim).filter(|s| !s.is_empty()) {
-        let checked = check_git_ref_arg(rem, "remote")?;
-        run = run.arg(checked);
+        run = run.arg(check_git_ref_arg(rem, "remote")?);
     } else {
         run = run.arg("--all");
     }
@@ -308,76 +302,87 @@ pub fn git_fetch(root: &Path, remote: Option<&str>, prune: bool) -> Result<(), S
     Ok(())
 }
 
+/// How to combine two branches.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct MergeOptions<'a> {
+    /// The branch that receives the merge. The open one when missing.
+    pub into: Option<&'a str>,
+    pub no_ff: bool,
+    pub squash: bool,
+}
+
 pub fn git_merge(
     root: &Path,
     source: &str,
-    no_ff: bool,
-    squash: bool,
+    options: MergeOptions<'_>,
 ) -> Result<GitMutationResult, String> {
-    let _guard = CheckoutGuard::acquire(root)?;
-    let git = Git::find().map_err(|e| e.plain(None))?;
+    let repo = Repo::write_files(root)?;
     let src = check_git_ref_arg(source, "branch or commit")?;
-    let point = save_recovery_point(&git, root, &format!("Merge {src}"), &[])?;
-    let mut run = git.in_dir(root).arg("merge");
-    if squash {
-        run = run.arg("--squash");
-    } else if no_ff {
-        run = run.arg("--no-ff");
-    }
-    run = run.arg(&src);
-    match run.run() {
-        Ok(out) => {
-            let text = out.text();
-            let sha = git
-                .in_dir(root)
-                .args(["rev-parse", "HEAD"])
-                .run()
-                .map(|o| o.text())
-                .ok();
-            let outcome = if text.contains("Fast-forward") {
-                "fastForward"
-            } else if squash {
-                "squashed"
-            } else {
-                "merged"
-            };
-            Ok(GitMutationResult {
-                sha,
-                recovery_point: Some(point),
-                outcome: Some(outcome.into()),
-                conflicted_files: Vec::new(),
-            })
-        }
-        Err(err) => {
-            // Check whether merge stopped due to conflicts.
-            let unmerged = git
-                .in_dir(root)
-                .args(["diff", "--name-only", "--diff-filter=U"])
-                .run()
-                .map(|o| o.lines())
-                .unwrap_or_default();
-            if !unmerged.is_empty() {
-                Ok(GitMutationResult {
-                    sha: None,
-                    recovery_point: Some(point),
-                    outcome: Some("conflicts".into()),
-                    conflicted_files: unmerged,
-                })
-            } else {
-                Err(err.plain(None))
+    let into = options
+        .into
+        .map(|name| check_git_ref_arg(name, "branch name"))
+        .transpose()?;
+    // Pin the source, because opening another branch changes what HEAD means.
+    let incoming = repo
+        .oid(&format!("{src}^{{commit}}"))
+        .ok_or_else(|| format!("There is no branch or commit named {src}."))?;
+    let place = into.clone().or_else(|| repo.branch());
+    let action = match &place {
+        Some(name) => format!("Merge {src} into {name}"),
+        None => format!("Merge {src}"),
+    };
+    let result = record_on(&repo, into.as_deref(), &action, || {
+        let before = repo.head();
+        let mut run = repo
+            .run()
+            .with_hooks()
+            .env("GIT_EDITOR", "true")
+            .arg("merge");
+        if options.squash {
+            run = run.arg("--squash");
+        } else {
+            if options.no_ff {
+                run = run.arg("--no-ff");
             }
+            // Name the branch rather than the pinned commit in the message.
+            run = run.args(["-m", &action]);
         }
+        if let Err(error) = run.arg(&incoming).run() {
+            let unmerged = repo.conflicts();
+            if unmerged.is_empty() {
+                if repo.has("MERGE_HEAD") {
+                    let _ = repo.run().args(["merge", "--abort"]).run();
+                }
+                return Err(error.detail_or_plain());
+            }
+            return Ok(GitMutationResult {
+                conflicted_files: unmerged,
+                paused: repo.has("MERGE_HEAD"),
+                ..done(&repo, "conflicts", None)
+            });
+        }
+        let head = repo.head();
+        let outcome = if options.squash {
+            "squashed"
+        } else if head == before {
+            "upToDate"
+        } else if head.as_deref() == Some(incoming.as_str()) {
+            "fastForward"
+        } else {
+            "merged"
+        };
+        Ok(done(&repo, outcome, None))
+    })?;
+    if result.outcome.as_deref() == Some("upToDate") {
+        if let Some(point) = &result.recovery_point {
+            recovery::forget(&repo, &point.id);
+        }
+        return Ok(GitMutationResult {
+            recovery_point: None,
+            ..result
+        });
     }
-}
-
-pub fn git_merge_abort(root: &Path) -> Result<(), String> {
-    let _guard = CheckoutGuard::acquire(root)?;
-    let git = Git::find().map_err(|e| e.plain(None))?;
-    git.in_dir(root)
-        .args(["merge", "--abort"])
-        .run()
-        .map_err(|e| e.plain(None))?;
-    Ok(())
+    Ok(result)
 }
 
 pub fn git_branch_create(
@@ -386,26 +391,27 @@ pub fn git_branch_create(
     start_point: Option<&str>,
     checkout: bool,
 ) -> Result<(), String> {
-    let _guard = CheckoutGuard::acquire(root)?;
-    let git = Git::find().map_err(|e| e.plain(None))?;
     let branch = check_git_ref_arg(name, "branch name")?;
-    let start = match start_point.map(str::trim).filter(|s| !s.is_empty()) {
-        Some(rev) => Some(check_git_revision(rev)?),
-        None => None,
-    };
-    if checkout {
-        let mut run = git.in_dir(root).args(["switch", "-c", &branch]);
-        if let Some(ref s) = start {
-            run = run.arg(s);
-        }
-        run.run().map_err(|e| e.plain(None))?;
+    let start = start_point
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(check_git_revision)
+        .transpose()?;
+    let (repo, run_args): (Repo, &[&str]) = if checkout {
+        (
+            Repo::write_files(root)?,
+            &["switch", "--no-overwrite-ignore", "-c"],
+        )
     } else {
-        let mut run = git.in_dir(root).args(["branch", &branch]);
-        if let Some(ref s) = start {
-            run = run.arg(s);
-        }
-        run.run().map_err(|e| e.plain(None))?;
-    }
+        (Repo::write(root)?, &["branch"])
+    };
+    repo.run()
+        .timeout(LONG)
+        .args(run_args)
+        .arg(&branch)
+        .args(start.as_ref())
+        .run()
+        .map_err(|e| e.plain(None))?;
     Ok(())
 }
 
@@ -414,55 +420,63 @@ pub fn git_branch_rename(
     old_name: &str,
     new_name: &str,
 ) -> Result<GitMutationResult, String> {
-    let _guard = CheckoutGuard::acquire(root)?;
-    let git = Git::find().map_err(|e| e.plain(None))?;
+    let repo = Repo::write(root)?;
     let old = check_git_ref_arg(old_name, "branch name")?;
     let new = check_git_ref_arg(new_name, "new branch name")?;
-    let point = save_recovery_point(
-        &git,
-        root,
+    remove(
+        &repo,
         &format!("Rename branch {old} to {new}"),
-        &[format!("refs/heads/{old}")],
-    )?;
-    git.in_dir(root)
-        .args(["branch", "-m", &old, &new])
-        .run()
-        .map_err(|e| e.plain(None))?;
-    Ok(GitMutationResult {
-        sha: None,
-        recovery_point: Some(point),
-        outcome: Some("renamed".into()),
-        conflicted_files: Vec::new(),
-    })
+        Undo::RenamedBranch {
+            from: old.clone(),
+            to: new.clone(),
+        },
+        &["branch", "-m", "--", &old, &new],
+        "renamed",
+    )
 }
 
-pub fn git_branch_delete(
-    root: &Path,
-    name: &str,
-    force: bool,
-) -> Result<GitMutationResult, String> {
-    let _guard = CheckoutGuard::acquire(root)?;
-    let git = Git::find().map_err(|e| e.plain(None))?;
-    let branch = check_git_ref_arg(name, "branch name")?;
-    let full = format!("refs/heads/{branch}");
-    let point = save_recovery_point(&git, root, &format!("Delete branch {branch}"), &[full])?;
-    let flag = if force { "-D" } else { "-d" };
-    git.in_dir(root)
-        .args(["branch", flag, &branch])
+/// The repository's own settings whose names pass a check.
+fn settings(repo: &Repo, wanted: impl Fn(&str, &str) -> bool) -> Vec<(String, String)> {
+    repo.run()
+        .args(["config", "--local", "--list", "-z"])
         .run()
-        .map_err(|e| e.plain(None))?;
-    Ok(GitMutationResult {
-        sha: None,
-        recovery_point: Some(point),
-        outcome: Some("deleted".into()),
-        conflicted_files: Vec::new(),
-    })
+        .map(|out| nul_list(&out.raw()))
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|entry| entry.split_once('\n'))
+        .filter(|(key, value)| wanted(key, value))
+        .map(|(key, value)| (key.to_owned(), value.to_owned()))
+        .collect()
+}
+
+pub fn git_branch_delete(root: &Path, name: &str, force: bool) -> Result<GitMutationResult, String> {
+    let repo = Repo::write(root)?;
+    let branch = check_git_ref_arg(name, "branch name")?;
+    let oid = repo
+        .oid(&format!("refs/heads/{branch}"))
+        .ok_or_else(|| format!("There is no branch named {branch}."))?;
+    let section = format!("branch.{branch}.");
+    let undo = Undo::DeletedBranch {
+        name: branch.clone(),
+        oid,
+        settings: settings(&repo, |key, _| {
+            key.strip_prefix(&section)
+                .is_some_and(|rest| !rest.contains('.'))
+        }),
+    };
+    remove(
+        &repo,
+        &format!("Delete branch {branch}"),
+        undo,
+        &["branch", if force { "-D" } else { "-d" }, "--", &branch],
+        "deleted",
+    )
 }
 
 pub fn git_tags_list(root: &Path) -> Result<Vec<GitTagInfo>, String> {
-    let git = Git::find().map_err(|e| e.plain(None))?;
-    let out = git
-        .in_dir(root)
+    let repo = Repo::read(root)?;
+    let out = repo
+        .run()
         .args([
             "for-each-ref",
             "--sort=-creatordate",
@@ -501,45 +515,74 @@ pub fn git_tag_create(
     target: Option<&str>,
     message: Option<&str>,
 ) -> Result<(), String> {
-    let _guard = CheckoutGuard::acquire(root)?;
-    let git = Git::find().map_err(|e| e.plain(None))?;
+    let repo = Repo::write(root)?;
     let tag = check_git_ref_arg(name, "tag name")?;
-    let mut run = git.in_dir(root).arg("tag");
+    let mut run = repo.run().arg("tag");
     if let Some(msg) = message.map(str::trim).filter(|m| !m.is_empty()) {
         run = run.args(["-a", &tag, "-m", msg]);
     } else {
         run = run.arg(&tag);
     }
     if let Some(rev) = target.map(str::trim).filter(|s| !s.is_empty()) {
-        let checked = check_git_revision(rev)?;
-        run = run.arg(checked);
+        run = run.arg(check_git_revision(rev)?);
     }
     run.run().map_err(|e| e.plain(None))?;
     Ok(())
 }
 
 pub fn git_tag_delete(root: &Path, name: &str) -> Result<GitMutationResult, String> {
-    let _guard = CheckoutGuard::acquire(root)?;
-    let git = Git::find().map_err(|e| e.plain(None))?;
+    let repo = Repo::write(root)?;
     let tag = check_git_ref_arg(name, "tag name")?;
-    let full = format!("refs/tags/{tag}");
-    let point = save_recovery_point(&git, root, &format!("Delete tag {tag}"), &[full])?;
-    git.in_dir(root)
-        .args(["tag", "-d", &tag])
+    let oid = repo
+        .oid(&format!("refs/tags/{tag}"))
+        .ok_or_else(|| format!("There is no tag named {tag}."))?;
+    let undo = Undo::DeletedTag {
+        name: tag.clone(),
+        oid,
+    };
+    remove(&repo, &format!("Delete tag {tag}"), undo, &["tag", "-d", &tag], "deleted")
+}
+
+/// The remote to use when the person didn't pick one.
+fn usual_remote(repo: &Repo) -> Result<String, String> {
+    if let Some(name) = repo.ask(["config", "--get", "remote.pushDefault"]) {
+        return Ok(name);
+    }
+    let names = repo.run().arg("remote").run().map_err(|e| e.plain(None))?.lines();
+    match names.as_slice() {
+        [] => Err("Add a remote first.".into()),
+        [only] => Ok(only.clone()),
+        _ if names.iter().any(|name| name == "origin") => Ok("origin".into()),
+        _ => Err("Choose which remote to use.".into()),
+    }
+}
+
+pub fn git_tag_push(root: &Path, name: &str, remote: Option<&str>) -> Result<GitMutationResult, String> {
+    let repo = Repo::write(root)?;
+    let tag = check_git_ref_arg(name, "tag name")?;
+    let remote = match remote.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(name) => check_git_ref_arg(name, "remote")?,
+        None => usual_remote(&repo)?,
+    };
+    repo.run()
+        .person_remote()
+        .with_hooks()
+        .args(["push", &remote, &format!("refs/tags/{tag}:refs/tags/{tag}")])
         .run()
-        .map_err(|e| e.plain(None))?;
-    Ok(GitMutationResult {
-        sha: None,
-        recovery_point: Some(point),
-        outcome: Some("deleted".into()),
-        conflicted_files: Vec::new(),
-    })
+        .map_err(|e| {
+            if e.stderr().contains("already exists") {
+                format!("{remote} already has a different tag named {tag}.")
+            } else {
+                e.plain(Some(&remote))
+            }
+        })?;
+    Ok(done(&repo, format!("Pushed tag {tag} to {remote}."), None))
 }
 
 pub fn git_remotes_list(root: &Path) -> Result<Vec<GitRemoteInfo>, String> {
-    let git = Git::find().map_err(|e| e.plain(None))?;
-    let out = git
-        .in_dir(root)
+    let repo = Repo::read(root)?;
+    let out = repo
+        .run()
         .args(["remote", "-v"])
         .run()
         .map_err(|e| e.plain(None))?;
@@ -567,137 +610,252 @@ pub fn git_remotes_list(root: &Path) -> Result<Vec<GitRemoteInfo>, String> {
 }
 
 pub fn git_remote_add(root: &Path, name: &str, url: &str) -> Result<(), String> {
-    let _guard = CheckoutGuard::acquire(root)?;
-    let git = Git::find().map_err(|e| e.plain(None))?;
+    let repo = Repo::write(root)?;
     let rem = check_git_ref_arg(name, "remote name")?;
     let safe_url = check_remote_url(url)?;
-    git.in_dir(root)
-        .args(["remote", "add", &rem, &safe_url])
+    repo.run()
+        .args(["remote", "add", "--", &rem, &safe_url])
         .run()
         .map_err(|e| e.plain(Some(&rem)))?;
     Ok(())
 }
 
 pub fn git_remote_rename(root: &Path, old_name: &str, new_name: &str) -> Result<(), String> {
-    let _guard = CheckoutGuard::acquire(root)?;
-    let git = Git::find().map_err(|e| e.plain(None))?;
+    let repo = Repo::write(root)?;
     let old = check_git_ref_arg(old_name, "remote name")?;
     let new = check_git_ref_arg(new_name, "new remote name")?;
-    git.in_dir(root)
+    repo.run()
         .args(["remote", "rename", &old, &new])
         .run()
         .map_err(|e| e.plain(Some(&old)))?;
     Ok(())
 }
 
-pub fn git_remote_remove(root: &Path, name: &str) -> Result<(), String> {
-    let _guard = CheckoutGuard::acquire(root)?;
-    let git = Git::find().map_err(|e| e.plain(None))?;
+pub fn git_remote_remove(root: &Path, name: &str) -> Result<GitMutationResult, String> {
+    let repo = Repo::write(root)?;
     let rem = check_git_ref_arg(name, "remote name")?;
-    git.in_dir(root)
-        .args(["remote", "remove", &rem])
-        .run()
-        .map_err(|e| e.plain(Some(&rem)))?;
-    Ok(())
+    let section = format!("remote.{rem}.");
+    // Removing a remote also clears which branches tracked it.
+    let all = settings(&repo, |key, _| {
+        key.starts_with("branch.") || key.starts_with(&section)
+    });
+    let tracking: Vec<String> = all
+        .iter()
+        .filter(|(key, value)| key.ends_with(".remote") && *value == rem)
+        .map(|(key, _)| key.trim_end_matches("remote").to_owned())
+        .collect();
+    let undo = Undo::RemovedRemote {
+        name: rem.clone(),
+        settings: all
+            .into_iter()
+            .filter(|(key, value)| {
+                key.starts_with(&section)
+                    || (key.ends_with(".pushremote") && *value == rem)
+                    || tracking.iter().any(|branch| {
+                        key.strip_prefix(branch.as_str())
+                            .is_some_and(|rest| matches!(rest, "remote" | "merge"))
+                    })
+            })
+            .collect(),
+    };
+    remove(
+        &repo,
+        &format!("Remove remote {rem}"),
+        undo,
+        &["remote", "remove", &rem],
+        "removed",
+    )
 }
 
-/// Pushes to a remote. When `force_with_lease` is true, always uses Git's safe `--force-with-lease`
-/// (refusing if someone else has pushed) and saves a recovery point first.
-pub fn git_push_safe(
-    root: &Path,
+/// Where the open branch, or a named one, goes on a remote.
+#[derive(Debug, Clone)]
+pub(crate) struct PushTarget {
+    pub local: String,
+    pub remote: String,
+    pub branch: String,
+    /// The remote's commit as this checkout last saw it. Empty when it has never seen the branch.
+    pub seen: String,
+}
+
+pub(crate) fn push_target(
+    repo: &Repo,
     remote: Option<&str>,
     branch: Option<&str>,
-    force_with_lease: bool,
-    set_upstream: bool,
-) -> Result<GitMutationResult, String> {
-    let _guard = CheckoutGuard::acquire(root)?;
-    let git = Git::find().map_err(|e| e.plain(None))?;
-    let rem = match remote.map(str::trim).filter(|s| !s.is_empty()) {
-        Some(r) => Some(check_git_ref_arg(r, "remote")?),
-        None => None,
+) -> Result<PushTarget, String> {
+    let picked = |value: Option<&str>, label: &str| -> Result<Option<String>, String> {
+        value
+            .map(str::trim)
+            .filter(|text| !text.is_empty())
+            .map(|text| check_git_ref_arg(text, label))
+            .transpose()
     };
-    let br = match branch.map(str::trim).filter(|s| !s.is_empty()) {
-        Some(b) => Some(check_git_ref_arg(b, "branch")?),
-        None => None,
+    let local = match picked(branch, "branch")? {
+        Some(name) => name,
+        None => repo
+            .branch()
+            .ok_or("Switch to a branch before pushing.")?,
     };
-    let point = if force_with_lease {
-        Some(save_recovery_point(
-            &git,
-            root,
-            &format!(
-                "Safe force push {}",
-                br.as_deref().unwrap_or("current branch")
-            ),
-            &[],
-        )?)
-    } else {
-        None
+    let setting = |name: &str| repo.ask(["config", "--get", &format!("branch.{local}.{name}")]);
+    let upstream = setting("remote");
+    let remote = match picked(remote, "remote")? {
+        Some(name) => name,
+        None => match setting("pushRemote").or_else(|| repo.ask(["config", "--get", "remote.pushDefault"])) {
+            Some(name) => name,
+            None => upstream.clone().map_or_else(|| usual_remote(repo), Ok)?,
+        },
     };
-
-    let mut run = git.in_dir(root).person_remote().with_hooks().arg("push");
-    if force_with_lease {
-        run = run.arg("--force-with-lease");
-    }
-    if set_upstream {
-        run = run.arg("--set-upstream");
-    }
-    if let Some(ref r) = rem {
-        run = run.arg(r);
-        if let Some(ref b) = br {
-            run = run.arg(b);
-        }
-    }
-    run.run().map_err(|e| e.plain(rem.as_deref()))?;
-    Ok(GitMutationResult {
-        sha: None,
-        recovery_point: point,
-        outcome: Some(if force_with_lease { "forcePushed" } else { "pushed" }.into()),
-        conflicted_files: Vec::new(),
+    // The remote's branch can have another name, but only on the remote it tracks.
+    let branch = (upstream.as_ref() == Some(&remote))
+        .then(|| setting("merge"))
+        .flatten()
+        .and_then(|name| name.strip_prefix("refs/heads/").map(str::to_owned))
+        .unwrap_or_else(|| local.clone());
+    Ok(PushTarget {
+        seen: repo
+            .oid(&format!("refs/remotes/{remote}/{branch}"))
+            .unwrap_or_default(),
+        local,
+        remote,
+        branch,
     })
 }
 
+/// How to push.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct PushOptions<'a> {
+    pub remote: Option<&'a str>,
+    pub branch: Option<&'a str>,
+    /// Replace the remote's history. Needs `expected`.
+    pub force: bool,
+    /// The remote's commit the person saw in the preview. The push stops if it is another one.
+    pub expected: Option<&'a str>,
+    pub set_upstream: bool,
+}
+
+/// Pushes a branch, with the person's own hooks.
+pub fn git_push(root: &Path, options: PushOptions<'_>) -> Result<GitMutationResult, String> {
+    let repo = Repo::write(root)?;
+    if options.force {
+        return force_push(&repo, &options);
+    }
+    if options.remote.is_none() && options.branch.is_none() && !options.set_upstream {
+        // Follow the person's own push settings, and publish a branch that has no upstream yet.
+        let pushed = repo.run().person_remote().with_hooks().arg("push").run();
+        return match pushed {
+            Ok(_) => Ok(done(&repo, "pushed", None)),
+            Err(error)
+                if error.stderr().contains("has no upstream branch")
+                    || error.stderr().contains("no upstream configured") =>
+            {
+                let remote = usual_remote(&repo)?;
+                repo.run()
+                    .person_remote()
+                    .with_hooks()
+                    .args(["push", "-u", &remote, "HEAD"])
+                    .run()
+                    .map_err(|e| e.push_error(&remote))?;
+                Ok(done(&repo, "pushed", None))
+            }
+            Err(error) => Err(error.push_error("the remote")),
+        };
+    }
+    let target = push_target(&repo, options.remote, options.branch)?;
+    let mut run = repo.run().person_remote().with_hooks().arg("push");
+    if options.set_upstream {
+        run = run.arg("--set-upstream");
+    }
+    run.args([
+        &target.remote,
+        &format!("refs/heads/{}:refs/heads/{}", target.local, target.branch),
+    ])
+    .run()
+    .map_err(|e| e.push_error(&target.remote))?;
+    Ok(done(&repo, "pushed", None))
+}
+
+fn force_push(repo: &Repo, options: &PushOptions<'_>) -> Result<GitMutationResult, String> {
+    let expected = options
+        .expected
+        .ok_or("Review what a force push replaces before running it.")?;
+    if !expected.is_empty() {
+        check_git_revision(expected)?;
+    }
+    let target = push_target(repo, options.remote, options.branch)?;
+    let after = repo
+        .oid(&format!("refs/heads/{}", target.local))
+        .ok_or_else(|| format!("There is no branch named {}.", target.local))?;
+    let point = recovery::save(
+        repo,
+        &format!("Force push {} to {}", target.branch, target.remote),
+        Undo::ForcePush {
+            remote: target.remote.clone(),
+            branch: target.branch.clone(),
+            before: expected.to_owned(),
+            after: after.clone(),
+        },
+    )?;
+    let mut run = repo.run().person_remote().with_hooks().arg("push").arg(format!(
+        "--force-with-lease=refs/heads/{}:{expected}",
+        target.branch
+    ));
+    if options.set_upstream {
+        run = run.arg("--set-upstream");
+    }
+    let pushed = run
+        .args([
+            &target.remote,
+            &format!("{after}:refs/heads/{}", target.branch),
+        ])
+        .run();
+    if let Err(error) = pushed {
+        recovery::forget(repo, &point.id);
+        return Err(error.push_error(&target.remote));
+    }
+    Ok(done(repo, "forcePushed", Some(point)))
+}
+
+fn read_text(bytes: Vec<u8>) -> Option<String> {
+    (bytes.len() <= 2 * 1024 * 1024 && !bytes.contains(&0))
+        .then(|| String::from_utf8(bytes).ok())
+        .flatten()
+}
+
+/// Both sides of one changed repository file.
 pub fn git_file_diff(root: &Path, path: &str, staged: bool) -> Result<GitFileDiffDetail, String> {
-    let git = Git::find().map_err(|e| e.plain(None))?;
+    let repo = Repo::read(root)?;
     let rel = check_git_rel_path(path)?;
-    let before = git
-        .in_dir(root)
-        .args(["show", &format!("HEAD:{rel}")])
-        .run()
-        .ok()
-        .map(|o| o.raw());
-    let after = if staged {
-        git.in_dir(root)
-            .args(["show", &format!(":{rel}")])
+    let show = |rev: &str| {
+        repo.run()
+            .args(["show", "--no-textconv", &format!("{rev}:{rel}")])
             .run()
             .ok()
-            .map(|o| o.raw())
-    } else {
-        crate::files::read_file(root, rel).ok().and_then(|f| f.text)
+            .and_then(|out| read_text(out.stdout))
     };
-    let mut args = vec![
-        "diff",
-        "--no-color",
-        "--no-ext-diff",
-        "--no-textconv",
-        "--src-prefix=a/",
-        "--dst-prefix=b/",
-        "--unified=3",
-    ];
-    if staged {
-        args.push("--cached");
+    let before = show("HEAD");
+    let after = if staged {
+        show("")
     } else {
-        args.push("HEAD");
+        crate::files::read_file(&repo.top, rel)
+            .ok()
+            .and_then(|file| file.text)
+    };
+    let mut run = repo
+        .run()
+        .args(["--literal-pathspecs", "diff"])
+        .args(DIFF_FLAGS);
+    if staged {
+        run = run.arg("--cached");
+    } else {
+        run = run.arg(base_tree(&repo)?);
     }
-    args.push("--");
-    args.push(rel);
-    let patch = git
-        .in_dir(root)
-        .args(args)
+    let patch = run
+        .args(["--", rel])
         .run()
         .map(|o| o.raw())
-        .unwrap_or_default();
+        .map_err(|e| e.plain(None))?;
     Ok(GitFileDiffDetail {
         path: rel.to_owned(),
+        prefix: repo.prefix,
         before,
         after,
         patch,
@@ -709,16 +867,17 @@ pub fn git_commit_details(
     sha: &str,
     parent_number: Option<u32>,
 ) -> Result<GitCommitDetail, String> {
-    let git = Git::find().map_err(|e| e.plain(None))?;
+    let repo = Repo::read(root)?;
     let rev = check_git_revision(sha)?;
-    let meta = git
-        .in_dir(root)
+    let meta = repo
+        .run()
         .args([
             "show",
             "-s",
             "--no-color",
             "--no-show-signature",
             "--decorate=full",
+            "--decorate-refs-exclude=refs/misty-recovery/*",
             "--pretty=format:%H%x00%h%x00%s%x00%an%x00%aI%x00%P%x00%D%x00%b",
             &rev,
         ])
@@ -730,54 +889,51 @@ pub fn git_commit_details(
         return Err("Commit not found.".into());
     }
     let patch = crate::git_ops::git_commit_diff(root, &rev, parent_number)?;
-    let numstat = git
-        .in_dir(root)
-        .args(["diff-tree", "--no-commit-id", "--numstat", "-r", "--root", &rev])
+    // Compare with the same parent as the patch, and keep names with unusual characters whole.
+    let number = parent_number.unwrap_or(1);
+    let side = format!("{rev}^{number}");
+    let list = |what: &[&str]| -> Vec<String> {
+        let run = repo
+            .run()
+            .args(["diff-tree", "--no-commit-id", "-r", "-z"])
+            .args(what);
+        if repo.oid(&side).is_some() {
+            run.args([&side, &rev])
+        } else {
+            run.args(["--root", &rev])
+        }
         .run()
-        .map(|o| o.lines())
-        .unwrap_or_default();
-    let status_out = git
-        .in_dir(root)
-        .args([
-            "diff-tree",
-            "--no-commit-id",
-            "--name-status",
-            "-r",
-            "--root",
-            "-M",
-            &rev,
-        ])
-        .run()
-        .map(|o| o.lines())
-        .unwrap_or_default();
-
+        .map(|out| out.raw().split('\0').map(str::to_owned).collect())
+        .unwrap_or_default()
+    };
     let mut counts: std::collections::HashMap<String, (u32, u32)> = Default::default();
-    for line in numstat {
-        let cols: Vec<&str> = line.split('\t').collect();
-        if cols.len() >= 3 {
-            let add = cols[0].parse().unwrap_or(0);
-            let del = cols[1].parse().unwrap_or(0);
-            counts.insert(cols[cols.len() - 1].to_owned(), (add, del));
+    for line in list(&["--numstat"]) {
+        let mut cols = line.splitn(3, '\t');
+        if let (Some(add), Some(del), Some(path)) = (cols.next(), cols.next(), cols.next()) {
+            counts.insert(
+                path.to_owned(),
+                (add.parse().unwrap_or(0), del.parse().unwrap_or(0)),
+            );
         }
     }
-
     let mut files = Vec::new();
-    for line in status_out {
-        let cols: Vec<&str> = line.split('\t').collect();
-        if cols.len() < 2 {
-            continue;
-        }
-        let code = cols[0].chars().next().unwrap_or('M').to_string();
-        let (path, previous_path) = if cols.len() >= 3 {
-            (cols[2].to_owned(), Some(cols[1].to_owned()))
+    let status = list(&["-M", "--name-status"]);
+    let mut fields = status.into_iter().filter(|field| !field.is_empty());
+    while let Some(code) = fields.next() {
+        let Some(first) = fields.next() else { break };
+        let (path, previous_path) = if code.starts_with(['R', 'C']) {
+            match fields.next() {
+                Some(path) => (path, Some(first)),
+                None => break,
+            }
         } else {
-            (cols[1].to_owned(), None)
+            (first, None)
         };
         let (added, removed) = counts.get(&path).copied().unwrap_or((0, 0));
         files.push(GitCommitFileChange {
             path,
             previous_path,
-            status: code,
+            status: code.chars().take(1).collect(),
             added,
             removed,
         });
@@ -796,6 +952,7 @@ pub fn git_commit_details(
         decorations: parts[6].to_owned(),
         body: parts[7].trim_end().to_owned(),
         patch,
+        prefix: repo.prefix.clone(),
         files,
     })
 }

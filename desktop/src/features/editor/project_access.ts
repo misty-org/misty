@@ -111,19 +111,12 @@ export interface ProjectGitBranchesSnapshot {
   branches: ProjectGitBranchInfo[];
 }
 
-export interface ProjectGitSavedRef {
-  refname: string;
-  oid: string;
-}
-
 export interface ProjectGitRecoveryPoint {
   id: string;
   action: string;
   createdAtMs: number;
   branch?: string;
   headOid: string;
-  stashOid?: string;
-  savedRefs: ProjectGitSavedRef[];
 }
 
 export interface ProjectGitActionPreview {
@@ -132,24 +125,43 @@ export interface ProjectGitActionPreview {
   affectedCommits: string[];
   warnings: string[];
   createsRecoveryPoint: boolean;
+  /** Why the action can't run right now. */
+  blocked?: string;
+  /** Goes back with the action, so it stops when things moved on since the preview. */
+  token?: string;
 }
 
 export type ProjectGitPreviewRequest =
   | { kind: "amend"; stageAll?: boolean }
-  | { kind: "merge"; source: string; squash?: boolean }
+  | {
+      kind: "merge";
+      source: string;
+      into?: string | null;
+      noFf?: boolean;
+      squash?: boolean;
+    }
   | { kind: "deleteBranch"; name: string; force?: boolean }
   | { kind: "renameBranch"; oldName: string; newName: string }
   | { kind: "deleteTag"; name: string }
+  | { kind: "removeRemote"; name: string }
   | { kind: "dropStash"; index: number }
   | { kind: "forcePush"; remote?: string | null; branch?: string | null }
-  | { kind: "reset"; target: string; mode: string }
-  | { kind: "rebase"; onto: string };
+  | { kind: "reset"; target: string; mode: "soft" | "mixed" | "hard" }
+  | { kind: "rebase"; onto: string; branch?: string | null }
+  | { kind: "cherryPick"; sha: string }
+  | { kind: "revert"; sha: string }
+  | { kind: "bisectStart"; bad: string; good: string }
+  | { kind: "worktreeAdd"; path: string; branch: string; createBranch?: boolean }
+  | { kind: "worktreeRemove"; path: string; force?: boolean }
+  | { kind: "undo"; id: string };
 
 export interface ProjectGitMutationResult {
   sha?: string;
   recoveryPoint?: ProjectGitRecoveryPoint;
   outcome?: string;
   conflictedFiles: string[];
+  /** Git waits for the person to resolve something, then continue or stop. */
+  paused: boolean;
 }
 
 export interface ProjectGitStashEntry {
@@ -176,6 +188,8 @@ export interface ProjectGitRemoteInfo {
 
 export interface ProjectGitFileDiffDetail {
   path: string;
+  /** Where the opened folder sits inside the repository. */
+  prefix: string;
   before: string | null;
   after: string | null;
   patch: string;
@@ -197,6 +211,7 @@ export interface ProjectGitRebaseStatus {
   remaining: number;
   recoveryId: string | null;
   pausedReason: string | null;
+  conflictedFiles: string[];
 }
 
 export interface ProjectGitBlameLine {
@@ -211,8 +226,12 @@ export interface ProjectGitBlameLine {
 export interface ProjectGitBisectStatus {
   active: boolean;
   currentSha: string | null;
+  currentSubject: string | null;
   logLines: string[];
+  /** What to do next, or the commit that was found. */
   message: string | null;
+  /** The first bad commit, once the search is over. */
+  culprit: string | null;
 }
 
 export interface ProjectGitWorktreeItem {
@@ -267,6 +286,8 @@ export interface ProjectGitCommitDetail {
   decorations: string;
   body: string;
   patch: string;
+  /** Where the opened folder sits inside the repository. */
+  prefix: string;
   files: ProjectGitCommitFileChange[];
 }
 
@@ -311,15 +332,19 @@ export type ProjectRequest =
   | { op: "gitBranchDelete"; name: string; force?: boolean }
   | { op: "gitCommitAmend"; message?: string | null; stageAll?: boolean }
   | { op: "gitFetch"; remote?: string | null; prune?: boolean }
-  | { op: "gitMerge"; source: string; noFf?: boolean; squash?: boolean }
-  | { op: "gitMergeAbort" }
+  | { op: "gitMerge"; source: string; into?: string | null; noFf?: boolean; squash?: boolean }
+  | { op: "gitCherryPick"; sha: string }
+  | { op: "gitRevert"; sha: string }
+  | { op: "gitContinue" }
+  | { op: "gitStop" }
   | { op: "gitStashList" }
   | { op: "gitStashSave"; message?: string | null; includeUntracked?: boolean }
-  | { op: "gitStashApply"; index: number; pop?: boolean }
-  | { op: "gitStashDrop"; index: number }
+  | { op: "gitStashApply"; index: number; oid?: string | null; pop?: boolean }
+  | { op: "gitStashDrop"; index: number; oid?: string | null }
   | { op: "gitTagsList" }
   | { op: "gitTagCreate"; name: string; target?: string | null; message?: string | null }
   | { op: "gitTagDelete"; name: string }
+  | { op: "gitTagPush"; name: string; remote?: string | null }
   | { op: "gitRemotesList" }
   | { op: "gitRemoteAdd"; name: string; url: string }
   | { op: "gitRemoteRename"; oldName: string; newName: string }
@@ -329,14 +354,20 @@ export type ProjectRequest =
       remote?: string | null;
       branch?: string | null;
       forceWithLease?: boolean;
+      expectedRemoteSha?: string | null;
       setUpstream?: boolean;
     }
   | { op: "gitPreviewAction"; preview: ProjectGitPreviewRequest }
   | { op: "gitRecoveryList" }
-  | { op: "gitRecoveryUndo"; id: string }
-  | { op: "gitRebasePlan"; onto: string }
+  | { op: "gitRecoveryUndo"; id: string; token?: string | null }
+  | { op: "gitRebasePlan"; onto: string; branch?: string | null }
   | { op: "gitRebaseStatus" }
-  | { op: "gitRebaseStart"; onto: string; steps?: ProjectGitRebaseStep[] }
+  | {
+      op: "gitRebaseStart";
+      onto: string;
+      branch?: string | null;
+      steps?: ProjectGitRebaseStep[];
+    }
   | { op: "gitRebaseContinue" }
   | { op: "gitRebaseSkip" }
   | { op: "gitRebaseAbort" }
@@ -378,7 +409,6 @@ export type ProjectResponse =
   | { kind: "gitRemotes"; data: ProjectGitRemoteInfo[] }
   | { kind: "gitPreview"; data: ProjectGitActionPreview }
   | { kind: "gitRecoveryPoints"; data: ProjectGitRecoveryPoint[] }
-  | { kind: "gitRecoveryRestored"; data: ProjectGitRecoveryPoint }
   | { kind: "gitRebasePlan"; data: ProjectGitRebaseStep[] }
   | { kind: "gitRebaseStatus"; data: ProjectGitRebaseStatus }
   | { kind: "gitBlame"; data: ProjectGitBlameLine[] }
@@ -616,20 +646,34 @@ export function createProjectAccess(target: ProjectTarget) {
     },
     async gitMerge(
       source: string,
-      opts?: { noFf?: boolean; squash?: boolean },
+      opts?: { into?: string | null; noFf?: boolean; squash?: boolean },
     ): Promise<ProjectGitMutationResult> {
       return expectKind(
         await callProjectAccess(target, {
           op: "gitMerge",
           source,
+          into: opts?.into ?? null,
           noFf: opts?.noFf ?? false,
           squash: opts?.squash ?? false,
         }),
         "gitMutation",
       ).data;
     },
-    async gitMergeAbort(): Promise<void> {
-      expectKind(await callProjectAccess(target, { op: "gitMergeAbort" }), "ok");
+    async gitCherryPick(sha: string): Promise<ProjectGitMutationResult> {
+      return expectKind(await callProjectAccess(target, { op: "gitCherryPick", sha }), "gitMutation")
+        .data;
+    },
+    async gitRevert(sha: string): Promise<ProjectGitMutationResult> {
+      return expectKind(await callProjectAccess(target, { op: "gitRevert", sha }), "gitMutation")
+        .data;
+    },
+    /** Finishes the merge, rebase, cherry-pick or revert in progress. */
+    async gitContinue(): Promise<ProjectGitMutationResult> {
+      return expectKind(await callProjectAccess(target, { op: "gitContinue" }), "gitMutation").data;
+    },
+    /** Stops the action in progress and goes back to where it started. */
+    async gitStop(): Promise<ProjectGitMutationResult> {
+      return expectKind(await callProjectAccess(target, { op: "gitStop" }), "gitMutation").data;
     },
     async gitStashList(): Promise<ProjectGitStashEntry[]> {
       return expectKind(await callProjectAccess(target, { op: "gitStashList" }), "gitStashes").data;
@@ -643,15 +687,20 @@ export function createProjectAccess(target: ProjectTarget) {
         "gitMutation",
       ).data;
     },
-    async gitStashApply(index: number, pop = false): Promise<ProjectGitMutationResult> {
+    /** `oid` names the stash the person picked, in case the list moved. */
+    async gitStashApply(
+      index: number,
+      pop = false,
+      oid?: string | null,
+    ): Promise<ProjectGitMutationResult> {
       return expectKind(
-        await callProjectAccess(target, { op: "gitStashApply", index, pop }),
+        await callProjectAccess(target, { op: "gitStashApply", index, oid, pop }),
         "gitMutation",
       ).data;
     },
-    async gitStashDrop(index: number): Promise<ProjectGitMutationResult> {
+    async gitStashDrop(index: number, oid?: string | null): Promise<ProjectGitMutationResult> {
       return expectKind(
-        await callProjectAccess(target, { op: "gitStashDrop", index }),
+        await callProjectAccess(target, { op: "gitStashDrop", index, oid }),
         "gitMutation",
       ).data;
     },
@@ -679,6 +728,12 @@ export function createProjectAccess(target: ProjectTarget) {
         "gitMutation",
       ).data;
     },
+    async gitTagPush(name: string, remote?: string | null): Promise<ProjectGitMutationResult> {
+      return expectKind(
+        await callProjectAccess(target, { op: "gitTagPush", name, remote }),
+        "gitMutation",
+      ).data;
+    },
     async gitRemotesList(): Promise<ProjectGitRemoteInfo[]> {
       return expectKind(await callProjectAccess(target, { op: "gitRemotesList" }), "gitRemotes")
         .data;
@@ -692,13 +747,18 @@ export function createProjectAccess(target: ProjectTarget) {
         "ok",
       );
     },
-    async gitRemoteRemove(name: string): Promise<void> {
-      expectKind(await callProjectAccess(target, { op: "gitRemoteRemove", name }), "ok");
+    async gitRemoteRemove(name: string): Promise<ProjectGitMutationResult> {
+      return expectKind(
+        await callProjectAccess(target, { op: "gitRemoteRemove", name }),
+        "gitMutation",
+      ).data;
     },
+    /** A force push needs `expectedRemoteSha`, the token from its preview. */
     async gitPushSafe(opts?: {
       remote?: string | null;
       branch?: string | null;
       forceWithLease?: boolean;
+      expectedRemoteSha?: string | null;
       setUpstream?: boolean;
     }): Promise<ProjectGitMutationResult> {
       return expectKind(
@@ -707,6 +767,7 @@ export function createProjectAccess(target: ProjectTarget) {
           remote: opts?.remote ?? null,
           branch: opts?.branch ?? null,
           forceWithLease: opts?.forceWithLease ?? false,
+          expectedRemoteSha: opts?.expectedRemoteSha ?? null,
           setUpstream: opts?.setUpstream ?? false,
         }),
         "gitMutation",
@@ -726,15 +787,16 @@ export function createProjectAccess(target: ProjectTarget) {
         "gitRecoveryPoints",
       ).data;
     },
-    async gitRecoveryUndo(id: string): Promise<ProjectGitRecoveryPoint> {
+    /** `token` comes from the undo preview, and is needed when the branch has newer commits. */
+    async gitRecoveryUndo(id: string, token?: string | null): Promise<ProjectGitMutationResult> {
       return expectKind(
-        await callProjectAccess(target, { op: "gitRecoveryUndo", id }),
-        "gitRecoveryRestored",
+        await callProjectAccess(target, { op: "gitRecoveryUndo", id, token }),
+        "gitMutation",
       ).data;
     },
-    async gitRebasePlan(onto: string): Promise<ProjectGitRebaseStep[]> {
+    async gitRebasePlan(onto: string, branch?: string | null): Promise<ProjectGitRebaseStep[]> {
       return expectKind(
-        await callProjectAccess(target, { op: "gitRebasePlan", onto }),
+        await callProjectAccess(target, { op: "gitRebasePlan", onto, branch }),
         "gitRebasePlan",
       ).data;
     },
@@ -747,9 +809,10 @@ export function createProjectAccess(target: ProjectTarget) {
     async gitRebaseStart(
       onto: string,
       steps: ProjectGitRebaseStep[] = [],
+      branch?: string | null,
     ): Promise<ProjectGitMutationResult> {
       return expectKind(
-        await callProjectAccess(target, { op: "gitRebaseStart", onto, steps }),
+        await callProjectAccess(target, { op: "gitRebaseStart", onto, branch, steps }),
         "gitMutation",
       ).data;
     },

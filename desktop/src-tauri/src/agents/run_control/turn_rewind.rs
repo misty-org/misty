@@ -16,7 +16,7 @@ fn now_ms() -> i64 {
         .unwrap_or_default()
 }
 
-fn root<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
+pub(super) fn root<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
     Some(
         app.try_state::<MistyRuntime>()?
             .environment
@@ -103,7 +103,7 @@ async fn folder_of<R: Runtime>(app: &AppHandle<R>, body: &Value) -> Option<PathB
 pub(super) async fn before_run<R: Runtime>(app: &AppHandle<R>, run_id: &str, body: &Value) {
     let facts = RunFacts::of_request(run_id, body);
     let conversation = body["conversation_id"].as_str().unwrap_or("").to_owned();
-    if !facts.parent_run_id.is_empty() || facts.planning || conversation.is_empty() {
+    if facts.planning || conversation.is_empty() {
         return;
     }
     let Some(root) = root(app) else { return };
@@ -117,7 +117,7 @@ pub(super) async fn before_run<R: Runtime>(app: &AppHandle<R>, run_id: &str, bod
     .await;
 }
 
-fn begin_record(root: &Path, run_id: String, account: String, conversation: String, folder: &Path) {
+pub(super) fn begin_record(root: &Path, run_id: String, account: String, conversation: String, folder: &Path) {
     static PRUNED: std::sync::Once = std::sync::Once::new();
     PRUNED.call_once(|| {
         snapshots::prune(root, now_ms() - snapshots::KEPT_DAYS * 24 * 60 * 60 * 1000)
@@ -153,7 +153,7 @@ pub(super) fn after_run<R: Runtime>(app: &AppHandle<R>, run_id: &str, event: &Va
     tauri::async_runtime::spawn_blocking(move || finish_record(&root, &run_id));
 }
 
-fn finish_record(root: &Path, run_id: &str) {
+pub(super) fn finish_record(root: &Path, run_id: &str) {
     let Some(mut record) = snapshots::read_record(root, run_id) else {
         return;
     };

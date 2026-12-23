@@ -227,6 +227,31 @@ fn parse_commits(raw: &str) -> Vec<GitCommitSummary> {
         .collect()
 }
 
+/// One file's commits, across its earlier names.
+pub(crate) fn log_file(
+    repo: &Repo,
+    path: &str,
+    limit: u32,
+) -> Result<Vec<GitCommitSummary>, String> {
+    repo.run()
+        .args([
+            "--literal-pathspecs",
+            "log",
+            "--follow",
+            "--no-color",
+            "--no-show-signature",
+            "--decorate=full",
+            "-z",
+            COMMIT_FORMAT,
+        ])
+        .arg(format!("--decorate-refs-exclude={HIDDEN}"))
+        .arg(format!("--max-count={}", limit.clamp(1, 500)))
+        .args(["--", path])
+        .run()
+        .map(|out| parse_commits(&out.raw()))
+        .map_err(|e| e.plain(None))
+}
+
 fn is_hash(text: &str) -> bool {
     (4..=64).contains(&text.len()) && text.bytes().all(|b| b.is_ascii_hexdigit())
 }
@@ -478,15 +503,21 @@ pub fn git_commit(
         }
         (None | Some(CommitSelection::Staged), true) => {}
     }
+    let finishing = repo.unfinished().is_some();
     let mut run = repo.run().with_hooks().arg("commit");
     if signed {
         run = run.arg("-S");
     }
     // A failing hook says why in its own words, so pass them on.
-    run.args(["-m", message])
+    let said = run
+        .args(["-m", message])
         .run()
         .map(|out| out.raw())
-        .map_err(|e| e.detail())
+        .map_err(|e| e.detail())?;
+    if finishing {
+        crate::git_recovery::settle(&repo);
+    }
+    Ok(said)
 }
 
 /// Brings in the upstream's commits when the branch has none of its own to combine with them.

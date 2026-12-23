@@ -6,6 +6,7 @@ identifier = "action-agent"
 description = "Run and control agents"
 permissions = [
   "allow-agent-action-confirm",
+  "allow-agent-run-file-versions",
   "allow-host-alerts",
   "allow-host-remote-control-get",
   "allow-host-providers-probe",
@@ -488,6 +489,7 @@ permissions = [
   "allow-editor-openrouter-spending",
   "allow-editor-openrouter-models",
   "allow-editor-openrouter-complete",
+  "allow-editor-openrouter-cancel",
   "allow-editor-lsp-status",
   "allow-editor-lsp-start",
   "allow-editor-lsp-send",

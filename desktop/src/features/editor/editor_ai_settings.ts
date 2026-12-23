@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { invoke } from "@/native/invoke";
 import { createDeviceSetting } from "@/shared/lib/device_setting";
 import { hasTauriInternals } from "@/shared/platform/tauri";
+import { isSensitiveFilePath } from "./secret_files";
 
 export interface EditorAiSettings {
   inlineEditEnabled: boolean;
@@ -52,64 +53,7 @@ export const useEditorAiSettings = createDeviceSetting<EditorAiSettings>({
   },
 });
 
-const SENSITIVE_BASENAMES = new Set([
-  ".env",
-  ".npmrc",
-  ".netrc",
-  ".pypirc",
-  ".htpasswd",
-  "id_rsa",
-  "id_dsa",
-  "id_ecdsa",
-  "id_ed25519",
-  "master.key",
-  "dev-master.key",
-  "misty.db",
-  "credentials.json",
-  "secrets.json",
-  "secrets.yaml",
-  "secrets.yml",
-  "secrets.toml",
-  ".secrets",
-]);
-
-const SENSITIVE_EXTENSIONS = [
-  ".pem",
-  ".key",
-  ".p12",
-  ".pfx",
-  ".jks",
-  ".keystore",
-  ".kdbx",
-  ".secret",
-  ".secrets",
-];
-
-/** Mirrors Rust's `is_sensitive_code_path` so secrets never leave this computer. */
-export function isSensitiveFilePath(filePath: string): boolean {
-  const normalized = filePath.replace(/\\/g, "/").toLowerCase();
-  const basename = normalized.split("/").pop() ?? normalized;
-  if (basename === ".env" || basename.startsWith(".env.") || basename.endsWith(".env")) {
-    return true;
-  }
-  if (SENSITIVE_BASENAMES.has(basename)) return true;
-  if (SENSITIVE_EXTENSIONS.some((ext) => basename.endsWith(ext))) return true;
-  if (
-    basename.includes("credential") ||
-    basename.includes("private_key") ||
-    basename.includes("private-key")
-  ) {
-    return true;
-  }
-  if (
-    normalized.includes("/.ssh/") ||
-    normalized.includes("/.aws/") ||
-    normalized.includes("/.gnupg/")
-  ) {
-    return true;
-  }
-  return false;
-}
+export { isSensitiveFilePath };
 
 export interface OpenRouterStatus {
   hasKey: boolean;
@@ -134,7 +78,9 @@ export interface OpenRouterModel {
 export interface OpenRouterCompleteRequest {
   feature: "inlineEdit" | "autocomplete";
   model: string;
+  /** Relative to `workspaceRoot`. */
   filePath: string;
+  workspaceRoot: string;
   systemPrompt: string;
   userPrompt: string;
   maxTokens?: number;
@@ -144,6 +90,8 @@ export interface OpenRouterCompleteRequest {
 export interface OpenRouterCompleteResponse {
   text: string;
   model: string;
+  /** Set when the reply stopped at the length limit. */
+  truncated: boolean;
 }
 
 let cachedHasKey: boolean | null = null;
@@ -196,19 +144,36 @@ export function canSendToOpenRouter(
   return feature === "inlineEdit" ? settings.inlineEditEnabled : settings.autocompleteEnabled;
 }
 
+let lastRequest = 0;
+
+/** Sends one request. Aborting `signal` also closes the connection to OpenRouter. */
 export async function openRouterComplete(
   request: OpenRouterCompleteRequest,
   hasKey: boolean = getCachedOpenRouterHasKey(),
   settings: EditorAiSettings = useEditorAiSettings.getState().value,
+  signal?: AbortSignal,
 ): Promise<OpenRouterCompleteResponse> {
   if (!canSendToOpenRouter(request.feature, hasKey, request.filePath, settings)) {
     throw new Error(
       isSensitiveFilePath(request.filePath)
-        ? "Sensitive files are never sent to OpenRouter."
+        ? "This file may hold secrets, so Misty never sends it to OpenRouter."
         : "OpenRouter is turned off or no API key is configured for this feature.",
     );
   }
-  return invoke<OpenRouterCompleteResponse>("editor_openrouter_complete", { request });
+  signal?.throwIfAborted();
+  const requestId = `${Date.now().toString(36)}-${++lastRequest}`;
+  const stop = () =>
+    void invoke("editor_openrouter_cancel", { requestId })?.catch?.(() => undefined);
+  signal?.addEventListener("abort", stop, { once: true });
+  try {
+    const response = await invoke<OpenRouterCompleteResponse>("editor_openrouter_complete", {
+      request: { ...request, requestId },
+    });
+    signal?.throwIfAborted();
+    return response;
+  } finally {
+    signal?.removeEventListener("abort", stop);
+  }
 }
 
 export function useOpenRouterHasKey(): boolean {
