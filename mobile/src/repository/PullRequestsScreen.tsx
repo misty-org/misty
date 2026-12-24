@@ -4,12 +4,14 @@ import type { ForgePullRequest } from "@misty/work/git/repository_types";
 import { checkList, hasMergeConflict } from "@misty/ui/review";
 import { Badge, Button, ChoiceGroup, ConfirmSheet, EmptyState, Field, Icon, IconButton, Press, RowGroup, SearchField, SwitchRow, Text, keyboardDismissMode } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, Plus } from "lucide-react-native";
+import { FilePenLine, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, Plus } from "lucide-react-native";
 import { useState } from "react";
 import { FlatList, View } from "react-native";
-import { askWorkspace, useAsked } from "@/model/asked";
+import { AskAgentSheet } from "@/editor/ask_agent";
+import { askWorkspace, useAsked, useDoing } from "@/model/asked";
 import type { Pages } from "@/shell/pages";
 import { AskedPage, useWorkspace } from "./AskedPage";
+import { askForDraft } from "./source_draft";
 
 const filters: { value: PullRequestFilter; label: string }[] = [
   { value: "open", label: "Open" },
@@ -47,6 +49,7 @@ export function PullRequestsScreen({ route, navigation }: NativeStackScreenProps
         )}
       </AskedPage>
       <NewPullRequest key={String(creating)} open={creating} onClose={() => setCreating(false)} workspaceId={workspaceId} />
+      <AskAgentSheet />
     </>
   );
 }
@@ -98,7 +101,7 @@ function List({
 const marks = { green: "tone-green", violet: "tone-violet", red: "tone-red" } as const;
 
 /** Where a pull request stands, in the color its state always has. */
-export function PullRequestMark({ pull }: { pull: ForgePullRequest }) {
+export function PullRequestMark({ pull }: { pull: Pick<ForgePullRequest, "state" | "isDraft"> }) {
   const state = pull.state.toLowerCase();
   const tone = prStateTone(pull);
   const glyph = state === "merged" ? GitMerge : state === "closed" ? GitPullRequestClosed : pull.isDraft ? GitPullRequestDraft : GitPullRequest;
@@ -140,6 +143,13 @@ function NewPullRequest({ open, onClose, workspaceId }: { open: boolean; onClose
   const [base, setBase] = useState("");
   const [body, setBody] = useState("");
   const [draft, setDraft] = useState(false);
+  const { doing, problem, run } = useDoing();
+  // An agent writes it in a conversation, and that opens once this sheet has left.
+  const write = () =>
+    void run("write", async () => {
+      await askForDraft(workspaceId, { kind: "request", base: base.trim() });
+      onClose();
+    });
   return (
     <ConfirmSheet
       open={open}
@@ -152,6 +162,8 @@ function NewPullRequest({ open, onClose, workspaceId }: { open: boolean; onClose
       <Field label="Title" value={title} onChangeText={setTitle} />
       <Field label="Description" placeholder="Describe your changes…" multiline value={body} onChangeText={setBody} className="max-h-48 min-h-24" />
       <Field label="Base branch" hint="Left empty, it goes into the repository’s default branch." autoCapitalize="none" autoCorrect={false} value={base} onChangeText={setBase} />
+      <Button icon={FilePenLine} label="Draft pull request" busy={Boolean(doing)} className="self-start" onPress={write} />
+      {problem ? <Text size="meta" tone="danger" className="px-1">{problem}</Text> : null}
       <View className="-mx-3"><RowGroup><SwitchRow label="Create as draft" on={draft} onChange={setDraft} /></RowGroup></View>
     </ConfirmSheet>
   );

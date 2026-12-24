@@ -10,6 +10,7 @@ export function NameSheet({
   confirm,
   placeholder,
   limit = 80,
+  keeps,
   onConfirm,
 }: {
   open: boolean;
@@ -19,6 +20,8 @@ export function NameSheet({
   confirm: string;
   placeholder?: string;
   limit?: number;
+  /** The name it starts with is a suggestion, so it can be used as it is. */
+  keeps?: boolean;
   onConfirm: (name: string) => Promise<unknown>;
 }) {
   const [name, setName] = useState(start);
@@ -29,7 +32,7 @@ export function NameSheet({
   }
   const typed = name.trim();
   return (
-    <ConfirmSheet open={open} onClose={onClose} title={title} confirm={confirm} disabled={!typed || typed === start} onConfirm={() => onConfirm(typed)}>
+    <ConfirmSheet open={open} onClose={onClose} title={title} confirm={confirm} disabled={!typed || (!keeps && typed === start)} onConfirm={() => onConfirm(typed)}>
       {(submit) => <Field label="Name" value={name} onChangeText={setName} placeholder={placeholder} maxLength={limit} autoFocus selectTextOnFocus returnKeyType="done" onSubmitEditing={submit} />}
     </ConfirmSheet>
   );

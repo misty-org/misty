@@ -3,12 +3,20 @@
 //! The app names a path and gets an answer. Everything that proves who is asking stays here: the key,
 //! which never leaves the Secure Enclave, and the tokens, which are kept in the keychain. The proofs
 //! themselves are the desktop's own, from its `session` crate.
+//!
+//! It also keeps the person's OpenRouter key and asks OpenRouter with it, for AI in code, and signs in to
+//! the storage accounts Files opens. Files' zip archives are made and opened here too.
 
+#[cfg(target_os = "android")]
+mod android;
 mod approval;
+mod archive;
+mod code_ai;
 mod device;
 mod keychain;
 mod keys;
 mod phone;
+mod storage;
 #[cfg(test)]
 mod tests;
 mod tokens;

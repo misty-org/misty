@@ -3,7 +3,7 @@ import { Button, TaskBoard, TaskBoardColumn, TaskCard } from "@misty/ui";
 import { taskFacts, type TaskChipContext } from "./TaskFacts";
 import type { TaskPeople } from "./TaskFace";
 import { plainPress } from "./TaskList";
-import type { TaskShown } from "./task_display";
+import type { TaskShown } from "@misty/work/tasks/task_display";
 import type { ProjectField, SpaceTask, TaskLabel, TaskStatus } from "@misty/work/tasks/task_types";
 
 export interface BoardColumn {

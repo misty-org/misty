@@ -29,7 +29,7 @@ fn matters(root: &Path, path: &Path) -> bool {
 
 /// Folders git doesn't ignore. Linux watches one folder at a time and has few watches to give.
 #[cfg(target_os = "linux")]
-fn watch_all(watcher: &mut RecommendedWatcher, from: &Path) {
+pub(crate) fn watch_all(watcher: &mut RecommendedWatcher, from: &Path) {
     let folders = ignore::WalkBuilder::new(from)
         .hidden(true)
         .build()
@@ -41,7 +41,7 @@ fn watch_all(watcher: &mut RecommendedWatcher, from: &Path) {
 }
 
 #[cfg(not(target_os = "linux"))]
-fn watch_all(watcher: &mut RecommendedWatcher, from: &Path) {
+pub(crate) fn watch_all(watcher: &mut RecommendedWatcher, from: &Path) {
     let _ = watcher.watch(from, RecursiveMode::Recursive);
 }
 

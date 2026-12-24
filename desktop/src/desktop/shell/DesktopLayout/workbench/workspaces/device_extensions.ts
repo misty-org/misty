@@ -5,7 +5,7 @@ import type {
   ListedExtensionRepo,
 } from "@misty/work/extensions/extension_requests";
 import { Refused } from "@misty/work/host/refused";
-import { directAppsAPI } from "@/features/agents";
+import { directAppsAPI, listenDirectApps } from "@/features/agents";
 import { mcpAPI } from "@/features/engine-config/mcp";
 import { readonlyReasonText } from "@/features/engine-config/mcp_inventory";
 import {
@@ -28,11 +28,37 @@ import {
   readLocalSkills,
   signOutOfApp,
 } from "@/desktop/shell/DesktopLayout/hub/hub_sources";
+import { openExternalLink } from "@/shared/platform/open_external_link";
 import { handleOf } from "./handles";
 import type { Owner } from "./open_workspace";
 
 /** Newer versions of added repositories, as they were last looked for by another device. */
 let updates: Record<string, AddedExtensionRepo> = {};
+
+/** Sign-ins that another device started here, by the extension's ID. */
+const signIns = new Map<string, { waiting: boolean; problem?: string }>();
+let heard: Promise<unknown> | undefined;
+
+/** Hears how a sign-in ended. It isn't said which one, so every one that is open ends with it. */
+function hearSignIns() {
+  heard ??= listenDirectApps(({ ok, message }) => {
+    for (const [id, { waiting }] of signIns) {
+      if (!waiting) continue;
+      if (ok) signIns.delete(id);
+      else signIns.set(id, { waiting: false, problem: message ?? "The sign-in didn’t finish." });
+    }
+    extensionsChanged.run();
+  });
+  return heard;
+}
+
+/** Opens the sign-in in this computer's browser. It ends here, and what it gives never leaves. */
+async function openSignIn({ id, name, url }: ExtensionItem & { url: string }) {
+  await hearSignIns();
+  const signIn = await directAppsAPI.connect(url, name);
+  await openExternalLink(signIn.url);
+  signIns.set(id, { waiting: true });
+}
 
 const none = () => undefined;
 const noActions: ExtensionItemActions = {
@@ -82,6 +108,7 @@ async function listed(hub: Hub, item: Hub["items"][number]): Promise<ListedExten
     path: local ? command : item.path,
     url: shownUrl(item.url),
     removable: Boolean(onUninstall) && item.installed,
+    signIn: item.connected ? undefined : signIns.get(item.id),
     ...(server
       ? {
           description: shownUrl(server.url) ?? command ?? "Local MCP server",
@@ -155,9 +182,9 @@ export const extensionAnswers: {
         throw new Refused("This was found on that computer, so it can only be removed there.");
       if (change.installed && item.securityVerdict === "blocked")
         throw new Refused("Misty blocked this repository, so nothing from it can be installed.");
-      // Signing in opens that computer's browser and ends there.
-      if (change.installed && item.url)
-        throw new Refused("Connect this one in Misty on that computer. Its sign-in ends there.");
+      if (change.installed && item.url && !item.connected)
+        await openSignIn({ ...item, url: item.url });
+      if (!change.installed) signIns.delete(item.id);
       if (!change.installed && item.connected) await signOutOfApp(item.url);
       if (!item.id.startsWith("remote:")) await save(change.installed);
     } else {

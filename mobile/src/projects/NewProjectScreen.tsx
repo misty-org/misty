@@ -39,7 +39,7 @@ export function NewProjectScreen({ navigation }: NativeStackScreenProps<Pages, "
       const first = !useTasks.getState().projects.some((project) => project.space_id === spaceId);
       const project = await tasksApi.createProject(spaceId, { name: called, description: description.trim() || undefined, repository_url: found?.url });
       // The project is there even when the tasks that show the way around couldn't be added.
-      const started = first ? await createGettingStarted(tasksApi, spaceId, project.id, { assignee: me }).then(() => true, () => false) : true;
+      const started = first ? await createGettingStarted(tasksApi, spaceId, project.id, { assignee: me }).then((made) => (useTasks.getState().setStarted(project.id, made), true), () => false) : true;
       await useTasks.getState().load();
       if (!started) useTasks.setState({ problem: "The getting-started tasks couldn’t be added." });
       useTasks.getState().show(project.id);
@@ -62,7 +62,7 @@ export function NewProjectScreen({ navigation }: NativeStackScreenProps<Pages, "
           </>
         }
       >
-        <View className="px-4"><ChoiceGroup label="Start from" value={source} options={sources} onChange={setSource} /></View>
+        <View className="px-3"><ChoiceGroup label="Start from" value={source} options={sources} onChange={setSource} /></View>
         {found ? (
           <View className="px-3">
             <Field

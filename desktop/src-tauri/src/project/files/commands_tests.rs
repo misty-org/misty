@@ -521,6 +521,49 @@ async fn workspace_watch_detects_atomic_replacement_and_removal() {
 }
 
 #[tokio::test]
+async fn a_workspace_tells_what_changed_between_two_questions() {
+    use super::workspace_changes::project_workspace_changed as watch;
+    use super::workspace_watch::Signal;
+    let f = Fixture::new();
+    let root = f.folder.to_string_lossy().into_owned();
+    let id = uuid::Uuid::new_v4().to_string();
+    let ask = |stop| {
+        watch(
+            f.webview(),
+            ACCOUNT.into(),
+            root.clone(),
+            id.clone(),
+            Some(stop),
+        )
+    };
+    assert!(
+        watch(f.other(), ACCOUNT.into(), root.clone(), id.clone(), None)
+            .await
+            .is_err()
+    );
+    assert!(
+        watch(f.webview(), "wrong".into(), root.clone(), id.clone(), None)
+            .await
+            .is_err()
+    );
+    let write = async {
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+        std::fs::write(f.at("a.txt"), "a").unwrap();
+    };
+    let (result, _) = tokio::join!(ask(false), write);
+    assert_eq!(result.unwrap(), Signal::Changed);
+    std::fs::write(f.at("b.txt"), "b").unwrap();
+    tokio::time::sleep(std::time::Duration::from_millis(900)).await;
+    assert_eq!(ask(false).await.unwrap(), Signal::Changed);
+    let end = async {
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        ask(true).await.unwrap()
+    };
+    let (waiting, _) = tokio::join!(ask(false), end);
+    assert_eq!(waiting.unwrap(), Signal::Cancelled);
+}
+
+#[tokio::test]
 async fn workspace_mutations_require_the_window_account_and_listed_revision() {
     use workspace_mutation::{project_workspace_mutate as mutate, Mutation};
     let f = Fixture::new();

@@ -3,6 +3,7 @@ use std::ffi::OsString;
 use serde_json::Value;
 
 use crate::adapter::{OpenSession, RuntimePolicy};
+use crate::bot_lockdown::{apply_claude_lockdown, BotLockdownConfig};
 use crate::capabilities::Capabilities;
 use crate::engine::EngineKind;
 use crate::modes::{self, MistyMode, NativeMode};
@@ -45,6 +46,15 @@ pub fn native_mode(policy: &RuntimePolicy, reported: &[String]) -> (MistyMode, S
 }
 
 pub fn build(open: &OpenSession, resume: Option<&Resume>, reported: &[String]) -> CommandSpec {
+    build_with_lockdown(open, resume, reported, None)
+}
+
+pub fn build_with_lockdown(
+    open: &OpenSession,
+    resume: Option<&Resume>,
+    reported: &[String],
+    lockdown: Option<&BotLockdownConfig>,
+) -> CommandSpec {
     let mut spec = CommandSpec {
         program: open.binary.clone(),
         args: Vec::new(),
@@ -55,7 +65,7 @@ pub fn build(open: &OpenSession, resume: Option<&Resume>, reported: &[String]) -
         spec.arg(arg);
     }
     let (_, permission_mode, skip) = native_mode(&open.policy, reported);
-    if skip {
+    if skip && lockdown.is_none() {
         spec.arg("--dangerously-skip-permissions");
     } else {
         spec.arg("--permission-mode").arg(permission_mode);
@@ -106,5 +116,8 @@ pub fn build(open: &OpenSession, resume: Option<&Resume>, reported: &[String]) -
         }
     }
     spec.args.extend(open.args.iter().cloned());
+    if let Some(lockdown) = lockdown {
+        apply_claude_lockdown(&mut spec, lockdown);
+    }
     spec
 }

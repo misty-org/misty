@@ -12,6 +12,8 @@
     "boards": "node ../packages/boards/build.mjs",
     "code": "node ../packages/code/build.mjs",
     "terminal": "node ../packages/terminal/build.mjs",
+    "licenses": "node ../tasks/mobile_licenses.ts",
+    "map": "node ../packages/map/build.mjs",
     "prebuild": "expo prebuild",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --config src/places/phone/tests/vitest.config.mjs",

@@ -128,7 +128,7 @@ export function SpaceChat({
     useChatMemberRoles(spaceId, user?.id, scope.activeConversation);
   const everyoneUnread = useSpaceEveryoneUnread(spaceId);
   const preferences = useChatSidebarPreferences((state) => state.value);
-  const membersShown = !space?.is_personal && !preferences.hideMembers;
+  const membersShown = !preferences.hideMembers;
   const conversation = scope.activeConversation;
   const isDirect = Boolean(dm);
   const channelName =
@@ -348,7 +348,7 @@ export function SpaceChat({
         <SpaceSetupCards
           spaceId={spaceId}
           isOwner={access.isOwner}
-          showInvitation={!panel && !space?.is_personal && searchParams.get("created") === "1"}
+          showInvitation={!panel && searchParams.get("created") === "1"}
           dismissible
         />
       ) : null}

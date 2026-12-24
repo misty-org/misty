@@ -12,7 +12,6 @@ import {
 import { BlockedSection, StatusSection } from "@/features/presence";
 import {
   AgentBehaviorSection,
-  AgentDeleteSection,
   AgentFoldersSection,
   AgentGrantsSection,
   AgentPermissionsSection,
@@ -96,12 +95,7 @@ function FolderRows() {
 }
 
 function PermissionRows() {
-  return (
-    <>
-      <SandboxPermissionsSection />
-      <AgentDeleteSection />
-    </>
-  );
+  return <SandboxPermissionsSection />;
 }
 
 export const settingsSections = {

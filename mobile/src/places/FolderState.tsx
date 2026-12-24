@@ -4,6 +4,7 @@ import { Linking, View } from "react-native";
 import type { PagesNavigation } from "@/shell/pages";
 import type { usePhonePlaces } from "./phone";
 import type { FilePlace, FilesProblem } from "./source";
+import { onAndroid, phoneSettings } from "@/shell/this_phone";
 
 /** "Remote control is off. Turn it on." as a title and what to do about it. */
 function parts(message: string) {
@@ -18,6 +19,8 @@ export function FolderProblem({ problem, checks, onAgain }: { problem: FilesProb
   const action =
     problem.code === "two_factor_required"
       ? { label: "Open Settings", onPress: () => navigation.navigate("Settings") }
+      : problem.code === "signed_out"
+        ? { label: "Open Settings", onPress: () => navigation.navigate("StorageAccounts") }
       : { label: problem.code === "device_waiting" ? "Check again" : "Try again", onPress: onAgain };
   const { title, line } = parts(problem.message);
   return <EmptyState title={title} line={line ?? (checks && problem.code === "device_waiting" ? "This page opens by itself after that." : undefined)} action={action} />;
@@ -40,7 +43,7 @@ export function photosClosed(place: FilePlace, photos: Photos, onAsk: () => void
     return (
       <EmptyState
         title="See your photos here"
-        line={trouble ?? "iPhone asks which ones Misty can see. They stay on this phone until you copy them somewhere."}
+        line={trouble ?? `${onAndroid ? "Android" : "iPhone"} asks which ones Misty can see. They stay on this phone until you copy them somewhere.`}
         action={{ label: "Choose photos", onPress: onAsk }}
       />
     );
@@ -48,8 +51,8 @@ export function photosClosed(place: FilePlace, photos: Photos, onAsk: () => void
     return (
       <EmptyState
         title="Misty can't see your photos"
-        line="You can allow it in iPhone Settings, under Photos."
-        action={{ label: "Open iPhone Settings", onPress: () => void Linking.openSettings() }}
+        line={`You can allow it in ${phoneSettings}, under ${onAndroid ? "Permissions" : "Photos"}.`}
+        action={{ label: onAndroid ? "Open settings" : "Open iPhone Settings", onPress: () => void Linking.openSettings() }}
       />
     );
   return undefined;

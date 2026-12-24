@@ -1,40 +1,10 @@
 import { useEffect, useState } from "react";
 import { createDeviceSetting } from "@/shared/lib/device_setting";
+import { frequentOf, withFrequent, type EmojiData } from "@misty/work/emoji/emoji_catalog";
+import { loadEmojiData } from "@misty/work/emoji/load_emoji";
 
-export interface ChatEmoji {
-  names: string[];
-  surrogates: string;
-  keywords?: string[];
-  skins?: { names: string[]; surrogates: string }[];
-}
-
-export type EmojiCategoryKey =
-  "people" | "nature" | "food" | "activity" | "travel" | "objects" | "symbols" | "flags";
-
-export const emojiCategoryLabels: Record<EmojiCategoryKey, string> = {
-  people: "People",
-  nature: "Nature",
-  food: "Food & drink",
-  activity: "Activities",
-  travel: "Travel & places",
-  objects: "Objects",
-  symbols: "Symbols",
-  flags: "Flags",
-};
-
-export type EmojiData = Record<EmojiCategoryKey, ChatEmoji[]>;
-
-let data: Promise<EmojiData> | null = null;
-
-export function loadEmojiData(): Promise<EmojiData> {
-  data ??= import("./emojis.json")
-    .then((module) => (module.default as { categories: EmojiData }).categories)
-    .catch((error: unknown) => {
-      data = null;
-      throw error;
-    });
-  return data;
-}
+export * from "@misty/work/emoji/emoji_catalog";
+export { loadEmojiData };
 
 export function useEmojiData(): EmojiData | null {
   const [loaded, setLoaded] = useState<EmojiData | null>(null);
@@ -50,23 +20,14 @@ export function useEmojiData(): EmojiData | null {
   return loaded;
 }
 
-const FREQUENT_LIMIT = 36;
-
 export const useFrequentEmoji = createDeviceSetting<string[]>({
   scope: "spaces.chat.recent-emoji",
   defaults: [],
-  normalize: (stored) =>
-    Array.isArray(stored)
-      ? stored.filter((item): item is string => typeof item === "string").slice(0, FREQUENT_LIMIT)
-      : [],
+  normalize: frequentOf,
 });
 
 export function rememberEmoji(emoji: string) {
-  useFrequentEmoji
-    .getState()
-    .set((current) =>
-      [emoji, ...current.filter((item) => item !== emoji)].slice(0, FREQUENT_LIMIT),
-    );
+  useFrequentEmoji.getState().set((current) => withFrequent(current, emoji));
 }
 
 export const useSkinTone = createDeviceSetting<number>({
@@ -75,70 +36,3 @@ export const useSkinTone = createDeviceSetting<number>({
   normalize: (stored) =>
     typeof stored === "number" && stored >= 0 && stored <= 5 ? Math.floor(stored) : 0,
 });
-
-export const skinToneModifiers = ["", "🏻", "🏼", "🏽", "🏾", "🏿"];
-export const skinToneLabels = [
-  "Default skin tone",
-  "Light skin tone",
-  "Medium-light skin tone",
-  "Medium skin tone",
-  "Medium-dark skin tone",
-  "Dark skin tone",
-];
-
-export function withSkinTone(emoji: ChatEmoji, tone: number): string {
-  return (tone > 0 && emoji.skins?.[tone - 1]?.surrogates) || emoji.surrogates;
-}
-
-function matchRank(emoji: ChatEmoji, query: string): number | undefined {
-  const ranks: (number | undefined)[] = emoji.names.map((name) =>
-    name === query
-      ? 0
-      : name.startsWith(query)
-        ? 1
-        : name.split("_").some((word) => word.startsWith(query))
-          ? 2
-          : name.includes(query)
-            ? 3
-            : undefined,
-  );
-  const best = Math.min(...ranks.filter((rank): rank is number => rank !== undefined));
-  if (Number.isFinite(best)) return best;
-  return emoji.keywords?.some((keyword) => keyword.startsWith(query.replace(/_/g, " ")))
-    ? 4
-    : undefined;
-}
-
-export function searchEmoji(all: EmojiData, query: string, frequent: string[]): ChatEmoji[] {
-  const wanted = query.trim().toLowerCase().replace(/:/g, "").replace(/\s+/g, "_");
-  if (!wanted) return [];
-  const recency = (emoji: ChatEmoji) => {
-    const index = frequent.indexOf(emoji.surrogates);
-    return index < 0 ? frequent.length : index;
-  };
-  return Object.values(all)
-    .flat()
-    .flatMap((emoji, position) => {
-      const rank = matchRank(emoji, wanted);
-      return rank === undefined ? [] : [{ emoji, rank, position }];
-    })
-    .sort(
-      (left, right) =>
-        left.rank - right.rank ||
-        recency(left.emoji) - recency(right.emoji) ||
-        left.position - right.position,
-    )
-    .map((match) => match.emoji);
-}
-
-export function findEmoji(all: EmojiData | null, surrogates: string): ChatEmoji | undefined {
-  if (!all) return undefined;
-  for (const list of Object.values(all))
-    for (const emoji of list)
-      if (
-        emoji.surrogates === surrogates ||
-        emoji.skins?.some((skin) => skin.surrogates === surrogates)
-      )
-        return emoji;
-  return undefined;
-}

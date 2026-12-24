@@ -1,5 +1,7 @@
 import { isSameDay } from "@misty/work/spaces/message_groups";
 
+export { isSameDay };
+
 const daysBack = (days: number) => {
   const date = new Date();
   date.setDate(date.getDate() - days);

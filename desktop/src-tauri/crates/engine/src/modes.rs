@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+use crate::acp::consent;
 use crate::capabilities::Capabilities;
 use crate::engine::{AcpFlavor, EngineKind};
 
@@ -139,6 +140,8 @@ pub fn support(
         ) => true,
         EngineKind::Acp(AcpFlavor::Grok | AcpFlavor::Gemini) => false,
         EngineKind::Acp(AcpFlavor::Generic) => acp_accept_edits_id(acp_modes).is_some(),
+        // They ask before each edit, and Misty answers for the ones inside the folder.
+        EngineKind::Acp(_) => true,
     };
     let auto_mode = match engine {
         EngineKind::Claude
@@ -148,12 +151,12 @@ pub fn support(
             | AcpFlavor::OpenCode
             | AcpFlavor::Cursor
             | AcpFlavor::Kiro
-            | AcpFlavor::Pi
             | AcpFlavor::Muse
             | AcpFlavor::Fx,
         ) => true,
         EngineKind::Acp(AcpFlavor::Grok | AcpFlavor::Gemini) => false,
         EngineKind::Acp(AcpFlavor::Generic) => acp_modes.iter().any(|id| id == "auto"),
+        EngineKind::Acp(flavor) => consent::has_auto(flavor),
     };
     let plan = caps.planning.emits_proposed_plan && engine != EngineKind::GEMINI;
     let full_access = sandboxed
@@ -209,6 +212,25 @@ pub enum NativeMode {
     Acp {
         mode_id: Option<String>,
     },
+    /// Kiro's modes pick an agent. What it may do alone is its separate Autopilot switch.
+    Kiro {
+        autopilot: bool,
+    },
+    /// Misty starts these agents asking, and sets `value` on the ones that have a setting for it.
+    Asking {
+        asks: bool,
+        value: Option<String>,
+    },
+}
+
+/// fx names its automatic review `auto`, and `code` in older versions.
+fn fx_auto_id(acp_modes: &[String]) -> &'static str {
+    let has = |wanted: &str| acp_modes.iter().any(|id| id == wanted);
+    if has("code") && !has("auto") {
+        "code"
+    } else {
+        "auto"
+    }
 }
 
 pub fn claude_supervised_value(reported: &[String]) -> &'static str {
@@ -278,26 +300,31 @@ pub fn native(
                 sandbox: mode == MistyMode::FullAccess,
             }
         }
-        EngineKind::Acp(
-            AcpFlavor::OpenCode
-            | AcpFlavor::Cursor
-            | AcpFlavor::Kiro
-            | AcpFlavor::Pi
-            | AcpFlavor::Muse
-            | AcpFlavor::Fx,
-        ) => NativeMode::Acp {
-            mode_id: match mode {
-                MistyMode::Supervised => Some(owned("default")),
-                MistyMode::AcceptEdits => Some(
-                    acp_accept_edits_id(acp_modes)
-                        .unwrap_or("accept-edits")
-                        .to_owned(),
-                ),
-                MistyMode::Auto => Some(owned("auto")),
-                MistyMode::Plan => Some(owned("plan")),
-                MistyMode::FullAccess => Some(owned("full-access")),
-            },
+        EngineKind::Acp(AcpFlavor::Kiro) => NativeMode::Kiro {
+            autopilot: mode == MistyMode::FullAccess,
         },
+        EngineKind::Acp(AcpFlavor::Fx) => NativeMode::Acp {
+            mode_id: Some(owned(match mode {
+                MistyMode::Supervised | MistyMode::AcceptEdits | MistyMode::Plan => "ask",
+                MistyMode::Auto => fx_auto_id(acp_modes),
+                MistyMode::FullAccess => "full-access",
+            })),
+        },
+        EngineKind::Acp(AcpFlavor::OpenCode | AcpFlavor::Cursor | AcpFlavor::Muse) => {
+            NativeMode::Acp {
+                mode_id: match mode {
+                    MistyMode::Supervised => Some(owned("default")),
+                    MistyMode::AcceptEdits => Some(
+                        acp_accept_edits_id(acp_modes)
+                            .unwrap_or("accept-edits")
+                            .to_owned(),
+                    ),
+                    MistyMode::Auto => Some(owned("auto")),
+                    MistyMode::Plan => Some(owned("plan")),
+                    MistyMode::FullAccess => Some(owned("full-access")),
+                },
+            }
+        }
         EngineKind::Acp(AcpFlavor::Generic) => NativeMode::Acp {
             mode_id: match mode {
                 MistyMode::AcceptEdits => acp_accept_edits_id(acp_modes).map(owned),
@@ -305,6 +332,10 @@ pub fn native(
                 MistyMode::Plan => Some(owned("plan")),
                 _ => None,
             },
+        },
+        EngineKind::Acp(flavor) => NativeMode::Asking {
+            asks: mode != MistyMode::FullAccess,
+            value: consent::value(flavor, mode).map(owned),
         },
     })
 }

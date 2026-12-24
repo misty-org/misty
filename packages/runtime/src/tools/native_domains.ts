@@ -1,11 +1,9 @@
 import type { ToolResult } from "../standard.js";
-import { textResult, type ActionSafety, type DomainAction, type DomainSpec } from "./router.js";
+import { requireCatalogAction } from "./catalog.js";
+import { textResult, type DomainAction, type DomainSpec } from "./router.js";
 import type { MistyToolContext } from "./domains.js";
 
-export const NATIVE_DOMAIN_NAMES = [
-  "preview",
-  "theme",
-] as const;
+export const NATIVE_DOMAIN_NAMES = ["preview", "theme", "editor"] as const;
 
 export type NativeDomainName = (typeof NATIVE_DOMAIN_NAMES)[number];
 
@@ -20,19 +18,22 @@ type PropMap = Record<string, unknown>;
 function nativeAction(
   domain: NativeDomainName,
   name: string,
-  summary: string,
-  safety: ActionSafety,
   properties: PropMap = {},
-  required: string[] = [],
   signature?: string,
 ): DomainAction<MistyToolContext> {
+  const spec = requireCatalogAction(domain, name);
   return {
     name,
-    summary,
+    summary: spec.summary,
     ...(signature ? { signature } : {}),
-    ...(safety === "read" ? { readOnly: true } : {}),
-    safety,
-    inputSchema: { type: "object", properties, required, additionalProperties: true },
+    ...(spec.safety === "read" ? { readOnly: true } : {}),
+    safety: spec.safety,
+    inputSchema: {
+      type: "object",
+      properties,
+      required: [...spec.required_fields],
+      additionalProperties: false,
+    },
     async execute(input, ctx) {
       const handler = ctx.native?.[domain];
       if (!handler) {
@@ -46,10 +47,10 @@ function nativeAction(
 export function createNativeDomains(): DomainSpec<MistyToolContext>[] {
   const preview: DomainSpec<MistyToolContext> = {
     name: "preview",
-    description: "See the open Work workspace and show a running dev server in its live preview.",
+    description: "Inspect workspace preview URLs and open a URL in the workspace preview pane.",
     actions: [
-      nativeAction("preview", "list", "Show the Work workspace that can host a live preview.", "read"),
-      nativeAction("preview", "open", "Open a dev server's URL in the workspace's live preview.", "write", { url: { type: "string" }, terminalId: { type: "string", description: "The workspace terminal running the dev server." } }, ["url", "terminalId"]),
+      nativeAction("preview", "list"),
+      nativeAction("preview", "open", { url: { type: "string" } }, "(url)"),
     ],
   };
 
@@ -57,11 +58,23 @@ export function createNativeDomains(): DomainSpec<MistyToolContext>[] {
     name: "theme",
     description: "Inspect and switch the Misty desktop appearance theme.",
     actions: [
-      nativeAction("theme", "get", "Read the active Misty appearance theme.", "read"),
-      nativeAction("theme", "list", "List available appearance themes.", "read"),
-      nativeAction("theme", "set", "Switch the Misty appearance theme.", "write", { theme: { type: "string" } }, ["theme"]),
+      nativeAction("theme", "get"),
+      nativeAction("theme", "set", { theme: { type: "string" } }, "(theme)"),
     ],
   };
 
-  return [preview, theme];
+  const editor: DomainSpec<MistyToolContext> = {
+    name: "editor",
+    description: "Open files in Misty Editor.",
+    actions: [
+      nativeAction(
+        "editor",
+        "open",
+        { path: { type: "string" }, line: { type: "number" } },
+        "(path, line?)",
+      ),
+    ],
+  };
+
+  return [preview, theme, editor];
 }

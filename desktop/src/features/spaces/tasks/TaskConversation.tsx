@@ -16,7 +16,8 @@ import {
 import { tasksAPI } from "./tasks_api";
 import { useUserStore } from "@/features/account/core";
 import { TaskPersonFace, type TaskPeople } from "./TaskFace";
-import { TaskTextEditor, type TaskEditorHandle, type UploadedTaskFile } from "./TaskTextEditor";
+import type { UploadedTaskFile } from "@misty/work/tasks/task_writing";
+import { TaskTextEditor, type TaskEditorHandle } from "./TaskTextEditor";
 import { said, who } from "@misty/work/tasks/task_activity";
 import type { KnownTask } from "./task_editor_extensions";
 import type {

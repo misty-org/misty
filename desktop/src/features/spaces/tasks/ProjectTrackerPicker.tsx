@@ -10,7 +10,7 @@ import {
 } from "@misty/ui";
 import { WorkbenchTrackerInbox } from "./WorkbenchTrackerInbox";
 import type { SpaceProject } from "@misty/work/tasks/task_types";
-import type { LocalTrackerTarget } from "./tracker_pages";
+import type { LocalTrackerTarget } from "@misty/work/git/tracker_pages";
 
 // The normal project view keeps detailed records and comment drafts. The
 // picker pages through summaries, then returns just the selected identity.

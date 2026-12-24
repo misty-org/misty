@@ -9,15 +9,16 @@ import {
   type EditorHandler,
 } from "@misty/runtime";
 import {
-  OFFICE_AGENT_DOMAINS,
   isOfficeMutatingAction,
   publishOfficeEditEvent,
   subscribeOfficeEditEvents,
   type OfficeEditEvent,
 } from "./office_agent_sync";
 
+const ROUTED_EDITOR_DOMAINS = ["docs", "slides", "canvas", "sheets"] as const;
+
 describe("shared rooms: per-owner attribution, revoked handler errors & host folder grant boundary", () => {
-  it("runs concurrent independent agent operations across docs, slides, canvas, whiteboard, and sheets with per-owner attribution", async () => {
+  it("runs concurrent independent agent operations across docs, slides, canvas, and sheets with per-owner attribution", async () => {
     const router = createMistyToolRouter();
     const recordedCalls: Array<{
       domain: EditorDomainName;
@@ -30,7 +31,6 @@ describe("shared rooms: per-owner attribution, revoked handler errors & host fol
     const makeEditor =
       (domain: EditorDomainName): EditorHandler =>
       async (action, input, ctx) => {
-        // Yield a microtask so concurrent calls interleave.
         await Promise.resolve();
         const agentId = ctx.agent?.id ?? "unknown";
         const agentName = ctx.agent?.name ?? "Unknown";
@@ -39,9 +39,7 @@ describe("shared rooms: per-owner attribution, revoked handler errors & host fol
           publishOfficeEditEvent({
             spaceId: ctx.spaceId,
             domain,
-            artifactId: String(
-              input.document ?? input.deck ?? input.canvas ?? input.board ?? input.sheet ?? "",
-            ),
+            artifactId: String(input.artifactId ?? ""),
             action,
             runId: `run-${agentId}-${domain}`,
             timestamp: Date.now(),
@@ -76,74 +74,107 @@ describe("shared rooms: per-owner attribution, revoked handler errors & host fol
       const results = await Promise.all([
         router.call(
           "docs",
-          { action: "insert", document: "Release.docx", text: "Alex intro" },
+          {
+            action: "edit",
+            spaceId: "space-release",
+            artifactId: "art-doc-1",
+            baseVersion: 1,
+            ops: [{ op: "insert", text: "Alex intro" }],
+          },
           alexCtx,
         ),
         router.call(
           "docs",
-          { action: "insert", document: "Release.docx", text: "Sam rollout" },
+          {
+            action: "edit",
+            spaceId: "space-release",
+            artifactId: "art-doc-1",
+            baseVersion: 1,
+            ops: [{ op: "insert", text: "Sam rollout" }],
+          },
           samCtx,
         ),
         router.call(
           "slides",
-          { action: "slide_add", deck: "Launch.pptx", title: "Alex Slide" },
+          {
+            action: "edit",
+            spaceId: "space-release",
+            artifactId: "art-deck-1",
+            baseVersion: 1,
+            ops: [{ op: "slide_add" }],
+          },
           alexCtx,
         ),
         router.call(
           "slides",
-          { action: "shape_add", deck: "Launch.pptx", slide: 0, text: "Sam Shape" },
+          {
+            action: "edit",
+            spaceId: "space-release",
+            artifactId: "art-deck-1",
+            baseVersion: 1,
+            ops: [{ op: "shape_add", slide: 0, text: "Sam Shape" }],
+          },
           samCtx,
         ),
         router.call(
           "canvas",
-          { action: "write", canvas: "Plan.canvas", markdown: "# Alex" },
+          {
+            action: "edit",
+            spaceId: "space-release",
+            artifactId: "art-canvas-1",
+            ops: [{ op: "write", markdown: "# Alex" }],
+          },
           alexCtx,
         ),
         router.call(
           "canvas",
-          { action: "board_add", canvas: "Plan.canvas", shapes: [{ type: "card" }] },
-          samCtx,
-        ),
-        router.call(
-          "whiteboard",
-          { action: "add", board: "Arch.excalidraw", elements: [{ type: "rectangle" }] },
-          alexCtx,
-        ),
-        router.call(
-          "whiteboard",
-          { action: "add_mermaid", board: "Arch.excalidraw", mermaid: "graph TD; A-->B;" },
+          {
+            action: "edit",
+            spaceId: "space-release",
+            artifactId: "art-canvas-1",
+            ops: [{ op: "board_add", shapes: [{ type: "card" }] }],
+          },
           samCtx,
         ),
         router.call(
           "sheets",
-          { action: "set_cells", sheet: "Budget.xlsx", cells: { A1: "Alex" } },
+          {
+            action: "edit",
+            spaceId: "space-release",
+            artifactId: "art-sheet-1",
+            baseVersion: 1,
+            ops: [{ op: "set_cells", cells: { A1: "Alex" } }],
+          },
           alexCtx,
         ),
         router.call(
           "sheets",
-          { action: "set_cells", sheet: "Budget.xlsx", cells: { B1: "Sam" } },
+          {
+            action: "edit",
+            spaceId: "space-release",
+            artifactId: "art-sheet-1",
+            baseVersion: 1,
+            ops: [{ op: "set_cells", cells: { B1: "Sam" } }],
+          },
           samCtx,
         ),
       ]);
 
       expect(results.every((r) => !r.isError)).toBe(true);
-      expect(recordedCalls).toHaveLength(10);
+      expect(recordedCalls).toHaveLength(8);
 
-      // Every domain was exercised by both independent agents with preserved attribution.
-      for (const domain of OFFICE_AGENT_DOMAINS) {
+      for (const domain of ROUTED_EDITOR_DOMAINS) {
         const domainCalls = recordedCalls.filter((c) => c.domain === domain);
         expect(domainCalls.map((c) => c.agentId).sort()).toEqual(["agent-alex", "agent-sam"]);
       }
 
-      // Split-pane edit events preserve per-owner runId and domain attribution.
-      expect(events).toHaveLength(10);
-      expect(events.filter((e) => e.runId.startsWith("run-agent-alex-"))).toHaveLength(5);
-      expect(events.filter((e) => e.runId.startsWith("run-agent-sam-"))).toHaveLength(5);
+      expect(events).toHaveLength(8);
+      expect(events.filter((e) => e.runId.startsWith("run-agent-alex-"))).toHaveLength(4);
+      expect(events.filter((e) => e.runId.startsWith("run-agent-sam-"))).toHaveLength(4);
     } finally {
       unsub();
     }
 
-    // Room-level per-agent attribution via joinAsAgent on a shared Y.Doc/Awareness host.
     const doc = new Y.Doc();
     const awareness = new Awareness(doc);
     const host = { doc, awareness };
@@ -184,19 +215,38 @@ describe("shared rooms: per-owner attribution, revoked handler errors & host fol
 
   it("returns an explicit error when a revoked or disconnected editor handler or room handle is invoked", async () => {
     const router = createMistyToolRouter();
-    const sampleInputs: Record<EditorDomainName, Record<string, unknown>> = {
-      docs: { action: "insert", document: "Release.docx", text: "blocked" },
-      slides: { action: "slide_add", deck: "Launch.pptx", title: "blocked" },
-      canvas: { action: "write", canvas: "Plan.canvas", markdown: "blocked" },
-      whiteboard: { action: "add", board: "Arch.excalidraw", elements: [{ type: "rectangle" }] },
-      sheets: { action: "set_cells", sheet: "Budget.xlsx", cells: { A1: "blocked" } },
+    const sampleInputs: Record<(typeof ROUTED_EDITOR_DOMAINS)[number], Record<string, unknown>> = {
+      docs: {
+        action: "edit",
+        spaceId: "space-release",
+        artifactId: "art-1",
+        ops: [{ op: "insert", text: "blocked" }],
+      },
+      slides: {
+        action: "edit",
+        spaceId: "space-release",
+        artifactId: "art-2",
+        ops: [{ op: "slide_add" }],
+      },
+      canvas: {
+        action: "edit",
+        spaceId: "space-release",
+        artifactId: "art-3",
+        ops: [{ op: "write" }],
+      },
+      sheets: {
+        action: "edit",
+        spaceId: "space-release",
+        artifactId: "art-4",
+        ops: [{ op: "set_cells", cells: { A1: "blocked" } }],
+      },
     };
 
-    for (const domain of OFFICE_AGENT_DOMAINS) {
+    for (const domain of ROUTED_EDITOR_DOMAINS) {
       const result = await router.call(domain, sampleInputs[domain], {
         spaceId: "space-release",
         agent: { id: "agent-alex", name: "Alex Agent" },
-        editors: {}, // revoked / disconnected editor handler
+        editors: {},
       });
       expect(result.isError).toBe(true);
       const message = result.content.map((c) => ("text" in c ? c.text : "")).join(" ");
@@ -205,7 +255,6 @@ describe("shared rooms: per-owner attribution, revoked handler errors & host fol
       );
     }
 
-    // Invoking a disconnected AgentInRoom handle throws an explicit error.
     const doc = new Y.Doc();
     const awareness = new Awareness(doc);
     const agent = joinAsAgent({ doc, awareness }, { id: "agent-revoked", name: "Revoked Agent" });
@@ -217,7 +266,7 @@ describe("shared rooms: per-owner attribution, revoked handler errors & host fol
     doc.destroy();
   });
 
-  it("prevents app and editor plugin operations from expanding host folder grants", async () => {
+  it("prevents app and editor operations from expanding host folder grants", async () => {
     const router = createMistyToolRouter();
     const grantExpansionActions = [
       "grant_folder",
@@ -227,8 +276,7 @@ describe("shared rooms: per-owner attribution, revoked handler errors & host fol
       "write_host_file",
     ];
 
-    // 1. None of the editor domains or app domain advertise host folder grant-expansion actions.
-    const guardedDomains = new Set<string>([...OFFICE_AGENT_DOMAINS, "app"]);
+    const guardedDomains = new Set<string>([...ROUTED_EDITOR_DOMAINS, "app"]);
     for (const def of router.tools()) {
       if (!guardedDomains.has(def.name)) continue;
       const schemaStr = JSON.stringify(def.inputSchema);
@@ -237,7 +285,6 @@ describe("shared rooms: per-owner attribution, revoked handler errors & host fol
       }
     }
 
-    // 2. Attempting to invoke any grant-expansion action on editor domains or app domain fails explicitly.
     const spyEditor = vi.fn(async () => jsonResult({ ok: true }));
     const ctx = {
       spaceId: "space-release",
@@ -250,7 +297,7 @@ describe("shared rooms: per-owner attribution, revoked handler errors & host fol
         sheets: spyEditor,
       },
     };
-    for (const domain of [...OFFICE_AGENT_DOMAINS, "app"] as const) {
+    for (const domain of [...ROUTED_EDITOR_DOMAINS, "app"] as const) {
       for (const action of grantExpansionActions) {
         const res = await router.call(domain, { action, path: "/etc/passwd" }, ctx);
         expect(res.isError).toBe(true);

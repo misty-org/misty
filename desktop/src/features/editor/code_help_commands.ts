@@ -2,10 +2,20 @@ import { getIndentUnit } from "@codemirror/language";
 import { Prec, type Extension } from "@codemirror/state";
 import { keymap, type EditorView } from "@codemirror/view";
 import { LSPPlugin } from "@codemirror/lsp-client";
-import { applyTextEdits, StaleEditError, type LspRange, type LspTextEdit } from "./lsp_text_edits";
-import { readFileEdits, readPlaces, type CodeFileEdit, type CodePlace } from "./lsp_replies";
-import { lineChanges } from "./three_way_merge";
-import { uriToRelativePath } from "./editor_lsp_types";
+import {
+  applyTextEdits,
+  StaleEditError,
+  type LspRange,
+  type LspTextEdit,
+} from "@misty/work/project/lsp_text_edits";
+import {
+  readFileEdits,
+  readPlaces,
+  type CodeFileEdit,
+  type CodePlace,
+} from "@misty/work/project/lsp_replies";
+import { lineChanges } from "@misty/work/project/three_way_merge";
+import { uriToRelativePath } from "@misty/work/project/editor_lsp_types";
 
 export type CodeHelpAction = "definition" | "references" | "rename" | "format";
 

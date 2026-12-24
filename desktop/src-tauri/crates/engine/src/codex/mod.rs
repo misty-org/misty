@@ -1,4 +1,5 @@
 pub mod args;
+mod lifecycle;
 pub mod protocol;
 pub mod translate;
 
@@ -20,15 +21,16 @@ use crate::adapter::{
     SteerInput, TurnInput,
 };
 use crate::approvals::may_steer_or_stop;
+use crate::bot_lockdown::BotLockdownConfig;
 use crate::capabilities::Capabilities;
 use crate::engine::EngineKind;
 use crate::gate::SharedGate;
 use crate::ids::{RequestId, TurnId};
-use crate::items::Attachment;
 use crate::modes::{self, ModeSupport};
 use crate::output::{EngineOutput, OutputSink};
 use crate::transport::{ProcessControl, Spawner, Stdin};
 
+use lifecycle::{ensure_process, send_turn, shut, snapshot_of};
 use protocol as wire;
 use translate::{Effect, State, Stop};
 
@@ -82,6 +84,7 @@ pub struct CodexAdapter {
     thread_config: Value,
     interrupt_timeout: Duration,
     client_version: String,
+    bot_lockdown: Option<BotLockdownConfig>,
 }
 
 impl CodexAdapter {
@@ -94,7 +97,13 @@ impl CodexAdapter {
             thread_config: Value::Null,
             interrupt_timeout: INTERRUPT_TIMEOUT,
             client_version: env!("CARGO_PKG_VERSION").to_owned(),
+            bot_lockdown: None,
         }
+    }
+
+    pub fn with_bot_lockdown(mut self, config: BotLockdownConfig) -> Self {
+        self.bot_lockdown = Some(config);
+        self
     }
 
     pub fn with_observer(mut self, observer: Observer) -> Self {
@@ -132,6 +141,7 @@ impl CodexAdapter {
             thread_config: self.thread_config.clone(),
             interrupt_timeout: self.interrupt_timeout,
             client_version: self.client_version.clone(),
+            bot_lockdown: self.bot_lockdown.clone(),
             state: Mutex::new(State::new(input.thread.clone(), native, plan)),
             launch: Mutex::new(Launch {
                 open: input,
@@ -178,62 +188,63 @@ impl EngineAdapter for CodexAdapter {
     }
 }
 
-struct Launch {
-    open: OpenSession,
-    relaunch: bool,
-    opened_sandbox: Option<String>,
+pub(super) struct Launch {
+    pub(super) open: OpenSession,
+    pub(super) relaunch: bool,
+    pub(super) opened_sandbox: Option<String>,
 }
 
-struct Proc {
-    stdin: Option<Stdin>,
-    control: Arc<dyn ProcessControl>,
-    generation: u64,
-    reader: tokio::task::JoinHandle<()>,
+pub(super) struct Proc {
+    pub(super) stdin: Option<Stdin>,
+    pub(super) control: Arc<dyn ProcessControl>,
+    pub(super) generation: u64,
+    pub(super) reader: tokio::task::JoinHandle<()>,
 }
 
 type Waiter = oneshot::Sender<Result<Value, CallError>>;
 
-struct Shared {
+pub(super) struct Shared {
     out: OutputSink,
-    spawner: Arc<dyn Spawner>,
+    pub(super) spawner: Arc<dyn Spawner>,
     gate: SharedGate,
     observer: Option<Observer>,
-    skills: Option<Skills>,
-    thread_config: Value,
+    pub(super) skills: Option<Skills>,
+    pub(super) thread_config: Value,
     interrupt_timeout: Duration,
-    client_version: String,
+    pub(super) client_version: String,
+    pub(super) bot_lockdown: Option<BotLockdownConfig>,
     state: Mutex<State>,
-    launch: Mutex<Launch>,
-    proc: tokio::sync::Mutex<Option<Proc>>,
+    pub(super) launch: Mutex<Launch>,
+    pub(super) proc: tokio::sync::Mutex<Option<Proc>>,
     waiters: Mutex<HashMap<u64, Waiter>>,
-    next_id: AtomicU64,
-    generation: AtomicU64,
+    pub(super) next_id: AtomicU64,
+    pub(super) generation: AtomicU64,
     progress: Notify,
 }
 
-fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+pub(super) fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-fn to_value<T: Serialize>(value: &T) -> Value {
+pub(super) fn to_value<T: Serialize>(value: &T) -> Value {
     serde_json::to_value(value).unwrap_or(Value::Null)
 }
 
-fn typed<T: DeserializeOwned>(value: &Value) -> Option<T> {
+pub(super) fn typed<T: DeserializeOwned>(value: &Value) -> Option<T> {
     serde_json::from_value(value.clone()).ok()
 }
 
 impl Shared {
-    fn emit(&self, outputs: Vec<EngineOutput>) {
+    pub(super) fn emit(&self, outputs: Vec<EngineOutput>) {
         for output in outputs {
             (self.out)(output);
         }
         self.progress.notify_waiters();
     }
 
-    fn state<R>(&self, change: impl FnOnce(&mut State) -> R) -> R {
+    pub(super) fn state<R>(&self, change: impl FnOnce(&mut State) -> R) -> R {
         change(&mut lock(&self.state))
     }
 
@@ -252,7 +263,7 @@ impl Shared {
         stdin.flush().await.map_err(|error| error.to_string())
     }
 
-    async fn call(
+    pub(super) async fn call(
         &self,
         method: &str,
         params: Value,
@@ -280,7 +291,7 @@ impl Shared {
             .unwrap_or_else(|_| Err(CallError::Stopped(translate::STOPPED_BEFORE_ANSWER.into())))
     }
 
-    async fn notify(&self, method: &str) -> Result<(), String> {
+    pub(super) async fn notify(&self, method: &str) -> Result<(), String> {
         self.write(&json!({ "method": method })).await
     }
 }
@@ -381,7 +392,7 @@ async fn continue_after_plan(shared: &Arc<Shared>, text: String, plan: bool) {
     }
 }
 
-async fn read_output(
+pub(super) async fn read_output(
     shared: Arc<Shared>,
     stdout: crate::transport::Stdout,
     control: Arc<dyn ProcessControl>,
@@ -440,187 +451,6 @@ async fn read_output(
     }
     let outputs = shared.state(|state| state.process_ended(now_ms()));
     shared.emit(outputs);
-}
-
-async fn ensure_process(shared: &Arc<Shared>) -> Result<(), String> {
-    let mut proc = shared.proc.lock().await;
-    let relaunch = lock(&shared.launch).relaunch;
-    if proc.is_some() && !relaunch {
-        return Ok(());
-    }
-    if let Some(old) = proc.take() {
-        drop(old.stdin);
-        if tokio::time::timeout(CLOSE_TIMEOUT, old.control.wait())
-            .await
-            .is_err()
-        {
-            old.control.kill().await;
-        }
-    }
-    let spec = {
-        let mut launch = lock(&shared.launch);
-        launch.relaunch = false;
-        args::command(&launch.open)
-    };
-    let spawned = shared
-        .spawner
-        .spawn(spec)
-        .await
-        .map_err(|error| format!("Codex couldn't start: {error}"))?;
-    let generation = shared.generation.fetch_add(1, Ordering::SeqCst) + 1;
-    shared.next_id.store(0, Ordering::SeqCst);
-    let reader = tokio::spawn(read_output(
-        Arc::clone(shared),
-        spawned.stdout,
-        Arc::clone(&spawned.control),
-        generation,
-    ));
-    *proc = Some(Proc {
-        stdin: Some(spawned.stdin),
-        control: spawned.control,
-        generation,
-        reader,
-    });
-    drop(proc);
-    if let Err(error) = handshake(shared).await {
-        shut(shared).await;
-        return Err(error);
-    }
-    Ok(())
-}
-
-async fn handshake(shared: &Arc<Shared>) -> Result<(), String> {
-    shared
-        .call(
-            wire::client_request::INITIALIZE,
-            to_value(&args::initialize(&shared.client_version)),
-            Some(HANDSHAKE_TIMEOUT),
-        )
-        .await
-        .map_err(|error| error.to_string())?;
-    shared.notify("initialized").await?;
-    let native = shared.state(|state| state.native_thread().map(str::to_owned));
-    let (method, params, sandbox) = {
-        let launch = lock(&shared.launch);
-        let sandbox = args::native_mode(&launch.open.policy).sandbox;
-        match native.as_deref() {
-            Some(thread) => (
-                wire::client_request::THREAD_RESUME,
-                to_value(&args::thread_resume(
-                    &launch.open,
-                    &shared.thread_config,
-                    thread,
-                )),
-                sandbox,
-            ),
-            None => (
-                wire::client_request::THREAD_START,
-                to_value(&args::thread_start(&launch.open, &shared.thread_config)),
-                sandbox,
-            ),
-        }
-    };
-    let opened = shared
-        .call(method, params, Some(THREAD_TIMEOUT))
-        .await
-        .map_err(|error| error.to_string())?;
-    // A version that doesn't know the rules, or a setting that counts before them, would open
-    // folders that are closed to the agent.
-    if let Some(wanted) = args::profile_name(&shared.thread_config) {
-        if opened["activePermissionProfile"]["id"].as_str() != Some(wanted) {
-            return Err(
-                "Codex started without Misty's rules for folders, so Misty stopped it. Update \
-                 Codex and try again."
-                    .into(),
-            );
-        }
-    }
-    let thread = opened["thread"]["id"]
-        .as_str()
-        .filter(|id| !id.is_empty())
-        .map(str::to_owned)
-        .or(native)
-        .ok_or_else(|| "Codex opened no thread.".to_owned())?;
-    lock(&shared.launch).opened_sandbox = Some(sandbox);
-    let outputs = shared.state(|state| {
-        state.opened(
-            &thread,
-            opened["model"].as_str().map(str::to_owned),
-            opened["reasoningEffort"].as_str().map(str::to_owned),
-        )
-    });
-    shared.emit(outputs);
-    Ok(())
-}
-
-async fn shut(shared: &Arc<Shared>) {
-    let proc = shared.proc.lock().await.take();
-    if let Some(proc) = proc {
-        drop(proc.stdin);
-        let reader = proc.reader;
-        tokio::pin!(reader);
-        if tokio::time::timeout(CLOSE_TIMEOUT, &mut reader)
-            .await
-            .is_err()
-        {
-            proc.control.kill().await;
-            let _ = reader.await;
-        }
-    }
-}
-
-async fn send_turn(
-    shared: &Arc<Shared>,
-    text: &str,
-    attachments: &[Attachment],
-    plan: Option<bool>,
-) -> Result<(), String> {
-    let (thread, served) = shared.state(|state| {
-        (
-            state.native_thread().map(str::to_owned),
-            state.model().map(str::to_owned),
-        )
-    });
-    let thread = thread.ok_or_else(|| "Codex opened no thread.".to_owned())?;
-    if let Some((method, params)) = args::native_call(text, &thread, !attachments.is_empty()) {
-        return shared
-            .call(method, params, Some(CALL_TIMEOUT))
-            .await
-            .map(|_| ())
-            .map_err(|error| error.to_string());
-    }
-    let skills = shared
-        .skills
-        .as_ref()
-        .map(|skills| skills(text))
-        .unwrap_or_default();
-    let params = {
-        let launch = lock(&shared.launch);
-        args::turn_start(args::TurnParts {
-            thread: &thread,
-            input: args::user_input(text, attachments, &skills),
-            policy: &launch.open.policy,
-            selection: &launch.open.selection,
-            served_model: served.as_deref(),
-            plan,
-        })?
-    };
-    let started = shared
-        .call(
-            wire::client_request::TURN_START,
-            to_value(&params),
-            Some(CALL_TIMEOUT),
-        )
-        .await
-        .map_err(|error| error.to_string())?;
-    if let Some(turn) = typed::<wire::TurnStartResponse>(&started)
-        .map(|response| response.turn.id)
-        .or_else(|| started["turn"]["id"].as_str().map(str::to_owned))
-    {
-        let output = shared.state(|state| state.turn_started(&turn));
-        shared.emit(output.into_iter().collect());
-    }
-    Ok(())
 }
 
 #[derive(Clone)]
@@ -1046,26 +876,5 @@ impl EngineSession for CodexSession {
         Box::pin(async move {
             shut(&self.shared).await;
         })
-    }
-}
-
-fn snapshot_of(thread: &str, response: &Value) -> Snapshot {
-    let native_turns = response["thread"]["turns"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|turn| turn["id"].as_str())
-        .filter(|id| !id.is_empty())
-        .map(str::to_owned)
-        .collect::<Vec<_>>();
-    Snapshot {
-        native: Some(NativeSession {
-            session_id: thread.to_owned(),
-            last_turn: native_turns.last().cloned(),
-            last_message: None,
-            fork: false,
-        }),
-        native_turns,
-        items: Vec::new(),
     }
 }

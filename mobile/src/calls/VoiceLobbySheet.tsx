@@ -9,6 +9,7 @@ import { Faces } from "@/chats/Face";
 import { useInVoice, usePhoneCall } from "@/model/call_store";
 import { me, useChats } from "@/model/chat_store";
 import type { Chat } from "@/model/chat_types";
+import { phoneSettings } from "@/shell/this_phone";
 import { engine } from "./engine";
 
 /** Who is in a voice channel, and the way into its call. */
@@ -76,7 +77,7 @@ export function VoiceLobbySheet({ chat, onClose, onJoined }: { chat?: Chat; onCl
         }
         action={<Button size="lg" variant="primary" label={elsewhere ? "Leave and join" : "Join"} accessibilityHint={elsewhere && `Leaves ${elsewhere}`} busy={joining} onPress={() => void join()} />}
       />
-      {cameraFailed ? <Notice tone="error" className="mx-4 mt-3" message="The camera couldn’t be turned on. Allow it in Settings, under Misty." /> : null}
+      {cameraFailed ? <Notice tone="error" className="mx-4 mt-3" message={`The camera couldn’t be turned on. Allow it in ${phoneSettings}.`} /> : null}
       {problem ? <Notice tone="error" className="mx-4 mt-3" message={problem} /> : null}
     </BottomSheet>
   );

@@ -1,13 +1,14 @@
+import { dueReminderChoices, type DueReminder } from "@misty/work/notices/phone_notices";
 import { createDeviceSetting } from "@/shared/lib/device_setting";
 
-export type DueReminder = "off" | "day" | "day_before" | "three_days";
+export type { DueReminder };
 
 export interface TaskNoticePrefs {
   assigned: boolean;
   due: DueReminder;
 }
 
-const reminders: DueReminder[] = ["off", "day", "day_before", "three_days"];
+const reminders = dueReminderChoices.map(({ value }) => value);
 
 export const useTaskNotices = createDeviceSetting<TaskNoticePrefs>({
   scope: "task-notices",

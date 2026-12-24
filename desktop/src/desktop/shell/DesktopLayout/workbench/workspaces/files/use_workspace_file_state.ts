@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { notify, type DatasetViews } from "@misty/ui";
-import { useCheckoutUpdates } from "@/shared/lib/checkout_updates";
+import { useCheckoutUpdates, useLiveCheckout } from "@/shared/lib/checkout_updates";
 import { revealWorktree, failureText } from "@/desktop/shell/DesktopLayout/workbench/worktrees";
 import { useSearchDialog } from "@/desktop/shell/DesktopLayout/search/search_store";
 import { confirmAction } from "@/shared/lib/confirm_action";
@@ -76,6 +76,12 @@ export function useWorkspaceFileState({
     setRevision((value) => value + 1);
   }, []);
   useCheckoutUpdates(root, refreshCheckout);
+  // Lists the open folders again in place. `checkoutVersion` would start the whole tree over.
+  const [filesVersion, setFilesVersion] = useState(0);
+  useLiveCheckout(
+    root,
+    useCallback(() => setFilesVersion((value) => value + 1), []),
+  );
 
   const { ownerKey, datasetViews, fileHistory } = useMemo(
     () => ({
@@ -312,6 +318,7 @@ export function useWorkspaceFileState({
     revision,
     setRevision,
     checkoutVersion,
+    filesVersion,
     refreshCheckout,
     datasetViews,
     fileHistory,

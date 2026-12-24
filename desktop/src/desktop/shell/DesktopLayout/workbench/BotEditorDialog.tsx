@@ -1,58 +1,49 @@
 import { useEffect, useMemo, useState } from "react";
-import { Bot, ShieldAlert, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import {
   BOT_SPRITES,
-  Badge,
-  BotIcon,
   Button,
-  ChoiceTile,
   Dialog,
   DialogBody,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Field,
-  Input,
-  Mark,
-  OptionSelect,
   Surface,
   Text,
-  Textarea,
-  deviceIcons,
-  devicePlatform,
-  hasMark,
   notify,
   type BotSpriteVariant,
   type SelectOption,
 } from "@misty/ui";
+import type { BotCardSpec, BotPermissionMode } from "@misty/work/bots/bot_card_types";
+import { listReachableDevices } from "@misty/work/devices/device_picker";
+import { createDeviceTrustApi } from "@misty/work/devices/device_trust_api";
+import type { TrustedDeviceRecord } from "@misty/work/devices/device_trust_types";
+import { DOMAIN_BOT_CARD, botCardSignPayload } from "@misty/work/devices/signed_records";
+import { apiRequest } from "@/api/client/request";
+import { useHostsStore } from "@/features/account";
+import { useSpacesStore } from "@/features/spaces";
+import { createBotId, type StoredBotRecord, type UpsertBotInput } from "@/features/sessions";
 import {
-  useHostsStore,
-  listUnifiedDevices,
-  hostProvidersProbe,
-} from "@/features/account/remote_devices";
-import type { HostProviderStatus } from "@/features/environment";
-import { BOT_PROVIDERS, providerName, providerState } from "@misty/work/bots/provider_status";
-import { folderProblem } from "@misty/work/bots/bot_identity";
-import { isDedicatedBotHost, type BotRecord } from "@/features/sessions";
+  checkBiometricAvailability,
+  signDeviceRecordWithBiometrics,
+  type BiometricAvailability,
+} from "@/native/agent_control";
 import { errorText } from "@/shared/lib/format";
+import { requestOpenRoute } from "@/shared/lib/open_route";
 import { useCurrentDeviceId } from "./bot_registry";
+import {
+  fallbackTrustedDevices,
+  isBypassRisky,
+  isRaisingBotPowers,
+  parseCsvList,
+  parseSiteOrigins,
+  toBotCardDisplayData,
+} from "./bot_card_draft";
+import { BotCardReviewFields } from "./BotCardReviewFields";
+import { BotDescribeFields } from "./BotDescribeFields";
 
-function deviceMark(platform?: string) {
-  const Icon = deviceIcons[devicePlatform(platform ?? "")];
-  return <Icon aria-hidden="true" />;
-}
-
-function providerMark(id: string) {
-  const key = `engine:${id}`;
-  return hasMark(key) ? <Mark of={key} /> : <Bot />;
-}
-
-const PROVIDER_OPTIONS: SelectOption[] = BOT_PROVIDERS.map(({ id, name }) => ({
-  value: id,
-  label: name,
-  icon: providerMark(id),
-}));
+const NO_DEVICE_VALUE = "__choose_each_time__";
 
 export function BotEditorDialog({
   open,
@@ -64,161 +55,257 @@ export function BotEditorDialog({
 }: {
   open: boolean;
   account: string;
-  existing?: BotRecord | null;
-  onSave: (input: {
-    botId?: string;
-    sessionId?: string;
-    account: string;
-    name: string;
-    avatar?: string | null;
-    deviceId: string;
-    deviceName: string;
-    locationOverride?: string | null;
-    provider: string;
-    model: string;
-    instructions: string;
-  }) => Promise<void>;
+  existing?: StoredBotRecord | null;
+  onSave: (input: UpsertBotInput) => Promise<void>;
   onDelete?: (botId: string) => Promise<void>;
   onClose(): void;
 }) {
+  const spaces = useSpacesStore((state) => state.spaces);
   const hosts = useHostsStore((state) => state.devices);
   const loadHosts = useHostsStore((state) => state.load);
   const currentDeviceId = useCurrentDeviceId();
-  const unifiedComputers = useMemo(
-    () => listUnifiedDevices(hosts, currentDeviceId).filter((d) => d.isComputer),
-    [hosts, currentDeviceId],
-  );
+
+  const [step, setStep] = useState<"describe" | "card">("describe");
   const [name, setName] = useState("");
   const [avatar, setAvatar] = useState<BotSpriteVariant["id"]>(BOT_SPRITES[0].id);
-  const [deviceId, setDeviceId] = useState("");
-  const [locationOverride, setLocationOverride] = useState("");
   const [provider, setProvider] = useState("claude");
   const [model, setModel] = useState("");
-  const [instructions, setInstructions] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [probeStatus, setProbeStatus] = useState<HostProviderStatus | null>(null);
+  const [jobText, setJobText] = useState("");
+  const [usualSpaceId, setUsualSpaceId] = useState("");
+  const [defaultDeviceId, setDefaultDeviceId] = useState<string>(NO_DEVICE_VALUE);
+  const [permissionMode, setPermissionMode] = useState<BotPermissionMode>("ask");
+  const [dailyMinutes, setDailyMinutes] = useState("60");
+  const [dailyDollars, setDailyDollars] = useState("");
+  const [sitesInput, setSitesInput] = useState("");
+  const [projectsInput, setProjectsInput] = useState("");
+  const [openWebEnabled, setOpenWebEnabled] = useState(false);
+  const [commandLineEnabled, setCommandLineEnabled] = useState(false);
 
-  const defaultRemoteDeviceId = useMemo(() => {
-    const online = unifiedComputers.find((d) => d.online);
-    return online?.id ?? unifiedComputers[0]?.id ?? "";
-  }, [unifiedComputers]);
+  const [trustedDevices, setTrustedDevices] = useState<TrustedDeviceRecord[]>([]);
+  const [biometrics, setBiometrics] = useState<BiometricAvailability | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!open) return;
-    void loadHosts();
+    setStep("describe");
+    setFormError(null);
     setName(existing?.name ?? "");
     setAvatar(existing?.avatar || BOT_SPRITES[0].id);
-    if (existing) {
-      setDeviceId(isDedicatedBotHost(existing.deviceId) ? existing.deviceId : "");
-    } else {
-      setDeviceId(defaultRemoteDeviceId);
-    }
-    setLocationOverride(existing?.locationOverride ?? "");
-    setProvider(existing?.provider ?? "claude");
+    setProvider(existing?.provider === "codex" ? "codex" : "claude");
     setModel(existing?.model ?? "");
-    setInstructions(existing?.instructions ?? "");
-  }, [open, existing, loadHosts, defaultRemoteDeviceId]);
+    setJobText(existing?.card?.job || existing?.instructions || "");
+    setUsualSpaceId(existing?.usual_space_id ?? spaces[0]?.id ?? "");
+    setDefaultDeviceId(existing?.default_device_id ?? NO_DEVICE_VALUE);
+    setPermissionMode(existing?.permission_mode ?? "ask");
+    setDailyMinutes(String(existing?.daily_minutes_limit ?? 60));
+    setDailyDollars(
+      existing && existing.daily_usd_limit_cents > 0
+        ? String(existing.daily_usd_limit_cents / 100)
+        : "",
+    );
+    setSitesInput(existing?.card?.sites?.map((site) => site.label || site.origin).join(", ") ?? "");
+    setProjectsInput(existing?.card?.allowed_projects?.join(", ") ?? "");
+    setOpenWebEnabled(Boolean(existing?.card?.open_web_enabled));
+    setCommandLineEnabled(Boolean(existing?.card?.command_line_enabled));
 
-  useEffect(() => {
-    if (!open || existing || deviceId) return;
-    if (defaultRemoteDeviceId) {
-      setDeviceId(defaultRemoteDeviceId);
-    }
-  }, [open, existing, deviceId, defaultRemoteDeviceId]);
-
-  const deviceOptions = useMemo<SelectOption[]>(() => {
-    const options: SelectOption[] = [];
-    for (const device of unifiedComputers) {
-      const label = !device.online
-        ? `${device.name} (offline)`
-        : device.isCurrent
-          ? `${device.name} (this device)`
-          : device.name;
-      options.push({
-        value: device.id,
-        label,
-        icon: deviceMark(device.platform),
-      });
-    }
-    if (
-      existing &&
-      isDedicatedBotHost(existing.deviceId) &&
-      !options.some((o) => o.value === existing.deviceId)
-    ) {
-      options.push({
-        value: existing.deviceId,
-        label: existing.deviceName || existing.deviceId,
-        icon: deviceMark(undefined),
-      });
-    }
-    return options;
-  }, [unifiedComputers, existing]);
-
-  useEffect(() => {
-    if (!open || !isDedicatedBotHost(deviceId)) {
-      setProbeStatus(null);
-      return;
-    }
+    void loadHosts();
     let active = true;
-    setProbeStatus(null);
-    const runProbe = async () => {
-      try {
-        const list = (await hostProvidersProbe(deviceId, false)).providers ?? [];
-        if (!active) return;
-        const match = list.find((item) => item.id.toLowerCase() === provider.toLowerCase()) ?? null;
-        setProbeStatus(match);
-      } catch {
-        if (active) setProbeStatus(null);
-      }
-    };
-    void runProbe();
+    void createDeviceTrustApi(apiRequest)
+      .listDevices()
+      .then((rows) => {
+        if (active) setTrustedDevices(rows);
+      })
+      .catch(() => undefined);
+    void checkBiometricAvailability()
+      .then((status) => {
+        if (active) setBiometrics(status);
+      })
+      .catch(() => undefined);
     return () => {
       active = false;
     };
-  }, [open, deviceId, provider]);
+  }, [open, existing, loadHosts, spaces]);
 
-  const selectedDeviceLabel = useMemo(() => {
-    const found = unifiedComputers.find((d) => d.id === deviceId);
-    return found?.name || existing?.deviceName || deviceId;
-  }, [deviceId, unifiedComputers, existing?.deviceName]);
+  const effectiveTrusted = useMemo(
+    () =>
+      trustedDevices.length > 0 ? trustedDevices : fallbackTrustedDevices(hosts, currentDeviceId),
+    [trustedDevices, hosts, currentDeviceId],
+  );
 
-  const hasValidRemoteHost = isDedicatedBotHost(deviceId);
+  const reachableOptions = useMemo(
+    () =>
+      listReachableDevices(effectiveTrusted, {
+        currentDesktopDeviceId: currentDeviceId,
+        provider,
+        requireConfirmed: false,
+      }),
+    [effectiveTrusted, currentDeviceId, provider],
+  );
 
-  async function handleSubmit() {
-    if (!name.trim()) {
-      notify({ tone: "error", message: "Enter a name for this bot." });
-      return;
-    }
-    if (!isDedicatedBotHost(deviceId)) {
-      notify({
-        tone: "error",
-        message: "Bots require an enrolled dedicated remote computer.",
+  const deviceSelectOptions = useMemo<SelectOption[]>(() => {
+    const out: SelectOption[] = [{ value: NO_DEVICE_VALUE, label: "Choose each time" }];
+    for (const option of reachableOptions) {
+      const reason = option.unmetReasons[0];
+      out.push({
+        value: option.device.device_id,
+        label: reason ? `${option.device.name} (${reason})` : option.device.name,
+        disabled: !option.eligible,
       });
+    }
+    return out;
+  }, [reachableOptions]);
+
+  const spaceSelectOptions = useMemo<SelectOption[]>(
+    () => spaces.map((space) => ({ value: space.id, label: space.name || space.id })),
+    [spaces],
+  );
+
+  const selectedDeviceId = defaultDeviceId === NO_DEVICE_VALUE ? null : defaultDeviceId;
+  const selectedDeviceName =
+    effectiveTrusted.find((d) => d.device_id === selectedDeviceId)?.name ??
+    (selectedDeviceId ? selectedDeviceId : "Choose each time");
+  const selectedSpaceName =
+    spaces.find((s) => s.id === usualSpaceId)?.name ?? (usualSpaceId || "None");
+
+  const draftCard = useMemo<BotCardSpec>(() => {
+    const parsedMinutes = Math.max(5, Math.min(1440, Number(dailyMinutes) || 60));
+    const parsedDollars = Number(dailyDollars);
+    const dailyUsdCents =
+      Number.isFinite(parsedDollars) && parsedDollars > 0 ? Math.round(parsedDollars * 100) : 0;
+    return {
+      job: jobText.trim(),
+      provider,
+      model: model.trim(),
+      usual_space_id: usualSpaceId || null,
+      allowed_spaces: usualSpaceId ? [usualSpaceId] : [],
+      allowed_projects: parseCsvList(projectsInput),
+      sites: parseSiteOrigins(sitesInput),
+      open_web_enabled: openWebEnabled,
+      command_line_enabled: commandLineEnabled,
+      allowed_network_hosts: existing?.card?.allowed_network_hosts ?? [],
+      approved_actions: existing?.card?.approved_actions ?? [],
+      permission_mode: permissionMode,
+      daily_minutes_limit: parsedMinutes,
+      daily_usd_limit_cents: dailyUsdCents,
+      default_device_id: selectedDeviceId,
+      automations_summary: existing?.card?.automations_summary ?? [],
+    };
+  }, [
+    commandLineEnabled,
+    dailyDollars,
+    dailyMinutes,
+    existing?.card?.allowed_network_hosts,
+    existing?.card?.approved_actions,
+    existing?.card?.automations_summary,
+    jobText,
+    model,
+    openWebEnabled,
+    permissionMode,
+    projectsInput,
+    provider,
+    selectedDeviceId,
+    sitesInput,
+    usualSpaceId,
+  ]);
+
+  const raisingPowers = useMemo(
+    () => isRaisingBotPowers(existing?.card ?? null, draftCard),
+    [existing?.card, draftCard],
+  );
+  const blockedOnPlatform = Boolean(
+    raisingPowers && biometrics && !biometrics.can_raise_bot_powers,
+  );
+  const nextVersion = (existing?.card_version ?? 0) + 1;
+
+  const cardDisplay = useMemo(
+    () =>
+      toBotCardDisplayData({
+        name,
+        botSeed: existing?.botId ?? name,
+        botVariant: avatar,
+        card: draftCard,
+        defaultDeviceName: selectedDeviceName,
+        usualSpaceName: selectedSpaceName,
+        cardVersion: nextVersion,
+        signerDeviceName:
+          effectiveTrusted.find((d) => d.device_id === currentDeviceId)?.name || "This computer",
+        status: existing ? "needs_resign" : "unsigned",
+      }),
+    [
+      avatar,
+      currentDeviceId,
+      draftCard,
+      effectiveTrusted,
+      existing,
+      name,
+      nextVersion,
+      selectedDeviceName,
+      selectedSpaceName,
+    ],
+  );
+
+  const needsSpaceFirst = !existing && spaces.length === 0;
+
+  function goToReview() {
+    if (!name.trim()) {
+      setFormError("Name your Bot first.");
       return;
     }
-    const wrongFolder = folderProblem(locationOverride);
-    if (wrongFolder) {
-      notify({ tone: "error", message: wrongFolder });
+    if (!jobText.trim()) {
+      setFormError("Tell this Bot what job it should do.");
       return;
     }
+    if (!usualSpaceId && spaces.length > 0) setUsualSpaceId(spaces[0]!.id);
+    setFormError(null);
+    setStep("card");
+  }
+
+  async function handleConfirmCard() {
+    if (blockedOnPlatform) return;
     setBusy(true);
+    setFormError(null);
     try {
+      const botId = existing?.botId || createBotId();
+      const signed = await signDeviceRecordWithBiometrics({
+        accountId: account || "local",
+        domain: DOMAIN_BOT_CARD,
+        payloadJson: botCardSignPayload(botId, nextVersion, draftCard),
+        version: nextVersion,
+        reason: existing
+          ? `Sign updated card for ${name.trim()}`
+          : `Create and sign Bot ${name.trim()}`,
+        requireBiometric: raisingPowers,
+      });
+
       await onSave({
-        botId: existing?.botId,
+        botId,
         sessionId: existing?.sessionId,
         account,
         name: name.trim(),
         avatar,
-        deviceId,
-        deviceName: selectedDeviceLabel,
-        locationOverride: locationOverride.trim() || null,
+        deviceId: selectedDeviceId,
+        deviceName: selectedDeviceId ? selectedDeviceName : "",
+        default_device_id: selectedDeviceId,
+        usual_space_id: usualSpaceId || null,
+        permission_mode: draftCard.permission_mode,
+        daily_minutes_limit: draftCard.daily_minutes_limit,
+        daily_usd_limit_cents: draftCard.daily_usd_limit_cents,
+        card_version: nextVersion,
+        card: draftCard,
+        card_signature: signed.signature,
+        signed_by_device_id: signed.signer_device_id,
+        signed_at: new Date(signed.issued_at ? signed.issued_at * 1000 : Date.now()).toISOString(),
+        requires_reconfirm: false,
         provider,
         model: model.trim(),
-        instructions: instructions.trim(),
+        instructions: jobText.trim(),
       });
       onClose();
     } catch (err) {
-      notify({ tone: "error", message: errorText(err) });
+      const message = errorText(err);
+      setFormError(message);
+      notify({ tone: "error", message });
     } finally {
       setBusy(false);
     }
@@ -241,172 +328,117 @@ export function BotEditorDialog({
     <Dialog open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
       <DialogContent size="md" layout="scroll">
         <DialogHeader>
-          <DialogTitle>{existing ? `Edit ${existing.name}` : "New Bot"}</DialogTitle>
+          <DialogTitle>
+            {needsSpaceFirst
+              ? "Create a Space first"
+              : step === "card"
+                ? `Review ${name.trim() || "Bot"} card`
+                : existing
+                  ? `Edit ${existing.name}`
+                  : "New Bot"}
+          </DialogTitle>
         </DialogHeader>
+
         <DialogBody className="flex flex-col gap-4">
-          <Field label="Name">
-            <Input
-              placeholder="Researcher"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </Field>
-
-          <Field label="Look">
-            <div role="radiogroup" aria-label="Bot sprite" className="grid grid-cols-9 gap-2">
-              {BOT_SPRITES.map((sprite) => {
-                const selected = avatar === sprite.id;
-                return (
-                  <ChoiceTile
-                    key={sprite.id}
-                    radio
-                    label={sprite.id.replace(/-/g, " ")}
-                    selected={selected}
-                    data-testid={`bot-sprite-option-${sprite.id}`}
-                    onSelect={() => setAvatar(sprite.id)}
-                  >
-                    <BotIcon
-                      variant={sprite.id}
-                      state={selected ? "working" : "idle"}
-                      seed={sprite.id}
-                      className="size-6"
-                    />
-                  </ChoiceTile>
-                );
-              })}
-            </div>
-          </Field>
-
-          <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0 flex-1 flex flex-col gap-0.5">
-              <Text size="control" weight="medium">
-                Dedicated computer
-              </Text>
-              <Text size="meta" tone="muted" wrap>
-                Enrolled dedicated remote computer running misty-agents host.
-              </Text>
-            </div>
-            {deviceOptions.length > 0 ? (
-              <OptionSelect
-                aria-label="Dedicated computer"
-                value={deviceId}
-                options={deviceOptions}
-                className="w-56 shrink-0"
-                onValueChange={setDeviceId}
-              />
-            ) : (
-              <Badge tone="amber">No remote computers</Badge>
-            )}
-          </div>
-
-          {deviceOptions.length === 0 ? (
+          {needsSpaceFirst ? (
             <Surface
-              tone="none"
+              tone="card"
               edge="hairline"
               radius="lg"
-              role="status"
-              data-testid="no-remote-computers-notice"
-              className="flex items-start gap-2.5 px-3 py-2.5"
+              data-testid="bot-requires-space-notice"
+              className="flex flex-col gap-3 p-4"
             >
-              <Text bare tone="waiting" className="mt-0.5 flex flex-none">
-                <ShieldAlert aria-hidden="true" />
+              <Text size="body" wrap>
+                Bots belong to your account and work with your Spaces. Create or join at least one
+                Space before creating a Bot.
               </Text>
-              <Text size="meta" tone="muted" wrap>
-                Bots require an enrolled dedicated remote computer. Pair and enroll a remote
-                computer in Devices before creating a Bot.
-              </Text>
-            </Surface>
-          ) : null}
-
-          <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0 flex-1 flex flex-col gap-0.5">
-              <Text size="control" weight="medium">
-                Provider CLI
-              </Text>
-              <Text size="meta" tone="muted" wrap>
-                Must be signed in locally on that device.
-              </Text>
-            </div>
-            <OptionSelect
-              aria-label="Provider CLI"
-              value={provider}
-              options={PROVIDER_OPTIONS}
-              className="w-56 shrink-0"
-              onValueChange={setProvider}
-            />
-          </div>
-
-          {probeStatus ? (
-            <Surface
-              tone="none"
-              edge="hairline"
-              radius="lg"
-              className="flex items-center justify-between gap-3 px-3 py-2"
-            >
-              <div className="flex min-w-0 items-center gap-2">
-                <span className="flex size-4 shrink-0 items-center justify-center">
-                  {providerMark(provider)}
-                </span>
-                <Text size="meta" tone="muted">
-                  {probeStatus.setupHint || probeStatus.version || providerName(provider)}
-                </Text>
+              <div className="flex items-center justify-between gap-2">
+                <Button variant="secondary" onClick={onClose}>
+                  Close
+                </Button>
+                <Button
+                  variant="primary"
+                  onClick={() => {
+                    onClose();
+                    requestOpenRoute("/chats", false);
+                  }}
+                >
+                  Open Spaces
+                </Button>
               </div>
-              <Badge tone={providerState(probeStatus).tone}>
-                {providerState(probeStatus).label}
-              </Badge>
             </Surface>
-          ) : null}
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field label="Location override (optional)">
-              <Input
-                placeholder="Uses environment.toml root"
-                value={locationOverride}
-                onChange={(e) => setLocationOverride(e.target.value)}
-              />
-            </Field>
-            <Field label="Model (optional)">
-              <Input
-                placeholder="Provider default"
-                value={model}
-                onChange={(e) => setModel(e.target.value)}
-              />
-            </Field>
-          </div>
-
-          <Field label="Instructions (optional)">
-            <Textarea
-              rows={3}
-              value={instructions}
-              onChange={(e) => setInstructions(e.target.value)}
-              placeholder="What this Bot focuses on, tone, guardrails..."
+          ) : step === "describe" ? (
+            <BotDescribeFields
+              name={name}
+              onNameChange={setName}
+              jobText={jobText}
+              onJobTextChange={setJobText}
+              provider={provider}
+              onProviderChange={setProvider}
+              usualSpaceId={usualSpaceId}
+              spaceOptions={spaceSelectOptions}
+              onUsualSpaceChange={setUsualSpaceId}
+              defaultDeviceId={defaultDeviceId}
+              deviceOptions={deviceSelectOptions}
+              onDefaultDeviceChange={setDefaultDeviceId}
+              model={model}
+              onModelChange={setModel}
+              avatar={avatar}
+              onAvatarChange={setAvatar}
+              formError={formError}
             />
-          </Field>
+          ) : (
+            <BotCardReviewFields
+              cardDisplay={cardDisplay}
+              existing={Boolean(existing)}
+              busy={busy}
+              blockedOnPlatform={blockedOnPlatform}
+              platformReason={biometrics?.reason}
+              bypassRisk={isBypassRisky(draftCard)}
+              permissionMode={permissionMode}
+              onPermissionModeChange={setPermissionMode}
+              dailyMinutes={dailyMinutes}
+              onDailyMinutesChange={setDailyMinutes}
+              dailyDollars={dailyDollars}
+              onDailyDollarsChange={setDailyDollars}
+              sitesInput={sitesInput}
+              onSitesInputChange={setSitesInput}
+              projectsInput={projectsInput}
+              onProjectsInputChange={setProjectsInput}
+              openWebEnabled={openWebEnabled}
+              onOpenWebChange={setOpenWebEnabled}
+              commandLineEnabled={commandLineEnabled}
+              onCommandLineChange={setCommandLineEnabled}
+              formError={formError}
+              onCancel={onClose}
+              onEdit={() => setStep("describe")}
+              onConfirm={() => void handleConfirmCard()}
+            />
+          )}
         </DialogBody>
-        <DialogFooter className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Button variant="secondary" onClick={onClose} disabled={busy}>
-              Cancel
-            </Button>
-            {existing && onDelete ? (
-              <Button
-                variant="danger"
-                icon={Trash2}
-                disabled={busy}
-                onClick={() => void handleDelete()}
-              >
-                Delete
+
+        {!needsSpaceFirst && step === "describe" ? (
+          <DialogFooter className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Button variant="secondary" onClick={onClose} disabled={busy}>
+                Cancel
               </Button>
-            ) : null}
-          </div>
-          <Button
-            variant="primary"
-            disabled={busy || !hasValidRemoteHost}
-            onClick={() => void handleSubmit()}
-          >
-            {existing ? "Save" : "Create Bot"}
-          </Button>
-        </DialogFooter>
+              {existing && onDelete ? (
+                <Button
+                  variant="danger"
+                  icon={Trash2}
+                  disabled={busy}
+                  onClick={() => void handleDelete()}
+                >
+                  Delete
+                </Button>
+              ) : null}
+            </div>
+            <Button variant="primary" disabled={busy} onClick={goToReview}>
+              Review card
+            </Button>
+          </DialogFooter>
+        ) : null}
       </DialogContent>
     </Dialog>
   );

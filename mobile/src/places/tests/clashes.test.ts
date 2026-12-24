@@ -1,7 +1,6 @@
 import { expect, test } from "vitest";
 import { answered, findClashes, settled, type Answers, type Clash } from "../clashes";
-import type { OpenPlace } from "../copies";
-import type { FileSource, PhoneFile } from "../source";
+import type { FileSource, OpenPlace, PhoneFile } from "../source";
 
 const file = (path: string, more: Partial<PhoneFile> = {}): PhoneFile => ({ path, name: path.split("/").at(-1)!, folder: false, size: 1, modifiedAt: 1, ...more });
 const none: Answers = new Map();
@@ -45,4 +44,10 @@ test.each([
 test("a place that can't tell, such as Photos, is never asked about", async () => {
   const { place, source } = placeWith(file("/a"), "forever");
   expect(await findClashes([file("/b/a")], { place, source: { ...source, taken: undefined } }, "/", false)).toEqual([]);
+});
+
+test("a storage that keeps what it replaces in its own trash can replace a file with a folder", async () => {
+  const { place, source } = placeWith(file("/a"), "forever");
+  const [found] = await findClashes([file("/b/a", { folder: true, size: 0 })], { place, source: { ...source, keepsReplaced: true } }, "/", false);
+  expect(found?.replaces).toBe(true);
 });

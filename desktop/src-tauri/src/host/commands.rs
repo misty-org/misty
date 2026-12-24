@@ -124,6 +124,34 @@ pub async fn host_remote_control_set(webview: tauri::Webview, enabled: bool) -> 
 }
 
 #[tauri::command]
+pub async fn host_trusted_devices(
+    webview: tauri::Webview,
+) -> Result<std::collections::BTreeMap<String, String>, String> {
+    person_window(&webview)?;
+    match ask(ClientMessage::RemoteControlTrusted).await? {
+        Reply::RemoteControlTrusted(keys) => Ok(keys),
+        _ => Err("This computer couldn't say which devices it trusts.".into()),
+    }
+}
+
+#[tauri::command]
+pub async fn host_trust_device(
+    webview: tauri::Webview,
+    id: String,
+    user_present_jkt: String,
+    background_jkt: String,
+) -> Result<(), String> {
+    person_window(&webview)?;
+    ask(ClientMessage::RemoteControlTrust {
+        device_id: id,
+        user_present_jkt,
+        background_jkt,
+    })
+    .await
+    .map(|_| ())
+}
+
+#[tauri::command]
 pub async fn host_remote_control_audit(
     webview: tauri::Webview,
     limit: Option<u32>,

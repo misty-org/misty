@@ -2,7 +2,7 @@ import { Archive, Plus } from "lucide-react";
 import { Button, SectionHeading, TaskGroupCard, TaskRow, TaskStatusMark } from "@misty/ui";
 import { taskFacts, type TaskChipContext } from "./TaskFacts";
 import type { TaskPeople } from "./TaskFace";
-import type { TaskShown } from "./task_display";
+import type { TaskShown } from "@misty/work/tasks/task_display";
 import type { ProjectField, SpaceTask, TaskLabel, TaskStatus } from "@misty/work/tasks/task_types";
 
 export const plainPress = { metaKey: false, ctrlKey: false, shiftKey: false };

@@ -1,38 +1,52 @@
-import { ActionSheet, afterSheet, BottomSheet, Button, ConfirmSheet, GroupRow, ProgressRow, RowGroup, Text, TextField, type ActionRow } from "@misty/ui-native";
+import { ActionSheet, afterSheet, BottomSheet, Button, ConfirmSheet, ProgressRow, Text, TextField, type ActionRow } from "@misty/ui-native";
 import { File } from "expo-file-system";
 import * as Sharing from "expo-sharing";
-import { ArrowDownToLine, Copy, CopyPlus, Eye, FolderInput, Info, PencilLine, Pin, PinOff, Share, Trash2 } from "lucide-react-native";
+import { ArrowDownToLine, Copy, CopyPlus, Eye, FolderInput, GalleryVerticalEnd, Info, PencilLine, Pin, PinOff, Share, Star, StarOff, Tag, Trash2, Wrench } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
-import { isComputer } from "./computer_source";
-import type { OpenPlace } from "./copies";
-import { bytesText, countText, dateText, farText, folderAbove, kindWord, nameProblem, titleFor } from "./file_words";
+import { AlbumSheet } from "./AlbumSheet";
+import { DetailsSheet } from "./DetailsSheet";
+import { farText, nameProblem, titleFor } from "./file_words";
 import { useFiles } from "./files_store";
+import { fitsAlbum, followKept, isStarred, star, useKept } from "./kept_items";
 import { mistyFolder } from "./phone";
 import { followPins, usePin } from "./pins";
 import { sharedFile } from "./phone_cache";
 import { removeAsked, removeFiles } from "./removing";
-import { wasStopped, type PhoneFile, type Progress } from "./source";
+import { isFar, wasStopped, type OpenPlace, type PhoneFile, type Progress } from "./source";
+import { TagSheet } from "./TagSheet";
+import { ToolSheet, toolsFor, type ToolAct } from "./ToolSheet";
 
-export type FilesAct = "open" | "save" | "share" | "rename" | "copy" | "move" | "duplicate" | "details" | "remove";
-/** Pinning happens in the menu itself, so nobody else has to act on it. */
-type MenuAct = FilesAct | "pin";
-export type FarAct = Extract<FilesAct, "open" | "save" | "copy" | "move" | "duplicate">;
-export type FilesStep = "menu" | Extract<FilesAct, "share" | "rename" | "details" | "remove">;
+export type FilesAct = "open" | "save" | "share" | "rename" | "copy" | "move" | "duplicate" | "tags" | "album" | "tools" | "details" | "remove";
+/** Pinning and starring happen in the menu itself, so nobody else has to act on them. */
+type MenuAct = FilesAct | "pin" | "star";
+export type FarAct = Extract<FilesAct, "open" | "save" | "copy" | "move" | "duplicate"> | ToolAct;
+export type FilesStep = "menu" | Extract<FilesAct, "share" | "rename" | "tags" | "album" | "tools" | "details" | "remove">;
+
+const steps: ReadonlySet<string> = new Set<FilesStep>(["menu", "share", "rename", "tags", "album", "tools", "details", "remove"]);
+/** Whether it goes on in a sheet, and not on a page of its own. */
+export const isStep = (act: string): act is FilesStep => steps.has(act);
 
 /** What can be done with these files where they are. */
-export function actsFor({ place, source }: OpenPlace, files: readonly PhoneFile[]): ReadonlySet<MenuAct> {
-  const acts = new Set<MenuAct>(["copy"]);
+export function actsFor(at: OpenPlace, files: readonly PhoneFile[]): ReadonlySet<MenuAct> {
+  const { place, source } = at;
+  // A shelf in Photos is only a way to look at the photos in it.
+  const shelves = place.kind === "photos" && files.some((file) => file.folder);
+  const acts = new Set<MenuAct>(["copy", "star"]);
   const own = files.every((file) => !file.readOnly);
   const [only, more] = files;
   if (only && !more) {
     acts.add("open").add("details");
     if (!only.folder) acts.add("share");
     if (own && source.rename) acts.add("rename");
-    if (only.folder && place.kind === "computer") acts.add("pin");
+    if (only.folder && isFar(place)) acts.add("pin");
   }
+  // Another computer shows the tags its own files have, and they are changed there.
+  if (place.kind !== "computer" && !shelves) acts.add("tags");
+  if (files.every(fitsAlbum)) acts.add("album");
   if (place.kind !== "misty" && mistyFolder()) acts.add("save");
   if (own && (source.put || source.remove)) acts.add("move");
-  if (source.duplicate) acts.add("duplicate");
+  if (source.duplicate || source.far) acts.add("duplicate");
+  if (toolsFor(at, files).size) acts.add("tools");
   if (own && source.remove) acts.add("remove");
   return acts;
 }
@@ -45,6 +59,8 @@ export const removeWord = ({ source }: OpenPlace) => (source.removes === "trash"
 function removal({ place, source }: OpenPlace, files: readonly PhoneFile[]) {
   const what = titleFor(files);
   const it = files.length === 1 ? "It" : "They";
+  if (source.removes === "trash" && place.kind === "storage")
+    return { title: `Move ${what} to the trash?`, body: `${it} ${files.length === 1 ? "goes" : "go"} to the trash of ${place.name}. You can bring ${files.length === 1 ? "it" : "them"} back from there.` };
   if (source.removes === "trash")
     return {
       title: `Move ${what} to the Trash?`,
@@ -62,6 +78,7 @@ export function FileSheets({
   onAct,
   onRenamed,
   onRemoved,
+  onPage,
 }: {
   at: OpenPlace;
   files: readonly PhoneFile[];
@@ -71,9 +88,12 @@ export function FileSheets({
   onAct: (act: FarAct) => void;
   onRenamed?: (file: PhoneFile) => void;
   onRemoved?: () => void;
+  /** This is the file's own page, so it is open already. */
+  onPage?: boolean;
 }) {
   const [file] = files;
   const { pinned, toggle } = usePin(at.place.id, file ?? { path: "", name: "" });
+  const starred = useKept((state) => files.length > 0 && files.every(({ path }) => isStarred(state, at.place.id, path)));
   if (!file) return null;
   const { source, place } = at;
   const can = actsFor(at, files);
@@ -81,7 +101,7 @@ export function FileSheets({
   // iOS won't raise a sheet or a page while another sheet is leaving.
   const next = (to: FilesStep) => () => afterSheet(() => onStep(to));
   const act = (name: FarAct) => () => afterSheet(() => onAct(name));
-  const remove = source.iosAsks ? () => afterSheet(() => removeAsked(at, files, onRemoved)) : next("remove");
+  const remove = source.phoneAsks ? () => afterSheet(() => removeAsked(at, files, onRemoved)) : next("remove");
   const rows: (ActionRow & { act: MenuAct })[] = [
     { act: "open", label: "Open", icon: Eye, onPress: act("open") },
     { act: "save", label: "Save to this phone", icon: ArrowDownToLine, onPress: act("save") },
@@ -90,14 +110,18 @@ export function FileSheets({
     { act: "copy", label: "Copy to", icon: Copy, onPress: act("copy") },
     { act: "move", label: "Move to", icon: FolderInput, onPress: act("move") },
     { act: "duplicate", label: "Duplicate", icon: CopyPlus, onPress: act("duplicate") },
+    { act: "star", label: starred ? "Remove star" : "Add star", icon: starred ? StarOff : Star, onPress: () => star(place.id, files, !starred) },
+    { act: "tags", label: "Tags", icon: Tag, onPress: next("tags") },
+    { act: "album", label: "Add to album", icon: GalleryVerticalEnd, onPress: next("album") },
     { act: "pin", label: pinWord(pinned), icon: pinned ? PinOff : Pin, onPress: toggle },
     { act: "details", label: "Details", icon: Info, onPress: next("details") },
+    { act: "tools", label: "Tools", icon: Wrench, onPress: next("tools") },
     { act: "remove", label: removeWord(at), icon: Trash2, danger: true, onPress: remove },
   ];
   const question = removal(at, files);
   return (
     <>
-      <ActionSheet open={step === "menu"} onClose={close} label={titleFor(files)} rows={rows.filter((row) => can.has(row.act))} />
+      <ActionSheet open={step === "menu"} onClose={close} label={titleFor(files)} rows={rows.filter((row) => can.has(row.act) && !(onPage && row.act === "open"))} />
       <NameSheet
         key={`${file.path}-${step === "rename"}`}
         open={step === "rename"}
@@ -111,10 +135,14 @@ export function FileSheets({
           useFiles.getState().changed(place.id);
           if (!renamed) return;
           followPins(place.id, file, renamed);
+          followKept(place.id, file, renamed);
           onRenamed?.(renamed);
         }}
       />
       <DetailsSheet open={step === "details"} onClose={close} at={at} file={file} />
+      <TagSheet open={step === "tags"} onClose={close} placeId={place.id} files={files} />
+      <AlbumSheet open={step === "album"} onClose={close} placeId={place.id} files={files} />
+      <ToolSheet open={step === "tools"} onClose={close} at={at} files={files} onAct={(tool) => afterSheet(() => onAct(tool))} />
       <ConfirmSheet
         open={step === "remove"}
         onClose={close}
@@ -157,58 +185,26 @@ export function NameSheet({
   const lost = ending && !problem && endingOf(words) !== ending;
   return (
     <ConfirmSheet open={open} onClose={onClose} title={title} confirm={confirm} disabled={Boolean(problem)} onConfirm={() => onName(words.trim())}>
-      <TextField
-        autoFocus
-        label="Name"
-        value={words}
-        autoCorrect={false}
-        // The ending stays unless the person means to change it.
-        selection={touched ? undefined : { start: 0, end: name.length - ending.length }}
-        onChangeText={(next) => {
-          setTouched(true);
-          setWords(next);
-        }}
-      />
-      {words && problem ? <Text size="meta" tone="danger" className="px-1">{problem}</Text> : null}
-      {lost ? <Text size="meta" tone="muted" className="px-1">{`Without “${ending}” at the end, it may open in another app or in none.`}</Text> : null}
+      {(submit) => (
+        <>
+          <TextField
+            autoFocus
+            label="Name"
+            value={words}
+            autoCorrect={false}
+            // The ending stays unless the person means to change it.
+            selection={touched ? undefined : { start: 0, end: name.length - ending.length }}
+            onChangeText={(next) => {
+              setTouched(true);
+              setWords(next);
+            }}
+            onSubmitEditing={submit}
+          />
+          {words && problem ? <Text size="meta" tone="danger" className="px-1">{problem}</Text> : null}
+          {lost ? <Text size="meta" tone="muted" className="px-1">{`Without “${ending}” at the end, it may open in another app or in none.`}</Text> : null}
+        </>
+      )}
     </ConfirmSheet>
-  );
-}
-
-function DetailsSheet({ open, onClose, at: { place, source }, file }: { open: boolean; onClose: () => void; at: OpenPlace; file: PhoneFile }) {
-  const [held, setHeld] = useState<{ path: string; text: string }>();
-  useEffect(() => {
-    if (!open || !file.folder || !isComputer(source)) return;
-    let wanted = true;
-    source
-      .folderSize(file.path)
-      .then(({ bytes, items }) => `${bytesText(bytes)}, ${countText(items)}`)
-      .catch(() => "Not known")
-      .then((text) => wanted && setHeld({ path: file.path, text }));
-    return () => {
-      wanted = false;
-    };
-  }, [file, open, source]);
-  const counted = held?.path === file.path ? held.text : undefined;
-  const size = file.folder ? counted : bytesText(file.size);
-  // Photos doesn't say how large a picture is, and a folder on this phone isn't counted.
-  const sized = file.folder ? isComputer(source) : place.kind !== "photos";
-  return (
-    <BottomSheet
-      open={open}
-      onClose={onClose}
-      title={file.name}
-      footer={<Button size="lg" variant="secondary" label="Close" onPress={onClose} className="mx-3 mt-3" />}
-    >
-      <RowGroup>
-        <GroupRow label="Kind" value={kindWord(file)} />
-        {sized ? <GroupRow label="Size" value={size} busy={size === undefined} /> : null}
-        <GroupRow label="Last changed" value={dateText(file.modifiedAt)} />
-        <GroupRow label="In" value={place.name} line={place.kind === "computer" ? folderAbove(file.path) : undefined} />
-        {file.tags?.length ? <GroupRow label="Tags" value={file.tags.map((tag) => tag.name).join(", ")} /> : null}
-        {file.readOnly ? <GroupRow label="Changes" value="It can only be read here" /> : null}
-      </RowGroup>
-    </BottomSheet>
   );
 }
 

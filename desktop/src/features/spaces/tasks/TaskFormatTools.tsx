@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { FormatBar, FormatBarGap, FormatButton, Input } from "@misty/ui";
+import { writtenHref } from "@misty/work/tasks/task_writing";
 
 export function FormatTools({ editor }: { editor: Editor }) {
   const [linking, setLinking] = useState<string | null>(null);
@@ -48,8 +49,7 @@ export function FormatTools({ editor }: { editor: Editor }) {
             onKeyDown={(event) => {
               if (event.key === "Enter") {
                 event.preventDefault();
-                const raw = linking.trim();
-                const href = !raw ? "" : /^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : `https://${raw}`;
+                const href = writtenHref(linking);
                 if (href) chain().extendMarkRange("link").setLink({ href }).run();
                 else chain().extendMarkRange("link").unsetLink().run();
                 setLinking(null);

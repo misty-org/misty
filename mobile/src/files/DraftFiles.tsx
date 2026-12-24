@@ -3,7 +3,7 @@ import { Image } from "expo-image";
 import { FileText, ImagePlus } from "lucide-react-native";
 import { useState } from "react";
 import { kindName, kindOf, sizeText } from "@/library/kinds";
-import { pickFiles, pickPhotos, useDraftFiles, type DraftFile } from "@/model/draft_files";
+import { pickFiles, pickPhotos, useDraftFiles, type DraftFile, type SpacePlace } from "@/model/draft_files";
 
 const noFiles: DraftFile[] = [];
 export const useFilesOf = (draft: string) => useDraftFiles((state) => state.byDraft[draft]) ?? noFiles;
@@ -14,7 +14,7 @@ export function DraftFiles({ draft }: { draft: string }) {
   const { remove, retry } = useDraftFiles.getState();
   return (
     <ComposerFiles
-      files={files.map(({ uri, mime, size, sent: _, ...file }) => ({
+      files={files.map(({ uri, mime, size, sent: _, space: _space, to: _to, ...file }) => ({
         ...file,
         kind: kindOf(file.name),
         details: size ? sizeText(size) : kindName(file.name),
@@ -27,7 +27,7 @@ export function DraftFiles({ draft }: { draft: string }) {
 }
 
 /** Rows of an "Add" sheet that pick photos and files for a message, and why the last pick failed. */
-export function useFilePicks(draft: string, most?: number) {
+export function useFilePicks(draft: string, most?: number, to?: SpacePlace) {
   const [problem, setProblem] = useState<string>();
   const choose = (pick: typeof pickFiles) =>
     afterSheet(() => {
@@ -37,7 +37,7 @@ export function useFilePicks(draft: string, most?: number) {
           const { byDraft, add } = useDraftFiles.getState();
           const room = most === undefined ? picked.length : Math.max(0, most - (byDraft[draft]?.length ?? 0));
           if (picked.length > room) setProblem(`A message can have up to ${most} files.`);
-          if (picked.length && room) add(draft, picked.slice(0, room));
+          if (picked.length && room) add(draft, picked.slice(0, room), to);
         },
         (reason: Error) => setProblem(reason.message),
       );

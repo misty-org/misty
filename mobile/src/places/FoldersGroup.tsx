@@ -1,8 +1,9 @@
 import { ActionSheet, afterSheet, Icon, NavRow, Notice, SectionHeading, Text } from "@misty/ui-native";
 import { useNavigation } from "@react-navigation/native";
-import { Eye, Folder, FolderPlus, PinOff } from "lucide-react-native";
+import { CloudUpload, Eye, Folder, FolderPlus, PinOff, Star } from "lucide-react-native";
 import { Fragment, useEffect, useState } from "react";
 import type { PagesNavigation } from "@/shell/pages";
+import { hasEngine } from "../../modules/session";
 import { CopyRows } from "./CopyRows";
 import { PlaceIcon } from "./FileItem";
 import { useFilePlaces } from "./file_places";
@@ -31,6 +32,7 @@ export function FoldersGroup({ computerId }: { computerId?: string }) {
   return (
     <>
       <SectionHeading title="Folders" />
+      {computerId ? null : <NavRow mark={<Icon icon={Star} color="cream-muted" />} label="Recent, starred and more" onPress={() => navigation.navigate("FilesOverview")} />}
       {shown.map((place) => (
         <Fragment key={place.id}>
           <NavRow mark={<PlaceIcon place={place} />} label={place.name} onPress={() => open(place)} />
@@ -51,6 +53,7 @@ export function FoldersGroup({ computerId }: { computerId?: string }) {
         </Fragment>
       ))}
       {computerId || !addFolder ? null : <NavRow mark={<Icon icon={FolderPlus} color="cream-muted" />} label="Add folder" onPress={() => void add()} />}
+      {computerId || !hasEngine ? null : <NavRow mark={<Icon icon={CloudUpload} color="cream-muted" />} label="Add cloud or NAS" onPress={() => navigation.navigate("StorageAccounts")} />}
       {problem ? <Notice className="mx-3 mt-1" tone="error" message={problem} /> : null}
       <CopyRows />
       {held ? (

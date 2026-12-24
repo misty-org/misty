@@ -18,7 +18,8 @@ import { ForgeMarkdown } from "./ForgeVisuals";
 
 import { readGitLab, type GitLabScope, pageNumber } from "./gitlab_inline_review";
 import { pullRequestScope } from "./pull_request_scope";
-import { matchingThread, type ThreadDrafts, type FocusedThread } from "./inline_review_threads";
+import { matchingThread } from "@misty/work/git/inline_threads";
+import type { ThreadDrafts, FocusedThread } from "./inline_review_threads";
 
 type Row = PullRequestThread & { cursor: string | null; revision?: string };
 

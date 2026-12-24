@@ -1,4 +1,5 @@
 import { devicePlatform } from "@misty/ui";
+import { hasChat } from "@misty/work/engines/engine_names";
 import type { AgentSession } from "@/features/sessions";
 import type { parsePairedTarget } from "./execution_host_terminal";
 import type { WorkspaceSession } from "./workspace_session_view";
@@ -24,6 +25,8 @@ export function supportsStructuredSession(
 ): boolean {
   if (session.kind !== "agent") return false;
   if (paired) return false;
+  const provider = registrySession?.provider || session.provider;
+  if (provider && !hasChat(provider)) return false;
   if (session.target.startsWith("bridge-")) return false;
   if (
     session.mode === "terminal" &&

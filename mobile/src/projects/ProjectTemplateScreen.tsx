@@ -3,11 +3,13 @@ import { filledFields, fieldWords, orderedFields } from "@misty/work/tasks/task_
 import { shortNameLimit, type ProjectSetup, type SpaceProject, type TaskTemplate } from "@misty/work/tasks/task_types";
 import { Button, ButtonPair, EmptyState, Field, FormBody, GroupRow, Notice, RowGroup, taskPriorityName } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { useState } from "react";
-import { View } from "react-native";
+import { useRef, useState } from "react";
+import { View, type TextInputInstance } from "react-native";
 import type { Pages } from "@/shell/pages";
 import { TaskFieldSheet, type TaskField } from "@/tasks/TaskFieldSheet";
 import { useTagsOf } from "@/tasks/TaskItem";
+import { useWriting } from "@/tasks/writing/use_writing";
+import { PeopleToMention, WritingBar } from "@/tasks/writing/WritingBar";
 import { ProjectPage, useProjectChanges } from "./ProjectPage";
 
 /** Makes something tasks can start from, or changes it. */
@@ -31,6 +33,9 @@ function TemplateForm({ project, setup, start, onDone }: { project: SpaceProject
   const labels = useTagsOf(draft.label_ids);
   const fields = orderedFields(setup?.fields);
   const edit = (next: Partial<TaskTemplate>) => setDraft((now) => ({ ...now, ...next }));
+  const input = useRef<TextInputInstance>(null);
+  const [tools, setTools] = useState(false);
+  const writing = useWriting(draft.description, (description) => edit({ description }), input);
   const save = () =>
     void arrange("save", project, {
       templates: withSaved(templates, { ...draft, name: draft.name.trim(), title: draft.title.trim(), description: draft.description.trim(), fields: filledFields(draft.fields, fields) }),
@@ -43,6 +48,12 @@ function TemplateForm({ project, setup, start, onDone }: { project: SpaceProject
         foot={
           <>
             {problem ? <Notice tone="error" message={problem} /> : null}
+            {tools ? (
+              <View className="-mx-3">
+                <PeopleToMention writing={writing} spaceId={project.space_id} />
+                <WritingBar writing={writing} />
+              </View>
+            ) : null}
             <ButtonPair>
               <Button size="lg" variant="quiet" label="Cancel" disabled={Boolean(doing)} onPress={onDone} />
               <Button size="lg" variant="primary" label="Save" busy={Boolean(doing)} disabled={!draft.name.trim()} onPress={save} />
@@ -51,9 +62,9 @@ function TemplateForm({ project, setup, start, onDone }: { project: SpaceProject
         }
       >
         <View className="gap-3 px-3">
-          <Field autoFocus={!start} label="Name" value={draft.name} onChangeText={(name) => edit({ name })} placeholder="Bug report" maxLength={shortNameLimit} />
-          <Field label="Task title" value={draft.title} onChangeText={(title) => edit({ title })} maxLength={240} />
-          <Field multiline label="Description" value={draft.description} onChangeText={(description) => edit({ description })} placeholder="Add a description for tasks made from this template…" />
+          <Field autoFocus={!start} onFocus={() => setTools(false)} label="Name" value={draft.name} onChangeText={(name) => edit({ name })} placeholder="Bug report" maxLength={shortNameLimit} />
+          <Field onFocus={() => setTools(false)} label="Task title" value={draft.title} onChangeText={(title) => edit({ title })} maxLength={240} />
+          <Field ref={input} multiline label="Description" value={writing.written.text} onChangeText={writing.typed} onSelectionChange={({ nativeEvent: { selection } }) => writing.selected(selection.start, selection.end)} onFocus={() => setTools(true)} placeholder="Add a description for tasks made from this template…" />
         </View>
         <RowGroup>
           <GroupRow label="Priority" value={taskPriorityName(draft.priority)} acts onPress={() => setField("priority")} />

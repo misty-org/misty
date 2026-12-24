@@ -146,10 +146,8 @@ pub async fn list_engine_models(engine: String) -> Result<EngineCatalog, String>
         "grok" => Ok(grok_catalog()),
         "claude" => Ok(claude_catalog()),
         "agy" => Ok(agy_catalog().await),
-        "opencode" | "cursor" | "kiro" | "pi" | "muse" | "fx" => {
-            Ok(acp_engine_catalog(&engine).await)
-        }
-        _ => Ok(EngineCatalog::authoritative(Vec::new())),
+        "gemini" => Ok(EngineCatalog::authoritative(Vec::new())),
+        _ => Ok(acp_engine_catalog(&engine).await),
     }
 }
 
@@ -210,8 +208,8 @@ fn default_models_for(engine: &str) -> Vec<EngineModel> {
             entry("default", "Default", "muse"),
             entry("claude-sonnet-5-5", "Claude Sonnet 5.5", "anthropic"),
         ],
-        "fx" => vec![entry("default", "Default", "fx")],
-        _ => Vec::new(),
+        // They list their models only inside a chat, so this one keeps the agent's own choice.
+        _ => vec![entry("default", "Default", engine)],
     }
 }
 

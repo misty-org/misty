@@ -1,86 +1,12 @@
 import { Checkbox, Field, Input, Label, OptionSelect } from "@misty/ui";
+import {
+  dateOptions,
+  letterOptions,
+  places,
+  type At,
+  type StepsForm,
+} from "@misty/work/files/rename_steps";
 import { useId } from "react";
-import type { Steps } from "@/features/files";
-
-type At = "before" | "after";
-
-export interface StepsForm {
-  find: string;
-  replace: string;
-  matchCase: boolean;
-  pattern: boolean;
-  letters: Steps["letters"];
-  prefix: string;
-  suffix: string;
-  date: "none" | NonNullable<Steps["date"]>["from"];
-  dateAt: At;
-  numbered: boolean;
-  start: string;
-  step: string;
-  digits: string;
-  numberAt: At;
-}
-
-export const noSteps: StepsForm = {
-  find: "",
-  replace: "",
-  matchCase: false,
-  pattern: false,
-  letters: "same",
-  prefix: "",
-  suffix: "",
-  date: "none",
-  dateAt: "before",
-  numbered: false,
-  start: "1",
-  step: "1",
-  digits: "1",
-  numberAt: "after",
-};
-
-const whole = (text: string, most: number) =>
-  Math.min(most, Math.max(0, Number.parseInt(text, 10) || 0));
-
-const NUMBER_MOST = 1_000_000_000;
-
-export const stepsOf = (form: StepsForm): Steps => ({
-  find: form.find,
-  replace: form.replace,
-  case: form.matchCase,
-  pattern: form.pattern,
-  letters: form.letters,
-  prefix: form.prefix,
-  suffix: form.suffix,
-  date: form.date === "none" ? null : { from: form.date, at: form.dateAt },
-  number: form.numbered
-    ? {
-        start: whole(form.start, NUMBER_MOST),
-        step: whole(form.step, NUMBER_MOST),
-        digits: whole(form.digits, 12),
-        at: form.numberAt,
-      }
-    : null,
-});
-
-const letterOptions = [
-  { value: "same", label: "As they are" },
-  { value: "lower", label: "lower case" },
-  { value: "upper", label: "UPPER CASE" },
-  { value: "title", label: "Title Case" },
-  { value: "sentence", label: "Sentence case" },
-];
-
-const dateOptions = [
-  { value: "none", label: "No date" },
-  { value: "modified", label: "Date changed" },
-  { value: "created", label: "Date created" },
-  { value: "taken", label: "Date taken" },
-];
-
-const places = [
-  { value: "before", label: "Before name" },
-  { value: "after", label: "After name" },
-];
 
 function Tick({
   label,

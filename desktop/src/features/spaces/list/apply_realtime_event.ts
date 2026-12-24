@@ -12,8 +12,8 @@ import {
   patchedBySpaceEvent,
   withThreadReply,
   withoutThreadReply,
-} from "@/features/spaces/chat/use_space_message_spans_store";
-import { coalescedReload } from "./coalesced_reload";
+} from "@misty/work/spaces/message_list";
+import { coalescedReload } from "@misty/work/realtime/coalesced_reload";
 import { dispatchArtifactEvent } from "@/features/spaces/artifacts/artifact_events";
 import {
   applySpaceChatReadMarker,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildPromptLink, incomingPrompt, sanitizeLinkedPrompt } from "./prompt_links";
+import { buildPromptLink } from "@misty/work/conversation/prompt_link";
+import { incomingPrompt, sanitizeLinkedPrompt } from "./prompt_links";
 
 describe("private prompt links", () => {
   it("round-trips text without interpreting query characters or exporting any local identifiers", () => {

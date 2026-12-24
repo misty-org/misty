@@ -3,7 +3,8 @@ import { askApp } from "@misty/work/host/app_requests";
 import { BottomSheet, Button, ButtonPair, Notice, OptionRow, SearchField, SectionHeading, Spinner, Text } from "@misty/ui-native";
 import { useCallback, useEffect, useState } from "react";
 import { View } from "react-native";
-import { askWorkspace, reasonOf, useDoing } from "@/model/asked";
+import { askWorkspace, useDoing } from "@/model/asked";
+import { reasonOf } from "@/model/reason";
 import { useWorkspace } from "./AskedPage";
 import { targetOf, type ForgeItem } from "./forge_item";
 

@@ -6,7 +6,6 @@ const world = vi.hoisted(() => ({
   profile: "first",
   account: "me",
   windowId: "win-1",
-  personal: false,
   ready: true,
   projects: [] as Record<string, unknown>[],
   byProjectId: {} as Record<string, string>,
@@ -31,14 +30,13 @@ vi.mock("@/features/settings", () => ({
 vi.mock("@/features/spaces", () => ({
   useWindowSpace: () => ({
     id: world.space,
-    is_personal: world.personal,
     owner_user_id: world.account,
   }),
   useSpacesStore: {
     getState: () => ({
       snapshotReady: true,
       referenceOnly: false,
-      spaces: [{ id: world.space, is_personal: world.personal, owner_user_id: world.account }],
+      spaces: [{ id: world.space, owner_user_id: world.account }],
     }),
   },
   useProjectListResource: () => ({ data: world.projects }),
@@ -79,7 +77,6 @@ vi.mock("@/desktop/shell/DesktopLayout/space_navigation", () => ({ openSidebarRo
 beforeEach(() => {
   world.projects = [];
   world.byProjectId = {};
-  world.personal = false;
   world.account = "me";
   world.profile = "first";
   world.space = "one";

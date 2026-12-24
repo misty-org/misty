@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ProjectPullRequestsView } from "./ProjectPullRequestsView";
-import { checkFixTarget, buildFixBrokenChecksPrompt } from "./check_fix_prompt";
+import { checkFixTarget, buildFixBrokenChecksPrompt } from "@misty/work/git/check_fix_prompt";
 import { workDraftPort } from "@/shared/lib/work_draft_port";
 
 const api = vi.hoisted(() => ({

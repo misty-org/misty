@@ -1,13 +1,15 @@
 import { useCallStore } from "@misty/work/calls/call_store";
+import { featured } from "@misty/work/calls/call_stage_order";
 import { callLine } from "@misty/work/calls/call_words";
 import type { CallControls } from "@misty/work/calls/call_types";
 import { CallControl, CallLeave, CallStrip, Notice } from "@misty/ui-native";
 import { Mic, MicOff } from "lucide-react-native";
-import { memo, useCallback, useContext, useEffect, useMemo, type ReactNode } from "react";
+import { memo, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePhoneCall } from "@/model/call_store";
+import { keepPicture, onSmall } from "../../modules/calls";
 import { engine } from "./engine";
 
 // It tells this page about the call each time it draws, which mustn’t make it draw again.
@@ -32,6 +34,18 @@ export function CallHost({ onCallPage, onOpen, children }: { onCallPage: boolean
   useEffect(() => () => usePhoneCall.setState({ controls: null, pinned: null, sharerId: null }), [room]);
   const show = useCallback((next: CallControls) => usePhoneCall.setState({ controls: next }), []);
 
+  const pinned = usePhoneCall((state) => state.pinned);
+  const people = usePhoneCall((state) => state.controls?.people);
+  const video = people && featured(people, pinned);
+  // Android makes the whole app small, so then only the picture is drawn.
+  const [small, setSmall] = useState(false);
+  useEffect(() => {
+    const listener = onSmall(setSmall);
+    return () => listener?.remove();
+  }, []);
+  const kept = active?.state === "live" && Boolean(video);
+  useEffect(() => keepPicture(kept), [kept]);
+
   const strip = Boolean(active) && !onCallPage;
   const inside = useMemo(() => (around && strip ? { ...around, top: 0 } : around), [around, strip]);
   const live = active?.state === "live";
@@ -54,7 +68,8 @@ export function CallHost({ onCallPage, onOpen, children }: { onCallPage: boolean
       <View className="flex-1">
         <SafeAreaInsetsContext.Provider value={inside}>{children}</SafeAreaInsetsContext.Provider>
       </View>
-      {news ? (
+      {small ? <View className="absolute inset-0 bg-charcoal-bg">{video ? <engine.Picture whole video={video} /> : null}</View> : null}
+      {news && !small ? (
         <Animated.View
           key={news.key}
           entering={FadeIn.duration(160)}

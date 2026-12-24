@@ -32,7 +32,6 @@ wrap_browser_process_handler! {
 wrap_app! {
     pub struct MistyApp {
         extensions: Vec<PathBuf>,
-        isolated_test: bool,
     }
 
     impl App {
@@ -51,7 +50,9 @@ wrap_app! {
             let Some(command_line) = command_line.filter(|_| browser_process) else {
                 return;
             };
-            if cfg!(all(debug_assertions, target_os = "macos")) && self.isolated_test {
+            // The keychain trusts one exact signature, so every rebuilt copy would ask for the
+            // password again. Debug builds stay out of it, as they do for the master key.
+            if cfg!(all(debug_assertions, target_os = "macos")) {
                 command_line.append_switch(Some(&CefString::from("use-mock-keychain")));
             }
             if self.extensions.is_empty() {

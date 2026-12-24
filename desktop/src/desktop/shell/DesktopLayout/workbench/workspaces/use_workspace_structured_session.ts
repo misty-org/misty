@@ -3,7 +3,7 @@ import { turnIsOver } from "@misty/work/conversation/saved_turns";
 import { turnsConversation } from "@misty/work/conversation/turns_conversation";
 import { notify } from "@misty/ui";
 import { invoke } from "@/native/invoke";
-import { parseRemoteFolder } from "@/shared/lib/remote_folder";
+import { parseRemoteFolder } from "@misty/work/project/remote_folder";
 import { aiSurfaceAPI, type EngineRunFile } from "@/features/agents";
 import {
   answerHere,

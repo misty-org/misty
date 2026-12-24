@@ -1,4 +1,5 @@
-import { Avatar, Button, ButtonPair, Field, StepPage, Text } from "@misty/ui-native";
+import { spaceInitials, spaceTone } from "@misty/work/spaces/space_face";
+import { Button, ButtonPair, Field, SpaceTile, StepPage, Text } from "@misty/ui-native";
 import { useState } from "react";
 import { inviteToken } from "@/account/rules";
 import { useAttempt } from "@/account/use_attempt";
@@ -12,6 +13,7 @@ export function SpaceStep({ onDone, ...step }: StepProps) {
   const [name, setName] = useState("");
   const [link, setLink] = useState("");
   const [invite, setInvite] = useState<Invite>();
+  const [waits, setWaits] = useState(false);
   const { busy, problem, attempt, clear } = useAttempt();
   const token = inviteToken(link);
   const [once] = useState(() => `phone-${Date.now()}-${Math.random().toString(36).slice(2)}`);
@@ -22,15 +24,31 @@ export function SpaceStep({ onDone, ...step }: StepProps) {
     setJoining(next);
   };
 
+  if (invite && waits)
+    return (
+      <StepPage
+        {...step}
+        title={`Your request to join ${invite.spaceName} was sent`}
+        line="An admin has to approve it. Until then you can go on, or make a Space of your own."
+        actions={
+          <ButtonPair>
+            <Button size="lg" label="Create a Space" onPress={() => { setWaits(false); swap(false); }} />
+            <Button size="lg" variant="primary" label="Continue" onPress={onDone} />
+          </ButtonPair>
+        }
+      >
+        {null}
+      </StepPage>
+    );
   if (invite)
     return (
       <StepPage
         {...step}
         onBack={() => setInvite(undefined)}
-        icon={<Avatar id={invite.spaceName} name={invite.spaceName} size="xl" />}
+        icon={<SpaceTile initials={spaceInitials(invite.spaceName)} tone={spaceTone(invite.spaceName)} size="xl" />}
         title={`Join ${invite.spaceName}`}
         line={`${invite.invitedBy} invited you. ${invite.people === 1 ? "1 person is" : `${invite.people} people are`} in it.`}
-        actions={<Button size="lg" variant="primary" label="Join" busy={busy} onPress={() => void run(() => client.join(invite.token))} />}
+        actions={<Button size="lg" variant="primary" label="Join" busy={busy} onPress={() => void attempt(async () => ((await client.join(invite.token)) === "waits" ? setWaits(true) : onDone()))} />}
       >
         {problem ? <Text size="meta" tone="danger" className="px-1">{problem}</Text> : null}
       </StepPage>

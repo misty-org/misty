@@ -1,18 +1,9 @@
 import type { LocalToolHandler } from "@/features/agents/tools/host";
-import {
-  BAD_SCHEMA,
-  readRoute,
-  refuse,
-  rewordRefusal,
-  segment,
-  spacePath,
-  writeRoute,
-} from "./api";
+import { readRoute, rewordRefusal, segment, spacePath, writeRoute } from "./api";
 import { integer, onlyFields, text, textList, clipText } from "./args";
 import { routedTool } from "./routing";
 
 const READ_LIMIT = 30;
-const MAX_MESSAGE_CHARS = 4000;
 const NO_THREAD = "no thread with that id that you can use in this Space; call thread_list";
 
 interface Thread {
@@ -109,31 +100,9 @@ const read = routedTool("read", async (request, space) => {
   };
 });
 
-const post = routedTool("change", async (request, space) => {
-  onlyFields(request.input, ["thread_id", "message", "space"]);
-  const threadId = text(request.input, "thread_id", { required: true, min: 1, max: 200 });
-  const message = text(request.input, "message", {
-    required: true,
-    min: 1,
-    max: MAX_MESSAGE_CHARS,
-  });
-  if (!message.trim()) throw refuse(BAD_SCHEMA);
-  const sent = await rewordRefusal(
-    () =>
-      writeRoute<{ message: ThreadMessage }>(
-        request,
-        threadMessages(space.id, threadId.trim()),
-        "POST",
-        { content: [{ type: "text", text: message }] },
-      ),
-    (refused) => ([400, 403, 404].includes(refused.status) ? NO_THREAD : undefined),
-  );
-  return { posted: sent.message.id, thread_id: threadId };
-});
-
+/** Agents cannot post directly into Space threads without owner review and approval. */
 export const threadTools: Record<string, LocalToolHandler> = {
   "thread.create": create,
   "thread.list": list,
   "thread.read": read,
-  "thread.post": post,
 };

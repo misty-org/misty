@@ -3,10 +3,15 @@
 //! `ResourceRequestHandler`, `LifeSpanHandler`, and `DevToolsMessageObserver`).
 //!
 //! Connects CEF's live browser callbacks directly into `CefBrowserManager`
-//! so navigation, title, downloads, network-layer `SiteBlocks` / SSRF
-//! enforcement, and in-process CDP messaging work end-to-end.
+//! so navigation, title, downloads, network-layer `SiteBlocks` / SSRF / DNS
+//! rebinding / Bot Network Lock enforcement, and in-process CDP messaging work
+//! end-to-end.
 
+use crate::bot_network_lock::{
+    BotNetworkDecision, BotRequestContext, BotResourceKind, RequestBodyState,
+};
 use crate::downloads::{DownloadRecord, DownloadState};
+pub use crate::handlers_ui::{AgentDialogHandler, ClosingDialogHandler, MistyContextMenuHandler};
 use crate::network_guard::BlockDecision;
 use crate::{BrowserEngineEvent, CefBrowserManager, KeyPress};
 use cef::*;
@@ -54,6 +59,68 @@ fn is_the_tab(tab_id: &str, browser: Option<&mut Browser>) -> bool {
     })
 }
 
+/// Maximum POST body bytes inspected for GraphQL query-only verification (512 KiB).
+const MAX_INSPECTED_BODY_BYTES: usize = 512 * 1024;
+
+fn extract_request_body(request: &Request) -> RequestBodyState {
+    let Some(post_data) = request.post_data() else {
+        return RequestBodyState::Empty;
+    };
+    let mut elements: Vec<Option<PostDataElement>> = Vec::new();
+    post_data.elements(Some(&mut elements));
+    if elements.is_empty() {
+        return RequestBodyState::Empty;
+    }
+    let mut combined = Vec::new();
+    for elem in elements.into_iter().flatten() {
+        if elem.get_type() != PostdataelementType::BYTES {
+            // File-backed or unknown post-data elements fail closed.
+            return RequestBodyState::Unreadable;
+        }
+        let count = elem.bytes_count();
+        if count == 0 {
+            continue;
+        }
+        if combined.len().saturating_add(count) > MAX_INSPECTED_BODY_BYTES {
+            return RequestBodyState::Unreadable;
+        }
+        let mut chunk = vec![0u8; count];
+        let copied = elem.bytes(count, chunk.as_mut_ptr());
+        if copied != count {
+            return RequestBodyState::Unreadable;
+        }
+        combined.extend_from_slice(&chunk);
+    }
+    if combined.is_empty() {
+        RequestBodyState::Empty
+    } else {
+        match String::from_utf8(combined) {
+            Ok(text) => RequestBodyState::Utf8(text),
+            Err(_) => RequestBodyState::Unreadable,
+        }
+    }
+}
+
+fn is_form_submit_transition(tt: TransitionType) -> bool {
+    let raw = (*tt.as_ref()) as u32;
+    let source = raw & (cef::sys::cef_transition_type_t::TT_SOURCE_MASK as u32);
+    source == (cef::sys::cef_transition_type_t::TT_FORM_SUBMIT as u32)
+}
+
+fn classify_resource_kind(rt: ResourceType) -> BotResourceKind {
+    if rt == ResourceType::MAIN_FRAME {
+        BotResourceKind::MainFrame
+    } else if rt == ResourceType::SUB_FRAME {
+        BotResourceKind::SubFrame
+    } else if rt == ResourceType::XHR {
+        BotResourceKind::XhrOrFetch
+    } else if rt == ResourceType::PING {
+        BotResourceKind::PingOrBeacon
+    } else {
+        BotResourceKind::SubResource
+    }
+}
+
 wrap_display_handler! {
     pub struct MistyDisplayHandler {
         tab_id: String,
@@ -85,7 +152,22 @@ wrap_display_handler! {
             }
             if let Some(url) = url {
                 let url_str = url.to_string();
-                // A history.pushState or fragment change need not emit loading events.
+                let prev_url = self
+                    .manager
+                    .tabs
+                    .get(&self.tab_id)
+                    .map(|snap| snap.url)
+                    .unwrap_or_default();
+                if !prev_url.is_empty() && prev_url != url_str {
+                    let _ = self.manager.bot_network_lock.record_auth_check(
+                        &self.tab_id,
+                        &prev_url,
+                        &url_str,
+                        None,
+                        false,
+                    );
+                }
+                self.manager.bot_network_lock.on_navigation(&self.tab_id, &url_str);
                 let history = browser.map(|b| (b.can_go_back() != 0, b.can_go_forward() != 0));
                 if let Ok(snap) = self.manager.tabs.set_address(&self.tab_id, url_str.clone(), history) {
                     self.manager.emit(BrowserEngineEvent::PageState {
@@ -212,7 +294,6 @@ wrap_focus_handler! {
             _browser: Option<&mut Browser>,
             source: FocusSource,
         ) -> ::std::os::raw::c_int {
-            // A page that loads must not take the keyboard from what is being typed.
             i32::from(source == FocusSource::NAVIGATION)
         }
 
@@ -224,7 +305,6 @@ wrap_focus_handler! {
     }
 }
 
-/// The system event behind a key press, which each platform passes in its own form.
 #[cfg(windows)]
 type OsKeyEvent<'a> = Option<&'a mut cef::sys::tagMSG>;
 #[cfg(not(windows))]
@@ -415,7 +495,9 @@ wrap_download_handler! {
 
 wrap_resource_request_handler! {
     pub struct MistyResourceRequestHandler {
+        tab_id: String,
         is_agent_tab: bool,
+        is_navigation: bool,
         manager: Arc<CefBrowserManager>,
     }
 
@@ -423,17 +505,99 @@ wrap_resource_request_handler! {
         fn on_before_resource_load(
             &self,
             _browser: Option<&mut Browser>,
-            _frame: Option<&mut Frame>,
+            frame: Option<&mut Frame>,
             request: Option<&mut Request>,
             _callback: Option<&mut Callback>,
         ) -> ReturnValue {
             let Some(request) = request else {
-                return ReturnValue::CONTINUE;
+                return if self.is_agent_tab {
+                    ReturnValue::CANCEL
+                } else {
+                    ReturnValue::CONTINUE
+                };
             };
             let url = CefString::from(&request.url()).to_string();
-            match self.manager.network_guard.check_url(&url, self.is_agent_tab) {
-                BlockDecision::Allow => ReturnValue::CONTINUE,
-                BlockDecision::Block { .. } => ReturnValue::CANCEL,
+
+            // 1. Live DNS-rebinding & sensitive/SSRF network guard for every agent tab.
+            if self.is_agent_tab {
+                if let BlockDecision::Block { .. } =
+                    self.manager.network_guard.check_url_with_dns(&url, true)
+                {
+                    return ReturnValue::CANCEL;
+                }
+            } else if let BlockDecision::Block { .. } =
+                self.manager.network_guard.check_url(&url, false)
+            {
+                return ReturnValue::CANCEL;
+            }
+
+            // 2. Enforce Bot Network Lock policy (form POST blocks, GET action blocks,
+            //    look-only, per-site post-interaction lock, GraphQL query-only verification).
+            if self.is_agent_tab {
+                if let Some(policy) = self.manager.bot_network_lock.get_policy(&self.tab_id) {
+                    let method = CefString::from(&request.method()).to_string();
+                    let rt = request.resource_type();
+                    let is_form_submit = is_form_submit_transition(request.transition_type());
+                    let is_main_frame = frame
+                        .as_ref()
+                        .map(|f| f.is_main() != 0)
+                        .unwrap_or(rt == ResourceType::MAIN_FRAME);
+                    let body = if method.eq_ignore_ascii_case("GET")
+                        || method.eq_ignore_ascii_case("HEAD")
+                    {
+                        RequestBodyState::Empty
+                    } else {
+                        extract_request_body(request)
+                    };
+                    let ctx = BotRequestContext {
+                        url,
+                        method,
+                        is_navigation: self.is_navigation,
+                        is_main_frame,
+                        is_form_submission: is_form_submit,
+                        resource_kind: classify_resource_kind(rt),
+                        body,
+                        initiator_known: true,
+                    };
+                    if let BotNetworkDecision::Block { .. } =
+                        policy.evaluate(&self.manager.network_guard, &ctx)
+                    {
+                        return ReturnValue::CANCEL;
+                    }
+                }
+            }
+
+            ReturnValue::CONTINUE
+        }
+
+        fn on_resource_redirect(
+            &self,
+            _browser: Option<&mut Browser>,
+            frame: Option<&mut Frame>,
+            request: Option<&mut Request>,
+            response: Option<&mut Response>,
+            new_url: Option<&mut CefString>,
+        ) {
+            if !self.is_agent_tab {
+                return;
+            }
+            let is_main = frame.as_ref().is_some_and(|f| f.is_main() != 0);
+            if !is_main {
+                return;
+            }
+            let original = request
+                .map(|r| CefString::from(&r.url()).to_string())
+                .unwrap_or_default();
+            let redirected = new_url.as_ref().map(|u| u.to_string()).unwrap_or_default();
+            let status = response.map(|r| r.status() as u16);
+            if !original.is_empty() && !redirected.is_empty() {
+                let _ = self.manager.bot_network_lock.record_auth_check(
+                    &self.tab_id,
+                    &original,
+                    &redirected,
+                    status,
+                    false,
+                );
             }
         }
     }
@@ -455,11 +619,44 @@ wrap_request_handler! {
             _user_gesture: ::std::os::raw::c_int,
             _is_redirect: ::std::os::raw::c_int,
         ) -> ::std::os::raw::c_int {
-            let url = request
-                .map(|request| CefString::from(&request.url()).to_string())
-                .unwrap_or_default();
+            let (url, method, is_form_submit) = match request {
+                Some(req) => {
+                    let url = CefString::from(&req.url()).to_string();
+                    let method = CefString::from(&req.method()).to_string();
+                    let is_form = is_form_submit_transition(req.transition_type());
+                    (url, method, is_form)
+                }
+                None => (String::new(), String::new(), false),
+            };
             if crate::previews::blocks(&self.tab_id, &url) {
                 return 1;
+            }
+            if self.is_agent_tab {
+                if let Some(policy) = self.manager.bot_network_lock.get_policy(&self.tab_id) {
+                    let is_main = frame.as_ref().is_some_and(|f| f.is_main() != 0);
+                    let ctx = BotRequestContext {
+                        url: url.clone(),
+                        method,
+                        is_navigation: true,
+                        is_main_frame: is_main,
+                        is_form_submission: is_form_submit,
+                        resource_kind: if is_main {
+                            BotResourceKind::MainFrame
+                        } else {
+                            BotResourceKind::SubFrame
+                        },
+                        body: RequestBodyState::Empty,
+                        initiator_known: true,
+                    };
+                    if let BotNetworkDecision::Block { .. } =
+                        policy.evaluate(&self.manager.network_guard, &ctx)
+                    {
+                        return 1;
+                    }
+                    if is_main {
+                        self.manager.bot_network_lock.on_navigation(&self.tab_id, &url);
+                    }
+                }
             }
             if frame.is_some_and(|frame| frame.is_main() != 0) && is_the_tab(&self.tab_id, browser) {
                 crate::site_data::drop_asks(&self.manager, &self.tab_id);
@@ -494,13 +691,15 @@ wrap_request_handler! {
             _browser: Option<&mut Browser>,
             _frame: Option<&mut Frame>,
             _request: Option<&mut Request>,
-            _is_navigation: ::std::os::raw::c_int,
+            is_navigation: ::std::os::raw::c_int,
             _is_download: ::std::os::raw::c_int,
             _request_initiator: Option<&CefString>,
             _disable_default_handling: Option<&mut ::std::os::raw::c_int>,
         ) -> Option<ResourceRequestHandler> {
             Some(MistyResourceRequestHandler::new(
+                self.tab_id.clone(),
                 self.is_agent_tab,
+                is_navigation != 0,
                 self.manager.clone(),
             ))
         }
@@ -534,8 +733,6 @@ wrap_life_span_handler! {
             if crate::previews::is(&self.tab_id) {
                 return 1;
             }
-            // A window the page opens on purpose, such as a sign-in, keeps its link to the
-            // page so it can report back. Agents never get one.
             if !self.is_agent_tab && target_disposition == WindowOpenDisposition::NEW_POPUP {
                 if let (Some(window_info), Some(client)) = (window_info, client) {
                     window_info.runtime_style = RuntimeStyle::ALLOY;
@@ -553,7 +750,6 @@ wrap_life_span_handler! {
                     disposition: format!("{target_disposition:?}"),
                 });
             }
-            // Cancel unmanaged native popups so Misty opens them in its own tab strip.
             1
         }
 
@@ -567,8 +763,6 @@ wrap_life_span_handler! {
             }
         }
 
-        // Alloy's default is performClose: on the top-level NSWindow. Only the
-        // embedded child belongs to this tab. Detaching it completes CEF teardown.
         #[cfg(target_os = "macos")]
         fn do_close(&self, browser: Option<&mut Browser>) -> ::std::os::raw::c_int {
             if let Some(host) = browser.and_then(|browser| browser.host()) {
@@ -585,6 +779,7 @@ wrap_life_span_handler! {
             let by_itself = false;
             let profile = self.manager.tabs.get(&self.tab_id).map(|tab| tab.profile_id);
             crate::site_data::drop_asks(&self.manager, &self.tab_id);
+            self.manager.bot_network_lock.unregister_tab(&self.tab_id);
             crate::live::on_browser_closed(&self.tab_id);
             crate::previews::forget(&self.tab_id);
             self.manager.tabs.close(&self.tab_id);
@@ -637,289 +832,6 @@ wrap_dev_tools_message_observer! {
                     .to_owned();
                 self.pending.resolve(message_id, Err(msg));
             }
-        }
-    }
-}
-
-wrap_jsdialog_handler! {
-    // An agent's page never opens a system dialog. It waits for the agent's answer instead.
-    pub struct AgentDialogHandler {
-        tab_id: String,
-    }
-
-    impl JsdialogHandler {
-        fn on_jsdialog(
-            &self,
-            _browser: Option<&mut Browser>,
-            _origin_url: Option<&CefString>,
-            dialog_type: JsdialogType,
-            message_text: Option<&CefString>,
-            default_prompt_text: Option<&CefString>,
-            callback: Option<&mut JsdialogCallback>,
-            _suppress_message: Option<&mut ::std::os::raw::c_int>,
-        ) -> ::std::os::raw::c_int {
-            let kind = if dialog_type == JsdialogType::CONFIRM {
-                "confirm"
-            } else if dialog_type == JsdialogType::PROMPT {
-                "prompt"
-            } else {
-                "alert"
-            };
-            let text = |value: Option<&CefString>| value.map(|v| v.to_string()).unwrap_or_default();
-            let Some(callback) = callback else {
-                return 0;
-            };
-            crate::live::hold_dialog(
-                &self.tab_id,
-                kind,
-                text(message_text),
-                (kind == "prompt").then(|| text(default_prompt_text)),
-                callback.clone(),
-            );
-            1
-        }
-
-        fn on_before_unload_dialog(
-            &self,
-            _browser: Option<&mut Browser>,
-            message_text: Option<&CefString>,
-            _is_reload: ::std::os::raw::c_int,
-            callback: Option<&mut JsdialogCallback>,
-        ) -> ::std::os::raw::c_int {
-            let Some(callback) = callback else {
-                return 0;
-            };
-            let message = message_text.map(|v| v.to_string()).unwrap_or_default();
-            crate::live::hold_dialog(&self.tab_id, "beforeunload", message, None, callback.clone());
-            1
-        }
-
-        fn on_reset_dialog_state(&self, _browser: Option<&mut Browser>) {
-            crate::live::drop_dialog(&self.tab_id);
-        }
-    }
-}
-
-fn is_chrome(_tab_id: &str) -> bool {
-    #[cfg(target_os = "macos")]
-    return crate::chrome::owns(_tab_id);
-    #[cfg(not(target_os = "macos"))]
-    false
-}
-
-wrap_jsdialog_handler! {
-    // A person's page shows its own dialogs, except that one Misty is closing doesn't argue.
-    pub struct ClosingDialogHandler {
-        tab_id: String,
-    }
-
-    impl JsdialogHandler {
-        fn on_before_unload_dialog(
-            &self,
-            _browser: Option<&mut Browser>,
-            _message_text: Option<&CefString>,
-            _is_reload: ::std::os::raw::c_int,
-            callback: Option<&mut JsdialogCallback>,
-        ) -> ::std::os::raw::c_int {
-            #[cfg(target_os = "macos")]
-            if let Some(callback) = callback.filter(|_| crate::chrome::closing(&self.tab_id)) {
-                callback.cont(1, None);
-                return 1;
-            }
-            #[cfg(not(target_os = "macos"))]
-            let _ = (callback, &self.tab_id);
-            0
-        }
-    }
-}
-
-const MENU_ID_INSPECT: i32 = 26501;
-const MENU_ID_OPEN_LINK: i32 = 26502;
-const MENU_ID_COPY_LINK: i32 = 26503;
-const MENU_ID_SAVE_LINK: i32 = 26504;
-const MENU_ID_OPEN_IMAGE: i32 = 26505;
-const MENU_ID_COPY_IMAGE: i32 = 26506;
-const MENU_ID_SAVE_IMAGE: i32 = 26507;
-const MENU_ID_SEARCH: i32 = 26508;
-
-/// The links and text under a right-click.
-struct Pointed {
-    link: String,
-    image: String,
-    selection: String,
-}
-
-impl Pointed {
-    fn at(params: Option<&mut ContextMenuParams>) -> Self {
-        let Some(params) = params else {
-            return Self {
-                link: String::new(),
-                image: String::new(),
-                selection: String::new(),
-            };
-        };
-        let web = |url: String| {
-            (url.starts_with("https://") || url.starts_with("http://"))
-                .then_some(url)
-                .unwrap_or_default()
-        };
-        let source = CefString::from(&params.source_url()).to_string();
-        Self {
-            link: web(CefString::from(&params.link_url()).to_string()),
-            image: if params.has_image_contents() != 0 {
-                web(source)
-            } else {
-                String::new()
-            },
-            selection: CefString::from(&params.selection_text())
-                .to_string()
-                .split_whitespace()
-                .collect::<Vec<_>>()
-                .join(" "),
-        }
-    }
-}
-
-fn add_inspect(model: &MenuModel) {
-    model.add_item(MENU_ID_INSPECT, Some(&CefString::from("Inspect")));
-}
-
-wrap_context_menu_handler! {
-    pub struct MistyContextMenuHandler {
-        tab_id: String,
-        is_agent_tab: bool,
-        manager: Arc<CefBrowserManager>,
-    }
-
-    impl ContextMenuHandler {
-        fn on_before_context_menu(
-            &self,
-            _browser: Option<&mut Browser>,
-            _frame: Option<&mut Frame>,
-            params: Option<&mut ContextMenuParams>,
-            model: Option<&mut MenuModel>,
-        ) {
-            // Chrome's own menu already has every row a page needs.
-            if self.is_agent_tab || is_chrome(&self.tab_id) {
-                return;
-            }
-            let Some(model) = model else {
-                return;
-            };
-            if model.count() > 0 {
-                model.add_separator();
-            }
-            let add = |rows: &[(i32, &str)]| {
-                for (id, label) in rows {
-                    model.add_item(*id, Some(&CefString::from(*label)));
-                }
-                model.add_separator();
-            };
-            let pointed = Pointed::at(params);
-            if !pointed.link.is_empty() {
-                add(&[
-                    (MENU_ID_OPEN_LINK, "Open Link in New Tab"),
-                    (MENU_ID_COPY_LINK, "Copy Link"),
-                    (MENU_ID_SAVE_LINK, "Download Linked File"),
-                ]);
-            }
-            if !pointed.image.is_empty() {
-                add(&[
-                    (MENU_ID_OPEN_IMAGE, "Open Image in New Tab"),
-                    (MENU_ID_COPY_IMAGE, "Copy Image Address"),
-                    (MENU_ID_SAVE_IMAGE, "Save Image"),
-                ]);
-            }
-            if !pointed.selection.is_empty() {
-                let mut words: String = pointed.selection.chars().take(30).collect();
-                if words.len() < pointed.selection.len() {
-                    words.push('…');
-                }
-                add(&[(MENU_ID_SEARCH, &format!("Search for “{words}”"))]);
-            }
-            add_inspect(model);
-        }
-
-        fn on_context_menu_command(
-            &self,
-            browser: Option<&mut Browser>,
-            _frame: Option<&mut Frame>,
-            params: Option<&mut ContextMenuParams>,
-            command_id: ::std::os::raw::c_int,
-            _event_flags: EventFlags,
-        ) -> ::std::os::raw::c_int {
-            if self.is_agent_tab {
-                return 0;
-            }
-            #[cfg(target_os = "macos")]
-            if is_chrome(&self.tab_id) {
-                use crate::chrome::MenuRow;
-                let Some(row) = crate::chrome::menu_row(command_id) else {
-                    return 0;
-                };
-                let pointed = Pointed::at(params);
-                let open = |disposition: &str| BrowserEngineEvent::PopupRequested {
-                    source_tab_id: self.tab_id.clone(),
-                    target_url: pointed.link.clone(),
-                    disposition: disposition.to_owned(),
-                };
-                self.manager.emit(match row {
-                    MenuRow::OpenLink => open("NEW_BACKGROUND_TAB"),
-                    MenuRow::OpenLinkPrivately => open("OFF_THE_RECORD"),
-                    MenuRow::Search => BrowserEngineEvent::SearchRequested {
-                        tab_id: self.tab_id.clone(),
-                        text: pointed.selection.chars().take(1000).collect(),
-                    },
-                });
-                return 1;
-            }
-            let Some(host) = browser.and_then(|b| b.host()) else {
-                return 0;
-            };
-            if (MENU_ID_OPEN_LINK..=MENU_ID_SEARCH).contains(&command_id) {
-                let pointed = Pointed::at(params);
-                let open = |url: String| BrowserEngineEvent::PopupRequested {
-                    source_tab_id: self.tab_id.clone(),
-                    target_url: url,
-                    disposition: "NEW_BACKGROUND_TAB".to_owned(),
-                };
-                let save = |url: &str| host.start_download(Some(&CefString::from(url)));
-                match command_id {
-                    MENU_ID_OPEN_LINK => self.manager.emit(open(pointed.link)),
-                    MENU_ID_OPEN_IMAGE => self.manager.emit(open(pointed.image)),
-                    MENU_ID_COPY_LINK => self
-                        .manager
-                        .emit(BrowserEngineEvent::CopyRequested { text: pointed.link }),
-                    MENU_ID_COPY_IMAGE => self
-                        .manager
-                        .emit(BrowserEngineEvent::CopyRequested { text: pointed.image }),
-                    MENU_ID_SAVE_LINK => save(&pointed.link),
-                    MENU_ID_SAVE_IMAGE => save(&pointed.image),
-                    _ => self.manager.emit(BrowserEngineEvent::SearchRequested {
-                        tab_id: self.tab_id.clone(),
-                        text: pointed.selection.chars().take(1000).collect(),
-                    }),
-                }
-                return 1;
-            }
-            if command_id != MENU_ID_INSPECT {
-                return 0;
-            }
-            let point = params.map(|p| Point {
-                x: p.xcoord(),
-                y: p.ycoord(),
-            });
-            let window = WindowInfo {
-                runtime_style: RuntimeStyle::ALLOY,
-                ..Default::default()
-            };
-            host.show_dev_tools(
-                Some(&window),
-                None,
-                Some(&BrowserSettings::default()),
-                point.as_ref(),
-            );
-            1
         }
     }
 }
@@ -987,7 +899,6 @@ wrap_client! {
             })
         }
 
-        // An agent's page has none, so Chromium refuses whatever it asks for.
         fn permission_handler(&self) -> Option<PermissionHandler> {
             (!self.is_agent_tab).then(|| {
                 crate::site_data::MistyPermissionHandler::new(

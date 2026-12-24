@@ -11,7 +11,7 @@ use std::{
 };
 use tauri::{AppHandle, Manager};
 
-use crate::agents::web_fetch::{fetch_raw_with_options, RawResponse};
+use link_preview::fetch::{fetch_raw_with_options, RawResponse};
 
 const ICON_BYTES: usize = 512 * 1024;
 const PAGE_HEAD_BYTES: usize = 128 * 1024;

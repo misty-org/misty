@@ -61,6 +61,7 @@ export function WorkspaceFileTreeBlock({
         onRedoFile={state.available & 2 ? state.fileHistory.redoFileExplorer : undefined}
         searchRef={state.searchFiles}
         sourceRevision={state.checkoutVersion}
+        liveRevision={state.filesVersion}
         title={name}
         search={state.search}
         onCopyPath={(path, absolute, line) => void state.copyPath(path, absolute, line)}

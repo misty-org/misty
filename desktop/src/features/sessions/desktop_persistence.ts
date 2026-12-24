@@ -41,26 +41,40 @@ const dropBot = ({ account, botId }: BotRecord) => invoke("bots_delete", { accou
 
 /** Bots are kept on the server. This computer's copy shows them while it can't be reached, and holds their folders. */
 export const desktopBotsPersistence: BotsPersistence = {
-  async list(account) {
+  async listWithSigned(account) {
     if (!hasTauriInternals() || !account) return [];
     const kept = await invoke<BotRecord[]>("bots_list", { account });
-    if (account === "local") return kept;
+    if (account === "local") return kept.map((record) => ({ record }));
     const rows = await listServerBots(apiRequest).catch(() => null);
-    if (!rows) return kept;
+    if (!rows) return kept.map((record) => ({ record }));
     const known = new Map(kept.map((bot) => [bot.botId, bot]));
     const saved = new Set(rows.map((row) => row.id));
     const unsent = kept.filter((bot) => !bot.archived && !saved.has(bot.botId));
     for (const bot of unsent) await saveServerBot(apiRequest, bot).catch(() => undefined);
-    const bots = rows.map((row) => recordOfServerBot(row, account, known.get(row.id)));
-    await Promise.all(
-      bots.map((bot) => (bot.archived ? known.has(bot.botId) && dropBot(bot) : keepBot(bot))),
+    const entries = rows.map((row) => ({
+      record: recordOfServerBot(row, account, known.get(row.id)),
+      signed: row,
+    }));
+    // A Bot this computer can't keep a copy of is still shown while the server is there.
+    await Promise.allSettled(
+      entries.map(({ record }) =>
+        record.archived ? known.has(record.botId) && dropBot(record) : keepBot(record),
+      ),
     );
-    return [...bots, ...unsent].filter((bot) => !bot.archived);
+    return [...entries, ...unsent.map((record) => ({ record }))].filter(
+      ({ record }) => !record.archived,
+    );
   },
-  async upsert(bot, before) {
+  async list(account) {
+    const entries = await this.listWithSigned!(account);
+    return entries.map((entry) => entry.record);
+  },
+  async upsert(bot, before, signed) {
     if (!hasTauriInternals()) return bot;
-    if (bot.account !== "local") await saveBot(apiRequest, bot, before);
-    return keepBot(bot);
+    let serverRow;
+    if (bot.account !== "local") serverRow = await saveBot(apiRequest, bot, before, signed);
+    const kept = await keepBot(bot);
+    return serverRow ? { record: kept, signed: serverRow } : kept;
   },
   async keep(bot) {
     if (hasTauriInternals()) await keepBot(bot);

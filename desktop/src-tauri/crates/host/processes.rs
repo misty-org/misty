@@ -347,8 +347,21 @@ impl Processes {
                     .iter()
                     .find(|(name, _)| name == "PATH")
                     .and_then(|(_, value)| value.as_deref());
-                self.runs
-                    .api_env(&request.run_id, &request.account, &request.grants, path)
+                let is_bot =
+                    request.spec.env.iter().any(|(name, value)| {
+                        name == "MISTY_BOT_RUN" && value.as_deref() == Some("1")
+                    });
+                if is_bot {
+                    self.runs.api_env_for_bot(
+                        &request.run_id,
+                        &request.account,
+                        &request.grants,
+                        path,
+                    )
+                } else {
+                    self.runs
+                        .api_env(&request.run_id, &request.account, &request.grants, path)
+                }
             })
             .unwrap_or_default();
         let mut command = tokio::process::Command::new(&request.spec.program);

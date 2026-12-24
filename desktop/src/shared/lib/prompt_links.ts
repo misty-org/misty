@@ -1,3 +1,5 @@
+import { PROMPT_LINK_MAX_PROMPT_LENGTH } from "@misty/work/conversation/prompt_link";
+
 const SLASH_COMMAND_PATTERN = /^\/[^\s/]+(?:\s|$)/u;
 
 /**
@@ -9,8 +11,6 @@ export function trimMessageText(text: string): string {
   const body = trimmed.trimStart();
   return trimmed.includes("\n") && !SLASH_COMMAND_PATTERN.test(body) ? trimmed : body;
 }
-
-export const PROMPT_LINK_MAX_PROMPT_LENGTH = 8_000;
 
 export interface PromptLinkRepository {
   /** Lower case, as repository keys spell it. */
@@ -241,10 +241,4 @@ export function incomingPrompt(search: string): PromptLinkResult<NewThreadLink> 
       return invalid;
   }
   return parseNewThreadLink(search, publicForges);
-}
-
-export function buildPromptLink(text: string) {
-  const url = new URL("misty://new");
-  url.searchParams.set("prompt", text);
-  return url.toString();
 }

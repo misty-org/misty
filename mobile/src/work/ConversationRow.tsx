@@ -12,6 +12,7 @@ export function ConversationRow({
 }: { conversation: Conversation; onPress: () => void } & RowActions) {
   const { workspace, computer } = usePlace(conversation);
   const state = stateOf(conversation);
+  const line = lineOf(conversation, computer?.name);
   const large = useLargeText();
   const at = <Text size="meta" tone="muted" className="tabular-nums">{shortTime(Date.parse(conversation.updated_at))}</Text>;
   return (
@@ -24,12 +25,14 @@ export function ConversationRow({
           <Text oneLine={!large} tone="bright" weight="medium" className="min-w-0 flex-1">{conversation.title}</Text>
           {large ? null : at}
         </View>
-        <View className="flex-row items-center gap-2">
-          <Text oneLine={!large} size="meta" tone={state === "waiting" || state === "failed" ? state : "default"} className="min-w-0 flex-1">
-            {lineOf(conversation, computer?.name)}
-          </Text>
-          {state === "idle" ? null : <StateMark state={state} />}
-        </View>
+        {line || state !== "idle" ? (
+          <View className="flex-row items-center gap-2">
+            <Text oneLine={!large} size="meta" tone={state === "waiting" || state === "failed" ? state : "default"} className="min-w-0 flex-1">
+              {line}
+            </Text>
+            {state === "idle" ? null : <StateMark state={state} />}
+          </View>
+        ) : null}
         <View className="flex-row items-center gap-2">
           <Text oneLine size="caption" tone="muted" className="min-w-0 shrink">
             {[workspace?.name, computer?.name].filter(Boolean).join(" · ")}

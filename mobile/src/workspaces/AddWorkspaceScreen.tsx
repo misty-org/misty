@@ -19,17 +19,18 @@ export function AddWorkspaceScreen({ route, navigation }: NativeStackScreenProps
   const [trail, setTrail] = useState<Trail>([]);
   const { doing, problem, run } = useDoing();
   const place = placeOf(trail);
+  const issue = route.params?.issue;
   const add = () =>
     void run("add", async () => {
       if (!computer || !place) return;
       const { workspace } =
-        how === "clone" ? await askWorkspaces(computer.id, "workspaces.clone", { url: url.trim(), place }) : await askWorkspaces(computer.id, "workspaces.add", { place });
+        how === "clone" ? await askWorkspaces(computer.id, "workspaces.clone", { url: url.trim(), place, issue }) : await askWorkspaces(computer.id, "workspaces.add", { place, issue });
       navigation.replace("Workspace", { id: workspace.id });
     });
   const folder = trail.at(-1)?.name;
   return (
     <View className="flex-1 bg-charcoal-bg">
-      <PageHeader title="Add a workspace" onBack={navigation.goBack} />
+      <PageHeader title="Add a workspace" line={issue?.name} onBack={navigation.goBack} />
       {computer ? (
         <FormBody
           contentStyle={{ paddingBottom: 18, gap: 14 }}

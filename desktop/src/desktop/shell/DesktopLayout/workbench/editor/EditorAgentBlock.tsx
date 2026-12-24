@@ -84,7 +84,6 @@ export function EditorAgentBlock({
         scope={scope}
         account={account}
         spaceId={space?.id}
-        personalSpace={space?.is_personal}
         workspaceId={entry.id}
         name={entry.name}
         folder={chatFolder(folder, linked)}
@@ -112,7 +111,6 @@ export function EditorAgentBlock({
       account={account}
       scope={scope}
       spaceId={space?.id}
-      personalSpace={space?.is_personal}
       entry={entry}
       folder={folder}
       busy={busy}

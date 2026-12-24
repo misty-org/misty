@@ -213,6 +213,7 @@ pub(super) fn stop_for(device: &str) {
         started.take(|whose| whose.device.as_deref() == Some(device))
     };
     cancel(ids);
+    crate::files::progress::stop_for(device);
 }
 
 /// Stops what an agent has running that reads or changes `root`, whether its run is here or on

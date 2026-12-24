@@ -1,5 +1,5 @@
 import { Directory, File, Paths } from "expo-file-system";
-import { privateFolder } from "./phone/private_data";
+import { accountFolder } from "@/model/account_folder";
 
 const folder = (parent: Directory, name: string) => {
   const made = new Directory(parent, name);
@@ -24,7 +24,7 @@ export const comingFile = (name: string) => new File(folder(cache, "coming"), `$
 
 export const thumbnailFile = (key: string, extension: string) => new File(folder(cache, "thumbnails"), `${key}.${extension}`);
 
-const unsaved = () => folder(new Directory(privateFolder, "files"), "unsaved");
+const unsaved = () => folder(accountFolder("files"), "unsaved");
 
 /** A change that isn't in its place yet. It isn't in the cache, so iOS never takes it away, nor where iOS's Files app shows it. */
 export const unsavedFile = (name: string) => new File(unsaved(), `${Date.now()}-${++count}${extensionOf(name)}`);
@@ -70,7 +70,20 @@ export function trimOpened(keep: string) {
   }
 }
 
-/** Forgets every file and picture that came from a computer, and the copies made for other apps. */
-export function forgetOpened() {
-  if (cache.exists) cache.delete();
+/** How much the files that were opened take up, and the pictures and copies made of them. */
+export const openedSize = () => (cache.exists ? (cache.size ?? 0) : 0);
+
+/** Forgets all of those that no page reads from right now. */
+export function clearOpened() {
+  for (const file of opened().list()) if (file instanceof File && !inUse.has(file.uri)) dropFile(file);
+  for (const name of ["thumbnails", "shared"]) {
+    const made = new Directory(cache, name);
+    if (made.exists) made.delete();
+  }
+}
+
+/** Forgets every file and picture that came from a far place, and the copies made for other apps. With `start`, only the opened files whose names start with it. */
+export function forgetOpened(start?: string) {
+  if (start) opened().list().forEach((item) => item instanceof File && item.name.startsWith(start) && dropFile(item));
+  else if (cache.exists) cache.delete();
 }

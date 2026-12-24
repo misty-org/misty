@@ -1,6 +1,7 @@
-import { Avatar, Button, EmptyState, GroupRow, Notice, PaneLoading, RowGroup } from "@misty/ui-native";
+import { Button, EmptyState, GroupRow, Notice, PaneLoading, RowGroup } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useState } from "react";
+import { PersonAvatar } from "@/chats/PersonAvatar";
 import { useAttempt, useLoad } from "@/account/use_attempt";
 import { client, useAccount } from "@/model/account_store";
 import type { Pages } from "@/shell/pages";
@@ -30,7 +31,7 @@ export function BlockedScreen({ navigation }: NativeStackScreenProps<Pages, "Blo
             <GroupRow
               key={person.id}
               label={person.username}
-              face={<Avatar id={person.id} name={person.username} picture={person.picture} size="sm" />}
+              face={<PersonAvatar id={person.id} name={person.username} picture={person.picture} size="sm" />}
               end={<Button label="Unblock" accessibilityHint={person.username} busy={busy && id === person.id} disabled={busy} onPress={() => unblock(person.id)} />}
             />
           ))}

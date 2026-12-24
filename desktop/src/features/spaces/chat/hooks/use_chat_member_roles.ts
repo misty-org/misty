@@ -15,7 +15,6 @@ export function useChatMemberRoles(
     (state) => state.membersBySpace[spaceId]?.find((member) => member.user_id === userId)?.role_ids,
   );
   const mentionableRoles = useMemo(() => {
-    if (space?.is_personal) return [];
     const anyRole = space?.role === "owner" || spaceCan(space, "administrator");
     return (roles ?? []).filter((role) => !role.is_default && (role.mentionable || anyRole));
   }, [roles, space]);

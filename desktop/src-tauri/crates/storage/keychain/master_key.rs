@@ -5,10 +5,7 @@
 use std::{io, sync::Mutex};
 use zeroize::Zeroizing;
 
-#[cfg(all(
-    unix,
-    any(test, not(any(debug_assertions, target_vendor = "apple")))
-))]
+#[cfg(all(unix, any(test, not(any(debug_assertions, target_vendor = "apple")))))]
 #[path = "key_file.rs"]
 mod key_file;
 

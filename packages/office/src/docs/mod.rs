@@ -1,5 +1,6 @@
 mod actions;
 mod extras;
+mod ops;
 #[cfg(feature = "phone")]
 pub(crate) mod phone;
 
@@ -11,7 +12,7 @@ use misty_docs_wasm::{EditResult, WasmDocument};
 use misty_docs::{Document, Format, SaveMode};
 use serde_json::{json, Value};
 
-#[derive(Default, Clone)]
+#[derive(Default, Clone, PartialEq, Eq)]
 pub(super) struct PendingFormat {
     pub(super) bold: Option<bool>,
     pub(super) italic: Option<bool>,
@@ -433,19 +434,66 @@ pub fn snapshot(session_id: String) -> Result<Value, String> {
     Ok(snapshot_of(session))
 }
 
+pub fn read(session_id: String) -> Result<Value, String> {
+    let guard = sessions().lock().map_err(|_| "Docs engine is busy.")?;
+    let session = guard
+        .get(&session_id)
+        .ok_or_else(|| "Document session not found.".to_string())?;
+    Ok(ops::read_document(session))
+}
+
+/// Renders page `page_index` (0-based) to real PNG image bytes.
+pub fn render_page_png(
+    session_id: String,
+    page_index: u32,
+    width_px: Option<u32>,
+) -> Result<Vec<u8>, String> {
+    let mut guard = sessions().lock().map_err(|_| "Docs engine is busy.")?;
+    let session = guard
+        .get_mut(&session_id)
+        .ok_or_else(|| "Document session not found.".to_string())?;
+    ops::render_page_png_bytes(session, page_index, width_px.unwrap_or(1024))
+}
+
 pub fn action(session_id: String, action: String, payload: Option<Value>) -> Result<Value, String> {
+    let trimmed = action.trim();
+    if trimmed.is_empty() {
+        return Err("Missing docs action name.".to_owned());
+    }
     let payload = payload.unwrap_or_else(|| json!({}));
     let mut guard = sessions().lock().map_err(|_| "Docs engine is busy.")?;
     let session = guard
         .get_mut(&session_id)
         .ok_or_else(|| "Document session not found.".to_string())?;
-    let (mut dirty_pages, extra) = actions::dispatch_action(session, &action, &payload)?;
+    let rev_before = session.revision;
+    let pending_before = session.pending.clone();
+    let (mut dirty_pages, extra) = actions::dispatch_action(session, trimmed, &payload)?;
     dirty_pages.sort_unstable();
     dirty_pages.dedup();
+    let changed = extra
+        .get("changed")
+        .and_then(Value::as_bool)
+        .unwrap_or_else(|| {
+            session.revision != rev_before
+                || !dirty_pages.is_empty()
+                || session.pending != pending_before
+        });
+    let count = extra
+        .get("count")
+        .and_then(Value::as_u64)
+        .unwrap_or(u64::from(changed)) as usize;
+    let ids = extra
+        .get("ids")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
     Ok(json!({
         "snapshot": snapshot_of(session),
         "dirtyPages": dirty_pages,
         "extra": extra,
+        "changed": changed,
+        "count": count,
+        "ids": ids,
     }))
 }
 
@@ -520,5 +568,99 @@ mod tests {
         assert!(bytes.starts_with(b"PK"), "docx should be a zip archive");
 
         close(sid).expect("close");
+    }
+
+    #[test]
+    fn docs_find_returns_passages_clears_selection_and_format_has_no_silent_defaults() {
+        let opened = open(None, Some("Tester".into())).expect("open blank");
+        let sid = opened["sessionId"].as_str().unwrap().to_string();
+
+        let ins = action(
+            sid.clone(),
+            "insertText".into(),
+            Some(json!({ "text": "Alpha beta alpha gamma" })),
+        )
+        .unwrap();
+        assert_eq!(ins["changed"], true);
+
+        // Select all, apply explicit size=20pt and red color, then format bold-only:
+        // omitted size/color must NOT silently reset to 11pt / black!
+        action(sid.clone(), "selectAll".into(), None).unwrap();
+        action(
+            sid.clone(),
+            "setFontSize".into(),
+            Some(json!({ "points": 20.0 })),
+        )
+        .unwrap();
+        action(
+            sid.clone(),
+            "setTextColor".into(),
+            Some(json!({ "hex": "#CC2200" })),
+        )
+        .unwrap();
+        let fmt = action(sid.clone(), "format".into(), Some(json!({ "bold": true }))).unwrap();
+        assert_eq!(fmt["changed"], true);
+        assert_eq!(fmt["snapshot"]["format"]["bold"], true);
+        assert_eq!(fmt["snapshot"]["format"]["sizePoints"], 20.0);
+        assert_eq!(
+            fmt["snapshot"]["format"]["color"]
+                .as_str()
+                .unwrap()
+                .to_ascii_uppercase()
+                .trim_start_matches('#'),
+            "CC2200"
+        );
+
+        // Omitted points/hex or unknown formatting/action keys must fail explicitly!
+        assert!(action(sid.clone(), "setFontSize".into(), Some(json!({}))).is_err());
+        assert!(action(sid.clone(), "setTextColor".into(), Some(json!({}))).is_err());
+        assert!(action(sid.clone(), "format".into(), Some(json!({ "bogus": 1 }))).is_err());
+        assert!(action(
+            sid.clone(),
+            "toggleFormat".into(),
+            Some(json!({ "prop": "blink" }))
+        )
+        .is_err());
+        assert!(action(sid.clone(), "unknownAction".into(), Some(json!({}))).is_err());
+
+        // `find` returns all matches + passages AND clears selection so subsequent `insertText`
+        // does NOT silently overwrite the matched text.
+        let found = action(
+            sid.clone(),
+            "find".into(),
+            Some(json!({ "query": "alpha", "matchCase": false })),
+        )
+        .unwrap();
+        assert_eq!(found["changed"], false);
+        assert_eq!(found["extra"]["found"], true);
+        assert_eq!(found["extra"]["count"], 2);
+        assert_eq!(found["extra"]["matches"].as_array().unwrap().len(), 2);
+        assert!(found["extra"]["matches"][0]["passage"]
+            .as_str()
+            .unwrap()
+            .contains("Alpha beta alpha gamma"));
+        assert_eq!(found["snapshot"]["collapsed"], true);
+
+        // Insert right after find — must NOT overwrite "Alpha"!
+        action(
+            sid.clone(),
+            "insertText".into(),
+            Some(json!({ "text": "!" })),
+        )
+        .unwrap();
+        let text = read(sid.clone()).unwrap()["text"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        assert!(
+            text.contains("Alpha!"),
+            "expected Alpha! without overwrite, got: {text}"
+        );
+
+        // Headless page render returns real PNG bytes.
+        let png = render_page_png(sid.clone(), 0, Some(640)).unwrap();
+        assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
+
+        close(sid).unwrap();
     }
 }

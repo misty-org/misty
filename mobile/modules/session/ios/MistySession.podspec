@@ -15,5 +15,5 @@ Pod::Spec.new do |s|
   s.dependency 'ExpoModulesCore'
   s.source_files = '*.swift'
   s.vendored_frameworks = 'MistySessionEngine.xcframework'
-  s.frameworks = 'Security', 'UserNotifications'
+  s.frameworks = 'LocalAuthentication', 'SafariServices', 'Security', 'UserNotifications'
 end

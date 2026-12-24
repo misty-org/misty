@@ -6,13 +6,8 @@ import {
 } from "@/features/editor";
 import { agentAccountId } from "@/features/agents/run_events";
 import { invoke } from "@/native/invoke";
-
-export interface RunFiles extends Omit<ProjectRunFiles, "inside" | "age"> {
-  /** The same folder as its own computer writes it. */
-  path: string;
-  /** When the run began, by this computer's clock and never too late. */
-  began: number;
-}
+import type { RunFiles } from "@misty/work/project/agent_edits";
+import { runFilesElsewhere } from "@misty/work/project/run_files";
 
 /**
  * What files were before a run, and once it `ended`, what it left different. Only the computer the
@@ -32,10 +27,5 @@ export async function runFileVersions(
     return found && folder ? { ...found, folder, path: folder, began: asked - found.age } : null;
   }
   const target = resolveProjectTarget(null, agentAccountId(), root);
-  const found = await createProjectAccess(target).runFiles(runId, paths, ended);
-  if (!found) return null;
-  const sep = target.root.includes("\\") ? "\\" : "/";
-  const inside = found.inside ? sep + found.inside.replaceAll("/", sep) : "";
-  const folder = root.replace(/[\\/]+$/, "") + inside;
-  return { ...found, folder, path: found.folder, began: asked - found.age };
+  return runFilesElsewhere(createProjectAccess(target), root, runId, paths, ended);
 }

@@ -1,4 +1,4 @@
-import { requireNativeModule } from "expo";
+import { nativeModule } from "../native";
 
 type Native = {
   call(ask: string): Promise<string>;
@@ -6,7 +6,7 @@ type Native = {
   drawPdfPage(path: string, index: number, width: number, to: string): Promise<void>;
 };
 
-const native = requireNativeModule<Native>("MistyOffice");
+const native = nativeModule<Native>("MistyOffice")!;
 
 export type OfficeKind = "docs" | "sheets" | "slides";
 

@@ -3,7 +3,7 @@ import {
   NON_ASCII,
   rankQuickOpenFiles,
   QUICK_OPEN_RESULT_LIMIT,
-} from "./quick_open_path_search";
+} from "@misty/work/search/quick_open_path_search";
 
 type ListedPaths = {
   exact: ReadonlySet<string>;

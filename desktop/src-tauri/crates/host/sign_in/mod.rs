@@ -2,6 +2,7 @@
 
 mod code;
 mod commands;
+mod confirm;
 pub(crate) mod guard;
 pub(crate) mod owner_session;
 pub(crate) mod ssh;
@@ -19,6 +20,7 @@ use session::ProofKey;
 use crate::realtime::{self, Realtime, Vault};
 use crate::settings::Settings;
 use code::{Hello, Started, Tokens};
+use confirm::{Introduced, Stranger, Trust};
 use owner_session::{Caller, OwnerSession};
 
 pub(crate) use commands::{read, run, USAGE};
@@ -90,22 +92,30 @@ impl Computer {
         base: url::Url,
         name: &str,
         show: impl FnOnce(&Started),
+        confirm: impl FnOnce(&str),
     ) -> Result<Record, String> {
         self.check_signed_out()?;
         let key = ProofKey::generate().map_err(|error| error.to_string())?;
         let caller = Caller::new(base, key)?;
         let started = code::start(&caller, name).await?;
         show(&started);
-        let tokens = code::wait(&caller, &started).await?;
-        let joined = self.join(&caller, &tokens, name).await;
+        let mut tokens = code::wait(&caller, &started).await?;
+        let joined = self.join(&caller, &mut tokens, name, confirm).await;
         if joined.is_err() {
             caller.sign_out(&tokens.refresh).await;
         }
         joined
     }
 
-    async fn join(&self, caller: &Caller, tokens: &Tokens, name: &str) -> Result<Record, String> {
-        let (account, person) = code::who(caller, &tokens.access).await?;
+    /// `confirm` shows the code that a trusted device of the account asks for, if the account has one.
+    async fn join(
+        &self,
+        caller: &Caller,
+        tokens: &mut Tokens,
+        name: &str,
+        confirm: impl FnOnce(&str),
+    ) -> Result<Record, String> {
+        let account = confirm::account(caller, tokens).await?;
         let server = realtime::origin_of(&caller.base);
         let session = protocol::paths::session_name(&server, &account);
         let paths = self.paths(&session)?;
@@ -121,11 +131,26 @@ impl Computer {
             Some(last) if last.server == server && last.account == account => last.device_id,
             _ => new_device_id()?,
         };
-        if let Hello::Taken = code::say_hello(caller, &tokens.access, &device_id, name).await? {
+        let mut keys = confirm::Keys::of(vault.as_ref(), &account, &device_id)?;
+        let mut introduced = confirm::introduce(caller, tokens, &keys, &device_id, name).await?;
+        if matches!(introduced, Introduced::Taken) {
             device_id = new_device_id()?;
-            if let Hello::Taken = code::say_hello(caller, &tokens.access, &device_id, name).await? {
-                return Err("the server didn't add this computer to the account".into());
+            keys = confirm::Keys::of(vault.as_ref(), &account, &device_id)?;
+            introduced = confirm::introduce(caller, tokens, &keys, &device_id, name).await?;
+        }
+        match introduced {
+            Introduced::Confirmed => {}
+            Introduced::Waiting(code) => {
+                confirm(&code);
+                confirm::wait(caller, tokens).await?;
             }
+            Introduced::Taken => {
+                return Err("the server didn't add this computer to the account".into())
+            }
+        }
+        let (_, person) = code::who(caller, &tokens.access).await?;
+        if let Hello::Taken = code::say_hello(caller, &tokens.access, &device_id, name).await? {
+            return Err("the server didn't add this computer to the account".into());
         }
         set_remote_control(&paths, false)?;
         let record = Record {
@@ -137,6 +162,9 @@ impl Computer {
             device_name: name.to_owned(),
             signed_in: true,
         };
+        // They stay when the computer signs out: the account knows it by them.
+        keys.keep(vault.as_ref(), &record.account, &record.device_id)
+            .map_err(|error| format!("couldn't keep this computer's keys: {error}"))?;
         OwnerSession::store(
             vault.as_ref(),
             &record.session,
@@ -150,6 +178,21 @@ impl Computer {
             return Err(error);
         }
         Ok(record)
+    }
+
+    /// The account's devices that can't control this computer yet, and where to say they may.
+    async fn strangers(&self, record: &Record) -> Result<(Trust, Vec<Stranger>), String> {
+        let paths = self.paths(&record.session)?;
+        let vault = (self.open_vault)(&paths)?;
+        let owner = OwnerSession::load(&vault, &record.session)?
+            .ok_or("this computer was signed out; sign in again")?;
+        let devices = owner.get("/me/devices").await.map_err(code::said)?;
+        let trust = crate::device_trust::DeviceTrust::open(&paths.dir, &record.account, vault);
+        let known = trust.trusted_keys();
+        let found = confirm::strangers(&devices, &record.device_id, |id, jkt| {
+            trust.is_removed(id) || known.get(id).is_some_and(|key| key == jkt)
+        });
+        Ok((trust, found))
     }
 
     /// True when the server confirmed it.

@@ -32,14 +32,11 @@ vi.mock("@/features/spaces", () => ({
   },
   useWindowSpace: () => {
     const id = spaceWindow().spaceId;
-    return id && id !== "unavailable" ? { id, is_personal: id === "mine" } : undefined;
+    return id && id !== "unavailable" ? { id } : undefined;
   },
-  useSpacesStore: (select: (s: { spaces: { id: string; is_personal?: boolean }[] }) => unknown) =>
+  useSpacesStore: (select: (s: { spaces: { id: string }[] }) => unknown) =>
     select({
-      spaces: [
-        { id: "mine", is_personal: true },
-        { id: "alpha", is_personal: false },
-      ],
+      spaces: [{ id: "mine" }, { id: "alpha" }],
     }),
   useSpaceConversationList: (id: string) => ({ data: id === "alpha" ? world.channels : [] }),
 }));

@@ -20,12 +20,13 @@ import {
   type RemotePlace,
   type RemoteTrashed,
 } from "@misty/work/files/remote_files";
+import { remoteMedia, remotePutBackDoubts, remoteTrashed } from "@misty/work/files/remote_tools";
 import { InsideTransfer, sendBetween, sendFile, takeFile, type Carrier } from "@misty/work/files/remote_transfers";
 import { File } from "expo-file-system";
 import { sameNames } from "./clashes";
 import { folderAbove, keyOf, pictured } from "./file_words";
 import { comingFile, dropFile, openedFile, thumbnailFile, trimOpened } from "./phone_cache";
-import { FilesProblem, type Brought, type FileSource, type PhoneFile, type Progress, type PutBack, type Work } from "./source";
+import { FilesProblem, type Brought, type FileSource, type PhoneFile, type Progress, type PutBack, type Trash, type TrashItem, type Work } from "./source";
 
 export type Computer = { id: string; name: string };
 
@@ -41,6 +42,8 @@ export type ComputerSource = FileSource & {
   /** It has answered since Misty was opened, and nothing has kept its files away since. Asking it needs nobody's yes. */
   isOpen: () => boolean;
   folderSize: (path: string) => Promise<{ bytes: number; items: number }>;
+  /** Asks it for something else that Files does there, and says what went wrong in this phone's words. */
+  say: <T>(work: Promise<T>, signal?: AbortSignal) => Promise<T>;
   /** Forgets everything the computer said, because the person signs out. */
   forget: () => void;
 };
@@ -199,7 +202,7 @@ export function computerSource(computer: Computer, carrier: Carrier): ComputerSo
     throw problem.rest === undefined ? new FilesProblem(problem.code, problem.message, null) : problem;
   };
 
-  const putBack = (items: readonly RemoteTrashed[]): PutBack => async () => {
+  const putBack = (items: readonly Pick<RemoteTrashed, "id" | "name">[]): PutBack => async () => {
     const { back, gone, failed, error } = await say(remotePutBack(id, items.map((item) => item.id)));
     const missing = items.filter((item) => !back.includes(item.id));
     if (!missing[0]) return;
@@ -207,6 +210,25 @@ export function computerSource(computer: Computer, carrier: Carrier): ComputerSo
     const left = missing.filter((item) => !gone.includes(item.id));
     const why = failed[0]?.error ?? (error ? problemWith(error, computer.name).message : "");
     throw new FilesProblem("failed", `“${missing[0].name}” couldn't be put back. ${why}`.trim(), left.length ? putBack(left) : null);
+  };
+
+  // Nothing there is deleted for good from here. That stays with the person at the computer.
+  const trash: Trash = {
+    list: async () => {
+      const { items, cut } = await say(remoteTrashed(id));
+      const shown = items.map(({ id: held, name, originalPath, trashedAt, kind, size }): TrashItem => ({
+        id: held, name, folder: kind === "folder" || kind === "package", size, trashedAt, from: originalPath ? folderAbove(originalPath) : "",
+      }));
+      return Object.assign(shown.sort((a, b) => b.trashedAt - a.trashedAt), { cut });
+    },
+    doubts: async (items) => {
+      const found = await say(remotePutBackDoubts(id, items.map((item) => item.id)));
+      return found.flatMap(({ id: held, why }) => {
+        const item = items.find((one) => one.id === held);
+        return item ? [{ item, why }] : [];
+      });
+    },
+    putBack: (items) => putBack(items)(),
   };
 
   /** Why some of a list wasn't done, though the rest was. */
@@ -248,6 +270,7 @@ export function computerSource(computer: Computer, carrier: Carrier): ComputerSo
       return pictures.get(key);
     },
     contents: (file, progress, signal, fresh) => say(bring(file, progress, signal, fresh), signal),
+    facts: (file) => say(remoteMedia(id, file.path)),
     find: async (words) => {
       const { items, state } = await say(remoteFind(id, words, mostFound));
       if (!items.length && state === "indexing")
@@ -256,9 +279,11 @@ export function computerSource(computer: Computer, carrier: Carrier): ComputerSo
       return Object.assign(items.map(fileOf), { cut: items.length >= mostFound });
     },
     folderSize: (path) => say(remoteFolderSize(id, path)),
+    say,
     createFolder: async (into, name) => fileOf(await say(remoteCreateFolder(id, await at(into), name))),
     rename: async (file, name) => fileOf(await say(remoteRename(id, file.path, name))),
     removes: "trash",
+    trash,
     remove: async (files) => {
       const { trashed, failed, error } = await say(remoteTrash(id, files.map((file) => file.path)));
       const problem = partly(failed, error);

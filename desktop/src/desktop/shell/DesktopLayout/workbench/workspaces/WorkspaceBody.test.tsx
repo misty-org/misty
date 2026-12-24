@@ -18,9 +18,14 @@ const entry: WorkspaceEntry = {
 };
 
 vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
-vi.mock("@/shared/lib/checkout_updates", () => ({ useCheckoutUpdates: () => {} }));
+vi.mock("@/shared/lib/checkout_updates", () => ({
+  useCheckoutUpdates: () => {},
+  useLiveCheckout: () => {},
+  checkoutFilesChanged: () => {},
+}));
 vi.mock("./workspace_checkout_status", () => ({ useWorkspaceCheckoutStatus: () => {} }));
 vi.mock("./files/workspace_drafts", () => ({
+  draftAt: () => undefined,
   useWorkspaceDrafts: Object.assign(() => ({}), { getState: () => ({ drafts: new Map() }) }),
 }));
 vi.mock("./files/use_file_commands", () => ({ useFileCommands: () => ({ current: null }) }));

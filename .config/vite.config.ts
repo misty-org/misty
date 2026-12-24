@@ -58,6 +58,25 @@ function platformPage(isMobile: boolean): Plugin {
   };
 }
 
+// A file that only passes on what others export does nothing itself. Saying so lets the window load
+// the parts it uses, instead of everything a feature offers.
+function passOnlyWhatIsUsed(): Plugin {
+  return {
+    name: "misty-pass-only-what-is-used",
+    apply: "build",
+    enforce: "pre",
+    transform(code, id) {
+      const file = id.split("?")[0]!;
+      if (!file.startsWith(resolve(desktop, "src")) || !/\.tsx?$/.test(file)) return;
+      const left = code
+        .replace(/\/\*[\s\S]*?\*\//g, "")
+        .replace(/^\s*\/\/.*$/gm, "")
+        .replace(/export\s+(?:type\s+)?(?:\{[^}]*\}|\*(?:\s+as\s+\w+)?)\s+from\s+"[^"]+";?/g, "");
+      if (!left.trim()) return { code, map: null, moduleSideEffects: false };
+    },
+  };
+}
+
 function stopWhenStranded(): Plugin {
   const watch = (server: { close(): Promise<void> }) =>
     whenStranded(() => {
@@ -136,6 +155,7 @@ export default defineConfig(({ command, mode }) => {
       react({ babel: { plugins: [["babel-plugin-react-compiler", { target: "19" }]] } }),
       tailwindcss(),
       stripAssetSourceMaps(),
+      passOnlyWhatIsUsed(),
       stopWhenStranded(),
       recoverDeadPages(),
       platformPage(isMobile),

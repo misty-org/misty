@@ -28,7 +28,18 @@ export function useNavigationOwner() {
   return { account, profile: profile.id, windowId };
 }
 
-const defaultPins = ["work", "editor", "tasks", "hub", "chats", "library", "browser", "files"];
+const defaultPins = [
+  "work",
+  "editor",
+  "tasks",
+  "calendar",
+  "memory",
+  "hub",
+  "chats",
+  "library",
+  "browser",
+  "files",
+];
 const pinSetting = (scope: string) =>
   createDeviceSettingMap<string[]>({
     scope,
@@ -37,7 +48,8 @@ const pinSetting = (scope: string) =>
         ? [...new Set(raw.filter((id): id is string => typeof id === "string"))]
         : undefined,
   });
-const railPins = pinSetting("shell.rail-pins.v6");
+const railPins = pinSetting("shell.rail-pins.v7");
+const pinsBeforeCalendarAndMemory = pinSetting("shell.rail-pins.v6");
 const pinsBeforeEditor = pinSetting("shell.rail-pins.v5");
 // Pins saved before Files existed. Nothing writes these again, so Files is added only until the
 // person next changes a pin, and unpinning it sticks.
@@ -58,18 +70,35 @@ function withEditor(saved: readonly string[]): string[] {
   return ["editor", ...without];
 }
 
+function withCalendarAndMemory(saved: readonly string[]): string[] {
+  const without = saved.filter((id) => id !== "calendar" && id !== "memory");
+  const tasksIndex = without.indexOf("tasks");
+  if (tasksIndex >= 0) {
+    return [
+      ...without.slice(0, tasksIndex + 1),
+      "calendar",
+      "memory",
+      ...without.slice(tasksIndex + 1),
+    ];
+  }
+  return [...without, "calendar", "memory"];
+}
+
 export function useRailPins(owner: string) {
   const current = railPins.useEntry(owner);
+  const beforeCalendarAndMemory = pinsBeforeCalendarAndMemory.useEntry(owner);
   const beforeEditor = pinsBeforeEditor.useEntry(owner);
   const beforeFiles = pinsBeforeFiles.useEntry(owner);
   return {
     pinned:
       current ??
-      (beforeEditor
-        ? withEditor(beforeEditor)
-        : beforeFiles
-          ? withEditor(withFiles(beforeFiles))
-          : defaultPins),
+      (beforeCalendarAndMemory
+        ? withCalendarAndMemory(beforeCalendarAndMemory)
+        : beforeEditor
+          ? withCalendarAndMemory(withEditor(beforeEditor))
+          : beforeFiles
+            ? withCalendarAndMemory(withEditor(withFiles(beforeFiles)))
+            : defaultPins),
     setPinned: (next: string[]) => railPins.set(owner, next),
   };
 }
@@ -102,6 +131,8 @@ export function dedicatedMode(route: string): ShellMode | null {
     page === "editor" ||
     page === "skills" ||
     page === "agent-tasks" ||
+    page === "calendar" ||
+    page === "memory" ||
     page === "hub" ||
     page === "browser" ||
     page === "files" ||

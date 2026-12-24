@@ -191,7 +191,7 @@ mod tests {
         assert!(!descends(40, parent, |pid| pid == 40));
         assert!(descends(40, parent, |pid| pid == 1));
         assert!(!descends(40, |_| Some(0), |_| true));
-        assert!(!descends(7, |pid| Some(pid), |_| false));
+        assert!(!descends(7, Some, |_| false));
         let misty = |exe: &str| is_one_of(Path::new(exe), None, &[HOST, APP]);
         assert!(misty("/opt/misty/misty-agents"));
         assert!(misty("/x/misty-agents (deleted)"));

@@ -27,9 +27,12 @@ members = [
     "crates/engine",
     "crates/agents",
     "crates/session",
+    "crates/openrouter",
+    "crates/link-preview",
     "crates/sources",
     "crates/thread-folder",
     "crates/cef",
+    "crates/tools",
 ]
 
 [lib]
@@ -85,8 +88,11 @@ files = { path = "crates/files", features = ["tauri"] }
 project = { path = "crates/project" }
 jobs = { path = "crates/jobs" }
 sources = { path = "crates/sources" }
+openrouter = { path = "crates/openrouter" }
+link-preview = { path = "crates/link-preview" }
 thread-folder = { path = "crates/thread-folder" }
 engine = { path = "crates/engine" }
+misty-tools = { path = "crates/tools" }
 misty-canvas-model = { path = "../../packages/canvas/crates/misty-canvas-model" }
 yrs = { version = "0.28", features = ["sync"] }
 misty-office = { path = "../../packages/office" }

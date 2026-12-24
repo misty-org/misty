@@ -51,7 +51,7 @@ afterEach(() => {
 });
 
 describe("turning on two-factor", () => {
-  it("shows the key as a code to scan, with the key itself and Copy beside it", async () => {
+  it("prompts for current password re-entry, then shows the key to scan with Copy beside it", async () => {
     signedInWith(false);
     mocks.api.startSecondFactor.mockResolvedValue({
       secret: "JBSWY3DPEHPK3PXP",
@@ -60,10 +60,39 @@ describe("turning on two-factor", () => {
     render(<TwoFactorSection />);
     expect(screen.queryByRole("button", { name: "Make new codes…" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Turn on…" }));
+    const continueBtn = screen.getByRole("button", { name: "Continue" }) as HTMLButtonElement;
+    expect(continueBtn.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("Current password"), {
+      target: { value: "my-secret-password" },
+    });
+    fireEvent.click(continueBtn);
     await flush();
+    expect(mocks.api.startSecondFactor).toHaveBeenCalledWith("my-secret-password");
     expect(screen.getByRole("img", { name: "Scan with your authenticator app" })).toBeTruthy();
     expect(screen.getByText("JBSW Y3DP EHPK 3PXP")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Copy the key" })).toBeTruthy();
+  });
+});
+
+describe("turning off two-factor", () => {
+  it("requires both current password and 2FA code before removing two-factor", async () => {
+    signedInWith(true);
+    mocks.api.removeSecondFactor.mockResolvedValue(undefined);
+    render(<TwoFactorSection />);
+    fireEvent.click(screen.getByRole("button", { name: "Turn off…" }));
+    const turnOff = screen.getByRole("button", { name: "Turn off" }) as HTMLButtonElement;
+    expect(turnOff.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("Current password"), {
+      target: { value: "my-secret-password" },
+    });
+    expect(turnOff.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("Code from your authenticator app, or a backup code"), {
+      target: { value: "654321" },
+    });
+    expect(turnOff.disabled).toBe(false);
+    fireEvent.click(turnOff);
+    await flush();
+    expect(mocks.api.removeSecondFactor).toHaveBeenCalledWith("654321", "my-secret-password");
   });
 });
 

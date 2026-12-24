@@ -4,7 +4,7 @@ import { assertUploadLimit } from "@misty/work/spaces/upload_limits";
 import { safeTauriAssetUrl } from "@/shared/platform/tauri";
 
 import { assertStableSpaceAccount, spaceRequest, SpaceRequestError } from "./api";
-import { attachmentUploadsPath } from "./attachment_paths";
+import { attachmentUploadsPath } from "@misty/work/spaces/attachment_paths";
 export async function uploadLibraryPath(
   spaceId: string,
   path: string,

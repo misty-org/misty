@@ -15,7 +15,11 @@ vi.mock("./editor_ai_settings", async (original) => ({
 }));
 
 import { useEditorCodeAi } from "./EditorCodeAiHost";
-import { agentChanged, finishAgentReview, getAgentReview } from "./agent_review_store";
+import {
+  agentChanged,
+  finishAgentReview,
+  getAgentReview,
+} from "@misty/work/project/agent_review_store";
 import { getChunks } from "@codemirror/merge";
 
 const review = { undo: vi.fn(async () => {}), undoAll: vi.fn(async () => {}), keepAll: vi.fn() };

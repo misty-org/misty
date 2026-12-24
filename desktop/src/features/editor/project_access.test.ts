@@ -11,7 +11,7 @@ import {
   type ProjectGitPreviewRequest,
   type ProjectGitRebaseStep,
 } from "./project_access";
-import type { ProjectItemChange } from "./project_access_changes";
+import type { ProjectItemChange } from "@misty/work/project/project_access_changes";
 
 const CHANGES: ProjectItemChange[] = [
   { action: "createFile", relative: "a.ts" },
@@ -244,7 +244,7 @@ describe("project_access", () => {
     for (const call of Object.values(calls)) await call().catch(() => {});
     const sent = invokeMock.mock.calls.map((call) => call[1].request);
     await expect(`${JSON.stringify(sent, null, 2)}\n`).toMatchFileSnapshot(
-      "./project_access_requests.json",
+      "../../../../packages/work/src/project/project_access_requests.json",
     );
   });
 });

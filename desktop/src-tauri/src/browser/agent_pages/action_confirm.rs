@@ -13,6 +13,11 @@ use crate::browser::BrowserAgentExecuteRequest;
 
 pub(in crate::browser) const KINDS: [&str; 4] = misty_page_runtime::CONSEQUENCE_KINDS;
 
+/// Payments and checkout flows are permanently blocked for agents in every mode.
+pub(in crate::browser) fn is_permanently_blocked(kind: &str) -> bool {
+    kind == "payment"
+}
+
 pub(in crate::browser) fn asks(request: &BrowserAgentExecuteRequest, kind: &str) -> bool {
     kinds_ask(request.policy.confirm_kinds.as_deref(), kind)
 }
@@ -132,6 +137,9 @@ pub(in crate::browser) async fn ask(
     control: &str,
     reason: &str,
 ) -> Answer {
+    if is_permanently_blocked(kind) {
+        return Answer::Refused;
+    }
     let id = uuid::Uuid::new_v4().to_string();
     let site = view
         .url()
@@ -167,6 +175,9 @@ async fn wait_for_answer<R: Runtime>(
     account: &str,
     question: Question<'_>,
 ) -> Answer {
+    if is_permanently_blocked(question.kind) {
+        return Answer::Refused;
+    }
     let id = question.id.to_owned();
     let (send, receive) = oneshot::channel();
     if let Ok(mut map) = pending().lock() {
@@ -196,6 +207,9 @@ pub(crate) struct ToolAsk<'a> {
 }
 
 pub(crate) async fn ask_tool<R: Runtime>(app: &AppHandle<R>, ask: ToolAsk<'_>) -> Answer {
+    if is_permanently_blocked(ask.kind) {
+        return Answer::Refused;
+    }
     let id = uuid::Uuid::new_v4().to_string();
     wait_for_answer(
         app,

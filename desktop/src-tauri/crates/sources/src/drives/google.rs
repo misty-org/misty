@@ -14,13 +14,14 @@ use super::{
     account_named, address, handed, part, range, split, when, within, Account, Drive, Session,
 };
 use crate::{
-    bytes::{Boxed, Stat},
+    cloud::Trashed,
+    reach::{Boxed, Stat},
     sums::{plain_md5, SumKind},
     web, SourceError, SourceResult,
 };
 
 const FOLDER: &str = "application/vnd.google-apps.folder";
-const FIELDS: &str = "id,name,mimeType,size,modifiedTime,md5Checksum";
+const FIELDS: &str = "id,name,mimeType,size,modifiedTime,md5Checksum,trashedTime,explicitlyTrashed";
 
 #[derive(Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -33,6 +34,10 @@ struct Item {
     size: Option<String>,
     modified_time: Option<String>,
     md5_checksum: Option<String>,
+    trashed_time: Option<String>,
+    /// It was put in the trash itself, not a folder it is in.
+    #[serde(default)]
+    explicitly_trashed: bool,
 }
 
 #[derive(Deserialize)]
@@ -146,6 +151,24 @@ impl Google {
             .clear();
     }
 
+    async fn set_trashed(&self, id: &str, trashed: bool) -> SourceResult<()> {
+        let url = self.file(id)?;
+        let response = self
+            .account
+            .send(true, |client| {
+                client
+                    .request(Method::PATCH, url.clone())
+                    .json(&json!({ "trashed": trashed }))
+            })
+            .await?;
+        self.forget_folders();
+        if response.status().is_success() {
+            Ok(())
+        } else {
+            Err(web::status_error(response.status()))
+        }
+    }
+
     async fn query(&self, query: &str) -> SourceResult<Vec<Item>> {
         let mut found = Vec::new();
         let mut next: Option<String> = None;
@@ -234,6 +257,8 @@ impl Google {
                 size: None,
                 modified_time: None,
                 md5_checksum: None,
+                trashed_time: None,
+                explicitly_trashed: false,
             });
         }
         let (parent, name) = split(&full);
@@ -372,17 +397,62 @@ impl Drive for Google {
 
     fn trash<'a>(&'a self, path: &'a str) -> Boxed<'a, ()> {
         Box::pin(async move {
-            let url = self.file(&self.find(path).await?.id)?;
+            let id = self.find(path).await?.id;
+            self.set_trashed(&id, true).await
+        })
+    }
+
+    fn trashed(&self) -> Boxed<'_, Option<Vec<Trashed>>> {
+        Box::pin(async move {
+            // Others can put what they shared in their own trash, which isn't this account's to empty.
+            let items = self.query("trashed = true and 'me' in owners").await?;
+            Ok(Some(
+                items
+                    .iter()
+                    .filter(|item| item.explicitly_trashed)
+                    .map(|item| Trashed {
+                        id: item.id.clone(),
+                        name: item.name.clone(),
+                        path: String::new(),
+                        folder: item.folder(),
+                        size: item.stat("").size,
+                        trashed_at: when(item.trashed_time.as_deref()),
+                    })
+                    .collect(),
+            ))
+        })
+    }
+
+    fn untrash<'a>(&'a self, id: &'a str) -> Boxed<'a, ()> {
+        Box::pin(self.set_trashed(id, false))
+    }
+
+    fn delete_trashed<'a>(&'a self, id: &'a str) -> Boxed<'a, ()> {
+        Box::pin(async move {
+            let url = self.file(id)?;
+            // Asked again first: it may have been brought back since the list was made.
             let response = self
                 .account
                 .send(true, |client| {
-                    client
-                        .request(Method::PATCH, url.clone())
-                        .json(&json!({ "trashed": true }))
+                    client.get(url.clone()).query(&[("fields", "trashed")])
                 })
                 .await?;
-            self.forget_folders();
-            if response.status().is_success() {
+            if response.status() == reqwest::StatusCode::NOT_FOUND {
+                return Ok(());
+            }
+            if !response.status().is_success() {
+                return Err(web::status_error(response.status()));
+            }
+            let now: Value = web::json(response).await?;
+            if now["trashed"] != true {
+                return Err(SourceError::Changed);
+            }
+            let response = self
+                .account
+                .send(true, |client| client.delete(url.clone()))
+                .await?;
+            if response.status().is_success() || response.status() == reqwest::StatusCode::NOT_FOUND
+            {
                 Ok(())
             } else {
                 Err(web::status_error(response.status()))

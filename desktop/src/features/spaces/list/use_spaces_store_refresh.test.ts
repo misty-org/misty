@@ -64,6 +64,16 @@ describe("Spaces snapshot background refresh", () => {
     });
   });
 
+  it("doesn't call an account switch an error, since it asks again by itself", async () => {
+    apiMocks.snapshot.mockRejectedValue(
+      new SpaceRequestError("The account changed.", 409, "account_changed"),
+    );
+
+    await useSpacesStore.getState().load({ force: true });
+
+    expect(useSpacesStore.getState()).toMatchObject({ loading: false, error: null });
+  });
+
   it("retains a rendered snapshot when background revalidation fails", async () => {
     const current = spaceFixture("Current Space");
     apiMocks.snapshot.mockRejectedValue(

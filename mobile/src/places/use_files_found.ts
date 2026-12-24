@@ -15,9 +15,10 @@ const fewest = 2;
 
 /**
  * Whether a place can be looked through while someone types. A computer has to be open already: asking one that isn't
- * could show a question on its screen, or wait for one that is asleep.
+ * could show a question on its screen, or wait for one that is asleep. A storage has no index, so looking through it
+ * asks for every folder. That is done from its own page only.
  */
-export const isReady = (source: FileSource) => Boolean(source.find) && (!isComputer(source) || source.isOpen());
+export const isReady = (source: FileSource) => Boolean(source.find) && !source.far && (!isComputer(source) || source.isOpen());
 
 /** Looks in every place at once, and tells about each as soon as it has answered. No place waits for another. */
 export function findInPlaces(places: readonly { place: FilePlace; source: FileSource }[], words: string, told: (found: PlaceFound) => void, signal: AbortSignal) {

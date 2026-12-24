@@ -1,25 +1,36 @@
-import { useMemo } from "react";
-import { Check, Monitor } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Monitor } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
   MenuItem,
-  MenuSeparator,
   MenuTrigger,
   Text,
   deviceIcons,
-  notify,
   type devicePlatform,
 } from "@misty/ui";
-import { useHostsStore } from "@/features/account";
-import { listUnifiedDevices } from "@/features/account/remote_devices";
-import { sessionDevices } from "@/features/environment";
-import { useCurrentDeviceId } from "./bot_registry";
 import {
-  resolveThreadDevice,
+  listReachableDevices,
+  type DevicePickerRequirements,
+} from "@misty/work/devices/device_picker";
+import { createDeviceTrustApi } from "@misty/work/devices/device_trust_api";
+import type { TrustedDeviceRecord } from "@misty/work/devices/device_trust_types";
+import { apiRequest } from "@/api/client/request";
+import { useHostsStore } from "@/features/account";
+import { sessionDevices } from "@/features/environment";
+import {
+  resolveReachableThreadDevice,
   selectThreadDevice,
-  type ThreadDeviceOption,
 } from "@/features/agents/composer_controls";
+import { useCurrentDeviceId } from "./bot_registry";
+import { fallbackTrustedDevices } from "./bot_card_draft";
+
+export interface DeviceReadiness {
+  canSend: boolean;
+  selectedDeviceId: string | null;
+  label: string;
+  reason?: string;
+}
 
 export function WorkspaceDeviceMenu({
   scope,
@@ -27,69 +38,160 @@ export function WorkspaceDeviceMenu({
   workspaceDefaultHostId,
   folderHost,
   localDevice,
+  trustedDevices: providedTrustedDevices,
+  requirements,
   iconOnly,
   disabled,
+  onReadinessChange,
 }: {
   scope: string;
   sessionId?: string;
-  workspaceDefaultHostId?: string;
+  workspaceDefaultHostId?: string | null;
   /** The other computer the folder is on. Its agents can only work there. */
   folderHost?: { id: string; label: string; online: boolean };
   localDevice: { platform: ReturnType<typeof devicePlatform>; label: string };
+  trustedDevices?: readonly TrustedDeviceRecord[];
+  requirements?: Omit<DevicePickerRequirements, "currentDesktopDeviceId">;
   iconOnly: boolean;
   disabled: boolean;
+  onReadinessChange?: (readiness: DeviceReadiness) => void;
 }) {
-  const devices = useHostsStore((state) => state.devices);
+  const hostRows = useHostsStore((state) => state.devices);
   const currentDeviceId = useCurrentDeviceId();
+  const [loadedTrusted, setLoadedTrusted] = useState<TrustedDeviceRecord[]>([]);
 
-  const options = useMemo<ThreadDeviceOption[]>(() => {
-    if (folderHost)
+  useEffect(() => {
+    if (providedTrustedDevices) return;
+    let active = true;
+    void createDeviceTrustApi(apiRequest)
+      .listDevices()
+      .then((rows) => {
+        if (active) setLoadedTrusted(rows);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [providedTrustedDevices]);
+
+  const trusted = useMemo<readonly TrustedDeviceRecord[]>(() => {
+    if (providedTrustedDevices) return providedTrustedDevices;
+    if (loadedTrusted.length > 0) return loadedTrusted;
+    if (folderHost) {
       return [
         {
-          deviceId: folderHost.id,
-          label: folderHost.label,
-          kind: "remote",
+          device_id: folderHost.id,
+          name: folderHost.label,
+          platform: "macos",
+          main: false,
+          remote_control: true,
           online: folderHost.online,
+          host_online: folderHost.online,
+          confirmed_at: "1970-01-01T00:00:00Z",
+          confirmed_by_device_id: "",
+          user_present_jkt: "",
+          background_jkt: "",
+          capabilities: {
+            providers: {},
+            workspace_ids: [],
+            browser_available: false,
+            command_lock: "none",
+            biometric_step_up: false,
+            misty_version: "",
+            supported_ops: [],
+          },
+          revoked_at: null,
+          last_seen_at: "",
         },
       ];
-    const unified = listUnifiedDevices(devices, currentDeviceId).filter((d) => d.isComputer);
-    if (unified.length > 0) {
-      return unified.map((dev) => ({
-        deviceId: dev.isCurrent ? "local" : `device:${dev.id}`,
-        label: dev.isCurrent ? `${dev.name} (This device)` : dev.name,
-        kind: dev.isCurrent ? "local" : "remote",
-        online: dev.online,
-      }));
     }
+    if (hostRows.length > 0) return fallbackTrustedDevices(hostRows, currentDeviceId);
     return [
       {
-        deviceId: "local",
-        label: localDevice.label,
-        kind: "local",
+        device_id: currentDeviceId || "local",
+        name: localDevice.label,
+        platform:
+          localDevice.platform === "mac"
+            ? "macos"
+            : localDevice.platform === "windows"
+              ? "windows"
+              : "linux",
+        main: true,
+        remote_control: true,
         online: true,
+        host_online: true,
+        confirmed_at: "1970-01-01T00:00:00Z",
+        confirmed_by_device_id: "",
+        user_present_jkt: "",
+        background_jkt: "",
+        capabilities: {
+          providers: {
+            claude: { installed: true, signed_in: true },
+            codex: { installed: true, signed_in: true },
+          },
+          workspace_ids: [],
+          browser_available: localDevice.platform === "mac",
+          command_lock: localDevice.platform === "mac" ? "macos_seatbelt" : "linux_landlock",
+          biometric_step_up: localDevice.platform === "mac",
+          misty_version: "",
+          supported_ops: [],
+        },
+        revoked_at: null,
+        last_seen_at: "",
       },
     ];
-  }, [devices, currentDeviceId, folderHost, localDevice.label]);
+  }, [currentDeviceId, folderHost, hostRows, loadedTrusted, localDevice, providedTrustedDevices]);
 
-  const effectiveSessionId = sessionId || `draft:${scope}`;
-  // Re-renders this menu when the choice changes.
-  const chosen = sessionDevices.useEntry(effectiveSessionId);
-  const resolved = useMemo(
+  const reachable = useMemo(
     () =>
-      folderHost
-        ? { deviceId: folderHost.id, device: options[0] }
-        : resolveThreadDevice(effectiveSessionId, workspaceDefaultHostId, options),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [effectiveSessionId, folderHost, workspaceDefaultHostId, options, chosen],
+      listReachableDevices(trusted, {
+        ...requirements,
+        currentDesktopDeviceId: currentDeviceId || "local",
+      }),
+    [trusted, requirements, currentDeviceId],
   );
 
-  const DeviceIcon =
-    resolved.device?.kind === "local" ? deviceIcons[localDevice.platform] : Monitor;
-  const triggerLabel =
-    resolved.device?.label ??
-    (resolved.deviceId.startsWith("dev_") || resolved.deviceId.startsWith("device:")
-      ? localDevice.label
-      : resolved.deviceId);
+  const effectiveSessionId = sessionId || `draft:${scope}`;
+  const chosenEntry = sessionDevices.useEntry(effectiveSessionId);
+
+  const resolved = useMemo(
+    () =>
+      resolveReachableThreadDevice({
+        sessionId: effectiveSessionId,
+        defaultDeviceId: folderHost?.id ?? workspaceDefaultHostId ?? (currentDeviceId || "local"),
+        currentDesktopDeviceId: currentDeviceId || "local",
+        reachable,
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-evaluate when sessionDevices entry changes
+    [
+      effectiveSessionId,
+      folderHost?.id,
+      workspaceDefaultHostId,
+      currentDeviceId,
+      reachable,
+      chosenEntry,
+    ],
+  );
+
+  useEffect(() => {
+    onReadinessChange?.({
+      canSend: resolved.canSend,
+      selectedDeviceId: resolved.selectedDeviceId,
+      label: resolved.label,
+      reason: resolved.reason,
+    });
+  }, [
+    onReadinessChange,
+    resolved.canSend,
+    resolved.label,
+    resolved.reason,
+    resolved.selectedDeviceId,
+  ]);
+
+  const isCurrent =
+    resolved.selectedDeviceId !== null &&
+    resolved.selectedDeviceId === (currentDeviceId || "local");
+  const DeviceIcon = isCurrent ? deviceIcons[localDevice.platform] : Monitor;
 
   return (
     <DropdownMenu>
@@ -97,45 +199,47 @@ export function WorkspaceDeviceMenu({
         label="Thread execution device"
         chevron
         icon={DeviceIcon}
-        value={iconOnly ? undefined : triggerLabel}
+        value={iconOnly ? undefined : resolved.label}
         iconOnly={iconOnly}
         disabled={disabled}
         className="[&_[data-platform-mark=apple]]:-translate-y-px"
       />
       <DropdownMenuContent align="start">
-        {options.map((opt, idx) => {
-          const selected = opt.deviceId === resolved.deviceId;
-          const state = opt.kind === "local" ? "This computer" : opt.online ? "Online" : "Offline";
-          return (
-            <div key={opt.deviceId}>
-              {idx === 1 ? <MenuSeparator /> : null}
+        {reachable.length === 0 ? (
+          <div className="px-2 py-2">
+            <Text size="caption" tone="muted" wrap>
+              No reachable computers
+            </Text>
+          </div>
+        ) : (
+          reachable.map((option) => {
+            const dev = option.device;
+            const selected = dev.device_id === resolved.selectedDeviceId;
+            const statusText = !option.eligible
+              ? option.unmetReasons.join(", ")
+              : selected
+                ? "Selected"
+                : dev.device_id === (currentDeviceId || "local")
+                  ? "This computer"
+                  : "Online";
+            return (
               <MenuItem
-                icon={
-                  selected
-                    ? Check
-                    : opt.kind === "local"
-                      ? deviceIcons[localDevice.platform]
-                      : Monitor
-                }
-                label={opt.label}
+                key={dev.device_id}
+                disabled={!option.eligible}
+                label={dev.name || dev.device_id}
                 count={
                   <Text bare size="meta" tone="muted">
-                    {state}
+                    {statusText}
                   </Text>
                 }
                 onSelect={() => {
-                  selectThreadDevice(effectiveSessionId, opt.deviceId, opt.label);
-                  if (!opt.online) {
-                    notify({
-                      tone: "error",
-                      message: `${opt.label} is offline. Misty will not silently fall back to another device.`,
-                    });
-                  }
+                  if (!option.eligible) return;
+                  selectThreadDevice(effectiveSessionId, dev.device_id, dev.name || dev.device_id);
                 }}
               />
-            </div>
-          );
-        })}
+            );
+          })
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

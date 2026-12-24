@@ -4,14 +4,14 @@ import {
   publishLspDiagnostics,
   selectTargetDiagnostics,
   useEditorDiagnosticsStore,
-} from "./editor_diagnostics_store";
+} from "@misty/work/project/editor_diagnostics_store";
 import { isProjectLspTrusted, setProjectLspTrusted } from "./editor_lsp_trust";
 import {
   detectLspLanguage,
   filePathToUri,
   lspLanguageId,
   uriToRelativePath,
-} from "./editor_lsp_types";
+} from "@misty/work/project/editor_lsp_types";
 
 describe("editor LSP types, trust, and diagnostics", () => {
   it("detects TypeScript, JavaScript, Python, Rust, and Go files", () => {

@@ -6,7 +6,7 @@ import type {
   SpaceMember,
   SpaceMessage,
 } from "@/features/spaces/api/dto/entities";
-import type { SpaceMessageHistory } from "@/features/spaces/chat/use_space_message_spans_store";
+import type { SpaceMessageHistory } from "@misty/work/spaces/message_list";
 import type { SpacePresenceViewer } from "./realtime_types";
 
 export interface SpacesStore {

@@ -2,21 +2,26 @@ import { inviteToken } from "@misty/work/spaces/invite_token";
 import type { SpaceInvitationPreview } from "@misty/work/spaces/space_types";
 import { isJoinPending } from "@misty/work/spaces/spaces_api";
 import { BottomSheet, Button, ButtonPair, ChoiceGroup, Field, Notice, Text } from "@misty/ui-native";
+import { useNavigation } from "@react-navigation/native";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 import { useDoing } from "@/model/asked";
 import { useChats } from "@/model/chat_store";
 import { spaceApi, useSpaces } from "@/model/space_store";
+import type { PagesNavigation } from "@/shell/pages";
+import { asksForSecondFactor, joinWaits, needsSecondFactor } from "./second_factor";
 
 type Way = "create" | "join";
 
 /** Makes a Space, or joins one with the link of an invitation. */
-export function NewSpaceSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function NewSpaceSheet({ open, invite = "", onClose }: { open: boolean; /** The link of an invitation someone opened, already filled in. */ invite?: string; onClose: () => void }) {
   const [way, setWay] = useState<Way>("create");
   const [name, setName] = useState("");
   const [link, setLink] = useState("");
   const [found, setFound] = useState<{ token: string; preview: SpaceInvitationPreview }>();
   const [waiting, setWaiting] = useState<string>();
+  const [locked, setLocked] = useState(false);
+  const navigation = useNavigation<PagesNavigation>();
   const { doing, problem, setProblem, run } = useDoing();
   /** Stays the same while the same Space is tried again, so a lost answer never makes two. */
   const key = useRef("");
@@ -25,9 +30,11 @@ export function NewSpaceSheet({ open, onClose }: { open: boolean; onClose: () =>
     setWasOpen(open);
     if (open) {
       setName("");
-      setLink("");
+      setLink(invite);
+      if (invite) setWay("join");
       setFound(undefined);
       setWaiting(undefined);
+      setLocked(false);
       setProblem(undefined);
     }
   }
@@ -52,7 +59,11 @@ export function NewSpaceSheet({ open, onClose }: { open: boolean; onClose: () =>
   const join = () =>
     found &&
     void run("join", async () => {
-      const joined: unknown = await change(() => spaceApi.redeemInvitation(found.token));
+      const joined: unknown = await change(() => spaceApi.redeemInvitation(found.token)).catch((reason: unknown) => {
+        if (!needsSecondFactor(reason)) throw reason;
+        setLocked(true);
+      });
+      if (!joined) return;
       if (isJoinPending(joined)) setWaiting(found.preview.space_name);
       else enter((joined as { id: string }).id);
     });
@@ -75,7 +86,7 @@ export function NewSpaceSheet({ open, onClose }: { open: boolean; onClose: () =>
       }
     >
       {waiting ? (
-        <Notice message={`Your request to join ${waiting} waits for an admin’s approval.`} className="mx-3" />
+        <Notice message={joinWaits(waiting)} className="mx-3" />
       ) : (
         <View className="gap-4 px-3">
           <ChoiceGroup
@@ -97,6 +108,7 @@ export function NewSpaceSheet({ open, onClose }: { open: boolean; onClose: () =>
                 onChangeText={(text) => {
                   setLink(text);
                   setFound(undefined);
+                  setLocked(false);
                   setProblem(undefined);
                 }}
                 placeholder="misty://open/invite/…"
@@ -106,7 +118,19 @@ export function NewSpaceSheet({ open, onClose }: { open: boolean; onClose: () =>
                 returnKeyType="go"
                 onSubmitEditing={submit}
               />
-              {found ? <Text tone="muted">{`${found.preview.inviter_name || "Someone"} invited you to ${found.preview.space_name}.`}</Text> : null}
+              {locked && found ? (
+                <Notice
+                  message={asksForSecondFactor(found.preview.space_name)}
+                  action={{
+                    label: "Turn on",
+                    onPress: () => {
+                      onClose();
+                      navigation.navigate("TwoFactor");
+                    },
+                  }}
+                />
+              ) : null}
+              {found && !locked ? <Text tone="muted">{`${found.preview.inviter_name || "Someone"} invited you to ${found.preview.space_name}.`}</Text> : null}
             </>
           )}
         </View>

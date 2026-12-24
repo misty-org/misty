@@ -26,6 +26,7 @@ vi.mock("@/features/account", () => ({
   useAuth: () => ({ outletKey: "account-1" }),
   useNativeSessionStore: (select: (state: { loadSystem: () => Promise<void> }) => unknown) =>
     select({ loadSystem: host.loadSystem }),
+  ConfirmThisDevice: () => null,
   DevicePreferencesBridge: () => null,
   SecurityNotices: () => null,
 }));

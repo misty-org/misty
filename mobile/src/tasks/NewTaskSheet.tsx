@@ -3,17 +3,20 @@ import type { TaskChange } from "@misty/work/tasks/task_types";
 import { ActionSheet, BottomSheet, Button, ButtonPair, EmptyState, Icon, Notice, PaneLoading, PropertyChip, RowGroup, SwitchRow, Text, useThemeColor } from "@misty/ui-native";
 import { useNavigation } from "@react-navigation/native";
 import { LayoutTemplate } from "lucide-react-native";
-import { useState } from "react";
-import { TextInput, View } from "react-native";
+import { useRef, useState } from "react";
+import { TextInput, View, type TextInputInstance } from "react-native";
 import { useDoing } from "@/model/asked";
 import { me } from "@/model/chat_store";
 import { isActive, useSetup, useTasks } from "@/model/task_store";
 import type { PagesNavigation } from "@/shell/pages";
 import { TaskChips } from "./TaskChips";
+import { WritingField } from "./detail/Rewriter";
 import { TaskFieldSheet, type TaskField } from "./TaskFieldSheet";
+import { useWriting } from "./writing/use_writing";
+import { PeopleToMention, WritingBar } from "./writing/WritingBar";
 
 /** Writes a new task. It starts where the list is: in the open project, or on the person's own list. */
-export function NewTaskSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function NewTaskSheet({ open, start: from, onClose }: { open: boolean; /** What it starts with, such as the column it was added under. */ start?: Partial<TaskDraft>; onClose: () => void }) {
   const navigation = useNavigation<PagesNavigation>();
   const all = useTasks((state) => state.projects);
   const scope = useTasks((state) => state.scope);
@@ -23,6 +26,8 @@ export function NewTaskSheet({ open, onClose }: { open: boolean; onClose: () => 
   const [templating, setTemplating] = useState(false);
   const [templateId, setTemplateId] = useState<string>();
   const [another, setAnother] = useState(false);
+  /** The description is being written, so its tools are over the keyboard. */
+  const [writing, setWriting] = useState(false);
   const { doing, problem, run } = useDoing();
   const here = projects.find((project) => project.id === scope)?.id;
   const blank = (projectId: string): TaskDraft => ({ project_id: projectId, title: "", description: "", status: "todo", priority: "none", assignee_user_id: scope === "mine" ? me : undefined, label_ids: [], fields: {} });
@@ -38,12 +43,22 @@ export function NewTaskSheet({ open, onClose }: { open: boolean; onClose: () => 
   if (open !== wasOpen) {
     setWasOpen(open);
     // What was typed before it was closed is still there. An empty one starts again from the list.
-    if (open && !draft.title.trim() && !draft.description.trim()) start(here ?? (draft.project_id || projects[0]?.id || ""));
+    if (open) {
+      const projectId = from?.project_id ?? here ?? (draft.project_id || projects[0]?.id || "");
+      const words = { title: draft.title, description: draft.description };
+      const written = Boolean(words.title.trim() || words.description.trim());
+      if (!written) start(projectId);
+      // Added somewhere else, so what was typed goes there.
+      if (from) setDraft({ ...(written && projectId === draft.project_id ? draft : { ...blank(projectId), ...(written ? words : {}) }), ...from });
+      setWriting(false);
+    }
   }
+  const description = useRef<TextInputInstance>(null);
   const muted = useThemeColor("cream-muted");
   const bright = useThemeColor("cream-bright");
 
   const change = (next: TaskChange) => setDraft((now) => changedDraft(now, next, setup));
+  const words = useWriting(draft.description, (value) => change({ description: value }), description);
   const project = projects.find((item) => item.id === draft.project_id);
   const moveTo = (id: string) => {
     const left = projects.find((item) => item.id === id)?.space_id !== project?.space_id;
@@ -68,10 +83,18 @@ export function NewTaskSheet({ open, onClose }: { open: boolean; onClose: () => 
       onClose={onClose}
       label="New task"
       footer={
-        <ButtonPair className="px-3 pt-2">
-          <Button size="lg" variant="quiet" label="Cancel" onPress={onClose} />
-          <Button size="lg" variant="primary" label="Create task" busy={Boolean(doing)} disabled={!ready} onPress={create} />
-        </ButtonPair>
+        <>
+          {writing && project ? (
+            <View className="border-t-[0.5px] border-charcoal-border pt-1">
+              <PeopleToMention writing={words} spaceId={project.space_id} />
+              <WritingBar writing={words} />
+            </View>
+          ) : null}
+          <ButtonPair className="px-3 pt-2">
+            <Button size="lg" variant="quiet" label="Cancel" onPress={onClose} />
+            <Button size="lg" variant="primary" label="Create task" busy={Boolean(doing)} disabled={!ready} onPress={create} />
+          </ButtonPair>
+        </>
       }
     >
       {projects.length ? (
@@ -87,19 +110,10 @@ export function NewTaskSheet({ open, onClose }: { open: boolean; onClose: () => 
             maxLength={240}
             returnKeyType="done"
             onSubmitEditing={create}
+            onFocus={() => setWriting(false)}
             className="mx-4 min-h-10 py-1 font-sans text-[20px] font-semibold text-cream-bright"
           />
-          <TextInput
-            multiline
-            scrollEnabled={false}
-            value={draft.description}
-            onChangeText={(description) => change({ description })}
-            placeholder="Add description…"
-            accessibilityLabel="Description"
-            placeholderTextColor={muted}
-            selectionColor={bright}
-            className="mx-4 mb-3 min-h-20 py-1 font-sans text-[16px] text-cream"
-          />
+          <WritingField writing={words} input={description} label="Description" prompt="Add description…" onFocus={() => setWriting(true)} className="mx-4 mb-3 min-h-20 py-1" />
           {templates.length ? (
             <View className="flex-row px-4 pb-1.5">
               <PropertyChip label="Template" value={template?.name ?? "Template"} empty={!template} mark={<Icon icon={LayoutTemplate} size="detail" color="cream-muted" />} onPress={() => setTemplating(true)} />

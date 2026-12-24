@@ -231,35 +231,97 @@ async fn context_of_run(app: &AppHandle, run_id: &str) -> Option<Value> {
         .map(Value::take)
 }
 
+pub(crate) async fn tools_window_label_of_run(app: &AppHandle, run_id: &str) -> Option<String> {
+    if let Some(context) = context_of_run(app, run_id).await {
+        for key in ["toolsWindowLabel", "windowLabel"] {
+            if let Some(label) = context[key]
+                .as_str()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            {
+                return Some(label.to_owned());
+            }
+        }
+    }
+    if let Some(request) = crate::engines::runs::request_of(run_id) {
+        for key in ["toolsWindowLabel", "window_label"] {
+            if let Some(label) = request[key]
+                .as_str()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            {
+                return Some(label.to_owned());
+            }
+        }
+    }
+    None
+}
+
 pub(crate) async fn space_tools_of_run(
     app: &AppHandle,
     run_id: &str,
 ) -> Option<crate::engines::space_tools::RunTools> {
-    let context = context_of_run(app, run_id).await?;
     let request = crate::engines::runs::request_of(run_id)?;
-    if request["space_id"].as_str()? != context["spaceId"].as_str()? {
-        return None;
-    }
-    let window = request["window_label"]
+    let account = request["account"].as_str()?;
+    let mut context = match context_of_run(app, run_id).await {
+        Some(ctx) => ctx,
+        None => {
+            let mut synthesized = json!({
+                "runId": run_id,
+                "account": account,
+                "spaceId": request["space_id"].as_str().unwrap_or(""),
+                "toolsWindowLabel": request["toolsWindowLabel"]
+                    .as_str()
+                    .filter(|s| !s.is_empty())
+                    .or_else(|| request["window_label"].as_str())
+                    .unwrap_or(""),
+            });
+            // Inherit parent's toolsWindowLabel for delegated workers when absent.
+            if synthesized["toolsWindowLabel"]
+                .as_str()
+                .unwrap_or("")
+                .is_empty()
+            {
+                if let Some(parent_id) = request["parent_run_id"].as_str().filter(|s| !s.is_empty())
+                {
+                    if let Some(parent_label) =
+                        Box::pin(tools_window_label_of_run(app, parent_id)).await
+                    {
+                        synthesized["toolsWindowLabel"] = json!(parent_label);
+                    }
+                }
+            }
+            synthesized
+        }
+    };
+    if context["toolsWindowLabel"]
         .as_str()
-        .filter(|value| !value.is_empty());
+        .map(str::trim)
+        .unwrap_or("")
+        .is_empty()
+    {
+        if let Some(fallback) = request["toolsWindowLabel"]
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .or_else(|| request["window_label"].as_str().filter(|s| !s.is_empty()))
+        {
+            context["toolsWindowLabel"] = json!(fallback);
+        } else if let Some(parent_id) = request["parent_run_id"].as_str().filter(|s| !s.is_empty())
+        {
+            if let Some(parent_label) = Box::pin(tools_window_label_of_run(app, parent_id)).await {
+                context["toolsWindowLabel"] = json!(parent_label);
+            }
+        }
+    }
     let profile = request["profile"]
         .as_str()
         .filter(|value| !value.is_empty());
-    crate::engines::space_tools::for_run(
-        run_id,
-        request["account"].as_str()?,
-        &context,
-        |label, account, space| {
-            window.is_none_or(|target| label == target)
-                && app.get_webview(label).is_some()
-                && super::windows::account_of_window(label).as_deref() == Some(account)
-                && crate::browser::app_windows::window_state(label).is_some_and(|window| {
-                    window.space.as_deref() == Some(space)
-                        && profile.is_none_or(|owner| window.profile == owner)
-                })
-        },
-    )
+    crate::engines::space_tools::for_run(run_id, account, &context, |label, account| {
+        app.get_webview(label).is_some()
+            && super::windows::account_of_window(label).as_deref() == Some(account)
+            && crate::browser::app_windows::window_state(label)
+                .is_some_and(|window| profile.is_none_or(|owner| window.profile == owner))
+    })
 }
 
 static HOST: Mutex<Option<String>> = Mutex::new(None);
@@ -591,8 +653,12 @@ impl LocalToolHost for AppToolHost {
             };
             let outcome = match answer {
                 Some(Answer::Done { result }) => {
-                    tool_gate::note_result(&self.app, &store, &facts, &call).await;
-                    LocalToolOutcome::Result(marked(&call.name, result))
+                    if result.get("isError").and_then(Value::as_bool) == Some(true) {
+                        LocalToolOutcome::Result(result)
+                    } else {
+                        tool_gate::note_result(&self.app, &store, &facts, &call).await;
+                        LocalToolOutcome::Result(marked(&call.name, result))
+                    }
                 }
                 Some(Answer::Failed { code, message }) => {
                     LocalToolOutcome::Rejected { code, message }

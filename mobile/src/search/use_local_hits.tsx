@@ -1,16 +1,23 @@
 import { extensionFacts, kindLabel } from "@misty/work/extensions/extension_items";
 import type { ListedExtension } from "@misty/work/extensions/extension_requests";
 import { askApp } from "@misty/work/host/app_requests";
+import { artifactTypeLabel } from "@misty/work/files/library_list";
+import { chatLink, libraryLink } from "@misty/work/spaces/space_links";
+import { taskLink } from "@misty/work/tasks/task_copy";
+import { taskPriorityName, taskStatusName } from "@misty/ui/tasks";
 import { excerpt, fieldScore, matchScore } from "@misty/work/search/search_rank";
 import { Mark } from "@misty/ui-native";
-import { Bot, Brain, Folder, FolderKanban, FolderPlus, Hash, PanelsTopLeft, Settings } from "lucide-react-native";
+import { Bot, Brain, Calendar, Folder, FolderKanban, FolderPlus, GitPullRequest, Hash, PanelsTopLeft, Settings, ShieldAlert, Users } from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
 import { BotFace } from "@/bots/BotRow";
 import { ChatFace, Face } from "@/chats/Face";
 import { ExtensionMark } from "@/extensions/ExtensionsScreen";
+import { sizeText } from "@/library/kinds";
+import { conversationOf } from "@/model/chat_store";
+import { useFilePlaces } from "@/places/file_places";
 import { useBots } from "@/model/bot_store";
 import { chatName, isDirect, me, useChats } from "@/model/chat_store";
-import { latest, useLibrary } from "@/model/library_store";
+import { changedAt, latest, useLibrary, versionCount } from "@/model/library_store";
 import { useMemory } from "@/model/memory_store";
 import { useSearchUses } from "@/model/search_store";
 import { openDirect } from "@/model/space_store";
@@ -23,13 +30,19 @@ import { TaskMark, fileMark, glyph, type PhoneHit } from "./hits";
 
 const places = [
   { page: "Workspaces", label: "Workspaces", icon: PanelsTopLeft, keywords: "repositories folders computers" },
+  { page: "Inbox", label: "Pull requests and issues", icon: GitPullRequest, keywords: "github gitlab review inbox projects" },
+  { page: "Calendar", label: "Calendar", icon: Calendar, keywords: "week day plan schedule due" },
   { page: "Projects", label: "Projects", icon: FolderKanban, keywords: "tasks" },
   { page: "Settings", label: "Settings", icon: Settings, keywords: "account" },
+  { page: "DeviceTrust", label: "Device trust & Stop all Bots", icon: ShieldAlert, keywords: "confirm revoke stop bots" },
   { page: "AddWorkspace", label: "Add a workspace", icon: FolderPlus, keywords: "clone repository folder new" },
   { page: "NewProject", label: "New project", icon: FolderKanban, keywords: "tasks" },
   { page: "BotEditor", label: "New Bot", icon: Bot, keywords: "agent" },
+  { page: "BotGroups", label: "Bot groups", icon: Users, keywords: "agents together" },
   { page: "MemoryEditor", label: "New memory", icon: Brain, keywords: "remember" },
 ] as const;
+
+const placeDetails = { computer: "On your computer", misty: "On this phone", picked: "On this phone", photos: "On this phone", storage: "Storage account" } as const;
 
 type Installed = { computerId: string; item: ListedExtension };
 
@@ -61,9 +74,10 @@ export function useLocalHits(open: boolean, words: string): PhoneHit[] {
   const { conversations, workspaces, computers } = useStore();
   const { chats, people, spaces, spaceId } = useChats();
   const bots = useBots((state) => state.bots);
-  const tasks = useTasks((state) => state.tasks);
+  const { tasks, projects } = useTasks();
+  const { places: filePlaces } = useFilePlaces();
   const files = useLibrary((state) => state.files);
-  const { entries, load: loadMemory } = useMemory();
+  const { files: memoryFiles, load: loadMemory } = useMemory();
   const uses = useSearchUses((state) => state.uses);
   const installed = useInstalled(open);
   useEffect(() => {
@@ -113,18 +127,19 @@ export function useLocalHits(open: boolean, words: string): PhoneHit[] {
         title: item.name,
         detail: computerName(item.computerId),
         mark: glyph(Folder),
+        elsewhere: { label: "Open in Editor", go: (navigation) => navigation.navigate("Editor", { workspaceId: item.id }) },
         open: go((navigation) => navigation.navigate("Workspace", { id: item.id })),
       });
     for (const bot of bots)
       add({
-        id: `bot:${bot.botId}`,
+        id: `bot:${bot.id}`,
         kind: "chats",
         also: ["workspaces"],
         group: "Bots",
         title: bot.name,
-        detail: computerName(bot.deviceId) ?? bot.deviceName,
+        detail: (bot.default_device_id ? computerName(bot.default_device_id) : undefined) ?? "Choose per run",
         mark: <BotFace bot={bot} />,
-        open: go((navigation) => navigation.navigate("Conversation", { id: bot.sessionId })),
+        open: go((navigation) => navigation.navigate("Conversation", { id: bot.thread_id })),
       });
 
     for (const chat of chats) {
@@ -137,6 +152,7 @@ export function useLocalHits(open: boolean, words: string): PhoneHit[] {
           group: "Chats",
           title: chatName(chat, people),
           detail: spaceName(chat.spaceId),
+          link: chatLink(chat.spaceId, { conversationId: conversationOf(chat) || undefined }),
           mark: isDirect(chat) ? <ChatFace chat={chat} people={people} size="sm" /> : glyph(Hash),
           open: go((navigation) => navigation.navigate("Chat", { id: chat.id })),
         },
@@ -171,36 +187,69 @@ export function useLocalHits(open: boolean, words: string): PhoneHit[] {
           detail: spaceName(task.space_id),
           updatedAt: task.updated_at,
           mark: <TaskMark id={task.id} />,
+          link: taskLink(task),
+          facts: [
+            { label: "Status", value: taskStatusName(task.status) },
+            { label: "Priority", value: taskPriorityName(task.priority) },
+            ...(task.assignee_user_id ? [{ label: "Assignee", value: people.find((person) => person.id === task.assignee_user_id)?.name ?? "Someone" }] : []),
+            ...(task.due_on ? [{ label: "Due", value: task.due_on }] : []),
+          ],
           open: go((navigation) => navigation.navigate("Task", { id: task.id, spaceId: task.space_id })),
         },
         task.description,
       );
     }
-    for (const file of files)
-      add({
-        id: `library:${file.id}`,
-        kind: "space",
-        also: ["files"],
-        group: "Library",
-        title: file.name,
-        detail: spaceName(file.spaceId),
-        updatedAt: new Date(latest(file).at).toISOString(),
-        mark: fileMark(file.name),
-        open: go((navigation) => navigation.navigate("File", { id: file.id })),
-      });
-
-    for (const entry of entries ?? [])
+    for (const file of files) {
+      const kind = artifactTypeLabel({ name: file.name, mime: file.mime ?? "" });
+      const project = projects.find((item) => item.id === file.projectId)?.name;
       add(
         {
-          id: `memory:${entry.item.id}`,
+          id: `library:${file.id}`,
+          kind: "space",
+          also: ["files"],
+          group: "Library",
+          title: file.name,
+          detail: spaceName(file.spaceId),
+          updatedAt: new Date(changedAt(file)).toISOString(),
+          mark: fileMark(file.name),
+          link: libraryLink(file.spaceId, file.id),
+          facts: [
+            { label: "Kind", value: kind },
+            ...(project ? [{ label: "Project", value: project }] : []),
+            { label: "Size", value: sizeText(latest(file).size) },
+            { label: "Versions", value: String(versionCount(file)) },
+          ],
+          open: go((navigation) => navigation.navigate("File", { id: file.id })),
+        },
+        "",
+        kind,
+        project,
+      );
+    }
+    for (const place of filePlaces)
+      add({
+        id: `place:${place.id}`,
+        kind: "files",
+        group: "Places in Files",
+        title: place.name,
+        detail: placeDetails[place.kind],
+        mark: glyph(Folder),
+        open: go((navigation) => navigation.navigate("Place", { placeId: place.id })),
+      });
+
+    for (const file of memoryFiles)
+      add(
+        {
+          id: `memory:${file.id}`,
           kind: "settings",
           group: "Memory",
-          title: entry.item.title,
-          detail: entry.scope === "space" ? spaceName(entry.spaceId) : "Private",
+          title: file.path.split("/").pop() || file.path,
+          detail: file.space_id ? spaceName(file.space_id) : "Moved Space",
           mark: glyph(Brain),
-          open: go((navigation) => navigation.navigate("MemoryEditor", { id: entry.item.id })),
+          open: go((navigation) => navigation.navigate("MemoryEditor", { id: file.id })),
         },
-        entry.item.body,
+        file.content,
+        file.path,
       );
     for (const { item, computerId } of installed)
       add(
@@ -233,5 +282,5 @@ export function useLocalHits(open: boolean, words: string): PhoneHit[] {
       );
     }
     return hits;
-  }, [bots, chats, computers, conversations, entries, files, installed, open, people, spaceId, spaces, tasks, uses, words, workspaces]);
+  }, [bots, chats, computers, conversations, filePlaces, files, installed, memoryFiles, open, people, projects, spaceId, spaces, tasks, uses, words, workspaces]);
 }

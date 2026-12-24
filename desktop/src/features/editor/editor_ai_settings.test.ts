@@ -10,7 +10,7 @@ import {
   openRouterComplete,
   useEditorAiSettings,
 } from "./editor_ai_settings";
-import cases from "./secret_file_cases.json";
+import cases from "../../../../packages/work/src/project/secret_file_cases.json";
 
 beforeEach(() => invokeMock.mockReset());
 

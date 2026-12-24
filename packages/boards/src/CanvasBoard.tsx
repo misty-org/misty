@@ -6,6 +6,7 @@ import * as Y from "yjs";
 import { canvasMeta, loadCanvas, saveCanvas } from "@/features/spaces/canvas/canvas_codec";
 import { keepFile, makeSaver, readAsset, tell, type Board, type Opening } from "./bridge";
 import { answerLinks } from "./links";
+import type { LiveBoard } from "./live";
 
 const SCHEME = "misty-artifact:";
 /** Changes that open the file are not the person's, so they are neither saved nor undone. */
@@ -15,12 +16,13 @@ const OPENING = "opening";
 type Writer = { state: EditorState; can(): { undo?(): boolean; redo?(): boolean }; commands: { undo?(): void; redo?(): void } };
 const writer = () => (document.querySelector(".ProseMirror") as (Element & { editor?: Writer }) | null)?.editor;
 
-export function CanvasBoard({ opening, onBoard }: { opening: Opening; onBoard: (board: Board) => void }) {
+export function CanvasBoard({ opening, live, onBoard }: { opening: Opening; live: LiveBoard | null; onBoard: (board: Board) => void }) {
   const doc = useMemo(() => {
+    if (live) return live.room.doc;
     const made = new Y.Doc();
     made.transact(() => loadCanvas(made, opening.text), OPENING);
     return made;
-  }, [opening]);
+  }, [live, opening]);
   const assets = useRef(new Map<string, string | null>());
 
   useEffect(() => {
@@ -39,8 +41,9 @@ export function CanvasBoard({ opening, onBoard }: { opening: Opening; onBoard: (
     };
     const touches = ["pointerdown", "keydown", "beforeinput"] as const;
     for (const kind of touches) document.addEventListener(kind, touch, true);
-    const changed = () => {
-      if (!touched) return;
+    const changed = (_update?: Uint8Array, from?: unknown) => {
+      // What someone else changed is theirs to save.
+      if (!touched || live?.isTheirs(from)) return;
       if (opening.editable) saver.changed();
       const now = String(canvasMeta(doc).get("title") ?? "").trim();
       if (now && now !== title) tell({ type: "title", title: (title = now) });
@@ -60,7 +63,7 @@ export function CanvasBoard({ opening, onBoard }: { opening: Opening; onBoard: (
       for (const kind of touches) document.removeEventListener(kind, touch, true);
       window.removeEventListener("pagehide", saver.flush);
     };
-  }, [doc, onBoard, opening.editable]);
+  }, [doc, live, onBoard, opening.editable]);
 
   const host = useMemo<CanvasHostApi>(
     () => ({
@@ -99,6 +102,7 @@ export function CanvasBoard({ opening, onBoard }: { opening: Opening; onBoard: (
   return (
     <CanvasEditor
       doc={doc}
+      awareness={live?.room.awareness}
       user={opening.me}
       role={opening.editable ? "edit" : "view"}
       file={{ id: opening.id, name: opening.name }}

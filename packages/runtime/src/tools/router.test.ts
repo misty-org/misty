@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
+import { createDirectSpaceClients } from "../api_client.js";
 import { createMistyToolRouter, type MistyToolContext } from "./domains.js";
 import { paginate, textResult } from "./router.js";
 
 describe("Misty domain router", () => {
-  it("exposes unprefixed top-level tools and supports progressive help discovery", async () => {
+  it("exposes catalog-backed top-level tools and supports progressive help discovery", async () => {
     const router = createMistyToolRouter();
     const names = router.tools().map((t) => t.name);
     expect(names).toEqual([
@@ -12,28 +13,35 @@ describe("Misty domain router", () => {
       "sheets",
       "slides",
       "canvas",
-      "whiteboard",
       "spaces",
       "library",
       "projects",
       "memory",
+      "calendar",
+      "pages",
+      "bots",
+      "automations",
       "app",
       "preview",
       "theme",
+      "editor",
     ]);
 
     const ctx: MistyToolContext = { spaceId: "sp_1", agent: { id: "ag_1", name: "Claude" } };
     const overview = await router.call("help", {}, ctx);
     expect(overview.isError).toBeUndefined();
     expect(overview.content[0]?.text).toContain('"name": "docs"');
-    expect(overview.content[0]?.text).toContain('"name": "library"');
+    expect(overview.content[0]?.text).toContain('"name": "calendar"');
+    expect(overview.content[0]?.text).toContain('"name": "pages"');
+    expect(overview.content[0]?.text).toContain('"name": "automations"');
+    expect(overview.content[0]?.text).toContain('"name": "bots"');
 
     const docsActions = await router.call("help", { domain: "docs" }, ctx);
-    expect(docsActions.content[0]?.text).toContain('"name": "replace"');
+    expect(docsActions.content[0]?.text).toContain('"name": "edit"');
     expect(docsActions.content[0]?.text).toContain('"safety":');
 
-    const replaceSchema = await router.call("help", { domain: "docs", action: "replace" }, ctx);
-    expect(replaceSchema.content[0]?.text).toContain('"find"');
+    const editSchema = await router.call("help", { domain: "docs", action: "edit" }, ctx);
+    expect(editSchema.content[0]?.text).toContain('"ops"');
   });
 
   it("filters to read-only actions when readOnlyOnly is enabled (Plan mode)", () => {
@@ -41,31 +49,30 @@ describe("Misty domain router", () => {
     const readOnlyTools = router.tools({ readOnlyOnly: true });
     const spacesTool = readOnlyTools.find((t) => t.name === "spaces");
     expect(spacesTool).toBeDefined();
-    const actionEnum = ((spacesTool?.inputSchema.properties as Record<string, { enum?: string[] }>)?.action?.enum) ?? [];
+    const actionEnum =
+      (spacesTool?.inputSchema.properties as Record<string, { enum?: string[] }>)?.action?.enum ?? [];
     expect(actionEnum).toContain("info");
     expect(actionEnum).toContain("messages_read");
-    expect(actionEnum).not.toContain("delete");
+    expect(actionEnum).toContain("thread_read");
     expect(actionEnum).not.toContain("message_send");
     expect(spacesTool?.annotations?.readOnlyHint).toBe(true);
   });
 
-  it("reports per-action safety tiers accurately", () => {
+  it("reports per-action safety tiers matching actions_generated.json", () => {
     const router = createMistyToolRouter();
     expect(router.safetyOf("spaces", "info")).toBe("read");
-    expect(router.safetyOf("spaces", "delete")).toBe("destructive");
-    expect(router.safetyOf("spaces", "role_manage")).toBe("admin");
-    expect(router.safetyOf("docs", "insert")).toBe("write");
-    expect(router.safetyOf("library", "delete")).toBe("destructive");
+    expect(router.safetyOf("spaces", "message_edit")).toBe("admin");
+    expect(router.safetyOf("docs", "edit")).toBe("write");
+    expect(router.safetyOf("memory", "request_public")).toBe("admin");
+    expect(router.safetyOf("pages", "add_to_library")).toBe("admin");
     expect(router.safetyOf("theme", "get")).toBe("read");
     expect(router.safetyOf("preview", "list")).toBe("read");
+    expect(router.safetyOf("editor", "open")).toBe("write");
   });
 
-  it("offers the native domain actions with readOnlyOnly filtering and host dispatch", async () => {
+  it("offers native domain actions with readOnlyOnly filtering and host dispatch", async () => {
     const router = createMistyToolRouter();
-    const nativeNames = [
-      "preview",
-      "theme",
-    ];
+    const nativeNames = ["preview", "theme", "editor"];
     const nativeActionCount = router.domains
       .filter((d) => nativeNames.includes(d.name))
       .reduce((sum, d) => sum + d.actions.length, 0);
@@ -87,64 +94,59 @@ describe("Misty domain router", () => {
     expect(handler).toHaveBeenCalledOnce();
   });
 
-  it("self-corrects when required parameters are missing or have wrong types", async () => {
+  it("self-corrects when required parameters are missing, have wrong types, or include unknown fields", async () => {
     const router = createMistyToolRouter();
     const ctx: MistyToolContext = { spaceId: "sp_1", agent: { id: "ag_1", name: "Codex" } };
-    const missing = await router.call("docs", { action: "replace", document: "Spec.docx" }, ctx);
+
+    const missing = await router.call("docs", { action: "find", spaceId: "sp_1", artifactId: "art_1" }, ctx);
     expect(missing.isError).toBe(true);
     expect(missing.content[0]?.text).toContain("missing required field");
-    expect(missing.content[0]?.text).toContain("find");
+    expect(missing.content[0]?.text).toContain("query");
 
-    const badType = await router.call("sheets", { action: "insert_rows", sheet: "Q4.xlsx", at: "not-a-number" }, ctx);
+    const badType = await router.call(
+      "docs",
+      { action: "render", spaceId: "sp_1", artifactId: "art_1", page: "not-a-number" },
+      ctx,
+    );
     expect(badType.isError).toBe(true);
     expect(badType.content[0]?.text).toContain("expected number");
+
+    const extraField = await router.call(
+      "docs",
+      { action: "read", spaceId: "sp_1", artifactId: "art_1", extra: true },
+      ctx,
+    );
+    expect(extraField.isError).toBe(true);
+    expect(extraField.content[0]?.text).toContain('unknown field "extra"');
   });
 
-  it("saves local agent output to the Space Library via library.save", async () => {
+  it("saves content to the Space Library via library.save using presigned uploads", async () => {
     const router = createMistyToolRouter();
-    const create = vi.fn(async (input: { name: string; bytes: Uint8Array }) => ({
-      id: "art_new",
-      space_id: "sp_1",
-      name: input.name,
-      mime: "text/plain",
-      size: input.bytes.byteLength,
-      version_count: 1,
-    }));
-    const ctx: MistyToolContext = {
-      spaceId: "sp_1",
-      agent: { id: "ag_1", name: "Antigravity" },
-      readLocalFile: async () => new TextEncoder().encode("generated output"),
-      clients: {
-        artifacts: {
-          list: async () => [],
-          get: async () => {
-            throw new Error("unused");
-          },
-          content: async () => new Uint8Array(),
-          create,
-          saveVersion: async () => {
-            throw new Error("unused");
-          },
-          rename: async () => {
-            throw new Error("unused");
-          },
-          remove: async () => undefined,
-          listVersions: async () => [],
-          restoreVersion: async () => {
-            throw new Error("unused");
-          },
-          deleteVersion: async () => undefined,
-          setVisibility: async () => undefined,
-          usage: async () => ({}),
-        },
-        projects: {} as NonNullable<MistyToolContext["clients"]>["projects"],
-        spaces: {} as NonNullable<MistyToolContext["clients"]>["spaces"],
-      },
-    };
-
-    const res = await router.call("library", { action: "save", name: "summary.txt", path: "/tmp/summary.txt" }, ctx);
+    const fetch = vi.fn<typeof globalThis.fetch>(async (url, init) => {
+      const target = String(url);
+      if (target.endsWith("/artifacts/uploads")) {
+        return Response.json({ upload_id: "up_9", present: true });
+      }
+      if (target.endsWith("/artifacts") && init?.method === "POST") {
+        const body = JSON.parse(String(init.body)) as { name: string };
+        return Response.json({
+          id: "art_new",
+          space_id: "sp_1",
+          name: body.name,
+          mime: "text/plain",
+          size: 16,
+          version_count: 1,
+        });
+      }
+      return Response.json({});
+    });
+    const clients = createDirectSpaceClients({ server: "https://misty.invalid", spaceId: "sp_1", fetch });
+    const res = await router.call(
+      "library",
+      { action: "save", spaceId: "sp_1", name: "summary.txt", content: "generated output", mime: "text/plain" },
+      { spaceId: "sp_1", agent: { id: "ag_1", name: "Bot" }, clients },
+    );
     expect(res.isError).toBeUndefined();
-    expect(create).toHaveBeenCalledTimes(1);
     expect(res.content[0]?.text).toContain('"id": "art_new"');
   });
 
@@ -153,12 +155,20 @@ describe("Misty domain router", () => {
     const docsHandler = vi.fn(() => textResult("Updated Spec.docx"));
     const ctx: MistyToolContext = {
       spaceId: "sp_1",
-      agent: { id: "ag_grok", name: "Grok" },
+      agent: { id: "ag_1", name: "EditorAgent" },
       editors: { docs: docsHandler },
     };
-    const res = await router.call("docs", { action: "insert", document: "Spec.docx", text: "Hello" }, ctx);
+    const res = await router.call(
+      "docs",
+      { action: "edit", spaceId: "sp_1", artifactId: "art_1", ops: [{ type: "insert", text: "Hello" }] },
+      ctx,
+    );
     expect(res.isError).toBeUndefined();
-    expect(docsHandler).toHaveBeenCalledWith("insert", { action: "insert", document: "Spec.docx", text: "Hello" }, ctx);
+    expect(docsHandler).toHaveBeenCalledWith(
+      "edit",
+      { action: "edit", spaceId: "sp_1", artifactId: "art_1", ops: [{ type: "insert", text: "Hello" }] },
+      ctx,
+    );
   });
 
   it("paginates large arrays cleanly with truncation metadata", () => {

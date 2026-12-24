@@ -13,7 +13,7 @@ import {
   type Dispatch,
   type SetStateAction,
 } from "react";
-import { spaceMessagePageSize } from "@/features/spaces/api/chat";
+import { spaceMessagePageSize } from "@misty/work/spaces/chat_api";
 import {
   historyAfterNewestPage,
   mergeNewestSpaceMessagePage,
@@ -24,9 +24,9 @@ import {
   withThreadReply,
   withoutThreadReply,
   type SpaceMessageHistory,
-} from "@/features/spaces/chat/use_space_message_spans_store";
+} from "@misty/work/spaces/message_list";
 import { spacesResyncEvent } from "@/features/spaces/list/spaces_resync";
-import { coalescedReload } from "@/features/spaces/list/coalesced_reload";
+import { coalescedReload } from "@misty/work/realtime/coalesced_reload";
 import {
   reloadSpaceConversations,
   useSpaceConversationList,

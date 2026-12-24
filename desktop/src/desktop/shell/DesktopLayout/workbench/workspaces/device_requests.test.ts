@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   invoke: vi.fn(),
   heard: undefined as ((event: { payload: { id: string } }) => void) | undefined,
   stopped: vi.fn(),
+  stopSharing: vi.fn(),
   folder: vi.fn(),
   find: vi.fn(),
   catalog: vi.fn(),
@@ -20,6 +21,7 @@ vi.mock("@/native/invoke", () => ({ invoke: mocks.invoke }));
 vi.mock("@/features/spaces", () => ({
   useProjectRepositoryStore: { getState: () => ({ byProjectId: {} }) },
 }));
+vi.mock("./shared_folders", () => ({ followSharedFolders: () => mocks.stopSharing }));
 vi.mock("./catalog", () => ({ getWorkspaceCatalog: () => ({ items: [{ id: "w1", name: "M" }] }) }));
 vi.mock("./workspace_folder", () => ({
   getWorkspaceFolders: () => ({ w1: "/code/misty" }),
@@ -73,8 +75,6 @@ beforeEach(async () => {
     .upsertSession({ sessionId: "s1", account: "me", workspaceId: "w1" } as AgentSession);
   mocks.invoke.mockResolvedValue(undefined);
   stop = answerDeviceRequests({ account: "me", scope: "scope" });
-  expect(mocks.invoke).toHaveBeenCalledWith("space_folders_share", { account: "me" });
-  mocks.invoke.mockClear();
   await vi.waitFor(() => expect(mocks.heard).toBeTruthy());
 });
 afterEach(() => {

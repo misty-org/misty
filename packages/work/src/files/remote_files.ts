@@ -297,7 +297,12 @@ async function theAnswer<T>(computer: string, { stillWorking }: StillWorking): P
   }
 }
 
-async function ask<T>(computer: string, op: string, args: Record<string, unknown>): Promise<T> {
+/** Asks a computer for one of Files' operations, however long its answer takes. */
+export async function askComputer<T>(
+  computer: string,
+  op: string,
+  args: Record<string, unknown>,
+): Promise<T> {
   try {
     const answer = await hostTransport().request<T | StillWorking>(computer, op, args);
     return isWorking(answer) ? await theAnswer<T>(computer, answer) : answer;
@@ -305,6 +310,8 @@ async function ask<T>(computer: string, op: string, args: Record<string, unknown
     throw asRemoteFilesError(cause, computer);
   }
 }
+
+const ask = askComputer;
 
 /** Asks for one thing after another. What stops it partway is told beside what was answered by then. */
 async function askEach<T>(

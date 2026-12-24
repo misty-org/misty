@@ -1,5 +1,5 @@
 import { invoke } from "@/native/invoke";
-import { parseRemoteFolder } from "@/shared/lib/remote_folder";
+import { parseRemoteFolder } from "@misty/work/project/remote_folder";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { createDeviceSettingMap } from "@/shared/lib/device_setting_map";
 

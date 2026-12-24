@@ -39,10 +39,7 @@ pub(crate) async fn execute_agent_request(
             | "browser.skill"
     ) {
         let url = AgentPage::open(&app, &id)?.url()?;
-        if let Some(reason) = crate::browser::agent_pages::page_agent::site_blocked(
-            &url,
-            &request.policy.site_blocks.clone().unwrap_or_default(),
-        ) {
+        if let Some(reason) = crate::browser::agent_pages::page_agent::site_blocked(&url) {
             return Err(reason);
         }
         let sessions = state

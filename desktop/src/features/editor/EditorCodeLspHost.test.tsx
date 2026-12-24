@@ -23,8 +23,11 @@ vi.mock("@tauri-apps/api/event", () => ({
 vi.mock("@misty/ui", async (original) => ({ ...(await original<object>()), notify }));
 
 import { CodePlacesList } from "./CodePlacesList";
-import { showFoundPlaces } from "./code_places_store";
-import { selectTargetDiagnostics, useEditorDiagnosticsStore } from "./editor_diagnostics_store";
+import { showFoundPlaces } from "@misty/work/project/code_places_store";
+import {
+  selectTargetDiagnostics,
+  useEditorDiagnosticsStore,
+} from "@misty/work/project/editor_diagnostics_store";
 import { setProjectLspTrusted } from "./editor_lsp_trust";
 import { useEditorCodeLsp } from "./EditorCodeLspHost";
 import type { ProjectTarget } from "./project_access";

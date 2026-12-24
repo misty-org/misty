@@ -449,6 +449,16 @@ mod system {
     }
 }
 
+/// As `can_put_back`, also for what something else than Misty put there.
+pub(super) fn is_in_trash(id: &str) -> bool {
+    let is_ours = ledger().iter().any(|item| item.id == id);
+    if is_ours {
+        can_put_back(id)
+    } else {
+        noted(id).is_some()
+    }
+}
+
 /// For agents' changes, which keep to the person's narrower gate.
 pub fn trash_paths(paths: &[PathBuf]) -> (Vec<TrashedItem>, Vec<Failure>) {
     trash_for(paths, WalkFor::Person)

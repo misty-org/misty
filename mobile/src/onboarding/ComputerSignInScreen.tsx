@@ -23,6 +23,8 @@ export function ComputerSignInScreen({ navigation }: NativeStackScreenProps<Page
     if (!given) return;
     const leaving = new AbortController();
     const ends = setTimeout(() => {
+      // The computer has said yes already, and what is left is to confirm this phone.
+      if (useAccount.getState().confirming) return;
       leaving.abort();
       setOver(true);
     }, given.expiresAt - Date.now());

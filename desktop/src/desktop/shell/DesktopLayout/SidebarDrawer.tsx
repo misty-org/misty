@@ -36,12 +36,14 @@ export function SidebarDrawer(props: {
   const footer = useRef<HTMLDivElement>(null);
   const [resizing, setResizing] = useState(false);
   const hidden = props.railOnly || (collapsed && !revealed);
-  const wasCollapsed = useRef(collapsed);
+  const wasPreferred = useRef(preference);
   const slide = useRef<Animation | null>(null);
   useLayoutEffect(() => () => slide.current?.cancel(), []);
   useLayoutEffect(() => {
-    const toggled = wasCollapsed.current !== collapsed;
-    wasCollapsed.current = collapsed;
+    // Only hiding or showing the sidebar slides. Going to a page without one opens that page at its
+    // own size at once, since a slide would lay the whole page out again on every frame.
+    const toggled = !props.railOnly && wasPreferred.current !== preference;
+    wasPreferred.current = preference;
     const element = wrapper.current;
     if (!element?.animate) return;
     // Reverse a rapid toggle from the painted edge, not the previous endpoint.
@@ -59,7 +61,7 @@ export function SidebarDrawer(props: {
       ...dockingMotion,
       duration: dockingMotion.duration * Math.min(1, Math.abs(to - from) / span),
     });
-  }, [collapsed, resizing]);
+  }, [collapsed, preference, props.railOnly, resizing]);
   useEffect(() => {
     if (!collapsed || props.railOnly) {
       setRevealed(false);

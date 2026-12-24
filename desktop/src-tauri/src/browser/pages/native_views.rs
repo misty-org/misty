@@ -20,7 +20,9 @@ pub(in crate::browser) fn remember_main_macos_webview(
         })
         .map_err(|error| error.to_string())?;
     if !renderer(window_label).transparent {
-        if let Err(error) = main_webview.set_background_color(Some(tauri::window::Color(0, 0, 0, 0))) {
+        if let Err(error) =
+            main_webview.set_background_color(Some(tauri::window::Color(0, 0, 0, 0)))
+        {
             return Err(error.to_string());
         }
     }

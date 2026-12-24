@@ -1,6 +1,8 @@
 import { nameOf } from "@misty/work/files/workspace_files";
 import { askApp } from "@misty/work/host/app_requests";
 import { plainLine } from "@misty/work/progress/step_view";
+import { chatLink } from "@misty/work/spaces/space_links";
+import { taskLink } from "@misty/work/tasks/task_copy";
 import { excerpt, fieldScore } from "@misty/work/search/search_rank";
 import { useSearchSources, type SearchSource } from "@misty/work/search/search_sources";
 import { createSpaceSearch, type SpaceTextHit } from "@misty/work/search/space_search";
@@ -60,6 +62,8 @@ export function useRemoteHits(open: boolean, words: string, kind: PhoneSearchKin
             detail: workspace.name,
             match: Math.max(fieldScore(words, nameOf(file.path), file.path), 4 - index * 0.1),
             mark: file.isDir ? glyph(Folder) : fileMark(file.path),
+            facts: [{ label: "Workspace", value: workspace.name }, { label: "Path", value: file.path }],
+            elsewhere: file.isDir ? undefined : { label: "Open in Editor", go: (navigation) => navigation.navigate("Editor", { workspaceId: workspace.id, path: file.path }) },
             open: () => (navigation) =>
               file.isDir
                 ? navigation.navigate("Folder", { workspaceId: workspace.id, path: file.path })
@@ -89,6 +93,7 @@ function writtenHit(hit: SpaceTextHit, words: string, spaceName: string, index: 
       group: "Tasks",
       title: hit.title,
       mark: <TaskMark id={hit.id} />,
+      link: taskLink({ id: hit.id, space_id: hit.spaceId }),
       open: () => (navigation) => navigation.navigate("Task", { id: hit.id, spaceId: hit.spaceId }),
     };
   const chatId = hit.conversationId ?? defaultChatId(hit.spaceId);
@@ -100,9 +105,11 @@ function writtenHit(hit: SpaceTextHit, words: string, spaceName: string, index: 
     group: "Messages",
     title: !chat || isDirect(chat) ? hit.title : `${hit.title} in #${chatName(chat, people)}`,
     mark: <AuthorFace id={hit.authorId} />,
+    message: { spaceId: hit.spaceId, id: hit.id },
+    link: chatLink(hit.spaceId, { conversationId: hit.conversationId, threadId: hit.threadId, messageId: hit.id }),
     open: () => (navigation) =>
       hit.threadId
-        ? navigation.navigate("Thread", { id: hit.threadId, messageId: hit.id })
+        ? navigation.navigate("Thread", { id: hit.threadId, spaceId: hit.spaceId, messageId: hit.id })
         : navigation.navigate("Chat", { id: chatId, messageId: hit.id }),
   };
 }

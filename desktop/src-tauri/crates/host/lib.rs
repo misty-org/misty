@@ -8,14 +8,49 @@ pub mod api;
 #[allow(
     clippy::disallowed_methods,
     clippy::disallowed_types,
-    reason = "bot_worker persists authoritative durable schedules, delegations, and approvals on the Bot home host"
+    reason = "automations persists offline automation edits in the host's session folder"
 )]
-mod bot_memory;
+pub mod automations;
+#[allow(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "bot_card verifies signed Bot cards and updates SQLite watermarks in the host's data store"
+)]
+pub mod bot_card;
+pub mod bot_exchanges;
+#[allow(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "bot_jobs creates and sweeps isolated per-job scratch folders under the host's session directory"
+)]
+pub mod bot_jobs;
+#[allow(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "bot_turns keeps pending Bot turns inside the host's own session folder"
+)]
 mod bot_turns;
+#[allow(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "bot_worker persists durable delegation and legacy folder state in the host's session folder"
+)]
 mod bot_worker;
 mod clients;
+#[allow(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "code_work prepares isolated local git clones and runs locked commands inside per-job scratch directories"
+)]
+pub mod code_work;
 mod computer;
 mod cron;
+#[allow(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "device_trust stores sealed device trust state and SQLite revocation blocklist in the host's session folder"
+)]
+pub mod device_trust;
 mod engines;
 #[allow(
     clippy::disallowed_methods,
@@ -38,6 +73,8 @@ mod handoff_flow;
 )]
 mod journal;
 mod mcp_proxy;
+pub mod mcp_server;
+pub mod memory_index;
 mod notify;
 mod outbox;
 #[allow(
@@ -52,6 +89,11 @@ mod processes;
     reason = "tests build their fixtures in their own temporary folders"
 )]
 mod project_bridge;
+#[allow(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "project_folders canonicalizes and checks the owner's configured authorized roots"
+)]
 mod project_folders;
 #[allow(
     clippy::disallowed_methods,
@@ -78,6 +120,11 @@ mod runs;
     reason = "the host's lock, socket and host.json are its own files in its session folder"
 )]
 mod server;
+#[allow(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "settings persists host settings.json in the host's own session folder"
+)]
 mod settings;
 pub mod shells;
 #[allow(
@@ -86,6 +133,15 @@ pub mod shells;
     reason = "the owner's commands keep this computer's record and allowed folders in ~/.misty"
 )]
 mod sign_in;
+#[cfg_attr(
+    test,
+    allow(
+        clippy::disallowed_methods,
+        clippy::disallowed_types,
+        reason = "tests build their fixtures in their own temporary folders"
+    )
+)]
+mod ssh_projects;
 pub(crate) mod terminal;
 mod terminals;
 
@@ -96,6 +152,14 @@ mod terminals;
     reason = "tests build their fixtures in their own temporary folders"
 )]
 mod tests;
+
+#[cfg(test)]
+#[allow(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "proving job tests build practice git repos and check real OS command lock containment"
+)]
+mod proving_jobs_tests;
 
 use std::ffi::OsString;
 

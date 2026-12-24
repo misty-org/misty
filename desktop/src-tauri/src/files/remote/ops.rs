@@ -34,7 +34,7 @@ use crate::files::{
 
 const MOST_ENTRIES: usize = 20_000;
 /// An answer over 1.5 MB isn't passed on, so a list ends well before that.
-const MOST_LIST_BYTES: usize = 1_200_000;
+pub(super) const MOST_LIST_BYTES: usize = 1_200_000;
 const MOST_HEAD: u64 = 256 * 1024;
 const MOST_THUMBNAIL: usize = 64 * 1024;
 const MOST_FOUND: usize = 500;
@@ -99,7 +99,7 @@ fn admits(cx: &OpContext) -> Result<Option<Admits>, String> {
     }
 }
 
-fn whose(cx: &OpContext, places: Vec<PathBuf>) -> Whose {
+pub(super) fn whose(cx: &OpContext, places: Vec<PathBuf>) -> Whose {
     let agent = match &cx.caller {
         Caller::Peer { agent, .. } => agent.clone(),
         _ => None,

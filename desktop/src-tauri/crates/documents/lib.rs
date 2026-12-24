@@ -1,6 +1,8 @@
 //! Documents prepared for agents: Misty reads the file it was given, and the `misty-agents` worker
 //! parses it from the bytes, so no document is ever parsed in Misty itself.
 
+#[path = "src/headless_office.rs"]
+pub mod headless_office;
 pub mod page;
 pub mod read;
 pub mod worker;

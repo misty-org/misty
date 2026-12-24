@@ -14,9 +14,9 @@ export interface OfficeEditEvent {
 }
 
 const READ_ONLY_ACTIONS: Readonly<Record<OfficeAgentDomain, ReadonlySet<string>>> = {
-  docs: new Set(["list", "read", "find", "export", "render_page"]),
+  docs: new Set(["list", "read", "find", "export", "render", "render_page"]),
   sheets: new Set(["list", "read", "find", "export", "column_stats"]),
-  slides: new Set(["list", "read", "find_text", "export", "render_slide"]),
+  slides: new Set(["list", "read", "find_text", "export", "render", "render_slide"]),
   canvas: new Set(["list", "read", "board_read"]),
   whiteboard: new Set(["list", "read"]),
 };

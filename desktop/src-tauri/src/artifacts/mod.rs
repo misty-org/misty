@@ -23,7 +23,6 @@ use crate::server_api::{segment, Server, ServerError};
 
 const PAGE: usize = 200;
 const MOST_PAGES: usize = 50;
-const MOST_TRIES: usize = 3;
 const MAX_NAME_BYTES: usize = 255;
 
 #[derive(Clone, Debug, Default, Serialize)]
@@ -93,7 +92,9 @@ struct Page {
 }
 
 pub(crate) struct Tags<'a> {
+    #[allow(dead_code)]
     pub agent_id: &'a str,
+    #[allow(dead_code)]
     pub thread_id: &'a str,
     pub path: &'a str,
 }
@@ -398,10 +399,6 @@ async fn upload(server: &Server, space: &str, file: &Path) -> Result<String, Str
     Ok(upload_id)
 }
 
-fn retry(error: &ServerError, attempt: usize) -> bool {
-    attempt + 1 < MOST_TRIES && error.status == 409 && error.code == "version_conflict"
-}
-
 pub(crate) async fn create(
     server: &Server,
     space: &str,
@@ -421,18 +418,13 @@ pub(crate) async fn create(
     };
     let file = staged(source).await?;
     let upload_id = upload(server, space, file.path()).await?;
-    let mut body = json!({
+    let body = json!({
         "id": id,
         "name": name,
         "mime": mime,
         "path": tags.path,
         "upload_id": upload_id,
     });
-    for (field, value) in [("agent_id", tags.agent_id), ("thread_id", tags.thread_id)] {
-        if !value.is_empty() {
-            body[field] = json!(value);
-        }
-    }
     let wire: Wire = server
         .json(Method::POST, &space_path(space, ""), Some(body))
         .await?;
@@ -444,34 +436,34 @@ pub(crate) async fn add_version(
     space: &str,
     id: &str,
     source: &Source,
-    agent_id: &str,
-    thread_id: &str,
+    base_version: Option<u64>,
 ) -> Result<Artifact, String> {
     let file = staged(source).await?;
-    for attempt in 0..MOST_TRIES {
-        let wire = get_wire(server, space, id).await?;
-        let upload_id = upload(server, space, file.path()).await?;
-        let version = wire.last_version.max(wire.current_version) + 1;
-        let mut body = json!({ "upload_id": upload_id, "version": version });
-        for (field, value) in [("agent_id", agent_id), ("thread_id", thread_id)] {
-            if !value.is_empty() {
-                body[field] = json!(value);
-            }
+    let base = match base_version.filter(|version| *version > 0) {
+        Some(expected) => expected,
+        None => {
+            let wire = get_wire(server, space, id).await?;
+            wire.last_version.max(wire.current_version)
         }
-        match server
-            .json::<Wire>(
-                Method::POST,
-                &artifact_path(space, id, "/versions"),
-                Some(body),
-            )
-            .await
-        {
-            Ok(wire) => return open_wire(wire),
-            Err(error) if retry(&error, attempt) => continue,
-            Err(error) => return Err(error.into()),
-        }
+    };
+    let upload_id = upload(server, space, file.path()).await?;
+    let version = base + 1;
+    let body = json!({ "upload_id": upload_id, "version": version });
+    match server
+        .json::<Wire>(
+            Method::POST,
+            &artifact_path(space, id, "/versions"),
+            Some(body),
+        )
+        .await
+    {
+        Ok(wire) => open_wire(wire),
+        Err(error) if error.status == 409 && error.code == "version_conflict" => Err(
+            "Version conflict: this artifact changed since you read it. Fetch the latest version before saving again."
+                .into(),
+        ),
+        Err(error) => Err(error.into()),
     }
-    Err("The new version couldn't be saved. Try again.".into())
 }
 
 pub(crate) async fn rename(

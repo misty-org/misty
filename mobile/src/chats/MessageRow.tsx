@@ -2,6 +2,7 @@ import {
   Button,
   ChannelMessage,
   ChannelReply,
+  ClaimCard,
   MessageText,
   ReactionChip,
   SwipeToReply,
@@ -10,9 +11,10 @@ import {
 } from "@misty/ui-native";
 import { memo, useMemo } from "react";
 import { View } from "react-native";
-import { me, messageLine, useChats } from "@/model/chat_store";
-import type { Message, MessageFile, Person } from "@/model/chat_types";
-import { Face, Faces } from "./Face";
+import { listOf, me, messageLine, useChats, useMessage } from "@/model/chat_store";
+import type { Message, MessageFile } from "@/model/chat_types";
+import { Face, authorOf } from "./Face";
+import { LinkCards } from "./LinkCards";
 import { MessageFiles } from "./MessageFiles";
 import { clock } from "./time";
 
@@ -23,16 +25,18 @@ export type MessageRowProps = {
   active: boolean;
   /** Their role's color. */
   nameColor?: string;
-  /** The names that count as mentions in this chat. */
-  mentions: readonly string[];
-  /** The replies in its thread. Left out inside a thread. */
-  replies?: readonly Message[];
+  /** The names of the person's own Bots, which a message holds as plain words. */
+  bots: readonly string[];
+  /** The person's own roles, by ID. */
+  myRoles: readonly string[];
+  /** Inside a thread, a message has no thread of its own. */
+  inThread: boolean;
   onReply: (message: Message) => void;
   onHold: (message: Message) => void;
   onPerson: (id: string) => void;
   onThread: (id: string) => void;
   onJump: (id: string) => void;
-  onFile: (file: MessageFile) => void;
+  onFile: (message: Message, file: MessageFile) => void;
   onLibrary: (id: string) => void;
 };
 
@@ -41,8 +45,9 @@ export const MessageRow = memo(function MessageRow({
   message,
   grouped,
   active,
-  mentions,
-  replies = [],
+  bots,
+  myRoles,
+  inThread,
   onReply,
   onHold,
   onPerson,
@@ -53,33 +58,33 @@ export const MessageRow = memo(function MessageRow({
   nameColor,
 }: MessageRowProps) {
   const people = useChats((state) => state.people);
-  const messages = useChats((state) => state.messages);
-  const { react, post, remove } = useChats.getState();
-  const byId = useMemo(() => new Map(people.map((person) => [person.id, person])), [people]);
-  const author = byId.get(message.authorId);
-  const answered = message.replyTo ? messages.find((item) => item.id === message.replyTo) : undefined;
-  const answeredAuthor = answered && byId.get(answered.authorId);
-  if (!author) return null;
+  const { react, retry, discard } = useChats.getState();
+  const author = useMemo(() => authorOf(message, people), [message, people]);
+  const answered = useMessage(message.spaceId, message.replyTo);
+  const names = useMemo(() => [...new Set([...message.mentions.map((item) => item.name), ...bots])], [bots, message.mentions]);
+  const mentioned = message.authorId !== me && message.mentions.some(({ id }) => id === me || myRoles.includes(id));
+  const { reactions, sending } = message;
+  const replies = inThread ? 0 : message.replies;
+  const key = listOf(message);
+  const still = Boolean(sending) || message.bySystem;
+  const held = still ? undefined : () => onHold(message);
 
-  const myName = byId.get(me)?.name;
-  const mentioned = message.authorId !== me && Boolean(myName) && message.text.includes(`@${myName}`);
-  const repliers = [...new Set(replies.map((item) => item.authorId))]
-    .map((id) => byId.get(id))
-    .filter((person): person is Person => Boolean(person));
-  const reactions = message.reactions ?? [];
+  if (message.bySystem)
+    return <Text size="meta" tone="muted" className="px-6 py-1.5 text-center">{message.text}</Text>;
 
+  const answeredAuthor = answered && authorOf(answered, people);
   const row = (
     <ChannelMessage
       avatar={<Face person={author} />}
       name={author.name}
       nameColor={nameColor}
-      time={clock(message.at)}
-      spoken={`${author.name}, ${clock(message.at)}. ${messageLine(message)}${message.edited ? ", edited" : ""}`}
+      time={sending === "sending" ? "Sending" : clock(message.at)}
+      spoken={`${author.name}, ${clock(message.at)}. ${messageLine(message)}${message.edited ? ", edited" : ""}${sending === "failed" ? ", not sent" : ""}`}
       grouped={grouped}
       active={active}
       mentioned={mentioned}
       reply={
-        message.replyTo ? (
+        message.replyTo && answered !== undefined ? (
           answered && answeredAuthor ? (
             <ChannelReply
               avatar={<Face person={answeredAuthor} size="xs" />}
@@ -93,51 +98,48 @@ export const MessageRow = memo(function MessageRow({
         ) : undefined
       }
       after={
-        message.draft ? (
+        sending === "failed" ? (
           <View className="gap-2">
-            <Text size="meta" tone="muted">Only you can see this until you post it</Text>
+            <Text size="meta" tone="danger">This message wasn’t sent</Text>
             <View className="flex-row gap-2">
-              <Button label="Discard" variant="quiet" onPress={() => remove(message.id)} />
-              <Button label="Post" variant="primary" onPress={() => post(message.id)} />
+              <Button label="Discard" variant="quiet" onPress={() => discard(key, message.id)} />
+              <Button label="Try again" onPress={() => void retry(key, message.id).catch(() => undefined)} />
             </View>
           </View>
-        ) : reactions.length || replies.length ? (
+        ) : reactions.length || replies ? (
           <>
             {reactions.length ? (
               <View className="flex-row flex-wrap gap-1">
-                {reactions.map(({ emoji, by }) => (
-                  <ReactionChip key={emoji} emoji={emoji} count={by.length} mine={by.includes(me)} onToggle={() => react(message.id, emoji)} />
+                {reactions.map(({ emoji, count, mine }) => (
+                  <ReactionChip key={emoji} emoji={emoji} count={count} mine={mine} onToggle={() => void react(message, emoji)} />
                 ))}
               </View>
             ) : null}
-            {replies.length ? (
-              <ThreadRepliesButton
-                count={replies.length}
-                faces={<Faces people={repliers} label={repliers.map((person) => person.name).join(", ")} />}
-                onPress={() => onThread(message.id)}
-              />
-            ) : null}
+            {replies ? <ThreadRepliesButton count={replies} onPress={() => onThread(message.id)} /> : null}
           </>
         ) : undefined
       }
       onOpenPerson={() => onPerson(author.id)}
-      onLongPress={message.draft ? undefined : () => onHold(message)}
-      accessibilityActions={message.draft ? undefined : [{ name: "reply", label: "Reply" }, { name: "more", label: "Message actions" }]}
+      onLongPress={held}
+      accessibilityActions={still ? undefined : [{ name: "reply", label: "Reply" }, { name: "more", label: "Message actions" }]}
       onAccessibilityAction={(event) => (event.nativeEvent.actionName === "reply" ? onReply(message) : onHold(message))}
     >
-      {message.text ? (
+      {message.claim ? (
+        <ClaimCard work={message.claim} />
+      ) : message.text ? (
         <MessageText
           text={message.text}
-          mentions={mentions}
+          mentions={names}
           edited={message.edited}
           onMention={(name) => {
-            const person = people.find((item) => item.name === name);
-            if (person) onPerson(person.id);
+            const id = message.mentions.find((item) => item.name === name)?.id ?? people.find((item) => item.ownerId && item.name === name)?.id;
+            if (id && people.some((person) => person.id === id)) onPerson(id);
           }}
         />
       ) : null}
-      <MessageFiles message={message} onFile={onFile} onLibrary={onLibrary} />
+      {sending ? null : <LinkCards text={message.text} onHold={held} />}
+      <MessageFiles message={message} onFile={onFile} onLibrary={onLibrary} onHold={held} />
     </ChannelMessage>
   );
-  return message.draft ? row : <SwipeToReply onReply={() => onReply(message)}>{row}</SwipeToReply>;
+  return still ? row : <SwipeToReply onReply={() => onReply(message)}>{row}</SwipeToReply>;
 });

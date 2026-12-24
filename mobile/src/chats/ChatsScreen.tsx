@@ -29,16 +29,20 @@ import { Bell, BellOff, CheckCheck, CirclePlus, EyeOff, FolderPlus, Hash, Pencil
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, View, type ScrollViewInstance } from "react-native";
 import { VoiceLobbySheet } from "@/calls/VoiceLobbySheet";
+import { useAccount } from "@/model/account_store";
 import { useDoing } from "@/model/asked";
 import { useVoicePresence, watchVoicePresence } from "@/model/call_store";
 import { useNotices } from "@/model/notice_store";
 import { chatName, isDirect, me, messageLine, unreadIn, useChats } from "@/model/chat_store";
 import { defaultChatId, type Chat, type Message } from "@/model/chat_types";
+import { messageOf } from "@/model/space_message";
 import { spaceApi, useSpace, useSpaces } from "@/model/space_store";
 import { NameSheet } from "@/shell/NameSheet";
 import type { PagesNavigation } from "@/shell/pages";
 import { InviteSheet } from "@/spaces/InviteSheet";
 import { NewSpaceSheet } from "@/spaces/NewSpaceSheet";
+import { asksForSecondFactor, joinWaits, needsSecondFactor } from "@/spaces/second_factor";
+import { SpaceFace } from "@/spaces/SpaceFace";
 import { ChatFace, Faces } from "./Face";
 import { shortTime } from "./time";
 
@@ -47,7 +51,7 @@ type List = "channels" | "direct";
 /** The open Space's channels, and the direct messages in it. */
 export function ChatsScreen({ returns, onNew }: { returns: number; onNew: () => void }) {
   const navigation = useNavigation<PagesNavigation>();
-  const { spaces, spaceId, chats, people, messages, openSpace, read, setMuted } = useChats();
+  const { spaces, spaceId, chats, people, rows, openSpace, read, setMuted } = useChats();
   const mutedSpaces = useNotices((state) => state.mutedSpaces);
   const [list, setList] = useState<List>("channels");
   const [picking, setPicking] = useState(false);
@@ -62,12 +66,14 @@ export function ChatsScreen({ returns, onNew }: { returns: number; onNew: () => 
   const scroller = useRef<ScrollViewInstance>(null);
   const room = useTabBarRoom();
   const record = useSpace(spaceId);
-  const { records, invitations, problem, load, change } = useSpaces();
+  const { records, closed, invitations, problem, load, change } = useSpaces();
   const { doing, problem: failed, run } = useDoing();
   const [sheet, setSheet] = useState<"newSpace" | "invite" | "newCategory" | "renameCategory" | "deleteCategory" | "deleteChannel" | "renameMain">();
   const [category, setCategory] = useState<SpaceChannelCategory>();
   const [managing, setManaging] = useState(false);
   const [waiting, setWaiting] = useState<string>();
+  const [locked, setLocked] = useState<string>();
+  const twoFactor = useAccount((state) => state.account?.twoFactor);
   useEffect(() => void load(), [load]);
   useEffect(() => (spaceId ? watchVoicePresence(spaceId) : undefined), [spaceId]);
 
@@ -75,12 +81,10 @@ export function ChatsScreen({ returns, onNew }: { returns: number; onNew: () => 
     if (returns) scroller.current?.scrollTo({ y: 0 });
   }, [returns]);
 
-  const last = useMemo(() => {
-    const found = new Map<string, Message>();
-    for (const item of messages)
-      if (!item.threadOf && !item.draft && item.at >= (found.get(item.chatId)?.at ?? 0)) found.set(item.chatId, item);
-    return found;
-  }, [messages]);
+  const last = useMemo(
+    () => new Map(Object.entries(rows).flatMap(([id, list]): [string, Message][] => (list.length ? [[id, messageOf(list.at(-1)!)]] : []))),
+    [rows],
+  );
 
   const here = chats.filter((item) => item.spaceId === spaceId);
   const channels = here.filter((item) => !isDirect(item));
@@ -89,9 +93,14 @@ export function ChatsScreen({ returns, onNew }: { returns: number; onNew: () => 
   const main = byId.get(defaultChatId(spaceId));
   const manages = Boolean(record && spaceCan(record.space, "channels.manage"));
   const invites = Boolean(record && spaceCan(record.space, "space.invite"));
-  const directs = here
-    .filter(isDirect)
-    .sort((a, b) => (last.get(b.id)?.at ?? Infinity) - (last.get(a.id)?.at ?? Infinity));
+  const changed = new Map(record?.conversations.map((item) => [item.id, Date.parse(item.updated_at) || 0]));
+  const movedAt = (chat: Chat) => last.get(chat.id)?.at ?? changed.get(chat.id) ?? 0;
+  const directs = here.filter(isDirect).sort((a, b) => movedAt(b) - movedAt(a));
+  // The server lists chats without what was said last, so that is read for the ones at the top.
+  const quiet = list === "direct" ? directs.slice(0, 20).filter((chat) => !rows[chat.id]).map((chat) => chat.id).join(" ") : "";
+  useEffect(() => {
+    for (const id of quiet.split(" ").filter(Boolean)) void useChats.getState().loadMessages(id);
+  }, [quiet]);
   const held = chats.find((item) => item.id === heldId);
 
   const open = (id: string) => navigation.navigate("Chat", { id });
@@ -141,7 +150,7 @@ export function ChatsScreen({ returns, onNew }: { returns: number; onNew: () => 
         key={chat.id}
         face={<ChatFace chat={chat} people={people} />}
         name={chatName(chat, people)}
-        line={message ? `${author ? `${author}: ` : ""}${messageLine(message)}` : "Nothing said yet"}
+        line={!message && !rows[chat.id] ? undefined : message ? `${author ? `${author}: ` : ""}${messageLine(message)}` : "Nothing said yet"}
         when={message && shortTime(message.at)}
         unread={chat.unread}
         muted={chat.muted}
@@ -159,8 +168,12 @@ export function ChatsScreen({ returns, onNew }: { returns: number; onNew: () => 
   const newChannel = (categoryId?: string) => navigation.navigate("ChannelEditor", { spaceId, categoryId });
   const answer = (invitation: SpaceInvitation, accept: boolean) =>
     void run(invitation.id, async () => {
-      const said: unknown = await change(() => spaceApi.respondInvite(invitation.id, accept));
-      if (!accept) return;
+      setLocked(undefined);
+      const said: unknown = await change(() => spaceApi.respondInvite(invitation.id, accept)).catch((reason: unknown) => {
+        if (!needsSecondFactor(reason)) throw reason;
+        setLocked(invitation.space_name);
+      });
+      if (!accept || !said) return;
       if (isJoinPending(said)) setWaiting(invitation.space_name);
       else openSpace((said as { id?: string }).id ?? invitation.space_id);
     });
@@ -184,7 +197,10 @@ export function ChatsScreen({ returns, onNew }: { returns: number; onNew: () => 
           />
         </View>
         {wrong ? <Notice tone="error" message={wrong} action={failed ? undefined : { label: "Try again", onPress: () => void load() }} className="mx-3 mt-2" /> : null}
-        {waiting ? <Notice message={`Your request to join ${waiting} waits for an admin’s approval.`} className="mx-3 mt-2" /> : null}
+        {waiting ? <Notice message={joinWaits(waiting)} className="mx-3 mt-2" /> : null}
+        {[...(locked && !twoFactor ? [locked] : []), ...closed.map((space) => space.name)].map((name, index) => (
+          <Notice key={index} message={asksForSecondFactor(name)} action={{ label: "Turn on", onPress: () => navigation.navigate("TwoFactor") }} className="mx-3 mt-2" />
+        ))}
         {invitations.map((invitation) => (
           <View key={invitation.id} className="mx-3 mt-2 gap-2.5 rounded-xl bg-row-hover px-3.5 py-3">
             <Text>{`${invitation.inviter_name || "Someone"} invited you to ${invitation.space_name}`}</Text>
@@ -195,7 +211,7 @@ export function ChatsScreen({ returns, onNew }: { returns: number; onNew: () => 
           </View>
         ))}
         {!record ? (
-          records && !problem ? (
+          records && !problem && closed.length ? null : records && !problem ? (
             <EmptyState title="You’re not in a Space yet" action={{ label: "New Space", onPress: () => setSheet("newSpace") }} />
           ) : (
             <PaneLoading label="Opening your Spaces" problem={problem} onRetry={() => void load()} />
@@ -243,6 +259,7 @@ export function ChatsScreen({ returns, onNew }: { returns: number; onNew: () => 
           const unread = unreadIn(chats.filter((item) => item.spaceId === space.id), mutedSpaces);
           return {
             label: space.name,
+            face: <SpaceFace space={records?.[space.id]?.space ?? space} />,
             detail: unread ? `${unread} unread` : undefined,
             selected: space.id === spaceId,
             onPress: () => openSpace(space.id),
@@ -279,7 +296,7 @@ export function ChatsScreen({ returns, onNew }: { returns: number; onNew: () => 
                 ...(manages && !isMain && !isDirect(held)
                   ? [
                       { label: "Edit channel", icon: Pencil, onPress: () => navigation.navigate("ChannelEditor", { spaceId, id: held.id }) },
-                      ...(record?.space.is_personal ? [] : [{ label: "Channel access", icon: ShieldCheck, onPress: () => navigation.navigate("ChannelAccess", { spaceId, id: held.id }) }]),
+                      { label: "Channel access", icon: ShieldCheck, onPress: () => navigation.navigate("ChannelAccess", { spaceId, id: held.id }) },
                       { label: "Delete channel", icon: Trash2, danger: true, onPress: () => next("deleteChannel") },
                     ]
                   : []),

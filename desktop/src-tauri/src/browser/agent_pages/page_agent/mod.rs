@@ -18,12 +18,28 @@ pub(in crate::browser) use execute::execute;
 mod navigation;
 pub(in crate::browser) use navigation::{first_load, navigate, picture};
 mod host;
-mod site_blocks;
 pub(in crate::browser) use batch::upload;
 use host::TabHost;
 pub(crate) use host::CURSOR_GLIDE_MS;
-pub(in crate::browser) use site_blocks::blocked as site_blocked;
-pub(crate) use site_blocks::SiteBlocks;
+
+/// Checks whether an agent may act on `url`, delegating sensitive banking/crypto/payment/adult
+/// domain lists and SSRF protection directly to `misty_cef::network_guard::NetworkGuard`.
+pub(in crate::browser) fn site_blocked(url: &url::Url) -> Option<String> {
+    if !matches!(url.scheme(), "http" | "https") {
+        return None;
+    }
+    let decision = if let Some(cef) = misty_cef::CefBrowserManager::global() {
+        cef.network_guard.check_url(url.as_str(), true)
+    } else {
+        misty_cef::network_guard::NetworkGuard::default().check_url(url.as_str(), true)
+    };
+    match decision {
+        misty_cef::network_guard::BlockDecision::Allow => None,
+        misty_cef::network_guard::BlockDecision::Block { reason, .. } => Some(format!(
+            "browser_site_blocked: {reason} Ask the person to do this step."
+        )),
+    }
+}
 
 const RUNTIME: &str = misty_page_runtime::RUNTIME;
 const SNAPSHOT_CHARS: u64 = 24_000;

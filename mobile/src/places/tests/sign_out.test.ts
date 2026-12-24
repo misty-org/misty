@@ -18,9 +18,10 @@ vi.mock("../phone", () => ({
   }),
 }));
 
-import { useCopies } from "../copies";
+import { useCopies } from "../copy_list";
 import { listKeeper, makeFileKeeper } from "../file_keeper";
 import { useFiles } from "../files_store";
+import { star, useKept } from "../kept_items";
 import { knownFolder, rememberFolder } from "../known_folders";
 import { openedFile, unsavedFile, unsavedFiles } from "../phone_cache";
 import { usePins } from "../pins";
@@ -53,8 +54,11 @@ test("clears what came from computers, and nothing of the phone's own", async ()
   useFiles.getState().setView("computer:mini", { layout: "grid" });
   useFiles.getState().setView("misty", { layout: "grid" });
   usePins.setState({ pins: { "computer:mini": [{ path: "/Notes", name: "Notes" }] } });
+  star("computer:mini", [file], true);
+  star("misty", [file], true);
   expect(await forgetComputers()).toEqual([]);
   expect(usePins.getState().pins).toEqual({});
+  expect(useKept.getState().starred.map(({ placeId }) => placeId)).toEqual(["misty"]);
   expect(openedFile("k", "a.pdf").exists).toBe(false);
   expect(knownFolder("computer:mini", "/", false)).toBeUndefined();
   expect(knownFolder("misty", "/", false)).toHaveLength(1);

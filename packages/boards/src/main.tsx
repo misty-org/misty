@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { answer, tell, type Board, type Opening } from "./bridge";
 import { CanvasBoard } from "./CanvasBoard";
 import { followKeyboard } from "./keyboard";
+import { hearRoom, joinBoard } from "./live";
 import { WhiteboardBoard } from "./WhiteboardBoard";
 
 const page = document.documentElement;
@@ -33,21 +34,24 @@ class Guard extends Component<{ children: ReactNode }, { broken: boolean }> {
 let started = false;
 
 window.misty = {
-  open(opening: Opening) {
+  async open(opening: Opening) {
     if (started) return;
     started = true;
     look(opening.dark, opening.colors);
+    // It joins before anything is drawn, so what others changed is in it from the start.
+    const live = opening.live ? await joinBoard(opening) : null;
     const Shown = opening.kind === "canvas" ? CanvasBoard : WhiteboardBoard;
     createRoot(document.getElementById("root")!).render(
       <StrictMode>
         <Guard>
-          <Shown opening={opening} onBoard={(now) => void (board.now = now)} />
+          <Shown opening={live ? { ...opening, editable: opening.editable && live.editable } : opening} live={live} onBoard={(now) => void (board.now = now)} />
         </Guard>
       </StrictMode>,
     );
   },
   look,
   answer,
+  room: hearRoom,
   undo: () => board.now?.undo?.(),
   redo: () => board.now?.redo?.(),
   done() {

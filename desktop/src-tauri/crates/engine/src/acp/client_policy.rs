@@ -514,6 +514,30 @@ pub fn verdict_for_mode(
     }
 }
 
+/// What the chosen mode answers for a person who would otherwise be asked.
+pub fn verdict_by_mode(
+    call: &Value,
+    roots: &[PathBuf],
+    mode: crate::modes::MistyMode,
+) -> GateVerdict {
+    use crate::modes::MistyMode;
+    let allowed = match mode {
+        MistyMode::FullAccess => true,
+        // An agent with its own Auto only asks about what it wasn't sure of.
+        MistyMode::AcceptEdits | MistyMode::Auto => {
+            request_kind(call) == RequestKind::FileChange
+                && !removes(call)
+                && all_inside(&touches(call), roots, false)
+        }
+        MistyMode::Supervised | MistyMode::Plan => false,
+    };
+    if allowed {
+        GateVerdict::Allow
+    } else {
+        GateVerdict::Ask
+    }
+}
+
 pub fn mcp_servers(config: &Value, initialize: &Value) -> Value {
     let can = |transport: &str| {
         initialize["agentCapabilities"]["mcpCapabilities"][transport]

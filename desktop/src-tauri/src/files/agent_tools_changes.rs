@@ -235,25 +235,6 @@ pub(super) fn tag(input: &Value) -> Result<Value, String> {
     Ok(json!({ "tagged": done, "tags": tags, "failed": failures }))
 }
 
-pub(super) fn delete(input: &Value) -> Result<Value, String> {
-    let paths = path_list(input, "paths")?;
-    let (mut done, mut failures) = (Vec::new(), Vec::new());
-    for asked in &paths {
-        let gone = admit_whole(asked, Access::Write).and_then(|path| {
-            instructions_inside(&path, None)?;
-            walk::remove_tree_checked(&path, walk::WalkFor::Agent, &mut |_| true)
-                .map_err(|error| failed(&path, error))?;
-            Ok(shown(&path))
-        });
-        match gone {
-            Ok(path) => done.push(json!(path)),
-            Err(error) => failures.push(failure(asked, error)),
-        }
-    }
-    all_failed(&done, &failures)?;
-    Ok(json!({ "deleted": done, "failed": failures }))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -44,8 +44,30 @@ export async function readWorkspaceShells(scope: string, workspace: string) {
   return saved.get(sessionKey(scope, workspace))?.items ?? none;
 }
 
+let asking: string | undefined;
+let askedFor: string | undefined;
+
+/** The person asked for a new terminal here, so the next one takes their typing. */
+export function expectWorkspaceShell(scope: string, workspace: string) {
+  asking = sessionKey(scope, workspace);
+}
+
+export function isExpectedShell(id: string) {
+  return askedFor === id;
+}
+
+/** It has the keyboard now. Showing it again later leaves focus where it is. */
+export function forgetExpectedShell(id: string) {
+  if (askedFor === id) askedFor = undefined;
+}
+
 export function showWorkspaceShell(scope: string, workspace: string, shell: WorkspaceShell) {
-  saved.set(sessionKey(scope, workspace), (before) => {
+  const key = sessionKey(scope, workspace);
+  if (asking === key) {
+    asking = undefined;
+    askedFor = shell.id;
+  }
+  saved.set(key, (before) => {
     const items = before?.items ?? none;
     return {
       items: items.some((item) => item.id === shell.id) ? items : [...items, shell],

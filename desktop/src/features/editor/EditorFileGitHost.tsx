@@ -22,7 +22,7 @@ import {
 } from "@misty/ui";
 import { relativeTime } from "@misty/work/git/forge_words";
 import { useCheckoutUpdates } from "@/shared/lib/checkout_updates";
-import { checkoutOf } from "./git_actions";
+import { checkoutOf } from "@misty/work/project/git_actions";
 import type {
   ProjectAccessClient,
   ProjectGitBlameLine,

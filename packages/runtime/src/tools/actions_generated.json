@@ -1,0 +1,2893 @@
+{
+  "actions": [
+    {
+      "action": "list",
+      "allowed_fields": [],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "spaces",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "private",
+      "required_fields": [],
+      "safety": "read",
+      "summary": "List Spaces the owner belongs to",
+      "undo": "none"
+    },
+    {
+      "action": "info",
+      "allowed_fields": [
+        "spaceId"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "spaces",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "private",
+      "required_fields": [
+        "spaceId"
+      ],
+      "safety": "read",
+      "summary": "Get Space details",
+      "undo": "none"
+    },
+    {
+      "action": "channels_list",
+      "allowed_fields": [
+        "spaceId"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "spaces",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "private",
+      "required_fields": [
+        "spaceId"
+      ],
+      "safety": "read",
+      "summary": "List channels in a Space including general",
+      "undo": "none"
+    },
+    {
+      "action": "channel_create",
+      "allowed_fields": [
+        "spaceId",
+        "title",
+        "kind",
+        "categoryId"
+      ],
+      "audience": "space_members",
+      "card_covered": false,
+      "domain": "spaces",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "title"
+      ],
+      "safety": "write",
+      "summary": "Create a channel in a Space",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "channel_update",
+      "allowed_fields": [
+        "spaceId",
+        "channelId",
+        "title"
+      ],
+      "audience": "space_members",
+      "card_covered": false,
+      "domain": "spaces",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "channelId",
+        "title"
+      ],
+      "safety": "write",
+      "summary": "Rename a Space channel",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "messages_read",
+      "allowed_fields": [
+        "spaceId",
+        "channelId",
+        "before",
+        "limit"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "spaces",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "spaceId",
+        "channelId"
+      ],
+      "safety": "read",
+      "summary": "Read messages from a channel (use 'general' for General)",
+      "undo": "none"
+    },
+    {
+      "action": "thread_read",
+      "allowed_fields": [
+        "spaceId",
+        "channelId",
+        "threadRootId",
+        "before",
+        "limit"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "spaces",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "spaceId",
+        "threadRootId"
+      ],
+      "safety": "read",
+      "summary": "Read replies in a message thread",
+      "undo": "none"
+    },
+    {
+      "action": "messages_search",
+      "allowed_fields": [
+        "spaceId",
+        "query",
+        "channelId",
+        "cursor",
+        "limit"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "spaces",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "spaceId",
+        "query"
+      ],
+      "safety": "read",
+      "summary": "Search messages in a Space",
+      "undo": "none"
+    },
+    {
+      "action": "message_send",
+      "allowed_fields": [
+        "spaceId",
+        "channelId",
+        "text",
+        "replyToMessageId",
+        "threadRootId",
+        "mentionId"
+      ],
+      "audience": "owner_only",
+      "card_covered": false,
+      "domain": "spaces",
+      "fixed_limit": "always_ask",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "channelId",
+        "text"
+      ],
+      "safety": "write",
+      "summary": "Save a private draft reply for owner approval (never posts directly)",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "message_edit",
+      "allowed_fields": [
+        "spaceId",
+        "channelId",
+        "messageId",
+        "text"
+      ],
+      "audience": "space_members",
+      "card_covered": false,
+      "domain": "spaces",
+      "fixed_limit": "always_ask",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "messageId",
+        "text"
+      ],
+      "safety": "admin",
+      "summary": "Propose an edit to a message (always asks owner)",
+      "undo": "earlier_version"
+    },
+    {
+      "action": "invite_create",
+      "allowed_fields": [
+        "spaceId",
+        "email",
+        "username"
+      ],
+      "audience": "external",
+      "card_covered": false,
+      "domain": "spaces",
+      "fixed_limit": "always_ask",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId"
+      ],
+      "safety": "admin",
+      "summary": "Propose a Space invitation (always asks owner)",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "members_list",
+      "allowed_fields": [
+        "spaceId"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "spaces",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "private",
+      "required_fields": [
+        "spaceId"
+      ],
+      "safety": "read",
+      "summary": "List members in a Space",
+      "undo": "none"
+    },
+    {
+      "action": "roles_list",
+      "allowed_fields": [
+        "spaceId"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "spaces",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "private",
+      "required_fields": [
+        "spaceId"
+      ],
+      "safety": "read",
+      "summary": "List roles in a Space",
+      "undo": "none"
+    },
+    {
+      "action": "react",
+      "allowed_fields": [
+        "spaceId",
+        "channelId",
+        "messageId",
+        "emoji"
+      ],
+      "audience": "space_members",
+      "card_covered": false,
+      "domain": "spaces",
+      "fixed_limit": "always_ask",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "messageId",
+        "emoji"
+      ],
+      "safety": "write",
+      "summary": "Add a reaction to a message",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "pin",
+      "allowed_fields": [
+        "spaceId",
+        "channelId",
+        "messageId",
+        "pinned"
+      ],
+      "audience": "space_members",
+      "card_covered": false,
+      "domain": "spaces",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "messageId",
+        "pinned"
+      ],
+      "safety": "write",
+      "summary": "Pin or unpin a message",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "mark_read",
+      "allowed_fields": [
+        "spaceId",
+        "channelId",
+        "seq"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "spaces",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "channelId"
+      ],
+      "safety": "write",
+      "summary": "Mark a channel read for owner",
+      "undo": "none"
+    },
+    {
+      "action": "delete",
+      "allowed_fields": [
+        "spaceId"
+      ],
+      "audience": "space_members",
+      "card_covered": false,
+      "domain": "spaces",
+      "fixed_limit": "never",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId"
+      ],
+      "safety": "destructive",
+      "summary": "Delete a Space (permanently prohibited for agents)",
+      "undo": "none"
+    },
+    {
+      "action": "list",
+      "allowed_fields": [
+        "spaceId"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "projects",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "private",
+      "required_fields": [
+        "spaceId"
+      ],
+      "safety": "read",
+      "summary": "List projects in a Space",
+      "undo": "none"
+    },
+    {
+      "action": "get",
+      "allowed_fields": [
+        "spaceId",
+        "projectId"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "projects",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "private",
+      "required_fields": [
+        "spaceId",
+        "projectId"
+      ],
+      "safety": "read",
+      "summary": "Get project details",
+      "undo": "none"
+    },
+    {
+      "action": "create",
+      "allowed_fields": [
+        "spaceId",
+        "name",
+        "key",
+        "description"
+      ],
+      "audience": "space_members",
+      "card_covered": false,
+      "domain": "projects",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "name"
+      ],
+      "safety": "write",
+      "summary": "Create a project in a Space",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "update",
+      "allowed_fields": [
+        "spaceId",
+        "projectId",
+        "name",
+        "archived"
+      ],
+      "audience": "space_members",
+      "card_covered": false,
+      "domain": "projects",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "projectId"
+      ],
+      "safety": "write",
+      "summary": "Update or archive a project",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "setup_get",
+      "allowed_fields": [
+        "spaceId",
+        "projectId"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "projects",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "private",
+      "required_fields": [
+        "spaceId",
+        "projectId"
+      ],
+      "safety": "read",
+      "summary": "Get project columns, labels, and fields",
+      "undo": "none"
+    },
+    {
+      "action": "setup_update",
+      "allowed_fields": [
+        "spaceId",
+        "projectId",
+        "columns",
+        "fields"
+      ],
+      "audience": "space_members",
+      "card_covered": false,
+      "domain": "projects",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "projectId"
+      ],
+      "safety": "write",
+      "summary": "Update project workflow setup",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "task_list",
+      "allowed_fields": [
+        "spaceId",
+        "projectId",
+        "status",
+        "assigneeUserId",
+        "cursor",
+        "limit"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "projects",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "spaceId"
+      ],
+      "safety": "read",
+      "summary": "List tasks in a Space or project",
+      "undo": "none"
+    },
+    {
+      "action": "task_get",
+      "allowed_fields": [
+        "spaceId",
+        "taskId"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "projects",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "spaceId",
+        "taskId"
+      ],
+      "safety": "read",
+      "summary": "Get full task details",
+      "undo": "none"
+    },
+    {
+      "action": "task_search",
+      "allowed_fields": [
+        "spaceId",
+        "query",
+        "projectId",
+        "limit"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "projects",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "spaceId",
+        "query"
+      ],
+      "safety": "read",
+      "summary": "Search tasks in a Space",
+      "undo": "none"
+    },
+    {
+      "action": "task_create",
+      "allowed_fields": [
+        "spaceId",
+        "projectId",
+        "title",
+        "description",
+        "status",
+        "priority",
+        "assigneeUserId",
+        "dueOn",
+        "columnId",
+        "parentTaskId",
+        "requestId"
+      ],
+      "audience": "space_members",
+      "card_covered": true,
+      "domain": "projects",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "projectId",
+        "title"
+      ],
+      "safety": "write",
+      "summary": "Create a task in a project",
+      "undo": "trash"
+    },
+    {
+      "action": "task_update",
+      "allowed_fields": [
+        "spaceId",
+        "taskId",
+        "revision",
+        "title",
+        "description",
+        "status",
+        "priority",
+        "assigneeUserId",
+        "dueOn",
+        "columnId",
+        "archived"
+      ],
+      "audience": "space_members",
+      "card_covered": true,
+      "domain": "projects",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "taskId"
+      ],
+      "safety": "write",
+      "summary": "Update a task (status, due date, priority, assignee, title, description)",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "task_move",
+      "allowed_fields": [
+        "spaceId",
+        "taskId",
+        "columnId",
+        "rank"
+      ],
+      "audience": "space_members",
+      "card_covered": true,
+      "domain": "projects",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "taskId"
+      ],
+      "safety": "write",
+      "summary": "Reorder or move a task column",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "task_duplicate",
+      "allowed_fields": [
+        "spaceId",
+        "taskId"
+      ],
+      "audience": "space_members",
+      "card_covered": true,
+      "domain": "projects",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "taskId"
+      ],
+      "safety": "write",
+      "summary": "Duplicate a task",
+      "undo": "trash"
+    },
+    {
+      "action": "task_comment_add",
+      "allowed_fields": [
+        "spaceId",
+        "taskId",
+        "body",
+        "requestId"
+      ],
+      "audience": "space_members",
+      "card_covered": false,
+      "domain": "projects",
+      "fixed_limit": "always_ask",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "taskId",
+        "body"
+      ],
+      "safety": "admin",
+      "summary": "Post a comment on a task (speaking for owner; always asks)",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "task_link_add",
+      "allowed_fields": [
+        "spaceId",
+        "taskId",
+        "url",
+        "title"
+      ],
+      "audience": "space_members",
+      "card_covered": true,
+      "domain": "projects",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "taskId",
+        "url"
+      ],
+      "safety": "write",
+      "summary": "Attach a URL link to a task",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "task_relation_add",
+      "allowed_fields": [
+        "spaceId",
+        "taskId",
+        "relatedTaskId",
+        "kind"
+      ],
+      "audience": "space_members",
+      "card_covered": true,
+      "domain": "projects",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "taskId",
+        "relatedTaskId",
+        "kind"
+      ],
+      "safety": "write",
+      "summary": "Link two tasks",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "label_manage",
+      "allowed_fields": [
+        "spaceId",
+        "projectId",
+        "op",
+        "labelId",
+        "name",
+        "tone"
+      ],
+      "audience": "space_members",
+      "card_covered": false,
+      "domain": "projects",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "op"
+      ],
+      "safety": "write",
+      "summary": "Create or update a task label (delete requires Destructive check)",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "task_delete",
+      "allowed_fields": [
+        "spaceId",
+        "taskId"
+      ],
+      "audience": "space_members",
+      "card_covered": false,
+      "domain": "projects",
+      "fixed_limit": "never",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "taskId"
+      ],
+      "safety": "destructive",
+      "summary": "Permanently delete a task (prohibited; archive instead)",
+      "undo": "none"
+    },
+    {
+      "action": "delete",
+      "allowed_fields": [
+        "spaceId",
+        "projectId"
+      ],
+      "audience": "space_members",
+      "card_covered": false,
+      "domain": "projects",
+      "fixed_limit": "never",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "projectId"
+      ],
+      "safety": "destructive",
+      "summary": "Permanently delete a project (prohibited; archive instead)",
+      "undo": "none"
+    },
+    {
+      "action": "list",
+      "allowed_fields": [
+        "spaceId",
+        "cursor",
+        "limit"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "library",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "spaceId"
+      ],
+      "safety": "read",
+      "summary": "List files in a Space Library",
+      "undo": "none"
+    },
+    {
+      "action": "get",
+      "allowed_fields": [
+        "spaceId",
+        "artifactId"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "library",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "spaceId",
+        "artifactId"
+      ],
+      "safety": "read",
+      "summary": "Get Library file metadata",
+      "undo": "none"
+    },
+    {
+      "action": "read",
+      "allowed_fields": [
+        "spaceId",
+        "artifactId",
+        "version"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "library",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "spaceId",
+        "artifactId"
+      ],
+      "safety": "read",
+      "summary": "Read Library file contents",
+      "undo": "none"
+    },
+    {
+      "action": "save",
+      "allowed_fields": [
+        "spaceId",
+        "artifactId",
+        "name",
+        "mime",
+        "content",
+        "contentBase64",
+        "baseVersion"
+      ],
+      "audience": "space_members",
+      "card_covered": false,
+      "domain": "library",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "name"
+      ],
+      "safety": "write",
+      "summary": "Upload or save a new version of a Library file",
+      "undo": "earlier_version"
+    },
+    {
+      "action": "rename",
+      "allowed_fields": [
+        "spaceId",
+        "artifactId",
+        "name"
+      ],
+      "audience": "space_members",
+      "card_covered": false,
+      "domain": "library",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "artifactId",
+        "name"
+      ],
+      "safety": "write",
+      "summary": "Rename a Library file",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "versions_list",
+      "allowed_fields": [
+        "spaceId",
+        "artifactId"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "library",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "private",
+      "required_fields": [
+        "spaceId",
+        "artifactId"
+      ],
+      "safety": "read",
+      "summary": "List saved versions of a Library file",
+      "undo": "none"
+    },
+    {
+      "action": "version_restore",
+      "allowed_fields": [
+        "spaceId",
+        "artifactId",
+        "version"
+      ],
+      "audience": "space_members",
+      "card_covered": false,
+      "domain": "library",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "artifactId",
+        "version"
+      ],
+      "safety": "write",
+      "summary": "Restore an earlier version of a Library file",
+      "undo": "earlier_version"
+    },
+    {
+      "action": "delete",
+      "allowed_fields": [
+        "spaceId",
+        "artifactId"
+      ],
+      "audience": "space_members",
+      "card_covered": false,
+      "domain": "library",
+      "fixed_limit": "never",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "artifactId"
+      ],
+      "safety": "destructive",
+      "summary": "Permanently delete a Library file (prohibited)",
+      "undo": "none"
+    },
+    {
+      "action": "list",
+      "allowed_fields": [
+        "spaceId",
+        "prefix",
+        "includeTeammates",
+        "includeTrash"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "memory",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "private",
+      "required_fields": [],
+      "safety": "read",
+      "summary": "List owner's memory files and teammates' public files across Spaces",
+      "undo": "none"
+    },
+    {
+      "action": "read",
+      "allowed_fields": [
+        "fileId",
+        "spaceId",
+        "path",
+        "ownerUserId"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "memory",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "private",
+      "required_fields": [],
+      "safety": "read",
+      "summary": "Read a memory file (owner's private/public or teammate's public file)",
+      "undo": "none"
+    },
+    {
+      "action": "search",
+      "allowed_fields": [
+        "query",
+        "spaceId",
+        "includeTeammates",
+        "limit"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "memory",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "private",
+      "required_fields": [
+        "query"
+      ],
+      "safety": "read",
+      "summary": "Search memory files across accessible Spaces (returns paths and snippets)",
+      "undo": "none"
+    },
+    {
+      "action": "write",
+      "allowed_fields": [
+        "spaceId",
+        "path",
+        "content",
+        "expectedVersion",
+        "origin",
+        "sourceDetail"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "memory",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "path",
+        "content"
+      ],
+      "safety": "write",
+      "summary": "Create or update an owner's memory file (private by default; editing public asks)",
+      "undo": "earlier_version"
+    },
+    {
+      "action": "move",
+      "allowed_fields": [
+        "fileId",
+        "targetSpaceId",
+        "targetPath",
+        "expectedVersion"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "memory",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "fileId",
+        "targetPath",
+        "expectedVersion"
+      ],
+      "safety": "write",
+      "summary": "Move or rename an owner's memory file (arrives private if changing Space)",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "trash",
+      "allowed_fields": [
+        "fileId",
+        "expectedVersion"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "memory",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "fileId",
+        "expectedVersion"
+      ],
+      "safety": "write",
+      "summary": "Move an owner's memory file to Trash (30-day retention)",
+      "undo": "trash"
+    },
+    {
+      "action": "restore",
+      "allowed_fields": [
+        "fileId"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "memory",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "fileId"
+      ],
+      "safety": "write",
+      "summary": "Restore a memory file from Trash (always restores as private)",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "request_public",
+      "allowed_fields": [
+        "fileId",
+        "expectedVersion",
+        "reason"
+      ],
+      "audience": "space_members",
+      "card_covered": false,
+      "domain": "memory",
+      "fixed_limit": "always_ask",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "fileId",
+        "expectedVersion"
+      ],
+      "safety": "admin",
+      "summary": "Ask owner to switch a memory file to public (human tap only; version-pinned)",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "delete",
+      "allowed_fields": [
+        "fileId"
+      ],
+      "audience": "owner_only",
+      "card_covered": false,
+      "domain": "memory",
+      "fixed_limit": "never",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "fileId"
+      ],
+      "safety": "destructive",
+      "summary": "Permanently erase a memory file (prohibited for agents)",
+      "undo": "none"
+    },
+    {
+      "action": "read",
+      "allowed_fields": [
+        "from",
+        "to",
+        "includeSuggestions"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "calendar",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "private",
+      "required_fields": [
+        "from",
+        "to"
+      ],
+      "safety": "read",
+      "summary": "Read owner's private calendar events, due items, work sessions, usable hours and shortfalls",
+      "undo": "none"
+    },
+    {
+      "action": "availability",
+      "allowed_fields": [
+        "from",
+        "to",
+        "minMinutes"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "calendar",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "private",
+      "required_fields": [
+        "from",
+        "to"
+      ],
+      "safety": "read",
+      "summary": "Compute free usable time slots in owner's calendar",
+      "undo": "none"
+    },
+    {
+      "action": "change",
+      "allowed_fields": [
+        "note",
+        "items",
+        "requestId"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "calendar",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "items"
+      ],
+      "safety": "write",
+      "summary": "Apply Bot work sessions/due items or propose suggestions for owner-touched items",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "undo",
+      "allowed_fields": [
+        "changeId"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "calendar",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "changeId"
+      ],
+      "safety": "write",
+      "summary": "Undo a previous Bot calendar update",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "list",
+      "allowed_fields": [
+        "botId",
+        "jobId",
+        "limit"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "pages",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "private",
+      "required_fields": [],
+      "safety": "read",
+      "summary": "List owner's private pages",
+      "undo": "none"
+    },
+    {
+      "action": "get",
+      "allowed_fields": [
+        "pageId"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "pages",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "private",
+      "required_fields": [
+        "pageId"
+      ],
+      "safety": "read",
+      "summary": "Read one private page",
+      "undo": "none"
+    },
+    {
+      "action": "create",
+      "allowed_fields": [
+        "title",
+        "body",
+        "sources",
+        "notChecked",
+        "calendarEventId",
+        "origin",
+        "sourceDetail"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "pages",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "title",
+        "body"
+      ],
+      "safety": "write",
+      "summary": "Create a private Markdown page attached to a Bot report or calendar session",
+      "undo": "trash"
+    },
+    {
+      "action": "update",
+      "allowed_fields": [
+        "pageId",
+        "title",
+        "body",
+        "sources",
+        "notChecked",
+        "revision"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "pages",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "pageId",
+        "revision"
+      ],
+      "safety": "write",
+      "summary": "Update a private page",
+      "undo": "earlier_version"
+    },
+    {
+      "action": "trash",
+      "allowed_fields": [
+        "pageId"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "pages",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "pageId"
+      ],
+      "safety": "write",
+      "summary": "Move a private page to Trash",
+      "undo": "trash"
+    },
+    {
+      "action": "add_to_library",
+      "allowed_fields": [
+        "pageId",
+        "spaceId",
+        "name"
+      ],
+      "audience": "space_members",
+      "card_covered": false,
+      "domain": "pages",
+      "fixed_limit": "always_ask",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "pageId",
+        "spaceId"
+      ],
+      "safety": "admin",
+      "summary": "Publish a private page into a Space Library (always asks owner)",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "list",
+      "allowed_fields": [],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "bots",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "private",
+      "required_fields": [],
+      "safety": "read",
+      "summary": "List owner's Bots and capabilities",
+      "undo": "none"
+    },
+    {
+      "action": "get",
+      "allowed_fields": [
+        "botId"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "bots",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "private",
+      "required_fields": [
+        "botId"
+      ],
+      "safety": "read",
+      "summary": "Get a Bot's card summary and recent job reports",
+      "undo": "none"
+    },
+    {
+      "action": "ask",
+      "allowed_fields": [
+        "toBotId",
+        "question"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "bots",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "private",
+      "required_fields": [
+        "toBotId",
+        "question"
+      ],
+      "safety": "read",
+      "summary": "Ask another Bot a read-only question (runs beside its queue; never asks user)",
+      "undo": "none"
+    },
+    {
+      "action": "delegate",
+      "allowed_fields": [
+        "toBotId",
+        "prompt",
+        "spaceIds"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "bots",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "toBotId",
+        "prompt"
+      ],
+      "safety": "write",
+      "summary": "Send a job to another Bot (depth 1; asks if tainted and target has more power)",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "job_history",
+      "allowed_fields": [
+        "botId",
+        "jobId",
+        "turnId"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "bots",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "private",
+      "required_fields": [
+        "botId"
+      ],
+      "safety": "read",
+      "summary": "Read an older job report or reply (imports its taint labels)",
+      "undo": "none"
+    },
+    {
+      "action": "update_permissions",
+      "allowed_fields": [
+        "botId"
+      ],
+      "audience": "owner_only",
+      "card_covered": false,
+      "domain": "bots",
+      "fixed_limit": "never",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "botId"
+      ],
+      "safety": "admin",
+      "summary": "Change a Bot's permissions or limits (prohibited for agents)",
+      "undo": "none"
+    },
+    {
+      "action": "list",
+      "allowed_fields": [
+        "botId"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "automations",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "private",
+      "required_fields": [],
+      "safety": "read",
+      "summary": "List a Bot's automations",
+      "undo": "none"
+    },
+    {
+      "action": "get",
+      "allowed_fields": [
+        "automationId"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "automations",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "private",
+      "required_fields": [
+        "automationId"
+      ],
+      "safety": "read",
+      "summary": "Get one automation and its recent runs",
+      "undo": "none"
+    },
+    {
+      "action": "save",
+      "allowed_fields": [
+        "automationId",
+        "botId",
+        "deviceId",
+        "name",
+        "cronExpr",
+        "timezone",
+        "prompt",
+        "scriptText",
+        "scriptTools",
+        "timeLimitSeconds"
+      ],
+      "audience": "owner_only",
+      "card_covered": false,
+      "domain": "automations",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "botId",
+        "deviceId",
+        "name",
+        "cronExpr"
+      ],
+      "safety": "write",
+      "summary": "Create or update a prompt or script automation (scripts always require owner approval)",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "set_enabled",
+      "allowed_fields": [
+        "automationId",
+        "enabled"
+      ],
+      "audience": "owner_only",
+      "card_covered": false,
+      "domain": "automations",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "automationId",
+        "enabled"
+      ],
+      "safety": "write",
+      "summary": "Enable or disable an automation",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "trash",
+      "allowed_fields": [
+        "automationId"
+      ],
+      "audience": "owner_only",
+      "card_covered": false,
+      "domain": "automations",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "automationId"
+      ],
+      "safety": "write",
+      "summary": "Soft-delete an automation (30-day retention)",
+      "undo": "trash"
+    },
+    {
+      "action": "run_now",
+      "allowed_fields": [
+        "automationId"
+      ],
+      "audience": "owner_only",
+      "card_covered": false,
+      "domain": "automations",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "automationId"
+      ],
+      "safety": "write",
+      "summary": "Queue an immediate run of an automation",
+      "undo": "none"
+    },
+    {
+      "action": "history",
+      "allowed_fields": [
+        "automationId",
+        "limit"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "automations",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "private",
+      "required_fields": [
+        "automationId"
+      ],
+      "safety": "read",
+      "summary": "Get run history for an automation",
+      "undo": "none"
+    },
+    {
+      "action": "open",
+      "allowed_fields": [
+        "url",
+        "mode",
+        "tabId"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "browser",
+      "fixed_limit": "none",
+      "home": "browser",
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "url"
+      ],
+      "safety": "read",
+      "summary": "Open a URL in Bot's My sites or Open web browser profile (look-only by default)",
+      "undo": "none"
+    },
+    {
+      "action": "close",
+      "allowed_fields": [
+        "tabId"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "browser",
+      "fixed_limit": "none",
+      "home": "browser",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "tabId"
+      ],
+      "safety": "write",
+      "summary": "Close a Bot browser tab",
+      "undo": "none"
+    },
+    {
+      "action": "read",
+      "allowed_fields": [
+        "tabId",
+        "selector"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "browser",
+      "fixed_limit": "none",
+      "home": "browser",
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "tabId"
+      ],
+      "safety": "read",
+      "summary": "Read visible text, headings and links from a browser tab",
+      "undo": "none"
+    },
+    {
+      "action": "snapshot",
+      "allowed_fields": [
+        "tabId"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "browser",
+      "fixed_limit": "none",
+      "home": "browser",
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "tabId"
+      ],
+      "safety": "read",
+      "summary": "Take a structured accessibility/DOM snapshot of a tab",
+      "undo": "none"
+    },
+    {
+      "action": "find",
+      "allowed_fields": [
+        "tabId",
+        "query"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "browser",
+      "fixed_limit": "none",
+      "home": "browser",
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "tabId",
+        "query"
+      ],
+      "safety": "read",
+      "summary": "Find text or elements on the current page",
+      "undo": "none"
+    },
+    {
+      "action": "scroll",
+      "allowed_fields": [
+        "tabId",
+        "deltaY"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "browser",
+      "fixed_limit": "none",
+      "home": "browser",
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "tabId",
+        "deltaY"
+      ],
+      "safety": "read",
+      "summary": "Scroll a read-only browser tab",
+      "undo": "none"
+    },
+    {
+      "action": "visual",
+      "allowed_fields": [
+        "tabId"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "browser",
+      "fixed_limit": "none",
+      "home": "browser",
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "tabId"
+      ],
+      "safety": "read",
+      "summary": "Capture a visual image of a browser tab",
+      "undo": "none"
+    },
+    {
+      "action": "wait",
+      "allowed_fields": [
+        "tabId",
+        "selector",
+        "timeoutMs"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "browser",
+      "fixed_limit": "none",
+      "home": "browser",
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "tabId"
+      ],
+      "safety": "read",
+      "summary": "Wait for page content to finish loading",
+      "undo": "none"
+    },
+    {
+      "action": "pdf",
+      "allowed_fields": [
+        "tabId",
+        "filename"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "browser",
+      "fixed_limit": "none",
+      "home": "browser",
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "tabId"
+      ],
+      "safety": "write",
+      "summary": "Save a read-only PDF of the current page into the job scratch folder",
+      "undo": "trash"
+    },
+    {
+      "action": "downloads_list",
+      "allowed_fields": [],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "browser",
+      "fixed_limit": "none",
+      "home": "browser",
+      "read_sensitivity": "private",
+      "required_fields": [],
+      "safety": "read",
+      "summary": "List document downloads saved during this job",
+      "undo": "none"
+    },
+    {
+      "action": "search",
+      "allowed_fields": [
+        "query"
+      ],
+      "audience": "external",
+      "card_covered": true,
+      "domain": "browser",
+      "fixed_limit": "none",
+      "home": "browser",
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "query"
+      ],
+      "safety": "read",
+      "summary": "Search the open web using the configured search engine (signed out)",
+      "undo": "none"
+    },
+    {
+      "action": "click",
+      "allowed_fields": [
+        "tabId",
+        "selector",
+        "label"
+      ],
+      "audience": "external",
+      "card_covered": false,
+      "domain": "browser",
+      "fixed_limit": "none",
+      "home": "browser",
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "tabId",
+        "selector"
+      ],
+      "safety": "write",
+      "summary": "Click a non-destructive element on a site with opt-in clicking enabled (M14)",
+      "undo": "none"
+    },
+    {
+      "action": "pay",
+      "allowed_fields": [],
+      "audience": "external",
+      "card_covered": false,
+      "domain": "browser",
+      "fixed_limit": "never",
+      "home": "browser",
+      "read_sensitivity": "public",
+      "required_fields": [],
+      "safety": "destructive",
+      "summary": "Perform a payment or checkout (permanently prohibited)",
+      "undo": "none"
+    },
+    {
+      "action": "submit_form",
+      "allowed_fields": [],
+      "audience": "external",
+      "card_covered": false,
+      "domain": "browser",
+      "fixed_limit": "never_for_bots",
+      "home": "browser",
+      "read_sensitivity": "public",
+      "required_fields": [],
+      "safety": "destructive",
+      "summary": "Submit a website form or irreversible action (permanently prohibited for Bots)",
+      "undo": "none"
+    },
+    {
+      "action": "clone_prepare",
+      "allowed_fields": [
+        "projectId",
+        "baseBranch"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "command",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "projectId"
+      ],
+      "safety": "write",
+      "summary": "Create a clean credential-stripped local clone of an allowed project",
+      "undo": "trash"
+    },
+    {
+      "action": "run",
+      "allowed_fields": [
+        "argv",
+        "cwd",
+        "networkHosts",
+        "timeoutSecs"
+      ],
+      "audience": "owner_only",
+      "card_covered": false,
+      "domain": "command",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "argv"
+      ],
+      "safety": "write",
+      "summary": "Run a command inside Misty's locked command sandbox on the job's project copy",
+      "undo": "none"
+    },
+    {
+      "action": "test",
+      "allowed_fields": [
+        "argv",
+        "cwd",
+        "timeoutSecs"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "command",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "argv"
+      ],
+      "safety": "read",
+      "summary": "Run project test suite inside Misty's locked command sandbox",
+      "undo": "none"
+    },
+    {
+      "action": "diff",
+      "allowed_fields": [
+        "cwd"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "command",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "outside",
+      "required_fields": [],
+      "safety": "read",
+      "summary": "Inspect git diff and changed files in the job's project copy",
+      "undo": "none"
+    },
+    {
+      "action": "issue_list",
+      "allowed_fields": [
+        "projectId",
+        "state",
+        "limit"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "forge",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "projectId"
+      ],
+      "safety": "read",
+      "summary": "List repository issues",
+      "undo": "none"
+    },
+    {
+      "action": "issue_get",
+      "allowed_fields": [
+        "projectId",
+        "number"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "forge",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "projectId",
+        "number"
+      ],
+      "safety": "read",
+      "summary": "Get one repository issue",
+      "undo": "none"
+    },
+    {
+      "action": "issue_create",
+      "allowed_fields": [
+        "projectId",
+        "title",
+        "body"
+      ],
+      "audience": "external",
+      "card_covered": false,
+      "domain": "forge",
+      "fixed_limit": "always_ask",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "projectId",
+        "title"
+      ],
+      "safety": "admin",
+      "summary": "Create an issue (always asks owner)",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "issue_comment",
+      "allowed_fields": [
+        "projectId",
+        "number",
+        "body"
+      ],
+      "audience": "external",
+      "card_covered": false,
+      "domain": "forge",
+      "fixed_limit": "always_ask",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "projectId",
+        "number",
+        "body"
+      ],
+      "safety": "admin",
+      "summary": "Comment on an issue or PR (always asks owner)",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "pr_list",
+      "allowed_fields": [
+        "projectId",
+        "state",
+        "limit"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "forge",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "projectId"
+      ],
+      "safety": "read",
+      "summary": "List pull requests",
+      "undo": "none"
+    },
+    {
+      "action": "pr_get",
+      "allowed_fields": [
+        "projectId",
+        "number"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "forge",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "projectId",
+        "number"
+      ],
+      "safety": "read",
+      "summary": "Get one pull request",
+      "undo": "none"
+    },
+    {
+      "action": "branch_push",
+      "allowed_fields": [
+        "projectId",
+        "branch"
+      ],
+      "audience": "external",
+      "card_covered": false,
+      "domain": "forge",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "projectId",
+        "branch"
+      ],
+      "safety": "write",
+      "summary": "Push a non-main working branch (follows permission mode; never pushes main)",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "pr_create_draft",
+      "allowed_fields": [
+        "projectId",
+        "branch",
+        "baseBranch",
+        "title",
+        "body"
+      ],
+      "audience": "external",
+      "card_covered": false,
+      "domain": "forge",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "projectId",
+        "branch",
+        "title"
+      ],
+      "safety": "write",
+      "summary": "Open a draft pull request (follows permission mode)",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "pr_merge",
+      "allowed_fields": [
+        "projectId",
+        "number"
+      ],
+      "audience": "external",
+      "card_covered": false,
+      "domain": "forge",
+      "fixed_limit": "never_for_bots",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "projectId",
+        "number"
+      ],
+      "safety": "destructive",
+      "summary": "Merge a pull request (prohibited for Bots)",
+      "undo": "none"
+    },
+    {
+      "action": "list",
+      "allowed_fields": [
+        "projectId"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "worktree",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "private",
+      "required_fields": [],
+      "safety": "read",
+      "summary": "List git worktrees",
+      "undo": "none"
+    },
+    {
+      "action": "status",
+      "allowed_fields": [
+        "path"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "worktree",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "private",
+      "required_fields": [
+        "path"
+      ],
+      "safety": "read",
+      "summary": "Get git worktree status",
+      "undo": "none"
+    },
+    {
+      "action": "create",
+      "allowed_fields": [
+        "projectId",
+        "branch"
+      ],
+      "audience": "owner_only",
+      "card_covered": false,
+      "domain": "worktree",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "projectId",
+        "branch"
+      ],
+      "safety": "write",
+      "summary": "Create a git worktree",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "remove",
+      "allowed_fields": [
+        "path",
+        "force"
+      ],
+      "audience": "owner_only",
+      "card_covered": false,
+      "domain": "worktree",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "path"
+      ],
+      "safety": "destructive",
+      "summary": "Remove a clean git worktree (force prohibited for Bots)",
+      "undo": "none"
+    },
+    {
+      "action": "places",
+      "allowed_fields": [],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "files",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "private",
+      "required_fields": [],
+      "safety": "read",
+      "summary": "List owner's computers and storage places",
+      "undo": "none"
+    },
+    {
+      "action": "list",
+      "allowed_fields": [
+        "place",
+        "path"
+      ],
+      "audience": "owner_only",
+      "card_covered": false,
+      "domain": "files",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "private",
+      "required_fields": [
+        "path"
+      ],
+      "safety": "read",
+      "summary": "List files in an authorized folder or storage place",
+      "undo": "none"
+    },
+    {
+      "action": "read",
+      "allowed_fields": [
+        "place",
+        "path"
+      ],
+      "audience": "owner_only",
+      "card_covered": false,
+      "domain": "files",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "private",
+      "required_fields": [
+        "path"
+      ],
+      "safety": "read",
+      "summary": "Read a file from an authorized folder",
+      "undo": "none"
+    },
+    {
+      "action": "write",
+      "allowed_fields": [
+        "place",
+        "path",
+        "content"
+      ],
+      "audience": "owner_only",
+      "card_covered": false,
+      "domain": "files",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "path",
+        "content"
+      ],
+      "safety": "write",
+      "summary": "Write a file in an authorized folder (keeps version)",
+      "undo": "earlier_version"
+    },
+    {
+      "action": "move",
+      "allowed_fields": [
+        "place",
+        "from",
+        "to"
+      ],
+      "audience": "owner_only",
+      "card_covered": false,
+      "domain": "files",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "from",
+        "to"
+      ],
+      "safety": "write",
+      "summary": "Move or rename a file",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "trash",
+      "allowed_fields": [
+        "place",
+        "path"
+      ],
+      "audience": "owner_only",
+      "card_covered": false,
+      "domain": "files",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "path"
+      ],
+      "safety": "write",
+      "summary": "Move a file to OS Trash",
+      "undo": "trash"
+    },
+    {
+      "action": "delete",
+      "allowed_fields": [
+        "place",
+        "path"
+      ],
+      "audience": "owner_only",
+      "card_covered": false,
+      "domain": "files",
+      "fixed_limit": "never",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "path"
+      ],
+      "safety": "destructive",
+      "summary": "Permanently delete a file (prohibited; use trash)",
+      "undo": "none"
+    },
+    {
+      "action": "read",
+      "allowed_fields": [
+        "spaceId",
+        "artifactId"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "docs",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "spaceId",
+        "artifactId"
+      ],
+      "safety": "read",
+      "summary": "Read a Misty Docs document",
+      "undo": "none"
+    },
+    {
+      "action": "find",
+      "allowed_fields": [
+        "spaceId",
+        "artifactId",
+        "query",
+        "matchCase"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "docs",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "spaceId",
+        "artifactId",
+        "query"
+      ],
+      "safety": "read",
+      "summary": "Find passages in a Misty Docs document",
+      "undo": "none"
+    },
+    {
+      "action": "edit",
+      "allowed_fields": [
+        "spaceId",
+        "artifactId",
+        "baseVersion",
+        "ops"
+      ],
+      "audience": "space_members",
+      "card_covered": false,
+      "domain": "docs",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "artifactId",
+        "ops"
+      ],
+      "safety": "write",
+      "summary": "Apply typed edits to a Misty Docs document with optimistic base version",
+      "undo": "earlier_version"
+    },
+    {
+      "action": "render",
+      "allowed_fields": [
+        "spaceId",
+        "artifactId",
+        "page"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "docs",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "spaceId",
+        "artifactId"
+      ],
+      "safety": "read",
+      "summary": "Render a document page as an image block",
+      "undo": "none"
+    },
+    {
+      "action": "export",
+      "allowed_fields": [
+        "spaceId",
+        "artifactId",
+        "format",
+        "saveName"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "docs",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "spaceId",
+        "artifactId"
+      ],
+      "safety": "read",
+      "summary": "Export a document (write if saveName set)",
+      "undo": "earlier_version"
+    },
+    {
+      "action": "read",
+      "allowed_fields": [
+        "spaceId",
+        "artifactId",
+        "sheet",
+        "range"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "sheets",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "spaceId",
+        "artifactId"
+      ],
+      "safety": "read",
+      "summary": "Read cells or a range from a spreadsheet",
+      "undo": "none"
+    },
+    {
+      "action": "edit",
+      "allowed_fields": [
+        "spaceId",
+        "artifactId",
+        "baseVersion",
+        "ops"
+      ],
+      "audience": "space_members",
+      "card_covered": false,
+      "domain": "sheets",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "artifactId",
+        "ops"
+      ],
+      "safety": "write",
+      "summary": "Apply typed spreadsheet edits with optimistic base version",
+      "undo": "earlier_version"
+    },
+    {
+      "action": "read",
+      "allowed_fields": [
+        "spaceId",
+        "artifactId"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "slides",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "spaceId",
+        "artifactId"
+      ],
+      "safety": "read",
+      "summary": "Read slides including shape text, table cells and chart data",
+      "undo": "none"
+    },
+    {
+      "action": "edit",
+      "allowed_fields": [
+        "spaceId",
+        "artifactId",
+        "baseVersion",
+        "ops"
+      ],
+      "audience": "space_members",
+      "card_covered": false,
+      "domain": "slides",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "artifactId",
+        "ops"
+      ],
+      "safety": "write",
+      "summary": "Apply typed slide edits (EMU coordinates: 914400/inch)",
+      "undo": "earlier_version"
+    },
+    {
+      "action": "render",
+      "allowed_fields": [
+        "spaceId",
+        "artifactId",
+        "slideIndex"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "slides",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "spaceId",
+        "artifactId"
+      ],
+      "safety": "read",
+      "summary": "Render a slide as an image block",
+      "undo": "none"
+    },
+    {
+      "action": "read",
+      "allowed_fields": [
+        "spaceId",
+        "artifactId"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "canvas",
+      "fixed_limit": "none",
+      "home": "window",
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "spaceId",
+        "artifactId"
+      ],
+      "safety": "read",
+      "summary": "Read a Misty Canvas whiteboard (NOT a school website)",
+      "undo": "none"
+    },
+    {
+      "action": "edit",
+      "allowed_fields": [
+        "spaceId",
+        "artifactId",
+        "ops"
+      ],
+      "audience": "space_members",
+      "card_covered": false,
+      "domain": "canvas",
+      "fixed_limit": "none",
+      "home": "window",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "artifactId",
+        "ops"
+      ],
+      "safety": "write",
+      "summary": "Edit a Misty Canvas whiteboard (NOT a school website)",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "ui_state",
+      "allowed_fields": [],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "app",
+      "fixed_limit": "none",
+      "home": "window",
+      "read_sensitivity": "private",
+      "required_fields": [],
+      "safety": "read",
+      "summary": "Read open tabs and pane tree IDs",
+      "undo": "none"
+    },
+    {
+      "action": "navigate",
+      "allowed_fields": [
+        "page",
+        "newTab"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "app",
+      "fixed_limit": "none",
+      "home": "window",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "page"
+      ],
+      "safety": "write",
+      "summary": "Open or focus a valid desktop page",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "settings_get",
+      "allowed_fields": [
+        "key"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "app",
+      "fixed_limit": "none",
+      "home": "window",
+      "read_sensitivity": "private",
+      "required_fields": [],
+      "safety": "read",
+      "summary": "Read desktop settings schema and current values",
+      "undo": "none"
+    },
+    {
+      "action": "settings_update",
+      "allowed_fields": [
+        "key",
+        "value"
+      ],
+      "audience": "owner_only",
+      "card_covered": false,
+      "domain": "app",
+      "fixed_limit": "none",
+      "home": "window",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "key",
+        "value"
+      ],
+      "safety": "write",
+      "summary": "Update a safe appearance/editor preference (explicit allowlist only)",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "notify",
+      "allowed_fields": [
+        "title",
+        "body"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "app",
+      "fixed_limit": "none",
+      "home": "window",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "title"
+      ],
+      "safety": "write",
+      "summary": "Show an in-app notification to owner",
+      "undo": "none"
+    },
+    {
+      "action": "get",
+      "allowed_fields": [],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "theme",
+      "fixed_limit": "none",
+      "home": "window",
+      "read_sensitivity": "public",
+      "required_fields": [],
+      "safety": "read",
+      "summary": "Get active UI theme",
+      "undo": "none"
+    },
+    {
+      "action": "set",
+      "allowed_fields": [
+        "theme"
+      ],
+      "audience": "owner_only",
+      "card_covered": false,
+      "domain": "theme",
+      "fixed_limit": "none",
+      "home": "window",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "theme"
+      ],
+      "safety": "write",
+      "summary": "Change active UI theme",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "list",
+      "allowed_fields": [],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "preview",
+      "fixed_limit": "none",
+      "home": "window",
+      "read_sensitivity": "private",
+      "required_fields": [],
+      "safety": "read",
+      "summary": "List workspace preview URLs",
+      "undo": "none"
+    },
+    {
+      "action": "open",
+      "allowed_fields": [
+        "url"
+      ],
+      "audience": "owner_only",
+      "card_covered": false,
+      "domain": "preview",
+      "fixed_limit": "none",
+      "home": "window",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "url"
+      ],
+      "safety": "write",
+      "summary": "Open a URL in the workspace preview pane",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "open",
+      "allowed_fields": [
+        "path",
+        "line"
+      ],
+      "audience": "owner_only",
+      "card_covered": false,
+      "domain": "editor",
+      "fixed_limit": "none",
+      "home": "window",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "path"
+      ],
+      "safety": "write",
+      "summary": "Open a file at a line in Misty Editor",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "list",
+      "allowed_fields": [],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "workspaces",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "private",
+      "required_fields": [],
+      "safety": "read",
+      "summary": "List owner's workspaces",
+      "undo": "none"
+    },
+    {
+      "action": "list",
+      "allowed_fields": [
+        "limit"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "chats",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "private",
+      "required_fields": [],
+      "safety": "read",
+      "summary": "List owner's recent chats",
+      "undo": "none"
+    },
+    {
+      "action": "read",
+      "allowed_fields": [
+        "sessionId",
+        "limit"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "chats",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "private",
+      "required_fields": [
+        "sessionId"
+      ],
+      "safety": "read",
+      "summary": "Read messages from one of owner's chats",
+      "undo": "none"
+    },
+    {
+      "action": "list",
+      "allowed_fields": [],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "computers",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "private",
+      "required_fields": [],
+      "safety": "read",
+      "summary": "List reachable computers and their capabilities",
+      "undo": "none"
+    },
+    {
+      "action": "wait",
+      "allowed_fields": [
+        "kinds",
+        "about",
+        "cursor",
+        "timeoutSecs"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "events",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "kinds"
+      ],
+      "safety": "read",
+      "summary": "Wait briefly for a matching Space or local run event",
+      "undo": "none"
+    },
+    {
+      "action": "open",
+      "allowed_fields": [
+        "cwd",
+        "command"
+      ],
+      "audience": "owner_only",
+      "card_covered": false,
+      "domain": "terminals",
+      "fixed_limit": "never_for_bots",
+      "home": "host",
+      "read_sensitivity": "private",
+      "required_fields": [],
+      "safety": "admin",
+      "summary": "Open or control a workspace terminal (prohibited for Bots)",
+      "undo": "none"
+    },
+    {
+      "action": "screen_control",
+      "allowed_fields": [],
+      "audience": "owner_only",
+      "card_covered": false,
+      "domain": "buddy",
+      "fixed_limit": "never_for_bots",
+      "home": "window",
+      "read_sensitivity": "private",
+      "required_fields": [],
+      "safety": "admin",
+      "summary": "Control owner's desktop mouse/keyboard (prohibited for Bots)",
+      "undo": "none"
+    },
+    {
+      "action": "security_change",
+      "allowed_fields": [],
+      "audience": "owner_only",
+      "card_covered": false,
+      "domain": "account",
+      "fixed_limit": "never",
+      "home": "host",
+      "read_sensitivity": "private",
+      "required_fields": [],
+      "safety": "admin",
+      "summary": "Modify password, 2FA, sign-in, or remote control (permanently prohibited)",
+      "undo": "none"
+    }
+  ],
+  "valid_desktop_pages": [
+    "work",
+    "editor",
+    "tasks",
+    "calendar",
+    "memory",
+    "hub",
+    "chats",
+    "library",
+    "browser",
+    "files",
+    "mobile",
+    "settings"
+  ],
+  "version": 1,
+  "writable_setting_allowlist": [
+    "appearance.theme",
+    "appearance.font_size",
+    "appearance.compact_sidebar",
+    "editor.tab_size",
+    "editor.word_wrap",
+    "editor.minimap",
+    "editor.line_numbers",
+    "notifications.sound"
+  ]
+}

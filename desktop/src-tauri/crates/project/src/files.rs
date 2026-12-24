@@ -151,6 +151,17 @@ pub fn list_dir(root: &Path, relative: &str) -> Result<Vec<ProjectDirEntry>, Str
     list_folder(&dir, Some(root), true)
 }
 
+/// Why a file or folder couldn't be read, in the words a person gets to see.
+fn unread(path: &Path, error: &std::io::Error) -> String {
+    let name = path.file_name().unwrap_or(path.as_os_str());
+    let name = name.to_string_lossy();
+    match error.kind() {
+        std::io::ErrorKind::NotFound => format!("{name} isn't there anymore."),
+        std::io::ErrorKind::PermissionDenied => format!("Misty isn't allowed to read {name}."),
+        _ => format!("Couldn't read {name}: {error}"),
+    }
+}
+
 /// One level of a folder. A workspace leaves out `.git` and links, and its entries carry the
 /// revision that a later change to them has to name.
 pub fn list_folder(
@@ -158,8 +169,7 @@ pub fn list_folder(
     ignore_root: Option<&Path>,
     workspace: bool,
 ) -> Result<Vec<ProjectDirEntry>, String> {
-    let entries =
-        disk::read_dir(dir).map_err(|error| format!("Couldn't read {}: {error}", dir.display()))?;
+    let entries = disk::read_dir(dir).map_err(|error| unread(dir, &error))?;
     let raw: Vec<(String, Option<std::fs::Metadata>)> = entries
         .flatten()
         .map(|entry| (entry.file_name().to_string_lossy().to_string(), entry))
@@ -225,8 +235,7 @@ pub fn read_file(root: &Path, relative: &str) -> Result<ProjectFileContent, Stri
 /// A file as text, or what else it is. Bytes that aren't text are shown as well as they can be, and
 /// saving over them is refused because the text no longer matches the disk.
 pub fn read_path(file: &Path, workspace: bool) -> Result<ProjectFileContent, String> {
-    let meta = disk::metadata(file)
-        .map_err(|error| format!("Couldn't read {}: {error}", file.display()))?;
+    let meta = disk::metadata(file).map_err(|error| unread(file, &error))?;
     if workspace && (!meta.is_file() || disk::canonicalize(file).ok().as_deref() != Some(file)) {
         return Err("This workspace file cannot be read.".into());
     }

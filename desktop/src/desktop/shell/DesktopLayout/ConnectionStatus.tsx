@@ -1,3 +1,4 @@
+import { lazyPart } from "@/shared/lib/LazyPart";
 import { Coffee, Laptop, RefreshCw, Server, Settings } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
@@ -24,7 +25,6 @@ import {
 import {
   computerDevicesOf,
   installRemoteControlRealtime,
-  LiveHostDialog,
   useHostsStore,
   useUserStore,
 } from "@/features/account";
@@ -37,6 +37,10 @@ import {
 import { openSettings } from "@/features/settings";
 import { useSpacesConnection } from "@/features/spaces";
 import { hasTauriInternals } from "@/shared/platform/tauri";
+
+const LiveHostDialog = lazyPart(() =>
+  import("@/features/account/settings/ComputersSection").then((module) => module.LiveHostDialog),
+);
 
 const awakeModes = [
   ["untilQuit", "On until Misty quits"],

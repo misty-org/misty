@@ -1,0 +1,798 @@
+//! Clean local git clone and locked command runner for Bot code work (Milestone 6).
+//!
+//! - Prepares a standalone credential-stripped local clone of an authorized project
+//!   (NOT a git worktree sharing `.git`).
+//! - Strips remote URL credentials, disables `credential.helper`, neutralizes local
+//!   git hooks (`core.hooksPath=/dev/null`), and checks out only the owner's chosen base branch.
+//! - Detects edits to lockfiles or build/setup scripts and requires explicit diff approval.
+//! - Runs commands & tests inside Misty's locked command sandbox (`crates/files/sandbox`
+//!   Seatbelt on macOS, restricted environment everywhere) with network denied by default
+//!   and secret env vars stripped.
+//! - Detects Docker / Xcode / GUI tool failures and reports `"can't run here"` instead
+//!   of loosening the lock.
+//! - Records Misty-recorded proof facts (`exit_code`, `passed`, git diff stats).
+//! - Hard-refuses pushing to `main`/`master`/default branches and merging PRs; enforces
+//!   draft PRs only for Bots.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+
+use crate::bot_jobs::RecordedFact;
+
+const DEFAULT_CMD_TIMEOUT: Duration = Duration::from_secs(300);
+const MAX_OUTPUT_BYTES: usize = 64 * 1024;
+
+/// Files whose modification requires explicit owner diff approval before setup/commands run.
+const SENSITIVE_SETUP_FILES: &[&str] = &[
+    "package.json",
+    "package-lock.json",
+    "pnpm-lock.yaml",
+    "yarn.lock",
+    "bun.lock",
+    "bun.lockb",
+    "Cargo.toml",
+    "Cargo.lock",
+    "build.rs",
+    "Makefile",
+    "makefile",
+    "GNUmakefile",
+    "pyproject.toml",
+    "poetry.lock",
+    "uv.lock",
+    "requirements.txt",
+    "go.mod",
+    "go.sum",
+    "Gemfile",
+    "Gemfile.lock",
+    "justfile",
+    "Taskfile.yml",
+];
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CodeWorkError {
+    ProtectedBranch(String),
+    DraftPrRequired,
+    MergeDisallowed,
+    SetupApprovalRequired { changed_files: Vec<String> },
+    CannotRunHere(String),
+    InvalidArgs(String),
+    GitFailed(String),
+    Io(String),
+}
+
+impl std::fmt::Display for CodeWorkError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::ProtectedBranch(branch) => write!(
+                f,
+                "Bots can never push to protected branch '{branch}'. Use a feature branch instead."
+            ),
+            Self::DraftPrRequired => {
+                write!(f, "Bots may only open draft pull requests (draft: true).")
+            }
+            Self::MergeDisallowed => {
+                write!(f, "Merging pull requests is permanently disallowed for Bots.")
+            }
+            Self::SetupApprovalRequired { changed_files } => write!(
+                f,
+                "Lockfile or setup script changed ({}); owner diff approval is required before running setup.",
+                changed_files.join(", ")
+            ),
+            Self::CannotRunHere(why) => write!(f, "can't run here: {why}"),
+            Self::InvalidArgs(why) => write!(f, "Invalid command arguments: {why}"),
+            Self::GitFailed(why) => write!(f, "Git error: {why}"),
+            Self::Io(why) => write!(f, "I/O error: {why}"),
+        }
+    }
+}
+
+impl std::error::Error for CodeWorkError {}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CleanClone {
+    pub clone_dir: PathBuf,
+    pub base_branch: String,
+    pub base_commit: String,
+    pub setup_file_hashes: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct LockedCommandRequest {
+    pub clone_dir: PathBuf,
+    pub argv: Vec<String>,
+    pub is_test: bool,
+    pub network_hosts: Vec<String>,
+    pub timeout: Option<Duration>,
+    /// When false, running a command after lockfile/setup-script edits returns `SetupApprovalRequired`.
+    pub setup_diff_approved: bool,
+    pub baseline_setup_hashes: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CommandOutcome {
+    pub exit_code: i32,
+    pub passed: bool,
+    pub stdout: String,
+    pub stderr: String,
+    pub diff_stat: String,
+    pub proof_fact: RecordedFact,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BranchPushOutcome {
+    pub branch: String,
+    pub remote: String,
+    pub stdout: String,
+    pub stderr: String,
+    pub proof_fact: RecordedFact,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DraftPrOutcome {
+    pub forge: String,
+    pub branch: String,
+    pub draft: bool,
+    pub url: Option<String>,
+    pub stdout: String,
+    pub stderr: String,
+    pub proof_fact: RecordedFact,
+}
+
+fn now_iso() -> String {
+    let ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
+    crate::cron::iso(ms)
+}
+
+fn git_cmd() -> Command {
+    let mut cmd = crate::terminal::noninteractive_process::command("git");
+    cmd.env("GIT_TERMINAL_PROMPT", "0");
+    cmd.stdin(Stdio::null());
+    cmd
+}
+
+/// Strips embedded username/password credentials from an HTTPS/HTTP git remote URL.
+pub fn strip_url_credentials(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if let Ok(mut parsed) = url::Url::parse(trimmed) {
+        if !parsed.username().is_empty() || parsed.password().is_some() {
+            let _ = parsed.set_username("");
+            let _ = parsed.set_password(None);
+            return parsed.to_string();
+        }
+    }
+    trimmed.to_owned()
+}
+
+/// Prepares a standalone credential-stripped local clone of `source_repo` into `dest_dir`
+/// on the owner's chosen `base_branch` (NEVER a worktree sharing `.git`).
+pub(crate) fn prepare_clean_clone(
+    source_repo: &Path,
+    dest_dir: &Path,
+    base_branch: &str,
+) -> Result<CleanClone, CodeWorkError> {
+    let base_branch = base_branch.trim();
+    if base_branch.is_empty()
+        || base_branch.starts_with('-')
+        || base_branch.chars().any(char::is_whitespace)
+    {
+        return Err(CodeWorkError::InvalidArgs(
+            "Invalid base branch name.".into(),
+        ));
+    }
+    if dest_dir.exists() {
+        std::fs::remove_dir_all(dest_dir).map_err(|e| CodeWorkError::Io(e.to_string()))?;
+    }
+    if let Some(parent) = dest_dir.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| CodeWorkError::Io(e.to_string()))?;
+    }
+
+    // `--no-local` forces full object copy without hardlinking `.git/objects` to source repo.
+    let clone_out = git_cmd()
+        .args([
+            "clone",
+            "--no-local",
+            "--single-branch",
+            "--branch",
+            base_branch,
+            "--config",
+            "core.hooksPath=/dev/null",
+            "--config",
+            "credential.helper=",
+        ])
+        .arg(source_repo)
+        .arg(dest_dir)
+        .output()
+        .map_err(|e| CodeWorkError::GitFailed(e.to_string()))?;
+    if !clone_out.status.success() {
+        return Err(CodeWorkError::GitFailed(
+            String::from_utf8_lossy(&clone_out.stderr).trim().to_owned(),
+        ));
+    }
+
+    // Verify the clone has its own `.git` directory (NOT a worktree `.git` pointer file).
+    let dot_git = dest_dir.join(".git");
+    if !dot_git.is_dir() {
+        return Err(CodeWorkError::GitFailed(
+            "Clean clone must own a standalone .git directory.".into(),
+        ));
+    }
+
+    // Strip any credentials from origin URL and lock git config inside the clone.
+    let origin_raw = git_cmd()
+        .arg("-C")
+        .arg(dest_dir)
+        .args(["config", "--get", "remote.origin.url"])
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned())
+        .unwrap_or_default();
+    if !origin_raw.is_empty() {
+        let clean_url = strip_url_credentials(&origin_raw);
+        let _ = git_cmd()
+            .arg("-C")
+            .arg(dest_dir)
+            .args(["remote", "set-url", "origin", &clean_url])
+            .output();
+    }
+    let _ = git_cmd()
+        .arg("-C")
+        .arg(dest_dir)
+        .args(["config", "--local", "credential.helper", ""])
+        .output();
+    let _ = git_cmd()
+        .arg("-C")
+        .arg(dest_dir)
+        .args(["config", "--local", "core.hooksPath", "/dev/null"])
+        .output();
+
+    let rev = git_cmd()
+        .arg("-C")
+        .arg(dest_dir)
+        .args(["rev-parse", "HEAD"])
+        .output()
+        .map_err(|e| CodeWorkError::GitFailed(e.to_string()))?;
+    let base_commit = String::from_utf8_lossy(&rev.stdout).trim().to_owned();
+    let setup_file_hashes = hash_setup_files(dest_dir);
+
+    Ok(CleanClone {
+        clone_dir: std::fs::canonicalize(dest_dir).unwrap_or_else(|_| dest_dir.to_path_buf()),
+        base_branch: base_branch.to_owned(),
+        base_commit,
+        setup_file_hashes,
+    })
+}
+
+/// Computes SHA-256 digests of lockfiles & setup scripts in `clone_dir`.
+pub fn hash_setup_files(clone_dir: &Path) -> BTreeMap<String, String> {
+    let mut map = BTreeMap::new();
+    for name in SENSITIVE_SETUP_FILES {
+        let path = clone_dir.join(name);
+        if let Ok(bytes) = std::fs::read(&path) {
+            map.insert((*name).to_owned(), hex::encode(Sha256::digest(&bytes)));
+        }
+    }
+    map
+}
+
+/// Detects added, removed, or modified lockfiles/setup scripts since `baseline`.
+pub fn detect_setup_script_or_lockfile_edits(
+    clone_dir: &Path,
+    baseline: &BTreeMap<String, String>,
+) -> Vec<String> {
+    let current = hash_setup_files(clone_dir);
+    let mut changed = Vec::new();
+    for (file, hash) in &current {
+        if baseline.get(file) != Some(hash) {
+            changed.push(file.clone());
+        }
+    }
+    for file in baseline.keys() {
+        if !current.contains_key(file) {
+            changed.push(file.clone());
+        }
+    }
+    changed.sort();
+    changed
+}
+
+/// Detects Docker, Xcode/Simulator, or GUI window-server failures that cannot run inside
+/// Misty's locked sandbox, so Misty reports `"can't run here"` instead of loosening the lock.
+pub fn detect_cannot_run_here(program: &str, stderr: &str, stdout: &str) -> Option<String> {
+    let combined = format!("{stderr}\n{stdout}").to_ascii_lowercase();
+    let prog = Path::new(program)
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or(program)
+        .to_ascii_lowercase();
+
+    if prog == "docker"
+        || prog == "docker-compose"
+        || combined.contains("cannot connect to the docker daemon")
+        || combined.contains("/var/run/docker.sock")
+    {
+        return Some("Docker daemon access is blocked inside Misty's command lock.".into());
+    }
+    if prog == "xcodebuild"
+        || prog == "xcrun"
+        || combined.contains("coresimulator")
+        || combined.contains("xcodeservice")
+        || combined.contains("unable to boot the simulator")
+    {
+        return Some(
+            "Xcode / Simulator tools require host services blocked by Misty's lock.".into(),
+        );
+    }
+    if combined.contains("cannot open display")
+        || combined.contains("windowserver")
+        || combined.contains("nsinternalinconsistencyexception")
+        || combined.contains("no gui display")
+    {
+        return Some(
+            "GUI application tools cannot run inside Misty's headless command lock.".into(),
+        );
+    }
+    None
+}
+
+/// Hard-refuses pushing to `main`, `master`, or any configured default branch.
+pub fn validate_branch_push(
+    branch: &str,
+    default_branches: &[String],
+) -> Result<(), CodeWorkError> {
+    let clean = branch.trim();
+    if clean.is_empty() || clean.starts_with('-') || clean.chars().any(char::is_whitespace) {
+        return Err(CodeWorkError::InvalidArgs("Invalid branch name.".into()));
+    }
+    let lower = clean.to_ascii_lowercase();
+    let protected = lower == "main"
+        || lower == "master"
+        || default_branches
+            .iter()
+            .any(|b| b.eq_ignore_ascii_case(clean));
+    if protected {
+        return Err(CodeWorkError::ProtectedBranch(clean.to_owned()));
+    }
+    Ok(())
+}
+
+/// Enforces non-main branch + draft PR only (`draft == true`).
+pub fn validate_pr_create(
+    branch: &str,
+    default_branches: &[String],
+    draft: bool,
+) -> Result<(), CodeWorkError> {
+    validate_branch_push(branch, default_branches)?;
+    if !draft {
+        return Err(CodeWorkError::DraftPrRequired);
+    }
+    Ok(())
+}
+
+/// Hard-refuses PR merging for Bots.
+pub fn validate_pr_merge() -> Result<(), CodeWorkError> {
+    Err(CodeWorkError::MergeDisallowed)
+}
+
+/// Returns `"gitlab"` when `remote_url` points to a GitLab host, otherwise `"github"`.
+pub fn detect_forge_kind(remote_url: &str) -> &'static str {
+    let lower = remote_url.trim().to_ascii_lowercase();
+    if let Ok(parsed) = url::Url::parse(&lower) {
+        if parsed
+            .host_str()
+            .is_some_and(|host| host == "gitlab.com" || host.contains("gitlab"))
+        {
+            return "gitlab";
+        }
+        return "github";
+    }
+    // Handle SCP-style SSH URLs like `git@gitlab.com:org/repo.git`.
+    let host_part = lower
+        .split_once('@')
+        .map(|(_, rest)| rest)
+        .unwrap_or(&lower)
+        .split(':')
+        .next()
+        .unwrap_or("");
+    if host_part == "gitlab.com" || host_part.contains("gitlab") {
+        "gitlab"
+    } else {
+        "github"
+    }
+}
+
+fn first_http_url(text: &str) -> Option<String> {
+    text.split_whitespace()
+        .find(|tok| tok.starts_with("https://") || tok.starts_with("http://"))
+        .map(|tok| tok.trim_end_matches([')', ']', '.', ',', ';']).to_owned())
+}
+
+/// Validates and pushes `HEAD` in `repo_dir` to `origin` under `refs/heads/<branch>`
+/// non-interactively. Permanently refuses `main`, `master`, and any configured default branch.
+pub(crate) fn push_working_branch(
+    repo_dir: &Path,
+    branch: &str,
+    default_branches: &[String],
+) -> Result<BranchPushOutcome, CodeWorkError> {
+    validate_branch_push(branch, default_branches)?;
+    let branch = branch.trim();
+    let refspec = format!("HEAD:refs/heads/{branch}");
+    let out = git_cmd()
+        .arg("-C")
+        .arg(repo_dir)
+        .args(["push", "origin", &refspec])
+        .output()
+        .map_err(|e| CodeWorkError::GitFailed(e.to_string()))?;
+    let stdout = truncate_utf8(&out.stdout, MAX_OUTPUT_BYTES);
+    let stderr = truncate_utf8(&out.stderr, MAX_OUTPUT_BYTES);
+    if !out.status.success() {
+        let msg = if stderr.trim().is_empty() {
+            stdout.trim().to_owned()
+        } else {
+            stderr.trim().to_owned()
+        };
+        return Err(CodeWorkError::GitFailed(format!("git push failed: {msg}")));
+    }
+    let proof_fact = RecordedFact {
+        at: now_iso(),
+        kind: "command".into(),
+        summary: format!("git push origin {refspec}"),
+        exit_code: Some(0),
+        passed: Some(true),
+        url: None,
+        details: (!stderr.trim().is_empty()).then(|| stderr.trim().to_owned()),
+    };
+    Ok(BranchPushOutcome {
+        branch: branch.to_owned(),
+        remote: "origin".to_owned(),
+        stdout,
+        stderr,
+        proof_fact,
+    })
+}
+
+/// Validates and opens a DRAFT pull/merge request via `gh` (GitHub) or `glab` (GitLab)
+/// inside `repo_dir`. Permanently refuses protected branches and non-draft PRs.
+pub(crate) fn create_draft_pr(
+    repo_dir: &Path,
+    branch: &str,
+    base_branch: Option<&str>,
+    title: &str,
+    body: &str,
+    default_branches: &[String],
+) -> Result<DraftPrOutcome, CodeWorkError> {
+    validate_pr_create(branch, default_branches, true)?;
+    let branch = branch.trim();
+    let title = title.trim();
+    if title.is_empty() {
+        return Err(CodeWorkError::InvalidArgs(
+            "Pull request title cannot be empty.".into(),
+        ));
+    }
+    let remote_url = git_cmd()
+        .arg("-C")
+        .arg(repo_dir)
+        .args(["config", "--get", "remote.origin.url"])
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned())
+        .unwrap_or_default();
+    let forge = detect_forge_kind(&remote_url);
+    let base = base_branch.map(str::trim).filter(|s| !s.is_empty());
+
+    let mut cmd = if forge == "gitlab" {
+        let mut c = crate::terminal::noninteractive_process::command("glab");
+        c.args(["mr", "create", "--draft", "--source-branch", branch]);
+        if let Some(target) = base {
+            c.args(["--target-branch", target]);
+        }
+        c.args(["--title", title, "--description", body, "--yes"]);
+        c
+    } else {
+        let mut c = crate::terminal::noninteractive_process::command("gh");
+        c.args(["pr", "create", "--draft", "--head", branch]);
+        if let Some(target) = base {
+            c.args(["--base", target]);
+        }
+        c.args(["--title", title, "--body", body]);
+        c
+    };
+    cmd.current_dir(repo_dir).stdin(Stdio::null());
+
+    let out = cmd.output().map_err(|e| {
+        CodeWorkError::GitFailed(format!(
+            "Could not run `{}` CLI to open draft PR: {e}",
+            if forge == "gitlab" { "glab" } else { "gh" }
+        ))
+    })?;
+    let stdout = truncate_utf8(&out.stdout, MAX_OUTPUT_BYTES);
+    let stderr = truncate_utf8(&out.stderr, MAX_OUTPUT_BYTES);
+    if !out.status.success() {
+        let msg = if stderr.trim().is_empty() {
+            stdout.trim().to_owned()
+        } else {
+            stderr.trim().to_owned()
+        };
+        return Err(CodeWorkError::GitFailed(format!(
+            "Draft PR creation failed: {msg}"
+        )));
+    }
+    let url = first_http_url(&stdout).or_else(|| first_http_url(&stderr));
+    let proof_fact = RecordedFact {
+        at: now_iso(),
+        kind: "command".into(),
+        summary: format!("Opened draft PR for branch {branch}"),
+        exit_code: Some(0),
+        passed: Some(true),
+        url: url.clone(),
+        details: Some(title.to_owned()),
+    };
+    Ok(DraftPrOutcome {
+        forge: forge.to_owned(),
+        branch: branch.to_owned(),
+        draft: true,
+        url,
+        stdout,
+        stderr,
+        proof_fact,
+    })
+}
+
+fn git_diff_stat(clone_dir: &Path) -> String {
+    git_cmd()
+        .arg("-C")
+        .arg(clone_dir)
+        .args(["diff", "--stat"])
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned())
+        .unwrap_or_default()
+}
+
+/// Executes a command or test suite inside Misty's cross-platform OS command lock
+/// (`files::sandbox::command_lock`: macOS Seatbelt, Linux Landlock+seccomp, Windows trial)
+/// on `req.clone_dir`, checking for unapproved lockfile/script edits, detecting
+/// Docker/Xcode/GUI failures, and recording Misty-recorded proof facts with exit code and diff stats.
+pub(crate) fn run_locked_command(
+    req: &LockedCommandRequest,
+) -> Result<CommandOutcome, CodeWorkError> {
+    let Some((program, args)) = req.argv.split_first() else {
+        return Err(CodeWorkError::InvalidArgs("Command argv is empty.".into()));
+    };
+    if !req.setup_diff_approved && !req.baseline_setup_hashes.is_empty() {
+        let changed =
+            detect_setup_script_or_lockfile_edits(&req.clone_dir, &req.baseline_setup_hashes);
+        if !changed.is_empty() {
+            return Err(CodeWorkError::SetupApprovalRequired {
+                changed_files: changed,
+            });
+        }
+    }
+    let timeout_secs = req.timeout.unwrap_or(DEFAULT_CMD_TIMEOUT).as_secs().max(1);
+    let scratch_dir = req.clone_dir.join(".misty-scratch");
+    let _ = std::fs::create_dir_all(&scratch_dir);
+    let lock_cfg = ::files::sandbox::command_lock::CommandLockConfig {
+        project_copy_root: req.clone_dir.clone(),
+        scratch_dir,
+        readonly_caches: Vec::new(),
+        allowed_network_hosts: req.network_hosts.clone(),
+        allow_network: !req.network_hosts.is_empty(),
+        timeout_secs,
+        trial_enabled: false,
+    };
+
+    let locked = ::files::sandbox::command_lock::run_locked_command(program, args, &lock_cfg)
+        .map_err(CodeWorkError::Io)?;
+
+    if let Some(why) = locked.cannot_run_here_reason {
+        return Err(CodeWorkError::CannotRunHere(why));
+    }
+
+    let exit_code = locked.exit_code;
+    let stdout = truncate_utf8(locked.stdout.as_bytes(), MAX_OUTPUT_BYTES);
+    let stderr = truncate_utf8(locked.stderr.as_bytes(), MAX_OUTPUT_BYTES);
+
+    if exit_code != 0 {
+        if let Some(why) = detect_cannot_run_here(program, &stderr, &stdout) {
+            return Err(CodeWorkError::CannotRunHere(why));
+        }
+    }
+
+    let diff_stat = git_diff_stat(&req.clone_dir);
+    let summary = req.argv.join(" ");
+    let proof_fact = RecordedFact {
+        at: now_iso(),
+        kind: if req.is_test {
+            "test".into()
+        } else {
+            "command".into()
+        },
+        summary,
+        exit_code: Some(exit_code),
+        passed: Some(exit_code == 0),
+        url: None,
+        details: (!diff_stat.is_empty()).then(|| diff_stat.clone()),
+    };
+
+    Ok(CommandOutcome {
+        exit_code,
+        passed: exit_code == 0,
+        stdout,
+        stderr,
+        diff_stat,
+        proof_fact,
+    })
+}
+
+fn truncate_utf8(bytes: &[u8], cap: usize) -> String {
+    let slice = if bytes.len() > cap {
+        &bytes[..cap]
+    } else {
+        bytes
+    };
+    String::from_utf8_lossy(slice).into_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn git(dir: &Path, args: &[&str]) {
+        let status = Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args([
+                "-c",
+                "user.name=Misty Test",
+                "-c",
+                "user.email=test@misty.invalid",
+                "-c",
+                "commit.gpgsign=false",
+            ])
+            .args(args)
+            .status()
+            .unwrap();
+        assert!(status.success(), "git {args:?} failed");
+    }
+
+    #[test]
+    fn clean_clone_strips_credentials_detects_lockfile_edits_and_runs_locked_tests() {
+        let dir = tempfile::tempdir().unwrap();
+        let src = dir.path().join("src_repo");
+        std::fs::create_dir_all(&src).unwrap();
+        git(&src, &["init", "-q", "-b", "main"]);
+        std::fs::write(src.join("package.json"), r#"{"name":"demo"}"#).unwrap();
+        std::fs::write(src.join("app.txt"), "v1\n").unwrap();
+        git(&src, &["add", "."]);
+        git(&src, &["commit", "-q", "-m", "initial"]);
+
+        let dest = dir.path().join("clone_job");
+        let clone = prepare_clean_clone(&src, &dest, "main").unwrap();
+        assert!(clone.clone_dir.join(".git").is_dir());
+        assert!(!clone.base_commit.is_empty());
+        assert!(clone.setup_file_hashes.contains_key("package.json"));
+
+        // Running a test command records Misty proof facts with exit code 0.
+        let outcome = run_locked_command(&LockedCommandRequest {
+            clone_dir: clone.clone_dir.clone(),
+            argv: vec!["/bin/sh".into(), "-c".into(), "echo ok".into()],
+            is_test: true,
+            network_hosts: Vec::new(),
+            timeout: Some(Duration::from_secs(10)),
+            setup_diff_approved: false,
+            baseline_setup_hashes: clone.setup_file_hashes.clone(),
+        })
+        .unwrap();
+        assert!(outcome.passed);
+        assert_eq!(outcome.proof_fact.kind, "test");
+        assert_eq!(outcome.proof_fact.exit_code, Some(0));
+
+        // Editing package.json triggers SetupApprovalRequired until diff approved!
+        std::fs::write(clone.clone_dir.join("package.json"), r#"{"name":"hacked"}"#).unwrap();
+        let err = run_locked_command(&LockedCommandRequest {
+            clone_dir: clone.clone_dir.clone(),
+            argv: vec!["/bin/sh".into(), "-c".into(), "echo ok".into()],
+            is_test: false,
+            network_hosts: Vec::new(),
+            timeout: Some(Duration::from_secs(10)),
+            setup_diff_approved: false,
+            baseline_setup_hashes: clone.setup_file_hashes.clone(),
+        })
+        .unwrap_err();
+        assert!(matches!(err, CodeWorkError::SetupApprovalRequired { .. }));
+    }
+
+    #[test]
+    fn enforces_branch_push_draft_pr_merge_credentials_and_cannot_run_here() {
+        assert_eq!(
+            strip_url_credentials("https://user:ghp_secret@github.com/org/repo.git"),
+            "https://github.com/org/repo.git"
+        );
+        let defaults = vec!["main".into(), "release".into()];
+        assert!(matches!(
+            validate_branch_push("main", &defaults),
+            Err(CodeWorkError::ProtectedBranch(_))
+        ));
+        assert!(matches!(
+            validate_branch_push("master", &defaults),
+            Err(CodeWorkError::ProtectedBranch(_))
+        ));
+        assert!(matches!(
+            validate_branch_push("release", &defaults),
+            Err(CodeWorkError::ProtectedBranch(_))
+        ));
+        assert!(validate_branch_push("bot/fix-123", &defaults).is_ok());
+
+        assert!(matches!(
+            validate_pr_create("bot/fix-123", &defaults, false),
+            Err(CodeWorkError::DraftPrRequired)
+        ));
+        assert!(validate_pr_create("bot/fix-123", &defaults, true).is_ok());
+        assert!(matches!(
+            validate_pr_merge(),
+            Err(CodeWorkError::MergeDisallowed)
+        ));
+
+        assert!(detect_cannot_run_here(
+            "docker",
+            "Cannot connect to the Docker daemon at unix:///var/run/docker.sock",
+            ""
+        )
+        .is_some());
+        assert!(detect_cannot_run_here("xcodebuild", "Unable to boot the Simulator", "").is_some());
+        assert_eq!(
+            detect_forge_kind("https://github.com/org/repo.git"),
+            "github"
+        );
+        assert_eq!(detect_forge_kind("git@gitlab.com:org/repo.git"), "gitlab");
+        assert_eq!(
+            detect_forge_kind("https://gitlab.internal.org/a/b.git"),
+            "gitlab"
+        );
+    }
+
+    #[test]
+    fn push_working_branch_pushes_feature_branch_to_origin_and_refuses_main() {
+        let dir = tempfile::tempdir().unwrap();
+        let bare = dir.path().join("origin.git");
+        std::fs::create_dir_all(&bare).unwrap();
+        git(&bare, &["init", "--bare", "-q"]);
+
+        let work = dir.path().join("work");
+        std::fs::create_dir_all(&work).unwrap();
+        git(&work, &["init", "-q", "-b", "main"]);
+        std::fs::write(work.join("README.md"), "hello\n").unwrap();
+        git(&work, &["add", "."]);
+        git(&work, &["commit", "-q", "-m", "init"]);
+        git(&work, &["remote", "add", "origin", bare.to_str().unwrap()]);
+
+        // Protected main branch is refused before touching git!
+        assert!(matches!(
+            push_working_branch(&work, "main", &[]),
+            Err(CodeWorkError::ProtectedBranch(_))
+        ));
+
+        // Feature branch pushes cleanly to bare remote!
+        let pushed = push_working_branch(&work, "bot/feature-1", &[]).unwrap();
+        assert_eq!(pushed.branch, "bot/feature-1");
+        assert_eq!(pushed.proof_fact.exit_code, Some(0));
+
+        let refs = Command::new("git")
+            .arg("-C")
+            .arg(&bare)
+            .args(["branch", "--list"])
+            .output()
+            .unwrap();
+        assert!(String::from_utf8_lossy(&refs.stdout).contains("bot/feature-1"));
+    }
+}

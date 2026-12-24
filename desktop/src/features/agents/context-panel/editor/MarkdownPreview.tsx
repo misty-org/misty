@@ -6,7 +6,7 @@ import {
   useState,
   type MouseEvent as ReactMouseEvent,
 } from "react";
-import { folderOn, parseRemoteFolder } from "@/shared/lib/remote_folder";
+import { folderOn, parseRemoteFolder } from "@misty/work/project/remote_folder";
 import { openExternalLink } from "@/shared/platform/open_external_link";
 import { FindBar, Text } from "@misty/ui";
 import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";

@@ -84,6 +84,13 @@ const OPS: &[&str] = &[
     "extensions.repo.remove",
     "usage.limits",
     "usage.history",
+    "computer.settings",
+    "computer.settings.change",
+    "computer.agents",
+    "computer.permissions",
+    "computer.permissions.forget",
+    "computer.log",
+    "computer.access.off",
 ];
 /// Asks again for an answer that took too long to wait for in one go.
 const WAIT: &str = "app.wait";
@@ -475,6 +482,20 @@ mod tests {
             })
             .unwrap();
         let phone = ProofKey::generate().unwrap();
+        remote
+            .trust(
+                "dev-phone".into(),
+                phone.thumbprint().into(),
+                phone.thumbprint().into(),
+            )
+            .unwrap();
+        remote
+            .trust(
+                "dev-tablet".into(),
+                phone.thumbprint().into(),
+                phone.thumbprint().into(),
+            )
+            .unwrap();
         let mut count = 0;
         let mut ask = |two_factor: bool| {
             count += 1;
@@ -644,6 +665,14 @@ mod tests {
         let mut computer = computer();
         let app = connect(&computer.clients, 1, PeerClass::App);
         let phone = ProofKey::generate().unwrap();
+        computer
+            .remote
+            .trust(
+                "dev-phone".into(),
+                phone.thumbprint().into(),
+                phone.thumbprint().into(),
+            )
+            .unwrap();
         computer.ask(&phone, "files.list", json!({ "path": "/a" }));
         let id = asked_id(&app);
         let denied = |result: Result<Reply, HostError>| {
@@ -673,6 +702,14 @@ mod tests {
         let mut computer = computer();
         let app = connect(&computer.clients, 1, PeerClass::App);
         let (phone, other) = (ProofKey::generate().unwrap(), ProofKey::generate().unwrap());
+        computer
+            .remote
+            .trust(
+                "dev-phone".into(),
+                phone.thumbprint().into(),
+                phone.thumbprint().into(),
+            )
+            .unwrap();
         computer.ask(&phone, "files.hello", json!({}));
         let id = asked_id(&app);
         assert_eq!(

@@ -9,27 +9,26 @@ import {
   EmptyState,
   IconButton,
   KeyboardPage,
-  MessageComposer,
   Notice,
   PageHeader,
   PaneLoading,
   Press,
-  SuggestionRows,
   TaskDescription,
   Text,
   keyboardDismissMode,
 } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { Ban, CornerDownRight, CornerLeftUp, Ellipsis, Link2, ListTree, OctagonX, Play, Plus, Waypoints } from "lucide-react-native";
-import { useEffect, useRef, useState } from "react";
+import { Ban, ChevronDown, ChevronUp, CornerDownRight, CornerLeftUp, Ellipsis, Link2, ListTree, OctagonX, Play, Plus, Type, Waypoints } from "lucide-react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, View, type ScrollViewInstance, type TextInputInstance } from "react-native";
-import { Face } from "@/chats/Face";
-import { askedFor, withMention } from "@/chats/mention";
-import { useFilePicks } from "@/files/DraftFiles";
-import { reasonOf, useDoing } from "@/model/asked";
-import { me, useChats } from "@/model/chat_store";
+import { PersonSheet } from "@/chats/PersonSheet";
+import { DraftFiles, useFilePicks } from "@/files/DraftFiles";
+import { useDoing } from "@/model/asked";
+import { reasonOf } from "@/model/reason";
+import { useChats } from "@/model/chat_store";
 import { changeTask, useProject, useTaskDetail, useTasks } from "@/model/task_store";
 import { useBack } from "@/shell/back";
+import { MessageBox } from "@/shell/MessageBox";
 import type { Pages } from "@/shell/pages";
 import { NewConversationSheet } from "@/work/NewConversationSheet";
 import { Activity } from "./detail/Activity";
@@ -41,6 +40,10 @@ import { Subtasks } from "./detail/Subtasks";
 import { TaskActions, type TaskStep } from "./TaskActions";
 import { TaskChips } from "./TaskChips";
 import { TaskPickSheet } from "./TaskPickSheet";
+import { useTaskWords } from "./writing/use_task_words";
+import { useWriting } from "./writing/use_writing";
+import { useWrittenFiles } from "./writing/use_written_files";
+import { PeopleToMention, WritingBar } from "./writing/WritingBar";
 
 type Props = NativeStackScreenProps<Pages, "Task">;
 
@@ -58,7 +61,8 @@ export function TaskScreen({ route, navigation }: Props) {
   return (
     <View className="flex-1 bg-charcoal-bg">
       {task ? (
-        <Opened task={task} detail={detail} unread={unread} onRetry={again} navigation={navigation} />
+        // Another task starts afresh, with nothing open or half written of the last one.
+        <Opened key={task.id} task={task} detail={detail} unread={unread} onRetry={again} navigation={navigation} />
       ) : (
         <>
           <PageHeader title="Task" onBack={navigation.goBack} />
@@ -75,42 +79,52 @@ function Opened({ task, detail, unread, onRetry, navigation }: { task: SpaceTask
   const { problem: refused, dismiss, act, setDraft } = useTasks();
   const text = useTasks((state) => state.drafts[task.id] ?? "");
   const people = useChats((state) => state.people);
-  const members = useChats((state) => state.spaces.find((space) => space.id === task.space_id)?.memberIds) ?? [];
+  const members = useChats((state) => state.spaces.find((space) => space.id === task.space_id)?.memberIds);
+  const order = useTasks((state) => state.order);
   const [step, setStep] = useState<TaskStep>();
   const [adding, setAdding] = useState<"menu" | "subtask" | "link" | "parent" | TaskRelationKind>();
   const [rewriting, setRewriting] = useState<Rewriting>();
   const [running, setRunning] = useState(false);
   const [editing, setEditing] = useState<{ comment: TaskComment; text: string }>();
   const { doing, problem, run } = useDoing();
-  const picks = useFilePicks(taskFilesDraft(task.id));
+  const picks = useFilePicks(taskFilesDraft(task.id), undefined, { spaceId: task.space_id, conversationId: "" });
   const scroller = useRef<ScrollViewInstance>(null);
   const input = useRef<TextInputInstance>(null);
   // Set when a comment is posted, so the page follows it down once it is drawn.
   const follows = useRef(false);
 
-  const inside = people.filter((person) => members.includes(person.id) && !person.ownerId);
-  const names = inside.map((person) => person.name);
+  const names = useMemo(() => people.filter((person) => members?.includes(person.id) && !person.ownerId).map((person) => person.name), [members, people]);
+  const [personId, setPersonId] = useState<string>();
+  const words = useTaskWords(task, names, setPersonId);
+  const [tools, setTools] = useState(false);
+  const at = order.indexOf(task.id);
+  const beside = [known.find((item) => item.id === order[at - 1]), known.find((item) => item.id === order[at + 1])] as const;
   const parent = detail?.ancestors.at(-1);
   const subtasks = known.filter((item) => item.parent_task_id === task.id && !item.archived_at);
 
   const open = (id: string) => navigation.push("Task", { id, spaceId: task.space_id });
   const written = editing?.text ?? text;
   const write = (value: string) => (editing ? setEditing({ ...editing, text: value }) : setDraft(task.id, value));
-  const asked = askedFor(written);
-  const suggested = asked === undefined ? [] : inside.filter((person) => person.id !== me && person.name.toLowerCase().startsWith(asked)).slice(0, 4);
+  const comment = useWriting(written, write, input);
+  const said = useWrittenFiles(task, "comment", comment);
+  const descriptionInput = useRef<TextInputInstance>(null);
+  const setDescription = (description: string) => setRewriting((now) => now && { ...now, description });
+  const description = useWriting(rewriting?.description ?? "", setDescription, descriptionInput);
+  const drawn = useWrittenFiles(task, "description", description);
   const submit = () => {
-    const said = written.trim();
-    if (!said || doing === "comment") return;
+    const body = written.trim();
+    if (!body || said.waiting || doing === "comment") return;
     follows.current = !editing;
-    void run("comment", () => act(task.id, (api) => (editing ? api.editComment(task.space_id, editing.comment.id, said) : api.comment(task.space_id, task.id, said)))).then((worked) => {
+    void run("comment", () => act(task.id, (api) => (editing ? api.editComment(task.space_id, editing.comment.id, body) : api.comment(task.space_id, task.id, body)))).then((worked) => {
       if (!worked) return;
       if (editing) setEditing(undefined);
       else setDraft(task.id, "");
     });
   };
+  const tick = useCallback((next: string) => changeTask(task.id, { description: next }), [task.id]);
   const rewrite = (at: Rewriting["at"]) => setRewriting({ title: task.title, description: task.description, at });
   const save = () => {
-    if (!rewriting) return;
+    if (!rewriting || drawn.waiting) return;
     void run("save", () => useTasks.getState().change(task.id, { title: rewriting.title.trim() || task.title, description: rewriting.description.trim() })).then((worked) => {
       if (worked) setRewriting(undefined);
     });
@@ -122,27 +136,52 @@ function Opened({ task, detail, unread, onRetry, navigation }: { task: SpaceTask
 
   return (
     <>
-      <PageHeader title={task.key} line={project?.name} onBack={navigation.goBack} actions={rewriting ? undefined : <IconButton label="Task actions" icon={Ellipsis} onPress={() => setStep("menu")} />} />
+      <PageHeader
+        title={task.key}
+        line={project?.name}
+        onBack={navigation.goBack}
+        actions={
+          rewriting ? undefined : (
+            <>
+              {at >= 0 && order.length > 1 ? (
+                <>
+                  <IconButton label="Previous task" icon={ChevronUp} disabled={!beside[0]} onPress={() => beside[0] && navigation.setParams({ id: beside[0].id, spaceId: beside[0].space_id })} />
+                  <IconButton label="Next task" icon={ChevronDown} disabled={!beside[1]} onPress={() => beside[1] && navigation.setParams({ id: beside[1].id, spaceId: beside[1].space_id })} />
+                </>
+              ) : null}
+              <IconButton label="Task actions" icon={Ellipsis} onPress={() => setStep("menu")} />
+            </>
+          )
+        }
+      />
       <KeyboardPage
         foot={
           rewriting ? (
-            <ButtonPair className="px-3 pt-2">
-              <Button size="lg" variant="quiet" label="Cancel" disabled={doing === "save"} onPress={() => setRewriting(undefined)} />
-              <Button size="lg" variant="primary" label="Save" busy={doing === "save"} disabled={!rewriting.title.trim()} onPress={save} />
-            </ButtonPair>
+            <View className="border-t-[0.5px] border-charcoal-border pt-1">
+              {rewriting.at === "description" ? (
+                <>
+                  <PeopleToMention writing={description} spaceId={task.space_id} />
+                  {drawn.waiting ? <View className="px-3"><DraftFiles draft={drawn.draft} /></View> : null}
+                  <WritingBar writing={description} files={drawn.rows} problem={drawn.problem} onRetry={drawn.onRetry} />
+                </>
+              ) : null}
+              <ButtonPair className="px-3 pt-2">
+                <Button size="lg" variant="quiet" label="Cancel" disabled={doing === "save"} onPress={() => setRewriting(undefined)} />
+                <Button size="lg" variant="primary" label="Save" busy={doing === "save"} disabled={!rewriting.title.trim() || drawn.waiting} onPress={save} />
+              </ButtonPair>
+            </View>
           ) : (
             <View className="pt-1.5">
-              <SuggestionRows
-                items={suggested.map((person) => ({ id: person.id, mark: <Face person={person} size="sm" presence />, label: person.name, line: person.line }))}
-                onPick={(id) => {
-                  const picked = inside.find((person) => person.id === id);
-                  if (picked) write(withMention(written, picked.name));
-                }}
-              />
-              <MessageComposer
+              <PeopleToMention writing={comment} spaceId={task.space_id} />
+              {said.waiting ? <View className="px-3"><DraftFiles draft={said.draft} /></View> : null}
+              {tools || said.problem ? <WritingBar writing={comment} files={said.rows} problem={said.problem} onRetry={said.onRetry} /> : null}
+              <MessageBox
                 inputRef={input}
                 value={written}
-                onChangeText={write}
+                onChangeText={comment.typed}
+                onCaret={(end, start) => comment.selected(start, end)}
+                held={said.waiting}
+                leading={<IconButton label={tools ? "Hide formatting" : "Formatting"} icon={Type} active={tools} onPress={() => setTools(!tools)} />}
                 prompt="Leave a comment"
                 onSend={submit}
                 sendLabel={editing ? "Save" : "Comment"}
@@ -171,7 +210,7 @@ function Opened({ task, detail, unread, onRetry, navigation }: { task: SpaceTask
             </Press>
           ) : null}
           {rewriting ? (
-            <Rewriter value={rewriting} onChange={setRewriting} />
+            <Rewriter value={rewriting} writing={description} input={descriptionInput} onChange={setRewriting} onAt={(at) => setRewriting((now) => (now && now.at !== at ? { ...now, at } : now))} />
           ) : (
             <>
               <Text size="title" tone="bright" weight="semibold" accessibilityRole="header" accessibilityHint="Edits the title" className="px-4" onPress={() => rewrite("title")}>
@@ -180,7 +219,7 @@ function Opened({ task, detail, unread, onRetry, navigation }: { task: SpaceTask
               <View className="pt-3 pb-3"><TaskChips task={task} onOpen={setStep} /></View>
               <View className="px-4">
                 {task.description ? (
-                  <TaskDescription text={task.description} onChange={(description) => changeTask(task.id, { description })} onPress={() => rewrite("description")} />
+                  <TaskDescription {...words} text={task.description} onChange={tick} onPress={() => rewrite("description")} />
                 ) : (
                   <Text size="body" tone="muted" accessibilityRole="button" className="py-1" onPress={() => rewrite("description")}>Add description…</Text>
                 )}
@@ -199,7 +238,8 @@ function Opened({ task, detail, unread, onRetry, navigation }: { task: SpaceTask
               <Files task={task} attachments={detail.attachments} />
               <Activity
                 detail={detail}
-                names={names}
+                words={words}
+                onPerson={setPersonId}
                 editingId={editing?.comment.id}
                 onEdit={(comment) => {
                   setEditing({ comment, text: comment.body });
@@ -212,7 +252,7 @@ function Opened({ task, detail, unread, onRetry, navigation }: { task: SpaceTask
           )}
         </ScrollView>
       </KeyboardPage>
-      <TaskActions task={task} step={step} fields={["project"]} onStep={setStep} onOpen={open} onGone={navigation.goBack} />
+      <TaskActions task={task} step={step} fields={["project"]} onEdit={() => rewrite("description")} onStep={setStep} onOpen={open} onGone={navigation.goBack} />
       <ActionSheet
         open={adding === "menu"}
         onClose={() => setAdding(undefined)}
@@ -240,6 +280,7 @@ function Opened({ task, detail, unread, onRetry, navigation }: { task: SpaceTask
         onClose={() => setAdding(undefined)}
       />
       <AddLinkSheet task={task} open={adding === "link"} onClose={() => setAdding(undefined)} />
+      <PersonSheet personId={personId} onClose={() => setPersonId(undefined)} />
       <NewConversationSheet open={running} prompt={taskPrompt(task, project)} onClose={() => setRunning(false)} onStarted={(id) => navigation.navigate("Conversation", { id })} />
     </>
   );

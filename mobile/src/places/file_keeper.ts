@@ -1,7 +1,7 @@
 import type { Keeper, Write } from "@/library/edit/keeper";
 import { useFiles } from "./files_store";
 import { unsavedFile } from "./phone_cache";
-import { FilesProblem, type FilePlace, type FileSource, type PhoneFile, type Version } from "./source";
+import { FilesProblem, isFar, type FilePlace, type FileSource, type PhoneFile, type Version } from "./source";
 import { changedSince, forgetNote, forgetUnsaved, keepBoth, noteUnsaved, offerUnsaved, offerUnwritten, type Unsaved } from "./unsaved";
 
 export type FileKeeper = Keeper & {
@@ -49,7 +49,7 @@ export function makeFileKeeper(
 ): FileKeeper {
   /** The file under its name now, with the size and date that the next save has to find. */
   let target = file;
-  const wait = place.kind === "computer" ? later : soon;
+  const wait = isFar(place) ? later : soon;
   let waiting: Write | undefined;
   /** The change that is on the list as not written down. Saving writes twice, and it is listed once. */
   let listed: Write | undefined;

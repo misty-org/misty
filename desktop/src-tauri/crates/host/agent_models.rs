@@ -17,12 +17,14 @@ pub(crate) fn described(agents: Vec<HostProviderStatus>, most: &str) -> Value {
     agents
         .into_iter()
         .map(|agent| {
-            let kind = EngineKind::from_id(&agent.id).filter(|_| agent.installed);
+            let kind = EngineKind::from_id(&agent.id)
+                .filter(|kind| agent.installed && kind.chat_problem().is_none());
+            let modes = kind.map(|kind| modes(kind, most)).unwrap_or_default();
             let mut shown = json!(agent);
-            if let Some(kind) = kind {
+            if let Some(kind) = kind.filter(|_| !modes.is_empty()) {
                 shown["runs"] = json!(true);
                 shown["name"] = json!(kind.display_name());
-                shown["modes"] = json!(modes(kind, most));
+                shown["modes"] = json!(modes);
                 shown["models"] = models(&agent.id);
             }
             shown
@@ -40,6 +42,8 @@ fn modes(kind: EngineKind, most: u8) -> Vec<&'static str> {
     ]
     .into_iter()
     .filter(|mode| support.offers(*mode))
+    // Nobody is at this computer to notice a command that ran without asking.
+    .filter(|mode| kind.asks_first() || *mode == MistyMode::FullAccess)
     .map(MistyMode::id)
     .filter(|id| approval_policy_rank(&id.replace('-', "_")).is_some_and(|rank| rank <= most))
     .collect()
@@ -120,6 +124,9 @@ mod tests {
             ["supervised", "accept-edits", "plan"]
         );
         assert!(!modes(EngineKind::GEMINI, most).contains(&"accept-edits"));
+        assert!(modes(EngineKind::HERMES, most).is_empty());
+        let all = approval_policy_rank("full_access").unwrap();
+        assert_eq!(modes(EngineKind::HERMES, all), ["full-access"]);
     }
 
     #[test]

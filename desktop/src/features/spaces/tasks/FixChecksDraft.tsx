@@ -8,7 +8,7 @@ import {
 } from "@/api/client/session";
 import { repositoryForgeAPI, type ForgePullRequest } from "@/features/agents/project_repository";
 import { WorkDraftDialog } from "./WorkDraftDialog";
-import { buildFixBrokenChecksPrompt, checkFixTarget } from "./check_fix_prompt";
+import { buildFixBrokenChecksPrompt, checkFixTarget } from "@misty/work/git/check_fix_prompt";
 
 type Props = {
   checkout: string;

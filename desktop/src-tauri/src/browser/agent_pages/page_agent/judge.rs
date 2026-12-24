@@ -60,11 +60,16 @@ pub(crate) async fn judge_point(
     let page = judged(view, input).await;
     let description = request.input["description"].as_str().unwrap_or("");
     let kind = stop_kind(&page, request.input["consequential"] == true, description);
+    let control = describe(&page, description);
+    if confirm::is_permanently_blocked(kind) {
+        return Err(format!(
+            "browser_payment_blocked: Agents are permanently blocked from completing payments ({control}). Ask the person to handle payments themselves."
+        ));
+    }
     let origin = confirm::page_origin(view);
     if !confirm::asks(request, kind) || confirm::covered(request, &origin, kind) {
         return Ok(None);
     }
-    let control = describe(&page, description);
     let reason = page["consequence"].as_str().unwrap_or("");
     let what = confirm::label(kind);
     match confirm::ask(app, view, request, kind, control, reason).await {

@@ -86,7 +86,7 @@ export function reviewBadge(decision?: string | null): { label: string; tone: It
   return { label: decision.replace(/_/g, " "), tone: "blue" };
 }
 
-export function prStateTone(pr: ForgePullRequest): ItemTone | undefined {
+export function prStateTone(pr: Pick<ForgePullRequest, "state" | "isDraft">): ItemTone | undefined {
   const state = pr.state.toLowerCase();
   if (state === "merged") return "violet";
   if (state === "closed") return "red";
@@ -94,7 +94,7 @@ export function prStateTone(pr: ForgePullRequest): ItemTone | undefined {
   return "green";
 }
 
-export function prStateLabel({ state, isDraft }: ForgePullRequest) {
+export function prStateLabel({ state, isDraft }: Pick<ForgePullRequest, "state" | "isDraft">) {
   return isDraft ? "Draft" : state.charAt(0).toUpperCase() + state.slice(1).toLowerCase();
 }
 

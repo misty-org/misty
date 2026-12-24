@@ -3,11 +3,13 @@ import {
   Avatar,
   AvatarFallback,
   Button,
+  FieldError,
   InlineLink,
   ListCard,
   ListRow,
   MenuItem,
   Spinner,
+  StepPage,
   Text,
 } from "@misty/ui";
 import { Trash2, UserPlus } from "lucide-react";
@@ -15,9 +17,6 @@ import { useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/features/account/AuthContext";
 import { SavedAccountSessionUnavailableError } from "@/features/account/sessions/session_errors";
-import AuthCard from "@/features/account/components/AuthCard";
-import AuthMessage from "@/features/account/components/AuthMessage";
-import AuthShell from "@/features/account/components/AuthShell";
 import SignInForm from "@/features/account/components/SignInForm";
 import { useFinishSignIn } from "@/features/account/sign-in-sheet/use_finish_sign_in";
 import type { SavedAccountSession } from "@/features/account/sessions/account_vault";
@@ -43,11 +42,13 @@ export default function SignIn() {
     accounts.length > 0 && !reauthenticateEmail ? "chooser" : "login",
   );
   const [email, setEmail] = useState(reauthenticateEmail);
-  const [error, setError] = useState(
+  const [line, setLine] = useState(
     reauthenticateEmail
       ? `Your saved sign-in for ${reauthenticateEmail} has expired. Sign in again to switch to it.`
       : "",
   );
+  const [error, setError] = useState("");
+  const [askingForCode, setAskingForCode] = useState(false);
   const [busyAccountId, setBusyAccountId] = useState("");
 
   async function handleSelect(account: SavedAccountSession) {
@@ -61,7 +62,7 @@ export default function SignIn() {
       if (resumeError instanceof SavedAccountSessionUnavailableError) {
         setEmail(account.email);
         setMode("login");
-        setError(
+        setLine(
           `Your saved sign-in for ${account.email} is no longer available. Please sign in again.`,
         );
       } else {
@@ -89,97 +90,104 @@ export default function SignIn() {
 
   if (user && !addingAccount && !transitioning) return <Navigate to={from} replace />;
 
+  const goBack = () => navigate(routes.welcome, { state: location.state });
+
   if (mode === "chooser") {
     return (
-      <AuthShell title="Choose an account">
-        <AuthCard>
-          <div className="flex flex-col gap-4">
-            <ListCard aria-label="Saved accounts">
-              {accounts.map((account) => (
-                <li key={account.id}>
-                  <ListRow
-                    label={account.username || account.email}
-                    description={account.username ? account.email : undefined}
-                    leading={
-                      <Avatar size="sm">
-                        <AvatarFallback>
-                          {accountInitials(account.username || account.email)}
-                        </AvatarFallback>
-                      </Avatar>
-                    }
-                    state={
-                      busyAccountId === account.id
-                        ? { kind: "working", label: "Signing in" }
-                        : undefined
-                    }
-                    disabled={Boolean(busyAccountId) || transitioning}
-                    onOpen={() => void handleSelect(account)}
-                    menuLabel={`Actions for ${account.email}`}
-                    menu={
-                      <MenuItem
-                        icon={Trash2}
-                        label="Remove from this device"
-                        onSelect={() => void handleRemove(account)}
-                      />
-                    }
-                  />
-                </li>
-              ))}
-            </ListCard>
-            {transitioning && !busyAccountId ? (
-              <Text bare as="div" tone="muted" className="flex">
-                <Spinner label="Updating session" />
-              </Text>
-            ) : null}
-            {error ? <AuthMessage tone="error" message={error} /> : null}
-            <Button
-              variant="secondary"
-              icon={UserPlus}
-              size="lg"
-              disabled={Boolean(busyAccountId) || transitioning}
-              onClick={() => {
-                setError("");
-                setEmail("");
-                setMode("login");
-              }}
-            >
-              Use another account
-            </Button>
+      <StepPage onBack={goBack} title="Choose an account">
+        <div className="flex flex-col gap-4">
+          <ListCard aria-label="Saved accounts">
+            {accounts.map((account) => (
+              <li key={account.id}>
+                <ListRow
+                  label={account.username || account.email}
+                  description={account.username ? account.email : undefined}
+                  leading={
+                    <Avatar size="sm">
+                      <AvatarFallback>
+                        {accountInitials(account.username || account.email)}
+                      </AvatarFallback>
+                    </Avatar>
+                  }
+                  state={
+                    busyAccountId === account.id
+                      ? { kind: "working", label: "Signing in" }
+                      : undefined
+                  }
+                  disabled={Boolean(busyAccountId) || transitioning}
+                  onOpen={() => void handleSelect(account)}
+                  menuLabel={`Actions for ${account.email}`}
+                  menu={
+                    <MenuItem
+                      icon={Trash2}
+                      label="Remove from this device"
+                      onSelect={() => void handleRemove(account)}
+                    />
+                  }
+                />
+              </li>
+            ))}
+          </ListCard>
+          {transitioning && !busyAccountId ? (
+            <Text bare as="div" tone="muted" className="flex">
+              <Spinner label="Updating session" />
+            </Text>
+          ) : null}
+          <div role="alert" className="empty:hidden">
+            <FieldError message={error} />
           </div>
-        </AuthCard>
-      </AuthShell>
+          <Button
+            variant="secondary"
+            icon={UserPlus}
+            size="lg"
+            disabled={Boolean(busyAccountId) || transitioning}
+            onClick={() => {
+              setError("");
+              setEmail("");
+              setLine("");
+              setMode("login");
+            }}
+          >
+            Use another account
+          </Button>
+        </div>
+      </StepPage>
     );
   }
 
   return (
-    <AuthShell
+    <StepPage
+      onBack={askingForCode ? undefined : goBack}
       title={
-        reauthenticateEmail
-          ? "Sign in again"
-          : addingAccount && user
-            ? "Add another account"
-            : "Welcome back"
+        askingForCode
+          ? "Enter your code"
+          : reauthenticateEmail
+            ? "Sign in again"
+            : addingAccount && user
+              ? "Add another account"
+              : "Sign in"
       }
-    >
-      <AuthCard
-        footer={
-          <Text bare size="control" tone="muted">
+      line={askingForCode ? undefined : line}
+      foot={
+        askingForCode ? undefined : (
+          <>
             Don&apos;t have an account?{" "}
             <InlineLink onClick={() => navigate("/register", { state: { from, addingAccount } })}>
               Create one
             </InlineLink>
-          </Text>
-        }
-      >
-        <SignInForm
-          email={email}
-          onEmailChange={setEmail}
-          error={error}
-          onErrorChange={setError}
-          onSuccess={finishSignIn}
-        />
-      </AuthCard>
-    </AuthShell>
+          </>
+        )
+      }
+    >
+      <SignInForm
+        email={email}
+        onEmailChange={setEmail}
+        error={error}
+        onErrorChange={setError}
+        onSuccess={finishSignIn}
+        onAskingForCode={setAskingForCode}
+      />
+    </StepPage>
   );
 }
 

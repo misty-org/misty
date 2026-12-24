@@ -7,26 +7,31 @@ export default function AuthField({
   value,
   placeholder,
   autoComplete,
-  minLength,
+  autoFocus,
   maxLength,
-  pattern,
-  required,
+  hint,
+  error,
+  describedBy,
   disabled,
+  onBlur,
   onChange,
 }: AuthFieldProps) {
   return (
-    <Field label={label}>
+    <Field label={label} hint={hint} error={error}>
       <Input
         id={id}
         type={type}
         value={value}
         placeholder={placeholder}
         autoComplete={autoComplete}
-        minLength={minLength}
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        autoFocus={autoFocus}
         maxLength={maxLength}
-        pattern={pattern}
-        required={required}
+        aria-describedby={describedBy}
         disabled={disabled}
+        onBlur={onBlur}
         onChange={(event) => onChange(event.target.value)}
       />
     </Field>
@@ -40,10 +45,12 @@ interface AuthFieldProps {
   value: string;
   placeholder?: string;
   autoComplete?: string;
-  minLength?: number;
+  autoFocus?: boolean;
   maxLength?: number;
-  pattern?: string;
-  required?: boolean;
+  hint?: string;
+  error?: string;
+  describedBy?: string;
   disabled?: boolean;
+  onBlur?: () => void;
   onChange: (value: string) => void;
 }

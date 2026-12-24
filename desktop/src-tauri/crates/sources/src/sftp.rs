@@ -31,7 +31,7 @@ use tokio::{
     sync::Mutex,
 };
 
-use crate::{bytes::Stat, store, SourceError, SourceResult};
+use crate::{names, reach::Stat, SourceError, SourceResult};
 
 const CONNECT_WAIT: Duration = Duration::from_secs(20);
 const MOST_QUESTIONS: usize = 4;
@@ -50,15 +50,30 @@ pub enum Standing {
     Changed,
 }
 
+#[cfg(feature = "computer")]
+fn opened(path: &std::path::Path) -> std::io::Result<()> {
+    files::fs::File::open(path).map(drop)
+}
+
+#[cfg(not(feature = "computer"))]
+#[allow(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "a phone's app can only open its own folder"
+)]
+fn opened(path: &std::path::Path) -> std::io::Result<()> {
+    std::fs::File::open(path).map(drop)
+}
+
 /// Every key this computer knows for a server: the person's own `known_hosts`, then Misty's.
 fn known_keys(host: &str, port: u16) -> Result<Vec<keys::PublicKey>, keys::Error> {
     let theirs = home().map(|home| home.join(".ssh").join("known_hosts"));
     let mut found = Vec::new();
     for path in theirs.iter().chain(KNOWN_HOSTS.get()) {
         // The reader below takes a list it can't open for an empty one.
-        match files::fs::File::open(path) {
+        match opened(path) {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
-            opened => drop(opened.map_err(keys::Error::IO)?),
+            opened => opened.map_err(keys::Error::IO)?,
         }
         let listed = keys::known_hosts::known_host_keys_path(host, port, path)?;
         found.extend(listed.into_iter().map(|(_, key)| key));
@@ -223,7 +238,7 @@ pub fn trust(host: &str, port: u16, key: &str) -> SourceResult<()> {
     match standing(host, port, &key) {
         Standing::Known => return Ok(()),
         Standing::Changed => return Err(SourceError::Invalid(
-            "This server's key isn't the one this computer knows for it, so Misty won't trust it."
+            "This server's key isn't the one this device knows for it, so Misty won't trust it."
                 .into(),
         )),
         Standing::Unknown => {}
@@ -252,11 +267,17 @@ struct Held {
     root: String,
 }
 
+/// The person's own key: a file on this computer, or on a phone the text of one, kept as a secret.
+enum Key {
+    File(PathBuf),
+    Text(String),
+}
+
 pub struct Sftp {
     host: String,
     port: u16,
     user: String,
-    key: Option<PathBuf>,
+    key: Option<Key>,
     passphrase: Option<String>,
     password: Option<String>,
     root: String,
@@ -361,7 +382,7 @@ fn joined(root: &str, path: &str) -> String {
 fn stat_of(path: &str, meta: &russh_sftp::client::fs::Metadata) -> Stat {
     let clean = path.trim_matches('/').to_owned();
     Stat {
-        name: store::name_of(&clean).to_owned(),
+        name: names::name_of(&clean).to_owned(),
         folder: meta.is_dir(),
         size: if meta.is_dir() { 0 } else { meta.len() },
         modified: meta.mtime.map_or(0, |seconds| i64::from(seconds) * 1000),
@@ -493,8 +514,9 @@ impl Sftp {
             .get("key")
             .map(|key| key.trim())
             .filter(|key| !key.is_empty())
-            .map(expanded);
+            .map(|key| Key::File(expanded(key)));
         let secret = |name: &str| secrets.get(name).filter(|text| !text.is_empty()).cloned();
+        let key = secret("private_key").map(Key::Text).or(key);
         Ok(Self {
             host,
             port,
@@ -531,11 +553,11 @@ impl Sftp {
                 let verdict = seen.lock().ok().and_then(|seen| seen.refused);
                 return Err(match verdict {
                     Some(HostKey::Unknown) => SourceError::Cloud(
-                        "Misty doesn't know this server's key on this computer yet. Add the place again to see the key and trust it."
+                        "Misty doesn't know this server's key on this device yet. Add the place again to see the key and trust it."
                             .into(),
                     ),
                     Some(HostKey::Changed) => SourceError::Cloud(
-                        "This server's key isn't the one this computer knows for it, so Misty won't connect. Check with whoever runs the server."
+                        "This server's key isn't the one this device knows for it, so Misty won't connect. Check with whoever runs the server."
                             .into(),
                     ),
                     Some(HostKey::Certificate) => SourceError::Cloud(
@@ -547,26 +569,25 @@ impl Sftp {
             }
         };
         let signed_in = match (&self.key, &self.password) {
-            (Some(path), _) => {
-                let key =
-                    keys::load_secret_key(path, self.passphrase.as_deref()).map_err(|error| {
-                        match error {
-                            keys::Error::KeyIsEncrypted => {
-                                SourceError::Invalid("The key file needs its passphrase.".into())
-                            }
-                            keys::Error::IO(error)
-                                if error.kind() == std::io::ErrorKind::NotFound =>
-                            {
-                                SourceError::Invalid(format!(
-                                    "There's no key file at {}.",
-                                    path.display()
-                                ))
-                            }
-                            _ => SourceError::Invalid(
-                                "The key file couldn't be read. Check its passphrase.".into(),
-                            ),
-                        }
-                    })?;
+            (Some(key), _) => {
+                let passphrase = self.passphrase.as_deref();
+                let read = match key {
+                    Key::File(path) => keys::load_secret_key(path, passphrase),
+                    Key::Text(text) => keys::decode_secret_key(text.trim(), passphrase),
+                };
+                let key = read.map_err(|error| match (error, key) {
+                    (keys::Error::KeyIsEncrypted, _) => {
+                        SourceError::Invalid("The key needs its passphrase.".into())
+                    }
+                    (keys::Error::IO(error), Key::File(path))
+                        if error.kind() == std::io::ErrorKind::NotFound =>
+                    {
+                        SourceError::Invalid(format!("There's no key file at {}.", path.display()))
+                    }
+                    _ => SourceError::Invalid(
+                        "The key couldn't be read. Check its passphrase.".into(),
+                    ),
+                })?;
                 let hash = handle
                     .best_supported_rsa_hash()
                     .await
@@ -761,7 +782,7 @@ impl Sftp {
             let mut file = session.open(joined(&root, path)).await?;
             let size = file.metadata().await?.len();
             let end = offset
-                .saturating_add(len.min(crate::bytes::READ_MOST))
+                .saturating_add(len.min(crate::reach::READ_MOST))
                 .min(size);
             if offset >= end {
                 return Ok(Vec::new());
@@ -874,7 +895,7 @@ impl Sftp {
 /// for first.
 async fn move_free(session: &SftpSession, from: &str, to: &str) -> SourceResult<()> {
     match session.symlink_metadata(to.to_owned()).await {
-        Ok(_) => return Err(SourceError::Taken(store::name_of(to).to_owned())),
+        Ok(_) => return Err(SourceError::Taken(names::name_of(to).to_owned())),
         Err(error) if missing(&error) => {}
         Err(error) => return Err(sftp_error(error)),
     }

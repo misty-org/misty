@@ -131,19 +131,17 @@ describe("what a failed call tells the run", () => {
     ]) {
       serve({
         ...SPACES,
-        "POST /spaces/s1/messages": failure,
-        "GET /spaces/s1/members": { members: [] },
-        "GET /me": { id: "me" },
+        "POST /spaces/s1/conversations": failure,
       });
       await expect(
-        ask("message.send", { space: "s1", message: "hi", audience: "space" }),
+        ask("thread.create", { space: "s1", title: "Plan", member_ids: ["u1"] }),
       ).resolves.toEqual({
         state: "uncertain",
         message: "The action may have completed. Reconcile its outcome before retrying.",
       });
     }
     await expect(
-      call(tool("message.send"), { space: "s1", message: "hi", audience: "space" }),
+      call(tool("thread.create"), { space: "s1", title: "Plan", member_ids: ["u1"] }),
     ).rejects.toBeInstanceOf(LocalToolUncertain);
   });
 
@@ -177,14 +175,12 @@ describe("what a failed call tells the run", () => {
 });
 
 describe("the tool list", () => {
-  it("has every Space tool and none of the removed agent requests", () => {
+  it("has every allowed Space tool and none of the removed destructive or unapproved post tools", () => {
     expect(Object.keys(spaceTools).sort()).toEqual([
-      "item.delete",
       "item.rename",
       "label.list",
       "media.fetch",
       "message.search",
-      "message.send",
       "project.get",
       "project.list",
       "search.all",
@@ -204,7 +200,6 @@ describe("the tool list", () => {
       "task.update",
       "thread.create",
       "thread.list",
-      "thread.post",
       "thread.read",
     ]);
   });

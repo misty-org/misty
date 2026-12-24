@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { FormFactorProvider, TooltipProvider } from "@misty/ui";
 import { TaskDisplayMenu } from "./TaskDisplayMenu";
 import { TaskFilterMenu } from "./TaskFilters";
-import type { TaskDisplay } from "./task_display";
+import type { TaskDisplay } from "@misty/work/tasks/task_display";
 import { manualSort, type TaskFilter } from "@misty/work/tasks/task_view";
 
 afterEach(cleanup);

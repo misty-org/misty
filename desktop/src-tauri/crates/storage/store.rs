@@ -25,6 +25,9 @@ const MIGRATIONS: &[&str] = &[
          created_at INTEGER NOT NULL,
          PRIMARY KEY (agent_id, computer, root, access)
      ) WITHOUT ROWID;",
+    // 82: Agent Control local security & execution state (Bot card watermarks, removed devices
+    // blocklist, local daily usage caps, per-Bot site statuses, queue idempotency).
+    include_str!("store/agent_control.sql"),
 ];
 const LATEST: usize = BASELINE + MIGRATIONS.len();
 

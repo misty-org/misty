@@ -1,6 +1,6 @@
 import type { QueuedMessage } from "@misty/work/host/queued_messages";
 import { ActionSheet, IconButton, Text } from "@misty/ui-native";
-import { ArrowDown, ArrowUp, CornerDownRight, Ellipsis, Pencil, X } from "lucide-react-native";
+import { ArrowDown, ArrowUp, ArrowUpToLine, CornerDownRight, Ellipsis, Monitor, Pencil, X } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 import { Asked } from "./Turn";
@@ -11,6 +11,7 @@ export function WaitingMessage({
   computer,
   working,
   onSendNow,
+  onChooseDevice,
   onMove,
   onEdit,
   onCancel,
@@ -19,10 +20,12 @@ export function WaitingMessage({
   computer: string;
   /** The agent is busy, so that is what the message waits for. */
   working: boolean;
-  /** Given while the agent can be told in the middle of its work. */
+  /** Interrupts the busy Bot/agent with this waiting message now ("Tell it now"). */
   onSendNow?: () => void;
-  /** Moves it past the message before or after it. Each is left out at that end. */
-  onMove: { up?: () => void; down?: () => void };
+  /** Withdraws this message from its old device and re-signs it for another reachable computer. */
+  onChooseDevice?: () => void;
+  /** Moves it in front of all of them, or past the message before or after it. Each is left out when it changes nothing. */
+  onMove: { front?: () => void; up?: () => void; down?: () => void };
   onEdit: () => void;
   onCancel: () => void;
 }) {
@@ -41,8 +44,10 @@ export function WaitingMessage({
         onClose={() => setOpen(false)}
         label="Message options"
         rows={[
-          ...(onSendNow ? [{ label: "Send now", icon: CornerDownRight, onPress: onSendNow }] : []),
+          ...(onSendNow ? [{ label: "Tell it now", icon: CornerDownRight, onPress: onSendNow }] : []),
+          ...(onChooseDevice ? [{ label: "Choose another device", icon: Monitor, onPress: onChooseDevice }] : []),
           { label: "Edit", icon: Pencil, onPress: onEdit },
+          ...(onMove.front ? [{ label: "Move to front", icon: ArrowUpToLine, onPress: onMove.front }] : []),
           ...(onMove.up ? [{ label: "Move up", icon: ArrowUp, onPress: onMove.up }] : []),
           ...(onMove.down ? [{ label: "Move down", icon: ArrowDown, onPress: onMove.down }] : []),
           { label: "Remove message", icon: X, danger: true, onPress: onCancel },

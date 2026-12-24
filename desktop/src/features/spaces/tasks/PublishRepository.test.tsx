@@ -13,7 +13,6 @@ const api = vi.hoisted(() => ({
   generation: 3,
   ready: true,
   referenceOnly: false,
-  personal: true,
   owner: "local",
   folder: "/approved/work",
   invoke: vi.fn(),
@@ -40,7 +39,7 @@ vi.mock("@/features/spaces/core", () => {
   const getState = () => ({
     snapshotReady: api.ready,
     referenceOnly: api.referenceOnly,
-    spaces: [{ id: "personal-key", owner_user_id: api.owner, is_personal: api.personal }],
+    spaces: [{ id: "personal-key", owner_user_id: api.owner }],
   });
   return {
     useSpacesStore: Object.assign((read: (state: unknown) => unknown) => read(getState()), {
@@ -142,7 +141,6 @@ beforeEach(() => {
     generation: 3,
     ready: true,
     referenceOnly: false,
-    personal: true,
     owner: "local",
     folder: owner.folder,
   });
@@ -324,9 +322,8 @@ it("does not carry account discovery into a different checkout", async () => {
   expect(api.publish).not.toHaveBeenCalled();
 });
 
-it("requires explicit no-remotes and a live personal Space owned by the current account", async () => {
+it("requires explicit no-remotes and a live Space owned by the current account", async () => {
   for (const overrides of [
-    { personal: false },
     { referenceOnly: true },
     { owner: "other" },
     { ready: false },
@@ -336,7 +333,7 @@ it("requires explicit no-remotes and a live personal Space owned by the current 
   ]) {
     Object.assign(
       api,
-      { personal: true, owner: "local", ready: true, referenceOnly: false, space: owner.spaceId },
+      { owner: "local", ready: true, referenceOnly: false, space: owner.spaceId },
       overrides,
     );
     api.status.mockResolvedValue({ ...status, ...overrides });

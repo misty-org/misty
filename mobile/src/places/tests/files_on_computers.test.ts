@@ -6,15 +6,14 @@ vi.mock("@/library/contents", async () => {
   const { Directory, File: Kept, Paths } = await import("./phone_files");
   let count = 0;
   return {
-    contentsOf: async ({ source }: { source: string }) => source,
+    contentsOf: async (_file: unknown, { source }: { source: string }) => source,
     keptFile: (name: string) => {
-      const folder = new Directory(Paths.cache, "samples");
+      const folder = new Directory(Paths.cache, "fixtures");
       folder.create();
       return new Kept(folder, `${++count}-${name}`);
     },
   };
 });
-vi.mock("@/model/library_sample", () => ({ files: [] }));
 // The search looks in the places it is given here, so the phone's own aren't needed.
 vi.mock("../phone", () => ({ mistyFolder: () => undefined, pickedKnown: () => false }));
 vi.mock("../file_places", () => ({ useFilePlaces: () => ({ places: [] }) }));
@@ -22,21 +21,24 @@ vi.mock("../file_places", () => ({ useFilePlaces: () => ({ places: [] }) }));
 import type { Carrier } from "@misty/work/files/remote_transfers";
 import { findClashes, settled, type Answer } from "../clashes";
 import { computerSource, type ComputerSource } from "../computer_source";
-import { startCopy, useCopies } from "../copies";
+import { startCopy } from "../copies";
+import { useCopies } from "../copy_list";
 import { makeFileKeeper, type Told } from "../file_keeper";
 import { removeAsked, removeFiles } from "../removing";
-import { sampleCarrier, sampleComputers } from "../sample";
 import { FilesProblem, type FilePlace, type FileSource, type PhoneFile } from "../source";
 import { findInPlaces, isReady, type PlaceFound } from "../use_files_found";
+import { installMockHostTransport, mockCarrier, mockComputers } from "./computer_fixture";
 
-// The samples take their time so it can be watched. Nobody watches here.
+installMockHostTransport();
+
+// The fixtures take their time so it can be watched. Nobody watches here.
 const later = globalThis.setTimeout;
 vi.stubGlobal("setTimeout", (act: () => void, ms = 0) => later(act, ms / 20));
 vi.setConfig({ testTimeout: 20_000 });
 
 const made = new Map<string, ComputerSource>();
 const open = (id: string) => {
-  if (!made.has(id)) made.set(id, computerSource(sampleComputers.find((item) => item.id === id)!, sampleCarrier));
+  if (!made.has(id)) made.set(id, computerSource(mockComputers.find((item) => item.id === id)!, mockCarrier));
   const source = made.get(id)!;
   const place: FilePlace = { id: `computer:${id}`, kind: "computer", name: source.computer.name, root: "", computerId: id };
   return { place, source };
@@ -288,7 +290,7 @@ test("hidden files are listed only when they are asked for, and a long list says
 const photosPlace = (remove: () => Promise<void>) => {
   const place: FilePlace = { id: "photos", kind: "photos", name: "Photos", root: "/" };
   const photo: PhoneFile = { path: "ph://1", name: "IMG_1.HEIC", folder: false, size: 0, modifiedAt: 1 };
-  const source: FileSource = { list: async () => [photo], contents: async (file) => ({ uri: await draft("a picture"), file }), iosAsks: true, remove };
+  const source: FileSource = { list: async () => [photo], contents: async (file) => ({ uri: await draft("a picture"), file }), phoneAsks: true, remove };
   return { photo, at: { place, source } };
 };
 
@@ -338,12 +340,12 @@ test("deleting a photo says nothing after a no, and says so when Photos couldn't
 test("parts have to come in order, counted from 0", async () => {
   const moved = () => undefined;
   const part = { from: "/nowhere", at: 0, size: 1 };
-  const transfer = await sampleCarrier.start({ to: "mini" });
-  await expect(sampleCarrier.send({ transfer, part: 1, ...part }, moved)).rejects.toMatchObject({ code: "wrong_part" });
-  await sampleCarrier.send({ transfer, part: 0, ...part }, moved);
+  const transfer = await mockCarrier.start({ to: "mini" });
+  await expect(mockCarrier.send({ transfer, part: 1, ...part }, moved)).rejects.toMatchObject({ code: "wrong_part" });
+  await mockCarrier.send({ transfer, part: 0, ...part }, moved);
   // The last one can be asked for again, after a lost connection.
-  await sampleCarrier.send({ transfer, part: 0, ...part }, moved);
-  await sampleCarrier.send({ transfer, part: 1, ...part }, moved);
+  await mockCarrier.send({ transfer, part: 0, ...part }, moved);
+  await mockCarrier.send({ transfer, part: 1, ...part }, moved);
 });
 
 test.each(["start", "send"] as const)("a file that changes after the check, at the carrier's %s, isn't replaced, and the person is asked", async (step) => {
@@ -357,16 +359,16 @@ test.each(["start", "send"] as const)("a file that changes after the check, at t
     if (now === step && !changes++) await other.save!(file, await draft("theirs"));
   };
   const carrier: Carrier = {
-    ...sampleCarrier,
+    ...mockCarrier,
     // The computer is asked to take the file after this, so it refuses at once.
     start: async (ends) => {
       await meanwhile("start");
-      return sampleCarrier.start(ends);
+      return mockCarrier.start(ends);
     },
     // The computer has said yes by now, so it finds out as the file lands.
     send: async (part, moved) => {
       await meanwhile("send");
-      return sampleCarrier.send(part, moved);
+      return mockCarrier.send(part, moved);
     },
   };
   const problems: Parameters<Told["onProblem"]>[0][] = [];
@@ -398,9 +400,9 @@ test("a file that someone changes right after a save isn't replaced by the next 
   const file = await other.add!(await draft("first"), name, inHome("Backups"));
   let changes = 0;
   const carrier: Carrier = {
-    ...sampleCarrier,
+    ...mockCarrier,
     send: async (part, moved) => {
-      await sampleCarrier.send(part, moved);
+      await mockCarrier.send(part, moved);
       if (changes++) return;
       // This phone's version has landed. Someone else opens and saves it before this phone asks how it is there.
       const landed = named(await other.list(inHome("Backups")), name)!;

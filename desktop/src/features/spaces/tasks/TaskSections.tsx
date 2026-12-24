@@ -26,7 +26,7 @@ import { failed } from "./task_errors";
 import { tasksAPI } from "./tasks_api";
 import { TaskPersonFace, type TaskPeople } from "./TaskFace";
 import { taskFacts } from "./TaskFacts";
-import { isImageType } from "./task_files";
+import { isImageType } from "@misty/work/tasks/task_writing";
 import {
   relationKind,
   type SpaceTask,

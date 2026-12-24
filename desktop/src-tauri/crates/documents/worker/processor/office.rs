@@ -75,8 +75,7 @@ pub(super) fn prepare_zip_sections(
             candidates.push((name, index));
         }
     }
-    candidates
-        .sort_by(|left, right| natural_entry_number(&left.0).cmp(&natural_entry_number(&right.0)));
+    candidates.sort_by_key(|entry| natural_entry_number(&entry.0));
     let truncated = candidates.len() > MAX_AGENT_DOCUMENT_PAGES;
     let mut sections = Vec::new();
     for (ordinal, (_, index)) in candidates

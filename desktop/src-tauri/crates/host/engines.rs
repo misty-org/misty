@@ -686,10 +686,29 @@ impl Engines {
             let outcome = if force {
                 driver.force_stop(by).await
             } else {
-                driver.stop(by, false).await
+                // Escalate to process-group force_stop if graceful stop times out!
+                driver.stop(by, true).await
             };
             reply_json(&outcome)
         }))
+    }
+
+    /// Force-stops every active engine session immediately (used by `stop_all_bots()`).
+    pub(crate) async fn force_stop_sessions(&self, sessions: &[String], by: &str) -> usize {
+        let mut stopped = 0usize;
+        for key in sessions {
+            if let Ok(driver) = self.get(key).and_then(|s| s.driver()) {
+                let outcome = driver.force_stop(by.to_owned()).await;
+                if matches!(
+                    outcome,
+                    engine::turn_runner::StopOutcome::ForceStopped
+                        | engine::turn_runner::StopOutcome::Interrupted
+                ) {
+                    stopped += 1;
+                }
+            }
+        }
+        stopped
     }
 
     pub(crate) fn answer(

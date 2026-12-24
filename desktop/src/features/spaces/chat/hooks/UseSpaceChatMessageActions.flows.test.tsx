@@ -4,7 +4,7 @@ import type { FormEvent } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
-import { forgetDeletedSpaceMessages } from "@/features/spaces/chat/use_space_message_spans_store";
+import { forgetDeletedSpaceMessages } from "@misty/work/spaces/message_list";
 import {
   useSpaceChatMessageActions,
   type SpaceChatMessageActionsOptions,

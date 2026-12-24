@@ -1,3 +1,4 @@
+import type { Held } from "@misty/work/keys/held_keys";
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { useColorScheme, useWindowDimensions } from "react-native";
 import { PackedPage, useAppColors, type PackedPageHandle } from "@/shell/PackedPage";
@@ -20,7 +21,7 @@ export function TerminalView({
   onEnded,
   onInput,
   onSize,
-  onControlled,
+  onHeld,
   onText,
   onProblem,
 }: {
@@ -30,7 +31,8 @@ export function TerminalView({
   onEnded: () => void;
   onInput: (data: string) => void;
   onSize: (size: { cols: number; rows: number }) => void;
-  onControlled: () => void;
+  /** What is still held on the key bar after a key. */
+  onHeld: (held: Held) => void;
   onText: (text: string) => void;
   onProblem: (error: Error) => void;
 }) {
@@ -46,7 +48,7 @@ export function TerminalView({
     () => ({
       write: (bytes, reset) => run("write", base64(bytes), reset),
       key: (key) => run("key", key),
-      control: (on) => run("control", on),
+      hold: (held) => run("hold", held),
       type: (text) => run("type", text),
       paste: (text) => run("paste", text),
       focus: (on) => run("focus", on),
@@ -71,12 +73,14 @@ export function TerminalView({
             return onOpened();
           case "failed":
             return onProblem(new Error(told.problem));
+          case "typing":
+            return web.current?.type();
           case "input":
             return onInput(told.data);
           case "size":
             return onSize({ cols: told.cols, rows: told.rows });
-          case "controlled":
-            return onControlled();
+          case "held":
+            return onHeld(told.held);
           case "text":
             return onText(told.text);
         }

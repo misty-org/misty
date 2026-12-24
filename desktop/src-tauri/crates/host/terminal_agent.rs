@@ -75,6 +75,98 @@ pub(super) fn flags(engine: protocol::TerminalAgent) -> &'static [&'static str] 
     }
 }
 
+/// The folders, under the person's home, where an agent keeps its own sign-in, settings and
+/// sessions. An agent that isn't listed can still run, but can't save anything between runs.
+fn state_folders(engine: protocol::TerminalAgent) -> &'static [&'static str] {
+    use protocol::TerminalAgent::*;
+    match engine {
+        // The structured engines' terminals get theirs with the workspace's own folders.
+        Claude | Codex | Agy | Grok => &[],
+        Gemini => &[".gemini"],
+        ClaudeAgentTeams => &[
+            ".claude",
+            ".local/share/claude",
+            ".local/state/claude",
+            ".cache/claude",
+        ],
+        Opencode | Opencode2 => &[
+            ".config/opencode",
+            ".local/share/opencode",
+            ".local/state/opencode",
+            ".cache/opencode",
+        ],
+        MimoCode => &[
+            ".mimocode",
+            ".config/mimocode",
+            ".local/share/mimocode",
+            ".local/state/mimocode",
+            ".cache/mimocode",
+        ],
+        Kilo => &[
+            ".kilo",
+            ".kilocode",
+            ".config/kilo",
+            ".local/share/kilo",
+            ".local/state/kilo",
+            ".cache/kilo",
+        ],
+        Goose => &[".config/goose", ".local/share/goose", ".local/state/goose"],
+        Amp => &[".config/amp", ".local/share/amp", ".cache/amp"],
+        Muse => &[".config/muse", ".local/share/muse"],
+        Devin => &[".config/devin", ".local/share/devin"],
+        Codebuddy => &[".codebuddy"],
+        Openclaude => &[".openclaude"],
+        MinimaxCode => &[".minimax-code"],
+        Pi => &[".pi"],
+        Omp => &[".omp"],
+        PrimeAgent => &[".prime"],
+        Qoder => &[".qoder"],
+        QoderCn => &[".qoder-cn"],
+        Kiro => &[".kiro"],
+        Aug => &[".augment"],
+        Cline => &[".cline"],
+        CommandCode => &[".commandcode"],
+        Continue => &[".continue"],
+        Cursor => &[".cursor"],
+        Droid => &[".factory"],
+        Kimi => &[".kimi-code"],
+        QwenCode => &[".qwen"],
+        Rovo => &[".rovodev"],
+        Hermes => &[".hermes"],
+        Openclaw => &[".openclaw"],
+        Copilot => &[".copilot"],
+        Dsh => &[".dsh"],
+        Zcode => &[".zcode"],
+        Jcode => &[".jcode"],
+        Trae => &[".trae", ".trae-cn"],
+        Fx => &[".fx"],
+        Autohand | Ante | Aider | Crush | Freebuff | Codebuff | MistralVibe | Reasonix => &[],
+    }
+}
+
+/// The agent's own folders it may write to: real ones, or ones it would create itself. A link is
+/// left out, since it could lead anywhere.
+#[allow(
+    clippy::disallowed_methods,
+    reason = "resolves the agent's own folders to name them in its sandbox, reading and writing nothing through them"
+)]
+pub(super) fn own_state(
+    engine: protocol::TerminalAgent,
+    home: &std::path::Path,
+) -> Vec<std::path::PathBuf> {
+    let real = |path: &std::path::Path| {
+        path.is_dir() && std::fs::canonicalize(path).is_ok_and(|found| found == path)
+    };
+    state_folders(engine)
+        .iter()
+        .map(|name| home.join(name))
+        .filter(|folder| {
+            real(folder)
+                || (std::fs::symlink_metadata(folder).is_err() && folder.parent().is_some_and(real))
+        })
+        .collect()
+}
+
 impl Terminals {
     pub(crate) fn open_workspace_agent(
         self: &Arc<Self>,
@@ -126,6 +218,32 @@ mod tests {
         assert_eq!(flags(Dsh), ["."]);
         for engine in protocol::TerminalAgent::CATALOG {
             assert!(!flags(*engine).iter().any(|arg| arg.contains("trust")));
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_agent_may_write_only_to_its_own_real_folders() {
+        use protocol::TerminalAgent::*;
+        let root = tempfile::tempdir().unwrap();
+        let home = root.path().canonicalize().unwrap();
+        std::fs::create_dir_all(home.join(".local/share/opencode")).unwrap();
+        std::fs::create_dir(home.join("elsewhere")).unwrap();
+        std::os::unix::fs::symlink(home.join("elsewhere"), home.join(".omp")).unwrap();
+        // One that exists, and none whose parent folder is missing.
+        assert_eq!(
+            own_state(Opencode, &home),
+            [home.join(".local/share/opencode")]
+        );
+        assert_eq!(own_state(QwenCode, &home), [home.join(".qwen")]);
+        assert!(own_state(Omp, &home).is_empty());
+        assert!(own_state(Codex, &home).is_empty());
+        for engine in protocol::TerminalAgent::CATALOG {
+            for name in state_folders(*engine) {
+                assert!(!files::sandbox::seatbelt::PERSON_RUN_FILES.contains(name));
+                assert!(name.starts_with('.') && !name.contains(".."));
+                assert!(![".config", ".local", ".local/share", ".cache"].contains(name));
+            }
         }
     }
 

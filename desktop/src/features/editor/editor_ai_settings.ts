@@ -2,96 +2,45 @@ import { useEffect, useState } from "react";
 import { invoke } from "@/native/invoke";
 import { createDeviceSetting } from "@/shared/lib/device_setting";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { isSensitiveFilePath } from "./secret_files";
-
-export interface EditorAiSettings {
-  inlineEditEnabled: boolean;
-  inlineEditModel: string;
-  autocompleteEnabled: boolean;
-  autocompleteModel: string;
-}
-
-export const DEFAULT_EDITOR_AI_SETTINGS: EditorAiSettings = {
-  inlineEditEnabled: true,
-  inlineEditModel: "anthropic/claude-sonnet-4",
-  autocompleteEnabled: false, // Autocomplete starts off by default.
-  autocompleteModel: "qwen/qwen-2.5-coder-32b-instruct",
-};
-
-export const CURATED_OPENROUTER_MODELS = [
-  { id: "anthropic/claude-sonnet-4", name: "Claude Sonnet 4" },
-  { id: "openai/gpt-4.1-mini", name: "GPT-4.1 Mini" },
-  { id: "qwen/qwen-2.5-coder-32b-instruct", name: "Qwen 2.5 Coder 32B" },
-  { id: "google/gemini-2.5-flash", name: "Gemini 2.5 Flash" },
-  { id: "deepseek/deepseek-chat-v3-0324", name: "DeepSeek V3" },
-] as const;
+import {
+  DEFAULT_EDITOR_AI_SETTINGS,
+  mayAskModel,
+  readEditorAiSettings,
+  SECRET_FILE_REFUSAL,
+  type EditorAiFeature,
+  type EditorAiQuestion,
+  type EditorAiSettings,
+  type OpenRouterCompleteResponse,
+  type OpenRouterModel,
+  type OpenRouterSpending,
+} from "@misty/work/project/editor_ai";
+import { isSensitiveFilePath } from "@misty/work/project/secret_files";
 
 export const useEditorAiSettings = createDeviceSetting<EditorAiSettings>({
   scope: "shell.editor-ai.v1",
   defaults: DEFAULT_EDITOR_AI_SETTINGS,
-  normalize: (raw) => {
-    if (!raw || typeof raw !== "object") return DEFAULT_EDITOR_AI_SETTINGS;
-    const obj = raw as Record<string, unknown>;
-    return {
-      inlineEditEnabled:
-        typeof obj.inlineEditEnabled === "boolean"
-          ? obj.inlineEditEnabled
-          : DEFAULT_EDITOR_AI_SETTINGS.inlineEditEnabled,
-      inlineEditModel:
-        typeof obj.inlineEditModel === "string" && obj.inlineEditModel.trim()
-          ? obj.inlineEditModel.trim()
-          : DEFAULT_EDITOR_AI_SETTINGS.inlineEditModel,
-      autocompleteEnabled:
-        typeof obj.autocompleteEnabled === "boolean"
-          ? obj.autocompleteEnabled
-          : DEFAULT_EDITOR_AI_SETTINGS.autocompleteEnabled,
-      autocompleteModel:
-        typeof obj.autocompleteModel === "string" && obj.autocompleteModel.trim()
-          ? obj.autocompleteModel.trim()
-          : DEFAULT_EDITOR_AI_SETTINGS.autocompleteModel,
-    };
-  },
+  normalize: readEditorAiSettings,
 });
 
 export { isSensitiveFilePath };
+export {
+  CURATED_OPENROUTER_MODELS,
+  DEFAULT_EDITOR_AI_SETTINGS,
+} from "@misty/work/project/editor_ai";
+export type {
+  EditorAiSettings,
+  OpenRouterCompleteResponse,
+  OpenRouterModel,
+  OpenRouterSpending,
+} from "@misty/work/project/editor_ai";
 
 export interface OpenRouterStatus {
   hasKey: boolean;
 }
 
-export interface OpenRouterSpending {
-  label: string;
-  usage: number;
-  limit: number | null;
-  limitRemaining: number | null;
-  isFreeTier: boolean;
-}
-
-export interface OpenRouterModel {
-  id: string;
-  name: string;
-  contextLength?: number | null;
-  promptPrice?: string | null;
-  completionPrice?: string | null;
-}
-
-export interface OpenRouterCompleteRequest {
-  feature: "inlineEdit" | "autocomplete";
-  model: string;
-  /** Relative to `workspaceRoot`. */
-  filePath: string;
+export interface OpenRouterCompleteRequest extends EditorAiQuestion {
+  /** Where `filePath` is. */
   workspaceRoot: string;
-  systemPrompt: string;
-  userPrompt: string;
-  maxTokens?: number;
-  temperature?: number;
-}
-
-export interface OpenRouterCompleteResponse {
-  text: string;
-  model: string;
-  /** Set when the reply stopped at the length limit. */
-  truncated: boolean;
 }
 
 let cachedHasKey: boolean | null = null;
@@ -133,16 +82,12 @@ export async function openRouterModels(): Promise<OpenRouterModel[]> {
   return invoke<OpenRouterModel[]>("editor_openrouter_models");
 }
 
-export function canSendToOpenRouter(
-  feature: "inlineEdit" | "autocomplete",
+export const canSendToOpenRouter = (
+  feature: EditorAiFeature,
   hasKey: boolean,
   filePath: string,
   settings: EditorAiSettings = useEditorAiSettings.getState().value,
-): boolean {
-  if (!hasKey) return false;
-  if (isSensitiveFilePath(filePath)) return false;
-  return feature === "inlineEdit" ? settings.inlineEditEnabled : settings.autocompleteEnabled;
-}
+) => mayAskModel(feature, hasKey, filePath, settings);
 
 let lastRequest = 0;
 
@@ -156,7 +101,7 @@ export async function openRouterComplete(
   if (!canSendToOpenRouter(request.feature, hasKey, request.filePath, settings)) {
     throw new Error(
       isSensitiveFilePath(request.filePath)
-        ? "This file may hold secrets, so Misty never sends it to OpenRouter."
+        ? SECRET_FILE_REFUSAL
         : "OpenRouter is turned off or no API key is configured for this feature.",
     );
   }

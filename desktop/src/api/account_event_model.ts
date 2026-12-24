@@ -33,6 +33,8 @@ export function validEvent(value: unknown): value is AccountEvent {
       "security.new_sign_in",
       "security.session_revoked",
       "security.second_factor_changed",
+      "security.device_confirmation_requested",
+      "security.device_confirmed",
     ].includes(event.topic) &&
     shortText(event.id) &&
     shortText(event.session_id) &&

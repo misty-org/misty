@@ -65,7 +65,9 @@ export function DevicesMenu() {
       await accountAPI.makeMainDevice(device.id);
       await loadDevices();
       notify({ message: `${device.name} is now your main device.` });
-      setSelected((prev) => (prev?.id === device.id ? { ...prev, isMain: true } : prev));
+      setSelected((prev) =>
+        prev?.id === device.id ? { ...prev, isMain: true, main: true } : prev,
+      );
     } catch (err) {
       notify({ tone: "error", message: errorText(err) });
     } finally {
@@ -261,7 +263,11 @@ export function DevicesMenu() {
             </div>
 
             <DialogFooter className="mt-2 justify-between border-t pt-3 sm:justify-between">
-              {selected.isComputer && !selected.isMain ? (
+              {selected.isComputer &&
+              !(
+                ("main" in selected && Boolean((selected as { main?: boolean }).main)) ||
+                selected.isMain
+              ) ? (
                 <Button
                   size="sm"
                   variant="secondary"
@@ -294,7 +300,7 @@ export function DevicesMenu() {
           if (!next) setRevokeTarget(null);
         }}
         title={revokeTarget ? `Revoke “${revokeTarget.name}”?` : "Revoke device?"}
-        what="This signs out and removes the device from your account. Workspaces and Bots bound to it become read-only until you swap devices — no server context is lost."
+        what="This signs out and removes the device from your account. Workspaces and Bots can be run on any of your other computers — no server context is lost."
         confirmLabel="Revoke device"
         onConfirm={async () => {
           if (revokeTarget) await revoke(revokeTarget);

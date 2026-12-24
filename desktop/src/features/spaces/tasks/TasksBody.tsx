@@ -6,9 +6,6 @@ import {
   spaceIcons,
   TaskCalendar,
   TaskTimeline,
-  addDays,
-  dayDate,
-  dayString,
 } from "@misty/ui";
 import { useSpaceCan } from "@/features/spaces/roles/use_space_roles";
 import { ProjectStarters } from "./ProjectStarters";
@@ -19,7 +16,8 @@ import { type SpaceTask } from "@misty/work/tasks/task_types";
 import type { TasksPageState } from "./use_tasks_page_state";
 import type { TaskPageGroups } from "./use_task_page_groups";
 import type { TaskPageActions } from "./use_task_page_actions";
-import { sortWords } from "./task_page_keys";
+import { sortedBy } from "@misty/work/tasks/task_display";
+import { shiftDates } from "@misty/work/tasks/task_moves";
 import { gettingStartedCards } from "@misty/work/tasks/getting_started";
 import { gettingStarted } from "./getting_started";
 
@@ -150,7 +148,7 @@ export function TasksBody({
           columns={boardColumns}
           all={allKnown}
           onOpenTask={openById}
-          sortedBy={display.sort.field === "manual" ? undefined : sortWords[display.sort.field]}
+          sortedBy={sortedBy(display.sort)}
           people={people}
           labels={data.labels}
           selectedId={openId ?? focusId}
@@ -186,13 +184,7 @@ export function TasksBody({
         }}
         onMove={(id, days) => {
           const task = byId(id);
-          if (!task) return;
-          const shift = (day?: string) =>
-            day ? dayString(addDays(dayDate(day), days)) : undefined;
-          quietChange(task, {
-            ...(task.start_on ? { start_on: shift(task.start_on) } : {}),
-            ...(task.due_on ? { due_on: shift(task.due_on) } : {}),
-          });
+          if (task) quietChange(task, shiftDates(task, days));
         }}
         onAddDay={(day) => startTask(undefined, undefined, undefined, day)}
       />

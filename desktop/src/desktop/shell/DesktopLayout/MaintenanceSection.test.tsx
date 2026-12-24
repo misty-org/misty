@@ -10,7 +10,7 @@ const host = vi.hoisted(() => ({
   profile: "desk",
   windowId: "win",
   spaceId: "team" as string | null,
-  space: { id: "team", is_personal: false, owner_user_id: "alice" },
+  space: { id: "team", owner_user_id: "alice" },
   inspect: vi.fn(),
   invoke: vi.fn(),
   open: vi.fn(),
@@ -74,7 +74,7 @@ beforeEach(() => {
     profile: "desk",
     windowId: "win",
     spaceId: "team",
-    space: { id: "team", is_personal: false, owner_user_id: "alice" },
+    space: { id: "team", owner_user_id: "alice" },
     native: true,
     folders: { w1: "/private/path" },
   });
@@ -175,7 +175,7 @@ it.each([
   { windowId: "" },
   { spaceId: "missing" },
   { native: false },
-  { space: { id: "team", is_personal: true, owner_user_id: "another" } },
+  { space: { id: "other", owner_user_id: "alice" } },
 ])("disables all local inventory when identity is missing or invalid %o", (change) => {
   Object.assign(host, change);
   render(view());

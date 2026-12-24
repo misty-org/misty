@@ -1,10 +1,14 @@
-import { Button, Icon, StepPage, Text } from "@misty/ui-native";
+import { Button, Icon, SectionHeading, StepPage, Text } from "@misty/ui-native";
 import { CloudOff, Download, ShieldAlert, type LucideIcon } from "lucide-react-native";
+import { useState } from "react";
+import { View } from "react-native";
 import { openLink } from "@/account/links";
+import { OtherAccounts } from "@/account/OtherAccounts";
 import { useAttempt } from "@/account/use_attempt";
 import { client, useAccount } from "@/model/account_store";
 import { mistyCloud, serverName } from "@/model/servers";
 import type { Stop } from "@/model/account_types";
+import { openAccount } from "@/model/switch_account";
 
 const pages: Record<Exclude<Stop, "expired">, { icon: LucideIcon; title: string; line: string }> = {
   suspended: { icon: ShieldAlert, title: "Your account is suspended", line: "You can't use Misty with it for now. Write to support if you think this is a mistake." },
@@ -14,7 +18,9 @@ const pages: Record<Exclude<Stop, "expired">, { icon: LucideIcon; title: string;
 
 /** Covers the app while nothing in it can be used, with the way out. */
 export function StoppedScreen() {
-  const { stop, server, check, forget } = useAccount();
+  const { stop, server, check, forget, others } = useAccount();
+  const [opening, setOpening] = useState<string>();
+  const { problem: unopened, attempt: tryOpen } = useAttempt();
   const { busy, problem, attempt } = useAttempt();
   if (!stop || stop === "expired") return null;
   const page = pages[stop];
@@ -54,6 +60,20 @@ export function StoppedScreen() {
       }
     >
       {problem ? <Text size="meta" tone="danger" className="px-1">Still no answer. Try again in a moment.</Text> : null}
+      {others.length && stop !== "update" ? (
+        <View className="-mx-3">
+          <SectionHeading title="Switch accounts" />
+          {unopened ? <Text size="meta" tone="danger" className="px-4 pb-2">{unopened}</Text> : null}
+          <OtherAccounts
+            accounts={others}
+            opening={opening}
+            onPress={({ account }) => {
+              setOpening(account.id);
+              void tryOpen(() => openAccount(account.id)).then((worked) => !worked && setOpening(undefined));
+            }}
+          />
+        </View>
+      ) : null}
     </StepPage>
   );
 }

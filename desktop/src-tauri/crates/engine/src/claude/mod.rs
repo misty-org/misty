@@ -18,12 +18,15 @@ use crate::adapter::{
     SteerInput, TurnInput,
 };
 use crate::approvals::may_steer_or_stop;
+use crate::bot_lockdown::{verify_reported_tools, BotLockdownConfig};
 use crate::capabilities::Capabilities;
 use crate::engine::EngineKind;
 use crate::gate::SharedGate;
 use crate::ids::{RequestId, TurnId};
 use crate::modes::{self, MistyMode, ModeSupport};
-use crate::output::{EngineOutput, OutputSink};
+use crate::output::{
+    Disposition, EngineOutput, Failure, FailureClass, OutputSink, TerminalOutcome, TurnTerminal,
+};
 use crate::transport::{ProcessControl, Spawner, Stdin};
 
 use args::Resume;
@@ -54,6 +57,7 @@ pub struct ClaudeAdapter {
     observer: Option<Observer>,
     reported_modes: Vec<String>,
     interrupt_timeout: Duration,
+    bot_lockdown: Option<BotLockdownConfig>,
 }
 
 impl ClaudeAdapter {
@@ -64,7 +68,13 @@ impl ClaudeAdapter {
             observer: None,
             reported_modes: Vec::new(),
             interrupt_timeout: INTERRUPT_TIMEOUT,
+            bot_lockdown: None,
         }
+    }
+
+    pub fn with_bot_lockdown(mut self, config: BotLockdownConfig) -> Self {
+        self.bot_lockdown = Some(config);
+        self
     }
 
     pub fn with_interrupt_timeout(mut self, timeout: Duration) -> Self {
@@ -100,6 +110,7 @@ impl ClaudeAdapter {
             observer: self.observer.clone(),
             reported: self.reported_modes.clone(),
             interrupt_timeout: self.interrupt_timeout,
+            bot_lockdown: self.bot_lockdown.clone(),
             state: Mutex::new(State::new(input.thread.clone(), native)),
             launch: Mutex::new(Launch {
                 open: input,
@@ -165,6 +176,7 @@ struct Shared {
     observer: Option<Observer>,
     reported: Vec<String>,
     interrupt_timeout: Duration,
+    bot_lockdown: Option<BotLockdownConfig>,
     state: Mutex<State>,
     launch: Mutex<Launch>,
     proc: tokio::sync::Mutex<Option<Proc>>,
@@ -286,6 +298,38 @@ async fn read_output(
         if let Some(observer) = shared.observer.as_ref() {
             observer(&value);
         }
+        if value["type"].as_str() == Some("system") && value["subtype"].as_str() == Some("init") {
+            if let Some(lockdown) = shared.bot_lockdown.as_ref() {
+                let reported_tools: Vec<String> = value["tools"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                    .map(str::to_owned)
+                    .collect();
+                if let Err(reason) = verify_reported_tools(&reported_tools, lockdown) {
+                    control.kill().await;
+                    let (thread_id, open_turn) = {
+                        let thread_id = lock(&shared.launch).open.thread.clone();
+                        let open_turn = shared.state(|state| state.turn_open().cloned());
+                        (thread_id, open_turn)
+                    };
+                    if let Some(turn_id) = open_turn {
+                        shared.emit(vec![EngineOutput::Terminal(TurnTerminal {
+                            thread_id,
+                            turn_id,
+                            outcome: TerminalOutcome::Failed {
+                                failure: Failure::new(FailureClass::PermissionError, &reason),
+                            },
+                            disposition: Disposition::Broken,
+                            prompt_dropped: true,
+                        })]);
+                    }
+                    shared.state(State::reset_process);
+                    break;
+                }
+            }
+        }
         let effects = shared.state(|state| state.on_frame(&value, now_ms()));
         run_effects(&shared, effects);
     }
@@ -340,7 +384,12 @@ async fn ensure_process(shared: &Arc<Shared>) -> Result<(), AdapterError> {
                 fork: false,
             })
         });
-        args::build(&launch.open, resume.as_ref(), &shared.reported)
+        args::build_with_lockdown(
+            &launch.open,
+            resume.as_ref(),
+            &shared.reported,
+            shared.bot_lockdown.as_ref(),
+        )
     };
     let spawned = shared
         .spawner

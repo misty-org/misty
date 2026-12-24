@@ -125,6 +125,10 @@ export type GitCommitChange =
 
 /** A repository's `misty.json`. */
 export interface MistyJsonConfig {
+  /** The file it was read from, and which version of it. Scripts run once that version was allowed. */
+  sourceFile?: string | null;
+  sha256?: string | null;
+  customScripts?: Record<string, string>;
   scripts: {
     setup?: string | null;
     dev?: string | null;

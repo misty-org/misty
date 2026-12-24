@@ -71,6 +71,7 @@ vi.mock("@/features/editor", async (original) => ({
   },
   resolveProjectTarget: (_: unknown, _account: string, root: string) => ({ root, address: root }),
   createProjectAccess: ({ address }: { address: string }) => ({
+    target: { root: "/kept" },
     async waitForRuns(after?: string) {
       const { computer } = place(address);
       const from = after === undefined ? computer.steps.length : Number(after);

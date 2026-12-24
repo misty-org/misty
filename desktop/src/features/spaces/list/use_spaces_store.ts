@@ -4,11 +4,11 @@ import {
   mergeNewestSpaceMessagePage,
   mergeSpaceMessages,
   oldestServerMessage,
-} from "@/features/spaces/chat/use_space_message_spans_store";
+} from "@misty/work/spaces/message_list";
 import * as referenceMode from "./reference_mode";
 import * as accessErrors from "@/features/spaces/api/access_errors";
 import { SpaceRequestError, spacesAPI } from "@/features/spaces/api/api";
-import { spaceMessagePageSize } from "@/features/spaces/api/chat";
+import { spaceMessagePageSize } from "@misty/work/spaces/chat_api";
 import { errorText } from "@/shared/lib/format";
 import { create } from "zustand";
 import type { SpacesStore } from "./spaces_store_types";
@@ -23,7 +23,7 @@ import {
   createSpacesRealtimeActions,
   resetSpacesRealtimeRuntime,
 } from "./create_spaces_realtime_actions";
-export { buildMessageSpans } from "@/features/spaces/chat/use_space_message_spans_store";
+export { buildMessageSpans } from "@misty/work/spaces/message_list";
 
 const snapshotAutoMinIntervalMs = 1_500;
 const snapshotRateLimitCooldownMs = 10_000;
@@ -147,7 +147,9 @@ export const useSpacesStore = create<SpacesStore>((set, get) => ({
           set(fallback);
           return;
         }
-        set({ loading: false, error: errorText(error) });
+        // Nothing went wrong: it is asked again once the new account is in.
+        const switching = error instanceof SpaceRequestError && error.code === "account_changed";
+        set({ loading: false, error: switching ? null : errorText(error) });
       }
     })();
     snapshotLoadPromise = request;

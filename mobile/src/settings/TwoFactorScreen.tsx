@@ -1,12 +1,14 @@
-import { Button, ButtonPair, CodeField, ConfirmSheet, Field, GroupRow, Icon, PaneLoading, Press, RowGroup, SwitchRow, Text } from "@misty/ui-native";
+import { Button, ButtonPair, CodeField, ConfirmSheet, Field, GroupRow, Icon, Notice, Press, RowGroup, SwitchRow, Text } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
 import { Check, Copy, KeyRound, Share as ShareIcon, ShieldOff } from "lucide-react-native";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Linking, Share, View } from "react-native";
-import { useAttempt, useLoad } from "@/account/use_attempt";
+import { ProofField, ProofSheet } from "@/account/Proof";
+import { useAttempt } from "@/account/use_attempt";
 import { client, useAccount, useMe } from "@/model/account_store";
+import type { Proof } from "@/model/account_types";
 import type { Pages } from "@/shell/pages";
 import { SettingsPage } from "./SettingsPage";
 
@@ -16,20 +18,23 @@ export function TwoFactorScreen({ navigation }: NativeStackScreenProps<Pages, "T
   const setAccount = useAccount((state) => state.setAccount);
   const [adding, setAdding] = useState(false);
   const [codes, setCodes] = useState<string[]>();
+  const [signedOut, setSignedOut] = useState(0);
+  const [offCode, setOffCode] = useState("");
   const [sheet, setSheet] = useState<"codes" | "off">();
   const close = () => setSheet(undefined);
   // A swipe back would lose the codes, or the key halfway through adding it.
   const held = adding || Boolean(codes);
   useEffect(() => navigation.setOptions({ gestureEnabled: !held }), [held, navigation]);
 
-  if (codes) return <BackupCodes codes={codes} onDone={() => setCodes(undefined)} />;
+  if (codes) return <BackupCodes codes={codes} signedOut={signedOut} onDone={() => { setCodes(undefined); setSignedOut(0); }} />;
   if (adding)
     return (
       <AddAuthenticator
         onBack={() => setAdding(false)}
         onAdded={(made) => {
           setAdding(false);
-          setCodes(made);
+          setCodes(made.codes);
+          setSignedOut(made.signedOut);
           setAccount({ ...me, twoFactor: true });
         }}
       />
@@ -64,18 +69,25 @@ export function TwoFactorScreen({ navigation }: NativeStackScreenProps<Pages, "T
           setTimeout(() => setCodes(made), 250);
         }}
       />
-      <CodeSheet
+      <ProofSheet
         danger
         open={sheet === "off"}
-        onClose={close}
+        onClose={() => {
+          setOffCode("");
+          close();
+        }}
         title="Turn off two-factor?"
-        body="Your password alone will be enough to sign in."
+        body={`Signing in will only ask for your ${me.provider === "google" ? "Google account" : "password"}. Your backup codes stop working.`}
         confirm="Turn off"
-        onCode={async (code) => {
-          await client.stopTwoFactor(code);
+        ready={offCode.trim().length >= 6}
+        onProven={async (proof) => {
+          await client.stopTwoFactor(offCode.trim(), proof);
+          setOffCode("");
           setAccount({ ...me, twoFactor: false });
         }}
-      />
+      >
+        <AuthenticatorField value={offCode} onChange={setOffCode} />
+      </ProofSheet>
     </SettingsPage>
   );
 }
@@ -88,33 +100,69 @@ function CodeSheet({ onCode, onClose, ...sheet }: { open: boolean; onClose: () =
   };
   return (
     <ConfirmSheet {...sheet} onClose={close} disabled={code.trim().length < 6} onConfirm={() => onCode(code.trim())}>
-      <Field
-        autoFocus
-        label="Code"
-        hint="From your authenticator app, or a backup code"
-        value={code}
-        onChangeText={setCode}
-        autoCapitalize="characters"
-        autoCorrect={false}
-        spellCheck={false}
-        textContentType="oneTimeCode"
-        autoComplete="one-time-code"
-      />
+      <AuthenticatorField autoFocus value={code} onChange={setCode} />
     </ConfirmSheet>
   );
 }
 
-function AddAuthenticator({ onBack, onAdded }: { onBack: () => void; onAdded: (codes: string[]) => void }) {
+function AuthenticatorField({ value, onChange, autoFocus }: { value: string; onChange: (code: string) => void; autoFocus?: boolean }) {
+  return (
+    <Field
+      autoFocus={autoFocus}
+      label="Code"
+      hint="From your authenticator app, or a backup code"
+      value={value}
+      onChangeText={onChange}
+      autoCapitalize="characters"
+      autoCorrect={false}
+      spellCheck={false}
+      textContentType="oneTimeCode"
+      autoComplete="one-time-code"
+    />
+  );
+}
+
+function AddAuthenticator({ onBack, onAdded }: { onBack: () => void; onAdded: (made: { codes: string[]; signedOut: number }) => void }) {
   const [secret, setSecret] = useState<{ secret: string; url: string }>();
-  const load = useCallback(async () => setSecret(await client.startTwoFactor()), []);
-  const { problem, retry } = useLoad(load);
+  const [proof, setProof] = useState<Proof>();
+  const [proving, setProving] = useState(false);
   const [code, setCode] = useState("");
   const { busy, problem: refused, attempt, clear } = useAttempt();
   const [missing, setMissing] = useState(false);
+  const { provider } = useMe();
+  const start = () =>
+    void attempt(async () => {
+      if (!proof) return;
+      setSecret(
+        await client.startTwoFactor(proof).catch((reason: unknown) => {
+          // Google's proof works once.
+          if ("googleToken" in proof) setProof(undefined);
+          throw reason;
+        }),
+      );
+      setProof(undefined);
+    });
   return (
-    <SettingsPage title="Turn on two-factor" onBack={onBack}>
+    <SettingsPage
+      title="Turn on two-factor"
+      onBack={onBack}
+      foot={secret ? undefined : <Button size="lg" variant="primary" label="Continue" busy={busy} disabled={!proof || proving} onPress={start} />}
+    >
       {!secret ? (
-        <PaneLoading label="Loading your key" problem={problem} onRetry={retry} />
+        <View className="gap-5 px-3">
+          <Text className="px-1">{provider === "google" ? "Show that it’s you before setting up two-factor authentication." : "Re-enter your current password before setting up two-factor authentication."}</Text>
+          <ProofField
+            proof={proof}
+            onProof={(next) => {
+              setProof(next);
+              clear();
+            }}
+            error={refused}
+            disabled={busy}
+            onBusy={setProving}
+            onSubmit={start}
+          />
+        </View>
       ) : (
         <View className="gap-7 px-3 pt-1">
           <View className="gap-3">
@@ -168,7 +216,7 @@ function CopyRow({ label, text, copied }: { label: string; text: string; copied:
   );
 }
 
-function BackupCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
+function BackupCodes({ codes, signedOut, onDone }: { codes: string[]; /** How many other sessions ended, as they never gave a code. */ signedOut: number; onDone: () => void }) {
   const [saved, setSaved] = useState(false);
   const text = codes.join("\n");
   return (
@@ -177,10 +225,16 @@ function BackupCodes({ codes, onDone }: { codes: string[]; onDone: () => void })
       onBack={saved ? onDone : undefined}
       foot={<Button size="lg" variant="primary" label="Done" disabled={!saved} onPress={onDone} />}
     >
+      {signedOut ? (
+        <Notice
+          className="mx-3"
+          message={signedOut === 1 ? "1 other session was signed out. It needs your code to sign in again." : `${signedOut} other sessions were signed out. They need your code to sign in again.`}
+        />
+      ) : null}
       <Text className="px-4">Each code signs you in once if you don't have your authenticator app. They show only once.</Text>
-      <View accessible accessibilityLabel={codes.join(", ")} className="mx-3 flex-row flex-wrap rounded-xl bg-row-hover px-2 py-3">
+      <View accessible accessibilityLabel={codes.join(", ")} className="mx-3 rounded-xl bg-row-hover px-2 py-3">
         {codes.map((code) => (
-          <Text key={code} mono size="body" tone="bright" className="w-1/2 py-1 text-center">{code}</Text>
+          <Text key={code} mono size="body" tone="bright" className="py-1 text-center">{code}</Text>
         ))}
       </View>
       <ButtonPair className="px-3">

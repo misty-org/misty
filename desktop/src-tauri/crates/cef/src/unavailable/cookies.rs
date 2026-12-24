@@ -6,20 +6,30 @@ use crate::CefBrowserManager;
 #[derive(Clone)]
 pub struct SiteCookie {
     pub name: String,
+    value: String,
     pub domain: String,
+    path: String,
     pub secure: bool,
     pub http_only: bool,
-    lasts: bool,
+    expires: Option<i64>,
+    same_site: SameSite,
 }
 
 impl From<OutsideCookie> for SiteCookie {
     fn from(cookie: OutsideCookie) -> Self {
         Self {
             name: cookie.name,
+            value: cookie.value,
             domain: cookie.domain,
+            path: if cookie.path.starts_with('/') {
+                cookie.path
+            } else {
+                "/".to_owned()
+            },
             secure: cookie.secure,
             http_only: cookie.http_only,
-            lasts: cookie.expires.is_some(),
+            expires: cookie.expires,
+            same_site: cookie.same_site,
         }
     }
 }
@@ -27,7 +37,20 @@ impl From<OutsideCookie> for SiteCookie {
 impl SiteCookie {
     /// Kept after the browser quits, as a lasting sign-in is.
     pub fn lasts(&self) -> bool {
-        self.lasts
+        self.expires.is_some()
+    }
+
+    pub fn to_outside_cookie(&self) -> OutsideCookie {
+        OutsideCookie {
+            name: self.name.clone(),
+            value: self.value.clone(),
+            domain: self.domain.clone(),
+            path: self.path.clone(),
+            secure: self.secure,
+            http_only: self.http_only,
+            expires: self.expires,
+            same_site: self.same_site,
+        }
     }
 }
 

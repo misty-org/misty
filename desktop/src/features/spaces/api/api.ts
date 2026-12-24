@@ -7,15 +7,16 @@ import {
 } from "@/api/client";
 import { cachedRequest } from "@/api/cache/cached_request";
 import { accountLimitMessages } from "@/api/client/account_limits";
+import { decodeAPIError } from "@/api/client/errors";
 import { isSpaceReferenceOnly, isSpaceWriteRequest, setSpaceReferenceOnly } from "./connectivity";
-import { createSpaceConversationsAPI } from "./conversations";
+import { createSpaceConversationsAPI } from "@misty/work/spaces/conversation_messages_api";
 import { createSpaceChannelsAPI } from "@misty/work/spaces/channels_api";
 import { createSpaceLifecycleAPI } from "@misty/work/spaces/spaces_api";
-import { createSpacePinsAPI } from "./pins";
+import { createSpacePinsAPI } from "@misty/work/spaces/pins_api";
 import type { CreateSpaceRequest, CreateSpaceResult, SpacesSnapshot } from "./dto/entities";
 import { createSpaceMembersAPI } from "@misty/work/spaces/members_api";
 import { createSpaceRolesAPI } from "@misty/work/spaces/roles_api";
-import { createSpaceChatAPI } from "./chat";
+import { createSpaceChatAPI } from "@misty/work/spaces/chat_api";
 import { spaceAttachmentsAPI } from "./attachments";
 import { fetchProtectedBlob } from "./protected_download";
 import type { SpaceRequestInit } from "./space_request_types";
@@ -149,7 +150,11 @@ export function spaceErrorMessage(code: string | undefined, fallback: string): s
     invalid_request: "Misty could not validate that request.",
     internal_error: "Misty could not load this Space right now. Try again in a moment.",
   };
-  return code && messages[code] ? messages[code] : fallback.trim() || "The Space request failed.";
+  if (code && messages[code]) return messages[code];
+  const said = fallback.trim();
+  if (!said) return "The Space request failed.";
+  // A bare answer from the server is never shown as it is.
+  return said.startsWith("{") ? decodeAPIError(said).message : said;
 }
 
 function quotaReason(responseText: string): string | undefined {

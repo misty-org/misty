@@ -44,13 +44,12 @@ const working = (id: string) => Boolean(sessionOf(id)?.activeRunId);
 const finish = (id: string, refusal?: string) =>
   invoke<void>("host_queued_finish", { id, refusal: refusal ?? null });
 
-/** The conversation as this computer knows it. One that another device started is added first. */
-async function registrySession({ account, deviceId }: Owner, id: string): Promise<AgentSession> {
+/** The conversation as this computer knows it. Ordinary chats can continue on any of the owner's computers. */
+async function registrySession({ account }: Owner, id: string): Promise<AgentSession> {
   const known = useSessionRegistry.getState().sessionsById[id];
   if (known) return known;
   const row = (await listConversations(apiRequest)).find((item) => item.id === id);
-  if (!row || row.device_id !== deviceId)
-    throw new Refused("This conversation isn't on that computer anymore.");
+  if (!row) throw new Refused("This conversation is no longer available.");
   return useSessionRegistry
     .getState()
     .upsertSession({ ...serverSession(account, row), activeDeviceId: "local" });
@@ -60,6 +59,7 @@ async function runnable(owner: Owner, id: string): Promise<RunnableSession> {
   const { account, scope } = owner;
   const session = await registrySession(owner, id);
   const { workspaceId } = session;
+  // A server that can't be reached now isn't a refusal, so the message waits for it.
   const { name, folder } = await openWorkspace(scope, account, workspaceId);
   return {
     conversationId: id,

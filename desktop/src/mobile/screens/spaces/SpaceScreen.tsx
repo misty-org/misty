@@ -178,11 +178,8 @@ function SpacePage({ space, onJoinInvite }: { space: Space; onJoinInvite?: () =>
   const { confirm, dialog: confirmDialog } = useConfirmDelete();
 
   const canManageChannels =
-    !space.is_personal &&
-    !referenceOnly &&
-    (space.role === "owner" || spaceCan(space, "channels.manage"));
-  const canCreateChannel =
-    !space.is_personal && !referenceOnly && (canManageChannels || spaceCan(space, "direct.start"));
+    !referenceOnly && (space.role === "owner" || spaceCan(space, "channels.manage"));
+  const canCreateChannel = !referenceOnly && (canManageChannels || spaceCan(space, "direct.start"));
 
   const layout = useMemo(
     () => channelLayout(conversations, categories),
@@ -290,7 +287,7 @@ function SpacePage({ space, onJoinInvite }: { space: Space; onJoinInvite?: () =>
               </NavRow>
             </NavList>
           </div>
-          {space.is_personal ? null : error && !conversations.length ? (
+          {error && !conversations.length ? (
             <ErrorState
               inline
               title="Channels couldn’t load"

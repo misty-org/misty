@@ -22,6 +22,12 @@ import {
   Text,
   shortcutHint,
 } from "@misty/ui";
+import {
+  artifactFileScheme,
+  taskFileMarkdown,
+  taskFileScheme,
+  type UploadedTaskFile,
+} from "@misty/work/tasks/task_writing";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
 import { spaceAttachmentsAPI } from "@/features/spaces/api/attachments";
 import { taskImage } from "./task_image";
@@ -30,9 +36,6 @@ import "./task_tiptap_editor.css";
 import { mermaidDiagrams, taskKeyChips, type KnownTask } from "./task_editor_extensions";
 import { BlockTools, blockChoices, toggleTaskItem, type Suggestion } from "./TaskBlockTools";
 import { FormatTools } from "./TaskFormatTools";
-
-export const taskFileScheme = "misty-file:";
-export const artifactFileScheme = "misty-artifact:";
 
 export interface TaskEditorHandle {
   focus(at?: "start" | "end"): void;
@@ -63,23 +66,6 @@ function caretOf(user: Record<string, unknown>) {
   label.textContent = String(user.name);
   caret.append(label);
   return caret;
-}
-
-export interface UploadedTaskFile {
-  id: string;
-  name: string;
-  image: boolean;
-  source?: string;
-}
-
-function markdownEscape(text: string) {
-  return text.replace(/[[\]()\\]/g, (match) => `\\${match}`);
-}
-
-export function taskFileMarkdown(file: UploadedTaskFile) {
-  const name = markdownEscape(file.name);
-  const source = file.source ?? `${taskFileScheme}${file.id}`;
-  return file.image ? `![${name}](${source})` : `[${name}](${source})`;
 }
 
 function resolver(spaceId: string) {

@@ -566,12 +566,22 @@ fn misty_domain_actions_enforce_per_action_safety_tiers() {
         "app.misty.spaces",
         &json!({ "action": "role_manage" })
     )));
+    // Allowlisted appearance setting updates are Write (run in auto, ask in ask mode)
     assert!(asks(&decide(
-        &auto,
+        &run(false),
         &taint,
         "app.misty.app",
-        &json!({ "action": "settings_update" })
+        &json!({ "action": "settings_update", "key": "appearance.theme", "value": "dark" })
     )));
+    assert_eq!(
+        decide(
+            &auto,
+            &taint,
+            "app.misty.app",
+            &json!({ "action": "settings_update", "key": "appearance.theme", "value": "dark" })
+        ),
+        Decision::Run
+    );
     assert_eq!(
         decide(
             &bypass,
@@ -582,22 +592,122 @@ fn misty_domain_actions_enforce_per_action_safety_tiers() {
         Decision::Run
     );
 
-    // Destructive actions ALWAYS ask (kind = "delete"), even in auto or bypass mode, and refuse in Plan mode
+    // Permanently prohibited actions are ALWAYS refused, even in bypass mode.
+    for (domain, action) in [
+        ("spaces", "delete"),
+        ("library", "delete"),
+        ("memory", "delete"),
+        ("files", "delete"),
+        ("projects", "task_delete"),
+    ] {
+        assert!(
+            matches!(
+                decide(
+                    &bypass,
+                    &taint,
+                    &format!("app.misty.{domain}"),
+                    &json!({ "action": action })
+                ),
+                Decision::Refuse {
+                    code: "disallowed_action",
+                    ..
+                }
+            ),
+            "{domain}.{action} must be permanently disallowed"
+        );
+    }
+
+    // Unknown/ghost actions are refused.
     assert!(matches!(
         decide(
             &bypass,
             &taint,
-            "app.misty.spaces",
-            &json!({ "action": "delete" })
+            "app.misty.integrations",
+            &json!({ "action": "execute" })
         ),
-        Decision::Ask { kind: "delete", .. }
+        Decision::Refuse {
+            code: "unknown_action",
+            ..
+        }
+    ));
+
+    // Removed pages and protected settings are refused even in bypass mode.
+    for removed in ["automations", "plugins", "activity", "shell"] {
+        assert!(matches!(
+            decide(
+                &bypass,
+                &taint,
+                "app.misty.app",
+                &json!({ "action": "navigate", "page": removed })
+            ),
+            Decision::Refuse {
+                code: "invalid_page",
+                ..
+            }
+        ));
+    }
+    assert!(matches!(
+        decide(
+            &bypass,
+            &taint,
+            "app.misty.app",
+            &json!({ "action": "settings_update", "key": "agents.turn_cost_cap", "value": 999 })
+        ),
+        Decision::Refuse {
+            code: "protected_setting",
+            ..
+        }
+    ));
+
+    // Bots are refused forge.pr_merge, pushing to main/master, and worktree.remove --force.
+    let bot_bypass = RunFacts {
+        is_bot: true,
+        ..bypass.clone()
+    };
+    assert!(matches!(
+        decide(
+            &bot_bypass,
+            &taint,
+            "app.misty.forge",
+            &json!({ "action": "pr_merge", "number": 1 })
+        ),
+        Decision::Refuse {
+            code: "bot_disallowed",
+            ..
+        }
     ));
     assert!(matches!(
         decide(
-            &auto,
+            &bot_bypass,
             &taint,
-            "app.misty.library",
-            &json!({ "action": "delete" })
+            "app.misty.forge",
+            &json!({ "action": "branch_push", "branch": misty_tools::DEFAULT_PROTECTED_BRANCHES[0] })
+        ),
+        Decision::Refuse {
+            code: "bot_disallowed",
+            ..
+        }
+    ));
+    assert!(matches!(
+        decide(
+            &bot_bypass,
+            &taint,
+            "app.misty.worktree",
+            &json!({ "action": "remove", "path": "/tmp/x", "force": true })
+        ),
+        Decision::Refuse {
+            code: "bot_disallowed",
+            ..
+        }
+    ));
+
+    // Destructive allowed actions ALWAYS ask (kind = "delete"), even in bypass mode, and refuse in Plan mode.
+    assert!(matches!(
+        decide(
+            &bypass,
+            &taint,
+            "app.misty.worktree",
+            &json!({ "action": "remove", "path": "/tmp/x" })
         ),
         Decision::Ask { kind: "delete", .. }
     ));
@@ -605,8 +715,8 @@ fn misty_domain_actions_enforce_per_action_safety_tiers() {
         decide(
             &plan,
             &taint,
-            "app.misty.library",
-            &json!({ "action": "delete" })
+            "app.misty.worktree",
+            &json!({ "action": "remove", "path": "/tmp/x" })
         ),
         Decision::Refuse {
             code: "plan_mode",

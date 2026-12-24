@@ -1,20 +1,35 @@
 import type { CallControls } from "@misty/work/calls/call_types";
-import { BottomSheet, GroupRow, RowGroup, SwitchRow } from "@misty/ui-native";
-import { SwitchCamera } from "lucide-react-native";
+import { BottomSheet, GroupRow, RowGroup, SwitchRow, afterSheet } from "@misty/ui-native";
+import { ScreenShare, ScreenShareOff, SwitchCamera } from "lucide-react-native";
 import { View } from "react-native";
 import { useNoiseReduction } from "@/model/call_store";
+import { canShareScreen } from "../../modules/calls";
 import { engine } from "./engine";
+import { shareScreen } from "./share_screen";
 import { SpeakerRow } from "./SpeakerRow";
 
-/** How the person's own sound and camera work in a call. */
+/** How the person's own sound, camera and screen work in a call. */
 export function CallSoundSheet({ open, onClose, controls }: { open: boolean; onClose: () => void; controls?: CallControls | null }) {
+  const sharing = Boolean(controls?.screenOn);
   const noise = useNoiseReduction((state) => state.value);
   return (
-    <BottomSheet open={open} onClose={onClose} title="Sound and camera">
+    <BottomSheet open={open} onClose={onClose} title="Sound, camera and screen">
       <View className="pb-1">
         <RowGroup>
           <SpeakerRow onClose={onClose} />
           {controls?.cameraOn ? <GroupRow acts label="Switch camera" icon={SwitchCamera} onPress={engine.flipCamera} /> : null}
+          {controls && canShareScreen ? (
+            <GroupRow
+              acts
+              label={sharing ? "Stop sharing your screen" : "Share your screen"}
+              line={sharing ? "Everyone in the call can see it" : "Everyone in the call sees all of it, also other apps and notifications"}
+              icon={sharing ? ScreenShareOff : ScreenShare}
+              onPress={() => {
+                onClose();
+                afterSheet(() => void shareScreen());
+              }}
+            />
+          ) : null}
           <SwitchRow
             label="Noise reduction"
             line="Filters background noise from your microphone"

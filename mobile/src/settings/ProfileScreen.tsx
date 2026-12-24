@@ -1,72 +1,121 @@
-import { ActionSheet, Avatar, Button, ConfirmSheet, Field, GroupRow, PasswordField, Press, RowGroup, Spinner, Text } from "@misty/ui-native";
+import { afterSheet, Button, ConfirmSheet, Field, GroupRow, Press, RowGroup, Spinner, Text } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import * as Clipboard from "expo-clipboard";
+import * as Haptics from "expo-haptics";
 import { launchImageLibraryAsync } from "expo-image-picker";
 import * as Sharing from "expo-sharing";
-import { AtSign, CalendarDays, Download, ImageIcon, Mail, Trash2 } from "lucide-react-native";
-import { useState } from "react";
-import { View } from "react-native";
+import { AtSign, CalendarDays, Download, Hash, ImageIcon, Mail, Trash2 } from "lucide-react-native";
+import { useEffect, useState } from "react";
+import { Image, View } from "react-native";
+import { PictureSheet } from "@/account/PictureSheet";
+import { ProofSheet } from "@/account/Proof";
 import { usernameOf, usernameProblem } from "@/account/rules";
 import { useAttempt } from "@/account/use_attempt";
 import { longDate } from "@/account/words";
+import { PersonAvatar } from "@/chats/PersonAvatar";
 import { exported } from "@/model/account_saved";
 import { client, useAccount, useMe } from "@/model/account_store";
 import type { Pages } from "@/shell/pages";
+import { onAndroid } from "@/shell/this_phone";
 import { SettingsPage } from "./SettingsPage";
 
-/** iOS won't raise a page while a sheet is still leaving. */
-const afterSheet = (act: () => unknown) => void setTimeout(act, 300);
-
 /** What others see of the person, and what the account itself can do: be copied out, or be deleted. */
-export function ProfileScreen({ navigation }: NativeStackScreenProps<Pages, "Profile">) {
+export function ProfileScreen({ route, navigation }: NativeStackScreenProps<Pages, "Profile">) {
   const me = useMe();
   const setAccount = useAccount((state) => state.setAccount);
-  const [sheet, setSheet] = useState<"picture" | "username" | "export">();
+  const [sheet, setSheet] = useState<"picture" | "username" | "export" | undefined>(route.params?.exporting ? "export" : undefined);
+  const [asked, setAsked] = useState(route.params);
+  if (route.params !== asked) {
+    setAsked(route.params);
+    if (route.params?.exporting) setSheet("export");
+  }
   const { busy, problem, attempt } = useAttempt();
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
   const close = () => setSheet(undefined);
-  const google = me.provider === "google";
-
-  const setPicture = (uri?: string) => attempt(async () => setAccount(await client.setPicture(uri)));
-  const pick = async () => {
-    const { canceled, assets } = await launchImageLibraryAsync({ mediaTypes: ["images"], allowsEditing: true, quality: 0.9, exif: false });
-    const picked = assets?.[0];
-    if (!canceled && picked) void setPicture(picked.uri);
+  const face = <PersonAvatar id={me.id} name={me.username} picture={me.picture} outline={me.outline} size="xl" />;
+  const pickBanner = async () => {
+    // iOS only cuts squares, so there the middle of the whole photo is used.
+    const { canceled, assets } = await launchImageLibraryAsync({ mediaTypes: ["images"], allowsEditing: onAndroid, aspect: [3, 1], quality: 0.9, exif: false });
+    if (!canceled && assets?.[0]) setAccount(await client.setBanner(assets[0].uri));
   };
   return (
     <SettingsPage title="Profile" onBack={navigation.goBack}>
-      <View className="items-center gap-2 pt-3">
+      <View>
         <Press
-          accessibilityLabel="Change picture"
+          accessibilityLabel={me.banner ? "Change banner" : "Add a banner"}
           accessibilityState={{ busy }}
           disabled={busy}
-          wash="rounded-full bg-control-active"
-          onPress={() => (me.picture ? setSheet("picture") : void attempt(pick))}
+          wash="rounded-xl bg-control-active"
+          className="mx-3 items-center justify-center overflow-hidden rounded-xl bg-row-hover"
+          style={{ aspectRatio: 3 }}
+          onPress={() => void attempt(pickBanner)}
         >
-          <Avatar id={me.id} name={me.username} picture={me.picture} size="xl" />
-          {busy ? <View className="absolute inset-0 items-center justify-center rounded-full bg-scrim"><Spinner size="leading" color="cream-bright" /></View> : null}
+          {me.banner ? <Image source={{ uri: me.banner }} className="size-full" /> : <Text size="meta" tone="muted">Add a banner</Text>}
+          {busy ? <View className="absolute inset-0 items-center justify-center bg-scrim"><Spinner size="leading" color="cream-bright" /></View> : null}
         </Press>
-        <Button size="sm" variant="quiet" label={me.picture ? "Change picture" : "Add a picture"} disabled={busy} onPress={() => (me.picture ? setSheet("picture") : void attempt(pick))} />
-        {problem ? <Text size="meta" tone="danger" className="px-6 text-center">{problem}</Text> : null}
+        <View className="-mt-10 items-center gap-2">
+          <Press accessibilityLabel="Edit picture" wash="rounded-full bg-control-active" className="rounded-full border-[3px] border-charcoal-bg" onPress={() => setSheet("picture")}>
+            {face}
+          </Press>
+          <View className="flex-row flex-wrap justify-center gap-2">
+            <Button size="sm" variant="quiet" label="Edit picture" icon={ImageIcon} onPress={() => setSheet("picture")} />
+            {me.banner ? <Button size="sm" variant="quiet" label="Remove banner" icon={Trash2} disabled={busy} onPress={() => void attempt(async () => setAccount(await client.setBanner()))} /> : null}
+          </View>
+        </View>
+        {problem ? <Text accessibilityRole="alert" size="meta" tone="danger" className="px-6 pt-2 text-center">{problem}</Text> : null}
       </View>
       <RowGroup>
         <GroupRow label="Username" icon={AtSign} value={me.username} onPress={() => setSheet("username")} />
         <GroupRow label="Email" icon={Mail} value={me.email} />
         <GroupRow label="Member since" icon={CalendarDays} value={longDate(me.createdAt)} />
+        <GroupRow
+          acts
+          label="User ID"
+          line={me.id}
+          icon={Hash}
+          value={copied ? "Copied" : "Copy"}
+          onPress={() => {
+            void Clipboard.setStringAsync(me.id);
+            void Haptics.selectionAsync();
+            setCopied(true);
+          }}
+        />
       </RowGroup>
-      <RowGroup note={google ? "Your account signs in with Google, so export or delete it from Misty on your computer." : undefined}>
-        <GroupRow label="Export my data" icon={Download} acts disabled={google} onPress={() => setSheet("export")} />
-        <GroupRow label="Delete account" icon={Trash2} danger disabled={google} onPress={() => navigation.navigate("DeleteAccount")} />
+      <RowGroup>
+        <GroupRow label="Export my data" line="Download a copy of your account information" icon={Download} acts onPress={() => setSheet("export")} />
+        <GroupRow label="Delete account" line="Removed after 30 days" icon={Trash2} danger onPress={() => navigation.navigate("DeleteAccount")} />
       </RowGroup>
-      <ActionSheet
+      <PictureSheet
+        drawn
         open={sheet === "picture"}
         onClose={close}
-        label="Picture"
-        rows={[
-          { label: "Choose a photo", icon: ImageIcon, onPress: () => afterSheet(() => attempt(pick)) },
-          { label: "Remove picture", icon: Trash2, danger: true, onPress: () => void setPicture() },
-        ]}
+        title="Edit picture"
+        face={face}
+        outline={me.outline}
+        onPicture={async (uri) => setAccount(await client.setPicture(uri))}
+        onOutline={async (color) => setAccount(await client.setOutline(color))}
+        onRemove={me.picture ? async () => setAccount(await client.setPicture()) : undefined}
       />
       <UsernameSheet open={sheet === "username"} now={me.username} onClose={close} />
-      <ExportSheet open={sheet === "export"} onClose={close} />
+      <ProofSheet
+        open={sheet === "export"}
+        onClose={close}
+        title="Export your data"
+        body="Everything Misty's server holds about your account, in one file. Links to your files in it work for 15 minutes. Conversations with agents stay on your computers."
+        confirm="Export"
+        onProven={async (proof) => {
+          const data = await client.exportData(proof);
+          if (exported.exists) exported.delete();
+          await exported.write(data);
+          // The sheet leaves once this is done.
+          setTimeout(() => afterSheet(() => Sharing.shareAsync(exported.uri)), 100);
+        }}
+      />
     </SettingsPage>
   );
 }
@@ -91,32 +140,6 @@ function UsernameSheet({ open, now, onClose }: { open: boolean; now: string; onC
       onConfirm={async () => setAccount(await client.rename(usernameOf(name)))}
     >
       <Field autoFocus label="Username" value={name} onChangeText={setName} error={name && problem ? problem : undefined} autoCapitalize="none" autoCorrect={false} spellCheck={false} maxLength={30} />
-    </ConfirmSheet>
-  );
-}
-
-function ExportSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const [password, setPassword] = useState("");
-  const close = () => {
-    setPassword("");
-    onClose();
-  };
-  return (
-    <ConfirmSheet
-      open={open}
-      onClose={close}
-      title="Export your data"
-      body="Everything Misty's server holds about your account, in one file. Conversations with agents stay on your computers."
-      confirm="Export"
-      disabled={!password}
-      onConfirm={async () => {
-        const data = await client.exportData(password);
-        if (exported.exists) exported.delete();
-        await exported.write(data);
-        afterSheet(() => Sharing.shareAsync(exported.uri));
-      }}
-    >
-      <PasswordField label="Password" value={password} onChangeText={setPassword} />
     </ConfirmSheet>
   );
 }

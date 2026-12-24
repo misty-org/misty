@@ -264,7 +264,12 @@ pub fn git_commits(root: &Path, query: &CommitQuery<'_>) -> Result<Vec<GitCommit
     let search = query.search.map(str::trim).filter(|text| !text.is_empty());
     let scope: Vec<String> = match query.anchor {
         Some(rev) => vec![check_git_revision(rev)?],
-        None if query.all => vec![format!("--exclude={HIDDEN}"), "--all".into()],
+        // Stashes have a list of their own, and git keeps each as several commits.
+        None if query.all => vec![
+            format!("--exclude={HIDDEN}"),
+            "--exclude=refs/stash".into(),
+            "--all".into(),
+        ],
         None if repo.head().is_none() => return Ok(Vec::new()),
         None => vec!["HEAD".into()],
     };

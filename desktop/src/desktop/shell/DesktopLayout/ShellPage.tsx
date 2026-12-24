@@ -51,6 +51,12 @@ const BrowserPage = lazy(() =>
 const FilesPage = lazy(() =>
   import("@/features/file-manager").then((files) => ({ default: files.FilesPage })),
 );
+const CalendarPage = lazy(() =>
+  import("@/features/calendar").then((calendar) => ({ default: calendar.CalendarPage })),
+);
+const MemoryPage = lazy(() =>
+  import("@/features/memory").then((memory) => ({ default: memory.MemoryPage })),
+);
 
 export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage }) {
   const { account, profile, windowId } = useNavigationOwner();
@@ -61,6 +67,8 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
     "workbench",
     "editor",
     "agent-tasks",
+    "calendar",
+    "memory",
     "skills",
     "hub",
     "browser",
@@ -103,6 +111,8 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
       editor: local?.name ?? "Editor",
       skills: "Skills",
       "agent-tasks": "Tasks",
+      calendar: "Calendar",
+      memory: "Memory",
       hub: "Hub",
       browser: "Browser",
       files: "Files",
@@ -125,6 +135,10 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
           <BrowserPage />
         ) : page === "files" ? (
           <FilesPage />
+        ) : page === "calendar" ? (
+          <CalendarPage />
+        ) : page === "memory" ? (
+          <MemoryPage />
         ) : page === "editor" ? (
           <EditorPage key={scope} id={workspaceId} scope={scope} space={space} tabId={tab.id} />
         ) : page === "mobile" ? (
@@ -167,6 +181,8 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
 const keptPages = new Set<DesktopPage>([
   "workbench",
   "editor",
+  "calendar",
+  "memory",
   "browser",
   "files",
   "agent-tasks",

@@ -37,6 +37,14 @@ export class Directory extends Item {
   }
 }
 
+export enum FileMode {
+  ReadWrite = "rw",
+  ReadOnly = "r",
+  WriteOnly = "w",
+  Append = "wa",
+  Truncate = "wt",
+}
+
 /** The parts of expo-file-system's File that Files uses, on this computer's disk. */
 export class File extends Item {
   get size() {
@@ -45,8 +53,14 @@ export class File extends Item {
   get lastModified() {
     return this.exists ? statSync(this.uri).mtimeMs : null;
   }
-  async write(text: string, options?: { encoding?: "base64" }) {
-    writeFileSync(this.uri, text, options?.encoding ?? "utf8");
+  async write(content: string | Uint8Array | ArrayBuffer, options?: { encoding?: "base64" }) {
+    if (typeof content === "string") {
+      writeFileSync(this.uri, content, options?.encoding ?? "utf8");
+    } else if (content instanceof Uint8Array) {
+      writeFileSync(this.uri, content);
+    } else {
+      writeFileSync(this.uri, new Uint8Array(content));
+    }
   }
   writeSync(text: string) {
     writeFileSync(this.uri, text);
@@ -56,6 +70,15 @@ export class File extends Item {
   }
   async text() {
     return this.textSync();
+  }
+  async bytes(): Promise<Uint8Array<ArrayBuffer>> {
+    const buf = readFileSync(this.uri);
+    const copy = new Uint8Array(new ArrayBuffer(buf.byteLength));
+    copy.set(buf);
+    return copy;
+  }
+  async arrayBuffer(): Promise<ArrayBuffer> {
+    return (await this.bytes()).buffer;
   }
   async copy(to: File, options?: { overwrite?: boolean }) {
     if (to.exists && !options?.overwrite) throw new Error("There is a file already.");

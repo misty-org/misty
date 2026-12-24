@@ -1,4 +1,4 @@
-import { Text } from "@misty/ui";
+import { FieldError, Text } from "@misty/ui";
 import type { FormEvent } from "react";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/features/account/AuthContext";
@@ -8,16 +8,23 @@ import {
   accountSignIn,
   accountWaitForConfirmation,
 } from "@/features/account/sessions/use_account_store";
+import { passwordProblem } from "@/features/account/sessions/password_rules";
+import {
+  emailProblem,
+  usernameOf,
+  usernameProblem,
+} from "@/features/account/sessions/sign_up_rules";
 import AuthField from "./AuthField";
-import AuthMessage from "./AuthMessage";
 import AuthSubmitButton from "./AuthSubmitButton";
 import GoogleSignInButton from "./GoogleSignInButton";
+import NewPasswordField from "./NewPasswordField";
 
-export default function RegisterForm(props: { onSuccess: () => void }) {
+export default function RegisterForm(props: { onSuccess: () => void; onConfirming?: () => void }) {
   const { authenticateAccount } = useAuth();
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [left, setLeft] = useState({ username: false, email: false });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -25,9 +32,10 @@ export default function RegisterForm(props: { onSuccess: () => void }) {
 
   useEffect(() => {
     if (!confirming) return;
+    props.onConfirming?.();
     const waiting = new AbortController();
-    accountWaitForConfirmation(email, password, waiting.signal)
-      .then(() => authenticateAccount(() => accountSignIn(email, password)))
+    accountWaitForConfirmation(email.trim(), password, waiting.signal)
+      .then(() => authenticateAccount(() => accountSignIn(email.trim(), password)))
       .then(() => props.onSuccess())
       .catch(() => {
         if (!waiting.signal.aborted) setWaitEnded(true);
@@ -37,17 +45,20 @@ export default function RegisterForm(props: { onSuccess: () => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [confirming]);
 
+  const ready = !usernameProblem(username) && !emailProblem(email) && !passwordProblem(password);
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
-    const normalizedUsername = username.trim().toLowerCase();
-    if (!/^[a-z0-9_]{3,30}$/.test(normalizedUsername)) {
-      setError("Username must be 3–30 letters, numbers, or underscores.");
+    if (!ready) {
+      setLeft({ username: true, email: true });
       return;
     }
     setLoading(true);
     try {
-      await authenticateAccount(() => accountRegister(normalizedUsername, email, password));
+      await authenticateAccount(() =>
+        accountRegister(usernameOf(username), email.trim(), password),
+      );
       props.onSuccess();
     } catch (registerError) {
       if (registerError instanceof ConfirmEmailSent) {
@@ -64,53 +75,50 @@ export default function RegisterForm(props: { onSuccess: () => void }) {
 
   if (confirming) {
     return (
-      <Text wrap role="status" size="control" tone="default" className="m-0">
+      <Text wrap role="status" size="body" tone="muted" className="m-0">
         {waitEnded
           ? "Misty couldn't sign you in. Open the link in your email, then sign in with your password."
-          : `We sent a link to ${email}. Open it to finish creating your account.`}
+          : `We sent a link to ${email.trim()}. Open it to finish creating your account.`}
       </Text>
     );
   }
 
   return (
-    <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
+    <form className="flex flex-col gap-4" noValidate onSubmit={handleSubmit}>
       <AuthField
         id="register-username"
         label="Username"
+        hint="What others see you as"
+        error={left.username && username ? usernameProblem(username) : undefined}
         value={username}
         autoComplete="username"
-        placeholder="misty_user"
-        minLength={3}
+        autoFocus
         maxLength={30}
-        pattern="[a-zA-Z0-9_]{3,30}"
-        required
         disabled={loading}
+        onBlur={() => setLeft((current) => ({ ...current, username: true }))}
         onChange={setUsername}
       />
       <AuthField
         id="register-email"
         label="Email"
         type="email"
+        error={left.email && email ? emailProblem(email) : undefined}
         value={email}
         autoComplete="email"
-        placeholder="you@example.com"
-        required
         disabled={loading}
+        onBlur={() => setLeft((current) => ({ ...current, email: true }))}
         onChange={setEmail}
       />
-      <AuthField
+      <NewPasswordField
         id="register-password"
-        label="Password"
-        type="password"
         value={password}
-        autoComplete="new-password"
-        placeholder="Password"
-        required
         disabled={loading}
         onChange={setPassword}
       />
-      {error ? <AuthMessage tone="error" message={error} /> : null}
-      <AuthSubmitButton idleLabel="Create account" loading={loading} />
+      <div role="alert" className="empty:hidden">
+        <FieldError message={error} />
+      </div>
+      <AuthSubmitButton idleLabel="Create account" loading={loading} disabled={!ready} />
       <GoogleSignInButton
         disabled={loading}
         onBusy={setLoading}

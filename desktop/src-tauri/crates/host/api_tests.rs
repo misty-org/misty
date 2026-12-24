@@ -411,3 +411,79 @@ fn an_unknown_token_or_method_is_refused() {
     let unknown = ask(&fixture, &token, "agent.list", json!({}));
     assert_eq!(unknown["error"]["code"], "unknown_method");
 }
+
+#[test]
+fn bot_run_tokens_are_refused_for_all_terminal_ops_and_forced_worktree_remove() {
+    let fixture = fixture();
+    let workspace = tempfile::tempdir().unwrap();
+    let folder = workspace.path().canonicalize().unwrap();
+    let repo = folder.join("site");
+    std::fs::create_dir_all(&repo).unwrap();
+    git(&repo, &["init", "-q", "-b", "main"]);
+    std::fs::write(repo.join("readme.md"), "hello\n").unwrap();
+    git(&repo, &["add", "readme.md"]);
+    git(&repo, &["commit", "-q", "-m", "first"]);
+
+    let env = fixture.runs.api_env_for_bot(
+        "bot-run-1",
+        "acct",
+        &[(folder.clone(), true)],
+        Some("/usr/bin"),
+    );
+    let bot_token = env
+        .into_iter()
+        .find(|(name, _)| name == TOKEN_ENV)
+        .map(|(_, token)| token)
+        .unwrap();
+
+    for method in [
+        "terminal.spawn",
+        "terminal.split",
+        "terminal.prompt",
+        "terminal.read",
+        "terminal.wait",
+        "terminal.close",
+        "terminal.resize",
+        "terminal.label",
+        "terminal.resume",
+    ] {
+        let refused = ask(
+            &fixture,
+            &bot_token,
+            method,
+            json!({ "id": "t1", "folder": folder.to_string_lossy() }),
+        );
+        assert_eq!(
+            refused["error"]["code"], "not_allowed",
+            "bot token must be refused for {method}: {refused}"
+        );
+    }
+
+    let added = ask(
+        &fixture,
+        &bot_token,
+        "worktree.add",
+        json!({
+            "repo": repo.to_string_lossy(),
+            "path": folder.join("site-wt").to_string_lossy(),
+            "branch": "fix",
+            "new_branch": true,
+        }),
+    );
+    assert_eq!(added["result"]["worktree"]["branch"], "fix", "{added}");
+
+    let forced = ask(
+        &fixture,
+        &bot_token,
+        "worktree.remove",
+        json!({
+            "path": folder.join("site-wt").to_string_lossy(),
+            "force": true,
+        }),
+    );
+    assert_eq!(
+        forced["error"]["code"], "not_allowed",
+        "bot token must be refused for worktree.remove force: true: {forced}"
+    );
+    assert!(folder.join("site-wt").exists());
+}

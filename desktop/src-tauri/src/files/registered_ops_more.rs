@@ -110,6 +110,7 @@ op!(
 );
 
 op!(
+    PERSON_AND_PEER,
     PutBackDoubts,
     "files.put_back_doubts",
     Query,

@@ -6,13 +6,15 @@ import {
   type InstalledTerminalAgent,
   type TerminalAgentId,
 } from "@/features/agents";
+import { hasChat } from "@misty/work/engines/engine_names";
 import { hostLabel } from "@/features/editor";
-import { parseRemoteFolder } from "@/shared/lib/remote_folder";
+import { parseRemoteFolder } from "@misty/work/project/remote_folder";
 import { createLogicalSessionId, useSessionRegistry } from "@/features/sessions";
 import { useAgentsOn } from "./elsewhere/agents_elsewhere";
 import { availableTerminalAgents, workspaceAgents } from "./workspace_agent_catalog";
 import { readWorkspaceFolder } from "./workspace_folder";
 import { rememberSession, sessionKey } from "./workspace_sessions";
+import { showAgentTerminal } from "./agent_terminal";
 import { showWorkspaceSession, stageWorkspacePrompt } from "./workspace_session_view";
 import { updateLocalWorkspace } from "./catalog";
 
@@ -63,7 +65,10 @@ export function useWorkspaceAgentLauncher(
   const options = useMemo(
     () =>
       hostId
-        ? (there.agents ?? []).map((agent) => ({ value: agent.id, label: agent.name }))
+        ? (there.agents ?? [])
+            // An agent on another computer has only its chat to work through.
+            .filter((agent) => hasChat(agent.id))
+            .map((agent) => ({ value: agent.id, label: agent.name }))
         : workspaceAgents(engines.data, extras)
             .filter((item) => item.installed && !item.unavailable)
             .map((item) => ({ value: item.id, label: item.name })),
@@ -75,6 +80,11 @@ export function useWorkspaceAgentLauncher(
     if (!folder) throw new Error("Link a local folder to start an agent in this workspace.");
     const selected = options.find((option) => option.value === engine);
     if (!selected) throw new Error("Choose an installed agent.");
+    const inTerminal = !hasChat(engine);
+    if (inTerminal && files?.length)
+      throw new Error(
+        `${selected.label} works in its terminal, which can’t take attached files. Remove them to start.`,
+      );
     const owner = generation.current;
     const current = () => owner === generation.current;
     pending.current = true;
@@ -106,7 +116,7 @@ export function useWorkspaceAgentLauncher(
           agentName: selected.label,
           provider: engine,
           model: existing?.model ?? "",
-          status: trimmed ? "working" : "idle",
+          status: trimmed && !inTerminal ? "working" : "idle",
           statusDetail: "",
           linkedTaskId: existing?.linkedTaskId ?? null,
           linkedSpaceId: existing?.linkedSpaceId ?? null,
@@ -119,7 +129,7 @@ export function useWorkspaceAgentLauncher(
                   bindingId: id,
                   sessionId,
                   deviceId: "local",
-                  kind: "agent_engine",
+                  kind: inTerminal ? "terminal_pty" : "agent_engine",
                   ptyId: id,
                   alive: true,
                   updatedAt: now,
@@ -133,8 +143,9 @@ export function useWorkspaceAgentLauncher(
         title: selected.label,
         provider: engine,
         target: id,
-        mode: "chat",
+        mode: inTerminal ? "terminal" : "chat",
       });
+      if (inTerminal) showAgentTerminal();
       updateLocalWorkspace(scope, workspaceId, { lastActivityAt: Date.now() });
       return true;
     } finally {

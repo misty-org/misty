@@ -15,7 +15,7 @@ import {
   Surface,
   Text,
 } from "@misty/ui";
-import { gitActionWords, type GitActionRequest } from "./git_actions";
+import { gitActionWords, type GitActionRequest } from "@misty/work/project/git_actions";
 import type {
   ProjectAccessClient,
   ProjectGitActionPreview,

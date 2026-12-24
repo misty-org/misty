@@ -22,12 +22,11 @@ const READS: &[&str] = &[
     "files.reveal",
 ];
 
-fn every_mode(agent_delete: bool) -> Vec<RunFacts> {
+fn every_mode() -> Vec<RunFacts> {
     let facts = |accepts_edits: bool, bypass: bool, planning: bool| RunFacts {
         accepts_edits,
         bypass,
         planning,
-        agent_delete,
         person_prompt: "tidy my downloads".into(),
         ..RunFacts::default()
     };
@@ -45,41 +44,18 @@ fn refused(decision: &Decision, wanted: &str) -> bool {
 }
 
 #[test]
-fn no_delete_without_the_switch_in_any_mode() {
+fn permanent_file_delete_is_always_refused_in_every_mode() {
     let taint = Taint::default();
-    for facts in every_mode(false) {
+    for facts in every_mode() {
         let decision = decide(&facts, &taint, "files.delete", &json!({ "paths": ["/x"] }));
         assert!(refused(&decision, "delete_off"), "{facts:?}");
     }
 }
 
 #[test]
-fn delete_asks_in_every_mode_once_it_is_on() {
+fn any_other_delete_like_tool_is_refused_in_every_mode() {
     let taint = Taint::default();
-    for facts in every_mode(true).into_iter().filter(|facts| !facts.planning) {
-        assert_eq!(
-            decide(&facts, &taint, "files.delete", &json!({ "paths": ["/x"] })),
-            Decision::Ask {
-                kind: "delete",
-                why: "A deleted file can't be recovered.".to_owned()
-            },
-            "{facts:?}"
-        );
-    }
-    let planning = every_mode(true)
-        .into_iter()
-        .find(|facts| facts.planning)
-        .unwrap();
-    assert!(refused(
-        &decide(&planning, &taint, "files.delete", &json!({})),
-        "plan_mode"
-    ));
-}
-
-#[test]
-fn any_other_delete_like_tool_is_refused_even_with_the_switch_on() {
-    let taint = Taint::default();
-    for facts in every_mode(true) {
+    for facts in every_mode() {
         for name in [
             "files.remove",
             "files.purge",
@@ -178,12 +154,20 @@ fn files_trash_never_deletes_outright() {
 }
 
 #[test]
-fn the_delete_switch_comes_from_the_device_never_the_request() {
+fn request_flags_never_enable_permanent_delete() {
     let facts = RunFacts::of_request(
         "r",
         &json!({ "agent_delete": true, "permission_mode": "bypass" }),
     );
-    assert!(!facts.agent_delete);
+    assert!(refused(
+        &decide(
+            &facts,
+            &Taint::default(),
+            "files.delete",
+            &json!({ "paths": ["/x"] })
+        ),
+        "delete_off"
+    ));
 }
 
 #[test]

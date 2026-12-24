@@ -31,6 +31,7 @@ import {
   notify,
   useConfirmDelete,
 } from "@misty/ui";
+import { repoScriptsList, type RepoScriptSummary } from "@misty/work/git/repo_scripts";
 import { DesktopSettingsRow as Row, DesktopSettingsSection as Section } from "@/features/settings";
 import { invoke } from "@/native/invoke";
 import { hasTauriInternals } from "@/shared/platform/tauri";
@@ -68,27 +69,6 @@ const blank: ProjectAction = { name: "", command: "", icon: "play" };
 type Edit = { index?: number; initial: ProjectAction };
 type State = { scope: string; rows: ProjectAction[] };
 type Props = ProjectActionOwner & { onRevoked(): void };
-
-interface RepoScriptSummary {
-  sourceFile?: string | null;
-  sha256?: string | null;
-  scripts?: { setup?: string | null; dev?: string | null; settle?: string | null };
-  customScripts?: Record<string, string>;
-}
-
-function repoScriptsList(cfg: RepoScriptSummary | null): Array<{ name: string; command: string }> {
-  if (!cfg) return [];
-  const entries: Array<{ name: string; command: string }> = [];
-  for (const key of ["setup", "dev", "settle"] as const) {
-    const cmd = cfg.scripts?.[key]?.trim();
-    if (cmd) entries.push({ name: key, command: cmd });
-  }
-  for (const [key, cmd] of Object.entries(cfg.customScripts ?? {})) {
-    const trimmed = cmd.trim();
-    if (trimmed) entries.push({ name: key, command: trimmed });
-  }
-  return entries;
-}
 
 function EditAction({
   edit,

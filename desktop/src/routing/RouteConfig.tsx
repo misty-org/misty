@@ -1,14 +1,22 @@
+import { lazyPart } from "@/shared/lib/LazyPart";
 import { resolveStartupRoute, routes, useAppRouteMemoryStore } from "@/shell";
 import { RegisterPage, SignInPage, useAuth } from "@/features/account";
 import { useSetupStore } from "@/features/account";
-import { SetupPage, WelcomePage } from "@/features/onboarding";
+import { WelcomePage } from "@/features/onboarding";
 import { SpaceInvitationRedemption } from "@/features/spaces";
-import { UpdatePage } from "@/features/updater";
 import { createBrowserRouter, Navigate } from "react-router-dom";
 import { AppFrameLayout } from "@/desktop/shell/AppFrameLayout";
 import { AppPagesLayout } from "@/desktop/shell/AppPagesLayout";
 import { RootLayout } from "@/desktop/shell/RootLayout";
 import { isDeepLinkRouteAllowed, resolveAuthDeepLinkRoute } from "./navigation";
+
+const SetupPage = lazyPart(() =>
+  import("@/features/onboarding/setup-page/SetupPage").then((module) => module.SetupPage),
+);
+
+const UpdatePage = lazyPart(() =>
+  import("@/features/updater/UpdatePage").then((module) => module.UpdatePage),
+);
 function StartupRedirect() {
   const { user } = useAuth();
   const welcomed = useSetupStore((state) => state.welcomed);
@@ -48,6 +56,8 @@ export const router = createBrowserRouter([
               { path: "editor/*", element: null },
               { path: "terminal/*", element: null },
               { path: "tasks/*", element: null },
+              { path: "calendar/*", element: null },
+              { path: "memory/*", element: null },
               { path: "hub/*", element: null },
               { path: "activity/*", element: null },
               { path: "automations/*", element: null },

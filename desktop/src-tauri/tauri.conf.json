@@ -34,6 +34,7 @@
     ],
     "security": {
       "csp": "default-src 'self' customprotocol: asset:; connect-src 'self' ipc: asset: http://asset.localhost http://ipc.localhost http://localhost:* http://127.0.0.1:* http://10.0.2.2:* ws://localhost:* ws://127.0.0.1:* ws://10.0.2.2:* https: wss:; frame-src misty-disk: http://misty-disk.localhost misty-view: http://misty-view.localhost; frame-ancestors 'none'; img-src 'self' misty-media: http://misty-media.localhost asset: http://asset.localhost misty-file: http://misty-file.localhost misty-disk: http://misty-disk.localhost misty-logo: http://misty-logo.localhost blob: data: https:; media-src 'self' blob: misty-media: http://misty-media.localhost asset: http://asset.localhost misty-disk: http://misty-disk.localhost http://127.0.0.1:*; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:",
+      "dangerousDisableAssetCspModification": ["style-src"],
       "assetProtocol": {
         "enable": true,
         "scope": []

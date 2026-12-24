@@ -1,6 +1,9 @@
 import { ProjectTrackerPicker } from "./ProjectTrackerPicker";
 import type { SpaceProject } from "@misty/work/tasks/task_types";
-import { includeTrackerSelection, type LocalTrackerTarget as TrackerTarget } from "./tracker_pages";
+import {
+  includeTrackerSelection,
+  type LocalTrackerTarget as TrackerTarget,
+} from "@misty/work/git/tracker_pages";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { EmptyState, SplitHandle, SplitPane, SplitPanes, TabStrip, notify } from "@misty/ui";
 import { forgeKindFromUrl, forgeLabelName, formatForgeError } from "@misty/work/git/forge_words";

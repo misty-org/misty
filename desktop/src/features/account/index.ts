@@ -2,6 +2,8 @@ export * from "./AuthContext";
 export { AccountClosingNotice } from "./notices/AccountClosingNotice";
 export { AccountSuspendedNotice } from "./notices/AccountSuspendedNotice";
 export { ServerAlertsNotice } from "./notices/ServerAlertsNotice";
+export { ConfirmThisDevice } from "./settings/DeviceConfirmationDialog";
+export { readHostRemoteControlAudit, setHostRemoteControl } from "./devices/host_remote_control";
 export * from "./hooks/use_account_avatar_url";
 export * from "./hooks/use_account_banner_url";
 export * from "./hooks/UseAccountPictureEditor";
@@ -23,6 +25,20 @@ export { AccountRemovalSection, AccountSection } from "./settings/AccountSection
 export { PasswordSection } from "./settings/PasswordSection";
 export { ServerSection } from "./settings/ServerSection";
 export { ComputersSection, LiveHostDialog } from "./settings/ComputersSection";
+export { DeviceTrustSection } from "./settings/DeviceTrustSection";
+export {
+  DeviceConfirmationDialog,
+  UnconfirmedDeviceBanner,
+} from "./settings/DeviceConfirmationDialog";
+export { RemoveDeviceDialog, type RemovableDeviceTarget } from "./settings/RemoveDeviceDialog";
+export { AccountRecoverySection } from "./settings/AccountRecoverySection";
+export {
+  deviceTrustAPI,
+  isDeviceConfirmationRequiredError,
+  type CurrentDeviceConfirmationResponse,
+  type OwnerBotTrustSummary,
+  type RemoveDeviceResult,
+} from "./api/device_trust";
 export { RemoteAccessRows } from "./settings/RemoteAccessRows";
 export { SessionsSection } from "./settings/SessionsSection";
 export {
@@ -48,6 +64,7 @@ export {
   checkDeviceRunnable,
   compatibleComputers,
   isComputerPlatform,
+  listReachableComputers,
   listUnifiedDevices,
   toUnifiedDevice,
   type DeviceCompatibility,
@@ -83,7 +100,6 @@ export { DevicePreferencesBridge } from "./DevicePreferencesBridge";
 export { SecurityNotices } from "./SecurityNotices";
 export { accountResets, deviceDataErasers } from "./account_seams";
 
-export { WelcomeNav } from "./components/WelcomeNav";
 export { default as SignInForm } from "./components/SignInForm";
 export { useSetupStore } from "./setup/use_setup_store";
 

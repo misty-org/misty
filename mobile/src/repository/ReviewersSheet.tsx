@@ -4,7 +4,8 @@ import type { ForgePullRequest } from "@misty/work/git/repository_types";
 import { Avatar, BottomSheet, Button, ButtonPair, Notice, OptionRow, SearchField, SectionHeading, Spinner, Text } from "@misty/ui-native";
 import { useCallback, useEffect, useState } from "react";
 import { View } from "react-native";
-import { askWorkspace, reasonOf, useDoing } from "@/model/asked";
+import { askWorkspace, useDoing } from "@/model/asked";
+import { reasonOf } from "@/model/reason";
 import { useWorkspace } from "./AskedPage";
 import { providerOf } from "./forge_item";
 

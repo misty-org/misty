@@ -61,7 +61,9 @@ impl Stop {
     }
 }
 
-static RUNNING: LazyLock<Mutex<HashMap<String, Arc<Stop>>>> = LazyLock::new(Mutex::default);
+/// Each by its id, with the window or the device it is for.
+type Running = HashMap<String, (String, Arc<Stop>)>;
+static RUNNING: LazyLock<Mutex<Running>> = LazyLock::new(Mutex::default);
 static STOPPED_EARLY: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(Mutex::default);
 const STOPPED_EARLY_KEPT: usize = 64;
 
@@ -89,7 +91,7 @@ impl Op {
         if early {
             stop.stop();
         }
-        running.insert(id.to_owned(), stop.clone());
+        running.insert(id.to_owned(), (window.to_owned(), stop.clone()));
         drop(running);
         let op = Self {
             app: Some(app.clone()),
@@ -186,14 +188,25 @@ pub(super) fn stop_all() {
     let running = RUNNING
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
-    running.values().for_each(|stop| stop.stop());
+    running.values().for_each(|(_, stop)| stop.stop());
 }
 
-fn cancel(op_id: String) {
+/// Stops what is for one window or device, for when that device may not open files here any more.
+pub(super) fn stop_for(window: &str) {
     let running = RUNNING
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
-    if let Some(stop) = running.get(&op_id) {
+    running
+        .values()
+        .filter(|(whose, _)| whose == window)
+        .for_each(|(_, stop)| stop.stop());
+}
+
+pub(super) fn cancel(op_id: String) {
+    let running = RUNNING
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some((_, stop)) = running.get(&op_id) {
         stop.stop();
         return;
     }

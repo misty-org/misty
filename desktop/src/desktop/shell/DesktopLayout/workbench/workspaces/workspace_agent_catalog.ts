@@ -4,6 +4,7 @@ import {
   type InstalledTerminalAgent,
   type TerminalAgentId,
 } from "@/features/agents";
+import { hasChat } from "@misty/work/engines/engine_names";
 import { ENGINE_NAMES, OFFERED_ENGINES } from "@/features/engine-config/channels";
 import { geminiRequirement, supportedGemini } from "@/features/engine-config/gemini";
 
@@ -28,6 +29,7 @@ interface Agent {
   installed: boolean;
   version?: string | null;
   unavailable?: string;
+  /** It works only in its own terminal, so a chat with it can't start. */
   terminalOnly?: boolean;
 }
 export function workspaceAgents(
@@ -49,6 +51,6 @@ export function workspaceAgents(
   });
   return [
     ...standard,
-    ...extras.map(({ id, name }) => ({ id, name, installed: true, terminalOnly: true })),
+    ...extras.map(({ id, name }) => ({ id, name, installed: true, terminalOnly: !hasChat(id) })),
   ].sort((a, b) => Number(b.installed) - Number(a.installed));
 }

@@ -2,59 +2,25 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { notify, type PRLineDraft, type PRLineNote } from "@misty/ui";
 import { formatForgeError } from "@misty/work/git/forge_words";
 import {
+  readLineNotes,
+  readViewedFiles,
+  reviewChanged as changed,
+  verifyViewedFiles,
+  type ReviewSnapshot,
+} from "@misty/work/git/file_review";
+import { withThread } from "@misty/work/git/inline_threads";
+import {
   repositoryForgeAPI,
   type ForgePullRequest,
   type GitPatchDiff,
-  type ViewedPage,
 } from "@/features/agents/project_repository";
-import { buildInlineReviewComments, type FocusedThread } from "./inline_review_threads";
+import type { FocusedThread } from "./inline_review_threads";
 import {
   readGitLab,
   readGitLabFiles,
   type GitLabScope,
   type GitLabSnapshot,
 } from "./gitlab_inline_review";
-
-type Target = { number: number; headSha: string; url: string };
-type Snapshot = Pick<ViewedPage, "viewer" | "baseSha"> & {
-  gitlab?: never;
-  files: Map<string, boolean>;
-  cursors: Map<string, string | null>;
-};
-
-const changed = "The pull request changed. Refresh it before continuing.";
-
-// Keep the page cursor for each path. Before each write the native service
-// verifies the exact page against the PR, viewer, base and head.
-async function readFiles(
-  checkout: string,
-  target: Target,
-  diff: GitPatchDiff,
-  active: () => boolean,
-) {
-  const cursors = new Map<string, string | null>();
-  const files = new Map<string, boolean>();
-  const seen = new Set<string | null>();
-  let cursor: string | null = null;
-  let first: ViewedPage | undefined;
-  do {
-    if (seen.has(cursor) || seen.size >= 200) throw Error(changed);
-    seen.add(cursor);
-    const page: ViewedPage = await repositoryForgeAPI.viewedPage(checkout, { ...target, cursor });
-    if (!active()) return;
-    first ??= page;
-    if (first.viewer !== page.viewer || first.baseSha !== page.baseSha) throw Error(changed);
-    for (const [path, viewed] of Object.entries(page.files)) {
-      if (files.has(path)) throw Error(changed);
-      files.set(path, viewed);
-      cursors.set(path, cursor);
-    }
-    cursor = page.next;
-  } while (cursor);
-  if (files.size !== diff.files.length || diff.files.some((file) => !files.has(file.path)))
-    throw Error("GitHub’s file list differs from this diff. Refresh the pull request.");
-  return { viewer: first.viewer, baseSha: first.baseSha, files, cursors };
-}
 
 export function useFileReview(
   checkout: string,
@@ -65,7 +31,7 @@ export function useFileReview(
   const { number, url } = pr ?? {};
   const headSha = gitlab?.target.headSha ?? pr?.headSha;
   const writable = !!gitlab || pr?.state.toLowerCase() === "open";
-  const [snapshot, setSnapshot] = useState<Snapshot | GitLabSnapshot>();
+  const [snapshot, setSnapshot] = useState<ReviewSnapshot | GitLabSnapshot>();
   const [pending, setPending] = useState<string>();
   const [error, setError] = useState<string>();
   const [attempt, setAttempt] = useState(0);
@@ -105,7 +71,7 @@ export function useFileReview(
     });
     const operation = gitlab
       ? readGitLabFiles(gitlab, diff, active)
-      : readFiles(checkout, { number, url, headSha }, diff, active);
+      : readViewedFiles(repositoryForgeAPI, checkout, { number, url, headSha }, diff, active);
     void operation
       .then((result) => {
         if (active()) setSnapshot(result);
@@ -168,29 +134,15 @@ export function useFileReview(
     reading.current = true;
     setLoadingComments(true);
     try {
-      const notes: PRLineNote[] = [];
-      const threadIds = new Set<string>();
-      const seen = new Set<string | null>();
-      let cursor: string | null = null;
-      do {
-        if (seen.has(cursor) || seen.size >= 200) throw Error(changed);
-        seen.add(cursor);
-        const result: Awaited<ReturnType<typeof repositoryForgeAPI.reviewThreads>> = gitlab
-          ? await readGitLab(gitlab, cursor)
-          : await repositoryForgeAPI.reviewThreads(checkout, {
-              number,
-              headSha,
-              url,
-              cursor,
-            });
-        if (generation.current !== id) return;
-        for (const row of result.threads) {
-          if (!row.id || threadIds.has(row.id)) throw Error(changed);
-          threadIds.add(row.id);
-          if (snapshot.files.has(row.path)) notes.push(...buildInlineReviewComments(row, cursor));
-        }
-        cursor = result.next;
-      } while (cursor);
+      const notes = await readLineNotes(
+        (cursor) =>
+          gitlab
+            ? readGitLab(gitlab, cursor)
+            : repositoryForgeAPI.reviewThreads(checkout, { number, headSha, url, cursor }),
+        snapshot.files,
+        () => generation.current === id,
+      );
+      if (!notes) return;
       setComments(notes);
       if (!notes.length) notify({ message: "No review comments on this revision." });
     } catch (cause) {
@@ -284,32 +236,22 @@ export function useFileReview(
               if (generation.current !== mounted) throw Error(changed);
               return;
             }
-            const page = await repositoryForgeAPI.viewedPage(checkout, {
-              number,
-              url,
-              headSha,
-              cursor,
-            });
-            if (
-              generation.current !== mounted ||
-              page.viewer !== snapshot.viewer ||
-              page.baseSha !== snapshot.baseSha ||
-              !Object.hasOwn(page.files, selected.path)
-            )
-              throw Error(changed);
+            await verifyViewedFiles(
+              repositoryForgeAPI,
+              checkout,
+              { number, url, headSha },
+              snapshot,
+              [selected.path],
+              changed,
+              () => {
+                if (generation.current !== mounted) throw Error(changed);
+              },
+            );
           },
           onChanged(thread) {
             if (generation.current !== mounted || selected.threadCursor === undefined) return;
-            const replacement = buildInlineReviewComments(thread, selected.threadCursor);
-            setComments((previous) =>
-              previous.flatMap((note) =>
-                note.threadId !== thread.id
-                  ? [note]
-                  : note.threadCursor !== undefined
-                    ? replacement
-                    : [],
-              ),
-            );
+            const cursor = selected.threadCursor;
+            setComments((previous) => withThread(previous, thread, cursor));
           },
         }
       : undefined;

@@ -13,16 +13,10 @@ import {
   requestPushPermission,
   type PushCapability,
 } from "@/features/settings/mobile_push";
+import { dueReminderChoices } from "@misty/work/notices/phone_notices";
 import { useTaskNotices, type DueReminder } from "@/shared/lib/task_notices";
 import { PreferenceRow } from "./PreferenceRow";
 import { SoundPreviews } from "./SoundPreviews";
-
-const dueChoices = [
-  { value: "off", label: "Off" },
-  { value: "day", label: "On the day" },
-  { value: "day_before", label: "A day before" },
-  { value: "three_days", label: "Three days before" },
-];
 
 export function NotificationsSection() {
   const touch = useTouch();
@@ -129,7 +123,7 @@ export function NotificationsSection() {
         <Row label="Due date reminders">
           <ChoiceControl
             value={tasks.due}
-            options={dueChoices}
+            options={dueReminderChoices}
             disabled={false}
             onValueChange={(due) => changeTasks({ due: due as DueReminder })}
           />

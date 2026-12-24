@@ -1,4 +1,4 @@
-import { isQuickOpenQueryTooLarge } from "./quick_open_path_search";
+import { isQuickOpenQueryTooLarge } from "@misty/work/search/quick_open_path_search";
 
 export type QuickOpenQueryTarget = { pathQuery: string; line?: number; column?: number };
 

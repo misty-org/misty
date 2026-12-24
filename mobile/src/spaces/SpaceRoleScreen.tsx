@@ -2,7 +2,7 @@ import { rolePatch, withPermission, type RoleDraft } from "@misty/work/spaces/ro
 import { permissionGroups } from "@misty/work/spaces/role_permissions";
 import type { SpaceRoleDef } from "@misty/work/spaces/role_types";
 import { roleRights, withRole } from "@misty/work/spaces/space_rights";
-import { Button, ButtonPair, ChoiceGroup, ConfirmSheet, EmptyState, Field, FormBody, IconButton, OptionRow, roleSwatches, RowGroup, SearchField, SectionHeading, SwatchRow, SwitchRow } from "@misty/ui-native";
+import { Button, ButtonPair, ChoiceGroup, ColorSheet, ConfirmSheet, EmptyState, Field, FormBody, IconButton, OptionRow, roleSwatches, RowGroup, SearchField, SectionHeading, SwatchRow, SwitchRow, Text } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Trash2 } from "lucide-react-native";
 import { useState } from "react";
@@ -90,6 +90,8 @@ function RoleForm({
   const [tab, setTab] = useState<Tab>("permissions");
   const [draft, setDraft] = useState<RoleDraft>({});
   const [query, setQuery] = useState("");
+  const [wanted, setWanted] = useState("");
+  const [mixing, setMixing] = useState(false);
   const edit = (next: RoleDraft) => setDraft((now) => ({ ...now, ...next }));
   const shown = { ...role, ...draft };
   const patch = rolePatch(role, draft);
@@ -97,7 +99,10 @@ function RoleForm({
   const busy = Boolean(doing);
   const admin = shown.permissions.includes("administrator");
   const asked = query.trim().toLowerCase();
-  const colored = roleSwatches.some((item) => (item.color ?? "") === shown.color.toLowerCase());
+  const needle = wanted.trim().toLowerCase();
+  const groups = permissionGroups
+    .map((group) => ({ ...group, permissions: group.permissions.filter(({ label }) => label.toLowerCase().includes(needle)) }))
+    .filter((group) => group.permissions.length);
   return (
     <FormBody
       contentStyle={{ paddingTop: 12, paddingBottom: 18, gap: 12 }}
@@ -121,8 +126,10 @@ function RoleForm({
           />
         </View>
       )}
+      {tab === "permissions" ? <SearchField label="Search permissions" value={wanted} onChangeText={setWanted} className="mx-3" /> : null}
+      {tab === "permissions" && !groups.length ? <Text tone="muted" className="px-6 pt-4 text-center">No permission matches “{wanted.trim()}”</Text> : null}
       {tab === "permissions"
-        ? permissionGroups.map((group) => (
+        ? groups.map((group) => (
             <View key={group.title}>
               <SectionHeading title={group.title} />
               <RowGroup>
@@ -160,7 +167,8 @@ function RoleForm({
           <View className="px-3">
             <Field label="Name" value={shown.name} onChangeText={(name) => edit({ name })} maxLength={64} editable={editable} returnKeyType="done" />
           </View>
-          <SwatchRow label="Color" value={shown.color} swatches={colored ? roleSwatches : [...roleSwatches, { name: "Its own color", color: shown.color }]} onChange={(color) => editable && edit({ color: color ?? "" })} />
+          <SwatchRow label="Color" value={shown.color} swatches={roleSwatches} onChange={(color) => editable && edit({ color: color ?? "" })} onOther={editable ? () => setMixing(true) : undefined} />
+          <ColorSheet open={mixing} onClose={() => setMixing(false)} title="Role color" value={shown.color} onPick={(color) => edit({ color })} />
           <RowGroup>
             <SwitchRow label="Listed apart in the member list" on={shown.hoist} disabled={!editable} onChange={(hoist) => edit({ hoist })} />
             <SwitchRow label="Anyone can @mention it" on={shown.mentionable} disabled={!editable} onChange={(mentionable) => edit({ mentionable })} />

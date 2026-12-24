@@ -11,9 +11,14 @@ import {
   type AgentRun,
 } from "@/features/editor";
 import { agentAccountId } from "@/features/agents/run_events";
-import { hostOf } from "@/shared/lib/remote_folder";
-import { pathInFolder } from "./agent_edit_items";
-import { copiedParts, joinedParts, linesOnlyIn, type CopiedPart } from "./copied_parts";
+import { hostOf } from "@misty/work/project/remote_folder";
+import { pathInFolder } from "@misty/work/project/agent_edit_items";
+import {
+  copiedParts,
+  joinedParts,
+  linesOnlyIn,
+  type CopiedPart,
+} from "@misty/work/project/copied_parts";
 import { runFileVersions } from "./run_file_versions";
 import { draftAt, normalizedText, onAnyFileSaved } from "./workspace_drafts";
 import { readFileText } from "./workspace_files";

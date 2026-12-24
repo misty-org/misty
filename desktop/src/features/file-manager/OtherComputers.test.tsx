@@ -26,7 +26,7 @@ const device = (id: string, name: string, more: object = {}) => ({
   platform: "macos",
   online: true,
   remote_control: true,
-  is_main: false,
+  main: false,
   ...more,
 });
 const devices = [

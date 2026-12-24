@@ -16,7 +16,7 @@ const host = vi.hoisted(() => ({
   profile: "desk",
   spaceId: "team",
   referenceOnly: false,
-  space: { id: "team", is_personal: false, owner_user_id: "alice" },
+  space: { id: "team", owner_user_id: "alice" },
   create: true,
   projects: [] as unknown[],
   folders: {} as Record<string, string>,
@@ -83,7 +83,7 @@ beforeEach(() => {
     create: true,
     referenceOnly: false,
     folders: {},
-    space: { id: "team", is_personal: false, owner_user_id: "alice" },
+    space: { id: "team", owner_user_id: "alice" },
     projects: [
       project,
       { ...project, id: "other", space_id: "another" },
@@ -185,9 +185,7 @@ it("rejects stale profile bindings, reference snapshots, another person's space,
   host.referenceOnly = true;
   rerender(view());
   host.referenceOnly = false;
-  host.space = { id: "team", is_personal: true, owner_user_id: "other" };
-  rerender(view());
-  host.space.id = "foreign";
+  host.space = { id: "foreign", owner_user_id: "other" };
   rerender(view());
   expect(screen.queryByText("Example")).toBeNull();
   expect(host.invoke).not.toHaveBeenCalled();

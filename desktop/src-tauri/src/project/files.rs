@@ -11,6 +11,7 @@ mod commands_tests;
 pub mod search;
 #[cfg(test)]
 mod tests;
+pub mod workspace_changes;
 pub mod workspace_mutation;
 pub mod workspace_range;
 pub mod workspace_save;

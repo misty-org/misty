@@ -41,10 +41,10 @@ it("lets people change only roles below their own highest", () => {
   expect(roles.some(reader.editable)).toBe(false);
 });
 
-it("never offers inviting or leaving a personal Space to others", () => {
-  const personal = { ...space("owner"), is_personal: true } as Space;
-  expect(spaceCan(personal, "space.invite")).toBe(false);
-  expect(spaceCan(personal, "messages.write")).toBe(true);
+it("grants owners full Space permissions and falls back to member defaults", () => {
+  expect(spaceCan(space("owner"), "space.invite")).toBe(true);
+  expect(spaceCan(space("member"), "space.invite")).toBe(false);
+  expect(spaceCan(space("member"), "messages.write")).toBe(true);
   expect(spaceCan(undefined, "messages.read")).toBe(false);
 });
 

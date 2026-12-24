@@ -32,6 +32,8 @@ vi.mock("@/shared/platform/os", async (original) => ({
 }));
 vi.mock("@/shared/lib/checkout_updates", () => ({
   useCheckoutUpdates: () => {},
+  useLiveCheckout: () => {},
+  checkoutFilesChanged: () => {},
   checkoutChanged: () => {},
 }));
 vi.mock(`@/desktop/shell/DesktopLayout/workbench/workspaces/workspace_checkout_status`, () => ({

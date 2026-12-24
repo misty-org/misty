@@ -1,0 +1,724 @@
+import type { GitConflictChange, GitConflictFile } from "@misty/ui/review";
+import type { GitCommitChange, GitCommitState } from "../git/repository_types";
+import { parseRemoteFolder } from "./remote_folder";
+import type {
+  ProjectGitActionPreview,
+  ProjectGitAvailability,
+  ProjectGitBisectStatus,
+  ProjectGitBlameLine,
+  ProjectGitBranchesSnapshot,
+  ProjectGitCommitDetail,
+  ProjectGitCommitSummary,
+  ProjectGitFileDiffDetail,
+  ProjectGitLfsStatus,
+  ProjectGitLostCommit,
+  ProjectGitMutationResult,
+  ProjectGitPreviewRequest,
+  ProjectGitRebaseStatus,
+  ProjectGitRebaseStep,
+  ProjectGitRecoveryPoint,
+  ProjectGitRemoteInfo,
+  ProjectGitReview,
+  ProjectGitStashEntry,
+  ProjectGitStatusSnapshot,
+  ProjectGitSubmoduleItem,
+  ProjectGitTagInfo,
+  ProjectGitWorktreeItem,
+} from "./project_git_types";
+import type { ProjectRunRequest, ProjectRunResponse } from "./project_runs";
+import type {
+  ProjectChangeRequest,
+  ProjectChangeResponse,
+  ProjectCommitOutcome,
+  ProjectItemChange,
+  ProjectItemReceipt,
+} from "./project_access_changes";
+
+export type * from "./project_git_types";
+
+export type ProjectTarget =
+  | { kind: "local"; account: string; root: string }
+  | { kind: "device"; account: string; deviceId: string; root: string }
+  | { kind: "ssh"; account: string; remote: string; root: string };
+
+export interface ProjectDirEntry {
+  name: string;
+  isDir: boolean;
+  size: number;
+  mtimeMs: number;
+  ignored?: boolean;
+  mutationRevision?: string;
+}
+
+export interface ProjectFileContent {
+  kind: "text" | "image" | "binary";
+  text?: string | null;
+  size: number;
+  mtimeMs: number;
+  truncated: boolean;
+  revision?: string;
+}
+
+export interface ProjectIndexEntry {
+  rel: string;
+  name: string;
+  isDir: boolean;
+}
+
+export interface ProjectSearchOptions {
+  caseSensitive?: boolean;
+  wholeWord?: boolean;
+  regex?: boolean;
+  include?: string;
+  exclude?: string;
+}
+
+export interface ProjectSearchHit {
+  path: string;
+  line: number;
+  text: string;
+  column?: number;
+  highlight?: [number, number];
+}
+
+export interface ProjectBytes {
+  base64: string;
+  size: number;
+  /** Changes when the file does. */
+  version: string;
+}
+
+export type ProjectRequest =
+  | { op: "listDir"; relative?: string }
+  | { op: "readFile"; relative: string }
+  | {
+      op: "writeFile";
+      relative: string;
+      expected?: string | null;
+      /** The revision the text was read at, in place of the old text. */
+      expectedRevision?: string;
+      content: string;
+    }
+  | { op: "readBytes"; relative: string; offset?: number; length?: number }
+  /** Answers when the file differs from a revision, or after some seconds. */
+  | { op: "waitForChange"; relative: string; revision: string }
+  | ProjectRunRequest
+  /** Puts an item in that computer's Trash. */
+  | { op: "trashEntry"; relative: string; expected?: string }
+  | { op: "createFile"; relative: string; content?: string }
+  | { op: "createFolder"; relative: string }
+  | { op: "renameEntry"; from: string; to: string; expected?: string }
+  | { op: "deleteEntry"; relative: string }
+  | { op: "indexFiles" }
+  | { op: "searchText"; query: string; options?: ProjectSearchOptions }
+  | { op: "gitAvailability" }
+  | { op: "gitStatus" }
+  | {
+      op: "gitCommits";
+      limit?: number;
+      offset?: number;
+      all?: boolean;
+      anchor?: string | null;
+      search?: string | null;
+    }
+  | { op: "gitBranches" }
+  | { op: "gitStage"; paths: string[] }
+  | { op: "gitUnstage"; paths: string[] }
+  | {
+      op: "gitCommit";
+      message: string;
+      selection?: "staged" | "all" | null;
+      signed?: boolean;
+    }
+  | { op: "gitPull" }
+  | { op: "gitDiscard"; path: string; untracked?: boolean }
+  | { op: "gitWorkingDiff"; scope?: string }
+  | { op: "gitReview"; scope?: string; base?: string | null }
+  | { op: "gitCommitDiff"; sha: string; parentNumber?: number | null }
+  | { op: "gitCommitDetails"; sha: string; parentNumber?: number | null }
+  | { op: "gitFileDiff"; path: string; staged?: boolean }
+  | { op: "gitSwitchBranch"; name: string; create?: boolean }
+  | { op: "gitBranchCreate"; name: string; startPoint?: string | null; checkout?: boolean }
+  | { op: "gitBranchRename"; oldName: string; newName: string }
+  | { op: "gitBranchDelete"; name: string; force?: boolean }
+  | { op: "gitCommitAmend"; message?: string | null; stageAll?: boolean }
+  | { op: "gitFetch"; remote?: string | null; prune?: boolean }
+  | { op: "gitMerge"; source: string; into?: string | null; noFf?: boolean; squash?: boolean }
+  | { op: "gitCherryPick"; sha: string }
+  | { op: "gitRevert"; sha: string }
+  | { op: "gitContinue" }
+  | { op: "gitStop" }
+  | { op: "gitStashList" }
+  | { op: "gitStashSave"; message?: string | null; includeUntracked?: boolean }
+  | { op: "gitStashApply"; index: number; oid?: string | null; pop?: boolean }
+  | { op: "gitStashDrop"; index: number; oid?: string | null }
+  | { op: "gitTagsList" }
+  | { op: "gitTagCreate"; name: string; target?: string | null; message?: string | null }
+  | { op: "gitTagDelete"; name: string }
+  | { op: "gitTagPush"; name: string; remote?: string | null }
+  | { op: "gitRemotesList" }
+  | { op: "gitRemoteAdd"; name: string; url: string }
+  | { op: "gitRemoteRename"; oldName: string; newName: string }
+  | { op: "gitRemoteRemove"; name: string }
+  | {
+      op: "gitPushSafe";
+      remote?: string | null;
+      branch?: string | null;
+      forceWithLease?: boolean;
+      expectedRemoteSha?: string | null;
+      setUpstream?: boolean;
+    }
+  | { op: "gitPreviewAction"; preview: ProjectGitPreviewRequest }
+  | { op: "gitRecoveryList" }
+  | { op: "gitRecoveryUndo"; id: string; token?: string | null }
+  | { op: "gitRebasePlan"; onto: string; branch?: string | null }
+  | { op: "gitRebaseStatus" }
+  | {
+      op: "gitRebaseStart";
+      onto: string;
+      branch?: string | null;
+      steps?: ProjectGitRebaseStep[];
+    }
+  | { op: "gitRebaseContinue" }
+  | { op: "gitRebaseSkip" }
+  | { op: "gitRebaseAbort" }
+  | { op: "gitReset"; target: string; mode: "soft" | "mixed" | "hard" }
+  | { op: "gitFileBlame"; relative: string }
+  | { op: "gitFileHistory"; relative: string; limit?: number }
+  | { op: "gitBisectStatus" }
+  | { op: "gitBisectStart"; bad: string; good: string }
+  | { op: "gitBisectMark"; verdict: "good" | "bad" | "skip" }
+  | { op: "gitBisectReset" }
+  | { op: "gitWorktreeList" }
+  | { op: "gitWorktreeAdd"; path: string; branch: string; createBranch?: boolean }
+  | { op: "gitWorktreeRemove"; path: string; force?: boolean }
+  | { op: "gitSubmodulesList" }
+  | { op: "gitSubmodulesUpdate"; init?: boolean }
+  | { op: "gitLfsStatus" }
+  | { op: "gitLfsPull" }
+  | { op: "gitLfsTrack"; pattern: string }
+  | { op: "gitLostCommits"; limit?: number }
+  | { op: "gitRecoverCommit"; sha: string; branchName: string }
+  | ProjectChangeRequest;
+
+export type ProjectResponse =
+  | { kind: "dirEntries"; data: ProjectDirEntry[] }
+  | { kind: "fileContent"; data: ProjectFileContent }
+  | { kind: "revision"; data: { revision: string } }
+  | { kind: "ok" }
+  | { kind: "bytes"; data: ProjectBytes }
+  | { kind: "changed"; data: { changed: boolean } }
+  | ProjectRunResponse
+  | ProjectChangeResponse
+  | { kind: "index"; data: ProjectIndexEntry[] }
+  | { kind: "searchHits"; data: ProjectSearchHit[] }
+  | { kind: "gitAvailability"; data: ProjectGitAvailability }
+  | { kind: "gitStatus"; data: ProjectGitStatusSnapshot }
+  | { kind: "gitCommits"; data: ProjectGitCommitSummary[] }
+  | { kind: "gitBranches"; data: ProjectGitBranchesSnapshot }
+  | { kind: "diff"; data: { patch: string } }
+  | { kind: "gitReview"; data: ProjectGitReview }
+  | { kind: "gitCommitDetail"; data: ProjectGitCommitDetail }
+  | { kind: "gitFileDiff"; data: ProjectGitFileDiffDetail }
+  | { kind: "gitMutation"; data: ProjectGitMutationResult }
+  | { kind: "gitStashes"; data: ProjectGitStashEntry[] }
+  | { kind: "gitTags"; data: ProjectGitTagInfo[] }
+  | { kind: "gitRemotes"; data: ProjectGitRemoteInfo[] }
+  | { kind: "gitPreview"; data: ProjectGitActionPreview }
+  | { kind: "gitRecoveryPoints"; data: ProjectGitRecoveryPoint[] }
+  | { kind: "gitRebasePlan"; data: ProjectGitRebaseStep[] }
+  | { kind: "gitRebaseStatus"; data: ProjectGitRebaseStatus }
+  | { kind: "gitBlame"; data: ProjectGitBlameLine[] }
+  | { kind: "gitBisect"; data: ProjectGitBisectStatus }
+  | { kind: "gitWorktrees"; data: ProjectGitWorktreeItem[] }
+  | { kind: "gitSubmodules"; data: ProjectGitSubmoduleItem[] }
+  | { kind: "gitLfs"; data: ProjectGitLfsStatus }
+  | { kind: "gitLostCommits"; data: ProjectGitLostCommit[] }
+  | { kind: "text"; data: { text: string } };
+
+/** Where a project is. A folder's own address says it, before the host kept for its repository. */
+export function resolveProjectTarget(
+  executionHostId: string | null | undefined,
+  account: string,
+  root: string,
+): ProjectTarget {
+  const elsewhere = parseRemoteFolder(root);
+  if (elsewhere) {
+    executionHostId = elsewhere.hostId;
+    root = elsewhere.path;
+  }
+  if (!executionHostId) return { kind: "local", account, root };
+  if (executionHostId.startsWith("device:")) {
+    return {
+      kind: "device",
+      account,
+      deviceId: executionHostId.slice("device:".length),
+      root,
+    };
+  }
+  if (executionHostId.startsWith("ssh:")) {
+    return {
+      kind: "ssh",
+      account,
+      remote: executionHostId.slice("ssh:".length),
+      root,
+    };
+  }
+  return { kind: "local", account, root };
+}
+
+function expectKind<K extends ProjectResponse["kind"]>(
+  response: ProjectResponse,
+  kind: K,
+): Extract<ProjectResponse, { kind: K }> {
+  if (response.kind !== kind) {
+    throw new Error(`Unexpected project access response kind: ${response.kind}`);
+  }
+  return response as Extract<ProjectResponse, { kind: K }>;
+}
+
+/** Does one request on the computer that has the project. */
+export type ProjectCall = (
+  target: ProjectTarget,
+  request: ProjectRequest,
+) => Promise<ProjectResponse>;
+
+/** Every request about one project, through whatever reaches its computer. */
+export function createProjectClient(target: ProjectTarget, call: ProjectCall) {
+  return {
+    target,
+    async listDir(relative = ""): Promise<ProjectDirEntry[]> {
+      return expectKind(await call(target, { op: "listDir", relative }), "dirEntries").data;
+    },
+    async readFile(relative: string): Promise<ProjectFileContent> {
+      return expectKind(await call(target, { op: "readFile", relative }), "fileContent").data;
+    },
+    async writeFile(relative: string, expected: string | null, content: string): Promise<string> {
+      return expectKind(
+        await call(target, { op: "writeFile", relative, expected, content }),
+        "revision",
+      ).data.revision;
+    },
+    async createFile(relative: string, content = ""): Promise<void> {
+      expectKind(await call(target, { op: "createFile", relative, content }), "ok");
+    },
+    async createFolder(relative: string): Promise<void> {
+      expectKind(await call(target, { op: "createFolder", relative }), "ok");
+    },
+    /** Saves text that was read at a revision. Sending it twice is fine. */
+    async saveFile(relative: string, expectedRevision: string, content: string): Promise<string> {
+      return expectKind(
+        await call(target, { op: "writeFile", relative, expectedRevision, content }),
+        "revision",
+      ).data.revision;
+    },
+    async readBytes(relative: string, offset = 0, length?: number): Promise<ProjectBytes> {
+      return expectKind(await call(target, { op: "readBytes", relative, offset, length }), "bytes")
+        .data;
+    },
+    async waitForChange(relative: string, revision: string): Promise<boolean> {
+      return expectKind(await call(target, { op: "waitForChange", relative, revision }), "changed")
+        .data.changed;
+    },
+    async waitForRuns(after?: string) {
+      const request = { op: "waitForRuns", after } as const;
+      return expectKind(await call(target, request), "runSteps").data;
+    },
+    async runFiles(runId: string, paths: string[], ended: boolean) {
+      const request = { op: "runFiles", runId, paths, ended } as const;
+      return expectKind(await call(target, request), "runFiles").data;
+    },
+    async trashEntry(relative: string, expected?: string): Promise<void> {
+      expectKind(await call(target, { op: "trashEntry", relative, expected }), "ok");
+    },
+    async renameEntry(from: string, to: string, expected?: string): Promise<void> {
+      expectKind(await call(target, { op: "renameEntry", from, to, expected }), "ok");
+    },
+    async deleteEntry(relative: string): Promise<void> {
+      expectKind(await call(target, { op: "deleteEntry", relative }), "ok");
+    },
+    async indexFiles(): Promise<ProjectIndexEntry[]> {
+      return expectKind(await call(target, { op: "indexFiles" }), "index").data;
+    },
+    async searchText(query: string, options?: ProjectSearchOptions): Promise<ProjectSearchHit[]> {
+      return expectKind(await call(target, { op: "searchText", query, options }), "searchHits")
+        .data;
+    },
+    async gitAvailability(): Promise<ProjectGitAvailability> {
+      return expectKind(await call(target, { op: "gitAvailability" }), "gitAvailability").data;
+    },
+    async gitStatus(): Promise<ProjectGitStatusSnapshot> {
+      return expectKind(await call(target, { op: "gitStatus" }), "gitStatus").data;
+    },
+    async gitCommits(opts?: {
+      limit?: number;
+      offset?: number;
+      all?: boolean;
+      anchor?: string | null;
+      search?: string | null;
+    }): Promise<ProjectGitCommitSummary[]> {
+      return expectKind(
+        await call(target, {
+          op: "gitCommits",
+          limit: opts?.limit ?? 100,
+          offset: opts?.offset ?? 0,
+          all: opts?.all ?? false,
+          anchor: opts?.anchor ?? null,
+          search: opts?.search ?? null,
+        }),
+        "gitCommits",
+      ).data;
+    },
+    async gitBranches(): Promise<ProjectGitBranchesSnapshot> {
+      return expectKind(await call(target, { op: "gitBranches" }), "gitBranches").data;
+    },
+    async gitStage(paths: string[]): Promise<void> {
+      expectKind(await call(target, { op: "gitStage", paths }), "ok");
+    },
+    async gitUnstage(paths: string[]): Promise<void> {
+      expectKind(await call(target, { op: "gitUnstage", paths }), "ok");
+    },
+    /** Commits with the person's own hooks and signing. Push separately with `gitPushSafe`. */
+    async gitCommit(
+      message: string,
+      opts?: { selection?: "staged" | "all" | null; signed?: boolean },
+    ): Promise<string> {
+      return expectKind(
+        await call(target, {
+          op: "gitCommit",
+          message,
+          selection: opts?.selection ?? null,
+          signed: opts?.signed ?? false,
+        }),
+        "text",
+      ).data.text;
+    },
+    /** Brings in the upstream's commits. Fails when both sides have new ones. */
+    async gitPull(): Promise<string> {
+      return expectKind(await call(target, { op: "gitPull" }), "text").data.text;
+    },
+    /** Throws away one file's unstaged changes, or deletes one untracked file. */
+    async gitDiscard(path: string, untracked = false): Promise<string> {
+      return expectKind(await call(target, { op: "gitDiscard", path, untracked }), "text").data
+        .text;
+    },
+    async gitWorkingDiff(scope = "all"): Promise<string> {
+      return expectKind(await call(target, { op: "gitWorkingDiff", scope }), "diff").data.patch;
+    },
+    async gitReview(scope = "all", base?: string | null): Promise<ProjectGitReview> {
+      return expectKind(await call(target, { op: "gitReview", scope, base }), "gitReview").data;
+    },
+    async gitCommitDiff(sha: string, parentNumber?: number | null): Promise<string> {
+      return expectKind(await call(target, { op: "gitCommitDiff", sha, parentNumber }), "diff").data
+        .patch;
+    },
+    async gitCommitDetails(
+      sha: string,
+      parentNumber?: number | null,
+    ): Promise<ProjectGitCommitDetail> {
+      return expectKind(
+        await call(target, { op: "gitCommitDetails", sha, parentNumber }),
+        "gitCommitDetail",
+      ).data;
+    },
+    async gitFileDiff(path: string, staged = false): Promise<ProjectGitFileDiffDetail> {
+      return expectKind(await call(target, { op: "gitFileDiff", path, staged }), "gitFileDiff")
+        .data;
+    },
+    async gitSwitchBranch(name: string, create = false): Promise<void> {
+      expectKind(await call(target, { op: "gitSwitchBranch", name, create }), "ok");
+    },
+    async gitBranchCreate(
+      name: string,
+      startPoint?: string | null,
+      checkout = true,
+    ): Promise<void> {
+      expectKind(await call(target, { op: "gitBranchCreate", name, startPoint, checkout }), "ok");
+    },
+    async gitBranchRename(oldName: string, newName: string): Promise<ProjectGitMutationResult> {
+      return expectKind(
+        await call(target, { op: "gitBranchRename", oldName, newName }),
+        "gitMutation",
+      ).data;
+    },
+    async gitBranchDelete(name: string, force = false): Promise<ProjectGitMutationResult> {
+      return expectKind(await call(target, { op: "gitBranchDelete", name, force }), "gitMutation")
+        .data;
+    },
+    async gitCommitAmend(
+      message?: string | null,
+      stageAll = false,
+    ): Promise<ProjectGitMutationResult> {
+      return expectKind(
+        await call(target, { op: "gitCommitAmend", message, stageAll }),
+        "gitMutation",
+      ).data;
+    },
+    async gitFetch(remote?: string | null, prune = false): Promise<void> {
+      expectKind(await call(target, { op: "gitFetch", remote, prune }), "ok");
+    },
+    async gitMerge(
+      source: string,
+      opts?: { into?: string | null; noFf?: boolean; squash?: boolean },
+    ): Promise<ProjectGitMutationResult> {
+      return expectKind(
+        await call(target, {
+          op: "gitMerge",
+          source,
+          into: opts?.into ?? null,
+          noFf: opts?.noFf ?? false,
+          squash: opts?.squash ?? false,
+        }),
+        "gitMutation",
+      ).data;
+    },
+    async gitCherryPick(sha: string): Promise<ProjectGitMutationResult> {
+      return expectKind(await call(target, { op: "gitCherryPick", sha }), "gitMutation").data;
+    },
+    async gitRevert(sha: string): Promise<ProjectGitMutationResult> {
+      return expectKind(await call(target, { op: "gitRevert", sha }), "gitMutation").data;
+    },
+    /** Finishes the merge, rebase, cherry-pick or revert in progress. */
+    async gitContinue(): Promise<ProjectGitMutationResult> {
+      return expectKind(await call(target, { op: "gitContinue" }), "gitMutation").data;
+    },
+    /** Stops the action in progress and goes back to where it started. */
+    async gitStop(): Promise<ProjectGitMutationResult> {
+      return expectKind(await call(target, { op: "gitStop" }), "gitMutation").data;
+    },
+    async gitStashList(): Promise<ProjectGitStashEntry[]> {
+      return expectKind(await call(target, { op: "gitStashList" }), "gitStashes").data;
+    },
+    async gitStashSave(
+      message?: string | null,
+      includeUntracked = false,
+    ): Promise<ProjectGitMutationResult> {
+      return expectKind(
+        await call(target, { op: "gitStashSave", message, includeUntracked }),
+        "gitMutation",
+      ).data;
+    },
+    /** `oid` names the stash the person picked, in case the list moved. */
+    async gitStashApply(
+      index: number,
+      pop = false,
+      oid?: string | null,
+    ): Promise<ProjectGitMutationResult> {
+      return expectKind(await call(target, { op: "gitStashApply", index, oid, pop }), "gitMutation")
+        .data;
+    },
+    async gitStashDrop(index: number, oid?: string | null): Promise<ProjectGitMutationResult> {
+      return expectKind(await call(target, { op: "gitStashDrop", index, oid }), "gitMutation").data;
+    },
+    async gitTagsList(): Promise<ProjectGitTagInfo[]> {
+      return expectKind(await call(target, { op: "gitTagsList" }), "gitTags").data;
+    },
+    async gitTagCreate(
+      name: string,
+      targetRev?: string | null,
+      message?: string | null,
+    ): Promise<void> {
+      expectKind(
+        await call(target, {
+          op: "gitTagCreate",
+          name,
+          target: targetRev,
+          message,
+        }),
+        "ok",
+      );
+    },
+    async gitTagDelete(name: string): Promise<ProjectGitMutationResult> {
+      return expectKind(await call(target, { op: "gitTagDelete", name }), "gitMutation").data;
+    },
+    async gitTagPush(name: string, remote?: string | null): Promise<ProjectGitMutationResult> {
+      return expectKind(await call(target, { op: "gitTagPush", name, remote }), "gitMutation").data;
+    },
+    async gitRemotesList(): Promise<ProjectGitRemoteInfo[]> {
+      return expectKind(await call(target, { op: "gitRemotesList" }), "gitRemotes").data;
+    },
+    async gitRemoteAdd(name: string, url: string): Promise<void> {
+      expectKind(await call(target, { op: "gitRemoteAdd", name, url }), "ok");
+    },
+    async gitRemoteRename(oldName: string, newName: string): Promise<void> {
+      expectKind(await call(target, { op: "gitRemoteRename", oldName, newName }), "ok");
+    },
+    async gitRemoteRemove(name: string): Promise<ProjectGitMutationResult> {
+      return expectKind(await call(target, { op: "gitRemoteRemove", name }), "gitMutation").data;
+    },
+    /** A force push needs `expectedRemoteSha`, the token from its preview. */
+    async gitPushSafe(opts?: {
+      remote?: string | null;
+      branch?: string | null;
+      forceWithLease?: boolean;
+      expectedRemoteSha?: string | null;
+      setUpstream?: boolean;
+    }): Promise<ProjectGitMutationResult> {
+      return expectKind(
+        await call(target, {
+          op: "gitPushSafe",
+          remote: opts?.remote ?? null,
+          branch: opts?.branch ?? null,
+          forceWithLease: opts?.forceWithLease ?? false,
+          expectedRemoteSha: opts?.expectedRemoteSha ?? null,
+          setUpstream: opts?.setUpstream ?? false,
+        }),
+        "gitMutation",
+      ).data;
+    },
+    async gitPreviewAction(preview: ProjectGitPreviewRequest): Promise<ProjectGitActionPreview> {
+      return expectKind(await call(target, { op: "gitPreviewAction", preview }), "gitPreview").data;
+    },
+    async gitRecoveryList(): Promise<ProjectGitRecoveryPoint[]> {
+      return expectKind(await call(target, { op: "gitRecoveryList" }), "gitRecoveryPoints").data;
+    },
+    /** `token` comes from the undo preview, and is needed when the branch has newer commits. */
+    async gitRecoveryUndo(id: string, token?: string | null): Promise<ProjectGitMutationResult> {
+      return expectKind(await call(target, { op: "gitRecoveryUndo", id, token }), "gitMutation")
+        .data;
+    },
+    async gitRebasePlan(onto: string, branch?: string | null): Promise<ProjectGitRebaseStep[]> {
+      return expectKind(await call(target, { op: "gitRebasePlan", onto, branch }), "gitRebasePlan")
+        .data;
+    },
+    async gitRebaseStatus(): Promise<ProjectGitRebaseStatus> {
+      return expectKind(await call(target, { op: "gitRebaseStatus" }), "gitRebaseStatus").data;
+    },
+    async gitRebaseStart(
+      onto: string,
+      steps: ProjectGitRebaseStep[] = [],
+      branch?: string | null,
+    ): Promise<ProjectGitMutationResult> {
+      return expectKind(
+        await call(target, { op: "gitRebaseStart", onto, branch, steps }),
+        "gitMutation",
+      ).data;
+    },
+    async gitRebaseContinue(): Promise<ProjectGitMutationResult> {
+      return expectKind(await call(target, { op: "gitRebaseContinue" }), "gitMutation").data;
+    },
+    async gitRebaseSkip(): Promise<ProjectGitMutationResult> {
+      return expectKind(await call(target, { op: "gitRebaseSkip" }), "gitMutation").data;
+    },
+    async gitRebaseAbort(): Promise<ProjectGitMutationResult> {
+      return expectKind(await call(target, { op: "gitRebaseAbort" }), "gitMutation").data;
+    },
+    async gitReset(
+      rev: string,
+      mode: "soft" | "mixed" | "hard",
+    ): Promise<ProjectGitMutationResult> {
+      return expectKind(await call(target, { op: "gitReset", target: rev, mode }), "gitMutation")
+        .data;
+    },
+    async gitFileBlame(relative: string): Promise<ProjectGitBlameLine[]> {
+      return expectKind(await call(target, { op: "gitFileBlame", relative }), "gitBlame").data;
+    },
+    async gitFileHistory(relative: string, limit = 100): Promise<ProjectGitCommitSummary[]> {
+      return expectKind(await call(target, { op: "gitFileHistory", relative, limit }), "gitCommits")
+        .data;
+    },
+    async gitBisectStatus(): Promise<ProjectGitBisectStatus> {
+      return expectKind(await call(target, { op: "gitBisectStatus" }), "gitBisect").data;
+    },
+    async gitBisectStart(bad: string, good: string): Promise<ProjectGitBisectStatus> {
+      return expectKind(await call(target, { op: "gitBisectStart", bad, good }), "gitBisect").data;
+    },
+    async gitBisectMark(verdict: "good" | "bad" | "skip"): Promise<ProjectGitBisectStatus> {
+      return expectKind(await call(target, { op: "gitBisectMark", verdict }), "gitBisect").data;
+    },
+    async gitBisectReset(): Promise<ProjectGitBisectStatus> {
+      return expectKind(await call(target, { op: "gitBisectReset" }), "gitBisect").data;
+    },
+    async gitWorktreeList(): Promise<ProjectGitWorktreeItem[]> {
+      return expectKind(await call(target, { op: "gitWorktreeList" }), "gitWorktrees").data;
+    },
+    async gitWorktreeAdd(path: string, branch: string, createBranch = false): Promise<void> {
+      expectKind(await call(target, { op: "gitWorktreeAdd", path, branch, createBranch }), "ok");
+    },
+    async gitWorktreeRemove(path: string, force = false): Promise<ProjectGitMutationResult> {
+      return expectKind(await call(target, { op: "gitWorktreeRemove", path, force }), "gitMutation")
+        .data;
+    },
+    async gitSubmodulesList(): Promise<ProjectGitSubmoduleItem[]> {
+      return expectKind(await call(target, { op: "gitSubmodulesList" }), "gitSubmodules").data;
+    },
+    async gitSubmodulesUpdate(init = true): Promise<string> {
+      return expectKind(await call(target, { op: "gitSubmodulesUpdate", init }), "text").data.text;
+    },
+    async gitLfsStatus(): Promise<ProjectGitLfsStatus> {
+      return expectKind(await call(target, { op: "gitLfsStatus" }), "gitLfs").data;
+    },
+    async gitLfsPull(): Promise<string> {
+      return expectKind(await call(target, { op: "gitLfsPull" }), "text").data.text;
+    },
+    async gitLfsTrack(pattern: string): Promise<string> {
+      return expectKind(await call(target, { op: "gitLfsTrack", pattern }), "text").data.text;
+    },
+    async gitLostCommits(limit = 60): Promise<ProjectGitLostCommit[]> {
+      return expectKind(await call(target, { op: "gitLostCommits", limit }), "gitLostCommits").data;
+    },
+    async gitRecoverCommit(sha: string, branchName: string): Promise<ProjectGitMutationResult> {
+      return expectKind(
+        await call(target, { op: "gitRecoverCommit", sha, branchName }),
+        "gitMutation",
+      ).data;
+    },
+    async gitConflict(path: string): Promise<GitConflictFile | null> {
+      return expectKind(await call(target, { op: "gitConflict", path }), "gitConflict").data;
+    },
+    /** Answers with the saved file, or nothing once it is resolved. */
+    async gitResolveConflict(
+      path: string,
+      expected: string,
+      resolution: GitConflictChange,
+    ): Promise<GitConflictFile | null> {
+      const request = { op: "gitResolveConflict", path, expected, resolution } as const;
+      return expectKind(await call(target, request), "gitConflict").data;
+    },
+    async gitCommitState(): Promise<GitCommitState> {
+      return expectKind(await call(target, { op: "gitCommitState" }), "gitCommitState").data;
+    },
+    async gitCommitAction(
+      expected: GitCommitState,
+      change: GitCommitChange,
+    ): Promise<ProjectCommitOutcome> {
+      const request = { op: "gitCommitAction", expected, change } as const;
+      return expectKind(await call(target, request), "gitCommitOutcome").data;
+    },
+    async changeItems(change: ProjectItemChange): Promise<ProjectItemReceipt> {
+      return expectKind(await call(target, { op: "changeItems", change }), "itemsChanged").data;
+    },
+    /** Items for the `@` of a message. */
+    async findFiles(query: string) {
+      return expectKind(await call(target, { op: "findFiles", query }), "found").data;
+    },
+    /** An HTML file with what it uses inside it. */
+    async htmlPreview(relative: string): Promise<string> {
+      return expectKind(await call(target, { op: "htmlPreview", relative }), "text").data.text;
+    },
+    /** `from` is a full path on the project's computer, in this or another open project. */
+    async copyItem(from: string, to: string) {
+      return expectKind(await call(target, { op: "copyItem", from, to }), "copied").data;
+    },
+    /** The scripts in `misty.json`. They run once the person allowed that version of the file. */
+    async repoScripts() {
+      return expectKind(await call(target, { op: "repoScripts" }), "repoScripts").data;
+    },
+    async trustRepoScripts(file: string, sha256: string): Promise<void> {
+      const request = { op: "trustRepoScripts", file, sha256 } as const;
+      expectKind(await call(target, request), "ok");
+    },
+    async runRepoScript(script: string): Promise<string> {
+      return expectKind(await call(target, { op: "runRepoScript", script }), "text").data.text;
+    },
+    async setUpWorktree(path: string) {
+      return expectKind(await call(target, { op: "setUpWorktree", path }), "worktreeSetUp").data;
+    },
+    /** A pull request or issue command, with the sign-in the project's computer has. */
+    async forge(command: string, args: Record<string, unknown>): Promise<unknown> {
+      return expectKind(await call(target, { op: "forge", command, args }), "forge").data;
+    },
+  };
+}
+
+export type ProjectAccessClient = ReturnType<typeof createProjectClient>;

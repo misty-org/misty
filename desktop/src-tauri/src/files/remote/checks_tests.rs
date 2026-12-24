@@ -111,26 +111,45 @@ fn another_device_may_ask_for_exactly_what_the_contract_lists() {
         names,
         [
             "files.allow_agent",
+            "files.arrange",
+            "files.arrange_plan",
+            "files.checksum",
+            "files.compare",
+            "files.compress",
             "files.conflicts",
             "files.create_folder",
             "files.duplicate",
+            "files.duplicates",
+            "files.extract",
             "files.find",
             "files.folder_size",
             "files.forget_agent",
+            "files.free_space",
+            "files.head_inside",
             "files.hello",
             "files.info",
             "files.job_stop",
             "files.jobs",
             "files.list",
+            "files.look_inside",
             "files.marks",
+            "files.media",
             "files.put_back",
+            "files.put_back_doubts",
             "files.read_head",
             "files.receive",
             "files.rename",
+            "files.rename_many",
+            "files.rename_preview",
             "files.send",
+            "files.size_tree",
             "files.thumbnail",
             "files.transfer",
             "files.trash",
+            "files.trashed",
+            "files.version_restore",
+            "files.versions",
+            "files.work_stop",
         ]
     );
     for op in ::files::ops::listed() {
@@ -148,7 +167,13 @@ fn each_check_comes_before_the_next() {
     let desk = TestDesk::new();
     // Every later check would refuse these too.
     let args = || json!({ "path": "/no/such/place", "agent": "scout" });
-    for op in ["files.delete_forever", "files.star", "terminal.open", ""] {
+    for op in [
+        "files.delete_now",
+        "files.delete_trashed",
+        "files.star",
+        "terminal.open",
+        "",
+    ] {
         assert_eq!(desk.code(op, args()), "op_not_allowed", "{op}");
     }
     assert_eq!(desk.code("files.list", args()), "files_off");

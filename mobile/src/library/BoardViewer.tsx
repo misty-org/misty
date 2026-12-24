@@ -1,12 +1,14 @@
 import { KeyboardPage, useThemeColor } from "@misty/ui-native";
 import { useNavigation, usePreventRemove, type NavigationAction } from "@react-navigation/native";
 import { File } from "expo-file-system";
+import type { RoomPerson } from "@misty/work/realtime/room_people";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { AppState, Linking, Platform, useColorScheme } from "react-native";
 import { me, useChats } from "@/model/chat_store";
+import { joinRoom, type RoomLink } from "@/model/room_socket";
 import { PackedPage, useAppColors, type PackedPageHandle } from "@/shell/PackedPage";
 import page from "../../assets/boards/boards.html";
-import type { Opening, Told } from "../../../packages/boards/src/bridge";
+import type { Opening, RoomHeard, Told } from "../../../packages/boards/src/bridge";
 import { useEditFrame } from "./edit/frame";
 import type { Keeper } from "./edit/keeper";
 
@@ -25,6 +27,23 @@ export type BoardPlace = {
   read?: (id: string) => Promise<string | null>;
 };
 
+/** Where a file is edited together with others, and what the page shows of that. */
+export type FileRoom = {
+  spaceId: string;
+  fileId: string;
+  onPeople: (people: RoomPerson[]) => void;
+  /** Their changes arrive by themselves while it is live, so new versions needn't be opened. */
+  onLive: (on: boolean) => void;
+  onNotice: (text: string) => void;
+};
+
+const toBase64 = (bytes: Uint8Array) => {
+  let text = "";
+  for (let at = 0; at < bytes.length; at += 0x2000) text += String.fromCharCode(...bytes.subarray(at, at + 0x2000));
+  return btoa(text);
+};
+const fromBase64 = (text: string) => Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0));
+
 const opens = /^(https?|mailto|tel):/i;
 /** How long leaving waits for a page that doesn't answer. */
 const patience = 1500;
@@ -32,7 +51,7 @@ const patience = 1500;
 const Room = Platform.OS === "ios" ? Fragment : KeyboardPage;
 
 /** A canvas or a whiteboard, in the desktop's own editor on a page packed into the app. The page has no network and no other files. */
-export function BoardViewer({ board, uri, kind, keep, onProblem }: { board: BoardPlace; uri: string; kind: Opening["kind"]; keep?: Keeper; onProblem: (error: unknown) => void }) {
+export function BoardViewer({ board, room, uri, kind, keep, onProblem }: { board: BoardPlace; room?: FileRoom; uri: string; kind: Opening["kind"]; keep?: Keeper; onProblem: (error: unknown) => void }) {
   const navigation = useNavigation();
   const dark = useColorScheme() !== "light";
   const colors = useAppColors();
@@ -66,6 +85,20 @@ export function BoardViewer({ board, uri, kind, keep, onProblem }: { board: Boar
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uri]);
 
+  /** The sockets of the page's room. It has no network of its own. */
+  const [links] = useState(() => new Map<number, RoomLink>());
+  const leaveRooms = () => {
+    for (const link of links.values()) link.leave();
+    links.clear();
+    room?.onPeople([]);
+    room?.onLive(false);
+  };
+  const leave = useRef(leaveRooms);
+  useEffect(() => {
+    leave.current = leaveRooms;
+  });
+  useEffect(() => () => leave.current(), []);
+
   const run = (what: keyof Window["misty"], ...values: unknown[]) => web.current?.run(what, ...values);
   const answered = () => {
     const next = after.current;
@@ -98,7 +131,40 @@ export function BoardViewer({ board, uri, kind, keep, onProblem }: { board: Boar
       }),
   });
 
+  const inRoom = (told: Extract<Told, { type: "room" }>) => {
+    if (!room) return;
+    const hears = (heard: RoomHeard) => run("room", told.room, heard);
+    const link = links.get(told.room);
+    switch (told.act) {
+      case "join": {
+        const made = joinRoom(
+          room.spaceId,
+          { file: room.fileId, gc: true },
+          {
+            opened: (message) => hears({ type: "opened", message }),
+            text: (message) => hears({ type: "text", message }),
+            frame: (bytes) => hears({ type: "frame", data: toBase64(bytes) }),
+            closed: (code, reason) => {
+              links.delete(told.room);
+              hears({ type: "closed", code, reason });
+            },
+          },
+          told.url,
+        );
+        return void links.set(told.room, made);
+      }
+      case "frame":
+        return link?.sendFrame(fromBase64(told.data));
+      case "text":
+        return link?.sendText(told.message);
+      case "leave":
+        links.delete(told.room);
+        return link?.leave();
+    }
+  };
+
   const ended = () => {
+    leaveRooms();
     setShown(false);
     setUnsent(false);
   };
@@ -110,6 +176,7 @@ export function BoardViewer({ board, uri, kind, keep, onProblem }: { board: Boar
       id: board.id,
       name: board.title,
       editable: Boolean(keep),
+      live: Boolean(room),
       dark,
       colors,
       me: people.find((person) => person.id === me) ?? { id: me, name: "You", color: accent },
@@ -153,6 +220,14 @@ export function BoardViewer({ board, uri, kind, keep, onProblem }: { board: Boar
         return board.open?.(told.id);
       case "keep":
         return void Promise.resolve(board.keep?.(told.name, told.data) ?? null).catch(() => null).then((saved) => run("answer", told.ask, saved));
+      case "live":
+        return room?.onLive(told.on);
+      case "people":
+        return room?.onPeople(told.people);
+      case "notice":
+        return room?.onNotice(told.text);
+      case "room":
+        return inRoom(told);
       case "asset":
         return void Promise.resolve(board.read?.(told.id) ?? null).catch(() => null).then((data) => run("answer", told.ask, data));
     }

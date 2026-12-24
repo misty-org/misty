@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { apiRequest } from "@/api/client/request";
 import type { HostScheduledRun } from "@/features/account/remote_devices";
 import type { StructuredRunDescriptor } from "@/features/agents/transcript";
-import { isDedicatedBotHost, useBotsStore, type BotRecord } from "@/features/sessions/bots_store";
+import { useBotsStore, type BotRecord } from "@/features/sessions/bots_store";
 import {
   withEvent,
   withRun,
@@ -30,7 +30,7 @@ export async function ingestRemoteBotRecords(
   const store = useBotsStore.getState();
   for (const item of rawBots) {
     if (isBotRecordLike(item)) {
-      if (item.archived || !isDedicatedBotHost(item.deviceId)) continue;
+      if (item.archived) continue;
       const existing = store.botsById[item.botId];
       if (!existing || (item.updatedAt ?? 0) > existing.updatedAt) {
         await store
@@ -40,7 +40,7 @@ export async function ingestRemoteBotRecords(
             name: item.name,
             avatar: item.avatar ?? null,
             deviceId: item.deviceId,
-            deviceName: item.deviceName || item.deviceId,
+            deviceName: item.deviceName || item.deviceId || undefined,
             locationOverride: item.locationOverride ?? null,
             provider: item.provider || "claude",
             model: item.model || "",

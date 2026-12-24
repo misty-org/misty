@@ -42,4 +42,9 @@ export function deviceCode(text: string) {
   const letters = [...text.toUpperCase()].filter((letter) => codeLetters.includes(letter)).slice(0, 8).join("");
   return letters.length > 4 ? `${letters.slice(0, 4)}-${letters.slice(4)}` : letters;
 }
+/** The code a device shows to be confirmed with, `XXXX-XXXX`. It has other letters than a sign-in code, and digits. */
+export function confirmationCode(text: string) {
+  const typed = text.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+  return typed.length > 4 ? `${typed.slice(0, 4)}-${typed.slice(4)}` : typed;
+}
 export const wholeDeviceCode = (code: string) => code.length === 9;

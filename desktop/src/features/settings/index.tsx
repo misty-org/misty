@@ -50,6 +50,7 @@ export { WorktreesSection } from "./sections/WorktreesSection";
 export { getWorktreeDefaults, useWorktreeDefaults } from "./worktree_defaults";
 export { LaunchOnLoginRow, ReopenSessionRows } from "./sections/GeneralSection";
 export { NotificationsSection } from "./sections/NotificationsSection";
+export { BotControlsSection } from "./sections/BotControlsSection";
 export { registerSettingsSections } from "./SettingsRegistry";
 export type { SettingsContentProps } from "./settings_types";
 export { searchSettings } from "./components/SettingsSearchResults";

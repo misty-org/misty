@@ -188,7 +188,7 @@ export function buildActivityGroups<
     count += 1;
     groups[bucketLabel(status)]!.push({
       workspaceId: botWorkspaceId(bot.botId),
-      name: bot.deviceName || bot.deviceId,
+      name: bot.deviceName || bot.deviceId || "Choose a device",
       isBot: true,
       avatar: bot.avatar,
       session: {

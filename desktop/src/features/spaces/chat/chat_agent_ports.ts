@@ -1,5 +1,5 @@
 import { createPort } from "@/shared/lib/seams";
-import type { MentionableAgent } from "./use_space_message_spans_store";
+import type { MentionableAgent } from "@misty/work/spaces/message_list";
 
 // Desktop-only. The sole entry point is a person clicking the Workbench action.
 export interface TeamRequest {

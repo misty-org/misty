@@ -1,5 +1,13 @@
+import { indentUnit } from "@codemirror/language";
 import { Prec } from "@codemirror/state";
 import { EditorView, lineNumbers } from "@codemirror/view";
+import { indentationOf } from "@misty/work/text/indentation";
+
+/** New lines and Tab go on as the file is written already. Its start is enough to tell. */
+export const fileIndentation = (name: string) =>
+  indentUnit.compute(["doc"], ({ doc }) =>
+    indentationOf(doc.iterLines(1, Math.min(doc.lines, 400) + 1), name),
+  );
 
 export const editorFrameClass = [
   "context-editor relative flex min-h-0 min-w-0 flex-1 overflow-clip",
@@ -63,6 +71,8 @@ export const PANEL_THEME = Prec.highest(
       backgroundColor: "var(--color-row-active)",
       color: "var(--misty-theme-text-bright)",
     },
+    // A key otherwise, which phones draw as an emoji.
+    ".cm-completionIcon-keyword:after": { content: "'k'" },
     ".cm-panels": {
       backgroundColor: "var(--misty-theme-sidebar)",
       color: "var(--misty-theme-text)",

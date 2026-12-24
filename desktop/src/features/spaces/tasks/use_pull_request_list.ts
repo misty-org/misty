@@ -3,7 +3,10 @@ import { formatForgeError } from "@misty/work/git/forge_words";
 import { repositoryForgeAPI, type ForgePullRequest } from "@/features/agents/project_repository";
 import { reviewThreadOwner } from "./inline_review_threads";
 import type { PrStateFilter } from "./PullRequestList";
-import { includeTrackerSelection, type LocalTrackerTarget as TrackerTarget } from "./tracker_pages";
+import {
+  includeTrackerSelection,
+  type LocalTrackerTarget as TrackerTarget,
+} from "@misty/work/git/tracker_pages";
 
 export function usePullRequestList(
   checkout: string,

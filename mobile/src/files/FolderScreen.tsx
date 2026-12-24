@@ -5,7 +5,7 @@ import * as Clipboard from "expo-clipboard";
 import { Copy, CopyPlus, FilePlus2, FolderPlus, Pencil, Plus, Trash2 } from "lucide-react-native";
 import { useDeferredValue, useEffect, useState } from "react";
 import { FlatList, View } from "react-native";
-import { useAsked } from "@/model/asked";
+import { askWorkspace, useAsked } from "@/model/asked";
 import { kindOf } from "@/library/kinds";
 import { AskedPage, useWorkspace } from "@/repository/AskedPage";
 import type { Pages } from "@/shell/pages";
@@ -87,7 +87,7 @@ export function FolderScreen({ route, navigation }: NativeStackScreenProps<Pages
               )}
             />
             <Menu path={path} step={step} onStep={setStep} />
-            <FolderSheets workspaceId={workspaceId} folder={path} step={step} onStep={setStep} onMade={(made) => navigation.navigate("WorkspaceFile", { workspaceId, path: made })} />
+            <FolderSheets folder={path} step={step} onStep={setStep} onChange={(change) => askWorkspace(workspaceId, "workspace.files.change", { change })} onMade={(made) => navigation.navigate("WorkspaceFile", { workspaceId, path: made })} />
           </>
         )
       }

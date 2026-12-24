@@ -19,7 +19,7 @@ export function libraryBoard(file: LibraryFile, openFile: (id: string) => void):
       here()
         .filter((item) => item.id !== file.id && kindOf(item.name) === "canvas")
         .map((item) => ({ id: item.id, name: titleOf(item.name), at: new Date(latest(item).at).toISOString() })),
-    rename: (title) => useLibrary.getState().rename(file.id, renamed(file.name, title.replace(/[/\\:]/g, "-"))),
+    rename: (title) => void useLibrary.getState().rename(file.id, renamed(file.name, title.replace(/[/\\:]/g, "-"))).catch(() => undefined),
     open: (id) => {
       if (here().some((item) => item.id === id)) openFile(id);
     },
@@ -27,13 +27,13 @@ export function libraryBoard(file: LibraryFile, openFile: (id: string) => void):
     keep: async (name, data) => {
       const to = keptFile(name);
       await to.write(data, { encoding: "base64" });
-      return { id: useLibrary.getState().add(file.spaceId, name, to.uri, to.size), name };
+      return { id: await useLibrary.getState().add(file.spaceId, name, to.uri, to.size), name };
     },
     read: async (id) => {
       const found = here().find((item) => item.id === id);
       const version = found && latest(found);
       if (!found || !version || version.size > largest) return null;
-      return `data:${typeOfName(found.name)};base64,${await new File(await contentsOf(version)).base64()}`;
+      return `data:${typeOfName(found.name)};base64,${await new File(await contentsOf(found, version)).base64()}`;
     },
   };
 }

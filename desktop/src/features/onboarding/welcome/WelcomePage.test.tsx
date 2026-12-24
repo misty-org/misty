@@ -3,7 +3,6 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn() }));
-vi.mock("@/features/account/components/WelcomeNav", () => ({ WelcomeNav: () => null }));
 
 import { useServerChoice } from "@/api/deployment/server_choice";
 import { useSignInSheetStore } from "@/features/account";
@@ -75,6 +74,6 @@ it("goes back to the page that asked when adding an account", () => {
 
 it("greets with the tagline and links the terms in sentence case", () => {
   renderAt();
-  expect(screen.getByRole("heading", { name: /Build together with AI\./ })).toBeTruthy();
+  expect(screen.getByText("Build together with AI.")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Privacy policy" })).toBeTruthy();
 });

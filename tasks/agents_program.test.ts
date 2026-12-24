@@ -121,6 +121,15 @@ test("the desktop bundle includes its worker beside its executable", () => {
   assert.deepEqual(config.bundle.externalBin, ["target/workers/misty-agents"]);
 });
 
+test("built apps can add styles while running, which the code editor needs", () => {
+  const { security } = JSON.parse(
+    readFileSync(new URL("../desktop/src-tauri/tauri.conf.json", import.meta.url), "utf8"),
+  ).app;
+  // Tauri adds a nonce to style-src otherwise, and browsers then ignore 'unsafe-inline'.
+  assert.match(security.csp, /style-src 'self' 'unsafe-inline';/);
+  assert.deepEqual(security.dangerousDisableAssetCspModification, ["style-src"]);
+});
+
 test("an empty or wrong-CPU worker leaves the previous one intact", () => {
   const root = mkdtempSync(join(tmpdir(), "misty-stage-"));
   try {

@@ -1,21 +1,21 @@
 import type { GitBranchCatalog, GitBranchChange, GitConflictChange } from "@misty/ui";
-import type { GitPatchDiff, GitRepoStatus } from "@misty/work/git/repository_types";
+import type { GitPatchDiff } from "@misty/work/git/repository_types";
 import { useUserStore } from "@/features/account/core";
 import type { GitCommitChange, GitCommitState } from "@misty/work/git/repository_types";
 import { hasWorkspaceFileChanges } from "@/features/app-windows";
-import { folderOn, parseRemoteFolder, type RemoteFolder } from "@/shared/lib/remote_folder";
+import { folderOn, parseRemoteFolder, type RemoteFolder } from "@misty/work/project/remote_folder";
 import type { ElsewhereCall } from "@/shared/platform/native_invoke";
-import { splitPatch } from "./git_patch";
+import { splitPatch } from "@misty/work/project/git_patch";
+import { pushBranch, repoStatus } from "@misty/work/project/repo_status";
 import {
   createProjectAccess,
   resolveProjectTarget,
   type ProjectAccessClient,
   type ProjectGitBlameLine,
-  type ProjectGitStatusSnapshot,
   type ProjectSearchOptions,
 } from "./project_access";
-import type { ProjectItemChange } from "./project_access_changes";
-import { FORGE_COMMANDS, forgeArgs } from "./remote_forge_commands";
+import type { ProjectItemChange } from "@misty/work/project/project_access_changes";
+import { FORGE_COMMANDS, forgeArgs } from "@misty/work/project/remote_forge_commands";
 import { RemoteProjectError } from "./remote_project_transport";
 
 type Args = Record<string, unknown>;
@@ -86,27 +86,6 @@ function pathIn(address: string, hostId: string): string {
   if (!address.startsWith(prefix))
     throw new RemoteProjectError("invalid", "Choose folders on the same computer.");
   return address.slice(prefix.length);
-}
-
-function repoStatus(status: ProjectGitStatusSnapshot): GitRepoStatus {
-  const { entries } = status;
-  return {
-    hasRemotes: status.hasRemotes,
-    branch: status.branch,
-    upstream: status.upstream ?? null,
-    ahead: status.ahead,
-    behind: status.behind,
-    staged: entries
-      .filter((entry) => entry.staged)
-      .map(({ path, status: xy }) => ({ path, status: xy[0] ?? "M" })),
-    unstaged: entries
-      .filter((entry) => entry.unstaged || entry.conflicted)
-      .map(({ path, status: xy, conflicted }) => ({
-        path,
-        status: conflicted ? "U" : (xy[1] ?? "M"),
-      })),
-    untracked: entries.filter((entry) => entry.untracked).map(({ path }) => path),
-  };
 }
 
 const patchDiff = (refLabel: string, patch: string): GitPatchDiff => ({
@@ -237,19 +216,13 @@ async function switchBranch({ access, args }: Call) {
   await access.gitBranchCreate(target.localName, target.name, true);
 }
 
-async function push(access: ProjectAccessClient): Promise<string> {
-  const { upstream } = await access.gitStatus();
-  const { outcome } = await access.gitPushSafe({ setUpstream: !upstream });
-  return outcome ?? "";
-}
-
 async function commitAndPush({ access, args }: Call) {
   const said = await access.gitCommit(text(args.message), {
     selection: args.selection as "all" | "staged" | undefined,
     signed: args.signed === true,
   });
   if (args.push)
-    await push(access).catch((error) => {
+    await pushBranch(access).catch((error) => {
       // The commit is made. The page offers to push again rather than to commit twice.
       throw { pushError: error instanceof Error ? error.message : String(error) };
     });
@@ -413,7 +386,7 @@ const COMMANDS: Record<string, (call: Call) => Promise<unknown>> = {
   repo_git_discard: ({ access, args }) =>
     access.gitDiscard(text(args.path), args.untracked === true),
   repo_git_pull: ({ access }) => access.gitPull(),
-  repo_git_push: ({ access }) => push(access),
+  repo_git_push: ({ access }) => pushBranch(access),
   repo_git_commit_and_push: commitAndPush,
   repo_git_remote_info: remoteInfo,
   repo_git_conflict: ({ access, args }) => access.gitConflict(text(args.path)),

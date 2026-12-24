@@ -113,16 +113,18 @@ pub fn persisted_session_from_launch_args(
     let [command, session_id] = args else {
         return None;
     };
-    if agent != crate::terminal::detect::Agent::Codex
-        || command != "resume"
-        || session_id.starts_with('-')
-    {
+    let name = match agent {
+        crate::terminal::detect::Agent::Codex => "codex",
+        crate::terminal::detect::Agent::Muse => "muse",
+        _ => return None,
+    };
+    if command != "resume" || session_id.starts_with('-') {
         return None;
     }
 
     Some(PersistedAgentSession {
-        source: "misty:codex".into(),
-        agent: "codex".into(),
+        source: format!("misty:{name}"),
+        agent: name.into(),
         session_ref: AgentSessionRef::id(session_id.clone())?,
     })
 }
@@ -219,6 +221,23 @@ pub fn plan(source: &str, agent: &str, session_ref: &AgentSessionRef) -> Option<
         ("misty:grok", "grok", AgentSessionRefKind::Id) => {
             vec!["grok".into(), "--resume".into(), session_ref.value.clone()]
         }
+        ("misty:gemini", "gemini", AgentSessionRefKind::Id) => {
+            vec![
+                "gemini".into(),
+                "--resume".into(),
+                session_ref.value.clone(),
+            ]
+        }
+        ("misty:kiro", "kiro", AgentSessionRefKind::Id) => {
+            vec![
+                "kiro-cli".into(),
+                "--resume-id".into(),
+                session_ref.value.clone(),
+            ]
+        }
+        ("misty:muse", "muse", AgentSessionRefKind::Id) => {
+            vec!["muse".into(), "resume".into(), session_ref.value.clone()]
+        }
         ("misty:letta", "letta", AgentSessionRefKind::Id) => {
             if let Some(agent_id) = session_ref.value.strip_prefix("default:") {
                 if agent_id.is_empty() {
@@ -277,6 +296,9 @@ pub(crate) fn is_official_agent_source(source: &str, agent: &str) -> bool {
             | ("misty:antigravity_cli", "agy")
             | ("misty:grok", "grok")
             | ("misty:letta", "letta")
+            | ("misty:gemini", "gemini")
+            | ("misty:kiro", "kiro")
+            | ("misty:muse", "muse")
     )
 }
 

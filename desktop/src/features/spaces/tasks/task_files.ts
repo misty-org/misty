@@ -1,9 +1,7 @@
 import { notify } from "@misty/ui";
 import { spaceAttachmentsAPI } from "@/features/spaces/api/attachments";
 import { tasksAPI } from "./tasks_api";
-import type { UploadedTaskFile } from "./TaskTextEditor";
-
-const imageTypes = /^image\/(apng|avif|gif|heic|heif|jpeg|png|webp)$/;
+import { isImageType, type UploadedTaskFile } from "@misty/work/tasks/task_writing";
 
 export async function uploadTaskFiles(
   spaceId: string,
@@ -24,7 +22,7 @@ export async function uploadTaskFiles(
         made.push({
           id: result.attachment.id,
           name: result.attachment.display_name,
-          image: imageTypes.test(file.type),
+          image: isImageType(file.type),
         });
     }
     if (made.length)
@@ -41,8 +39,4 @@ export async function uploadTaskFiles(
     });
     return [];
   }
-}
-
-export function isImageType(mime: string) {
-  return imageTypes.test(mime);
 }

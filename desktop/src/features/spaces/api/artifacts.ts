@@ -1,4 +1,5 @@
 import { typeOfName } from "@misty/work/files/file_kinds";
+import { libraryFailures } from "@misty/work/files/library_list";
 import { invoke } from "@tauri-apps/api/core";
 import { readDeviceHeaders } from "@/api/client/device_headers";
 import { isMobileApp } from "@/shared/platform/mobile";
@@ -18,8 +19,7 @@ const artifactPath = (spaceId: string, id: string) =>
   `${spacePath(spaceId)}/${encodeURIComponent(id)}`;
 
 const knownFailures: Record<string, string> = {
-  storage_limit: "This Space is out of storage. Delete some artifacts or versions to make room.",
-  current_version: "The current version can't be deleted. Restore another version first.",
+  ...libraryFailures,
   public_artifacts_not_configured: "Public publishing is not configured on this server.",
   unsupported_artifact_type: "Only HTML and Markdown artifacts can be published.",
   publication_limit: "Revoke an existing public link before creating another.",

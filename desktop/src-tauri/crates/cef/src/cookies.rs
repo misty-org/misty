@@ -59,6 +59,37 @@ impl SiteCookie {
     pub fn lasts(&self) -> bool {
         self.expires.is_some()
     }
+
+    /// Converts a live Chromium cookie back into an `OutsideCookie` so it can be
+    /// sealed in `BotProfileVault` and hydrated again across restarts.
+    pub fn to_outside_cookie(&self) -> OutsideCookie {
+        let expires = self
+            .expires
+            .map(|micros| micros.div_euclid(1_000_000).saturating_sub(CHROMIUM_EPOCH));
+        let same_site = if self.same_site == CookieSameSite::NO_RESTRICTION {
+            SameSite::None
+        } else if self.same_site == CookieSameSite::LAX_MODE {
+            SameSite::Lax
+        } else if self.same_site == CookieSameSite::STRICT_MODE {
+            SameSite::Strict
+        } else {
+            SameSite::Unset
+        };
+        OutsideCookie {
+            name: self.name.clone(),
+            value: self.value.clone(),
+            domain: self.domain.clone(),
+            path: if self.path.starts_with('/') {
+                self.path.clone()
+            } else {
+                "/".to_owned()
+            },
+            secure: self.secure,
+            http_only: self.http_only,
+            expires,
+            same_site,
+        }
+    }
 }
 
 type Done = Box<dyn FnOnce(Vec<SiteCookie>) + Send>;
@@ -118,7 +149,7 @@ wrap_cookie_visitor! {
                     secure: cookie.secure != 0,
                     http_only: cookie.httponly != 0,
                     expires: (cookie.has_expires != 0).then_some(cookie.expires.val),
-                    same_site: cookie.same_site.clone(),
+                    same_site: cookie.same_site,
                 });
             }
             1
@@ -168,10 +199,12 @@ pub fn remove(
     )
 }
 
+type KeptDone = Box<dyn FnOnce(usize) + Send>;
+
 /// Every cookie's answer holds this, so it ends once Chromium has answered them all.
 struct Kept {
     count: AtomicUsize,
-    done: Mutex<Option<Box<dyn FnOnce(usize) + Send>>>,
+    done: Mutex<Option<KeptDone>>,
 }
 
 impl Drop for Kept {
@@ -268,5 +301,13 @@ mod tests {
         assert_eq!(cookie.path, "/");
         assert!(cookie.same_site == CookieSameSite::NO_RESTRICTION);
         assert!(outside(false, SameSite::None).same_site == CookieSameSite::UNSPECIFIED);
+
+        let round_trip = cookie.to_outside_cookie();
+        assert_eq!(round_trip.name, "sid");
+        assert_eq!(round_trip.value, "1");
+        assert_eq!(round_trip.domain, ".example.com");
+        assert_eq!(round_trip.path, "/");
+        assert_eq!(round_trip.expires, Some(0));
+        assert!(matches!(round_trip.same_site, SameSite::None));
     }
 }

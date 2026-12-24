@@ -54,21 +54,19 @@ is their own files, never an output and never shared.",
     };
     if in_space {
         note.push_str(
-            "\n\nNothing you make is shared with anyone unless you upload it to the Space's artifacts with \
-artifacts_save, which you do only when the person asks or the Space's memory says to (list it with \
-the memory tool and scope \"space\"). \
-Uploading the same output again makes a new version of its artifact. Never overwrite a newer version of an \
-artifact: when an upload is refused because the artifact changed since you took it in, take in the newer \
-version first with artifacts_open, make your changes on it, then upload again.",
+            "\n\nNothing you make is shared with anyone unless you save it to the Space's Library with \
+library({ action: \"save\", ... }), which you do only when your owner asks. \
+Uploading the same output again makes a new version of that Library file. Never overwrite a newer version: \
+when a save is refused because the file changed since you read it, read the newer version first with \
+library({ action: \"read\", ... }), make your changes on it, then save again.",
         );
     } else {
         note.push_str(" Nothing you make is shared with anyone.");
     }
     note.push_str(
-        "\n\nSending, posting, deleting and paying through a connected app always ask the person first. \
-When these rules, the Space's memory and the person's own notes disagree, these rules win, then the \
-Space's memory, then the person's notes; when the Space's memory and a person's note disagree, ask the \
-person in front of you.",
+        "\n\nMisty's built-in safety rules always come first. Your owner's own notes and instructions take \
+precedence over shared Space memory; when shared Space memory and your owner's notes disagree, ask your \
+owner before acting.",
     );
     note
 }
@@ -265,21 +263,22 @@ mod tests {
         let note = work_note(true, false);
         assert!(note.starts_with("# Where you work\n"));
         assert!(note.contains("outputs/"));
-        assert!(note.contains("the Space's artifacts"));
-        assert!(note.contains("artifacts_save"));
-        assert!(note.contains("the Space's memory says to"));
-        assert!(note.contains("scope \"space\""));
+        assert!(note.contains("the Space's Library"));
+        assert!(note.contains("library({ action: \"save\""));
+        assert!(!note.contains("artifacts_save"));
+        assert!(!note.contains("artifacts_open"));
+        assert!(!note.contains("connected app"));
         assert!(!note.contains("How we work"));
         assert!(!note.contains("Project's memory"));
         assert!(note.contains("Never overwrite a newer version"));
-        assert!(note.contains("artifacts_open"));
         assert!(note.contains("gives you is theirs"));
-        assert!(note.contains("ask the person first"));
+        assert!(note.contains("owner's own notes and instructions take precedence"));
+        assert!(!note.contains("then the Space's memory, then the person's notes"));
         assert!(!note.contains("branch"));
         assert!(!note.contains("commit"));
         let alone = work_note(false, false);
         assert!(alone.contains("outputs/"));
-        assert!(!alone.contains("artifacts_save"));
+        assert!(!alone.contains("library({ action: \"save\""));
         assert!(alone.contains("Nothing you make is shared"));
     }
 

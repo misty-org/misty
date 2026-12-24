@@ -24,7 +24,7 @@ export function TextViewer({ uri, markdown, prose, keep, onProblem }: { uri: str
       own.current = { mark: text.startsWith("\uFEFF") ? "\uFEFF" : "", windows: text.includes("\r\n") };
       setWords(text.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n"));
       // There is nothing to read in a new one.
-      if (!text) setEditing(true);
+      if (!text.trim()) setEditing(true);
     }).catch(() => wanted && onProblem(new Error("This file's text couldn't be read.")));
     return () => {
       wanted = false;

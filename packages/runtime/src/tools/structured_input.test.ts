@@ -62,46 +62,42 @@ describe("structured inputs for every domain action", () => {
   }
 });
 
-describe("whiteboard drawing", () => {
+describe("canvas whiteboard drawing", () => {
   const router = createMistyToolRouter();
-  const board = "example.excalidraw";
-  it("delivers a multi-shape drawing, patch and removal to the editor", async () => {
-    const whiteboard = vi.fn(() => textResult("ok"));
-    const context = { ...ctx, editors: { whiteboard } };
-    const elements = [
-      { type: "rectangle", x: 0, y: 0, width: 600, height: 400 },
+  const artifactId = "art_board_1";
+  it("delivers multi-op structured canvas edits to the editor", async () => {
+    const canvas = vi.fn(() => textResult("ok"));
+    const context = { ...ctx, editors: { canvas } };
+    const ops = [
+      { op: "add", type: "rectangle", x: 0, y: 0, width: 600, height: 400 },
       {
+        op: "add",
         type: "line",
         points: [
           [0, 0],
           [50, 40],
         ],
       },
-      { type: "text", text: '["keep me literal"]' },
-      ...Array.from({ length: 9 }, (_, i) => ({ type: "ellipse", x: i * 24, y: 20 })),
+      { op: "add", type: "text", text: '["keep me literal"]' },
+      { op: "update", id: "shape", patch: { opacity: 60 } },
+      { op: "remove", ids: ["shape"] },
     ];
-    for (const [action, field, value] of [
-      ["add", "elements", elements],
-      ["update", "patch", { opacity: 60 }],
-      ["remove", "ids", ["shape"]],
-    ] as const) {
-      const input = { action, board, id: "shape", [field]: JSON.stringify(value) };
-      expect(await router.call("whiteboard", input, context)).toEqual(textResult("ok"));
-      expect(whiteboard).toHaveBeenLastCalledWith(action, { ...input, [field]: value }, context);
-    }
+    const input = { action: "edit", spaceId: "test", artifactId, ops: JSON.stringify(ops) };
+    expect(await router.call("canvas", input, context)).toEqual(textResult("ok"));
+    expect(canvas).toHaveBeenLastCalledWith("edit", { ...input, ops }, context);
   });
 
   it.each(["[", "{}", "null", "true", "42", "[]", "[null]", "[1]", "[[]]", JSON.stringify("[{}]")])(
-    "rejects invalid elements %s before opening a board",
-    async (elements) => {
-      const whiteboard = vi.fn(() => textResult("unexpected"));
+    "rejects invalid ops %s before opening a canvas whiteboard",
+    async (ops) => {
+      const canvas = vi.fn(() => textResult("unexpected"));
       const result = await router.call(
-        "whiteboard",
-        { action: "add", board, elements },
-        { ...ctx, editors: { whiteboard } },
+        "canvas",
+        { action: "edit", spaceId: "test", artifactId, ops },
+        { ...ctx, editors: { canvas } },
       );
       expect(result.isError).toBe(true);
-      expect(whiteboard).not.toHaveBeenCalled();
+      expect(canvas).not.toHaveBeenCalled();
     },
   );
 });

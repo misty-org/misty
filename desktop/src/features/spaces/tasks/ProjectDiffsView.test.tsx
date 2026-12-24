@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { checkoutFilesChanged } from "@/shared/lib/checkout_updates";
 import { ProjectDiffsView } from "./ProjectDiffsView";
 
 const api = vi.hoisted(() => ({
@@ -61,6 +62,27 @@ it("keeps a bulk action on the files matching the active search and prevents an 
   await waitFor(() =>
     expect(api.stage).toHaveBeenCalledExactlyOnceWith("/repo", ["src/a.ts", "src/b.ts"]),
   );
+});
+it("shows a change made elsewhere without a refresh or losing the commit message", async () => {
+  api.status.mockResolvedValue({ ...status, unstaged: [], untracked: [] });
+  render(view());
+  await screen.findByText("Working tree is clean.");
+  fireEvent.change(screen.getByLabelText("Commit message"), { target: { value: "Keep me" } });
+  api.status.mockResolvedValue({ ...status, unstaged: [], untracked: ["made.txt"] });
+  act(() => checkoutFilesChanged("/repo"));
+  await screen.findByText("made.txt");
+  expect((screen.getByLabelText("Commit message") as HTMLInputElement).value).toBe("Keep me");
+  api.status.mockRejectedValueOnce(new Error("index.lock"));
+  await act(async () => checkoutFilesChanged("/repo"));
+  expect(screen.getByText("made.txt")).toBeTruthy();
+});
+it("clears a failed load once a later change can be read", async () => {
+  api.status.mockRejectedValueOnce(new Error("busy"));
+  render(view());
+  await screen.findByRole("alert");
+  await act(async () => checkoutFilesChanged("/repo"));
+  await screen.findByText("draft.txt");
+  expect(screen.queryByRole("alert")).toBeNull();
 });
 it("toggles a folder without losing the original list or mixing in untracked files", async () => {
   render(view());

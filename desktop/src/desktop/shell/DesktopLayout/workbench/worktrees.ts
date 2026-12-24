@@ -1,7 +1,7 @@
 import { isSimpleBranch, worktreeFolderName } from "@misty/work/workspaces/worktree_names";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { invoke } from "@/native/invoke";
-import { pathOf } from "@/shared/lib/remote_folder";
+import { pathOf } from "@misty/work/project/remote_folder";
 
 export { allowedWorkspaceRef, worktreeFolderName } from "@misty/work/workspaces/worktree_names";
 

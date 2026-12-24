@@ -10,8 +10,7 @@ import {
   type CodeDiffLine,
   type CodeDiffLineKind,
 } from "@misty/ui";
-import { indentedJson } from "@misty/work/markdown/readable_json";
-import { commandOf, resultText } from "@misty/work/progress/tool_result";
+import { argsText, commandOf, resultText } from "@misty/work/progress/tool_result";
 import {
   computeDiffLines,
   isEditToolName,
@@ -282,16 +281,7 @@ const GenericToolViewer = memo(function GenericToolViewer({
   result?: unknown;
 }) {
   const [showResult, setShowResult] = useState(true);
-  const formattedArgs = useMemo(() => {
-    if (args == null) return null;
-    if (typeof args === "string") return indentedJson(args) ?? (args.trim() || null);
-    try {
-      const text = JSON.stringify(args, null, 2);
-      return text && text !== "{}" && text !== "[]" ? text : null;
-    } catch {
-      return String(args);
-    }
-  }, [args]);
+  const formattedArgs = useMemo(() => argsText(args), [args]);
   const formatted = useMemo(() => resultText(result), [result]);
   if (!formattedArgs && !formatted) return null;
   return (

@@ -55,6 +55,24 @@ const SENSITIVE_DOMAINS: &[&str] = &[
     "cash.app",
     "zellepay.com",
     "stripe.com",
+    "square.com",
+    "squareup.com",
+    "adyen.com",
+    "braintreegateway.com",
+    "braintreepayments.com",
+    "checkout.com",
+    "klarna.com",
+    "affirm.com",
+    "afterpay.com",
+    "worldpay.com",
+    "payoneer.com",
+    "skrill.com",
+    "neteller.com",
+    "westernunion.com",
+    "remitly.com",
+    "mercury.com",
+    "brex.com",
+    "ramp.com",
     "coinbase.com",
     "binance.com",
     "binance.us",
@@ -205,6 +223,43 @@ impl NetworkGuard {
     /// Evaluate whether a URL is allowed for an agent-initiated navigation/request
     /// (`is_agent = true`) or a human-initiated navigation (`is_agent = false`).
     pub fn check_url(&self, raw_url: &str, is_agent: bool) -> BlockDecision {
+        self.check_url_inner(
+            raw_url,
+            is_agent,
+            None::<fn(&str, u16) -> Result<Vec<IpAddr>, String>>,
+        )
+    }
+
+    /// Evaluate whether a URL is allowed AND perform live DNS resolution on non-IP
+    /// hostnames for agent requests so DNS rebinding to private/loopback/metadata IPs
+    /// is blocked immediately at request time.
+    pub fn check_url_with_dns(&self, raw_url: &str, is_agent: bool) -> BlockDecision {
+        self.check_url_with_resolver(raw_url, is_agent, resolve_host_ips)
+    }
+
+    /// Evaluate a URL with a caller-provided DNS resolver (closes DNS rebinding gap
+    /// both live and in deterministic tests).
+    pub fn check_url_with_resolver<F>(
+        &self,
+        raw_url: &str,
+        is_agent: bool,
+        resolver: F,
+    ) -> BlockDecision
+    where
+        F: FnOnce(&str, u16) -> Result<Vec<IpAddr>, String>,
+    {
+        self.check_url_inner(raw_url, is_agent, Some(resolver))
+    }
+
+    fn check_url_inner<F>(
+        &self,
+        raw_url: &str,
+        is_agent: bool,
+        resolver: Option<F>,
+    ) -> BlockDecision
+    where
+        F: FnOnce(&str, u16) -> Result<Vec<IpAddr>, String>,
+    {
         let trimmed = raw_url.trim();
         if trimmed == "about:blank" {
             return BlockDecision::Allow;
@@ -277,6 +332,38 @@ impl NetworkGuard {
                     reason,
                     category: BlockCategory::SsrfPrivateNetwork,
                 };
+            }
+            // Live DNS-rebinding check: resolve non-IP hostnames and reject if ANY IP is private/metadata.
+            let bare = host_lower
+                .strip_prefix('[')
+                .and_then(|s| s.strip_suffix(']'))
+                .unwrap_or(&host_lower);
+            if bare.parse::<IpAddr>().is_err() {
+                if let Some(resolve) = resolver {
+                    let port = url.port_or_known_default().unwrap_or(443);
+                    match resolve(bare, port) {
+                        Ok(ips) => {
+                            for ip in ips {
+                                if self.is_blocked_ip(ip) {
+                                    return BlockDecision::Block {
+                                        reason: format!(
+                                            "Host `{host_lower}` resolved to private/reserved IP `{ip}` (DNS rebinding blocked)."
+                                        ),
+                                        category: BlockCategory::SsrfPrivateNetwork,
+                                    };
+                                }
+                            }
+                        }
+                        Err(err) => {
+                            return BlockDecision::Block {
+                                reason: format!(
+                                    "DNS resolution failed for `{host_lower}` (failing closed): {err}"
+                                ),
+                                category: BlockCategory::SsrfPrivateNetwork,
+                            };
+                        }
+                    }
+                }
             }
         }
 
@@ -358,6 +445,20 @@ impl NetworkGuard {
 
         None
     }
+}
+
+/// Live OS DNS resolution used by `check_url_with_dns` to block DNS rebinding.
+pub fn resolve_host_ips(host: &str, port: u16) -> Result<Vec<IpAddr>, String> {
+    use std::net::ToSocketAddrs;
+    let ips: Vec<IpAddr> = (host, port)
+        .to_socket_addrs()
+        .map_err(|e| e.to_string())?
+        .map(|addr| addr.ip())
+        .collect();
+    if ips.is_empty() {
+        return Err("no addresses returned".to_owned());
+    }
+    Ok(ips)
 }
 
 pub fn normalize_domain(raw: &str) -> Option<String> {
@@ -465,5 +566,53 @@ mod tests {
         assert!(guard.is_blocked_ip(mapped));
         let public: IpAddr = "8.8.8.8".parse().unwrap();
         assert!(!guard.is_blocked_ip(public));
+    }
+
+    #[test]
+    fn blocks_dns_rebinding_and_payment_processors() {
+        let guard = NetworkGuard::default();
+        let rebind = |_host: &str, _port: u16| Ok(vec!["127.0.0.1".parse().unwrap()]);
+        assert!(matches!(
+            guard.check_url_with_resolver("https://rebind.attacker.example/secret", true, rebind),
+            BlockDecision::Block {
+                category: BlockCategory::SsrfPrivateNetwork,
+                ..
+            }
+        ));
+        let rebind_meta = |_host: &str, _port: u16| Ok(vec!["169.254.169.254".parse().unwrap()]);
+        assert!(matches!(
+            guard.check_url_with_resolver("https://meta.attacker.example/", true, rebind_meta),
+            BlockDecision::Block {
+                category: BlockCategory::SsrfPrivateNetwork,
+                ..
+            }
+        ));
+        let dns_err = |_host: &str, _port: u16| Err("NXDOMAIN".to_owned());
+        assert!(matches!(
+            guard.check_url_with_resolver("https://unresolvable.invalid/", true, dns_err),
+            BlockDecision::Block {
+                category: BlockCategory::SsrfPrivateNetwork,
+                ..
+            }
+        ));
+        let public = |_host: &str, _port: u16| Ok(vec!["93.184.216.34".parse().unwrap()]);
+        assert_eq!(
+            guard.check_url_with_resolver("https://example.org/docs", true, public),
+            BlockDecision::Allow
+        );
+        for payment_url in [
+            "https://checkout.stripe.com/pay",
+            "https://squareup.com/dashboard",
+            "https://adyen.com/checkout",
+            "https://www.paypal.com/checkoutnow",
+        ] {
+            assert!(matches!(
+                guard.check_url_with_resolver(payment_url, true, public),
+                BlockDecision::Block {
+                    category: BlockCategory::SensitiveDomain,
+                    ..
+                }
+            ));
+        }
     }
 }

@@ -1,7 +1,6 @@
 import { currentAPIBase } from "@/api/deployment/server_choice";
 import { useAuth } from "@/features/account/sessions/auth_state";
 import AuthField from "@/features/account/components/AuthField";
-import AuthMessage from "@/features/account/components/AuthMessage";
 import { accountRedeemSetupKey } from "@/features/account/sessions/use_account_store";
 import { Button } from "@misty/ui";
 import { useEffect, useState, type FormEvent } from "react";
@@ -54,13 +53,14 @@ export function CloudScreen(props: {
 
   const disabled = busy || transitioning;
   return (
-    <form className="flex flex-col gap-4" onSubmit={(event) => void submit(event)}>
+    <form className="flex flex-col gap-4" noValidate onSubmit={(event) => void submit(event)}>
       <AuthField
         id="setup-link"
         label="Sign-in link"
         value={link}
         placeholder="https://mistysys.com/setup#server=…"
         autoComplete="off"
+        error={typedApart ? undefined : error}
         disabled={disabled}
         onChange={setLink}
       />
@@ -71,11 +71,11 @@ export function CloudScreen(props: {
           value={key}
           placeholder="misty_setup_…"
           autoComplete="off"
+          error={error}
           disabled={disabled}
           onChange={setKey}
         />
       ) : null}
-      {error ? <AuthMessage tone="error" message={error} /> : null}
       <Button type="submit" variant="primary" size="lg" disabled={disabled || !ready || busy}>
         Continue
       </Button>

@@ -55,6 +55,15 @@ describe("spaceErrorMessage", () => {
     ).toBe("This provider’s sign-in is not available on the current Misty server.");
   });
 
+  it("never shows the server's bare answer", () => {
+    expect(spaceErrorMessage("something_new", '{"code":"something_new"}')).toBe(
+      "The Misty request failed.",
+    );
+    expect(
+      spaceErrorMessage("something_new", '{"code":"something_new","message":"Not now."}'),
+    ).toBe("Not now.");
+  });
+
   it("distinguishes personal and Space quota reasons while keeping legacy codes", () => {
     expect(
       spaceErrorMessage(

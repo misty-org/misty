@@ -5,6 +5,7 @@ import { LocalVideoTrack, createLocalVideoTrack, setLogLevel, type Track } from 
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { Platform } from "react-native";
 import { create } from "zustand";
+import { callBegan, callEnded, screenAllowed } from "../../modules/calls";
 import type { CallEngine, Speaker } from "./engine";
 
 // LiveKit is written for browsers. This gives it the phone's microphone, camera and network, and lets
@@ -24,6 +25,15 @@ const Session: CallEngine["Session"] = ({ call, maxPeople, onControls }) => {
     void AudioSession.startAudioSession();
     return () => void AudioSession.stopAudioSession();
   }, []);
+
+  const { name } = call.place;
+  const live = call.state === "live";
+  useEffect(() => {
+    // Joining asked for the microphone, which Android has to know before it lets a call go on in the background.
+    if (!live) return;
+    callBegan(name);
+    return callEnded;
+  }, [live, name]);
 
   useDeafened(controls);
 
@@ -46,7 +56,7 @@ function useDeafened({ people, deafened }: CallControls) {
 
 type Shown = ComponentProps<typeof VideoTrack>["trackRef"];
 
-const Picture: CallEngine["Picture"] = ({ video, mirror, whole }) => {
+const Picture: CallEngine["Picture"] = ({ video, mirror, whole, stays }) => {
   const track = video as CallVideo & Track;
   const back = useCamera((state) => state.back && state.track === track);
   return (
@@ -56,6 +66,7 @@ const Picture: CallEngine["Picture"] = ({ video, mirror, whole }) => {
       trackRef={{ publication: { track, trackSid: track.sid } } as unknown as Shown}
       objectFit={whole ? "contain" : "cover"}
       mirror={mirror && !back}
+      iosPIP={stays ? { enabled: true, startAutomatically: true, stopAutomatically: true, preferredSize: whole ? { width: 9, height: 16 } : { width: 3, height: 4 } } : undefined}
       style={{ flex: 1 }}
     />
   );
@@ -92,6 +103,7 @@ export const liveEngine: CallEngine = {
   OwnCamera,
   pickSpeaker: () => void AudioSession.showAudioRoutePicker(),
   speakers: async () => (await AudioSession.getAudioOutputs()) as Speaker[],
+  screenAllowed,
   hearOn: (speaker) => void AudioSession.selectAudioOutput(speaker),
   flipCamera: () => {
     const { track, back } = useCamera.getState();

@@ -16,10 +16,13 @@ import {
 } from "@misty/ui";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import type { CodeHelpAction } from "./code_help_commands";
-import { showFoundPlaces } from "./code_places_store";
-import type { CodeFileEdit } from "./lsp_replies";
+import { showFoundPlaces } from "@misty/work/project/code_places_store";
+import type { CodeFileEdit } from "@misty/work/project/lsp_replies";
 import type { ProjectTarget } from "./project_access";
-import { lspStatusKey, useEditorDiagnosticsStore } from "./editor_diagnostics_store";
+import {
+  lspStatusKey,
+  useEditorDiagnosticsStore,
+} from "@misty/work/project/editor_diagnostics_store";
 import {
   acquireLspClient,
   createLspFileExtension,
@@ -34,7 +37,7 @@ import {
   lspLanguageDisplayName,
   lspLanguageId,
   projectTargetKey,
-} from "./editor_lsp_types";
+} from "@misty/work/project/editor_lsp_types";
 import type * as CodeHelpCommands from "./code_help_commands";
 import { CONNECTION_LOST, useRemoteTargetHealth } from "./remote_project_transport";
 

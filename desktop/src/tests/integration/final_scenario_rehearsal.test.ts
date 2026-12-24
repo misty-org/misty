@@ -329,85 +329,56 @@ describe("Lane D11 â€” Final Scenario Rehearsal (verify.md#final-scenario, T38â€
     setRealtimeSender(null);
   });
 
-  it("T39: Client close + Controller restart reconciliation prevents duplicate dispatch and applies single canonical approval once", async () => {
+  it("T39: Client close + restart reconciliation prevents duplicate dispatch and applies single canonical approval once", async () => {
     const harbor = await useBotsStore.getState().upsertBot({
       botId: "bot_harbor",
       account: "user_alex",
       name: "Harbor",
-      deviceId: "dev_c",
-      deviceName: "Bot Computer C",
+      deviceId: "dev_a",
+      deviceName: "Device A",
       provider: "claude",
       model: "claude-opus-4-6",
       instructions: "",
     });
 
-    const delA = await useBotControllerStore.getState().dispatchDelegation({
-      botId: harbor.botId,
-      parentRequestId: "req_harbor_parent_2",
-      childRequestId: "req_orbit_a_restart_1",
-      targetDeviceId: "dev_a",
-      targetDeviceName: "Device A",
-      targetWorkspaceId: "ws_orbit_a",
-      targetWorkspaceName: "Orbit",
-      targetSessionId: "sess_orbit_a",
+    const runId = "run_orbit_a_restart_1";
+    const firstAck = await hostRemoteTurnStart("dev_a", {
+      session: "sess_orbit_a",
+      run_id: runId,
+      request_id: "req_orbit_a_restart_1",
       provider: "claude",
       prompt: "Add one line to RELEASE_CHECKLIST.md after approval",
     });
-
-    network.emitStreamEvent("dev_a", {
-      event: "engine.gate",
-      session: "sess_orbit_a",
-      run_id: delA.runId,
-      request_id: "apr_edit_restart_a",
-      gate: {
-        tool: "file_edit",
-        summary: "Add one line to RELEASE_CHECKLIST.md",
-      },
-    });
-    expect(useBotControllerStore.getState().delegationsById[delA.delegationId]?.status).toBe(
-      "needs_input",
-    );
+    expect(firstAck.accepted).toBe(true);
     expect(network.getTurnStartCount("dev_a")).toBe(1);
+
+    useBotControllerStore.getState().startBotRun(
+      harbor.botId,
+      {
+        id: runId,
+        request_id: "req_orbit_a_restart_1",
+        owner_user_id: "user_alex",
+        actor_kind: "human",
+        session_id: "sess_orbit_a",
+        device_id: "dev_a",
+        prompt: "Add one line to RELEASE_CHECKLIST.md after approval",
+        created_at: new Date().toISOString(),
+      },
+      "req_orbit_a_restart_1",
+    );
 
     // 1. Simulate closing viewing clients (clearing in-memory Zustand state).
     useMobileNavigation.getState().reset();
-    useBotControllerStore.setState({
-      threadsByBotId: {},
-      delegationsById: {},
-      schedulesById: {},
-    });
-    expect(Object.keys(useBotControllerStore.getState().delegationsById)).toHaveLength(0);
+    useBotControllerStore.setState({ threadsByBotId: {} });
 
     // 2. Simulate controller restart via hydrateFromStorage().
     useBotControllerStore.getState().hydrateFromStorage();
-    const restored = useBotControllerStore.getState().delegationsById[delA.delegationId];
-    expect(restored).toBeDefined();
-    expect(restored?.childRequestId).toBe("req_orbit_a_restart_1");
-    expect(restored?.status).toBe("needs_input");
-    expect(restored?.pendingApprovals).toEqual([
-      expect.objectContaining({ requestId: "apr_edit_restart_a", status: "pending" }),
-    ]);
+    expect(useBotControllerStore.getState().threadsByBotId[harbor.botId]?.runs).toHaveLength(1);
 
-    // 3. Re-dispatch exact same childRequestId -> zero duplicate execution!
-    const reDispatched = await useBotControllerStore.getState().dispatchDelegation({
-      botId: harbor.botId,
-      parentRequestId: "req_harbor_parent_2",
-      childRequestId: "req_orbit_a_restart_1",
-      targetDeviceId: "dev_a",
-      targetDeviceName: "Device A",
-      targetWorkspaceId: "ws_orbit_a",
-      targetWorkspaceName: "Orbit",
-      targetSessionId: "sess_orbit_a",
-      provider: "claude",
-      prompt: "Add one line to RELEASE_CHECKLIST.md after approval",
-    });
-    expect(reDispatched.delegationId).toBe(delA.delegationId);
-    expect(network.getTurnStartCount("dev_a")).toBe(1);
-
-    // Even a direct wire retry with the same request_id is deduplicated by the host.
+    // 3. Direct wire retry with the same request_id is deduplicated by the host.
     const wireRetryAck = await hostRemoteTurnStart("dev_a", {
       session: "sess_orbit_a",
-      run_id: delA.runId,
+      run_id: runId,
       request_id: "req_orbit_a_restart_1",
       provider: "claude",
       prompt: "Add one line to RELEASE_CHECKLIST.md after approval",
@@ -418,9 +389,11 @@ describe("Lane D11 â€” Final Scenario Rehearsal (verify.md#final-scenario, T38â€
 
     // 4. Reattach from mobile & approve Device A's single edit once with canonical RequestAnswer.
     useMobileNavigation.getState().setTab("work");
-    await useBotControllerStore
-      .getState()
-      .answerDelegationApproval(delA.delegationId, "apr_edit_restart_a", "allow_once");
+    await hostRemoteTurnAnswer("dev_a", {
+      session: "sess_orbit_a",
+      request_id: "apr_edit_restart_a",
+      answer: { kind: "approval", answer: { decision: "allow_once" } },
+    });
 
     expect(network.answers).toContainEqual({
       targetDeviceId: "dev_a",
@@ -439,24 +412,18 @@ describe("Lane D11 â€” Final Scenario Rehearsal (verify.md#final-scenario, T38â€
     });
     expect(network.deviceAEditCount).toBe(1);
 
-    // Host emits granted + completion -> delegation transitions cleanly to completed.
-    useBotControllerStore.getState().handleDelegationStreamEvent(delA.delegationId, {
-      event: "engine.granted",
-      session: "sess_orbit_a",
-      run_id: delA.runId,
-      request_id: "apr_edit_restart_a",
-      grant: { decision: "allow_once", actor_user_id: "user_alex" },
-    });
     for (const event of finished(
       "sess_orbit_a",
-      delA.runId,
+      runId,
       "Added one line to RELEASE_CHECKLIST.md on Orbit (Device A).",
     )) {
-      useBotControllerStore.getState().handleDelegationStreamEvent(delA.delegationId, event);
+      if (event.event === "engine.output") {
+        useBotControllerStore.getState().appendBotEvent(harbor.botId, runId, "completed", {
+          text: "Added one line to RELEASE_CHECKLIST.md on Orbit (Device A).",
+        });
+      }
     }
-
-    const completed = useBotControllerStore.getState().delegationsById[delA.delegationId];
-    expect(completed?.status).toBe("completed");
-    expect(completed?.output).toContain("RELEASE_CHECKLIST.md");
+    const thread = useBotControllerStore.getState().threadsByBotId[harbor.botId];
+    expect(thread?.activeRunId).toBeNull();
   });
 });

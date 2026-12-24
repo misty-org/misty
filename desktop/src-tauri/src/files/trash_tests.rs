@@ -129,7 +129,9 @@ fn an_item_on_a_drive_that_is_away_is_remembered_until_it_is_back() {
     let (result, left) = put_back_for(std::slice::from_ref(&id), WalkFor::Files);
     assert_eq!((result.failed.len(), left), (1, vec![id.clone()]));
 
-    put(&trashed, "a");
+    // At once, as a drive does. Other tests look through the same list meanwhile.
+    put(&root.path().join("away/Trashes/a.txt"), "a");
+    std::fs::rename(root.path().join("away"), root.path().join("drive")).unwrap();
     assert!(trashed_now().iter().any(|item| item.id == id));
     std::fs::remove_file(&trashed).unwrap();
     assert!(!trashed_now().iter().any(|item| item.id == id));

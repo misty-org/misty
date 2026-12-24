@@ -40,13 +40,18 @@ export function useKeeper(id: string, name: string, onSaved?: (version: number, 
       if (!write || !file) return;
       const to = keptFile(name);
       try {
-        const size = await write(to.uri);
-        const version = kept?.version ?? latest(file).version + 1;
-        // The page hears of it first, so it knows the new version is the one it already shows.
-        told.current.onSaved?.(version, to.uri);
-        keep(id, to.uri, size, version);
+        let size = await write(to.uri);
+        // The server keeps no file with nothing in it, so one that was emptied has a line.
+        if (!size) {
+          to.writeSync("\n");
+          size = to.size;
+        }
+        const version = (file.lastVersion ?? latest(file).version) + 1;
+        // The page hears of it once the server has the new version, and before its list shows it.
+        const saved = await keep(id, to.uri, size, version, (made) => told.current.onSaved?.(made, to.uri));
+        const actualVersion = latest(saved).version;
         const before = kept;
-        kept = { version, uri: to.uri };
+        kept = { version: actualVersion, uri: to.uri };
         if (before) new File(before.uri).delete();
         told.current.onProblem?.(undefined);
       } catch (error) {

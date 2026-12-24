@@ -1,10 +1,11 @@
 import { File } from "expo-file-system";
 import { isComputer } from "./computer_source";
-import { addFailed, addNote } from "./copies";
+import { addFailed, addNote } from "./copy_list";
 import { useFiles } from "./files_store";
 import { dropFile, unsavedFiles } from "./phone_cache";
 import { mistyFolder, pickedKnown } from "./phone";
-import { FilesProblem, onComputer, type FilePlace, type FileSource, type PhoneFile, type Version } from "./source";
+import { FilesProblem, inStorage, onComputer, type FilePlace, type FileSource, type PhoneFile, type Version } from "./source";
+import { useStorage } from "./storage_accounts";
 
 /**
  * A change that isn't in its place yet, with what it takes to put it there. `file` is what the change was made to, so a
@@ -128,7 +129,8 @@ export async function findUnsaved(places: readonly FilePlace[], sourceOf: (place
   // A folder that was taken out of Files gets another ID when it is added again, so nothing would ever ask for these.
   const misty = places.find((place) => place.kind === "misty");
   if (!misty || !pickedKnown()) return;
-  for (const unsaved of found.filter(({ placeId }) => !onComputer(placeId))) {
+  const { accounts } = useStorage.getState();
+  for (const unsaved of found.filter(({ placeId }) => !onComputer(placeId) && (accounts || !inStorage(placeId)))) {
     found.splice(found.indexOf(unsaved), 1);
     offerUnsaved(misty, sourceOf(misty), { ...unsaved, folder: misty.root }, "The folder it was in isn't in Files any more.", true);
   }

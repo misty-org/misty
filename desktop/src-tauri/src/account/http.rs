@@ -57,6 +57,21 @@ const LOGIN_PATHS: [&str; 6] = [
     "/setup-keys/redeem",
 ];
 
+/// The API's base address behind a sign-in request: `https://host/v1/login` is `https://host/v1`.
+fn login_base(url: &url::Url) -> url::Url {
+    let mut base = url.clone();
+    if let Some(path) = LOGIN_PATHS
+        .iter()
+        .filter_map(|path| url.path().strip_suffix(path))
+        .min_by_key(|path| path.len())
+    {
+        base.set_path(path);
+    }
+    base.set_query(None);
+    base.set_fragment(None);
+    base
+}
+
 fn body_from_json(value: &serde_json::Value) -> Result<Vec<u8>, String> {
     use serde_json::Value;
     let byte = |item: &Value| item.as_u64().and_then(|byte| u8::try_from(byte).ok());
@@ -322,7 +337,7 @@ pub async fn auth_http_start(
         match client.capture(&url, response.headers())? {
             Captured::Signed if login && response.status().is_success() => {
                 crate::browser::profiles::change_account(Some(&app), || {
-                    session::activate(&url, client.clone())
+                    session::activate(&login_base(&url), client.clone())
                 })
                 .await?;
             }
@@ -410,6 +425,17 @@ mod tests {
         assert!(body_from_json(&serde_json::Value::Null).unwrap().is_empty());
         assert!(body_from_json(&serde_json::json!("text")).is_err());
         assert!(body_from_json(&serde_json::json!([256])).is_err());
+    }
+
+    #[test]
+    fn a_sign_in_request_leaves_the_api_base() {
+        let base = |url: &str| super::login_base(&url.parse().unwrap()).to_string();
+        assert_eq!(base("https://a.test/v1/register"), "https://a.test/v1");
+        assert_eq!(
+            base("https://a.test/api/v1/auth/google/complete?x=1"),
+            "https://a.test/api/v1"
+        );
+        assert_eq!(base("https://a.test/login"), "https://a.test/");
     }
 
     use super::renderer_may_set;

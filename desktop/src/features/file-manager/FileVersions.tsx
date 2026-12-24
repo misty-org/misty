@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { RotateCcw, SquareArrowOutUpRight } from "lucide-react";
 import { IconButton, ListRow, RowGroupSection, RowTools, notify } from "@misty/ui";
+import { replacedBy } from "@misty/work/files/file_versions";
 import { disk } from "@/features/files";
 import { formatBytes, formatDate, messageOf } from "./format";
 
@@ -13,14 +14,6 @@ interface Shown {
   by: string;
 }
 
-const WHO: Record<string, string> = {
-  person: "You",
-  agent: "An agent",
-  files: "Files",
-  sync: "Sync",
-  saved: "A newer save",
-};
-
 const keyOf = (of: VersionsOf) => `disk:${of.path}`;
 
 async function listed(of: VersionsOf): Promise<Shown[]> {
@@ -29,7 +22,7 @@ async function listed(of: VersionsOf): Promise<Shown[]> {
     id: version.id,
     atMs: version.atMs,
     size: version.size,
-    by: `${WHO[version.who] ?? "Someone"} replaced it`,
+    by: replacedBy(version.who),
   }));
 }
 

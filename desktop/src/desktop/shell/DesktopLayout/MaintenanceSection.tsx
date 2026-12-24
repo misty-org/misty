@@ -115,11 +115,7 @@ export function MaintenanceSection(props: SettingsContentProps) {
   const space = useWindowSpace();
   const scope = navigationKey(account, profile, windowId, id);
   const allowed =
-    hasTauriInternals() &&
-    account &&
-    profile &&
-    windowId &&
-    (!id || (space?.id === id && (!space.is_personal || space.owner_user_id === account)));
+    hasTauriInternals() && account && profile && windowId && (!id || space?.id === id);
   return (
     <>
       <Section title="App and provider updates">

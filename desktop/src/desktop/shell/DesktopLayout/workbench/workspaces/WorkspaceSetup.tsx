@@ -39,7 +39,7 @@ import {
   useWorkspaceFolder,
 } from "./workspace_folder";
 
-import { hostOf, pathOf } from "@/shared/lib/remote_folder";
+import { hostOf, pathOf } from "@misty/work/project/remote_folder";
 import { worktreesChanged } from "./catalog";
 
 type CheckoutMode = "use" | "new" | "existing";

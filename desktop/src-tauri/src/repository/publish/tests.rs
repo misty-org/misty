@@ -38,19 +38,23 @@ pub(super) fn request(
 }
 
 #[test]
-fn publishing_requires_one_owned_personal_space_even_when_the_window_is_current() {
+fn publishing_allows_owned_or_member_spaces_without_is_personal_and_rejects_duplicates_or_missing()
+{
     let spaces: Memberships = serde_json::from_value(json!({"spaces":[
-        {"id":"team","owner_user_id":ACCOUNT},
-        {"id":"another","owner_user_id":"else","is_personal":true},
-        {"id":"mine","owner_user_id":ACCOUNT,"is_personal":true},
-        {"id":"duplicate","owner_user_id":ACCOUNT,"is_personal":true},
-        {"id":"duplicate","owner_user_id":ACCOUNT}
+        {"id":"owned","owner_user_id":ACCOUNT,"role":"owner"},
+        {"id":"shared-member","owner_user_id":"else","role":"member"},
+        {"id":"shared-legacy","owner_user_id":"else"},
+        {"id":"duplicate","owner_user_id":ACCOUNT,"role":"owner"},
+        {"id":"duplicate","owner_user_id":ACCOUNT,"role":"member"}
     ]}))
     .unwrap();
-    for id in ["team", "another", "duplicate", "missing"] {
-        assert!(!spaces.owns(id, ACCOUNT));
+    for id in ["owned", "shared-member", "shared-legacy"] {
+        assert!(spaces.allows(id, ACCOUNT), "expected {id} to be allowed");
     }
-    assert!(spaces.owns("mine", ACCOUNT));
+    for id in ["duplicate", "missing", ""] {
+        assert!(!spaces.allows(id, ACCOUNT), "expected {id} to be denied");
+    }
+    assert!(!spaces.allows("owned", ""));
 }
 
 #[test]

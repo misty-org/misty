@@ -2,7 +2,8 @@ import { duplicateIssue, itemEdits, validateGitLabEdits, validateItemText, type 
 import { askApp } from "@misty/work/host/app_requests";
 import { ChoiceGroup, ConfirmSheet, Field, Notice, Text } from "@misty/ui-native";
 import { useCallback, useEffect, useState } from "react";
-import { askWorkspace, reasonOf, workspaceGone } from "@/model/asked";
+import { askWorkspace, workspaceGone } from "@/model/asked";
+import { reasonOf } from "@/model/reason";
 import { useWorkspace } from "./AskedPage";
 import { isOpen, providerOf, targetOf, type ForgeItem } from "./forge_item";
 

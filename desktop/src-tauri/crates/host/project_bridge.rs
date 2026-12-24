@@ -2,20 +2,22 @@
 //!
 //! It serves two ways in, by the same rules: a device that comes over SSH (`ClientMessage::Project*`), and a device
 //! that comes through Misty's server (`remote_projects.rs`). Which folders are open is decided in `ProjectFolders`.
+//! A folder on one of the owner's SSH servers is reached from here as well (`ssh_projects.rs`).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
 use project::{
     LocalProjectAccess, LspEvent, LspInstallResult, LspLanguage, LspManager, LspServerStatus,
     ProjectAccess, ProjectRequest,
 };
-use protocol::HostEvent;
+use protocol::{ClientMessage, HostEvent};
 
 use crate::clients::Clients;
 use crate::project_folders::{OpenFolder, ProjectFolders, Refusal};
+use crate::ssh_projects::{is_ssh, SshFolder, SshProjects};
 
 /// The largest file is 1 MiB, and JSON can spell it out in a few times as much.
 const MOST_PARTS: usize = 1024;
@@ -46,6 +48,8 @@ pub(crate) struct ProjectBridge {
     lsp: Mutex<HashMap<u64, Arc<LspManager>>>,
     incoming: Mutex<HashMap<TransferKey, Transfer>>,
     answers: Mutex<HashMap<TransferKey, (String, Instant)>>,
+    /// Projects on SSH servers. Set once when the host starts.
+    ssh: OnceLock<Arc<SshProjects>>,
 }
 
 pub(crate) fn parse_lsp_language(raw: &str) -> Result<LspLanguage, String> {
@@ -58,7 +62,7 @@ pub(crate) fn parse_lsp_language(raw: &str) -> Result<LspLanguage, String> {
     }
 }
 
-fn language_name(language: LspLanguage) -> &'static str {
+pub(crate) fn language_name(language: LspLanguage) -> &'static str {
     match language {
         LspLanguage::Typescript => "typescript",
         LspLanguage::Python => "python",
@@ -75,7 +79,41 @@ impl ProjectBridge {
             lsp: Mutex::default(),
             incoming: Mutex::default(),
             answers: Mutex::default(),
+            ssh: OnceLock::new(),
         })
+    }
+
+    pub(crate) fn reach_servers(&self, ssh: Arc<SshProjects>) {
+        let _ = self.ssh.set(ssh);
+    }
+
+    pub(crate) fn servers_over_ssh(&self) -> Option<&Arc<SshProjects>> {
+        self.ssh.get()
+    }
+
+    /// Where a project is when its folder is on an SSH server, once it is one the owner opened.
+    pub(crate) fn on_server(
+        &self,
+        root: &Path,
+    ) -> Result<Option<(Arc<SshProjects>, SshFolder)>, Refusal> {
+        if !is_ssh(root) {
+            return Ok(None);
+        }
+        let at = self.folders.open_on_server(root)?;
+        let ssh = self.ssh.get().cloned();
+        ssh.map(|ssh| Some((ssh, at)))
+            .ok_or_else(|| ("failed", "SSH isn\u{2019}t ready on that computer.".into()))
+    }
+
+    /// The project a device follows, as the computer or the server names it.
+    pub(crate) fn followed(&self, root: &Path) -> Result<PathBuf, Refusal> {
+        if is_ssh(root) {
+            return self
+                .folders
+                .open_on_server(root)
+                .map(|_| root.to_path_buf());
+        }
+        self.folders.open(root)
     }
 
     pub(crate) fn open_folders(&self) -> Vec<OpenFolder> {
@@ -84,6 +122,9 @@ impl ProjectBridge {
 
     /// Runs one request in a project. It can take minutes, such as a push, so never call it where others wait.
     pub(crate) fn call(&self, root: &Path, request_json: &str) -> Result<String, Refusal> {
+        if let Some((ssh, at)) = self.on_server(root)? {
+            return ssh.call(&at, request_json.to_owned());
+        }
         let root = self.folders.open(root)?;
         let request: ProjectRequest = serde_json::from_str(request_json).map_err(|_| {
             (
@@ -235,6 +276,13 @@ impl ProjectBridge {
         root: &Path,
         language: LspLanguage,
     ) -> Result<LspServerStatus, Refusal> {
+        if let Some((ssh, at)) = self.on_server(root)? {
+            let ask = ClientMessage::ProjectLspStatus {
+                root: at.path.clone(),
+                language: language_name(language).into(),
+            };
+            return ssh.code_help(client, &at, ask);
+        }
         Ok(self
             .servers(client)
             .status(&self.folders.open(root)?, language))
@@ -247,6 +295,14 @@ impl ProjectBridge {
         language: LspLanguage,
         allow: bool,
     ) -> Result<LspServerStatus, Refusal> {
+        if let Some((ssh, at)) = self.on_server(root)? {
+            let ask = ClientMessage::ProjectLspStart {
+                root: at.path.clone(),
+                language: language_name(language).into(),
+                allow,
+            };
+            return ssh.code_help(client, &at, ask);
+        }
         let root = self.folders.open(root)?;
         self.folders.check_code_help(&root, allow)?;
         self.servers(client)
@@ -261,6 +317,9 @@ impl ProjectBridge {
         language: LspLanguage,
         message: String,
     ) -> Result<(), Refusal> {
+        if let Some((ssh, at)) = self.on_server(root)? {
+            return ssh.say_to_code_help(client, &at, language, message);
+        }
         self.servers(client)
             .send(&self.folders.open(root)?, language, message)
             .map_err(|error| ("failed", error))
@@ -272,6 +331,9 @@ impl ProjectBridge {
         root: &Path,
         language: LspLanguage,
     ) -> Result<(), Refusal> {
+        if let Some((ssh, at)) = self.on_server(root)? {
+            return ssh.stop_code_help(client, &at, language);
+        }
         self.servers(client)
             .stop(&self.folders.open(root)?, language);
         Ok(())
@@ -284,6 +346,14 @@ impl ProjectBridge {
         language: LspLanguage,
         allow: bool,
     ) -> Result<LspInstallResult, Refusal> {
+        if let Some((ssh, at)) = self.on_server(root)? {
+            let ask = ClientMessage::ProjectLspInstall {
+                root: at.path.clone(),
+                language: language_name(language).into(),
+                allow,
+            };
+            return ssh.code_help(client, &at, ask);
+        }
         let root: PathBuf = self.folders.open(root)?;
         self.folders.check_code_help(&root, allow)?;
         self.servers(client)
@@ -293,6 +363,9 @@ impl ProjectBridge {
 
     /// Ends what a device had going here once it is gone.
     pub(crate) fn client_gone(&self, client: u64) {
+        if let Some(ssh) = self.ssh.get() {
+            ssh.client_gone(client);
+        }
         let servers = lock(&self.lsp).remove(&client);
         if let Some(servers) = servers {
             servers.stop_all();
@@ -300,6 +373,9 @@ impl ProjectBridge {
     }
 
     pub(crate) fn stop_all(&self) {
+        if let Some(ssh) = self.ssh.get() {
+            ssh.stop_all();
+        }
         let all: Vec<_> = lock(&self.lsp)
             .drain()
             .map(|(_, servers)| servers)
@@ -356,8 +432,10 @@ mod tests {
             .part("a", "t", 0, MOST_PARTS + 1, String::new())
             .is_err());
         let part = "x".repeat(MOST_PART);
-        let sent = (0..9).map(|index| bridge.part("a", "big", index, 9, part.clone()));
-        assert_eq!(sent.last().unwrap().unwrap_err().0, "too_large");
+        let sent: Vec<_> = (0..9)
+            .map(|index| bridge.part("a", "big", index, 9, part.clone()))
+            .collect();
+        assert_eq!(sent.last().unwrap().as_ref().unwrap_err().0, "too_large");
     }
 
     #[test]
@@ -424,7 +502,7 @@ mod tests {
         let (site, app) = (home.join("site"), home.join("site/group/app"));
         let bridge = bridge(&home.join("kept"), Vec::new());
         let linked = vec![site.clone(), app.clone(), home.join("beside")];
-        bridge.folders.link(linked).unwrap();
+        bridge.folders.link(linked, None).unwrap();
         let ask = |request: serde_json::Value| bridge.call(&site, &request.to_string());
         let copy = |from: &str| {
             ask(serde_json::json!({ "op": "copyItem", "from": home.join(from), "to": "" }))
@@ -446,7 +524,7 @@ mod tests {
         assert!(rename().is_err());
         assert!(app.exists());
         // Only the project inside was in the way.
-        bridge.folders.link(vec![site.clone()]).unwrap();
+        bridge.folders.link(vec![site.clone()], None).unwrap();
         rename().unwrap();
         assert!(site.join("other/app").exists());
     }

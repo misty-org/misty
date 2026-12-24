@@ -27,7 +27,7 @@ pub(super) async fn dispatch(
         .map(str::to_string)
         .unwrap_or_else(|| format!("mcp_{}", uuid::Uuid::new_v4().simple()));
 
-    // Rust-native domains: files, integrations, memory and hybrid agents actions
+    // Rust-native domains: files, memory recall, orchestration, and hybrid agents actions
     if name == "files" {
         if action.is_empty() {
             return tool_error("Missing required field \"action\" for files.".into());
@@ -41,19 +41,6 @@ pub(super) async fn dispatch(
             caller,
             call_id,
             format!("files.{action}"),
-            strip_action(&args),
-        )
-        .await;
-    }
-    if name == "integrations" {
-        if action.is_empty() {
-            return tool_error("Missing required field \"action\" for integrations.".into());
-        }
-        return run(
-            app,
-            caller,
-            call_id,
-            format!("integration.{action}"),
             strip_action(&args),
         )
         .await;
@@ -119,9 +106,23 @@ pub(super) async fn dispatch(
     {
         let (internal, mapped_input) = match action {
             "delegate" | "delegate_task" => {
-                let Some(input) = delegation_input(action, &args) else {
+                let Some(mut input) = delegation_input(action, &args) else {
                     return tool_error("Give one goal or a batch of one to three tasks. Put model choices inside each task.".into());
                 };
+                if let Some(obj) = input.as_object_mut() {
+                    if !caller.browser {
+                        obj.insert("browser".into(), json!(false));
+                    }
+                    if let Some(label) =
+                        crate::agents::run_control::local_tools::tools_window_label_of_run(
+                            app,
+                            &caller.run_id,
+                        )
+                        .await
+                    {
+                        obj.insert("toolsWindowLabel".into(), json!(label));
+                    }
+                }
                 ("agent.delegate".to_string(), input)
             }
             "wait" | "task_status" => ("agent.wait".to_string(), strip_action(&args)),
@@ -284,11 +285,12 @@ mod tests {
                 .help(&json!({"domain":"memory","action":action}))
         };
         assert!(help("recall", true).unwrap()["isError"].is_null());
-        for action in ["list", "read", "save", "update", "delete"] {
+        for action in ["list", "read", "write", "trash"] {
             assert!(help(action, false).is_none(), "{action}");
         }
-        for action in ["save", "update", "delete"] {
+        for action in ["write", "trash"] {
             assert_eq!(help(action, true).unwrap()["isError"], true, "{action}");
         }
+        assert_eq!(help("delete", false).unwrap()["isError"], true);
     }
 }

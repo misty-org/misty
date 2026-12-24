@@ -8,7 +8,7 @@ import {
   getAgentReview,
   reviewEdited,
   useAgentReviewStore,
-} from "./agent_review_store";
+} from "@misty/work/project/agent_review_store";
 import type * as EditorAiBundle from "./editor_ai_bundle";
 import {
   canSendToOpenRouter,

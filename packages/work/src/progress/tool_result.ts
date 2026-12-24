@@ -48,3 +48,15 @@ export function resultText(result: unknown): { text: string; isError: boolean } 
   }
   return { text: String(result), isError: false };
 }
+
+/** What a step was given, as text. */
+export function argsText(args: unknown): string {
+  if (args == null) return "";
+  if (typeof args === "string") return indentedJson(args) ?? args.trim();
+  try {
+    const text = JSON.stringify(args, null, 2);
+    return text && text !== "{}" && text !== "[]" ? text : "";
+  } catch {
+    return String(args);
+  }
+}

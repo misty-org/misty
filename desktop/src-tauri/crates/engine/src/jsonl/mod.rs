@@ -3,15 +3,19 @@
 
 pub mod translate;
 
+use std::collections::HashMap;
 use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use futures_util::future::BoxFuture;
 use serde_json::{json, Value};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-use tokio::sync::watch;
+use tokio::sync::{oneshot, watch};
 
+use crate::acp::client_policy;
 use crate::adapter::{
     AdapterError, Applied, EngineAdapter, EngineSession, ForkInput, InterruptError, NativeSession,
     OpenSession, RequestAnswer, RollbackTarget, RuntimePolicy, Selection, Snapshot, SteerError,
@@ -19,16 +23,18 @@ use crate::adapter::{
 };
 use crate::capabilities::Capabilities;
 use crate::engine::{AcpFlavor, EngineKind};
+use crate::gate::{AskEverything, GateVerdict, SharedGate};
 use crate::ids::{RequestId, TurnId};
 use crate::modes::{self, ModeSupport};
 use crate::output::{EngineOutput, OutputSink};
 use crate::transport::{CommandSpec, ProcessControl, Spawner, Stdin};
 
 pub use translate::JsonlProtocol;
-use translate::State;
+use translate::{pi, State};
 
 pub const INTERRUPT_TIMEOUT: Duration = Duration::from_secs(10);
 pub const CLOSE_TIMEOUT: Duration = Duration::from_secs(5);
+pub const START_TIMEOUT: Duration = Duration::from_secs(60);
 
 pub type Observer = Arc<dyn Fn(&Value) + Send + Sync>;
 
@@ -52,6 +58,8 @@ pub struct JsonlAdapter {
     spawner: Arc<dyn Spawner>,
     observer: Option<Observer>,
     interrupt_timeout: Duration,
+    gate: SharedGate,
+    writable: Vec<PathBuf>,
 }
 
 impl JsonlAdapter {
@@ -62,7 +70,15 @@ impl JsonlAdapter {
             spawner,
             observer: None,
             interrupt_timeout: INTERRUPT_TIMEOUT,
+            gate: Arc::new(AskEverything),
+            writable: Vec::new(),
         }
+    }
+
+    pub fn with_gate(mut self, gate: SharedGate, writable: Vec<PathBuf>) -> Self {
+        self.gate = gate;
+        self.writable = writable;
+        self
     }
 
     pub fn with_observer(mut self, observer: Observer) -> Self {
@@ -80,6 +96,10 @@ impl JsonlAdapter {
             .resume
             .as_ref()
             .map(|native| native.session_id.clone());
+        let mut write_roots = vec![input.folder.clone()];
+        write_roots.extend(self.writable.iter().map(|dir| input.folder.join(dir)));
+        let mut roots = write_roots.clone();
+        roots.extend(input.extra_dirs.iter().map(|dir| input.folder.join(dir)));
         let (ended, _) = watch::channel(0u64);
         let caps = Capabilities::for_engine(self.kind);
         let state = State::new(self.kind, self.protocol, input.thread.clone(), native);
@@ -92,6 +112,11 @@ impl JsonlAdapter {
             interrupt_timeout: self.interrupt_timeout,
             state: Mutex::new(state),
             launch: Mutex::new(input),
+            gate: Arc::clone(&self.gate),
+            roots,
+            write_roots,
+            waiters: Mutex::new(HashMap::new()),
+            relaunch: AtomicBool::new(false),
             proc: tokio::sync::Mutex::new(None),
             ended,
         });
@@ -130,6 +155,8 @@ struct Proc {
     stdin: Option<Stdin>,
     control: Arc<dyn ProcessControl>,
     reader: tokio::task::JoinHandle<()>,
+    /// Holds Pi's extension for as long as Pi runs.
+    _files: Option<tempfile::TempDir>,
 }
 
 struct Shared {
@@ -141,6 +168,11 @@ struct Shared {
     interrupt_timeout: Duration,
     state: Mutex<State>,
     launch: Mutex<OpenSession>,
+    gate: SharedGate,
+    roots: Vec<PathBuf>,
+    write_roots: Vec<PathBuf>,
+    waiters: Mutex<HashMap<String, oneshot::Sender<Value>>>,
+    relaunch: AtomicBool,
     proc: tokio::sync::Mutex<Option<Proc>>,
     ended: watch::Sender<u64>,
 }
@@ -178,6 +210,103 @@ impl Shared {
             .map_err(|error| error.to_string())?;
         stdin.flush().await.map_err(|error| error.to_string())
     }
+
+    /// Sends Pi a command and waits for its answer.
+    async fn ask_pi(&self, command: &str) -> Result<Value, AdapterError> {
+        let id = format!("misty-{command}");
+        let (send, receive) = oneshot::channel();
+        lock(&self.waiters).insert(id.clone(), send);
+        self.write_line(&json!({ "id": id, "type": command }).to_string())
+            .await
+            .map_err(AdapterError::Transport)?;
+        match tokio::time::timeout(START_TIMEOUT, receive).await {
+            Ok(Ok(value)) if value["success"] == true => Ok(value["data"].clone()),
+            Ok(Ok(value)) => Err(AdapterError::Protocol(
+                value["error"]
+                    .as_str()
+                    .unwrap_or("Pi refused to start.")
+                    .to_owned(),
+            )),
+            Ok(Err(_)) => Err(AdapterError::SessionStopped),
+            Err(_) => Err(AdapterError::Transport("Pi didn't answer.".into())),
+        }
+    }
+
+    /// Answers for the person where the mode they chose already does. A refusal always stands.
+    fn by_mode(&self, call: &Value, verdict: GateVerdict) -> GateVerdict {
+        if verdict != GateVerdict::Ask {
+            return verdict;
+        }
+        let policy = lock(&self.launch).policy.clone();
+        let caps = Capabilities::for_engine(self.kind);
+        let support = modes::support(self.kind, &caps, policy.sandboxed, &[]);
+        let mode = support.resolve(Some(policy.mode()));
+        match client_policy::verdict(call, &self.roots, false) {
+            GateVerdict::Allow => GateVerdict::Allow,
+            _ => client_policy::verdict_by_mode(call, &self.write_roots, mode),
+        }
+    }
+}
+
+fn run_pi(shared: &Arc<Shared>, effects: Vec<pi::Effect>) {
+    let mut outputs = Vec::new();
+    for effect in effects {
+        match effect {
+            pi::Effect::Out(output) => outputs.push(output),
+            pi::Effect::Write(line) => {
+                let shared = Arc::clone(shared);
+                tokio::spawn(async move {
+                    let _ = shared.write_line(&line).await;
+                });
+            }
+            pi::Effect::Gate { native, ask } => {
+                let shared = Arc::clone(shared);
+                tokio::spawn(async move {
+                    let call = ask.input.clone();
+                    let verdict = shared.by_mode(&call, shared.gate.decide(*ask).await);
+                    let effects =
+                        shared.state(|state| state.pi_verdict(&native, verdict, now_ms()));
+                    run_pi(&shared, effects);
+                });
+            }
+            pi::Effect::Granted(grant) => shared.gate.granted(grant),
+            pi::Effect::Abort => {
+                let shared = Arc::clone(shared);
+                tokio::spawn(async move { abort_pi(&shared).await });
+            }
+        }
+    }
+    shared.emit(outputs);
+}
+
+async fn abort_pi(shared: &Arc<Shared>) {
+    for line in shared.state(State::pi_let_go) {
+        let _ = shared.write_line(&line).await;
+    }
+    let _ = shared
+        .write_line(&json!({ "type": "abort" }).to_string())
+        .await;
+}
+
+#[allow(
+    clippy::disallowed_methods,
+    reason = "writes Misty's own extension into a new private folder"
+)]
+fn write_extension() -> std::io::Result<(tempfile::TempDir, PathBuf)> {
+    let dir = tempfile::Builder::new().prefix("misty-pi-").tempdir()?;
+    let path = dir.path().join("misty-approvals.ts");
+    std::fs::write(&path, pi::EXTENSION)?;
+    Ok((dir, path))
+}
+
+fn pi_images(input: &TurnInput) -> Vec<Value> {
+    input
+        .attachments
+        .iter()
+        .filter_map(|file| Some((file.mime.as_deref()?, file.data.as_deref()?)))
+        .filter(|(mime, _)| mime.starts_with("image/"))
+        .map(|(mime, data)| json!({ "type": "image", "data": data, "mimeType": mime }))
+        .collect()
 }
 
 fn push_if_missing(args: &mut Vec<OsString>, flag: &str) {
@@ -226,9 +355,20 @@ pub fn build_command(
         JsonlProtocol::PiRpc => {
             args.push(OsString::from("--mode"));
             args.push(OsString::from("rpc"));
-            if let Some(model) = open.selection.model.as_deref() {
-                args.push(OsString::from("--model"));
-                args.push(OsString::from(model));
+            let selected = |value: &Option<String>| value.clone().filter(|id| id != "default");
+            let session = native_session
+                .map(str::to_owned)
+                .filter(|id| !id.is_empty());
+            for (flag, value) in [
+                ("--model", selected(&open.selection.model)),
+                ("--thinking", selected(&open.selection.effort)),
+                ("--append-system-prompt", open.system.clone()),
+                ("--session", session),
+            ] {
+                if let Some(value) = value.filter(|value| !value.is_empty()) {
+                    args.push(OsString::from(flag));
+                    args.push(OsString::from(value));
+                }
             }
             for extra in &open.args {
                 if !args.contains(extra) {
@@ -267,11 +407,29 @@ async fn read_output(
                 observer(&value);
             }
         }
+        if shared.protocol == JsonlProtocol::PiRpc {
+            let value = serde_json::from_str::<Value>(line.trim()).unwrap_or_default();
+            if value["type"] == "extension_ui_request" {
+                let effects = shared.state(|state| state.pi_asks(&value));
+                run_pi(&shared, effects);
+                continue;
+            }
+            let waiter = value["id"]
+                .as_str()
+                .filter(|_| value["type"] == "response")
+                .and_then(|id| lock(&shared.waiters).remove(id));
+            if let Some(waiter) = waiter {
+                let _ = waiter.send(value);
+                continue;
+            }
+        }
         let outputs = shared.state(|state| state.on_line(&line, now_ms()));
         shared.emit(outputs);
     }
     let exit_code = control.wait().await;
     *shared.proc.lock().await = None;
+    lock(&shared.waiters).clear();
+    shared.state(State::pi_let_go);
     let outputs = shared.state(|state| state.on_process_exit(exit_code, now_ms()));
     shared.emit(outputs);
 }
@@ -312,20 +470,73 @@ impl JsonlSession {
         }
     }
 
+    /// Starts Pi with Misty's extension and checks that it loaded, before anything is asked of it.
     async fn ensure_persistent_process(&self) -> Result<(), AdapterError> {
-        let mut proc = self.shared.proc.lock().await;
-        if proc.is_some() {
+        if self.shared.relaunch.swap(false, Ordering::SeqCst) {
+            self.shut().await;
+        }
+        if self.running().await {
             return Ok(());
         }
+        let known = self.native_session();
+        let started = match self.start_pi(known.as_deref()).await {
+            // Pi closes at once when the session it is given is gone.
+            Err(AdapterError::SessionStopped | AdapterError::Transport(_)) if known.is_some() => {
+                self.shut().await;
+                self.start_pi(None).await
+            }
+            started => started,
+        };
+        if started.is_err() {
+            self.stop_now().await;
+        }
+        started
+    }
+
+    async fn stop_now(&self) {
+        let control = {
+            let proc = self.shared.proc.lock().await;
+            proc.as_ref().map(|proc| Arc::clone(&proc.control))
+        };
+        if let Some(control) = control {
+            control.kill().await;
+        }
+        self.shut().await;
+    }
+
+    async fn start_pi(&self, session: Option<&str>) -> Result<(), AdapterError> {
+        let (files, extension) =
+            write_extension().map_err(|error| AdapterError::Transport(error.to_string()))?;
+        self.launch_pi(session, files, &extension).await?;
+        let listed = self.shared.ask_pi("get_commands").await?;
+        let loaded = listed["commands"]
+            .as_array()
+            .is_some_and(|commands| commands.iter().any(|command| command["name"] == pi::READY));
+        if !loaded {
+            return Err(AdapterError::Protocol(
+                "Pi didn't load Misty's approval step, so it could act without asking. Update Pi and try again.".into(),
+            ));
+        }
+        let state = self.shared.ask_pi("get_state").await?;
+        let text = |value: &Value| value.as_str().map(str::to_owned);
+        let outputs = self.shared.state(|kept| {
+            kept.emit_session(text(&state["sessionId"]), text(&state["model"]["id"]))
+        });
+        self.shared.emit(outputs);
+        Ok(())
+    }
+
+    async fn launch_pi(
+        &self,
+        session: Option<&str>,
+        files: tempfile::TempDir,
+        extension: &Path,
+    ) -> Result<(), AdapterError> {
+        let mut proc = self.shared.proc.lock().await;
         let open = lock(&self.shared.launch).clone();
-        let native = self.native_session();
-        let spec = build_command(
-            self.shared.kind,
-            self.shared.protocol,
-            &open,
-            native.as_deref(),
-            None,
-        );
+        let (kind, protocol) = (self.shared.kind, self.shared.protocol);
+        let mut spec = build_command(kind, protocol, &open, session, None);
+        spec.arg("--extension").arg(extension);
         let spawned = self
             .shared
             .spawner
@@ -341,6 +552,7 @@ impl JsonlSession {
             stdin: Some(spawned.stdin),
             control: spawned.control,
             reader,
+            _files: Some(files),
         });
         Ok(())
     }
@@ -371,6 +583,7 @@ impl JsonlSession {
             stdin: Some(spawned.stdin),
             control: spawned.control,
             reader,
+            _files: None,
         });
         Ok(())
     }
@@ -393,11 +606,15 @@ impl EngineSession for JsonlSession {
             let started = if self.shared.protocol.is_persistent_rpc() {
                 match self.ensure_persistent_process().await {
                     Ok(()) => {
-                        let cmd = json!({
+                        let mut cmd = json!({
                             "type": "prompt",
                             "message": input.text,
-                        })
-                        .to_string();
+                        });
+                        let images = pi_images(&input);
+                        if !images.is_empty() {
+                            cmd["images"] = json!(images);
+                        }
+                        let cmd = cmd.to_string();
                         self.shared
                             .write_line(&cmd)
                             .await
@@ -435,10 +652,7 @@ impl EngineSession for JsonlSession {
             ended.borrow_and_update();
             self.shared.state(State::mark_stopped);
             if self.shared.protocol.is_persistent_rpc() {
-                let _ = self
-                    .shared
-                    .write_line(&json!({ "type": "abort" }).to_string())
-                    .await;
+                abort_pi(&self.shared).await;
             }
             if let Some(control) = self
                 .shared
@@ -490,9 +704,16 @@ impl EngineSession for JsonlSession {
     fn answer(
         &mut self,
         request: RequestId,
-        _answer: RequestAnswer,
+        answer: RequestAnswer,
     ) -> BoxFuture<'_, Result<(), AdapterError>> {
-        Box::pin(async move { Err(AdapterError::UnknownRequest(request)) })
+        Box::pin(async move {
+            let effects = self
+                .shared
+                .state(|state| state.pi_answer(&request, answer, now_ms()))
+                .ok_or(AdapterError::UnknownRequest(request))?;
+            run_pi(&self.shared, effects);
+            Ok(())
+        })
     }
 
     fn rollback(
@@ -534,7 +755,11 @@ impl EngineSession for JsonlSession {
     fn set_mode(&mut self, policy: RuntimePolicy) -> BoxFuture<'_, Result<Applied, AdapterError>> {
         Box::pin(async move {
             lock(&self.shared.launch).policy = policy;
-            Ok(Applied::NextTurn)
+            // Misty answers each of Pi's questions itself, so a new mode counts at once.
+            Ok(match self.shared.protocol {
+                JsonlProtocol::PiRpc => Applied::Now,
+                _ => Applied::NextTurn,
+            })
         })
     }
 
@@ -543,7 +768,11 @@ impl EngineSession for JsonlSession {
         selection: Selection,
     ) -> BoxFuture<'_, Result<Applied, AdapterError>> {
         Box::pin(async move {
-            lock(&self.shared.launch).selection = selection;
+            let mut launch = lock(&self.shared.launch);
+            if launch.selection != selection {
+                launch.selection = selection;
+                self.shared.relaunch.store(true, Ordering::SeqCst);
+            }
             Ok(Applied::NextTurn)
         })
     }
@@ -562,3 +791,7 @@ impl EngineSession for JsonlSession {
 #[cfg(test)]
 #[path = "tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "pi_tests.rs"]
+mod pi_tests;

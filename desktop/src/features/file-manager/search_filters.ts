@@ -1,11 +1,24 @@
 import { previewKind, type SearchNarrow } from "@/features/files";
+import {
+  changedAfter,
+  datePasses,
+  sizePasses,
+  sizeRange,
+  type DateFilter,
+  type SizeFilter,
+} from "@misty/work/files/size_and_date";
 import { mimeFromName } from "./file_mime";
 import { itemShape, type FileItem } from "./model";
 
 export type KindFilter = "any" | "folder" | "document" | "picture" | "video" | "audio" | "text";
-export type SizeFilter = "any" | "small" | "medium" | "large" | "huge";
-export type DateFilter = "any" | "today" | "week" | "month" | "year";
 export type WhereFilter = "here" | "everywhere";
+
+export {
+  dateOptions,
+  sizeOptions,
+  type DateFilter,
+  type SizeFilter,
+} from "@misty/work/files/size_and_date";
 
 export interface FilesFilters {
   kind: KindFilter;
@@ -32,29 +45,10 @@ export const kindOptions: { value: KindFilter; label: string }[] = [
   { value: "text", label: "Text and code" },
 ];
 
-export const sizeOptions: { value: SizeFilter; label: string }[] = [
-  { value: "any", label: "Any size" },
-  { value: "small", label: "Under 1 MB" },
-  { value: "medium", label: "1 MB to 100 MB" },
-  { value: "large", label: "100 MB to 1 GB" },
-  { value: "huge", label: "Over 1 GB" },
-];
-
-export const dateOptions: { value: DateFilter; label: string }[] = [
-  { value: "any", label: "Any time" },
-  { value: "today", label: "Today" },
-  { value: "week", label: "Past 7 days" },
-  { value: "month", label: "Past 30 days" },
-  { value: "year", label: "Past year" },
-];
-
 export const whereOptions: { value: WhereFilter; label: string }[] = [
   { value: "here", label: "This folder" },
   { value: "everywhere", label: "Everywhere" },
 ];
-
-const MB = 1024 * 1024;
-const DAY = 24 * 60 * 60 * 1000;
 
 function kindPasses(item: FileItem, kind: KindFilter) {
   if (kind === "any") return true;
@@ -67,26 +61,6 @@ function kindPasses(item: FileItem, kind: KindFilter) {
   if (kind === "audio") return shown === "audio";
   if (kind === "text") return shown === "text";
   return shown === "pdf" || shown === "document";
-}
-
-function sizePasses(item: FileItem, size: SizeFilter) {
-  if (size === "any") return true;
-  if (itemShape(item) === "folder") return false;
-  if (size === "small") return item.size < MB;
-  if (size === "medium") return item.size >= MB && item.size < 100 * MB;
-  if (size === "large") return item.size >= 100 * MB && item.size < 1024 * MB;
-  return item.size >= 1024 * MB;
-}
-
-function datePasses(item: FileItem, modified: DateFilter, now: number) {
-  if (modified === "any") return true;
-  if (modified === "today") {
-    const start = new Date(now);
-    start.setHours(0, 0, 0, 0);
-    return item.modifiedMs >= start.getTime();
-  }
-  const days = modified === "week" ? 7 : modified === "month" ? 30 : 365;
-  return item.modifiedMs >= now - days * DAY;
 }
 
 export const filtering = (filters: FilesFilters) =>
@@ -173,17 +147,11 @@ export function narrowOf(filters: FilesFilters, now = Date.now()): SearchNarrow 
   const narrow: SearchNarrow = {};
   if (filters.kind === "folder") narrow.folders = true;
   else if (filters.kind !== "any") narrow.extensions = EXTENSIONS[filters.kind] ?? [];
-  if (filters.size === "small") narrow.sizeBelow = MB;
-  if (filters.size === "medium") Object.assign(narrow, { sizeAtLeast: MB, sizeBelow: 100 * MB });
-  if (filters.size === "large")
-    Object.assign(narrow, { sizeAtLeast: 100 * MB, sizeBelow: 1024 * MB });
-  if (filters.size === "huge") narrow.sizeAtLeast = 1024 * MB;
-  if (filters.modified !== "any") {
-    const start = new Date(now);
-    start.setHours(0, 0, 0, 0);
-    const days = filters.modified === "week" ? 7 : filters.modified === "month" ? 30 : 365;
-    narrow.modifiedAfter = filters.modified === "today" ? start.getTime() : now - days * DAY;
-  }
+  const [from, below] = sizeRange(filters.size);
+  if (from !== undefined) narrow.sizeAtLeast = from;
+  if (below !== undefined) narrow.sizeBelow = below;
+  const after = changedAfter(filters.modified, now);
+  if (after !== undefined) narrow.modifiedAfter = after;
   return Object.keys(narrow).length ? narrow : undefined;
 }
 
@@ -196,7 +164,7 @@ export function passes(item: FileItem, filters: FilesFilters, now: number) {
   return (
     tagsPass(item, filters.tags) &&
     kindPasses(item, filters.kind) &&
-    sizePasses(item, filters.size) &&
-    datePasses(item, filters.modified, now)
+    sizePasses({ size: item.size, folder: itemShape(item) === "folder" }, filters.size) &&
+    datePasses(item.modifiedMs, filters.modified, now)
   );
 }

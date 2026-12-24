@@ -20,7 +20,7 @@ import {
   lspStatusKey,
   setLspServerStatus,
   useEditorDiagnosticsStore,
-} from "./editor_diagnostics_store";
+} from "@misty/work/project/editor_diagnostics_store";
 import {
   filePathToUri,
   projectTargetKey,
@@ -29,7 +29,7 @@ import {
   type LspInstallResult,
   type LspLanguage,
   type LspServerStatus,
-} from "./editor_lsp_types";
+} from "@misty/work/project/editor_lsp_types";
 
 export const EDITOR_LSP_EVENT = "misty://editor-lsp";
 

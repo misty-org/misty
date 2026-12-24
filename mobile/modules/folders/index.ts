@@ -1,4 +1,4 @@
-import { requireOptionalNativeModule } from "expo";
+import { nativeModule } from "../native";
 
 export type FolderItem = { path: string; name: string; folder: boolean; size: number; modifiedAt: number; readOnly: boolean; /** Only with `hidden`: a hidden item or a link. */ hidden?: boolean };
 /** Something a move has copied, as it was then. Its path is the one it was copied from. */
@@ -55,4 +55,4 @@ export type Folders = {
 };
 
 /** Nothing in an app that was built before this module. */
-export const folders = requireOptionalNativeModule<Folders>("MistyFolders");
+export const folders = nativeModule<Folders>("MistyFolders");

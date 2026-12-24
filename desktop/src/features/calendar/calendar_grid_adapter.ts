@@ -1,0 +1,256 @@
+import type {
+  CalendarDueItem,
+  CalendarMutedEvent,
+  CalendarWorkSession,
+  DayString,
+  UsableHoursRange,
+  UsableHoursWindow,
+} from "@misty/ui";
+import type {
+  CalendarEventRecord,
+  CalendarSettingsRecord,
+  CalendarShortfall,
+  UsableHourWindow,
+} from "@misty/work/calendar/calendar_types";
+import { buildWeekGrid, computeCalendarShortfalls } from "@misty/work/calendar/week_layout";
+import type { OwnerPageRecord } from "@misty/work/pages/page_types";
+import type { AssignedSpaceTaskItem } from "./api/calendar_api";
+
+export const DEFAULT_CALENDAR_SETTINGS: CalendarSettingsRecord = {
+  timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+  usable_hours: [1, 2, 3, 4, 5].map((day) => ({ day, start: "09:00", end: "18:00" })),
+  max_session_minutes: 90,
+  reminder_minutes_before: 15,
+  updated_at: "",
+};
+
+export function toDayString(date: Date): DayString {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}` as DayString;
+}
+
+export function startOfWeekDayString(anchor: Date = new Date()): DayString {
+  const copy = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate());
+  const weekday = copy.getDay();
+  // Start week on Monday (offset Sunday -> -6).
+  const offset = weekday === 0 ? -6 : 1 - weekday;
+  copy.setDate(copy.getDate() + offset);
+  return toDayString(copy);
+}
+
+export function shiftDayString(day: DayString, deltaDays: number): DayString {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  if (!match) return startOfWeekDayString();
+  const next = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + deltaDays);
+  return toDayString(next);
+}
+
+export function weekRangeIso(weekStart: DayString): { from: string; to: string } {
+  const startMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(weekStart);
+  const year = Number(startMatch?.[1] ?? 2026);
+  const month = Number(startMatch?.[2] ?? 1) - 1;
+  const day = Number(startMatch?.[3] ?? 1);
+  // Pad 1 day on each end so timezone offsets around midnight are always covered.
+  const fromDate = new Date(Date.UTC(year, month, day - 1, 0, 0, 0));
+  const toDate = new Date(Date.UTC(year, month, day + 8, 0, 0, 0));
+  return { from: fromDate.toISOString(), to: toDate.toISOString() };
+}
+
+function parseHourNumber(clock: string, fallback: number): number {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(clock.trim());
+  if (!match) return fallback;
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  return Math.max(0, Math.min(24, hour + (minute >= 30 ? 1 : 0)));
+}
+
+export function toUsableHoursWindow(
+  windows: readonly UsableHourWindow[] | undefined,
+): UsableHoursWindow {
+  if (!windows || windows.length === 0) {
+    return { startHour: 9, endHour: 18 };
+  }
+  const byWeekday: Partial<Record<number, UsableHoursRange | null>> = {};
+  for (let day = 0; day <= 6; day++) {
+    const matches = windows.filter((entry) => entry.day === day);
+    if (matches.length === 0) {
+      byWeekday[day] = null;
+      continue;
+    }
+    const startHour = Math.min(...matches.map((entry) => parseHourNumber(entry.start, 9)));
+    const endHour = Math.max(...matches.map((entry) => parseHourNumber(entry.end, 18)));
+    byWeekday[day] = { startHour, endHour: Math.max(startHour + 1, endHour) };
+  }
+  const active = Object.values(byWeekday).filter((range): range is UsableHoursRange =>
+    Boolean(range),
+  );
+  const startHour = active.length > 0 ? Math.min(...active.map((r) => r.startHour)) : 9;
+  const endHour = active.length > 0 ? Math.max(...active.map((r) => r.endHour)) : 18;
+  return { startHour, endHour, byWeekday };
+}
+
+function formatDueClock(iso: string | null, timezone: string): string | undefined {
+  if (!iso) return undefined;
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return undefined;
+  try {
+    return new Intl.DateTimeFormat(undefined, {
+      timeZone: timezone,
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).format(new Date(ms));
+  } catch {
+    return undefined;
+  }
+}
+
+export interface CalendarGridViewData {
+  dueItems: CalendarDueItem[];
+  events: CalendarMutedEvent[];
+  sessions: CalendarWorkSession[];
+  usableHours: UsableHoursWindow;
+  startHour: number;
+  endHour: number;
+  eventIdByGridId: Record<string, string>;
+  assignedTaskByDueId: Record<string, AssignedSpaceTaskItem>;
+}
+
+export function buildCalendarGridView(params: {
+  weekStart: DayString;
+  events: readonly CalendarEventRecord[];
+  settings: CalendarSettingsRecord | null;
+  shortfalls: readonly CalendarShortfall[];
+  assignedTasks: readonly AssignedSpaceTaskItem[];
+  pagesById: Readonly<Record<string, OwnerPageRecord>>;
+  nowIso?: string;
+}): CalendarGridViewData {
+  const settings = params.settings ?? DEFAULT_CALENDAR_SETTINGS;
+  const timezone = settings.timezone || "UTC";
+  const layout = buildWeekGrid(params.events, params.weekStart, timezone);
+  const resolvedShortfalls =
+    params.shortfalls.length > 0
+      ? params.shortfalls
+      : computeCalendarShortfalls(
+          params.events,
+          settings,
+          params.nowIso ?? new Date().toISOString(),
+        );
+
+  const shortfallByDueId = new Map(resolvedShortfalls.map((item) => [item.due_item_id, item]));
+  const dueItems: CalendarDueItem[] = [];
+  const mutedEvents: CalendarMutedEvent[] = [];
+  const sessions: CalendarWorkSession[] = [];
+  const eventIdByGridId: Record<string, string> = {};
+  const assignedTaskByDueId: Record<string, AssignedSpaceTaskItem> = {};
+  const seenDueIds = new Set<string>();
+
+  for (const dayCol of layout.days) {
+    const dayKey = dayCol.dayKey as DayString;
+
+    for (const due of dayCol.dueItems) {
+      seenDueIds.add(due.id);
+      const sf = shortfallByDueId.get(due.id);
+      eventIdByGridId[due.id] = due.id;
+      dueItems.push({
+        id: due.id,
+        title: due.title,
+        dueDay: dayKey,
+        dueTimeLabel: due.all_day ? undefined : formatDueClock(due.due_at, timezone),
+        source: due.source_site || undefined,
+        href: due.link || undefined,
+        linkLabel: due.source_site || undefined,
+        completed: due.done_at !== null,
+        shortfall: Boolean(sf),
+        shortfallMinutes: sf?.missing_minutes,
+        shortfallReason: sf?.reason || due.unscheduled_reason || undefined,
+      });
+    }
+
+    for (const block of dayCol.blocks) {
+      const record = block.occurrence.event;
+      const gridId = block.occurrence.occurrenceKey;
+      eventIdByGridId[gridId] = record.id;
+      if (record.kind === "work_session") {
+        const attached = record.attached_page_id
+          ? {
+              id: record.attached_page_id,
+              title: params.pagesById[record.attached_page_id]?.title || "Attached page",
+            }
+          : undefined;
+        sessions.push({
+          id: gridId,
+          title: record.title,
+          day: dayKey,
+          startMinute: Math.round(block.startMinutes),
+          endMinute: Math.round(block.endMinutes),
+          actor: record.created_by_kind,
+          botName: record.created_by_kind === "bot" ? record.created_by_bot_id || "Bot" : undefined,
+          botSeed: record.created_by_bot_id || record.id,
+          completed: record.done_at !== null,
+          movedNote: record.moved_note || undefined,
+          attachedPage: attached,
+          dueItemId: record.linked_due_id || undefined,
+        });
+      } else {
+        mutedEvents.push({
+          id: gridId,
+          title: record.title,
+          day: dayKey,
+          startMinute: Math.round(block.startMinutes),
+          endMinute: Math.round(block.endMinutes),
+          calendarName: record.source_site || undefined,
+        });
+      }
+    }
+  }
+
+  // Include shortfalls for due items slightly outside the visible week so "What won't fit" is never hidden.
+  for (const sf of resolvedShortfalls) {
+    if (seenDueIds.has(sf.due_item_id)) continue;
+    const dueDay = sf.due_at.slice(0, 10) as DayString;
+    eventIdByGridId[sf.due_item_id] = sf.due_item_id;
+    dueItems.push({
+      id: sf.due_item_id,
+      title: sf.title,
+      dueDay,
+      dueTimeLabel: formatDueClock(sf.due_at, timezone),
+      shortfall: true,
+      shortfallMinutes: sf.missing_minutes,
+      shortfallReason: sf.reason,
+      completed: false,
+    });
+  }
+
+  // Merge live assigned Space tasks (read-only) into the due-items strip.
+  for (const task of params.assignedTasks) {
+    const dueDay = task.dueDate.slice(0, 10) as DayString;
+    const id = `space-task:${task.id}`;
+    assignedTaskByDueId[id] = task;
+    dueItems.push({
+      id,
+      title: task.key ? `${task.key} ${task.title}` : task.title,
+      dueDay,
+      source: task.spaceName,
+      linkLabel: `${task.spaceName}, assigned task`,
+      completed: task.status === "done",
+    });
+  }
+
+  const usableHours = toUsableHoursWindow(settings.usable_hours);
+  const startHour = Math.max(0, Math.min(7, usableHours.startHour - 1));
+  const endHour = Math.min(24, Math.max(22, usableHours.endHour + 1));
+
+  return {
+    dueItems,
+    events: mutedEvents,
+    sessions,
+    usableHours,
+    startHour,
+    endHour,
+    eventIdByGridId,
+    assignedTaskByDueId,
+  };
+}

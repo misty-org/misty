@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SpaceEvent, SpaceMessage } from "@/features/spaces/api/dto/entities";
 import { readRealtimeCursor, resetRealtimeCursors } from "@/features/spaces/api/realtime_cursor";
 import { applyRealtimeEventSafely } from "./apply_realtime_event";
-import { resetCoalescedReloads } from "./coalesced_reload";
+import { resetCoalescedReloads } from "@misty/work/realtime/coalesced_reload";
 import { setSpacesSnapshotQueuedCheck } from "./spaces_snapshot_freshness";
 import { spaceReadEvent } from "./spaces_resync";
 import type { SpacesStore } from "./spaces_store_types";

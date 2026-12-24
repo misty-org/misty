@@ -4,7 +4,7 @@ export function canManageSpaceLifecycle(
   space: Space | undefined,
   action: "rename" | "invite" | "leave" | "delete" | "transfer",
 ): boolean {
-  if (!space || space.is_personal) return false;
+  if (!space) return false;
   if (action === "leave") return space.role !== "owner";
   return space.role === "owner";
 }

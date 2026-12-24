@@ -514,7 +514,7 @@ async fn sftp_reaches_only_a_known_server_and_reads_and_writes_its_folder() {
     );
     let refused = provider.check().await.unwrap_err().to_string();
     assert!(
-        refused.contains("isn't the one this computer knows"),
+        refused.contains("isn't the one this device knows"),
         "{refused}"
     );
     assert!(sftp::trust("127.0.0.1", port, &seen.key).is_err());

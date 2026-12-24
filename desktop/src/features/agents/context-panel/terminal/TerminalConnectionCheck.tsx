@@ -104,7 +104,7 @@ export function TerminalConnectionCheck({ scope, machine }: Props) {
                 <Text size="meta" tone="muted" wrap>
                   {report.projects
                     ? "Open Terminal in the agent Toolkit for a workspace on this computer."
-                    : "Open an approved Personal project on that computer before starting a shell."}
+                    : "Open a workspace in Misty on that computer before starting a shell."}
                 </Text>
               </>
             ) : (

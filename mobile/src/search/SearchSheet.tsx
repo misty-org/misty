@@ -6,12 +6,14 @@ import { useNavigation } from "@react-navigation/native";
 import { useMemo, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { shortTime } from "@/chats/time";
-import { reasonOf, useDoing } from "@/model/asked";
+import { useDoing } from "@/model/asked";
+import { reasonOf } from "@/model/reason";
 import { useSearchUses } from "@/model/search_store";
 import { FoundFiles } from "@/places/FoundFiles";
 import { useFilesFound } from "@/places/use_files_found";
 import type { PagesNavigation } from "@/shell/pages";
-import { searchKinds, type PhoneHit, type PhoneSearchKind } from "./hits";
+import { HitButtons, HitDetails } from "./HitDetails";
+import { searchKinds, type Go, type PhoneHit, type PhoneSearchKind } from "./hits";
 import { useLocalHits } from "./use_local_hits";
 import { useRemoteHits } from "./use_remote_hits";
 
@@ -20,6 +22,8 @@ export function SearchSheet({ open, onClose }: { open: boolean; onClose: () => v
   const navigation = useNavigation<PagesNavigation>();
   const [raw, setRaw] = useState("");
   const [picked, setPicked] = useState<PhoneSearchKind>("all");
+  /** The result whose details are shown in place of the list. */
+  const [about, setAbout] = useState<PhoneHit>();
   const { doing, problem, setProblem, run } = useDoing();
   const { uses, note } = useSearchUses();
   const query = readQuery(raw);
@@ -41,23 +45,38 @@ export function SearchSheet({ open, onClose }: { open: boolean; onClose: () => v
     if (query.kind) setRaw(words);
     setPicked(next === kind ? "all" : next);
   };
+  const close = () => {
+    setAbout(undefined);
+    onClose();
+  };
   const openHit = (hit: PhoneHit) =>
     void run(hit.id, async () => {
       const go = await hit.open();
       note(hit.id, words);
-      onClose();
-      go(navigation);
+      leave(go);
     });
+  const leave = (go: Go) => {
+    close();
+    go(navigation);
+  };
   const empty = typed ? `Nothing matches “${words}”` : searchKinds.find((item) => item.kind === kind)?.empty;
+  const trouble = problem ? <Notice tone="error" message={problem} action={{ label: "Dismiss", onPress: () => setProblem(undefined) }} className="mx-3 mb-2" /> : null;
+  if (about)
+    return (
+      <BottomSheet full open={open} onClose={close} label={about.title} footer={<HitButtons opening={doing === about.id} onBack={() => setAbout(undefined)} onOpen={() => openHit(about)} />}>
+        {trouble}
+        <HitDetails hit={about} onBack={() => setAbout(undefined)} onGo={leave} />
+      </BottomSheet>
+    );
   return (
-    <BottomSheet full open={open} onClose={onClose} label="Search">
+    <BottomSheet full open={open} onClose={close} label="Search">
       <SearchField autoFocus label="Search Misty" value={raw} onChangeText={setRaw} className="mx-3 mb-2" />
       <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} className="mb-1 grow-0" contentContainerClassName="gap-1.5 px-3 py-1">
         {searchKinds.map((item) => (
           <PropertyChip key={item.kind} label="Search in" value={item.label} selected={item.kind === kind} onPress={() => choose(item.kind)} />
         ))}
       </ScrollView>
-      {problem ? <Notice tone="error" message={problem} action={{ label: "Dismiss", onPress: () => setProblem(undefined) }} className="mx-3 mb-2" /> : null}
+      {trouble}
       {remote.problem ? (
         <Notice tone="error" message={`Not everything could be searched. ${reasonOf(remote.problem)}`} action={{ label: "Try again", onPress: remote.retry }} className="mx-3 mb-2" />
       ) : null}
@@ -75,6 +94,7 @@ export function SearchSheet({ open, onClose }: { open: boolean; onClose: () => v
               when={hit.updatedAt && shortTime(Date.parse(hit.updatedAt))}
               end={doing === hit.id ? <Spinner /> : undefined}
               onPress={() => openHit(hit)}
+              onLongPress={hit.message || hit.facts || hit.link || hit.elsewhere ? () => setAbout(hit) : undefined}
             />
           ))}
         </View>
@@ -83,7 +103,7 @@ export function SearchSheet({ open, onClose }: { open: boolean; onClose: () => v
         found={own}
         words={words}
         go={(act) => {
-          onClose();
+          close();
           act();
         }}
       />

@@ -39,7 +39,6 @@ interface WorkspaceAgentChatProps {
   account: string;
   scope: string;
   spaceId?: string;
-  personalSpace?: boolean;
   entry: WorkspaceEntry;
   folder?: VerifiedFolder;
   textareaRef: React.RefObject<HTMLTextAreaElement | null>;
@@ -72,7 +71,6 @@ export function WorkspaceAgentChat({
   account,
   scope,
   spaceId,
-  personalSpace = true,
   entry,
   folder,
   busy,
@@ -177,13 +175,18 @@ export function WorkspaceAgentChat({
   );
 
   const localDevice = useMemo(() => localPlatformInfo(), []);
-  const { items: runtimeItems, deviceControl } = useWorkComposerControls({
+  const {
+    items: runtimeItems,
+    deviceControl,
+    deviceReadiness,
+  } = useWorkComposerControls({
     account,
     scope,
     conversationId: workspaceChatId(entry.id),
     engine: activeEngine,
     localDevice,
     folder: folder?.path,
+    workspaceId: entry.id,
     disabled: launching || busy,
   });
   const composerItems = runtimeItems;
@@ -206,7 +209,7 @@ export function WorkspaceAgentChat({
       channelName={entry.name}
       workingFolder={folder?.path}
       tools
-      reviewOwner={spaceId && account ? { account, spaceId, personal: personalSpace } : undefined}
+      reviewOwner={spaceId && account ? { account, spaceId, personal: false } : undefined}
       header={header}
       overview={overview}
     >
@@ -272,7 +275,12 @@ export function WorkspaceAgentChat({
               popup={slashMenu.popup}
               onSubmit={() => void submitPrompt()}
               busy={launching || busy || verifiedBusy}
-              sendBlocked={!folder?.path || !activeEngine || Boolean(launcher.loading)}
+              sendBlocked={
+                !folder?.path ||
+                !activeEngine ||
+                Boolean(launcher.loading) ||
+                !deviceReadiness.canSend
+              }
               validationMessage={
                 launchError ??
                 elsewhere?.problem ??

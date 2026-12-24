@@ -27,7 +27,7 @@ export function savedTurnRuns(bot: BotRecord, saved: readonly SavedTurn[]): BotT
         owner_user_id: bot.account || "local",
         actor_kind: "human",
         session_id: bot.sessionId,
-        device_id: bot.deviceId,
+        device_id: bot.deviceId ?? undefined,
         prompt: turn.userPrompt,
         created_at: iso,
       },

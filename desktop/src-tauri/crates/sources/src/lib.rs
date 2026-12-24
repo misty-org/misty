@@ -5,27 +5,46 @@
 //! two kinds of rows apart: what the origin reported, rebuilt by the next scan, and what people
 //! added (tags), which no scan touches. A source whose origin stops answering stays searchable from
 //! its store, marked degraded or lost rather than emptied. Nothing here is ever synced.
+//!
+//! Without the `computer` feature only what reaches cloud storage and servers is left, which is what
+//! the phone uses: it keeps no index and has no disk of its own to walk.
+#[cfg(feature = "computer")]
 pub mod bytes;
 pub mod cloud;
+#[cfg(feature = "computer")]
 pub mod content_id;
+#[cfg(feature = "computer")]
 pub mod content_index;
+#[cfg(feature = "computer")]
 pub mod copies;
 mod drives;
+#[cfg(feature = "computer")]
 pub mod index;
+#[cfg(feature = "computer")]
 pub mod media;
 pub mod model;
+pub mod names;
+pub mod reach;
+#[cfg(feature = "computer")]
 pub mod registry;
 pub mod sftp;
+pub mod sign_in;
+#[cfg(feature = "computer")]
 pub mod store;
 pub mod sums;
+#[cfg(feature = "computer")]
 pub mod sync;
+#[cfg(feature = "computer")]
 pub mod text;
+#[cfg(feature = "computer")]
 pub mod volumes;
+#[cfg(feature = "computer")]
 pub mod watch;
 pub mod web;
 mod webdav;
 
 pub use model::{Availability, Origin, Source, SourceId, SourceKind};
+#[cfg(feature = "computer")]
 pub use registry::Sources;
 
 #[derive(Debug, Clone, thiserror::Error)]
@@ -76,6 +95,7 @@ impl SourceError {
     }
 }
 
+#[cfg(feature = "computer")]
 impl From<rusqlite::Error> for SourceError {
     fn from(error: rusqlite::Error) -> Self {
         Self::Store(error.to_string())
@@ -100,12 +120,14 @@ pub(crate) fn now_ms() -> i64 {
         .unwrap_or(0)
 }
 
+#[cfg(feature = "computer")]
 pub(crate) fn millis(time: Option<std::time::SystemTime>) -> i64 {
     time.and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
         .map(|elapsed| elapsed.as_millis() as i64)
         .unwrap_or(0)
 }
 
+#[cfg(feature = "computer")]
 pub fn register_jobs(kinds: &mut jobs::Kinds) {
     kinds
         .add::<index::IndexJob>()

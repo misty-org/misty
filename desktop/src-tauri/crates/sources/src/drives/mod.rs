@@ -15,7 +15,8 @@ use std::{
 use reqwest::{Client, RequestBuilder, Response, StatusCode, Url};
 
 use crate::{
-    bytes::{Boxed, Stat},
+    cloud::Trashed,
+    reach::{Boxed, Stat},
     sums::SumKind,
     web, SourceError, SourceId, SourceResult,
 };
@@ -24,6 +25,8 @@ use crate::{
 pub(crate) const PIECE: usize = 10 * 1024 * 1024;
 /// A token this close to its end may run out on the way.
 const TOKEN_MARGIN_MS: i64 = 60_000;
+
+const OWN_PAGE: &str = "This storage opens its trash only on its own page.";
 
 pub(crate) trait Drive: Send + Sync {
     /// A name the service gives the signed-in account, which no other account has.
@@ -44,6 +47,18 @@ pub(crate) trait Drive: Send + Sync {
     }
     /// Moves an item to the trash the service keeps.
     fn trash<'a>(&'a self, path: &'a str) -> Boxed<'a, ()>;
+    /// What is in that trash, or nothing where only the service's own page shows it.
+    fn trashed(&self) -> Boxed<'_, Option<Vec<Trashed>>> {
+        Box::pin(async { Ok(None) })
+    }
+    /// Brings an item back from the trash to the folder it was in.
+    fn untrash<'a>(&'a self, _: &'a str) -> Boxed<'a, ()> {
+        Box::pin(async { Err(SourceError::Invalid(OWN_PAGE.into())) })
+    }
+    /// Deletes an item in the trash for good.
+    fn delete_trashed<'a>(&'a self, _: &'a str) -> Boxed<'a, ()> {
+        Box::pin(async { Err(SourceError::Invalid(OWN_PAGE.into())) })
+    }
     /// Starts a new file of `size` bytes in a folder that is there.
     fn begin<'a>(&'a self, path: &'a str, size: u64) -> Boxed<'a, Box<dyn Session>>;
 }

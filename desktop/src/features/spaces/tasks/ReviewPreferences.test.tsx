@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { reviewInterval, useReviewRefresh } from "./review_preferences";
 import { sourceControlValues } from "@/features/settings/source_control";
-import { sourcePrompt } from "./source_drafts";
+import { sourcePrompt } from "@misty/work/git/source_drafts";
 
 afterEach(() => {
   cleanup();

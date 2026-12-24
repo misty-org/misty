@@ -25,7 +25,7 @@ const catalog = [
   { id: "amp", name: "Amp" },
   { id: "kilo", name: "Kilocode" },
   { id: "kiro", name: "Kiro" },
-  { id: "crush", name: "Charm" },
+  { id: "crush", name: "Crush" },
   { id: "aug", name: "Auggie" },
   { id: "cline", name: "Cline" },
   { id: "freebuff", name: "Freebuff" },
@@ -47,10 +47,14 @@ const catalog = [
   { id: "devin", name: "Devin" },
   { id: "jcode", name: "Jcode" },
   { id: "reasonix", name: "Reasonix" },
+  { id: "fx", name: "fx" },
 ] as const;
 
 export type TerminalAgentId = EngineId | (typeof catalog)[number]["id"];
 export type InstalledTerminalAgent = { id: TerminalAgentId; name: string };
+
+export const terminalAgentName = (id: string): string | undefined =>
+  catalog.find((agent) => agent.id === id)?.name;
 
 export async function listTerminalAgents(scope: string): Promise<InstalledTerminalAgent[]> {
   const ids = await invoke<string[]>("project_terminal_agent_list", {

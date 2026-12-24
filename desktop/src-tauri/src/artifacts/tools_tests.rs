@@ -145,8 +145,7 @@ async fn reading_opens_the_asked_version_into_the_artifacts_folder() {
             "sp",
             &first.id,
             &Source::Bytes(std::sync::Arc::new(body.to_vec())),
-            "",
-            "",
+            None,
         )
         .await
         .unwrap();
@@ -234,8 +233,8 @@ async fn uploading_an_output_again_makes_a_new_version_of_its_artifact() {
         .unwrap()
         .json();
     assert!(made_one.get("project_id").is_none());
-    assert_eq!(made_one["agent_id"], "scout");
-    assert_eq!(made_one["thread_id"], "th");
+    assert!(made_one.get("agent_id").is_none());
+    assert!(made_one.get("thread_id").is_none());
     assert_eq!(
         crate::artifacts::outputs::link_of(&db, "ada", "th", "charts/chart.png")
             .map(|link| link.version),
@@ -260,7 +259,8 @@ async fn uploading_an_output_again_makes_a_new_version_of_its_artifact() {
         .unwrap()
         .json();
     assert_eq!(version["version"], 2);
-    assert_eq!(version["thread_id"], "th");
+    assert!(version.get("thread_id").is_none());
+    assert!(version.get("agent_id").is_none());
 
     let mut other = place(Some(root.path().to_path_buf()));
     other.chat = "another".into();
@@ -289,8 +289,7 @@ async fn an_upload_never_overwrites_a_newer_version() {
         "sp",
         &first.id,
         &Source::Bytes(std::sync::Arc::new(b"theirs".to_vec())),
-        "",
-        "",
+        None,
     )
     .await
     .unwrap();

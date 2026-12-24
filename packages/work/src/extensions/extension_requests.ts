@@ -6,6 +6,8 @@ export interface ListedExtension extends ExtensionItem {
   removable: boolean;
   /** The switch in the agent's own config, for a server that is set up there. */
   config?: { on: boolean; readonly?: string };
+  /** A sign-in that another device started: open in that computer's browser, or how it failed. */
+  signIn?: { waiting: boolean; problem?: string };
 }
 
 export interface ListedExtensionRepo {
@@ -24,7 +26,10 @@ export interface ScannedExtensionRepo extends ListedExtensionRepo {
 export type ExtensionChange =
   | { engine: string; on: boolean }
   | { bot: string; on: boolean }
-  /** Turning it off here uninstalls it, or signs a connected app out. */
+  /**
+   * Turning it off here uninstalls it, or signs a connected app out. Turning on one that needs a
+   * sign-in opens its page in the computer's own browser, and the sign-in ends and stays there.
+   */
   | { installed: boolean }
   | { updated: true }
   | { config: boolean };

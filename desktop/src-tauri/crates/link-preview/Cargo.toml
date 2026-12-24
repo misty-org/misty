@@ -1,0 +1,23 @@
+[package]
+name = "link-preview"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+description = "Reads what a web page says about itself, for the cards under links on the desktop and the phone."
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+base64 = "0.22"
+futures-util = "0.3"
+image = { version = "0.25.10", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
+reqwest = { version = "0.13.4", default-features = false, features = ["rustls-no-provider", "stream"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["net", "rt"] }
+url = "2"
+
+[dev-dependencies]
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }

@@ -43,7 +43,7 @@ export default defineConfig({
       ? Math.max(1, Math.floor(availableParallelism() / 2))
       : Math.max(1, Math.min(10, availableParallelism() - 3)),
     testTimeout: 15_000,
-    include: ["src/**/*.test.{ts,tsx}", "../packages/work/src/**/*.test.ts"],
+    include: ["src/**/*.test.{ts,tsx}", "../packages/{work,terminal}/src/**/*.test.ts"],
     restoreMocks: true,
     setupFiles: ["./src/tests/setup.ts"],
     coverage: {

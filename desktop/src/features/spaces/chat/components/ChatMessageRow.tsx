@@ -26,7 +26,7 @@ import { ChatAvatar } from "./ChatAvatar";
 import { usePinTool } from "./pin_tool";
 import { spansToText } from "./message_text";
 import { useScopedChatPanel } from "@/features/spaces/chat/chat_side_panel_store";
-import { claimedWork } from "@/features/spaces/chat/claimed_work";
+import { claimedWork } from "@misty/work/spaces/claimed_work";
 import { ClaimCard } from "./ClaimCard";
 import { ChatEmojiPicker, isJumbo } from "@/features/spaces/chat/emoji/ChatEmojiPicker";
 import { messageTextForLinks, Span, ReplyLine, EditBox } from "./ChatMessageParts";

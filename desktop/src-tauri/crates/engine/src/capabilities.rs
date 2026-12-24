@@ -443,6 +443,16 @@ fn named_acp(supports_resume: bool, supports_plan: bool) -> Capabilities {
     caps
 }
 
+fn pi() -> Capabilities {
+    let mut caps = named_acp(true, false);
+    caps.planning.emits_todo_list = false;
+    caps.planning.supports_structured_questions = false;
+    caps.tools.supports_mcp_tools = false;
+    caps.tools.accepts_images = true;
+    caps.caps.reports_cost = true;
+    caps
+}
+
 impl Capabilities {
     pub fn for_engine(engine: EngineKind) -> Self {
         match engine {
@@ -455,9 +465,11 @@ impl Capabilities {
             EngineKind::Acp(AcpFlavor::OpenCode) => named_acp(true, true),
             EngineKind::Acp(AcpFlavor::Cursor) => named_acp(true, true),
             EngineKind::Acp(AcpFlavor::Kiro) => named_acp(true, false),
-            EngineKind::Acp(AcpFlavor::Pi) => named_acp(true, false),
+            EngineKind::Acp(AcpFlavor::Pi) => pi(),
             EngineKind::Acp(AcpFlavor::Muse) => named_acp(false, false),
             EngineKind::Acp(AcpFlavor::Fx) => named_acp(false, false),
+            // Whether each can resume is read from its own handshake.
+            EngineKind::Acp(_) => named_acp(false, false),
         }
     }
 

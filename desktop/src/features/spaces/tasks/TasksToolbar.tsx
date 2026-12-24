@@ -31,7 +31,7 @@ import { TaskBulkBar } from "./TaskBulkBar";
 import { MobileBackSlot } from "@/shared/platform/MobileSurface";
 import { TaskDisplayMenu } from "./TaskDisplayMenu";
 import { TaskFilterMenu } from "./TaskFilters";
-import type { ProjectView, TaskLayout } from "./task_display";
+import type { ProjectView, TaskLayout } from "@misty/work/tasks/task_display";
 import type { TasksPageState } from "./use_tasks_page_state";
 import type { TaskPageGroups } from "./use_task_page_groups";
 import type { TaskPageActions } from "./use_task_page_actions";

@@ -1,6 +1,6 @@
 import * as uploads from "./library_upload";
 import type { LibraryUploadOptions } from "./library_upload";
-import { attachmentDownloadPath } from "./attachment_paths";
+import { attachmentDownloadPath } from "@misty/work/spaces/attachment_paths";
 import { downloadProtectedFile, fetchProtectedBlob } from "./protected_download";
 
 export const spaceAttachmentsAPI = {

@@ -288,6 +288,14 @@ fn deliver(app: &AppHandle, event: BrowserEngineEvent) {
             can_go_forward,
         } => {
             crate::browser::agent_pages::page::note_load(app, &tab_id, loading);
+            if !loading {
+                if let Some(bot_id) = crate::browser::bot_browser::signin_tab_bot_id(&tab_id) {
+                    crate::browser::bot_browser::persist_bot_profile_state_best_effort(
+                        app.clone(),
+                        bot_id,
+                    );
+                }
+            }
             let _ = app.emit(
                 "misty://browser-page",
                 serde_json::json!({
@@ -430,6 +438,12 @@ fn deliver(app: &AppHandle, event: BrowserEngineEvent) {
             crate::browser::page_media::receive(app, &tab_id, &raw);
         }
         BrowserEngineEvent::Closed { tab_id, by_itself } => {
+            if let Some((bot_id, _origin)) = crate::browser::bot_browser::take_signin_tab(&tab_id) {
+                crate::browser::bot_browser::persist_bot_profile_state_best_effort(
+                    app.clone(),
+                    bot_id,
+                );
+            }
             crate::browser::page_media::forget(app, &tab_id);
             crate::browser::agent_pages::page::forget(&tab_id);
             crate::browser::cef_bridge::forget_page(&tab_id);

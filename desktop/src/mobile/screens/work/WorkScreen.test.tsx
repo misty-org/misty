@@ -14,12 +14,12 @@ const mock = vi.hoisted(() => ({
   setActiveHost: vi.fn(),
   state: {
     devices: [
-      { id: "mac", name: "Studio Mac", online: true, is_main: true, remote_control: true },
+      { id: "mac", name: "Studio Mac", online: true, main: true, remote_control: true },
     ] as Array<{
       id: string;
       name: string;
       online: boolean;
-      is_main: boolean;
+      main: boolean;
       remote_control: boolean;
     }>,
     activeHostId: "",
@@ -69,7 +69,7 @@ beforeEach(() => {
   useBotsStore.setState({ account: "user-1", botsById: {}, hydrated: true });
   useSessionRegistry.setState({ sessionsById: {} });
   mock.state.devices = [
-    { id: "mac", name: "Studio Mac", online: true, is_main: true, remote_control: true },
+    { id: "mac", name: "Studio Mac", online: true, main: true, remote_control: true },
   ];
   mock.state.activeHostId = "";
   mock.api.mockImplementation(async (path: string) => {
@@ -125,8 +125,8 @@ it("uses real Work groups with account catalog, authorized host data, and exclud
 
 it("hydrates owner Bots, displays computer name and online status, and opens MobileBotThreadScreen on tap", async () => {
   mock.state.devices = [
-    { id: "mac", name: "Studio Mac", online: true, is_main: true, remote_control: true },
-    { id: "linux", name: "Build Box", online: false, is_main: false, remote_control: true },
+    { id: "mac", name: "Studio Mac", online: true, main: true, remote_control: true },
+    { id: "linux", name: "Build Box", online: false, main: false, remote_control: true },
   ];
   useBotsStore.setState({
     account: "user-1",
@@ -147,6 +147,36 @@ it("hydrates owner Bots, displays computer name and online status, and opens Mob
         archived: false,
         createdAt: 1000,
         updatedAt: 2000,
+        default_device_id: "mac",
+        usual_space_id: null,
+        permission_mode: "ask",
+        daily_minutes_limit: 120,
+        daily_usd_limit_cents: 500,
+        card_version: 1,
+        card: {
+          job: "",
+          provider: "codex",
+          model: "",
+          usual_space_id: null,
+          allowed_spaces: [],
+          allowed_projects: [],
+          sites: [],
+          open_web_enabled: false,
+          command_line_enabled: false,
+          allowed_network_hosts: [],
+          approved_actions: [],
+          permission_mode: "ask",
+          daily_minutes_limit: 120,
+          daily_usd_limit_cents: 500,
+          default_device_id: "mac",
+          automations_summary: [],
+        },
+        card_signature: "",
+        signed_by_device_id: "",
+        signed_at: null,
+        requires_reconfirm: false,
+        disabled_at: null,
+        revision: 1,
       },
       "bot-2": {
         botId: "bot-2",
@@ -163,6 +193,36 @@ it("hydrates owner Bots, displays computer name and online status, and opens Mob
         archived: false,
         createdAt: 1000,
         updatedAt: 1500,
+        default_device_id: "linux",
+        usual_space_id: null,
+        permission_mode: "ask",
+        daily_minutes_limit: 120,
+        daily_usd_limit_cents: 500,
+        card_version: 1,
+        card: {
+          job: "",
+          provider: "claude",
+          model: "",
+          usual_space_id: null,
+          allowed_spaces: [],
+          allowed_projects: [],
+          sites: [],
+          open_web_enabled: false,
+          command_line_enabled: false,
+          allowed_network_hosts: [],
+          approved_actions: [],
+          permission_mode: "ask",
+          daily_minutes_limit: 120,
+          daily_usd_limit_cents: 500,
+          default_device_id: "linux",
+          automations_summary: [],
+        },
+        card_signature: "",
+        signed_by_device_id: "",
+        signed_at: null,
+        requires_reconfirm: false,
+        disabled_at: null,
+        revision: 1,
       },
     },
   });
@@ -183,8 +243,8 @@ it("hydrates owner Bots, displays computer name and online status, and opens Mob
 
 it("shows offline explanation when an offline remote computer is selected", async () => {
   mock.state.devices = [
-    { id: "mac", name: "Studio Mac", online: true, is_main: true, remote_control: true },
-    { id: "linux", name: "Build Box", online: false, is_main: false, remote_control: true },
+    { id: "mac", name: "Studio Mac", online: true, main: true, remote_control: true },
+    { id: "linux", name: "Build Box", online: false, main: false, remote_control: true },
   ];
   mock.state.activeHostId = "linux";
 

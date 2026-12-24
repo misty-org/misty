@@ -26,6 +26,7 @@ export function TaskFieldSheet({
   field,
   task,
   made,
+  mixed,
   onChange,
   onMove,
   onClose,
@@ -34,6 +35,8 @@ export function TaskFieldSheet({
   task: Omit<TaskDraft, "title" | "description">;
   /** The task exists, so it stays in its Space, where its people and labels are. */
   made?: boolean;
+  /** It stands for several tasks that differ, so nothing is shown as picked. */
+  mixed?: boolean;
   onChange: (change: TaskChange) => void;
   onMove: (projectId: string) => void;
   onClose: () => void;
@@ -64,22 +67,22 @@ export function TaskFieldSheet({
       case "status": {
         const now = statusChoiceValue(task, setup);
         return statusChoices(setup).map((choice) => (
-          <OptionRow key={choice.value} label={choice.label} mark={<TaskStatusMark status={choice.kind} bare />} selected={choice.value === now} onPress={() => pick(statusChoiceChange(choice.value))} />
+          <OptionRow key={choice.value} label={choice.label} mark={<TaskStatusMark status={choice.kind} bare />} selected={!mixed && choice.value === now} onPress={() => pick(statusChoiceChange(choice.value))} />
         ));
       }
       case "priority":
         return taskPriorities.map((priority) => (
-          <OptionRow key={priority} label={taskPriorityName(priority)} mark={<PriorityMark priority={priority} bare />} selected={priority === task.priority} onPress={() => pick({ priority })} />
+          <OptionRow key={priority} label={taskPriorityName(priority)} mark={<PriorityMark priority={priority} bare />} selected={!mixed && priority === task.priority} onPress={() => pick({ priority })} />
         ));
       case "assignee": {
         const inside = spaces.find((space) => space.id === spaceId)?.memberIds ?? [];
         return (
           <>
-            <OptionRow label="No one" mark={<TaskFace size="sm" />} selected={!task.assignee_user_id} onPress={() => pick({ assignee_user_id: "" })} />
+            <OptionRow label="No one" mark={<TaskFace size="sm" />} selected={!mixed && !task.assignee_user_id} onPress={() => pick({ assignee_user_id: "" })} />
             {people
               .filter((person) => inside.includes(person.id) && !person.ownerId)
               .map(({ id, name }) => (
-                <OptionRow key={id} label={name} mark={<TaskFace personId={id} size="sm" />} selected={id === task.assignee_user_id} onPress={() => pick({ assignee_user_id: id })} />
+                <OptionRow key={id} label={name} mark={<TaskFace personId={id} size="sm" />} selected={!mixed && id === task.assignee_user_id} onPress={() => pick({ assignee_user_id: id })} />
               ))}
           </>
         );

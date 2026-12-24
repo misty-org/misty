@@ -93,6 +93,24 @@ fn a_second_page_shares_the_first_setup_and_sees_the_problems_found() {
 }
 
 #[test]
+fn a_server_may_say_little_about_itself() {
+    let short = json!({ "capabilities": { "textDocumentSync": 1 } });
+    for result in [short, json!({ "capabilities": null }), Value::Null] {
+        let mut session = Session::new(Path::new("/work"));
+        session.began();
+        session.from_client(&setup("w1|a"));
+        let answer = json!({ "jsonrpc": "2.0", "id": 1, "result": result });
+        let done = session.from_server(&answer.to_string());
+        assert_eq!(methods(&done.server), ["initialized"]);
+        let sync = &sent(&done.clients)[0]["result"]["capabilities"]["textDocumentSync"];
+        assert_eq!(
+            *sync,
+            json!({ "openClose": true, "change": 1, "save": null })
+        );
+    }
+}
+
+#[test]
 fn answers_go_to_the_page_that_asked() {
     let mut session = running();
     session.from_client(&setup("w2|b"));

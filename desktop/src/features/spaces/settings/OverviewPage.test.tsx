@@ -59,8 +59,7 @@ const other: Space = {
   ...team,
   id: "home",
   name: "Home",
-  is_personal: true,
-  is_shared: false,
+  is_shared: true,
   avatar_version: 0,
 };
 

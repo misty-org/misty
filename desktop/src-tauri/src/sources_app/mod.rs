@@ -121,12 +121,12 @@ fn saved_secrets(id: &SourceId) -> Result<Secrets, String> {
 /// What signs in to a place, its token still good for a while and never the one just `refused`.
 fn secrets_of(id: &SourceId, refused: Option<&str>) -> Result<Secrets, String> {
     let secrets = saved_secrets(id)?;
-    if oauth::is_usable(&secrets, refused) {
+    if sources::sign_in::is_usable(&secrets, refused) {
         return Ok(secrets);
     }
     let _turn = secrets_turn();
     let mut secrets = saved_secrets(id)?;
-    if !oauth::is_usable(&secrets, refused) {
+    if !sources::sign_in::is_usable(&secrets, refused) {
         oauth::refresh(&mut secrets)?;
         save_secrets(id, &secrets)?;
     }
@@ -377,7 +377,7 @@ pub async fn sources_add_cloud(
     mut request: CloudRequest,
 ) -> Result<Source, String> {
     person_window(&webview)?;
-    if oauth::is_known(&request.service) {
+    if sources::sign_in::is_known(&request.service) {
         return Err("Sign in to that storage in your browser.".into());
     }
     match request.id.take() {

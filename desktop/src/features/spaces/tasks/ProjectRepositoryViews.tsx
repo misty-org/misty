@@ -4,7 +4,7 @@ import { useState } from "react";
 import { formatForgeError } from "@misty/work/git/forge_words";
 import { useUserStore } from "@/features/account/core";
 import { useProfileWindowStore } from "@/features/app-windows";
-import type { LocalTrackerTarget as TrackerTarget } from "./tracker_pages";
+import type { LocalTrackerTarget as TrackerTarget } from "@misty/work/git/tracker_pages";
 import { trackerProvider } from "@misty/work/tasks/project_source";
 import { WorkbenchTrackerInbox } from "./WorkbenchTrackerInbox";
 import { ExternalLink, GitBranch } from "lucide-react";

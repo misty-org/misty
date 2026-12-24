@@ -2,6 +2,7 @@
 
 mod applets;
 mod archive;
+pub mod script_mode;
 mod shell;
 
 pub use shell::{run_command, terminal};

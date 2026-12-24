@@ -24,7 +24,7 @@ import {
   Receipt,
   SquareTerminal,
   TimerReset,
-  type LucideIcon, CircleDot } from "lucide-react-native";
+  type LucideIcon, CircleDot, Waypoints } from "lucide-react-native";
 import { useEffect, useMemo, type ReactNode } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -32,6 +32,7 @@ import { usePlace, useStore } from "@/model/store";
 import { readTurn } from "@/model/turn_reading";
 import type { Conversation } from "@/model/types";
 import type { Pages, PagesNavigation } from "@/shell/pages";
+import { backgroundWork } from "./TasksScreen";
 
 const icons: Record<string, LucideIcon> = {
   tokens: ArrowDownUp,
@@ -81,6 +82,8 @@ function Overview({ conversation, navigation }: { conversation: Conversation; na
       effort: readings.findLast(({ view }) => view?.effort)?.view?.effort,
     };
   }, [conversation, turns]);
+  const { running, ended, commands } = useMemo(() => backgroundWork({ turns }), [turns]);
+  const busy = running.length + commands;
   const last = turns.at(-1);
   const reading = last && readTurn(last);
   const todos = reading && showsTodos(reading.body.todos.todos, reading.live) ? reading.body.todos : undefined;
@@ -99,6 +102,7 @@ function Overview({ conversation, navigation }: { conversation: Conversation; na
       <Group title="Session">
         <GroupRow icon={Bot} label="Agent" value={[engineName(conversation.engine_id), model].filter(Boolean).join(" · ")} />
         {effort ? <GroupRow icon={Gauge} label="Effort" value={effortLabel(effort)} /> : null}
+        <GroupRow icon={Waypoints} label="Background tasks" value={busy ? `${busy} running` : ended.length ? `${ended.length} finished` : "None"} onPress={() => navigation.navigate("BackgroundTasks", { id })} />
         <Facts facts={usageFacts(usage)} />
       </Group>
       <View className="gap-1">

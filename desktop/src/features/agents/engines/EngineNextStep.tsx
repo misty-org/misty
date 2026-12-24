@@ -1,9 +1,14 @@
+import { lazyPart } from "@/shared/lib/LazyPart";
 import { openExternalLink } from "@/shared/platform/open_external_link";
 import { useState } from "react";
 import { ENGINE_DOCS_URLS, ENGINE_NAMES, type EngineId } from "@/features/engine-config/channels";
-import { SignInButton, SignInDialog } from "@/features/engine-config/clis";
+import { SignInButton } from "@/features/engine-config/clis";
 import { Button, notify } from "@misty/ui";
 import type { EngineSetupState, useEngineReadiness } from "./engine_readiness";
+
+const SignInDialog = lazyPart(() =>
+  import("@/features/engine-config/clis/SignInDialog").then((module) => module.SignInDialog),
+);
 
 export function EngineNextStep({
   engine,

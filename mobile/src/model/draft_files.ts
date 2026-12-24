@@ -1,7 +1,10 @@
 import { File } from "expo-file-system";
 import { launchImageLibraryAsync, UIImagePickerPreferredAssetRepresentationMode } from "expo-image-picker";
-import { checkAttachment, type QueuedAttachment } from "@misty/work/host/queued_messages";
+import { checkAttachment, uploadAttachment, type QueuedAttachment } from "@misty/work/host/queued_messages";
 import { create } from "zustand";
+import { sha256Hex } from "./crypto_hash";
+import { server } from "./server";
+import { bytesOf, discardSpaceFile, uploadSpaceFile } from "./space_files";
 import { newId } from "./turn_events";
 
 /** A file that goes with a message that is still being written. */
@@ -13,17 +16,25 @@ export type DraftFile = {
   uri: string;
   state: "uploading" | "ready" | "failed";
   problem?: string;
-  /** Set once the server has it. */
+  /** Set once the server has it, for a message to an agent. */
   sent?: QueuedAttachment;
+  /** The same for something in a Space. */
+  space?: Awaited<ReturnType<typeof uploadSpaceFile>>;
+  /** Where it goes. Left out for a message to an agent. */
+  to?: SpacePlace;
 };
+
+/** A chat or a task's Space. `conversationId` is empty where there is no conversation. */
+export type SpacePlace = { spaceId: string; conversationId: string };
 
 type Picked = Pick<DraftFile, "name" | "mime" | "size" | "uri">;
 
-/** Hands a file to the server ahead of its message. The samples only wait a moment. */
-async function upload({ name, mime, size }: DraftFile): Promise<QueuedAttachment> {
+/** Uploads a file to the authenticated server ahead of the message that references it. */
+async function upload({ name, mime, size, uri }: DraftFile): Promise<QueuedAttachment> {
   checkAttachment({ name, size });
-  await new Promise((done) => setTimeout(done, 700));
-  return { id: newId(), name, mime, sha256: "" };
+  const bytes = await bytesOf(uri);
+  const sha256 = await sha256Hex(bytes);
+  return uploadAttachment(server, { name, mime, sha256, bytes });
 }
 
 /** A file the server already has, such as one of a message that is edited. */
@@ -39,7 +50,7 @@ export const fileOfSent = (sent: QueuedAttachment): DraftFile => ({
 
 type Files = {
   byDraft: Record<string, DraftFile[]>;
-  add: (draft: string, picked: readonly Picked[]) => void;
+  add: (draft: string, picked: readonly Picked[], to?: SpacePlace) => void;
   retry: (draft: string, id: string) => void;
   remove: (draft: string, id: string) => void;
   /** Replaces a draft's files, such as with those of a message that is edited. */
@@ -53,15 +64,20 @@ export const useDraftFiles = create<Files>((set, get) => {
     }));
   const send = async (draft: string, file: DraftFile) => {
     try {
-      change(draft, file.id, { state: "ready", sent: await upload(file) });
+      if (file.to) {
+        const space = await uploadSpaceFile(file.to.spaceId, file.to.conversationId, file);
+        // It was taken off while it was on its way.
+        if (!get().byDraft[draft]?.some((item) => item.id === file.id)) return void discardSpaceFile(file.to.spaceId, space.uploadId).catch(() => undefined);
+        change(draft, file.id, { state: "ready", space });
+      } else change(draft, file.id, { state: "ready", sent: await upload(file) });
     } catch (reason) {
       change(draft, file.id, { state: "failed", problem: reason instanceof Error ? reason.message : String(reason) });
     }
   };
   return {
     byDraft: {},
-    add: (draft, picked) => {
-      const files = picked.map((file): DraftFile => ({ ...file, id: newId(), state: "uploading" }));
+    add: (draft, picked, to) => {
+      const files = picked.map((file): DraftFile => ({ ...file, id: newId(), state: "uploading", to }));
       set(({ byDraft }) => ({ byDraft: { ...byDraft, [draft]: [...(byDraft[draft] ?? []), ...files] } }));
       for (const file of files) void send(draft, file);
     },
@@ -71,8 +87,11 @@ export const useDraftFiles = create<Files>((set, get) => {
       change(draft, id, { state: "uploading", problem: undefined });
       void send(draft, file);
     },
-    remove: (draft, id) =>
-      set(({ byDraft }) => ({ byDraft: { ...byDraft, [draft]: (byDraft[draft] ?? []).filter((file) => file.id !== id) } })),
+    remove: (draft, id) => {
+      const file = get().byDraft[draft]?.find((item) => item.id === id);
+      if (file?.to && file.space) void discardSpaceFile(file.to.spaceId, file.space.uploadId).catch(() => undefined);
+      set(({ byDraft }) => ({ byDraft: { ...byDraft, [draft]: (byDraft[draft] ?? []).filter((item) => item.id !== id) } }));
+    },
     put: (draft, files) => set(({ byDraft }) => ({ byDraft: { ...byDraft, [draft]: files } })),
   };
 });

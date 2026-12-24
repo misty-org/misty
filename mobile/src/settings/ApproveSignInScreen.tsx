@@ -6,6 +6,7 @@ import { deviceCode, wholeDeviceCode } from "@/account/rules";
 import { useAttempt } from "@/account/use_attempt";
 import { client } from "@/model/account_store";
 import type { SignInRequest } from "@/model/account_types";
+import { requirePresenceStepUp } from "@/model/presence_lock";
 import type { Pages } from "@/shell/pages";
 import { SettingsPage } from "./SettingsPage";
 
@@ -18,7 +19,17 @@ export function ApproveSignInScreen({ navigation }: NativeStackScreenProps<Pages
   const find = () => wholeDeviceCode(code) && void attempt(async () => setRequest(await client.signInRequest(code)));
   const reply = async (approve: boolean) => {
     setAnswer(approve);
-    if (await attempt(() => client.answerSignIn(code, approve))) navigation.goBack();
+    if (
+      await attempt(async () => {
+        if (approve) {
+          await requirePresenceStepUp(`Confirm signing in ${request?.device ?? "this device"}`);
+        }
+        await client.answerSignIn(code, approve);
+      })
+    ) {
+      if (approve) navigation.replace("ConfirmDevice", { name: request?.device });
+      else navigation.goBack();
+    }
   };
   if (request)
     return (

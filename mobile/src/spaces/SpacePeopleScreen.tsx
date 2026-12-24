@@ -11,7 +11,8 @@ import { Crown, Link2, Mail, UserMinus, UserPlus, X } from "lucide-react-native"
 import { useCallback, useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { reasonOf, useDoing } from "@/model/asked";
+import { useDoing } from "@/model/asked";
+import { reasonOf } from "@/model/reason";
 import { me } from "@/model/chat_store";
 import { spaceApi, useSpace, useSpaces, type SpaceRecord } from "@/model/space_store";
 import type { Pages } from "@/shell/pages";
@@ -24,7 +25,7 @@ export function SpacePeopleScreen({ route, navigation }: NativeStackScreenProps<
   const { id } = route.params;
   const record = useSpace(id);
   const invites = Boolean(record && spaceCan(record.space, "space.invite"));
-  const admits = Boolean(record && spaceCan(record.space, "administrator"));
+  const admits = Boolean(record && spaceCan(record.space, "members.remove"));
   const { change } = useSpaces.getState();
   const { bottom } = useSafeAreaInsets();
   const [query, setQuery] = useState("");
@@ -48,12 +49,17 @@ export function SpacePeopleScreen({ route, navigation }: NativeStackScreenProps<
       setUnread(reasonOf(reason));
     }
   }, [admits, id, invites]);
-  useEffect(() => void load(), [load]);
+  // The Space is read again whenever something in it happens, such as someone asking to join.
+  useEffect(() => void load(), [load, record]);
 
   const decide = (request: SpaceJoinRequest, approve: boolean) =>
     void run(request.user_id, async () => {
-      await change(() => spaceApi.joinRequests.decide(id, request.user_id, approve));
-      await load();
+      try {
+        await change(() => spaceApi.joinRequests.decide(id, request.user_id, approve));
+      } catch (reason) {
+        throw new Error(`${approve ? `${request.name} couldn’t be let in.` : `${request.name}’s request couldn’t be refused.`} ${reasonOf(reason)}`);
+      }
+      setRequests((now) => now.filter((item) => item.user_id !== request.user_id));
     });
   const newLink = (invitation: SpaceInvitation) =>
     void run(invitation.id, async () => {
@@ -92,7 +98,7 @@ export function SpacePeopleScreen({ route, navigation }: NativeStackScreenProps<
                     {requests.map((request) => (
                       <GroupRow
                         key={request.user_id}
-                        face={<MemberFace id={request.user_id} name={request.name} />}
+                        face={<MemberFace id={request.user_id} name={request.name} version={request.avatar_version} />}
                         label={request.name}
                         line={requestLine(request)}
                         end={

@@ -104,7 +104,29 @@ pub(super) fn image_block(url: &str) -> Option<Value> {
         .then(|| json!({ "type": "image", "data": data, "mimeType": media_type }))
 }
 
+fn is_mcp_content_block(block: &Value) -> bool {
+    matches!(
+        block.get("type").and_then(Value::as_str),
+        Some("text" | "image" | "audio" | "resource" | "resource_link")
+    )
+}
+
 pub(in crate::engines) fn result_content(mut value: Value) -> Value {
+    let is_error = value.get("isError").and_then(Value::as_bool) == Some(true);
+    if let Some(obj) = value.as_object_mut() {
+        if obj
+            .get("content")
+            .and_then(Value::as_array)
+            .is_some_and(|items| !items.is_empty() && items.iter().all(is_mcp_content_block))
+        {
+            let blocks = obj.remove("content").unwrap_or_else(|| json!([]));
+            let mut out = json!({ "content": blocks });
+            if is_error {
+                out["isError"] = json!(true);
+            }
+            return out;
+        }
+    }
     let mut pictures = Vec::new();
     if let Some(image) = value.get_mut("image").and_then(Value::as_object_mut) {
         if let Some(block) = image
@@ -139,9 +161,14 @@ pub(in crate::engines) fn result_content(mut value: Value) -> Value {
             }
         }
     }
-    let mut content = vec![json!({ "type": "text", "text": value.to_string() })];
+    let compact = serde_json::to_string(&value).unwrap_or_else(|_| value.to_string());
+    let mut content = vec![json!({ "type": "text", "text": compact })];
     content.extend(pictures);
-    json!({ "content": content })
+    let mut out = json!({ "content": content });
+    if is_error {
+        out["isError"] = json!(true);
+    }
+    out
 }
 
 pub(in crate::engines) fn tool_error(text: String) -> Value {
@@ -196,9 +223,7 @@ pub(crate) fn is_misty_wire_name(name: &str) -> bool {
             .iter()
             .filter_map(|offered| offered["name"].as_str())
             .any(|offered| offered == name)
-        || crate::artifacts::tools::WIRE_NAMES.contains(&name)
         || name == crate::engines::recall::RECALL
-        || is_gateway(name)
 }
 
 pub(crate) fn names_misty_tool(tool: &str) -> bool {
@@ -237,37 +262,4 @@ pub(super) fn misty_call(name: &str, arguments: Value) -> Option<(String, Value)
         }
         Some((known.to_string(), input))
     })
-}
-
-pub(super) const MISTY_TOOLS: &str = "misty_tools";
-pub(super) const MISTY_CALL: &str = "misty_call";
-
-const AREAS: [(&str, &[&str], &str); 4] = [
-    (
-        "computer",
-        &["files_"],
-        "files on this device and the places Files reaches: list, find, read, write, move, versions",
-    ),
-    (
-        "space",
-        &["space_", "file_", "media_", "item_", "search_", "message_", "thread_"],
-        "the Space: its people, its Files, threads, messages and search",
-    ),
-    ("projects", &["project_", "task_"], "the Space's projects and their tasks"),
-    (
-        "integrations",
-        &["integration_"],
-        "the apps the person connected, such as Notion, Linear or Gmail",
-    ),
-];
-
-pub(super) fn area_of(wire: &str) -> Option<&'static str> {
-    AREAS
-        .iter()
-        .find(|(_, prefixes, _)| prefixes.iter().any(|prefix| wire.starts_with(prefix)))
-        .map(|(area, _, _)| *area)
-}
-
-pub(super) fn is_gateway(name: &str) -> bool {
-    name == MISTY_TOOLS || name == MISTY_CALL
 }

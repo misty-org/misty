@@ -3,7 +3,7 @@ import { SquareTerminal } from "lucide-react";
 import { EmptyState, PaneLoading } from "@misty/ui";
 import { TerminalView } from "@/features/agents/work_screens";
 import { createExecutionPeerConnector, parsePairedTarget } from "./execution_host_terminal";
-import type { WorkspaceShell } from "./workspace_terminals";
+import { forgetExpectedShell, isExpectedShell, type WorkspaceShell } from "./workspace_terminals";
 
 /** The workspace's open terminal. With none open, it brings one back or starts one. */
 export function WorkspaceTerminal({
@@ -17,14 +17,15 @@ export function WorkspaceTerminal({
   shell?: WorkspaceShell;
   /** Its folder is still being checked. */
   waiting: boolean;
-  onStart(): Promise<boolean>;
+  /** `asked` when the person pressed for it, rather than the page opening one. */
+  onStart(asked: boolean): Promise<boolean>;
   onGone(id: string): void;
 }) {
   const asked = useRef(false);
   const [failed, setFailed] = useState(false);
-  const start = async () => {
+  const start = async (asked = false) => {
     setFailed(false);
-    setFailed(!(await onStart()));
+    setFailed(!(await onStart(asked)));
   };
   useEffect(() => {
     if (shell || waiting || asked.current) return;
@@ -38,7 +39,7 @@ export function WorkspaceTerminal({
       <EmptyState
         icon={SquareTerminal}
         title="No terminal is open"
-        action={{ label: "New terminal", onClick: () => void start() }}
+        action={{ label: "New terminal", onClick: () => void start(true) }}
       />
     );
   return <PaneLoading label="Opening a terminal" />;
@@ -56,6 +57,8 @@ function Shell({
   const peer = useMemo(() => createExecutionPeerConnector(scope, shell.id), [scope, shell.id]);
   const paired = parsePairedTarget(shell.id);
   const leave = () => onGone(shell.id);
+  const [asked] = useState(() => isExpectedShell(shell.id));
+  useEffect(() => forgetExpectedShell(shell.id), [shell.id]);
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <TerminalView
@@ -63,6 +66,7 @@ function Shell({
         cwd={paired?.folder ?? shell.folder}
         modeScope={scope}
         attachOnly
+        focused={asked}
         connectPeer={peer?.connectPeer}
         onCloseTab={leave}
         onGone={leave}

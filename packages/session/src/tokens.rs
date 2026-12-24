@@ -1,4 +1,5 @@
-//! The tokens of each server this phone is signed in to.
+//! The tokens of each account this phone is signed in to. Two accounts can be on one server, so a session is
+//! named by its server and its person.
 
 use crate::{keychain, Problem};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
@@ -21,26 +22,44 @@ pub struct Pair {
 struct Held {
     /// None until the keychain has been read.
     pairs: Option<HashMap<String, Pair>>,
-    /// Goes up when someone signs in or out, so an answer that was on its way then is not kept.
-    changes: u64,
 }
 
 static HELD: Mutex<Option<Held>> = Mutex::new(None);
 
-fn with<Value>(act: impl FnOnce(&mut HashMap<String, Pair>, &mut u64) -> Value) -> Result<Value, Problem> {
+/// What the session of `person` on a server is kept under. An address has no line breaks.
+pub fn slot(origin: &str, person: &str) -> String {
+    format!("{origin}\n{person}")
+}
+
+/// Earlier versions held one session for each server, under its address alone.
+fn named(pairs: HashMap<String, Pair>) -> HashMap<String, Pair> {
+    pairs
+        .into_iter()
+        .filter_map(|(name, pair)| {
+            if name.contains('\n') {
+                return Some((name, pair));
+            }
+            let person = pair.person()?;
+            Some((slot(&name, &person), pair))
+        })
+        .collect()
+}
+
+fn with<Value>(act: impl FnOnce(&mut HashMap<String, Pair>) -> Value) -> Result<Value, Problem> {
     let mut held = HELD.lock().unwrap_or_else(|held| held.into_inner());
     let held = held.get_or_insert_with(Held::default);
     if held.pairs.is_none() {
         let text = keychain::read(HELD_AS).map_err(|_| Problem::Locked)?;
         held.pairs = Some(
             text.and_then(|text| serde_json::from_str(&text).ok())
+                .map(named)
                 .unwrap_or_default(),
         );
     }
     let Some(pairs) = held.pairs.as_mut() else {
         return Err(Problem::Locked);
     };
-    Ok(act(pairs, &mut held.changes))
+    Ok(act(pairs))
 }
 
 fn save(pairs: &HashMap<String, Pair>) {
@@ -56,39 +75,54 @@ fn save(pairs: &HashMap<String, Pair>) {
     }
 }
 
-pub fn of(origin: &str) -> Result<Option<Pair>, Problem> {
-    with(|pairs, _| pairs.get(origin).cloned())
+pub fn of(slot: &str) -> Result<Option<Pair>, Problem> {
+    with(|pairs| pairs.get(slot).cloned())
 }
 
-pub fn changes() -> Result<u64, Problem> {
-    with(|_, changes| *changes)
+/// Whether nobody is signed in on this phone.
+pub fn none() -> Result<bool, Problem> {
+    with(|pairs| pairs.is_empty())
 }
 
-/// Keeps what a sign-in gave.
-pub fn sign_in(origin: &str, pair: Pair) -> Result<(), Problem> {
-    with(|pairs, changes| {
-        *changes += 1;
-        pairs.insert(origin.to_owned(), pair);
+/// Keeps what a sign-in gave beside the sessions of anyone else, and says whose it is.
+pub fn sign_in(origin: &str, pair: Pair) -> Result<String, Problem> {
+    let person = pair.person().ok_or(Problem::Unreachable)?;
+    with(|pairs| {
+        pairs.insert(slot(origin, &person), pair);
         save(pairs);
-    })
+    })?;
+    Ok(person)
 }
 
-/// Keeps what a refresh gave, unless someone signed in or out while it was on its way.
-pub fn replace(origin: &str, pair: Pair, since: u64) -> Result<bool, Problem> {
-    with(|pairs, changes| {
-        if *changes != since {
+/// Keeps what a refresh gave, unless that session was replaced or ended while it was on its way. Someone else signing
+/// in or out doesn't count: the server has already dropped the old tokens, so losing these would end the session.
+pub fn replace(slot: &str, pair: Pair, used: &str) -> Result<bool, Problem> {
+    with(|pairs| {
+        if pairs
+            .get(slot)
+            .is_none_or(|kept| kept.access != used || kept.person() != pair.person())
+        {
             return false;
         }
-        pairs.insert(origin.to_owned(), pair);
+        pairs.insert(slot.to_owned(), pair);
         save(pairs);
         true
     })
 }
 
-pub fn forget(origin: &str) -> Result<(), Problem> {
-    with(|pairs, changes| {
-        *changes += 1;
-        if pairs.remove(origin).is_some() {
+pub fn forget(slot: &str) -> Result<(), Problem> {
+    with(|pairs| {
+        if pairs.remove(slot).is_some() {
+            save(pairs);
+        }
+    })
+}
+
+/// Forgets a session the server ended, unless its person signed in again meanwhile.
+pub fn forget_used(slot: &str, used: &str) -> Result<(), Problem> {
+    with(|pairs| {
+        if pairs.get(slot).is_some_and(|kept| kept.access == used) {
+            pairs.remove(slot);
             save(pairs);
         }
     })
@@ -97,7 +131,6 @@ pub fn forget(origin: &str) -> Result<(), Problem> {
 pub fn forget_all() {
     let mut held = HELD.lock().unwrap_or_else(|held| held.into_inner());
     let held = held.get_or_insert_with(Held::default);
-    held.changes += 1;
     held.pairs = None;
     if let Err(error) = keychain::delete(HELD_AS) {
         eprintln!("misty: {error}");
@@ -109,7 +142,8 @@ fn claims(token: &str) -> Option<Value> {
         return None;
     }
     let mut parts = token.split('.');
-    let (Some(_), Some(claims), Some(_), None) = (parts.next(), parts.next(), parts.next(), parts.next())
+    let (Some(_), Some(claims), Some(_), None) =
+        (parts.next(), parts.next(), parts.next(), parts.next())
     else {
         return None;
     };
@@ -128,6 +162,14 @@ impl Pair {
             access: access.to_owned(),
             refresh: refresh.to_owned(),
         })
+    }
+
+    /// Whose they are, as the server's own id for them.
+    pub fn person(&self) -> Option<String> {
+        claims(&self.access)?["sub"]
+            .as_str()
+            .filter(|person| !person.is_empty())
+            .map(str::to_owned)
     }
 
     pub fn nearly_over(&self, now: u64) -> bool {
@@ -157,8 +199,34 @@ mod tests {
     }
 
     #[test]
+    fn a_session_from_before_accounts_had_names_goes_to_its_person() {
+        let old = Pair::checked(&made("ana", "access", 100), &made("ana", "refresh", 900)).unwrap();
+        let kept = named(HashMap::from([
+            ("https://api.misty.test".to_owned(), old),
+            (
+                slot("https://api.misty.test", "theo"),
+                Pair {
+                    access: "a".into(),
+                    refresh: "r".into(),
+                },
+            ),
+            (
+                "https://broken.test".to_owned(),
+                Pair {
+                    access: "a".into(),
+                    refresh: "r".into(),
+                },
+            ),
+        ]));
+        assert_eq!(kept.len(), 2);
+        assert!(kept.contains_key("https://api.misty.test\nana"));
+        assert!(kept.contains_key("https://api.misty.test\ntheo"));
+    }
+
+    #[test]
     fn an_access_token_is_replaced_shortly_before_it_ends() {
-        let pair = Pair::checked(&made("ana", "access", 100), &made("ana", "refresh", 900)).unwrap();
+        let pair =
+            Pair::checked(&made("ana", "access", 100), &made("ana", "refresh", 900)).unwrap();
         assert!(!pair.nearly_over(80));
         assert!(pair.nearly_over(95));
         assert!(pair.nearly_over(200));

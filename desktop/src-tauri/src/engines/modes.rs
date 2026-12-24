@@ -143,12 +143,23 @@ pub struct NamedMode {
     pub kind: ModeKind,
 }
 
+/// The name a person sees. Hermes runs commands it finds harmless without asking, so it isn't
+/// called supervised.
+fn label(engine_id: &str, kind: ModeKind) -> String {
+    let asks_first =
+        engine::EngineKind::from_id(engine_id).is_none_or(engine::EngineKind::asks_first);
+    match kind {
+        ModeKind::Asks if !asks_first => "Ask before edits".to_owned(),
+        _ => misty_mode(kind).label().to_owned(),
+    }
+}
+
 pub(crate) fn named(engine: &dyn Engine) -> Vec<NamedMode> {
     offered(engine)
         .into_iter()
         .map(|mode| NamedMode {
             id: mode.id,
-            label: misty_mode(mode.kind).label().to_string(),
+            label: label(engine.id(), mode.kind),
             kind: mode.kind,
         })
         .collect()

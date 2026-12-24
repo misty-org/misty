@@ -10,24 +10,29 @@
 //! service has none. A delete goes to the service's own trash; a bucket, a share or a server has
 //! none (`keeps_trash`), so there it is for good. `moves` has how things change places here.
 mod bucket;
+#[cfg(feature = "computer")]
+mod listing;
 mod moves;
+mod trash;
 
+#[cfg(feature = "computer")]
+pub use listing::ListJob;
 pub use moves::CloudSwap;
+pub use trash::Trashed;
 
 use std::{collections::BTreeMap, sync::OnceLock};
 
-use jobs::{Job, JobContext, JobError, JobFuture, Priority, Unit};
 use opendal::{layers::HttpClientLayer, raw::HttpClient, services, EntryMode, Operator};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 use crate::{
-    bytes::{Boxed, ByteProvider, Stat},
     drives::{self, Drive, DriveUpload},
+    names,
+    reach::{Boxed, ByteProvider, Stat},
     sftp::{Sftp, SftpUpload},
-    store::{self, Seen, Sweep},
     web::{self, dal_error},
     webdav::{Webdav, WebdavUpload},
-    Availability, Origin, Source, SourceError, SourceId, SourceResult, Sources,
+    Origin, Source, SourceError, SourceId, SourceResult,
 };
 
 pub const SERVICES: &[&str] = &["s3", "gdrive", "onedrive", "dropbox", "webdav", "sftp"];
@@ -141,7 +146,7 @@ fn webdav(
 
 fn plain_name(name: &str) -> SourceResult<&str> {
     let name = name.trim();
-    if !store::nameable(name) || name.contains('\\') {
+    if !names::nameable(name) || name.contains('\\') {
         return Err(SourceError::Invalid(
             "A name can't be empty or hold a slash.".into(),
         ));
@@ -155,7 +160,7 @@ fn plain_name(name: &str) -> SourceResult<&str> {
 }
 
 /// The hidden name a file has beside `path` until it is whole.
-pub(crate) fn beside(path: &str) -> String {
+pub fn beside(path: &str) -> String {
     let part = format!(".misty-{}.part", uuid::Uuid::new_v4().simple());
     match path.rsplit_once('/') {
         Some((parent, _)) => format!("{parent}/{part}"),
@@ -170,7 +175,7 @@ fn hidden(name: &str) -> bool {
 /// What of a place's own listing is shown: nothing whose name could lead out of a folder here, and
 /// no upload still under way.
 fn shown(stat: &Stat) -> bool {
-    !stat.path.is_empty() && store::plain_path(&stat.path) && !hidden(&stat.name)
+    !stat.path.is_empty() && names::plain_path(&stat.path) && !hidden(&stat.name)
 }
 
 /// S3 takes at most 10,000 pieces of one file, each at least 5 MB.
@@ -264,14 +269,14 @@ fn exact(path: &str) -> SourceResult<()> {
     }
     Err(SourceError::Invalid(format!(
         "Misty can't tell \u{201c}{}\u{201d} from another name there, because of its spaces or slashes. Rename it in the storage itself first.",
-        store::name_of(clean)
+        names::name_of(clean)
     )))
 }
 
 fn stat_of(path: &str, meta: &opendal::Metadata) -> Stat {
     let clean = slash_less(path);
     Stat {
-        name: store::name_of(&clean).to_owned(),
+        name: names::name_of(&clean).to_owned(),
         folder: meta.mode() == EntryMode::DIR,
         size: meta.content_length(),
         modified: meta
@@ -386,7 +391,7 @@ impl CloudProvider {
     /// `folder` says which of them it is; without it, two of one name are both left alone.
     pub async fn delete_as(&self, path: &str, folder: Option<bool>) -> SourceResult<()> {
         let clean = slash_less(path);
-        if clean.is_empty() || !store::plain_path(&clean) {
+        if clean.is_empty() || !names::plain_path(&clean) {
             return Err(SourceError::Invalid(
                 "That's the top of the storage.".into(),
             ));
@@ -430,7 +435,7 @@ impl CloudProvider {
 
     async fn free(&self, path: &str) -> SourceResult<()> {
         if self.taken(path).await? {
-            return Err(SourceError::Taken(store::name_of(path).to_owned()));
+            return Err(SourceError::Taken(names::name_of(path).to_owned()));
         }
         Ok(())
     }
@@ -496,7 +501,7 @@ impl CloudProvider {
         let path = slash_less(path);
         self.free(&path).await?;
         if !matches!(self.backend, Backend::S3(_)) {
-            self.make_folder(store::parent_of(&path)).await?;
+            self.make_folder(names::parent_of(&path)).await?;
         }
         Ok(Upload(match &self.backend {
             Backend::S3(op) => Uploading::S3(
@@ -505,7 +510,7 @@ impl CloudProvider {
                     .if_not_exists(true)
                     .await
                     .map_err(dal_error)?,
-                store::name_of(&path).to_owned(),
+                names::name_of(&path).to_owned(),
                 size,
             ),
             Backend::Webdav(_, share) => Uploading::Webdav(share.upload(&path, size)?),
@@ -549,7 +554,7 @@ impl CloudProvider {
         if to == from {
             return Ok(to);
         }
-        if store::same_name(store::name_of(&from), name) && self.taken(&to).await? {
+        if names::same_name(names::name_of(&from), name) && self.taken(&to).await? {
             self.respell(&from, &to).await?;
             return Ok(to);
         }
@@ -621,6 +626,7 @@ impl CloudProvider {
     }
 }
 
+#[cfg_attr(not(feature = "computer"), allow(dead_code))]
 struct Walked {
     found: Vec<Stat>,
     /// Folders that are there but couldn't be read.
@@ -628,6 +634,7 @@ struct Walked {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(not(feature = "computer"), allow(dead_code))]
 struct LeftOut {
     path: String,
     why: WhyLeftOut,
@@ -663,7 +670,7 @@ impl ByteProvider for CloudProvider {
 
     fn read_range<'a>(&'a self, path: &'a str, offset: u64, len: u64) -> Boxed<'a, Vec<u8>> {
         Box::pin(async move {
-            let len = len.min(crate::bytes::READ_MOST);
+            let len = len.min(crate::reach::READ_MOST);
             let op = match &self.backend {
                 Backend::S3(op) | Backend::Webdav(op, _) => op,
                 Backend::Sftp(sftp) => return sftp.read_range(path, offset, len).await,
@@ -681,135 +688,6 @@ impl ByteProvider for CloudProvider {
                 .await
                 .map_err(dal_error)?;
             Ok(buffer.to_vec())
-        })
-    }
-}
-
-#[derive(Serialize, Deserialize)]
-pub struct ListJob {
-    pub source: String,
-    pub name: String,
-}
-
-impl ListJob {
-    async fn list(&self, cx: &JobContext) -> Result<serde_json::Value, JobError> {
-        let fail = |error: SourceError| JobError::failed(error);
-        let sources = Sources::get().map_err(fail)?;
-        let id = SourceId(self.source.clone());
-        let source = sources.source(&id).map_err(fail)?;
-        if source.local_root().is_some() {
-            return Ok(serde_json::json!({ "skipped": true }));
-        }
-        let entries = match CloudProvider::for_source(&source) {
-            Ok(provider) => provider.walk_while(&|| !cx.cancelled()).await,
-            Err(error) => Err(error),
-        };
-        let Walked { found, left_out } = match entries {
-            Ok(walked) => walked,
-            Err(error) => {
-                sources
-                    .set_availability(&id, Availability::Degraded)
-                    .map_err(fail)?;
-                return Err(fail(error));
-            }
-        };
-        cx.check()?;
-        if !sources.has(&id).map_err(fail)? {
-            return Ok(serde_json::json!({ "removed": true }));
-        }
-        let store = sources.store(&id).map_err(fail)?;
-        let walk = store.begin_walk().map_err(fail)?;
-        store.retry_unreadable().map_err(fail)?;
-        let mut seen: Vec<Seen> = vec![Seen {
-            path: String::new(),
-            kind: store::FOLDER,
-            size: 0,
-            modified: 0,
-            inode: None,
-        }];
-        let away: Vec<(String, bool)> = found
-            .iter()
-            .map(|entry| (entry.path.clone(), entry.online_only))
-            .collect();
-        seen.extend(found.into_iter().map(|entry| Seen {
-            path: entry.path,
-            kind: if entry.folder {
-                store::FOLDER
-            } else {
-                store::FILE
-            },
-            size: entry.size,
-            modified: entry.modified,
-            inode: None,
-        }));
-        cx.set_total(seen.len() as u64, Unit::Items);
-        let mut changed = false;
-        for chunk in seen.chunks(512) {
-            changed |= !store.put(walk, chunk).map_err(fail)?.is_empty();
-            cx.advance(chunk.len() as u64, None);
-        }
-        store.set_placeholders(&away).map_err(fail)?;
-        for folder in &left_out {
-            store.keep_under(walk, &folder.path).map_err(fail)?;
-        }
-        let now = match store.sweep(walk).map_err(fail)? {
-            Sweep::Swept(gone) => {
-                changed |= !gone.is_empty();
-                for path in gone {
-                    sources.content().remove(&self.source, &path);
-                }
-                Availability::Live
-            }
-            Sweep::Refused { .. } => Availability::Degraded,
-        };
-        sources.set_availability(&id, now).map_err(fail)?;
-        sources.content().commit().map_err(fail)?;
-        sources.set_indexed(&id).map_err(fail)?;
-        if let Ok(jobs) = crate::index::queue() {
-            let _ = jobs.dispatch(crate::index::ContentJob {
-                source: self.source.clone(),
-                name: self.name.clone(),
-            });
-        }
-        if changed || now != source.availability {
-            crate::index::announce();
-        }
-        Ok(serde_json::json!({
-            "source": self.source,
-            "listed": seen.len(),
-            "leftOut": left_out,
-        }))
-    }
-}
-
-impl Job for ListJob {
-    const KIND: &'static str = "sources.list";
-    const MAX_RUNNING: usize = 2;
-
-    fn label(&self) -> String {
-        format!("Listing {}", self.name)
-    }
-
-    fn priority(&self) -> Priority {
-        Priority::Low
-    }
-
-    fn dedup_key(&self) -> Option<String> {
-        Some(self.source.clone())
-    }
-
-    fn run<'a>(&'a mut self, cx: &'a JobContext) -> JobFuture<'a> {
-        Box::pin(async move {
-            loop {
-                let listed = {
-                    crate::index::changes_heard(&self.source);
-                    self.list(cx).await?
-                };
-                // What changed while this was read may lie in a folder already passed.
-                if !crate::index::changes_heard(&self.source) {
-                    return Ok(listed);
-                }
-            }
         })
     }
 }

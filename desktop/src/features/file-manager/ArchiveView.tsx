@@ -19,7 +19,7 @@ import {
   type ArchiveLook,
   type PreviewText,
 } from "@/features/files";
-import { archiveTree, folderAbove, type ArchiveRow } from "./archive_tree";
+import { archiveTree, folderAbove, type ArchiveRow } from "@misty/work/files/archive_tree";
 import { mimeFromName } from "./file_mime";
 import { countText, formatBytes, formatDate, messageOf } from "./format";
 import { newOpId } from "./use_operations";

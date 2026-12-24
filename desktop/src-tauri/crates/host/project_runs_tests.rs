@@ -70,7 +70,15 @@ impl Far {
         remote
             .project_bridge
             .folders
-            .link(vec![site.clone()])
+            .link(vec![site.clone()], None)
+            .unwrap();
+        let key = session::ProofKey::generate().unwrap();
+        remote
+            .trust(
+                "dev-laptop".into(),
+                key.thumbprint().into(),
+                key.thumbprint().into(),
+            )
             .unwrap();
         Self {
             dir,
@@ -78,7 +86,7 @@ impl Far {
             runtime,
             remote,
             frames,
-            key: session::ProofKey::generate().unwrap(),
+            key,
             asked: 0,
         }
     }

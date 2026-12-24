@@ -107,7 +107,9 @@ const settle = () =>
     await vi.advanceTimersByTimeAsync(250);
   });
 
-beforeEach(() => {
+beforeEach(async () => {
+  // The page has loaded it by the time anybody searches.
+  await import("./SearchBody");
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   Element.prototype.scrollIntoView ??= () => undefined;
   calls.routes.length = 0;
@@ -124,7 +126,7 @@ beforeEach(() => {
   document.body.append(host);
   root = createRoot(host);
   act(() => root.render(<WorkspaceSearch onOpen={() => undefined} />));
-  act(() => useSearchDialog.getState().setOpen(true));
+  await act(async () => useSearchDialog.getState().setOpen(true));
 });
 
 afterEach(() => {

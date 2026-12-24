@@ -5,7 +5,7 @@ vi.mock("expo-file-system", () => import("./phone_files"));
 const phone = vi.hoisted(() => ({ misty: undefined as unknown, known: false }));
 vi.mock("../phone", () => ({ mistyFolder: () => phone.misty, pickedKnown: () => phone.known }));
 
-import { useCopies } from "../copies";
+import { useCopies } from "../copy_list";
 import { makeFileKeeper, type Told } from "../file_keeper";
 import { unsavedFile, unsavedFiles } from "../phone_cache";
 import { FilesProblem, type FilePlace, type FileSource, type PhoneFile } from "../source";
@@ -215,7 +215,7 @@ test("a change to a file in a folder that left Files is offered for Misty's fold
   await new File(`${kept.uri}.json`).write(JSON.stringify({ placeId: "picked:old", file: { ...file, name: "c.md" }, folder: "/Sub", uri: kept.uri }));
   vi.resetModules();
   const again = await import("../unsaved");
-  const { useCopies: list } = await import("../copies");
+  const { useCopies: list } = await import("../copy_list");
   const added: string[] = [];
   const source: FileSource = { list: async () => [], contents: async (file) => ({ uri: "", file }), add: async (_uri, name, into) => (added.push(into + name), file) };
   await again.findUnsaved([place], () => source);

@@ -8,6 +8,8 @@ fn request(method: &str, authorized: bool, body: Value) -> Request {
     Request {
         method: method.into(),
         authorized,
+        token: authorized.then(|| "run-token".into()),
+        session_id: None,
         body: body.to_string().into_bytes(),
     }
 }
@@ -130,4 +132,52 @@ async fn calls_reach_misty_while_it_is_attached_and_fail_clearly_once_it_is_gone
     let closed = post(port, call).await;
     assert!(closed.starts_with("HTTP/1.1 200 OK"), "{closed}");
     assert!(closed.contains(CLOSED_MESSAGE));
+}
+
+#[tokio::test]
+async fn host_issued_token_answers_directly_without_desktop_app() {
+    let dir = tempfile::tempdir().unwrap();
+    let vault: std::sync::Arc<dyn crate::realtime::Vault> =
+        std::sync::Arc::new(crate::realtime::MemoryVault::new());
+    let trust = crate::device_trust::DeviceTrust::open(dir.path(), "acct", vault);
+    let verifier = crate::bot_card::BotCardVerifier::new(dir.path(), "acct", Arc::clone(&trust));
+    let db = crate::bot_jobs::LocalJobDb::open(dir.path(), "acct");
+    let exchanges = Arc::new(crate::bot_exchanges::BotExchangeCoordinator::default());
+    let server = crate::mcp_server::HostMcpServer::new(trust, verifier, db, exchanges);
+    let tok = "host-run-tok-1";
+    server.register_run(crate::mcp_server::HostMcpRun {
+        run_token: tok.into(),
+        job_id: "j1".into(),
+        bot_id: "b1".into(),
+        provider: "claude".into(),
+        caller: misty_tools::CallerKind::Bot,
+        mode: misty_tools::PermissionMode::Ask,
+        card: misty_tools::BotCardScope::default(),
+        daily_minutes_limit: 60,
+        daily_usd_limit_cents: 500,
+        run_pass_token: "mrp_testpass".into(),
+        api_base: None,
+        active_job: None,
+        allowed_tools: None,
+        script_is_approved: false,
+        origin_kind: "user".into(),
+        parent_job_id: String::new(),
+        inside_ask_turn: false,
+    });
+    let proxy = McpProxy::default();
+    proxy.attach_host_server(server);
+    let port = proxy.port(0).await.unwrap();
+    // Notice: NO upstream desktop app attached at all!
+    let mut stream = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+    let body = r#"{"jsonrpc":"2.0","id":11,"method":"tools/list","params":{}}"#;
+    let req = format!(
+        "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer {tok}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+        body.len()
+    );
+    stream.write_all(req.as_bytes()).await.unwrap();
+    let mut reply = String::new();
+    stream.read_to_string(&mut reply).await.unwrap();
+    assert!(reply.starts_with("HTTP/1.1 200 OK"), "{reply}");
+    assert!(reply.contains("\"tools\""), "{reply}");
+    assert!(!reply.contains(CLOSED_MESSAGE), "{reply}");
 }

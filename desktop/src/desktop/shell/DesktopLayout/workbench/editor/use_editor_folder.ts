@@ -6,6 +6,7 @@ import { useNavigationOwner } from "@/desktop/shell/DesktopLayout/shell_modes";
 import { worktreesChanged } from "@/desktop/shell/DesktopLayout/workbench/workspaces/catalog";
 import { usePlacedFolder } from "@/desktop/shell/DesktopLayout/workbench/repository_registry";
 import { useWorkspaceCheckoutStatus } from "@/desktop/shell/DesktopLayout/workbench/workspaces/workspace_checkout_status";
+import { useWatchedCheckout } from "@/desktop/shell/DesktopLayout/workbench/workspaces/files/watch_checkout";
 import {
   useVerifiedFolder,
   useWorkspaceFolder,
@@ -34,6 +35,7 @@ export function useEditorFolder(scope: string, entry: WorkspaceEntry, space?: Sp
   }, [refreshFolder, scope]);
   useCheckoutUpdates(checkout ?? "", refreshCheckout);
   useWorkspaceCheckoutStatus(scope, entry.id, checkout, verified.folder, !!verified.error);
+  useWatchedCheckout(account, checkout, verified.folder?.path);
   // The folder can be moved or unmounted while another app is in front.
   useEffect(() => {
     if (!checkout) return;

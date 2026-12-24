@@ -64,6 +64,7 @@ pub fn run() {
 
 #[cfg(desktop)]
 pub fn run() {
+    app::lifecycle::init_launch_flags();
     let context = tauri::generate_context!();
     app::engine_config_host::install();
     ::files::conf::apply_client_defaults();

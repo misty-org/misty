@@ -1,0 +1,25 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.mistysys'
+version = '0.1.0'
+
+if (!file('src/main/jniLibs/arm64-v8a/libmisty_session.so').exists()) {
+  throw new GradleException("The sign-in engine isn't built yet. Run `node modules/session/engine/build.mjs --android` in misty/mobile, then try again.")
+}
+
+android {
+  namespace 'com.mistysys.session'
+  defaultConfig { consumerProguardFiles 'consumer-rules.pro' }
+}
+
+// The part of the engine's certificate check that is written in Kotlin. Both parts have to be of one version.
+def lock = file('../../../../packages/session/Cargo.lock').text
+def checker = (lock =~ /name = "rustls-platform-verifier-android"\nversion = "([^"]+)"/)
+if (!checker.find()) throw new GradleException("packages/session/Cargo.lock doesn't name rustls-platform-verifier-android.")
+
+dependencies {
+  implementation "org.rustls:rustls-platform-verifier:${checker.group(1)}"
+}

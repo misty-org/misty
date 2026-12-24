@@ -22,24 +22,28 @@ export function ConflictScreen({ route, navigation }: NativeStackScreenProps<Pag
   const slash = path.lastIndexOf("/");
   return (
     <AskedPage title={path.slice(slash + 1)} line={path.slice(0, Math.max(0, slash)) || undefined} onBack={navigation.goBack} label="Reading the conflict" computer={computer} asked={asked}>
-      {(file) => <Resolve key={file.revision} file={file} workspaceId={workspaceId} path={path} onDone={navigation.goBack} />}
+      {(file) => (
+        <ResolveConflict
+          key={file.revision}
+          file={file}
+          onResolve={async (resolution, chosen) => {
+            await askWorkspace(workspaceId, "git.conflict.resolve", { path, revision: file.revision, resolution, choices: chosen.length ? chosen : undefined });
+            navigation.goBack();
+          }}
+        />
+      )}
     </AskedPage>
   );
 }
 
-function Resolve({ file, workspaceId, path, onDone }: { file: GitConflictFile; workspaceId: string; path: string; onDone: () => void }) {
+export function ResolveConflict({ file, onResolve }: { file: GitConflictFile; onResolve: (resolution: ConflictResolution, choices: BlockChoice[]) => Promise<unknown> }) {
   const { bottom } = useSafeAreaInsets();
   const blocks = useMemo(() => (file.text === null ? [] : findGitConflictBlocks(file.text, "file")), [file.text]);
   const [picked, setPicked] = useState<(BlockChoice | undefined)[]>(() => blocks.map(() => undefined));
   const { doing, problem, run } = useDoing();
   const left = picked.filter((choice) => !choice).length;
   const ways = getConflictResolutions(file);
-  const resolve = (resolution: ConflictResolution) =>
-    void run(resolution, async () => {
-      const chosen = picked.filter((choice) => choice !== undefined);
-      await askWorkspace(workspaceId, "git.conflict.resolve", { path, revision: file.revision, resolution, choices: chosen.length ? chosen : undefined });
-      onDone();
-    });
+  const resolve = (resolution: ConflictResolution) => void run(resolution, () => onResolve(resolution, picked.filter((choice) => choice !== undefined)));
   return (
     <>
       <ScrollView className="flex-1" contentContainerClassName="gap-4 p-3">

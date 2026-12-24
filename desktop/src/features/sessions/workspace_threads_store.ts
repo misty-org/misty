@@ -2,52 +2,16 @@ import { create } from "zustand";
 import { changeConversation, deleteConversation } from "@misty/work/conversation/conversations_api";
 import { apiRequest } from "@/api/client/request";
 import {
+  defaultThreadFor,
   deleteWorkspaceThread,
   listWorkspaceThreads,
+  threadFromApi,
+  threadName,
   upsertWorkspaceThread,
-  type OwnerWorkspaceThread,
-} from "./workspace_threads_api";
+  type WorkspaceThread,
+} from "@misty/work/workspaces/workspace_threads";
 
-export interface WorkspaceThread {
-  id: string;
-  workspaceId: string;
-  name: string;
-  gitBranch?: string;
-  worktreePath?: string;
-  isDefault: boolean;
-  revision: number;
-  archivedAt?: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
-function fromApi(row: OwnerWorkspaceThread): WorkspaceThread {
-  return {
-    id: row.id,
-    workspaceId: row.workspace_id,
-    name: row.name,
-    gitBranch: row.git_branch,
-    worktreePath: row.worktree_path,
-    isDefault: row.is_default,
-    revision: row.revision,
-    archivedAt: row.archived_at,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  };
-}
-
-function defaultThreadFor(workspaceId: string): WorkspaceThread {
-  const now = new Date().toISOString();
-  return {
-    id: `thr_default_${workspaceId}`,
-    workspaceId,
-    name: "General",
-    isDefault: true,
-    revision: 0,
-    createdAt: now,
-    updatedAt: now,
-  };
-}
+export type { WorkspaceThread };
 
 function makeThreadId(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -111,8 +75,8 @@ export const useWorkspaceThreadsStore = create<WorkspaceThreadsState>((set, get)
 
   async loadThreads(workspaceId) {
     try {
-      const rows = await listWorkspaceThreads(workspaceId, false);
-      const threads = rows.map(fromApi);
+      const rows = await listWorkspaceThreads(apiRequest, workspaceId, false);
+      const threads = rows.map(threadFromApi);
       const active =
         get().activeThreadByWorkspace[workspaceId] ??
         threads.find((t) => t.isDefault)?.id ??
@@ -142,21 +106,16 @@ export const useWorkspaceThreadsStore = create<WorkspaceThreadsState>((set, get)
   },
 
   async createThread(workspaceId, input) {
-    const trimmed = input.name.trim();
-    if (!trimmed) throw new Error("Enter a unique thread name.");
-    const current = get().threadsByWorkspace[workspaceId] ?? [];
-    if (current.some((t) => !t.archivedAt && t.name.toLowerCase() === trimmed.toLowerCase())) {
-      throw new Error(`A thread named "${trimmed}" already exists in this workspace.`);
-    }
+    const trimmed = threadName(get().threadsByWorkspace[workspaceId] ?? [], input.name);
     const id = makeThreadId();
-    const saved = await upsertWorkspaceThread(workspaceId, {
+    const saved = await upsertWorkspaceThread(apiRequest, workspaceId, {
       id,
       name: trimmed,
       gitBranch: input.gitBranch,
       worktreePath: input.worktreePath,
       expectedRevision: 0,
     });
-    const thread = fromApi(saved);
+    const thread = threadFromApi(saved);
     set((state) => ({
       threadsByWorkspace: {
         ...state.threadsByWorkspace,
@@ -168,19 +127,11 @@ export const useWorkspaceThreadsStore = create<WorkspaceThreadsState>((set, get)
   },
 
   async renameThread(workspaceId, threadId, name) {
-    const trimmed = name.trim();
-    if (!trimmed) throw new Error("Enter a unique thread name.");
     const list = get().threadsByWorkspace[workspaceId] ?? [];
     const target = list.find((t) => t.id === threadId);
     if (!target) throw new Error("Thread not found.");
-    if (
-      list.some(
-        (t) => t.id !== threadId && !t.archivedAt && t.name.toLowerCase() === trimmed.toLowerCase(),
-      )
-    ) {
-      throw new Error(`A thread named "${trimmed}" already exists in this workspace.`);
-    }
-    const saved = await upsertWorkspaceThread(workspaceId, {
+    const trimmed = threadName(list, name, threadId);
+    const saved = await upsertWorkspaceThread(apiRequest, workspaceId, {
       id: target.id,
       name: trimmed,
       gitBranch: target.gitBranch,
@@ -188,7 +139,7 @@ export const useWorkspaceThreadsStore = create<WorkspaceThreadsState>((set, get)
       isDefault: target.isDefault,
       expectedRevision: target.revision,
     });
-    const updated = fromApi(saved);
+    const updated = threadFromApi(saved);
     set((state) => ({
       threadsByWorkspace: {
         ...state.threadsByWorkspace,
@@ -204,7 +155,7 @@ export const useWorkspaceThreadsStore = create<WorkspaceThreadsState>((set, get)
     const list = get().threadsByWorkspace[workspaceId] ?? [];
     const target = list.find((t) => t.id === threadId);
     if (!target) return;
-    await upsertWorkspaceThread(workspaceId, {
+    await upsertWorkspaceThread(apiRequest, workspaceId, {
       id: target.id,
       name: target.name,
       gitBranch: target.gitBranch,
@@ -231,7 +182,7 @@ export const useWorkspaceThreadsStore = create<WorkspaceThreadsState>((set, get)
   },
 
   async deleteThread(workspaceId, threadId) {
-    await deleteWorkspaceThread(workspaceId, threadId);
+    await deleteWorkspaceThread(apiRequest, workspaceId, threadId);
     set((state) => {
       const remaining = (state.threadsByWorkspace[workspaceId] ?? []).filter(
         (t) => t.id !== threadId,

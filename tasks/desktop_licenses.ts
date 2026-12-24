@@ -588,6 +588,8 @@ function assertUniqueEntries(entries: ReadonlyArray<ThirdPartyLicenseEntry>): vo
 export async function generateThirdPartyLicenseManifest(
   input: ThirdPartyLicensesPluginOptions & {
     readonly bundledModuleIds?: ReadonlyArray<string>;
+    /** The notices of what isn't an installed package. Without them, the desktop's. */
+    readonly ownNotices?: ReadonlyArray<ThirdPartyLicenseEntry>;
   },
 ): Promise<ThirdPartyLicenseManifest> {
   const collection = await collectProductionDependencyPackages(input.packageManifests);
@@ -600,9 +602,9 @@ export async function generateThirdPartyLicenseManifest(
       packageEntry(record, packageNotices, repositoryNotices),
     ),
   );
-  const manualEntries = await mistyNotices(
-    NodePath.dirname(asPath(input.packageManifests[0]!.path)),
-  );
+  const manualEntries =
+    input.ownNotices ??
+    (await mistyNotices(NodePath.dirname(asPath(input.packageManifests[0]!.path))));
   const entries = [...packageEntries, ...manualEntries].sort(entrySort);
   assertUniqueEntries(entries);
   return {

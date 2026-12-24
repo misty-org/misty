@@ -1,12 +1,14 @@
 // Private desktop-to-desktop shells. Only reached through the authenticated,
 // two-factor-checked terminal operations in remote_control::handle_frame.
-use super::{random_id, DispatchOutcome, IncomingRequest, RemoteControl, TerminalOpenRequest};
-use crate::terminals::PAIRED_PREFIX;
+use super::{random_id, DispatchOutcome, IncomingRequest, RemoteControl};
+use crate::ssh_projects::{is_ssh, SshProjects};
+use crate::terminals::{OpenRequest as TerminalOpenRequest, PAIRED_PREFIX};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
+use std::sync::Arc;
 
 type Failure = (&'static str, String);
 
@@ -23,11 +25,22 @@ impl Viewer {
     pub(super) fn active(&self, host: &RemoteControl) -> bool {
         host.settings.kept().remote_control
             && host.paired_account().as_ref() == Ok(&self.account)
-            && super::lock(&host.trusted).get(&self.device) == Some(&self.key)
             && host
-                .engines
-                .personal_folders(&self.account)
-                .contains(&self.folder)
+                .device_trust
+                .verify_device_key(&self.device, &self.key)
+                .is_ok()
+            && if is_ssh(&self.folder) {
+                host.project_bridge
+                    .folders
+                    .open_on_server(&self.folder)
+                    .is_ok()
+            } else {
+                host.project_bridge.folders.still_linked(&self.folder)
+                    || host
+                        .engines
+                        .personal_folders(&self.account)
+                        .contains(&self.folder)
+            }
     }
 }
 fn denied() -> Failure {
@@ -35,6 +48,13 @@ fn denied() -> Failure {
         "denied",
         "That terminal or folder isn't available to this device.".into(),
     )
+}
+
+fn screen_size(args: &Value) -> (u16, u16) {
+    let given = |key: &str, usual: u64, most: u64| {
+        args[key].as_u64().unwrap_or(usual).clamp(2, most) as u16
+    };
+    (given("cols", 100, 500), given("rows", 30, 250))
 }
 
 fn owner_prefix(account: &str, request: &IncomingRequest) -> String {
@@ -64,12 +84,79 @@ impl RemoteControl {
             .ok_or_else(denied)
     }
 
-    // Only personal agent projects on this host. Never infer authorization
-    // from another shell's working directory or a Space's shared thread.
+    /// The terminals on SSH servers, when this is one of them.
+    pub(super) fn over_ssh(&self, id: &str) -> Option<&Arc<SshProjects>> {
+        self.project_bridge
+            .servers_over_ssh()
+            .filter(|ssh| ssh.has_terminal(id))
+    }
+
+    /// What a device that `check_paired_terminal` let through does to a terminal on a server.
+    pub(super) fn ssh_terminal(
+        &self,
+        op: &str,
+        id: &str,
+        args: &Value,
+    ) -> Result<Option<Value>, Failure> {
+        let Some(ssh) = self.over_ssh(id) else {
+            return Ok(None);
+        };
+        match op {
+            "terminal.input" => {
+                let data = super::str_arg(args, "data")?;
+                ssh.write_terminal(id, data.as_bytes().to_vec())?;
+                Ok(Some(json!({ "written": data.len() })))
+            }
+            "terminal.resize" => {
+                let (cols, rows) = (super::u16_arg(args, "cols")?, super::u16_arg(args, "rows")?);
+                ssh.resize_terminal(id, cols, rows)?;
+                Ok(Some(json!({ "ok": true })))
+            }
+            "terminal.close" => {
+                ssh.close_terminal(id);
+                Ok(Some(json!({ "ok": true })))
+            }
+            _ => Ok(None),
+        }
+    }
+
+    /// Opens a terminal on a server, which takes as long as SSH needs to connect.
+    fn open_ssh_terminal(
+        self: &Arc<Self>,
+        request: &IncomingRequest,
+        subject: &str,
+        account: String,
+        address: PathBuf,
+    ) -> Result<DispatchOutcome, Failure> {
+        // An exact project, as for one on this computer.
+        let known = self.project_bridge.folders.on_servers();
+        if !address.to_str().is_some_and(|raw| known.contains(raw)) {
+            return Err(denied());
+        }
+        let (ssh, at) = self
+            .project_bridge
+            .on_server(&address)?
+            .ok_or_else(denied)?;
+        let id = random_id(&owner_prefix(&account, request));
+        let size = screen_size(&request.args);
+        self.answer_later(request, subject, move || {
+            let info = ssh.open_terminal(&id, &account, &address, &at, size)?;
+            Ok(json!({
+                "id": info.id, "folder": info.folder, "created": info.created,
+                "running": info.running, "seq": info.seq
+            }))
+        });
+        Ok(DispatchOutcome::Async)
+    }
+
+    // Only what the owner linked in Misty on this host and where their agents
+    // work now, each folder by itself. Never infer authorization from another
+    // shell's working directory or a Space's shared thread.
     fn personal_projects(&self, account: &str) -> BTreeSet<PathBuf> {
         self.engines
             .personal_folders(account)
             .into_iter()
+            .chain(self.project_bridge.folders.workspaces())
             .filter(|folder| std::fs::canonicalize(folder).is_ok_and(|root| root == *folder))
             .filter(|path| path.parent().is_some() && path.is_dir() && path.to_str().is_some())
             .collect()
@@ -95,8 +182,17 @@ impl RemoteControl {
             return Err(denied());
         }
         if request.op != "terminal.close" {
-            let terminal = self.terminals.info_of(id).map_err(|_| denied())?;
-            if !terminal.running || !self.personal_projects(&account).contains(&terminal.folder) {
+            let terminal = match self.over_ssh(id) {
+                Some(ssh) => ssh.info_of(id).map_err(|_| denied())?,
+                None => self.terminals.info_of(id).map_err(|_| denied())?,
+            };
+            let open = if is_ssh(&terminal.folder) {
+                let folders = &self.project_bridge.folders;
+                folders.open_on_server(&terminal.folder).is_ok()
+            } else {
+                self.personal_projects(&account).contains(&terminal.folder)
+            };
+            if !terminal.running || !open {
                 return Err(denied());
             }
             if request.op == "terminal.attach" {
@@ -120,20 +216,29 @@ impl RemoteControl {
     }
 
     pub(super) fn paired_terminal(
-        &self,
+        self: &Arc<Self>,
         request: &IncomingRequest,
+        subject: &str,
     ) -> Result<DispatchOutcome, Failure> {
         if request.from_device_id.is_empty() || request.from_jkt.is_empty() {
             return Err(denied());
         }
         let account = self.paired_account()?;
         let owner = owner_prefix(&account, request);
-        let folders = self.personal_projects(&account);
+        let mut folders = self.personal_projects(&account);
         if request.op == "terminal.list" {
+            let on_servers = self.project_bridge.folders.on_servers();
+            folders.extend(on_servers.into_iter().map(PathBuf::from));
+            let over_ssh = self
+                .project_bridge
+                .servers_over_ssh()
+                .map(|ssh| ssh.terminals_of(&owner))
+                .unwrap_or_default();
             let terminals: Vec<_> = self
                 .terminals
                 .list_paired(&owner)
                 .into_iter()
+                .chain(over_ssh)
                 .filter(|info| folders.contains(&info.folder))
                 .map(
                     |info| json!({"id":info.id,"folder":info.folder,"running":true,"seq":info.seq}),
@@ -143,13 +248,21 @@ impl RemoteControl {
             return Ok(DispatchOutcome::Now(inventory));
         }
         let args = &request.args;
-        let folder = exact_root(&folders, args)?;
         // Never accept an account, client id, profile or socket from the caller.
-        if !args["kind"].is_null() {
+        if !args["kind"].is_null() || !args["id"].is_null() {
             return Err(denied());
         }
+        if let Some(address) = args["folder"]
+            .as_str()
+            .map(Path::new)
+            .filter(|at| is_ssh(at))
+        {
+            return self.open_ssh_terminal(request, subject, account, address.to_path_buf());
+        }
+        let folder = exact_root(&folders, args)?;
         let id = random_id(&owner);
         let client = self.next_virtual_client.fetch_add(1, Ordering::Relaxed);
+        let (cols, rows) = screen_size(args);
         let info = self
             .terminals
             .open_paired(
@@ -162,8 +275,8 @@ impl RemoteControl {
                     lent: Vec::new(),
                     engine_folders: Vec::new(),
                     env: Vec::new(),
-                    cols: args["cols"].as_u64().unwrap_or(100).clamp(2, 500) as u16,
-                    rows: args["rows"].as_u64().unwrap_or(30).clamp(2, 250) as u16,
+                    cols,
+                    rows,
                 },
             )
             .map_err(|_| {
@@ -195,6 +308,24 @@ mod tests {
             assert!(exact_root(&roots, &args).is_err());
         }
         assert!(exact_root(&roots, &json!({"folder":"/work/project"})).is_ok());
+    }
+
+    #[test]
+    fn a_linked_workspace_needs_no_agent_and_closes_when_it_is_taken_away() {
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let home = std::fs::canonicalize(dir.path()).unwrap();
+        let project = home.join("project");
+        std::fs::create_dir_all(project.join("src")).unwrap();
+        let (remote, _settings, _clients, _sent) = super::super::tests::harness(&home, &runtime);
+        assert!(remote.personal_projects("paired-account").is_empty());
+        let folders = &remote.project_bridge.folders;
+        folders.link(vec![project.clone()], None).unwrap();
+        let open = remote.personal_projects("paired-account");
+        assert_eq!(open, BTreeSet::from([project.clone()]));
+        assert!(exact_root(&open, &json!({ "folder": project.join("src") })).is_err());
+        folders.link(Vec::new(), None).unwrap();
+        assert!(remote.personal_projects("paired-account").is_empty());
     }
 
     #[test]

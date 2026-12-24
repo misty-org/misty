@@ -76,6 +76,14 @@ impl Kept {
     }
 }
 
+/// Outcome returned when `BotTurns::follow` finishes observing one turn.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct TurnFollowResult {
+    pub state: String,
+    pub last_assistant_text: String,
+    pub cost_cents: i64,
+}
+
 /// One turn while its agent works.
 struct Turn {
     asked: Asked,
@@ -139,6 +147,36 @@ impl Turn {
     fn end(&mut self, state: &'static str, payload: Value) {
         self.put(None, state, payload);
         self.state = state;
+    }
+
+    fn result_summary(&self) -> TurnFollowResult {
+        let last_assistant_text = self
+            .events
+            .iter()
+            .rev()
+            .find(|e| e["kind"].as_str() == Some("message"))
+            .and_then(|e| e["payload"]["text"].as_str())
+            .unwrap_or("")
+            .to_owned();
+        let cost_cents = self
+            .events
+            .iter()
+            .rev()
+            .find(|e| e["kind"].as_str() == Some("usage"))
+            .and_then(|e| {
+                let u = &e["payload"]["usage"];
+                u["total_cost_usd"]
+                    .as_f64()
+                    .or_else(|| u["cost_usd"].as_f64())
+                    .or_else(|| u["costUsd"].as_f64())
+            })
+            .map(|usd| (usd * 100.0).round() as i64)
+            .unwrap_or(0);
+        TurnFollowResult {
+            state: self.state.to_owned(),
+            last_assistant_text,
+            cost_cents,
+        }
     }
 
     /// Adds what the agent reported. Answers whether there is something new to show.
@@ -313,7 +351,7 @@ impl BotTurns {
         folder: String,
         device: String,
         mut events: UnboundedReceiver<HostEvent>,
-    ) {
+    ) -> TurnFollowResult {
         let path = self.path(&asked.run_id);
         lock(&self.open).insert(path.clone());
         let mut turn = Turn::new(asked);
@@ -355,6 +393,7 @@ impl BotTurns {
             }
         }
         lock(&self.open).remove(&path);
+        turn.result_summary()
     }
 
     async fn keep(&self, path: &Path, kept: &Kept, device: &str) {

@@ -12,8 +12,8 @@ use std::{
 
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::Serialize;
-use unicode_normalization::UnicodeNormalization;
 
+pub use crate::names::{folded, name_of, nameable, parent_of, plain_path, same_name};
 use crate::{now_ms, SourceResult};
 
 const MIGRATIONS: &[&str] = &["CREATE TABLE record (
@@ -98,25 +98,6 @@ fn like_escaped(text: &str) -> String {
     text.replace('\\', "\\\\")
         .replace('%', "\\%")
         .replace('_', "\\_")
-}
-
-pub fn parent_of(path: &str) -> &str {
-    path.rfind('/').map(|at| &path[..at]).unwrap_or("")
-}
-
-pub fn name_of(path: &str) -> &str {
-    path.rfind('/').map(|at| &path[at + 1..]).unwrap_or(path)
-}
-
-/// A name or path as a disk or a service compares it that takes no note of capitals, or of the two
-/// ways to write an accent.
-pub fn folded(path: &str) -> String {
-    path.nfd().flat_map(char::to_lowercase).nfc().collect()
-}
-
-/// Whether two names are one to such a disk or service.
-pub fn same_name(one: &str, other: &str) -> bool {
-    folded(one) == folded(other)
 }
 
 fn record(row: &Row<'_>) -> rusqlite::Result<Record> {
@@ -646,21 +627,6 @@ pub fn relative(root: &Path, path: &Path) -> Option<String> {
         .map(|part| part.as_os_str().to_string_lossy().into_owned())
         .collect();
     Some(parts.join("/"))
-}
-
-/// Whether a name a place gave can stand for one item on this computer. A server may answer with
-/// any text, and one such as `..` must never climb out of a folder.
-pub fn nameable(name: &str) -> bool {
-    !(name.is_empty()
-        || name == "."
-        || name == ".."
-        || name.contains(['/', '\0'])
-        || (cfg!(windows) && name.contains(['\\', ':'])))
-}
-
-/// Whether every name in a path below a place's top is one `nameable` takes.
-pub fn plain_path(path: &str) -> bool {
-    path.is_empty() || path.split('/').all(nameable)
 }
 
 pub fn absolute(root: &Path, relative: &str) -> SourceResult<PathBuf> {

@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::adapter::{
     AdapterError, EngineSession, InterruptError, SteerError, SteerInput, TurnInput,
 };
-use crate::approvals::may_steer_or_stop;
+use crate::approvals::may_owner_steer_or_stop;
 use crate::engine::EngineKind;
 use crate::ids::{derive_item_id, ItemId, ThreadId, TurnId};
 use crate::items::{Attachment, InputIntent, Item, ItemBody, ItemStatus, NoticeLevel};
@@ -60,6 +60,9 @@ pub struct RunnerConfig {
     pub reports_cost: bool,
     pub counts_during_turn: bool,
     pub resume_after_limit: bool,
+    /// When true (single-owner host / Bot runs), any confirmed device of the
+    /// owner may stop or steer active turns, including scheduled/automation turns.
+    pub same_owner_control: bool,
 }
 
 impl RunnerConfig {
@@ -72,6 +75,7 @@ impl RunnerConfig {
             reports_cost: caps.caps.reports_cost,
             counts_during_turn: caps.caps.counts_during_turn,
             resume_after_limit: false,
+            same_owner_control: false,
         }
     }
 }
@@ -184,11 +188,11 @@ impl State {
         self.wake.take()
     }
 
-    fn forget_wake_of(&mut self, by: &str) {
+    fn forget_wake_of(&mut self, by: &str, same_owner_control: bool) {
         if self
             .wake
             .as_ref()
-            .is_some_and(|wake| may_steer_or_stop(&wake.sender, by))
+            .is_some_and(|wake| may_owner_steer_or_stop(&wake.sender, by, same_owner_control))
         {
             self.forget_wake();
         }
@@ -625,7 +629,13 @@ where
                     Plan::Start
                 }
                 Some(open) if open.stop != StopState::None => Plan::Queue(QueueReason::Stopping),
-                Some(open) if !may_steer_or_stop(&open.sender, &input.sender) => {
+                Some(open)
+                    if !may_owner_steer_or_stop(
+                        &open.sender,
+                        &input.sender,
+                        self.core.config.same_owner_control,
+                    ) =>
+                {
                     Plan::Queue(QueueReason::NotTheSender)
                 }
                 Some(open) => {
@@ -683,14 +693,19 @@ where
     }
 
     pub async fn stop(&self, by: &str) -> StopOutcome {
+        self.stop_with_escalation(by, false).await
+    }
+
+    pub async fn stop_with_escalation(&self, by: &str, escalate: bool) -> StopOutcome {
+        let same_owner = self.core.config.same_owner_control;
         let turn = {
             let mut state = self.core.state();
             let turn = match state.open.as_mut() {
                 None => {
-                    state.forget_wake_of(by);
+                    state.forget_wake_of(by, same_owner);
                     return StopOutcome::NothingRunning;
                 }
-                Some(open) if !may_steer_or_stop(&open.sender, by) => {
+                Some(open) if !may_owner_steer_or_stop(&open.sender, by, same_owner) => {
                     return StopOutcome::NotAllowed
                 }
                 Some(open) if open.stop == StopState::Unresponsive => None,
@@ -719,21 +734,26 @@ where
                 {
                     open.stop = StopState::Unresponsive;
                 }
-                StopOutcome::Unresponsive
+                if escalate {
+                    self.force_stop(by).await
+                } else {
+                    StopOutcome::Unresponsive
+                }
             }
             Err(InterruptError::Transport(_)) => self.force_stop(by).await,
         }
     }
 
     pub async fn force_stop(&self, by: &str) -> StopOutcome {
+        let same_owner = self.core.config.same_owner_control;
         {
             let mut state = self.core.state();
             match state.open.as_ref() {
                 None => {
-                    state.forget_wake_of(by);
+                    state.forget_wake_of(by, same_owner);
                     return StopOutcome::NothingRunning;
                 }
-                Some(open) if !may_steer_or_stop(&open.sender, by) => {
+                Some(open) if !may_owner_steer_or_stop(&open.sender, by, same_owner) => {
                     return StopOutcome::NotAllowed
                 }
                 Some(_) => {}

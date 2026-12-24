@@ -78,7 +78,11 @@ impl AgentPage {
         receive.await.map_err(|_| CLOSED.to_owned())
     }
 
-    pub(super) async fn cdp(&self, method: &'static str, params: Value) -> Result<Value, String> {
+    pub(in crate::browser) async fn cdp(
+        &self,
+        method: &'static str,
+        params: Value,
+    ) -> Result<Value, String> {
         self.cdp_in(None, method, params).await
     }
 

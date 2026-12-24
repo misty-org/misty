@@ -126,3 +126,4 @@ export { SourceControlSection } from "./tasks/SourceControlSection";
 export { isPrivateAudience } from "@misty/work/spaces/channel_audience";
 export { GlobalWorkbenchTasksPage } from "./tasks/TaskLists";
 export { issueTemplateSource } from "./tasks/issue_templates";
+export { promptForDevice } from "./tasks/source_instructions";

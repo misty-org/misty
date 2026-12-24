@@ -1,8 +1,10 @@
+import { buildCompatibilityPrompt } from "@misty/work/extensions/compatibility_prompt";
 import { extensionCount, verdictBadges } from "@misty/work/extensions/extension_items";
 import type { ListedExtensionRepo, ScannedExtensionRepo } from "@misty/work/extensions/extension_requests";
 import { askApp } from "@misty/work/host/app_requests";
 import { ActionSheet, Badge, Button, ButtonPair, ConfirmSheet, EmptyState, Field, FormBody, GroupRow, Notice, RowGroup, SectionHeading } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import * as Clipboard from "expo-clipboard";
 import { FolderGit2, RefreshCw, Trash2 } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
@@ -22,6 +24,7 @@ export function ExtensionReposScreen({ route, navigation }: NativeStackScreenPro
   const { doing, problem, run } = useDoing();
   const [url, setUrl] = useState("");
   const [found, setFound] = useState<ScannedExtensionRepo>();
+  const [copied, setCopied] = useState<string>();
   const [held, setHeld] = useState<ListedExtensionRepo>();
   const [sheet, setSheet] = useState<"menu" | "remove">();
   const read = () => askAgain(computerId, "extensions.list", {});
@@ -81,7 +84,13 @@ export function ExtensionReposScreen({ route, navigation }: NativeStackScreenPro
                     <GroupRow key={index} label={finding.message} line={finding.path} end={<Badge tone={finding.critical ? "red" : "amber"} label={finding.critical ? "Blocked" : "Warning"} />} />
                   ))}
                 </RowGroup>
-                {found.extensions ? null : <Notice message="No Misty, Claude, MCP, or SKILL.md manifest was found in it." className="mx-3 mt-2" />}
+                {found.extensions ? null : (
+                  <Notice
+                    message={copied === found.url ? "The prompt was copied. Give it to an agent, and it writes the manifest this repository needs." : "No Misty, Claude, MCP, or SKILL.md manifest was found in it."}
+                    action={{ label: copied === found.url ? "Copied" : "Copy AI prompt", onPress: () => void Clipboard.setStringAsync(buildCompatibilityPrompt(found.url)).then(() => setCopied(found.url)) }}
+                    className="mx-3 mt-2"
+                  />
+                )}
               </View>
             ) : null}
             {repos.length ? (

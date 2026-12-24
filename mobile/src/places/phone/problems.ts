@@ -1,11 +1,13 @@
 import { FilesProblem } from "@/places/source";
 
+const system = process.env.EXPO_OS === "android" ? "Android" : "iOS";
+
 /** What a person reads for each code of the folders module. `item` is what it was about, `place` where that is. */
 const sentences: Record<string, (item: string, place: string) => string> = {
   folder: (_, place) =>
     `Misty can't open “${place}” any more. It may have been moved or deleted, or Misty may have lost its access. Add it again, or remove it from the list.`,
   gone: (item) => `“${item}” isn't there any more. It may have been moved or deleted.`,
-  closed: (item) => `iOS doesn't let Misty do this with “${item}”.`,
+  closed: (item) => `${system} doesn't let Misty do this with “${item}”.`,
   read_only: (_, place) => `Nothing in “${place}” can be changed.`,
   full: () => "There isn't enough room. Free up some space, then try again.",
   offline: (item) => `“${item}” isn't on this phone yet, and it couldn't be fetched. Check your connection, then try again.`,

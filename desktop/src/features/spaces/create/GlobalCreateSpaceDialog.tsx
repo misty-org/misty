@@ -1,7 +1,11 @@
+import { lazyPart } from "@/shared/lib/LazyPart";
 import type { ReactNode } from "react";
-import { CreateSpaceDialog } from "./CreateSpaceDialog";
 import { useCreateSpaceDialog } from "./use_create_space_dialog";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
+
+const CreateSpaceDialog = lazyPart(() =>
+  import("./CreateSpaceDialog").then((module) => module.CreateSpaceDialog),
+);
 
 export function GlobalCreateSpaceDialog(props: {
   children: (openCreateSpaceDialog: () => void) => ReactNode;

@@ -12,9 +12,9 @@ import {
   type CommitGraphEntry,
 } from "@misty/ui";
 import { relativeTime } from "@misty/work/git/forge_words";
-import { useCheckoutUpdates } from "@/shared/lib/checkout_updates";
+import { useCheckoutUpdates, useLiveCheckout } from "@/shared/lib/checkout_updates";
 import type { EditorReviewTab } from "./EditorDiffTab";
-import { checkoutOf } from "./git_actions";
+import { checkoutOf } from "@misty/work/project/git_actions";
 import type {
   ProjectAccessClient,
   ProjectGitCommitDetail,
@@ -53,12 +53,11 @@ export default function EditorDiffTabInner({
   }, [tab.id]);
 
   // A commit never changes, but a file's diff does.
-  useCheckoutUpdates(
-    checkoutOf(access),
-    useCallback(() => {
-      if (tab.kind === "file") setReloadKey((value) => value + 1);
-    }, [tab.kind]),
-  );
+  const readAgain = useCallback(() => {
+    if (tab.kind === "file") setReloadKey((value) => value + 1);
+  }, [tab.kind]);
+  useCheckoutUpdates(checkoutOf(access), readAgain);
+  useLiveCheckout(checkoutOf(access), readAgain);
 
   const shown = useRef("");
   useEffect(() => {

@@ -25,12 +25,11 @@ import {
   taskPriorityName,
   taskStatuses,
   taskStatusName,
-  addDays,
   dayLabel,
-  dayString,
-  weekStartOf,
 } from "@misty/ui";
 import { TaskPersonFace, type TaskPeople } from "./TaskFace";
+import { taskMarkdown } from "@misty/work/tasks/task_copy";
+import { dueChoices } from "@misty/work/tasks/task_moves";
 import type {
   SpaceProject,
   SpaceTask,
@@ -140,23 +139,6 @@ export function LabelMenuItems({
   );
 }
 
-export function dueChoices() {
-  const today = new Date();
-  const day = today.getDay();
-  const choices = [
-    { label: "Today", day: dayString(today) },
-    { label: "Tomorrow", day: dayString(addDays(today, 1)) },
-    {
-      label: "This weekend",
-      day: dayString(day === 0 || day === 6 ? today : addDays(today, 6 - day)),
-    },
-    { label: "Next week", day: dayString(addDays(weekStartOf(today, 1), 7)) },
-  ];
-  return choices.filter(
-    (item, index) => choices.findIndex((other) => other.day === item.day) === index,
-  );
-}
-
 export function DueMenuItems({
   value,
   start,
@@ -180,11 +162,6 @@ export function DueMenuItems({
       {value ? <MenuRadioItem value="" label="No due date" /> : null}
     </MenuRadioGroup>
   );
-}
-
-export function taskMarkdown(task: SpaceTask) {
-  const body = task.description.trim();
-  return body ? `# ${task.key} ${task.title}\n\n${body}` : `# ${task.key} ${task.title}`;
 }
 
 export function TaskMenuItems({

@@ -241,7 +241,7 @@ impl Engine for AcpEngine {
         true
     }
     fn supports_mcp(&self) -> bool {
-        true
+        self.0 != engine::AcpFlavor::Pi
     }
     fn supports_web_search(&self) -> bool {
         true
@@ -507,7 +507,9 @@ pub fn engine_name(id: &str) -> &'static str {
         "pi" => "Pi",
         "muse" => "Muse",
         "fx" => "fx",
-        _ => "Engine",
+        other => {
+            engine::EngineKind::from_id(other).map_or("Engine", engine::EngineKind::display_name)
+        }
     }
 }
 

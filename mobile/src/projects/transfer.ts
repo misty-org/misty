@@ -24,7 +24,7 @@ export async function exportTasks(project: SpaceProject) {
   const file = new File(Paths.cache, name);
   if (file.exists) file.delete();
   file.create();
-  file.write(text);
+  file.writeSync(text);
   await Sharing.shareAsync(file.uri, { mimeType: "application/json" });
   return undefined;
 }

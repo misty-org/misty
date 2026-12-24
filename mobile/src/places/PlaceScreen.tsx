@@ -16,7 +16,7 @@ import {
   usePullToRefresh,
 } from "@misty/ui-native";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
-import { ArrowDownToLine, CircleCheck, Copy, Ellipsis, Eye, FileUp, Folder, FolderInput, FolderPlus, Images, LayoutGrid, List, ListFilter, Pin, PinOff, Plus, RotateCw, Search, Share, Trash2, Undo2, Unplug } from "lucide-react-native";
+import { ArrowDownUp, CalendarDays, CircleCheck, Copy, Ellipsis, Eye, FileUp, Folder, FolderInput, FolderPlus, Images, LayoutGrid, List, ListFilter, MapPin, Pin, PinOff, Plus, RotateCw, Search, Settings2, Share, Trash2, Undo2, Unplug, Wrench } from "lucide-react-native";
 import { useCallback, useMemo, useState } from "react";
 import { FlatList, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -24,18 +24,23 @@ import { useBack } from "@/shell/back";
 import type { Pages, PagesNavigation } from "@/shell/pages";
 import { useClashes } from "./ClashSheet";
 import { isComputer } from "./computer_source";
-import { dropPicked, pickFiles, startAdding, startCopy, startDuplicate, type OpenPlace } from "./copies";
+import { dropPicked, pickFiles, startAdding } from "./copies";
 import { CopyRows } from "./CopyRows";
 import { DriveIcon, FileItem, PlaceIcon } from "./FileItem";
 import { useFilePlaces, usePlaceAt } from "./file_places";
 import { useFiles, useView } from "./files_store";
-import { actsFor, FileSheets, NameSheet, pinWord, removeWord, type FilesAct, type FilesStep } from "./FileSheets";
-import { folderAbove, freeName, isOfKind, namesWith, sorted, type FilesSort, type KindFilter, type Step } from "./file_words";
+import { actsFor, FileSheets, isStep, NameSheet, pinWord, removeWord, type FilesAct, type FilesStep } from "./FileSheets";
+import { everything, folderAbove, freeName, namesWith, narrows, passes, sorted, type FilesSort, type Step } from "./file_words";
+import { FilterChips, FilterSheet } from "./FilterSheet";
 import { FolderProblem, FolderReading, photosClosed, SomePhotos } from "./FolderState";
-import { KindChips, KindSheet } from "./KindSheet";
+import { allTags, forgetKept, useKept, type Tag } from "./kept_items";
 import { usePin } from "./pins";
 import { removeAsked, usePutBack } from "./removing";
-import { wasStopped, type FilePlace, type PhoneFile } from "./source";
+import { isFar, wasStopped, type FilePlace, type OpenPlace, type PhoneFile } from "./source";
+import { toolsFor, type ToolAct } from "./ToolSheet";
+import { folderAt } from "./tools/walk";
+import { forgetTransfers } from "./transfers";
+import { openPlaced, useFileActs } from "./use_file_acts";
 import { asProblem, useFind, useFolder } from "./use_folder";
 
 /** A place, or a folder in it. */
@@ -65,14 +70,22 @@ const whereOf = (place: FilePlace, file: PhoneFile) => {
   return above === place.root ? place.name : place.kind === "computer" ? above : above.slice(1);
 };
 
-type Sheet = "above" | "add" | "folder" | "kinds" | "more";
+/** Forgets how a folder from another app was shown and arranged, once it is taken out of Files. */
+function forgetPlace(id: string) {
+  const isIt = (placeId: string) => placeId === id;
+  useFiles.getState().forgetViews(isIt);
+  forgetKept(isIt);
+  forgetTransfers(isIt);
+}
+
+type Sheet = "above" | "add" | "folder" | "filter" | "more";
 
 function FolderPage({ at, trail, find = "" }: { at: OpenPlace; trail: readonly Step[]; find?: string }) {
   const { place, source } = at;
   const navigation = useNavigation<PagesNavigation>();
   const { bottom } = useSafeAreaInsets();
   const access = useFilePlaces();
-  const { setView, forgetViews, changed } = useFiles.getState();
+  const { setView, changed } = useFiles.getState();
   const { layout, sort, hidden } = useView(place);
   const trashed = usePutBack(place.id);
   const path = trail.at(-1)?.path ?? place.root;
@@ -80,12 +93,16 @@ function FolderPage({ at, trail, find = "" }: { at: OpenPlace; trail: readonly S
   const { files, problem, reading, coming, pulled, again } = useFolder(place, source, path);
   const { pinned, toggle: togglePin } = usePin(place.id, { path, name });
   const { askThen, clashSheet } = useClashes();
+  const { act: actOn, clashSheet: actClashes } = useFileActs();
   const [words, setWords] = useState(find);
   const asked = words.trim();
   // Typing narrows this folder. The rest of the place is looked through only when the person says so.
   const [everywhere, setEverywhere] = useState(Boolean(find));
   const search = useFind(source, everywhere ? asked : "");
-  const [kinds, setKinds] = useState<KindFilter[]>([]);
+  const [narrowed, setNarrowed] = useState(everything);
+  const narrow = narrows(narrowed);
+  /** What "Today" is counted from. */
+  const [opened] = useState(Date.now);
   const type = (next: string) => {
     setWords(next);
     if (!next.trim()) setEverywhere(false);
@@ -104,19 +121,22 @@ function FolderPage({ at, trail, find = "" }: { at: OpenPlace; trail: readonly S
   const all = useMemo(() => sorted(files ?? [], sort, place.kind === "photos"), [files, place.kind, sort]);
   const searching = search !== undefined;
   const found = search?.files;
+  // What was arranged on this phone, by path, so a row doesn't look through all of it.
+  const { starred, tagged } = useKept();
+  const stars = useMemo(() => new Set(starred.filter(({ placeId }) => placeId === place.id).map(({ file }) => file.path)), [place.id, starred]);
+  const labels = useMemo(() => new Map(tagged.filter(({ placeId }) => placeId === place.id).map(({ file, tags }) => [file.path, tags])), [place.id, tagged]);
   const shown = useMemo(() => {
     const matches = searching ? () => true : namesWith(asked);
-    return (searching ? (found ?? []) : all).filter((file) => matches(file.name) && isOfKind(file, kinds));
-  }, [all, asked, found, kinds, searching]);
+    return (searching ? (found ?? []) : all).filter((file) => matches(file.name) && passes(file, narrowed, [...(file.tags ?? []), ...(labels.get(file.path) ?? [])], opened));
+  }, [all, asked, found, labels, narrowed, opened, searching]);
+  const tags = useMemo((): Tag[] => {
+    const own = new Map<string, Tag>(allTags({ tagged: tagged.filter(({ placeId }) => placeId === place.id) }).map((tag) => [tag.name, tag]));
+    for (const file of all) for (const tag of file.tags ?? []) if (!own.has(tag.name)) own.set(tag.name, tag);
+    return [...own.values()];
+  }, [all, place.id, tagged]);
   const chosen = useMemo(() => (picked ? shown.filter((file) => picked.has(file.path)) : []), [picked, shown]);
 
-  const openFile = useCallback(
-    (file: PhoneFile) => {
-      if (file.folder) navigation.push("Place", { placeId: place.id, trail: [...trail, { path: file.path, name: file.name }] });
-      else navigation.push("PlacedFile", { placeId: place.id, file, trail: [...trail] });
-    },
-    [navigation, place.id, trail],
-  );
+  const openFile = useCallback((file: PhoneFile) => openPlaced(navigation, { place, source }, file, trail), [navigation, place, source, trail]);
   const selecting = picked !== undefined;
   useBack(selecting, () => setPicked(undefined));
   const press = useCallback(
@@ -132,19 +152,11 @@ function FolderPage({ at, trail, find = "" }: { at: OpenPlace; trail: readonly S
   );
   const hold = useCallback((file: PhoneFile) => (selecting ? press(file) : setHeld({ files: [file], step: "menu" })), [press, selecting]);
 
-  const misty = access.places.find((item) => item.kind === "misty");
-  const act = (what: FilesAct, on: PhoneFile[]) => {
+  const act = (what: FilesAct | ToolAct | "menu", on: PhoneFile[]) => {
     if (!on[0]) return;
-    if (what === "open") return openFile(on[0]);
-    if (what === "copy" || what === "move") navigation.navigate("PickFolder", { placeId: place.id, files: on, how: what });
-    else if (what === "save") {
-      if (misty) {
-        const to = { place: misty, source: access.sourceOf(misty) };
-        void askThen(on, to, misty.root, misty.name, (goes) => startCopy(at, goes.files, to, misty.root, misty.name, "copy", goes.over));
-      }
-    } else if (what === "remove" && source.iosAsks) return void removeAsked(at, on, () => setPicked(undefined));
-    else if (what === "duplicate") startDuplicate(at, on);
-    else return setHeld({ files: on, step: what });
+    if (what === "remove" && source.phoneAsks) return void removeAsked(at, on, () => setPicked(undefined));
+    if (isStep(what)) return setHeld({ files: on, step: what });
+    actOn(at, what, on, { trail });
     setPicked(undefined);
   };
 
@@ -163,6 +175,8 @@ function FolderPage({ at, trail, find = "" }: { at: OpenPlace; trail: readonly S
   const started = isComputer(source) && !trail.length ? source.started() : undefined;
   const drives = started?.places.filter((item) => item.path !== started.home && folderAbove(item.path) !== started.home) ?? [];
   const usable = files !== undefined && !closed;
+  // A computer starts in a folder whose path only it knows.
+  const here = folderAt(path || started?.home || "", name);
   const allPicked = chosen.length > 0 && chosen.length === shown.length;
 
   const whole = source.find && !everywhere ? { label: `Search everywhere in ${place.name}`, onPress: () => setEverywhere(true) } : undefined;
@@ -180,14 +194,14 @@ function FolderPage({ at, trail, find = "" }: { at: OpenPlace; trail: readonly S
         onChangeText={type}
         onSubmitEditing={() => asked && whole?.onPress()}
       />
-      {kinds.length ? (
+      {narrow ? (
         <View className="px-3 py-1">
-          <KindChips only kinds={kinds} onKinds={setKinds} />
+          <FilterChips narrowed={narrowed} onNarrowed={setNarrowed} />
         </View>
       ) : null}
       {asked && whole && shown.length ? <NavRow mark={<Icon icon={Search} color="cream-muted" />} {...whole} /> : null}
       {search ? <NavRow mark={<Icon icon={Folder} color="cream-muted" />} label={`Only look in ${name}`} onPress={() => setEverywhere(false)} /> : null}
-      {drives.length && !asked && !kinds.length ? (
+      {drives.length && !asked && !narrow ? (
         <>
           <SectionHeading title="Drives and other folders" />
           {drives.map((item) => (
@@ -204,7 +218,7 @@ function FolderPage({ at, trail, find = "" }: { at: OpenPlace; trail: readonly S
       {files?.cut && !search ? (
         <Notice
           className="mx-3 my-1"
-          message={asked || kinds.length ? "This folder holds more files than fit here, so some that match may be missing." : "This folder holds more files than fit here. Search everywhere to find the others."}
+          message={asked || narrow ? "This folder holds more files than fit here, so some that match may be missing." : "This folder holds more files than fit here. Search everywhere to find the others."}
         />
       ) : null}
       {search?.files?.cut ? <Notice className="mx-3 my-1" message={`Only the first ${search.files.length} matches were looked at. Type more of the name to find the others.`} /> : null}
@@ -219,13 +233,13 @@ function FolderPage({ at, trail, find = "" }: { at: OpenPlace; trail: readonly S
       <EmptyState
         title="Nothing matches"
         line="Only names are searched."
-        action={kinds.length ? { label: "Show all kinds", onPress: () => setKinds([]) } : { label: "Clear the search", onPress: () => type("") }}
+        action={narrow ? { label: "Show all files", onPress: () => setNarrowed(everything) } : { label: "Clear the search", onPress: () => type("") }}
       />
     )
-  ) : files?.length && (asked || kinds.length) ? (
+  ) : files?.length && (asked || narrow) ? (
     <EmptyState
-      title={asked ? "Nothing in this folder matches" : "None of these kinds are here"}
-      action={kinds.length ? { label: "Show all kinds", onPress: () => setKinds([]) } : (whole ?? { label: "Clear the search", onPress: () => type("") })}
+      title={asked ? "Nothing in this folder matches" : "Nothing here is like that"}
+      action={narrow ? { label: "Show all files", onPress: () => setNarrowed(everything) } : (whole ?? { label: "Clear the search", onPress: () => type("") })}
     />
   ) : (
     <EmptyState title={place.kind === "photos" ? "No photos here" : "This folder is empty"} action={adds.length ? { label: "Add something", onPress: () => setSheet("add") } : undefined} />
@@ -294,6 +308,8 @@ function FolderPage({ at, trail, find = "" }: { at: OpenPlace; trail: readonly S
               source={source}
               grid={grid}
               where={search && place.kind !== "photos" ? whereOf(place, item) : undefined}
+              labels={labels.get(item.path)}
+              starred={stars.has(item.path)}
               selected={picked?.has(item.path)}
               onPress={press}
               onLongPress={hold}
@@ -334,12 +350,19 @@ function FolderPage({ at, trail, find = "" }: { at: OpenPlace; trail: readonly S
         rows={[
           ...(usable && shown.length ? [{ label: "Select several", icon: CircleCheck, onPress: () => setPicked(new Set()) }] : []),
           { label: "Read again", icon: RotateCw, onPress: () => void again() },
-          ...(usable && place.kind !== "photos"
-            ? [{ label: "Filter by kind", icon: ListFilter, detail: kinds.length ? "On" : undefined, onPress: () => afterSheet(() => setSheet("kinds")) }]
+          ...(usable ? [{ label: "Filter", icon: ListFilter, detail: narrow ? "On" : undefined, onPress: () => afterSheet(() => setSheet("filter")) }] : []),
+          ...(usable && toolsFor(at, [here]).size ? [{ label: "Tools", icon: Wrench, onPress: () => afterSheet(() => setHeld({ files: [here], step: "tools" })) }] : []),
+          ...(source.located && !trail.length
+            ? [
+                { label: "By date", icon: CalendarDays, onPress: () => afterSheet(() => navigation.navigate("FilesDates", { placeId: place.id })) },
+                { label: "Map", icon: MapPin, onPress: () => afterSheet(() => navigation.navigate("FilesMap", { placeId: place.id })) },
+              ]
             : []),
-          ...(isComputer(source) && trail.length ? [{ label: pinWord(pinned), icon: pinned ? PinOff : Pin, onPress: togglePin }] : []),
+          ...(source.trash ? [{ label: "Trash", icon: Trash2, onPress: () => afterSheet(() => navigation.navigate("FilesTrash", { placeId: place.id })) }] : []),
+          { label: "Transfers", icon: ArrowDownUp, onPress: () => afterSheet(() => navigation.navigate("FilesTransfers")) },
+          ...(isFar(place) && trail.length ? [{ label: pinWord(pinned), icon: pinned ? PinOff : Pin, onPress: togglePin }] : []),
           ...(trashed && usable ? [{ label: `Put back ${trashed.what}`, icon: Undo2, onPress: trashed.act }] : []),
-          ...(isComputer(source) && usable ? [{ label: "Show hidden files", icon: Eye, selected: hidden, many: true, onPress: () => setView(place.id, { hidden: !hidden }) }] : []),
+          ...(isFar(place) && usable ? [{ label: "Show hidden files", icon: Eye, selected: hidden, many: true, onPress: () => setView(place.id, { hidden: !hidden }) }] : []),
           // Photos doesn't say how large its files are.
           ...(usable
             ? sorts
@@ -347,13 +370,15 @@ function FolderPage({ at, trail, find = "" }: { at: OpenPlace; trail: readonly S
                 .map(({ value, label }) => ({ label, selected: value === sort, onPress: () => setView(place.id, { sort: value }) }))
             : []),
           ...(place.kind === "photos" && access.photos === "some" ? [{ label: "Choose more photos", icon: Images, onPress: () => afterSheet(() => attempt(access.choosePhotos)) }] : []),
+          ...(place.kind === "storage" ? [{ label: "Account settings", icon: Settings2, onPress: () => afterSheet(() => navigation.navigate("StorageAccounts")) }] : []),
           ...(place.kind === "picked"
-            ? [{ label: "Remove from Files", icon: Unplug, onPress: () => void attempt(() => access.forget(place).then(() => (forgetViews((id) => id === place.id), navigation.pop(trail.length + 1)))) }]
+            ? [{ label: "Remove from Files", icon: Unplug, onPress: () => void attempt(() => access.forget(place).then(() => (forgetPlace(place.id), navigation.pop(trail.length + 1)))) }]
             : []),
         ]}
       />
-      <KindSheet open={sheet === "kinds"} onClose={() => setSheet(undefined)} kinds={kinds} onKinds={setKinds} />
+      <FilterSheet open={sheet === "filter"} onClose={() => setSheet(undefined)} narrowed={narrowed} onNarrowed={setNarrowed} tags={tags} sizes={place.kind !== "photos"} />
       {clashSheet}
+      {actClashes}
       {held ? (
         <FileSheets
           at={at}
@@ -368,21 +393,21 @@ function FolderPage({ at, trail, find = "" }: { at: OpenPlace; trail: readonly S
   );
 }
 
-const barActs: { act: FilesAct; label: string; icon: typeof Copy; danger?: boolean }[] = [
+const barActs: { act: FilesAct | "menu"; label: string; icon: typeof Copy; danger?: boolean }[] = [
   { act: "copy", label: "Copy to", icon: Copy },
   { act: "move", label: "Move to", icon: FolderInput },
-  { act: "save", label: "Save", icon: ArrowDownToLine },
   { act: "share", label: "Share", icon: Share },
   { act: "remove", label: "Trash", icon: Trash2, danger: true },
+  { act: "menu", label: "More", icon: Ellipsis },
 ];
 
-function PickedBar({ at, files, onAct }: { at: OpenPlace; files: readonly PhoneFile[]; onAct: (act: FilesAct) => void }) {
+function PickedBar({ at, files, onAct }: { at: OpenPlace; files: readonly PhoneFile[]; onAct: (act: FilesAct | "menu") => void }) {
   const can = actsFor(at, files);
   return (
     <ActionBar
       label="Selected files"
       actions={barActs
-        .filter(({ act }) => can.has(act))
+        .filter(({ act }) => act === "menu" || can.has(act))
         .map(({ act, label, ...look }) => ({ ...look, label: act === "remove" && removeWord(at) === "Delete" ? "Delete" : label, onPress: () => onAct(act) }))}
     />
   );

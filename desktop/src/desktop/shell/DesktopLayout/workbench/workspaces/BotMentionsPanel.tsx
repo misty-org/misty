@@ -1,4 +1,4 @@
-import { Check, RefreshCw, Send, X } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import {
   ActivitySection,
@@ -73,7 +73,7 @@ export function BotMentionsPanel({ botId }: { botId: string }) {
         });
         setMentions((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
         setDrafts((prev) => ({ ...prev, [updated.id]: updated.draft_body }));
-        notify({ message: "Draft saved privately." });
+        notify({ message: "Draft kept privately." });
       } catch (err) {
         notify({ message: errorText(err), tone: "error" });
       } finally {
@@ -87,7 +87,7 @@ export function BotMentionsPanel({ botId }: { botId: string }) {
     async (mention: OwnerBotMention) => {
       const text = (drafts[mention.id] ?? mention.draft_body).trim();
       if (!text) {
-        notify({ message: "Write a draft reply before publishing.", tone: "error" });
+        notify({ message: "Write a draft reply before posting.", tone: "error" });
         return;
       }
       setBusyId(mention.id);
@@ -98,7 +98,7 @@ export function BotMentionsPanel({ botId }: { botId: string }) {
           body: text,
         });
         setMentions((prev) => prev.map((m) => (m.id === res.mention.id ? res.mention : m)));
-        notify({ message: "Published reviewed reply to Space." });
+        notify({ message: "Posted reviewed reply to Space as you." });
       } catch (err) {
         notify({ message: errorText(err), tone: "error" });
       } finally {
@@ -132,7 +132,7 @@ export function BotMentionsPanel({ botId }: { botId: string }) {
 
   return (
     <ActivitySection
-      title="Mentions"
+      title="Space mentions"
       subject={activeMentions.length > 0 ? String(activeMentions.length) : undefined}
       end={
         <RowTools>
@@ -151,7 +151,7 @@ export function BotMentionsPanel({ botId }: { botId: string }) {
 
         {activeMentions.length === 0 ? (
           <Text size="meta" tone="muted" wrap className="px-1 py-1">
-            No mentions yet.
+            No Space mentions yet. Replies stay private until you post them as yourself.
           </Text>
         ) : (
           <div className="flex flex-col gap-2">
@@ -170,7 +170,7 @@ export function BotMentionsPanel({ botId }: { botId: string }) {
                 >
                   <div className="flex items-center justify-between gap-2">
                     <Text size="caption" tone="muted">
-                      Message {mention.source_message_id} in Space {mention.space_id}
+                      {`Message ${mention.source_message_id} in Space ${mention.space_id}`}
                     </Text>
                     <Badge tone={mentionStates[mention.status].tone}>
                       {mentionStates[mention.status].label}
@@ -179,7 +179,7 @@ export function BotMentionsPanel({ botId }: { botId: string }) {
 
                   {isPublished ? (
                     <Text size="caption" wrap>
-                      {mention.draft_body || "Published reply."}
+                      {mention.draft_body || "Posted reply."}
                     </Text>
                   ) : (
                     <>
@@ -189,38 +189,37 @@ export function BotMentionsPanel({ botId }: { botId: string }) {
                         onChange={(e) =>
                           setDrafts((prev) => ({ ...prev, [mention.id]: e.target.value }))
                         }
-                        placeholder="Write or edit the reply to publish to this Space…"
+                        placeholder="Edit the private draft before posting as yourself…"
                         rows={3}
                         className="resize-y"
                       />
-                      <div className="flex items-center justify-end gap-1.5">
+                      <div className="flex items-center justify-between gap-1.5">
                         <Button
                           size="sm"
-                          variant="secondary"
-                          icon={X}
+                          variant="quiet"
                           disabled={isBusy}
                           onClick={() => void handleDismiss(mention)}
                         >
-                          Dismiss
+                          Drop
                         </Button>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          icon={Check}
-                          disabled={isBusy || !draftValue.trim()}
-                          onClick={() => void handleSaveDraft(mention)}
-                        >
-                          Save draft
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="primary"
-                          icon={Send}
-                          disabled={isBusy || !draftValue.trim()}
-                          onClick={() => void handlePublish(mention)}
-                        >
-                          Publish reply
-                        </Button>
+                        <div className="flex items-center gap-1.5">
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            disabled={isBusy || !draftValue.trim()}
+                            onClick={() => void handleSaveDraft(mention)}
+                          >
+                            Save draft
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="primary"
+                            disabled={isBusy || !draftValue.trim()}
+                            onClick={() => void handlePublish(mention)}
+                          >
+                            Post
+                          </Button>
+                        </div>
                       </div>
                     </>
                   )}

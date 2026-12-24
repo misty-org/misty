@@ -1,0 +1,262 @@
+import { tellConnectionBack } from "@misty/ui-native";
+import { coalescedReload, resetCoalescedReloads } from "@misty/work/realtime/coalesced_reload";
+import type { SpaceEvent } from "@misty/work/realtime/live_types";
+import { messageFromSpaceEvent, patchedBySpaceEvent } from "@misty/work/spaces/message_list";
+import { isReset, onAccountEvent, startAccountEvents, type AccountEvent } from "./account_events";
+import { useAccount } from "./account_store";
+import { useBots } from "./bot_store";
+import { useCalendar } from "./calendar_store";
+import { changedRows, currentUserId, lookUp, useChats, withNewMessage, withoutMessage } from "./chat_store";
+import { defaultChatId } from "./chat_types";
+import { useDeviceTrust } from "./device_trust_store";
+import { useLibrary } from "./library_store";
+import { onLiveLost, onLiveMessage, onLiveOpen, onMissedEvents, onSpaceEvent, startLive } from "./live";
+import { useMemory } from "./memory_store";
+import { onScreen } from "./on_screen";
+import { useSpaces } from "./space_store";
+import { useStore } from "./store";
+import { useTasks } from "./task_store";
+import { useWorkspaceList } from "./workspace_store";
+
+const text = (value: unknown) => (typeof value === "string" ? value : "");
+
+/** Reads something again. Asked many times at once, it is read once now and once after. */
+const again = (key: string, run: () => Promise<unknown>) => void coalescedReload(key, run).catch(() => undefined);
+
+const waiting = new Map<string, ReturnType<typeof setTimeout>>();
+/** For what a working agent changes every moment: at most once in each stretch of time. */
+function soon(key: string, ms: number, run: () => Promise<unknown>) {
+  if (waiting.has(key)) return;
+  waiting.set(
+    key,
+    setTimeout(() => {
+      waiting.delete(key);
+      again(key, run);
+    }, ms),
+  );
+}
+
+const reloadSpaces = () => again("spaces", () => useSpaces.getState().load());
+const reloadSpace = (id: string) => (useSpaces.getState().records?.[id] ? again(`space:${id}`, () => useSpaces.getState().reload(id)) : reloadSpaces());
+const reloadChannels = (id: string) =>
+  useSpaces.getState().records?.[id] ? again(`channels:${id}`, () => useSpaces.getState().reload(id, "channels")) : reloadSpaces();
+const reloadTasks = (spaceId: string) => soon(`tasks:${spaceId}`, 400, () => useTasks.getState().load([spaceId]));
+const reloadLibrary = (spaceId: string) => soon(`library:${spaceId}`, 400, () => useLibrary.getState().load(spaceId));
+
+/** What is open of the chats, read again. */
+function reloadChats() {
+  const { rows, pins, threads, loadMessages, loadReplies, loadPins, loadThreads, chats } = useChats.getState();
+  const ids = new Set(chats.map((chat) => chat.id));
+  for (const [key, list] of Object.entries(rows)) {
+    if (ids.has(key)) again(`messages:${key}`, () => loadMessages(key));
+    else {
+      const spaceId = list[0]?.space_id;
+      if (spaceId) again(`messages:${key}`, async () => {
+        const root = await useChats.getState().find(spaceId, key);
+        if (root) await loadReplies(root);
+      });
+    }
+  }
+  for (const id of Object.keys(pins)) again(`pins:${id}`, () => loadPins(id));
+  for (const id of Object.keys(threads)) again(`threads:${id}`, () => loadThreads(id));
+}
+
+function takeMessage(event: SpaceEvent) {
+  const { payload, space_id: spaceId } = event;
+  const id = text(payload.message_id) || event.entity_id || text(payload.id);
+  const chatId = text(payload.conversation_id) || defaultChatId(spaceId);
+  if (event.type === "message.deleted") {
+    useChats.setState((state) => withoutMessage(state, id, text(payload.thread_root_id) || undefined));
+    return reloadChannels(spaceId);
+  }
+  if (event.type === "message.pinned" || event.type === "message.unpinned") {
+    if (useChats.getState().pins[chatId]) again(`pins:${chatId}`, () => useChats.getState().loadPins(chatId));
+    return;
+  }
+  const row = messageFromSpaceEvent(event);
+  if (event.type === "message.created") {
+    if (row) useChats.setState((state) => withNewMessage(state, row));
+    else if (useChats.getState().rows[chatId]) again(`messages:${chatId}`, () => useChats.getState().loadMessages(chatId));
+    if (row?.thread_root_id) {
+      if (useChats.getState().threads[spaceId]) again(`threads:${spaceId}`, () => useChats.getState().loadThreads(spaceId));
+    } else reloadChannels(spaceId);
+    return;
+  }
+  useChats.setState((state) => (lookUp(state, id) ? changedRows(state, id, (known) => patchedBySpaceEvent([known], event, currentUserId())?.[0] ?? row ?? known) : {}));
+}
+
+function takeSpaceEvent(event: SpaceEvent) {
+  const { type, payload, space_id: spaceId } = event;
+  const kind = type.split(".")[0];
+  switch (kind) {
+    case "message":
+      return takeMessage(event);
+    case "read":
+      if (!event.actor_user_id || event.actor_user_id === currentUserId()) soon(`channels:${spaceId}`, 600, () => useSpaces.getState().reload(spaceId, "channels"));
+      return;
+    case "conversation":
+    case "channel_category":
+      return reloadChannels(spaceId);
+    case "artifact":
+      return reloadLibrary(spaceId);
+    case "project":
+    case "task":
+    case "task_label":
+    case "task_comment": {
+      const taskId = text(payload.task_id) || (kind === "task" ? (event.entity_id ?? "") : "");
+      if (useTasks.getState().details[taskId]) soon(`task:${taskId}`, 250, () => useTasks.getState().read(taskId, spaceId));
+      if (kind !== "task_comment") reloadTasks(spaceId);
+      return;
+    }
+    case "agent":
+      return reloadBots();
+    default:
+      return useSpaces.getState().records?.[spaceId] && type !== "space.deleted" ? reloadSpace(spaceId) : reloadSpaces();
+  }
+}
+
+/** How long someone is shown as writing after the last word of it. */
+const TYPING_MS = 4000;
+const typingEnds = new Map<string, ReturnType<typeof setTimeout>>();
+function setTyping(chatId: string, userId: string, on: boolean) {
+  const key = `${chatId} ${userId}`;
+  clearTimeout(typingEnds.get(key));
+  typingEnds.delete(key);
+  if (on) typingEnds.set(key, setTimeout(() => setTyping(chatId, userId, false), TYPING_MS));
+  useChats.setState(({ typing }) => {
+    const now = typing[chatId] ?? [];
+    if (now.includes(userId) === on) return {};
+    return { typing: { ...typing, [chatId]: on ? [...now, userId] : now.filter((id) => id !== userId) } };
+  });
+}
+
+function takeMessageType(message: Record<string, unknown>) {
+  const spaceId = text(message.space_id);
+  const deviceId = text(message.device_id);
+  switch (message.type) {
+    case "typing": {
+      const userId = text(message.user_id);
+      if (userId && userId !== currentUserId()) setTyping(text(message.conversation_id) || defaultChatId(spaceId), userId, message.active === true);
+      return;
+    }
+    case "control":
+      if (message.action === "library.changed") return reloadLibrary(spaceId);
+      if (message.action === "personal_agent.changed") return reloadBots();
+      return reloadSpaces();
+    case "device.presence": {
+      const online = message.online === true;
+      useStore.setState(({ computers }) => ({
+        computers: computers.map((item) => (item.id === deviceId ? { ...item, online, lastSeen: online ? item.lastSeen : new Date().toISOString() } : item)),
+      }));
+      // A computer that just woke may be a new one, or have other workspaces than before.
+      if (online) reloadComputers();
+      return;
+    }
+    case "device.main":
+    case "device.removed":
+      return reloadComputers();
+  }
+}
+
+const reloadComputers = () => {
+  soon("computers", 300, () => useStore.getState().loadComputers());
+  soon("workspaces", 300, () => useWorkspaceList.getState().load());
+};
+const reloadBots = () => {
+  soon("bots", 300, () => useBots.getState().load());
+  for (const id of onScreen("bot")) soon(`bot:${id}`, 300, () => useBots.getState().loadBotDetails(id));
+  if (onScreen("bot_groups").length) soon("bot groups", 300, () => useBots.getState().loadGroups());
+  for (const id of onScreen("bot_group")) soon(`bot group:${id}`, 300, () => useBots.getState().loadGroupMessages(id));
+};
+const reloadWork = () => again("work", () => useStore.getState().loadAll());
+
+function takeConversation(id: string) {
+  const known = useStore.getState().conversations.find((item) => item.id === id);
+  if (known?.loaded) again(`conversation:${id}`, () => useStore.getState().load(id));
+  // Titles, states and new conversations come with the list.
+  soon("conversations", known ? 2500 : 300, () => useStore.getState().loadList());
+}
+
+/** Reads everything of the account again that this phone shows or keeps. */
+function reloadAccount() {
+  reloadWork();
+  for (const id of onScreen("conversation")) again(`conversation:${id}`, () => useStore.getState().load(id));
+  again("workspaces", () => useWorkspaceList.getState().load());
+  reloadBots();
+  again("devices", () => useDeviceTrust.getState().load());
+  if (useCalendar.getState().loaded) again("calendar", () => useCalendar.getState().loadWeek());
+  if (useMemory.getState().loaded) again("memory", () => useMemory.getState().load());
+}
+
+function takeAccountEvent(event: AccountEvent) {
+  if (isReset(event)) return reloadAccount();
+  const id = text(event.id);
+  switch (event.topic) {
+    case "conversation":
+    case "queued_message":
+      return id ? takeConversation(id) : reloadWork();
+    case "workspaces":
+      return soon("workspaces", 300, () => useWorkspaceList.getState().load());
+    case "calendar":
+      return soon("calendar", 300, () => useCalendar.getState().loadWeek());
+    case "owner_page":
+      // The calendar keeps the pages its events hold. Only one it has needs to be read again.
+      if (useCalendar.getState().pagesById[id]) again(`page:${id}`, () => useCalendar.getState().loadPage(id));
+      return;
+    case "memory":
+    case "memory_file":
+      return soon("memory", 300, () => useMemory.getState().load());
+    case "security.new_sign_in":
+    case "security.session_revoked":
+    case "security.second_factor_changed":
+      again("account", () => useAccount.getState().check());
+      return again("sessions", () => useAccount.getState().loadSessions());
+  }
+  if (event.topic.startsWith("bot")) return reloadBots();
+  if (event.topic.startsWith("security.")) return soon("devices", 300, () => useDeviceTrust.getState().load());
+}
+
+/** What couldn't be read while there was no connection, read again now that there is one. */
+function reloadFailed() {
+  if (useSpaces.getState().problem) reloadSpaces();
+  if (useTasks.getState().problem) again("tasks", () => useTasks.getState().load());
+  if (useStore.getState().problem) reloadWork();
+  if (useWorkspaceList.getState().problem) again("workspaces", () => useWorkspaceList.getState().load());
+  if (useBots.getState().problem) reloadBots();
+  if (useDeviceTrust.getState().problem) again("devices", () => useDeviceTrust.getState().load());
+  if (useCalendar.getState().problem) again("calendar", () => useCalendar.getState().loadWeek());
+  if (useMemory.getState().problem) again("memory", () => useMemory.getState().load());
+  tellConnectionBack();
+}
+
+/** Keeps everything on the phone as the server has it until the answer is called. */
+export function startUpdates(): () => void {
+  const spacesAndTasks = () => {
+    again("spaces", async () => {
+      await useSpaces.getState().load();
+      await useTasks.getState().load();
+    });
+  };
+  const stops = [
+    onSpaceEvent(takeSpaceEvent),
+    onMissedEvents(() => {
+      spacesAndTasks();
+      reloadChats();
+      for (const spaceId of new Set(useLibrary.getState().files.map((file) => file.spaceId))) reloadLibrary(spaceId);
+    }),
+    onLiveMessage(takeMessageType),
+    onLiveOpen(reloadFailed),
+    onLiveLost(() => useChats.setState({ typing: {} })),
+    onAccountEvent(takeAccountEvent),
+  ];
+  spacesAndTasks();
+  reloadAccount();
+  stops.push(startLive(), startAccountEvents());
+  return () => {
+    for (const stop of stops) stop();
+    for (const timer of [...waiting.values(), ...typingEnds.values()]) clearTimeout(timer);
+    waiting.clear();
+    typingEnds.clear();
+    resetCoalescedReloads();
+  };
+}

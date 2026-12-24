@@ -65,7 +65,7 @@ export {
   mergeTextThreeWay,
   type MergeConflictRange,
   type ThreeWayMergeResult,
-} from "./three_way_merge";
+} from "@misty/work/project/three_way_merge";
 
 export {
   canSendToOpenRouter,
@@ -101,7 +101,7 @@ export {
   useAgentReviewStore,
   type AgentReview,
   type AgentRun,
-} from "./agent_review_store";
+} from "@misty/work/project/agent_review_store";
 
 export {
   useEditorCodeAi,
@@ -123,7 +123,7 @@ export {
   type LspLanguage,
   type LspServerStatus,
   type LspState,
-} from "./editor_lsp_types";
+} from "@misty/work/project/editor_lsp_types";
 
 export {
   isProjectLspTrusted,
@@ -140,7 +140,7 @@ export {
   selectTargetDiagnostics,
   setLspServerStatus,
   useEditorDiagnosticsStore,
-} from "./editor_diagnostics_store";
+} from "@misty/work/project/editor_diagnostics_store";
 
 export {
   acquireLspClient,
@@ -155,8 +155,12 @@ export {
   type OpenFileTarget,
 } from "./editor_lsp_manager";
 
-export { applyTextEdits, StaleEditError, type LspTextEdit } from "./lsp_text_edits";
-export type { CodeFileEdit, CodePlace } from "./lsp_replies";
+export {
+  applyTextEdits,
+  StaleEditError,
+  type LspTextEdit,
+} from "@misty/work/project/lsp_text_edits";
+export type { CodeFileEdit, CodePlace } from "@misty/work/project/lsp_replies";
 export { CodePlacesList } from "./CodePlacesList";
 export { useEditorCodeLsp } from "./EditorCodeLspHost";
 export { EditorProblemsBlock } from "./EditorProblemsBlock";
@@ -194,4 +198,4 @@ export {
   untilHostBack,
   type HostFile,
 } from "./host_requests";
-export type { ProjectRunFiles, ProjectRunSteps } from "./project_runs";
+export type { ProjectRunFiles, ProjectRunSteps } from "@misty/work/project/project_runs";

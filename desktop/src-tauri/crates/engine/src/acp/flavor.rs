@@ -45,9 +45,13 @@ impl Flavor {
         }
     }
 
-    pub fn resume_method(self) -> &'static str {
+    pub fn resume_method(self, agent: &Value) -> &'static str {
+        let agent = &agent["agentCapabilities"];
+        let resumes = agent["sessionCapabilities"]["resume"].is_object();
         match self.0 {
             AcpFlavor::Agy => "session/resume",
+            AcpFlavor::Droid | AcpFlavor::Dsh if resumes => "session/resume",
+            _ if resumes && agent["loadSession"] != true => "session/resume",
             _ => "session/load",
         }
     }
@@ -77,6 +81,13 @@ impl Flavor {
                 },
                 None => Extension::Decline(json!({ "action": "decline" })),
             },
+            // Qwen Code asks whether more messages are waiting. Misty keeps those in its own queue.
+            (AcpFlavor::QwenCode, "craft/drainMidTurnQueue") => {
+                Extension::Decline(json!({ "messages": [], "hasQueuedPrompt": false }))
+            }
+            (AcpFlavor::QwenCode, "_qwencode/start_turn") => {
+                Extension::Decline(json!({ "accepted": true }))
+            }
             (_, "elicitation/create") => Extension::Decline(json!({ "action": "decline" })),
             _ => Extension::None,
         }

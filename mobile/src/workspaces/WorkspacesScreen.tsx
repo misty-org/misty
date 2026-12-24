@@ -1,7 +1,7 @@
 import type { ListedCheckout, ListedRepository } from "@misty/work/workspaces/workspace_requests";
 import { ActionSheet, EmptyState, Icon, IconButton, NavGroup, NavRow, Notice, PageHeader, SectionHeading, Spinner, Text } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { Folder, FolderGit2, GitBranch, Plus, RotateCcw, Trash2 } from "lucide-react-native";
+import { BrushCleaning, Folder, FolderGit2, GitBranch, Plus, RotateCcw, Ticket, Trash2 } from "lucide-react-native";
 import { useEffect, useState, type ReactNode } from "react";
 import { RefreshControl, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -41,6 +41,8 @@ export function WorkspacesScreen({ navigation }: NativeStackScreenProps<Pages, "
             run={run}
             onOpen={(id) => navigation.navigate("Workspace", { id })}
             onAdd={() => navigation.navigate("AddWorkspace", { computerId: computer.id })}
+            onTrackers={() => navigation.navigate("Trackers", { computerId: computer.id })}
+            onCleanUp={() => navigation.navigate("Cleanup", { computerId: computer.id })}
           />
         ))}
       </ScrollView>
@@ -48,7 +50,7 @@ export function WorkspacesScreen({ navigation }: NativeStackScreenProps<Pages, "
   );
 }
 
-function OnComputer({ computer, doing, run, onOpen, onAdd }: { computer: Computer; doing?: string; run: ReturnType<typeof useDoing>["run"]; onOpen: (id: string) => void; onAdd: () => void }) {
+function OnComputer({ computer, doing, run, onOpen, onAdd, onTrackers, onCleanUp }: { computer: Computer; doing?: string; run: ReturnType<typeof useDoing>["run"]; onOpen: (id: string) => void; onAdd: () => void; onTrackers: () => void; onCleanUp: () => void }) {
   const { answer: tree, problem, reload } = useWorkspaceTree(computer);
   const known = useStore((state) => state.workspaces).filter((item) => item.computerId === computer.id);
   const [held, setHeld] = useState<{ id: string; repository?: ListedRepository }>();
@@ -123,6 +125,8 @@ function OnComputer({ computer, doing, run, onOpen, onAdd }: { computer: Compute
             : null}
         </NavGroup>
       ) : null}
+      {tree ? <NavRow mark={<Icon icon={Ticket} color="cream-muted" />} label="Linear and Jira issues" onPress={onTrackers} /> : null}
+      {tree && !nothing ? <NavRow mark={<Icon icon={BrushCleaning} color="cream-muted" />} label="Clean up workspaces" onPress={onCleanUp} /> : null}
       <WorkspaceMenu workspace={known.find((item) => item.id === held?.id)} repository={held?.repository} open={menu} onClose={() => setMenu(false)} onProblem={(work) => void run("change", work)} />
       <ActionSheet
         open={removedMenu}

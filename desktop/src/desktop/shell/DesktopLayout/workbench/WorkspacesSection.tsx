@@ -11,13 +11,17 @@ import {
   Trash2,
 } from "lucide-react";
 import { useRemoteDevicesStore } from "@/features/account";
-import { useSessionRegistry } from "@/features/sessions";
+import {
+  parseBotWorkspaceId,
+  serverSession,
+  useServerConversations,
+  useSessionRegistry,
+} from "@/features/sessions";
 import {
   useWorkspaceThreadsStore,
   type WorkspaceThread,
 } from "@/features/sessions/workspace_threads_store";
 import { buildWorkspaceThreadRows } from "./WorkspaceThreadRows";
-import { useConversationsElsewhere } from "./workspaces/conversations_elsewhere";
 import {
   MenuItem,
   MenuSeparator,
@@ -113,11 +117,25 @@ export function useWorkspacesSection({
   const threadBySession = useWorkspaceThreadsStore((s) => s.threadBySession);
   const loadedWorkspaces = useWorkspaceThreadsStore((s) => s.loadedWorkspaces);
   const sessionsById = useSessionRegistry((s) => s.sessionsById);
-  const elsewhere = useConversationsElsewhere(account);
-  const allSessions = useMemo(
-    () => [...Object.values(sessionsById), ...elsewhere.sessions],
-    [elsewhere.sessions, sessionsById],
+  const serverConversations = useServerConversations((s) =>
+    s.account === account ? s.byId : null,
   );
+  const { allSessions, deviceNames } = useMemo(() => {
+    const names = new Map<string, string>();
+    const extras = serverConversations
+      ? Object.values(serverConversations)
+          .filter((row) => !sessionsById[row.id] && !parseBotWorkspaceId(row.workspace_id))
+          .map((row) => {
+            const devName = devices.find((d) => d.id === row.device_id)?.name;
+            if (devName) names.set(row.id, devName);
+            return serverSession(account, row);
+          })
+      : [];
+    return {
+      allSessions: [...Object.values(sessionsById), ...extras],
+      deviceNames: names,
+    };
+  }, [account, devices, serverConversations, sessionsById]);
 
   const workspaceIdsKey = catalog.items
     .filter((i) => !i.archived)
@@ -259,7 +277,7 @@ export function useWorkspacesSection({
             activeThreadId: activeThreadByWorkspace[matchedRepo.id] ?? "",
             sessions: allSessions,
             threadBySession,
-            elsewhere: elsewhere.names,
+            elsewhere: deviceNames,
             onOpen,
             callbacks: {
               onNewThread,

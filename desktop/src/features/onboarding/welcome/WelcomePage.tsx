@@ -1,14 +1,15 @@
 import { routes } from "@/shell";
 import { mistyPublicPage } from "@/shared/platform/misty_public_url";
-import { Button, HeroPage, InlineLink } from "@misty/ui";
+import { Button, HeroPage, InlineLink, MistyMark } from "@misty/ui";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useLocation, useNavigate } from "react-router-dom";
-import { WelcomeNav } from "@/features/account";
 
 const legalLinks = [
   { label: "Terms", href: mistyPublicPage("/terms") },
   { label: "Privacy policy", href: mistyPublicPage("/privacy") },
 ].flatMap(({ label, href }) => (href ? [{ label, href }] : []));
+
+const crew = ["engine:claude", "engine:codex", "engine:gemini", "bot:triage"];
 
 export function WelcomePage() {
   const navigate = useNavigate();
@@ -20,21 +21,22 @@ export function WelcomePage() {
 
   return (
     <HeroPage
-      nav={<WelcomeNav />}
       onBack={
         addingAccount
           ? () => navigate(routeState?.from ?? routes.agents, { replace: true })
           : undefined
       }
+      mark={<MistyMark size={72} />}
       title="Welcome to Misty"
       tagline="Build together with AI."
+      crew={crew}
       actions={
         addingAccount ? (
           <>
             <Button variant="primary" size="lg" onClick={signIn}>
               Sign in
             </Button>
-            <Button variant="secondary" size="lg" onClick={createAccount}>
+            <Button size="lg" onClick={createAccount}>
               Create account
             </Button>
           </>
@@ -43,13 +45,12 @@ export function WelcomePage() {
             <Button variant="primary" size="lg" onClick={createAccount}>
               Get started
             </Button>
-            <Button variant="secondary" size="lg" onClick={signIn}>
+            <Button size="lg" onClick={signIn}>
               Sign in
             </Button>
           </>
         )
       }
-      footnote={`© ${new Date().getFullYear()} Misty`}
       legal={
         legalLinks.length ? (
           <>

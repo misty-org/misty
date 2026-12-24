@@ -17,7 +17,7 @@ import type { HostStreamHandlers } from "@misty/work/host/host_connection";
 import { useRemoteDevicesStore } from "@/features/account";
 import { useSessionRegistry } from "@/features/sessions";
 import type { HostFile } from "@/features/editor";
-import { parseRemoteFolder } from "@/shared/lib/remote_folder";
+import { parseRemoteFolder } from "@misty/work/project/remote_folder";
 import { runPrompt } from "@/desktop/shell/DesktopLayout/workbench/workspaces/run_prompt";
 import { useWorkspaceStructuredSessionStore } from "@/desktop/shell/DesktopLayout/workbench/workspaces/workspace_structured_session_store";
 import { answerElsewhere, followElsewhere, runElsewhere, stopElsewhere } from "./run_elsewhere";
@@ -28,7 +28,7 @@ const studio = {
   platform: "macos",
   online: true,
   remote_control: true,
-  is_main: false,
+  main: false,
   last_seen_at: "",
 };
 const folder = parseRemoteFolder("device:mac:/home/me/site")!;
@@ -288,8 +288,9 @@ it("never sends a message again after a reload", async () => {
   expect(host.asked).toEqual([]);
 });
 
-it("never runs a chat of another computer here", async () => {
+it("continues an ordinary chat on another computer when linked here (M12)", async () => {
   farSide();
+  relay.here.mockResolvedValue({ ok: true });
   useSessionRegistry.getState().upsertSession({
     sessionId: "sess_one",
     account: "me",
@@ -312,13 +313,10 @@ it("never runs a chat of another computer here", async () => {
     engine: "claude",
     registrySessionId: "sess_one",
   };
-  await expect(runPrompt(session, "Hi")).resolves.toMatchObject({
-    ok: false,
-    error: "This chat runs on Studio Mac. Link a folder there to go on with it.",
-  });
   await expect(runPrompt({ ...session, folder: "/here" }, "Hi")).resolves.toMatchObject({
-    ok: false,
+    ok: true,
   });
-  expect(relay.here).not.toHaveBeenCalled();
+  expect(useSessionRegistry.getState().sessionsById["sess_one"]?.activeDeviceId).toBe("local");
+  expect(relay.here).toHaveBeenCalledTimes(1);
   expect(relay.request).not.toHaveBeenCalled();
 });

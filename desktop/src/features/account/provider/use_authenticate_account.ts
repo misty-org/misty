@@ -20,7 +20,11 @@ import {
   type AuthUser,
 } from "@/features/account/sessions/auth_session";
 import { tryRestoreSavedSession } from "@/features/account/sessions/session_recovery";
-import { accountFetchMe } from "@/features/account/sessions/use_account_store";
+import {
+  confirmThisDevice,
+  DeviceNotConfirmedError,
+} from "@/features/account/devices/confirm_this_device";
+import { accountFetchMe, accountLogout } from "@/features/account/sessions/use_account_store";
 import {
   clearAccountAuthToken,
   listSavedAccountSessions,
@@ -52,6 +56,7 @@ export function useAuthenticateAccount(
         await saveAccountWorkspace(previousScope);
         resetAccountScopedState(previousAccountId);
         authenticated ??= await request();
+        await confirmThisDevice(authenticated.id);
         const me = await accountFetchMe();
         assertAccountIdentity(me, authenticated.id);
         const nextUser = authUserFromMe(me, {
@@ -76,7 +81,10 @@ export function useAuthenticateAccount(
         }
         return nextUser;
       } catch (error) {
-        if (authenticated && isInvalidAccountSessionError(error)) {
+        if (authenticated && error instanceof DeviceNotConfirmedError) {
+          await accountLogout(authenticated.id).catch(() => undefined);
+          await clearAccountAuthToken();
+        } else if (authenticated && isInvalidAccountSessionError(error)) {
           await clearAccountAuthToken();
         }
         let restoredPreviousAccount = false;

@@ -1,5 +1,5 @@
 import { createDeviceSettingMap } from "@/shared/lib/device_setting_map";
-import { validJiraSite } from "./tracker_references";
+import { validJiraSite } from "@misty/work/git/tracker_references";
 
 export interface JiraSiteEntry {
   id: string;

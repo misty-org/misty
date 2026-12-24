@@ -5,7 +5,7 @@ import { useSearchPlaces } from "./search/search_places";
 import { openSidebarRoute, openWorkspaceRoute } from "./space_navigation";
 
 vi.mock("@/features/spaces", () => ({
-  useWindowSpace: () => ({ id: "mine", is_personal: true }),
+  useWindowSpace: () => ({ id: "mine" }),
   preloadSpaceSection: vi.fn(() => Promise.resolve()),
   spaceTasksPath: (id: string) => `/spaces/${id}/tasks`,
   spaceArtifactsPath: (id: string) => `/spaces/${id}/artifacts`,

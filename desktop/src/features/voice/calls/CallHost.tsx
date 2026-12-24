@@ -1,11 +1,12 @@
 import { lazy, Suspense, useEffect } from "react";
-import { ViewportLayer } from "@misty/ui";
-import { CallFullscreen, CallMiniPlayer } from "./CallView";
+import { lazyPart } from "@/shared/lib/LazyPart";
 import { useCallStore } from "@misty/work/calls/call_store";
 
 const CallSession = lazy(() =>
   import("./CallSession").then((module) => ({ default: module.CallSession })),
 );
+
+const CallWindows = lazyPart(() => import("./CallView").then((module) => module.CallWindows));
 
 export function CallHost() {
   const active = useCallStore((state) => state.active);
@@ -21,10 +22,7 @@ export function CallHost() {
       <Suspense fallback={null}>
         <CallSession key={active.room} call={active} maxPeople={maxPeople} />
       </Suspense>
-      <CallFullscreen />
-      <ViewportLayer layer="chrome" passthrough>
-        <CallMiniPlayer />
-      </ViewportLayer>
+      <CallWindows />
     </>
   );
 }

@@ -15,7 +15,7 @@ import { PlacePicker, placeOf, trailText, type Trail } from "./PlacePicker";
 
 /** Makes another checkout of a repository on its computer, on a branch of its own. */
 export function NewWorktreeScreen({ route, navigation }: NativeStackScreenProps<Pages, "NewWorktree">) {
-  const { workspaceId, branch: named, base: from } = route.params;
+  const { workspaceId, branch: named, base: from, issue } = route.params;
   const { computer, where } = useWorkspace(workspaceId);
   const defaults = useAsked(computer?.id, "workspaces.worktree.defaults", { workspace: workspaceId });
   const branches = useAsked(computer?.id, "git.branches", { workspace: workspaceId });
@@ -46,6 +46,7 @@ export function NewWorktreeScreen({ route, navigation }: NativeStackScreenProps<
         branch,
         ...(mode === "existing" ? { existing: true } : base ? { base } : {}),
         ...(place ? { place } : {}),
+        issue,
       });
       if (!setup) return show(workspace.id, setupProblem && `The worktree is ready, but its setup failed: ${setupProblem}`);
       setMade({ id: workspace.id, setup });

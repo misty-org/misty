@@ -22,7 +22,9 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { ArrowDown, ArrowUp, GitBranch, GitCommitHorizontal, GitMerge, GitPullRequest, Minus, Plus, Undo2 } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import { FlatList, View } from "react-native";
+import { AskAgentSheet } from "@/editor/ask_agent";
 import { askWorkspace, useAsked, useDoing } from "@/model/asked";
+import { requirePresenceStepUp } from "@/model/presence_lock";
 import type { Pages } from "@/shell/pages";
 import { AskedPage, useWorkspace } from "./AskedPage";
 import { CommitBar } from "./CommitBar";
@@ -44,36 +46,39 @@ export function ChangesScreen({ route, navigation }: NativeStackScreenProps<Page
   if (asked.answer && asked.answer !== last) setLast(asked.answer);
   const answer = asked.answer ?? (asked.problem ? undefined : last);
   return (
-    <AskedPage
-      title="Changes"
-      line={where}
-      onBack={navigation.goBack}
-      label="Reading the changes"
-      computer={computer}
-      asked={{ ...asked, answer }}
-      actions={
-        <>
-          <IconButton label="Commits" icon={GitCommitHorizontal} onPress={() => navigation.navigate("Commits", { workspaceId })} />
-          {answer?.forge ? <IconButton label="Pull requests" icon={GitPullRequest} onPress={() => navigation.navigate("PullRequests", { workspaceId })} /> : null}
-        </>
-      }
-    >
-      {(changes) => (
-        <Changes
-          changes={changes}
-          reading={!asked.answer}
-          scope={scope}
-          onScope={setScope}
-          workspaceId={workspaceId}
-          onRefresh={asked.reload}
-          onOpen={(area, path) =>
-            area === "conflicts"
-              ? navigation.navigate("Conflict", { workspaceId, path })
-              : navigation.navigate("Diff", { workspaceId, path, source: { kind: "working", scope: sideOf[area] } satisfies DiffSource })
-          }
-        />
-      )}
-    </AskedPage>
+    <>
+      <AskedPage
+        title="Changes"
+        line={where}
+        onBack={navigation.goBack}
+        label="Reading the changes"
+        computer={computer}
+        asked={{ ...asked, answer }}
+        actions={
+          <>
+            <IconButton label="Commits" icon={GitCommitHorizontal} onPress={() => navigation.navigate("Commits", { workspaceId })} />
+            {answer?.forge ? <IconButton label="Pull requests" icon={GitPullRequest} onPress={() => navigation.navigate("PullRequests", { workspaceId })} /> : null}
+          </>
+        }
+      >
+        {(changes) => (
+          <Changes
+            changes={changes}
+            reading={!asked.answer}
+            scope={scope}
+            onScope={setScope}
+            workspaceId={workspaceId}
+            onRefresh={asked.reload}
+            onOpen={(area, path) =>
+              area === "conflicts"
+                ? navigation.navigate("Conflict", { workspaceId, path })
+                : navigation.navigate("Diff", { workspaceId, path, source: { kind: "working", scope: sideOf[area] } satisfies DiffSource })
+            }
+          />
+        )}
+      </AskedPage>
+      <AskAgentSheet />
+    </>
   );
 }
 
@@ -112,7 +117,13 @@ function Changes({
   );
   const busy = Boolean(doing) || reading;
   const stage = (paths: string[], undo = false) => void run("stage", () => askWorkspace(workspaceId, "git.stage", { paths, undo }));
-  const sync = (op: "git.push" | "git.pull") => void run(op, () => askWorkspace(workspaceId, op, {}));
+  const sync = (op: "git.push" | "git.pull") =>
+    void run(op, async () => {
+      if (op === "git.push") {
+        await requirePresenceStepUp("Confirm pushing commits to the remote repository");
+      }
+      await askWorkspace(workspaceId, op, {});
+    });
   const words = discarding && discardWords(discarding.path, discarding.untracked);
 
   const swipes = (area: WorkingTreeArea, path: string): SwipeAction[] => {

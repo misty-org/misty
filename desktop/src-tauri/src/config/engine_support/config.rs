@@ -4,8 +4,34 @@
 
 use serde_json::Value;
 
-pub const ENGINES: [&str; 11] = [
-    "claude", "grok", "codex", "agy", "gemini", "opencode", "cursor", "kiro", "pi", "muse", "fx",
+pub const ENGINES: [&str; 27] = [
+    "claude",
+    "grok",
+    "codex",
+    "agy",
+    "gemini",
+    "opencode",
+    "cursor",
+    "kiro",
+    "pi",
+    "muse",
+    "fx",
+    "copilot",
+    "droid",
+    "qwen-code",
+    "kimi",
+    "goose",
+    "codebuddy",
+    "omp",
+    "cline",
+    "kilo",
+    "devin",
+    "hermes",
+    "aug",
+    "mimo-code",
+    "dsh",
+    "qoder-cn",
+    "opencode2",
 ];
 
 pub fn ensure_engine_enabled(engine: &str) -> Result<(), String> {

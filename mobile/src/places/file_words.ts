@@ -1,4 +1,5 @@
 import type { FileMarkKind } from "@misty/ui-native";
+import { datePasses, sizePasses, type DateFilter, type SizeFilter } from "@misty/work/files/size_and_date";
 import { filterOf, filters, kindName, kindOf, shownWith, sizeText, type LibraryFilter, type Shown } from "@/library/kinds";
 import type { FilePlace, PhoneFile } from "./source";
 
@@ -32,7 +33,17 @@ export function kindWord(file: PhoneFile) {
 /** The kinds a folder can be narrowed to: the Library's, and folders. */
 export type KindFilter = "folder" | LibraryFilter;
 export const kindFilters: readonly { value: KindFilter; label: string }[] = [{ value: "folder", label: "Folders" }, ...filters];
-export const isOfKind = (file: PhoneFile, kinds: readonly KindFilter[]) => !kinds.length || kinds.includes(file.folder ? "folder" : filterOf(file.name));
+
+/** What a folder is narrowed to. A file has to pass each of them. */
+export type Narrowed = { kinds: readonly KindFilter[]; size: SizeFilter; date: DateFilter; /** One of these is enough. */ tags: readonly string[] };
+export const everything: Narrowed = { kinds: [], size: "any", date: "any", tags: [] };
+export const narrows = ({ kinds, size, date, tags }: Narrowed) => kinds.length > 0 || size !== "any" || date !== "any" || tags.length > 0;
+
+export const passes = (file: PhoneFile, { kinds, size, date, tags }: Narrowed, labels: readonly { name: string }[], now: number) =>
+  (!kinds.length || kinds.includes(file.folder ? "folder" : filterOf(file.name))) &&
+  sizePasses(file, size) &&
+  datePasses(file.modifiedAt, date, now) &&
+  (!tags.length || labels.some(({ name }) => tags.includes(name)));
 
 export function bytesText(bytes: number) {
   if (bytes < 1_000_000_000) return sizeText(bytes);

@@ -6,7 +6,7 @@ import {
 } from "@/features/agents/transcript";
 import { hostLabel } from "@/features/editor";
 import { useSessionRegistry } from "@/features/sessions";
-import { hostOf, parseHostId, parseRemoteFolder } from "@/shared/lib/remote_folder";
+import { hostOf, parseRemoteFolder } from "@misty/work/project/remote_folder";
 import { choicesElsewhere } from "./elsewhere/choices_elsewhere";
 import { runElsewhere } from "./elsewhere/run_elsewhere";
 import { handleInvocationEvent, syncRegistryStatus } from "./session_events";
@@ -52,22 +52,21 @@ export async function nativeSessionId(
 }
 
 /**
- * The other computer a chat's agent works on, if any. A chat stays on the computer it began on, so one that
- * lost its folder never goes on here.
+ * Resolves the target computer for a turn. Ordinary chats move freely across the owner's
+ * computers; when a turn switches computers, we update `activeDeviceId` and bring recent messages along.
  */
-function computerOf({ folder, registrySessionId }: RunnableSession, begun: boolean) {
+function computerOf({ folder, registrySessionId }: RunnableSession) {
   const there = parseRemoteFolder(folder);
   const { sessionsById, upsertSession } = useSessionRegistry.getState();
   const chat = registrySessionId ? sessionsById?.[registrySessionId] : undefined;
-  const home = chat && parseHostId(chat.activeDeviceId) ? chat.activeDeviceId : "local";
-  if (!chat || home === hostOf(folder)) return there;
-  if (home !== "local")
-    throw new Error(`This chat runs on ${hostLabel(home)}. Link a folder there to go on with it.`);
-  if (begun)
-    throw new Error(
-      `This chat began on this computer. Start a new one to work on ${hostLabel(hostOf(folder))}.`,
-    );
-  upsertSession({ ...chat, activeDeviceId: hostOf(folder) });
+  const targetHost = hostOf(folder);
+  if (chat && chat.activeDeviceId !== targetHost) {
+    upsertSession({
+      ...chat,
+      activeDeviceId: targetHost,
+      activeDeviceName: targetHost === "local" ? "This computer" : hostLabel(targetHost),
+    });
+  }
   return there;
 }
 
@@ -166,7 +165,7 @@ export async function runPrompt(
       if (active !== currentRunId) return;
       handleInvocationEvent(conversationId, currentRunId, event, account, registrySessionId);
     };
-    const there = computerOf(session, Boolean(existing?.runs.length));
+    const there = computerOf(session);
     let result: { text: string; error?: string };
     if (there) {
       const runId = await engineRunId(key);

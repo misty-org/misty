@@ -125,7 +125,7 @@ function ComputerDetailScreen({ deviceId }: { deviceId: string }) {
   const reachable = Boolean(device.online && device.remote_control);
   const folders = status?.folders ?? [];
   const waitingEngines = engines.filter((engine) => engine.waiting.length > 0);
-  const isActiveTarget = activeHostId === device.id || (!activeHostId && device.is_main);
+  const isActiveTarget = activeHostId === device.id || (!activeHostId && device.main);
 
   return (
     <StackPage>
@@ -134,7 +134,7 @@ function ComputerDetailScreen({ deviceId }: { deviceId: string }) {
         end={
           <div className="flex items-center gap-1.5">
             {streaming ? <Badge>Live</Badge> : null}
-            {device.is_main ? <Badge>Main</Badge> : null}
+            {device.main ? <Badge>Main</Badge> : null}
           </div>
         }
       >
@@ -303,7 +303,7 @@ function ComputerDetailScreen({ deviceId }: { deviceId: string }) {
               </Button>
             ) : null}
 
-            {!device.is_main ? (
+            {!device.main ? (
               <Button
                 variant="primary"
                 icon={Star}
@@ -376,7 +376,7 @@ export function ComputersScreen() {
             {computers.map((computer) => {
               const platform = devicePlatform(computer.platform);
               const line = [
-                computer.is_main ? "Main" : null,
+                computer.main ? "Main" : null,
                 !computer.remote_control
                   ? "Remote control off"
                   : computer.online

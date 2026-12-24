@@ -1,5 +1,5 @@
 import { isMistyCloud, mistyWebsite, useServerChoice } from "@/api/deployment/server_choice";
-import { Button } from "@misty/ui";
+import { Button, InlineLink, Text } from "@misty/ui";
 import { openSystemExternalLink } from "@/shared/platform/open_external_link";
 import type { FormEvent } from "react";
 import { useState } from "react";
@@ -10,7 +10,6 @@ import {
   accountSignIn,
 } from "@/features/account/sessions/use_account_store";
 import AuthField from "./AuthField";
-import AuthMessage from "./AuthMessage";
 import AuthSubmitButton from "./AuthSubmitButton";
 import GoogleSignInButton from "./GoogleSignInButton";
 
@@ -20,6 +19,7 @@ export default function SignInForm(props: {
   error: string;
   onErrorChange: (error: string) => void;
   onSuccess: () => void;
+  onAskingForCode?: (asking: boolean) => void;
 }) {
   const { transitioning, authenticateAccount } = useAuth();
   const [password, setPassword] = useState("");
@@ -28,10 +28,15 @@ export default function SignInForm(props: {
   const [code, setCode] = useState("");
   const cloud = useServerChoice((state) => isMistyCloud(state.choice));
 
+  function changeChallenge(next: string) {
+    setChallenge(next);
+    props.onAskingForCode?.(Boolean(next));
+  }
+
   function askForCode(next: string) {
     setCode("");
     props.onErrorChange("");
-    setChallenge(next);
+    changeChallenge(next);
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -61,7 +66,7 @@ export default function SignInForm(props: {
       props.onSuccess();
     } catch (codeError) {
       if (codeError instanceof AccountAPIError && codeError.code === "second_factor_expired") {
-        setChallenge("");
+        changeChallenge("");
         setPassword("");
       }
       props.onErrorChange(codeError instanceof Error ? codeError.message : "Could not sign in.");
@@ -72,45 +77,50 @@ export default function SignInForm(props: {
 
   if (challenge) {
     return (
-      <form className="flex flex-col gap-4" onSubmit={handleCode}>
+      <form key="code" className="flex flex-col gap-4" noValidate onSubmit={handleCode}>
         <AuthField
           id="signin-second-factor"
-          label="Code from your authenticator app, or a backup code"
+          label="Code"
+          hint="From your authenticator app, or a backup code"
+          error={props.error}
           value={code}
           autoComplete="one-time-code"
-          required
+          autoFocus
           disabled={loading || transitioning}
           onChange={setCode}
         />
-        {props.error ? <AuthMessage tone="error" message={props.error} /> : null}
-        <AuthSubmitButton idleLabel="Continue" loading={loading} disabled={transitioning} />
-        <Button
-          type="button"
-          variant="quiet"
-          size="lg"
-          disabled={loading || transitioning}
-          onClick={() => {
-            setChallenge("");
-            setCode("");
-            props.onErrorChange("");
-          }}
-        >
-          Cancel
-        </Button>
+        <div className="grid grid-cols-2 gap-2">
+          <Button
+            type="button"
+            size="lg"
+            disabled={loading || transitioning}
+            onClick={() => {
+              changeChallenge("");
+              setCode("");
+              props.onErrorChange("");
+            }}
+          >
+            Cancel
+          </Button>
+          <AuthSubmitButton
+            idleLabel="Continue"
+            loading={loading}
+            disabled={transitioning || !code.trim()}
+          />
+        </div>
       </form>
     );
   }
 
   return (
-    <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
+    <form key="password" className="flex flex-col gap-4" noValidate onSubmit={handleSubmit}>
       <AuthField
         id="signin-email"
         label="Email"
         type="email"
         value={props.email}
         autoComplete="email"
-        placeholder="you@example.com"
-        required
+        autoFocus={!props.email}
         disabled={loading || transitioning}
         onChange={props.onEmailChange}
       />
@@ -121,25 +131,24 @@ export default function SignInForm(props: {
           type="password"
           value={password}
           autoComplete="current-password"
-          placeholder="••••••••"
-          required
+          autoFocus={Boolean(props.email)}
+          error={props.error}
           disabled={loading || transitioning}
           onChange={setPassword}
         />
         {cloud ? (
-          <Button
-            type="button"
-            variant="quiet"
-            size="sm"
-            className="self-start"
-            onClick={() => void openSystemExternalLink(`${mistyWebsite()}/sign-in`)}
-          >
-            Forgot your password?
-          </Button>
+          <Text bare size="meta" tone="muted">
+            <InlineLink onClick={() => void openSystemExternalLink(`${mistyWebsite()}/sign-in`)}>
+              Forgot your password?
+            </InlineLink>
+          </Text>
         ) : null}
       </div>
-      {props.error ? <AuthMessage tone="error" message={props.error} /> : null}
-      <AuthSubmitButton idleLabel="Sign in" loading={loading} disabled={transitioning} />
+      <AuthSubmitButton
+        idleLabel="Sign in"
+        loading={loading}
+        disabled={transitioning || !props.email.trim() || !password}
+      />
       <GoogleSignInButton
         disabled={loading || transitioning}
         onBusy={setLoading}

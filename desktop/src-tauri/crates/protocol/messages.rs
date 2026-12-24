@@ -415,9 +415,11 @@ pub enum ClientMessage {
     RemoteControlAudit {
         limit: u32,
     },
+    /// Lets a confirmed device control this computer, once the owner compared its check code here.
     RemoteControlTrust {
         device_id: String,
-        jkt: String,
+        user_present_jkt: String,
+        background_jkt: String,
     },
     TerminalSetLabel {
         id: String,
@@ -503,6 +505,9 @@ pub enum ClientMessage {
     /// The folders the owner linked in Misty on this computer. Only the app says so.
     ProjectFoldersLinked {
         folders: Vec<PathBuf>,
+        /// Folders on the owner's SSH servers, as `ssh:<name>:/path`. Without it they stay as they are.
+        #[serde(default)]
+        ssh: Option<Vec<String>>,
     },
     /// One part of a request that is too large for a frame.
     ProjectPart {
@@ -524,6 +529,15 @@ pub enum ClientMessage {
     /// What another of the owner's devices would ask over the relay, from a computer that came over SSH.
     DeviceFrame {
         frame: String,
+    },
+    /// The devices that may control this computer, by the keys it knows them by.
+    RemoteControlTrusted,
+    /// The keys the app on this computer signs with, so the host counts what was signed here. The app keeps
+    /// them in its own store, which the host can't read.
+    RemoteControlOwnKeys {
+        device_id: String,
+        user_present_jkt: String,
+        background_jkt: String,
     },
 }
 
@@ -593,6 +607,8 @@ impl ClientMessage {
             Self::McpTokens => "mcp.tokens",
             Self::RemoteControlAudit { .. } => "remote.audit",
             Self::RemoteControlTrust { .. } => "remote.trust",
+            Self::RemoteControlTrusted => "remote.trusted",
+            Self::RemoteControlOwnKeys { .. } => "remote.own_keys",
             Self::TerminalSetLabel { .. } => "terminal.set_label",
             Self::TerminalResume { .. } => "terminal.resume",
             Self::TerminalRead { .. } => "terminal.read",
@@ -701,6 +717,7 @@ pub enum Reply {
     Providers(Vec<HostProviderStatus>),
     Environment(HostEnvironmentSummary),
     EnvironmentApplied(HostEnvironmentApplyResult),
+    RemoteControlTrusted(std::collections::BTreeMap<String, String>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

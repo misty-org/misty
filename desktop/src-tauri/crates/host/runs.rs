@@ -17,6 +17,8 @@ pub(crate) struct Scope {
     pub run_id: String,
     #[serde(default)]
     pub grants: Vec<(std::path::PathBuf, bool)>,
+    #[serde(default)]
+    pub is_bot: bool,
 }
 
 pub(crate) trait RunEnded: Send + Sync {
@@ -94,6 +96,27 @@ impl Runs {
         grants: &[(std::path::PathBuf, bool)],
         path: Option<&str>,
     ) -> Vec<(String, String)> {
+        self.api_env_with_kind(run_id, account, grants, path, false)
+    }
+
+    pub(crate) fn api_env_for_bot(
+        &self,
+        run_id: &str,
+        account: &str,
+        grants: &[(std::path::PathBuf, bool)],
+        path: Option<&str>,
+    ) -> Vec<(String, String)> {
+        self.api_env_with_kind(run_id, account, grants, path, true)
+    }
+
+    fn api_env_with_kind(
+        &self,
+        run_id: &str,
+        account: &str,
+        grants: &[(std::path::PathBuf, bool)],
+        path: Option<&str>,
+        is_bot: bool,
+    ) -> Vec<(String, String)> {
         let token = {
             let mut tokens = lock(&self.tokens);
             let existing = tokens
@@ -108,6 +131,7 @@ impl Runs {
                         account: account.to_owned(),
                         run_id: run_id.to_owned(),
                         grants: grants.to_vec(),
+                        is_bot,
                     },
                 );
                 token
@@ -130,6 +154,13 @@ impl Runs {
             env.push(("PATH".to_owned(), joined));
         }
         env
+    }
+
+    pub(crate) fn revoke_all_bot_tokens(&self) -> usize {
+        let mut tokens = lock(&self.tokens);
+        let before = tokens.len();
+        tokens.retain(|_, scope| !scope.is_bot);
+        before.saturating_sub(tokens.len())
     }
 
     pub(crate) fn counts(&self) -> HostEvent {

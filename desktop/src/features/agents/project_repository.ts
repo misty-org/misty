@@ -13,7 +13,6 @@ export {
   type GitCommitItem,
   type GitPatchDiff,
   type GitRepoStatus,
-  type ViewedPage,
   type WorkingDiffScope,
 } from "./context-panel/repository_forge_api";
 export { skillsAndProjectAPI, type MistyJsonConfig } from "./tools/skills_and_project_api";

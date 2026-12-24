@@ -2,7 +2,7 @@ import { cn, Surface, Text } from "@misty/ui";
 import { RenderErrorBoundary } from "@/desktop/shell/RenderErrorBoundary";
 import { AuthProvider, useAuth } from "@/features/account";
 import { useNativeSessionStore } from "@/features/account";
-import { DevicePreferencesBridge, SecurityNotices } from "@/features/account";
+import { ConfirmThisDevice, DevicePreferencesBridge, SecurityNotices } from "@/features/account";
 import { useDocumentAppAppearance } from "@/features/settings";
 import { useShortcutHandler } from "@/features/shortcuts";
 import { ShortcutRuntime } from "@/setup/ShortcutRuntime";
@@ -70,6 +70,7 @@ export function RootLayout(props: {
       <AuthProvider>
         <DevicePreferencesBridge />
         <SecurityNotices />
+        <ConfirmThisDevice />
         <ShortcutRuntime />
         <RunNotifier />
         <HostAlerts />

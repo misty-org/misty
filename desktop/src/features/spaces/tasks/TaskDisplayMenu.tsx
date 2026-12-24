@@ -16,33 +16,33 @@ import {
   TogglePills,
   Tooltip,
 } from "@misty/ui";
-import type { TaskDisplay, TaskLayout, TaskShown } from "./task_display";
+import {
+  groupingNames,
+  isScheduled,
+  layoutNames,
+  shownFacts,
+  sortFields,
+  sortFrom,
+  weekStarts,
+  type TaskDisplay,
+  type TaskLayout,
+  type TaskShown,
+} from "@misty/work/tasks/task_display";
 import type { TaskSortField } from "@misty/work/tasks/task_view";
 import type { ProjectField } from "@misty/work/tasks/task_types";
 
-const sortFields: { value: TaskSortField; label: string }[] = [
-  { value: "manual", label: "Manual" },
-  { value: "created", label: "Created" },
-  { value: "priority", label: "Priority" },
-  { value: "due", label: "Due date" },
-  { value: "title", label: "Title" },
-  { value: "number", label: "Task number" },
-];
-
-const shown: { value: TaskShown; label: string }[] = [
-  { value: "key", label: "Task keys" },
-  { value: "assignee", label: "Assignees" },
-  { value: "due", label: "Due dates" },
-  { value: "labels", label: "Labels" },
-  { value: "checklist", label: "Checklist progress" },
-];
-
-const layoutOptions: { value: TaskLayout; label: string; icon: typeof List }[] = [
-  { value: "list", label: "List", icon: List },
-  { value: "board", label: "Board", icon: Kanban },
-  { value: "calendar", label: "Calendar", icon: CalendarDays },
-  { value: "timeline", label: "Timeline", icon: ChartGantt },
-];
+const layoutIcons: Record<TaskLayout, typeof List> = {
+  list: List,
+  board: Kanban,
+  calendar: CalendarDays,
+  timeline: ChartGantt,
+};
+const optionsOf = <Value extends string>(names: Record<Value, string>) =>
+  (Object.keys(names) as Value[]).map((value) => ({ value, label: names[value] }));
+const layoutOptions = optionsOf(layoutNames).map((item) => ({
+  ...item,
+  icon: layoutIcons[item.value],
+}));
 
 export function TaskDisplayMenu({
   display,
@@ -65,13 +65,13 @@ export function TaskDisplayMenu({
 }) {
   const sort = display.sort;
   const setSort = (next: typeof sort) => onChange({ sort: next });
-  const scheduled = layout === "calendar" || layout === "timeline";
+  const scheduled = isScheduled(layout);
   const propertyOptions = [
-    ...shown.map((item) => ({ value: `built:${item.value}`, label: item.label })),
+    ...shownFacts.map((item) => ({ value: `built:${item.value}`, label: item.label })),
     ...fields.map((field) => ({ value: `field:${field.id}`, label: field.name })),
   ];
   const selectedProperties = [
-    ...shown
+    ...shownFacts
       .filter((item) => !display.hidden.includes(item.value))
       .map((item) => `built:${item.value}`),
     ...fields
@@ -118,11 +118,7 @@ export function TaskDisplayMenu({
                     onValueChange={(value) =>
                       onChange({ groupBy: value as TaskDisplay["groupBy"] })
                     }
-                    options={[
-                      { value: "status", label: "Status" },
-                      { value: "due", label: "Due date" },
-                      { value: "project", label: "Project" },
-                    ]}
+                    options={optionsOf(groupingNames)}
                   />
                 </SettingsRow>
               )}
@@ -132,9 +128,7 @@ export function TaskDisplayMenu({
                     <OptionSelect
                       value={sort.field}
                       options={sortFields}
-                      onValueChange={(field) =>
-                        setSort({ field: field as TaskSortField, descending: field === "priority" })
-                      }
+                      onValueChange={(field) => setSort(sortFrom(field as TaskSortField))}
                     />
                   </SettingsRow>
                   <SettingsRow compact label="Order" disabled={sort.field === "manual"}>
@@ -157,11 +151,10 @@ export function TaskDisplayMenu({
                 <SettingsRow compact label="First day of the week">
                   <OptionSelect
                     value={String(display.weekStart)}
-                    options={[
-                      { value: "0", label: "Sunday" },
-                      { value: "1", label: "Monday" },
-                      { value: "6", label: "Saturday" },
-                    ]}
+                    options={weekStarts.map((item) => ({
+                      value: String(item.value),
+                      label: item.label,
+                    }))}
                     onValueChange={(value) => onChange({ weekStart: Number(value) as 0 | 1 | 6 })}
                   />
                 </SettingsRow>

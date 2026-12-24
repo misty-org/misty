@@ -96,7 +96,7 @@ function List({ issues, onRefresh, onOpen }: { issues: ForgeIssue[]; onRefresh: 
 }
 
 /** Whether an issue is open, in the color that always has. */
-export const IssueMark = ({ issue }: { issue: ForgeIssue }) => <Icon icon={isOpen(issue) ? CircleDot : CircleCheck} color={isOpen(issue) ? "tone-green" : "tone-violet"} />;
+export const IssueMark = ({ issue }: { issue: Pick<ForgeIssue, "state"> }) => <Icon icon={isOpen(issue) ? CircleDot : CircleCheck} color={isOpen(issue) ? "tone-green" : "tone-violet"} />;
 
 function Row({ issue, onPress }: { issue: ForgeIssue; onPress: () => void }) {
   return (

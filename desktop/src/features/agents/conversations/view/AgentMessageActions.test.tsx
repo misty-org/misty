@@ -2,7 +2,8 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { NoticeViewport } from "@misty/ui";
-import { AgentMessageFrame, replyDetails, type AgentMessageToolProps } from "./AgentMessageActions";
+import { replyDetails } from "@misty/work/conversation/reply_details";
+import { AgentMessageFrame, type AgentMessageToolProps } from "./AgentMessageActions";
 
 const reply = (extra: Record<string, unknown> = {}) =>
   ({
@@ -58,7 +59,9 @@ describe("AgentMessageFrame", () => {
     view({ message: reply({ role: "user" }), text: "two + three" });
     openMenu();
     await pick("Copy prompt link");
-    expect(navigator.clipboard.writeText).toHaveBeenCalledWith("misty://new?prompt=two+%2B+three");
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
+      "misty://new?prompt=two%20%2B%20three",
+    );
   });
 
   it("offers a person's message to reply to, edit and ask again", async () => {

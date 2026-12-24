@@ -1,3 +1,10 @@
+import {
+  listReachableDevices,
+  type DevicePickerRequirements,
+  type ReachableDeviceOption,
+} from "@misty/work/devices/device_picker";
+import { trustedDevice } from "@misty/work/devices/device_rows";
+import type { DeviceCapabilities } from "@misty/work/devices/device_trust_types";
 import type { AccountDeviceRow } from "@/features/account/api/account_types";
 
 export interface UnifiedDevice {
@@ -7,7 +14,12 @@ export interface UnifiedDevice {
   isCurrent: boolean;
   isComputer: boolean;
   online: boolean;
+  hostOnline: boolean;
+  remoteControl: boolean;
   isMain: boolean;
+  confirmedAt: string | null;
+  revokedAt: string | null;
+  capabilities?: DeviceCapabilities;
   lastSeenAt?: string;
 }
 
@@ -29,14 +41,17 @@ export function isComputerPlatform(platform: string | undefined): boolean {
 }
 
 /**
- * Maps a server-backed `AccountDeviceRow` into the unified ephemeral device model
- * (no `local` vs `remote` split — `"This device"` simply matches `currentDeviceId`).
+ * Maps a server-backed `AccountDeviceRow` into the unified device model
+ * (`isCurrent` matches `currentDeviceId`; `isMain` reads `device.main`).
  */
 export function toUnifiedDevice(
   device: AccountDeviceRow,
   currentDeviceId: string | null,
 ): UnifiedDevice {
   const isCurrent = Boolean(currentDeviceId && device.id === currentDeviceId);
+  const hostOnline =
+    isCurrent ||
+    (device.host_online !== undefined ? Boolean(device.host_online) : Boolean(device.online));
   return {
     id: device.id,
     name: device.name || device.id,
@@ -44,45 +59,63 @@ export function toUnifiedDevice(
     isCurrent,
     isComputer: isComputerPlatform(device.platform),
     online: isCurrent || Boolean(device.online),
-    isMain: Boolean(device.is_main),
+    hostOnline,
+    remoteControl: Boolean(device.remote_control),
+    isMain: Boolean(device.main),
+    confirmedAt: device.confirmed_at ?? null,
+    revokedAt: device.revoked_at ?? null,
+    capabilities: device.capabilities && trustedDevice(device).capabilities,
     lastSeenAt: device.last_seen_at,
   };
 }
 
 /**
- * Lists all signed-in devices uniformly, sorting current first, then main,
- * then computers before phones, then online before offline, then name.
+ * Lists all signed-in devices in their original order (never ranked or reordered).
  */
 export function listUnifiedDevices(
   devices: readonly AccountDeviceRow[],
   currentDeviceId: string | null,
 ): UnifiedDevice[] {
-  return devices
-    .map((device) => toUnifiedDevice(device, currentDeviceId))
-    .sort(
-      (a, b) =>
-        Number(b.isCurrent) - Number(a.isCurrent) ||
-        Number(b.isMain) - Number(a.isMain) ||
-        Number(b.isComputer) - Number(a.isComputer) ||
-        Number(b.online) - Number(a.online) ||
-        a.name.localeCompare(b.name),
-    );
+  return devices.map((device) => toUnifiedDevice(device, currentDeviceId));
 }
 
 /**
- * Returns online computer devices eligible to run Workspaces or Bots.
+ * Lists ONLY reachable runnable computers (`host_online && remote_control`, or the current computer)
+ * in their original order using `@misty/work/devices/device_picker`.
+ * NEVER ranks computers and NEVER auto-picks one.
+ */
+export function listReachableComputers(
+  devices: readonly AccountDeviceRow[],
+  requirements: DevicePickerRequirements = {},
+): ReachableDeviceOption[] {
+  const trusted = devices.map(trustedDevice);
+  return listReachableDevices(trusted, requirements);
+}
+
+/**
+ * Returns ONLY reachable runnable computer devices (`host_online && remote_control`, or the
+ * current desktop computer) in their original order, without ranking or auto-picking.
  */
 export function compatibleComputers(
   devices: readonly AccountDeviceRow[],
   currentDeviceId: string | null,
+  requirements: Omit<DevicePickerRequirements, "currentDesktopDeviceId"> = {},
 ): UnifiedDevice[] {
-  return listUnifiedDevices(devices, currentDeviceId).filter((d) => d.isComputer && d.online);
+  const reachable = listReachableComputers(devices, {
+    ...requirements,
+    currentDesktopDeviceId: currentDeviceId,
+  });
+  const byId = new Map(devices.map((device) => [device.id, device]));
+  return reachable.flatMap((entry) => {
+    const raw = byId.get(entry.device.device_id);
+    return raw ? [toUnifiedDevice(raw, currentDeviceId)] : [];
+  });
 }
 
 /**
  * Single authoritative compatibility rule for running a Workspace agent or Bot
- * on a signed-in device. Offline or revoked devices stay read-only until the
- * user swaps to another compatible computer (no silent fallback).
+ * on a signed-in device. Offline, unconfirmed, revoked, or remote-control-off devices stay
+ * read-only until the user explicitly chooses another computer (no silent fallback).
  */
 export function checkDeviceRunnable(
   device: UnifiedDevice | undefined,
@@ -97,16 +130,28 @@ export function checkDeviceRunnable(
       reason: "Device is offline or removed. Swap device to continue.",
     };
   }
+  if (device.revokedAt) {
+    return {
+      runnable: false,
+      reason: `"${device.name}" was removed. Swap device to continue.`,
+    };
+  }
   if (!device.isComputer) {
     return {
       runnable: false,
       reason: `"${device.name}" is a phone and cannot host agent runs.`,
     };
   }
-  if (!device.online) {
+  if (!device.isCurrent && !device.hostOnline) {
     return {
       runnable: false,
       reason: `"${device.name}" is offline (read-only). Swap device to continue.`,
+    };
+  }
+  if (!device.isCurrent && !device.remoteControl) {
+    return {
+      runnable: false,
+      reason: `Remote control is off on "${device.name}".`,
     };
   }
   if (

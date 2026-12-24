@@ -8,10 +8,14 @@ export { AgentFoldersSection, AgentPermissionsSection } from "./settings/Feature
 export { AgentBehaviorSection } from "./settings/AgentBehaviorSection";
 export { EditorSection } from "./settings/EditorSection";
 export { AgentGrantsSection } from "./settings/AgentGrantsSection";
-export { AgentDeleteSection } from "./settings/AgentDeleteSection";
 export { FoldersSection } from "./settings/FoldersSection";
 export { SandboxPermissionsSection } from "./settings/SandboxPermissionsSection";
-export { useAwakeStatus, refreshAwakeStatus, changeAwakeMode } from "./runs/jobs/keep_awake";
+export {
+  useAwakeStatus,
+  refreshAwakeStatus,
+  changeAwakeMode,
+  setKeepAwakeForAgents,
+} from "./runs/jobs/keep_awake";
 export { KeepAwakeSection } from "./settings/KeepAwakeSection";
 export { spacesGateway } from "./spaces-gateway/spaces_gateway";
 export { useAgentAccountId } from "./personal/agent_account";
@@ -41,6 +45,7 @@ export { engineRunId, runOnEngine, type EngineRunFile } from "./engines/engine_r
 export { MistyComposer } from "./conversations/composer/MistyComposer";
 export { EngineSection } from "./engines/EngineSection";
 export { defaultChoices } from "./engines/default_engine";
+export { grantsAPI } from "./grants/api";
 export { personTone } from "@/shared/lib/person_tone";
 export { openFolderFile, searchFolderFiles } from "./context-panel/files/folder_file_search";
 export { loadRunEntry } from "./tools/run_contexts";
@@ -73,6 +78,7 @@ export {
   terminalAPI,
   type TerminalOutputChunk,
 } from "./context-panel/terminal/terminal_api";
+export { pasteIntoTerminal } from "./context-panel/terminal/terminal_paste";
 export { useTerminalLive } from "./context-panel/terminal/terminal_live";
 export {
   controlResourceSession,

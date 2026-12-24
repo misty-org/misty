@@ -11,16 +11,8 @@ import {
 import { onlyFields, text } from "./args";
 import { listSpaces, namedSpace, type SpaceRow } from "./routing";
 
-const ACTIONS = [
-  "create",
-  "rename",
-  "invite",
-  "list_invitations",
-  "cancel_invitation",
-  "resend_invitation",
-  "remove_member",
-  "leave",
-] as const;
+/** Destructive Space actions (delete, member removal, invitation deletion, leaving) are forbidden. */
+const ACTIONS = ["create", "rename", "invite", "list_invitations", "resend_invitation"] as const;
 
 const LIMIT_CODES = [
   "space_limit_reached",
@@ -60,7 +52,6 @@ async function act(request: LocalToolRequest, action: string, space: SpaceRow) {
   const name = text(input, "name", { min: 1, max: 80 });
   const email = text(input, "email", { min: 1, max: 320 });
   const invitationId = text(input, "invitation_id", { min: 1, max: 200 }).trim();
-  const memberId = text(input, "member_id", { min: 1, max: 200 }).trim();
   switch (action) {
     case "rename": {
       if (!name.trim()) throw refuse("rename needs a name");
@@ -76,14 +67,7 @@ async function act(request: LocalToolRequest, action: string, space: SpaceRow) {
       const invite = await writeRoute<Invitation>(request, path, "POST");
       return { resent: invite.id, link: invite.link, emailed: invite.emailed === true };
     }
-    case "cancel_invitation":
-      await writeRoute(
-        request,
-        spacePath(space.id, `/invitations/${segment(invitationId)}`),
-        "DELETE",
-      );
-      return { canceled: input.invitation_id };
-    case "invite": {
+    default: {
       if (!email.includes("@")) throw refuse("invite needs the person's email address");
       const path = spacePath(space.id, "/invitations");
       const invite = await writeRoute<Invitation>(request, path, "POST", { email });
@@ -94,19 +78,12 @@ async function act(request: LocalToolRequest, action: string, space: SpaceRow) {
         emailed: invite.emailed === true,
       };
     }
-    case "remove_member":
-      if (!memberId) throw refuse("remove_member needs member_id from space_member_list");
-      await writeRoute(request, spacePath(space.id, `/members/${segment(memberId)}`), "DELETE");
-      return { removed: input.member_id, space: space.name };
-    default:
-      await writeRoute(request, spacePath(space.id, "/leave"), "POST");
-      return { left: space.name };
   }
 }
 
 const manage: LocalToolHandler = async (request) => {
   const { input } = request;
-  onlyFields(input, ["action", "space", "name", "email", "invitation_id", "member_id"]);
+  onlyFields(input, ["action", "space", "name", "email", "invitation_id"]);
   const action = text(input, "action", { required: true, allowed: ACTIONS });
   if (action === "create") {
     const name = text(input, "name", { min: 1, max: 80 });

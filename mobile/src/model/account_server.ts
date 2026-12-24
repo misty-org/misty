@@ -1,9 +1,13 @@
+import { accountLimitMessages } from "@misty/work/account/account_limit_messages";
+import { avatarOutline } from "@misty/work/spaces/avatar_decoration";
+import { isJoinPending } from "@misty/work/spaces/spaces_api";
 import { Directory, File, Paths } from "expo-file-system";
 import { Platform } from "react-native";
 import * as engine from "../../modules/session";
-import { FieldProblem, type Account, type AccountClient, type AccountComputer, type Session, type SetupStep, type Status, type Stop } from "./account_types";
-import { exported } from "./account_saved";
-import { apiOf } from "./servers";
+import { FieldProblem, type Account, type AccountClient, type AccountComputer, type Confirming, type Proof, type Session, type SetupStep, type Status, type Stop } from "./account_types";
+import { exported, saved } from "./account_saved";
+import { googleSignIn } from "./google_sign_in";
+import { apiOf, website } from "./servers";
 
 // The account pages' requests to a real server. The engine in `modules/session` sends them: it holds the
 // key and the tokens, and this only sees what comes back.
@@ -11,14 +15,13 @@ import { apiOf } from "./servers";
 const unreachable = "Misty can't be reached. Check your connection and try again.";
 const wrongCode = "That code didn't work. Check it and try again.";
 const deadInvite = "This invite no longer works. Ask for a new one.";
-const google = "This account signs in with Google. Sign in with your computer instead.";
+const google = "This account signs in with Google. Use Continue with Google instead.";
 
 /** What a refusal is called by, a code or the server's own words, and what to say instead. */
 type Says = Record<string, string | Error>;
 const always: Says = {
-  account_closing: "Your account is closing, so it can only be read.",
+  ...accountLimitMessages,
   content_not_allowed: "That can't be used here. Try something else.",
-  device_limit_reached: "Your account is on as many devices as it can be. Remove one, then try again.",
 };
 
 /** The server can't be reached, rather than having said no. */
@@ -28,6 +31,7 @@ export class Unreachable extends Error {
   }
 }
 
+const phoneName = () => (Platform.OS === "android" ? "Android phone" : Platform.OS === "ios" && Platform.isPad ? "iPad" : "iPhone");
 const field = (body: unknown, name: string) => (body && typeof body === "object" ? (body as Record<string, unknown>)[name] : undefined);
 const textOf = (value: unknown) => (typeof value === "string" ? value : "");
 const time = (value: string) => new Date(value).getTime();
@@ -53,14 +57,17 @@ type Me = {
   email: string;
   provider: string;
   avatar_version: number;
+  avatar_decoration?: unknown;
+  banner_version?: number;
+  server_owner?: boolean;
   created_at: string;
   delete_at?: string | null;
   second_factor: boolean;
 };
 type Device = { id: string; name: string; platform: string; main: boolean; last_seen_at: string; online: boolean };
-type ServerSession = { id: string; name: string; platform: string; app_version: string; last_used_at: string; current: boolean };
-type ServerSpace = { id: string; name: string; role: string; is_personal: boolean; member_count: number };
-type Chosen = { chosen: Status["showing"]; custom_text?: string; custom_expires_at?: string | null };
+type ServerSession = { id: string; name: string; platform: string; app_version: string; last_used_at: string; current: boolean; client?: string; device_id?: string };
+type ServerSpace = { id: string; name: string; role: string; member_count: number };
+type Chosen = { chosen: Status["showing"]; custom_text?: string; custom_emoji?: string; custom_expires_at?: string | null };
 
 const pictures = new Directory(Paths.cache, "people");
 const computerPlatforms = ["macos", "windows", "linux"];
@@ -70,9 +77,11 @@ type Wiring = {
   api: () => string;
   /** Nothing else can be done with this account until that changes. */
   stopped: (stop: Stop) => void;
+  /** This phone waits to be confirmed on another device, or no longer does. */
+  confirming: (waiting: Confirming | undefined) => void;
 };
 
-export function serverClient({ api, stopped }: Wiring): AccountClient {
+export function serverClient({ api, stopped, confirming }: Wiring): AccountClient {
   // What was typed to sign in, until the link in the email or the second code lets the person in.
   let entering: { email: string; password: string } | undefined;
   let challenge = "";
@@ -97,7 +106,7 @@ export function serverClient({ api, stopped }: Wiring): AccountClient {
     if (said) return typeof said === "string" ? new Error(said) : said;
     if (status === 429) return new Error(tooMany(retryAfter));
     if (status >= 500) return new Error("Misty's server has a problem. Try again in a moment.");
-    const words = textOf(field(body, "message")) || (typeof body === "string" && /^[^<{]{8,200}$/.test(body) ? body : "");
+    const words = textOf(field(body, "message")) || textOf(field(body, "error")) || (typeof body === "string" && /^[^<{]{8,200}$/.test(body) ? body : "");
     return new Error(words ? sentence(words) : "Something went wrong. Try again.");
   }
 
@@ -115,17 +124,19 @@ export function serverClient({ api, stopped }: Wiring): AccountClient {
     return answer.body as Value;
   }
 
-  /** A person's picture, kept on this phone. Without one, or if it can't be had, they get their initial. */
   /** Ends the session, and takes what the account kept in files off this phone. */
   async function leave() {
     // If the server can't be told, it would go on sending this phone what the account gets.
     engine.stopNotifying();
     await engine.signOut(api()).catch(() => undefined);
-    if (pictures.exists) pictures.delete();
+    // The faces of the other accounts here are shown wherever one can be opened.
+    const shown = new Set((saved.others ?? []).flatMap(({ account: other }) => [other.picture, other.banner]).map((uri) => uri?.split("/").pop()));
+    if (pictures.exists) for (const item of pictures.list()) if (!shown.has(item.name)) item.delete();
     if (exported.exists) exported.delete();
   }
 
-  async function picture(id: string, version: number, path: string) {
+  /** A person's picture, kept on this phone. Without one, or if it can't be had, they get their drawn face. */
+  async function picture(id: string, version: number | undefined, path: string) {
     if (!version) return undefined;
     const file = new File(pictures, `${id}-${version}.png`);
     if (file.exists) return file.uri;
@@ -142,14 +153,72 @@ export function serverClient({ api, stopped }: Wiring): AccountClient {
       email: me.email,
       provider: me.provider === "google" ? "google" : "misty",
       picture: await picture(me.id, me.avatar_version, "/me/avatar"),
+      outline: avatarOutline(me.avatar_decoration),
+      banner: await picture(`banner-${me.id}`, me.banner_version, "/me/banner"),
       createdAt: time(me.created_at),
       deleteAt: me.delete_at ? time(me.delete_at) : undefined,
       twoFactor: me.second_factor,
+      runsServer: me.server_owner === true,
     };
   }
 
+  type Trust = { confirmed: boolean; confirmation?: { state: string; expires_at: string } | null; short_code?: string };
+  let waitingToConfirm: AbortController | undefined;
+  /** Sends the keys this phone signs with. It is either known already, or gets a code to be confirmed with. */
+  async function introduce() {
+    const keys = await engine.deviceKeys(api());
+    return ask<Trust>("/me/device-confirmations/current", {
+      method: "POST",
+      body: {
+        device_id: keys.deviceId,
+        name: phoneName(),
+        platform: Platform.OS === "android" ? "android" : "ios",
+        user_present_jkt: keys.userPresentJkt,
+        user_present_jwk: keys.userPresentJwk,
+        background_jkt: keys.backgroundJkt,
+        background_jwk: keys.backgroundJwk,
+      },
+    });
+  }
+  /** Nothing of the account can be read until another of its devices confirms this phone. It waits for that here. */
+  async function confirmed() {
+    const waiting = (waitingToConfirm = new AbortController());
+    const { signal } = waiting;
+    try {
+      let given = await introduce();
+      while (!given.confirmed) {
+        const { confirmation, short_code: code } = given;
+        if (!confirmation || !code) throw new Error("Something went wrong. Try again.");
+        const expiresAt = time(confirmation.expires_at);
+        confirming({ code, expiresAt });
+        let now: Trust = given;
+        while (!now.confirmed && Date.now() < expiresAt) {
+          await pause(3000, signal);
+          if (signal.aborted) throw new Error("This phone wasn't confirmed, so it isn't signed in.");
+          const answer = await send("/me/device-confirmations/current").catch(() => undefined);
+          // A phone that loses its connection while it waits just asks again.
+          if (!answer || answer.status === 429 || answer.status >= 500) continue;
+          if (answer.ended || field(field(answer.body, "confirmation"), "state") === "refused") throw new Error("Your other device refused this phone, so it isn't signed in.");
+          if (answer.status >= 300) throw refusal(answer);
+          now = answer.body as Trust;
+        }
+        given = now.confirmed ? now : await introduce();
+      }
+    } catch (error) {
+      confirming(undefined);
+      await engine.signOut(api()).catch(() => undefined);
+      throw error;
+    } finally {
+      if (waitingToConfirm === waiting) waitingToConfirm = undefined;
+    }
+  }
+
   async function signedIn() {
-    const me = await account();
+    await confirmed();
+    const me = await account().catch((error: unknown) => {
+      confirming(undefined);
+      throw error;
+    });
     entering = undefined;
     challenge = "";
     return me;
@@ -159,18 +228,30 @@ export function serverClient({ api, stopped }: Wiring): AccountClient {
     "invalid credentials": "Email or password is incorrect.",
     use_google: google,
   };
+  /** Whether the server wants a code from the authenticator app first. */
+  function wantsCode(answer: engine.Answer) {
+    if (field(answer.body, "code") !== "second_factor_required") return false;
+    challenge = textOf(field(answer.body, "challenge"));
+    return true;
+  }
   const signIn: AccountClient["signIn"] = async (email, password) => {
+    await engine.readyToSignIn(api());
     entering = { email, password };
     const answer = await send("/login", { method: "POST", body: { email, password } });
     if (answer.status === 200) return signedIn();
-    const code = field(answer.body, "code");
-    if (code === "email_not_confirmed") return "confirm_email";
-    if (code !== "second_factor_required") throw refusal(answer, signInWords);
-    challenge = textOf(field(answer.body, "challenge"));
+    if (field(answer.body, "code") === "email_not_confirmed") return "confirm_email";
+    if (!wantsCode(answer)) throw refusal(answer, signInWords);
     return "second_factor";
   };
+  const proven = (proof: Proof) => ("password" in proof ? { password: proof.password } : { reauthentication_token: proof.googleToken });
+  /** Writes what was picked in the shape the server takes, ready to be sent. */
+  async function cut(uri: string, width: number, height: number) {
+    const ready = new File(Paths.cache, "picture.png");
+    await engine.cropPicture(uri, ready.uri, width, height);
+    return ready.uri;
+  }
 
-  const spaces = async () => (await ask<{ spaces: ServerSpace[] }>("/spaces")).spaces.filter((space) => !space.is_personal);
+  const spaces = async () => (await ask<{ spaces: ServerSpace[] }>("/spaces")).spaces;
   const computers = async (signal?: AbortSignal): Promise<AccountComputer[]> =>
     (await ask<{ devices: Device[] }>("/me/devices", { signal })).devices
       .filter((device) => computerPlatforms.includes(device.platform))
@@ -178,17 +259,19 @@ export function serverClient({ api, stopped }: Wiring): AccountClient {
       // The main one first, then the ones that can take work now.
       .sort((a, b) => Number(b.main) - Number(a.main) || Number(b.online) - Number(a.online) || b.lastSeenAt - a.lastSeenAt);
 
-  /** Tells the server where to send this phone's notifications. Apple can change the address, so it is told again as Misty opens. */
+  /** Tells the server where to send this phone's notifications. The address can change, so it is told again as Misty opens. */
   async function takeNotifications() {
-    const address = await engine.pushAddress();
-    if (address) await ask("/me/sessions/current/push", { method: "PUT", body: { kind: "apns", ...address } });
+    // A server that sends no push has no key to give.
+    const address = await engine.pushAddress(async () => (await ask<{ key: string }>("/me/sessions/current/push/key").catch(() => undefined))?.key);
+    if (address) await ask("/me/sessions/current/push", { method: "PUT", body: address });
   }
 
   const code = (says: string): Says => ({ wrong_code: says, second_factor_expired: "That took too long. Sign in again.", second_factor_off: "Two-factor is already off." });
-  const badPassword = "Your password is incorrect.";
+  const badProof: Says = { account_reauthentication_failed: "That password didn't work. Try again." };
 
   return {
     register: async ({ username, email, password }) => {
+      await engine.readyToSignIn(api());
       entering = { email, password };
       const answer = await send("/register", { method: "POST", body: { username, email, password } });
       if (answer.status === 201) return signedIn();
@@ -219,9 +302,23 @@ export function serverClient({ api, stopped }: Wiring): AccountClient {
       await ask("/auth/second-factor", { method: "POST", body: { challenge, code: typed }, says: code(wrongCode) });
       return signedIn();
     },
+    googleAvailable: async () => (await ask<{ enabled: boolean }>("/auth/google")).enabled,
+    signInWithGoogle: async (turn) => {
+      await engine.readyToSignIn(api());
+      const answer = await googleSignIn(send, refusal, turn, false);
+      if (wantsCode(answer)) return "second_factor";
+      if (answer.status !== 200) throw refusal(answer, signInWords);
+      return signedIn();
+    },
+    proveWithGoogle: async (turn) => {
+      const answer = await googleSignIn(send, refusal, turn, true);
+      if (answer.status !== 200) throw refusal(answer);
+      return { googleToken: textOf(field(answer.body, "reauthentication_token")) };
+    },
     sendReset: (email) => ask("/auth/forgot-password", { method: "POST", body: { email } }),
     startComputerSignIn: async () => {
-      const name = Platform.OS === "ios" && Platform.isPad ? "iPad" : "iPhone";
+      await engine.readyToSignIn(api());
+      const name = phoneName();
       const given = await ask<{ id: string; user_code: string; expires_in: number }>("/auth/device", { method: "POST", body: { name, client: "mobile" } });
       asking = given.id;
       return { code: given.user_code, expiresAt: Date.now() + given.expires_in * 1000 };
@@ -232,6 +329,14 @@ export function serverClient({ api, stopped }: Wiring): AccountClient {
       return signedIn();
     },
     signOut: leave,
+    stopConfirming: () => waitingToConfirm?.abort(),
+    registerKeys: async () => void (await introduce()),
+    signOutOther: async (server, id) => void (await engine.signOut(apiOf(server), id).catch(() => undefined)),
+    dropNotifications: async (server, id) => {
+      const answer = await engine.request(apiOf(server), "/me/sessions/current/push", { method: "DELETE", account: id, seconds: 5 }).catch(() => undefined);
+      // A session that has ended gets none either.
+      return Boolean(answer && (answer.ended || answer.status < 300 || answer.status === 404));
+    },
     checkServer: async (address) => {
       const answer = await engine.request(apiOf(address), "/health", { seconds: 10 }).catch(() => undefined);
       if (!answer) throw new Error("Nothing answers at this address. Check it, and your connection.");
@@ -240,8 +345,8 @@ export function serverClient({ api, stopped }: Wiring): AccountClient {
 
     account,
     status: async () => {
-      const { chosen, custom_text = "", custom_expires_at } = await ask<Chosen>("/me/status");
-      return { showing: chosen, text: custom_text, clearsAt: custom_expires_at ? time(custom_expires_at) : undefined };
+      const { chosen, custom_text = "", custom_emoji, custom_expires_at } = await ask<Chosen>("/me/status");
+      return { showing: chosen, text: custom_text, emoji: custom_emoji || undefined, clearsAt: custom_expires_at ? time(custom_expires_at) : undefined };
     },
     needs: async () => {
       const [mine, machines] = await Promise.all([spaces(), computers()]);
@@ -253,18 +358,23 @@ export function serverClient({ api, stopped }: Wiring): AccountClient {
       return account();
     },
     setPicture: async (uri) => {
-      if (uri) {
-        const square = new File(Paths.cache, "picture.png");
-        await engine.squarePicture(uri, square.uri, 512);
-        await ask("/me/avatar", { method: "PUT", picture: square.uri, seconds: 60 });
-      } else await ask("/me/avatar", { method: "DELETE" });
+      if (uri) await ask("/me/avatar", { method: "PUT", picture: await cut(uri, 512, 512), seconds: 60 });
+      else await ask("/me/avatar", { method: "DELETE" });
       return account();
     },
-    setStatus: async ({ showing, text, clearsAt }, was) => {
-      // An emoji set on a computer stays until the text beside it goes.
-      const worded = text !== was.text || clearsAt !== was.clearsAt;
-      const fields = ["chosen", ...(worded ? ["custom_text", "custom_expires_at"] : []), ...(worded && !text ? ["custom_emoji"] : [])];
-      const body = { chosen: showing, custom_text: text, custom_expires_at: clearsAt ? new Date(clearsAt).toISOString() : null };
+    setBanner: async (uri) => {
+      if (uri) await ask("/me/banner", { method: "PUT", picture: await cut(uri, 1500, 500), seconds: 60 });
+      else await ask("/me/banner", { method: "DELETE" });
+      return account();
+    },
+    setOutline: async (outline) => {
+      await ask("/me/avatar/decoration", { method: "PUT", body: outline ? { outline } : {} });
+      return account();
+    },
+    setStatus: async ({ showing, text, emoji = "", clearsAt }, was) => {
+      const worded = text !== was.text || emoji !== (was.emoji ?? "") || clearsAt !== was.clearsAt;
+      const fields = ["chosen", ...(worded ? ["custom_text", "custom_emoji", "custom_expires_at"] : [])];
+      const body = { chosen: showing, custom_text: text, custom_emoji: emoji, custom_expires_at: clearsAt ? new Date(clearsAt).toISOString() : null };
       await ask(`/me/status?fields=${fields.join(",")}`, { method: "PUT", body });
     },
     changePassword: (now, next) =>
@@ -273,21 +383,25 @@ export function serverClient({ api, stopped }: Wiring): AccountClient {
         body: { current_password: now, new_password: next },
         says: { "invalid credentials": "Your current password is incorrect." },
       }),
-    startTwoFactor: async () => {
-      const { secret, uri } = await ask<{ secret: string; uri: string }>("/me/second-factor", { method: "POST", says: { second_factor_on: "Two-factor is already on." } });
+    startTwoFactor: async (proof) => {
+      const { secret, uri } = await ask<{ secret: string; uri: string }>("/me/second-factor", { method: "POST", body: proven(proof), says: { ...badProof, second_factor_on: "Two-factor is already on." } });
       return { secret, url: uri };
     },
-    confirmTwoFactor: async (typed) =>
-      (await ask<{ backup_codes: string[] }>("/me/second-factor/confirm", { method: "POST", body: { code: typed }, says: code(wrongCode) })).backup_codes,
+    confirmTwoFactor: async (typed) => {
+      const { backup_codes, signed_out = 0 } = await ask<{ backup_codes: string[]; signed_out?: number }>("/me/second-factor/confirm", { method: "POST", body: { code: typed }, says: code(wrongCode) });
+      return { codes: backup_codes, signedOut: signed_out };
+    },
     newBackupCodes: async (typed) =>
       (await ask<{ backup_codes: string[] }>("/me/second-factor/backup-codes", { method: "POST", body: { code: typed }, says: code(wrongCode) })).backup_codes,
-    stopTwoFactor: (typed) => ask("/me/second-factor", { method: "DELETE", body: { code: typed }, says: code(wrongCode) }),
+    stopTwoFactor: (typed, proof) => ask("/me/second-factor", { method: "DELETE", body: { code: typed, ...proven(proof) }, says: { ...code(wrongCode), ...badProof } }),
     sessions: async () =>
       (await ask<{ sessions: ServerSession[] }>("/me/sessions")).sessions.map((item) => ({
         id: item.id,
         name: item.name,
         platform: (item.platform || "web") as Session["platform"],
         version: item.app_version || undefined,
+        commandLine: item.client === "cli",
+        deviceId: item.device_id || undefined,
         lastUsedAt: time(item.last_used_at),
         current: item.current,
       })),
@@ -310,8 +424,8 @@ export function serverClient({ api, stopped }: Wiring): AccountClient {
         blocked.map(async ({ user_id: id, username, avatar_version }) => ({ id, username, picture: await picture(id, avatar_version, `/people/${encodeURIComponent(id)}/avatar`) })),
       );
     },
+    block: (id) => ask(`/blocks/${encodeURIComponent(id)}`, { method: "PUT" }),
     unblock: (id) => ask(`/blocks/${encodeURIComponent(id)}`, { method: "DELETE" }),
-    setNotifyFor: (value) => ask("/me/sessions/current/push/filter", { method: "PUT", body: { spaces: value, muted: [] } }),
     mayNotify: async () => {
       const answer = await engine.mayNotify();
       if (answer === "granted") void takeNotifications().catch(() => undefined);
@@ -322,25 +436,38 @@ export function serverClient({ api, stopped }: Wiring): AccountClient {
       if (answer === "granted") void takeNotifications().catch(() => undefined);
       return answer;
     },
-    exportData: async (password) => {
+    exportData: async (proof) => {
       const data = await ask("/me/export", {
         method: "POST",
-        body: { password },
+        body: proven(proof),
         seconds: 5 * 60,
-        says: { account_reauthentication_failed: badPassword, account_export_assets_unavailable: "Your files can't be exported from this server right now. Try again later." },
+        says: { ...badProof, account_export_assets_unavailable: "Your files can't be exported from this server right now. Try again later." },
       });
       return JSON.stringify(data, null, 2);
     },
     ownedSpaces: async () => (await spaces()).filter((space) => space.role === "owner" && space.member_count > 1).map(({ id, name }) => ({ id, name })),
-    deleteAccount: async (password) => {
-      const { request } = await ask<{ request: { purge_after: string } }>("/me/deletion", {
-        method: "POST",
-        body: { password, confirmation: "DELETE" },
-        seconds: 60,
-        says: { account_reauthentication_failed: badPassword, account_deletion_already_pending: "This account is already being deleted." },
-      });
+    deleteAccount: async (proof) => {
+      const answer = await send("/me/deletion", { method: "POST", body: { ...proven(proof), confirmation: "DELETE" }, seconds: 60 });
+      if (answer.status >= 300) {
+        const held = field(answer.body, "spaces");
+        const names = Array.isArray(held) ? held.map((space: unknown) => textOf(field(space, "name"))).filter(Boolean).join(", ") : "";
+        throw refusal(answer, {
+          ...badProof,
+          account_deletion_already_pending: "This account is already being deleted.",
+          account_deletion_space_ownership: `Hand over or delete the Spaces you own first${names ? `: ${names}` : ""}.`,
+        });
+      }
       await leave();
-      return time(request.purge_after);
+      return time(textOf(field(field(answer.body, "request"), "purge_after")));
+    },
+    serverAlerts: async () => {
+      const { alerts } = await ask<{ alerts: { probe: string; title: string; detail: string; opened_at: string }[] | null }>("/server/alerts");
+      return (alerts ?? []).map(({ probe, title, detail, opened_at }) => ({ probe, title, detail, openedAt: opened_at }));
+    },
+    websitePage: async (path) => {
+      const once = await ask<{ code: string }>("/me/web-handoff", { method: "POST" }).then(({ code: given }) => given, () => "");
+      // Without a code the page asks the person to sign in there.
+      return once ? `${website}/continue?next=${encodeURIComponent(path)}#code=${encodeURIComponent(once)}` : `${website}${path}`;
     },
 
     createSpace: async (name, once) => {
@@ -357,12 +484,20 @@ export function serverClient({ api, stopped }: Wiring): AccountClient {
       });
       return { token, spaceName: found.space_name, invitedBy: found.inviter_name, people: found.member_count };
     },
-    join: (token) =>
-      ask(`/space-invitations/${encodeURIComponent(token)}`, {
+    join: async (token) => {
+      const joined = await ask(`/space-invitations/${encodeURIComponent(token)}`, {
         method: "POST",
         body: { accept: true },
-        says: { not_found: deadInvite, invite_expired: deadInvite, forbidden: "This invite is for another email address.", space_people_limit_reached: "This Space is full. Ask its owner to make room." },
-      }),
+        says: {
+          not_found: deadInvite,
+          invite_expired: deadInvite,
+          forbidden: "This invite is for another email address.",
+          space_people_limit_reached: "This Space is full. Ask its owner to make room.",
+          second_factor_needed: "This Space asks everyone to use two-factor authentication. Set up Misty first, turn it on under Settings, then open the invite again.",
+        },
+      });
+      return isJoinPending(joined) ? "waits" : "joined";
+    },
     computers,
     computerOnline: async (already, signal) => {
       while (!signal.aborted) {

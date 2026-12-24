@@ -17,8 +17,34 @@ pub const LOCAL_PROVIDER_ID: &str = "__local_settings_json__";
 pub const LEGACY_LOCAL_CONFIG_TOML_ID: &str = "__local_config_toml__";
 pub const DISABLED_PROVIDER_ID: &str = "__disabled__";
 
-pub const ENGINES: [&str; 11] = [
-    "claude", "codex", "grok", "agy", "gemini", "opencode", "cursor", "kiro", "pi", "muse", "fx",
+pub const ENGINES: [&str; 27] = [
+    "claude",
+    "codex",
+    "grok",
+    "agy",
+    "gemini",
+    "opencode",
+    "cursor",
+    "kiro",
+    "pi",
+    "muse",
+    "fx",
+    "copilot",
+    "droid",
+    "qwen-code",
+    "kimi",
+    "goose",
+    "codebuddy",
+    "omp",
+    "cline",
+    "kilo",
+    "devin",
+    "hermes",
+    "aug",
+    "mimo-code",
+    "dsh",
+    "qoder-cn",
+    "opencode2",
 ];
 
 const STORE_KEY: &str = "channels";

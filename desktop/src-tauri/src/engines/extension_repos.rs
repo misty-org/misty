@@ -19,8 +19,21 @@ const MANIFEST_CANDIDATES: &[&str] = &[
 ];
 
 const BINARY_EXTENSIONS: &[&str] = &[
-    ".exe", ".dll", ".so", ".dylib", ".bin", ".wasm", ".msi", ".dmg", ".pkg", ".appimage", ".elf",
-    ".class", ".jar", ".pyc", ".pyo",
+    ".exe",
+    ".dll",
+    ".so",
+    ".dylib",
+    ".bin",
+    ".wasm",
+    ".msi",
+    ".dmg",
+    ".pkg",
+    ".appimage",
+    ".elf",
+    ".class",
+    ".jar",
+    ".pyc",
+    ".pyo",
 ];
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -190,7 +203,10 @@ async fn fetch_raw_file(
         return Ok(None);
     }
     if !resp.status().is_success() {
-        return Err(format!("GitHub returned HTTP {} for {path}.", resp.status().as_u16()));
+        return Err(format!(
+            "GitHub returned HTTP {} for {path}.",
+            resp.status().as_u16()
+        ));
     }
     let bytes = resp
         .bytes()

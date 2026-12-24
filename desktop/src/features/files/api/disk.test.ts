@@ -140,9 +140,6 @@ describe("disk", () => {
         "files_arrange",
         { plan, title: "Organize", dir: "/a", opId: "op" },
       ],
-      [disk.agentDeleteOn(), "files_agent_delete_status", {}],
-      [disk.allowAgentDelete(), "files_agent_delete_allow", {}],
-      [disk.stopAgentDelete(), "files_agent_delete_stop", {}],
     ];
     await Promise.all(commands.map(([done]) => done));
     for (const [, command, args] of commands) expect(sent(command), command).toContainEqual(args);

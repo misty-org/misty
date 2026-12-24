@@ -26,12 +26,12 @@ misty-slides-model = { path = "../slides/crates/misty-slides-model" }
 misty-slides-render = { path = "../slides/crates/misty-slides-render" }
 misty-slides-transaction = { path = "../slides/crates/misty-slides-transaction" }
 misty-sheets-render = { path = "../sheets/crates/misty-sheets-render", optional = true }
-png = { version = "0.18", optional = true }
+png = "0.18"
 image = { version = "0.25", optional = true, default-features = false, features = ["jpeg"] }
 
 [features]
 # What the phone calls: one C function, and pages drawn to picture files.
-phone = ["dep:misty-sheets-render", "dep:png", "dep:image"]
+phone = ["dep:misty-sheets-render", "dep:image"]
 
 [profile.release]
 opt-level = "s"

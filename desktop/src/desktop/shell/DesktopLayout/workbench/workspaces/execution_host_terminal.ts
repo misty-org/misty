@@ -11,7 +11,7 @@ import {
   type TerminalOutputChunk,
 } from "@/features/agents";
 import { invoke } from "@/native/invoke";
-import { hostOf, pathOf } from "@/shared/lib/remote_folder";
+import { hostOf, pathOf } from "@misty/work/project/remote_folder";
 import { usePlacedFolder } from "@/desktop/shell/DesktopLayout/workbench/repository_registry";
 
 export interface RemoteAttachResult {

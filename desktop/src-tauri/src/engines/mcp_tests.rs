@@ -115,17 +115,53 @@ fn a_tool_result_keeps_its_text_its_pictures_and_whether_it_failed() {
     assert_ne!(shown.is_error, Some(true));
     assert_eq!(shown.content.len(), 2);
     assert!(matches!(shown.content[1], ContentBlock::Image(_)));
+
+    // Pre-formed MCP error + image blocks from window tools pass through unwrapped!
+    let window_err = as_result(result_content(json!({
+        "isError": true,
+        "content": [{ "type": "text", "text": "Artifact not found." }],
+    })));
+    assert_eq!(window_err.is_error, Some(true));
+    assert_eq!(window_err.content.len(), 1);
+    assert_eq!(
+        serde_json::to_value(&window_err.content[0]).unwrap()["text"],
+        "Artifact not found."
+    );
+
+    let window_image = as_result(result_content(json!({
+        "content": [
+            { "type": "text", "text": "Rendered slide 1" },
+            { "type": "image", "data": "AAAA", "mimeType": "image/png" },
+        ],
+    })));
+    assert_ne!(window_image.is_error, Some(true));
+    assert_eq!(window_image.content.len(), 2);
+    assert!(matches!(window_image.content[1], ContentBlock::Image(_)));
 }
 
 #[test]
-fn most_tools_wait_behind_the_gateway_by_area() {
-    assert_eq!(area_of("files_read"), Some("computer"));
-    assert_eq!(area_of("file_read"), Some("space"));
-    assert_eq!(area_of("task_get"), Some("projects"));
-    assert_eq!(area_of("integration_execute"), Some("integrations"));
-    assert_eq!(area_of("browser_snapshot"), None);
-    assert_eq!(area_of("recall"), None);
-    assert!(tools::is_misty_wire_name(MISTY_TOOLS) && tools::is_misty_wire_name(MISTY_CALL));
+fn legacy_gateway_and_connected_app_prompts_are_removed() {
+    assert!(!tools::is_misty_wire_name("misty_tools"));
+    assert!(!tools::is_misty_wire_name("misty_call"));
+    assert!(!tools::is_misty_wire_name("artifacts_save"));
+    let caller = Caller {
+        run_id: "r1".into(),
+        browser: false,
+        buddy: false,
+    };
+    let text = caller.instructions();
+    for forbidden in [
+        "Notion",
+        "Linear",
+        "Gmail",
+        "artifacts_save",
+        "integrations",
+    ] {
+        assert!(
+            !text.contains(forbidden),
+            "unexpected {forbidden} in instructions"
+        );
+    }
 }
 
 #[test]

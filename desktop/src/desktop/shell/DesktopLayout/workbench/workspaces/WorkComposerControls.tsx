@@ -25,9 +25,12 @@ import {
   type EngineSpeedSettings,
 } from "@misty/work/engines/engine_models";
 import { resolveProjectTarget, useRemoteTargetHealth } from "@/features/editor";
-import { parseRemoteFolder } from "@/shared/lib/remote_folder";
+import { parseRemoteFolder } from "@misty/work/project/remote_folder";
 import { useAgentsOn } from "./elsewhere/agents_elsewhere";
-import { WorkspaceDeviceMenu } from "@/desktop/shell/DesktopLayout/workbench/WorkspaceDeviceMenu";
+import {
+  WorkspaceDeviceMenu,
+  type DeviceReadiness,
+} from "@/desktop/shell/DesktopLayout/workbench/WorkspaceDeviceMenu";
 
 export interface WorkLocalDevice {
   platform: ReturnType<typeof devicePlatform>;
@@ -95,9 +98,36 @@ export function useWorkComposerControls(input: {
   localDevice: WorkLocalDevice;
   /** Where the agent works. On another computer, that one says what its agent offers. */
   folder?: string;
+  workspaceId?: string;
+  defaultDeviceId?: string | null;
+  needsBrowser?: boolean;
+  needsCommandLock?: boolean;
+  requiredSiteOrigins?: readonly string[];
   disabled?: boolean;
-}): { items: ActionBarItem[]; deviceControl: ReactNode } {
-  const { account, scope, conversationId, engine, localDevice, folder, disabled = false } = input;
+}): {
+  items: ActionBarItem[];
+  deviceControl: ReactNode;
+  deviceReadiness: DeviceReadiness;
+} {
+  const {
+    account,
+    scope,
+    conversationId,
+    engine,
+    localDevice,
+    folder,
+    workspaceId,
+    defaultDeviceId,
+    needsBrowser,
+    needsCommandLock,
+    requiredSiteOrigins,
+    disabled = false,
+  } = input;
+  const [deviceReadiness, setDeviceReadiness] = useState<DeviceReadiness>({
+    canSend: true,
+    selectedDeviceId: defaultDeviceId ?? null,
+    label: localDevice.label,
+  });
   const target = useMemo(
     () => (parseRemoteFolder(folder) ? resolveProjectTarget(null, account, folder!) : undefined),
     [account, folder],
@@ -179,19 +209,32 @@ export function useWorkComposerControls(input: {
     () => (hostId ? { id: hostId, label: hostName, online } : undefined),
     [hostId, hostName, online],
   );
+  const requirements = useMemo(
+    () => ({
+      provider: engine,
+      workspaceId,
+      needsBrowser,
+      needsCommandLock,
+      requiredSiteOrigins,
+    }),
+    [engine, needsBrowser, needsCommandLock, requiredSiteOrigins, workspaceId],
+  );
   const deviceControl = useMemo<ReactNode>(
     () => (
       <WorkspaceDeviceMenu
         scope={scope}
         sessionId={conversationId}
+        workspaceDefaultHostId={defaultDeviceId}
         folderHost={folderHost}
         localDevice={localDevice}
+        requirements={requirements}
         iconOnly={false}
         disabled={disabled}
+        onReadinessChange={setDeviceReadiness}
       />
     ),
-    [conversationId, disabled, folderHost, localDevice, scope],
+    [conversationId, defaultDeviceId, disabled, folderHost, localDevice, requirements, scope],
   );
 
-  return { items, deviceControl };
+  return { items, deviceControl, deviceReadiness };
 }

@@ -1,18 +1,7 @@
 import { Image } from "@tiptap/extension-image";
+import { imageTitle, readImageTitle } from "@misty/work/tasks/task_writing";
+
 export type TaskImageLease = { url: string; release(): void };
-
-export function readImageTitle(title: unknown): { width: number | null; caption: string } {
-  const text = typeof title === "string" ? title : "";
-  const sized = /^w=(\d{2,5})(?:\s+([\s\S]*))?$/.exec(text);
-  if (!sized) return { width: null, caption: text.trim() };
-  return { width: Number(sized[1]), caption: (sized[2] ?? "").trim() };
-}
-
-export function imageTitle(width: number | null, caption: string): string | null {
-  const words = caption.trim();
-  if (width) return words ? `w=${width} ${words}` : `w=${width}`;
-  return words || null;
-}
 
 export function taskImage(resolve: (reference: string) => Promise<TaskImageLease>) {
   return Image.extend({

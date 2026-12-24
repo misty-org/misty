@@ -1,6 +1,7 @@
 import { useAuth } from "@/features/account/sessions/auth_state";
 import AuthField from "@/features/account/components/AuthField";
-import AuthMessage from "@/features/account/components/AuthMessage";
+import NewPasswordField from "@/features/account/components/NewPasswordField";
+import { passwordProblem } from "@/features/account/sessions/password_rules";
 import { accountSetFirstPassword } from "@/features/account/sessions/account_password";
 import { Button } from "@misty/ui";
 import { useState, type FormEvent } from "react";
@@ -40,14 +41,11 @@ export function ChoosePasswordScreen(props: {
   }
 
   return (
-    <form className="flex flex-col gap-4" onSubmit={(event) => void submit(event)}>
-      <AuthField
+    <form className="flex flex-col gap-4" noValidate onSubmit={(event) => void submit(event)}>
+      <NewPasswordField
         id="first-password"
-        label="Password"
-        type="password"
         value={password}
-        autoComplete="new-password"
-        required
+        autoFocus
         disabled={busy}
         onChange={setPassword}
       />
@@ -57,16 +55,15 @@ export function ChoosePasswordScreen(props: {
         type="password"
         value={confirmation}
         autoComplete="new-password"
-        required
+        error={error}
         disabled={busy}
         onChange={setConfirmation}
       />
-      {error ? <AuthMessage tone="error" message={error} /> : null}
       <Button
         type="submit"
         variant="primary"
         size="lg"
-        disabled={busy || !password || !confirmation}
+        disabled={busy || Boolean(passwordProblem(password)) || !confirmation}
       >
         Continue
       </Button>

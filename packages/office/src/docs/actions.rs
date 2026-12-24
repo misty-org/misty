@@ -68,10 +68,13 @@ pub(super) fn dispatch_action(
             session.pending = PendingFormat::default();
         }
         "jumpToNode" => {
-            if let Some(node) = payload["node"].as_str() {
-                let offset = payload["offset"].as_u64().unwrap_or(0) as u32;
-                session.set_caret(node.to_string(), offset);
-            }
+            let node = payload
+                .get("node")
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| "Missing required `node` for jumpToNode.".to_owned())?;
+            let offset = payload["offset"].as_u64().unwrap_or(0) as u32;
+            session.set_caret(node.to_string(), offset);
         }
         "copyText" => {
             let text = if session.is_collapsed() {
@@ -87,7 +90,11 @@ pub(super) fn dispatch_action(
             extra = json!({ "text": text });
         }
         "insertText" => {
-            let text = payload["text"].as_str().unwrap_or("").to_string();
+            let text = payload
+                .get("text")
+                .and_then(Value::as_str)
+                .ok_or_else(|| "Missing required string `text` for insertText.".to_owned())?
+                .to_string();
             if !text.is_empty() {
                 let res = if !session.is_collapsed() {
                     wasm_err(session.doc.replace_selection(
@@ -135,7 +142,10 @@ pub(super) fn dispatch_action(
             }
         }
         "pasteText" => {
-            let raw = payload["text"].as_str().unwrap_or("");
+            let raw = payload
+                .get("text")
+                .and_then(Value::as_str)
+                .ok_or_else(|| "Missing required string `text` for pasteText.".to_owned())?;
             if !raw.is_empty() {
                 if !session.is_collapsed() {
                     let del = wasm_err(session.doc.delete_selection(
@@ -337,11 +347,18 @@ pub(super) fn dispatch_action(
                     }
                     session.typing_session = session.typing_session.wrapping_add(1);
                 }
-                _ => {}
+                other => return Err(format!("Unsupported docs key kind: `{other}`.")),
             }
         }
         "toggleFormat" => {
-            let prop = payload["prop"].as_str().unwrap_or("");
+            let prop = payload
+                .get("prop")
+                .and_then(Value::as_str)
+                .filter(|s| matches!(*s, "bold" | "italic" | "underline" | "strike"))
+                .ok_or_else(|| {
+                    "Missing or invalid `prop` for toggleFormat (expected `bold`, `italic`, `underline`, or `strike`)."
+                        .to_owned()
+                })?;
             let current = if session.is_collapsed() {
                 session
                     .doc
@@ -402,25 +419,37 @@ pub(super) fn dispatch_action(
             }
         }
         "setFont" => {
-            let family = payload["family"].as_str().unwrap_or("").trim().to_string();
-            if !family.is_empty() {
-                if session.is_collapsed() {
-                    session.pending.font = Some(family);
-                } else {
-                    let res = wasm_err(session.doc.set_font(
-                        &session.anchor_node,
-                        session.anchor_offset,
-                        &session.focus_node,
-                        session.focus_offset,
-                        family,
-                    ))?;
-                    dirty_pages = res.dirty_pages();
-                    session.revision = res.revision().max(session.revision.saturating_add(1));
-                }
+            let family = payload
+                .get("family")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| "Missing required non-empty `family` for setFont.".to_owned())?
+                .to_string();
+            if session.is_collapsed() {
+                session.pending.font = Some(family);
+            } else {
+                let res = wasm_err(session.doc.set_font(
+                    &session.anchor_node,
+                    session.anchor_offset,
+                    &session.focus_node,
+                    session.focus_offset,
+                    family,
+                ))?;
+                dirty_pages = res.dirty_pages();
+                session.revision = res.revision().max(session.revision.saturating_add(1));
             }
         }
         "setFontSize" => {
-            let points = payload["points"].as_f64().unwrap_or(11.0).clamp(6.0, 144.0) as f32;
+            let points = payload
+                .get("points")
+                .and_then(Value::as_f64)
+                .filter(|p| p.is_finite() && *p >= 1.0 && *p <= 400.0)
+                .ok_or_else(|| {
+                    "Missing or invalid `points` for setFontSize (expected a number between 1 and 400)."
+                        .to_owned()
+                })?
+                .clamp(6.0, 144.0) as f32;
             if session.is_collapsed() {
                 session.pending.size_half_points = Some((points * 2.0).round() as u32);
             } else {
@@ -436,11 +465,14 @@ pub(super) fn dispatch_action(
             }
         }
         "setTextColor" => {
-            let hex = payload["hex"].as_str().unwrap_or("#000000");
+            let hex = payload
+                .get("hex")
+                .and_then(Value::as_str)
+                .ok_or_else(|| "Missing required `hex` color for setTextColor.".to_owned())?;
+            let (r, g, b) = parse_hex_rgb(hex)?;
             if session.is_collapsed() {
-                session.pending.color = Some(hex.to_string());
+                session.pending.color = Some(hex.trim().to_string());
             } else {
-                let (r, g, b) = parse_hex_rgb(hex)?;
                 let res = wasm_err(session.doc.set_text_color(
                     &session.anchor_node,
                     session.anchor_offset,
@@ -455,7 +487,11 @@ pub(super) fn dispatch_action(
             }
         }
         "setHighlight" => {
-            let name = payload["name"].as_str().unwrap_or("none");
+            let name = payload
+                .get("name")
+                .and_then(Value::as_str)
+                .filter(|s| !s.trim().is_empty())
+                .ok_or_else(|| "Missing required `name` for setHighlight.".to_owned())?;
             if session.is_collapsed() {
                 session.pending.highlight = Some(name.to_string());
             } else {
@@ -471,7 +507,14 @@ pub(super) fn dispatch_action(
             }
         }
         "setVertAlign" => {
-            let which = payload["which"].as_str().unwrap_or("baseline");
+            let which = payload
+                .get("which")
+                .and_then(Value::as_str)
+                .filter(|s| matches!(*s, "baseline" | "super" | "sub"))
+                .ok_or_else(|| {
+                    "Missing or invalid `which` for setVertAlign (expected `baseline`, `super`, or `sub`)."
+                        .to_owned()
+                })?;
             if session.is_collapsed() {
                 session.pending.vert_align = Some(which.to_string());
             } else {
@@ -500,7 +543,11 @@ pub(super) fn dispatch_action(
             }
         }
         "changeCase" => {
-            let mode = payload["mode"].as_str().unwrap_or("upper");
+            let mode = payload
+                .get("mode")
+                .and_then(Value::as_str)
+                .filter(|s| matches!(*s, "upper" | "lower" | "title" | "sentence" | "toggle"))
+                .ok_or_else(|| "Missing or invalid `mode` for changeCase.".to_owned())?;
             if !session.is_collapsed() {
                 let selected = session.doc.copy_text(
                     &session.anchor_node,
@@ -522,7 +569,11 @@ pub(super) fn dispatch_action(
             }
         }
         "setStyle" => {
-            let name = payload["name"].as_str().unwrap_or("Normal");
+            let name = payload
+                .get("name")
+                .and_then(Value::as_str)
+                .filter(|s| !s.trim().is_empty())
+                .ok_or_else(|| "Missing required `name` for setStyle.".to_owned())?;
             let res = wasm_err(session.doc.set_paragraph_style(
                 &session.anchor_node,
                 session.anchor_offset,
@@ -534,7 +585,16 @@ pub(super) fn dispatch_action(
             session.revision = res.revision().max(session.revision.saturating_add(1));
         }
         "setAlignment" => {
-            let align = payload["align"].as_str().unwrap_or("start");
+            let align = payload
+                .get("align")
+                .and_then(Value::as_str)
+                .filter(|s| {
+                    matches!(
+                        *s,
+                        "start" | "left" | "center" | "right" | "end" | "justify"
+                    )
+                })
+                .ok_or_else(|| "Missing or invalid `align` for setAlignment.".to_owned())?;
             let res = wasm_err(session.doc.set_alignment(
                 &session.anchor_node,
                 session.anchor_offset,
@@ -664,7 +724,11 @@ pub(super) fn dispatch_action(
             }
         }
         "insertImage" => {
-            let b64 = payload["bytesBase64"].as_str().unwrap_or("");
+            let b64 = payload
+                .get("bytesBase64")
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| "Missing required `bytesBase64` for insertImage.".to_owned())?;
             let mime = payload["mime"].as_str().unwrap_or("image/png").to_string();
             let width_emu = payload["widthEmu"].as_f64().unwrap_or(3_657_600.0); // 4 inches
             let height_emu = payload["heightEmu"].as_f64().unwrap_or(2_743_200.0); // 3 inches
@@ -679,13 +743,21 @@ pub(super) fn dispatch_action(
                 height_emu,
                 mime,
             ))?;
+            let placed = res.placed_object();
             dirty_pages = session.apply_edit_result(&res);
+            if !placed.is_empty() {
+                extra = json!({ "ids": [placed] });
+            }
         }
         "insertTable" => {
             let rows = payload["rows"].as_u64().unwrap_or(3).clamp(1, 20) as u32;
             let cols = payload["cols"].as_u64().unwrap_or(3).clamp(1, 12) as u32;
             let res = wasm_err(session.doc.insert_table(&session.focus_node, rows, cols))?;
+            let placed = res.placed_object();
             dirty_pages = session.apply_edit_result(&res);
+            if !placed.is_empty() {
+                extra = json!({ "ids": [placed] });
+            }
         }
         "insertBreak" => {
             let kind = payload["kind"].as_str().unwrap_or("page");
@@ -802,20 +874,32 @@ pub(super) fn dispatch_action(
             }
         }
         "resolveComment" => {
-            let id = payload["id"].as_str().unwrap_or("");
+            let id = payload
+                .get("id")
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| "Missing required `id` for resolveComment.".to_owned())?;
             let done = payload["resolved"].as_bool().unwrap_or(true);
             let res = wasm_err(session.doc.set_comment_resolved(id, done))?;
             dirty_pages = res.dirty_pages();
             session.revision = res.revision().max(session.revision.saturating_add(1));
         }
         "deleteComment" => {
-            let id = payload["id"].as_str().unwrap_or("");
+            let id = payload
+                .get("id")
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| "Missing required `id` for deleteComment.".to_owned())?;
             let res = wasm_err(session.doc.delete_comment(id))?;
             dirty_pages = res.dirty_pages();
             session.revision = res.revision().max(session.revision.saturating_add(1));
         }
         "decideRevision" => {
-            let id = payload["id"].as_str().unwrap_or("");
+            let id = payload
+                .get("id")
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| "Missing required `id` for decideRevision.".to_owned())?;
             let accept = payload["accept"].as_bool().unwrap_or(true);
             let res = wasm_err(session.doc.decide_revision(id, accept))?;
             dirty_pages = res.dirty_pages();
@@ -833,98 +917,21 @@ pub(super) fn dispatch_action(
             dirty_pages = res.dirty_pages();
             session.revision = res.revision().max(session.revision.saturating_add(1));
         }
+        "read" => {
+            extra = super::ops::read_document(session);
+        }
+        "format" => {
+            let (pages, applied) = super::ops::apply_format(session, payload)?;
+            dirty_pages = pages;
+            extra = json!({ "changed": applied > 0, "count": applied, "ids": [] });
+        }
         "find" => {
-            let query = payload["query"].as_str().unwrap_or("");
-            let forward = payload["forward"].as_bool().unwrap_or(true);
-            let match_case = payload["matchCase"].as_bool().unwrap_or(false);
-            let m = session.doc.find_text(
-                query,
-                &session.focus_node,
-                session.focus_offset,
-                forward,
-                match_case,
-            );
-            if m.found() {
-                session.anchor_node = m.start_node();
-                session.anchor_offset = m.start_offset();
-                session.focus_node = m.end_node();
-                session.focus_offset = m.end_offset();
-            }
-            extra = json!({ "found": m.found() });
+            extra = super::ops::find_passages(session, payload)?;
         }
         "replace" => {
-            let query = payload["query"].as_str().unwrap_or("");
-            let replacement = payload["replacement"].as_str().unwrap_or("");
-            let match_case = payload["matchCase"].as_bool().unwrap_or(false);
-            let replace_all = payload["all"].as_bool().unwrap_or(false);
-            let mut count = 0u32;
-            if !query.is_empty() {
-                if replace_all {
-                    let first = session.doc.first_position();
-                    let mut cur_node = first.node();
-                    let mut cur_off = first.offset();
-                    for _ in 0..500 {
-                        let m = session
-                            .doc
-                            .find_text(query, &cur_node, cur_off, true, match_case);
-                        if !m.found() {
-                            break;
-                        }
-                        let res = wasm_err(session.doc.replace_selection(
-                            &m.start_node(),
-                            m.start_offset(),
-                            &m.end_node(),
-                            m.end_offset(),
-                            replacement.to_string(),
-                        ))?;
-                        dirty_pages.extend(session.apply_edit_result(&res));
-                        cur_node = res.node();
-                        cur_off = res.offset();
-                        count += 1;
-                    }
-                } else {
-                    let selected = if session.is_collapsed() {
-                        String::new()
-                    } else {
-                        session.doc.copy_text(
-                            &session.anchor_node,
-                            session.anchor_offset,
-                            &session.focus_node,
-                            session.focus_offset,
-                        )
-                    };
-                    let matches_current = if match_case {
-                        selected == query
-                    } else {
-                        selected.eq_ignore_ascii_case(query)
-                    };
-                    if matches_current && !selected.is_empty() {
-                        let res = wasm_err(session.doc.replace_selection(
-                            &session.anchor_node,
-                            session.anchor_offset,
-                            &session.focus_node,
-                            session.focus_offset,
-                            replacement.to_string(),
-                        ))?;
-                        dirty_pages = session.apply_edit_result(&res);
-                        count = 1;
-                    }
-                    let next = session.doc.find_text(
-                        query,
-                        &session.focus_node,
-                        session.focus_offset,
-                        true,
-                        match_case,
-                    );
-                    if next.found() {
-                        session.anchor_node = next.start_node();
-                        session.anchor_offset = next.start_offset();
-                        session.focus_node = next.end_node();
-                        session.focus_offset = next.end_offset();
-                    }
-                }
-            }
-            extra = json!({ "replaced": count });
+            let (pages, rep_extra) = super::ops::replace_text(session, payload)?;
+            dirty_pages = pages;
+            extra = rep_extra;
         }
         other => {
             if let Some(extra_dirty) =

@@ -2,7 +2,11 @@ import { createElement, useState, type ReactNode } from "react";
 import { notify } from "@misty/ui";
 import { checkoutChanged } from "@/shared/lib/checkout_updates";
 import { GitActionPreviewDialog } from "./GitActionPreviewDialog";
-import { gitActionWords, runGitAction, type GitActionRequest } from "./git_actions";
+import {
+  gitActionWords,
+  runGitAction,
+  type GitActionRequest,
+} from "@misty/work/project/git_actions";
 import type {
   ProjectAccessClient,
   ProjectGitMutationResult,

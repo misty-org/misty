@@ -91,17 +91,26 @@ async fn nobody_answering_for_three_minutes_stops_the_action() {
     let app = mock_app();
     let started = tokio::time::Instant::now();
 
-    let answer = wait_for_answer(
-        app.handle(),
-        "ana",
-        question("confirm-late", "payment", false),
-    )
-    .await;
+    let answer =
+        wait_for_answer(app.handle(), "ana", question("confirm-late", "send", false)).await;
 
     assert!(matches!(answer, Answer::Unanswered));
     assert!(started.elapsed() >= Duration::from_secs(180));
     assert!(!is_open("confirm-late"));
     assert!(answer_unchecked("confirm-late").is_err());
+}
+
+#[tokio::test]
+async fn payments_are_permanently_blocked_without_prompting() {
+    let app = mock_app();
+    let answer = wait_for_answer(
+        app.handle(),
+        "ana",
+        question("confirm-pay", "payment", false),
+    )
+    .await;
+    assert!(matches!(answer, Answer::Refused));
+    assert!(!is_open("confirm-pay"));
 }
 
 #[tokio::test]

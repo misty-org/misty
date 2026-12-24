@@ -1,13 +1,13 @@
-import { noticePlace, sawAgentNotices } from "@misty/work/notices/phone_notices";
+import { noticePlace, sawNotices } from "@misty/work/notices/phone_notices";
 import { useNavigation } from "@react-navigation/native";
 import { useEffect } from "react";
 import { AppState } from "react-native";
-import { useChats } from "@/model/chat_store";
+import { conversationOf, useChats } from "@/model/chat_store";
 import { defaultChatId } from "@/model/chat_types";
-import { conversationOf, keepNoticesSaved } from "@/model/notice_store";
+import { keepNoticesSaved } from "@/model/notice_store";
 import { server } from "@/model/server";
 import type { PagesNavigation } from "@/shell/pages";
-import { clearAgentNotice, clearChatNotice, onNoticeOpened } from "../../modules/notices";
+import { clearAgentNotice, clearChatNotice, clearTaskNotice, onNoticeOpened } from "../../modules/notices";
 
 /** Opens what a tapped notification is about, and takes away the ones that are no longer news. It draws nothing. */
 export function PhoneNotices() {
@@ -20,17 +20,20 @@ export function PhoneNotices() {
           useChats.getState().openSpace(place.spaceId);
           navigation.navigate("Chat", { id: place.conversationId || defaultChatId(place.spaceId) });
         } else if (place?.kind === "conversation") navigation.navigate("Conversation", { id: place.id });
-        else if (place?.kind === "security") navigation.navigate("Settings");
+        else if (place?.kind === "task") navigation.navigate("Task", { id: place.id, spaceId: place.spaceId });
+        else if (place?.kind === "tasks") navigation.popTo("Home", { tab: "tasks" });
+        else if (place?.kind === "security") navigation.navigate("Sessions");
         else if (place) navigation.popToTop();
       }),
     [navigation],
   );
   useEffect(keepNoticesSaved, []);
   useEffect(() => {
-    // Agents have one notification, and the Work tab shows more than it says.
+    // Agents have one notification and so do tasks, and their tabs show more than those say.
     const seen = () => {
       clearAgentNotice();
-      void sawAgentNotices(server).catch(() => undefined);
+      clearTaskNotice();
+      void sawNotices(server).catch(() => undefined);
     };
     if (AppState.currentState === "active") seen();
     const heard = AppState.addEventListener("change", (state) => (state === "active" || state === "background") && seen());

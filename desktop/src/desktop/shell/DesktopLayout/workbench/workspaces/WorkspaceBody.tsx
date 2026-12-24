@@ -5,6 +5,7 @@ import { useWorkspaceCheckoutStatus } from "./workspace_checkout_status";
 import { useWorkspaceViewFocused, useWorkspaceViewShown } from "@/features/app-windows";
 import { useWorkspacePreview } from "./WorkspacePreview";
 import { useFileCommands } from "./files/use_file_commands";
+import { useWatchedCheckout } from "./files/watch_checkout";
 import { useWorkspaceFileTarget } from "./files/workspace_file_target";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { notify, type ResourceSession, type WorkspaceEntry } from "@misty/ui";
@@ -105,6 +106,7 @@ export function WorkspaceBody({
   }, [refreshFolder, scope]);
   useCheckoutUpdates(checkout ?? "", refreshCheckout);
   useWorkspaceCheckoutStatus(scope, entry.id, checkout, verified.folder, !!verified.error);
+  useWatchedCheckout(account, checkout, verified.folder?.path);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const explorer = useWorkspaceFileTarget(
     scope,
@@ -196,7 +198,7 @@ export function WorkspaceBody({
   }, [filesOpen, changesOpen, terminalOpen]);
   const folder = verified.folder?.path ?? checkout;
   const showShell = (id: string, title: string, fallback = "") => {
-    selectAgentTerminal(undefined);
+    selectAgentTerminal(id);
     showWorkspaceShell(scope, entry.id, {
       id,
       title,
@@ -407,7 +409,6 @@ export function WorkspaceBody({
           scope={scope}
           account={account}
           spaceId={space?.id}
-          personalSpace={space?.is_personal}
           workspaceId={entry.id}
           name={entry.name}
           folder={chatFolder(verified.folder, checkout)}
@@ -433,7 +434,6 @@ export function WorkspaceBody({
         account={account}
         scope={scope}
         spaceId={space?.id}
-        personalSpace={space?.is_personal}
         entry={entry}
         folder={verified.folder}
         busy={busy}

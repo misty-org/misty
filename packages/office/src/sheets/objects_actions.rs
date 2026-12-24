@@ -10,6 +10,7 @@ use misty_sheets_transaction::Operation;
 use serde_json::{json, Value};
 
 use super::actions::{capture_meta, range_args, u32_arg, usize_arg};
+use super::address::checked_range_args;
 use super::print_actions::{
     clear_print_area, insert_page_break, remove_page_break, reset_page_breaks, set_print_area,
     set_print_setup, set_print_titles,
@@ -409,8 +410,32 @@ fn toggle_table_totals(st: &mut SheetSession, sidx: usize, p: &Value) -> Result<
     Ok(Value::Null)
 }
 
+fn find_chart_pos(charts: &[ChartView], p: &Value) -> Result<usize, String> {
+    if let Some(id_val) = p.get("id").filter(|v| !v.is_null()) {
+        let id = id_val
+            .as_u64()
+            .and_then(|v| u32::try_from(v).ok())
+            .ok_or_else(|| format!("Invalid chart `id`: {id_val}."))?;
+        return charts
+            .iter()
+            .position(|c| c.id == id)
+            .ok_or_else(|| format!("Chart with id {id} not found."));
+    }
+    if let Some(idx_val) = p.get("index").filter(|v| !v.is_null()) {
+        let idx = idx_val
+            .as_u64()
+            .map(|v| v as usize)
+            .ok_or_else(|| format!("Invalid chart `index`: {idx_val}."))?;
+        if idx < charts.len() {
+            return Ok(idx);
+        }
+        return Err(format!("Chart at index {idx} not found."));
+    }
+    Err("Missing required chart `id`.".to_string())
+}
+
 fn create_chart(st: &mut SheetSession, sidx: usize, p: &Value) -> Result<Value, String> {
-    let (r1, c1, r2, c2) = range_args(p);
+    let (r1, c1, r2, c2) = checked_range_args(p)?;
     let kind = p
         .get("kind")
         .and_then(Value::as_str)
@@ -508,12 +533,10 @@ fn create_chart(st: &mut SheetSession, sidx: usize, p: &Value) -> Result<Value, 
 }
 
 fn update_chart(st: &mut SheetSession, sidx: usize, p: &Value) -> Result<Value, String> {
-    let index = usize_arg(p, "index", 0);
     let mut meta = capture_meta(st, sidx)?;
-    let chart = meta
-        .charts
-        .get_mut(index)
-        .ok_or_else(|| "Chart not found.".to_string())?;
+    let pos = find_chart_pos(&meta.charts, p)?;
+    let chart = &mut meta.charts[pos];
+    let chart_id = chart.id;
     if let Some(k) = p.get("kind").and_then(Value::as_str) {
         chart.kind = parse_chart_kind(k);
     }
@@ -536,17 +559,15 @@ fn update_chart(st: &mut SheetSession, sidx: usize, p: &Value) -> Result<Value, 
     st.session
         .edit(Operation::set_sheet_metadata(sidx, meta))
         .map_err(|e| e.to_string())?;
-    Ok(Value::Null)
+    Ok(json!({ "id": chart_id, "changed": true, "count": 1 }))
 }
 
 fn move_chart(st: &mut SheetSession, sidx: usize, p: &Value) -> Result<Value, String> {
-    let index = usize_arg(p, "index", 0);
-    let (r1, c1, r2, c2) = range_args(p);
+    let (r1, c1, r2, c2) = checked_range_args(p)?;
     let mut meta = capture_meta(st, sidx)?;
-    let chart = meta
-        .charts
-        .get_mut(index)
-        .ok_or_else(|| "Chart not found.".to_string())?;
+    let pos = find_chart_pos(&meta.charts, p)?;
+    let chart = &mut meta.charts[pos];
+    let chart_id = chart.id;
     chart.anchor = CellRange::new(
         CellRef::new(r1, c1),
         CellRef::new(r2.max(r1 + 4), c2.max(c1 + 2)),
@@ -554,19 +575,17 @@ fn move_chart(st: &mut SheetSession, sidx: usize, p: &Value) -> Result<Value, St
     st.session
         .edit(Operation::set_sheet_metadata(sidx, meta))
         .map_err(|e| e.to_string())?;
-    Ok(Value::Null)
+    Ok(json!({ "id": chart_id, "changed": true, "count": 1 }))
 }
 
 fn delete_chart(st: &mut SheetSession, sidx: usize, p: &Value) -> Result<Value, String> {
-    let index = usize_arg(p, "index", 0);
     let mut meta = capture_meta(st, sidx)?;
-    if index < meta.charts.len() {
-        meta.charts.remove(index);
-        st.session
-            .edit(Operation::set_sheet_metadata(sidx, meta))
-            .map_err(|e| e.to_string())?;
-    }
-    Ok(Value::Null)
+    let pos = find_chart_pos(&meta.charts, p)?;
+    let removed = meta.charts.remove(pos);
+    st.session
+        .edit(Operation::set_sheet_metadata(sidx, meta))
+        .map_err(|e| e.to_string())?;
+    Ok(json!({ "id": removed.id, "changed": true, "count": 1 }))
 }
 
 fn create_pivot(st: &mut SheetSession, sidx: usize, p: &Value) -> Result<Value, String> {

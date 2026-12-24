@@ -25,35 +25,41 @@ import {
 } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import * as Clipboard from "expo-clipboard";
-import { Ellipsis, ExternalLink, GitBranch, Link2, CircleCheck, CircleDot, CircleX, CircleMinus, MessageSquare, CircleSlash, FolderGit2, Pencil, Tag, UserRoundPlus, Users } from "lucide-react-native";
+import { Ellipsis, ExternalLink, GitBranch, Link2, CircleCheck, CircleDot, CircleX, CircleMinus, MessageSquare, CircleSlash, FolderGit2, NotebookPen, Pencil, Route, Square, SquareCheck, Tag, UserRoundPlus, Users, Wrench } from "lucide-react-native";
 import { useState, type ReactNode } from "react";
 import { Linking, RefreshControl, ScrollView, View } from "react-native";
+import { askAgent, AskAgentSheet } from "@/editor/ask_agent";
 import { askWorkspace, useAsked, useDoing } from "@/model/asked";
 import type { Pages } from "@/shell/pages";
 import { AskedPage, useWorkspace } from "./AskedPage";
+import { BatchSwitch, canBatch } from "./BatchReview";
 import { Byline } from "./Byline";
 import { CommentBox } from "./CommentBox";
 import { isOpen, providerOf, type ForgeItem } from "./forge_item";
 import { ForgeLabels } from "./ForgeLabels";
 import { ItemFieldSheet } from "./ItemFieldSheet";
 import { EditItemSheet } from "./ItemSheets";
+import { PrivateNotesSheet } from "./PrivateNotesSheet";
 import { MergeSheet, MoveSheet, ReviewSheet, type ReviewKind } from "./PullRequestSheets";
 import { ReviewersSheet } from "./ReviewersSheet";
 import { Threads } from "./PullRequestThreads";
+import { setViewed, useReview, type Review, type ReviewPlace, type ReviewedPull } from "./review_store";
+import { askForCheckFix, canFixChecks } from "./source_draft";
+import { StackSection, useStack } from "./StackSection";
 
 const copy = (text: string) => void Clipboard.setStringAsync(text);
 /** The list a pull request is in once this was done to it. */
 const listAfter: Partial<Record<PullRequestAction, "open" | "closed">> = { close: "closed", reopen: "open" };
 
 export function PullRequestScreen({ route, navigation }: NativeStackScreenProps<Pages, "PullRequest">) {
-  const { workspaceId, number, filter } = route.params;
+  const { workspaceId, number, filter, url } = route.params;
   const { computer, where } = useWorkspace(workspaceId);
-  const asked = useAsked(computer?.id, "pulls.get", { workspace: workspaceId, number, filter });
+  const asked = useAsked(computer?.id, "pulls.get", { workspace: workspaceId, number, filter, url });
   // Merging or closing moves it to another list, where it is read again.
   const [last, setLast] = useState<ForgePullRequest>();
   if (asked.answer && asked.answer !== last) setLast(asked.answer);
   const [menu, setMenu] = useState(false);
-  const [sheet, setSheet] = useState<ReviewKind | PullRequestAction | "edit" | "labels" | "assignees" | "reviewers">();
+  const [sheet, setSheet] = useState<ReviewKind | PullRequestAction | "edit" | "labels" | "assignees" | "reviewers" | "notes">();
   const { problem, run } = useDoing();
   const pull = asked.answer ?? last;
   const next = (to: typeof sheet) => afterSheet(() => setSheet(to));
@@ -61,6 +67,9 @@ export function PullRequestScreen({ route, navigation }: NativeStackScreenProps<
   // GitLab's own revision comes from its pipelines.
   const provider = pull && providerOf(pull);
   const headSha = (provider === "GitLab" ? pull?.ciHeadSha : pull?.headSha) ?? null;
+  const reviewed: ReviewedPull | undefined = pull && provider && headSha ? { number, url: pull.url, headSha, open: isOpen(pull) } : undefined;
+  const { place, review, problem: unread, refresh } = useReview(workspaceId, reviewed);
+  const stack = useStack(place?.folder, pull);
   const item: ForgeItem | undefined = pull && { kind: "pull", number, url: pull.url, headSha, state: pull.state };
   const remote = provider && pull && itemRemote(pull.url, number);
   const changes = provider && headSha && item && isOpen(item);
@@ -86,9 +95,18 @@ export function PullRequestScreen({ route, navigation }: NativeStackScreenProps<
           <PullRequest
             pull={item}
             workspaceId={workspaceId}
-            onRefresh={asked.reload}
+            headSha={headSha}
+            place={place}
+            review={review}
+            unread={unread}
+            stack={stack}
+            onRefresh={() => Promise.all([asked.reload(), refresh(), stack.reload()])}
             onReview={() => setSheet("choose")}
             onMerge={() => setSheet("merge")}
+            onMerged={() => moved("merged")}
+            onGuide={reviewed ? () => navigation.navigate("GuidedReview", { workspaceId, pull: reviewed }) : undefined}
+            onNotes={() => setSheet("notes")}
+            onPull={(other) => navigation.push("PullRequest", { workspaceId, number: other, filter: "all" })}
             onCheck={
               remote && headSha
                 ? ({ name, url }) => {
@@ -97,7 +115,7 @@ export function PullRequestScreen({ route, navigation }: NativeStackScreenProps<
                   }
                 : undefined
             }
-            onFile={(path) => navigation.navigate("Diff", { workspaceId, path, source: { kind: "pull", number } })}
+            onFile={(path) => navigation.navigate("Diff", { workspaceId, path, source: { kind: "pull", number }, pull: reviewed })}
           />
         )}
       </AskedPage>
@@ -128,7 +146,7 @@ export function PullRequestScreen({ route, navigation }: NativeStackScreenProps<
                 icon: FolderGit2,
                 onPress: () => navigation.navigate("NewWorktree", { workspaceId, branch: sourceBranch(sourceName({ key: `pr-${number}`, title: pull.title })), base: pull.headSha ?? undefined }),
               },
-              ...pullRequestMoves(pull).map((move) => ({ label: pullRequestActionTitles[move], icon: move === "close" ? CircleSlash : CircleDot, danger: move === "close", onPress: () => next(move) })),
+              ...pullRequestMoves(pull, Boolean(stack.stack)).map((move) => ({ label: pullRequestActionTitles[move], icon: move === "close" ? CircleSlash : CircleDot, danger: move === "close", onPress: () => next(move) })),
             ]}
           />
           <ActionSheet
@@ -148,6 +166,10 @@ export function PullRequestScreen({ route, navigation }: NativeStackScreenProps<
               <ReviewersSheet open={sheet === "reviewers"} pull={pull} headSha={headSha} workspaceId={workspaceId} onClose={() => setSheet(undefined)} />
             </>
           ) : null}
+          {place && review ? (
+            <PrivateNotesSheet open={sheet === "notes"} place={place} notes={review.kept} onClose={() => setSheet(undefined)} onDraft={(prompt) => afterSheet(() => askAgent(workspaceId, prompt))} />
+          ) : null}
+          <AskAgentSheet />
           <ReviewSheet kind={sheet} pull={pull} workspaceId={workspaceId} onClose={() => setSheet(undefined)} />
           <MergeSheet key={sheet === "merge" ? "merge" : "none"} open={sheet === "merge"} pull={pull} workspaceId={workspaceId} onClose={() => setSheet(undefined)} onMerged={() => moved("merged")} />
           <MoveSheet
@@ -173,17 +195,37 @@ const filesAtFirst = 30;
 function PullRequest({
   pull,
   workspaceId,
+  headSha,
+  place,
+  review: reading,
+  unread,
+  stack,
   onRefresh,
   onReview,
   onMerge,
+  onMerged,
+  onGuide,
+  onNotes,
+  onPull,
   onFile,
   onCheck,
 }: {
   pull: ForgePullRequest;
   workspaceId: string;
+  headSha: string | null;
+  /** Where its review is, once the computer said where the project is. */
+  place?: ReviewPlace;
+  review?: Review;
+  /** Why its diff can’t be read. */
+  unread?: string;
+  stack: ReturnType<typeof useStack>;
   onRefresh: () => Promise<unknown>;
   onReview: () => void;
   onMerge: () => void;
+  onMerged: () => void;
+  onGuide?: () => void;
+  onNotes: () => void;
+  onPull: (number: number) => void;
   onFile: (path: string) => void;
   /** Shows what a check's jobs printed. */
   onCheck?: (check: PullCheck) => void;
@@ -226,16 +268,26 @@ function PullRequest({
           {open ? (
             <ButtonPair>
               <Button size="lg" label="Review" onPress={onReview} />
-              <Button size="lg" variant="primary" label="Merge" disabled={pull.isDraft} onPress={onMerge} />
+              {/* One in a stack merges with the ones under it, further down. */}
+              {stack.stack ? null : <Button size="lg" variant="primary" label="Merge" disabled={pull.isDraft || !stack.single} onPress={onMerge} />}
             </ButtonPair>
           ) : null}
+          {stack.problem ? <Notice message={stack.problem} action={{ label: "Refresh stack", onPress: () => void stack.reload() }} /> : null}
         </View>
         <View className="px-4">
           {pull.body?.trim() ? <Markdown text={pull.body} onCopy={copy} /> : <Text tone="muted">No description provided.</Text>}
         </View>
-        {pull.checks?.length ? <Checks checks={pull.checks} onOpen={onCheck} /> : null}
-        <Files workspaceId={workspaceId} number={pull.number} onFile={onFile} />
-        {pull.headSha ? <Threads pull={{ number: pull.number, url: pull.url, headSha: pull.headSha }} workspaceId={workspaceId} /> : null}
+        {place && stack.stack && !stack.problem ? <StackSection folder={place.folder} workspaceId={workspaceId} pull={pull} stack={stack.stack} onOpen={onPull} onMerged={onMerged} /> : null}
+        {pull.checks?.length ? <Checks checks={pull.checks} onOpen={onCheck} onFix={place && canFixChecks(pull) ? () => askForCheckFix(workspaceId, place.folder, pull) : undefined} /> : null}
+        <Files workspaceId={workspaceId} number={pull.number} place={place} review={reading} unread={unread} reads={Boolean(onGuide)} onFile={onFile} />
+        {onGuide ? (
+          <RowGroup note={reading?.problem}>
+            <GroupRow icon={Route} label="Guided review" line="Walk through the changes a stop at a time" onPress={onGuide} />
+            {reading?.kept.length ? <GroupRow icon={NotebookPen} label="Private notes" value={String(reading.kept.length)} acts onPress={onNotes} /> : null}
+          </RowGroup>
+        ) : null}
+        {place && reading && canBatch({ place, review: reading }) ? <BatchSwitch place={place} review={reading} /> : null}
+        {headSha ? <Threads pull={{ number: pull.number, url: pull.url, headSha }} workspaceId={workspaceId} /> : null}
         <Section title="Activity" count={pull.reviewComments?.length}>
           {pull.reviewComments?.length ? (
             pull.reviewComments.map((comment) => (
@@ -261,7 +313,8 @@ const Section = ({ title, count, children }: { title: string; count?: number; ch
 );
 
 type PullCheck = NonNullable<ForgePullRequest["checks"]>[number];
-function Checks({ checks, onOpen }: { checks: PullCheck[]; onOpen?: (check: PullCheck) => void }) {
+function Checks({ checks, onOpen, onFix }: { checks: PullCheck[]; onOpen?: (check: PullCheck) => void; /** Asks an agent about the ones that failed. */ onFix?: () => Promise<void> }) {
+  const { doing, problem, run } = useDoing();
   const { label, rows } = checkList(checks);
   const toneOf = (check: (typeof rows)[number]["item"]): ItemTone | undefined => checkList([{ name: check.name, status: check.conclusion ?? check.status }]).tone;
   return (
@@ -273,22 +326,64 @@ function Checks({ checks, onOpen }: { checks: PullCheck[]; onOpen?: (check: Pull
           return <GroupRow key={key} label={item.name} icon={mark?.icon ?? CircleMinus} iconColor={mark?.color} value={getCheckStatusLabel(item)} onPress={item.url ? () => (onOpen ? onOpen(item) : void Linking.openURL(item.url ?? "")) : undefined} />;
         })}
       </RowGroup>
+      {problem ? <Notice tone="error" message={problem} className="mx-3 mt-2" /> : null}
+      {onFix ? <Button icon={Wrench} label="Draft check fix" busy={Boolean(doing)} className="mx-3 mt-2 self-start" onPress={() => void run("fix", onFix)} /> : null}
     </Section>
   );
 }
 
-function Files({ workspaceId, number, onFile }: { workspaceId: string; number: number; onFile: (path: string) => void }) {
+function Files({
+  workspaceId,
+  number,
+  place,
+  review,
+  unread,
+  reads,
+  onFile,
+}: {
+  workspaceId: string;
+  number: number;
+  place?: ReviewPlace;
+  review?: Review;
+  unread?: string;
+  /** Its files come with its review. Otherwise only their names are asked for. */
+  reads: boolean;
+  onFile: (path: string) => void;
+}) {
   const { computer } = useWorkspace(workspaceId);
-  const { answer, problem, reload } = useAsked(computer?.id, "git.diff", { workspace: workspaceId, source: { kind: "pull", number } });
+  const listed = useAsked(computer?.id, "git.diff", !reads || (unread && !review?.diff) ? { workspace: workspaceId, source: { kind: "pull", number } } : undefined);
   const [all, setAll] = useState(false);
+  const { doing, problem: unmarked, run } = useDoing();
+  const answer = review?.diff ?? listed.answer;
+  const snapshot = review?.snapshot;
+  // GitLab keeps no record of which files were looked at.
+  const marks = snapshot && !snapshot.gitlab ? snapshot.files : undefined;
   const files = answer?.files ?? [];
   const shown = all ? files : files.slice(0, filesAtFirst);
+  const seen = marks ? files.filter((file) => marks.get(file.path)).length : 0;
   return (
-    <Section title="Files" count={files.length}>
+    <Section title={marks && files.length ? `Files · ${seen} of ${files.length} viewed` : "Files"} count={marks ? undefined : files.length}>
+      {unmarked ? <Notice tone="error" message={unmarked} className="mx-3 mb-1" /> : null}
       {!answer ? (
-        problem ? <Notice tone="error" message={problem} action={{ label: "Try again", onPress: () => void reload() }} className="mx-3" /> : <View className="px-4 py-2"><Spinner label="Reading the files" /></View>
+        listed.problem ? <Notice tone="error" message={listed.problem} action={{ label: "Try again", onPress: () => void listed.reload() }} className="mx-3" /> : <View className="px-4 py-2"><Spinner label="Reading the files" /></View>
       ) : files.length ? (
-        shown.map((file) => <ChangedFileRow key={file.path} {...file} onPress={() => onFile(file.path)} />)
+        shown.map(({ path, added, removed }) => {
+          const viewed = marks?.get(path);
+          return (
+            <ChangedFileRow
+              key={path}
+              path={path}
+              added={added}
+              removed={removed}
+              action={
+                place && viewed !== undefined
+                  ? { label: viewed ? "Unmark as viewed:" : "Mark as viewed:", icon: viewed ? SquareCheck : Square, disabled: Boolean(doing), onPress: () => void run(path, () => setViewed(place, path, !viewed)) }
+                  : undefined
+              }
+              onPress={() => onFile(path)}
+            />
+          );
+        })
       ) : (
         <Text tone="muted" className="px-4">No files changed.</Text>
       )}

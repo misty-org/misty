@@ -12,7 +12,7 @@ import { subscribeAccountEvents } from "@/api/account_events";
 import { apiRequest } from "@/api/client/request";
 import { readRunState, subscribeToAiInvocation } from "@/features/agents/transcript";
 import { savedConversations, uploadSoon, type ConversationDetails } from "@/features/sessions";
-import { parseRemoteFolder } from "@/shared/lib/remote_folder";
+import { parseRemoteFolder } from "@misty/work/project/remote_folder";
 import { failureText } from "@/desktop/shell/DesktopLayout/workbench/worktrees";
 import { followElsewhere, type Place } from "./elsewhere/run_elsewhere";
 import { nativeSessionId } from "./run_prompt";

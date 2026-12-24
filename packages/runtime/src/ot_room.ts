@@ -91,6 +91,7 @@ export function openOtRoom<TOp>(options: OtRoomOptions<TOp>): OtRoomClient<TOp> 
   stopOutdatedCheck(awareness);
 
   let closed = false;
+  let disconnectError: MistyError | null = null;
   let serverRev = 0;
   let editable = true;
   let isWriter = false;
@@ -105,6 +106,7 @@ export function openOtRoom<TOp>(options: OtRoomOptions<TOp>): OtRoomClient<TOp> 
   let resolveSynced!: () => void;
   let rejectSynced!: (err: Error) => void;
   let hasSynced = false;
+  let syncedSettled = false;
   const synced = new Promise<void>((resolve, reject) => {
     resolveSynced = resolve;
     rejectSynced = reject;
@@ -117,6 +119,21 @@ export function openOtRoom<TOp>(options: OtRoomOptions<TOp>): OtRoomClient<TOp> 
     for (const listener of [...errorListeners]) safely(() => listener(err));
   };
 
+  const rejectAllPending = (err: MistyError) => {
+    if (!syncedSettled) {
+      syncedSettled = true;
+      rejectSynced(err);
+    }
+    if (inflight) {
+      const active = inflight;
+      inflight = null;
+      active.reject(err);
+    }
+    while (pending.length > 0) {
+      pending.shift()!.reject(err);
+    }
+  };
+
   const scheduleSave = () => {
     if (!isWriter || !options.createSnapshot || !options.onSave) return;
     if (saveTimer) clearTimeout(saveTimer);
@@ -124,7 +141,15 @@ export function openOtRoom<TOp>(options: OtRoomOptions<TOp>): OtRoomClient<TOp> 
       saveTimer = null;
       if (closed || !isWriter) return;
       const data = options.createSnapshot?.();
-      if (data) void Promise.resolve(options.onSave?.(data)).catch(() => undefined);
+      if (data) {
+        void Promise.resolve(options.onSave?.(data)).catch((cause) => {
+          emitError(
+            cause instanceof MistyError
+              ? cause
+              : new MistyError("internal", cause instanceof Error ? cause.message : String(cause)),
+          );
+        });
+      }
     }, options.saveQuietMs ?? 5000);
   };
 
@@ -213,7 +238,10 @@ export function openOtRoom<TOp>(options: OtRoomOptions<TOp>): OtRoomClient<TOp> 
         if (typeof msg.seq === "number") serverRev = Math.max(serverRev, msg.seq);
         if (!hasSynced) {
           hasSynced = true;
-          resolveSynced();
+          if (!syncedSettled) {
+            syncedSettled = true;
+            resolveSynced();
+          }
           for (const listener of [...syncListeners]) safely(listener);
         }
         flush();
@@ -273,13 +301,14 @@ export function openOtRoom<TOp>(options: OtRoomOptions<TOp>): OtRoomClient<TOp> 
       binary: handleBinary,
       closed: (code, reason) => {
         conn = null;
-        const err = new MistyError("closed", reason || `Room closed (${code})`);
-        if (!hasSynced) rejectSynced(err);
-        if (inflight) {
-          inflight.reject(err);
-          inflight = null;
+        closed = true;
+        if (saveTimer) {
+          clearTimeout(saveTimer);
+          saveTimer = null;
         }
-        while (pending.length) pending.shift()!.reject(err);
+        const err = new MistyError("closed", reason || `Room closed (${code})`);
+        disconnectError = err;
+        rejectAllPending(err);
       },
     },
   );
@@ -299,7 +328,11 @@ export function openOtRoom<TOp>(options: OtRoomOptions<TOp>): OtRoomClient<TOp> 
       return editable;
     },
     sendOp(op) {
-      if (closed) return Promise.reject(new MistyError("closed", "The room is closed."));
+      if (closed || !conn) {
+        return Promise.reject(
+          disconnectError ?? new MistyError("closed", "The live room is closed or disconnected."),
+        );
+      }
       if (!editable) return Promise.reject(new MistyError("read_only", "This room is read-only."));
       return new Promise<number>((resolve, reject) => {
         pending.push({ ref: `op_${++refCounter}`, op, resolve, reject });
@@ -342,13 +375,20 @@ export function openOtRoom<TOp>(options: OtRoomOptions<TOp>): OtRoomClient<TOp> 
     close() {
       if (closed) return;
       closed = true;
-      if (saveTimer) clearTimeout(saveTimer);
+      const err = new MistyError("closed", "The room was closed.");
+      disconnectError = err;
+      if (saveTimer) {
+        clearTimeout(saveTimer);
+        saveTimer = null;
+      }
+      rejectAllPending(err);
       removeAwarenessStates(awareness, [doc.clientID], "destroy");
       awareness.off("update", onAwarenessUpdate);
       awareness.destroy();
       doc.destroy();
-      conn?.close();
+      const active = conn;
       conn = null;
+      active?.close();
       syncListeners.clear();
       errorListeners.clear();
     },

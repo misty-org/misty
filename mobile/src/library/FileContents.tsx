@@ -2,8 +2,9 @@ import { EmptyState, Spinner } from "@misty/ui-native";
 import { useNavigation } from "@react-navigation/native";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
+import { onAndroid } from "@/shell/this_phone";
 import { OfficeFile } from "../../modules/office";
-import { BoardViewer, type BoardPlace } from "./BoardViewer";
+import { BoardViewer, type BoardPlace, type FileRoom } from "./BoardViewer";
 import { DocViewer } from "./DocViewer";
 import type { Keeper } from "./edit/keeper";
 import { titleOf, type Shown } from "./kinds";
@@ -13,6 +14,7 @@ import { SheetViewer } from "./SheetViewer";
 import { SlidesViewer } from "./SlidesViewer";
 import { TextViewer } from "./TextViewer";
 import { VideoViewer } from "./VideoViewer";
+import { WebmViewer } from "./WebmViewer";
 
 type Open = { uri: string; office?: OfficeFile };
 type Opening = {
@@ -29,6 +31,7 @@ type Opening = {
 export function FileContents({
   keep,
   board,
+  room,
   share,
   ...opening
 }: Opening & {
@@ -36,6 +39,8 @@ export function FileContents({
   keep?: Keeper;
   /** What a board reaches. Without it, only what is in its own file. */
   board?: BoardPlace;
+  /** Where a board is edited together with others. */
+  room?: FileRoom;
   /** What to do with a file that can't be shown. */
   share?: { label: string; onPress: () => void };
 }) {
@@ -89,9 +94,11 @@ export function FileContents({
       return <ImageViewer uri={open.uri} name={titleOf(name)} />;
     case "canvas":
     case "whiteboard":
-      return <BoardViewer board={board ?? { id: name, title: titleOf(name), canvases: () => [] }} uri={open.uri} kind={shown} keep={keep} onProblem={fail} />;
+      return <BoardViewer board={board ?? { id: name, title: titleOf(name), canvases: () => [] }} room={room} uri={open.uri} kind={shown} keep={keep} onProblem={fail} />;
     case "video":
       return <VideoViewer uri={open.uri} />;
+    case "webm":
+      return onAndroid ? <VideoViewer uri={open.uri} /> : <WebmViewer uri={open.uri} onProblem={fail} />;
     default:
       return <TextViewer uri={open.uri} markdown={shown === "markdown"} prose={/\.(md|markdown|txt)$/i.test(name)} keep={keep} onProblem={fail} />;
   }

@@ -51,7 +51,8 @@ fn engine_label(engine: &str) -> &'static str {
         "pi" => "Pi",
         "muse" => "Muse",
         "fx" => "fx",
-        _ => "The engine",
+        other => engine::EngineKind::from_id(other)
+            .map_or("The engine", engine::EngineKind::display_name),
     }
 }
 

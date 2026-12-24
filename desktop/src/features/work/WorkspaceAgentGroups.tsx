@@ -9,6 +9,7 @@ import {
   hasMark,
   type ResourceSession,
 } from "@misty/ui";
+import { agentIdOf } from "@misty/work/engines/engine_names";
 import {
   classifySessionStatus,
   isAgentRuntimeSession,
@@ -26,7 +27,7 @@ type Navigation = { renderRow(row: AgentRow): ReactNode };
 
 function engineMarkFor(agent: string | undefined): string | undefined {
   if (!agent) return undefined;
-  const raw = agent.toLowerCase();
+  const raw = agentIdOf(agent);
   if (hasMark(`engine:${raw}`)) return `engine:${raw}`;
   if (raw.includes("claude") && hasMark("engine:claude")) return "engine:claude";
   if (raw.includes("codex") && hasMark("engine:codex")) return "engine:codex";
@@ -138,7 +139,9 @@ export function groupWorkspaceAgents<
     const state = bucket === "needs_you" ? "blocked" : bucket === "working" ? "working" : "idle";
     groups[label]!.push({
       workspaceId: botWorkspaceId(bot.botId),
-      name: bot.deviceName || (bot.deviceId === "local" ? "Local" : bot.deviceId),
+      name:
+        bot.deviceName ||
+        (bot.deviceId === "local" ? "Local" : (bot.deviceId ?? "Choose a device")),
       isBot: true,
       avatar: bot.avatar,
       session: {

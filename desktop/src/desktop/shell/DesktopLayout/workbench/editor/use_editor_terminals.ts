@@ -70,7 +70,7 @@ export function useEditorTerminals({
 
   const showShell = useCallback(
     (id: string, title: string, fallback = "") => {
-      selectAgentTerminal(undefined);
+      selectAgentTerminal(id);
       showWorkspaceShell(scope, workspaceId, {
         id,
         title,

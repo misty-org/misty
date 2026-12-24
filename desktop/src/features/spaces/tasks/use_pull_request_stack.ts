@@ -7,66 +7,20 @@ import {
   type PullRequestStack,
   type PullRequestStackPanelProps,
 } from "@misty/ui";
+import { formatForgeError } from "@misty/work/git/forge_words";
 import { repositoryForgeAPI, type ForgePullRequest } from "@/features/agents/project_repository";
+import {
+  stackFailure,
+  stackMatches as verified,
+  stackPending,
+  stackUnread as failed,
+} from "@misty/work/git/stack_review";
 import { pullRequestScope } from "./pull_request_scope";
-import type { LocalTrackerTarget } from "./tracker_pages";
+import type { LocalTrackerTarget } from "@misty/work/git/tracker_pages";
 import type { PrStateFilter } from "./PullRequestList";
 
 type Scope = NonNullable<ReturnType<typeof pullRequestScope>>;
 type Read = { scope: Scope; stack?: PullRequestStack | null; error?: string };
-const failed = "Couldn’t verify GitHub stack membership. Refresh before merging.";
-
-// Show reviewed host messages only. Never render raw CLI or provider output.
-function stackFailure(cause: unknown, rebase: boolean) {
-  if (cause === "This pull request or stack changed. Refresh the review.") return cause;
-  if (rebase) {
-    if (
-      cause === "Check write access, active auto-merges and the repository for every open layer." ||
-      cause === "Couldn’t prepare the rebase. Check the branch heads and GitHub access." ||
-      (typeof cause === "string" &&
-        /^Couldn’t rebase #[1-9][0-9]{0,15}\. No remote branches changed\.$/.test(cause))
-    )
-      return cause;
-    return "Couldn’t confirm the stack rebase. Check GitHub and refresh before trying again.";
-  }
-  return cause === "GitHub refused this stack merge. Check branch rules and required reviews."
-    ? cause
-    : "Couldn’t confirm the stack merge. Check GitHub and refresh before trying again.";
-}
-
-function verified(stack: PullRequestStack, pr: ForgePullRequest) {
-  const numbers = new Set<number>();
-  if (
-    !Number.isSafeInteger(stack.number) ||
-    stack.number < 1 ||
-    !stack.base.trim() ||
-    !stack.viewer.trim() ||
-    !Array.isArray(stack.layers)
-  )
-    return false;
-  for (const layer of stack.layers) {
-    if (
-      !Number.isSafeInteger(layer.number) ||
-      layer.number < 1 ||
-      numbers.has(layer.number) ||
-      !layer.headBranch.trim() ||
-      typeof layer.title !== "string" ||
-      typeof layer.isDraft !== "boolean" ||
-      !["open", "closed", "merged"].includes(layer.state) ||
-      typeof layer.headSha !== "string" ||
-      (layer.headSha && !/^[0-9a-f]{40}$/i.test(layer.headSha))
-    )
-      return false;
-    numbers.add(layer.number);
-  }
-  const selected = stack.layers.find((layer) => layer.number === pr.number);
-  return (
-    !!selected &&
-    selected.state === pr.state.toLowerCase() &&
-    selected.isDraft === !!pr.isDraft &&
-    selected.headSha.toLowerCase() === pr.headSha?.toLowerCase()
-  );
-}
 
 export function usePullRequestStack({
   pr,
@@ -248,13 +202,13 @@ export function usePullRequestStack({
           } else {
             setResult({
               scope,
-              error: "GitHub hasn’t confirmed the merge. Check GitHub before refreshing.",
+              error: stackPending,
             });
           }
         } catch (cause) {
           if (!live()) return;
           setReviewing(null);
-          setResult({ scope, error: stackFailure(cause, rebase) });
+          setResult({ scope, error: stackFailure(formatForgeError(cause, ""), rebase) });
         } finally {
           writing.current = false;
           setBusy(false);

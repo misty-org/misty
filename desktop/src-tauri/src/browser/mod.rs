@@ -16,7 +16,7 @@ pub(crate) mod signins;
 #[cfg(desktop)]
 pub(crate) mod site_data_commands;
 pub(crate) use agent_pages::page::AgentPage;
-pub(crate) use agent_pages::page_agent::{page_controls, scope_site, SiteBlocks};
+pub(crate) use agent_pages::page_agent::{page_controls, scope_site};
 use input::interact::interact_browser;
 
 use pages::native_views::*;
@@ -96,6 +96,8 @@ pub(crate) mod agent_downloads;
 pub mod agent_pages;
 #[cfg(desktop)]
 pub mod app_windows;
+#[cfg(desktop)]
+pub mod bot_browser;
 #[cfg(desktop)]
 pub mod cef_bridge;
 #[cfg(desktop)]

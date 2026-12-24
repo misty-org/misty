@@ -13,7 +13,8 @@ import { AgentProgress, runningOutput } from "@/features/agents/progress/AgentPr
 import { continuationEvent } from "@misty/work/conversation/continuation_event";
 import { splitUnfinished } from "@misty/work/progress/unfinished";
 import { useMessageProgress } from "@/features/agents/progress/use_message_progress";
-import { AgentMessageFrame, replyDetails } from "./AgentMessageActions";
+import { replyDetails } from "@misty/work/conversation/reply_details";
+import { AgentMessageFrame } from "./AgentMessageActions";
 import { AgentRunOutcome } from "./AgentRunOutcome";
 import { EngineThinking } from "./engine/EngineThinking";
 import { EngineAsks } from "./engine/EngineTurnParts";

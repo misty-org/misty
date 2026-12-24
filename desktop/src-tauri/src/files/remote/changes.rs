@@ -147,7 +147,7 @@ pub(super) fn put_back(ids: &[String]) -> PuttingBack {
         let (result, left) = trash::put_back_for(std::slice::from_ref(id), WalkFor::Files);
         if !result.created.is_empty() {
             all.back.push(id.clone());
-        } else if left.is_empty() || !trash::can_put_back(id) {
+        } else if left.is_empty() || !trash::is_in_trash(id) {
             all.gone.push(id.clone());
         }
         all.created.extend(result.created);

@@ -19,7 +19,8 @@ import {
 } from "@misty/ui";
 import { disk, type Failure, type RenamePreview, type RenameRule } from "@/features/files";
 import { countText, messageOf } from "@/features/file-manager/format";
-import { noSteps, RenameSteps, stepsOf } from "./RenameSteps";
+import { noSteps, stepsOf } from "@misty/work/files/rename_steps";
+import { RenameSteps } from "./RenameSteps";
 
 type RuleKind = RenameRule["kind"];
 

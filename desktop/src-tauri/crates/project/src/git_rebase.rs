@@ -12,7 +12,7 @@ use crate::git::{Failure, Output, Repo, LONG};
 use crate::git_client::GitMutationResult;
 use crate::git_recovery::{self as recovery, record, record_on};
 use crate::git_snapshot::{self as snapshot, name_files};
-use crate::path::{check_git_ref_arg, check_git_revision};
+use crate::path::{check_git_ref_arg, check_git_revision, plain_revision};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -283,6 +283,7 @@ pub fn git_rebase_start(
     let target = repo
         .oid(&format!("{onto}^{{commit}}"))
         .ok_or_else(|| format!("There is no branch or commit named {onto}."))?;
+    let onto = plain_revision(&onto);
     let ready = plan(&repo, &target, branch.as_deref())?;
     if ready.is_empty() {
         return Err(format!(
@@ -408,7 +409,8 @@ pub fn git_reset(root: &Path, target: &str, mode: &str) -> Result<GitMutationRes
             ));
         }
     }
-    record(&repo, &format!("Reset ({mode}) to {rev}"), None, || {
+    let named = plain_revision(&rev);
+    record(&repo, &format!("Reset ({mode}) to {named}"), None, || {
         repo.run()
             .timeout(LONG)
             .args(["reset", "-q", flag, &rev, "--"])
@@ -416,7 +418,7 @@ pub fn git_reset(root: &Path, target: &str, mode: &str) -> Result<GitMutationRes
             .map_err(|e| e.plain(None))?;
         Ok(GitMutationResult {
             sha: repo.head(),
-            outcome: Some(format!("Reset ({mode}) to {rev}.")),
+            outcome: Some(format!("Reset ({mode}) to {named}.")),
             ..Default::default()
         })
     })

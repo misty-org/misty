@@ -1,6 +1,5 @@
-import type { OpenPlace } from "./copies";
 import { plainName } from "./file_words";
-import type { Going, Over, PhoneFile } from "./source";
+import type { FileSource, Going, OpenPlace, Over, PhoneFile } from "./source";
 
 /** Which of these have a name that `there` holds already. */
 export function sameNames(going: readonly Going[], there: readonly PhoneFile[]): Over {
@@ -20,6 +19,9 @@ export type Clash = { item: Going; there: PhoneFile; replaces: boolean };
 export type Answer = "both" | "skip" | "replace";
 export type Answers = ReadonlyMap<string, Answer>;
 
+/** Whether what is replaced can still be brought back from a trash. */
+export const keepsReplaced = ({ removes, keepsReplaced: kept }: FileSource) => kept ?? removes === "trash";
+
 const isInside = (path: string, folder: string) => path.startsWith(folder) && /^[\\/]/.test(path.slice(folder.length));
 
 /** What the person has to be asked about before these go there. `here` says that they are in that place already. */
@@ -30,7 +32,7 @@ export async function findClashes(files: readonly Going[], { source }: OpenPlace
     const there = taken.get(item.path);
     if (!there) return [];
     // What is deleted for good is never more than the person can see: a file for a file, a folder for a folder.
-    const alike = source.removes === "trash" || item.folder === there.folder;
+    const alike = keepsReplaced(source) || item.folder === there.folder;
     // It would go away with the folder it is in.
     const within = here && isInside(item.path, there.path);
     // Two picked folders can hold the very same file, and a move would then replace it with itself and delete it.

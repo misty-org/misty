@@ -229,6 +229,18 @@ impl Worktrees {
         self.handle_within(request, None)
     }
 
+    /// Bot-safe worktree entrypoint: hard-refuses `force: true` on `worktree.remove`.
+    pub(crate) fn handle_for_bot(
+        &self,
+        request: WorktreeRequest,
+        writable: Option<&[PathBuf]>,
+    ) -> Result<Reply, HostError> {
+        if matches!(request, WorktreeRequest::Remove { force: true, .. }) {
+            return Err(denied("Bots cannot force-remove git worktrees."));
+        }
+        self.handle_within(request, writable)
+    }
+
     pub(crate) fn handle_within(
         &self,
         request: WorktreeRequest,

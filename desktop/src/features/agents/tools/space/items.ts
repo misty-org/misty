@@ -3,7 +3,6 @@ import { readRoute, refuse, rewordRefusal, segment, spacePath, writeRoute } from
 import { onlyFields, text } from "./args";
 import { namedSpace, type SpaceRow } from "./routing";
 
-const DELETE_KINDS = ["thread"] as const;
 const RENAME_KINDS = ["thread"] as const;
 
 const threadPath = (space: SpaceRow, id: string) =>
@@ -16,44 +15,6 @@ async function threadTitle(request: LocalToolRequest, space: SpaceRow, id: strin
   );
   return conversations.find((thread) => thread.id === id)?.title;
 }
-
-interface Doomed {
-  spaceId: string;
-  title: string;
-  remove: () => Promise<unknown>;
-}
-
-async function findDoomed(request: LocalToolRequest, id: string): Promise<Doomed | undefined> {
-  const space = await namedSpace(request);
-  const title = await threadTitle(request, space, id);
-  if (title === undefined) return undefined;
-  return {
-    spaceId: space.id,
-    title,
-    remove: () => writeRoute(request, threadPath(space, id), "DELETE"),
-  };
-}
-
-const deleteItem: LocalToolHandler = async (request) => {
-  onlyFields(request.input, ["kind", "id", "space"]);
-  const kind = text(request.input, "kind", { required: true, allowed: DELETE_KINDS });
-  const id = text(request.input, "id", { required: true, min: 1, max: 200 }).trim();
-  const missing = `no ${kind} ${id} that you can delete`;
-  const doomed = await rewordRefusal(
-    () => findDoomed(request, id),
-    (refused) => (refused.status === 403 || refused.status === 404 ? missing : undefined),
-  );
-  if (!doomed) throw refuse(missing);
-  await rewordRefusal(doomed.remove, (refused) =>
-    refused.status === 403 ? `you do not have permission to delete that ${kind}` : undefined,
-  );
-  return {
-    deleted: kind,
-    id,
-    title: doomed.title.trim() ? doomed.title : `Untitled ${kind}`,
-    space_id: doomed.spaceId,
-  };
-};
 
 const renameItem: LocalToolHandler = async (request) => {
   onlyFields(request.input, ["kind", "id", "name", "space"]);
@@ -75,7 +36,7 @@ const renameItem: LocalToolHandler = async (request) => {
   return { renamed: "thread", id: thread.id, name: thread.title };
 };
 
+/** Permanent item deletes are never exposed as agent tools. */
 export const itemTools: Record<string, LocalToolHandler> = {
-  "item.delete": deleteItem,
   "item.rename": renameItem,
 };

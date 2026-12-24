@@ -73,7 +73,7 @@ function ChannelForm({ record, id, categoryId, onCancel, onSaved }: { record: Sp
     setWrong(missing);
     if (missing) return;
     void run("save", async () => {
-      const saved = await useSpaces.getState().change(() => saveChannel(spaceApi, draft, { id: space.id, personal: space.is_personal, conversations, categories, roles, me }, channel));
+      const saved = await useSpaces.getState().change(() => saveChannel(spaceApi, draft, { id: space.id, personal: false, conversations, categories, roles, me }, channel));
       onSaved(saved.id, saved.kind);
     });
   };
@@ -147,7 +147,7 @@ function ChannelForm({ record, id, categoryId, onCancel, onSaved }: { record: Sp
             )}
           </View>
         ) : null}
-        {!space.is_personal && everyone && shared ? (
+        {everyone && shared ? (
           <View>
             <SectionHeading title="Who can see it" />
             <RowGroup note={draft.access.everyone ? undefined : "The owner, administrators and you always see it."}>

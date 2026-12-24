@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { buildChatDisplayRows } from "./ChatDisplay";
 import { messageReplyPreviewText } from "./message_text";
-import { mergeSpaceMessages } from "@/features/spaces/chat/use_space_message_spans_store";
+import { mergeSpaceMessages } from "@misty/work/spaces/message_list";
 import { ChatMessageList } from "@/features/spaces/chat/components/ChatMessageList";
 import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
 

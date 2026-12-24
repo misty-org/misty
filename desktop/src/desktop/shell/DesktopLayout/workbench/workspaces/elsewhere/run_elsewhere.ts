@@ -20,7 +20,7 @@ import {
   textForHost,
   untilHostBack,
 } from "@/features/editor";
-import type { RemoteFolder } from "@/shared/lib/remote_folder";
+import type { RemoteFolder } from "@misty/work/project/remote_folder";
 import { turnEvents } from "./turn_events";
 
 const STOPPED = "Stopped.";

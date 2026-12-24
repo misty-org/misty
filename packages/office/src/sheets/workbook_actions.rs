@@ -10,6 +10,7 @@ use misty_sheets_transaction::Operation;
 use serde_json::{json, Value};
 
 use super::actions::{capture_meta, range_args, u32_arg, usize_arg};
+use super::address::{checked_range_args, parse_col_spec};
 use super::data_actions::dispatch_data;
 use super::{clean_hex, SheetSession};
 
@@ -195,16 +196,27 @@ pub(super) fn dispatch_workbook(
                 .map_err(|e| e.to_string())?;
             Ok(Value::Null)
         }
-        "sortRange" => {
-            let (r1, c1, r2, c2) = range_args(p);
-            let col = u32_arg(p, "col", c1);
-            let asc = p.get("ascending").and_then(Value::as_bool).unwrap_or(true);
+        "sortRange" | "sort" => {
+            let (r1, c1, r2, c2) = checked_range_args(p)?;
+            // Preserve header row by default unless caller explicitly sets `hasHeaders: false`.
+            let has_headers = p.get("hasHeaders").and_then(Value::as_bool).unwrap_or(true);
+            let keys = if let Some(arr) = p.get("keys").and_then(Value::as_array) {
+                Value::Array(arr.clone())
+            } else {
+                let col = match p.get("col").filter(|v| !v.is_null()) {
+                    Some(v) => parse_col_spec(v)?,
+                    None => c1,
+                };
+                let asc = p.get("ascending").and_then(Value::as_bool).unwrap_or(true);
+                json!([{ "col": col, "ascending": asc }])
+            };
             let multi = json!({
                 "r1": r1, "c1": c1, "r2": r2, "c2": c2,
-                "hasHeaders": false,
-                "keys": [{ "col": col, "ascending": asc }],
+                "hasHeaders": has_headers,
+                "keys": keys,
             });
-            dispatch_data(st, sidx, "sortRangeMulti", &multi).unwrap_or(Ok(Value::Null))
+            dispatch_data(st, sidx, "sortRangeMulti", &multi)
+                .unwrap_or_else(|| Err("sortRangeMulti unavailable.".to_string()))
         }
         "toggleAutoFilter" => {
             let (r1, c1, r2, c2) = range_args(p);

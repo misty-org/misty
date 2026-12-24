@@ -27,6 +27,6 @@ public class NoticeSubscriber: ExpoAppDelegateSubscriber, UNUserNotificationCent
 
   public func application(_ application: UIApplication, didReceiveRemoteNotification info: [AnyHashable: Any], fetchCompletionHandler done: @escaping (UIBackgroundFetchResult) -> Void) {
     guard let told = notice(in: info), told["code"] as? String == "read", let space = told["space"] as? String else { return done(.noData) }
-    clearNotices(space: space, channel: told["channel"] as? String) { done(.newData) }
+    clearNotices(code: "chat", space: space, channel: told["channel"] as? String) { done(.newData) }
   }
 }

@@ -1,3 +1,5 @@
+import type { RoomPerson } from "@misty/work/realtime/room_people";
+
 /** What the app opens the page with. */
 export interface Opening {
   kind: "canvas" | "whiteboard";
@@ -5,6 +7,8 @@ export interface Opening {
   id: string;
   name: string;
   editable: boolean;
+  /** Others can have it open too, so it is edited together in its live room. */
+  live: boolean;
   dark: boolean;
   /** The app's own colors, by CSS variable. */
   colors: Record<string, string>;
@@ -48,7 +52,24 @@ export type Told =
   | { type: "link"; url: string }
   | { type: "file"; id: string }
   | { type: "keep"; ask: number; name: string; data: string }
-  | { type: "asset"; ask: number; id: string };
+  | { type: "asset"; ask: number; id: string }
+  /** It is in its live room now, or it isn't, and whether this person may change it there. */
+  | { type: "live"; on: boolean; editable: boolean }
+  | { type: "people"; people: RoomPerson[] }
+  /** Something about the room that a person has to know. */
+  | { type: "notice"; text: string }
+  /** The page has no network, so the app holds its socket. */
+  | { type: "room"; room: number; act: "join"; url?: string }
+  | { type: "room"; room: number; act: "frame"; data: string }
+  | { type: "room"; room: number; act: "text"; message: Record<string, unknown> }
+  | { type: "room"; room: number; act: "leave" };
+
+/** What the app passes on from a room's socket. */
+export type RoomHeard =
+  | { type: "opened"; message: Record<string, unknown> }
+  | { type: "text"; message: Record<string, unknown> }
+  | { type: "frame"; data: string }
+  | { type: "closed"; code: number; reason: string };
 
 /** What the app can do to the open board. */
 export interface Board {
@@ -62,9 +83,10 @@ declare global {
   interface Window {
     ReactNativeWebView?: { postMessage(message: string): void };
     misty: {
-      open(opening: Opening): void;
+      open(opening: Opening): void | Promise<void>;
       look(dark: boolean, colors: Record<string, string>): void;
       answer(ask: number, value: unknown): void;
+      room(room: number, heard: RoomHeard): void;
       undo(): void;
       redo(): void;
       /** Ends writing and sends what is left. The page answers with "done". */

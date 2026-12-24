@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { GitSequencerBar, type GitSequencerBarProps } from "@misty/ui";
-import { useCheckoutUpdates } from "@/shared/lib/checkout_updates";
+import { useCheckoutUpdates, useLiveCheckout } from "@/shared/lib/checkout_updates";
 import type { ProjectAccessClient, ProjectGitUnfinished } from "./project_access";
 import type { GitActions } from "./use_git_actions";
 
@@ -41,6 +41,7 @@ export function GitUnfinishedBar({
   }, [access]);
   useEffect(load, [load]);
   useCheckoutUpdates(root, load);
+  useLiveCheckout(root, load);
 
   if (!paused) return null;
   const go = (work: () => ReturnType<ProjectAccessClient["gitContinue"]>) =>

@@ -3,6 +3,7 @@ import { BottomSheet, Mark, Notice, OptionRow, SectionHeading } from "@misty/ui-
 import { useNavigation } from "@react-navigation/native";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
+import { AgentsInWorkspace } from "@/editor/documents";
 import { useAgents } from "@/model/agent_store";
 import { useStore } from "@/model/store";
 import type { PagesNavigation } from "@/shell/pages";
@@ -13,6 +14,7 @@ export function NewConversationSheet({
   open,
   prompt: given,
   workspaceId: preset,
+  threadId,
   onClose,
   onStarted,
 }: {
@@ -21,6 +23,8 @@ export function NewConversationSheet({
   prompt?: string;
   /** The workspace it starts with. */
   workspaceId?: string;
+  /** The thread of that workspace it belongs to. */
+  threadId?: string;
   onClose: () => void;
   onStarted: (id: string) => void;
 }) {
@@ -60,7 +64,7 @@ export function NewConversationSheet({
               prompt="What should it do?"
               sendLabel="Start"
               onSend={async (message) => {
-                const id = start({ message, workspaceId: workspace.id, engine });
+                const id = start({ message, workspaceId: workspace.id, engine, threadId: workspace.id === preset ? threadId : undefined });
                 onClose();
                 onStarted(id);
                 return id;
@@ -70,6 +74,8 @@ export function NewConversationSheet({
         ) : null
       }
     >
+      {/* Listened to before the first message, so no edit of the agent's is missed. */}
+      {open && workspace ? <AgentsInWorkspace id={workspace.id} /> : null}
       <WorkspaceOptions
         picked={workspace?.id}
         onPick={setPickedWorkspace}

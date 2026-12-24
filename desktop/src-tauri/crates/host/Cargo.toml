@@ -15,10 +15,14 @@ anyhow = "1"
 base64 = "0.22"
 bincode = { version = "2", features = ["serde"] }
 bytes = "1"
+documents = { path = "../documents" }
 engine = { path = "../engine" }
+files = { path = "../files" }
+misty-tools = { path = "../tools" }
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 getrandom = "0.3"
 ghostty-vt = { path = "../ghostty-vt" }
+hex = "0.4"
 protocol = { path = "../protocol" }
 project = { path = "../project" }
 interprocess = "2.4.2"
@@ -26,12 +30,14 @@ libc = "0.2"
 misty-pty = { path = "../pty" }
 regex = "1"
 reqwest = { version = "0.13.4", default-features = false, features = ["json", "rustls-no-provider"] }
+rusqlite = { version = "0.32", features = ["bundled"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 rustls-platform-verifier = "0.7"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 session = { path = "../session" }
 sha2 = "0.10"
+shell = { path = "../shell" }
 storage = { path = "../storage" }
 thread-folder = { path = "../thread-folder" }
 jiff = "0.2"
@@ -50,7 +56,6 @@ signal-hook = "0.3"
 [target.'cfg(target_os = "macos")'.dependencies]
 core-foundation = "0.10"
 mac-notification-sys = "0.6.15"
-files = { path = "../files" }
 security-framework = "3"
 security-framework-sys = "2"
 tempfile = "3"
@@ -61,7 +66,6 @@ tempfile = "3"
 
 [target.'cfg(windows)'.dependencies]
 ctrlc = "3"
-files = { path = "../files" }
 hex = "0.4"
 tempfile = "3"
 widestring = "1.2"
@@ -95,4 +99,6 @@ windows-sys = { version = "0.61", features = [
 ] }
 
 [dev-dependencies]
+files = { path = "../files", features = ["test-fixtures"] }
+misty-office = { path = "../../../../packages/office" }
 tempfile = "3"

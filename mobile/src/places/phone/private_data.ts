@@ -9,7 +9,7 @@ const android = process.env.EXPO_OS === "android";
 export const privateFolder = android ? Paths.document : new Directory(Paths.document.parentDirectory, "Library", "Application Support");
 
 /** Moves what is in one folder to another, without replacing anything there, and takes the empty folder away. */
-function moveAll(before: Directory, now: Directory) {
+export function moveAll(before: Directory, now: Directory) {
   if (!before.exists) return;
   now.create({ intermediates: true, idempotent: true });
   for (const item of before.list()) if (item instanceof File && !new File(now, item.name).exists) item.moveSync(now);

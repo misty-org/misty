@@ -2,7 +2,6 @@ import { browserAvailable } from "@/shared/platform/os";
 import { watchAllRunEvents } from "@/features/agents/runs/local-run/local_run_events";
 import { finishWithProposal } from "@/features/agents/runs/local-run/local_run_parts";
 import { agentAccountId } from "@/features/agents/personal/agent_account";
-import { appsTools } from "./apps_tools";
 import { cancelSubAgentsOf, delegationTools } from "./delegation_tools";
 import { deviceTools } from "./device_tools";
 import { registerLocalTools, type LocalToolHandler } from "./host";
@@ -12,7 +11,6 @@ import { spaceTools } from "./space_tools";
 const allLocalTools: Record<string, LocalToolHandler> = {
   ...deviceTools,
   ...runStateTools,
-  ...appsTools,
   ...spaceTools,
   ...delegationTools,
   "agent.orchestration": async (request) =>

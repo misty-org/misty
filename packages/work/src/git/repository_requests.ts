@@ -33,6 +33,7 @@ import type {
   GitRepoStatus,
   WorkingDiffScope,
 } from "./repository_types";
+import type { DraftContext } from "./source_drafts";
 
 /** A changed file with its line counts. Its lines are asked for one file at a time. */
 export type ChangedPath = Omit<GitDiffFile, "patch">;
@@ -48,6 +49,8 @@ export interface CheckoutChanges {
   unstaged?: ChangedPath[];
   /** Where the repository is kept. Without it there are no pull requests. */
   forge?: ForgeKind;
+  /** What to ask an agent for, when a draft was wanted. A computer with an older Misty leaves it out. */
+  prompt?: string;
 }
 
 /** Where a diff comes from. */
@@ -73,7 +76,11 @@ export type ReviewThread = PullRequestThread & { revision?: string };
 
 /** What another device can ask about a workspace's repository. */
 export interface RepositoryRequests {
-  "git.changes": { args: In<{ scope: WorkingDiffScope }>; answer: CheckoutChanges };
+  /** `draft` asks how an agent should write a commit, a pull request or a review guide there. */
+  "git.changes": {
+    args: In<{ scope: WorkingDiffScope; draft?: DraftContext }>;
+    answer: CheckoutChanges;
+  };
   /** Every file of a diff with its line counts, or the lines of the one at `path`. */
   "git.diff": {
     args: In<{ source: DiffSource; path?: string }>;
@@ -109,7 +116,11 @@ export interface RepositoryRequests {
   "git.switch": { args: In<{ change: GitBranchChange }>; answer: Done };
   /** Descriptions and comments are left out. */
   "pulls.list": { args: In<{ filter: PullRequestFilter }>; answer: { pulls: ForgePullRequest[] } };
-  "pulls.get": { args: OnPull<{ filter: PullRequestFilter }>; answer: ForgePullRequest };
+  /** `url` finds one that is too old for the list. */
+  "pulls.get": {
+    args: OnPull<{ filter: PullRequestFilter; url?: string }>;
+    answer: ForgePullRequest;
+  };
   "pulls.create": {
     args: In<{ title: string; body: string; base?: string; draft: boolean }>;
     answer: Done;
@@ -144,7 +155,7 @@ export interface RepositoryRequests {
   };
   /** Descriptions and comments are left out. */
   "issues.list": { args: In<{ filter: IssueStateFilter }>; answer: { issues: ForgeIssue[] } };
-  "issues.get": { args: OnPull<{ filter: IssueStateFilter }>; answer: ForgeIssue };
+  "issues.get": { args: OnPull<{ filter: IssueStateFilter; url?: string }>; answer: ForgeIssue };
   /** Only GitHub has them. */
   "issues.templates": { args: In; answer: { offered?: IssueTemplates } };
   "issues.create": {

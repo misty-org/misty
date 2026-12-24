@@ -8,17 +8,8 @@ use storage::store::Store;
 use crate::agents::run_control::tool_policy::RunFacts;
 use crate::app::runtime::MistyRuntime;
 
+#[cfg(test)]
 pub(crate) const ARTIFACTS_SAVE: &str = "artifacts_save";
-pub(crate) const ARTIFACTS_LIST: &str = "artifacts_list";
-pub(crate) const ARTIFACTS_READ: &str = "artifacts_read";
-pub(crate) const ARTIFACTS_OPEN: &str = "artifacts_open";
-
-pub(crate) const WIRE_NAMES: [&str; 4] = [
-    ARTIFACTS_SAVE,
-    ARTIFACTS_LIST,
-    ARTIFACTS_READ,
-    ARTIFACTS_OPEN,
-];
 
 pub(crate) const SAVE: &str = "artifacts.save";
 pub(crate) const LIST: &str = "artifacts.list";
@@ -29,12 +20,10 @@ const MOST_READ: u64 = 4 * 1024 * 1024 * 1024;
 const READ_FOLDER: &str = "artifacts";
 
 const INSTRUCTIONS: &str =
-    "The Space's artifacts are its shared files, which every member sees. artifacts_save \
-uploads a file from your outputs/ folder, only when the person asks or the Space's memory (memory_read \
-with scope \"space\") says to; uploading the same output again makes a new version of its artifact, and an upload is refused \
-when the artifact changed since you took it in. artifacts_list lists the Space's artifacts, \
-artifacts_read fetches one into your folder to read, and artifacts_open brings one into outputs/ to work \
-on, so its next upload is a new version of it.";
+    "The Space's Library holds shared files that every member sees. Use the library domain \
+(library({ action: \"list\" | \"read\" | \"save\", ... })) only when your owner asks. Never \
+overwrite a newer version: when a save fails with a version conflict, read the latest version \
+first, reconcile your changes, and save again.";
 
 struct Place {
     space: String,
@@ -71,12 +60,10 @@ pub(crate) fn instructions(run_id: &str) -> Option<&'static str> {
     place_of(run_id).map(|_| INSTRUCTIONS)
 }
 
+#[cfg(test)]
 pub(crate) fn internal_name(run_id: &str, wire: &str) -> Option<&'static str> {
     let internal = match wire {
         ARTIFACTS_SAVE => SAVE,
-        ARTIFACTS_LIST => LIST,
-        ARTIFACTS_READ => READ,
-        ARTIFACTS_OPEN => OPEN,
         _ => return None,
     };
     place_of(run_id).map(|_| internal)
@@ -314,8 +301,7 @@ async fn save(
                 &link.space,
                 &artifact.id,
                 &source,
-                &place.agent,
-                &place.thread,
+                Some(link.version),
             )
             .await
             .map_err(failed)?;

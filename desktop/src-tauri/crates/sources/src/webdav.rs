@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use reqwest::{header, Body, Method, RequestBuilder, StatusCode, Url};
 use tokio::{sync::mpsc, task::JoinHandle};
 
-use crate::{store, web, SourceError, SourceResult};
+use crate::{names, web, SourceError, SourceResult};
 
 #[derive(Clone)]
 pub(crate) struct Webdav {
@@ -83,7 +83,7 @@ impl Webdav {
             .map_err(web::failed)?;
         match response.status() {
             StatusCode::PRECONDITION_FAILED => {
-                Err(SourceError::Taken(store::name_of(to).to_owned()))
+                Err(SourceError::Taken(names::name_of(to).to_owned()))
             }
             StatusCode::METHOD_NOT_ALLOWED | StatusCode::NOT_IMPLEMENTED => Err(
                 SourceError::Cloud("This server can't move or rename things.".into()),

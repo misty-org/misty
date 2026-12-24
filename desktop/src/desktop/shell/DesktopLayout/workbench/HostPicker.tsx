@@ -117,7 +117,7 @@ export function HostPickerDialog({ open, onClose }: { open: boolean; onClose(): 
 
             <div className="flex flex-col gap-1.5">
               {servers.length === 0 && !adding && !loading && (
-                <Text size="meta" tone="muted">
+                <Text size="meta" tone="muted" wrap>
                   Add a server you already reach with SSH. Misty uses your own SSH settings and
                   keys.
                 </Text>

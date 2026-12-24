@@ -2,10 +2,7 @@ import { WorkbenchMentionActions } from "@misty/ui";
 import type { SpaceMember } from "@/features/spaces/api/dto/entities";
 import { teamRequest } from "@/features/spaces/chat/chat_agent_ports";
 import { mentionedAgents } from "@/features/spaces/chat/mentioned_agents";
-import {
-  buildMessageSpans,
-  type MentionableAgent,
-} from "@/features/spaces/chat/use_space_message_spans_store";
+import { buildMessageSpans, type MentionableAgent } from "@misty/work/spaces/message_list";
 
 export interface TeamComposerContext {
   sender: string;

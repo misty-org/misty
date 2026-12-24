@@ -6,8 +6,9 @@
   --misty-theme-card: var(--app-raised);
   --misty-theme-sidebar: var(--app-background);
   --color-charcoal-border: var(--app-line);
-  --color-control-active: var(--app-press);
-  --color-row-hover: var(--app-hover);
+  --color-control-active: color-mix(in srgb, var(--app-ink) 30%, transparent);
+  /* See-through, so that it doesn't hide what is selected on its line. */
+  --color-row-hover: color-mix(in srgb, var(--app-ink) 8%, transparent);
   --color-row-active: var(--app-press);
   --hairline: 0.5px;
   --font-mono: ui-monospace, Menlo, monospace;
@@ -51,4 +52,92 @@ body,
 /* The active line would hide which match this is. */
 .cm-editor .cm-searchMatch-selected {
   background-color: color-mix(in srgb, var(--app-ink) 28%, transparent) !important;
+}
+
+/* iOS draws the selection itself, in the caret's color. The editor hides that caret behind its own, which made the
+   selection black. Nothing blinks while something is selected, so the color can come back then. */
+.cm-editor.has-selection .cm-content.cm-content,
+.cm-editor.has-selection .cm-content.cm-content .cm-line {
+  caret-color: var(--app-ink) !important;
+}
+
+/* Its copies of the handles, which iOS shows itself while the keyboard is up. */
+.cm-editor.cm-focused.has-selection .cm-selectionHandle {
+  display: none;
+}
+
+/* An agent's edits, each with its own Keep and Undo. */
+.cm-changedLine {
+  background: color-mix(in srgb, var(--app-added) 14%, transparent) !important;
+}
+
+.cm-changedText {
+  background: color-mix(in srgb, var(--app-added) 26%, transparent) !important;
+}
+
+.cm-deletedChunk {
+  background: color-mix(in srgb, var(--app-removed) 13%, transparent) !important;
+}
+
+.cm-deletedChunk del {
+  text-decoration: none;
+  background: color-mix(in srgb, var(--app-removed) 24%, transparent);
+}
+
+.cm-deletedChunk:not(:has(.cm-deletedLine)) {
+  background: none !important;
+}
+
+/* On a row of their own, since a narrow page has no room beside the code. */
+.cm-chunkButtons {
+  position: static !important;
+  display: flex;
+  flex-direction: row-reverse;
+  gap: 8px;
+  padding: 4px 8px;
+}
+
+/* Tall enough for a finger. */
+.cm-chunkButtons button {
+  min-width: 60px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: var(--hairline) solid var(--app-line-strong);
+  border-radius: 9px;
+  background: var(--app-raised) !important;
+  color: var(--app-ink) !important;
+  font: 500 14px/1 -apple-system, system-ui, sans-serif;
+}
+
+.cm-ghostText,
+.cm-inline-suggestion {
+  color: var(--app-ink-quiet);
+  opacity: 0.72;
+}
+
+/* Suggestions and what a language server says stay inside a narrow screen. */
+.cm-tooltip {
+  max-width: calc(100vw - 24px);
+  border-radius: 9px;
+  overflow: hidden;
+}
+
+.cm-tooltip.cm-tooltip-autocomplete > ul {
+  max-height: 34vh;
+  font-family: var(--font-mono);
+}
+
+.cm-tooltip.cm-tooltip-autocomplete > ul > li {
+  padding: 9px 10px;
+}
+
+.cm-completionInfo {
+  display: none;
+}
+
+.cm-tooltip-hover,
+.cm-lsp-hover-tooltip,
+.cm-lsp-signature-tooltip {
+  max-height: 40vh;
+  overflow: auto;
 }

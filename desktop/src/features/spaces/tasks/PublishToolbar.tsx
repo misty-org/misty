@@ -31,7 +31,7 @@ type Props = Pick<PublicationOwner, "account" | "spaceId" | "folder"> & {
   toolbar: WorkingTreeToolbarProps;
 };
 
-function personal(
+function ownsSpace(
   state: ReturnType<typeof useSpacesStore.getState>,
   account: string,
   spaceId: string,
@@ -41,7 +41,6 @@ function personal(
     state.snapshotReady &&
     !state.referenceOnly &&
     matches.length === 1 &&
-    matches[0]?.is_personal === true &&
     matches[0].owner_user_id === account
   );
 }
@@ -50,7 +49,7 @@ export function PublishToolbar(props: Props) {
   const { account, spaceId, folder, project, toolbar } = props;
   const profile = useProfileWindowStore((state) => state.profile.id);
   const windowId = useProfileWindowStore((state) => state.windowId);
-  const mine = useSpacesStore((state) => personal(state, account, spaceId));
+  const mine = useSpacesStore((state) => ownsSpace(state, account, spaceId));
   const linked = useProjectRepositoryStore(
     (state) =>
       !project ||
@@ -70,7 +69,7 @@ export function PublishToolbar(props: Props) {
       !isAPISessionTransitioning() &&
       !isAPISignedOut() &&
       session === readAPISessionGeneration() &&
-      personal(useSpacesStore.getState(), account, spaceId) &&
+      ownsSpace(useSpacesStore.getState(), account, spaceId) &&
       (!project ||
         (links.generation === generation &&
           links.owns(account, spaceId, profile) &&

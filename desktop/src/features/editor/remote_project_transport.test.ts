@@ -32,7 +32,7 @@ const device = {
   platform: "macos",
   online: true,
   remote_control: true,
-  is_main: false,
+  main: false,
   last_seen_at: "",
 };
 
@@ -156,4 +156,26 @@ it("tells a lost SSH connection from a server that isn't set up or said no", asy
   relay.native.mockResolvedValue(undefined);
   await connectSsh("box");
   expect(health()).toEqual({ online: true });
+});
+
+it("believes what a language server says over an answer that was given before it", async () => {
+  let onData!: (message: unknown) => void;
+  relay.stream.mockImplementation(async (...args: unknown[]) => {
+    onData = (args.at(-1) as { onData: typeof onData }).onData;
+    return { streamId: "s9", close: vi.fn() };
+  });
+  const status = { language: "go", binary: "/bin/gopls", installHint: null, canInstall: true };
+  relay.request.mockImplementation(async (_: string, op: string) => {
+    if (op !== "project.lsp.start") return {};
+    onData({
+      event: "lsp",
+      lsp: { kind: "status", root: "/quick", language: "go", state: "running", detail: null },
+    });
+    return { ...status, state: "starting", detail: null };
+  });
+  await expect(sendDeviceLspStart("mac", "/quick", "go", true)).resolves.toEqual({
+    ...status,
+    state: "running",
+    detail: null,
+  });
 });

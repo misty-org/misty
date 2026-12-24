@@ -35,7 +35,7 @@ vi.mock("@/features/spaces", () => ({
 }));
 const live = vi.hoisted(() => ({ controls: {} as Record<string, unknown> }));
 vi.mock("@misty/work/calls/use_live_kit_call", () => ({ useLiveKitCall: () => live.controls }));
-vi.mock("./CallView", () => ({ CallFullscreen: () => null, CallMiniPlayer: () => null }));
+vi.mock("./CallView", () => ({ CallWindows: () => null }));
 const shortcuts = vi.hoisted(() => ({ live: [] as boolean[] }));
 vi.mock("./use_call_shortcuts", () => ({
   useCallShortcuts: (_c: unknown, on: boolean) => shortcuts.live.push(on),

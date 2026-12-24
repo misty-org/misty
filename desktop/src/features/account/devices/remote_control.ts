@@ -16,6 +16,8 @@ import {
 import { accountAPI } from "@/features/account/api/api";
 import type { AccountDeviceRow } from "@/features/account/api/account_types";
 import { accountResets } from "@/features/account/account_seams";
+import { useUserStore } from "@/features/account/sessions/use_user_store";
+import { persistDefaultDevice, readPersistedDefaultDevice } from "@/features/environment";
 import { errorText } from "@/shared/lib/format";
 
 export interface RemoteAuditEntry {
@@ -35,7 +37,12 @@ interface RemoteDevicesState {
   load: () => Promise<AccountDeviceRow[]>;
   makeMain: (id: string) => Promise<void>;
   setActiveHost: (id: string) => void;
-  applyPresence: (deviceId: string, online: boolean, remoteControl?: boolean) => void;
+  applyPresence: (
+    deviceId: string,
+    online: boolean,
+    remoteControl?: boolean,
+    hostOnline?: boolean,
+  ) => void;
   applyMain: (deviceId: string) => void;
   reset: () => void;
 }
@@ -49,22 +56,32 @@ export function isComputer(device: AccountDeviceRow): boolean {
   return platform === "macos" || platform === "windows" || platform === "linux";
 }
 
-function sortDevices(devices: AccountDeviceRow[]): AccountDeviceRow[] {
-  return [...devices].sort(
-    (a, b) =>
-      Number(b.is_main) - Number(a.is_main) ||
-      Number(b.online) - Number(a.online) ||
-      a.name.localeCompare(b.name),
-  );
+/**
+ * Returns computer devices in their original order (never ranked or reordered).
+ */
+export function computerDevicesOf(devices: AccountDeviceRow[]): AccountDeviceRow[] {
+  return devices.filter(isComputer);
 }
 
-export function computerDevicesOf(devices: AccountDeviceRow[]): AccountDeviceRow[] {
-  return sortDevices(devices.filter(isComputer));
+function currentAccountKey(): string {
+  return useUserStore.getState().me?.id || useUserStore.getState().accountId || "";
+}
+
+function hydrateDefaultHost(devices: readonly AccountDeviceRow[], currentActive: string): string {
+  if (currentActive) return currentActive;
+  const persisted = readPersistedDefaultDevice(currentAccountKey());
+  if (persisted) return persisted;
+  const serverMain = devices.find((device) => device.main);
+  if (serverMain) {
+    persistDefaultDevice(serverMain.id, currentAccountKey());
+    return serverMain.id;
+  }
+  return "";
 }
 
 export const useRemoteDevicesStore = create<RemoteDevicesState>((set, get) => ({
   devices: [],
-  activeHostId: "",
+  activeHostId: readPersistedDefaultDevice(currentAccountKey()) ?? "",
   loaded: false,
   error: "",
   load: () => {
@@ -73,9 +90,13 @@ export const useRemoteDevicesStore = create<RemoteDevicesState>((set, get) => ({
       .devices()
       .then(({ devices }) => {
         if (accountGeneration !== generation) return [];
-        const next = sortDevices(devices);
-        set({ devices: next, loaded: true, error: "" });
-        return next;
+        const normalized = devices.map((device) => ({
+          ...device,
+          main: Boolean(device.main),
+        }));
+        const nextActive = hydrateDefaultHost(normalized, get().activeHostId);
+        set({ devices: normalized, activeHostId: nextActive, loaded: true, error: "" });
+        return normalized;
       })
       .catch((error: unknown) => {
         if (accountGeneration !== generation) return [];
@@ -90,37 +111,38 @@ export const useRemoteDevicesStore = create<RemoteDevicesState>((set, get) => ({
     const generation = accountGeneration;
     const updated = await accountAPI.makeMainDevice(id);
     if (accountGeneration !== generation) return;
+    persistDefaultDevice(updated.id, currentAccountKey());
     set((state) => ({
-      devices: sortDevices(
-        state.devices.map((device) =>
-          device.id === updated.id
-            ? { ...device, ...updated, is_main: true }
-            : { ...device, is_main: false },
-        ),
+      activeHostId: updated.id,
+      devices: state.devices.map((device) =>
+        device.id === updated.id
+          ? { ...device, ...updated, main: true }
+          : { ...device, main: false },
       ),
     }));
   },
-  setActiveHost: (id) => set({ activeHostId: id }),
-  applyPresence: (deviceId, online, remoteControl) => {
+  setActiveHost: (id) => {
+    persistDefaultDevice(id || null, currentAccountKey());
+    set({ activeHostId: id });
+  },
+  applyPresence: (deviceId, online, remoteControl, hostOnline) => {
     set((state) => ({
-      devices: sortDevices(
-        state.devices.map((device) =>
-          device.id === deviceId
-            ? {
-                ...device,
-                online,
-                ...(remoteControl === undefined ? {} : { remote_control: remoteControl }),
-              }
-            : device,
-        ),
+      devices: state.devices.map((device) =>
+        device.id === deviceId
+          ? {
+              ...device,
+              online,
+              ...(hostOnline === undefined ? {} : { host_online: hostOnline }),
+              ...(remoteControl === undefined ? {} : { remote_control: remoteControl }),
+            }
+          : device,
       ),
     }));
   },
   applyMain: (deviceId) => {
+    persistDefaultDevice(deviceId, currentAccountKey());
     set((state) => ({
-      devices: sortDevices(
-        state.devices.map((device) => ({ ...device, is_main: device.id === deviceId })),
-      ),
+      devices: state.devices.map((device) => ({ ...device, main: device.id === deviceId })),
     }));
   },
   reset: () => {
@@ -159,9 +181,10 @@ export function installRemoteControlRealtime(): void {
     const deviceId = typeof message.device_id === "string" ? message.device_id : "";
     if (!deviceId) return;
     const online = Boolean(message.online);
+    const hostOnline = typeof message.host_online === "boolean" ? message.host_online : undefined;
     const remoteControl =
       typeof message.remote_control === "boolean" ? message.remote_control : undefined;
-    useRemoteDevicesStore.getState().applyPresence(deviceId, online, remoteControl);
+    useRemoteDevicesStore.getState().applyPresence(deviceId, online, remoteControl, hostOnline);
   });
   onRealtimeMessage("device.main", (message) => {
     const deviceId = typeof message.device_id === "string" ? message.device_id : "";

@@ -97,6 +97,9 @@ pub async fn app_self_update_check(webview: tauri::Webview, app: AppHandle) -> R
     if !crate::browser::app_windows::is_person_window(webview.label()) {
         return Err("Updates are available only to Misty.".into());
     }
+    if crate::app::lifecycle::is_hidden_bot_browser() {
+        return Ok(());
+    }
     if lock(&PENDING).is_some() {
         return Ok(());
     }
@@ -111,6 +114,9 @@ pub async fn app_self_update_download(
 ) -> Result<(), String> {
     if !crate::browser::app_windows::is_person_window(webview.label()) {
         return Err("Updates are available only to Misty.".into());
+    }
+    if crate::app::lifecycle::is_hidden_bot_browser() {
+        return Ok(());
     }
     if lock(&PENDING).is_some() {
         return Ok(());

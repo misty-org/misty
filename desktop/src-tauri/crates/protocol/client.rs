@@ -197,6 +197,11 @@ impl HostClient {
         *self.closed.borrow()
     }
 
+    /// Turns true when the connection ends, for whoever must not keep it open by waiting for that.
+    pub fn closing(&self) -> watch::Receiver<bool> {
+        self.closed.subscribe()
+    }
+
     pub async fn closed(&self) {
         let mut gone = self.closed.subscribe();
         let _ = gone.wait_for(|closed| *closed).await;

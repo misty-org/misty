@@ -2,7 +2,32 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{AppHandle, Emitter, Manager, RunEvent, Window, WindowEvent};
 
 static QUIT_CONFIRMED: AtomicBool = AtomicBool::new(false);
+static HIDDEN_BOT_BROWSER: AtomicBool = AtomicBool::new(false);
 const UNSAVED_BEFORE_QUIT: &str = "misty://unsaved-before-quit";
+pub const HIDDEN_BOT_BROWSER_ARG: &str = "--hidden-bot-browser";
+
+pub fn has_hidden_bot_browser_arg<I, S>(args: I) -> bool
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<str>,
+{
+    args.into_iter()
+        .any(|arg| arg.as_ref().trim() == HIDDEN_BOT_BROWSER_ARG)
+}
+
+pub fn init_launch_flags() {
+    if has_hidden_bot_browser_arg(std::env::args()) {
+        HIDDEN_BOT_BROWSER.store(true, Ordering::SeqCst);
+    }
+}
+
+pub fn is_hidden_bot_browser() -> bool {
+    HIDDEN_BOT_BROWSER.load(Ordering::SeqCst)
+}
+
+pub fn clear_hidden_bot_browser() {
+    HIDDEN_BOT_BROWSER.store(false, Ordering::SeqCst);
+}
 
 use crate::project::files::workspace_save::{dirty_count, set_dirty};
 
@@ -69,12 +94,18 @@ fn ask(app: &AppHandle, closing: Option<&str>, going: Going) {
 pub fn run_event(app: &AppHandle, event: RunEvent) {
     #[cfg(target_os = "macos")]
     if matches!(event, RunEvent::Reopen { .. }) {
+        clear_hidden_bot_browser();
         if let Err(error) = crate::app::tray::show_main_window(app) {
             eprintln!("Could not reopen Misty: {error}");
         }
     }
     if let RunEvent::ExitRequested { code, api, .. } = &event {
-        if *code != Some(tauri::RESTART_EXIT_CODE)
+        let any_visible = crate::browser::app_windows::person_windows(app)
+            .iter()
+            .any(|window| window.is_visible().unwrap_or(false));
+        if is_hidden_bot_browser() && !any_visible {
+            crate::browser::app_windows::quitting();
+        } else if *code != Some(tauri::RESTART_EXIT_CODE)
             && !QUIT_CONFIRMED.load(Ordering::SeqCst)
             && crate::browser::app_windows::primary(app).is_some()
         {
@@ -118,6 +149,7 @@ pub fn window_event(window: &Window, event: &WindowEvent) {
     if matches!(event, WindowEvent::Destroyed) {
         set_dirty(window.label(), false);
         crate::project::files::workspace_watch::cancel_window(window.label());
+        crate::project::files::workspace_changes::cancel_window(window.label());
     }
     if let WindowEvent::CloseRequested { api, .. } = event {
         if !crate::browser::app_windows::is_person_window(window.label()) {
@@ -188,4 +220,19 @@ pub fn app_quit_confirmed(
         _ => return Err("Choose whether to hide Misty or stop and quit.".into()),
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn detects_hidden_bot_browser_launch_flag() {
+        assert!(has_hidden_bot_browser_arg([
+            "misty-desktop",
+            "--hidden-bot-browser"
+        ]));
+        assert!(!has_hidden_bot_browser_arg(["misty-desktop", "--other"]));
+        assert!(!has_hidden_bot_browser_arg(Vec::<String>::new()));
+    }
 }

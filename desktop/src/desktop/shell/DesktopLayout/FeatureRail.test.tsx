@@ -35,7 +35,7 @@ vi.mock("./use_shell_navigation", () => ({
 const owner = JSON.stringify(["me", "personal"]);
 const beforeFiles = "shell.rail-pins.v4";
 const beforeEditor = "shell.rail-pins.v5";
-const saved = "shell.rail-pins.v6";
+const saved = "shell.rail-pins.v7";
 
 /** Starts Misty again with what the last launch saved, and shows its rail. */
 async function launch(activeWorkspaceId?: string) {
@@ -77,12 +77,14 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("the rail's order", () => {
-  it("puts Editor right next to Work and ends with Browser and Files by default", async () => {
+  it("puts Editor right next to Work and Calendar/Memory beside Tasks, ending with Browser and Files by default", async () => {
     await launch();
     expect(shown()).toEqual([
       "work",
       "editor",
       "tasks",
+      "calendar",
+      "memory",
       "hub",
       "chats",
       "library",
@@ -92,13 +94,15 @@ describe("the rail's order", () => {
     ]);
   });
 
-  it("adds Editor and Files for someone who removed Browser on v4, leaving Browser out", async () => {
+  it("adds Editor, Calendar, Memory and Files for someone who removed Browser on v4, leaving Browser out", async () => {
     native.current.write(beforeFiles, { [owner]: ["work", "tasks", "hub", "chats", "library"] });
     await launch();
     expect(shown()).toEqual([
       "work",
       "editor",
       "tasks",
+      "calendar",
+      "memory",
       "hub",
       "chats",
       "library",
@@ -107,23 +111,32 @@ describe("the rail's order", () => {
     ]);
   });
 
-  it("keeps someone's own v5 pins and adds Editor beside Work", async () => {
+  it("keeps someone's own v5 pins and adds Editor, Calendar and Memory", async () => {
     native.current.write(beforeEditor, { [owner]: ["library", "browser", "work", "own-page"] });
     await launch();
-    expect(shown()).toEqual(["work", "editor", "library", "browser", "more"]);
+    expect(shown()).toEqual(["work", "editor", "calendar", "memory", "library", "browser", "more"]);
     await unpin("Work");
     expect(native.current.read(saved)).toEqual({
-      [owner]: ["library", "browser", "editor", "own-page"],
+      [owner]: ["library", "browser", "editor", "own-page", "calendar", "memory"],
     });
   });
 
   it("adds Editor once, so unpinning it lasts past the next launch", async () => {
     native.current.write(beforeEditor, { [owner]: ["work", "browser", "library", "files"] });
     await launch();
-    expect(shown()).toEqual(["work", "editor", "library", "browser", "files", "more"]);
+    expect(shown()).toEqual([
+      "work",
+      "editor",
+      "calendar",
+      "memory",
+      "library",
+      "browser",
+      "files",
+      "more",
+    ]);
     await unpin("Editor");
     await launch();
-    expect(shown()).toEqual(["work", "library", "browser", "files", "more"]);
+    expect(shown()).toEqual(["work", "calendar", "memory", "library", "browser", "files", "more"]);
   });
 });
 

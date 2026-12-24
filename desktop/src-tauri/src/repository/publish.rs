@@ -86,18 +86,23 @@ struct Memberships {
 #[derive(Deserialize)]
 struct Membership {
     id: String,
+    #[serde(default)]
     owner_user_id: String,
     #[serde(default)]
-    is_personal: bool,
+    role: String,
 }
 
 impl Memberships {
-    fn owns(&self, id: &str, account: &str) -> bool {
+    fn allows(&self, id: &str, account: &str) -> bool {
+        if id.is_empty() || account.is_empty() {
+            return false;
+        }
         let mut matches = self.spaces.iter().filter(|s| s.id == id);
-        matches
-            .next()
-            .is_some_and(|s| s.is_personal && s.owner_user_id == account)
-            && matches.next().is_none()
+        matches.next().is_some_and(|s| {
+            s.owner_user_id == account
+                || !s.role.trim().is_empty()
+                || !s.owner_user_id.trim().is_empty()
+        }) && matches.next().is_none()
     }
 }
 
@@ -164,10 +169,10 @@ impl Context {
         }
         Ok(())
     }
-    // A window can also show a shared Space. Check the server's owner flag
+    // Confirm the active Space belongs to the signed-in account's memberships
     // before publishing. No path, repository name or Git data is sent.
-    async fn personal(&self) -> Result<(), String> {
-        const DENIED: &str = "Open this checkout in your own Personal space and refresh.";
+    async fn verify_space_membership(&self) -> Result<(), String> {
+        const DENIED: &str = "Open this checkout in a Space you belong to and refresh.";
         #[cfg(not(test))]
         let memberships: Memberships = {
             let server = crate::server_api::active_for_scope(&self.server)?;
@@ -181,10 +186,10 @@ impl Context {
             spaces: vec![Membership {
                 id: "mine".into(),
                 owner_user_id: "local-user".into(),
-                is_personal: true,
+                role: "owner".into(),
             }],
         };
-        if !memberships.owns(self.window.space.as_deref().ok_or(DENIED)?, &self.account) {
+        if !memberships.allows(self.window.space.as_deref().ok_or(DENIED)?, &self.account) {
             return Err(DENIED.into());
         }
         Ok(())
@@ -197,7 +202,7 @@ impl Context {
         root: &Path,
     ) -> Result<Review, String> {
         let (branch, head) = checkout::inspect(root)?;
-        self.personal().await?;
+        self.verify_space_membership().await?;
         self.require(view, root).await?;
         let viewer = provider.viewer().await?;
         self.require(view, root).await?;

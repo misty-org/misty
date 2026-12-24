@@ -40,18 +40,9 @@ pub(super) use tools::{result_content, save_path, tool_error};
 
 const CATALOG: &str = include_str!("catalog.json");
 
-const SPACE_TOOLS: [&str; 11] = [
-    "space.",
-    "project.",
-    "task.",
-    "file.",
-    "files.",
-    "thread.",
-    "message.",
-    "media.",
-    "search.",
+const SPACE_TOOLS: [&str; 10] = [
+    "space.", "project.", "task.", "file.", "files.", "thread.", "message.", "media.", "search.",
     "item.",
-    "integration.",
 ];
 
 const BROWSER_TOOLS: [&str; 23] = [
@@ -91,8 +82,6 @@ const RECALL_INSTRUCTIONS: &str = "The recall tool searches your own memory: you
 earlier chat with this person. Use it before saying you don't remember.";
 const GATEWAY_INSTRUCTIONS: &str = "Call help() to list the Misty domains available to this run. \
 Call a domain with { action, ... }, or call help({ domain, action }) for its schema.";
-const APPS_INSTRUCTIONS: &str = "External connected apps (Notion, Linear, Gmail, etc.) are reached via the \
-integrations domain: integrations({ action: 'search', ... }) then integrations({ action: 'execute', ... }).";
 const SAVE_AS: &str = "saveAs";
 const SAVE_AS_HINT: &str = " To keep what a program collects, pass saveAs with a file in your \
 working folder (such as \"outputs/listings.json\"): the whole return value is written there (a string \
@@ -164,7 +153,7 @@ impl Caller {
             INSTRUCTIONS
         };
         let mut base = format!(
-            "{space} {GATEWAY_INSTRUCTIONS} {APPS_INSTRUCTIONS} {RECALL_INSTRUCTIONS} {}",
+            "{space} {GATEWAY_INSTRUCTIONS} {RECALL_INSTRUCTIONS} {}",
             crate::files::agent_paths::tools::INSTRUCTIONS
         );
         if let Some(artifacts) = crate::artifacts::tools::instructions(&self.run_id) {
@@ -257,72 +246,11 @@ async fn call_tool(app: &AppHandle, caller: &Caller, params: &Value) -> Value {
             Err(message) => tool_error(message),
         };
     }
-    if name == MISTY_TOOLS {
-        let area = params["arguments"]["area"].as_str().unwrap_or("");
-        let listed: Vec<Value> = space_tools()
-            .iter()
-            .filter(|tool| {
-                let wire = tool["name"].as_str().unwrap_or("");
-                area_of(wire) == Some(area) && caller.offers(tool) && files_offered(app, wire)
-            })
-            .cloned()
-            .collect();
-        if listed.is_empty() {
-            return tool_error(format!(
-                "There is no area called {area}. The areas are computer, space, projects and integrations."
-            ));
-        }
-        let listed = json!({ "area": area, "tools": listed });
-        return json!({
-            "content": [{ "type": "text", "text": listed.to_string() }],
-            "structuredContent": listed,
-        });
-    }
-    if name == MISTY_CALL {
-        let inner = params["arguments"]["tool"].as_str().unwrap_or("");
-        if area_of(inner).is_none() {
-            return tool_error(format!(
-                "misty_call reaches the tools misty_tools lists, and {inner} isn't one of them."
-            ));
-        }
-        let input = match &params["arguments"]["input"] {
-            Value::Null => json!({}),
-            input @ Value::Object(_) => input.clone(),
-            _ => {
-                return tool_error(
-                    "input should be an object matching the tool's input schema.".into(),
-                )
-            }
-        };
-        let inner = json!({ "name": inner, "arguments": input, "_meta": params["_meta"] });
-        return Box::pin(call_tool(app, caller, &inner)).await;
-    }
     let wire = params["_meta"]["claudecode/toolUseId"]
         .as_str()
         .filter(|id| !id.is_empty());
     if let Some(wire) = wire {
         super::bridge::note_mcp_call(wire, &format!("mcp__misty__{name}"), &params["arguments"]);
-    }
-    if let Some(internal) = crate::artifacts::tools::internal_name(&caller.run_id, name) {
-        let host = AppToolHost { app: app.clone() };
-        let outcome = host
-            .call(LocalToolCall {
-                run_id: caller.run_id.clone(),
-                call_id: wire
-                    .map(str::to_string)
-                    .unwrap_or_else(|| format!("mcp_{}", uuid::Uuid::new_v4().simple())),
-                turn: 0,
-                name: internal.to_string(),
-                input: params["arguments"].clone(),
-            })
-            .await;
-        return match outcome {
-            LocalToolOutcome::Result(value) => result_content(value),
-            LocalToolOutcome::Rejected { code, message } => json!({
-                "isError": true,
-                "content": [{ "type": "text", "text": format!("{message} ({code})") }],
-            }),
-        };
     }
     if super::domain_router::is_domain_tool(name) {
         return domains::dispatch(app, caller, name, params, wire).await;
@@ -696,6 +624,27 @@ pub(crate) fn adopt_token(token: &str, run_id: &str) {
 #[cfg(test)]
 pub(crate) fn rebind(token: &str, run_id: &str) {
     tokens().insert(token.to_string(), run_id.to_string());
+}
+
+pub(crate) fn notify_tools_list_changed() {
+    let peers: Vec<Peer<RoleServer>> = {
+        let mut entries = open();
+        entries.retain(|entry| !entry.peer.is_transport_closed());
+        entries.iter().map(|entry| entry.peer.clone()).collect()
+    };
+    if peers.is_empty() {
+        return;
+    }
+    let send = async move {
+        for peer in peers {
+            let _ = peer.notify_tool_list_changed().await;
+        }
+    };
+    if let Ok(handle) = tokio::runtime::Handle::try_current() {
+        handle.spawn(send);
+    } else {
+        tauri::async_runtime::spawn(send);
+    }
 }
 
 pub(crate) fn forget(run_id: &str) {

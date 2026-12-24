@@ -3,7 +3,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@misty/ui";
 import { createLocalWorkspace, linkedTrackerWorkspace, updateLocalWorkspace } from "./catalog";
 import { ExternalTrackerPanel } from "./ExternalTrackerPanel";
-import { trackerLookup, trackedIssues, type TrackerStatus } from "./tracker_references";
+import {
+  trackerLookup,
+  trackedIssues,
+  type TrackerStatus,
+} from "@misty/work/git/tracker_references";
 
 const host = vi.hoisted(() => ({
   invoke: vi.fn(),

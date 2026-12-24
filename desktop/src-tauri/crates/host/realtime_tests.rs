@@ -297,3 +297,16 @@ async fn two_calls_that_find_the_access_token_stale_refresh_it_once() {
     assert_eq!(server.refreshes.load(Ordering::SeqCst), 1);
     assert!(realtime.status().signed_in);
 }
+
+#[test]
+fn what_an_address_asks_for_stays_out_of_its_path() {
+    let base = base_of("https://api.misty.test/v1").unwrap();
+    assert_eq!(
+        endpoint(&base, "/me/memory-files?include_teammates=1").as_str(),
+        "https://api.misty.test/v1/me/memory-files?include_teammates=1"
+    );
+    assert_eq!(
+        endpoint(&base, "/me/bots").as_str(),
+        "https://api.misty.test/v1/me/bots"
+    );
+}

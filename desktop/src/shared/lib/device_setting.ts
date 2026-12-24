@@ -95,6 +95,7 @@ export function createDeviceSetting<T>(options: {
   let changes = 0;
   let saving = 0;
   let reloadAfterSave = false;
+  let lastCommit: Promise<unknown> = Promise.resolve();
 
   const store = create<DeviceSetting<T>>((set, get) => ({
     value: normalize(cached !== undefined ? cached : seedValue()),
@@ -133,7 +134,10 @@ export function createDeviceSetting<T>(options: {
       saving += 1;
       writeWebStorage(cacheKey, JSON.stringify(shown));
       set({ value: shown });
-      void commit(change)
+      // One at a time, in the order they were made: a later change may build on an earlier one.
+      const committed = lastCommit.then(() => commit(change));
+      lastCommit = committed.catch(() => undefined);
+      void committed
         .then((saved) => {
           announce(scope);
           if (mine !== changes) return;

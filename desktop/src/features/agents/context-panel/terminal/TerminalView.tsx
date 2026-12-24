@@ -43,10 +43,14 @@ import { TerminalContextMenu, type TerminalPaneActions } from "./TerminalContext
 import { visibleScrollback } from "./copy_mode";
 import { TerminalCopyMode } from "./TerminalCopyMode";
 import { useQuickPrompt } from "./QuickPrompt";
+import { registerTerminalViewer } from "./terminal_paste";
 import { useShellShortcuts } from "./shell_shortcuts";
 import { TERMINAL_GONE, terminalAPI } from "./terminal_api";
 import "./terminal.css";
 import { loadXterm, type XtermModules } from "@/shared/lib/terminal/xterm_loader";
+
+/** How long typing waits for a new shell's prompt. */
+const PROMPT_WAIT_MS = 2000;
 
 export const TerminalView = memo(function TerminalView({
   id,
@@ -95,6 +99,7 @@ export const TerminalView = memo(function TerminalView({
   const liveTermRef = useRef<Terminal | null>(null);
   const readOnly = copyMode || Boolean(projection);
   const inputSuspended = useRef(false);
+  const wantsFocus = useRef(false);
   const find = useTerminalFind(
     hostRef,
     liveTermRef,
@@ -120,6 +125,7 @@ export const TerminalView = memo(function TerminalView({
   useLayoutEffect(() => {
     const returning = inputSuspended.current && focused !== false;
     inputSuspended.current = readOnly;
+    wantsFocus.current = !!focused && !readOnly;
     if (!(focused || returning) || !ready || error || readOnly) return;
     if (!hostRef.current || !canFocusPane(hostRef.current)) return;
     liveTermRef.current?.focus();
@@ -150,6 +156,10 @@ export const TerminalView = memo(function TerminalView({
     let disposed = false;
     let attached = false;
     let ended = false;
+    // Typing waits in `early` until the shell can take it.
+    let early = "";
+    let answers = "";
+    let starting = shell;
     let peer: ReturnType<typeof connectPairedShell> | undefined;
     let unsubscribe: (() => void) | undefined;
     const release = () => {
@@ -160,6 +170,7 @@ export const TerminalView = memo(function TerminalView({
     const interrupt = (reason: unknown) => {
       if (disposed) return;
       attached = false;
+      early = "";
       if (connectPeer) {
         release();
         setReady(false);
@@ -187,9 +198,11 @@ export const TerminalView = memo(function TerminalView({
       });
       termRef = term;
       liveTermRef.current = term;
+      if (shell) disposables.push(registerTerminalViewer(id, getTerminal));
       const fit = new FitAddon();
       term.loadAddon(fit);
       term.open(host);
+      if (shell && wantsFocus.current && canFocusPane(host)) term.focus();
       xterm.enableUnicode?.(term);
       let validGrid = true;
       const safeFit = () => {
@@ -275,12 +288,38 @@ export const TerminalView = memo(function TerminalView({
         }
         return request();
       };
+      const takeTyping = () => {
+        starting = false;
+        answers = "";
+        if (early && attached && !disposed) void inputQueue.send(early);
+        early = "";
+      };
+      const sendAnswers = () => {
+        if (answers && attached && !disposed) void inputQueue.send(answers);
+        answers = "";
+      };
+      const whenPromptIsReady = () => {
+        if (!starting) return;
+        // What a shell runs as it starts can throw away typing. Shells turn this mode on when
+        // their prompt can take it, and one that never does gets the typing a little later.
+        // Whoever asked the terminal something before the prompt has ended, so its answers go too.
+        const parsed = () => {
+          if (!starting) return;
+          if (term.modes.bracketedPasteMode) takeTyping();
+          else sendAnswers();
+        };
+        disposables.push(term.onWriteParsed(parsed));
+        const timer = setTimeout(takeTyping, PROMPT_WAIT_MS);
+        disposables.push({ dispose: () => clearTimeout(timer) });
+        parsed();
+      };
       const openSession = () =>
         connect()
           .then(() => {
             if (disposed || ended) return;
             attached = true;
             if (!connectPeer) markTerminalOpened(id);
+            whenPromptIsReady();
             resize.schedule();
             setError(null);
             setReady(true);
@@ -323,6 +362,17 @@ export const TerminalView = memo(function TerminalView({
       disposables.push(
         attachInputBridge(term, (data) => {
           if (inputSuspended.current || (attachOnly && host.closest(hiddenPanel))) return;
+          if (starting && !ended) {
+            if (data === "\x03") {
+              if (attached) void inputQueue.send(data);
+            } else if (data.startsWith("\x1b") && !data.startsWith("\x1b[200~")) {
+              // The terminal answering a program, or an arrow key. Only what is being drawn now
+              // tells whether a prompt follows the question.
+              if (!answers) setTimeout(sendAnswers, 100);
+              answers += data;
+            } else early += data;
+            return;
+          }
           inputQueue.send(data);
         }),
       );
@@ -347,7 +397,7 @@ export const TerminalView = memo(function TerminalView({
         liveTermRef.current = null;
       }
     };
-  }, [xterm, id, cwd, attempt, attachOnly, modeScope, connectPeer, shell]);
+  }, [xterm, id, cwd, attempt, attachOnly, modeScope, connectPeer, shell, getTerminal]);
 
   const mayStage = shell && !cwd && !!focused && ready && !readOnly && !error;
   const staged = useQuickPrompt(id, hostRef, liveTermRef, mayStage);
@@ -356,7 +406,11 @@ export const TerminalView = memo(function TerminalView({
       <div
         ref={hostRef}
         onKeyDownCapture={find.onKeyDownCapture}
-        className={cn("terminal-host", (!ready || readOnly) && "invisible")}
+        className={cn(
+          "terminal-host",
+          // A new shell takes typing before it shows, and an invisible element can't have focus.
+          readOnly || (!ready && !shell) ? "invisible" : !ready && "opacity-0",
+        )}
         inert={readOnly || (!!connectPeer && !ready)}
         data-testid="terminal-host"
         hidden={Boolean(error)}

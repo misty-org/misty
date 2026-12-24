@@ -120,7 +120,7 @@ describe("host_transport & canonical host proofs", () => {
       platform: "linux",
       online: true,
       remote_control: true,
-      is_main: false,
+      main: false,
     };
     const macos = {
       id: "c-mac",
@@ -128,7 +128,7 @@ describe("host_transport & canonical host proofs", () => {
       platform: "macOS",
       online: true,
       remote_control: true,
-      is_main: true,
+      main: true,
     };
     const windows = {
       id: "c-win",
@@ -136,7 +136,7 @@ describe("host_transport & canonical host proofs", () => {
       platform: "WINDOWS",
       online: false,
       remote_control: true,
-      is_main: false,
+      main: false,
     };
     const ios = {
       id: "p-ios",
@@ -144,7 +144,7 @@ describe("host_transport & canonical host proofs", () => {
       platform: "ios",
       online: true,
       remote_control: false,
-      is_main: false,
+      main: false,
     };
     const android = {
       id: "p-and",
@@ -152,7 +152,7 @@ describe("host_transport & canonical host proofs", () => {
       platform: "android",
       online: true,
       remote_control: false,
-      is_main: false,
+      main: false,
     };
 
     expect(isComputer(linux)).toBe(true);
@@ -162,9 +162,9 @@ describe("host_transport & canonical host proofs", () => {
     expect(isComputer(android)).toBe(false);
 
     expect(computerDevicesOf([ios, linux, android, windows, macos]).map((d) => d.id)).toEqual([
-      "c-mac",
       "c-linux",
       "c-win",
+      "c-mac",
     ]);
   });
 

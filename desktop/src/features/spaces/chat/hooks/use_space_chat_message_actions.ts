@@ -11,7 +11,7 @@ import {
   mergeSpaceMessages,
   noteDeletedSpaceMessage,
   type MentionableAgent,
-} from "@/features/spaces/chat/use_space_message_spans_store";
+} from "@misty/work/spaces/message_list";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { useRef } from "react";
 import type { Dispatch, FormEvent, SetStateAction } from "react";

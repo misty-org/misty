@@ -1,7 +1,6 @@
 import { inFolder, type WorkspaceEntry, type WorkspaceFileChange } from "@misty/work/files/workspace_files";
 import { ConfirmSheet, TextField } from "@misty/ui-native";
 import { useState } from "react";
-import { askWorkspace } from "@/model/asked";
 
 export type FolderStep =
   | { do: "new" | "createFile" | "createFolder" }
@@ -15,18 +14,19 @@ const named = {
 
 /** What changes a folder: naming something new, renaming, copying, and moving to the Trash. */
 export function FolderSheets({
-  workspaceId,
   folder,
   step,
   onStep,
   onMade,
+  onChange: change,
 }: {
-  workspaceId: string;
   folder: string;
   step?: FolderStep;
   onStep: (step?: FolderStep) => void;
   /** A new file, to open it. */
   onMade: (path: string) => void;
+  /** Makes the change on the computer. What went wrong is thrown. */
+  onChange: (change: WorkspaceFileChange) => Promise<unknown>;
 }) {
   const [name, setName] = useState("");
   // What a sheet says stays while it leaves.
@@ -36,7 +36,6 @@ export function FolderSheets({
     setName(step.do === "rename" ? step.entry.name : "");
   }
   const close = () => onStep(undefined);
-  const change = (what: WorkspaceFileChange) => askWorkspace(workspaceId, "workspace.files.change", { change: what });
   const naming = shown && shown.do in named ? shown : undefined;
   const words = named[(naming?.do ?? "createFile") as keyof typeof named];
   const entry = shown && "entry" in shown ? shown.entry : undefined;

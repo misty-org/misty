@@ -162,7 +162,7 @@ impl RemoteControl {
         owner: &str,
         root: &str,
     ) -> Result<DispatchOutcome, Refusal> {
-        let root = self.project_bridge.folders.open(Path::new(root))?;
+        let root = self.project_bridge.followed(Path::new(root))?;
         let stream_id = random_id("str_");
         let virtual_client = self.next_virtual_client.fetch_add(1, Ordering::Relaxed);
         let (queue, items) = pieces::StreamQueue::new();
@@ -283,13 +283,28 @@ mod tests {
                     ..Default::default()
                 })
                 .unwrap();
+            let key = session::ProofKey::generate().unwrap();
+            remote
+                .trust(
+                    "dev-phone".into(),
+                    key.thumbprint().into(),
+                    key.thumbprint().into(),
+                )
+                .unwrap();
+            remote
+                .trust(
+                    "dev-other".into(),
+                    key.thumbprint().into(),
+                    key.thumbprint().into(),
+                )
+                .unwrap();
             Self {
                 _dir: dir,
                 site,
                 runtime,
                 remote,
                 frames,
-                key: session::ProofKey::generate().unwrap(),
+                key,
                 asked: Default::default(),
             }
         }
@@ -330,7 +345,7 @@ mod tests {
             "folder_not_open"
         );
         let folders = &device.remote.project_bridge.folders;
-        folders.link(vec![device.site.clone()]).unwrap();
+        folders.link(vec![device.site.clone()], None).unwrap();
         assert_eq!(
             device.call(list)["result"]["response"]["kind"],
             "dirEntries"
@@ -355,7 +370,7 @@ mod tests {
             .remote
             .project_bridge
             .folders
-            .link(vec![device.site.clone()])
+            .link(vec![device.site.clone()], None)
             .unwrap();
         let text = "<é>\n".repeat(20_000);
         let asked =
@@ -420,7 +435,7 @@ mod tests {
             .remote
             .project_bridge
             .folders
-            .link(vec![device.site.clone()])
+            .link(vec![device.site.clone()], None)
             .unwrap();
         std::fs::write(device.site.join("a.txt"), "one").unwrap();
         let wait = json!({ "op": "waitForChange", "relative": "a.txt", "revision": "0" });
@@ -445,7 +460,7 @@ mod tests {
             .remote
             .project_bridge
             .folders
-            .link(vec![device.site.clone()])
+            .link(vec![device.site.clone()], None)
             .unwrap();
         let root = device.site.clone();
         let opened = device.ask("project.subscribe", json!({ "root": root }));
@@ -459,9 +474,7 @@ mod tests {
             device.ask_from("dev-other", true, "project.lsp.start", start.clone())["error"]["code"],
             "stream_gone"
         );
-        let client = match &lock(&device.remote.streams)[&stream] {
-            ActiveStream { virtual_client, .. } => *virtual_client,
-        };
+        let client = lock(&device.remote.streams)[&stream].virtual_client;
         device.remote.clients.send(
             client,
             HostEvent::ProjectLsp {

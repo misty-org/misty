@@ -59,11 +59,8 @@ pub(crate) fn active_call(id: &str) -> Option<ActiveCall> {
         .cloned()
 }
 
-pub(crate) async fn facts_of_run(app: &AppHandle, run_id: &str) -> RunFacts {
-    RunFacts {
-        agent_delete: crate::permissions::agent_delete_on(app),
-        ..facts_of_request(run_id)
-    }
+pub(crate) async fn facts_of_run(_app: &AppHandle, run_id: &str) -> RunFacts {
+    facts_of_request(run_id)
 }
 
 fn facts_of_request(run_id: &str) -> RunFacts {
@@ -208,6 +205,16 @@ pub(crate) async fn admit(
     if let Some(message) = super::take_over::refusal(&call.run_id, &call.name) {
         return Admission::Done(rejected("taken_over", message.to_owned()));
     }
+    if (call.name.starts_with("browser.")
+        || call.name.starts_with("screen.")
+        || call.name == "app.misty.browser")
+        && crate::browser::bot_browser::is_bot_paused(&facts.account, &facts.agent_id)
+    {
+        return Admission::Done(rejected(
+            "taken_over",
+            super::take_over::TAKEN_OVER.to_owned(),
+        ));
+    }
     let runs = family(app, facts).await;
     let input = prepared_input(&call.name, &call.input);
     match judge(store, facts, &runs, &call.name, input) {
@@ -290,8 +297,8 @@ pub async fn agent_program_opens(
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct AgentSettings {
+    pub(crate) loaded: bool,
     pub(crate) app_actions_ask: bool,
-    pub(crate) site_blocks: Option<crate::browser::SiteBlocks>,
     pub(crate) confirm_kinds: Option<Vec<String>>,
 }
 
@@ -312,15 +319,8 @@ pub(crate) fn agent_settings(store: &Store) -> AgentSettings {
     };
     let settings = &document["settings"];
     AgentSettings {
+        loaded: true,
         app_actions_ask: settings["app_actions_ask"].as_bool().unwrap_or(false),
-        site_blocks: Some(crate::browser::SiteBlocks {
-            sites: settings["agent_blocked_sites"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|site| site.as_str().map(str::to_owned))
-                .collect(),
-        }),
         confirm_kinds: settings["agent_confirm_kinds"].as_array().map(|kinds| {
             kinds
                 .iter()
@@ -400,7 +400,6 @@ pub(crate) fn page_policy(store: &Store, policy_call: Option<&str>) -> crate::br
     });
     crate::browser::PagePolicy {
         call,
-        site_blocks: settings.site_blocks,
         confirm_kinds: settings.confirm_kinds,
         grant_set,
     }
@@ -438,21 +437,18 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let store = Store::at(directory.path().join("misty.db"));
         let unset = agent_settings(&store);
-        assert!(
-            !unset.app_actions_ask && unset.site_blocks.is_none() && unset.confirm_kinds.is_none()
-        );
+        assert!(!unset.loaded && !unset.app_actions_ask && unset.confirm_kinds.is_none());
         store
             .connect()
             .unwrap()
             .execute(
                 "INSERT INTO settings_state(scope,revision,document) VALUES('device:agent-settings',1,?1)",
-                [json!({ "settings": { "app_actions_ask": true, "agent_blocked_sites": ["a.example"] } }).to_string()],
+                [json!({ "settings": { "app_actions_ask": true } }).to_string()],
             )
             .unwrap();
         let read = agent_settings(&store);
+        assert!(read.loaded);
         assert!(read.app_actions_ask);
-        let blocks = read.site_blocks.unwrap();
-        assert_eq!(blocks.sites, ["a.example"]);
         assert!(read.confirm_kinds.is_none());
     }
 

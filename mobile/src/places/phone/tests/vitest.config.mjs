@@ -6,5 +6,5 @@ const src = fileURLToPath(new URL("../../..", import.meta.url));
 export default defineConfig({
   root: src,
   resolve: { alias: { "@": src.replace(/\/$/, "") } },
-  test: { include: ["**/*.test.ts"], maxWorkers: 4 },
+  test: { setupFiles: [fileURLToPath(new URL("./setup.ts", import.meta.url))], include: ["**/*.test.ts"], maxWorkers: 4 },
 });

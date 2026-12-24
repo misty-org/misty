@@ -101,7 +101,7 @@ describe("SignInPage", () => {
       );
     });
 
-    expect(container.textContent).toContain("Welcome back");
+    expect(container.querySelector("h1")?.textContent).toBe("Sign in");
     expect(container.querySelector('input[type="email"]')).not.toBeNull();
     expect(container.querySelector('input[type="password"]')).not.toBeNull();
     expect(container.textContent).toContain("Don't have an account? Create one");

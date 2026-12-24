@@ -114,10 +114,18 @@ fn filter() -> Vec<libc::sock_filter> {
 
 /// Call while the process has one thread. Nothing it gives up comes back.
 pub fn confine() -> io::Result<()> {
-    let mut steps = filter();
+    let steps = filter();
+    install_bpf_program(&steps)
+}
+
+/// Installs a compiled seccomp-BPF filter program after locking `PR_SET_NO_NEW_PRIVS`.
+/// Shared by both the pure-data document worker (`confine`) and the Linux command-lock
+/// sandbox (`linux_sandbox`).
+pub(crate) fn install_bpf_program(steps: &[libc::sock_filter]) -> io::Result<()> {
+    let mut owned = steps.to_vec();
     let program = libc::sock_fprog {
-        len: steps.len() as u16,
-        filter: steps.as_mut_ptr(),
+        len: owned.len() as u16,
+        filter: owned.as_mut_ptr(),
     };
     // SAFETY: plain calls about this process; `program` and its steps live through the second one.
     let done = unsafe {
@@ -133,4 +141,98 @@ pub fn confine() -> io::Result<()> {
     } else {
         Err(io::Error::last_os_error())
     }
+}
+
+/// Builds a seccomp-BPF filter for Linux dev-tool command locking:
+/// - Kills the process on syscall architecture mismatch.
+/// - Blocks dangerous kernel/debugging/keychain/namespace syscalls with `EPERM`.
+/// - When `allow_network == false`, blocks socket creation and connections.
+/// - When `allow_network == true`, still blocks `AF_UNIX`, `AF_NETLINK`, `AF_PACKET`,
+///   and `AF_VSOCK` so Docker daemon sockets and netlink stay closed.
+pub(crate) fn command_lock_filter(allow_network: bool) -> Vec<libc::sock_filter> {
+    const LOAD: u16 = (libc::BPF_LD | libc::BPF_W | libc::BPF_ABS) as u16;
+    const SAME: u16 = (libc::BPF_JMP | libc::BPF_JEQ | libc::BPF_K) as u16;
+    const ANSWER: u16 = (libc::BPF_RET | libc::BPF_K) as u16;
+    const NUMBER: u32 = 0;
+    const ARCH: u32 = 4;
+    const ARG0: u32 = 16;
+
+    let step = |code, k, jt, jf| libc::sock_filter { code, jt, jf, k };
+    let mut blocked: Vec<libc::c_long> = vec![
+        libc::SYS_ptrace,
+        libc::SYS_mount,
+        libc::SYS_umount2,
+        libc::SYS_pivot_root,
+        libc::SYS_chroot,
+        libc::SYS_kexec_load,
+        libc::SYS_init_module,
+        libc::SYS_finit_module,
+        libc::SYS_delete_module,
+        libc::SYS_bpf,
+        libc::SYS_userfaultfd,
+        libc::SYS_perf_event_open,
+        libc::SYS_keyctl,
+        libc::SYS_add_key,
+        libc::SYS_request_key,
+        libc::SYS_process_vm_readv,
+        libc::SYS_process_vm_writev,
+        libc::SYS_setns,
+        libc::SYS_unshare,
+        libc::SYS_reboot,
+        libc::SYS_swapon,
+        libc::SYS_swapoff,
+    ];
+    if !allow_network {
+        blocked.extend([
+            libc::SYS_socket,
+            libc::SYS_connect,
+            libc::SYS_bind,
+            libc::SYS_listen,
+            libc::SYS_accept,
+            libc::SYS_accept4,
+            libc::SYS_sendto,
+            libc::SYS_sendmsg,
+        ]);
+    }
+
+    let mut program = vec![
+        step(LOAD, ARCH, 0, 0),
+        step(SAME, ARCHITECTURE, 1, 0),
+        step(ANSWER, libc::SECCOMP_RET_KILL_PROCESS, 0, 0),
+        step(LOAD, NUMBER, 0, 0),
+    ];
+    for nr in blocked {
+        program.push(step(SAME, nr as u32, 0, 1));
+        program.push(step(
+            ANSWER,
+            libc::SECCOMP_RET_ERRNO | libc::EPERM as u32,
+            0,
+            0,
+        ));
+    }
+    if allow_network {
+        const AF_UNIX: u32 = libc::AF_UNIX as u32;
+        const AF_NETLINK: u32 = libc::AF_NETLINK as u32;
+        const AF_PACKET: u32 = libc::AF_PACKET as u32;
+        const AF_VSOCK: u32 = 40;
+        program.push(step(SAME, libc::SYS_socket as u32, 0, 9));
+        program.push(step(LOAD, ARG0, 0, 0));
+        for family in [AF_UNIX, AF_NETLINK, AF_PACKET, AF_VSOCK] {
+            program.push(step(SAME, family, 0, 1));
+            program.push(step(
+                ANSWER,
+                libc::SECCOMP_RET_ERRNO | libc::EPERM as u32,
+                0,
+                0,
+            ));
+        }
+    }
+    program.push(step(ANSWER, libc::SECCOMP_RET_ALLOW, 0, 0));
+    program
+}
+
+/// Applies the command-lock seccomp-BPF filter to the current single-threaded process.
+pub(crate) fn confine_command_lock(allow_network: bool) -> io::Result<()> {
+    let steps = command_lock_filter(allow_network);
+    install_bpf_program(&steps)
 }

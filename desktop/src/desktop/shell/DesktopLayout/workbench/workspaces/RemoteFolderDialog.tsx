@@ -23,7 +23,7 @@ import {
   SshSetup,
   useRemoteTargetHealth,
 } from "@/features/editor";
-import { folderOn } from "@/shared/lib/remote_folder";
+import { folderOn } from "@misty/work/project/remote_folder";
 import { useCurrentDeviceId } from "@/desktop/shell/DesktopLayout/workbench/bot_registry";
 import { HostPickerDialog } from "@/desktop/shell/DesktopLayout/workbench/HostPicker";
 import { readHostRemotesStatus } from "@/desktop/shell/DesktopLayout/workbench/ssh_hosts";

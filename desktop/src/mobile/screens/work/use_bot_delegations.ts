@@ -21,7 +21,7 @@ export function useBotDelegations(bot: BotRecord | undefined, deviceOnline: bool
   const [delegations, setDelegations] = useState<HostDurableBotDelegation[]>([]);
 
   const syncBot = useCallback(async () => {
-    if (!bot) return;
+    if (!bot || !bot.deviceId) return;
     const saved = await hostBotStateGet(bot.deviceId, bot.botId).catch(() => null);
     if (!saved) return;
     setDelegations(saved.delegations ?? []);
@@ -38,7 +38,7 @@ export function useBotDelegations(bot: BotRecord | undefined, deviceOnline: bool
       approvalRequestId: string,
       decision: ApprovalDecisionValue,
     ) => {
-      if (!bot || !deviceOnline) return;
+      if (!bot || !bot.deviceId || !deviceOnline) return;
       try {
         const res = await hostBotDelegationAnswer(bot.deviceId, {
           delegation_id: delegation.delegation_id,
@@ -66,7 +66,7 @@ export function useBotDelegations(bot: BotRecord | undefined, deviceOnline: bool
 
   const cancelDelegation = useCallback(
     async (delegation: HostDurableBotDelegation) => {
-      if (!bot || !deviceOnline) return;
+      if (!bot || !bot.deviceId || !deviceOnline) return;
       try {
         const res = await hostBotDelegationCancel(bot.deviceId, delegation.delegation_id);
         await hostStopTurn(delegation.target_device_id, {

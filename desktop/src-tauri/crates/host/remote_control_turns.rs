@@ -1,0 +1,1098 @@
+//! Bot and remote turn lifecycle extracted from `remote_control.rs`:
+//! - Per-job isolated scratch folder `bots/<bot_id>/<job_id>` (removes `"first open folder"` fallback!).
+//! - Memory start index strictly as marked reference data (never concatenated onto `instructions`!).
+//! - Real MCP server config + per-run token on every Bot turn (fixes `mcp: Value::Null`!).
+//! - CLI built-in tool lockdown via `engine::bot_lockdown::BotLockdownConfig`.
+//! - Busy Bot returns `outcome: "waiting"` without dropping messages.
+//! - Honest same-owner Stop with escalation to process-group `force_stop` and real confirmation state.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use engine::bot_lockdown::{apply_to_hosted_spec, BotLockdownConfig};
+use engine::history_seed::{build_history_seed, SavedTurn, DEFAULT_HISTORY_SEED_CHARS};
+use misty_tools::{BotCardScope, CallerKind, PermissionMode, TaintState};
+use protocol::Reply;
+use serde_json::{json, Value};
+
+use super::{
+    lock, normalize_and_cap_approval_policy, now_ms, random_id, shown_file, RemoteControl,
+    RemoteTurnStartParams, RemoteTurnStartResult, RequestLedgerEntry, MAX_LEDGER_ENTRIES,
+};
+use crate::bot_jobs::{
+    build_fresh_job_seed, create_job_scratch_dir, sweep_expired_scratch_dirs, today_day_key,
+    ActiveBotJob, JobStepDecision, SCRATCH_RETENTION,
+};
+use crate::mcp_proxy::USUAL_PORT;
+use crate::mcp_server::{HostMcpRun, HostMcpServer};
+
+const MEMORY_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
+const SEED_FETCH_WAIT: std::time::Duration = std::time::Duration::from_secs(4);
+const MAX_MULTI_TURN_ITERATIONS: usize = 32;
+
+/// H5: Seeds ONLY minimal CLI auth credentials (`~/.codex/auth.json` for Codex,
+/// `~/.claude/.credentials.json` for Claude) into `isolated_config_dir` with `0600`
+/// permissions — NEVER copying `settings.json`, hooks, skills, or personal MCP configs.
+pub(super) fn seed_isolated_cli_auth(isolated_config_dir: &Path, provider: &str) {
+    let Some(home) = std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .map(PathBuf::from)
+    else {
+        let _ = create_private_dir(isolated_config_dir);
+        return;
+    };
+    seed_isolated_cli_auth_from_home(isolated_config_dir, provider, &home);
+}
+
+pub(super) fn seed_isolated_cli_auth_from_home(
+    isolated_config_dir: &Path,
+    provider: &str,
+    home: &Path,
+) {
+    if let Err(err) = create_private_dir(isolated_config_dir) {
+        tracing::warn!(error = %err, "failed to create isolated .cli_config directory");
+        return;
+    }
+    let candidate = match provider.trim().to_ascii_lowercase().as_str() {
+        "codex" => Some((
+            home.join(".codex").join("auth.json"),
+            isolated_config_dir.join("auth.json"),
+        )),
+        "claude" => Some((
+            home.join(".claude").join(".credentials.json"),
+            isolated_config_dir.join(".credentials.json"),
+        )),
+        _ => None,
+    };
+    let Some((src, dst)) = candidate else {
+        return;
+    };
+    let Ok(meta) = std::fs::symlink_metadata(&src) else {
+        return;
+    };
+    if !meta.file_type().is_file() {
+        return;
+    }
+    let Ok(bytes) = std::fs::read(&src) else {
+        return;
+    };
+    if let Err(err) = write_private_file(&dst, &bytes) {
+        tracing::warn!(
+            provider = %provider,
+            error = %err,
+            "failed to seed isolated CLI auth credentials"
+        );
+    }
+}
+
+fn create_private_dir(path: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(path)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700))?;
+    }
+    Ok(())
+}
+
+fn write_private_file(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write as _;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+        let mut f = std::fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(0o600)
+            .open(path)?;
+        f.write_all(bytes)?;
+        f.flush()?;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
+        Ok(())
+    }
+    #[cfg(not(unix))]
+    {
+        let mut f = std::fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .open(path)?;
+        f.write_all(bytes)?;
+        f.flush()?;
+        Ok(())
+    }
+}
+
+pub(super) fn parse_saved_turns(session_id: &str, raw: &Value) -> Vec<SavedTurn> {
+    let mut out = Vec::new();
+    let Some(arr) = raw["turns"].as_array() else {
+        return out;
+    };
+    for item in arr {
+        let id = item["id"].as_str().unwrap_or("").to_owned();
+        if id.is_empty() {
+            continue;
+        }
+        let doc = &item["document"];
+        let prompt = doc["run"]["prompt"]
+            .as_str()
+            .or_else(|| doc["prompt"].as_str())
+            .or_else(|| item["prompt"].as_str())
+            .unwrap_or("")
+            .to_owned();
+        let mut assistant_reply = doc["assistant_reply"].as_str().unwrap_or("").to_owned();
+        let mut tool_summaries = Vec::new();
+        if let Some(events) = doc["events"].as_array() {
+            for ev in events {
+                match ev["kind"].as_str() {
+                    Some("message") => {
+                        if let Some(txt) = ev["payload"]["text"].as_str() {
+                            assistant_reply = txt.to_owned();
+                        }
+                    }
+                    Some("item") => {
+                        let it = &ev["payload"]["item"];
+                        if let Some(title) = it["title"]
+                            .as_str()
+                            .or_else(|| it["tool"].as_str())
+                            .or_else(|| it["summary"].as_str())
+                        {
+                            tool_summaries.push(title.to_owned());
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        let taint_sources = item["taint_sources"]
+            .as_array()
+            .map(|a| {
+                a.iter()
+                    .filter_map(|v| v.as_str().map(str::to_owned))
+                    .collect()
+            })
+            .unwrap_or_default();
+        out.push(SavedTurn {
+            id,
+            session_id: session_id.to_owned(),
+            device_id: item["device_id"].as_str().unwrap_or("").to_owned(),
+            parent_turn_id: item["parent_turn_id"].as_str().unwrap_or("").to_owned(),
+            started_at: item["started_at"].as_str().unwrap_or("").to_owned(),
+            prompt,
+            assistant_reply,
+            tool_summaries,
+            hidden_thinking: None,
+            raw_outputs: Vec::new(),
+            taint_private: item["taint_private"].as_bool().unwrap_or(true),
+            taint_outside: item["taint_outside"].as_bool().unwrap_or(false),
+            taint_sources,
+        });
+    }
+    out
+}
+
+impl RemoteControl {
+    /// Starts a Bot's turn:
+    /// 1. Loads short memory start index strictly as marked reference data (NEVER system prompt),
+    ///    skipping private memory for open-web research Bots and surfacing explicit errors on failure.
+    /// 2. Creates an isolated per-job scratch folder `bots/<bot_id>/<job_id>` when no explicit
+    ///    authorized folder was passed (removes `"first open folder"` fallback!).
+    /// 3. Wires a real headless MCP server config + per-run token (fixes `mcp: Value::Null`!).
+    /// 4. Applies CLI built-in tool lockdown (`BotLockdownConfig`) and `same_owner_control`.
+    pub(super) async fn start_bot_turn(
+        self: &Arc<Self>,
+        mut params: RemoteTurnStartParams,
+    ) -> Result<RemoteTurnStartResult, (&'static str, String)> {
+        if self.device_trust.bots_halted() {
+            return Err((
+                "bots_halted",
+                "All Bots are stopped on this computer. Re-enable Bots to run jobs again.".into(),
+            ));
+        }
+        if !engine::EngineKind::from_id(&params.provider).is_some_and(BotLockdownConfig::supports) {
+            return Err((
+                "invalid",
+                "A Bot can run only on Claude Code or Codex, where Misty can switch off the agent's own tools. Choose one of them in the Bot's settings.".into(),
+            ));
+        }
+
+        let bot_id = params
+            .verified_card
+            .as_ref()
+            .map(|c| c.bot_id.clone())
+            .unwrap_or_else(|| params.session.trim().to_owned());
+        let job_id = if params.run_id.trim().is_empty() {
+            random_id("bjob_")
+        } else {
+            params.run_id.trim().to_owned()
+        };
+        params.run_id = job_id.clone();
+
+        // Memory as marked reference data ONLY (NEVER concatenated onto params.instructions!).
+        let mut initial_taint = TaintState::default();
+        let is_open_web = params
+            .verified_card
+            .as_ref()
+            .is_some_and(|c| c.is_open_web_research());
+        let allowed_spaces = params
+            .verified_card
+            .as_ref()
+            .map(|c| c.scope.allowed_spaces.clone())
+            .unwrap_or_default();
+        let fresh_session = self.engines.session_info(params.session.trim()).is_none();
+        let mut fetched_memory_index: Option<crate::memory_index::MemoryStartIndex> = None;
+        if fresh_session && self.realtime.status().connected && !is_open_web {
+            let owner_id = self.realtime.status().account.unwrap_or_default();
+            match tokio::time::timeout(
+                MEMORY_WAIT,
+                crate::memory_index::fetch_start_index(
+                    &self.realtime,
+                    &owner_id,
+                    &allowed_spaces,
+                    false,
+                ),
+            )
+            .await
+            {
+                Ok(Ok(Some(index))) => {
+                    initial_taint.private |= index.taint_private;
+                    fetched_memory_index = Some(index);
+                }
+                Ok(Ok(None)) => {}
+                Ok(Err(err)) => {
+                    // Explicit error surfaced if memory fails to load when connected!
+                    return Err(("memory_load_failed", err.to_string()));
+                }
+                Err(_) => {
+                    return Err((
+                        "memory_load_failed",
+                        "Timed out loading Misty memory for this Bot run.".into(),
+                    ));
+                }
+            }
+        }
+
+        // M5: Build fresh per-job seed via `build_fresh_job_seed` when starting a Bot job
+        // with a verified card (seeding Bot card summary + memory index + recent reports + request).
+        if let Some(card) = params.verified_card.as_ref() {
+            let mut recent_reports = Vec::new();
+            let mut recent_messages = Vec::new();
+            if fresh_session && self.realtime.status().connected {
+                let encoded_bot: String =
+                    url::form_urlencoded::byte_serialize(card.bot_id.as_bytes()).collect();
+                if let Ok(Ok(jobs_val)) = tokio::time::timeout(
+                    SEED_FETCH_WAIT,
+                    self.realtime.get(&format!("/me/bots/{encoded_bot}/jobs")),
+                )
+                .await
+                {
+                    if let Some(arr) = jobs_val["jobs"].as_array() {
+                        for item in arr.iter().take(5) {
+                            let summary = item["report_json"]["done"]
+                                .as_str()
+                                .or_else(|| item["title"].as_str())
+                                .unwrap_or("")
+                                .trim();
+                            if !summary.is_empty() {
+                                recent_reports.push(summary.to_owned());
+                            }
+                        }
+                    }
+                }
+                let encoded_sess: String =
+                    url::form_urlencoded::byte_serialize(params.session.trim().as_bytes())
+                        .collect();
+                if let Ok(Ok(turns_val)) = tokio::time::timeout(
+                    SEED_FETCH_WAIT,
+                    self.realtime
+                        .get(&format!("/me/agent-sessions/{encoded_sess}/turns")),
+                )
+                .await
+                {
+                    for turn in parse_saved_turns(params.session.trim(), &turns_val)
+                        .into_iter()
+                        .rev()
+                        .take(5)
+                    {
+                        if !turn.prompt.trim().is_empty() {
+                            recent_messages.push(turn.prompt);
+                        }
+                    }
+                    recent_messages.reverse();
+                }
+            }
+            let seeded = build_fresh_job_seed(
+                card,
+                fetched_memory_index.as_ref(),
+                &recent_messages,
+                &recent_reports,
+                &params.prompt,
+            );
+            // Store the seed prefix separately so the raw prompt stays intact in `request_ledger`.
+            if let Some(prefix) = seeded.strip_suffix(&params.prompt) {
+                params.prompt_prefix = Some(prefix.to_owned());
+            } else {
+                params.prompt_prefix = Some(seeded);
+            }
+        } else if let Some(index) = fetched_memory_index {
+            params.prompt_prefix = Some(format!("{}\n\n", index.reference_block));
+        }
+
+        // Sweep expired (> 14-day) Bot scratch folders and create isolated per-job scratch folder
+        // when no explicit authorized location is set (NO `"first open folder"` fallback!).
+        let active_dirs = self.active_jobs.active_scratch_dirs();
+        let _ = sweep_expired_scratch_dirs(&self.host_dir, &active_dirs, SCRATCH_RETENTION);
+        let scratch_dir =
+            create_job_scratch_dir(&self.host_dir, &bot_id, &job_id).map_err(|err| {
+                (
+                    "failed",
+                    format!("Could not create Bot scratch folder: {err}"),
+                )
+            })?;
+        if params
+            .location
+            .as_deref()
+            .is_none_or(|at| at.trim().is_empty())
+        {
+            params.location = self
+                .bot_worker
+                .folder_of(params.session.trim())
+                .or_else(|| Some(scratch_dir.to_string_lossy().into_owned()));
+        }
+
+        let session = params.session.trim().to_owned();
+        let active_job = self.active_jobs.register(ActiveBotJob::new(
+            job_id.clone(),
+            bot_id.clone(),
+            session.clone(),
+            params.request_id.clone(),
+            params.provider.clone(),
+            params.origin_kind.clone(),
+            String::new(),
+            scratch_dir.clone(),
+            initial_taint,
+        ));
+
+        // Bind host MCP proxy & register per-run host token (fixes `mcp: Value::Null`!).
+        let mcp_run_token = random_id("hmcp_");
+        let mcp_port = self.mcp_proxy.port(USUAL_PORT).await.ok();
+        let (mode, card_scope, daily_minutes, daily_usd, card_version) =
+            match params.verified_card.as_ref() {
+                Some(card) => (
+                    card.permission_mode,
+                    card.scope.clone(),
+                    card.daily_minutes_limit,
+                    card.daily_usd_limit_cents,
+                    card.card_version,
+                ),
+                None => (PermissionMode::Ask, BotCardScope::default(), 120, 500, 1),
+            };
+        let run_pass_token = self
+            .acquire_run_pass(
+                &bot_id,
+                &job_id,
+                &session,
+                card_version,
+                &params.prompt,
+                &card_scope.allowed_spaces,
+            )
+            .await;
+        self.mcp_server.register_run(HostMcpRun {
+            run_token: mcp_run_token.clone(),
+            job_id: job_id.clone(),
+            bot_id: bot_id.clone(),
+            provider: params.provider.clone(),
+            caller: CallerKind::Bot,
+            mode,
+            card: card_scope,
+            daily_minutes_limit: daily_minutes,
+            daily_usd_limit_cents: daily_usd,
+            run_pass_token,
+            api_base: self.realtime.status().api_base,
+            active_job: Some(active_job),
+            allowed_tools: None,
+            script_is_approved: false,
+            origin_kind: params.origin_kind.clone(),
+            parent_job_id: String::new(),
+            inside_ask_turn: false,
+        });
+        let mcp_config = mcp_port
+            .map(|port| HostMcpServer::mcp_config_for(port, &mcp_run_token))
+            .unwrap_or(Value::Null);
+
+        // H5: Seed ONLY minimal CLI auth credentials (`auth.json` / `.credentials.json`) with 0600 perms.
+        let isolated_config_dir = scratch_dir.join(".cli_config");
+        seed_isolated_cli_auth(&isolated_config_dir, &params.provider);
+        let perm_mode_str = match mode {
+            PermissionMode::Bypass => "bypass",
+            PermissionMode::ApprovedAhead => "approved_ahead",
+            PermissionMode::Ask => "ask",
+        };
+        let lockdown = BotLockdownConfig::for_bot(perm_mode_str, isolated_config_dir.clone());
+
+        let files = params
+            .attachments
+            .iter()
+            .filter_map(|file| file.path.as_ref().map(PathBuf::from))
+            .chain(params.files.iter().cloned())
+            .map(|path| shown_file(&path))
+            .collect();
+        let (provider, prompt, sender_id) = (
+            params.provider.clone(),
+            params.prompt.clone(),
+            params.sender.clone(),
+        );
+        params.prompt = engine::attached_files::with_attached_files(params.prompt, &params.files);
+        let (sink, hears) = self.hear_session(&session);
+        let started =
+            self.start_remote_turn_with_bot_opts(params, Some((mcp_config, lockdown, scratch_dir)));
+        let Ok(RemoteTurnStartResult::Dispatched {
+            session,
+            run_id,
+            request_id,
+            fut,
+        }) = started
+        else {
+            self.clients.remove_broadcast_sink(sink);
+            self.mcp_server.unregister_run(&mcp_run_token);
+            self.active_jobs.remove(&job_id);
+            let _ = std::fs::remove_dir_all(&isolated_config_dir);
+            return started;
+        };
+        let asked = crate::bot_turns::Asked {
+            session: session.clone(),
+            run_id: run_id.clone(),
+            provider: provider.clone(),
+            prompt,
+            files,
+        };
+        let this = self.clone();
+        let follow_session = session.clone();
+        let fut = Box::pin(async move {
+            let accepted = fut.await;
+            if accepted.is_err() {
+                this.clients.remove_broadcast_sink(sink);
+                this.mcp_server.unregister_run(&mcp_run_token);
+                this.active_jobs.remove(&job_id);
+                let _ = std::fs::remove_dir_all(&isolated_config_dir);
+                return accepted;
+            }
+            let folder = this
+                .engines
+                .session_info(&asked.session)
+                .and_then(|info| info.folder)
+                .map(|folder| folder.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let device = lock(&this.device_id).clone().unwrap_or_default();
+            let runtime = this.runtime.clone();
+            runtime.spawn(async move {
+                let mut current_sink = sink;
+                let mut current_asked = asked;
+                let mut current_hears = hears;
+                let mut final_state = "completed";
+                let mut stop_reason = String::new();
+                let mut final_summary = String::new();
+
+                for step in 0..MAX_MULTI_TURN_ITERATIONS {
+                    let prev_facts = this
+                        .active_jobs
+                        .get(&job_id)
+                        .map(|j| lock(&j).recorded_facts.len())
+                        .unwrap_or(0);
+                    let turn_res = this
+                        .bot_turns
+                        .clone()
+                        .follow(current_asked, folder.clone(), device.clone(), current_hears)
+                        .await;
+                    this.clients.remove_broadcast_sink(current_sink);
+                    if !turn_res.last_assistant_text.trim().is_empty() {
+                        final_summary = turn_res.last_assistant_text.clone();
+                    }
+
+                    let Some(job_arc) = this.active_jobs.get(&job_id) else {
+                        break;
+                    };
+                    let (made_progress, needs_reverify, has_open_checklist) = {
+                        let mut g = lock(&job_arc);
+                        g.cost_cents = g.cost_cents.saturating_add(turn_res.cost_cents);
+                        if !turn_res.last_assistant_text.trim().is_empty() {
+                            g.partial_output = turn_res.last_assistant_text.clone();
+                        }
+                        let facts_grew = g.recorded_facts.len() > prev_facts;
+                        let progressed = turn_res.state == "completed"
+                            && (facts_grew || !turn_res.last_assistant_text.trim().is_empty());
+                        let open_checklist =
+                            !g.done_when.is_empty() && g.done_when.iter().any(|i| !i.done);
+                        (progressed, g.lease_needs_reverify, open_checklist)
+                    };
+
+                    // Re-verify server lease on wake before any further step.
+                    let lease_valid = if needs_reverify {
+                        if !this.realtime.status().connected {
+                            None
+                        } else {
+                            match this
+                                .realtime
+                                .call(
+                                    &format!("/me/bots/{bot_id}/jobs/{job_id}/heartbeat"),
+                                    json!({}),
+                                )
+                                .await
+                            {
+                                Ok(_) => {
+                                    lock(&job_arc).last_heartbeat_ok = std::time::Instant::now();
+                                    Some(true)
+                                }
+                                Err(crate::realtime::Failure::SignedOut) => None,
+                                Err(crate::realtime::Failure::Server(msg)) => {
+                                    if msg.contains("409")
+                                        || msg.contains("403")
+                                        || msg.contains("404")
+                                    {
+                                        Some(false)
+                                    } else {
+                                        None
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        None
+                    };
+
+                    let decision = lock(&job_arc).evaluate_turn_boundary(made_progress, lease_valid);
+                    let next_prompt = match decision {
+                        JobStepDecision::DeliverUserMessage { text, .. } => Some(text),
+                        JobStepDecision::Continue
+                            if has_open_checklist
+                                && turn_res.state == "completed"
+                                && step + 1 < MAX_MULTI_TURN_ITERATIONS =>
+                        {
+                            Some(
+                                "Continue working through your remaining unfinished checklist items."
+                                    .to_owned(),
+                            )
+                        }
+                        JobStepDecision::Continue | JobStepDecision::Complete => {
+                            final_state = match turn_res.state.as_str() {
+                                "failed" => "failed",
+                                "canceled" => "stopped",
+                                _ => "completed",
+                            };
+                            break;
+                        }
+                        JobStepDecision::Stuck => {
+                            final_state = "stuck";
+                            stop_reason = "stuck_no_progress".to_owned();
+                            break;
+                        }
+                        JobStepDecision::TimeCapReached => {
+                            final_state = "stopped";
+                            stop_reason = "time_cap_reached".to_owned();
+                            break;
+                        }
+                        JobStepDecision::OfflineHalted => {
+                            final_state = "stopped";
+                            stop_reason = "offline_lease_expired".to_owned();
+                            break;
+                        }
+                        JobStepDecision::LeaseLostArrivedLate => {
+                            final_state = "stopped";
+                            stop_reason = "arrived_late".to_owned();
+                            let partial = lock(&job_arc).partial_output.clone();
+                            if !partial.is_empty() {
+                                final_summary = partial;
+                            } else {
+                                final_summary = "arrived late".to_owned();
+                            }
+                            break;
+                        }
+                    };
+
+                    let Some(follow_text) = next_prompt else {
+                        break;
+                    };
+                    let next_run_id = random_id("bturn_");
+                    let turn_input = engine::adapter::TurnInput {
+                        turn: engine::TurnId::from(next_run_id.as_str()),
+                        text: follow_text.clone(),
+                        attachments: Vec::new(),
+                        sender: sender_id.clone(),
+                        intent: engine::items::InputIntent::TurnStart,
+                    };
+                    let Ok(input_json) = serde_json::to_string(&turn_input) else {
+                        break;
+                    };
+                    let (next_sink, next_hears) = this.hear_session(&follow_session);
+                    match this.engines.send(
+                        &follow_session,
+                        next_run_id.clone(),
+                        &input_json,
+                        next_run_id.clone(),
+                        Vec::new(),
+                    ) {
+                        Ok(send_fut) => {
+                            if send_fut.await.is_err() {
+                                this.clients.remove_broadcast_sink(next_sink);
+                                break;
+                            }
+                            current_sink = next_sink;
+                            current_hears = next_hears;
+                            current_asked = crate::bot_turns::Asked {
+                                session: follow_session.clone(),
+                                run_id: next_run_id,
+                                provider: provider.clone(),
+                                prompt: follow_text,
+                                files: Vec::new(),
+                            };
+                        }
+                        Err(_) => {
+                            this.clients.remove_broadcast_sink(next_sink);
+                            break;
+                        }
+                    }
+                }
+
+                // M5: Build standardized 5-part report (running `detect_proof_mismatch`!) and
+                // POST `/me/bots/{botID}/jobs/{jobID}/complete` logging any HTTP failure cleanly!
+                if let Some(job_arc) = this.active_jobs.get(&job_id) {
+                    let report = lock(&job_arc).build_report(final_summary);
+                    let recorded_facts = lock(&job_arc).recorded_facts.clone();
+                    let _ = this.local_db.add_daily_usage(
+                        &bot_id,
+                        &today_day_key(),
+                        report.working_seconds.max(1),
+                        report.cost_cents.unwrap_or(0),
+                    );
+                    if this.realtime.status().connected {
+                        if let Err(err) = this
+                            .realtime
+                            .call(
+                                &format!("/me/bots/{bot_id}/jobs/{job_id}/complete"),
+                                json!({
+                                    "state": final_state,
+                                    "report_json": report,
+                                    "recorded_facts_json": recorded_facts,
+                                    "working_seconds": report.working_seconds,
+                                    "cost_cents": report.cost_cents.unwrap_or(0),
+                                    "stop_reason": stop_reason,
+                                }),
+                            )
+                            .await
+                        {
+                            tracing::warn!(
+                                bot_id = %bot_id,
+                                job_id = %job_id,
+                                state = %final_state,
+                                error = ?err,
+                                "failed to post Bot job completion report to server"
+                            );
+                        }
+                    }
+                }
+
+                this.mcp_server.unregister_run(&mcp_run_token);
+                this.active_jobs.remove(&job_id);
+                // H5: Remove isolated `.cli_config` auth folder as soon as the job finishes!
+                let _ = std::fs::remove_dir_all(&isolated_config_dir);
+            });
+            accepted
+        });
+        Ok(RemoteTurnStartResult::Dispatched {
+            session,
+            run_id,
+            request_id,
+            fut,
+        })
+    }
+
+    /// M12: Seeds a fresh cross-computer non-Bot chat/project session with recent saved server
+    /// turns via `engine::history_seed::build_history_seed`.
+    pub(super) async fn seed_chat_history_if_needed(&self, params: &mut RemoteTurnStartParams) {
+        if params.verified_card.is_some() {
+            return;
+        }
+        let session = params.session.trim();
+        if session.is_empty()
+            || self.engines.session_info(session).is_some()
+            || !self.realtime.status().connected
+        {
+            return;
+        }
+        let encoded: String = url::form_urlencoded::byte_serialize(session.as_bytes()).collect();
+        let Ok(Ok(raw)) = tokio::time::timeout(
+            SEED_FETCH_WAIT,
+            self.realtime
+                .get(&format!("/me/agent-sessions/{encoded}/turns")),
+        )
+        .await
+        else {
+            return;
+        };
+        let saved_turns = parse_saved_turns(session, &raw);
+        if saved_turns.is_empty() {
+            return;
+        }
+        let seed = build_history_seed(&saved_turns, DEFAULT_HISTORY_SEED_CHARS);
+        if !seed.context_text.is_empty() {
+            params.prompt_prefix = Some(format!("{}\n\n", seed.context_text));
+        }
+    }
+
+    pub(super) async fn acquire_run_pass(
+        &self,
+        bot_id: &str,
+        job_id: &str,
+        session_id: &str,
+        card_version: i64,
+        title: &str,
+        allowed_spaces: &[String],
+    ) -> String {
+        let device_id = lock(&self.device_id).clone().unwrap_or_default();
+        if !self.realtime.status().connected {
+            return String::new();
+        }
+        let short_title: String = title.chars().take(120).collect();
+        let _ = self
+            .realtime
+            .call(
+                &format!("/me/bots/{bot_id}/jobs"),
+                json!({
+                    "id": job_id,
+                    "session_id": session_id,
+                    "device_id": device_id,
+                    "state": "running",
+                    "card_version": card_version.max(1),
+                    "title": short_title,
+                }),
+            )
+            .await;
+        match self
+            .realtime
+            .call(
+                &format!("/me/bots/{bot_id}/jobs/{job_id}/run-pass"),
+                json!({
+                    "bot_id": bot_id,
+                    "device_id": device_id,
+                    "allowed_space_ids": allowed_spaces,
+                    "capabilities": ["*"],
+                }),
+            )
+            .await
+        {
+            Ok(resp) => resp["token"]
+                .as_str()
+                .filter(|t| t.starts_with("mrp_"))
+                .unwrap_or("")
+                .to_owned(),
+            Err(_) => String::new(),
+        }
+    }
+
+    pub(crate) fn start_remote_turn(
+        &self,
+        params: RemoteTurnStartParams,
+    ) -> Result<RemoteTurnStartResult, (&'static str, String)> {
+        self.start_remote_turn_with_bot_opts(params, None)
+    }
+
+    fn start_remote_turn_with_bot_opts(
+        &self,
+        params: RemoteTurnStartParams,
+        bot_opts: Option<(Value, BotLockdownConfig, PathBuf)>,
+    ) -> Result<RemoteTurnStartResult, (&'static str, String)> {
+        let session = params.session.trim().to_owned();
+        if session.is_empty() {
+            return Err(("invalid", "Missing session.".into()));
+        }
+        if params.prompt.is_empty() {
+            return Err(("invalid", "Missing prompt.".into()));
+        }
+        let ledger_key = if !params.request_id.trim().is_empty() {
+            params.request_id.trim().to_owned()
+        } else if !params.client_message_id.trim().is_empty() {
+            params.client_message_id.trim().to_owned()
+        } else {
+            random_id("req_")
+        };
+
+        // 1. Check idempotency ledger BEFORE any side effects.
+        {
+            let ledger = lock(&self.request_ledger);
+            if let Some(existing) = ledger.get(&ledger_key) {
+                if existing.session == session && existing.prompt == params.prompt {
+                    return Ok(RemoteTurnStartResult::Replayed(existing.clone()));
+                }
+                return Err((
+                    "request_conflict",
+                    format!(
+                        "Request `{ledger_key}` already exists with a different session or prompt."
+                    ),
+                ));
+            }
+        }
+
+        let existing_session = self.engines.session_info(&session);
+
+        // 2. Validate provider via EngineKind + ProviderProbeCache.
+        let provider = params.provider.trim().to_ascii_lowercase();
+        let engine_kind = engine::EngineKind::ALL
+            .into_iter()
+            .find(|kind| kind.id() == provider)
+            .ok_or_else(|| ("invalid", format!("Unsupported provider `{provider}`.")))?;
+        if let Some(problem) = engine_kind.chat_problem() {
+            return Err(("invalid", problem.into()));
+        }
+        let statuses = self.providers.probe(&params.host_label, false);
+        if let Some(status) = statuses.iter().find(|s| s.id == provider) {
+            if !status.installed {
+                return Err((
+                    "provider_not_installed",
+                    status.setup_hint.clone().unwrap_or_else(|| {
+                        format!("Install `{provider}` on {}.", params.host_label)
+                    }),
+                ));
+            }
+            if matches!(
+                status.auth_state,
+                protocol::AuthState::SignedOut | protocol::AuthState::Expired
+            ) {
+                return Err((
+                    "provider_signed_out",
+                    status.setup_hint.clone().unwrap_or_else(|| {
+                        format!("Sign in to `{provider}` on {}.", params.host_label)
+                    }),
+                ));
+            }
+        }
+
+        // 3. Validate canonical location (allow Bot scratch folder or authorized roots; NO silent fallback!).
+        let scratch_ref = bot_opts.as_ref().map(|(_, _, dir)| dir.clone());
+        let validated_location = match params
+            .location
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            Some(raw) if params.project => Some(PathBuf::from(raw)),
+            Some(raw) if scratch_ref.as_deref() == Some(Path::new(raw)) => Some(PathBuf::from(raw)),
+            Some(raw) => Some(self.authorized_path(raw)?),
+            None => scratch_ref,
+        };
+
+        // 4. Normalize approval_policy and cap by host policy ceiling.
+        let mode = normalize_and_cap_approval_policy(
+            params.approval_policy.as_deref(),
+            self.host_max_approval_policy(),
+        )
+        .map_err(|msg| ("invalid", msg))?;
+        if !engine_kind.asks_first() && mode != engine::modes::MistyMode::FullAccess {
+            return Err((
+                "invalid",
+                "Hermes runs some commands without asking, so it can start from another device only with Full access.".into(),
+            ));
+        }
+
+        let run_id = if params.run_id.trim().is_empty() {
+            random_id("run_")
+        } else {
+            params.run_id.trim().to_owned()
+        };
+
+        // 5. Auto-open a real engine session if not already active.
+        if existing_session.is_none() {
+            // Milestone 1: NO `"first open folder"` fallback! Must have an explicit folder or Bot scratch dir.
+            let folder = validated_location.ok_or_else(|| {
+                (
+                    "denied",
+                    "No folder or Bot scratch directory is available for this run.".into(),
+                )
+            })?;
+            #[cfg(test)]
+            let binary = lock(&self.binary_override).clone().unwrap_or_else(|| {
+                crate::provider_probe::find_in_path(engine_kind.binary_name())
+                    .unwrap_or_else(|| PathBuf::from(engine_kind.binary_name()))
+            });
+            #[cfg(not(test))]
+            let binary = crate::provider_probe::find_in_path(engine_kind.binary_name())
+                .unwrap_or_else(|| PathBuf::from(engine_kind.binary_name()));
+            let (mcp_val, lockdown_opt) = match bot_opts {
+                Some((mcp, lock_cfg, _)) => (mcp, Some(lock_cfg)),
+                None => (Value::Null, None),
+            };
+            let mut spec = engine::hosted::HostedSpec {
+                engine: engine_kind,
+                thread: engine::ThreadId::from(session.as_str()),
+                folder: folder.clone(),
+                extra_dirs: Some(self.queue.files_of(&session))
+                    .filter(|files| !params.project || files.is_dir())
+                    .into_iter()
+                    .collect(),
+                binary,
+                env: engine::run_env::usual_run_env(),
+                resume: params
+                    .project
+                    .then(|| self.earlier_session(&session, engine_kind.id(), &folder))
+                    .flatten(),
+                selection: engine::adapter::Selection::new(
+                    params.model.clone(),
+                    params.effort.clone(),
+                    None,
+                ),
+                policy: engine::adapter::RuntimePolicy::of(mode, true),
+                mcp: mcp_val,
+                system: params.instructions.clone(),
+                budget_usd: None,
+                args: Vec::new(),
+                reported_modes: Vec::new(),
+                thread_config: json!({ "same_owner_control": true }),
+                writable: vec![folder.clone()],
+                observe: Vec::new(),
+                caps: engine::turn_runner::Caps::default(),
+                interrupt_timeout_ms: None,
+            };
+            if let Some(lockdown) = lockdown_opt.as_ref() {
+                apply_to_hosted_spec(&mut spec, lockdown);
+            }
+            let spec_json =
+                serde_json::to_string(&spec).map_err(|err| ("failed", err.to_string()))?;
+            self.engines
+                .open(
+                    params.owner_client,
+                    crate::engines::OpenRequest {
+                        session: session.clone(),
+                        run_id: run_id.clone(),
+                        account: params.sender.clone(),
+                        spec: spec_json,
+                        grants: vec![(folder, true)],
+                        wake: false,
+                    },
+                )
+                .map_err(|err| ("failed", err.to_string()))?;
+        }
+
+        // 6. Build valid engine::adapter::TurnInput (combining optional seed/history prefix
+        // without altering the raw `params.prompt` stored in the idempotency ledger).
+        let effective_text = match params.prompt_prefix.as_deref().filter(|p| !p.is_empty()) {
+            Some(prefix) => format!("{prefix}{}", params.prompt),
+            None => params.prompt.clone(),
+        };
+        let turn_input = engine::adapter::TurnInput {
+            turn: engine::TurnId::from(run_id.as_str()),
+            text: effective_text,
+            attachments: params.attachments,
+            sender: params.sender.clone(),
+            intent: engine::items::InputIntent::TurnStart,
+        };
+        let input_json =
+            serde_json::to_string(&turn_input).map_err(|err| ("failed", err.to_string()))?;
+
+        // 7. Persist idempotency ledger entry BEFORE dispatching engines.send().
+        {
+            let mut ledger = lock(&self.request_ledger);
+            if let Some(existing) = ledger.get(&ledger_key) {
+                if existing.session == session && existing.prompt == params.prompt {
+                    return Ok(RemoteTurnStartResult::Replayed(existing.clone()));
+                }
+                return Err((
+                    "request_conflict",
+                    format!(
+                        "Request `{ledger_key}` already exists with a different session or prompt."
+                    ),
+                ));
+            }
+            if ledger.len() >= MAX_LEDGER_ENTRIES {
+                if let Some(oldest_key) = ledger
+                    .iter()
+                    .min_by_key(|(_, entry)| entry.created_at_ms)
+                    .map(|(key, _)| key.clone())
+                {
+                    ledger.remove(&oldest_key);
+                }
+            }
+            ledger.insert(
+                ledger_key.clone(),
+                RequestLedgerEntry {
+                    request_id: ledger_key.clone(),
+                    session: session.clone(),
+                    run_id: run_id.clone(),
+                    prompt: params.prompt.clone(),
+                    outcome: None,
+                    created_at_ms: now_ms(),
+                },
+            );
+            self.save_ledger_locked(&ledger);
+        }
+        if let Some(journal) = self.runs.journal().get(&run_id) {
+            journal.set_request_id(ledger_key.clone());
+        }
+
+        let client_msg_id = if params.client_message_id.trim().is_empty() {
+            ledger_key.clone()
+        } else {
+            params.client_message_id.trim().to_owned()
+        };
+        let fut = match self.engines.send(
+            &session,
+            run_id.clone(),
+            &input_json,
+            client_msg_id,
+            Vec::new(),
+        ) {
+            Ok(fut) => fut,
+            Err(err) => {
+                self.rollback_remote_turn_ledger(&ledger_key);
+                return Err(("failed", err.to_string()));
+            }
+        };
+
+        Ok(RemoteTurnStartResult::Dispatched {
+            session,
+            run_id,
+            request_id: ledger_key,
+            fut,
+        })
+    }
+
+    pub(crate) fn answer_remote_turn(
+        &self,
+        session: &str,
+        ask_id: String,
+        raw_answer: &Value,
+        sender: String,
+    ) -> Result<
+        futures_util::future::BoxFuture<'static, Result<Reply, protocol::HostError>>,
+        (&'static str, String),
+    > {
+        let session = session.trim();
+        if session.is_empty() {
+            return Err(("invalid", "Missing session.".into()));
+        }
+        if ask_id.trim().is_empty() {
+            return Err(("invalid", "Missing request_id.".into()));
+        }
+        let normalized =
+            super::normalize_request_answer(raw_answer).map_err(|msg| ("invalid", msg))?;
+        let answer_json =
+            serde_json::to_string(&normalized).map_err(|err| ("invalid", err.to_string()))?;
+        let key = (session.to_owned(), ask_id.clone());
+        {
+            let mut answered = lock(&self.answered_asks);
+            if answered.contains(&key) {
+                return Err((
+                    "already_answered",
+                    format!("Approval `{ask_id}` for session `{session}` was already answered."),
+                ));
+            }
+            answered.insert(key.clone());
+        }
+        match self.engines.answer(session, ask_id, &answer_json, sender) {
+            Ok(fut) => Ok(fut),
+            Err(err) => {
+                lock(&self.answered_asks).remove(&key);
+                Err(("failed", err.to_string()))
+            }
+        }
+    }
+}

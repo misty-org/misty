@@ -156,9 +156,21 @@ pub async fn project_artifact_save_version(
     let bytes = body(&request)?;
     let space = header(&request, "x-space");
     let artifact = header(&request, "x-artifact");
+    let base_version = header(&request, "x-base-version")
+        .trim()
+        .parse::<u64>()
+        .ok()
+        .filter(|v| *v > 0);
     checked(&[&space, &artifact])?;
     let server = crate::server_api::active()?;
-    super::add_version(&server, &space, &artifact, &Source::Bytes(bytes), "", "").await
+    super::add_version(
+        &server,
+        &space,
+        &artifact,
+        &Source::Bytes(bytes),
+        base_version,
+    )
+    .await
 }
 
 #[tauri::command]

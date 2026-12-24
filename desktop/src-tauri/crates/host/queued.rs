@@ -1,6 +1,14 @@
 //! Messages the owner sent to this computer's agents from another device. The server keeps each one until this
 //! computer takes it, so it can wait while the computer sleeps. Every message is signed by the device it came from
-//! and checked here again, so the server can't make up or change one.
+//! and checked here against the sealed device trust store (NO TOFU, NO trusting server two_factor booleans).
+//!
+//! Milestone 1/2/4/5 guarantees:
+//! - When `TurnRunner::send()` returns `SendOutcome::Queue`, NEVER drop the message and NEVER mark it
+//!   finished; keep it queued, return `Waiting`, and drain via the shared Bot-turn-start path when done.
+//! - Local idempotency via SQLite `local_finished_queue_entries` so retried entries never run twice.
+//! - Authoritative Bot provider/model/instructions/mode come from the verified signed Bot card — NEVER
+//!   from untrusted queued message overrides.
+//! - Queue heartbeat every 30s (`last_sign_of_life`); 10-minute offline timeout halts Bot turn locally.
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -14,13 +22,19 @@ use serde_json::{json, Value};
 use sha2::{Digest as _, Sha256};
 
 use super::{
-    computer_name, lock, now_secs, RemoteControl, RemoteTurnStartParams, RemoteTurnStartResult,
-    REMOTE_ENGINE_CLIENT,
+    computer_name, extract_outcome, lock, now_secs, RemoteControl, RemoteTurnStartParams,
+    RemoteTurnStartResult, REMOTE_ENGINE_CLIENT,
 };
+use crate::bot_card::SignedBotRecord;
+use crate::bot_jobs::HEARTBEAT_INTERVAL;
 use crate::realtime::Failure;
 
 pub(super) const CONVERSATION_MESSAGE: &str = "conversation.message";
 pub(super) const BOT_MESSAGE: &str = "bot.message";
+pub(super) const BOT_JOB: &str = "bot.job";
+pub(super) const BOT_AUTOMATION: &str = "bot.automation";
+pub(super) const BOT_DELEGATE: &str = "bot.delegate";
+
 const PATH: &str = "/me/queued-messages";
 const FINISHED_FILE: &str = "queued_messages.json";
 const FILES_FOLDER: &str = "queued_files";
@@ -29,6 +43,10 @@ const SETTLED: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60
 /// A day longer than the server keeps a message, so one that was finished is never old enough to be forgotten first.
 const MAX_AGE_SECS: u64 = 15 * 24 * 60 * 60;
 const LOOK_AGAIN: std::time::Duration = std::time::Duration::from_secs(60);
+
+fn is_bot_queue_op(op: &str) -> bool {
+    matches!(op, BOT_MESSAGE | BOT_JOB | BOT_AUTOMATION | BOT_DELEGATE)
+}
 
 #[derive(Clone, Deserialize)]
 struct Queued {
@@ -41,6 +59,14 @@ struct Queued {
     args: String,
     proof: String,
     state: String,
+    #[serde(default)]
+    bot_id: Option<String>,
+    #[serde(default)]
+    card_version: Option<i64>,
+    #[serde(default)]
+    interrupt_now: bool,
+    #[serde(default)]
+    origin_kind: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -51,15 +77,20 @@ struct SignedFile {
     sha256: String,
 }
 
+/// Queued Bot message payload. Authoritative `provider`, `model`, `instructions`, and
+/// `approval_policy` come strictly from the verified signed Bot card — NEVER overrides
+/// from queued messages!
 #[derive(Deserialize)]
 struct BotMessage {
     text: String,
-    provider: String,
-    model: Option<String>,
-    effort: Option<String>,
-    approval_policy: Option<String>,
+    #[serde(default)]
+    bot_id: Option<String>,
+    #[serde(default)]
+    card_version: Option<i64>,
+    #[serde(default)]
+    interrupt_now: bool,
+    #[serde(default)]
     location: Option<String>,
-    instructions: Option<String>,
     #[serde(default)]
     attachments: Vec<SignedFile>,
 }
@@ -74,6 +105,12 @@ struct FinishedMessage {
     at: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     refusal: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum BotStartOutcome {
+    Started,
+    Waiting,
 }
 
 pub(super) struct Queue {
@@ -168,7 +205,6 @@ impl Queue {
             let Some(name) = name.to_str().filter(|name| !name.starts_with(QUEUED_TURN)) else {
                 continue;
             };
-            // A run that only just came may not be written down yet.
             let settled = run
                 .metadata()
                 .and_then(|about| about.modified())
@@ -237,7 +273,14 @@ impl RemoteControl {
             let _one = this.queue.reading.lock().await;
             this.queue.wanted.store(false, Ordering::Release);
             match this.queued_messages().await {
-                Ok(messages) => this.start_bot_messages(messages).await,
+                Ok(messages) => {
+                    for message in &messages {
+                        let _ = this
+                            .learn_device(&message.from_device_id, &message.from_jkt)
+                            .await;
+                    }
+                    this.start_bot_messages(messages).await;
+                }
                 Err(Problem::Later(why) | Problem::Refused(why)) => {
                     tracing::debug!(%why, "couldn't read the messages waiting for this computer");
                 }
@@ -255,6 +298,11 @@ impl RemoteControl {
                 "Remote control is off on this computer.".into(),
             ));
         }
+        if self.device_trust.bots_halted() {
+            return Err(Problem::Later(
+                "All Bots are stopped on this computer.".into(),
+            ));
+        }
         let answer = self.realtime.get(PATH).await?;
         let answer: Answer = serde_json::from_value(answer)
             .map_err(|_| Problem::Later("The server's answer can't be read.".into()))?;
@@ -266,11 +314,17 @@ impl RemoteControl {
             .collect())
     }
 
-    /// Starts the first message of every Bot that isn't working. The rest wait for that turn to end.
+    /// Starts the first message of every Bot that isn't working. The rest wait for that turn to end
+    /// (unless marked `interrupt_now` = "Tell it now" for an active multi-turn job).
     async fn start_bot_messages(self: &Arc<Self>, messages: Vec<Queued>) {
         let mut seen = HashSet::new();
-        for message in messages.iter().filter(|message| message.op == BOT_MESSAGE) {
-            if self.queue.finished(&message.id).is_some() {
+        for message in messages
+            .iter()
+            .filter(|message| is_bot_queue_op(&message.op))
+        {
+            if self.queue.finished(&message.id).is_some()
+                || self.local_db.is_queue_entry_finished(&message.id)
+            {
                 let _ = self.finish_queued(&message.id, None).await;
                 continue;
             }
@@ -283,11 +337,35 @@ impl RemoteControl {
                 .session_info(&message.session_id)
                 .is_some_and(|info| info.open_turn.is_some());
             if busy {
+                if let Ok(args) = self.check_queued(message) {
+                    if let Ok(asked) = serde_json::from_value::<BotMessage>(args) {
+                        if message.interrupt_now || asked.interrupt_now {
+                            let bot_id = message
+                                .bot_id
+                                .clone()
+                                .or(asked.bot_id)
+                                .unwrap_or_else(|| message.session_id.clone());
+                            if let Some(sess) = self
+                                .active_jobs
+                                .enqueue_mid_job_message(&bot_id, asked.text, true)
+                            {
+                                let by = self.owner_actor_id(&message.from_device_id);
+                                if let Ok(fut) = self.engines.stop(&sess, by, false) {
+                                    let _ = fut.await;
+                                }
+                            }
+                        }
+                    }
+                }
                 self.read_queue_after_turn(&message.session_id);
                 continue;
             }
             match self.start_bot_message(message).await {
-                Ok(()) => {}
+                Ok(BotStartOutcome::Started) => {}
+                Ok(BotStartOutcome::Waiting) => {
+                    // Busy Bot: NEVER drop and NEVER mark finished! Drain when active turn completes.
+                    self.read_queue_after_turn(&message.session_id);
+                }
                 Err(Problem::Refused(why)) => {
                     let _ = self.finish_queued(&message.id, Some(&why)).await;
                 }
@@ -298,7 +376,7 @@ impl RemoteControl {
         }
     }
 
-    fn read_queue_after_turn(self: &Arc<Self>, session: &str) {
+    pub(super) fn read_queue_after_turn(self: &Arc<Self>, session: &str) {
         if !lock(&self.queue.waiting_for).insert(session.to_owned()) {
             return;
         }
@@ -333,7 +411,6 @@ impl RemoteControl {
         let clients = self.clients.clone();
         let session = session.to_owned();
         self.runtime.spawn(async move {
-            // Looks again now and then, in case the turn ended just before the watch began.
             let _ = tokio::time::timeout(LOOK_AGAIN, turn_over).await;
             clients.remove_broadcast_sink(sink);
             if let Some(this) = this.upgrade() {
@@ -343,49 +420,204 @@ impl RemoteControl {
         });
     }
 
-    async fn start_bot_message(self: &Arc<Self>, message: &Queued) -> Result<(), Problem> {
+    pub(super) async fn fetch_verified_card(
+        &self,
+        session_id: &str,
+        bot_id: Option<&str>,
+        trigger_card_version: Option<i64>,
+    ) -> Result<crate::bot_card::VerifiedBotCard, Problem> {
+        // FAIL CLOSED: transient fetch failures wait (`Problem::Later`) rather than falling back
+        // to an unverified Bot card or hardcoded provider.
+        let raw = self.realtime.get("/me/bots").await?;
+        let Some(bot_val) = raw["bots"].as_array().into_iter().flatten().find(|b| {
+            bot_id.is_some_and(|id| b["id"].as_str() == Some(id))
+                || (!session_id.is_empty() && b["thread_id"].as_str() == Some(session_id))
+        }) else {
+            return Err(refused(
+                "This Bot could not be found on your account and cannot run.",
+            ));
+        };
+        if bot_val["card_signature"]
+            .as_str()
+            .is_none_or(|s| s.trim().is_empty())
+        {
+            return Err(refused(
+                "This Bot's card is missing an owner signature and cannot run.",
+            ));
+        }
+        let record: SignedBotRecord = serde_json::from_value(bot_val.clone())
+            .map_err(|_| refused("This Bot's signed card cannot be read."))?;
+        let verified = self
+            .card_verifier
+            .verify_before_run(&record, trigger_card_version)
+            .map_err(|err| match err {
+                crate::bot_card::CardError::Storage(why) => Problem::Later(why),
+                other => Problem::Refused(other.to_string()),
+            })?;
+        if verified.provider.trim().is_empty() {
+            return Err(refused(
+                "This Bot's signed card does not specify a valid provider.",
+            ));
+        }
+        Ok(verified)
+    }
+
+    async fn start_bot_message(
+        self: &Arc<Self>,
+        message: &Queued,
+    ) -> Result<BotStartOutcome, Problem> {
         let args = self.take_queued(message).await?;
         let asked: BotMessage = serde_json::from_value(args)
             .map_err(|_| refused("This computer can't read that message."))?;
+
+        // Fetch & verify signed Bot card BEFORE running (FAIL CLOSED). Authoritative
+        // provider/model/instructions/mode come strictly from the verified signed card —
+        // NEVER untrusted queued message overrides or hardcoded defaults!
+        let bot_id_hint = message.bot_id.as_deref().or(asked.bot_id.as_deref());
+        let trigger_ver = message.card_version.or(asked.card_version);
+        let verified_card = self
+            .fetch_verified_card(&message.session_id, bot_id_hint, trigger_ver)
+            .await?;
+
+        // Enforce local daily usage cap before starting.
+        self.local_db
+            .check_daily_cap(
+                &verified_card.bot_id,
+                &verified_card.provider,
+                verified_card.daily_minutes_limit,
+                verified_card.daily_usd_limit_cents,
+                None,
+            )
+            .map_err(Problem::Refused)?;
+        let mode_str = match verified_card.permission_mode {
+            misty_tools::PermissionMode::Bypass => "full_access",
+            misty_tools::PermissionMode::ApprovedAhead => "accept_edits",
+            misty_tools::PermissionMode::Ask => "supervised",
+        };
+        let provider = verified_card.provider.clone();
+        let model = verified_card.model.clone();
+        let instructions = verified_card.instructions.clone();
+        let approval_policy = Some(mode_str.to_owned());
+
         let files = self.queued_files(message, &asked.attachments).await?;
         let (images, others): (Vec<_>, Vec<_>) = files
             .into_iter()
             .partition(|(attachment, _)| is_image(attachment));
         let others: Vec<PathBuf> = others.into_iter().map(|(_, path)| path).collect();
         let turn = turn_of(&message.id);
+        let sender = self.owner_actor_id(&message.from_device_id);
+
         let started = self
             .start_bot_turn(RemoteTurnStartParams {
                 session: message.session_id.clone(),
                 run_id: turn.clone(),
                 request_id: turn.clone(),
                 client_message_id: turn,
-                provider: asked.provider,
-                model: asked.model,
-                effort: asked.effort,
+                provider,
+                model,
+                effort: None,
                 location: asked.location,
-                instructions: asked.instructions,
-                approval_policy: asked.approval_policy,
+                instructions,
+                approval_policy,
                 prompt: asked.text,
+                prompt_prefix: None,
                 files: others,
                 attachments: images.into_iter().map(|(image, _)| image).collect(),
-                sender: message.from_device_id.clone(),
+                sender,
                 owner_client: REMOTE_ENGINE_CLIENT,
                 host_label: computer_name(),
                 project: false,
+                verified_card: Some(verified_card),
+                origin_kind: message
+                    .origin_kind
+                    .clone()
+                    .unwrap_or_else(|| "user".to_owned()),
             })
             .await
             .map_err(|(_, why)| Problem::Refused(why))?;
+
         if let RemoteTurnStartResult::Dispatched {
-            request_id, fut, ..
+            session,
+            request_id,
+            fut,
+            ..
         } = started
         {
-            if let Err(error) = fut.await {
-                self.rollback_remote_turn_ledger(&request_id);
-                return Err(Problem::Refused(error.to_string()));
+            match fut.await {
+                Err(error) => {
+                    self.rollback_remote_turn_ledger(&request_id);
+                    return Err(Problem::Refused(error.to_string()));
+                }
+                Ok(reply) => {
+                    let outcome = match reply {
+                        Reply::Engine(raw) => extract_outcome(&raw).0,
+                        _ => json!("started"),
+                    };
+                    // Milestone 1 fix: when TurnRunner::send() returns SendOutcome::Queue,
+                    // NEVER drop the message and NEVER mark the queued entry finished!
+                    if outcome == "queue" {
+                        self.rollback_remote_turn_ledger(&request_id);
+                        return Ok(BotStartOutcome::Waiting);
+                    }
+                    self.complete_remote_turn_ledger(&request_id, outcome);
+                    self.spawn_queue_heartbeat(message.id.clone(), session);
+                }
             }
-            self.complete_remote_turn_ledger(&request_id, json!("started"));
         }
-        self.finish_queued(&message.id, None).await
+        self.finish_queued(&message.id, None).await?;
+        Ok(BotStartOutcome::Started)
+    }
+
+    /// Sends queue heartbeats (`last_sign_of_life`) every 30s while a Bot session has an active turn;
+    /// if disconnected for 10 minutes (`MAX_OFFLINE_LEASE`), halts the Bot turn locally retaining partial output!
+    fn spawn_queue_heartbeat(self: &Arc<Self>, message_id: String, session_id: String) {
+        let this = Arc::downgrade(self);
+        self.runtime.spawn(async move {
+            let mut interval = tokio::time::interval_at(
+                tokio::time::Instant::now() + HEARTBEAT_INTERVAL,
+                HEARTBEAT_INTERVAL,
+            );
+            interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+            let mut last_ok = std::time::Instant::now();
+            loop {
+                interval.tick().await;
+                let Some(host) = this.upgrade() else {
+                    break;
+                };
+                let still_running = host
+                    .engines
+                    .session_info(&session_id)
+                    .is_some_and(|info| info.open_turn.is_some());
+                if !still_running {
+                    break;
+                }
+                match host
+                    .realtime
+                    .call(
+                        &message_path(&message_id, "heartbeat"),
+                        json!({ "last_sign_of_life": crate::cron::iso(super::now_ms()) }),
+                    )
+                    .await
+                {
+                    Ok(_) => {
+                        last_ok = std::time::Instant::now();
+                    }
+                    Err(_) => {
+                        if last_ok.elapsed() >= crate::bot_jobs::MAX_OFFLINE_LEASE {
+                            tracing::warn!(
+                                session = %session_id,
+                                "disconnected from server for 10 minutes; halting Bot turn locally"
+                            );
+                            let by = host.owner_actor_id("host-lease-timeout");
+                            if let Ok(fut) = host.engines.stop(&session_id, by, true) {
+                                let _ = fut.await;
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
+        });
     }
 
     /// Takes a conversation's message for the desktop app, which runs it like one typed there.
@@ -398,7 +630,7 @@ impl RemoteControl {
         else {
             return nothing();
         };
-        if self.queue.finished(id).is_some() {
+        if self.queue.finished(id).is_some() || self.local_db.is_queue_entry_finished(id) {
             self.finish_queued(id, None).await?;
             return nothing();
         }
@@ -450,25 +682,16 @@ impl RemoteControl {
         Ok(Reply::Done)
     }
 
-    /// Checks a message against the key of the device it came from, then takes it so it can't be cancelled anymore.
-    /// Answers with what the device signed.
+    /// Checks a message against the sealed DeviceTrust store (NEVER trusting server `two_factor`
+    /// booleans or TOFU!), then takes it on the server so it can't be cancelled anymore.
     async fn take_queued(&self, message: &Queued) -> Result<Value, Problem> {
         let taken = match self.check_queued(message) {
             Ok(args) => {
-                let answer = self
+                let _answer = self
                     .realtime
                     .call(&message_path(&message.id, "take"), json!({}))
                     .await?;
-                let own = message
-                    .from_device_id
-                    .eq_ignore_ascii_case(&message.target_device_id);
-                if own || answer["two_factor_verified"] == true {
-                    Ok(args)
-                } else {
-                    let why =
-                        "Turn on two-factor authentication to send messages from another device.";
-                    Err(("two_factor_required", refused(why)))
-                }
+                Ok(args)
             }
             Err(problem) => Err(problem),
         };
@@ -508,13 +731,14 @@ impl RemoteControl {
                 refused("The message's signature isn't valid."),
             )
         })?;
-        if !self.check_tofu(&message.from_device_id, &verified.jkt) {
-            let why = "That device's key changed; confirm it on this computer first.";
-            return Err(("device_key_changed", refused(why)));
+        if let Err(err) = self
+            .device_trust
+            .verify_device_key(&message.from_device_id, &verified.jkt)
+        {
+            return Err(("device_key_changed", Problem::Refused(err.to_string())));
         }
         let args: Value = serde_json::from_str(&message.args)
             .map_err(|_| ("invalid", refused("This computer can't read that message.")))?;
-        // The conversation outside the signature decides the order, so it has to be the signed one.
         if args["session"] != message.session_id.as_str() {
             return Err((
                 "invalid",
@@ -557,11 +781,13 @@ impl RemoteControl {
         Ok(files)
     }
 
-    /// Tells the server that a message started, or why it never will.
+    /// Tells the server that a message started (or why it never will) and records local SQLite
+    /// idempotency in `local_finished_queue_entries` so retried entries never run twice.
     async fn finish_queued(&self, id: &str, refusal: Option<&str>) -> Result<(), Problem> {
         self.queue
             .finish(id, refusal)
             .map_err(|error| Problem::Later(error.to_string()))?;
+        let _ = self.local_db.mark_queue_entry_finished(id);
         let body = match self.queue.finished(id).flatten() {
             Some(why) => json!({ "refusal": why }),
             None => json!({}),

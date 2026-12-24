@@ -103,26 +103,51 @@ pub(super) fn dispatch_edit(
             Ok(json!({ "matches": matches }))
         }
         "replace" => {
-            let query = p.get("query").and_then(Value::as_str).unwrap_or("");
-            let replacement = p.get("replacement").and_then(Value::as_str).unwrap_or("");
+            let query = p
+                .get("query")
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| "Missing or empty `query` for sheets `replace`.".to_string())?;
+            let replacement = p
+                .get("replacement")
+                .and_then(Value::as_str)
+                .ok_or_else(|| "Missing `replacement` string for sheets `replace`.".to_string())?;
             let match_case = p.get("matchCase").and_then(Value::as_bool).unwrap_or(false);
             let entire = p
                 .get("entireCell")
                 .and_then(Value::as_bool)
                 .unwrap_or(false);
-            let replace_all = p.get("all").and_then(Value::as_bool).unwrap_or(false);
-            if query.is_empty() {
-                return Ok(json!({ "replaced": 0 }));
-            }
+            let replace_all = p
+                .get("all")
+                .or_else(|| p.get("replaceAll"))
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let workbook_wide = p
+                .get("workbookWide")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
             let needle = if match_case {
                 query.to_string()
             } else {
                 query.to_lowercase()
             };
-            let mut targets: Vec<(CellRef, String)> = Vec::new();
-            if let Some(sh) = st.session.workbook().sheets.get(sidx) {
-                for (at, _) in sh.cells.iter() {
-                    let cur = st.session.cell_input(sidx, at);
+            let sheet_indices: Vec<usize> = if workbook_wide {
+                (0..st.session.workbook().sheets.len()).collect()
+            } else {
+                vec![sidx]
+            };
+            let mut targets: Vec<(usize, CellRef, String)> = Vec::new();
+            'outer: for si in sheet_indices {
+                let mut cells: Vec<CellRef> = st
+                    .session
+                    .workbook()
+                    .sheets
+                    .get(si)
+                    .map(|sh| sh.cells.iter().map(|(at, _)| at).collect())
+                    .unwrap_or_default();
+                cells.sort_by_key(|c| (c.row, c.col));
+                for at in cells {
+                    let cur = st.session.cell_input(si, at);
                     let cmp = if match_case {
                         cur.clone()
                     } else {
@@ -134,25 +159,21 @@ pub(super) fn dispatch_edit(
                         cmp.contains(&needle)
                     };
                     if hit {
+                        check_range_editable(st, si, (at.row, at.col, at.row, at.col))?;
                         let next = if entire {
                             replacement.to_string()
                         } else if match_case {
-                            cur.replace(query, replacement)
-                        } else {
-                            let mut out = String::new();
-                            let lower = cur.to_lowercase();
-                            let mut last = 0usize;
-                            for (idx, _) in lower.match_indices(&needle) {
-                                out.push_str(&cur[last..idx]);
-                                out.push_str(replacement);
-                                last = idx + needle.len();
+                            if replace_all {
+                                cur.replace(query, replacement)
+                            } else {
+                                cur.replacen(query, replacement, 1)
                             }
-                            out.push_str(&cur[last..]);
-                            out
+                        } else {
+                            replace_case_insensitive(&cur, query, replacement, replace_all)
                         };
-                        targets.push((at, next));
+                        targets.push((si, at, next));
                         if !replace_all {
-                            break;
+                            break 'outer;
                         }
                     }
                 }
@@ -161,13 +182,13 @@ pub(super) fn dispatch_edit(
             if !targets.is_empty() {
                 let ops: Vec<Operation> = targets
                     .into_iter()
-                    .map(|(at, next)| st.session.input_edit(sidx, at, &next))
+                    .map(|(si, at, next)| st.session.input_edit(si, at, &next))
                     .collect();
                 st.session
                     .edit(Operation::Batch(ops))
                     .map_err(|e| e.to_string())?;
             }
-            Ok(json!({ "replaced": count }))
+            Ok(json!({ "replaced": count, "count": count, "changed": count > 0 }))
         }
         "pasteRichCells" => {
             let start_row = u32_arg(p, "startRow", 0);
@@ -464,4 +485,53 @@ pub(super) fn dispatch_edit(
         }
         other => Err(format!("Unknown sheets action: {other}")),
     }
+}
+
+fn replace_case_insensitive(
+    haystack: &str,
+    needle: &str,
+    replacement: &str,
+    replace_all: bool,
+) -> String {
+    let needle_chars: Vec<char> = needle.to_lowercase().chars().collect();
+    if needle_chars.is_empty() {
+        return haystack.to_string();
+    }
+    let hay_chars: Vec<(usize, char)> = haystack.char_indices().collect();
+    let lower_chars: Vec<char> = hay_chars
+        .iter()
+        .map(|&(_, c)| c.to_lowercase().next().unwrap_or(c))
+        .collect();
+
+    let mut out = String::with_capacity(haystack.len());
+    let mut i = 0;
+    let mut last_byte = 0;
+    let mut replaced = 0usize;
+
+    while i + needle_chars.len() <= lower_chars.len() {
+        if lower_chars[i..i + needle_chars.len()] == needle_chars[..] {
+            let start_byte = hay_chars[i].0;
+            let end_idx = i + needle_chars.len();
+            let end_byte = if end_idx < hay_chars.len() {
+                hay_chars[end_idx].0
+            } else {
+                haystack.len()
+            };
+            out.push_str(&haystack[last_byte..start_byte]);
+            out.push_str(replacement);
+            last_byte = end_byte;
+            i = end_idx;
+            replaced += 1;
+            if !replace_all {
+                break;
+            }
+        } else {
+            i += 1;
+        }
+    }
+    if replaced == 0 {
+        return haystack.to_string();
+    }
+    out.push_str(&haystack[last_byte..]);
+    out
 }

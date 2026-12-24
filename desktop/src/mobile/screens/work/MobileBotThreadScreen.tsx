@@ -133,7 +133,7 @@ export function MobileBotThreadScreen({ botId, hostId }: { botId: string; hostId
 
   const answerApproval = useCallback(
     async (runId: string, requestId: string, decision: MobileApprovalDecision) => {
-      if (!visibleBot || !deviceOnline) return;
+      if (!visibleBot || !visibleBot.deviceId || !deviceOnline) return;
       const canonicalAnswer: RequestAnswer = {
         kind: "approval",
         answer:
@@ -190,7 +190,7 @@ export function MobileBotThreadScreen({ botId, hostId }: { botId: string; hostId
           owner_user_id: viewerUserId,
           actor_kind: "human",
           session_id: visibleBot.sessionId,
-          device_id: visibleBot.deviceId,
+          device_id: visibleBot.deviceId ?? undefined,
           prompt: text,
           created_at: createdAt,
         },
@@ -199,6 +199,9 @@ export function MobileBotThreadScreen({ botId, hostId }: { botId: string; hostId
       useSessionRegistry.getState().updateStatus(visibleBot.sessionId, "working", "");
 
       try {
+        if (!visibleBot.deviceId) {
+          throw new Error("Choose a device for this Bot first.");
+        }
         const ack = await hostRemoteTurnStart(visibleBot.deviceId, {
           session: visibleBot.sessionId,
           run_id: runId,
@@ -238,7 +241,7 @@ export function MobileBotThreadScreen({ botId, hostId }: { botId: string; hostId
   }, [draft, deliverPrompt]);
 
   const handleStop = useCallback(() => {
-    if (!visibleBot || !activeRunId || !deviceOnline) return;
+    if (!visibleBot || !visibleBot.deviceId || !activeRunId || !deviceOnline) return;
     void hostStopTurn(visibleBot.deviceId, {
       session: visibleBot.sessionId,
       run_id: activeRunId,

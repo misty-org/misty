@@ -91,7 +91,9 @@
     "jsx": "react-jsx"
   },
   "include": [
-    "desktop/src"
+    "desktop/src",
+    "packages/code/src",
+    "packages/terminal/src"
   ],
   "references": [],
   "compileOnSave": false

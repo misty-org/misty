@@ -11,6 +11,7 @@ use crate::acp::{AcpAdapter, AcpSession};
 use crate::adapter::{
     EngineSession, NativeSession, OpenSession, RequestAnswer, RuntimePolicy, Selection, TurnInput,
 };
+use crate::bot_lockdown::BotLockdownConfig;
 use crate::claude::{ClaudeAdapter, ClaudeSession};
 use crate::codex::{CodexAdapter, CodexSession};
 use crate::engine::EngineKind;
@@ -97,6 +98,8 @@ impl HostedSpec {
     pub fn runner_config(&self) -> RunnerConfig {
         let mut config = RunnerConfig::new(self.thread.clone(), self.engine);
         config.caps = self.caps;
+        config.same_owner_control = self.thread_config["same_owner_control"] == true
+            || BotLockdownConfig::from_thread_config(&self.thread_config).is_some();
         config
     }
 
@@ -108,6 +111,10 @@ impl HostedSpec {
         // Never bypass Gemini's supervised ACP handshake via a thread protocol hint.
         if self.engine == EngineKind::GEMINI {
             return WireProtocol::Acp;
+        }
+        // Pi speaks only its own protocol.
+        if self.engine == EngineKind::PI {
+            return WireProtocol::PiRpc;
         }
         match self.thread_config["protocol"].as_str() {
             Some("acp") => WireProtocol::Acp,
@@ -405,12 +412,7 @@ impl<S: Session> Driver for Hosted<S> {
 
     fn stop(&self, by: String, escalate: bool) -> BoxFuture<'static, StopOutcome> {
         let runner = self.runner.clone();
-        Box::pin(async move {
-            match runner.stop(&by).await {
-                StopOutcome::Unresponsive if escalate => runner.force_stop(&by).await,
-                other => other,
-            }
-        })
+        Box::pin(async move { runner.stop_with_escalation(&by, escalate).await })
     }
 
     fn force_stop(&self, by: String) -> BoxFuture<'static, StopOutcome> {
@@ -483,10 +485,14 @@ pub fn open(spec: &HostedSpec, hooks: Hooks) -> Arc<dyn Driver> {
     let observer = observer_of(spec, frames);
     let skills: Arc<Mutex<Vec<(String, String)>>> = Arc::default();
     let open = spec.open_session();
+    let lockdown = BotLockdownConfig::from_thread_config(&spec.thread_config);
     match spec.engine {
         EngineKind::Claude => {
             let mut adapter =
                 ClaudeAdapter::new(spawner, gate).with_reported_modes(spec.reported_modes.clone());
+            if let Some(lockdown) = lockdown {
+                adapter = adapter.with_bot_lockdown(lockdown);
+            }
             if let Some(observer) = observer {
                 adapter = adapter.with_observer(observer);
             }
@@ -511,6 +517,9 @@ pub fn open(spec: &HostedSpec, hooks: Hooks) -> Arc<dyn Driver> {
                         .cloned()
                         .collect()
                 }));
+            if let Some(lockdown) = lockdown {
+                adapter = adapter.with_bot_lockdown(lockdown);
+            }
             if let Some(observer) = observer {
                 adapter = adapter.with_observer(observer);
             }
@@ -525,7 +534,8 @@ pub fn open(spec: &HostedSpec, hooks: Hooks) -> Arc<dyn Driver> {
         }
         EngineKind::Acp(flavor) => {
             if let Some(jsonl_protocol) = spec.resolved_jsonl_protocol() {
-                let mut adapter = JsonlAdapter::new(spec.engine, jsonl_protocol, spawner);
+                let mut adapter = JsonlAdapter::new(spec.engine, jsonl_protocol, spawner)
+                    .with_gate(gate, spec.writable.clone());
                 if let Some(observer) = observer {
                     adapter = adapter.with_observer(observer);
                 }

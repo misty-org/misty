@@ -32,10 +32,18 @@ export function sourceControlValues(raw: unknown) {
 }
 export type SourceControl = ReturnType<typeof sourceControlValues>;
 
-export function useSourceControl() {
-  const state = useDevicePreferences((store) => (store.ready ? store.state : undefined));
-  return sourceControlValues(
+const resolved = (state: ReturnType<typeof useDevicePreferences.getState>["state"]) =>
+  sourceControlValues(
     state &&
       Object.fromEntries(keys.map((key) => [key, resolveSetting(state, "app.git." + key).value])),
   );
+
+export const useSourceControl = () =>
+  resolved(useDevicePreferences((store) => (store.ready ? store.state : null)));
+
+/** The same outside a component, once this computer's settings are read. */
+export function readSourceControl() {
+  const { ready, state } = useDevicePreferences.getState();
+  if (!ready) throw Error("Misty is still starting. Try again in a moment.");
+  return resolved(state);
 }

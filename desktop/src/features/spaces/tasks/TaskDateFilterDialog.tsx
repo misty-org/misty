@@ -9,23 +9,10 @@ import {
   DialogHeader,
   DialogTitle,
   MonthGrid,
-  dayLabel,
   dayString,
 } from "@misty/ui";
+import { conditionFrom, conditionKinds } from "@misty/work/tasks/task_filters";
 import type { DateCondition } from "@misty/work/tasks/task_view";
-
-export function conditionWords(condition: DateCondition) {
-  switch (condition.kind) {
-    case "on":
-      return `On ${dayLabel(condition.day)}`;
-    case "before":
-      return `Before ${dayLabel(condition.day)}`;
-    case "after":
-      return `After ${dayLabel(condition.day)}`;
-    case "between":
-      return `${dayLabel(condition.from)} – ${dayLabel(condition.to)}`;
-  }
-}
 
 export function DateConditionDialog({
   title,
@@ -53,18 +40,7 @@ export function DateConditionDialog({
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
         <DialogBody className="flex flex-col gap-3">
-          <ChoiceGroup
-            label="How"
-            fill
-            value={kind}
-            onChange={setKind}
-            options={[
-              { value: "on", label: "On" },
-              { value: "before", label: "Before" },
-              { value: "after", label: "After" },
-              { value: "between", label: "Between" },
-            ]}
-          />
+          <ChoiceGroup label="How" fill value={kind} onChange={setKind} options={conditionKinds} />
           <div className="grid grid-cols-2 gap-3">
             <MonthGrid
               label={kind === "between" ? "From" : "Day"}
@@ -92,11 +68,7 @@ export function DateConditionDialog({
           <Button
             variant="primary"
             onClick={() => {
-              onApply(
-                kind === "between"
-                  ? { kind, from: first, to: second < first ? first : second }
-                  : { kind, day: first },
-              );
+              onApply(conditionFrom(kind, first, second));
               onClose();
             }}
           >

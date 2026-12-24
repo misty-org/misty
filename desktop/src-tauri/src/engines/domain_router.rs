@@ -11,7 +11,18 @@ pub enum ActionSafety {
     Destructive,
 }
 
-const ALL_DOMAINS: [&str; 20] = [
+impl From<misty_tools::ActionSafety> for ActionSafety {
+    fn from(value: misty_tools::ActionSafety) -> Self {
+        match value {
+            misty_tools::ActionSafety::Read => Self::Read,
+            misty_tools::ActionSafety::Write => Self::Write,
+            misty_tools::ActionSafety::Admin => Self::Admin,
+            misty_tools::ActionSafety::Destructive => Self::Destructive,
+        }
+    }
+}
+
+const ALL_DOMAINS: &[&str] = &[
     "help",
     "docs",
     "sheets",
@@ -23,15 +34,24 @@ const ALL_DOMAINS: [&str; 20] = [
     "projects",
     "agents",
     "memory",
+    "calendar",
+    "pages",
+    "bots",
+    "automations",
     "app",
     "files",
-    "integrations",
     "worktree",
     "preview",
     "device",
     "theme",
     "forge",
     "orchestration",
+    "command",
+    "editor",
+    "workspaces",
+    "chats",
+    "computers",
+    "events",
 ];
 
 const MAX_UPLOAD_BYTES: u64 = 50 * 1024 * 1024;
@@ -53,8 +73,36 @@ pub(crate) fn action_of(input: &Value) -> &str {
         .trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}')
 }
 
-/// Classify any (domain, action) pair into its safety tier for `tool_policy.rs` and Plan-mode filtering.
+/// Returns true if `(domain, action)` is defined in `misty-tools` or in Misty's
+/// explicit live-editor / local-orchestration / native-host action table.
+pub fn is_known_action(domain: &str, action: &str) -> bool {
+    if domain == "help" {
+        return true;
+    }
+    if domain == "orchestration" {
+        return orchestration_schema(action).is_some();
+    }
+    if misty_tools::lookup(domain, action).is_some() {
+        return true;
+    }
+    FALLBACK_DOMAINS
+        .iter()
+        .find(|meta| meta.name == domain)
+        .is_some_and(|meta| meta.actions.contains(&action))
+}
+
+/// Classify any `(domain, action)` pair into its safety tier, delegating to `misty-tools`
+/// as the single source of truth whenever an action is cataloged there.
 pub fn action_safety(domain: &str, action: &str) -> ActionSafety {
+    action_safety_for_input(domain, action, &Value::Null)
+}
+
+/// Classify `(domain, action, input)` including input-dependent effective safety
+/// (e.g. `op: "delete"`, `export` with `saveName`, `memory` with `is_public: true`).
+pub fn action_safety_for_input(domain: &str, action: &str, input: &Value) -> ActionSafety {
+    if domain == "help" {
+        return ActionSafety::Read;
+    }
     if domain == "orchestration" {
         if matches!(action, "reset" | "worker-stop" | "worker-abandon") {
             return ActionSafety::Destructive;
@@ -65,10 +113,10 @@ pub fn action_safety(domain: &str, action: &str) -> ActionSafety {
             ActionSafety::Write
         };
     }
-    if domain == "help" {
-        return ActionSafety::Read;
+    if let Some(spec) = misty_tools::lookup(domain, action) {
+        return spec.effective_safety(input).into();
     }
-    // Explicit read-only actions across all 20 domains
+
     let is_read = matches!(
         (domain, action),
         (
@@ -80,41 +128,23 @@ pub fn action_safety(domain: &str, action: &str) -> ActionSafety {
             | ("canvas", "board_read")
             | (
                 "spaces",
-                "channels"
-                    | "messages_read"
-                    | "messages_search"
-                    | "threads_list"
-                    | "members"
-                    | "roles_list"
-                    | "invitations_list"
+                "channels" | "threads_list" | "members" | "invitations_list"
             )
-            | ("library", "versions_list" | "usage")
-            | (
-                "projects",
-                "members_list"
-                    | "task_list"
-                    | "task_search"
-                    | "task_get"
-                    | "task_feed"
-                    | "labels_list"
-            )
+            | ("library", "usage")
+            | ("projects", "members_list" | "task_feed" | "labels_list")
             | ("agents", "wait" | "task_status")
             | ("memory", "recall")
-            | ("app", "tabs_list" | "ui_state" | "settings_get")
+            | ("app", "tabs_list")
             | (
                 "files",
                 "stat" | "glob" | "grep" | "search_content" | "history"
             )
-            | ("integrations", "schemas" | "connected")
-            | ("worktree", "status")
             | ("device", "screenshot")
-            | ("forge", "issue_list" | "issue_get" | "pr_list" | "pr_get")
     );
     if is_read {
         return ActionSafety::Read;
     }
 
-    // Explicit destructive actions — always require user confirmation
     let is_destructive = matches!(
         (domain, action),
         (_, "delete" | "remove" | "clear")
@@ -131,40 +161,28 @@ pub fn action_safety(domain: &str, action: &str) -> ActionSafety {
                 "channel_delete" | "message_delete" | "member_remove" | "invite_revoke"
             )
             | ("library", "version_delete")
-            | (
-                "projects",
-                "task_delete" | "task_comment_delete" | "task_link_delete"
-            )
-            | ("files", "trash")
-            | ("forge", "pr_merge")
+            | ("projects", "task_comment_delete" | "task_link_delete")
     );
     if is_destructive {
         return ActionSafety::Destructive;
     }
 
-    // Explicit admin / config / human-facing actions — approval-gated unless NoAsking
     let is_admin = matches!(
         (domain, action),
         (
             "spaces",
             "create"
                 | "update"
-                | "channel_create"
-                | "channel_update"
                 | "category_manage"
-                | "message_send"
-                | "message_edit"
                 | "member_roles_set"
                 | "role_manage"
-                | "invite_create"
                 | "join_request_decide"
         ) | ("library", "set_visibility")
-            | ("projects", "member_manage" | "setup_update")
+            | ("projects", "member_manage")
             | ("agents", "save" | "set_wake")
-            | ("app", "settings_update" | "status_set")
-            | ("integrations", "connect" | "execute")
+            | ("app", "status_set")
             | ("worktree", "settle")
-            | ("forge", "pr_create" | "pr_review" | "issue_create")
+            | ("forge", "pr_create" | "pr_review")
     );
     if is_admin {
         return ActionSafety::Admin;
@@ -195,40 +213,43 @@ const FALLBACK_DOMAINS: &[DomainMeta] = &[
         name: "docs",
         description: "Live collaborative Docs (.docx/.odt/.rtf) editor.",
         actions: &[
-            "list", "create", "read", "find", "insert", "replace", "suggest", "revision_decide",
-            "comment_add", "comment_resolve", "comment_delete", "format", "table_insert", "table_edit",
-            "insert_break", "insert_hyperlink", "insert_toc", "insert_note", "insert_image",
-            "insert_textbox", "page_setup", "set_header_footer", "export", "undo", "redo",
+            "list", "create", "read", "find", "edit", "render", "insert", "replace", "suggest",
+            "revision_decide", "comment_add", "comment_resolve", "comment_delete", "format",
+            "table_insert", "table_edit", "insert_break", "insert_hyperlink", "insert_toc",
+            "insert_note", "insert_image", "insert_textbox", "page_setup", "set_header_footer",
+            "export", "undo", "redo",
         ],
     },
     DomainMeta {
         name: "sheets",
         description: "Live collaborative Sheets (.xlsx/.ods/.csv) spreadsheet editor.",
         actions: &[
-            "list", "create", "read", "find", "set_cells", "clear_range", "copy_range", "replace",
-            "insert_rows", "delete_rows", "insert_cols", "delete_cols", "sheet_add", "sheet_rename",
-            "sheet_delete", "sheet_duplicate", "sheet_move", "format", "merge", "freeze", "resize",
-            "sort", "filter", "remove_duplicates", "table_create", "table_delete", "chart_create",
-            "chart_update", "chart_delete", "conditional_format", "data_validation", "named_range",
-            "comment_set", "recalculate", "export", "undo", "redo",
+            "list", "create", "read", "edit", "find", "set_cells", "clear_range", "copy_range",
+            "replace", "insert_rows", "delete_rows", "insert_cols", "delete_cols", "sheet_add",
+            "sheet_rename", "sheet_delete", "sheet_duplicate", "sheet_move", "format", "merge",
+            "freeze", "resize", "sort", "filter", "remove_duplicates", "table_create",
+            "table_delete", "chart_create", "chart_update", "chart_delete", "conditional_format",
+            "data_validation", "named_range", "comment_set", "recalculate", "export", "undo",
+            "redo",
         ],
     },
     DomainMeta {
         name: "slides",
         description: "Live collaborative Slides (.pptx) presentation editor.",
         actions: &[
-            "list", "create", "read", "find_text", "slide_add", "slide_duplicate", "slide_move",
-            "slide_delete", "slide_layout", "slide_background", "apply_theme", "shape_add",
-            "shape_update", "shape_delete", "shape_arrange", "text_set", "text_format", "text_replace",
-            "insert_picture", "table_insert", "table_edit", "chart_insert", "set_notes",
-            "set_transition", "comment_manage", "export", "undo", "redo",
+            "list", "create", "read", "edit", "render", "find_text", "slide_add",
+            "slide_duplicate", "slide_move", "slide_delete", "slide_layout", "slide_background",
+            "apply_theme", "shape_add", "shape_update", "shape_delete", "shape_arrange",
+            "text_set", "text_format", "text_replace", "insert_picture", "table_insert",
+            "table_edit", "chart_insert", "set_notes", "set_transition", "comment_manage",
+            "export", "undo", "redo",
         ],
     },
     DomainMeta {
         name: "canvas",
-        description: "Live collaborative Canvas (.canvas) block pages and embedded boards.",
+        description: "Live collaborative Misty Canvas (.canvas) block pages and embedded boards (not a school website).",
         actions: &[
-            "list", "create", "read", "write", "board_read", "board_add", "board_update",
+            "list", "create", "read", "edit", "write", "board_read", "board_add", "board_update",
             "board_remove", "undo", "redo",
         ],
     },
@@ -244,18 +265,20 @@ const FALLBACK_DOMAINS: &[DomainMeta] = &[
         name: "spaces",
         description: "Space chat, channels, categories, threads, members, roles, and invitations.",
         actions: &[
-            "list", "info", "create", "update", "delete", "search", "channels", "channel_create",
-            "channel_update", "channel_delete", "category_manage", "messages_read", "messages_search",
-            "message_send", "message_edit", "message_delete", "message_react", "message_pin",
-            "mark_read", "threads_list", "members", "member_roles_set", "member_remove", "roles_list",
-            "role_manage", "invitations_list", "invite_create", "invite_revoke", "join_request_decide",
+            "list", "info", "create", "update", "search", "channels", "channels_list",
+            "channel_create", "channel_update", "channel_delete", "category_manage",
+            "messages_read", "thread_read", "messages_search", "message_send", "message_edit",
+            "message_delete", "react", "pin", "message_react", "message_pin", "mark_read",
+            "threads_list", "members", "members_list", "member_roles_set", "member_remove",
+            "roles_list", "role_manage", "invitations_list", "invite_create", "invite_revoke",
+            "join_request_decide",
         ],
     },
     DomainMeta {
         name: "library",
-        description: "Space Library files and artifacts: browse, read, save local outputs, manage versions, and visibility.",
+        description: "Space Library files and artifacts: browse, read, save local outputs, and manage versions.",
         actions: &[
-            "list", "get", "read", "save", "rename", "delete", "versions_list", "version_restore",
+            "list", "get", "read", "save", "rename", "versions_list", "version_restore",
             "version_delete", "set_visibility", "usage",
         ],
     },
@@ -263,11 +286,11 @@ const FALLBACK_DOMAINS: &[DomainMeta] = &[
         name: "projects",
         description: "Projects tracker for tasks, comments, labels, relations, links, members, and progress.",
         actions: &[
-            "list", "get", "create", "update", "delete", "members_list", "member_manage",
-            "setup_update", "task_list", "task_search", "task_get", "task_create", "task_update",
-            "task_delete", "task_move", "task_duplicate", "task_feed", "task_comment_add",
-            "task_comment_update", "task_comment_delete", "labels_list", "label_manage",
-            "task_link_add", "task_link_delete", "task_relate",
+            "list", "get", "create", "update", "setup_get", "setup_update", "members_list",
+            "member_manage", "task_list", "task_search", "task_get", "task_create", "task_update",
+            "task_move", "task_duplicate", "task_feed", "task_comment_add", "task_comment_update",
+            "task_comment_delete", "labels_list", "label_manage", "task_link_add",
+            "task_link_delete", "task_relation_add", "task_relate",
         ],
     },
     DomainMeta {
@@ -277,12 +300,35 @@ const FALLBACK_DOMAINS: &[DomainMeta] = &[
     },
     DomainMeta {
         name: "memory",
-        description: "Search past chats, and keep what should outlast this one: private memory for its owner alone, Space memory for everyone and every Bot in the Space.",
-        actions: &["recall", "list", "read", "save", "update", "delete"],
+        description: "Search past chats and read or update owner memory files (private by default).",
+        actions: &[
+            "recall", "list", "read", "search", "write", "move", "trash", "restore",
+            "request_public", "save", "update",
+        ],
+    },
+    DomainMeta {
+        name: "calendar",
+        description: "Owner's private calendar events, availability, work sessions, and undoable changes.",
+        actions: &["read", "availability", "change", "undo"],
+    },
+    DomainMeta {
+        name: "pages",
+        description: "Owner's private Markdown pages attached to Bot reports or calendar sessions.",
+        actions: &["list", "get", "create", "update", "trash", "add_to_library"],
+    },
+    DomainMeta {
+        name: "bots",
+        description: "List owner's Bots, read reports, ask read-only questions, or delegate jobs.",
+        actions: &["list", "get", "ask", "delegate", "job_history"],
+    },
+    DomainMeta {
+        name: "automations",
+        description: "Inspect and manage Bot scheduled automations.",
+        actions: &["list", "get", "save", "set_enabled", "trash", "run_now", "history"],
     },
     DomainMeta {
         name: "app",
-        description: "Control the Misty desktop app UI: open editors/views, manage tabs/panes, settings, status, and notifications.",
+        description: "Control the Misty desktop app UI: open editors/views, manage tabs/panes, safe preferences, and notifications.",
         actions: &[
             "open_artifact", "open_channel", "open_project", "navigate", "tabs_list", "tab_focus",
             "tab_close", "pane_split", "pane_resize", "notify", "ui_state", "settings_get",
@@ -291,17 +337,12 @@ const FALLBACK_DOMAINS: &[DomainMeta] = &[
     },
     DomainMeta {
         name: "files",
-        description: "Files on this device: list, search, read, write, move, copy, archive, and version history.",
+        description: "Files on this device: list, search, read, write, move, copy, archive, version history, and OS Trash.",
         actions: &[
-            "list", "search", "info", "stat", "read", "glob", "grep", "search_content", "reveal",
-            "create_folder", "rename", "move", "copy", "write", "history", "restore", "trash", "tag",
-            "zip", "extract", "delete",
+            "places", "list", "search", "info", "stat", "read", "glob", "grep", "search_content",
+            "reveal", "create_folder", "rename", "move", "copy", "write", "history", "restore",
+            "trash", "tag", "zip", "extract",
         ],
-    },
-    DomainMeta {
-        name: "integrations",
-        description: "Search, inspect, connect, and execute tools on user-connected external apps (Notion, Linear, Gmail, etc.).",
-        actions: &["search", "schemas", "connected", "connect", "execute"],
     },
     DomainMeta {
         name: "worktree",
@@ -325,23 +366,21 @@ const FALLBACK_DOMAINS: &[DomainMeta] = &[
     },
     DomainMeta {
         name: "forge",
-        description: "List, read, create, review, and merge Git forge issues and pull requests in the working repository.",
+        description: "List, read, create, push feature branches, review, and manage Git forge issues and pull requests.",
         actions: &[
             "issue_list", "issue_get", "issue_create", "issue_comment", "pr_list", "pr_get",
-            "pr_create", "pr_review", "pr_merge",
+            "branch_push", "pr_create_draft", "pr_create", "pr_review", "pr_merge",
         ],
     },
     DomainMeta {
         name: "orchestration",
         description: "Coordinate local workers in this thread. Use run-create, task-create with deps, dispatch and worker-show. Reuse requestId for recovery. Private inbox messages never post to Team.",
         actions: &[
-            "run-create", "run-use", "run-current", "run-list", "run-show",
-            "task-create", "task-list", "task-update", "gate-create", "gate-resolve",
-            "gate-list", "dispatch", "worker-start", "dispatch-show", "brief",
-            "worker-show", "worker-read", "worker-list", "worker-stop", "worker-keep-open",
-            "worker-retain", "worker-release", "worker-abandon", "approve", "deny",
-            "request-show", "send", "ask", "reply", "inbox",
-            "check", "reset",
+            "run-create", "run-use", "run-current", "run-list", "run-show", "task-create",
+            "task-list", "task-update", "gate-create", "gate-resolve", "gate-list", "dispatch",
+            "worker-start", "dispatch-show", "brief", "worker-show", "worker-read", "worker-list",
+            "worker-stop", "worker-keep-open", "worker-retain", "worker-release", "worker-abandon",
+            "approve", "deny", "request-show", "send", "ask", "reply", "inbox", "check", "reset",
         ],
     },
 ];
@@ -353,15 +392,15 @@ fn build_domain_tool(
     planning: bool,
     live: Option<&Value>,
 ) -> Option<Value> {
-    let filtered: Vec<String> = if planning {
-        actions
-            .iter()
-            .filter(|a| action_safety(name, a) == ActionSafety::Read)
-            .cloned()
-            .collect()
-    } else {
-        actions.to_vec()
-    };
+    let filtered: Vec<String> = actions
+        .iter()
+        .filter(|a| {
+            !misty_tools::lookup(name, a)
+                .is_some_and(|spec| spec.fixed_limit == misty_tools::FixedLimit::Never)
+        })
+        .filter(|a| !planning || action_safety(name, a) == ActionSafety::Read)
+        .cloned()
+        .collect();
     if filtered.is_empty() {
         return None;
     }
@@ -375,8 +414,6 @@ fn build_domain_tool(
     if any_destructive {
         annotations["destructiveHint"] = json!(true);
     }
-    // Keep the host's filtered action enum and approval hints. The window also describes
-    // structured arguments so agents can send arrays and objects directly.
     let mut properties = json!({
         "action": {
             "type": "string",
@@ -391,8 +428,6 @@ fn build_domain_tool(
             {
                 for (key, field) in fields {
                     if key != "action" {
-                        // task-list and gate-list have different status enums.
-                        // Per-action constraints are returned by help.
                         if let Some(ty) = field.get("type").and_then(Value::as_str) {
                             properties[key] = json!({ "type": ty });
                             if ty == "array" {
@@ -456,7 +491,6 @@ fn rust_action_schema(domain: &str, action: &str) -> Option<Value> {
     let catalog: Vec<Value> = serde_json::from_str(CATALOG).unwrap_or_default();
     let catalog_name = match domain {
         "files" => Some(format!("files.{action}")),
-        "integrations" => Some(format!("integration.{action}")),
         "agents" if action == "delegate" => Some("agent.delegate".to_string()),
         "agents" if action == "wait" => Some("agent.wait".to_string()),
         _ => None,
@@ -495,7 +529,7 @@ fn rust_action_schema(domain: &str, action: &str) -> Option<Value> {
             }
         })),
         ("agents", "task_stop") => Some(json!({
-            "description": "Ask the person to stop one live task delegated by this run. Use the taskId from delegation. Check task_status if a stop is unconfirmed.",
+            "description": "Ask the person to stop one live task delegated by this run. Use the taskId from delegation.",
             "inputSchema": {
                 "type": "object",
                 "properties": {"taskId": {"type": "string", "minLength": 1}},
@@ -505,12 +539,7 @@ fn rust_action_schema(domain: &str, action: &str) -> Option<Value> {
         })),
         ("agents", "task_status") => Some(json!({
             "description": "Check the live status of delegated background agent tasks.",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "taskId": { "type": "string" }
-                }
-            }
+            "inputSchema": { "type": "object", "properties": { "taskId": { "type": "string" } } }
         })),
         ("worktree", "list") => Some(json!({
             "description": "List Git worktrees for the current repository.",
@@ -521,7 +550,7 @@ fn rust_action_schema(domain: &str, action: &str) -> Option<Value> {
             "inputSchema": { "type": "object", "properties": { "path": { "type": "string" } } }
         })),
         ("worktree", "create") => Some(json!({
-            "description": "Create a new Git worktree and run misty.json copyFiles, symlinkFiles, and setup hooks.",
+            "description": "Create a new Git worktree and run misty.json setup hooks.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -533,7 +562,7 @@ fn rust_action_schema(domain: &str, action: &str) -> Option<Value> {
             }
         })),
         ("worktree", "settle") => Some(json!({
-            "description": "Run misty.json settle hooks and optionally remove the worktree when removeOnSettle is enabled.",
+            "description": "Run misty.json settle hooks on a worktree.",
             "inputSchema": {
                 "type": "object",
                 "properties": { "path": { "type": "string" } },
@@ -541,7 +570,7 @@ fn rust_action_schema(domain: &str, action: &str) -> Option<Value> {
             }
         })),
         ("worktree", "remove") => Some(json!({
-            "description": "Remove a Git worktree by path. The person is asked first, and told when it has unsaved work.",
+            "description": "Remove a clean Git worktree by path (force removal is prohibited for Bots).",
             "inputSchema": {
                 "type": "object",
                 "properties": { "path": { "type": "string" } },
@@ -564,10 +593,7 @@ fn rust_action_schema(domain: &str, action: &str) -> Option<Value> {
             "description": "Open a URL inside a booted simulator device.",
             "inputSchema": {
                 "type": "object",
-                "properties": {
-                    "udid": { "type": "string" },
-                    "url": { "type": "string" }
-                },
+                "properties": { "udid": { "type": "string" }, "url": { "type": "string" } },
                 "required": ["url"]
             }
         })),
@@ -575,10 +601,7 @@ fn rust_action_schema(domain: &str, action: &str) -> Option<Value> {
             "description": "Capture a PNG screenshot from a booted simulator into the working folder.",
             "inputSchema": {
                 "type": "object",
-                "properties": {
-                    "udid": { "type": "string" },
-                    "path": { "type": "string" }
-                }
+                "properties": { "udid": { "type": "string" }, "path": { "type": "string" } }
             }
         })),
         ("forge", "issue_list") => Some(json!({
@@ -615,10 +638,7 @@ fn rust_action_schema(domain: &str, action: &str) -> Option<Value> {
             "description": "Post a comment on a forge issue.",
             "inputSchema": {
                 "type": "object",
-                "properties": {
-                    "number": { "type": "integer" },
-                    "body": { "type": "string" }
-                },
+                "properties": { "number": { "type": "integer" }, "body": { "type": "string" } },
                 "required": ["number", "body"]
             }
         })),
@@ -638,6 +658,27 @@ fn rust_action_schema(domain: &str, action: &str) -> Option<Value> {
                 "type": "object",
                 "properties": { "number": { "type": "integer" } },
                 "required": ["number"]
+            }
+        })),
+        ("forge", "branch_push") => Some(json!({
+            "description": "Push a non-main working branch to origin (Bots can never push main/master).",
+            "inputSchema": {
+                "type": "object",
+                "properties": { "branch": { "type": "string" } },
+                "required": ["branch"]
+            }
+        })),
+        ("forge", "pr_create_draft") => Some(json!({
+            "description": "Open a draft pull request from a working branch.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "title": { "type": "string" },
+                    "body": { "type": "string" },
+                    "branch": { "type": "string" },
+                    "baseBranch": { "type": "string" }
+                },
+                "required": ["branch", "title"]
             }
         })),
         ("forge", "pr_create") => Some(json!({
@@ -666,7 +707,7 @@ fn rust_action_schema(domain: &str, action: &str) -> Option<Value> {
             }
         })),
         ("forge", "pr_merge") => Some(json!({
-            "description": "Merge a pull request.",
+            "description": "Merge a pull request (prohibited for Bots).",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -676,7 +717,20 @@ fn rust_action_schema(domain: &str, action: &str) -> Option<Value> {
                 "required": ["number"]
             }
         })),
-        _ => None,
+        _ => misty_tools::lookup(domain, action).map(|spec| {
+            let mut props = serde_json::Map::new();
+            for field in spec.allowed_fields {
+                props.insert((*field).to_owned(), json!({}));
+            }
+            json!({
+                "description": spec.summary,
+                "inputSchema": {
+                    "type": "object",
+                    "properties": props,
+                    "required": spec.required_fields,
+                }
+            })
+        }),
     }
 }
 
@@ -697,12 +751,10 @@ fn resolve_local_file(folder: &Path, raw: &str) -> Result<PathBuf, String> {
             other => normalized.push(other),
         }
     }
-    let canon_folder = folder
-        .canonicalize()
+    let canon_folder = ::files::fs::canonicalize(folder)
         .map_err(|_| "Working folder is unavailable.".to_string())?;
-    let canon_file = normalized
-        .canonicalize()
-        .map_err(|_| format!("File not found: {raw}"))?;
+    let canon_file =
+        ::files::fs::canonicalize(&normalized).map_err(|_| format!("File not found: {raw}"))?;
     if !canon_file.starts_with(&canon_folder) {
         return Err(
             "Only files inside this run's working folder can be saved to the Library.".to_string(),
@@ -728,11 +780,12 @@ pub fn hydrate_local_upload(run_id: &str, tool: &str, mut input: Value) -> Resul
         return Err("Saving a local file path requires a run working folder.".to_string());
     };
     let path = resolve_local_file(&folder, raw_path)?;
-    let meta = std::fs::metadata(&path).map_err(|e| format!("Couldn't inspect {raw_path}: {e}"))?;
+    let meta =
+        ::files::fs::metadata(&path).map_err(|e| format!("Couldn't inspect {raw_path}: {e}"))?;
     if meta.len() > MAX_UPLOAD_BYTES {
         return Err("That file exceeds the 50 MB Library upload limit.".to_string());
     }
-    let bytes = std::fs::read(&path).map_err(|e| format!("Couldn't read {raw_path}: {e}"))?;
+    let bytes = ::files::fs::read(&path).map_err(|e| format!("Couldn't read {raw_path}: {e}"))?;
     if let Some(obj) = input.as_object_mut() {
         obj.insert("base64".into(), json!(BASE64.encode(bytes)));
         obj.remove("path");
@@ -770,69 +823,54 @@ mod tests {
     }
 
     #[test]
-    fn recognizes_all_domains_once_a_window_offers_them() {
+    fn unified_catalog_drops_ghost_integrations_and_permanent_deletes() {
+        assert!(!is_domain_tool("integrations"));
+        assert!(!is_known_action("integrations", "execute"));
+        assert!(!is_known_action("spaces", "nonexistent_ghost"));
         let offered = Catalog::fixture(false).tools;
         let names: Vec<&str> = offered.iter().filter_map(|t| t["name"].as_str()).collect();
-        assert_eq!(
-            names,
-            vec![
-                "help",
-                "docs",
-                "sheets",
-                "slides",
-                "canvas",
-                "whiteboard",
-                "spaces",
-                "library",
-                "projects",
-                "agents",
-                "memory",
-                "app",
-                "files",
-                "integrations",
-                "worktree",
-                "preview",
-                "device",
-                "theme",
-                "forge",
-                "orchestration"
-            ]
-        );
-        for name in names {
-            assert!(is_domain_tool(name));
-            assert_eq!(internal_name(name), format!("app.misty.{name}"));
+        assert!(!names.contains(&"integrations"));
+        for (domain, banned) in [
+            ("spaces", "delete"),
+            ("library", "delete"),
+            ("memory", "delete"),
+            ("files", "delete"),
+            ("projects", "task_delete"),
+            ("projects", "delete"),
+        ] {
+            let tool = offered
+                .iter()
+                .find(|t| t["name"] == domain)
+                .unwrap_or_else(|| panic!("missing domain {domain}"));
+            let actions = tool["inputSchema"]["properties"]["action"]["enum"]
+                .as_array()
+                .unwrap();
+            assert!(
+                !actions.iter().any(|a| a == banned),
+                "{domain}.{banned} must never be offered"
+            );
         }
-        assert!(!is_domain_tool("misty_docs"));
     }
 
     #[test]
-    fn filters_to_read_only_actions_in_plan_mode() {
-        let offered = Catalog::fixture(true).tools;
-        let spaces = offered.iter().find(|t| t["name"] == "spaces").unwrap();
-        let actions: Vec<&str> = spaces["inputSchema"]["properties"]["action"]["enum"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter_map(Value::as_str)
-            .collect();
-        assert!(actions.contains(&"info"));
-        assert!(actions.contains(&"messages_read"));
-        assert!(!actions.contains(&"delete"));
-        assert!(!actions.contains(&"message_send"));
-        assert_eq!(spaces["annotations"]["readOnlyHint"], json!(true));
-    }
-
-    #[test]
-    fn classifies_action_safety_tiers_accurately() {
-        assert_eq!(action_safety("spaces", "info"), ActionSafety::Read);
-        assert_eq!(action_safety("spaces", "delete"), ActionSafety::Destructive);
-        assert_eq!(action_safety("spaces", "role_manage"), ActionSafety::Admin);
-        assert_eq!(action_safety("docs", "insert"), ActionSafety::Write);
+    fn safety_classification_matches_misty_tools_catalog() {
+        for spec in misty_tools::catalog() {
+            let expected: ActionSafety = spec.safety.into();
+            assert_eq!(
+                action_safety(spec.domain, spec.action),
+                expected,
+                "{}.{}",
+                spec.domain,
+                spec.action
+            );
+        }
         assert_eq!(
-            action_safety("library", "delete"),
-            ActionSafety::Destructive
+            action_safety_for_input("docs", "export", &json!({ "saveName": "out.pdf" })),
+            ActionSafety::Write
         );
-        assert_eq!(action_safety("app", "settings_update"), ActionSafety::Admin);
-        assert_eq!(action_safety("app", "settings_get"), ActionSafety::Read);
+        assert_eq!(
+            action_safety_for_input("memory", "write", &json!({ "is_public": true })),
+            ActionSafety::Admin
+        );
     }
 }

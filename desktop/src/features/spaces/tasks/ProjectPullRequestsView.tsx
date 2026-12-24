@@ -1,6 +1,6 @@
 import { ProjectTrackerPicker } from "./ProjectTrackerPicker";
 import type { SpaceProject } from "@misty/work/tasks/task_types";
-import type { LocalTrackerTarget as TrackerTarget } from "./tracker_pages";
+import type { LocalTrackerTarget as TrackerTarget } from "@misty/work/git/tracker_pages";
 import { usePullRequestStack } from "./use_pull_request_stack";
 import { usePullRequestList } from "./use_pull_request_list";
 import { forgeKindFromUrl, forgeLabelName, formatForgeError } from "@misty/work/git/forge_words";

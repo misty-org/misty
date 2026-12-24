@@ -7,7 +7,7 @@ import {
   messageFromSpaceEvent,
   patchedBySpaceEvent,
   type MentionableAgent,
-} from "@/features/spaces/chat/use_space_message_spans_store";
+} from "@misty/work/spaces/message_list";
 import { spacesResyncEvent } from "@/features/spaces/list/spaces_resync";
 import { readAPISessionGeneration } from "@/api/client/session";
 import { isWindowViewing } from "./window_viewing";

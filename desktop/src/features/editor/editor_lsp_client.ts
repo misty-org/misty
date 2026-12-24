@@ -11,22 +11,32 @@ import {
   type Transport,
   type WorkspaceFile,
 } from "@codemirror/lsp-client";
-import { publishLspDiagnostics } from "./editor_diagnostics_store";
-import { filePathToUri, uriToRelativePath } from "./editor_lsp_types";
+import { publishLspDiagnostics } from "@misty/work/project/editor_diagnostics_store";
+import { filePathToUri, uriToRelativePath } from "@misty/work/project/editor_lsp_types";
 import { safeDocsHtml } from "./lsp_docs_html";
 
 // Other servers than the usual ones may think for a while about a large project.
 const ANSWER_MS = 20_000;
 
+const newId = () => {
+  // A page packed into the phone app isn't a secure one, which `randomUUID` needs.
+  const parts = crypto.getRandomValues(new Uint32Array(4));
+  return [...parts].map((part) => part.toString(16).padStart(8, "0")).join("");
+};
 const windowId = () => {
   const name = "misty.code-help-window";
-  let id = sessionStorage.getItem(name);
-  if (!id) sessionStorage.setItem(name, (id = crypto.randomUUID()));
-  return id;
+  try {
+    let id = sessionStorage.getItem(name);
+    if (!id) sessionStorage.setItem(name, (id = newId()));
+    return id;
+  } catch {
+    // The phone's packed pages have no storage, and are a window each.
+    return newId();
+  }
 };
 
 /** One language server serves all pages, so each message says which page it is from or for. */
-const pageId = `${windowId()}|${crypto.randomUUID()}`;
+const pageId = `${windowId()}|${newId()}`;
 
 interface ServerMessage {
   id?: number | string | null;
@@ -128,12 +138,15 @@ export function createLspConnection({
   root,
   targetKey,
   waitMs,
+  touch,
   deliver,
 }: {
   root: string;
   targetKey: string;
   /** How long to collect messages before sending them. */
   waitMs: number;
+  /** On a phone nothing hovers, and each tap would open the description of a name. */
+  touch?: boolean;
   deliver(messages: string[]): Promise<void>;
 }): LspConnection {
   let handler: ((payload: string) => void) | undefined;
@@ -180,7 +193,12 @@ export function createLspConnection({
     timeout: ANSWER_MS,
     sanitizeHTML: safeDocsHtml,
     workspace: (it) => (files = new OpenFiles(it)),
-    extensions: [serverCompletion(), hoverTooltips(), signatureHelp(), problems],
+    extensions: [
+      serverCompletion(),
+      ...(touch ? [] : [hoverTooltips()]),
+      signatureHelp(),
+      problems,
+    ],
     notificationHandlers: {
       "textDocument/publishDiagnostics": (_client, params) => {
         if (!Array.isArray(params?.diagnostics)) return true;

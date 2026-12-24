@@ -6,6 +6,7 @@ import type { UsageRequests } from "../usage/usage_requests";
 import type { WorkspaceFileRequests } from "../files/workspace_files";
 import type { RepositoryRequests } from "../git/repository_requests";
 import type { WorkspaceRequests } from "../workspaces/workspace_requests";
+import type { ComputerRequests } from "./computer_requests";
 import { hostTransport } from "./host_requests";
 
 /** What an agent offers on a computer, and what one of its conversations uses now. */
@@ -30,7 +31,8 @@ export interface AppRequests
     WorkspaceFileRequests,
     WorkspaceRequests,
     ExtensionRequests,
-    UsageRequests {
+    UsageRequests,
+    ComputerRequests {
   "agents.list": { args: Record<string, never>; answer: { agents: EngineInfo[] } };
   "agents.options": { args: { engine: string; conversation?: string }; answer: AgentOptions };
   "agents.commands": { args: { engine: string; workspace?: string }; answer: EngineCatalog };
@@ -50,6 +52,9 @@ export type AppRequestOp = keyof AppRequests;
 
 /** What one request to a computer can carry. The rest of its frame is for who asks and the proof of it. */
 const ARGS_LIMIT = 12 << 10;
+export const tooLongToSend = "That is too long to send. Shorten it, or do it on that computer.";
+export const fitsRequest = (args: object) =>
+  new TextEncoder().encode(JSON.stringify(args)).length <= ARGS_LIMIT;
 
 /**
  * Asks the Misty app on a computer. It fails with words to show when that computer or its app isn't there.
@@ -60,8 +65,7 @@ export async function askApp<Op extends AppRequestOp>(
   op: Op,
   args: AppRequests[Op]["args"],
 ): Promise<AppRequests[Op]["answer"]> {
-  if (new TextEncoder().encode(JSON.stringify(args)).length > ARGS_LIMIT)
-    throw new Error("That is too long to send. Shorten it, or do it on that computer.");
+  if (!fitsRequest(args)) throw new Error(tooLongToSend);
   const { request } = hostTransport();
   type Answer = AppRequests[Op]["answer"] | { stillWorking: string };
   let answer = await request<Answer>(computerId, op, { ...args });

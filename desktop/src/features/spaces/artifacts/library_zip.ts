@@ -1,5 +1,6 @@
 // The same serial, stop-on-stale policy applies to read-only local export. Never publish or
 // mutate rows.
+import { zipEntryName } from "@misty/work/files/zip_file";
 import { libraryExportLimit, type LibraryExportItem } from "@misty/ui";
 import {
   readAPIAccountId,
@@ -24,31 +25,6 @@ export function exportScope() {
 
 function unavailable(): never {
   throw new Error("File selection is no longer available.");
-}
-
-function entryName(raw: string, taken: Set<string>) {
-  // Flat portable file names. No hidden entries, absolute paths, device
-  // aliases, bidi controls, separators or collisions on case-folding volumes.
-  const name =
-    Array.from(
-      raw
-        .normalize("NFKC")
-        .replace(/[<>:"/\\|?*\p{Cc}\p{Cf}]/gu, "_")
-        .replace(/^[.\s]+|[.\s]+$/g, ""),
-    )
-      .slice(0, 56)
-      .join("")
-      .replace(/[.\s]+$/g, "") || "File";
-  const dot = name.lastIndexOf(".");
-  const ext = dot > 0 ? name.slice(dot) : "";
-  const base = dot > 0 ? name.slice(0, dot) : name;
-  const stem = /^(?:com[0-9]|lpt[0-9]|con|prn|aux|nul|clock\$)(?:\s*\.|\s*$)/i.test(name)
-    ? "_" + base
-    : base;
-  let label = stem + ext;
-  for (let i = 2; taken.has(label.toLowerCase()); i++) label = stem + " (" + i + ")" + ext;
-  taken.add(label.toLowerCase());
-  return label;
 }
 
 function matches(
@@ -121,7 +97,7 @@ export async function downloadLibraryZip(options: {
     const data = await artifactsAPI.bytes(space, item.id, item.version);
     check();
     if (data.byteLength !== item.size) unavailable();
-    zip.file(entryName(item.name, used), data, { createFolders: false });
+    zip.file(zipEntryName(item.name, used), data, { createFolders: false });
     progress(++completed);
   }
   const result = await zip.generateAsync({ type: "arraybuffer", compression: "STORE" });

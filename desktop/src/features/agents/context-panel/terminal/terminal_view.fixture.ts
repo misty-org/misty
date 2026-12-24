@@ -47,7 +47,12 @@ const xtermMocks = vi.hoisted(() => {
   class FakeTerminal {
     focus = vi.fn();
     keyHandler?: (event: KeyboardEvent) => boolean;
-    modes = { mouseTrackingMode: "none" };
+    modes = { mouseTrackingMode: "none", bracketedPasteMode: true };
+    parsed = new Set<() => void>();
+    onWriteParsed(handler: () => void) {
+      this.parsed.add(handler);
+      return { dispose: () => this.parsed.delete(handler) };
+    }
     wheelHandler?: (event: WheelEvent) => boolean;
     attachCustomWheelEventHandler(callback: (event: WheelEvent) => boolean) {
       this.wheelHandler = callback;

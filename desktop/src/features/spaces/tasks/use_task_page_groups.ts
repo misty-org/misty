@@ -3,7 +3,7 @@ import { addDays, dayString, type ScheduledTask } from "@misty/ui";
 import { type BoardColumn } from "./TaskBoardView";
 import { assigneeName } from "./TaskFace";
 import { type TaskListGroup } from "./TaskList";
-import { plainDay } from "@misty/work/tasks/task_dates";
+import { spanWords, taskSpan } from "@misty/work/tasks/task_moves";
 import { defaultColumns, type SpaceTask, type TaskStatus } from "@misty/work/tasks/task_types";
 import {
   columnGroups,
@@ -134,31 +134,25 @@ export function useTaskPageGroups(s: TasksPageState) {
           .filter((group) => !display.folded.includes(group.key))
           .flatMap((group) => group.tasks);
 
-  const scheduled: ScheduledTask[] = [...openTasks, ...(closedTasks ?? [])]
-    .filter((task) => task.start_on || task.due_on)
-    .map((task) => {
-      const start = task.start_on ?? task.due_on ?? "";
-      const end = task.due_on ?? task.start_on ?? "";
-      const [from, to] = start <= end ? [start, end] : [end, start];
-      const kids = allKnown.filter((child) => child.parent_task_id === task.id);
-      return {
+  const scheduled: ScheduledTask[] = [...openTasks, ...(closedTasks ?? [])].flatMap((task) => {
+    const span = taskSpan(task);
+    if (!span) return [];
+    const kids = allKnown.filter((child) => child.parent_task_id === task.id);
+    return [
+      {
         id: task.id,
         taskKey: task.key,
         title: task.title,
         status: task.status,
-        start: from,
-        end: to,
+        start: span.from,
+        end: span.to,
         children: display.includeSubtasks
           ? undefined
           : kids.map((child) => `${child.key} ${child.title}`),
-        detail: [
-          from === to ? plainDay(from) : `${plainDay(from)} – ${plainDay(to)}`,
-          assigneeName(task, people),
-        ]
-          .filter(Boolean)
-          .join(", "),
-      };
-    });
+        detail: [spanWords(span), assigneeName(task, people)].filter(Boolean).join(", "),
+      },
+    ];
+  });
 
   const loadClosed = data.loadClosed;
   const needsClosed =

@@ -10,27 +10,34 @@ publish = false
 name = "sources"
 path = "src/lib.rs"
 
+[features]
+default = ["computer"]
+# This computer's own drives, and the index of every place. The phone goes without.
+computer = ["dep:blake3", "dep:files", "dep:imagesize", "dep:jobs", "dep:kamadak-exif", "dep:lofty", "dep:mp4", "dep:notify", "dep:rusqlite", "dep:tantivy"]
+
 [dependencies]
 # The checksums drives and buckets give for their files (MIT, Apache-2.0).
 base64 = "0.22"
-blake3 = "1"
+blake3 = { version = "1", optional = true }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
-files = { path = "../files", default-features = false }
+files = { path = "../files", default-features = false, optional = true }
 futures-util = "0.3"
 http = "1"
 # A picture's size, its EXIF, and what a song or a film says about itself (MIT, BSD-2-Clause).
-imagesize = "0.13"
-kamadak-exif = "0.6"
-lofty = "0.22"
-mp4 = "0.14"
-jobs = { path = "../jobs" }
+imagesize = { version = "0.13", optional = true }
+kamadak-exif = { version = "0.6", optional = true }
+lofty = { version = "0.22", optional = true }
+mp4 = { version = "0.14", optional = true }
+jobs = { path = "../jobs", optional = true }
 md-5 = "0.10"
 # Following a folder's changes (CC0-1.0).
-notify = { version = "6", default-features = false, features = ["macos_fsevent"] }
+notify = { version = "6", default-features = false, features = ["macos_fsevent"], optional = true }
 # S3 and WebDAV, over Misty's own web client (Apache-2.0).
 opendal = { version = "0.54.1", default-features = false, features = ["executors-tokio", "services-s3", "services-webdav"] }
+# The random values of a sign-in (MIT, Apache-2.0).
+rand = "0.10"
 reqwest = { version = "0.13.4", default-features = false, features = ["json", "query", "rustls-no-provider", "stream"] }
-rusqlite = { version = "0.32", features = ["bundled"] }
+rusqlite = { version = "0.32", features = ["bundled"], optional = true }
 # SSH and SFTP (Apache-2.0).
 russh = { version = "0.65", default-features = false, features = ["flate2", "ring", "rsa"] }
 russh-sftp = "4"
@@ -39,11 +46,12 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
 # The content index (MIT).
-tantivy = { version = "0.26.2", default-features = false, features = ["columnar-zstd-compression", "lz4-compression", "mmap"] }
+tantivy = { version = "0.26.2", default-features = false, features = ["columnar-zstd-compression", "lz4-compression", "mmap"], optional = true }
 thiserror = "2"
-tokio = { version = "1", features = ["io-util", "macros", "rt", "sync", "time"] }
+tokio = { version = "1", features = ["io-util", "macros", "net", "rt", "sync", "time"] }
 # Telling which names a disk takes for one (MIT, Apache-2.0).
 unicode-normalization = "0.1"
+url = "2"
 uuid = { version = "1", features = ["v4"] }
 
 [target.'cfg(unix)'.dependencies]

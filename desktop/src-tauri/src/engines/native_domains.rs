@@ -194,15 +194,39 @@ pub(crate) async fn call(
             Some(ready_in_run(&caller, &folder, &path, access).await?)
         }
     };
-    tokio::task::spawn_blocking(move || run(&folder, target, &domain, &action, &args))
+    let is_bot = facts.is_bot;
+    tokio::task::spawn_blocking(move || run(&folder, target, &domain, &action, &args, is_bot))
         .await
         .unwrap_or_else(|err| Err(err.to_string()))
 }
 
-fn remove(folder: &Path, target: &Path, args: &Value) -> Result<Value, String> {
+fn is_protected_branch(folder: &Path, branch: &str) -> bool {
+    let trimmed = branch.trim();
+    if misty_tools::is_protected_default_branch(trimmed) {
+        return true;
+    }
+    if let Ok(head) = git(
+        folder,
+        &["symbolic-ref", "--short", "refs/remotes/origin/HEAD"],
+    ) {
+        let default_branch = head.trim().strip_prefix("origin/").unwrap_or(head.trim());
+        if !default_branch.is_empty() && default_branch.eq_ignore_ascii_case(trimmed) {
+            return true;
+        }
+    }
+    false
+}
+
+fn remove(folder: &Path, target: &Path, args: &Value, is_bot: bool) -> Result<Value, String> {
     let path = target.to_string_lossy().into_owned();
     let mut words = vec!["worktree", "remove"];
-    if args[UNSAVED_IN].as_str() == Some(path.as_str()) {
+    if is_bot
+        && (args["force"].as_bool() == Some(true)
+            || args[UNSAVED_IN].as_str() == Some(path.as_str()))
+    {
+        return Err("Bots cannot force-remove git worktrees.".into());
+    }
+    if !is_bot && args[UNSAVED_IN].as_str() == Some(path.as_str()) {
         words.push("--force");
     } else if misty_json::has_unsaved_work(target).unwrap_or(true) {
         return Err(format!(
@@ -221,6 +245,7 @@ fn run(
     domain: &str,
     action: &str,
     args: &Value,
+    is_bot: bool,
 ) -> Result<Value, String> {
     let folder = folder.to_path_buf();
     let place = || target.clone().ok_or("Say `path`.");
@@ -248,7 +273,7 @@ fn run(
             let hooks = misty_json::apply_worktree_settle_hooks(&folder, &target)?;
             Ok(json!({ "ok": true, "path": target.display().to_string(), "hooks": hooks }))
         }
-        ("worktree", "remove") => remove(&folder, &place()?, args),
+        ("worktree", "remove") => remove(&folder, &place()?, args, is_bot),
         ("device", "list") => {
             let ios = run_cli_in(
                 &folder,
@@ -310,7 +335,7 @@ fn run(
                 .unwrap_or("booted");
             let target = target.ok_or("Say where to save the picture.")?;
             if let Some(parent) = target.parent() {
-                let _ = std::fs::create_dir_all(parent);
+                let _ = ::files::fs::create_dir_all(parent);
             }
             let out = run_cli_in(
                 &folder,
@@ -453,6 +478,49 @@ fn run(
             let parsed: Value = serde_json::from_str(&out).unwrap_or_else(|_| json!(out));
             Ok(json!({ "ok": true, "pullRequest": parsed }))
         }
+        ("forge", "branch_push") => {
+            let branch = word(args, "branch").ok_or("forge.branch_push requires `branch`.")?;
+            if branch.starts_with('-') {
+                return Err("A branch name can't start with a dash.".into());
+            }
+            if is_bot && is_protected_branch(&folder, branch) {
+                return Err(format!(
+                    "Bots can never push to protected branch `{branch}`."
+                ));
+            }
+            let out = git(&folder, &["push", "-u", "origin", branch])?;
+            Ok(json!({ "ok": true, "branch": branch, "output": out.trim() }))
+        }
+        ("forge", "pr_create_draft") => {
+            let title = args["title"]
+                .as_str()
+                .filter(|s| !s.trim().is_empty())
+                .ok_or("forge.pr_create_draft requires `title`.")?;
+            let branch = word(args, "branch").ok_or("forge.pr_create_draft requires `branch`.")?;
+            let mut cli = vec![
+                "pr".into(),
+                "create".into(),
+                "--draft".into(),
+                "--head".into(),
+                branch.to_owned(),
+                "--title".into(),
+                title.to_owned(),
+            ];
+            if let Some(body) = args["body"].as_str() {
+                cli.push("--body".into());
+                cli.push(body.to_owned());
+            }
+            if let Some(base) = args["baseBranch"]
+                .as_str()
+                .or_else(|| args["base"].as_str())
+                .filter(|s| !s.trim().is_empty())
+            {
+                cli.push("--base".into());
+                cli.push(base.to_owned());
+            }
+            let out = run_cli_in(&folder, "gh", &cli)?;
+            Ok(json!({ "ok": true, "draft": true, "url": out.trim() }))
+        }
         ("forge", "pr_create") => {
             let title = args["title"]
                 .as_str()
@@ -472,7 +540,7 @@ fn run(
                 cli.push("--base".into());
                 cli.push(base.to_owned());
             }
-            if args["draft"].as_bool() == Some(true) {
+            if is_bot || args["draft"].as_bool() == Some(true) {
                 cli.push("--draft".into());
             }
             let out = run_cli_in(&folder, "gh", &cli)?;
@@ -498,6 +566,9 @@ fn run(
             Ok(json!({ "ok": true, "output": out.trim() }))
         }
         ("forge", "pr_merge") => {
+            if is_bot {
+                return Err("Bots are permanently prohibited from merging pull requests.".into());
+            }
             let num = args["number"]
                 .as_u64()
                 .ok_or("forge.pr_merge requires `number`.")?

@@ -1,230 +1,43 @@
 import { MistyError } from "./errors.js";
-import type { TokenSource } from "./transport.js";
+import { createOwnerClients } from "./api_client_owner.js";
+import type {
+  ArtifactsClient,
+  DirectSpaceClients,
+  MessageTextSpan,
+  ProjectsClient,
+  ServerApiOptions,
+  SpaceArtifact,
+  SpaceArtifactVersion,
+  SpaceChannel,
+  SpaceMember,
+  SpaceMessage,
+  SpaceProject,
+  SpaceProjectSetup,
+  SpaceRole,
+  SpacesClient,
+  SpaceTask,
+  SpaceTaskLabel,
+  SpaceTaskSearchHit,
+} from "./api_client_types.js";
 
-export type ServerApiOptions = {
-  /** Server root or versioned API base, including any reverse proxy prefix. */
-  server: string;
-  spaceId: string;
-  headers?: (request: { method: string; url: string }) => Promise<Record<string, string>> | Record<string, string>;
-} & (
-  | { token: TokenSource; fetch?: typeof globalThis.fetch }
-  // The desktop app signs requests with its existing account session.
-  | { token?: never; fetch: typeof globalThis.fetch }
-);
+export type * from "./api_client_types.js";
 
-export interface SpaceArtifact {
-  id: string;
-  space_id: string;
-  name: string;
-  mime: string;
-  size: number;
-  version_count: number;
-  project_id?: string | null;
-  created_at?: string;
-  updated_at?: string;
+const GENERAL_CHANNEL_ID = "general";
+
+interface PresignedUploadTarget {
+  url: string;
+  method?: string;
+  headers?: Record<string, string>;
 }
 
-export interface SpaceArtifactVersion {
-  version: number;
-  size?: number;
-  mime?: string;
-  created_at?: string;
-  author_id?: string;
-}
-
-export interface SpaceProject {
-  id: string;
-  space_id: string;
-  name: string;
-  description?: string;
-  status?: string;
-  created_at?: string;
-  updated_at?: string;
-}
-
-export interface SpaceTask {
-  id: string;
-  space_id: string;
-  project_id?: string | null;
-  title: string;
-  description?: string;
-  status?: string;
-  priority?: string;
-  assignee_id?: string | null;
-  due_date?: string | null;
-  created_at?: string;
-  updated_at?: string;
-}
-
-export interface SpaceTaskLabel {
-  id: string;
-  name: string;
-  color?: string;
-}
-
-export interface SpaceChannel {
-  id: string;
-  space_id: string;
-  name: string;
-  kind?: string;
-  category_id?: string | null;
-}
-
-export interface SpaceMessage {
-  id: string;
-  conversation_id: string;
-  author_id?: string;
-  author_name?: string;
-  body: string;
-  created_at?: string;
-}
-
-export interface SpaceMember {
-  user_id: string;
-  name: string;
-  role?: string;
-  roles?: string[];
-}
-
-export interface SpaceRole {
-  id: string;
-  name: string;
-  color?: string;
-  permissions?: string[];
-}
-
-export interface ArtifactsClient {
-  list(filter?: { projectId?: string }): Promise<SpaceArtifact[]>;
-  get(artifactId: string): Promise<SpaceArtifact>;
-  content(artifactId: string, version?: number): Promise<Uint8Array>;
-  create(input: { name: string; mime?: string; bytes: Uint8Array; projectId?: string }): Promise<SpaceArtifact>;
-  saveVersion(artifactId: string, bytes: Uint8Array, input?: { mime?: string }): Promise<SpaceArtifact>;
-  rename(artifactId: string, name: string): Promise<SpaceArtifact>;
-  remove(artifactId: string): Promise<void>;
-  listVersions(artifactId: string): Promise<SpaceArtifactVersion[]>;
-  restoreVersion(artifactId: string, version: number): Promise<SpaceArtifact>;
-  deleteVersion(artifactId: string, version: number): Promise<void>;
-  setVisibility(artifactId: string, visibility: string): Promise<unknown>;
-  usage(): Promise<Record<string, unknown>>;
-}
-
-export interface ProjectsClient {
-  list(): Promise<SpaceProject[]>;
-  get(projectId: string): Promise<SpaceProject>;
-  create(input: { name: string; description?: string }): Promise<SpaceProject>;
-  update(projectId: string, input: { name?: string; description?: string; status?: string }): Promise<SpaceProject>;
-  remove(projectId: string): Promise<void>;
-  listMembers(projectId: string): Promise<unknown[]>;
-  addMember(projectId: string, userId: string, role?: string): Promise<unknown>;
-  updateMember(projectId: string, userId: string, role: string): Promise<unknown>;
-  removeMember(projectId: string, userId: string): Promise<void>;
-  updateSetup(projectId: string, setup: Record<string, unknown>): Promise<unknown>;
-  listTasks(projectId?: string): Promise<SpaceTask[]>;
-  searchTasks(query: string): Promise<SpaceTask[]>;
-  getTask(taskId: string): Promise<Record<string, unknown>>;
-  createTask(input: {
-    title: string;
-    description?: string;
-    projectId?: string;
-    status?: string;
-    priority?: string;
-    assigneeId?: string;
-    dueDate?: string;
-  }): Promise<SpaceTask>;
-  updateTask(
-    taskId: string,
-    input: {
-      title?: string;
-      description?: string;
-      status?: string;
-      priority?: string;
-      assigneeId?: string | null;
-      dueDate?: string | null;
-    },
-  ): Promise<SpaceTask>;
-  deleteTask(taskId: string): Promise<void>;
-  moveTask(taskId: string, projectId: string): Promise<SpaceTask>;
-  duplicateTask(taskId: string): Promise<SpaceTask>;
-  taskFeed(): Promise<unknown[]>;
-  addComment(taskId: string, body: string): Promise<unknown>;
-  updateComment(commentId: string, body: string): Promise<unknown>;
-  deleteComment(commentId: string): Promise<void>;
-  listLabels(): Promise<SpaceTaskLabel[]>;
-  createLabel(input: { name: string; color?: string }): Promise<SpaceTaskLabel>;
-  updateLabel(labelId: string, input: { name?: string; color?: string }): Promise<SpaceTaskLabel>;
-  deleteLabel(labelId: string): Promise<void>;
-  addLink(taskId: string, input: { url: string; title?: string }): Promise<unknown>;
-  deleteLink(taskId: string, linkId: string): Promise<void>;
-  addRelation(taskId: string, input: { targetTaskId: string; kind: string }): Promise<unknown>;
-  deleteRelation(taskId: string, relationId: string): Promise<void>;
-}
-
-export interface SpacesClient {
-  listSpaces(): Promise<Record<string, unknown>[]>;
-  info(): Promise<Record<string, unknown>>;
-  createSpace(input: { name: string; description?: string }): Promise<Record<string, unknown>>;
-  updateSpace(input: { name?: string; description?: string }): Promise<Record<string, unknown>>;
-  deleteSpace(): Promise<void>;
-  searchAll(query: string): Promise<Record<string, unknown>>;
-  channels(): Promise<SpaceChannel[]>;
-  createChannel(input: { name: string; kind?: string; agentId?: string; categoryId?: string }): Promise<SpaceChannel>;
-  updateChannel(conversationId: string, input: { name?: string; title?: string; topic?: string; archived?: boolean }): Promise<SpaceChannel>;
-  deleteChannel(conversationId: string): Promise<void>;
-  createCategory(name: string): Promise<unknown>;
-  updateCategory(categoryId: string, name: string): Promise<unknown>;
-  deleteCategory(categoryId: string): Promise<void>;
-  members(): Promise<SpaceMember[]>;
-  readMessages(conversationId: string, limit?: number): Promise<SpaceMessage[]>;
-  searchMessages(query: string): Promise<SpaceMessage[]>;
-  sendMessage(conversationId: string, body: string): Promise<SpaceMessage>;
-  editMessage(conversationId: string, messageId: string, body: string): Promise<SpaceMessage>;
-  deleteMessage(conversationId: string, messageId: string): Promise<void>;
-  reactMessage(conversationId: string, messageId: string, emoji: string): Promise<unknown>;
-  unreactMessage(conversationId: string, messageId: string, emoji: string): Promise<void>;
-  pinMessage(conversationId: string, messageId: string): Promise<unknown>;
-  unpinMessage(conversationId: string, messageId: string): Promise<void>;
-  markRead(conversationId: string, seq?: number): Promise<unknown>;
-  listThreads(): Promise<unknown[]>;
-  listInvitations(): Promise<unknown[]>;
-  createInvitation(input: { email?: string; roleId?: string }): Promise<unknown>;
-  revokeInvitation(inviteId: string): Promise<void>;
-  listJoinRequests(): Promise<unknown[]>;
-  decideJoinRequest(userId: string, approve: boolean): Promise<unknown>;
-  listRoles(): Promise<SpaceRole[]>;
-  createRole(input: { name: string; color?: string; permissions?: string[] }): Promise<SpaceRole>;
-  updateRole(roleId: string, input: { name?: string; color?: string; permissions?: string[] }): Promise<SpaceRole>;
-  deleteRole(roleId: string): Promise<void>;
-  setMemberRoles(userId: string, roleIds: string[]): Promise<unknown>;
-  removeMember(userId: string): Promise<void>;
-}
-
-export type MemoryScope = "private" | "space";
-
-export interface MemoryItem {
-  id: string;
-  title: string;
-  body: string;
-  revision: number;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface MemoryClient {
-  list(scope: MemoryScope): Promise<MemoryItem[]>;
-  save(scope: MemoryScope, input: { title: string; body: string }): Promise<MemoryItem>;
-  update(
-    scope: MemoryScope,
-    id: string,
-    input: { title?: string; body?: string; revision?: number },
-  ): Promise<MemoryItem>;
-  remove(scope: MemoryScope, id: string): Promise<void>;
-}
-
-export interface DirectSpaceClients {
-  artifacts: ArtifactsClient;
-  projects: ProjectsClient;
-  spaces: SpacesClient;
-  memory: MemoryClient;
+interface ArtifactUploadReservation {
+  upload_id: string;
+  present?: boolean;
+  single?: PresignedUploadTarget;
+  multipart?: {
+    part_size: number;
+    parts: Array<{ number: number; url: string }>;
+  };
 }
 
 function baseUrl(server: string): string {
@@ -238,6 +51,40 @@ function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
   return copy.buffer;
 }
 
+async function sha256Hex(bytes: Uint8Array): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", toArrayBuffer(bytes));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function isGeneralChannel(channelId?: string | null): boolean {
+  const trimmed = (channelId ?? "").trim();
+  return trimmed === "" || trimmed === GENERAL_CHANNEL_ID;
+}
+
+function textContentSpans(text: string): MessageTextSpan[] {
+  return [{ type: "text", text }];
+}
+
+function queryString(params: Record<string, string | number | boolean | undefined>): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === "") continue;
+    search.set(key, String(value));
+  }
+  const encoded = search.toString();
+  return encoded ? `?${encoded}` : "";
+}
+
+function optionalStringField(res: unknown, ...keys: string[]): string | undefined {
+  if (!res || typeof res !== "object") return undefined;
+  const rec = res as Record<string, unknown>;
+  for (const key of keys) {
+    const val = rec[key];
+    if (typeof val === "string" && val.length > 0) return val;
+  }
+  return undefined;
+}
+
 function unwrapArray<T>(res: unknown, ...keys: string[]): T[] {
   if (Array.isArray(res)) return res as T[];
   if (res && typeof res === "object") {
@@ -246,7 +93,11 @@ function unwrapArray<T>(res: unknown, ...keys: string[]): T[] {
       if (Array.isArray(rec[k])) return rec[k] as T[];
     }
   }
-  return [];
+  const expected = keys.length > 0 ? keys.join(" | ") : "array";
+  throw new MistyError(
+    "internal",
+    `Unexpected server response shape: expected array under [${expected}].`,
+  );
 }
 
 export function createDirectSpaceClients(options: ServerApiOptions): DirectSpaceClients {
@@ -254,7 +105,11 @@ export function createDirectSpaceClients(options: ServerApiOptions): DirectSpace
   const origin = baseUrl(options.server);
   const spacePath = `/v1/spaces/${encodeURIComponent(options.spaceId)}`;
 
-  const authHeaders = async (path: string, method: string, extra?: Record<string, string>): Promise<Headers> => {
+  const authHeaders = async (
+    path: string,
+    method: string,
+    extra?: Record<string, string>,
+  ): Promise<Headers> => {
     const headers = new Headers(extra);
     if (options.token) headers.set("Authorization", `Bearer ${await options.token()}`);
     if (options.headers) {
@@ -264,18 +119,27 @@ export function createDirectSpaceClients(options: ServerApiOptions): DirectSpace
     return headers;
   };
 
+  const mapHttpErrorCode = (status: number) => {
+    if (status === 404) return "not_found" as const;
+    if (status === 403 || status === 401) return "permission_denied" as const;
+    if (status === 409) return "conflict" as const;
+    if (status === 400 || status === 422) return "invalid" as const;
+    return "internal" as const;
+  };
+
   const requestJson = async <T>(path: string, init: RequestInit = {}): Promise<T> => {
-    const headers = await authHeaders(path, init.method ?? "GET", init.headers as Record<string, string> | undefined);
+    const headers = await authHeaders(
+      path,
+      init.method ?? "GET",
+      init.headers as Record<string, string> | undefined,
+    );
     const response = await fetchImpl(`${origin}${path}`, { ...init, headers });
     if (!response.ok) {
       const text = await response.text().catch(() => "");
-      const code =
-        response.status === 404
-          ? "not_found"
-          : response.status === 403 || response.status === 401
-            ? "permission_denied"
-            : "internal";
-      throw new MistyError(code, text || `Server responded ${response.status} for ${path}`);
+      throw new MistyError(
+        mapHttpErrorCode(response.status),
+        text || `Server responded ${response.status} for ${path}`,
+      );
     }
     if (response.status === 204) return undefined as T;
     const contentType = response.headers.get("content-type") ?? "";
@@ -285,16 +149,21 @@ export function createDirectSpaceClients(options: ServerApiOptions): DirectSpace
       try {
         return JSON.parse(txt) as T;
       } catch {
-        return txt as unknown as T;
+        throw new MistyError("internal", `Server returned non-JSON response for ${path}`);
       }
     }
     return (await response.json()) as T;
   };
 
-  const sendJson = <T>(path: string, method: string, body?: unknown): Promise<T> =>
+  const sendJson = <T>(
+    path: string,
+    method: string,
+    body?: unknown,
+    extraHeaders?: Record<string, string>,
+  ): Promise<T> =>
     requestJson<T>(path, {
       method,
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...extraHeaders },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
 
@@ -302,45 +171,126 @@ export function createDirectSpaceClients(options: ServerApiOptions): DirectSpace
     const headers = await authHeaders(path, "GET");
     const response = await fetchImpl(`${origin}${path}`, { headers });
     if (!response.ok) {
-      const code =
-        response.status === 404
-          ? "not_found"
-          : response.status === 403 || response.status === 401
-            ? "permission_denied"
-            : "internal";
-      throw new MistyError(code, `Server responded ${response.status} for ${path}`);
+      throw new MistyError(
+        mapHttpErrorCode(response.status),
+        `Server responded ${response.status} for ${path}`,
+      );
     }
     return new Uint8Array(await response.arrayBuffer());
   };
 
+  const putPresignedPart = async (target: PresignedUploadTarget, chunk: Uint8Array): Promise<string> => {
+    const headers = new Headers();
+    for (const [name, value] of Object.entries(target.headers ?? {})) {
+      if (!["content-length", "host", "connection"].includes(name.toLowerCase())) {
+        headers.set(name, value);
+      }
+    }
+    const response = await fetchImpl(target.url, {
+      method: target.method ?? "PUT",
+      headers,
+      body: toArrayBuffer(chunk),
+    });
+    if (!response.ok) {
+      throw new MistyError("save_failed", `Artifact upload transfer failed with status ${response.status}.`);
+    }
+    return response.headers.get("ETag") ?? "";
+  };
+
+  const uploadArtifactBytes = async (bytes: Uint8Array): Promise<string> => {
+    const sha256 = await sha256Hex(bytes);
+    const reservation = await sendJson<ArtifactUploadReservation>(`${spacePath}/artifacts/uploads`, "POST", {
+      sha256,
+      size: bytes.byteLength,
+    });
+    if (!reservation?.upload_id) {
+      throw new MistyError("internal", "Artifact upload reservation did not return upload_id.");
+    }
+    if (reservation.present) return reservation.upload_id;
+
+    const parts: Array<{ number: number; etag: string }> = [];
+    if (reservation.single) {
+      await putPresignedPart(reservation.single, bytes);
+    } else if (reservation.multipart) {
+      const partSize = reservation.multipart.part_size;
+      for (const part of reservation.multipart.parts) {
+        const start = (part.number - 1) * partSize;
+        if (start >= bytes.byteLength) continue;
+        const etag = await putPresignedPart(
+          { url: part.url, method: "PUT" },
+          bytes.subarray(start, Math.min(bytes.byteLength, start + partSize)),
+        );
+        parts.push({ number: part.number, etag });
+      }
+    } else {
+      throw new MistyError("internal", "Artifact upload reservation returned no transfer target.");
+    }
+
+    await sendJson(
+      `${spacePath}/artifacts/uploads/${encodeURIComponent(reservation.upload_id)}/complete`,
+      "POST",
+      parts.length > 0 ? { parts } : {},
+    );
+    return reservation.upload_id;
+  };
+
   const artifacts: ArtifactsClient = {
     async list(filter) {
-      const query = filter?.projectId ? `?project_id=${encodeURIComponent(filter.projectId)}` : "";
-      return unwrapArray<SpaceArtifact>(await requestJson(`${spacePath}/artifacts${query}`), "artifacts");
+      const qs = queryString({
+        cursor: filter?.cursor,
+        limit: filter?.limit,
+      });
+      const res = await requestJson<unknown>(`${spacePath}/artifacts${qs}`);
+      const list = unwrapArray<SpaceArtifact>(res, "artifacts");
+      const nextCursor = optionalStringField(res, "next_cursor");
+      return { artifacts: list, ...(nextCursor ? { next_cursor: nextCursor } : {}) };
     },
-    get: (artifactId) => requestJson<SpaceArtifact>(`${spacePath}/artifacts/${encodeURIComponent(artifactId)}`),
+    get: (artifactId) =>
+      requestJson<SpaceArtifact>(`${spacePath}/artifacts/${encodeURIComponent(artifactId)}`),
     content: (artifactId, version) => {
-      const query = version === undefined ? "" : `?version=${encodeURIComponent(String(version))}`;
-      return requestBytes(`${spacePath}/artifacts/${encodeURIComponent(artifactId)}/content${query}`);
+      const qs = queryString({ version });
+      return requestBytes(`${spacePath}/artifacts/${encodeURIComponent(artifactId)}/content${qs}`);
     },
     async create(input) {
-      const form = new FormData();
-      form.append("name", input.name);
-      if (input.mime) form.append("mime", input.mime);
-      if (input.projectId) form.append("project_id", input.projectId);
-      form.append("file", new Blob([toArrayBuffer(input.bytes)], { type: input.mime || "application/octet-stream" }), input.name);
-      return requestJson<SpaceArtifact>(`${spacePath}/artifacts`, { method: "POST", body: form });
-    },
-    async saveVersion(artifactId, bytes, input) {
-      const form = new FormData();
-      form.append("file", new Blob([toArrayBuffer(bytes)], { type: input?.mime || "application/octet-stream" }), "content");
-      return requestJson<SpaceArtifact>(`${spacePath}/artifacts/${encodeURIComponent(artifactId)}/versions`, {
-        method: "POST",
-        body: form,
+      const uploadId = await uploadArtifactBytes(input.bytes);
+      const id = input.id?.trim() || `art_${crypto.randomUUID()}`;
+      return sendJson<SpaceArtifact>(`${spacePath}/artifacts`, "POST", {
+        id,
+        name: input.name,
+        mime: input.mime ?? "application/octet-stream",
+        path: input.path ?? "",
+        upload_id: uploadId,
       });
     },
-    rename: (artifactId, name) => sendJson<SpaceArtifact>(`${spacePath}/artifacts/${encodeURIComponent(artifactId)}`, "PATCH", { name }),
-    remove: (artifactId) => requestJson<void>(`${spacePath}/artifacts/${encodeURIComponent(artifactId)}`, { method: "DELETE" }),
+    async saveVersion(artifactId, bytes, input) {
+      const baseVersion = input?.baseVersion;
+      let nextVersion: number;
+      if (baseVersion !== undefined) {
+        nextVersion = baseVersion + 1;
+      } else {
+        const current = await artifacts.get(artifactId);
+        nextVersion =
+          Math.max(
+            current.last_version ?? 0,
+            current.current_version ?? 0,
+            current.version_count ?? 0,
+            1,
+          ) + 1;
+      }
+      const uploadId = await uploadArtifactBytes(bytes);
+      return sendJson<SpaceArtifact>(
+        `${spacePath}/artifacts/${encodeURIComponent(artifactId)}/versions`,
+        "POST",
+        {
+          upload_id: uploadId,
+          version: nextVersion,
+        },
+      );
+    },
+    rename: (artifactId, name) =>
+      sendJson<SpaceArtifact>(`${spacePath}/artifacts/${encodeURIComponent(artifactId)}`, "PATCH", {
+        name,
+      }),
     async listVersions(artifactId) {
       return unwrapArray<SpaceArtifactVersion>(
         await requestJson(`${spacePath}/artifacts/${encodeURIComponent(artifactId)}/versions`),
@@ -348,11 +298,11 @@ export function createDirectSpaceClients(options: ServerApiOptions): DirectSpace
       );
     },
     restoreVersion: (artifactId, version) =>
-      sendJson<SpaceArtifact>(`${spacePath}/artifacts/${encodeURIComponent(artifactId)}/versions/${version}/restore`, "POST"),
-    deleteVersion: (artifactId, version) =>
-      requestJson<void>(`${spacePath}/artifacts/${encodeURIComponent(artifactId)}/versions/${version}`, { method: "DELETE" }),
-    setVisibility: (artifactId, visibility) =>
-      sendJson(`${spacePath}/items/artifact/${encodeURIComponent(artifactId)}/visibility`, "PUT", { visibility }),
+      sendJson<SpaceArtifact>(
+        `${spacePath}/artifacts/${encodeURIComponent(artifactId)}/versions/${version}/restore`,
+        "POST",
+        {},
+      ),
     usage: () => requestJson<Record<string, unknown>>(`${spacePath}/library/usage`),
   };
 
@@ -361,16 +311,29 @@ export function createDirectSpaceClients(options: ServerApiOptions): DirectSpace
       return unwrapArray<SpaceProject>(await requestJson(`${spacePath}/projects`), "projects");
     },
     async get(projectId) {
-      // The server exposes project reads through the Space collection.
       const project = (await projects.list()).find((item) => item.id === projectId);
       if (!project) throw new MistyError("not_found", "Project not found.");
       return project;
     },
-    create: (input) => sendJson<SpaceProject>(`${spacePath}/projects`, "POST", input),
-    update: (projectId, input) => sendJson<SpaceProject>(`${spacePath}/projects/${encodeURIComponent(projectId)}`, "PATCH", input),
-    remove: (projectId) => requestJson<void>(`${spacePath}/projects/${encodeURIComponent(projectId)}`, { method: "DELETE" }),
+    create: (input) =>
+      sendJson<SpaceProject>(`${spacePath}/projects`, "POST", {
+        name: input.name,
+        ...(input.key === undefined ? {} : { key: input.key }),
+        ...(input.description === undefined ? {} : { description: input.description }),
+      }),
+    update: (projectId, input) =>
+      sendJson<SpaceProject>(`${spacePath}/projects/${encodeURIComponent(projectId)}`, "PATCH", {
+        ...(input.name === undefined ? {} : { name: input.name }),
+        ...(input.key === undefined ? {} : { key: input.key }),
+        ...(input.description === undefined ? {} : { description: input.description }),
+        ...(input.archived === undefined ? {} : { archived: input.archived }),
+        ...(input.revision === undefined ? {} : { revision: input.revision }),
+      }),
     async listMembers(projectId) {
-      return unwrapArray(await requestJson(`${spacePath}/projects/${encodeURIComponent(projectId)}/members`), "members");
+      return unwrapArray(
+        await requestJson(`${spacePath}/projects/${encodeURIComponent(projectId)}/members`),
+        "members",
+      );
     },
     addMember: (projectId, userId, role) =>
       sendJson(`${spacePath}/projects/${encodeURIComponent(projectId)}/members`, "POST", {
@@ -378,155 +341,305 @@ export function createDirectSpaceClients(options: ServerApiOptions): DirectSpace
         ...(role ? { role } : {}),
       }),
     updateMember: (projectId, userId, role) =>
-      sendJson(`${spacePath}/projects/${encodeURIComponent(projectId)}/members/${encodeURIComponent(userId)}`, "PATCH", { role }),
+      sendJson(
+        `${spacePath}/projects/${encodeURIComponent(projectId)}/members/${encodeURIComponent(userId)}`,
+        "PATCH",
+        { role },
+      ),
     removeMember: (projectId, userId) =>
-      requestJson<void>(`${spacePath}/projects/${encodeURIComponent(projectId)}/members/${encodeURIComponent(userId)}`, {
-        method: "DELETE",
-      }),
+      requestJson<void>(
+        `${spacePath}/projects/${encodeURIComponent(projectId)}/members/${encodeURIComponent(userId)}`,
+        { method: "DELETE" },
+      ),
+    async getSetup(projectId) {
+      const setups = unwrapArray<SpaceProjectSetup>(
+        await requestJson(`${spacePath}/project-setups`),
+        "setups",
+      );
+      const found = setups.find((setup) => setup.project_id === projectId);
+      if (!found) throw new MistyError("not_found", `Project setup for "${projectId}" not found.`);
+      return found;
+    },
     updateSetup: (projectId, setup) =>
-      sendJson(`${spacePath}/projects/${encodeURIComponent(projectId)}/setup`, "PATCH", setup),
-    async listTasks(projectId) {
-      const query = projectId ? `?project_id=${encodeURIComponent(projectId)}` : "";
-      return unwrapArray<SpaceTask>(await requestJson(`${spacePath}/tasks${query}`), "tasks");
+      sendJson<SpaceProjectSetup>(
+        `${spacePath}/projects/${encodeURIComponent(projectId)}/setup`,
+        "PATCH",
+        setup,
+      ),
+    async listTasks(filter) {
+      const qs = queryString({
+        project: filter?.projectId,
+        scope: filter?.scope && filter.scope !== "open" ? filter.scope : undefined,
+        before: filter?.before ?? filter?.cursor,
+        limit: filter?.limit,
+      });
+      const res = await requestJson<unknown>(`${spacePath}/tasks${qs}`);
+      let tasks = unwrapArray<SpaceTask>(res, "tasks");
+      if (filter?.status) {
+        tasks = tasks.filter((task) => task.status === filter.status);
+      }
+      if (filter?.assigneeUserId) {
+        tasks = tasks.filter((task) => task.assignee_user_id === filter.assigneeUserId);
+      }
+      const nextCursor = optionalStringField(res, "next", "next_cursor");
+      return { tasks, ...(nextCursor ? { next_cursor: nextCursor } : {}) };
     },
-    async searchTasks(query) {
-      return unwrapArray<SpaceTask>(await requestJson(`${spacePath}/tasks/search?q=${encodeURIComponent(query)}`), "tasks");
+    async searchTasks(query, filter) {
+      const qs = queryString({ q: query });
+      let hits = unwrapArray<SpaceTaskSearchHit>(
+        await requestJson(`${spacePath}/tasks/search${qs}`),
+        "hits",
+      );
+      if (filter?.projectId) {
+        hits = hits.filter((hit) => hit.project_id === filter.projectId);
+      }
+      if (filter?.limit !== undefined && filter.limit > 0) {
+        hits = hits.slice(0, filter.limit);
+      }
+      return hits;
     },
-    getTask: (taskId) => requestJson<Record<string, unknown>>(`${spacePath}/tasks/${encodeURIComponent(taskId)}`),
-    createTask: (input) =>
-      sendJson<SpaceTask>(`${spacePath}/tasks`, "POST", {
-        title: input.title,
-        description: input.description ?? "",
-        project_id: input.projectId ?? null,
-        ...(input.status === undefined ? {} : { status: input.status }),
-        ...(input.priority === undefined ? {} : { priority: input.priority }),
-        assignee_id: input.assigneeId ?? null,
-        ...(input.dueDate === undefined ? {} : { due_date: input.dueDate }),
-      }),
+    getTask: (taskId) =>
+      requestJson<Record<string, unknown>>(`${spacePath}/tasks/${encodeURIComponent(taskId)}`),
+    createTask(input) {
+      const projectId = input.projectId?.trim();
+      if (!projectId) {
+        return Promise.reject(new MistyError("invalid", "Creating a task requires projectId."));
+      }
+      return sendJson<SpaceTask>(
+        `${spacePath}/tasks`,
+        "POST",
+        {
+          project_id: projectId,
+          title: input.title,
+          ...(input.description === undefined ? {} : { description: input.description }),
+          ...(input.status === undefined ? {} : { status: input.status }),
+          ...(input.priority === undefined ? {} : { priority: input.priority }),
+          ...(input.assigneeUserId === undefined ? {} : { assignee_user_id: input.assigneeUserId }),
+          ...(input.dueOn === undefined ? {} : { due_on: input.dueOn }),
+          ...(input.columnId === undefined ? {} : { column_id: input.columnId }),
+          ...(input.parentTaskId === undefined ? {} : { parent_task_id: input.parentTaskId }),
+        },
+        input.requestId ? { "Idempotency-Key": input.requestId } : undefined,
+      );
+    },
     updateTask: (taskId, input) =>
       sendJson<SpaceTask>(`${spacePath}/tasks/${encodeURIComponent(taskId)}`, "PATCH", {
         ...(input.title === undefined ? {} : { title: input.title }),
         ...(input.description === undefined ? {} : { description: input.description }),
         ...(input.status === undefined ? {} : { status: input.status }),
         ...(input.priority === undefined ? {} : { priority: input.priority }),
-        ...(input.assigneeId === undefined ? {} : { assignee_id: input.assigneeId }),
-        ...(input.dueDate === undefined ? {} : { due_date: input.dueDate }),
+        ...(input.assigneeUserId === undefined ? {} : { assignee_user_id: input.assigneeUserId }),
+        ...(input.dueOn === undefined ? {} : { due_on: input.dueOn }),
+        ...(input.columnId === undefined ? {} : { column_id: input.columnId }),
+        ...(input.archived === undefined ? {} : { archived: input.archived }),
+        ...(input.revision === undefined ? {} : { revision: input.revision }),
       }),
-    deleteTask: (taskId) => requestJson<void>(`${spacePath}/tasks/${encodeURIComponent(taskId)}`, { method: "DELETE" }),
-    moveTask: (taskId, projectId) =>
-      sendJson<SpaceTask>(`${spacePath}/tasks/${encodeURIComponent(taskId)}/move`, "POST", { project_id: projectId }),
-    duplicateTask: (taskId) => sendJson<SpaceTask>(`${spacePath}/tasks/${encodeURIComponent(taskId)}/duplicate`, "POST"),
-    async taskFeed() {
-      return unwrapArray(await requestJson(`${spacePath}/task-feed`), "items", "events", "feed");
+    moveTask: (taskId, input) => {
+      if (input.projectId) {
+        return sendJson<SpaceTask>(`${spacePath}/tasks/${encodeURIComponent(taskId)}/move`, "POST", {
+          project_id: input.projectId,
+          ...(input.status === undefined ? {} : { status: input.status }),
+        });
+      }
+      return sendJson<SpaceTask>(`${spacePath}/tasks/${encodeURIComponent(taskId)}`, "PATCH", {
+        ...(input.columnId === undefined ? {} : { column_id: input.columnId }),
+        ...(input.rank === undefined ? {} : { after: input.rank }),
+        ...(input.status === undefined ? {} : { status: input.status }),
+      });
     },
-    addComment: (taskId, body) =>
-      sendJson(`${spacePath}/tasks/${encodeURIComponent(taskId)}/comments`, "POST", { body }),
+    duplicateTask: (taskId, title) =>
+      sendJson<SpaceTask>(
+        `${spacePath}/tasks/${encodeURIComponent(taskId)}/duplicate`,
+        "POST",
+        title ? { title } : {},
+      ),
+    async taskFeed() {
+      return unwrapArray(await requestJson(`${spacePath}/task-feed`), "items");
+    },
+    addComment: (taskId, body, requestId) =>
+      sendJson(
+        `${spacePath}/tasks/${encodeURIComponent(taskId)}/comments`,
+        "POST",
+        { body },
+        requestId ? { "Idempotency-Key": requestId } : undefined,
+      ),
     updateComment: (commentId, body) =>
       sendJson(`${spacePath}/task-comments/${encodeURIComponent(commentId)}`, "PATCH", { body }),
     deleteComment: (commentId) =>
-      requestJson<void>(`${spacePath}/task-comments/${encodeURIComponent(commentId)}`, { method: "DELETE" }),
+      requestJson<void>(`${spacePath}/task-comments/${encodeURIComponent(commentId)}`, {
+        method: "DELETE",
+      }),
     async listLabels() {
       return unwrapArray<SpaceTaskLabel>(await requestJson(`${spacePath}/task-labels`), "labels");
     },
-    createLabel: (input) => sendJson<SpaceTaskLabel>(`${spacePath}/task-labels`, "POST", input),
+    createLabel: (input) =>
+      sendJson<SpaceTaskLabel>(`${spacePath}/task-labels`, "POST", {
+        name: input.name,
+        ...(input.tone === undefined ? {} : { tone: input.tone }),
+      }),
     updateLabel: (labelId, input) =>
-      sendJson<SpaceTaskLabel>(`${spacePath}/task-labels/${encodeURIComponent(labelId)}`, "PATCH", input),
+      sendJson<SpaceTaskLabel>(
+        `${spacePath}/task-labels/${encodeURIComponent(labelId)}`,
+        "PATCH",
+        {
+          ...(input.name === undefined ? {} : { name: input.name }),
+          ...(input.tone === undefined ? {} : { tone: input.tone }),
+        },
+      ),
     deleteLabel: (labelId) =>
-      requestJson<void>(`${spacePath}/task-labels/${encodeURIComponent(labelId)}`, { method: "DELETE" }),
-    addLink: (taskId, input) => sendJson(`${spacePath}/tasks/${encodeURIComponent(taskId)}/links`, "POST", input),
-    deleteLink: (taskId, linkId) =>
-      requestJson<void>(`${spacePath}/tasks/${encodeURIComponent(taskId)}/links/${encodeURIComponent(linkId)}`, {
+      requestJson<void>(`${spacePath}/task-labels/${encodeURIComponent(labelId)}`, {
         method: "DELETE",
       }),
+    addLink: (taskId, input) =>
+      sendJson(`${spacePath}/tasks/${encodeURIComponent(taskId)}/links`, "POST", {
+        url: input.url,
+        ...(input.title === undefined ? {} : { title: input.title }),
+      }),
+    deleteLink: (taskId, linkId) =>
+      requestJson<void>(
+        `${spacePath}/tasks/${encodeURIComponent(taskId)}/links/${encodeURIComponent(linkId)}`,
+        { method: "DELETE" },
+      ),
     addRelation: (taskId, input) =>
       sendJson(`${spacePath}/tasks/${encodeURIComponent(taskId)}/relations`, "POST", {
-        target_task_id: input.targetTaskId,
+        task_id: input.relatedTaskId,
         kind: input.kind,
       }),
     deleteRelation: (taskId, relationId) =>
-      requestJson<void>(`${spacePath}/tasks/${encodeURIComponent(taskId)}/relations/${encodeURIComponent(relationId)}`, {
-        method: "DELETE",
-      }),
+      requestJson<void>(
+        `${spacePath}/tasks/${encodeURIComponent(taskId)}/relations/${encodeURIComponent(relationId)}`,
+        { method: "DELETE" },
+      ),
   };
+
+  const messageBasePath = (channelId: string) =>
+    isGeneralChannel(channelId)
+      ? `${spacePath}/messages`
+      : `${spacePath}/conversations/${encodeURIComponent(channelId)}/messages`;
 
   const spaces: SpacesClient = {
     async listSpaces() {
       return unwrapArray<Record<string, unknown>>(await requestJson("/v1/spaces"), "spaces");
     },
     info: () => requestJson<Record<string, unknown>>(spacePath),
-    createSpace: (input) => sendJson<Record<string, unknown>>("/v1/spaces", "POST", input),
-    updateSpace: (input) => sendJson<Record<string, unknown>>(spacePath, "PATCH", input),
-    deleteSpace: () => requestJson<void>(spacePath, { method: "DELETE" }),
-    searchAll: (query) => requestJson<Record<string, unknown>>(`/v1/search?q=${encodeURIComponent(query)}&space_id=${encodeURIComponent(options.spaceId)}`),
+    createSpace: (input) => sendJson<Record<string, unknown>>("/v1/spaces", "POST", { name: input.name }),
+    updateSpace: (input) => sendJson<Record<string, unknown>>(spacePath, "PATCH", { name: input.name }),
+    searchAll: (query) =>
+      requestJson<Record<string, unknown>>(
+        `/v1/search${queryString({ q: query, space_id: options.spaceId })}`,
+      ),
     async channels() {
-      return unwrapArray<SpaceChannel>(await requestJson(`${spacePath}/conversations`), "conversations", "channels");
+      const channels = unwrapArray<SpaceChannel>(
+        await requestJson(`${spacePath}/conversations`),
+        "conversations",
+        "channels",
+      );
+      if (channels.some((channel) => channel.id === GENERAL_CHANNEL_ID)) {
+        return channels;
+      }
+      return [
+        { id: GENERAL_CHANNEL_ID, space_id: options.spaceId, title: "General", kind: "general" },
+        ...channels,
+      ];
     },
     createChannel: (input) =>
       sendJson<SpaceChannel>(`${spacePath}/conversations`, "POST", {
-        name: input.name,
+        title: input.title,
         ...(input.kind ? { kind: input.kind } : {}),
-        ...(input.agentId ? { agent_id: input.agentId } : {}),
         ...(input.categoryId ? { category_id: input.categoryId } : {}),
       }),
     updateChannel: (conversationId, input) =>
-      sendJson<SpaceChannel>(`${spacePath}/conversations/${encodeURIComponent(conversationId)}`, "PATCH", input),
-    deleteChannel: (conversationId) =>
-      requestJson<void>(`${spacePath}/conversations/${encodeURIComponent(conversationId)}`, { method: "DELETE" }),
+      sendJson<SpaceChannel>(
+        `${spacePath}/conversations/${encodeURIComponent(conversationId)}`,
+        "PATCH",
+        { title: input.title },
+      ),
     createCategory: (name) => sendJson(`${spacePath}/categories`, "POST", { name }),
     updateCategory: (categoryId, name) =>
       sendJson(`${spacePath}/categories/${encodeURIComponent(categoryId)}`, "PATCH", { name }),
     deleteCategory: (categoryId) =>
-      requestJson<void>(`${spacePath}/categories/${encodeURIComponent(categoryId)}`, { method: "DELETE" }),
+      requestJson<void>(`${spacePath}/categories/${encodeURIComponent(categoryId)}`, {
+        method: "DELETE",
+      }),
     async members() {
       return unwrapArray<SpaceMember>(await requestJson(`${spacePath}/members`), "members");
     },
-    async readMessages(conversationId, limit = 50) {
-      return unwrapArray<SpaceMessage>(
-        await requestJson(`${spacePath}/conversations/${encodeURIComponent(conversationId)}/messages?limit=${limit}`),
-        "messages",
-      );
+    async readMessages(channelId, opts) {
+      const qs = queryString({
+        before: opts?.before,
+        limit: opts?.limit ?? 50,
+      });
+      const res = await requestJson<unknown>(`${messageBasePath(channelId)}${qs}`);
+      const messages = unwrapArray<SpaceMessage>(res, "messages");
+      const nextCursor = optionalStringField(res, "next_cursor", "next");
+      return { messages, ...(nextCursor ? { next_cursor: nextCursor } : {}) };
     },
-    async searchMessages(query) {
-      return unwrapArray<SpaceMessage>(
-        await requestJson(`${spacePath}/messages/search?q=${encodeURIComponent(query)}`),
-        "messages",
+    async readThread(threadRootId, opts) {
+      const qs = queryString({
+        before: opts?.before,
+        limit: opts?.limit,
+      });
+      const res = await requestJson<unknown>(
+        `${spacePath}/messages/${encodeURIComponent(threadRootId)}/replies${qs}`,
       );
+      const messages = unwrapArray<SpaceMessage>(res, "messages");
+      const hasOlder =
+        typeof res === "object" && res !== null && (res as Record<string, unknown>).has_older === true;
+      const nextCursor = optionalStringField(res, "next_cursor", "next");
+      return {
+        messages,
+        ...(hasOlder ? { has_older: true } : {}),
+        ...(nextCursor ? { next_cursor: nextCursor } : {}),
+      };
     },
-    sendMessage: (conversationId, body) =>
-      sendJson<SpaceMessage>(`${spacePath}/conversations/${encodeURIComponent(conversationId)}/messages`, "POST", { body }),
-    editMessage: (conversationId, messageId, body) =>
+    async searchMessages(query, opts) {
+      const qs = queryString({
+        q: query,
+        channel_id: opts?.channelId && !isGeneralChannel(opts.channelId) ? opts.channelId : undefined,
+        cursor: opts?.cursor,
+        limit: opts?.limit,
+      });
+      const res = await requestJson<unknown>(`${spacePath}/messages/search${qs}`);
+      const messages = unwrapArray<SpaceMessage>(res, "messages");
+      const nextCursor = optionalStringField(res, "next_cursor", "next");
+      return { messages, ...(nextCursor ? { next_cursor: nextCursor } : {}) };
+    },
+    sendMessage: (channelId, text, opts) =>
+      sendJson<SpaceMessage>(messageBasePath(channelId), "POST", {
+        content: textContentSpans(text),
+        ...(opts?.replyToMessageId ? { reply_to_message_id: opts.replyToMessageId } : {}),
+        ...(opts?.threadRootId ? { thread_root_id: opts.threadRootId } : {}),
+      }),
+    editMessage: (channelId, messageId, text) =>
       sendJson<SpaceMessage>(
-        `${spacePath}/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}`,
+        `${messageBasePath(channelId)}/${encodeURIComponent(messageId)}`,
         "PUT",
-        { body },
+        { content: textContentSpans(text) },
       ),
-    deleteMessage: (conversationId, messageId) =>
-      requestJson<void>(
-        `${spacePath}/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}`,
-        { method: "DELETE" },
-      ),
-    reactMessage: (conversationId, messageId, emoji) =>
+    reactMessage: (channelId, messageId, emoji) =>
       requestJson(
-        `${spacePath}/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/reactions/${encodeURIComponent(emoji)}`,
+        `${messageBasePath(channelId)}/${encodeURIComponent(messageId)}/reactions/${encodeURIComponent(emoji)}`,
         { method: "PUT" },
       ),
-    unreactMessage: (conversationId, messageId, emoji) =>
+    unreactMessage: (channelId, messageId, emoji) =>
       requestJson<void>(
-        `${spacePath}/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/reactions/${encodeURIComponent(emoji)}`,
+        `${messageBasePath(channelId)}/${encodeURIComponent(messageId)}/reactions/${encodeURIComponent(emoji)}`,
         { method: "DELETE" },
       ),
-    pinMessage: (conversationId, messageId) =>
-      requestJson(
-        `${spacePath}/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/pin`,
-        { method: "PUT" },
-      ),
-    unpinMessage: (conversationId, messageId) =>
-      requestJson<void>(
-        `${spacePath}/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/pin`,
-        { method: "DELETE" },
-      ),
-    markRead: (conversationId, seq) =>
-      sendJson(`${spacePath}/conversations/${encodeURIComponent(conversationId)}/read`, "POST", seq === undefined ? {} : { seq }),
+    pinMessage: (channelId, messageId) =>
+      requestJson(`${messageBasePath(channelId)}/${encodeURIComponent(messageId)}/pin`, {
+        method: "PUT",
+      }),
+    unpinMessage: (channelId, messageId) =>
+      requestJson<void>(`${messageBasePath(channelId)}/${encodeURIComponent(messageId)}/pin`, {
+        method: "DELETE",
+      }),
+    markRead: (channelId, seq) => {
+      const path = isGeneralChannel(channelId)
+        ? `${spacePath}/read`
+        : `${spacePath}/conversations/${encodeURIComponent(channelId)}/read`;
+      return sendJson(path, "POST", seq === undefined ? {} : { seq });
+    },
     async listThreads() {
       return unwrapArray(await requestJson(`${spacePath}/threads`), "threads");
     },
@@ -536,12 +649,18 @@ export function createDirectSpaceClients(options: ServerApiOptions): DirectSpace
     createInvitation: (input) =>
       sendJson(`${spacePath}/invitations`, "POST", {
         ...(input.email ? { email: input.email } : {}),
-        ...(input.roleId ? { role_id: input.roleId } : {}),
+        ...(input.username ? { username: input.username } : {}),
       }),
     revokeInvitation: (inviteId) =>
-      requestJson<void>(`${spacePath}/invitations/${encodeURIComponent(inviteId)}`, { method: "DELETE" }),
+      requestJson<void>(`${spacePath}/invitations/${encodeURIComponent(inviteId)}`, {
+        method: "DELETE",
+      }),
     async listJoinRequests() {
-      return unwrapArray(await requestJson(`${spacePath}/join-requests`), "requests", "join_requests");
+      return unwrapArray(
+        await requestJson(`${spacePath}/join-requests`),
+        "requests",
+        "join_requests",
+      );
     },
     decideJoinRequest: (userId, approve) =>
       sendJson(`${spacePath}/join-requests/${encodeURIComponent(userId)}`, "POST", { approve }),
@@ -549,32 +668,28 @@ export function createDirectSpaceClients(options: ServerApiOptions): DirectSpace
       return unwrapArray<SpaceRole>(await requestJson(`${spacePath}/roles`), "roles");
     },
     createRole: (input) => sendJson<SpaceRole>(`${spacePath}/roles`, "POST", input),
-    updateRole: (roleId, input) => sendJson<SpaceRole>(`${spacePath}/roles/${encodeURIComponent(roleId)}`, "PATCH", input),
-    deleteRole: (roleId) => requestJson<void>(`${spacePath}/roles/${encodeURIComponent(roleId)}`, { method: "DELETE" }),
+    updateRole: (roleId, input) =>
+      sendJson<SpaceRole>(`${spacePath}/roles/${encodeURIComponent(roleId)}`, "PATCH", input),
+    deleteRole: (roleId) =>
+      requestJson<void>(`${spacePath}/roles/${encodeURIComponent(roleId)}`, { method: "DELETE" }),
     setMemberRoles: (userId, roleIds) =>
-      sendJson(`${spacePath}/members/${encodeURIComponent(userId)}/roles`, "PUT", { role_ids: roleIds }),
+      sendJson(`${spacePath}/members/${encodeURIComponent(userId)}/roles`, "PUT", {
+        role_ids: roleIds,
+      }),
     removeMember: (userId) =>
       requestJson<void>(`${spacePath}/members/${encodeURIComponent(userId)}`, { method: "DELETE" }),
   };
 
-  const memoryPath = (scope: MemoryScope, id?: string) => {
-    const list = scope === "private" ? "/v1/me/memory" : `${spacePath}/memory-publications`;
-    return id === undefined ? list : `${list}/${encodeURIComponent(id)}`;
-  };
-  const memory: MemoryClient = {
-    async list(scope) {
-      return unwrapArray<MemoryItem>(await requestJson(memoryPath(scope)), "items", "publications");
-    },
-    save: (scope, input) => sendJson<MemoryItem>(memoryPath(scope), "POST", input),
-    update: (scope, id, { revision, ...text }) =>
-      sendJson<MemoryItem>(memoryPath(scope, id), "PATCH", {
-        ...text,
-        ...(revision === undefined ? {} : { expected_revision: revision }),
-      }),
-    async remove(scope, id) {
-      await requestJson<unknown>(memoryPath(scope, id), { method: "DELETE" });
-    },
-  };
+  const owner = createOwnerClients({ requestJson, sendJson, unwrapArray });
 
-  return { artifacts, projects, spaces, memory };
+  return {
+    artifacts,
+    projects,
+    spaces,
+    ...owner,
+    forSpace(spaceId: string) {
+      if (spaceId === options.spaceId) return this;
+      return createDirectSpaceClients({ ...options, spaceId });
+    },
+  };
 }

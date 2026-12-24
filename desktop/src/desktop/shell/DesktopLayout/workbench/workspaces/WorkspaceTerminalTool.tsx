@@ -1,9 +1,14 @@
+import { hasChat } from "@misty/work/engines/engine_names";
 import { useSidePanel, type WorkspaceTools } from "@/features/agents";
 import { parsePairedTarget } from "./execution_host_terminal";
 import { DockSlot, isScopedTerminalId } from "./RetainedTerminals";
 import { WorkspaceTerminal } from "./WorkspaceTerminal";
 import { leaveWorkspaceSession, type WorkspaceSession } from "./workspace_session_view";
-import { selectWorkspaceShell, type useWorkspaceShells } from "./workspace_terminals";
+import {
+  expectWorkspaceShell,
+  selectWorkspaceShell,
+  type useWorkspaceShells,
+} from "./workspace_terminals";
 
 /** The Toolkit's Terminal: the open agent's own terminal, then the workspace's shells. */
 export function workspaceTerminalTool({
@@ -28,6 +33,7 @@ export function workspaceTerminalTool({
   dock: HTMLElement;
   shells: ReturnType<typeof useWorkspaceShells>;
   agent: WorkspaceSession | undefined;
+  /** The terminal tab the person picked last, if any. */
   selectedAgent: string | undefined;
   selectAgent(id: string | undefined): void;
   waiting: boolean;
@@ -45,7 +51,11 @@ export function workspaceTerminalTool({
     (Boolean(parsePairedTarget(agent.target)) || isScopedTerminalId(agent.target));
   const retained =
     agent?.kind === "agent" && !parsePairedTarget(agent.target) && isScopedTerminalId(agent.target);
-  const showingAgent = agentHasPty && (selectedAgent === agent.target || !shells.active);
+  // An agent that works only in its terminal shows it first, until a shell is picked.
+  const agentFirst =
+    selectedAgent === undefined && Boolean(agent?.provider && !hasChat(agent.provider));
+  const showingAgent =
+    agentHasPty && (selectedAgent === agent.target || agentFirst || !shells.active);
   return {
     render: () =>
       showingAgent && retained ? (
@@ -63,7 +73,10 @@ export function workspaceTerminalTool({
               : shells.active
           }
           waiting={waiting}
-          onStart={onStart}
+          onStart={(asked) => {
+            if (asked) expectWorkspaceShell(scope, workspaceId);
+            return onStart();
+          }}
           onGone={showingAgent ? () => leaveWorkspaceSession(scope, workspaceId) : onGone}
         />
       ),
@@ -77,7 +90,7 @@ export function workspaceTerminalTool({
       ],
       active: showingAgent ? agent.target : shells.active?.id,
       select: (id) => {
-        selectAgent(id === agent?.target ? id : undefined);
+        selectAgent(id);
         if (id !== agent?.target) selectWorkspaceShell(scope, workspaceId, id);
       },
       close: (id) => {
@@ -85,6 +98,9 @@ export function workspaceTerminalTool({
         else onClose(id);
       },
     },
-    again: onAgain,
+    again: () => {
+      expectWorkspaceShell(scope, workspaceId);
+      onAgain();
+    },
   };
 }

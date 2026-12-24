@@ -68,6 +68,9 @@ fn build_window<R: Runtime>(
 }
 
 pub(super) fn focus<R: Runtime>(window: &Window<R>) {
+    if crate::app::lifecycle::is_hidden_bot_browser() {
+        return;
+    }
     if !crate::app::macos_window_effects::mac_rounded_corners::window_revealed(window.label()) {
         return;
     }

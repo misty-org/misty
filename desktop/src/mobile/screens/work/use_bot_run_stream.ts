@@ -24,16 +24,17 @@ export function useBotRunStream({
   const streamRef = useRef<HostStreamHandle<HostSubscribeInitial> | null>(null);
 
   useEffect(() => {
-    if (!bot || !deviceOnline) {
+    if (!bot || !bot.deviceId || !deviceOnline) {
       streamRef.current?.close();
       streamRef.current = null;
       return;
     }
+    const targetDeviceId = bot.deviceId;
 
     let cancelled = false;
     const openStream = async () => {
       try {
-        const handle = await hostSubscribe(bot.deviceId, {
+        const handle = await hostSubscribe(targetDeviceId, {
           onData: (ev) => {
             if (cancelled) return;
             if (ev.event === "runs.changed") {

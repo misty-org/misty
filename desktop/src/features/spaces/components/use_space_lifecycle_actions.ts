@@ -4,6 +4,7 @@ import { useShallow } from "zustand/react/shallow";
 import { canManageSpaceLifecycle } from "@misty/work/spaces/space_lifecycle";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { defaultSpaceRoute } from "@/features/spaces/routes/default_space_route";
+import { errorText } from "@/shared/lib/format";
 
 export function useSpaceLifecycleActions(spaceId: string) {
   const navigate = useNavigate();
@@ -25,7 +26,7 @@ export function useSpaceLifecycleActions(spaceId: string) {
   const canDelete = isOwner && canManageSpaceLifecycle(space, "delete");
   const openFallbackSpace = () => {
     const remaining = useSpacesStore.getState().spaces.filter((item) => item.id !== spaceId);
-    const fallback = remaining.find((item) => item.is_personal) ?? remaining[0];
+    const fallback = remaining[0];
     navigate(fallback ? defaultSpaceRoute(fallback.id) : "/spaces", {
       replace: true,
       state: {
@@ -42,7 +43,11 @@ export function useSpaceLifecycleActions(spaceId: string) {
         setLeaveOpen(false);
         openFallbackSpace();
       });
-    } catch {
+    } catch (reason) {
+      if (!useSpacesStore.getState().error) {
+        useSpacesStore.setState({ error: errorText(reason) });
+      }
+      console.error("Failed to leave Space:", reason);
     } finally {
       setDangerBusy(false);
     }
@@ -57,7 +62,11 @@ export function useSpaceLifecycleActions(spaceId: string) {
         setDeleteConfirmation("");
         openFallbackSpace();
       });
-    } catch {
+    } catch (reason) {
+      if (!useSpacesStore.getState().error) {
+        useSpacesStore.setState({ error: errorText(reason) });
+      }
+      console.error("Failed to delete Space:", reason);
     } finally {
       setDangerBusy(false);
     }

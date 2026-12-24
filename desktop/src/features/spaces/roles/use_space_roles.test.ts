@@ -80,16 +80,6 @@ describe("a Space's roles", () => {
     expect(memberColor(member("cy"), useSpaceRolesStore.getState().bySpace.sp)).toBe("");
   });
 
-  it("keeps the owner’s workspace tools without personal Space membership controls", () => {
-    const personal = space({ role: "owner", is_personal: true, permissions: ["administrator"] });
-    expect(spaceCan(personal, "roles.manage")).toBe(false);
-    expect(spaceCan(personal, "space.invite")).toBe(false);
-    expect(spaceCan(personal, "members.remove")).toBe(false);
-    expect(spaceCan(personal, "channels.manage")).toBe(true);
-    expect(spaceCan(personal, "projects.create")).toBe(true);
-    expect(spaceCan(personal, "artifacts.write")).toBe(true);
-  });
-
   it("knows what a member may do by default and what an owner or admin may do", () => {
     expect(spaceCan(undefined, "messages.read")).toBe(false);
     expect(spaceCan(space({}), "messages.write")).toBe(true);

@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 
 fn native(domain: &str, action: &str) -> bool {
     match domain {
-        "files" | "integrations" | "worktree" | "device" | "forge" => true,
+        "files" | "worktree" | "device" | "forge" => true,
         "orchestration" => super::orchestration_schema(action).is_some(),
         "agents" => matches!(
             action,
@@ -18,6 +18,11 @@ fn native(domain: &str, action: &str) -> bool {
         "memory" => action == "recall",
         _ => false,
     }
+}
+
+fn permanently_disallowed(domain: &str, action: &str) -> bool {
+    misty_tools::lookup(domain, action)
+        .is_some_and(|spec| spec.fixed_limit == misty_tools::FixedLimit::Never)
 }
 
 fn actions(tool: &Value) -> impl Iterator<Item = &str> {
@@ -62,6 +67,7 @@ impl Catalog {
             let live_actions: Vec<&str> = live_tool
                 .into_iter()
                 .flat_map(actions)
+                .filter(|action| !permanently_disallowed(domain, action))
                 .filter(|action| !planning || action_safety(domain, action) == ActionSafety::Read)
                 .collect();
             // Compose native actions with the window's current action enum. Never
@@ -70,12 +76,22 @@ impl Catalog {
                 .actions
                 .iter()
                 .copied()
-                .filter(|action| native(domain, action) && enabled(domain, action))
+                .filter(|action| {
+                    !permanently_disallowed(domain, action)
+                        && native(domain, action)
+                        && enabled(domain, action)
+                })
                 .filter(|action| {
                     domain != "orchestration"
                         || crate::agents::run_control::tool_policy::orchestration_offered(
                             facts, action,
                         )
+                })
+                .filter(|action| {
+                    !(facts.is_bot
+                        && misty_tools::lookup(domain, action).is_some_and(|spec| {
+                            spec.fixed_limit == misty_tools::FixedLimit::NeverForBots
+                        }))
                 })
                 .map(str::to_owned)
                 .collect();
@@ -167,7 +183,7 @@ impl Catalog {
         };
         let answer = |body: Value| {
             Some(json!({
-                "content":[{"type":"text","text":serde_json::to_string_pretty(&body).unwrap_or_default()}]
+                "content":[{"type":"text","text":serde_json::to_string(&body).unwrap_or_default()}]
             }))
         };
         if domain.is_empty() {
@@ -311,17 +327,10 @@ mod tests {
             catalog.tools[0]["inputSchema"]["properties"]["domain"]["enum"],
             json!(names)
         );
-        for name in [
-            "files",
-            "memory",
-            "agents",
-            "device",
-            "worktree",
-            "forge",
-            "integrations",
-        ] {
+        for name in ["files", "memory", "agents", "device", "worktree", "forge"] {
             assert!(names.contains(&name), "{name}");
         }
+        assert!(!names.contains(&"integrations"));
         for name in ["docs", "library", "spaces", "theme", "preview", "app"] {
             assert!(!names.contains(&name), "{name}");
             assert_eq!(

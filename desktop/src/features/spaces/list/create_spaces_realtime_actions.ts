@@ -5,7 +5,7 @@ import {
 } from "@/api/realtime/realtime_extras";
 import { httpOutageRemainingMs } from "@/api/client/http";
 import { applyRealtimeEventSafely } from "./apply_realtime_event";
-import { coalescedReload, resetCoalescedReloads } from "./coalesced_reload";
+import { coalescedReload, resetCoalescedReloads } from "@misty/work/realtime/coalesced_reload";
 import {
   doubtRealtimeCursor,
   readRealtimeCursor,
@@ -14,7 +14,7 @@ import {
 } from "@/features/spaces/api/realtime_cursor";
 import { refreshWatchedSpaceResources } from "@/features/spaces/api/space_resource";
 import { useSpaceRolesStore } from "@/features/spaces/roles/space_roles_store";
-import { forgetDeletedSpaceMessages } from "@/features/spaces/chat/use_space_message_spans_store";
+import { forgetDeletedSpaceMessages } from "@misty/work/spaces/message_list";
 import { clearVoicePresence, resetVoicePresence } from "./voice_presence";
 import { resolveSpacesAPIBase, SpaceRequestError, spacesAPI } from "@/features/spaces/api/api";
 import { errorText } from "@/shared/lib/format";

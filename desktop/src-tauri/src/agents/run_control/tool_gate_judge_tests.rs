@@ -345,7 +345,7 @@ async fn a_family_loop_stops_at_a_run_already_counted() {
 }
 
 #[test]
-fn memory_actions_obey_plan_mode_and_deletion_requires_confirmation() {
+fn memory_actions_obey_plan_mode_and_permanent_delete_is_prohibited() {
     let (_directory, store) = store();
     let memory = |facts: &RunFacts, action: &str| {
         judge(
@@ -360,11 +360,14 @@ fn memory_actions_obey_plan_mode_and_deletion_requires_confirmation() {
     for action in ["list", "read", " read "] {
         runs_with(memory(&planning, action));
     }
-    for action in ["save", "update", "delete"] {
+    for action in ["save", "update", "write", "trash"] {
         assert_eq!(refused_code(memory(&planning, action)), "plan_mode");
     }
     for action in ["delete", " delete ", "\u{feff}delete"] {
-        assert_eq!(asked(memory(&facts(true, true, false), action)).0, "delete");
+        assert_eq!(
+            refused_code(memory(&facts(true, true, false), action)),
+            "disallowed_action"
+        );
     }
     asked(memory(&asking(), "save"));
     runs_with(memory(&auto(), "save"));

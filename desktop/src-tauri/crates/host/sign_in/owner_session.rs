@@ -58,7 +58,11 @@ impl Caller {
         .await
     }
 
-    async fn send_refresh(&self, path: &str, refresh: &str) -> Result<reqwest::Response, Failure> {
+    pub(super) async fn send_refresh(
+        &self,
+        path: &str,
+        refresh: &str,
+    ) -> Result<reqwest::Response, Failure> {
         let url = endpoint(&self.base, path);
         send_proved(
             &self.http,
@@ -272,6 +276,27 @@ impl OwnerSession {
         Err(Failure::Server(
             "the server kept asking for a fresh proof".into(),
         ))
+    }
+
+    /// Reads something of the account with the owner's own session.
+    pub(super) async fn get(&self, path: &str) -> Result<serde_json::Value, Failure> {
+        let access = self.refresh().await?;
+        let response = self
+            .caller
+            .send(
+                reqwest::Method::GET,
+                path,
+                Some(&access),
+                &serde_json::Value::Null,
+            )
+            .await?;
+        let status = response.status();
+        if !status.is_success() {
+            return Err(Failure::Server(format!(
+                "the server didn't answer ({status})"
+            )));
+        }
+        read_json(response).await
     }
 
     pub(crate) async fn sign_out(&self) -> bool {

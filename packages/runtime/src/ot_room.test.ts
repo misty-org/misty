@@ -18,17 +18,22 @@ function applyInsert(doc: string, op: TextOp): string {
   return doc.slice(0, op.pos) + op.text + doc.slice(op.pos);
 }
 
-function createFakeOpLogHub(): Transport {
+function createFakeOpLogHub(options: { autoAck?: boolean } = {}): {
+  transport: Transport;
+  dropAll: (code?: number, reason?: string) => void;
+} {
   let seq = 0;
   let connCounter = 0;
+  const autoAck = options.autoAck ?? true;
   const ops: Array<{ seq: number; conn: string; payload: unknown }> = [];
   const peers = new Map<string, TransportEvents>();
 
-  return {
+  const transport: Transport = {
     open(_request: OpenRequest, events: TransportEvents): TransportConnection {
       const id = `c_${++connCounter}`;
       peers.set(id, events);
       queueMicrotask(() => {
+        if (!peers.has(id)) return;
         events.opened({
           room: "rm_1",
           role: "edit",
@@ -44,7 +49,9 @@ function createFakeOpLogHub(): Transport {
       });
       return {
         sendText(msg: Record<string, unknown>) {
+          if (!autoAck) return;
           queueMicrotask(() => {
+            if (!peers.has(id)) return;
             if (msg.type === "oplog_append" && msg.payload) {
               const nextSeq = ++seq;
               ops.push({ seq: nextSeq, conn: id, payload: msg.payload });
@@ -68,11 +75,22 @@ function createFakeOpLogHub(): Transport {
       };
     },
   };
+
+  return {
+    transport,
+    dropAll(code = 1006, reason = "network lost") {
+      const active = [...peers.entries()];
+      peers.clear();
+      for (const [, events] of active) {
+        events.closed(code, reason);
+      }
+    },
+  };
 }
 
 describe("openOtRoom", () => {
   it("converges two peers applying concurrent insertions via deterministic rebase", async () => {
-    const transport = createFakeOpLogHub();
+    const { transport } = createFakeOpLogHub();
     let docA = "hello";
     let docB = "hello";
 
@@ -113,5 +131,61 @@ describe("openOtRoom", () => {
 
     roomA.close();
     roomB.close();
+  });
+
+  it("rejects inflight, queued, and subsequent sendOp calls immediately on close()", async () => {
+    const { transport } = createFakeOpLogHub({ autoAck: false });
+    const room = openOtRoom<TextOp>({
+      transport,
+      space: "sp_1",
+      fileId: "art_1",
+      participant: "agent",
+      transform: transformInsert,
+    });
+    await room.synced;
+
+    const first = room.sendOp({ pos: 0, text: "inflight" });
+    const second = room.sendOp({ pos: 1, text: "queued" });
+
+    room.close();
+
+    await expect(first).rejects.toMatchObject({ code: "closed" });
+    await expect(second).rejects.toMatchObject({ code: "closed" });
+    await expect(room.sendOp({ pos: 2, text: "after" })).rejects.toMatchObject({ code: "closed" });
+  });
+
+  it("rejects sendOp immediately after the transport disconnects instead of hanging", async () => {
+    const { transport, dropAll } = createFakeOpLogHub({ autoAck: false });
+    const room = openOtRoom<TextOp>({
+      transport,
+      space: "sp_1",
+      fileId: "art_1",
+      participant: "agent",
+      transform: transformInsert,
+    });
+    await room.synced;
+
+    const pending = room.sendOp({ pos: 0, text: "before-drop" });
+    dropAll(1006, "socket dropped");
+
+    await expect(pending).rejects.toMatchObject({ code: "closed", message: "socket dropped" });
+    await expect(room.sendOp({ pos: 1, text: "after-drop" })).rejects.toMatchObject({
+      code: "closed",
+      message: "socket dropped",
+    });
+  });
+
+  it("rejects synced promise when closed before initial sync completes", async () => {
+    const { transport } = createFakeOpLogHub({ autoAck: false });
+    const room = openOtRoom<TextOp>({
+      transport,
+      space: "sp_1",
+      fileId: "art_1",
+      participant: "agent",
+      transform: transformInsert,
+    });
+    const syncedPromise = room.synced;
+    room.close();
+    await expect(syncedPromise).rejects.toMatchObject({ code: "closed" });
   });
 });

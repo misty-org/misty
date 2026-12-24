@@ -7,11 +7,14 @@ import {
   type TerminalAgentId,
   openWorkspaceAgent,
 } from "@/features/agents";
+import { terminalAgentName } from "@/features/agents/engine_catalog";
+import { hasChat } from "@misty/work/engines/engine_names";
 import { activeLayoutView, useWorkspaceStore } from "@/features/app-windows";
 import { availableTerminalAgents, workspaceAgents } from "./workspace_agent_catalog";
 import { failureText } from "@/desktop/shell/DesktopLayout/workbench/worktrees";
 import { workspaceRouteId, updateLocalWorkspace } from "./catalog";
 import { rememberSession, sessionKey } from "./workspace_sessions";
+import { showAgentTerminal } from "./agent_terminal";
 import { useFileTarget } from "./files/workspace_file_target";
 
 export type WorkspaceStart = "workspace" | "files" | TerminalAgentId;
@@ -130,14 +133,16 @@ export async function startCreatedWorkspace(
     if (!session) return;
     rememberSession(sessionKey(scope, id), session);
     updateLocalWorkspace(scope, id, { lastActivityAt: Date.now() });
-    if (current())
-      showWorkspaceSession(scope, id, {
-        kind: "agent",
-        target: session,
-        provider: destination,
-        title: destination,
-        mode: "chat",
-      });
+    if (!current()) return;
+    const inTerminal = !hasChat(destination);
+    showWorkspaceSession(scope, id, {
+      kind: "agent",
+      target: session,
+      provider: destination,
+      title: terminalAgentName(destination) ?? destination,
+      mode: inTerminal ? "terminal" : "chat",
+    });
+    if (inTerminal) showAgentTerminal();
   } catch (cause) {
     if (current()) notify({ tone: "error", message: errorPrefix + failureText(cause) });
   }

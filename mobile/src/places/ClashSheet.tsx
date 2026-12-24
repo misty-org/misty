@@ -2,10 +2,10 @@ import { BottomSheet, Button, Icon, OptionRow, Text } from "@misty/ui-native";
 import { CopyPlus, Replace, SkipForward } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, View } from "react-native";
-import { answered, findClashes, settled, type Answer, type Answers, type Clash } from "./clashes";
-import { addFailed, whileLooking, type OpenPlace } from "./copies";
+import { answered, findClashes, keepsReplaced, settled, type Answer, type Answers, type Clash } from "./clashes";
+import { addFailed, whileLooking } from "./copy_list";
 import { bytesText, dateText, titleFor } from "./file_words";
-import type { Going, Over } from "./source";
+import type { Going, OpenPlace, Over } from "./source";
 
 type Asking = {
   id: number;
@@ -101,14 +101,14 @@ function ClashSheet({ open, clashes, to: { place, source }, toName, how, done }:
     setAll(false);
     AccessibilityInfo.announceForAccessibility(`“${following.there.name}” is already in ${toName}`);
   };
-  const forever = source.removes !== "trash";
+  const forever = !keepsReplaced(source);
   const goes = forever
     ? many
       ? "The ones there are deleted for good."
       : there.folder
         ? "The folder there is deleted for good, with everything in it."
         : "The one there is deleted for good."
-    : `The ${many ? "ones there go" : "one there goes"} to the Trash on ${place.name}.`;
+    : `The ${many ? "ones there go" : "one there goes"} to the ${place.kind === "storage" ? "trash in" : "Trash on"} ${place.name}.`;
   const stays = how === "move" ? (many ? "These stay where they are." : "This one stays where it is.") : many ? "These aren't copied." : "This one isn't copied.";
   const [old, fresh] = [about(there), about(item)];
   return (

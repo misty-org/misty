@@ -5,6 +5,8 @@ import { getAllWindows, getCurrentWindow, type Window } from "@tauri-apps/api/wi
 import { useEffect } from "react";
 
 const SIGNED_OUT_WINDOW_SIZE = { width: 760, height: 640 };
+/** What a new window opens at, the same as in tauri.conf.json. */
+const NEW_WINDOW_SIZE = { width: 1280, height: 820 };
 
 let locked = false;
 
@@ -12,7 +14,12 @@ export function isSignedOutWindowLocked(): boolean {
   return locked;
 }
 
-type WindowPlacement = { size: PhysicalSize; position: PhysicalPosition; maximized: boolean };
+/** Without a size, the window had only ever been the sign-in size, so it opens like a new one. */
+type WindowPlacement = {
+  size: PhysicalSize | null;
+  position: PhysicalPosition;
+  maximized: boolean;
+};
 
 export function useSignedOutWindow(signedOut: boolean) {
   useEffect(() => {
@@ -23,8 +30,10 @@ export function useSignedOutWindow(signedOut: boolean) {
       if (await window.isFullscreen()) await window.setFullscreen(false);
       const maximized = await window.isMaximized();
       if (maximized) await window.unmaximize();
+      const size = await window.innerSize();
+      const width = Math.round(size.width / (await window.scaleFactor()));
       const placement = {
-        size: await window.innerSize(),
+        size: width === SIGNED_OUT_WINDOW_SIZE.width ? null : size,
         position: await window.outerPosition(),
         maximized,
       };
@@ -47,8 +56,19 @@ export function useSignedOutWindow(signedOut: boolean) {
         .then(async (placement) => {
           await window.setResizable(true);
           await window.setMaximizable(true);
-          await window.setSize(placement.size);
-          await window.setPosition(placement.position);
+          if (placement.size) {
+            await window.setSize(placement.size);
+            await window.setPosition(placement.position);
+          } else {
+            const { availWidth, availHeight } = globalThis.screen;
+            await window.setSize(
+              new LogicalSize(
+                Math.min(NEW_WINDOW_SIZE.width, availWidth || NEW_WINDOW_SIZE.width),
+                Math.min(NEW_WINDOW_SIZE.height, availHeight || NEW_WINDOW_SIZE.height),
+              ),
+            );
+            await window.center();
+          }
           if (placement.maximized) await window.maximize();
         })
         .catch(() => undefined);
@@ -66,8 +86,8 @@ function fitToSignedOutPage(window: Window, ready: Promise<unknown>): () => void
   const fit = () => {
     frame = 0;
     if (stopped) return;
-    const page = document.querySelector<HTMLElement>("[data-signed-out-page]");
-    const content = page?.querySelector<HTMLElement>("[data-signed-out-content]") ?? null;
+    const page = document.querySelector<HTMLElement>('[data-slot="step-page"]');
+    const content = page?.querySelector<HTMLElement>('[data-slot="step-page-content"]') ?? null;
     if (content !== observed) {
       if (observed) sizeObserver.unobserve(observed);
       if (content) sizeObserver.observe(content);

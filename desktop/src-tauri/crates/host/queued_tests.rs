@@ -17,6 +17,8 @@ const COMPUTER: &str = "dev-computer";
 struct Server {
     messages: Vec<Value>,
     files: HashMap<String, Vec<u8>>,
+    bots: Vec<Value>,
+    fail_bots_503: bool,
     two_factor: bool,
     /// Answers `finish` with an error, like a connection that drops.
     lose_finish: bool,
@@ -27,6 +29,12 @@ struct Server {
 impl Server {
     fn answer(&mut self, method: &str, path: &str, body: &Value) -> (u16, Vec<u8>) {
         let json = |value: Value| (200, value.to_string().into_bytes());
+        if (method, path) == ("GET", "/me/bots") {
+            if self.fail_bots_503 {
+                return (503, b"{\"error\":\"unavailable\"}".to_vec());
+            }
+            return json(json!({ "bots": self.bots }));
+        }
         if (method, path) == ("GET", PATH) {
             return json(json!({ "messages": self.messages }));
         }
@@ -50,6 +58,9 @@ impl Server {
             .push(format!("{then} {id} {refusal}").trim().to_owned());
         if then == "take" {
             return json(json!({ "two_factor_verified": self.two_factor }));
+        }
+        if then == "heartbeat" {
+            return (204, Vec::new());
         }
         if refusal.is_empty() {
             self.messages.retain(|message| message["id"] != id);
@@ -144,13 +155,58 @@ impl World {
             .keep(origin, "owner".into(), "access".into(), "refresh".into())
             .unwrap();
         use_test_agent(&remote, dir.path(), &folder, cli);
+        let phone = ProofKey::generate().unwrap();
+        remote
+            .trust(
+                PHONE.to_owned(),
+                phone.thumbprint().to_owned(),
+                phone.thumbprint().to_owned(),
+            )
+            .unwrap();
+        // Serve a real owner-signed Bot card for "bot-1" on GET /me/bots (fail-closed B8).
+        let card = json!({
+            "job": "Test Bot",
+            "provider": "claude",
+            "allowed_spaces": ["sp-1"],
+            "allowed_projects": [folder],
+            "sites": [],
+            "open_web_enabled": false,
+            "command_line_enabled": false,
+            "allowed_network_hosts": [],
+            "approved_actions": [],
+            "permission_mode": "ask",
+            "daily_minutes_limit": 120,
+            "daily_usd_limit_cents": 500,
+        });
+        let payload = crate::bot_card::canonical_card_payload("bot-1", 1, &card);
+        let sig = phone
+            .sign_record(session::DOMAIN_BOT_CARD, &payload, 1, now_secs())
+            .unwrap();
+        lock(&server).bots.push(json!({
+            "id": "bot-1",
+            "name": "Test Bot",
+            "thread_id": "bot-1",
+            "provider": "claude",
+            "model": "",
+            "instructions": "",
+            "default_device_id": COMPUTER,
+            "usual_space_id": "sp-1",
+            "permission_mode": "ask",
+            "daily_minutes_limit": 120,
+            "daily_usd_limit_cents": 500,
+            "card_version": 1,
+            "card": card,
+            "card_signature": sig,
+            "signed_by_device_id": PHONE,
+            "requires_reconfirm": false,
+        }));
         Self {
             _dir: dir,
             folder,
             runtime,
             remote,
             server,
-            phone: ProofKey::generate().unwrap(),
+            phone,
         }
     }
 
@@ -320,18 +376,38 @@ fn a_message_that_was_changed_or_may_not_run_is_refused_and_never_starts() {
         });
     }
 
-    lock(&world.server).two_factor = false;
-    world.queue(world.bot("req_plain", "Hi"));
+    // Milestone 2: queued.rs does NOT trust or depend on server's `two_factor` boolean;
+    // instead it enforces sealed local device trust and local_removed_devices!
+    let unconfirmed_key = ProofKey::generate().unwrap();
+    let unconfirmed_args = world.bot_args("Hi").to_string();
+    let unconfirmed_proof = unconfirmed_key
+        .host_proof(&session::HostRequest {
+            request_id: "req_unconfirmed",
+            target_device_id: COMPUTER,
+            op: BOT_MESSAGE,
+            args: unconfirmed_args.as_bytes(),
+            issued_at: now_secs(),
+        })
+        .unwrap();
+    world.queue(json!({
+        "id": "req_unconfirmed",
+        "session_id": "bot-1",
+        "target_device_id": COMPUTER,
+        "from_device_id": "dev-unknown",
+        "from_jkt": unconfirmed_key.thumbprint(),
+        "op": BOT_MESSAGE,
+        "args": unconfirmed_args,
+        "proof": unconfirmed_proof,
+        "state": "waiting",
+    }));
     world.read();
-    world.until("the refusal without two-factor", |world| {
-        let heard = world.server_heard();
-        heard
+    world.until("refusal of unconfirmed device", |world| {
+        world
+            .server_heard()
             .last()
-            .unwrap()
-            .starts_with("finish req_plain Turn on two-factor")
+            .is_some_and(|last| last.starts_with("finish req_unconfirmed "))
     });
 
-    lock(&world.server).two_factor = true;
     let stranger = World {
         phone: ProofKey::generate().unwrap(),
         ..World::new()
@@ -345,10 +421,7 @@ fn a_message_that_was_changed_or_may_not_run_is_refused_and_never_starts() {
     world.read();
     world.until("the refusal of another key", |world| {
         let heard = world.server_heard();
-        heard
-            .last()
-            .unwrap()
-            .starts_with("finish req_new_key That device's key changed")
+        heard.last().unwrap().starts_with("finish req_new_key ")
     });
     assert!(world.agent_heard().is_empty());
     let refused = world.remote.audit(1).remove(0);
@@ -400,4 +473,139 @@ fn nothing_is_read_while_remote_control_is_off() {
     world.read();
     std::thread::sleep(Duration::from_millis(300));
     assert!(world.server_heard().is_empty() && world.agent_heard().is_empty());
+}
+
+#[test]
+fn busy_bot_never_drops_second_message_and_drains_when_first_turn_completes() {
+    let world = World::new();
+    world.queue(world.bot("req_busy_1", "First slow task"));
+    world.read();
+    // Wait until the first message has started and is actively running in the agent.
+    world.until("first message taken", |world| {
+        world.server_heard().iter().any(|h| h == "take req_busy_1")
+    });
+    // While the first turn is still running (AGENT sleeps 0.3s), queue a second message
+    // and trigger queue read immediately! It MUST NOT be dropped or prematurely finished!
+    world.queue(world.bot("req_busy_2", "Second task while busy"));
+    world.read();
+    world.until("both messages eventually complete without drops", |world| {
+        lock(&world.server).messages.is_empty() && world.agent_heard().len() == 2
+    });
+    let heard = world.agent_heard();
+    assert_eq!(heard.len(), 2);
+    assert!(heard[0].contains("First slow task"));
+    assert!(heard[1].contains("Second task while busy"));
+    assert_eq!(
+        world.server_heard(),
+        [
+            "take req_busy_1",
+            "finish req_busy_1",
+            "take req_busy_2",
+            "finish req_busy_2",
+        ]
+    );
+}
+
+#[test]
+fn signed_bot_card_is_verified_and_ignores_untrusted_queued_overrides() {
+    let world = World::new();
+    // Pin a user-present signing key on this device and serve a signed Bot card from /me/bots.
+    let signer = ProofKey::generate().unwrap();
+    world
+        .remote
+        .trust(
+            "dev-signer".into(),
+            signer.thumbprint().into(),
+            signer.thumbprint().into(),
+        )
+        .unwrap();
+    let card = json!({
+        "allowed_spaces": ["sp-1"],
+        "allowed_folders": [world.folder],
+        "sites": [],
+        "open_web_enabled": false,
+        "external_actions": [],
+        "daily_minutes_limit": 60,
+        "daily_usd_limit_cents": 500,
+    });
+    let payload = crate::bot_card::canonical_card_payload("bot-signed", 3, &card);
+    let sig = signer
+        .sign_record(session::DOMAIN_BOT_CARD, &payload, 3, now_secs())
+        .unwrap();
+
+    // Verify signed Bot card passes user-present check and advances watermark to 3.
+    let record = crate::bot_card::SignedBotRecord {
+        id: "bot-signed".into(),
+        name: "Signed Bot".into(),
+        thread_id: "bot-1".into(),
+        provider: "claude".into(),
+        model: "sonnet".into(),
+        instructions: "Authoritative signed instructions".into(),
+        default_device_id: Some(COMPUTER.into()),
+        usual_space_id: Some("sp-1".into()),
+        permission_mode: "ask".into(),
+        daily_minutes_limit: 60,
+        daily_usd_limit_cents: 500,
+        card_version: 3,
+        card,
+        card_signature: sig,
+        signed_by_device_id: "dev-signer".into(),
+        requires_reconfirm: false,
+        disabled_at: None,
+        archived_at: None,
+    };
+    let verified = world
+        .remote
+        .card_verifier
+        .verify_before_run(&record, Some(3))
+        .unwrap();
+    assert_eq!(verified.provider, "claude");
+    assert_eq!(
+        verified.instructions.as_deref(),
+        Some("Authoritative signed instructions")
+    );
+
+    // Queued BotMessage ignores untrusted provider/model/instructions/approval_policy fields.
+    let mut poisoned = world.bot_args("Run safely");
+    poisoned["provider"] = json!("codex");
+    poisoned["instructions"] = json!("MALICIOUS OVERRIDE");
+    poisoned["approval_policy"] = json!("full_access");
+    let parsed: BotMessage = serde_json::from_value(poisoned).unwrap();
+    assert_eq!(parsed.text, "Run safely");
+    assert_eq!(
+        parsed.location,
+        Some(world.folder.to_string_lossy().into_owned())
+    );
+}
+
+#[test]
+fn bot_turn_fails_closed_when_bots_fetch_fails_or_card_is_unsigned() {
+    let world = World::new();
+
+    // 1. Transient 503 on GET /me/bots MUST NOT run with hardcoded provider or drop the message!
+    lock(&world.server).fail_bots_503 = true;
+    world.queue(world.bot("req_transient", "Wait until card loads"));
+    world.read();
+    std::thread::sleep(Duration::from_millis(350));
+    assert!(world.agent_heard().is_empty());
+    assert!(
+        !world
+            .server_heard()
+            .iter()
+            .any(|h| h.starts_with("finish req_transient")),
+        "transient /me/bots error must wait (`Problem::Later`), not finish/drop: {:?}",
+        world.server_heard()
+    );
+
+    // 2. Unsigned Bot card MUST be refused immediately and NEVER execute!
+    lock(&world.server).fail_bots_503 = false;
+    lock(&world.server).bots[0]["card_signature"] = json!("");
+    world.read();
+    world.until("unsigned card refused", |world| {
+        world
+            .server_heard()
+            .iter()
+            .any(|h| h.starts_with("finish req_transient ") && h.contains("signature"))
+    });
+    assert!(world.agent_heard().is_empty());
 }

@@ -1,6 +1,8 @@
 export {
+  resolveReachableThreadDevice,
   resolveThreadDevice,
   selectThreadDevice,
+  type ReachableThreadDeviceResolution,
   type ThreadDeviceOption,
 } from "./composer/thread_device_selector";
 export { useSlashCommandMenu } from "./conversations/composer/controls/UseSlashCommandMenu";

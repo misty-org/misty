@@ -1,152 +1,433 @@
 import { describe, expect, it } from "vitest";
-import { createDirectSpaceClients, type DirectSpaceClients } from "./api_client.js";
+import { createDirectSpaceClients } from "./api_client.js";
 
-type Examples = {
-  [Group in keyof Required<DirectSpaceClients>]: {
-    [Method in keyof Required<DirectSpaceClients>[Group]]: Required<DirectSpaceClients>[Group][Method] extends (
-      ...args: infer Args
-    ) => unknown
-      ? [args: Args, ...routes: string[]]
-      : never;
-  };
-};
-
-const bytes = new Uint8Array([1]);
-const examples: Examples = {
-  artifacts: {
-    list: [[], "GET /v1/spaces/team/artifacts"],
-    get: [["doc"], "GET /v1/spaces/team/artifacts/doc"],
-    content: [["doc", 1], "GET /v1/spaces/team/artifacts/doc/content?version=1"],
-    create: [[{ name: "file", bytes }], "POST /v1/spaces/team/artifacts"],
-    saveVersion: [["doc", bytes], "POST /v1/spaces/team/artifacts/doc/versions"],
-    rename: [["doc", "new"], "PATCH /v1/spaces/team/artifacts/doc"],
-    remove: [["doc"], "DELETE /v1/spaces/team/artifacts/doc"],
-    listVersions: [["doc"], "GET /v1/spaces/team/artifacts/doc/versions"],
-    restoreVersion: [["doc", 1], "POST /v1/spaces/team/artifacts/doc/versions/1/restore"],
-    deleteVersion: [["doc", 1], "DELETE /v1/spaces/team/artifacts/doc/versions/1"],
-    setVisibility: [["doc", "space"], "PUT /v1/spaces/team/items/artifact/doc/visibility"],
-    usage: [[], "GET /v1/spaces/team/library/usage"],
-  },
-  projects: {
-    list: [[], "GET /v1/spaces/team/projects"],
-    get: [["p"], "GET /v1/spaces/team/projects"],
-    create: [[{ name: "project" }], "POST /v1/spaces/team/projects"],
-    update: [["p", {}], "PATCH /v1/spaces/team/projects/p"],
-    remove: [["p"], "DELETE /v1/spaces/team/projects/p"],
-    listMembers: [["p"], "GET /v1/spaces/team/projects/p/members"],
-    addMember: [["p", "u"], "POST /v1/spaces/team/projects/p/members"],
-    updateMember: [["p", "u", "member"], "PATCH /v1/spaces/team/projects/p/members/u"],
-    removeMember: [["p", "u"], "DELETE /v1/spaces/team/projects/p/members/u"],
-    updateSetup: [["p", {}], "PATCH /v1/spaces/team/projects/p/setup"],
-    listTasks: [["p"], "GET /v1/spaces/team/tasks?project_id=p"],
-    searchTasks: [["query"], "GET /v1/spaces/team/tasks/search?q=query"],
-    getTask: [["t"], "GET /v1/spaces/team/tasks/t"],
-    createTask: [[{ title: "task" }], "POST /v1/spaces/team/tasks"],
-    updateTask: [["t", {}], "PATCH /v1/spaces/team/tasks/t"],
-    deleteTask: [["t"], "DELETE /v1/spaces/team/tasks/t"],
-    moveTask: [["t", "p"], "POST /v1/spaces/team/tasks/t/move"],
-    duplicateTask: [["t"], "POST /v1/spaces/team/tasks/t/duplicate"],
-    taskFeed: [[], "GET /v1/spaces/team/task-feed"],
-    addComment: [["t", "text"], "POST /v1/spaces/team/tasks/t/comments"],
-    updateComment: [["c", "text"], "PATCH /v1/spaces/team/task-comments/c"],
-    deleteComment: [["c"], "DELETE /v1/spaces/team/task-comments/c"],
-    listLabels: [[], "GET /v1/spaces/team/task-labels"],
-    createLabel: [[{ name: "label" }], "POST /v1/spaces/team/task-labels"],
-    updateLabel: [["l", {}], "PATCH /v1/spaces/team/task-labels/l"],
-    deleteLabel: [["l"], "DELETE /v1/spaces/team/task-labels/l"],
-    addLink: [["t", { url: "https://example.com" }], "POST /v1/spaces/team/tasks/t/links"],
-    deleteLink: [["t", "l"], "DELETE /v1/spaces/team/tasks/t/links/l"],
-    addRelation: [["t", { targetTaskId: "t2", kind: "blocks" }], "POST /v1/spaces/team/tasks/t/relations"],
-    deleteRelation: [["t", "r"], "DELETE /v1/spaces/team/tasks/t/relations/r"],
-  },
-  spaces: {
-    listSpaces: [[], "GET /v1/spaces"],
-    info: [[], "GET /v1/spaces/team"],
-    createSpace: [[{ name: "space" }], "POST /v1/spaces"],
-    updateSpace: [[{}], "PATCH /v1/spaces/team"],
-    deleteSpace: [[], "DELETE /v1/spaces/team"],
-    searchAll: [["query"], "GET /v1/search?q=query&space_id=team"],
-    channels: [[], "GET /v1/spaces/team/conversations"],
-    createChannel: [[{ name: "channel" }], "POST /v1/spaces/team/conversations"],
-    updateChannel: [["c", {}], "PATCH /v1/spaces/team/conversations/c"],
-    deleteChannel: [["c"], "DELETE /v1/spaces/team/conversations/c"],
-    createCategory: [["category"], "POST /v1/spaces/team/categories"],
-    updateCategory: [["cat", "name"], "PATCH /v1/spaces/team/categories/cat"],
-    deleteCategory: [["cat"], "DELETE /v1/spaces/team/categories/cat"],
-    members: [[], "GET /v1/spaces/team/members"],
-    readMessages: [["c"], "GET /v1/spaces/team/conversations/c/messages?limit=50"],
-    searchMessages: [["query"], "GET /v1/spaces/team/messages/search?q=query"],
-    sendMessage: [["c", "text"], "POST /v1/spaces/team/conversations/c/messages"],
-    editMessage: [["c", "m", "text"], "PUT /v1/spaces/team/conversations/c/messages/m"],
-    deleteMessage: [["c", "m"], "DELETE /v1/spaces/team/conversations/c/messages/m"],
-    reactMessage: [["c", "m", "star"], "PUT /v1/spaces/team/conversations/c/messages/m/reactions/star"],
-    unreactMessage: [["c", "m", "star"], "DELETE /v1/spaces/team/conversations/c/messages/m/reactions/star"],
-    pinMessage: [["c", "m"], "PUT /v1/spaces/team/conversations/c/messages/m/pin"],
-    unpinMessage: [["c", "m"], "DELETE /v1/spaces/team/conversations/c/messages/m/pin"],
-    markRead: [["c"], "POST /v1/spaces/team/conversations/c/read"],
-    listThreads: [[], "GET /v1/spaces/team/threads"],
-    listInvitations: [[], "GET /v1/spaces/team/invitations"],
-    createInvitation: [[{}], "POST /v1/spaces/team/invitations"],
-    revokeInvitation: [["i"], "DELETE /v1/spaces/team/invitations/i"],
-    listJoinRequests: [[], "GET /v1/spaces/team/join-requests"],
-    decideJoinRequest: [["u", false], "POST /v1/spaces/team/join-requests/u"],
-    listRoles: [[], "GET /v1/spaces/team/roles"],
-    createRole: [[{ name: "role" }], "POST /v1/spaces/team/roles"],
-    updateRole: [["r", {}], "PATCH /v1/spaces/team/roles/r"],
-    deleteRole: [["r"], "DELETE /v1/spaces/team/roles/r"],
-    setMemberRoles: [["u", ["r"]], "PUT /v1/spaces/team/members/u/roles"],
-    removeMember: [["u"], "DELETE /v1/spaces/team/members/u"],
-  },
-  memory: {
-    list: [["space"], "GET /v1/spaces/team/memory-publications"],
-    save: [["private", { title: "a", body: "b" }], "POST /v1/me/memory"],
-    update: [["private", "m", {}], "PATCH /v1/me/memory/m"],
-    remove: [["space", "m"], "DELETE /v1/spaces/team/memory-publications/m"],
-  },
-};
-
-function fixture(server: string, desktop = false) {
-  const signed: string[] = [];
-  const requests: string[] = [];
-  const clients = createDirectSpaceClients({
-    server,
-    spaceId: "team",
-    ...(desktop ? {} : { token: async () => "test" }),
-    headers: ({ method, url }) => {
-      signed.push(method + " " + url);
-      return {};
-    },
-    fetch: async (url, init) => {
-      expect(new Headers(init?.headers).get("Authorization")).toBe(desktop ? null : "Bearer test");
-      requests.push((init?.method ?? "GET") + " " + url);
-      return Response.json({ projects: [{ id: "p" }], messages: [], entries: [], artifacts: [] });
-    },
-  });
-  return { clients, signed, requests };
+interface CapturedRequest {
+  method: string;
+  url: string;
+  headers: Headers;
+  bodyText: string | null;
+  json: unknown;
 }
 
-describe("direct Space routes", () => {
-  for (const group of Object.keys(examples) as (keyof Examples)[]) {
-    const cases: Record<string, [unknown[], ...string[]]> = examples[group];
-    for (const [method, [args, ...routes]] of Object.entries(cases)) {
-      it(group + "." + method + " signs and sends exactly one API version", async () => {
-        const root = "https://example.org/proxy";
-        const expected = routes.map((route) => route.replace(" /", " " + root + "/"));
-        for (const desktop of [false, true]) {
-          const { clients, signed, requests } = fixture(desktop ? root + "/v1/" : root + "/", desktop);
-          const client = clients[group]!;
-          await Reflect.apply(Reflect.get(client, method), client, args);
-          expect(requests).toEqual(expected);
-          expect(signed).toEqual(expected);
+function createHarness(
+  responder: (req: CapturedRequest) => Response | Promise<Response>,
+  options: { server?: string; desktop?: boolean; spaceId?: string } = {},
+) {
+  const captured: CapturedRequest[] = [];
+  const signed: string[] = [];
+  const server = options.server ?? "https://example.org/proxy/v1";
+  const desktop = options.desktop ?? false;
+  const clients = createDirectSpaceClients({
+    server,
+    spaceId: options.spaceId ?? "team",
+    ...(desktop ? {} : { token: async () => "test-token" }),
+    headers: ({ method, url }) => {
+      signed.push(`${method} ${url}`);
+      return { "X-Misty-Device": "dev_1" };
+    },
+    fetch: async (input, init) => {
+      const url = typeof input === "string" ? input : input.toString();
+      const method = init?.method ?? "GET";
+      const headers = new Headers(init?.headers);
+      let bodyText: string | null = null;
+      if (typeof init?.body === "string") bodyText = init.body;
+      let json: unknown = undefined;
+      if (bodyText !== null) {
+        try {
+          json = JSON.parse(bodyText);
+        } catch {
+          json = undefined;
         }
+      }
+      const req: CapturedRequest = { method, url, headers, bodyText, json };
+      captured.push(req);
+      return responder(req);
+    },
+  });
+  return { clients, captured, signed };
+}
+
+describe("api_client M1 fixes against Go handlers", () => {
+  it("listTasks sends ?project= (not ?project_id=), wires cursor/limit, and returns real next_cursor", async () => {
+    const { clients, captured } = createHarness(() =>
+      Response.json({
+        tasks: [
+          { id: "t1", space_id: "team", project_id: "p1", title: "Alpha", status: "todo", assignee_user_id: "u1" },
+          { id: "t2", space_id: "team", project_id: "p1", title: "Beta", status: "done", assignee_user_id: "u2" },
+        ],
+        next: "cur_next_42",
+      }),
+    );
+
+    const page = await clients.projects.listTasks({
+      projectId: "p1",
+      cursor: "cur_prev",
+      limit: 25,
+      status: "todo",
+      assigneeUserId: "u1",
+    });
+
+    expect(captured).toHaveLength(1);
+    const url = new URL(captured[0]!.url);
+    expect(url.pathname).toBe("/proxy/v1/spaces/team/tasks");
+    expect(url.searchParams.get("project")).toBe("p1");
+    expect(url.searchParams.has("project_id")).toBe(false);
+    expect(url.searchParams.get("before")).toBe("cur_prev");
+    expect(url.searchParams.get("limit")).toBe("25");
+    expect(page.tasks).toHaveLength(1);
+    expect(page.tasks[0]?.id).toBe("t1");
+    expect(page.next_cursor).toBe("cur_next_42");
+  });
+
+  it("searchTasks reads hits from response (not tasks) and throws if hits is absent", async () => {
+    const { clients } = createHarness(() =>
+      Response.json({
+        hits: [{ id: "t1", project_id: "p1", title: "Fix login" }],
+      }),
+    );
+    const hits = await clients.projects.searchTasks("login");
+    expect(hits).toEqual([{ id: "t1", project_id: "p1", title: "Fix login" }]);
+
+    const bad = createHarness(() => Response.json({ tasks: [{ id: "t1", title: "Wrong key" }] }));
+    await expect(bad.clients.projects.searchTasks("login")).rejects.toMatchObject({
+      code: "internal",
+    });
+  });
+
+  it("createTask requires projectId and sends assignee_user_id and due_on; updateTask sends revision", async () => {
+    const { clients, captured } = createHarness(() =>
+      Response.json({ id: "t1", space_id: "team", project_id: "p1", title: "Ship" }),
+    );
+
+    await expect(
+      clients.projects.createTask({ projectId: "  ", title: "Missing project" }),
+    ).rejects.toMatchObject({ code: "invalid" });
+    expect(captured).toHaveLength(0);
+
+    await clients.projects.createTask({
+      projectId: "p1",
+      title: "Ship M1",
+      assigneeUserId: "u_9",
+      dueOn: "2026-12-30",
+      columnId: "col_1",
+      parentTaskId: "t_parent",
+      requestId: "req_123",
+    });
+    expect(captured[0]!.method).toBe("POST");
+    expect(captured[0]!.headers.get("Idempotency-Key")).toBe("req_123");
+    expect(captured[0]!.json).toEqual({
+      project_id: "p1",
+      title: "Ship M1",
+      assignee_user_id: "u_9",
+      due_on: "2026-12-30",
+      column_id: "col_1",
+      parent_task_id: "t_parent",
+    });
+
+    await clients.projects.updateTask("t1", {
+      title: "Shipped",
+      assigneeUserId: null,
+      dueOn: "2026-12-31",
+      archived: true,
+      revision: 7,
+    });
+    expect(captured[1]!.method).toBe("PATCH");
+    expect(captured[1]!.json).toEqual({
+      title: "Shipped",
+      assignee_user_id: null,
+      due_on: "2026-12-31",
+      archived: true,
+      revision: 7,
+    });
+  });
+
+  it("duplicateTask sends {} JSON body, addRelation sends task_id, updateProject sends archived, labels send numeric tone", async () => {
+    const { clients, captured } = createHarness(() => Response.json({ id: "ok" }));
+
+    await clients.projects.duplicateTask("t1");
+    expect(captured[0]!.method).toBe("POST");
+    expect(captured[0]!.bodyText).toBe("{}");
+
+    await clients.projects.addRelation("t1", { relatedTaskId: "t2", kind: "blocks" });
+    expect(captured[1]!.json).toEqual({ task_id: "t2", kind: "blocks" });
+
+    await clients.projects.update("p1", { name: "Renamed", archived: true, revision: 3 });
+    expect(captured[2]!.json).toEqual({ name: "Renamed", archived: true, revision: 3 });
+
+    await clients.projects.createLabel({ name: "Urgent", tone: 5 });
+    expect(captured[3]!.json).toEqual({ name: "Urgent", tone: 5 });
+
+    await clients.projects.updateLabel("l1", { tone: 2 });
+    expect(captured[4]!.json).toEqual({ tone: 2 });
+  });
+
+  it("getSetup reads /project-setups and finds matching project", async () => {
+    const { clients, captured } = createHarness(() =>
+      Response.json({
+        setups: [
+          { project_id: "p1", columns: [{ id: "c1", name: "Todo", kind: "todo" }], fields: [] },
+        ],
+      }),
+    );
+
+    const setup = await clients.projects.getSetup("p1");
+    expect(captured[0]!.url).toBe("https://example.org/proxy/v1/spaces/team/project-setups");
+    expect(setup.project_id).toBe("p1");
+    await expect(clients.projects.getSetup("missing")).rejects.toMatchObject({ code: "not_found" });
+  });
+
+  it("createChannel/updateChannel send { title }, createSpace/updateSpace send { name }, createInvitation sends email or username only", async () => {
+    const { clients, captured } = createHarness(() => Response.json({ id: "ok" }));
+
+    await clients.spaces.createChannel({ title: "Design", kind: "text", categoryId: "cat_1" });
+    expect(captured[0]!.json).toEqual({ title: "Design", kind: "text", category_id: "cat_1" });
+
+    await clients.spaces.updateChannel("ch_1", { title: "Product Design" });
+    expect(captured[1]!.json).toEqual({ title: "Product Design" });
+
+    await clients.spaces.createSpace({ name: "Acme" });
+    expect(captured[2]!.json).toEqual({ name: "Acme" });
+
+    await clients.spaces.updateSpace({ name: "Acme Co" });
+    expect(captured[3]!.json).toEqual({ name: "Acme Co" });
+
+    await clients.spaces.createInvitation({ email: "alex@example.com" });
+    expect(captured[4]!.json).toEqual({ email: "alex@example.com" });
+
+    await clients.spaces.createInvitation({ username: "alex" });
+    expect(captured[5]!.json).toEqual({ username: "alex" });
+  });
+
+  it("routes general channel reads, sends, edits, pins, reactions, and markRead to Space-level endpoints with content spans", async () => {
+    const { clients, captured } = createHarness((req) => {
+      if (req.url.includes("/conversations") && req.method === "GET") {
+        return Response.json({ conversations: [{ id: "ch_2", space_id: "team", title: "Ops" }] });
+      }
+      if (req.url.includes("/replies")) {
+        return Response.json({ messages: [{ id: "m2" }], has_older: true });
+      }
+      if (req.url.includes("/messages") && req.method === "GET") {
+        return Response.json({ messages: [{ id: "m1" }], next_cursor: "seq_10" });
+      }
+      return Response.json({ id: "m1" });
+    });
+
+    const channels = await clients.spaces.channels();
+    expect(channels.map((c) => c.id)).toEqual(["general", "ch_2"]);
+
+    const readGen = await clients.spaces.readMessages("general", { before: 40, limit: 20 });
+    expect(captured[1]!.url).toBe("https://example.org/proxy/v1/spaces/team/messages?before=40&limit=20");
+    expect(readGen.next_cursor).toBe("seq_10");
+
+    await clients.spaces.sendMessage("general", "Hello General", { replyToMessageId: "m0" });
+    expect(captured[2]!.url).toBe("https://example.org/proxy/v1/spaces/team/messages");
+    expect(captured[2]!.json).toEqual({
+      content: [{ type: "text", text: "Hello General" }],
+      reply_to_message_id: "m0",
+    });
+
+    await clients.spaces.editMessage("general", "m1", "Updated text");
+    expect(captured[3]!.url).toBe("https://example.org/proxy/v1/spaces/team/messages/m1");
+    expect(captured[3]!.json).toEqual({ content: [{ type: "text", text: "Updated text" }] });
+
+    await clients.spaces.reactMessage("general", "m1", "thumbsup");
+    expect(captured[4]!.url).toBe("https://example.org/proxy/v1/spaces/team/messages/m1/reactions/thumbsup");
+
+    await clients.spaces.pinMessage("general", "m1");
+    expect(captured[5]!.url).toBe("https://example.org/proxy/v1/spaces/team/messages/m1/pin");
+
+    await clients.spaces.markRead("general", 99);
+    expect(captured[6]!.url).toBe("https://example.org/proxy/v1/spaces/team/read");
+    expect(captured[6]!.json).toEqual({ seq: 99 });
+
+    const thread = await clients.spaces.readThread("m_root", { before: 12, limit: 15 });
+    expect(captured[7]!.url).toBe(
+      "https://example.org/proxy/v1/spaces/team/messages/m_root/replies?before=12&limit=15",
+    );
+    expect(thread.has_older).toBe(true);
+    expect(thread.messages).toEqual([{ id: "m2" }]);
+
+    await clients.spaces.sendMessage("ch_2", "Hello Ops");
+    expect(captured[8]!.url).toBe(
+      "https://example.org/proxy/v1/spaces/team/conversations/ch_2/messages",
+    );
+    expect(captured[8]!.json).toEqual({ content: [{ type: "text", text: "Hello Ops" }] });
+  });
+
+  it("uploads artifacts via two-step presigned reservation without FormData, agent_id, or thread_id", async () => {
+    const { clients, captured } = createHarness((req) => {
+      if (req.url.endsWith("/artifacts/uploads") && req.method === "POST") {
+        return Response.json({
+          upload_id: "up_1",
+          single: {
+            url: "https://storage.invalid/put/up_1",
+            method: "PUT",
+            headers: { "Content-Type": "application/octet-stream" },
+          },
+        });
+      }
+      if (req.url === "https://storage.invalid/put/up_1") {
+        expect(req.headers.get("Authorization")).toBeNull();
+        return new Response(null, { status: 200, headers: { ETag: '"etag1"' } });
+      }
+      if (req.url.endsWith("/artifacts/uploads/up_1/complete")) {
+        return Response.json({ upload_id: "up_1" });
+      }
+      return Response.json({
+        id: "art_1",
+        space_id: "team",
+        name: "notes.md",
+        mime: "text/markdown",
+        size: 5,
+        current_version: 2,
+        last_version: 2,
+        version_count: 2,
       });
-    }
-  }
+    });
+
+    const bytes = new TextEncoder().encode("hello");
+    await clients.artifacts.create({ name: "notes.md", mime: "text/markdown", bytes });
+
+    expect(captured.map((r) => `${r.method} ${r.url}`)).toEqual([
+      "POST https://example.org/proxy/v1/spaces/team/artifacts/uploads",
+      "PUT https://storage.invalid/put/up_1",
+      "POST https://example.org/proxy/v1/spaces/team/artifacts/uploads/up_1/complete",
+      "POST https://example.org/proxy/v1/spaces/team/artifacts",
+    ]);
+    const createBody = captured[3]!.json as Record<string, unknown>;
+    expect(createBody.upload_id).toBe("up_1");
+    expect(createBody.name).toBe("notes.md");
+    expect(createBody.mime).toBe("text/markdown");
+    expect(String(createBody.id)).toMatch(/^art_[0-9a-f-]{36}$/);
+    expect("agent_id" in createBody).toBe(false);
+    expect("thread_id" in createBody).toBe(false);
+    expect("project_id" in createBody).toBe(false);
+
+    captured.length = 0;
+    await clients.artifacts.saveVersion("art_1", bytes, { baseVersion: 2 });
+    const versionCall = captured[captured.length - 1]!;
+    expect(versionCall.method).toBe("POST");
+    expect(versionCall.url).toBe("https://example.org/proxy/v1/spaces/team/artifacts/art_1/versions");
+    expect(versionCall.json).toEqual({ upload_id: "up_1", version: 3 });
+  });
+
+  it("lists artifacts with cursor/limit and returns next_cursor; removes setVisibility", async () => {
+    const { clients, captured } = createHarness(() =>
+      Response.json({
+        artifacts: [{ id: "art_1", space_id: "team", name: "a.md", mime: "text/markdown", size: 1, version_count: 1 }],
+        next_cursor: "next_art_2",
+      }),
+    );
+
+    const page = await clients.artifacts.list({ cursor: "c1", limit: 10 });
+    expect(captured[0]!.url).toBe("https://example.org/proxy/v1/spaces/team/artifacts?cursor=c1&limit=10");
+    expect(page.artifacts).toHaveLength(1);
+    expect(page.next_cursor).toBe("next_art_2");
+    expect("setVisibility" in clients.artifacts).toBe(false);
+  });
+
+  it("throws explicitly when server returns unexpected shape instead of returning []", async () => {
+    const { clients } = createHarness(() => Response.json({ unexpected: true }));
+    await expect(clients.projects.list()).rejects.toMatchObject({ code: "internal" });
+    await expect(clients.artifacts.list()).rejects.toMatchObject({ code: "internal" });
+    await expect(clients.memory.list()).rejects.toMatchObject({ code: "internal" });
+  });
 });
 
-it("reads a project from the server's collection and reports a missing project", async () => {
-  const { clients, requests } = fixture("https://example.org/v1");
-  await expect(clients.projects.get("p")).resolves.toEqual({ id: "p" });
-  await expect(clients.projects.get("missing")).rejects.toMatchObject({ code: "not_found" });
-  expect(requests).toEqual(Array(2).fill("GET https://example.org/v1/spaces/team/projects"));
+describe("api_client unified memory, calendar, pages, automations, and bots clients", () => {
+  it("routes unified memory to /v1/me/memory-files", async () => {
+    const { clients, captured } = createHarness((req) => {
+      if (req.url.includes("/memory-files/search")) return Response.json({ hits: [] });
+      if (req.url.includes("/memory-files") && req.method === "GET") return Response.json({ files: [] });
+      return Response.json({ id: "mf_1", path: "notes.md", content: "hi", version: 1, is_public: false, origin: "you", space_id: "team", owner_user_id: "u1" });
+    });
+
+    await clients.memory.list({ spaceId: "team", prefix: "docs/", includeTeammates: true });
+    await clients.memory.search({ query: "launch", spaceId: "team", limit: 10 });
+    await clients.memory.write({ spaceId: "team", path: "notes.md", content: "hi", expectedVersion: 1, origin: "agent" });
+    await clients.memory.move("mf_1", { targetSpaceId: "sp2", targetPath: "moved.md", expectedVersion: 1 });
+    await clients.memory.trash("mf_1", 2);
+    await clients.memory.restore("mf_1");
+    await clients.memory.requestPublic("mf_1", { expectedVersion: 2, reason: "Share plan" });
+
+    expect(captured.map((r) => `${r.method} ${new URL(r.url).pathname}${new URL(r.url).search}`)).toEqual([
+      "GET /proxy/v1/me/memory-files?space_id=team&prefix=docs%2F&include_teammates=true",
+      "GET /proxy/v1/me/memory-files/search?q=launch&space_id=team&limit=10",
+      "PUT /proxy/v1/me/memory-files",
+      "POST /proxy/v1/me/memory-files/mf_1/move",
+      "POST /proxy/v1/me/memory-files/mf_1/trash",
+      "POST /proxy/v1/me/memory-files/mf_1/restore",
+      "POST /proxy/v1/me/memory-files/mf_1/request-public",
+    ]);
+    expect(captured[2]!.json).toEqual({
+      space_id: "team",
+      path: "notes.md",
+      content: "hi",
+      expected_version: 1,
+      origin: "agent",
+    });
+  });
+
+  it("routes calendar, pages, automations, and bots endpoints accurately", async () => {
+    const { clients, captured } = createHarness((req) => {
+      if (req.url.includes("/pages") && req.method === "GET") return Response.json({ pages: [] });
+      if (req.url.includes("/automations") && req.url.includes("/runs")) return Response.json({ runs: [] });
+      if (req.url.includes("/automations") && req.method === "GET") return Response.json({ automations: [] });
+      if (req.url.endsWith("/me/bots") && req.method === "GET") return Response.json({ bots: [] });
+      return Response.json({ ok: true });
+    });
+
+    await clients.calendar.read({ from: "2026-12-21T00:00:00Z", to: "2026-12-28T00:00:00Z", includeSuggestions: true });
+    await clients.calendar.availability({ from: "2026-12-21T00:00:00Z", to: "2026-12-22T00:00:00Z", minMinutes: 30 });
+    await clients.calendar.change({ note: "Plan essay", items: [{ title: "Draft" }], requestId: "req_cal" });
+    await clients.calendar.undo("chg_1");
+
+    await clients.pages.list({ botId: "b1", limit: 5 });
+    await clients.pages.create({ title: "Brief", body: "# Hi", notChecked: ["pricing"] });
+    await clients.pages.addToLibrary("pg_1", { spaceId: "team", name: "brief.md" });
+
+    await clients.automations.list({ botId: "b1" });
+    await clients.automations.save({ botId: "b1", deviceId: "dev_1", name: "Morning", cronExpr: "0 9 * * *" });
+    await clients.automations.save({ automationId: "auto_1", botId: "b1", deviceId: "dev_1", name: "Morning 2", cronExpr: "0 10 * * *" });
+    await clients.automations.setEnabled("auto_1", false);
+    await clients.automations.runNow("auto_1");
+    await clients.automations.history("auto_1", 10);
+
+    await clients.bots.list();
+    await clients.bots.ask({ toBotId: "b2", question: "Any updates?" });
+    await clients.bots.delegate({ toBotId: "b2", prompt: "Summarize PRs", spaceIds: ["team"] });
+    await clients.bots.jobHistory({ botId: "b2", jobId: "j1" });
+
+    expect(captured.map((r) => `${r.method} ${new URL(r.url).pathname}`)).toEqual([
+      "GET /proxy/v1/me/calendar/range",
+      "GET /proxy/v1/me/calendar/availability",
+      "POST /proxy/v1/me/calendar/changes",
+      "POST /proxy/v1/me/calendar/changes/chg_1/undo",
+      "GET /proxy/v1/me/pages",
+      "POST /proxy/v1/me/pages",
+      "POST /proxy/v1/me/pages/pg_1/add-to-library",
+      "GET /proxy/v1/me/automations",
+      "POST /proxy/v1/me/automations",
+      "PATCH /proxy/v1/me/automations/auto_1",
+      "POST /proxy/v1/me/automations/auto_1/enabled",
+      "POST /proxy/v1/me/automations/auto_1/run-now",
+      "GET /proxy/v1/me/automations/auto_1/runs",
+      "GET /proxy/v1/me/bots",
+      "POST /proxy/v1/me/bots/exchanges/ask",
+      "POST /proxy/v1/me/bots/exchanges/delegate",
+      "GET /proxy/v1/me/bots/b2/jobs/j1",
+    ]);
+    expect(captured[8]!.json).toEqual({
+      bot_id: "b1",
+      device_id: "dev_1",
+      name: "Morning",
+      cron_expr: "0 9 * * *",
+    });
+    expect(captured[9]!.json).toEqual({
+      device_id: "dev_1",
+      name: "Morning 2",
+      cron_expr: "0 10 * * *",
+    });
+    expect("bot_id" in (captured[9]!.json as Record<string, unknown>)).toBe(false);
+  });
 });

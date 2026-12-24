@@ -1,6 +1,7 @@
-import { hostOf } from "@/shared/lib/remote_folder";
+import { isElsewhere, parseRemoteFolder } from "@misty/work/project/remote_folder";
 import { Refused } from "@misty/work/host/refused";
-import { MAX_WORKSPACE_NAME } from "@misty/work/workspaces/workspace_list";
+import type { StartedOnIssue } from "@misty/work/git/tracker_requests";
+import { MAX_WORKSPACE_NAME, validTrackerRef } from "@misty/work/workspaces/workspace_list";
 import type { Place, WorkspaceRequests } from "@misty/work/workspaces/workspace_requests";
 import {
   checkoutBranch,
@@ -40,6 +41,7 @@ import {
 import { folderHandle } from "./handles";
 import { listWorkspaceDirectory, workspaceAbsolutePath } from "./files/workspace_files";
 import { openWorkspace, type Owner } from "./open_workspace";
+import { shareFolders } from "./shared_folders";
 import { takeOffList } from "./take_off_list";
 import {
   bindWorkspaceFolder,
@@ -50,6 +52,7 @@ import {
 } from "./workspace_folder";
 
 const MOST_FOLDERS = 500;
+const SERVER_ANSWERS_MS = 5000;
 
 const linkedFolders = (account: string) => invoke<string[]>("space_folders_linked", { account });
 
@@ -61,13 +64,24 @@ async function folderAt(account: string, { root, path }: Place) {
   throw new Refused("That folder isn’t linked on that computer anymore.");
 }
 
+/** A server that takes long to answer doesn't hold up the whole list. */
+function soon<T>(folder: string, work: Promise<T>): Promise<T> {
+  const server = parseRemoteFolder(folder)?.name;
+  if (!server) return work;
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error(`${server} takes long to answer.`)),
+      SERVER_ANSWERS_MS,
+    );
+    work.then(resolve, reject).finally(() => clearTimeout(timer));
+  });
+}
+
 /** The repositories and workspaces here, arranged as in this app's sidebar. */
 async function arranged({ account, scope }: Owner) {
   const folders = getWorkspaceFolders(scope);
-  // One on another computer is reached from that computer, never through this one.
-  const items = getWorkspaceCatalog(scope).items.filter(
-    ({ id }) => hostOf(folders?.[id]) === "local",
-  );
+  // One on another computer is reached from that computer, never through this one. A server has only this way.
+  const items = getWorkspaceCatalog(scope).items.filter(({ id }) => !isElsewhere(folders?.[id]));
   const projects = useProjectRepositoryStore.getState().byProjectId;
   const cards = new Map(
     items.map(({ id, projectId }) => [
@@ -75,12 +89,12 @@ async function arranged({ account, scope }: Owner) {
       { path: folders?.[id] ?? (projectId ? projects[projectId] : undefined) },
     ]),
   );
-  const repos = getLocalRepositories(scope).filter((repo) => repo.executionHostId === "local");
+  const repos = getLocalRepositories(scope).filter((repo) => !isElsewhere(repo.path));
   const trees = await Promise.all(
     repos.map(async ({ id, path, isGit, hidden }) => {
       if (!isGit || hidden) return { id, worktrees: [] as WorktreeInfo[] };
       try {
-        return { id, worktrees: await listWorktrees(account, path) };
+        return { id, worktrees: await soon(path, listWorktrees(account, path)) };
       } catch (error) {
         return { id, worktrees: [] as WorktreeInfo[], problem: failureText(error) };
       }
@@ -94,8 +108,13 @@ async function arranged({ account, scope }: Owner) {
   };
 }
 
-/** Opens a folder as a workspace here, or finds the one that has it. */
-async function openFolder({ account, scope }: Owner, path: string, name?: string) {
+/** Opens a folder as a workspace here, or finds the one that has it. One started on an issue is remembered with it. */
+async function openFolder(
+  { account, scope }: Owner,
+  path: string,
+  name?: string,
+  issue?: StartedOnIssue,
+) {
   const folder = await readWorkspaceFolder(account, path);
   const known = workspaceAt(
     getWorkspaceCatalog(scope).items,
@@ -104,20 +123,32 @@ async function openFolder({ account, scope }: Owner, path: string, name?: string
   );
   if (known) {
     if (known.archived) updateLocalWorkspace(scope, known.id, { archived: false });
+    if (issue && !known.trackerRef)
+      updateLocalWorkspace(scope, known.id, { trackerRef: validTrackerRef(issue.trackerRef) });
     return { id: known.id, name: known.name };
   }
-  const called = (name ?? folderSourceName(folder)).slice(0, MAX_WORKSPACE_NAME);
-  const id = createLocalWorkspace(scope, { name: called, status: "todo" });
+  const called = (issue?.name.trim() || name || folderSourceName(folder)).slice(
+    0,
+    MAX_WORKSPACE_NAME,
+  );
+  const id = createLocalWorkspace(
+    scope,
+    { name: called, status: "todo" },
+    undefined,
+    issue?.trackerRef,
+  );
   bindWorkspaceFolder(scope, id, folder.path);
+  // The device that asked opens it next.
+  if (parseRemoteFolder(folder.path)) await shareFolders({ account, scope });
   return { id, name: called };
 }
 
 /** Adds a folder to the list of repositories, unless it is a worktree of one, and opens it. */
-async function addFolder(owner: Owner, path: string) {
+async function addFolder(owner: Owner, path: string, issue?: StartedOnIssue) {
   const folder = await readWorkspaceFolder(owner.account, path);
   if (!folder.git?.linked_worktree)
     addLocalRepository(owner.scope, { path: folder.path, isGit: Boolean(folder.git) });
-  return { workspace: await openFolder(owner, folder.path) };
+  return { workspace: await openFolder(owner, folder.path, undefined, issue) };
 }
 
 /** A workspace's repository: the folder it was cloned to, whichever checkout the workspace opens. */
@@ -142,9 +173,12 @@ export const workspaceAnswers: {
     args: WorkspaceRequests[Op]["args"],
   ) => Promise<WorkspaceRequests[Op]["answer"]>;
 } = {
-  "workspaces.list": async (owner) => {
+  "workspaces.list": async (owner, { maintenance }) => {
     const { repositories, others, problems, cards, items } = await arranged(owner);
     return {
+      maintenance: maintenance
+        ? await (await import("./device_maintenance")).maintenanceReport(owner)
+        : undefined,
       repositories: await Promise.all(
         repositories.map(async ({ repo, workspace, checkouts }) => ({
           id: repo.id,
@@ -175,6 +209,15 @@ export const workspaceAnswers: {
   "workspaces.folders": async ({ account }, { place }) => {
     if (!place) {
       const linked = await linkedFolders(account);
+      const names = linked.map(lastSegment);
+      /** Folders of the same name are told apart by the one that holds them. */
+      const nameOf = (path: string) => {
+        const name = lastSegment(path);
+        const holder = lastSegment(path.replace(/[\\/]+$/, "").slice(0, -name.length));
+        return names.filter((other) => other === name).length > 1 && holder
+          ? `${holder}/${name}`
+          : name;
+      };
       return {
         folders: await Promise.all(
           linked.map(async (path) => {
@@ -183,7 +226,7 @@ export const workspaceAnswers: {
             return {
               root: await folderHandle(path),
               path: "",
-              name: lastSegment(path),
+              name: nameOf(path),
               repository,
             };
           }),
@@ -209,7 +252,8 @@ export const workspaceAnswers: {
     };
   },
   "workspaces.add": async (owner, args) => {
-    if ("place" in args) return addFolder(owner, await folderAt(owner.account, args.place));
+    if ("place" in args)
+      return addFolder(owner, await folderAt(owner.account, args.place), args.issue);
     const { repositories } = await arranged(owner);
     for (const { repo, checkouts } of repositories) {
       for (const { tree } of checkouts) {
@@ -222,7 +266,7 @@ export const workspaceAnswers: {
     }
     throw new Refused("That checkout isn’t on that computer anymore.");
   },
-  "workspaces.clone": async (owner, { url, place }) => {
+  "workspaces.clone": async (owner, { url, place, issue }) => {
     const parent = await folderAt(owner.account, place);
     const made = await invoke<{ path: string } | null>("repository_clone", {
       account: owner.account,
@@ -230,7 +274,7 @@ export const workspaceAnswers: {
       parent,
     });
     if (!made) throw new Refused("That repository wasn’t cloned.");
-    return addFolder(owner, made.path);
+    return addFolder(owner, made.path, issue);
   },
   "workspaces.worktree.defaults": async (owner, { workspace }) => {
     const { main } = await repositoryOf(owner, workspace);
@@ -241,7 +285,7 @@ export const workspaceAnswers: {
       beside: await isLinked(owner.account, beside(main)),
     };
   },
-  "workspaces.worktree": async (owner, { workspace, branch, existing, base, place }) => {
+  "workspaces.worktree": async (owner, { workspace, branch, existing, base, place, issue }) => {
     const { account, scope } = owner;
     const { folder, main } = await repositoryOf(owner, workspace);
     const parent = place ? await folderAt(account, place) : beside(main);
@@ -251,7 +295,7 @@ export const workspaceAnswers: {
       base,
     });
     worktreesChanged.run(scope);
-    const opened = { workspace: await openFolder(owner, made.path) };
+    const opened = { workspace: await openFolder(owner, made.path, undefined, issue) };
     const setup = await readWorktreeSetup(scope, main);
     if (!setup) return opened;
     const { file, sha256, command, trusted } = setup;
@@ -273,6 +317,10 @@ export const workspaceAnswers: {
   },
   "workspaces.change": async (owner, { workspace, change }) => {
     const { scope } = owner;
+    if ("cleanUp" in change)
+      return {
+        cleaned: await (await import("./device_maintenance")).cleanUp(owner, change.cleanUp),
+      };
     if (!getWorkspaceCatalog(scope).items.some((item) => item.id === workspace))
       throw new Refused("That computer doesn’t have this workspace anymore.");
     if ("name" in change) {

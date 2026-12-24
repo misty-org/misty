@@ -1,16 +1,10 @@
 import { notify } from "@misty/ui";
+import { sortedBy } from "@misty/work/tasks/task_display";
+import { nudge, type Nudge } from "@misty/work/tasks/task_moves";
 import { type SpaceTask } from "@misty/work/tasks/task_types";
 import type { TasksPageState } from "./use_tasks_page_state";
 import type { TaskPageGroups } from "./use_task_page_groups";
 import type { TaskPageActions } from "./use_task_page_actions";
-
-export const sortWords: Record<string, string> = {
-  created: "date created",
-  priority: "priority",
-  due: "due date",
-  title: "title",
-  number: "task number",
-};
 
 function typingIn(target: EventTarget | null) {
   return Boolean(
@@ -74,30 +68,14 @@ export function taskPageKeys(s: TasksPageState, g: TaskPageGroups, a: TaskPageAc
       )
       ?.scrollIntoView({ block: "nearest" });
   };
-  const reorder = (task: SpaceTask, to: "up" | "down" | "top" | "bottom") => {
-    const sort = display.sort;
-    if (sort.field !== "manual") {
-      notify({
-        message: `Sorted by ${sortWords[sort.field] ?? sort.field}. Pick manual order in Display to move tasks.`,
-      });
+  const reorder = (task: SpaceTask, to: Nudge) => {
+    const words = sortedBy(display.sort);
+    if (words) {
+      notify({ message: `Sorted by ${words}. Pick manual order in Display to move tasks.` });
       return;
     }
-    const siblings = (groupOf(task)?.tasks ?? []).filter(
-      (item) => item.parent_task_id === task.parent_task_id,
-    );
-    const rest = siblings.filter((item) => item.id !== task.id);
-    const at = siblings.findIndex((item) => item.id === task.id);
-    if (at < 0) return;
-    const place =
-      to === "top"
-        ? 0
-        : to === "bottom"
-          ? rest.length
-          : to === "up"
-            ? Math.max(0, at - 1)
-            : Math.min(rest.length, at + 1);
-    if (place === at) return;
-    quietChange(task, { after: place > 0 ? rest[place - 1].id : "" });
+    const change = nudge(task, groupOf(task)?.tasks ?? [], to);
+    if (change) quietChange(task, change);
   };
   const sideways = (task: SpaceTask, direction: -1 | 1, carry: boolean) => {
     if (layout !== "board") {

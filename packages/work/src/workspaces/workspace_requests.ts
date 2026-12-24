@@ -1,3 +1,5 @@
+import type { StartedOnIssue } from "../git/tracker_requests";
+
 /** A folder on a computer, named without saying where it is: a folder the owner linked there, and the way from it. */
 export interface Place {
   /** Stands for the linked folder. Only that computer can read it. */
@@ -55,7 +57,51 @@ export interface WorktreeSetup {
   command: string;
 }
 
+export type CleanupAction = "remove-worktree" | "archive" | "prune-stale";
+
+/** What a cleanup could do with a workspace, and what stands in its way. */
+export interface MaintainedWorkspace {
+  id: string;
+  name: string;
+  archived?: boolean;
+  /** Not used for a month. */
+  idle?: boolean;
+  /** When it was used last, for the order. */
+  last: number;
+  details: string;
+  /** Why it needs a look. Empty when nothing does. */
+  warnings: string;
+  worktree?: boolean;
+  changed?: boolean;
+  running?: boolean;
+  unknown?: boolean;
+  /** Left out when it has to be kept. */
+  action?: CleanupAction;
+  /** Its checkout as it was looked at. A cleanup keeps one that changed since. */
+  seen?: { head: string | null; branch: string | null };
+}
+export interface MaintenanceReport {
+  workspaces: MaintainedWorkspace[];
+  /** Worktrees Git still lists though their folders are gone. */
+  stale: { id: string; name: string }[];
+}
+export interface CleanupItem {
+  id: string;
+  action: CleanupAction;
+  seen?: MaintainedWorkspace["seen"];
+}
+/** How the cleanup of one thing went. */
+export interface CleanedUp {
+  id: string;
+  name: string;
+  action: CleanupAction;
+  status: "done" | "kept" | "failed" | "cancelled";
+  reason?: string;
+}
+
 export type WorkspaceChange =
+  /** For several at once, so it names no workspace of its own. */
+  | { cleanUp: CleanupItem[] }
   | { name: string }
   | { pinned: boolean }
   /** Taking a repository's main checkout off the list takes its other checkouts along. */
@@ -67,12 +113,22 @@ type Done = Record<string, never>;
 
 /** What another device can ask about the workspaces on a computer. No answer says where a folder is. */
 export interface WorkspaceRequests {
-  "workspaces.list": { args: Record<string, never>; answer: WorkspaceTree };
+  "workspaces.list": {
+    args: { maintenance?: boolean };
+    /** `maintenance` is given when it was asked for, by a computer that knows how. */
+    answer: WorkspaceTree & { maintenance?: MaintenanceReport };
+  };
   /** The folders in a place. Without one, the folders the owner linked. */
   "workspaces.folders": { args: { place?: Place }; answer: { folders: PlaceFolder[] } };
   /** Opens a folder as a workspace, or the workspace that has it already. */
-  "workspaces.add": { args: { place: Place } | { checkout: string }; answer: Opened };
-  "workspaces.clone": { args: { url: string; place: Place }; answer: Opened };
+  "workspaces.add": {
+    args: { place: Place; issue?: StartedOnIssue } | { checkout: string };
+    answer: Opened;
+  };
+  "workspaces.clone": {
+    args: { url: string; place: Place; issue?: StartedOnIssue };
+    answer: Opened;
+  };
   "workspaces.worktree": {
     args: {
       workspace: string;
@@ -83,13 +139,17 @@ export interface WorkspaceRequests {
       base?: string;
       /** The folder it is put in. Left out, it goes next to the repository. */
       place?: Place;
+      issue?: StartedOnIssue;
     };
     /** `setup` is given while the owner hasn't allowed it. `setupProblem` says why an allowed one failed. */
     answer: Opened & { setup?: WorktreeSetup; setupProblem?: string };
   };
   /** Allows the setup that was shown and runs it in a new worktree. */
   "workspaces.setup": { args: { workspace: string; sha256: string }; answer: Done };
-  "workspaces.change": { args: { workspace: string; change: WorkspaceChange }; answer: Done };
+  "workspaces.change": {
+    args: { workspace: string; change: WorkspaceChange };
+    answer: { cleaned?: CleanedUp[] };
+  };
   /** How this computer names new branches, and whether a worktree can go next to the repository. */
   "workspaces.worktree.defaults": {
     args: { workspace: string };

@@ -12,7 +12,7 @@ import {
 } from "@misty/ui";
 import { WorktreeBranchFields, useWorktreeCreation } from "./WorktreeBranchFields";
 import { spaceWindow } from "@/features/app-windows";
-import { hostOf, pathOf } from "@/shared/lib/remote_folder";
+import { hostOf, pathOf } from "@misty/work/project/remote_folder";
 import { pickWorkspaceFolder } from "./workspaces/workspace_folder";
 import {
   addWorktree,

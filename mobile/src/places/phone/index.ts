@@ -1,7 +1,7 @@
 import type * as Library from "expo-media-library";
 import { requireOptionalNativeModule } from "expo";
 import { useCallback, useEffect, useMemo } from "react";
-import { Linking } from "react-native";
+import { Linking, PermissionsAndroid } from "react-native";
 import { create } from "zustand";
 import { FilesProblem, type FilePlace, type FileSource } from "@/places/source";
 import { folders as native } from "../../../modules/folders";
@@ -9,6 +9,7 @@ import { folderSource } from "./folder_source";
 import { accessFrom, photoSource, type PhotoAccess } from "./photo_source";
 import { root } from "./paths";
 import { explained } from "./problems";
+import { onAndroid } from "@/shell/this_phone";
 
 /** Nothing in an app that was built before it. */
 const library: typeof Library | undefined = requireOptionalNativeModule("ExpoMediaLibraryNext")
@@ -84,12 +85,13 @@ async function askForPhotos() {
 /** Ends when the person is done choosing, so what is shown can be listed again. */
 async function choosePhotos() {
   if (!native || !library) throw tooOld();
-  await explained(native.choosePhotos(), "Photos");
+  if (onAndroid) {
+    // Asking again is how Android shows its picker once only some were allowed.
+    const { READ_MEDIA_IMAGES, READ_MEDIA_VIDEO, READ_MEDIA_VISUAL_USER_SELECTED } = PermissionsAndroid.PERMISSIONS;
+    await PermissionsAndroid.requestMultiple([READ_MEDIA_IMAGES!, READ_MEDIA_VIDEO!, READ_MEDIA_VISUAL_USER_SELECTED!]);
+  } else await explained(native.choosePhotos(), "Photos");
   await photoAccess();
 }
-
-/** Android has no part for this phone's own folders yet, so nothing offers to add one there. */
-const addFolder = native || process.env.EXPO_OS !== "android" ? pickFolder : undefined;
 
 /** The places in Files that are on this phone. One that this app was built without isn't there. */
 export function usePhonePlaces() {
@@ -99,5 +101,5 @@ export function usePhonePlaces() {
     void photoAccess().catch(() => {});
   }, []);
   const places = useMemo(() => [...(native ? [misty, ...picked] : []), ...(native && library ? [photosPlace] : [])], [picked]);
-  return { places, sourceOf: useCallback(sourceOf, []), addFolder, forget, photos, askForPhotos, choosePhotos };
+  return { places, sourceOf: useCallback(sourceOf, []), addFolder: pickFolder, forget, photos, askForPhotos, choosePhotos };
 }

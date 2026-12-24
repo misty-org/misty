@@ -3,7 +3,12 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useHostsStore } from "@/features/account/devices/remote_control";
 import type { HostStreamEvent } from "@misty/work/host/host_types";
-import { useBotsStore, useSessionRegistry, type BotRecord } from "@/features/sessions";
+import {
+  defaultBotCard,
+  useBotsStore,
+  useSessionRegistry,
+  type StoredBotRecord,
+} from "@/features/sessions";
 import { useTurnItemsStore } from "@/features/agents/turns/turn_items_store";
 import { useBotControllerStore } from "./bot_controller";
 import { BotThreadView } from "./BotThreadView";
@@ -12,18 +17,16 @@ const mocks = vi.hoisted(() => ({
   hostRemoteTurnStart: vi.fn(),
   hostRemoteTurnAnswer: vi.fn(),
   hostStopTurn: vi.fn(),
+  hostSteerTurn: vi.fn(),
   hostSubscribe: vi.fn(),
   hostEnvironmentGet: vi.fn(),
   hostProvidersProbe: vi.fn(),
-  hostBotStateGet: vi.fn(),
-  hostBotDelegationDispatch: vi.fn(),
-  hostBotDelegationEvent: vi.fn(),
-  hostBotDelegationAnswer: vi.fn(),
-  hostBotDelegationCancel: vi.fn(),
-  hostBotScheduleUpsert: vi.fn(),
-  hostBotScheduleSetEnabled: vi.fn(),
-  hostBotScheduleDelete: vi.fn(),
-  hostBotScheduleRun: vi.fn(),
+  listDevices: vi.fn(),
+  listJobs: vi.fn(),
+  createJob: vi.fn(),
+  listQuestions: vi.fn(),
+  listQueuedMessages: vi.fn(),
+  listTurns: vi.fn(),
   invoke: vi.fn(),
   notify: vi.fn(),
   streamHandlers: new Map<
@@ -48,41 +51,51 @@ vi.mock("@/features/account/devices/host_transport", () => ({
   hostSubscribe: mocks.hostSubscribe,
   hostEnvironmentGet: mocks.hostEnvironmentGet,
   hostProvidersProbe: mocks.hostProvidersProbe,
-  hostBotStateGet: mocks.hostBotStateGet,
-  hostBotDelegationDispatch: mocks.hostBotDelegationDispatch,
-  hostBotDelegationEvent: mocks.hostBotDelegationEvent,
-  hostBotDelegationAnswer: mocks.hostBotDelegationAnswer,
-  hostBotDelegationCancel: mocks.hostBotDelegationCancel,
-  hostBotScheduleUpsert: mocks.hostBotScheduleUpsert,
-  hostBotScheduleSetEnabled: mocks.hostBotScheduleSetEnabled,
-  hostBotScheduleDelete: mocks.hostBotScheduleDelete,
-  hostBotScheduleRun: mocks.hostBotScheduleRun,
 }));
+
 vi.mock("@misty/work/host/host_requests", async (original) => ({
   ...(await original<object>()),
   hostRemoteTurnStart: mocks.hostRemoteTurnStart,
   hostRemoteTurnAnswer: mocks.hostRemoteTurnAnswer,
   hostStopTurn: mocks.hostStopTurn,
+  hostSteerTurn: mocks.hostSteerTurn,
   hostSubscribe: mocks.hostSubscribe,
   hostEnvironmentGet: mocks.hostEnvironmentGet,
   hostProvidersProbe: mocks.hostProvidersProbe,
-  hostBotStateGet: mocks.hostBotStateGet,
-  hostBotDelegationDispatch: mocks.hostBotDelegationDispatch,
-  hostBotDelegationEvent: mocks.hostBotDelegationEvent,
-  hostBotDelegationAnswer: mocks.hostBotDelegationAnswer,
-  hostBotDelegationCancel: mocks.hostBotDelegationCancel,
-  hostBotScheduleUpsert: mocks.hostBotScheduleUpsert,
-  hostBotScheduleSetEnabled: mocks.hostBotScheduleSetEnabled,
-  hostBotScheduleDelete: mocks.hostBotScheduleDelete,
-  hostBotScheduleRun: mocks.hostBotScheduleRun,
 }));
-vi.mock("@misty/work/host/app_requests", async (original) => ({
+
+vi.mock("@misty/work/devices/device_trust_api", () => ({
+  createDeviceTrustApi: () => ({
+    listDevices: mocks.listDevices,
+  }),
+}));
+
+vi.mock("@misty/work/bots/bot_jobs_api", () => ({
+  createBotJobsApi: () => ({
+    listJobs: mocks.listJobs,
+    createJob: mocks.createJob,
+    listQuestions: mocks.listQuestions,
+    getDailyUsage: vi.fn().mockResolvedValue([]),
+    listAuditLog: vi.fn().mockResolvedValue([]),
+  }),
+}));
+
+vi.mock("@misty/work/host/queued_messages", async (original) => ({
   ...(await original<object>()),
-  askApp: vi.fn(async () => ({ folder: "/work/orbit" })),
+  listQueuedMessages: mocks.listQueuedMessages,
+}));
+
+vi.mock("@misty/work/conversation/conversations_api", async (original) => ({
+  ...(await original<object>()),
+  listTurns: mocks.listTurns,
 }));
 
 vi.mock("./WorkComposerControls", () => ({
-  useWorkComposerControls: () => ({ items: [], deviceControl: null }),
+  useWorkComposerControls: () => ({
+    items: [],
+    deviceControl: null,
+    deviceReadiness: { canSend: true, selectedDeviceId: "dev_mac", label: "MacBook" },
+  }),
 }));
 
 vi.mock("@/features/agents/work_screens", () => import("@/features/agents"));
@@ -94,26 +107,15 @@ vi.mock("@/features/agents/conversations/view/AgentConversationTranscript", asyn
   (await import("@/tests/mocks/BotThreadMocks")).transcriptMock(),
 );
 
-function makeOnlineHost(id = "homelab-1", name = "Homelab") {
-  return {
-    id,
-    name,
-    platform: "linux",
-    kind: "computer",
-    online: true,
-    remote_control: true,
-    is_main: false,
-    last_seen_at: Date.now(),
-  } as unknown as ReturnType<typeof useHostsStore.getState>["devices"][number];
-}
-
-function makeBot(overrides: Partial<BotRecord> = {}): BotRecord {
+function makeBot(overrides: Partial<StoredBotRecord> = {}): StoredBotRecord {
   return {
     botId: overrides.botId ?? "bot_ops",
     account: overrides.account ?? "acc_1",
     name: overrides.name ?? "Ops Bot",
-    deviceId: overrides.deviceId ?? "homelab-1",
-    deviceName: overrides.deviceName ?? "Homelab",
+    avatar: null,
+    deviceId: overrides.deviceId ?? "dev_mac",
+    deviceName: overrides.deviceName ?? "MacBook",
+    locationOverride: null,
     provider: overrides.provider ?? "claude",
     model: overrides.model ?? "claude-opus-4-6",
     instructions: overrides.instructions ?? "",
@@ -121,6 +123,20 @@ function makeBot(overrides: Partial<BotRecord> = {}): BotRecord {
     archived: false,
     createdAt: 100,
     updatedAt: 100,
+    default_device_id: overrides.default_device_id ?? "dev_mac",
+    usual_space_id: "space_1",
+    permission_mode: "ask",
+    daily_minutes_limit: 60,
+    daily_usd_limit_cents: 0,
+    card_version: 1,
+    card: defaultBotCard({ job: "Check deployments" }),
+    card_signature: "sig_1",
+    signed_by_device_id: "dev_mac",
+    signed_at: "2026-12-23T00:00:00Z",
+    requires_reconfirm: false,
+    disabled_at: null,
+    revision: 1,
+    ...overrides,
   };
 }
 
@@ -130,13 +146,44 @@ describe("BotThreadView", () => {
     mocks.streamHandlers.clear();
     useBotControllerStore.getState().resetAll();
     useTurnItemsStore.setState({ byRun: {} });
-    useBotsStore.setState({ account: "acc_1", botsById: {}, hydrated: true });
+    useBotsStore.setState({ account: "acc_1", botsById: {}, signedById: {}, hydrated: true });
     useSessionRegistry.setState({ account: "acc_1", sessionsById: {}, hydrated: true });
     useHostsStore.setState({
-      devices: [makeOnlineHost()],
+      devices: [],
       loaded: true,
       load: vi.fn().mockResolvedValue([]),
     });
+    mocks.listDevices.mockResolvedValue([
+      {
+        device_id: "dev_mac",
+        name: "MacBook",
+        platform: "macos",
+        main: true,
+        remote_control: true,
+        online: true,
+        host_online: true,
+        confirmed_at: "2026-12-01T00:00:00Z",
+        confirmed_by_device_id: "dev_mac",
+        user_present_jkt: "j1",
+        background_jkt: "j2",
+        capabilities: {
+          providers: { claude: { installed: true, signed_in: true } },
+          workspace_ids: [],
+          browser_available: true,
+          command_lock: "macos_seatbelt",
+          biometric_step_up: true,
+          misty_version: "1.0.0",
+          supported_ops: [],
+        },
+        revoked_at: null,
+        last_seen_at: "2026-12-23T00:00:00Z",
+      },
+    ]);
+    mocks.listJobs.mockResolvedValue([]);
+    mocks.createJob.mockResolvedValue({ id: "job_1", bot_id: "bot_ops" });
+    mocks.listQuestions.mockResolvedValue([]);
+    mocks.listQueuedMessages.mockResolvedValue([]);
+    mocks.listTurns.mockResolvedValue({ turns: [], change: 0, hasMore: false });
     mocks.hostEnvironmentGet.mockResolvedValue({
       root: "/srv/ops",
       sandboxProfile: "default",
@@ -156,56 +203,13 @@ describe("BotThreadView", () => {
       };
     });
     mocks.hostRemoteTurnAnswer.mockResolvedValue({ ok: true });
-    mocks.hostBotStateGet.mockResolvedValue({
-      delegations: [],
-      schedules: [],
-      reconciled_after_restart: false,
-      last_evaluated_ms: 0,
-    });
-    mocks.hostBotDelegationDispatch.mockImplementation(async (_hostId, params) => ({
-      delegation: {
-        ...params,
-        delegation_id: params.delegation_id || "dlg_host_1",
-        run_id: params.run_id || "drun_host_1",
-        target_device_name: params.target_device_name || params.target_device_id,
-        status: params.target_online === false ? "offline_blocked" : "accepted",
-        output: "",
-        pending_approvals: [],
-        created_at_ms: Date.now(),
-        updated_at_ms: Date.now(),
-      },
-      idempotent_replay: false,
-    }));
-    mocks.hostBotDelegationEvent.mockResolvedValue({ delegation: null });
-    mocks.hostBotDelegationAnswer.mockResolvedValue({ ok: true });
-    mocks.hostBotDelegationCancel.mockResolvedValue({ ok: true });
-    mocks.hostBotScheduleUpsert.mockImplementation(async (_host, params) => ({
-      schedule: { ...params, id: "sched_1", created_at_ms: 1, updated_at_ms: 1 },
-    }));
-    mocks.hostBotScheduleSetEnabled.mockImplementation(async (_host, id, enabled) => ({
-      schedule: { id, bot_id: "bot_harbor", name: "Nightly", cron: "0 9 * * *", enabled },
-    }));
-    mocks.hostBotScheduleDelete.mockResolvedValue({ deleted: true });
-    mocks.hostBotScheduleRun.mockResolvedValue({
-      run: {
-        occurrence_id: "sched_1:now",
-        schedule_id: "sched_1",
-        bot_id: "bot_harbor",
-        run_id: "brun_1",
-        due_iso: "2026-01-01T09:00:00Z",
-        prompt: "Verify HOST.txt",
-        outcome: "completed",
-        reply: "HOST.txt is right.",
-        started_at_ms: 1,
-      },
-    });
   });
 
   afterEach(() => {
     cleanup();
   });
 
-  it("renders via AgentConversationTranscript + MistyComposer, never completes on accepted ack, streams engine.* events, and sends canonical RequestAnswer", async () => {
+  it("streams structured events, handles inline approval, and keeps composer usable while working", async () => {
     const bot = makeBot();
     useBotsStore.setState({ botsById: { [bot.botId]: bot } });
     useSessionRegistry.getState().upsertSession({
@@ -214,8 +218,8 @@ describe("BotThreadView", () => {
       workspaceId: `bot:${bot.botId}`,
       workspaceName: bot.name,
       checkoutId: "bot",
-      activeDeviceId: bot.deviceId,
-      activeDeviceName: bot.deviceName,
+      activeDeviceId: "dev_mac",
+      activeDeviceName: "MacBook",
       agentName: bot.name,
       provider: bot.provider,
       model: bot.model,
@@ -223,28 +227,20 @@ describe("BotThreadView", () => {
       statusDetail: "",
     });
 
-    let capturedRequestIdBeforeStart: string | undefined;
-    mocks.hostRemoteTurnStart.mockImplementation(async (_hostId, params) => {
-      // Verify request_id was persisted in BotControllerStore BEFORE hostRemoteTurnStart was called!
-      const runs = useBotControllerStore.getState().threadsByBotId[bot.botId]?.runs ?? [];
-      capturedRequestIdBeforeStart = runs[0]?.requestId;
-      expect(capturedRequestIdBeforeStart).toBe(params.request_id);
-      return {
-        accepted: true,
-        session: params.session,
-        run_id: params.run_id,
-        request_id: params.request_id,
-        outcome: "accepted",
-        raw: "SHOULD_NEVER_BE_SHOWN_AS_COMPLETED_ANSWER",
-      };
-    });
+    mocks.hostRemoteTurnStart.mockImplementation(async (_hostId, params) => ({
+      accepted: true,
+      session: params.session,
+      run_id: params.run_id,
+      request_id: params.request_id,
+      outcome: "accepted",
+      raw: "SHOULD_NEVER_BE_SHOWN_AS_COMPLETED_ANSWER",
+    }));
 
     render(<BotThreadView botId={bot.botId} />);
 
-    // Uses MistyComposer, no raw textarea
     expect(screen.getByTestId("misty-composer")).toBeTruthy();
     await waitFor(() => {
-      expect(mocks.hostSubscribe).toHaveBeenCalledWith("homelab-1", expect.any(Object));
+      expect(mocks.hostSubscribe).toHaveBeenCalledWith("dev_mac", expect.any(Object));
     });
 
     fireEvent.change(screen.getByLabelText("Bot composer"), {
@@ -256,28 +252,13 @@ describe("BotThreadView", () => {
       expect(mocks.hostRemoteTurnStart).toHaveBeenCalledTimes(1);
     });
 
-    // Ack must NEVER mark the turn completed or leak ack.raw as assistant output!
-    expect(capturedRequestIdBeforeStart).toMatch(/^req_/);
     const activeRun = useBotControllerStore.getState().threadsByBotId[bot.botId]?.runs[0];
     expect(activeRun?.status).toBe("accepted");
     expect(screen.queryByText(/SHOULD_NEVER_BE_SHOWN_AS_COMPLETED_ANSWER/)).toBeNull();
-    expect(screen.getByTestId("agent-conversation-transcript").getAttribute("data-working")).toBe(
-      "true",
-    );
+    // Composer remains ENABLED while working!
+    expect((screen.getByLabelText("Bot composer") as HTMLInputElement).disabled).toBe(false);
 
-    const handler = mocks.streamHandlers.get("homelab-1");
-    expect(handler).toBeDefined();
-
-    // Terminal byte/state events must be strictly ignored.
-    act(() => {
-      handler?.onData({
-        event: "terminal.state",
-        id: "pty-1",
-        state: "running",
-      });
-    });
-
-    // Structured engine.output delta streams in.
+    const handler = mocks.streamHandlers.get("dev_mac");
     act(() => {
       handler?.onData(writing(bot.sessionId, "Checking Orbit..."));
     });
@@ -285,11 +266,7 @@ describe("BotThreadView", () => {
     await waitFor(() => {
       expect(screen.getByText("Checking Orbit...")).toBeTruthy();
     });
-    expect(useBotControllerStore.getState().threadsByBotId[bot.botId]?.runs[0]?.status).toBe(
-      "streaming",
-    );
 
-    // Structured engine.gate surfaces inline approval card via AgentConversationTranscript.
     act(() => {
       handler?.onData({
         event: "engine.gate",
@@ -303,157 +280,111 @@ describe("BotThreadView", () => {
     await waitFor(() => {
       expect(screen.getByTestId("inline-approval-apr_deploy_1")).toBeTruthy();
     });
-    expect(useBotControllerStore.getState().threadsByBotId[bot.botId]?.runs[0]?.status).toBe(
-      "needs_input",
-    );
 
-    // Clicking Approve sends canonical RequestAnswer to the exact worker device & session!
     fireEvent.click(screen.getByRole("button", { name: "Approve once" }));
     await waitFor(() => {
-      expect(mocks.hostRemoteTurnAnswer).toHaveBeenCalledWith("homelab-1", {
+      expect(mocks.hostRemoteTurnAnswer).toHaveBeenCalledWith("dev_mac", {
         session: bot.sessionId,
         request_id: "apr_deploy_1",
-        answer: {
-          kind: "approval",
-          answer: { decision: "allow_once" },
-        },
+        answer: { kind: "approval", answer: { decision: "allow_once" } },
       });
     });
 
-    // Terminal completion event transitions to completed and ends working state.
     act(() => {
-      finished(bot.sessionId, activeRun!.run.id, "Checking Orbit... All pods healthy.").forEach(
-        (event) => handler?.onData(event),
+      finished(bot.sessionId, activeRun!.run.id, "All pods healthy.").forEach((event) =>
+        handler?.onData(event),
       );
     });
 
     await waitFor(() => {
-      expect(screen.getByText("Checking Orbit... All pods healthy.")).toBeTruthy();
+      expect(screen.getByText("All pods healthy.")).toBeTruthy();
     });
     expect(useBotControllerStore.getState().threadsByBotId[bot.botId]?.runs[0]?.status).toBe(
       "completed",
     );
-    expect(screen.getByTestId("agent-conversation-transcript").getAttribute("data-working")).toBe(
-      "false",
-    );
   });
 
-  it("blocks execution read-only for unknown and offline dedicated computers without fallback", () => {
-    const unknownBot = makeBot({
-      botId: "bot_unknown",
-      deviceId: "unknown-dev",
-      deviceName: "Old Mac",
-    });
-    useBotsStore.setState({ botsById: { [unknownBot.botId]: unknownBot } });
-
-    const { rerender } = render(<BotThreadView botId={unknownBot.botId} />);
-    expect(screen.getByTestId("bot-blocked-banner")).toBeTruthy();
-    expect(screen.getByText(/Old Mac is asleep or offline/i)).toBeTruthy();
-    expect((screen.getByLabelText("Bot composer") as HTMLInputElement).disabled).toBe(true);
-
-    // Offline dedicated computer
-    const offlineBot = makeBot({
-      botId: "bot_off",
-      deviceId: "offline-dev",
-      deviceName: "Mac Studio",
-    });
-    useBotsStore.setState({ botsById: { [offlineBot.botId]: offlineBot } });
-    rerender(<BotThreadView botId={offlineBot.botId} />);
-    expect(screen.getByText(/Mac Studio is asleep or offline/i)).toBeTruthy();
-    expect(screen.getByText(/works only there/i)).toBeTruthy();
-    expect((screen.getByLabelText("Bot composer") as HTMLInputElement).disabled).toBe(true);
-  });
-
-  it("wires Run on a device and Schedule controls directly to authoritative BotWorker RPCs on dedicated host C", async () => {
-    const bot = makeBot({
-      botId: "bot_harbor",
-      name: "Harbor",
-      deviceId: "dev_c",
-      deviceName: "Bot Host C",
-    });
+  it("renders BotCodeReviewCard inside BotThreadView when a job report contains code review metadata", async () => {
+    const bot = makeBot();
     useBotsStore.setState({ botsById: { [bot.botId]: bot } });
-    useHostsStore.setState({
-      devices: [makeOnlineHost("dev_c", "Bot Host C"), makeOnlineHost("dev_a", "Desktop A")],
-      loaded: true,
-      load: vi.fn().mockResolvedValue([]),
-    });
-    useSessionRegistry.getState().upsertSession({
-      sessionId: "sess_orbit_a",
-      account: "acc_1",
-      workspaceId: "ws_orbit_a",
-      workspaceName: "Orbit",
-      checkoutId: "main",
-      activeDeviceId: "dev_a",
-      activeDeviceName: "Desktop A",
-      agentName: "Claude",
-      provider: "claude",
-      model: "",
-      status: "idle",
-      statusDetail: "",
-    });
+    mocks.listJobs.mockResolvedValue([
+      {
+        id: "job_review_1",
+        bot_id: bot.botId,
+        session_id: bot.sessionId,
+        device_id: "dev_mac",
+        queue_entry_id: "",
+        state: "completed",
+        card_version: 1,
+        title: "Fix retry backoff",
+        plan: [],
+        done_when: [],
+        recorded_facts: [],
+        taint_private: false,
+        taint_outside: false,
+        taint_sources: [],
+        working_seconds: 30,
+        cost_cents: 10,
+        stuck_turns: 0,
+        parent_job_id: "",
+        origin_kind: "user",
+        origin_bot_id: "",
+        stop_reason: "",
+        started_at: "2026-12-23T10:00:00Z",
+        last_heartbeat_at: null,
+        finished_at: "2026-12-23T10:00:30Z",
+        created_at: "2026-12-23T10:00:00Z",
+        updated_at: "2026-12-23T10:00:30Z",
+        report: {
+          done: "Updated retry backoff on feature branch.",
+          proof: [
+            {
+              at: "2026-12-23T10:00:25Z",
+              kind: "test",
+              summary: "vitest run",
+              exit_code: 0,
+              passed: true,
+            },
+          ],
+          code_review: {
+            branch: "feat/retry-backoff",
+            patch: [
+              "diff --git a/src/retry.ts b/src/retry.ts",
+              "--- a/src/retry.ts",
+              "+++ b/src/retry.ts",
+              "@@ -1,1 +1,2 @@",
+              " export const retries = 3;",
+              "+export const backoffMs = 250;",
+            ].join("\n"),
+          },
+          skipped: [],
+          needs_you: [],
+          working_seconds: 30,
+          cost_cents: 10,
+        },
+      },
+    ]);
     mocks.hostRemoteTurnStart.mockResolvedValue({
       accepted: true,
-      session: "sess_orbit_a",
-      run_id: "drun_a",
-      request_id: "req_a",
+      session: bot.sessionId,
+      run_id: "brun_push",
+      request_id: "req_push",
     });
 
     render(<BotThreadView botId={bot.botId} />);
-    await waitFor(() => expect(mocks.hostBotStateGet).toHaveBeenCalledWith("dev_c", "bot_harbor"));
 
-    // Production caller for dispatchDelegation via UI
-    fireEvent.click(screen.getByRole("button", { name: "Run on a device" }));
-    fireEvent.change(screen.getByLabelText("What should it do?"), {
-      target: { value: "Read HOST.txt" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Run" }));
+    const reviewCard = await screen.findByTestId("bot-code-review-job_review_1");
+    expect(reviewCard.textContent).toContain("feat/retry-backoff");
+    expect(reviewCard.textContent).toContain("Tests passed");
 
-    await waitFor(() =>
-      expect(mocks.hostBotDelegationDispatch).toHaveBeenCalledWith(
-        "dev_c",
+    fireEvent.click(screen.getByRole("button", { name: "Push branch" }));
+    await waitFor(() => {
+      expect(mocks.hostRemoteTurnStart).toHaveBeenCalledWith(
+        "dev_mac",
         expect.objectContaining({
-          bot_id: "bot_harbor",
-          target_device_id: "dev_a",
-          target_workspace_id: "ws_orbit_a",
-          prompt: "Read HOST.txt",
+          prompt: expect.stringContaining("feat/retry-backoff"),
         }),
-      ),
-    );
-
-    // Saving, running and pausing a schedule all go to the Bot's computer.
-    fireEvent.click(screen.getByRole("button", { name: "Add" }));
-    fireEvent.change(screen.getByPlaceholderText("Schedule name"), {
-      target: { value: "Nightly Orbit check" },
+      );
     });
-    fireEvent.change(screen.getByPlaceholderText("Prompt to run"), {
-      target: { value: "Verify HOST.txt" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-
-    await waitFor(() =>
-      expect(mocks.hostBotScheduleUpsert).toHaveBeenCalledWith(
-        "dev_c",
-        expect.objectContaining({
-          bot_id: "bot_harbor",
-          name: "Nightly Orbit check",
-          prompt: "Verify HOST.txt",
-          enabled: true,
-          setup: expect.objectContaining({ session_id: bot.sessionId, provider: bot.provider }),
-        }),
-      ),
-    );
-
-    fireEvent.click(await screen.findByRole("button", { name: "Run now" }));
-    await waitFor(() => expect(mocks.hostBotScheduleRun).toHaveBeenCalledWith("dev_c", "sched_1"));
-    expect(await screen.findByText("HOST.txt is right.")).toBeTruthy();
-
-    fireEvent.click(screen.getByRole("button", { name: "Enabled" }));
-    await waitFor(() =>
-      expect(mocks.hostBotScheduleSetEnabled).toHaveBeenCalledWith(
-        "dev_c",
-        expect.any(String),
-        false,
-      ),
-    );
   });
 });

@@ -660,3 +660,24 @@ async fn caps_are_left_alone_for_an_engine_that_counts_only_as_the_turn_ends() {
     );
     assert_eq!(terminals(&seen)[0].outcome, TerminalOutcome::Completed);
 }
+
+#[tokio::test]
+async fn same_owner_device_can_stop_scheduled_and_other_device_turns_and_escalate() {
+    let (runner, seen) = runner(EngineKind::Claude, |config| {
+        config.same_owner_control = true;
+    });
+    runner
+        .send(input("t1", "schedule", "nightly check"), "c1")
+        .await
+        .unwrap();
+    runner.session().log.lock().unwrap().interrupt = Some(Err(InterruptError::Timeout));
+    // Any confirmed owner device can stop a scheduled turn and escalate on timeout.
+    assert_eq!(
+        runner.stop_with_escalation("dev_iphone", true).await,
+        StopOutcome::ForceStopped
+    );
+    assert!(runner.session().calls().contains(&"force_stop".to_owned()));
+    let ended = terminals(&seen);
+    assert_eq!(ended.len(), 1);
+    assert_eq!(ended[0].outcome, TerminalOutcome::Interrupted);
+}

@@ -9,13 +9,13 @@ import {
 import type { HostStreamHandle } from "@misty/work/host/host_types";
 import { openHostStream, sendHostRequest, useRemoteDevicesStore } from "@/features/account";
 import { invoke } from "@/native/invoke";
-import { parseHostId } from "@/shared/lib/remote_folder";
+import { parseHostId } from "@misty/work/project/remote_folder";
 import {
   deviceError,
   isOfflineError,
   RemoteHostOfflineError,
   RemoteProjectError,
-} from "./remote_project_error";
+} from "@misty/work/project/remote_project_error";
 import {
   connectSsh,
   deviceLabel,

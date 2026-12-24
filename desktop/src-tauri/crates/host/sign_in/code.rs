@@ -16,7 +16,7 @@ const MOST_WAIT: u64 = 60 * 60;
 const MOST_EVENTS: usize = 64 * 1024;
 const FIRST_RETRY: Duration = Duration::from_millis(500);
 const LAST_RETRY: Duration = Duration::from_secs(5);
-const UNREADABLE: &str = "the server's answer isn't one Misty can read";
+pub(super) const UNREADABLE: &str = "the server's answer isn't one Misty can read";
 
 #[derive(Debug)]
 pub(super) struct Started {
@@ -44,7 +44,7 @@ pub(super) fn said(failure: Failure) -> String {
     }
 }
 
-fn text_of<'a>(answer: &'a Value, name: &str) -> Result<&'a str, String> {
+pub(super) fn text_of<'a>(answer: &'a Value, name: &str) -> Result<&'a str, String> {
     answer[name]
         .as_str()
         .filter(|text| !text.is_empty())

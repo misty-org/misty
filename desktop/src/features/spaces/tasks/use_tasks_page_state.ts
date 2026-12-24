@@ -5,12 +5,8 @@ import { useAuth } from "@/features/account";
 import { type NewTaskStart } from "./NewTaskDialog";
 import { useTaskPeople } from "./TaskFace";
 import { scopeKey, type TaskScope } from "./TasksRail";
-import {
-  useProjectViews,
-  useTaskDisplay,
-  useTaskFilterMemory,
-  type TaskLayout,
-} from "./task_display";
+import { useProjectViews, useTaskDisplay, useTaskFilterMemory } from "./task_display";
+import type { TaskLayout } from "@misty/work/tasks/task_display";
 import { filterTasks, sortTasks, taskInScope, type TaskFilter } from "@misty/work/tasks/task_view";
 import { useTasksData } from "./use_tasks";
 import { type SpaceTask, type TaskStatus } from "@misty/work/tasks/task_types";

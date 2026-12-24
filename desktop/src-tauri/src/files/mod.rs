@@ -74,7 +74,6 @@ pub(crate) mod unfinished;
 pub mod agent_access;
 pub mod agent_ask;
 pub mod agent_authorize;
-pub mod agent_delete;
 pub mod agent_paths;
 pub(crate) mod agent_reach;
 pub mod agent_trash;

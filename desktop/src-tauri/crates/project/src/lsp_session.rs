@@ -512,8 +512,15 @@ impl Session {
             return;
         }
         let mut answer = message["result"].take();
+        if !answer.is_object() {
+            answer = json!({});
+        }
         let can = &mut answer["capabilities"];
-        let save = can["textDocumentSync"]["save"].take();
+        if !can.is_object() {
+            *can = json!({});
+        }
+        // Servers may also give only a number here, which says nothing about saving.
+        let save = can["textDocumentSync"].get("save").cloned();
         // Whole texts only: two pages may hold different versions of one file.
         can["textDocumentSync"] = json!({ "openClose": true, "change": 1, "save": save });
         let formats = &can["documentFormattingProvider"];

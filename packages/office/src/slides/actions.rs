@@ -69,6 +69,21 @@ pub(super) fn apply_action(
     let slide = slide_arg(state, action);
 
     match kind {
+        /* ── Rich Read & Atomic Batch ──────────────────────────────────── */
+        "read" => {
+            let filter = action["slide"].as_u64().map(|s| s as usize);
+            let data = super::read::read_slides(state, filter)?;
+            Ok((data, false))
+        }
+        "batch" => {
+            let ops = action
+                .get("ops")
+                .or_else(|| action.get("actions"))
+                .and_then(Value::as_array)
+                .ok_or_else(|| "Missing `ops` array for slides `batch`.".to_string())?;
+            super::read::apply_batch_atomic(state, ops)
+        }
+
         /* ── Navigation & Slides ───────────────────────────────────────── */
         "set_active_slide" => {
             let idx = u32_arg(action, "slide")? as usize;
@@ -223,14 +238,23 @@ pub(super) fn apply_action(
                 "oval" => Insert::Oval,
                 "line" => Insert::Line,
                 "arrow" => Insert::Arrow,
-                other => return Err(format!("Unknown shape kind: {other}")),
+                other => {
+                    return Err(format!(
+                        "Unknown shape kind `{other}`. Supported kinds: {} (coordinates are in EMU, {} EMU/inch).",
+                        super::SUPPORTED_SHAPE_KINDS.join(", "),
+                        super::EMU_PER_INCH
+                    ));
+                }
             };
             let b = box_arg(action, [1_828_800, 1_371_600, 3_657_600, 1_828_800]);
             let node = state
                 .viewer
                 .insert_shape(slide, shape_kind, b)
                 .map_err(|e| e.to_string())?;
-            Ok((json!({ "node": node }), true))
+            Ok((
+                json!({ "node": node, "ids": [node], "changed": true, "count": 1 }),
+                true,
+            ))
         }
         "insert_preset" => {
             let name = str_arg(action, "preset")?;
@@ -247,7 +271,10 @@ pub(super) fn apply_action(
                 .viewer
                 .insert_preset(slide, name, ends, label, b, (flip_h, flip_v))
                 .map_err(|e| e.to_string())?;
-            Ok((json!({ "node": node }), true))
+            Ok((
+                json!({ "node": node, "ids": [node], "changed": true, "count": 1 }),
+                true,
+            ))
         }
         "shape_handles" => {
             let node = u32_arg(action, "node")?;
@@ -313,7 +340,10 @@ pub(super) fn apply_action(
                 .viewer
                 .insert_shape(slide, Insert::WordArt(style), b)
                 .map_err(|e| e.to_string())?;
-            Ok((json!({ "node": node }), true))
+            Ok((
+                json!({ "node": node, "ids": [node], "changed": true, "count": 1 }),
+                true,
+            ))
         }
         "insert_picture" => {
             use base64::{engine::general_purpose::STANDARD, Engine as _};
@@ -326,7 +356,10 @@ pub(super) fn apply_action(
                 .viewer
                 .insert_picture(slide, bytes, b)
                 .map_err(|e| e.to_string())?;
-            Ok((json!({ "node": node }), true))
+            Ok((
+                json!({ "node": node, "ids": [node], "changed": true, "count": 1 }),
+                true,
+            ))
         }
         "set_transform" => {
             let node = u32_arg(action, "node")?;
@@ -564,7 +597,10 @@ pub(super) fn apply_action(
                 .viewer
                 .insert_table(slide, rows, cols, b)
                 .map_err(|e| e.to_string())?;
-            Ok((json!({ "node": node }), true))
+            Ok((
+                json!({ "node": node, "ids": [node], "changed": true, "count": 1 }),
+                true,
+            ))
         }
         "table_info" => {
             let node = u32_arg(action, "node")?;
@@ -636,7 +672,10 @@ pub(super) fn apply_action(
                 .viewer
                 .insert_chart(slide, chart_kind, b)
                 .map_err(|e| e.to_string())?;
-            Ok((json!({ "node": node }), true))
+            Ok((
+                json!({ "node": node, "ids": [node], "changed": true, "count": 1 }),
+                true,
+            ))
         }
         "chart_data" => {
             let node = u32_arg(action, "node")?;

@@ -5,8 +5,13 @@ import type { ForgePullRequest } from "@/features/agents/project_repository";
 import { useSourceControl } from "@/features/settings/source_control";
 import { reviewGuideKey, type useReviewNotebook } from "./use_review_notebook";
 import { WorkDraftDialog } from "./WorkDraftDialog";
-import { canGuide, draftTitles, sourcePrompt, type DraftContext } from "./source_drafts";
-import { readInstructions, useInstructionScope } from "./source_instructions";
+import {
+  canGuide,
+  draftTitles,
+  noInstructions,
+  type DraftContext,
+} from "@misty/work/git/source_drafts";
+import { preparedPrompt, useInstructionScope } from "./source_instructions";
 
 type DraftProps = { spaceId: string; context: DraftContext; disabled?: boolean; onOpened?(): void };
 export function SourceDraftAction(props: DraftProps) {
@@ -45,25 +50,15 @@ function ScopedAction({
     request.current = token;
     setPending(true);
     try {
-      const instructions =
-        context.kind === "guide"
-          ? await readInstructions(scope, "guide")
-          : settings.style === "custom"
-            ? await readInstructions(scope, "writing")
-            : "";
-      if (token !== request.current) return;
-      if (context.kind !== "guide" && settings.style === "custom" && !instructions) {
-        notify({
-          message: "Save your writing instructions in Settings under Git first.",
-          tone: "error",
-        });
-        return;
-      }
-      setDraft({ text: sourcePrompt(context, settings, instructions) });
-    } catch {
+      const text = await preparedPrompt(scope, settings, context);
+      if (token === request.current) setDraft({ text });
+    } catch (cause) {
+      const unwritten = cause instanceof Error && cause.message === noInstructions;
       if (token === request.current)
         notify({
-          message: "Couldn’t prepare the draft. Check your Git settings and try again.",
+          message: unwritten
+            ? noInstructions
+            : "Couldn’t prepare the draft. Check your Git settings and try again.",
           tone: "error",
         });
     } finally {

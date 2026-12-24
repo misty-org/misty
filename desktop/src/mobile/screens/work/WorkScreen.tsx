@@ -90,7 +90,7 @@ export function MobileWorkspaceTargetScreen({
   const computers = computerDevicesOf(devices);
   const targetHost = hostId
     ? computers.find((device) => device.id === hostId)
-    : computers.find((device) => device.is_main);
+    : computers.find((device) => device.main);
   const reachable = Boolean(targetHost?.online && targetHost?.remote_control);
 
   return (
@@ -366,7 +366,7 @@ export function WorkScreen() {
   const computers = computerDevicesOf(devices);
   const host = activeHostId
     ? computers.find((device) => device.id === activeHostId)
-    : computers.find((device) => device.is_main);
+    : computers.find((device) => device.main);
   const hostId =
     active && connection && !deviceError && host?.online && host.remote_control ? host.id : null;
   const activityNote =

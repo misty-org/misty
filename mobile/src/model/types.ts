@@ -3,8 +3,7 @@ import type { ConversationTurn } from "@misty/work/conversation/saved_turns";
 import type { EngineId } from "@misty/work/engines/engine_names";
 import type { QueuedMessage } from "@misty/work/host/queued_messages";
 
-// These mirror the shapes the computers and the server send, so real data can replace the samples
-// without touching a screen.
+// Shapes mirrored from the computers and server APIs.
 
 /** `main` is the one that runs what isn't sent to another. */
 export type Computer = { id: string; name: string; online: boolean; lastSeen?: string; main?: boolean };
@@ -18,6 +17,8 @@ export type Conversation = ServerConversation & {
   queued: QueuedMessage[];
   /** `turns` was read from the server. Until then it holds what the phone kept. */
   loaded?: boolean;
+  /** There are turns before these. */
+  earlier?: boolean;
   /** Why it couldn't be read. */
   problem?: string;
   branch?: string;

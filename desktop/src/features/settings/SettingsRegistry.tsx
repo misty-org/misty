@@ -114,6 +114,7 @@ interface SettingsBlock {
   title?: string;
   owner: SettingOwnership;
   also: readonly SettingsSection[];
+  builtIn?: () => Promise<{ default: ComponentType<SettingsContentProps> }>;
 }
 
 interface SettingsRegistryEntry extends SettingsBlock {
@@ -124,13 +125,18 @@ const section = (
   area: SettingsArea,
   id: SettingsSection,
   title: string | undefined,
-  options: { owner?: SettingOwnership; also?: readonly SettingsSection[] } = {},
+  options: {
+    owner?: SettingOwnership;
+    also?: readonly SettingsSection[];
+    builtIn?: () => Promise<{ default: ComponentType<SettingsContentProps> }>;
+  } = {},
 ): SettingsBlock => ({
   area,
   id,
   title,
   owner: options.owner ?? "device",
   also: options.also ?? [],
+  builtIn: options.builtIn,
 });
 
 const resource = { owner: "resource" } as const;
@@ -191,6 +197,10 @@ const settingsBlocks: readonly SettingsBlock[] = [
   section("agents", "agents-folders", "Shared folders", resource),
   section("agents", "agents-lending", "Folder grants", resource),
   section("agents", "agents-sandbox", "Permissions"),
+  section("agents", "bot-controls", "Bot controls", {
+    owner: "resource",
+    builtIn: () => import("./sections/BotControlsSection"),
+  }),
   section("integrations", "connected-apps", "Connected apps", resource),
   section("integrations", "mcp-servers", "MCP servers", resource),
 ];
@@ -221,11 +231,14 @@ export function registerSettingsSections(
   sectionsLoad = undefined;
   loadSections = load;
   for (const entry of settingsBlocks) {
-    if (!ids.includes(entry.id) || (entry.id === "browser" && !browserAvailable())) continue;
-    const Component = lazy(async () => {
-      const components = await preloadSettingsSections();
-      return { default: components?.[entry.id] ?? Missing };
-    });
+    if (entry.id === "browser" && !browserAvailable()) continue;
+    if (!entry.builtIn && !ids.includes(entry.id)) continue;
+    const Component = entry.builtIn
+      ? lazy(entry.builtIn)
+      : lazy(async () => {
+          const components = await preloadSettingsSections();
+          return { default: components?.[entry.id] ?? Missing };
+        });
     settingsRegistry.push({ ...entry, Component });
   }
 }

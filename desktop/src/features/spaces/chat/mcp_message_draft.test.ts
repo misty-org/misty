@@ -67,7 +67,7 @@ beforeEach(() => {
 it("carries a request only as far as a private Workbench review", async () => {
   const result = await createMistyToolRouter().call(
     "spaces",
-    { action: "message_send", channelId: "c", body: "Private proposal" },
+    { action: "message_send", spaceId: "team", channelId: "c", text: "Private proposal" },
     {
       spaceId: "team",
       agent: { id: "a", name: "Scout" },

@@ -8,7 +8,7 @@ import {
   setSpaceResource,
   useSpaceResource,
 } from "@/features/spaces/api/space_resource";
-import { coalescedReload, coalescedReloadPending } from "@/features/spaces/list/coalesced_reload";
+import { coalescedReload, coalescedReloadPending } from "@misty/work/realtime/coalesced_reload";
 
 const path = (spaceId: string) => `/spaces/${encodeURIComponent(spaceId)}/conversations`;
 const categoriesPath = (spaceId: string) => `/spaces/${encodeURIComponent(spaceId)}/categories`;

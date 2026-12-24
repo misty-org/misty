@@ -1,172 +1,9 @@
 import { File } from "expo-file-system";
-import { create } from "zustand";
 import { copyBetween, isComputer } from "./computer_source";
-import { countText, freeName, titleFor } from "./file_words";
-import { useFiles } from "./files_store";
+import { goingOn, run, type Rest } from "./copy_list";
+import { countText, folderAbove, freeName, titleFor } from "./file_words";
 import { comingFile, dropFile } from "./phone_cache";
-import { FilesProblem, wasStopped, type FilePlace, type FileSource, type Going, type Leave, type Over, type PhoneFile, type Progress, type PutBack, type Work } from "./source";
-
-/** A place with what can be done in it. */
-export type OpenPlace = { place: FilePlace; source: FileSource };
-
-export type Copy = {
-  id: number;
-  /** "Copying 3 items to Mac mini", then how it ended. */
-  label: string;
-  state: "waiting" | "running" | "done" | "failed";
-  done: number;
-  /** 0 while it isn't known. */
-  total: number;
-  /** What is counted. Photos doesn't say how large its files are. */
-  counts: "bytes" | "files";
-  /** It goes on when this phone sleeps or Misty is closed. */
-  alone: boolean;
-  /** It can't be stopped once it runs. */
-  whole?: boolean;
-  /** The places it reaches, by their IDs. */
-  places: readonly string[];
-  problem?: string;
-  /** Something to know about how it went well. */
-  note?: string;
-  /** Stops it, or takes it off the list once it has ended. */
-  end: () => void;
-  again?: { label: string; act: () => void };
-  /** Asked before it is taken off the list, when something would be lost with it. */
-  loses?: { title: string; body: string };
-};
-
-type Store = { copies: Copy[] };
-export const useCopies = create<Store>(() => ({ copies: [] }));
-
-let count = 0;
-/** How long a finished copy stays in sight. */
-const seen = 4000;
-/** And one with something to do about it. */
-const seenLonger = 12_000;
-/** Contents that pass through this phone go one copy after another. */
-let line: Promise<unknown> = Promise.resolve();
-
-const put = (copy: Copy) => useCopies.setState(({ copies }) => ({ copies: [...copies.filter((item) => item.id !== copy.id), copy] }));
-const change = (id: number, next: Partial<Copy>) =>
-  useCopies.setState(({ copies }) => ({ copies: copies.map((item) => (item.id === id ? { ...item, ...next } : item)) }));
-const drop = (id: number) => useCopies.setState(({ copies }) => ({ copies: copies.filter((item) => item.id !== id) }));
-
-/** Something that ended badly and waits for the person. */
-export function addFailed({ label, problem, places, again, loses, forget }: Pick<Copy, "label" | "loses" | "places"> & { problem: string; again: NonNullable<Copy["again"]>; forget?: () => void }) {
-  const id = ++count;
-  const end = () => {
-    drop(id);
-    forget?.();
-  };
-  const act = () => {
-    drop(id);
-    again.act();
-  };
-  put({ id, label, state: "failed", done: 0, total: 0, counts: "bytes", alone: false, places, problem, loses, end, again: { label: again.label, act } });
-}
-
-/** Something that went well in a way that the person has to know about. It stays until they take it off the list. */
-export function addNote(label: string, note: string, placeId: string) {
-  const id = ++count;
-  put({ id, label, note, state: "done", done: 0, total: 0, counts: "bytes", alone: false, places: [placeId], end: () => drop(id) });
-}
-
-/** Something that went well and can still be undone. */
-export function addDone({ label, places, again }: Pick<Copy, "label" | "places"> & { again: NonNullable<Copy["again"]> }) {
-  const id = ++count;
-  const end = () => drop(id);
-  put({ id, label, state: "done", done: 0, total: 0, counts: "bytes", alone: false, places, end, again: { label: again.label, act: () => (end(), again.act()) } });
-  setTimeout(end, seenLonger);
-}
-
-/** How far it is. Without `counts` it is told in bytes. */
-type Told = (done: number, total: number, counts?: Copy["counts"]) => void;
-
-type Job = {
-  labels: { doing: string; done: string; failed: string };
-  alone: boolean;
-  /** Its contents pass through this phone. */
-  here: boolean;
-  /** The places that change by it. */
-  places: string[];
-  /** Nothing can stop it once it runs. */
-  whole?: boolean;
-  /** Called again when the person tries again, and then does only what is left. It can answer with other words for how it ended. */
-  act: (progress: Told, signal: AbortSignal) => Promise<Pick<Copy, "label" | "note"> | void>;
-  /** Called when it is off the list and won't be tried again, with some of it not done. */
-  given?: () => void;
-};
-
-function run(job: Job) {
-  const id = ++count;
-  const turn = new AbortController();
-  const { doing, done, failed } = job.labels;
-  put({
-    id, label: doing, state: job.here ? "waiting" : "running", done: 0, total: 0, counts: "bytes",
-    alone: job.alone, whole: job.whole, places: job.places, end: () => (turn.abort(), drop(id)),
-  });
-  let told = 0;
-  const progress: Told = (now, total, counts = "bytes") => {
-    // A list of numbers that change faster than this can't be read.
-    if (Date.now() - told < 200 && now < total) return;
-    told = Date.now();
-    change(id, { done: now, total, counts });
-  };
-  const start = async () => {
-    if (turn.signal.aborted) return job.given?.();
-    change(id, { state: "running" });
-    try {
-      const ending = (await job.act(progress, turn.signal)) || undefined;
-      change(id, { state: "done", label: done, end: () => drop(id), ...ending });
-      // Words about what was left out wait to be read.
-      if (!ending?.note) setTimeout(() => drop(id), seen);
-    } catch (error) {
-      if (turn.signal.aborted) return job.given?.();
-      if (wasStopped(error)) return (drop(id), job.given?.());
-      const again = () => {
-        drop(id);
-        run(job);
-      };
-      change(id, {
-        state: "failed",
-        label: failed,
-        problem: error instanceof Error ? error.message : "Something went wrong. Try again.",
-        end: () => (drop(id), job.given?.()),
-        // Nobody can tell what is done already, and doing it twice is worse than asking the person to look.
-        again: error instanceof FilesProblem && error.rest === null ? undefined : { label: "Try again", act: again },
-      });
-    } finally {
-      job.places.forEach(useFiles.getState().changed);
-    }
-  };
-  if (job.here) line = line.then(start);
-  else void start();
-}
-
-/** The same work each time, until a problem says what is left of it. */
-function goingOn(first: Work): Work {
-  let next = first;
-  return async (progress, signal) => {
-    try {
-      await next(progress, signal);
-    } catch (error) {
-      if (error instanceof FilesProblem && error.rest) next = error.rest;
-      throw error;
-    }
-  };
-}
-
-/**
- * Ends the copies that reach these places, on both ends. A change that isn't saved only leaves the list: its contents
- * stay on this phone.
- */
-export function endCopies(reaches: (placeId: string) => boolean) {
-  for (const copy of useCopies.getState().copies) {
-    if (!copy.places.some(reaches)) continue;
-    if (copy.loses) drop(copy.id);
-    else copy.end();
-  }
-}
+import { FilesProblem, wasStopped, type FileSource, type Going, type Leave, type OpenPlace, type Over, type PhoneFile, type Progress, type PutBack } from "./source";
 
 /** `made` is where it is in the new place, and `whole` says that all of it is there. Both outlast a problem. */
 type Branch = {
@@ -186,17 +23,20 @@ const unfinished = (name: string) => `${name} (not finished)`;
 /** What a computer keeps in folders for itself. Nobody misses it. */
 const leavings = /^(\.ds_store|\.localized|desktop\.ini|thumbs\.db)$/i;
 
-/** Everything in a folder, all the way down, so it is known how much there is before it starts. */
-async function grow(source: FileSource, file: PhoneFile, leftOut: () => void, signal: AbortSignal): Promise<Branch> {
+/** Whether a place is off this phone, and so keeps hidden files as they are. */
+const isAway = (source: FileSource) => isComputer(source) || Boolean(source.far);
+
+/** Everything in a folder, all the way down, so it is known how much there is before it starts. Without `leftOut`, hidden files come too. */
+async function grow(source: FileSource, file: PhoneFile, leftOut: (() => void) | undefined, signal: AbortSignal): Promise<Branch> {
   if (signal.aborted) throw new FilesProblem("stopped", "The copy was stopped.");
   if (!file.folder) return { file, inside: [] };
   const found = await source.list(file.path, signal, { hidden: true });
-  if (found.cut) throw new FilesProblem("too_many", `“${file.name}” holds too many files to copy to this phone.`);
+  if (found.cut) throw new FilesProblem("too_many", `“${file.name}” holds too many files to copy this way.`);
   const inside: Branch[] = [];
   for (const item of found) {
-    // This phone doesn't keep hidden files, so they are counted for the person instead.
-    if (!item.hidden) inside.push(await grow(source, item, leftOut, signal));
-    else if (!leavings.test(item.name)) leftOut();
+    // This phone doesn't keep hidden files, so there they are counted for the person instead.
+    if (!item.hidden || (!leftOut && !leavings.test(item.name))) inside.push(await grow(source, item, leftOut, signal));
+    else if (!leavings.test(item.name)) leftOut?.();
   }
   return { file, inside };
 }
@@ -227,7 +67,7 @@ async function orBoth<Answer>(work: Promise<Answer>, path: string, over: Over) {
 async function giveName(to: FileSource, branch: Branch, into: string, signal: AbortSignal) {
   if (!to.rename || branch.made === undefined) return;
   const { file, made, named } = branch;
-  const there = await to.list(into, signal);
+  const there = await to.list(into, signal, { hidden: true });
   const now = there.find((item) => item.path === made);
   // An answer can get lost after the work was done, so trying again looks for the name it was to get.
   const done = now || !named ? undefined : there.find((item) => item.name === named);
@@ -243,18 +83,19 @@ async function giveName(to: FileSource, branch: Branch, into: string, signal: Ab
  * Copies files one by one through this phone, into new folders of the same names. After a problem it goes on where it
  * was. A folder gets its name, or the one of what it replaces, only once everything is in it.
  */
-async function carry(from: FileSource, to: FileSource, branch: Branch, into: string, tally: Tally, signal: AbortSignal, over: Over, nested = false) {
+async function carry(from: FileSource, to: FileSource, branch: Branch, into: string, tally: Tally, signal: AbortSignal, rest: Rest, over: Over, nested = false) {
+  if (!branch.whole && !branch.file.folder) await rest();
   if (signal.aborted) throw new FilesProblem("stopped", "The copy was stopped.");
   if (branch.whole) return;
   const { file, inside } = branch;
   if (file.folder) {
     if (!to.createFolder) throw new FilesProblem("no_folders", "Folders can't be copied there. Pick the files in it instead.");
     if (branch.made === undefined) {
-      const taken = new Set((await to.list(into, signal)).map((item) => item.name));
+      const taken = new Set((await to.list(into, signal, { hidden: true })).map((item) => item.name));
       const name = nested || !to.rename ? file.name : unfinished(file.name);
       branch.made = (await to.createFolder(into, freeName(name, taken, true))).path;
     }
-    for (const item of inside) await carry(from, to, item, branch.made, tally, signal, over, true);
+    for (const item of inside) await carry(from, to, item, branch.made, tally, signal, rest, over, true);
     const old = over.get(file.path);
     if (old && to.swap) {
       if (signal.aborted) throw new FilesProblem("stopped", "The copy was stopped.");
@@ -265,8 +106,8 @@ async function carry(from: FileSource, to: FileSource, branch: Branch, into: str
     return;
   }
   if (!to.add) throw new FilesProblem("no_adding", "Files can't be copied there.");
-  // Most of the wait is on the way from or to a computer, or from iCloud, so that part is counted.
-  const away = isComputer(to);
+  // Most of the wait is on the way from or to a computer or a storage, or from iCloud, so that part is counted.
+  const away = isComputer(to) || Boolean(to.far && !from.far && !isComputer(from));
   const progress: Progress = (done, total) => tally.show(total ? done / total : 0, file);
   const { uri, file: now, part } = await from.contents(file, away ? undefined : progress, signal, true);
   if (signal.aborted) throw new FilesProblem("stopped", "The copy was stopped.");
@@ -313,13 +154,15 @@ export function startCopy(
     return undefined;
   };
   /** `ends` takes the original away and says why it stayed, if it did. Without it, the original is just removed. */
-  const each = async (signal: AbortSignal, act: (file: PhoneFile) => Promise<void>, ends?: (file: PhoneFile) => Promise<string | undefined>) => {
+  const each = async (signal: AbortSignal, rest: Rest, act: (file: PhoneFile) => Promise<void>, ends?: (file: PhoneFile) => Promise<string | undefined>) => {
     while (left[0]) {
       const file = left[0];
+      await rest();
+      if (signal.aborted) throw new FilesProblem("stopped", "The copy was stopped.");
       if (!there.has(file)) await act(file);
       there.add(file);
       // iOS asks before a photo is deleted, so it asks once for all of them, at the end.
-      if (how === "move" && !source.iosAsks) {
+      if (how === "move" && !source.phoneAsks) {
         if (signal.aborted) throw new FilesProblem("stopped", "The copy was stopped.");
         const why = ends ? await ends(file) : await leave([file], signal);
         if (why) stayed.set(file, why);
@@ -327,7 +170,7 @@ export function startCopy(
       left.shift();
     }
     let kept = false;
-    if (how === "move" && source.iosAsks) {
+    if (how === "move" && source.phoneAsks) {
       const going = files.filter((file) => !stayed.has(file));
       try {
         if (going.length) await leave(going, signal);
@@ -349,7 +192,7 @@ export function startCopy(
     }
   };
   const places = [from.place.id, to.place.id];
-  if (same && source.put) {
+  if (same && source.put && !(source.far && how === "copy")) {
     const { put: inside } = source;
     const far = isComputer(source);
     const work = goingOn((progress, signal) => inside([...files], into, how, progress, signal, over));
@@ -363,18 +206,18 @@ export function startCopy(
     /** What each original was before its first copy began. That stays when the copy is tried again. */
     const leaves = new Map<PhoneFile, Leave>();
     run({
-      labels, places, here: false, alone: how === "copy" && files.length === 1,
-      act: (progress, signal) => {
+      labels, places, here: false, alone: how === "copy" && files.length === 1, rests: files.length > 1,
+      act: (progress, signal, rest) => {
         // A folder's size is known once the computer starts to send it.
         let before = 0;
-        return each(signal, async (file) => {
+        return each(signal, rest, async (file) => {
           const ends = leaves.has(file) ? undefined : await source.setOut?.(file, target, into, how);
           if (ends) leaves.set(file, ends);
-          const rest = left.slice(1).reduce((all, item) => all + item.size, 0);
+          const after = left.slice(1).reduce((all, item) => all + item.size, 0);
           let size = file.size;
           await orBoth(copyBetween(source, file, target, into, over.get(file.path), (done, total) => {
             size = total;
-            progress(before + done, before + total + rest);
+            progress(before + done, before + total + after);
           }, signal), file.path, over);
           before += size;
         }, async (file) => {
@@ -387,16 +230,17 @@ export function startCopy(
     const branches = new Map<PhoneFile, Branch>();
     const hidden = new Map<PhoneFile, number>();
     const leaves = new Map<PhoneFile, Leave>();
+    const carries = isAway(source) && isAway(target);
     run({
-      labels, places, here: true, alone: false,
-      act: async (progress, signal) => {
+      labels, places, here: true, alone: false, rests: true,
+      act: async (progress, signal, rest) => {
         for (const file of left) {
           const begun = branches.get(file);
           if (begun?.made !== undefined || begun?.whole) continue;
           const ends = await source.setOut?.(file, target, into, how);
           if (ends) leaves.set(file, ends);
           hidden.set(file, 0);
-          branches.set(file, await grow(source, file, () => hidden.set(file, (hidden.get(file) ?? 0) + 1), signal));
+          branches.set(file, await grow(source, file, carries ? undefined : () => hidden.set(file, (hidden.get(file) ?? 0) + 1), signal));
         }
         const all = (of: (file: PhoneFile) => number, done?: boolean) => [...branches.values()].reduce((so, branch) => so + sum(branch, of, done), 0);
         const [bytes, count] = [all(sizeOf), all(oneOf)];
@@ -408,9 +252,10 @@ export function startCopy(
         };
         const ending = await each(
           signal,
+          rest,
           async (file) => {
             const branch = branches.get(file)!;
-            await carry(source, target, branch, into, tally, signal, over);
+            await carry(source, target, branch, into, tally, signal, rest, over);
             if (how === "move" && branch.part) stayed.set(file, "it has more to it than what was copied, such as a Live Photo's video");
           },
           async (file) => {
@@ -432,6 +277,13 @@ export function startCopy(
 /** Makes a copy beside each file. */
 export function startDuplicate({ place, source }: OpenPlace, files: readonly PhoneFile[]) {
   const { duplicate } = source;
+  if (source.far) {
+    const at = { place, source };
+    // A search can find files in several folders, and each copy stays beside its own.
+    for (const above of new Set(files.map(({ path }) => folderAbove(path))))
+      startCopy(at, files.filter(({ path }) => folderAbove(path) === above), at, above, above === place.root ? place.name : above.slice(above.lastIndexOf("/") + 1), "copy");
+    return;
+  }
   if (!duplicate) return;
   const what = titleFor(files);
   run({
@@ -456,21 +308,6 @@ export function startPutBack(placeId: string, what: string, back: PutBack) {
   });
 }
 
-/** Looks at which names are taken before files are added, which can take a while with a computer. It shows only when it does. */
-export async function whileLooking<Answer>(toName: string, placeId: string, look: () => Promise<Answer>): Promise<Answer> {
-  const id = ++count;
-  const timer = setTimeout(
-    () => put({ id, label: `Looking at the names in ${toName}`, state: "running", done: 0, total: 0, counts: "bytes", alone: false, whole: true, places: [placeId], end: () => drop(id) }),
-    400,
-  );
-  try {
-    return await look();
-  } finally {
-    clearTimeout(timer);
-    drop(id);
-  }
-}
-
 /** Adds files the person picked with the phone's own picker. */
 export function startAdding(files: readonly Going[], to: OpenPlace, into: string, toName: string, chosen: Over = new Map()) {
   const { add } = to.source;
@@ -484,13 +321,16 @@ export function startAdding(files: readonly Going[], to: OpenPlace, into: string
     here: true,
     alone: false,
     given: () => dropPicked(left),
-    act: async (progress, signal) => {
+    rests: files.length > 1,
+    act: async (progress, signal, rest) => {
       const total = files.reduce((sum, file) => sum + file.size, 0);
       const added = () => {
         const file = left.shift();
         if (file) dropPicked([file]);
       };
       while (left[0]) {
+        await rest();
+        if (signal.aborted) throw new FilesProblem("stopped", "Stopped.");
         const before = total - left.reduce((sum, file) => sum + file.size, 0);
         const { path: uri, name, size } = left[0];
         try {

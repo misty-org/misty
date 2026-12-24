@@ -12,6 +12,7 @@ use super::*;
 use crate::realtime::{lock, MemoryVault};
 
 const ACCOUNT: &str = "acct-1";
+const CURRENT: &str = "/v1/me/device-confirmations/current";
 
 #[derive(Clone, Copy, PartialEq)]
 enum Answer {
@@ -35,6 +36,11 @@ struct Server {
     host_alive: AtomicBool,
     refuse_devices: AtomicUsize,
     limit_reached: AtomicBool,
+    /// How often the computer must look before it is confirmed. None when the account has no other device.
+    looks_to_confirm: Mutex<Option<usize>>,
+    refuse_confirming: AtomicBool,
+    introduced: Mutex<Vec<serde_json::Value>>,
+    known: Mutex<Vec<serde_json::Value>>,
     devices: Mutex<Vec<serde_json::Value>>,
     host_sockets: AtomicUsize,
     logouts: Mutex<Vec<&'static str>>,
@@ -54,6 +60,10 @@ impl Server {
             host_alive: AtomicBool::new(false),
             refuse_devices: AtomicUsize::new(0),
             limit_reached: AtomicBool::new(false),
+            looks_to_confirm: Mutex::default(),
+            refuse_confirming: AtomicBool::new(false),
+            introduced: Mutex::default(),
+            known: Mutex::default(),
             devices: Mutex::default(),
             host_sockets: AtomicUsize::new(0),
             logouts: Mutex::default(),
@@ -107,10 +117,6 @@ impl Server {
                 Some("ping") => serde_json::json!({ "type": "pong" }),
                 Some("device.hello") if self.limit_reached.load(Ordering::SeqCst) => {
                     refused("device_limit_reached")
-                }
-                Some("device.hello") if self.number(&self.refuse_devices) > 0 => {
-                    self.refuse_devices.fetch_sub(1, Ordering::SeqCst);
-                    refused("device_mismatch")
                 }
                 Some("device.hello") => {
                     lock(&self.devices).push(frame);
@@ -178,11 +184,50 @@ impl Server {
                     Answer::Gone => (404, vec![], "{}".into()),
                 }
             }
-            "/v1/me" if owns && bearer == access => (
+            CURRENT if owns && bearer == access && line.starts_with("POST") => {
+                if self.number(&self.refuse_devices) > 0 {
+                    self.refuse_devices.fetch_sub(1, Ordering::SeqCst);
+                    let body = serde_json::json!({ "code": "device_mismatch" });
+                    return respond(&mut stream, 409, &[], &body.to_string()).await;
+                }
+                lock(&self.introduced).push(body);
+                let body = match *lock(&self.looks_to_confirm) {
+                    None | Some(0) => serde_json::json!({ "confirmed": true, "user_id": ACCOUNT }),
+                    Some(_) => {
+                        serde_json::json!({ "confirmed": false, "user_id": ACCOUNT, "short_code": "WXYZ-2345" })
+                    }
+                };
+                (200, vec![], body.to_string())
+            }
+            CURRENT if owns && bearer == access => {
+                let mut looks = lock(&self.looks_to_confirm);
+                let refused = self.refuse_confirming.load(Ordering::SeqCst);
+                let confirmed = !lock(&self.introduced).is_empty() && !refused && {
+                    *looks = looks.map(|left| left.saturating_sub(1));
+                    looks.is_none_or(|left| left == 0)
+                };
+                let state = if refused { "refused" } else { "pending" };
+                let body = serde_json::json!({
+                    "confirmed": confirmed, "user_id": ACCOUNT, "confirmation": { "state": state },
+                });
+                (200, vec![], body.to_string())
+            }
+            "/v1/me/devices" if owns && bearer == access => (
                 200,
                 vec![],
-                serde_json::json!({ "id": ACCOUNT, "username": "ada" }).to_string(),
+                serde_json::json!({ "devices": *lock(&self.known) }).to_string(),
             ),
+            "/v1/me"
+                if owns
+                    && bearer == access
+                    && lock(&self.looks_to_confirm).is_none_or(|left| left == 0) =>
+            {
+                (
+                    200,
+                    vec![],
+                    serde_json::json!({ "id": ACCOUNT, "username": "ada" }).to_string(),
+                )
+            }
             "/v1/realtime/tickets"
                 if (owns && bearer == access)
                     || (self.host_alive.load(Ordering::SeqCst) && bearer == host_access) =>
@@ -315,7 +360,9 @@ fn desk() -> Desk {
 
 impl Desk {
     async fn sign_in(&self, base: &url::Url) -> Result<Record, String> {
-        self.computer.sign_in(base.clone(), "box", |_| {}).await
+        self.computer
+            .sign_in(base.clone(), "box", |_| {}, |_| {})
+            .await
     }
 
     fn owner(&self, record: &Record) -> Option<Arc<OwnerSession>> {
@@ -346,7 +393,12 @@ async fn an_approved_computer_becomes_a_device_and_its_host_connects() {
     let mut code = String::new();
     let record = desk
         .computer
-        .sign_in(base.clone(), "box", |started| code = started.code.clone())
+        .sign_in(
+            base.clone(),
+            "box",
+            |started| code = started.code.clone(),
+            |_| panic!("the account has no other device"),
+        )
         .await
         .unwrap();
     assert_eq!(code, "BCDF-GHJK");
@@ -382,6 +434,97 @@ async fn an_approved_computer_becomes_a_device_and_its_host_connects() {
     assert_eq!(*lock(&server.logouts), ["host", "owner"]);
     assert!(!host.status().signed_in);
     assert!(desk.owner(&record).is_none());
+}
+
+#[tokio::test]
+async fn a_computer_waits_until_a_trusted_device_confirms_it() {
+    let server = Server::new(Answer::Approve);
+    *lock(&server.looks_to_confirm) = Some(3);
+    let base = server.listen().await;
+    let desk = desk();
+    let mut code = String::new();
+    let record = desk
+        .computer
+        .sign_in(base.clone(), "box", |_| {}, |shown| code = shown.to_owned())
+        .await
+        .unwrap();
+    assert_eq!(code, "WXYZ-2345");
+    let first = lock(&server.introduced)[0].clone();
+    assert_eq!(first["device_id"], record.device_id);
+    assert_ne!(first["user_present_jkt"], first["background_jkt"]);
+
+    // The same computer has the same keys when it signs in again.
+    assert!(desk.computer.sign_out().await.unwrap());
+    desk.sign_in(&base).await.unwrap();
+    assert_eq!(lock(&server.introduced)[1], first);
+}
+
+#[tokio::test]
+async fn a_computer_that_is_refused_keeps_nothing() {
+    let server = Server::new(Answer::Approve);
+    *lock(&server.looks_to_confirm) = Some(3);
+    server.refuse_confirming.store(true, Ordering::SeqCst);
+    let base = server.listen().await;
+    let desk = desk();
+    let error = desk.sign_in(&base).await.unwrap_err();
+    assert!(error.contains("refused"), "{error}");
+    assert!(desk.nothing_kept());
+}
+
+#[tokio::test]
+async fn a_device_controls_the_computer_only_once_its_owner_says_so() {
+    let server = Server::new(Answer::Approve);
+    let base = server.listen().await;
+    let desk = desk();
+    let record = desk.sign_in(&base).await.unwrap();
+    let device = |id: &str, by: &str| {
+        serde_json::json!({
+            "id": id, "name": id, "confirmed_at": "2026-12-23T00:00:00Z", "confirmed_by_device_id": by,
+            "user_present_jkt": format!("{id}-present"), "background_jkt": format!("{id}-background"),
+        })
+    };
+    let mut waiting = device("dev_waiting", "");
+    waiting["confirmed_at"] = serde_json::Value::Null;
+    *lock(&server.known) = vec![
+        device("dev_mac", ""),
+        device(&record.device_id, "dev_phone"),
+        device("dev_phone", ""),
+        waiting,
+    ];
+    let (trust, found) = desk.computer.strangers(&record).await.unwrap();
+    let names: Vec<&str> = found.iter().map(|device| device.id.as_str()).collect();
+    assert_eq!(names, ["dev_phone", "dev_mac"]);
+    assert!(found[0].confirmed_us && !found[1].confirmed_us);
+    assert!(trust
+        .verify_device_key("dev_phone", "dev_phone-background")
+        .is_err());
+
+    let phone = found[0].clone();
+    trust
+        .trust_confirmed_device(
+            phone.id,
+            phone.user_present_jkt,
+            phone.background_jkt,
+            "own".into(),
+        )
+        .unwrap();
+    let (trust, found) = desk.computer.strangers(&record).await.unwrap();
+    assert_eq!(found.len(), 1);
+    assert!(trust
+        .verify_device_key("dev_phone", "dev_phone-background")
+        .is_ok());
+    // Another key under the same id is asked about again.
+    lock(&server.known)[2]["user_present_jkt"] = "other".into();
+    let (_, found) = desk.computer.strangers(&record).await.unwrap();
+    assert_eq!(found.len(), 2);
+}
+
+#[test]
+fn a_check_code_is_the_one_misty_shows() {
+    assert_eq!(
+        confirm::check_code("present", "background"),
+        "e917 7975 7fb0 559c"
+    );
 }
 
 #[tokio::test]
@@ -620,7 +763,10 @@ fn a_project_folder_is_allowed_by_its_real_path_and_removed_again() {
     assert_eq!(allowed_folders(&home).unwrap(), Vec::<String>::new());
     assert_eq!(allow_folder(&home, &record, &named).unwrap(), named);
     allow_folder(&home, &record, &format!("{named}/")).unwrap();
-    assert_eq!(allowed_folders(&home).unwrap(), [named.clone()]);
+    assert_eq!(
+        allowed_folders(&home).unwrap(),
+        std::slice::from_ref(&named)
+    );
 
     for wrong in [
         "-rf".to_owned(),

@@ -5,7 +5,7 @@ import {
   mergeSavedSpaceMessage,
   mergeSpaceMessages,
   noteDeletedSpaceMessage,
-} from "@/features/spaces/chat/use_space_message_spans_store";
+} from "@misty/work/spaces/message_list";
 import type { SpacesStore } from "./spaces_store_types";
 type SpacesSet = (
   partial: Partial<SpacesStore> | ((state: SpacesStore) => Partial<SpacesStore>),

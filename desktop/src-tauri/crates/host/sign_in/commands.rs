@@ -9,7 +9,7 @@ use super::{
 };
 use crate::settings::Settings;
 
-pub(crate) const USAGE: &str = "misty-agents host sign-in --server <address> [--name <name>], or host sign-out|status|start|stop|run, host remote-control on|off, host folder allow|remove <folder>; each also takes --channel <channel> and --without-terminal";
+pub(crate) const USAGE: &str = "misty-agents host sign-in --server <address> [--name <name>], or host sign-out|status|start|stop|run, host remote-control on|off, host folder allow|remove <folder>, host trust; each also takes --channel <channel> and --without-terminal";
 
 pub(super) const VERSION: &str = env!("CARGO_PKG_VERSION");
 const STARTING: std::time::Duration = std::time::Duration::from_secs(10);
@@ -25,6 +25,7 @@ enum Action {
     RemoteControl(bool),
     AllowFolder(String),
     RemoveFolder(String),
+    Trust,
     Start,
     Stop,
     Run,
@@ -40,7 +41,7 @@ pub(crate) struct Order {
 /// None when the arguments name a host by its session, as Misty's app does.
 pub(crate) fn read(args: &[String]) -> Option<Result<Order, String>> {
     let ours = match args.first()?.as_str() {
-        "sign-in" | "sign-out" | "remote-control" | "folder" | "start" | "run" => true,
+        "sign-in" | "sign-out" | "remote-control" | "folder" | "trust" | "start" | "run" => true,
         "status" | "stop" => !args.iter().any(|arg| arg == "--session"),
         _ => false,
     };
@@ -77,6 +78,7 @@ fn parse(args: &[String]) -> Result<Order, String> {
         },
         ["sign-out"] => Action::SignOut,
         ["status"] => Action::Status,
+        ["trust"] => Action::Trust,
         ["start"] => Action::Start,
         ["stop"] => Action::Stop,
         ["run"] => Action::Run,
@@ -131,6 +133,7 @@ fn carry_out(order: Order) -> Result<i32, String> {
             Action::SignOut => sign_out(&computer).await?,
             Action::Status => return status(&computer).await,
             Action::RemoteControl(on) => remote_control(&computer, on).await?,
+            Action::Trust => trust(&computer).await?,
             Action::Start => start(&computer).await?,
             Action::Stop => stop(&computer)?,
             Action::AllowFolder(folder) => {
@@ -151,16 +154,27 @@ async fn sign_in(computer: &Computer, server: &str, name: Option<String>) -> Res
     let base = server_base(server, cfg!(debug_assertions))?;
     let name = check_name(&name.unwrap_or_else(computer_name))?;
     let record = computer
-        .sign_in(base, &name, |started| {
-            println!(
-                "On a device where you use Misty, open Settings, Connections, Enter code, and type"
-            );
-            println!("\n  {}\n", shown(&started.code));
-            if !started.link.is_empty() {
-                println!("or open {} there.", shown(&started.link));
-            }
-            println!("Approve it only if Misty shows \"{name}\". Waiting for your answer.");
-        })
+        .sign_in(
+            base,
+            &name,
+            |started| {
+                println!(
+                    "On a computer where you use Misty, open Settings, Connections, Enter code."
+                );
+                println!("On your phone, open Settings, Security, Sign in another device.");
+                println!("There, type");
+                println!("\n  {}\n", shown(&started.code));
+                if !started.link.is_empty() {
+                    println!("or open {} there.", shown(&started.link));
+                }
+                println!("Approve it only if Misty shows \"{name}\". Waiting for your answer.");
+            },
+            |code| {
+                println!("\nNow Misty there asks to confirm this computer. Type");
+                println!("\n  {}\n", shown(code));
+                println!("Waiting for your answer.");
+            },
+        )
         .await?;
     println!(
         "Signed in to {} as {}. This computer is \"{}\".",
@@ -169,6 +183,10 @@ async fn sign_in(computer: &Computer, server: &str, name: Option<String>) -> Res
         shown(&record.device_name)
     );
     println!("Control from your other devices is off.");
+    // The computer is signed in either way, and `host trust` asks again.
+    if let Err(error) = let_control(computer, &record, true).await {
+        println!("{}. {TRUST_LATER}", shown(&error));
+    }
     let folders = allowed_folders(&computer.home)?;
     if !folders.is_empty() {
         println!("Agents may already work in these folders. Remove any that this account shouldn't have:");
@@ -185,6 +203,73 @@ async fn sign_in(computer: &Computer, server: &str, name: Option<String>) -> Res
         }
     );
     Ok(())
+}
+
+const TRUST_LATER: &str =
+    "To let one of your devices control this computer, run `misty-agents host trust` here.";
+
+/// Asks about each device that this computer doesn't know. Only a person who sees both screens can
+/// tell that the server names the right keys, so nothing but a terminal can answer.
+async fn let_control(
+    computer: &Computer,
+    record: &super::Record,
+    only_who_confirmed: bool,
+) -> Result<(), String> {
+    use std::io::{BufRead as _, IsTerminal as _, Write as _};
+    if !std::io::stdin().is_terminal() || !std::io::stdout().is_terminal() {
+        println!("{TRUST_LATER}");
+        return Ok(());
+    }
+    let (trust, found) = computer.strangers(record).await?;
+    let found: Vec<_> = found
+        .into_iter()
+        .filter(|device| device.confirmed_us || !only_who_confirmed)
+        .collect();
+    if found.is_empty() && !only_who_confirmed {
+        println!("There is no other device to ask about.");
+    }
+    for device in found {
+        let name = shown(&device.name);
+        println!("\nMay \"{name}\" control this computer? It has this check code:");
+        println!("\n  {}\n", device.check_code());
+        println!("Misty shows a device's check code on it, in Settings under Security.");
+        print!("Type yes if \"{name}\" shows the same code: ");
+        std::io::stdout()
+            .flush()
+            .map_err(|error| error.to_string())?;
+        let mut answer = String::new();
+        std::io::stdin()
+            .lock()
+            .read_line(&mut answer)
+            .map_err(|error| error.to_string())?;
+        if answer.trim().eq_ignore_ascii_case("yes") {
+            trust
+                .trust_confirmed_device(
+                    device.id,
+                    device.user_present_jkt,
+                    device.background_jkt,
+                    record.device_id.clone(),
+                )
+                .map_err(|error| error.to_string())?;
+            println!("\"{name}\" may control this computer once control from other devices is on.");
+        } else {
+            println!("\"{name}\" can't control this computer. {TRUST_LATER}");
+        }
+    }
+    Ok(())
+}
+
+async fn trust(computer: &Computer) -> Result<(), String> {
+    use std::io::IsTerminal as _;
+    if !std::io::stdin().is_terminal() {
+        return Err("only a person at a terminal can compare check codes".into());
+    }
+    let record = computer.record()?;
+    let paths = computer.paths(&record.session)?;
+    let _held = crate::server::try_hold(&paths)
+        .map_err(|error| error.to_string())?
+        .ok_or("Misty is running on this computer; run `misty-agents host stop` first")?;
+    let_control(computer, &record, false).await
 }
 
 async fn sign_out(computer: &Computer) -> Result<(), String> {
@@ -481,6 +566,7 @@ mod tests {
         );
         assert_eq!(action("sign-out"), Action::SignOut);
         assert_eq!(action("status"), Action::Status);
+        assert_eq!(action("trust"), Action::Trust);
         assert_eq!(action("start"), Action::Start);
         assert_eq!(action("stop"), Action::Stop);
         assert_eq!(action("run"), Action::Run);
@@ -506,6 +592,7 @@ mod tests {
             "folder allow a b",
             "folder allow --force",
             "run --channel a/b",
+            "trust phone",
             "start now",
             "status --bogus",
         ] {

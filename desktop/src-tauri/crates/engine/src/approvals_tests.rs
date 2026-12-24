@@ -174,6 +174,21 @@ fn only_the_sender_steers_or_stops_and_approvers_may_answer() {
 }
 
 #[test]
+fn same_owner_devices_and_automated_turns_may_be_stopped_or_steered() {
+    let mac = owner_scoped_sender("alice", "dev_mac");
+    let iphone = owner_scoped_sender("alice", "dev_iphone");
+    let bob_phone = owner_scoped_sender("bob", "dev_iphone");
+    assert!(may_steer_or_stop(&mac, &iphone));
+    assert!(!may_steer_or_stop(&mac, &bob_phone));
+    assert!(may_steer_or_stop("schedule", "dev_iphone"));
+    assert!(may_steer_or_stop("automation:nightly", "dev_mac"));
+    assert!(may_steer_or_stop("bot:researcher", "dev_mac"));
+    assert!(!may_steer_or_stop("schedule", ""));
+    assert!(may_owner_steer_or_stop("dev_mac", "dev_iphone", true));
+    assert!(!may_owner_steer_or_stop("dev_mac", "dev_iphone", false));
+}
+
+#[test]
 fn decisions_serialize_with_their_note() {
     let answer = ApprovalAnswer {
         decision: ApprovalDecision::DenyWithNote("not that".into()),

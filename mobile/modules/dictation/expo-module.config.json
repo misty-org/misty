@@ -1,0 +1,5 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["DictationModule", "MicrophoneModule"] },
+  "android": { "modules": ["com.mistysys.dictation.DictationModule", "com.mistysys.dictation.MicrophoneModule"] }
+}

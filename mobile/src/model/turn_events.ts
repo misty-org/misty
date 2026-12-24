@@ -1,10 +1,10 @@
 import { turnIsOver, type ConversationTurn, type TurnStatus } from "@misty/work/conversation/saved_turns";
 import type { Item, ItemBody } from "@misty/work/turns/turn_item_types";
 
-// What a computer would send back. The samples write it here, in the server's own format.
+// Local turn event builders matching the server's saved_turns format.
 
-let made = 0;
-export const newId = () => `local-${++made}`;
+/** The server and computers know things by it, so no two of them, on any phone, may be the same. */
+export const newId = () => globalThis.crypto.randomUUID!();
 
 type Event = [kind: string, payload: Record<string, unknown>];
 

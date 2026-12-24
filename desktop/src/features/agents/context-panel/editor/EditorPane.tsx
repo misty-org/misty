@@ -36,6 +36,7 @@ import { WorkspaceEditorCommands } from "./WorkspaceEditorCommands";
 import {
   BASIC_SETUP,
   editorFrameClass,
+  fileIndentation,
   IS_MAC,
   LINE_SELECTION,
   PANEL_THEME,
@@ -279,12 +280,13 @@ export function FileEditor({
       LINE_SELECTION,
       saveKeymap,
       ...languageExtension,
+      fileIndentation(name),
       links ?? [],
       ...searchExtensions,
       ...(wordWrap ? [EditorView.lineWrapping] : []),
       ...(extraExtensions ?? []),
     ],
-    [languageExtension, links, wordWrap, searchExtensions, saveKeymap, extraExtensions],
+    [languageExtension, name, links, wordWrap, searchExtensions, saveKeymap, extraExtensions],
   );
 
   const scoped = !!workspace;

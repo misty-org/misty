@@ -70,7 +70,9 @@ const paths = [
   host + "/tauri.macos.conf.json",
   host + "/tauri.windows.conf.json",
   // The project crate's tests read these requests, which the page checks too.
-  "desktop/src/features/editor/project_access_requests.json",
+  "packages/work/src/project/project_access_requests.json",
+  // As do the tests of which files are never sent to a model.
+  "packages/work/src/project/secret_file_cases.json",
   host + "/src/lib.rs",
   host + "/src/main.rs",
   "harness/Cargo.toml",

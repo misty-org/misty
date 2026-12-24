@@ -84,7 +84,7 @@ export function updateLocalWorkspace(
   scope: string,
   id: string,
   changes: Partial<Omit<WorkspaceEntry, "id">> &
-    Pick<LocalWorkspaceEntry, "sleeping" | "folded" | "parentId">,
+    Pick<LocalWorkspaceEntry, "sleeping" | "folded" | "parentId" | "trackerRef">,
 ) {
   storage.set(scope, (prev = empty) => ({
     ...prev,

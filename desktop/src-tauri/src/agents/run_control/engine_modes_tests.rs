@@ -111,7 +111,31 @@ fn only_an_engine_with_a_folder_sandbox_lists_a_no_asking_mode() {
 
 #[test]
 fn unconfined_acp_launchers_never_offer_or_resolve_bypass() {
-    for id in ["opencode", "cursor", "kiro", "pi", "muse", "fx", "gemini"] {
+    for id in [
+        "opencode",
+        "cursor",
+        "kiro",
+        "pi",
+        "muse",
+        "fx",
+        "gemini",
+        "copilot",
+        "droid",
+        "qwen-code",
+        "kimi",
+        "goose",
+        "codebuddy",
+        "omp",
+        "cline",
+        "kilo",
+        "devin",
+        "hermes",
+        "aug",
+        "mimo-code",
+        "dsh",
+        "qoder-cn",
+        "opencode2",
+    ] {
         let engine = engine_by_id(id).unwrap();
         assert!(!engine.folder_sandbox(), "{id}");
         assert!(!engine.supported_permissions().contains(&"bypass"), "{id}");

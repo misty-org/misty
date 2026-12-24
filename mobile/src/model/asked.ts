@@ -1,6 +1,7 @@
 import { askApp, type AppRequestOp, type AppRequests } from "@misty/work/host/app_requests";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { create } from "zustand";
+import { reasonOf } from "./reason";
 import { useStore } from "./store";
 
 type Entry = { answer?: unknown; problem?: string; loading: boolean };
@@ -12,9 +13,6 @@ const onScreen = new Map<string, { question: Question; pages: number }>();
 const latest = new Map<string, symbol>();
 
 export const workspaceGone = "This workspace isn’t on any of your computers anymore";
-
-export const reasonOf = (reason: unknown) =>
-  reason instanceof Error && reason.message ? reason.message : String(reason || "Something went wrong. Try again.");
 
 async function ask(key: string, { computerId, op, args }: Question) {
   const asked = Symbol();

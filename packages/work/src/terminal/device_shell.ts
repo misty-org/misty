@@ -110,14 +110,18 @@ export async function openShell(
   check: ShellCheck,
 ): Promise<DeviceShell> {
   check();
-  if (!folder) throw new Error("Choose an active personal project on that computer.");
+  if (!folder) throw new Error("Choose one of your workspaces on that computer.");
   // Match compact_args on hosts using serde_json's sorted map. The device
   // proof authenticates the exact JSON bytes, including the order of keys.
-  const shell = await hostTransport().request<HostTerminalInfo>(computerId, "terminal.open", {
-    folder,
-    scope: "personal",
-  });
+  type Answer = HostTerminalInfo | { stillWorking: string };
+  const { request } = hostTransport();
+  let shell = await request<Answer>(computerId, "terminal.open", { folder, scope: "personal" });
   check();
+  // A server can take longer to answer than one request may.
+  while ("stillWorking" in shell) {
+    shell = await request<Answer>(computerId, "app.wait", { id: shell.stillWorking });
+    check();
+  }
   if (!shell.created || !shell.running || shell.folder !== folder || !validId.test(shell.id))
     throw new Error("That computer did not open the requested terminal in the selected project.");
   return { computerId, folder, id: shell.id };

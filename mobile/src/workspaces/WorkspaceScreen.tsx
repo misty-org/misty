@@ -1,7 +1,7 @@
 import { checkoutNote } from "@misty/work/workspaces/worktree_names";
 import { EmptyState, GroupRow, IconButton, NavRow, Icon, Notice, PageHeader, RowGroup, SectionHeading, Spinner, Text } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { Ellipsis, FileDiff, Folder, FolderGit2, GitBranch, GitCommitHorizontal, GitPullRequest, Plus, SquareTerminal, CircleDot } from "lucide-react-native";
+import { Ellipsis, FileDiff, Folder, FolderGit2, GitBranch, GitCommitHorizontal, GitPullRequest, Play, Plus, SquareCode, SquareTerminal, CircleDot } from "lucide-react-native";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -11,9 +11,9 @@ import { askWorkspaces, useWorkspaceTree } from "@/model/workspace_store";
 import type { Workspace } from "@/model/types";
 import { useWorkspace } from "@/repository/AskedPage";
 import type { Pages, PagesNavigation } from "@/shell/pages";
-import { ConversationRow } from "@/work/ConversationRow";
 import { NewConversationSheet } from "@/work/NewConversationSheet";
 import { BranchSheet } from "./BranchSheet";
+import { ThreadList } from "./ThreadList";
 import { WorkspaceMenu } from "./WorkspaceMenu";
 import { CheckoutRow } from "./WorkspacesScreen";
 
@@ -38,6 +38,7 @@ function Opened({ workspace, problem: made, navigation }: { workspace: Workspace
   const online = Boolean(computer?.online);
   const changes = useAsked(online && repository?.git ? computer?.id : undefined, "git.changes", { workspace: id, scope: "all" });
   const conversations = useStore((state) => state.conversations).filter((item) => item.workspace_id === id);
+  const [threadId, setThreadId] = useState<string>();
   const [sheet, setSheet] = useState<"new" | "branch" | "menu">();
   const [told, setTold] = useState(made);
   const { doing, problem, setProblem, run } = useDoing();
@@ -60,6 +61,7 @@ function Opened({ workspace, problem: made, navigation }: { workspace: Workspace
         {online && unread ? <Notice tone="error" message={unread} action={{ label: "Try again", onPress: () => void Promise.all([tree.reload(), changes.reload()]) }} className="mx-3" /> : null}
         {online ? (
           <RowGroup>
+            <GroupRow icon={SquareCode} label="Editor" onPress={() => navigation.navigate("Editor", { workspaceId: id })} />
             {repository?.git ? (
               <>
                 <GroupRow icon={GitBranch} label="Branch" value={changes.answer?.status.branch} acts busy={!changes.answer && changes.loading} onPress={() => setSheet("branch")} />
@@ -68,6 +70,7 @@ function Opened({ workspace, problem: made, navigation }: { workspace: Workspace
             ) : null}
             <GroupRow icon={Folder} label="Files" onPress={() => navigation.navigate("Folder", { workspaceId: id, path: "" })} />
             <GroupRow icon={SquareTerminal} label="Terminal" onPress={() => navigation.navigate("Terminal", { workspaceId: id })} />
+            <GroupRow icon={Play} label="Scripts" onPress={() => navigation.navigate("Scripts", { workspaceId: id })} />
             {repository?.git ? (
               <>
                 <GroupRow icon={GitCommitHorizontal} label="Commits" onPress={() => navigation.navigate("Commits", { workspaceId: id })} />
@@ -79,11 +82,16 @@ function Opened({ workspace, problem: made, navigation }: { workspace: Workspace
         ) : (
           <Notice message={`${name} is asleep or offline. Its files, branches and terminal can be used when it’s awake. A message you send waits for it.`} className="mx-3" />
         )}
-        <View>
-          <SectionHeading title="Conversations" end={<IconButton label="New conversation" icon={Plus} onPress={() => setSheet("new")} />} />
-          {conversations.map((item) => <ConversationRow key={item.id} conversation={item} onPress={() => navigation.navigate("Conversation", { id: item.id })} />)}
-          {conversations.length ? null : <NavRow mark={<Icon icon={Plus} color="cream-muted" />} label="Start the first one" onPress={() => setSheet("new")} />}
-        </View>
+        <ThreadList
+          workspaceId={id}
+          git={online && Boolean(repository?.git)}
+          conversations={conversations}
+          onOpen={(conversation) => navigation.navigate("Conversation", { id: conversation })}
+          onNew={(thread) => {
+            setThreadId(thread);
+            setSheet("new");
+          }}
+        />
         {repository?.git ? (
           <View>
             <SectionHeading title="Other worktrees" end={<IconButton label="New worktree" icon={Plus} onPress={() => navigation.navigate("NewWorktree", { workspaceId: id })} />} />
@@ -103,7 +111,7 @@ function Opened({ workspace, problem: made, navigation }: { workspace: Workspace
           </View>
         ) : null}
       </ScrollView>
-      <NewConversationSheet open={sheet === "new"} onClose={close} workspaceId={id} onStarted={(started) => navigation.navigate("Conversation", { id: started })} />
+      <NewConversationSheet open={sheet === "new"} onClose={close} workspaceId={id} threadId={threadId} onStarted={(started) => navigation.navigate("Conversation", { id: started })} />
       <BranchSheet workspaceId={id} open={sheet === "branch"} onClose={close} />
       <WorkspaceMenu
         workspace={workspace}

@@ -6,7 +6,7 @@ import { SpaceSwitcher, useSpaceSwitcher } from "./SpaceSwitcher";
 
 const world = vi.hoisted(() => ({
   spaces: [
-    { id: "local", name: "Private", is_personal: true, member_count: 1 },
+    { id: "local", name: "Private", member_count: 1 },
     { id: "team", name: "Design", member_count: 4 },
     { id: "work", name: "Engineering", member_count: 12 },
     { id: "club", name: "Club", member_count: 3 },

@@ -7,15 +7,14 @@ typealias Notice = [String: Any]
 
 func notice(in info: [AnyHashable: Any]) -> Notice? { info["misty"] as? Notice }
 
-/// Takes away the notifications about a chat, or with no Space the one about agents, and sets the number on the icon.
-func clearNotices(space: String?, channel: String?, then done: @escaping () -> Void) {
+/// Takes away the notifications about a chat, or the one about agents or tasks, and sets the number on the icon.
+func clearNotices(code: String, space: String?, channel: String?, then done: @escaping () -> Void) {
   let center = UNUserNotificationCenter.current()
   center.getDeliveredNotifications { shown in
     let (read, left) = shown.reduce(into: ([String](), 0)) { found, item in
       guard let told = notice(in: item.request.content.userInfo) else { return }
-      let matches = space == nil
-        ? told["code"] as? String == "agents"
-        : told["space"] as? String == space && told["channel"] as? String == channel
+      let same = space == nil || (told["space"] as? String == space && told["channel"] as? String == channel)
+      let matches = told["code"] as? String == code && same
       if matches { found.0.append(item.request.identifier) } else { found.1 += 1 }
     }
     center.removeDeliveredNotifications(withIdentifiers: read)
@@ -40,8 +39,26 @@ public class NoticesModule: Module {
       return NoticeSubscriber.waiting
     }
 
-    AsyncFunction("clear") { (space: String?, channel: String?, promise: Promise) in
-      clearNotices(space: space, channel: channel) { promise.resolve() }
+    AsyncFunction("clear") { (code: String, space: String?, channel: String?, promise: Promise) in
+      clearNotices(code: code, space: space, channel: channel) { promise.resolve() }
     }
+
+    /// Another account opens, so nothing of this one stays on the lock screen or the icon.
+    Function("clearAll") {
+      UNUserNotificationCenter.current().removeAllDeliveredNotifications()
+      DispatchQueue.main.async { UIApplication.shared.applicationIconBadgeNumber = 0 }
+    }
+
+    /// What the person lets notifications do, in iOS's own settings.
+    AsyncFunction("allowed") { (promise: Promise) in
+      UNUserNotificationCenter.current().getNotificationSettings { settings in
+        promise.resolve(["count": settings.badgeSetting == .enabled, "sound": settings.soundSetting == .enabled])
+      }
+    }
+
+    AsyncFunction("openSettings") {
+      let address = if #available(iOS 16.0, *) { UIApplication.openNotificationSettingsURLString } else { UIApplication.openSettingsURLString }
+      if let url = URL(string: address) { UIApplication.shared.open(url) }
+    }.runOnQueue(.main)
   }
 }

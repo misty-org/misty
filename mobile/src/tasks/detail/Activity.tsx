@@ -1,28 +1,25 @@
 import { said, who } from "@misty/work/tasks/task_activity";
 import type { TaskComment, TaskDetail } from "@misty/work/tasks/task_types";
-import { ActionSheet, ActivityComment, ActivityLine, afterSheet, MessageText, Notice, SectionHeading } from "@misty/ui-native";
+import { ActionSheet, ActivityComment, ActivityLine, afterSheet, ConfirmSheet, Markdown, SectionHeading, Text, type MarkdownProps } from "@misty/ui-native";
 import * as Clipboard from "expo-clipboard";
 import { Copy, Pencil, Trash2 } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { Face } from "@/chats/Face";
-import { PersonSheet } from "@/chats/PersonSheet";
 import { shortTime } from "@/chats/time";
-import { useDoing } from "@/model/asked";
 import { useChats } from "@/model/chat_store";
 import { useTaskPeople, useTasks } from "@/model/task_store";
 import { ActivityMark } from "../ActivityMark";
 import { TaskFace } from "../TaskFace";
 
 /** What was done to the task and said about it, oldest first. */
-export function Activity({ detail, names, editingId, onEdit }: { detail: TaskDetail; names: string[]; editingId?: string; onEdit: (comment: TaskComment) => void }) {
+export function Activity({ detail, words, onPerson, editingId, onEdit }: { detail: TaskDetail; /** How what was said is drawn. */ words: Omit<MarkdownProps, "text">; onPerson: (id: string | undefined) => void; editingId?: string; onEdit: (comment: TaskComment) => void }) {
   const { activity, comments, task } = detail;
   const people = useChats((state) => state.people);
   const everyone = useTaskPeople();
   const labels = useTasks((state) => state.labels);
   const [held, setHeld] = useState<{ comment: TaskComment; open: boolean }>();
-  const [personId, setPersonId] = useState<string>();
-  const { problem, run } = useDoing();
+  const [deleting, setDeleting] = useState(false);
   const items = useMemo(
     () =>
       [
@@ -31,11 +28,10 @@ export function Activity({ detail, names, editingId, onEdit }: { detail: TaskDet
       ].sort((a, b) => a.at - b.at),
     [activity, comments],
   );
-  if (!items.length) return null;
   return (
     <View className="pt-2">
       <SectionHeading title="Activity" />
-      {problem ? <Notice tone="error" message={problem} className="mx-3 my-1" /> : null}
+      {items.length ? null : <Text tone="muted" className="px-4 py-2">No activity yet</Text>}
       {items.map(({ id, at, entry, comment }) => {
         if (entry) return <ActivityLine key={id} mark={<ActivityMark entry={entry} />} name={who(everyone, entry.actor_user_id, entry.actor_github)} text={said(entry, everyone, labels)} when={shortTime(at)} />;
         if (!comment) return null;
@@ -47,19 +43,15 @@ export function Activity({ detail, names, editingId, onEdit }: { detail: TaskDet
             face={person ? <Face person={person} size="xs" /> : <TaskFace />}
             name={name}
             when={shortTime(at)}
-            spoken={`${name}, ${shortTime(at)}. ${comment.body.replace(/[`*]/g, "")}${comment.edited_at ? ", edited" : ""}`}
+            spoken={`${name}, ${shortTime(at)}. ${comment.body.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[`*]/g, "")}${comment.edited_at ? ", edited" : ""}`}
             active={id === editingId}
-            onOpenPerson={() => setPersonId(person?.id)}
+            onOpenPerson={() => onPerson(person?.id)}
             onLongPress={() => setHeld({ comment, open: true })}
             accessibilityActions={[{ name: "more", label: "Comment actions" }]}
             onAccessibilityAction={() => setHeld({ comment, open: true })}
           >
-            <MessageText
-              text={comment.body}
-              mentions={names}
-              edited={Boolean(comment.edited_at)}
-              onMention={(name) => setPersonId(people.find((item) => item.name === name)?.id)}
-            />
+            <Markdown {...words} text={comment.body} selectable={false} />
+            {comment.edited_at ? <Text size="micro" tone="muted">(edited)</Text> : null}
           </ActivityComment>
         );
       })}
@@ -73,12 +65,20 @@ export function Activity({ detail, names, editingId, onEdit }: { detail: TaskDet
                 // The message box can't take focus until the sheet over it is gone.
                 ...(held.comment.can_edit ? [{ label: "Edit", icon: Pencil, onPress: () => afterSheet(() => onEdit(held.comment)) }] : []),
                 { label: "Copy", icon: Copy, onPress: () => void Clipboard.setStringAsync(held.comment.body) },
-                ...(held.comment.can_edit ? [{ label: "Delete", icon: Trash2, danger: true, onPress: () => void run("delete", () => useTasks.getState().act(task.id, (api) => api.deleteComment(task.space_id, held.comment.id))) }] : []),
+                ...(held.comment.can_edit ? [{ label: "Delete", icon: Trash2, danger: true, onPress: () => afterSheet(() => setDeleting(true)) }] : []),
               ]
             : []
         }
       />
-      <PersonSheet personId={personId} onClose={() => setPersonId(undefined)} />
+      <ConfirmSheet
+        open={deleting}
+        onClose={() => setDeleting(false)}
+        title="Delete comment?"
+        body="This comment goes for good."
+        confirm="Delete"
+        danger
+        onConfirm={() => held && useTasks.getState().act(task.id, (api) => api.deleteComment(task.space_id, held.comment.id))}
+      />
     </View>
   );
 }

@@ -121,9 +121,14 @@ pub(crate) fn origin_of(url: &url::Url) -> String {
 }
 
 pub(crate) fn endpoint(base: &url::Url, path: &str) -> url::Url {
+    // Set as a path, a question mark would become a part of the address.
+    let (path, query) = match path.split_once('?') {
+        Some((path, query)) => (path, Some(query)),
+        None => (path, None),
+    };
     let mut endpoint = base.clone();
     endpoint.set_path(&format!("{}{path}", base.path().trim_end_matches('/')));
-    endpoint.set_query(None);
+    endpoint.set_query(query);
     endpoint
 }
 
@@ -144,6 +149,15 @@ pub(crate) fn base_of(raw: &str) -> Result<url::Url, HostError> {
 pub(crate) enum Failure {
     SignedOut,
     Server(String),
+}
+
+impl std::fmt::Display for Failure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::SignedOut => f.write_str("this computer is signed out"),
+            Self::Server(why) => f.write_str(why),
+        }
+    }
 }
 
 pub(crate) type Nonce = Mutex<Option<String>>;
@@ -422,6 +436,14 @@ impl Realtime {
             account: known.map(|(_, account)| account),
             connected: self.connection.borrow().is_some(),
         }
+    }
+
+    /// Returns the thumbprint of this host's sealed session proof key for the signed-in server origin.
+    pub(crate) fn local_host_jkt(&self) -> Option<String> {
+        let api_base = self.status().api_base?;
+        let base = base_of(&api_base).ok()?;
+        let key = self.key_for(&origin_of(&base)).ok()?;
+        Some(key.thumbprint().to_owned())
     }
 
     fn key_for(&self, origin: &str) -> Result<Arc<ProofKey>, String> {
@@ -762,6 +784,14 @@ impl Realtime {
         body: serde_json::Value,
     ) -> Result<serde_json::Value, Failure> {
         self.call_method(reqwest::Method::PUT, path, body).await
+    }
+
+    pub(crate) async fn patch(
+        &self,
+        path: &str,
+        body: serde_json::Value,
+    ) -> Result<serde_json::Value, Failure> {
+        self.call_method(reqwest::Method::PATCH, path, body).await
     }
 
     async fn call_method(

@@ -1,29 +1,10 @@
 // Keep existing Misty project and kind filters.
+import { libraryMatches, updatedSince } from "@misty/work/files/library_list";
 import { useEffect, useMemo, useState } from "react";
-import {
-  artifactTypeLabel,
-  artifactVisualKind,
-  sortArtifacts,
-  type ArtifactSortOrder,
-} from "./artifact_kinds";
+import { artifactVisualKind, sortArtifacts, type ArtifactSortOrder } from "./artifact_kinds";
 import type { Artifact } from "./artifact_types";
 
-const day = 86_400_000;
-export function updatedSince(filter: string, now: number): number | null {
-  switch (filter) {
-    case "today": {
-      const start = new Date(now);
-      start.setHours(0, 0, 0, 0);
-      return start.getTime();
-    }
-    case "week":
-      return now - 7 * day;
-    case "month":
-      return now - 30 * day;
-    default:
-      return null;
-  }
-}
+export { updatedSince };
 
 export function useArtifactList(
   rows: Artifact[],
@@ -58,9 +39,7 @@ export function useArtifactList(
             (!kindFilter.length || kindFilter.includes(artifactVisualKind(file))) &&
             (project === "all" || file.project_id === project) &&
             (start === null || Date.parse(file.updated_at) >= start) &&
-            (!needle ||
-              file.name.toLocaleLowerCase().includes(needle) ||
-              artifactTypeLabel(file).toLocaleLowerCase().includes(needle)),
+            libraryMatches(file, needle),
         ),
         order,
         direction,

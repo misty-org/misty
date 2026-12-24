@@ -15,6 +15,7 @@ export class APIRequestError extends Error {
 
 function apiErrorMessage(code: string | undefined, fallback: string): string {
   const messages: Record<string, string> = {
+    device_confirmation_required: "Confirm this computer on another of your devices first.",
     not_authenticated: "Your Misty session is unavailable. Sign out, then sign in again.",
     forbidden: "You do not have permission to perform that action.",
     not_found: "That Misty resource no longer exists.",

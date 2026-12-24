@@ -373,7 +373,7 @@ pub(crate) fn merge_plan(from: &Path, into: &Path, policy: MergePolicy) -> io::R
     Ok(plan)
 }
 
-fn steps_of(plan: &Plan) -> Result<Vec<Step>, String> {
+pub(super) fn steps_of(plan: &Plan) -> Result<Vec<Step>, String> {
     plan.moves
         .iter()
         .map(|planned| {

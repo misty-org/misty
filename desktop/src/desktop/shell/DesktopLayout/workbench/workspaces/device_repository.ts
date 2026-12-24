@@ -1,7 +1,8 @@
 import { Refused } from "@misty/work/host/refused";
 import { resolveBlocks } from "@misty/ui/review";
 import { itemRemote } from "@misty/work/git/forge_items";
-import { forgeKindFromUrl } from "@misty/work/git/forge_words";
+import { forgeKindFromUrl, formatForgeError } from "@misty/work/git/forge_words";
+import type { DraftContext } from "@misty/work/git/source_drafts";
 import type {
   ChangedPath,
   DiffSource,
@@ -9,7 +10,7 @@ import type {
 } from "@misty/work/git/repository_requests";
 import { repoWebUrl } from "@misty/work/tasks/project_source";
 import { spaceWindow } from "@/features/app-windows";
-import { issueTemplateSource } from "@/features/spaces";
+import { issueTemplateSource, promptForDevice } from "@/features/spaces";
 import { bothSidesChanged, committedBeforePushFailed } from "@misty/work/git/working_tree";
 import {
   hasPendingChatEditsIn,
@@ -77,6 +78,10 @@ async function issueSource(folder: string) {
   if (!page || forgeKindFromUrl(page) !== "github") return undefined;
   return issueTemplateSource(folder, page, spaceWindow().spaceId ?? undefined);
 }
+const wordsFor = (account: string, draft: DraftContext) =>
+  promptForDevice(account, draft).catch((error: unknown) => {
+    throw new Refused(formatForgeError(error, "Couldn’t prepare the draft."));
+  });
 const pageOf = (cursor: string | null) => Number(cursor) || 1;
 
 /** Does something to a checkout, and tells the views of it that are open here. */
@@ -96,10 +101,13 @@ export const repositoryAnswers: {
     args: RepositoryRequests[Op]["args"],
   ) => Promise<RepositoryRequests[Op]["answer"]>;
 } = {
-  "git.changes": async (owner, { workspace, scope }) => {
+  "git.changes": async (owner, { workspace, scope, draft }) => {
     const folder = await folderOf(owner, workspace);
     const status = await repositoryForgeAPI.status(folder);
     const { base, forge } = await remoteOf(folder);
+    // Only the words are wanted, so no file is read.
+    if (draft)
+      return { status, base, forge, files: [], prompt: await wordsFor(owner.account, draft) };
     const read = (side: typeof scope) =>
       repositoryForgeAPI.workingDiff(folder, side, base || undefined).then(withoutLines);
     const files = await read(scope);
@@ -197,9 +205,19 @@ export const repositoryAnswers: {
       pulls: pulls.map(({ body: _body, reviewComments: _comments, ...pull }) => pull),
     };
   },
-  "pulls.get": async (owner, { workspace, number, filter }) => {
-    const pulls = await repositoryForgeAPI.pullRequests(await folderOf(owner, workspace), filter);
-    const pull = pulls.find((item) => item.number === number);
+  "pulls.get": async (owner, { workspace, number, filter, url }) => {
+    const folder = await folderOf(owner, workspace);
+    const pulls = await repositoryForgeAPI.pullRequests(folder, filter);
+    const remote = url && itemRemote(url, number);
+    // The list has the newest ones only. One found further down is read by itself.
+    const pull =
+      pulls.find((item) => item.number === number) ??
+      (remote
+        ? await repositoryForgeAPI.trackerPullRequest(owner.account, folder, remote, filter, {
+            number,
+            url,
+          })
+        : undefined);
     if (!pull) throw new Refused("This pull request isn’t in that list anymore.");
     return pull;
   },
@@ -281,9 +299,18 @@ export const repositoryAnswers: {
     const issues = await repositoryForgeAPI.issues(await folderOf(owner, workspace), filter);
     return { issues: issues.map(({ body: _body, comments: _comments, ...issue }) => issue) };
   },
-  "issues.get": async (owner, { workspace, number, filter }) => {
-    const issues = await repositoryForgeAPI.issues(await folderOf(owner, workspace), filter);
-    const issue = issues.find((item) => item.number === number);
+  "issues.get": async (owner, { workspace, number, filter, url }) => {
+    const folder = await folderOf(owner, workspace);
+    const issues = await repositoryForgeAPI.issues(folder, filter);
+    const remote = url && itemRemote(url, number);
+    const issue =
+      issues.find((item) => item.number === number) ??
+      (remote
+        ? await repositoryForgeAPI.trackerIssue(owner.account, folder, remote, filter, {
+            number,
+            url,
+          })
+        : undefined);
     if (!issue) throw new Refused("This issue isn’t in that list anymore.");
     return issue;
   },

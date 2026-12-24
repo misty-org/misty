@@ -21,42 +21,34 @@ import {
   PriorityMark,
   TagDot,
   TaskStatusMark,
-  taskPriorities,
-  taskPriorityName,
-  taskStatuses,
-  taskStatusName,
 } from "@misty/ui";
 import { TaskPersonFace, type TaskPeople } from "./TaskFace";
-import { DateConditionDialog, conditionWords } from "./TaskDateFilterDialog";
+import { DateConditionDialog } from "./TaskDateFilterDialog";
 import {
-  assigneeKey,
+  conditionWords,
+  filterOptionCount,
+  filterOptions,
+  filterSubjects,
+  isDateSubject,
+  operatorOf,
+  operatorsFor,
+  resetFilters,
+  setOperator,
+  subjectFilter,
+  subjectName,
+  type FilterOperator,
+  type FilterOption,
+} from "@misty/work/tasks/task_filters";
+import {
   fieldSubject,
   filterCount,
   setSubject,
-  subjectField,
   toggleValue,
   type BaseSubject,
   type FilterSubject,
-  type SubjectFilter,
   type TaskFilter,
 } from "@misty/work/tasks/task_view";
-import { picks } from "@misty/work/tasks/task_fields";
 import type { ProjectField, SpaceTask, TaskLabel } from "@misty/work/tasks/task_types";
-
-interface Option {
-  value: string;
-  label: string;
-  icon?: React.ReactElement;
-}
-
-const subjectNames: Record<BaseSubject, string> = {
-  status: "Status",
-  assignee: "Assignee",
-  priority: "Priority",
-  labels: "Labels",
-  start: "Start date",
-  due: "Due date",
-};
 
 const subjectIcons: Record<BaseSubject, React.ComponentType> = {
   status: () => <TaskStatusMark status="in_progress" bare />,
@@ -67,144 +59,14 @@ const subjectIcons: Record<BaseSubject, React.ComponentType> = {
   due: CalendarDays,
 };
 
-function fieldOf(subject: FilterSubject, fields: ProjectField[]) {
-  const id = subjectField(subject);
-  return id ? fields.find((field) => field.id === id) : undefined;
+function optionIcon(option: FilterOption, people: TaskPeople) {
+  if (option.status) return <TaskStatusMark status={option.status} bare />;
+  if (option.priority) return <PriorityMark priority={option.priority} bare />;
+  if (option.labelTone !== undefined)
+    return <TagDot color={option.labelTone} label={option.label} />;
+  if (option.userId !== undefined)
+    return <TaskPersonFace userId={option.userId || undefined} people={people} size="glyph" />;
 }
-
-function nameOf(subject: FilterSubject, fields: ProjectField[]) {
-  return subjectField(subject)
-    ? (fieldOf(subject, fields)?.name ?? "Field")
-    : subjectNames[subject as BaseSubject];
-}
-
-function isDateSubject(subject: FilterSubject, fields: ProjectField[]) {
-  return subject === "start" || subject === "due" || fieldOf(subject, fields)?.kind === "date";
-}
-
-function fieldOptions(field: ProjectField): Option[] {
-  switch (field.kind) {
-    case "select":
-    case "multiselect":
-      return [
-        ...field.options.map((option) => ({ value: option, label: option })),
-        { value: "none", label: "Not set" },
-      ];
-    case "checkbox":
-      return [
-        { value: "true", label: "Checked" },
-        { value: "false", label: "Not checked" },
-      ];
-    default:
-      return [
-        { value: "set", label: "Set" },
-        { value: "none", label: "Not set" },
-      ];
-  }
-}
-
-function options(
-  subject: FilterSubject,
-  people: TaskPeople,
-  labels: TaskLabel[],
-  me: string,
-  fields: ProjectField[] = [],
-): Option[] {
-  const field = fieldOf(subject, fields);
-  if (subjectField(subject)) return field ? fieldOptions(field) : [];
-  switch (subject as BaseSubject) {
-    case "status":
-      return taskStatuses.map((status) => ({
-        value: status,
-        label: taskStatusName(status),
-        icon: <TaskStatusMark status={status} bare />,
-      }));
-    case "priority":
-      return taskPriorities.map((priority) => ({
-        value: priority,
-        label: taskPriorityName(priority),
-        icon: <PriorityMark priority={priority} bare />,
-      }));
-    case "assignee":
-      return [
-        {
-          value: "none",
-          label: "No one",
-          icon: <TaskPersonFace people={people} size="glyph" />,
-        },
-        ...people.members
-          .slice()
-          .sort((a, b) => (a.user_id === me ? -1 : b.user_id === me ? 1 : 0))
-          .map((member) => ({
-            value: `user:${member.user_id}`,
-            label: member.user_id === me ? `${member.name} (you)` : member.name,
-            icon: <TaskPersonFace userId={member.user_id} people={people} size="glyph" />,
-          })),
-      ];
-    case "labels":
-      return labels.map((label) => ({
-        value: label.id,
-        label: label.name,
-        icon: <TagDot color={label.tone} label={label.name} />,
-      }));
-    case "start":
-      return [{ value: "none", label: "No start date" }];
-    case "due":
-      return [
-        { value: "this_week", label: "Due this week" },
-        { value: "next_week", label: "Due next week" },
-        { value: "none", label: "No due date" },
-      ];
-  }
-}
-
-function countFor(subject: FilterSubject, value: string, tasks: SpaceTask[]) {
-  const fieldId = subjectField(subject);
-  if (fieldId) {
-    if (value === "none" || value === "set" || value === "false" || value === "true")
-      return undefined;
-    return tasks.filter((task) =>
-      picks(task.fields?.[fieldId] ?? "")
-        .concat(task.fields?.[fieldId] ?? "")
-        .includes(value),
-    ).length;
-  }
-  switch (subject) {
-    case "status":
-      return tasks.filter((task) => task.status === value).length;
-    case "priority":
-      return tasks.filter((task) => task.priority === value).length;
-    case "assignee":
-      return tasks.filter((task) => assigneeKey(task) === value).length;
-    case "labels":
-      return tasks.filter((task) => task.label_ids.includes(value)).length;
-    default:
-      return undefined;
-  }
-}
-
-function operatorsFor(item: SubjectFilter, fields: ProjectField[]) {
-  const many = item.values.length + (item.condition ? 1 : 0) > 1;
-  if (item.subject === "labels" || fieldOf(item.subject, fields)?.kind === "multiselect")
-    return [
-      { value: "any", label: many ? "include any of" : "include" },
-      { value: "all", label: "include all of" },
-      { value: "not", label: "exclude" },
-    ];
-  return [
-    { value: "is", label: many ? "is any of" : "is" },
-    { value: "not", label: many ? "is none of" : "is not" },
-  ];
-}
-
-function operatorOf(item: SubjectFilter, fields: ProjectField[]) {
-  if (item.negated) return "not";
-  if (item.subject === "labels" || fieldOf(item.subject, fields)?.kind === "multiselect")
-    return item.all ? "all" : "any";
-  return "is";
-}
-
-const subjects: BaseSubject[] = ["status", "assignee", "priority", "labels", "start", "due"];
 
 function SubjectItems({
   subject,
@@ -227,11 +89,7 @@ function SubjectItems({
   onFilter(next: TaskFilter): void;
   onDates(subject: FilterSubject): void;
 }) {
-  const current = filter.subjects.find((item) => item.subject === subject) ?? {
-    subject,
-    values: [],
-    negated: false,
-  };
+  const current = subjectFilter(filter, subject);
   const on = current.values.length > 0 || Boolean(current.condition);
   return (
     <>
@@ -240,13 +98,7 @@ function SubjectItems({
           <MenuRadioGroup
             value={operatorOf(current, fields)}
             onValueChange={(operator) =>
-              onFilter(
-                setSubject(filter, {
-                  ...current,
-                  negated: operator === "not",
-                  all: operator === "all",
-                }),
-              )
+              onFilter(setOperator(filter, current, operator as FilterOperator))
             }
           >
             {operatorsFor(current, fields).map((operator) => (
@@ -256,12 +108,12 @@ function SubjectItems({
           <MenuSeparator />
         </>
       ) : null}
-      {options(subject, people, labels, me, fields).map((option) => {
-        const count = countFor(subject, option.value, tasks);
+      {filterOptions(subject, { members: people.members, labels, me, fields }).map((option) => {
+        const count = filterOptionCount(subject, option.value, tasks);
         return (
           <MenuCheckItem
             key={option.value}
-            icon={option.icon}
+            icon={optionIcon(option, people)}
             label={count === undefined ? option.label : `${option.label} ${count}`}
             checked={current.values.includes(option.value)}
             closeOnSelect={false}
@@ -329,13 +181,13 @@ export function TaskFilterMenu({
           variant={count ? "secondary" : undefined}
         />
         <DropdownMenuContent align="end">
-          {subjects
+          {filterSubjects
             .filter((subject) => !(hideStatus && subject === "status"))
             .filter((subject) => subject !== "labels" || labels.length)
             .map((subject) => {
               const Icon = subjectIcons[subject];
               return (
-                <MenuSubmenu key={subject} icon={<Icon />} label={subjectNames[subject]}>
+                <MenuSubmenu key={subject} icon={<Icon />} label={subjectName(subject, fields)}>
                   <SubjectItems
                     subject={subject}
                     filter={filter}
@@ -372,7 +224,7 @@ export function TaskFilterMenu({
               <MenuItem
                 icon={RotateCcw}
                 label="Reset filters"
-                onSelect={() => onFilter({ ...filter, subjects: [] })}
+                onSelect={() => onFilter(resetFilters(filter))}
               />
             </>
           ) : null}
@@ -380,15 +232,10 @@ export function TaskFilterMenu({
       </DropdownMenu>
       {dates ? (
         <DateConditionDialog
-          title={nameOf(dates, fields)}
-          start={filter.subjects.find((item) => item.subject === dates)?.condition}
+          title={subjectName(dates, fields)}
+          start={subjectFilter(filter, dates).condition}
           onApply={(condition) => {
-            const current = filter.subjects.find((item) => item.subject === dates) ?? {
-              subject: dates,
-              values: [],
-              negated: false,
-            };
-            onFilter(setSubject(filter, { ...current, condition }));
+            onFilter(setSubject(filter, { ...subjectFilter(filter, dates), condition }));
           }}
           onClose={() => setDates(null)}
         />

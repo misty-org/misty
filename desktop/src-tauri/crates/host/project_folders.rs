@@ -10,6 +10,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use serde::{Deserialize, Serialize};
 
+use crate::ssh_projects::{real_addresses, SshFolder};
+
 const FILE: &str = "project_folders.json";
 const MOST_LINKED: usize = 512;
 
@@ -21,6 +23,9 @@ struct Kept {
     /// What the owner linked in Misty on this computer.
     #[serde(default)]
     linked: BTreeSet<PathBuf>,
+    /// The same on the owner's SSH servers, as addresses. Each server decides for itself too.
+    #[serde(default)]
+    ssh: BTreeSet<String>,
     /// Where the owner let code help run, which can run a project's own code.
     #[serde(default)]
     code_help: BTreeSet<PathBuf>,
@@ -74,6 +79,30 @@ fn real_folder(raw: &Path) -> Option<PathBuf> {
         .filter(|path| path.is_dir())
 }
 
+/// Where a folder that may not exist yet would really be made. The part that exists is resolved as the system does it.
+fn real_place(raw: &Path) -> Option<PathBuf> {
+    if !raw.is_absolute() {
+        return None;
+    }
+    let mut there = raw;
+    let mut missing = Vec::new();
+    loop {
+        if let Ok(real) = std::fs::canonicalize(there) {
+            let place = missing
+                .iter()
+                .rev()
+                .fold(real.clone(), |at, name| at.join(name));
+            return real.is_dir().then_some(place);
+        }
+        // A link to something that isn't there could lead anywhere.
+        if std::fs::symlink_metadata(there).is_ok() {
+            return None;
+        }
+        missing.push(there.file_name()?);
+        there = there.parent()?;
+    }
+}
+
 fn not_open(path: &Path) -> Refusal {
     (
         "folder_not_open",
@@ -120,16 +149,57 @@ impl ProjectFolders {
     }
 
     /// Takes the folders linked in Misty here, in place of the ones before.
-    pub(crate) fn link(&self, folders: Vec<PathBuf>) -> Result<(), String> {
+    pub(crate) fn link(
+        &self,
+        folders: Vec<PathBuf>,
+        ssh: Option<Vec<String>>,
+    ) -> Result<(), String> {
         let linked: BTreeSet<PathBuf> = folders
             .iter()
             .take(MOST_LINKED)
             .filter_map(|folder| real_folder(folder))
             .collect();
-        if lock(&self.kept).linked == linked {
-            return Ok(());
+        let mut ssh = ssh.map_or_else(|| self.on_servers(), real_addresses);
+        while ssh.len() > MOST_LINKED {
+            ssh.pop_last();
         }
-        self.change(|kept| kept.linked = linked)
+        {
+            let kept = lock(&self.kept);
+            if kept.linked == linked && kept.ssh == ssh {
+                return Ok(());
+            }
+        }
+        self.change(|kept| {
+            kept.linked = linked;
+            kept.ssh = ssh;
+        })
+    }
+
+    /// The addresses of the folders on SSH servers that the owner opened in Misty here.
+    pub(crate) fn on_servers(&self) -> BTreeSet<String> {
+        lock(&self.kept).ssh.clone()
+    }
+
+    /// A folder on an SSH server, when it is one the owner opened here or lies in one.
+    pub(crate) fn open_on_server(&self, raw: &Path) -> Result<SshFolder, Refusal> {
+        let asked = SshFolder::parse(raw)
+            .ok_or_else(|| ("denied", "Choose a folder by its full path.".to_owned()))?;
+        let open = lock(&self.kept)
+            .ssh
+            .iter()
+            .filter_map(|kept| SshFolder::parse(Path::new(kept)))
+            .any(|kept| asked.inside(&kept));
+        if open {
+            Ok(asked)
+        } else {
+            Err((
+                "folder_not_open",
+                format!(
+                    "This folder on {} isn\u{2019}t open to your other devices. Open it in Misty on that computer first.",
+                    asked.server
+                ),
+            ))
+        }
     }
 
     fn holds_own_files(&self, folder: &Path) -> bool {
@@ -163,6 +233,20 @@ impl ProjectFolders {
             .into_iter()
             .filter(|folder| !self.holds_own_files(folder))
             .collect()
+    }
+
+    /// The folders the owner linked in Misty here, each by itself.
+    pub(crate) fn workspaces(&self) -> BTreeSet<PathBuf> {
+        let linked = lock(&self.kept).linked.clone();
+        linked
+            .into_iter()
+            .filter(|folder| !self.holds_own_files(folder))
+            .collect()
+    }
+
+    /// Whether a folder is still linked. It reads no disk, so a terminal's output can ask each time.
+    pub(crate) fn still_linked(&self, folder: &Path) -> bool {
+        lock(&self.kept).linked.contains(folder)
     }
 
     fn single(&self) -> BTreeSet<PathBuf> {
@@ -210,14 +294,8 @@ impl ProjectFolders {
 
     /// Whether a folder that may not exist yet lies in one that is open with everything in it.
     pub(crate) fn may_hold(&self, folder: &Path) -> bool {
-        let real = real_folder(folder).or_else(|| {
-            let parent = real_folder(folder.parent()?)?;
-            Some(parent.join(folder.file_name()?))
-        });
-        real.is_some_and(|real| {
-            clean(folder)
-                && !self.holds_own_files(&real)
-                && self.whole().iter().any(|open| real.starts_with(open))
+        real_place(folder).is_some_and(|real| {
+            !self.holds_own_files(&real) && self.whole().iter().any(|open| real.starts_with(open))
         })
     }
 
@@ -351,6 +429,22 @@ mod tests {
     }
 
     #[test]
+    fn only_linked_folders_themselves_are_workspaces() {
+        let f = fixture(&["other/secret"], &["work/api"]);
+        assert!(f.folders.workspaces().is_empty());
+        let site = f.home.join("work/site");
+        f.folders
+            .link(vec![site.clone(), f.home.clone()], None)
+            .unwrap();
+        // The home folder holds Misty's own files, so it is none.
+        assert_eq!(f.folders.workspaces(), BTreeSet::from([site.clone()]));
+        assert!(f.folders.still_linked(&site));
+        assert!(!f.folders.still_linked(&site.join("src")));
+        f.folders.link(Vec::new(), None).unwrap();
+        assert!(!f.folders.still_linked(&site));
+    }
+
+    #[test]
     fn a_folder_with_mistys_own_files_is_no_project_to_copy_from() {
         let f = fixture(&["work/site"], &["", ".misty", "work/api"]);
         assert_eq!(f.folders.linked(), [f.home.join("work/api")]);
@@ -362,15 +456,54 @@ mod tests {
         let site = f.home.join("work/site");
         assert!(f.folders.open(&site).is_err());
         f.folders
-            .link(vec![site.clone(), "relative".into()])
+            .link(vec![site.clone(), "relative".into()], None)
             .unwrap();
         assert!(f.folders.open(&site.join("src")).is_ok());
         assert!(f.folders.may_hold(&site.join("new")));
+        assert!(f.folders.may_hold(&site.join("not/there/yet")));
+        assert!(f.folders.may_hold(&site.join("src/../new")));
+        assert!(!f.folders.may_hold(&site.join("not/there/../../../new")));
         assert!(!f.folders.may_hold(&f.home.join("work/new")));
+        assert!(!f.folders.may_hold(&site.join("../new")));
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(f.home.join("nowhere"), site.join("lost")).unwrap();
+            assert!(!f.folders.may_hold(&site.join("lost")));
+            assert!(!f.folders.may_hold(&site.join("lost/new")));
+        }
         let again = ProjectFolders::with_own(&f.home, None, Box::new(Vec::new), Vec::new());
         assert!(again.open(&site).is_ok());
-        f.folders.link(Vec::new()).unwrap();
+        f.folders.link(Vec::new(), None).unwrap();
         assert!(f.folders.open(&site).is_err());
+    }
+
+    #[test]
+    fn a_folder_on_a_server_opens_with_what_it_holds_and_nothing_beside_it() {
+        let f = fixture(&[], &[]);
+        let ssh = [
+            "ssh:box:/srv/site",
+            "ssh:my%20box:/srv",
+            "ssh:box:srv",
+            "/srv",
+        ];
+        f.folders
+            .link(Vec::new(), Some(ssh.map(str::to_owned).to_vec()))
+            .unwrap();
+        f.folders.link(Vec::new(), None).unwrap();
+        assert_eq!(f.folders.on_servers().len(), 2);
+        let code = |raw: &str| {
+            f.folders
+                .open_on_server(Path::new(raw))
+                .map(|folder| folder.server)
+                .map_err(|(code, _)| code)
+        };
+        assert_eq!(code("ssh:box:/srv/site/src"), Ok("box".into()));
+        assert_eq!(code("ssh:my%20box:/srv/a"), Ok("my box".into()));
+        assert_eq!(code("ssh:box:/srv/site-two"), Err("folder_not_open"));
+        assert_eq!(code("ssh:other:/srv/site"), Err("folder_not_open"));
+        assert_eq!(code("ssh:box:/srv/site/../x"), Err("denied"));
+        let again = ProjectFolders::with_own(&f.home, None, Box::new(Vec::new), Vec::new());
+        assert!(again.open_on_server(Path::new("ssh:box:/srv/site")).is_ok());
     }
 
     #[test]

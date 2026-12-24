@@ -82,7 +82,7 @@ describe("RegisterPage", () => {
       );
     });
 
-    expect(container.textContent).toContain("Create an account");
+    expect(container.textContent).toContain("Create your account");
     expect(container.querySelector('input[id="register-name"]')).toBeNull();
     expect(container.querySelector('input[id="register-username"]')).not.toBeNull();
     expect(container.querySelector('input[id="register-email"]')).not.toBeNull();
@@ -104,7 +104,7 @@ describe("RegisterPage", () => {
       );
     });
 
-    expect(container.textContent).toContain("Create an account");
+    expect(container.textContent).toContain("Create your account");
     expect(container.textContent).not.toContain(
       "Your current account will remain signed in on this device.",
     );
@@ -125,6 +125,26 @@ describe("RegisterPage", () => {
 
     expect(backButtonIn(container)).toBeNull();
     expect(container.textContent).not.toContain("Return to app");
+  });
+
+  it("says what to fix once a field is left, and waits for it", async () => {
+    await act(async () => {
+      root.render(
+        <MemoryRouter initialEntries={["/register"]}>
+          <RegisterPage />
+        </MemoryRouter>,
+      );
+    });
+    const username = container.querySelector<HTMLInputElement>('input[id="register-username"]')!;
+    const said = "Use 3–30 letters, numbers or underscores.";
+    await act(async () => setInputValue(username, "a!"));
+    expect(container.textContent).not.toContain(said);
+    await act(async () => {
+      username.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    });
+    expect(container.textContent).toContain(said);
+    await act(async () => container.querySelector("form")!.requestSubmit());
+    expect(mocks.accountRegister).not.toHaveBeenCalled();
   });
 
   it("says to check email when the account waits for its email to be confirmed", async () => {
@@ -209,7 +229,7 @@ describe("RegisterPage", () => {
     await act(async () => {
       setInputValue(usernameInput, "carol_user");
       setInputValue(emailInput, "carol@example.com");
-      setInputValue(passwordInput, "secret12345");
+      setInputValue(passwordInput, "a long password");
     });
 
     await act(async () => {
@@ -220,7 +240,7 @@ describe("RegisterPage", () => {
     expect(mocks.accountRegister).toHaveBeenCalledWith(
       "carol_user",
       "carol@example.com",
-      "secret12345",
+      "a long password",
     );
     expect(mocks.navigate).toHaveBeenCalledWith("/spaces/main", { replace: true });
   });
@@ -258,7 +278,7 @@ describe("RegisterPage", () => {
     await act(async () => {
       setInputValue(usernameInput, "carol_user");
       setInputValue(emailInput, "carol@example.com");
-      setInputValue(passwordInput, "secret12345");
+      setInputValue(passwordInput, "a long password");
     });
 
     await act(async () => {
@@ -269,7 +289,7 @@ describe("RegisterPage", () => {
     expect(mocks.accountRegister).toHaveBeenCalledWith(
       "carol_user",
       "carol@example.com",
-      "secret12345",
+      "a long password",
     );
     expect(mocks.navigate).toHaveBeenCalledWith("/setup", {
       replace: true,

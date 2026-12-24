@@ -362,25 +362,38 @@ describe("WorkspaceSessionView structured sessions", () => {
     });
     afterEach(() => useServerConversations.setState({ account: "", byId: {} }));
 
-    it("can be read here with its earlier turns, and not answered", async () => {
-      mocks.request
-        .mockResolvedValueOnce({ turns: [answered("r2", "20", "Second answer")], has_more: true })
-        .mockResolvedValueOnce({ turns: [answered("r1", "10", "First answer")], has_more: false });
+    it("loads earlier turns from another computer and lets the owner continue here", async () => {
+      let turnCall = 0;
+      mocks.request.mockImplementation(async (path: string) => {
+        if (path.includes("/me/devices")) return { devices: [] };
+        turnCall += 1;
+        return turnCall === 1
+          ? { turns: [answered("r2", "20", "Second answer")], has_more: true }
+          : { turns: [answered("r1", "10", "First answer")], has_more: false };
+      });
       open();
       expect(await screen.findByText("Second answer")).toBeTruthy();
-      expect(screen.getByText(/runs on Mac Studio/)).toBeTruthy();
-      expect(screen.queryByLabelText("Message")).toBeNull();
+      expect(screen.getByText(/Recent messages came along/)).toBeTruthy();
+      expect(screen.getByLabelText("Message")).toBeTruthy();
       fireEvent.scroll(document.querySelector('[data-slot="workspace-agent-chat-stream"]')!);
       expect(await screen.findByText("First answer")).toBeTruthy();
-      expect(mocks.request.mock.calls[1]![0]).toContain("before=r2");
-      expect(mocks.runOnEngine).not.toHaveBeenCalled();
+      expect(mocks.request.mock.calls.some(([path]) => String(path).includes("before=r2"))).toBe(
+        true,
+      );
     });
 
     it("says when it can't be loaded, and tries again", async () => {
-      mocks.request.mockRejectedValueOnce(new Error("offline"));
+      let failedOnce = false;
+      mocks.request.mockImplementation(async (path: string) => {
+        if (path.includes("/me/devices")) return { devices: [] };
+        if (!failedOnce) {
+          failedOnce = true;
+          throw new Error("offline");
+        }
+        return { turns: [answered("r1", "10", "Here again")] };
+      });
       open();
       expect(await screen.findByText("Couldn’t load this conversation")).toBeTruthy();
-      mocks.request.mockResolvedValueOnce({ turns: [answered("r1", "10", "Here again")] });
       fireEvent.click(screen.getByRole("button", { name: "Try again" }));
       expect(await screen.findByText("Here again")).toBeTruthy();
     });

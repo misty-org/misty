@@ -4,6 +4,7 @@
 mod confine;
 mod daemon;
 mod env;
+mod linux_sandbox;
 mod worker;
 
 use std::ffi::OsString;
@@ -21,9 +22,10 @@ fn main() {
             Some("env") => env::run(&args[2..]),
             Some("host") => host::run(&args[2..]),
             Some("api") => host::api::cli(&args[2..]),
+            Some("command-lock") => linux_sandbox::run_cli(&args[2..]),
             _ => {
                 eprintln!(
-                    "misty-agents: run as `misty-agents worker`, `misty-agents shell`, `misty-agents terminal`, `misty-agents env`, `misty-agents host`, `misty-agents api` or as a tool"
+                    "misty-agents: run as `misty-agents worker`, `misty-agents shell`, `misty-agents terminal`, `misty-agents env`, `misty-agents host`, `misty-agents api`, `misty-agents command-lock` or as a tool"
                 );
                 USAGE_ERROR
             }

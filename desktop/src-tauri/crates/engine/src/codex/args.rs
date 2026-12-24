@@ -3,6 +3,7 @@ use std::ffi::OsString;
 use serde_json::{json, Value};
 
 use crate::adapter::{OpenSession, RuntimePolicy, Selection};
+use crate::bot_lockdown::{apply_codex_lockdown, apply_codex_thread_config, BotLockdownConfig};
 use crate::capabilities::Capabilities;
 use crate::engine::EngineKind;
 use crate::items::Attachment;
@@ -53,16 +54,27 @@ pub fn native_mode(policy: &RuntimePolicy) -> CodexMode {
 }
 
 pub fn command(open: &OpenSession) -> CommandSpec {
+    command_with_lockdown(open, None)
+}
+
+pub fn command_with_lockdown(
+    open: &OpenSession,
+    lockdown: Option<&BotLockdownConfig>,
+) -> CommandSpec {
     let mut args: Vec<OsString> = open.args.clone();
     if !args.iter().any(|arg| arg == APP_SERVER) {
         args.push(APP_SERVER.into());
     }
-    CommandSpec {
+    let mut spec = CommandSpec {
         program: open.binary.clone(),
         args,
         env: open.env.clone(),
         cwd: open.folder.clone(),
+    };
+    if let Some(lockdown) = lockdown {
+        apply_codex_lockdown(&mut spec, lockdown);
     }
+    spec
 }
 
 pub fn initialize(version: &str) -> wire::InitializeParams {
@@ -118,6 +130,12 @@ fn fit_profile(profile: &mut Value, sandbox: &str) {
 /// rules when it is given both.
 pub fn thread_config(open: &OpenSession, extra: &Value, mode: &CodexMode) -> (Option<Value>, bool) {
     let mut config = extra.as_object().cloned().unwrap_or_default();
+    if let Some(lockdown) = BotLockdownConfig::from_thread_config(extra) {
+        apply_codex_thread_config(&mut config, &lockdown);
+    } else {
+        config.remove("same_owner_control");
+        config.remove("bot_lockdown");
+    }
     let profile = profile_name(extra);
     if let Some(rules) = profile.and_then(|name| config.get_mut(&format!("permissions.{name}"))) {
         fit_profile(rules, &mode.sandbox);

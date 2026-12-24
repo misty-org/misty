@@ -61,14 +61,14 @@ describe("keeping the window's Space in step with the Space list", () => {
     expect(windows.switchSpaceWindow).not.toHaveBeenCalled();
   });
 
-  it("opens the account’s personal Space even when it is not first", () => {
+  it("keeps Home selected across multiple shared Spaces", () => {
     windows.current = { spaceId: null };
     useSpacesStore.setState({
-      spaces: [{ id: "s1" }, { id: "mine", is_personal: true }] as never,
+      spaces: [{ id: "s1" }, { id: "s2" }] as never,
       snapshotReady: true,
     });
     render(<SpaceWindowBridge />);
-    expect(windows.switchSpaceWindow).toHaveBeenCalledWith("mine");
+    expect(windows.switchSpaceWindow).not.toHaveBeenCalled();
   });
 
   it("leaves a window with no Space when the account has none", () => {

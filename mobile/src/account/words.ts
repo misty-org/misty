@@ -15,8 +15,12 @@ export function agoText(at: number) {
 }
 export const activeText = (at: number) => (Date.now() - at < 2 * minute ? "Active now" : `Active ${agoText(at)}`);
 
-const platforms: Record<Session["platform"], string> = { macos: "Mac", windows: "Windows PC", linux: "Linux computer", ios: "iPhone", web: "Browser", android: "Android phone" };
-export const sessionName = (session: Session) => session.name.trim() || platforms[session.platform];
+const platforms: Record<string, string> = { macos: "macOS", windows: "Windows", linux: "Linux", ios: "iPhone", web: "Browser", android: "Android" };
+export const platformName = (platform: string) => platforms[platform] ?? "Unknown";
+export const sessionName = ({ name, platform }: { name: string; platform: string }) => name.trim() || platforms[platform] || "Unknown device";
+/** What runs there: the app with its version, a browser, or a terminal. */
+export const sessionPlace = ({ commandLine, platform, version }: Session) =>
+  commandLine ? "Command line" : version ? `${platforms[platform] ?? "Misty"} app ${version}` : platforms[platform];
 
 export const longDate = (at: number) => new Date(at).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
 

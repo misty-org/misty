@@ -282,16 +282,7 @@ export function ProjectsSection({ onOpenResource }: SettingsContentProps) {
   const generation = useProjectRepositoryStore((state) =>
     id && state.owns(account, id, profile) ? state.generation : undefined,
   );
-  if (
-    !account ||
-    !profile ||
-    !windowId ||
-    !id ||
-    !ready ||
-    space?.id !== id ||
-    (space.is_personal && space.owner_user_id !== account) ||
-    !generation
-  )
+  if (!account || !profile || !windowId || !id || !ready || space?.id !== id || !generation)
     return (
       <Row label="Choose a Space" description="Open an available Space to manage its projects.">
         {null}

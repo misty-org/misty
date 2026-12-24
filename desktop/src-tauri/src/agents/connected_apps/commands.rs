@@ -243,11 +243,7 @@ pub async fn apps_tool_execute(
     let allowed = allowed_connection_ids(&run_id);
     let facts = crate::agents::run_control::tool_gate::facts_of_run(&app, &run_id).await;
     let settings = crate::agents::run_control::tool_gate::agent_settings(&device_store(&app));
-    let mode = mode_of(
-        facts.bypass,
-        settings.app_actions_ask,
-        settings.site_blocks.is_some(),
-    );
+    let mode = mode_of(facts.bypass, settings.app_actions_ask, settings.loaded);
     known_tool(&tool_slug)?;
     let account = facts.account.clone();
     super::direct::tools::execute(

@@ -10,6 +10,7 @@ pub mod disk;
 pub mod file_ops;
 pub mod files;
 pub mod find;
+pub mod folder_watch;
 pub mod forge;
 pub mod git;
 pub mod git_address;

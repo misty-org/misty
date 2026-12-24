@@ -86,6 +86,7 @@ terminal_agents! {
     Jcode => "jcode" ["jcode"],
     Reasonix => "reasonix" ["reasonix"],
     ClaudeAgentTeams => "claude-agent-teams" ["claude"],
+    Fx => "fx" ["fx"],
 }
 
 #[cfg(test)]

@@ -184,10 +184,9 @@ fn chosen_confirm_kinds_are_read_with_the_rest_of_the_settings() {
         )
         .unwrap();
     let read = agent_settings(&store);
+    assert!(read.loaded);
     assert_eq!(read.confirm_kinds.unwrap(), ["send", "delete"]);
     assert!(!read.app_actions_ask);
-    let blocks = read.site_blocks.unwrap();
-    assert!(blocks.sites.is_empty());
     let policy = page_policy(&store, None);
     assert_eq!(policy.confirm_kinds.unwrap(), ["send", "delete"]);
 }

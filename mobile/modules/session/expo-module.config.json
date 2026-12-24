@@ -1,7 +1,8 @@
 {
-  "platforms": ["apple"],
+  "platforms": ["apple", "android"],
   "apple": {
     "modules": ["SessionModule"],
     "appDelegateSubscribers": ["PushSubscriber"]
-  }
+  },
+  "android": { "modules": ["com.mistysys.session.SessionModule"] }
 }

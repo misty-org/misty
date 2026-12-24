@@ -9,7 +9,7 @@ use crate::git_client::push_target;
 use crate::git_pick::mainline;
 use crate::git_rebase::merges_in;
 use crate::git_recovery::preview_undo;
-use crate::path::{check_git_ref_arg, check_git_revision};
+use crate::path::{check_git_ref_arg, check_git_revision, plain_revision};
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -200,13 +200,14 @@ pub fn preview_history_action(
             } else {
                 "HEAD".into()
             };
-            preview.title = format!("Merge {source} into {target}");
+            let named = plain_revision(&source);
+            preview.title = format!("Merge {named} into {target}");
             preview.affected_commits = between(&repo, &tip, &source);
             let number = commits(preview.affected_commits.len());
             preview.summary = if preview.affected_commits.is_empty() {
-                format!("{target} already has every commit from {source}.")
+                format!("{target} already has every commit from {named}.")
             } else if *squash {
-                format!("Stage the changes from {number} of {source} on {target}, ready for you to commit.")
+                format!("Stage the changes from {number} of {named} on {target}, ready for you to commit.")
             } else if repo
                 .run()
                 .args(["merge-base", "--is-ancestor", &tip, &source])
@@ -215,10 +216,10 @@ pub fn preview_history_action(
                 && !no_ff
             {
                 format!(
-                    "Move {target} forward by {number} from {source}. No merge commit is needed."
+                    "Move {target} forward by {number} from {named}. No merge commit is needed."
                 )
             } else {
-                format!("Bring {number} from {source} into {target} with a merge commit.")
+                format!("Bring {number} from {named} into {target} with a merge commit.")
             };
             if let Err(err) = repo
                 .run()
@@ -248,13 +249,14 @@ pub fn preview_history_action(
             } else {
                 "HEAD".into()
             };
-            preview.title = format!("Rebase {name} onto {onto}");
+            let named = plain_revision(&onto);
+            preview.title = format!("Rebase {name} onto {named}");
             preview.affected_commits = log(&repo, &["--no-merges", &format!("{onto}..{tip}")]);
             preview.summary = if preview.affected_commits.is_empty() {
-                format!("{name} has no commits to replay onto {onto}.")
+                format!("{name} has no commits to replay onto {named}.")
             } else {
                 format!(
-                    "Replay {} of {name} on top of {onto}. {onto} stays as it is.",
+                    "Replay {} of {name} on top of {named}. {named} stays as it is.",
                     commits(preview.affected_commits.len())
                 )
             };
@@ -374,12 +376,13 @@ pub fn preview_history_action(
             if repo.oid(&format!("{rev}^{{commit}}")).is_none() {
                 return Err(format!("There is no branch or commit named {rev}."));
             }
-            preview.title = format!("Reset {here} to {rev}");
+            let named = plain_revision(&rev);
+            preview.title = format!("Reset {here} to {named}");
             preview.affected_commits = between(&repo, &rev, "HEAD");
             preview.summary = match mode.as_str() {
-                "soft" => format!("Move {here} to {rev} and keep the difference staged."),
-                "hard" => format!("Move {here} to {rev} and make your files match it."),
-                _ => format!("Move {here} to {rev} and keep your files as they are."),
+                "soft" => format!("Move {here} to {named} and keep the difference staged."),
+                "hard" => format!("Move {here} to {named} and make your files match it."),
+                _ => format!("Move {here} to {named} and keep your files as they are."),
             };
             let files = dirty(&repo);
             if mode == "hard" && files > 0 {

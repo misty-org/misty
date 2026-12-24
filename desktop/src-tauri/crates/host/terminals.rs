@@ -323,6 +323,8 @@ fn official_source_and_name(agent: detect::Agent) -> Option<(&'static str, &'sta
         detect::Agent::Antigravity => Some(("misty:antigravity_cli", "agy")),
         detect::Agent::Grok => Some(("misty:grok", "grok")),
         detect::Agent::Letta => Some(("misty:letta", "letta")),
+        detect::Agent::Gemini => Some(("misty:gemini", "gemini")),
+        detect::Agent::Kiro => Some(("misty:kiro", "kiro")),
         _ => None,
     }
 }
@@ -358,6 +360,7 @@ pub(crate) fn detect_resume_command(agent: detect::Agent, args: &[String]) -> Op
     }
     let (source, name) = official_source_and_name(agent)?;
     let session_value = flag_value(args, "--resume")
+        .or_else(|| flag_value(args, "--resume-id"))
         .or_else(|| flag_value(args, "--session"))
         .or_else(|| flag_value(args, "--conversation"))
         .or_else(|| flag_value(args, "--thread"))?;
@@ -379,6 +382,19 @@ fn foreground_resume(agent: detect::Agent, args: &[String]) -> Option<Vec<String
 
 fn cursor_column(vt: &ghostty_vt::Terminal) -> Result<u16, ghostty_vt::Error> {
     Ok(vt.cursor()?.place.map_or(0, |(column, _)| column))
+}
+
+/// An empty screen, or nothing when the emulator can't start.
+pub(crate) fn blank_screen(cols: u16, rows: u16) -> Option<ghostty_vt::Terminal> {
+    ghostty_vt::Terminal::new(cols.max(2), rows.max(2), SCROLLBACK_LINES).ok()
+}
+
+pub(crate) fn drawn(vt: &ghostty_vt::Terminal) -> Option<Vec<u8>> {
+    draw(vt).ok()
+}
+
+pub(crate) fn fit(vt: &mut ghostty_vt::Terminal, cols: u16, rows: u16) {
+    let _ = vt.resize(cols.max(2), rows.max(2), 1, 1);
 }
 
 fn draw(vt: &ghostty_vt::Terminal) -> Result<Vec<u8>, ghostty_vt::Error> {
@@ -1204,30 +1220,13 @@ impl Terminals {
                 workspace_agent::flags(engine)
             };
             // The in-process strategy runs one local Claude PTY. This process alone gets the
-            // feature switch and Claude state.
+            // feature switch.
             if engine == protocol::TerminalAgent::ClaudeAgentTeams && scope == LaunchScope::Desktop
             {
                 env.push(("CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS".into(), "1".into()));
-                for dir in [
-                    ".claude",
-                    ".local/share/claude",
-                    ".local/state/claude",
-                    ".cache/claude",
-                ] {
-                    let state = self.home.join(dir);
-                    if state.is_dir()
-                        && std::fs::canonicalize(&state).is_ok_and(|path| path == state)
-                    {
-                        writable.push(state);
-                    }
-                }
             }
-            if engine == protocol::TerminalAgent::Gemini && scope == LaunchScope::Desktop {
-                // Only an explicit Gemini session gets its own existing state directory.
-                let state = self.home.join(".gemini");
-                if state.is_dir() && std::fs::canonicalize(&state).is_ok_and(|path| path == state) {
-                    writable.push(state);
-                }
+            if scope == LaunchScope::Desktop {
+                writable.extend(workspace_agent::own_state(engine, &self.home));
             }
             path
         });
@@ -2553,6 +2552,14 @@ mod tests {
             detect_resume_command(detect::Agent::Codex, &["resume".into(), "--last".into()]),
             None
         );
+        for (agent, line) in [
+            (detect::Agent::Gemini, "gemini --resume g-1"),
+            (detect::Agent::Kiro, "kiro-cli --resume-id k-1"),
+            (detect::Agent::Muse, "muse resume m-1"),
+        ] {
+            let argv: Vec<String> = line.split(' ').map(str::to_owned).collect();
+            assert_eq!(detect_resume_command(agent, &argv[1..]), Some(argv.clone()));
+        }
     }
 
     #[test]

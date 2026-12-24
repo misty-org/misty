@@ -3,7 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type FakeWindow = ReturnType<typeof fakeWindow>;
 
-function fakeWindow(label: string, state: Partial<Record<string, boolean>> = {}) {
+function fakeWindow(
+  label: string,
+  state: Partial<Record<string, boolean>> = {},
+  size = { width: 1400, height: 900 },
+) {
   const calls: unknown[][] = [];
   const record =
     (name: string, result?: unknown) =>
@@ -19,7 +23,8 @@ function fakeWindow(label: string, state: Partial<Record<string, boolean>> = {})
     isMaximized: record("isMaximized", state.maximized ?? false),
     unmaximize: record("unmaximize"),
     maximize: record("maximize"),
-    innerSize: record("innerSize", { width: 1400, height: 900 }),
+    innerSize: record("innerSize", size),
+    scaleFactor: record("scaleFactor", 2),
     outerPosition: record("outerPosition", { x: 30, y: 40 }),
     setSize: record("setSize"),
     setPosition: record("setPosition"),
@@ -105,6 +110,23 @@ describe("the signed-out window", () => {
     );
   });
 
+  it("opens like a new window when it was already the sign-in size", async () => {
+    const window = fakeWindow("window-main", {}, { width: 1520, height: 1280 });
+    native.current = window;
+    Object.defineProperty(globalThis.screen, "availWidth", { configurable: true, value: 1512 });
+    Object.defineProperty(globalThis.screen, "availHeight", { configurable: true, value: 760 });
+    const { rerender } = renderHook(({ out }) => useSignedOutWindow(out), {
+      initialProps: { out: true },
+    });
+    await settle();
+    window.calls.length = 0;
+    rerender({ out: false });
+    await settle();
+    expect(sizes(window)).toEqual([{ width: 1280, height: 760 }]);
+    expect(names(window)).toContain("center");
+    expect(names(window)).not.toContain("setPosition");
+  });
+
   it("grows to fit a taller sign-in page", async () => {
     const window = fakeWindow("window-main");
     native.current = window;
@@ -112,9 +134,9 @@ describe("the signed-out window", () => {
     const { unmount } = renderHook(() => useSignedOutWindow(true));
     await settle();
     const page = document.createElement("div");
-    page.setAttribute("data-signed-out-page", "");
+    page.dataset.slot = "step-page";
     const content = document.createElement("div");
-    content.setAttribute("data-signed-out-content", "");
+    content.dataset.slot = "step-page-content";
     Object.defineProperty(content, "offsetHeight", { configurable: true, value: 1200 });
     page.append(content);
     act(() => document.body.append(page));

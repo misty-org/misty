@@ -30,9 +30,9 @@ vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => terminal.de
 vi.mock("@/features/spaces", async () => ({
   ...(await import("@/features/spaces/routes/space_route")),
   ...(await import("@/features/spaces/tasks/tasks_route")),
-  useWindowSpace: () => (owner.space ? { id: owner.space, is_personal: false } : undefined),
-  useSpacesStore: (select: (s: { spaces: { id: string; is_personal?: boolean }[] }) => unknown) =>
-    select({ spaces: owner.space ? [{ id: owner.space, is_personal: false }] : [] }),
+  useWindowSpace: () => (owner.space ? { id: owner.space } : undefined),
+  useSpacesStore: (select: (s: { spaces: { id: string }[] }) => unknown) =>
+    select({ spaces: owner.space ? [{ id: owner.space }] : [] }),
   spaceCan: (_space: unknown, permission: string) =>
     permission === "projects.create" && owner.create,
 }));

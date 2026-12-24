@@ -7,6 +7,7 @@ use storage::store::Store;
 
 const PRIVATE: &str = "private";
 const PAGE: &str = "page";
+const FROM_OUTSIDE: &str = "from_outside";
 const HOST_PREFIX: &str = "host:";
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -16,24 +17,186 @@ pub(crate) struct Taint {
     pub(crate) approved_hosts: Vec<String>,
 }
 
+impl Taint {
+    #[allow(dead_code)]
+    pub(crate) fn is_from_outside(&self) -> bool {
+        self.page_read
+    }
+
+    #[allow(dead_code)]
+    pub(crate) fn to_misty_taint(&self) -> misty_tools::TaintState {
+        misty_tools::TaintState {
+            private: self.private_read,
+            from_outside: self.page_read,
+            sources: Vec::new(),
+        }
+    }
+}
+
+fn domain_and_action<'a>(name: &'a str, input: &'a Value) -> Option<(&'a str, &'a str)> {
+    if let Some(domain) = name.strip_prefix("app.misty.") {
+        return Some((domain, crate::engines::domain_router::action_of(input)));
+    }
+    name.split_once('.')
+}
+
+fn is_bot_signed_in_browser_read(name: &str, input: &Value) -> bool {
+    let browser_read = matches!(
+        name,
+        "browser.snapshot"
+            | "browser.read"
+            | "browser.open"
+            | "browser.find"
+            | "browser.extract"
+            | "browser.inspect"
+            | "browser.visual"
+            | "browser.console"
+            | "browser.network"
+            | "browser.storage"
+            | "browser.downloads.list"
+            | "browser.downloads_list"
+            | "browser.navigate"
+            | "browser.run"
+            | "screen.open"
+    ) || (name == "app.misty.browser"
+        && crate::engines::domain_router::action_safety(
+            "browser",
+            crate::engines::domain_router::action_of(input),
+        ) == crate::engines::domain_router::ActionSafety::Read);
+    if !browser_read {
+        return false;
+    }
+    input["mode"].as_str() == Some("my_sites")
+        || input["signedIn"].as_bool() == Some(true)
+        || input["profileId"]
+            .as_str()
+            .is_some_and(|p| p.starts_with(misty_cef::profile::BOT_PREFIX))
+        || (input["botId"]
+            .as_str()
+            .is_some_and(|id| !id.trim().is_empty())
+            && input["mode"].as_str() != Some("open_web"))
+}
+
+const PRIVATE_READ_DOMAINS: &[&str] = &[
+    "spaces",
+    "library",
+    "projects",
+    "memory",
+    "docs",
+    "sheets",
+    "slides",
+    "canvas",
+    "whiteboard",
+    "calendar",
+    "pages",
+    "bots",
+    "chats",
+    "workspaces",
+    "computers",
+];
+
 pub(crate) fn reads_private(name: &str, input: &Value) -> bool {
+    if name == "recall" || name == "memory.recall" {
+        return true;
+    }
+    if is_bot_signed_in_browser_read(name, input) {
+        return true;
+    }
     match name {
         "folder.read" | "shell.run" | "file.read" | "file.search" | "files.read"
-        | "message.search" | "thread.read" | "thread.list" | "search.all" => true,
+        | "message.search" | "thread.read" | "thread.list" | "search.all" | "artifacts.list"
+        | "artifacts.read" | "space.list" | "task.list" | "task.get" | "project.list"
+        | "project.get" => return true,
         "integration.execute" => {
             let slug = input.get("tool_slug").and_then(Value::as_str).unwrap_or("");
-            crate::agents::connected_apps::policy::classify(slug, &[])
-                == crate::agents::connected_apps::policy::Kind::Read
+            return crate::agents::connected_apps::policy::classify(slug, &[])
+                == crate::agents::connected_apps::policy::Kind::Read;
         }
-        // What Files' tools answer comes from the person's files, names and matches too.
-        _ => name.starts_with("files.") && !matches!(name, "files.write" | "files.create_folder"),
+        _ => {}
     }
+    if name.starts_with("files.") && !matches!(name, "files.write" | "files.create_folder") {
+        return true;
+    }
+    if let Some((domain, action)) = domain_and_action(name, input) {
+        if PRIVATE_READ_DOMAINS.contains(&domain)
+            && crate::engines::domain_router::action_safety_for_input(domain, action, input)
+                == crate::engines::domain_router::ActionSafety::Read
+        {
+            return true;
+        }
+        if let Some(spec) = misty_tools::lookup(domain, action) {
+            if spec.effective_safety(input) == misty_tools::ActionSafety::Read
+                && spec.read_sensitivity == misty_tools::ReadSensitivity::Private
+            {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+pub(crate) fn reads_from_outside(name: &str, input: &Value) -> bool {
+    if reads_page(name) {
+        return true;
+    }
+    if matches!(
+        name,
+        "message.search"
+            | "thread.read"
+            | "thread.list"
+            | "search.all"
+            | "task.list"
+            | "task.get"
+            | "file.read"
+            | "file.search"
+            | "artifacts.read"
+    ) {
+        return true;
+    }
+    if let Some((domain, action)) = domain_and_action(name, input) {
+        if let Some(spec) = misty_tools::lookup(domain, action) {
+            if spec.read_sensitivity == misty_tools::ReadSensitivity::Outside {
+                return true;
+            }
+        }
+        if domain == "memory"
+            && (input["includeTeammates"].as_bool() == Some(true)
+                || input["ownerUserId"]
+                    .as_str()
+                    .is_some_and(|s| !s.trim().is_empty()))
+        {
+            return true;
+        }
+        if matches!(
+            (domain, action),
+            (
+                "spaces",
+                "messages_read" | "thread_read" | "messages_search" | "search"
+            ) | ("library", "list" | "get" | "read")
+                | (
+                    "projects",
+                    "list" | "get" | "task_list" | "task_get" | "task_search" | "task_feed"
+                )
+                | (
+                    "docs" | "sheets" | "slides" | "canvas" | "whiteboard",
+                    "read" | "find" | "find_text" | "board_read"
+                )
+                | ("forge", "issue_list" | "issue_get" | "pr_list" | "pr_get")
+                | ("browser", _)
+        ) {
+            return true;
+        }
+    }
+    false
 }
 
 pub(crate) fn reads_page(name: &str) -> bool {
     matches!(
         name,
         "browser.snapshot"
+            | "browser.read"
+            | "browser.open"
+            | "browser.search"
             | "browser.console"
             | "browser.network"
             | "browser.storage"
@@ -218,8 +381,9 @@ pub(crate) fn note_call(store: &Store, family: &[String], name: &str, input: &Va
     if reads_private(name, input) {
         let _ = mark(store, family, PRIVATE);
     }
-    if reads_page(name) {
+    if reads_from_outside(name, input) {
         let _ = mark(store, family, PAGE);
+        let _ = mark(store, family, FROM_OUTSIDE);
     }
 }
 
@@ -241,7 +405,7 @@ pub(crate) fn load(store: &Store, family: &[String]) -> Taint {
                 let kind = kind?;
                 match kind.as_str() {
                     PRIVATE => taint.private_read = true,
-                    PAGE => taint.page_read = true,
+                    PAGE | FROM_OUTSIDE => taint.page_read = true,
                     other => taint
                         .approved_hosts
                         .extend(other.strip_prefix(HOST_PREFIX).map(str::to_owned)),
@@ -336,27 +500,77 @@ mod tests {
     }
 
     #[test]
-    fn what_counts_as_a_private_read() {
-        for name in ["folder.read", "file.read", "search.all", "shell.run"] {
+    fn what_counts_as_a_private_and_outside_read() {
+        for name in [
+            "folder.read",
+            "file.read",
+            "search.all",
+            "shell.run",
+            "recall",
+        ] {
             assert!(reads_private(name, &json!({})), "{name}");
         }
+        // ALL reads in spaces, library, projects, memory, docs, sheets, slides, canvas,
+        // calendar, pages, recall, and Bot signed-in browser reads are marked private.
+        for (domain, action) in [
+            ("spaces", "list"),
+            ("spaces", "messages_read"),
+            ("library", "read"),
+            ("projects", "task_get"),
+            ("memory", "read"),
+            ("memory", "recall"),
+            ("docs", "read"),
+            ("sheets", "read"),
+            ("slides", "read"),
+            ("canvas", "read"),
+            ("calendar", "read"),
+            ("pages", "get"),
+        ] {
+            let tool = format!("app.misty.{domain}");
+            assert!(
+                reads_private(&tool, &json!({ "action": action })),
+                "{domain}.{action} must be private"
+            );
+        }
         assert!(reads_private(
-            "integration.execute",
-            &json!({ "tool_slug": "GMAIL_FETCH_EMAILS" })
+            "browser.read",
+            &json!({ "mode": "my_sites", "botId": "bot_1" })
+        ));
+        assert!(reads_private(
+            "browser.snapshot",
+            &json!({ "profileId": "private-bot-study" })
         ));
         assert!(!reads_private(
-            "integration.execute",
-            &json!({ "tool_slug": "GMAIL_SEND_EMAIL" })
+            "browser.snapshot",
+            &json!({ "mode": "open_web" })
         ));
         for name in [
             "web.fetch",
             "web.search",
             "browser.snapshot",
             "browser.navigate",
-            "space.list",
         ] {
             assert!(!reads_private(name, &json!({})), "{name}");
+            assert!(reads_from_outside(name, &json!({})), "{name}");
         }
+        // Teammate & project reads are marked from_outside.
+        for (domain, action) in [
+            ("spaces", "messages_read"),
+            ("library", "read"),
+            ("projects", "task_get"),
+            ("docs", "read"),
+            ("forge", "pr_get"),
+        ] {
+            let tool = format!("app.misty.{domain}");
+            assert!(
+                reads_from_outside(&tool, &json!({ "action": action })),
+                "{domain}.{action} must be from_outside"
+            );
+        }
+        assert!(reads_from_outside(
+            "app.misty.memory",
+            &json!({ "action": "read", "includeTeammates": true })
+        ));
     }
 
     #[test]

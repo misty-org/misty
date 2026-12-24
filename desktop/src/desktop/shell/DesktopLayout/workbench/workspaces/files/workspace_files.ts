@@ -1,13 +1,14 @@
 import { isDataset } from "./editor_tabs";
 import { invoke } from "@/native/invoke";
-import { isAbsoluteFolder } from "@/shared/lib/remote_folder";
+import type { FileText } from "@misty/work/project/file_text";
+import { isAbsoluteFolder } from "@misty/work/project/remote_folder";
 import {
   audioMimeTypes,
   imageMimeTypes,
   officeExtensions,
   videoMimeTypes,
 } from "@/features/files/media_types";
-import { compareDirEntries, compareFileNames } from "./file_name_sort";
+import { compareDirEntries, compareFileNames } from "@misty/work/files/file_name_sort";
 import { rankQuickOpenFilesWithHistory } from "./quick_open_history_ranking";
 import { parseQuickOpenQueryTarget } from "./quick_open_query_target";
 
@@ -147,6 +148,16 @@ export function watchWorkspaceFile(
   });
 }
 
+/** Waits until something in a folder on this computer changes. The same id carries on. */
+export function watchWorkspace(account: string, root: string, watchId: string, stop = false) {
+  return invoke<"changed" | "timeout" | "cancelled">("project_workspace_changed", {
+    account,
+    workspaceRoot: root,
+    watchId,
+    stopWatching: stop,
+  });
+}
+
 export async function readWorkspaceText(owner: WorkspaceRoot, relative: string) {
   if (!validRelative(relative)) throw new Error("Choose a file in this workspace.");
   const file = await invoke<WorkspaceFile>("project_read_file", location(owner, relative));
@@ -255,12 +266,6 @@ export function workspaceLinkTarget(source: string, href: string): FileTarget | 
   return match
     ? { relative, line: Number(match[1]), column: match[2] ? Number(match[2]) : undefined }
     : { relative };
-}
-
-export interface FileText {
-  /** With plain line endings. `null` when the file is gone. */
-  text: string | null;
-  crlf: boolean;
 }
 
 /** What is in a file now, or nothing when it can't be read or isn't text to show. */

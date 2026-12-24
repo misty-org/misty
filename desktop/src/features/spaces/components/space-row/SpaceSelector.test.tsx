@@ -104,8 +104,8 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("the Space's own menu", () => {
-  it("leaves only after confirmation and opens Personal tasks even when another team is listed first", async () => {
-    useSpacesStore.setState({ spaces: [team, { ...home, is_personal: true }, theirs] });
+  it("leaves only after confirmation and opens the next remaining Space's tasks", async () => {
+    useSpacesStore.setState({ spaces: [home, team, theirs] });
     leaveSpace.mockImplementation(async (_spaceId: string, left?: () => void) => left?.());
     show(theirs);
     await choose(theirs, "Leave Space");

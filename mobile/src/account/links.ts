@@ -5,6 +5,7 @@ export const links = {
   terms: `${site}/terms`,
   privacy: `${site}/privacy`,
   license: `${site}/license`,
+  source: "https://github.com/misty-org/misty",
   download: `${site}/download`,
   support: "mailto:support@mistysys.com",
   security: "mailto:security@mistysys.com",

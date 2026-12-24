@@ -457,10 +457,6 @@ export const disk = {
     fileOp("files.duplicates", { dir }, opId) as Promise<DuplicateGroup[]>,
   compare: (left: string, right: string, opId: string) =>
     fileOp("files.compare", { left, right }, opId) as Promise<CompareRow[]>,
-
-  agentDeleteOn: () => invoke<boolean>("files_agent_delete_status"),
-  allowAgentDelete: () => invoke<boolean>("files_agent_delete_allow"),
-  stopAgentDelete: () => invoke<void>("files_agent_delete_stop"),
 };
 
 export function thumbnailUrl(path: string, modifiedMs: number, size: number): string {

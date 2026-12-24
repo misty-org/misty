@@ -60,15 +60,21 @@ fn first_event(arrived: &mut Vec<u8>) -> Option<Event> {
     None
 }
 
-/// "approved", "refused" or "expired". A connection that drops, as when the app is left for a while, is
+/// "approved" with who was let in, "refused" or "expired". A connection that drops, as when the app is left for a while, is
 /// made again until the time is up.
-pub async fn wait(base: &str, id: &str, seconds: u64) -> Result<&'static str, Problem> {
+pub async fn wait(
+    base: &str,
+    id: &str,
+    seconds: u64,
+) -> Result<(&'static str, Option<String>), Problem> {
     let (url, origin) = address(base, &format!("/auth/device/{id}"))?;
     let outgoing = Outgoing {
         method: Method::GET,
         url,
         origin: origin.clone(),
+        slot: String::new(),
         body: None,
+        extra_headers: Vec::new(),
         token: Token::Neither,
         once: None,
         time: None,
@@ -78,16 +84,15 @@ pub async fn wait(base: &str, id: &str, seconds: u64) -> Result<&'static str, Pr
         match listen(&outgoing).await {
             Ok(Some(Event::Approved { access, refresh })) => {
                 let pair = Pair::checked(&access, &refresh).ok_or(Problem::Unreachable)?;
-                tokens::sign_in(&origin, pair)?;
-                return Ok("approved");
+                return Ok(("approved", Some(tokens::sign_in(&origin, pair)?)));
             }
-            Ok(Some(Event::Refused)) => return Ok("refused"),
-            Ok(Some(Event::Expired)) => return Ok("expired"),
+            Ok(Some(Event::Refused)) => return Ok(("refused", None)),
+            Ok(Some(Event::Expired)) => return Ok(("expired", None)),
             Ok(None) | Err(Problem::Unreachable) => sleep(BEFORE_ASKING_AGAIN).await,
             Err(problem) => return Err(problem),
         }
     }
-    Ok("expired")
+    Ok(("expired", None))
 }
 
 async fn listen(outgoing: &Outgoing) -> Result<Option<Event>, Problem> {
@@ -119,12 +124,16 @@ mod tests {
 
     #[test]
     fn an_event_is_read_once_all_of_it_has_come() {
-        let mut arrived = b": keep-alive\n\nevent: approved\ndata: {\"access_token\":\"a\",".to_vec();
+        let mut arrived =
+            b": keep-alive\n\nevent: approved\ndata: {\"access_token\":\"a\",".to_vec();
         assert_eq!(first_event(&mut arrived), None);
         arrived.extend(b"\"refresh_token\":\"r\"}\n\n");
         assert_eq!(
             first_event(&mut arrived),
-            Some(Event::Approved { access: "a".into(), refresh: "r".into() })
+            Some(Event::Approved {
+                access: "a".into(),
+                refresh: "r".into()
+            })
         );
         assert!(arrived.is_empty());
     }

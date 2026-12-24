@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ProjectPullRequestsView } from "./ProjectPullRequestsView";
-import { buildInlineReviewComments, matchingThread } from "./inline_review_threads";
+import { buildInlineReviewComments, matchingThread } from "@misty/work/git/inline_threads";
 
 const api = vi.hoisted(() => ({
   session: 1,

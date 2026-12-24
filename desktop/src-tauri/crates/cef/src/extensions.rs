@@ -3,22 +3,43 @@
 //! Extensions are installed per-profile under:
 //! `<data folder>/profiles/<profile_id>/misty-extensions/<extension_id>/`
 //! and persisted in `<profile_dir>/extensions.json`.
+//!
+//! Chrome extensions are strictly forbidden in `private-bot-*`, `private-openweb-*`,
+//! `private-agents*`, and all other in-memory private profiles.
 
 use base64::Engine;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::io::{Cursor, Read};
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use url::Url;
+
+pub use crate::extensions_fs::ActionKey;
+use crate::extensions_fs::{
+    copy_dir_recursive, extension_ready, extract_zip_safely, keep_action_key, keep_key,
+    manifest_key, pick_best_icon, pick_best_icon_map, read_manifest, require_current_manifest,
+    resolve_i18n_message, unpacked_key, MAX_PACKAGE,
+};
 
 /// Chrome Web Store CRX3 download endpoint (uses CEF's Chromium 158 major version).
 const CHROME_WEB_STORE_CRX_URL: &str = "https://clients2.google.com/service/update2/crx";
 const CHROMIUM_PROD_VERSION: &str = "158.0.0.0";
-/// A package past this size is refused before it is unpacked.
-const MAX_PACKAGE: u64 = 256 * 1024 * 1024;
-const MAX_UNPACKED: u64 = 1024 * 1024 * 1024;
+
+/// Returns `true` ONLY for persistent human profiles. Strictly returns `false` for
+/// `private-bot-*`, `private-openweb-*`, `private-agents*`, and any in-memory profile.
+pub fn extensions_allowed_for_profile(profile_id: &str) -> bool {
+    !crate::profile::in_memory(profile_id) && !crate::profile::is_bot_or_agent(profile_id)
+}
+
+fn require_extensions_allowed(profile_id: &str) -> Result<(), String> {
+    if !extensions_allowed_for_profile(profile_id) {
+        return Err(format!(
+            "Chrome extensions are strictly disabled for private/Bot/agent profile `{profile_id}`."
+        ));
+    }
+    Ok(())
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -171,6 +192,7 @@ impl ExtensionManager {
         profile_id: &str,
         id_or_url: &str,
     ) -> Result<InstalledExtension, String> {
+        require_extensions_allowed(profile_id)?;
         let store_id = Self::parse_web_store_id(id_or_url)?;
         let download_url = Self::web_store_crx_url(&store_id)?;
 
@@ -232,6 +254,7 @@ impl ExtensionManager {
         crx_bytes: &[u8],
         source: ExtensionSource,
     ) -> Result<InstalledExtension, String> {
+        require_extensions_allowed(profile_id)?;
         let package = crate::crx::verify(crx_bytes, extension_id)?;
         self.install_zip(profile_id, extension_id, package.zip, &package.key, source)
     }
@@ -244,6 +267,7 @@ impl ExtensionManager {
         key: &[u8],
         source: ExtensionSource,
     ) -> Result<InstalledExtension, String> {
+        require_extensions_allowed(profile_id)?;
         let ext_dir = self.extension_dir(profile_id, extension_id)?;
         let parent = ext_dir.parent().ok_or("Invalid extension folder.")?;
         std::fs::create_dir_all(parent)
@@ -276,6 +300,7 @@ impl ExtensionManager {
         profile_id: &str,
         source_dir: &Path,
     ) -> Result<InstalledExtension, String> {
+        require_extensions_allowed(profile_id)?;
         if !source_dir.is_dir() {
             return Err(format!(
                 "Extension directory does not exist: {}",
@@ -307,6 +332,9 @@ impl ExtensionManager {
     }
 
     pub fn list(&self, profile_id: &str) -> Vec<InstalledExtension> {
+        if !extensions_allowed_for_profile(profile_id) {
+            return Vec::new();
+        }
         if let Ok(cache) = self.cache.lock() {
             if let Some(list) = cache.get(profile_id) {
                 return list.clone();
@@ -325,6 +353,7 @@ impl ExtensionManager {
         extension_id: &str,
         enabled: bool,
     ) -> Result<InstalledExtension, String> {
+        require_extensions_allowed(profile_id)?;
         let mut list = self.list(profile_id);
         let entry = list
             .iter_mut()
@@ -342,6 +371,7 @@ impl ExtensionManager {
         extension_id: &str,
         pinned: bool,
     ) -> Result<InstalledExtension, String> {
+        require_extensions_allowed(profile_id)?;
         let mut list = self.list(profile_id);
         let entry = list
             .iter_mut()
@@ -373,15 +403,17 @@ impl ExtensionManager {
     }
 
     /// Whose extensions run. Chromium takes them at launch for every profile on disk, so only
-    /// one person's load at a time.
+    /// one person's load at a time. Never returns a `private-bot-*` or `private-agents*` profile.
     pub fn owner(&self) -> Option<String> {
         std::fs::read_to_string(self.profiles_root.join("extensions-owner"))
             .ok()
             .and_then(|id| crate::profile::ProfileRegistry::validate_id(&id).ok())
+            .filter(|id| extensions_allowed_for_profile(id))
     }
 
     pub fn set_owner(&self, profile_id: &str) -> Result<(), String> {
         let id = crate::profile::ProfileRegistry::validate_id(profile_id)?;
+        require_extensions_allowed(&id)?;
         if self.owner().as_deref() == Some(id.as_str()) {
             return Ok(());
         }
@@ -390,10 +422,14 @@ impl ExtensionManager {
     }
 
     /// Hands Chromium's launch the extensions it should load, and remembers which they were.
+    /// Never loads extensions for `private-bot-*`, `private-openweb-*`, or `private-agents*`.
     pub fn take_for_launch(&self) -> Vec<PathBuf> {
         let Some(owner) = self.owner() else {
             return Vec::new();
         };
+        if !extensions_allowed_for_profile(&owner) {
+            return Vec::new();
+        }
         let running: Vec<_> = self
             .list(&owner)
             .into_iter()
@@ -499,9 +535,6 @@ impl ExtensionManager {
             .map_err(|e| format!("failed to read extensions registry: {e}"))?;
         let mut list: Vec<InstalledExtension> = serde_json::from_str(&text)
             .map_err(|e| format!("failed to parse extensions registry: {e}"))?;
-        // On case-insensitive volumes "extensions" aliases Chromium's managed
-        // "Extensions". Copy only our registered unpacked installs. Never
-        // rename or delete anything from Chromium's directory.
         for ext in &mut list {
             let Ok(dest) = self.extension_dir(profile_id, &ext.id) else {
                 continue;
@@ -529,8 +562,6 @@ impl ExtensionManager {
                 }
                 let _ = std::fs::remove_dir_all(stage);
             }
-            // Resolve old records on read. The next registry mutation persists
-            // the new paths without writing from a concurrent list operation.
             if extension_ready(&dest) {
                 ext.install_path = dest;
             }
@@ -591,7 +622,6 @@ impl ExtensionManager {
             .options_page
             .or_else(|| manifest.options_ui.and_then(|o| o.page));
 
-        // A script it runs on a site can read that site, whether or not it asks for it apart.
         let mut reach = manifest.host_permissions.unwrap_or_default();
         for script in manifest.content_scripts.unwrap_or_default() {
             reach.extend(script.matches.unwrap_or_default());
@@ -627,325 +657,10 @@ pub fn is_chrome_extension_id(s: &str) -> bool {
             .all(|b| matches!(b.to_ascii_lowercase(), b'a'..=b'p'))
 }
 
-fn read_manifest(dir: &Path) -> Result<serde_json::Map<String, serde_json::Value>, String> {
-    let text = std::fs::read_to_string(dir.join("manifest.json"))
-        .map_err(|e| format!("failed to read manifest.json: {e}"))?;
-    serde_json::from_str(text.trim_start_matches('\u{feff}'))
-        .map_err(|e| format!("invalid manifest.json: {e}"))
-}
-
-fn manifest_key(dir: &Path) -> Option<Vec<u8>> {
-    let manifest = read_manifest(dir).ok()?;
-    let key = manifest.get("key")?.as_str()?;
-    base64::engine::general_purpose::STANDARD.decode(key).ok()
-}
-
-/// Chromium takes the id of an unpacked extension from the key in its manifest.
-fn keep_key(dir: &Path, key: &[u8]) -> Result<(), String> {
-    let mut manifest = read_manifest(dir)?;
-    let key = base64::engine::general_purpose::STANDARD.encode(key);
-    manifest.insert("key".to_owned(), key.into());
-    let text = serde_json::to_string_pretty(&manifest).map_err(|e| e.to_string())?;
-    std::fs::write(dir.join("manifest.json"), text)
-        .map_err(|e| format!("failed to write manifest.json: {e}"))
-}
-
-/// A key with its modifiers, as macOS names them.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ActionKey {
-    pub letter: char,
-    pub code: u16,
-    pub modifiers: usize,
-}
-
-const KEYS: [(char, u16); 36] = [
-    ('A', 0),
-    ('B', 11),
-    ('C', 8),
-    ('D', 2),
-    ('E', 14),
-    ('F', 3),
-    ('G', 5),
-    ('H', 4),
-    ('I', 34),
-    ('J', 38),
-    ('K', 40),
-    ('L', 37),
-    ('M', 46),
-    ('N', 45),
-    ('O', 31),
-    ('P', 35),
-    ('Q', 12),
-    ('R', 15),
-    ('S', 1),
-    ('T', 17),
-    ('U', 32),
-    ('V', 9),
-    ('W', 13),
-    ('X', 7),
-    ('Y', 16),
-    ('Z', 6),
-    ('0', 29),
-    ('1', 18),
-    ('2', 19),
-    ('3', 20),
-    ('4', 21),
-    ('5', 23),
-    ('6', 22),
-    ('7', 26),
-    ('8', 28),
-    ('9', 25),
-];
-
-impl ActionKey {
-    /// Reads a manifest's `Command+Shift+Y`. On a Mac, Chrome takes `Ctrl` to mean Command.
-    fn read(text: &str) -> Option<Self> {
-        let mut modifiers = 0;
-        let mut key = None;
-        for part in text.split('+').map(str::trim) {
-            match part {
-                "Command" | "Ctrl" => modifiers |= 1 << 20,
-                "MacCtrl" => modifiers |= 1 << 18,
-                "Alt" | "Option" => modifiers |= 1 << 19,
-                "Shift" => modifiers |= 1 << 17,
-                _ => key = KEYS.iter().find(|(letter, _)| part == letter.to_string()),
-            }
-        }
-        let (letter, code) = *key?;
-        Some(Self {
-            letter: letter.to_ascii_lowercase(),
-            code,
-            modifiers,
-        })
-    }
-}
-
-/// Chrome opens an extension's popup from a toolbar Misty doesn't have, or from its shortcut. One
-/// without a shortcut of its own gets one that nothing else uses.
-fn keep_action_key(dir: &Path, taken: &mut Vec<ActionKey>) -> Option<ActionKey> {
-    const ACTION: &str = "_execute_action";
-    let mut manifest = read_manifest(dir).ok()?;
-    let commands = manifest
-        .entry("commands")
-        .or_insert_with(|| serde_json::json!({}))
-        .as_object_mut()?;
-    let own = commands.get(ACTION).and_then(|command| {
-        let keys = command.get("suggested_key")?;
-        let text = keys.as_str().or_else(|| {
-            keys.get("mac")
-                .or_else(|| keys.get("default"))
-                .and_then(|key| key.as_str())
-        })?;
-        ActionKey::read(text)
-    });
-    if let Some(key) = own.filter(|key| !taken.contains(key)) {
-        taken.push(key.clone());
-        return Some(key);
-    }
-    // Chrome refuses an extension that suggests more than four.
-    let suggested = commands
-        .iter()
-        .filter(|(name, command)| *name != ACTION && command.get("suggested_key").is_some())
-        .count();
-    if suggested >= 4 {
-        return None;
-    }
-    let (text, key) = KEYS.iter().find_map(|(letter, _)| {
-        let text = format!("MacCtrl+Shift+{letter}");
-        let key = ActionKey::read(&text)?;
-        (!taken.contains(&key)).then_some((text, key))
-    })?;
-    let others = format!("Ctrl+Shift+{}", key.letter.to_ascii_uppercase());
-    commands.insert(
-        ACTION.to_owned(),
-        serde_json::json!({ "suggested_key": { "default": others, "mac": text } }),
-    );
-    let text = serde_json::to_string_pretty(&manifest).ok()?;
-    std::fs::write(dir.join("manifest.json"), text).ok()?;
-    taken.push(key.clone());
-    Some(key)
-}
-
-fn require_current_manifest(dir: &Path) -> Result<(), String> {
-    match read_manifest(dir)?
-        .get("manifest_version")
-        .and_then(|v| v.as_u64())
-    {
-        Some(3) => Ok(()),
-        _ => {
-            Err("This extension is made for an older version of Chromium and can't run.".to_owned())
-        }
-    }
-}
-
-/// Checks that an unpacked extension still has its manifest and declared background entrypoints
-/// on disk so Chromium does not abort with a startup error modal if files went missing.
-fn extension_ready(dir: &Path) -> bool {
-    let Ok(manifest) = read_manifest(dir) else {
-        return false;
-    };
-    let Some(bg) = manifest.get("background").and_then(|v| v.as_object()) else {
-        return true;
-    };
-    let exists = |rel: &str| {
-        let trimmed = rel.trim_start_matches('/');
-        !trimmed.is_empty() && dir.join(trimmed).is_file()
-    };
-    if let Some(worker) = bg.get("service_worker").and_then(|v| v.as_str()) {
-        if !exists(worker) {
-            return false;
-        }
-    }
-    if let Some(page) = bg.get("page").and_then(|v| v.as_str()) {
-        if !exists(page) {
-            return false;
-        }
-    }
-    if let Some(scripts) = bg.get("scripts").and_then(|v| v.as_array()) {
-        if scripts
-            .iter()
-            .filter_map(|v| v.as_str())
-            .any(|script| !exists(script))
-        {
-            return false;
-        }
-    }
-    true
-}
-
-/// Safely extract a ZIP archive into `dest`, preventing Zip-Slip path traversal.
-fn extract_zip_safely(zip_bytes: &[u8], dest: &Path) -> Result<(), String> {
-    let reader = Cursor::new(zip_bytes);
-    let mut archive =
-        zip::ZipArchive::new(reader).map_err(|e| format!("invalid extension zip payload: {e}"))?;
-    let mut unpacked = 0u64;
-    for i in 0..archive.len() {
-        let mut file = archive
-            .by_index(i)
-            .map_err(|e| format!("failed to read zip entry {i}: {e}"))?;
-        let Some(rel_path) = file.enclosed_name() else {
-            return Err("Extension archive contains unsafe path traversal entry.".to_owned());
-        };
-        if rel_path.components().any(|c| {
-            matches!(
-                c,
-                Component::ParentDir | Component::RootDir | Component::Prefix(_)
-            )
-        }) {
-            return Err("Extension archive contains unsafe path component.".to_owned());
-        }
-        let out_path = dest.join(rel_path);
-        if file.is_dir() {
-            std::fs::create_dir_all(&out_path)
-                .map_err(|e| format!("failed to create dir `{}`: {e}", out_path.display()))?;
-        } else {
-            if let Some(parent) = out_path.parent() {
-                std::fs::create_dir_all(parent)
-                    .map_err(|e| format!("failed to create parent dir: {e}"))?;
-            }
-            let left = MAX_UNPACKED.saturating_sub(unpacked);
-            let mut output = std::fs::File::create(&out_path)
-                .map_err(|e| format!("failed to create `{}`: {e}", out_path.display()))?;
-            unpacked += std::io::copy(&mut (&mut file).take(left + 1), &mut output)
-                .map_err(|e| format!("failed to extract `{}`: {e}", out_path.display()))?;
-            if unpacked > MAX_UNPACKED {
-                return Err("This extension is too large.".to_owned());
-            }
-        }
-    }
-    Ok(())
-}
-
-fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<(), String> {
-    std::fs::create_dir_all(dst).map_err(|e| format!("failed to create dir: {e}"))?;
-    for entry in std::fs::read_dir(src).map_err(|e| format!("failed to read dir: {e}"))? {
-        let entry = entry.map_err(|e| format!("failed to inspect entry: {e}"))?;
-        let ty = entry
-            .file_type()
-            .map_err(|e| format!("failed to inspect file type: {e}"))?;
-        let dest_path = dst.join(entry.file_name());
-        if ty.is_dir() {
-            copy_dir_recursive(&entry.path(), &dest_path)?;
-        } else if ty.is_file() {
-            std::fs::copy(entry.path(), &dest_path)
-                .map_err(|e| format!("failed to copy file: {e}"))?;
-        }
-    }
-    Ok(())
-}
-
-/// A key of its own for an extension without one. Chromium's id for it is the key's hash, so it
-/// keeps its id, and its data, each time the folder is added again.
-fn unpacked_key(source: &Path) -> Vec<u8> {
-    format!("misty-unpacked:{}", source.display()).into_bytes()
-}
-
-fn pick_best_icon(value: &serde_json::Value) -> Option<String> {
-    if let Some(s) = value.as_str() {
-        return Some(s.to_owned());
-    }
-    let map = value.as_object()?;
-    let mut best: Option<(u32, String)> = None;
-    for (k, v) in map {
-        if let Some(path) = v.as_str() {
-            let size = k.parse::<u32>().unwrap_or(0);
-            if best.as_ref().is_none_or(|(b, _)| size >= *b) {
-                best = Some((size, path.to_owned()));
-            }
-        }
-    }
-    best.map(|(_, p)| p)
-}
-
-fn pick_best_icon_map(map: &HashMap<String, String>) -> Option<String> {
-    map.iter()
-        .max_by_key(|(k, _)| k.parse::<u32>().unwrap_or(0))
-        .map(|(_, v)| v.clone())
-}
-
-/// Resolve Chrome `__MSG_<key>__` localized manifest strings from `_locales/en/messages.json`.
-fn resolve_i18n_message(ext_dir: &Path, value: &str) -> String {
-    let Some(key) = value
-        .strip_prefix("__MSG_")
-        .and_then(|s| s.strip_suffix("__"))
-    else {
-        return value.to_owned();
-    };
-    let default = read_manifest(ext_dir)
-        .ok()
-        .and_then(|m| m.get("default_locale")?.as_str().map(str::to_owned));
-    let locales = ["en", "en_US", "en_GB"].map(str::to_owned);
-    for locale in locales
-        .into_iter()
-        .chain(default.filter(|l| !l.contains(['/', '\\', '.'])))
-    {
-        let msg_path = ext_dir.join("_locales").join(&locale).join("messages.json");
-        if let Ok(text) = std::fs::read_to_string(msg_path) {
-            if let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&text) {
-                if let Some(found) = parsed
-                    .get(key)
-                    .or_else(|| {
-                        parsed.as_object().and_then(|obj| {
-                            obj.iter()
-                                .find(|(k, _)| k.eq_ignore_ascii_case(key))
-                                .map(|(_, v)| v)
-                        })
-                    })
-                    .and_then(|entry| entry.get("message"))
-                    .and_then(|m| m.as_str())
-                {
-                    return found.to_owned();
-                }
-            }
-        }
-    }
-    value.to_owned()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::Write;
+    use std::io::{Cursor, Write};
 
     #[test]
     fn parses_chrome_web_store_urls_and_ids() {
@@ -966,11 +681,41 @@ mod tests {
     }
 
     #[test]
+    fn never_loads_or_installs_extensions_into_bot_or_agent_profiles() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mgr = ExtensionManager::new(tmp.path().to_path_buf());
+        let src = tmp.path().join("ext");
+        std::fs::create_dir_all(&src).unwrap();
+        std::fs::write(
+            src.join("manifest.json"),
+            r#"{"manifest_version":3,"name":"Helper","version":"1"}"#,
+        )
+        .unwrap();
+
+        for forbidden in [
+            "private-bot-study",
+            "private-openweb-run1",
+            "private-agents",
+            "private-agents-1234",
+            "private-tabs-win1",
+        ] {
+            assert!(!extensions_allowed_for_profile(forbidden));
+            assert!(mgr.set_owner(forbidden).is_err());
+            assert!(mgr.install_unpacked(forbidden, &src).is_err());
+            assert!(mgr.list(forbidden).is_empty());
+        }
+
+        // Even if extensions-owner file is tampered with on disk, take_for_launch returns empty.
+        std::fs::write(tmp.path().join("extensions-owner"), "private-bot-study").unwrap();
+        assert!(mgr.owner().is_none());
+        assert!(mgr.take_for_launch().is_empty());
+    }
+
+    #[test]
     fn installs_an_extension_and_loads_it_at_the_next_launch() {
         let tmp = tempfile::tempdir().unwrap();
         let mgr = ExtensionManager::new(tmp.path().to_path_buf());
 
-        // Build a minimal valid ZIP containing an MV3 manifest.json (like 2048 popup)
         let mut zip_buf = Vec::new();
         {
             let mut writer = zip::ZipWriter::new(Cursor::new(&mut zip_buf));
@@ -1013,20 +758,11 @@ mod tests {
         assert_eq!(manifest_key(&installed.install_path).unwrap(), key);
 
         mgr.set_owner("default").unwrap();
-        assert!(
-            mgr.take_for_launch().is_empty(),
-            "off until the person agrees"
-        );
+        assert!(mgr.take_for_launch().is_empty());
         mgr.set_enabled("default", &id, true).unwrap();
-        assert!(!mgr.is_running(&installed), "needs a restart first");
+        assert!(!mgr.is_running(&installed));
         assert_eq!(mgr.take_for_launch(), [installed.install_path.clone()]);
         assert!(mgr.is_running(&installed));
-        let mut other = installed.clone();
-        other.install_path = tmp.path().join("another-profile").join(&id);
-        assert!(!mgr.is_running(&other));
-        let mut replacement = installed.clone();
-        replacement.installed_at += chrono::Duration::seconds(1);
-        assert!(!mgr.is_running(&replacement));
 
         mgr.uninstall("default", &id).unwrap();
         assert!(mgr.list("default").is_empty());

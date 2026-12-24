@@ -249,7 +249,7 @@ export function SearchScreen() {
           kind: "chats",
           group: "Bots",
           title: bot.name,
-          detail: bot.deviceName || bot.deviceId,
+          detail: bot.deviceName || bot.deviceId || undefined,
           icon: (
             <Text bare tone="muted" className="flex">
               <Bot aria-hidden />
@@ -264,7 +264,7 @@ export function SearchScreen() {
     if (scope === "all" || scope === "space") {
       for (const space of targetSpaces) {
         const spaceName = spaceNavigationName(space);
-        const spaceConversations = space.is_personal ? [] : (channels[space.id] ?? []);
+        const spaceConversations = channels[space.id] ?? [];
         for (const conversation of spaceConversations) {
           if (conversation.readable === false) continue;
           const title = conversationName(conversation, user?.id);

@@ -102,8 +102,8 @@ export function GlobalWorkbenchTasksPage(props: Omit<WorkbenchTasksProps, "space
     if (spaceFilter && !spaces.some((item) => item.id === spaceFilter)) setSpaceFilter("");
   }, [spaces, spaceFilter]);
 
-  const personal = spaces.find((s) => s.is_personal) ?? spaces[0];
-  const canCreate = useSpaceCan(personal?.id ?? "", "projects.create");
+  const defaultSpace = spaces[0];
+  const canCreate = useSpaceCan(defaultSpace?.id ?? "", "projects.create");
   const spaceSelect = (
     <OptionSelect
       aria-label="Space"
@@ -111,7 +111,7 @@ export function GlobalWorkbenchTasksPage(props: Omit<WorkbenchTasksProps, "space
       onValueChange={setSpaceFilter}
       options={[
         { value: "", label: "All Spaces" },
-        ...spaces.map((s) => ({ value: s.id, label: s.is_personal ? "Personal" : s.name })),
+        ...spaces.map((s) => ({ value: s.id, label: s.name })),
       ]}
     />
   );
@@ -120,9 +120,9 @@ export function GlobalWorkbenchTasksPage(props: Omit<WorkbenchTasksProps, "space
       <SingleSpaceWorkbenchTasksPage {...props} spaceId={spaceFilter} spaceSelect={spaceSelect} />
     );
   }
-  const spaceNames = new Map(spaces.map((s) => [s.id, s.is_personal ? "Personal" : s.name]));
+  const spaceNames = new Map(spaces.map((s) => [s.id, s.name]));
   const projectNames = new Map(state.projects.map((p) => [p.id, p.name]));
-  const trackerSpace = personal?.id ?? "";
+  const trackerSpace = defaultSpace?.id ?? "";
   return (
     <main
       aria-label="Tasks"
@@ -157,7 +157,7 @@ export function GlobalWorkbenchTasksPage(props: Omit<WorkbenchTasksProps, "space
                   },
                 ]
               : []),
-            ...(personal && canCreate
+            ...(defaultSpace && canCreate
               ? [
                   {
                     id: "create",
@@ -165,7 +165,7 @@ export function GlobalWorkbenchTasksPage(props: Omit<WorkbenchTasksProps, "space
                     icon: Plus,
                     priority: 2,
                     variant: "primary" as const,
-                    onSelect: () => open(personal.id, { newProject: "1" }),
+                    onSelect: () => open(defaultSpace.id, { newProject: "1" }),
                   },
                 ]
               : []),

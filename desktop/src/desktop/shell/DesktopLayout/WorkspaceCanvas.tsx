@@ -175,13 +175,7 @@ export function WorkspaceCanvas(props: {
     </>
   ) : null;
   const status = useStatusBarVisibility();
-  useSpaceLanding(
-    windowSpace?.id,
-    openTab,
-    Boolean(windowSpace?.is_personal),
-    Boolean(user),
-    navigation.fallback,
-  );
+  useSpaceLanding(windowSpace?.id, openTab, false, Boolean(user), navigation.fallback);
   useEffect(() => {
     const open = (event: Event) => {
       const detail = (event as CustomEvent<OpenRouteDetail>).detail;

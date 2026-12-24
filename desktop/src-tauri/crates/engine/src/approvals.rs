@@ -253,8 +253,56 @@ impl Policy {
     }
 }
 
+/// Formats an owner-qualified sender identity so any confirmed device of the same
+/// owner can stop or steer runs (including scheduled/automation runs) without
+/// allowing another person to control them.
+pub fn owner_scoped_sender(owner_id: &str, device_id: &str) -> String {
+    let owner = owner_id.trim();
+    let device = device_id.trim();
+    if owner.is_empty() {
+        device.to_owned()
+    } else if device.is_empty() {
+        format!("owner:{owner}")
+    } else {
+        format!("owner:{owner}:{device}")
+    }
+}
+
+fn extract_owner(identity: &str) -> Option<&str> {
+    let rest = identity.strip_prefix("owner:")?;
+    let owner = rest.split(':').next()?;
+    (!owner.is_empty()).then_some(owner)
+}
+
+fn is_automated_turn_sender(turn_sender: &str) -> bool {
+    matches!(turn_sender, "schedule" | "automation" | "bot" | "job")
+        || turn_sender.starts_with("bot:")
+        || turn_sender.starts_with("automation:")
+}
+
 pub fn may_steer_or_stop(turn_sender: &str, user: &str) -> bool {
-    !turn_sender.is_empty() && turn_sender == user
+    if user.trim().is_empty() || turn_sender.trim().is_empty() {
+        return false;
+    }
+    if turn_sender == user {
+        return true;
+    }
+    if is_automated_turn_sender(turn_sender) {
+        return true;
+    }
+    if let (Some(a), Some(b)) = (extract_owner(turn_sender), extract_owner(user)) {
+        return a == b;
+    }
+    false
+}
+
+/// Authorizes stop/steer for single-owner hosts where `same_owner_control` means
+/// every confirmed device reaching the session belongs to the same owner account.
+pub fn may_owner_steer_or_stop(turn_sender: &str, by: &str, same_owner_control: bool) -> bool {
+    if by.trim().is_empty() || turn_sender.trim().is_empty() {
+        return false;
+    }
+    may_steer_or_stop(turn_sender, by) || same_owner_control
 }
 
 pub fn may_answer(turn_sender: &str, user: &str, can_approve_agent_actions: bool) -> bool {

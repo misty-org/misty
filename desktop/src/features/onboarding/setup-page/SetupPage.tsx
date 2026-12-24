@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { useLocation, useNavigate } from "react-router-dom";
 import { apiSessionInvalidEvent, readAPISessionGeneration } from "@/api/client/session";
 import { routes } from "@/shell";
-import { useSetupStore, WelcomeNav } from "@/features/account";
+import { useSetupStore } from "@/features/account";
 import {
   agentAccountId,
   EnginesStep,
@@ -18,19 +18,9 @@ import {
   useSpaceWindowStore,
 } from "@/features/app-windows";
 import type { EngineId } from "@/features/engine-config/channels";
-import { inviteToken, useSpacesStore } from "@/features/spaces";
-import {
-  Button,
-  FieldError,
-  Input,
-  PaneLoading,
-  RowGroupLabel,
-  RowGroupSection,
-  RowGroupStack,
-  StepPage,
-  Surface,
-  Text,
-} from "@misty/ui";
+import { useSpacesStore } from "@/features/spaces";
+import { Button, PaneLoading, StepPage } from "@misty/ui";
+import { SpaceStep } from "./SpaceStep";
 
 const setupOwner = () =>
   JSON.stringify([
@@ -87,17 +77,14 @@ function AccountSetup({ reset }: { reset(): void }) {
   return <OnboardingView asksSpace={asksSpace} reset={reset} />;
 }
 
+type Step = "space" | "agents" | "phone";
+
 function OnboardingView({ asksSpace, reset }: { asksSpace: boolean; reset(): void }) {
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from;
-  const createSpace = useSpacesStore((state) => state.createSpace);
-
-  const [spaceName, setSpaceName] = useState("");
-  const [spaceError, setSpaceError] = useState("");
-  const [joining, setJoining] = useState(false);
-  const [inviteLink, setInviteLink] = useState("");
-  const [inviteError, setInviteError] = useState("");
+  const [steps] = useState<Step[]>(asksSpace ? ["space", "agents", "phone"] : ["agents", "phone"]);
+  const [step, setStep] = useState<Step>(steps[0]!);
 
   const [ready, setReady] = useState<EngineId[]>([]);
   const onEngineState = useCallback((engine: EngineId, state: EngineSetupState) => {
@@ -109,10 +96,8 @@ function OnboardingView({ asksSpace, reset }: { asksSpace: boolean; reset(): voi
     });
   }, []);
 
-  const [created, setCreated] = useState("");
   const [owner] = useState(setupOwner);
   const live = useRef(false);
-  const lock = useRef(false);
   useLayoutEffect(() => {
     live.current = true;
     return () => {
@@ -125,149 +110,53 @@ function OnboardingView({ asksSpace, reset }: { asksSpace: boolean; reset(): voi
     reset();
     return false;
   };
-  const [finishing, setFinishing] = useState(false);
-
-  const joinWithInvite = () => {
-    const token = inviteToken(inviteLink);
-    if (!token) {
-      setInviteError("That isn't an invite link.");
-      return;
-    }
-    navigate(`/invite/${encodeURIComponent(token)}`);
-  };
-
-  const needsSpaceName = asksSpace && !created && !joining;
-  const canFinish =
-    ready.length > 0 && (!asksSpace || !!created || (needsSpaceName && Boolean(spaceName.trim())));
 
   const complete = () => {
-    if (!current()) return;
+    if (!ready.length || !current()) return;
     const setup = useSetupStore.getState();
     if (!setup.welcomed) setup.askTabSide();
     setup.finishWelcome();
     navigate(from ?? routes.agents, { replace: true });
   };
 
-  const finish = async () => {
-    if (!canFinish || lock.current || !current()) return;
-    lock.current = true;
-    setFinishing(true);
-    setSpaceError("");
-    try {
-      if (asksSpace && !created) {
-        const result = await createSpace({ name: spaceName.trim() });
-        if (!current()) return;
-        setCreated(result.space.id);
-      }
-      complete();
-    } catch (cause) {
-      setSpaceError(
-        cause instanceof Error ? cause.message : "The Space couldn't be made. Try again.",
-      );
-    } finally {
-      lock.current = false;
-      if (live.current) setFinishing(false);
-    }
-  };
+  const page = { label: "Setup steps", steps: steps.length, current: steps.indexOf(step) };
 
+  if (step === "space")
+    return <SpaceStep page={page} current={current} onDone={() => setStep("agents")} />;
+  if (step === "agents")
+    return (
+      <StepPage
+        {...page}
+        key="agents"
+        title="Set up your agents"
+        line="They run on this computer with your own accounts. Get at least one ready to go on."
+        actions={
+          <Button
+            variant="primary"
+            size="lg"
+            disabled={ready.length === 0}
+            onClick={() => current() && setStep("phone")}
+          >
+            Continue
+          </Button>
+        }
+      >
+        <EnginesStep onState={onEngineState} />
+      </StepPage>
+    );
   return (
     <StepPage
-      nav={<WelcomeNav />}
-      label="Setup steps"
-      steps={1}
-      current={0}
-      title="Welcome to Misty"
+      {...page}
+      key="phone"
+      onBack={() => setStep("agents")}
+      icon={<Smartphone />}
+      title="Use Misty on your phone"
+      line="Your agents keep working on this computer, and your phone shows you what they do. Sign in there with the same account, then confirm the phone here."
       actions={
-        <Button variant="primary" disabled={!canFinish || finishing} onClick={() => void finish()}>
+        <Button variant="primary" size="lg" onClick={complete}>
           Done
         </Button>
       }
-    >
-      <RowGroupStack>
-        {asksSpace && !created ? (
-          <section aria-label="Space" className="grid min-w-0 gap-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <RowGroupLabel title="Space" />
-              <Button
-                variant="quiet"
-                disabled={finishing}
-                onClick={() => {
-                  setJoining((open) => !open);
-                  setSpaceError("");
-                  setInviteError("");
-                }}
-              >
-                {joining ? "New Space" : "Join with invite"}
-              </Button>
-            </div>
-            {joining ? (
-              <div className="grid gap-1.5">
-                <div className="flex items-center gap-2">
-                  <div className="min-w-0 flex-1">
-                    <Input
-                      autoFocus
-                      aria-label="Invite link"
-                      value={inviteLink}
-                      placeholder="misty://open/invite/…"
-                      onChange={(event) => {
-                        setInviteLink(event.target.value);
-                        setInviteError("");
-                      }}
-                      onKeyDown={(event) => {
-                        if (event.key === "Enter") joinWithInvite();
-                      }}
-                    />
-                  </div>
-                  <Button disabled={!inviteLink.trim()} onClick={joinWithInvite}>
-                    Join
-                  </Button>
-                </div>
-                {inviteError ? <FieldError message={inviteError} /> : null}
-              </div>
-            ) : (
-              <div className="grid gap-1.5">
-                <Input
-                  autoFocus
-                  aria-label="Space name"
-                  disabled={finishing}
-                  maxLength={64}
-                  value={spaceName}
-                  placeholder="Space name"
-                  onChange={(event) => {
-                    setSpaceName(event.target.value);
-                    setSpaceError("");
-                  }}
-                />
-                {spaceError ? <FieldError message={spaceError} /> : null}
-              </div>
-            )}
-          </section>
-        ) : null}
-
-        <section aria-label="Engines" className="grid min-w-0 gap-1.5">
-          <RowGroupLabel title="Engines" />
-          <EnginesStep onState={onEngineState} />
-        </section>
-
-        <RowGroupSection title="Phone">
-          <Surface tone="none" radius="lg" className="flex min-h-12 items-center gap-3 px-4 py-2">
-            <Text bare tone="muted" className="flex shrink-0">
-              <Smartphone aria-hidden="true" />
-            </Text>
-            <Text bare size="control" weight="medium" tone="bright" full className="min-w-0 flex-1">
-              Use Misty on your phone
-            </Text>
-            <Text
-              bare
-              size="control"
-              tone="muted"
-              className="inline-flex h-8 shrink-0 items-center px-2"
-            >
-              Pair from Mobile
-            </Text>
-          </Surface>
-        </RowGroupSection>
-      </RowGroupStack>
-    </StepPage>
+    />
   );
 }

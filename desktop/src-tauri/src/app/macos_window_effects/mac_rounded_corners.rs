@@ -140,6 +140,11 @@ pub async fn reveal_main_window<R: Runtime>(webview: tauri::Webview<R>) -> Resul
     if !crate::browser::app_windows::is_app_window(&label) {
         return Ok(());
     }
+    if crate::app::lifecycle::is_hidden_bot_browser() {
+        mark_ready(&label);
+        crate::app::first_draw::drawn();
+        return Ok(());
+    }
     if window_revealed(&label) {
         crate::app::first_draw::drawn();
         return Ok(());

@@ -52,7 +52,7 @@ export function CallScreen({ navigation }: NativeStackScreenProps<Pages, "Call">
         line={!active ? undefined : live && !controls?.reconnecting ? `${others + 1} in the call` : callLine(live, Boolean(controls?.reconnecting))}
         leading={<Icon icon={Volume2} color="cream-muted" />}
         onBack={navigation.goBack}
-        actions={active ? <IconButton label="Sound and camera" icon={Ellipsis} onPress={() => setAdjusting(true)} /> : null}
+        actions={active ? <IconButton label="Sound, camera and screen" icon={Ellipsis} onPress={() => setAdjusting(true)} /> : null}
       />
       {!active ? (
         <EmptyState title="Join a call from a voice channel in Chats" />
@@ -74,6 +74,8 @@ function Stage({ controls, spaceId }: { controls: CallControls; spaceId: string 
   const [heldId, setHeldId] = useState<string>();
   const [reacting, setReacting] = useState(false);
   const { people, sharers, sharer, focus, corner, rest } = useCallStage(controls.people, pinned, sharerId);
+  // One picture goes with the person when they leave Misty: whoever is in front, or else the first with a camera.
+  const kept = focus?.kind === "screen" ? undefined : focus?.kind === "person" && !focus.person.self && focus.person.camera ? focus.person : people.find((person) => !person.self && person.camera);
   const nameOf = (person: CallPerson) => (person.self ? "You" : (known.find((item) => item.id === person.id)?.name ?? "Someone"));
   const alone = people.length === 1;
 
@@ -85,7 +87,7 @@ function Stage({ controls, spaceId }: { controls: CallControls; spaceId: string 
     <CallTile
       key={person.id}
       name={nameOf(person)}
-      picture={person.camera ? <engine.Picture video={person.camera} mirror={person.self} /> : undefined}
+      picture={person.camera ? <engine.Picture video={person.camera} mirror={person.self} stays={person === kept} /> : undefined}
       face={face(person, size)}
       speaking={person.speaking}
       muted={!person.micOn}
@@ -103,7 +105,7 @@ function Stage({ controls, spaceId }: { controls: CallControls; spaceId: string 
   let front;
   if (focus?.kind === "person") front = tile(focus.person, "xl");
   else if (focus?.kind === "screen" && focus.person.screen)
-    front = <CallTile zooms name={`${nameOf(focus.person)}’s screen`} picture={<engine.Picture whole video={focus.person.screen} />} />;
+    front = <CallTile zooms name={`${nameOf(focus.person)}’s screen`} picture={<engine.Picture whole stays video={focus.person.screen} />} />;
   else if (focus)
     front = (
       <View className="flex-1 items-center justify-center gap-3 rounded-xl bg-control-hover px-6">
@@ -120,6 +122,7 @@ function Stage({ controls, spaceId }: { controls: CallControls; spaceId: string 
         {controls.offerLowerHand ? (
           <Notice message={callNotices.handUp.message} action={{ label: callNotices.handUp.action, onPress: controls.toggleHand }} />
         ) : null}
+        {controls.screenOn ? <Notice message="You’re sharing your screen" action={{ label: "Stop", onPress: () => controls.toggleScreen() }} /> : null}
         {alone ? <Text size="meta" tone="muted" className="py-1 text-center">{whoIsHere([])}</Text> : null}
         <CallStage focus={front} pip={corner ? tile(corner, "lg") : undefined} dimmed={controls.reconnecting}>
           {rest.map((person) => tile(person, small ? "lg" : "xl"))}

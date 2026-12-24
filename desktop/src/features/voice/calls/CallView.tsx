@@ -37,6 +37,7 @@ import {
   Text,
   ToolbarDivider,
   ZoomControl,
+  ViewportLayer,
 } from "@misty/ui";
 import { useMemberPicture, useSpaceCan } from "@/features/spaces";
 import { avatarOutline } from "@/shared/lib/avatar_decoration";
@@ -424,5 +425,17 @@ export function CallMiniPlayer() {
         }
       />
     </div>
+  );
+}
+
+/** The call on the whole screen, or in the corner of any page but its own. */
+export function CallWindows() {
+  return (
+    <>
+      <CallFullscreen />
+      <ViewportLayer layer="chrome" passthrough>
+        <CallMiniPlayer />
+      </ViewportLayer>
+    </>
   );
 }

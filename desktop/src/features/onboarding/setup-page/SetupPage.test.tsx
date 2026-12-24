@@ -9,7 +9,6 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn(() => Promise.resolve()) }));
-vi.mock("@/features/account/components/WelcomeNav", () => ({ WelcomeNav: () => null }));
 vi.mock("@/shared/platform/native_invoke", () => ({
   invoke: vi.fn(async (command: string, args?: { engine?: string }) => {
     const engine = args?.engine ?? "";
@@ -107,12 +106,15 @@ it("asks for one next step per engine", () => {
   expect(engineSetupState({ status: status({}), signIn: signIn(true), error: null })).toBe("ready");
 });
 
-it("needs a ready engine to finish, with no way to skip", async () => {
+const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
+const heading = (name: string) => screen.queryByRole("heading", { name });
+
+it("needs a ready engine to go on, with no way to skip", async () => {
   renderSetup();
-  expect(screen.getByRole("heading", { name: "Welcome to Misty" })).toBeTruthy();
+  expect(heading("Set up your agents")).toBeTruthy();
   expect(await screen.findByRole("button", { name: "Get Claude Code" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Done" }).hasAttribute("disabled")).toBe(true);
-  expect(screen.queryByRole("button", { name: "Skip for now" })).toBeNull();
+  expect(button("Continue").disabled).toBe(true);
+  expect(screen.queryByRole("button", { name: /skip/i })).toBeNull();
 });
 
 it("shows signed-in engines as ready with no default picker", async () => {
@@ -121,59 +123,72 @@ it("shows signed-in engines as ready with no default picker", async () => {
   renderSetup();
   expect(await screen.findByRole("button", { name: "Sign in to Codex" })).toBeTruthy();
   expect(screen.queryByRole("radio")).toBeNull();
-  await waitFor(() =>
-    expect(screen.getByRole("button", { name: "Done" }).hasAttribute("disabled")).toBe(false),
-  );
+  await waitFor(() => expect(button("Continue").disabled).toBe(false));
 });
 
-it("ends the welcome when Done is clicked", async () => {
+it("ends with the phone step, which can go back to the agents", async () => {
   mocks.installed.add("claude");
   mocks.signedIn.set("claude", true);
   renderSetup();
-  await waitFor(() =>
-    expect(screen.getByRole("button", { name: "Done" }).hasAttribute("disabled")).toBe(false),
-  );
-  fireEvent.click(screen.getByRole("button", { name: "Done" }));
+  await waitFor(() => expect(button("Continue").disabled).toBe(false));
+  fireEvent.click(button("Continue"));
+  expect(heading("Use Misty on your phone")).toBeTruthy();
+  expect(useSetupStore.getState().welcomed).toBe(false);
+  fireEvent.click(button("Back"));
+  expect(heading("Set up your agents")).toBeTruthy();
+  await waitFor(() => expect(button("Continue").disabled).toBe(false));
+  fireEvent.click(button("Continue"));
+  fireEvent.click(button("Done"));
   await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/agents"));
   expect(useSetupStore.getState().welcomed).toBe(true);
   expect(useSetupStore.getState().tabSidePending).toBe(true);
 });
 
-it("shows Space creation inline when the account has no Space", async () => {
+it("makes the first Space, then goes on to the agents", async () => {
   const createSpace = vi.fn(async () => ({ space: { id: "s1" } }));
-  mocks.installed.add("claude");
-  mocks.signedIn.set("claude", true);
   useSpacesStore.setState({ spaces: [], snapshotReady: true, createSpace } as never);
   renderSetup();
-  expect(screen.getByRole("button", { name: "Done" }).hasAttribute("disabled")).toBe(true);
-  fireEvent.change(screen.getByRole("textbox", { name: "Space name" }), {
+  expect(button("Create Space").disabled).toBe(true);
+  fireEvent.change(screen.getByRole("textbox", { name: "Name" }), {
     target: { value: " Studio " },
   });
-  await waitFor(() =>
-    expect(screen.getByRole("button", { name: "Done" }).hasAttribute("disabled")).toBe(false),
-  );
-  fireEvent.click(screen.getByRole("button", { name: "Done" }));
-  await waitFor(() => expect(createSpace).toHaveBeenCalledWith({ name: "Studio" }));
+  fireEvent.click(button("Create Space"));
+  await waitFor(() => expect(heading("Set up your agents")).toBeTruthy());
+  expect(createSpace).toHaveBeenCalledWith({ name: "Studio" });
+});
+
+it("stays on the Space and says why when it can't be made", async () => {
+  const createSpace = vi.fn(async () => {
+    throw new Error("You're offline.");
+  });
+  useSpacesStore.setState({ spaces: [], snapshotReady: true, createSpace } as never);
+  renderSetup();
+  fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Studio" } });
+  fireEvent.click(button("Create Space"));
+  expect(await screen.findByText("You're offline.")).toBeTruthy();
+  expect(heading("Create your Space")).toBeTruthy();
+  await waitFor(() => expect(button("Create Space").disabled).toBe(false));
 });
 
 it("joins a Space through an invite link", () => {
   useSpacesStore.setState({ spaces: [], snapshotReady: true } as never);
   renderSetup();
-  fireEvent.click(screen.getByRole("button", { name: "Join with invite" }));
-  fireEvent.change(screen.getByRole("textbox", { name: "Invite link" }), {
-    target: { value: "misty://open/invite/abcdefghijklmnopqrstu" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Join" }));
+  fireEvent.click(button("Join with an invite"));
+  const link = screen.getByRole("textbox", { name: "Invite link" });
+  fireEvent.change(link, { target: { value: "nope" } });
+  fireEvent.click(button("Continue"));
+  expect(screen.getByText("That isn't an invite link.")).toBeTruthy();
+  fireEvent.change(link, { target: { value: "misty://open/invite/abcdefghijklmnopqrstu" } });
+  fireEvent.click(button("Continue"));
   expect(screen.getByTestId("where").textContent).toBe("/invite/abcdefghijklmnopqrstu");
 });
 
-it("hides the Space section once the account has one, and never brings it back", () => {
-  useSpacesStore.setState({ spaces: [{ id: "s1" }], snapshotReady: true } as never);
+it("leaves out the Space step once the account has one, and never brings it back", () => {
   renderSetup();
-  expect(screen.queryByRole("textbox", { name: "Space name" })).toBeNull();
+  expect(heading("Create your Space")).toBeNull();
   act(() => useSpacesStore.setState({ spaces: [] } as never));
-  expect(screen.queryByRole("textbox", { name: "Space name" })).toBeNull();
-  expect(screen.getByRole("heading", { name: "Welcome to Misty" })).toBeTruthy();
+  expect(heading("Create your Space")).toBeNull();
+  expect(heading("Set up your agents")).toBeTruthy();
 });
 
 it("waits for the Spaces before rendering onboarding", () => {
@@ -181,17 +196,16 @@ it("waits for the Spaces before rendering onboarding", () => {
   useSpacesStore.setState({ spaces: [], snapshotReady: false, load } as never);
   renderSetup();
   expect(load).toHaveBeenCalled();
-  expect(screen.queryByRole("heading", { name: "Welcome to Misty" })).toBeNull();
+  expect(heading("Create your Space")).toBeNull();
   act(() => useSpacesStore.setState({ snapshotReady: true } as never));
-  expect(screen.getByRole("heading", { name: "Welcome to Misty" })).toBeTruthy();
-  expect(screen.getByRole("textbox", { name: "Space name" })).toBeTruthy();
+  expect(heading("Create your Space")).toBeTruthy();
 });
 
 it("offers Try again when the Spaces can't load", () => {
   const load = vi.fn(async () => undefined);
   useSpacesStore.setState({ spaces: [], snapshotReady: false, error: "Offline", load } as never);
   renderSetup();
-  expect(screen.queryByRole("heading", { name: "Welcome to Misty" })).toBeNull();
+  expect(heading("Create your Space")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   expect(load).toHaveBeenCalledWith({ force: true });
 });

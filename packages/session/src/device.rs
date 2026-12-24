@@ -38,8 +38,9 @@ pub fn about() -> About {
 }
 
 fn is_id(text: &str) -> bool {
-    text.strip_prefix("dev_")
-        .is_some_and(|rest| uuid::Uuid::parse_str(rest).is_ok_and(|id| id.hyphenated().to_string() == rest))
+    text.strip_prefix("dev_").is_some_and(|rest| {
+        uuid::Uuid::parse_str(rest).is_ok_and(|id| id.hyphenated().to_string() == rest)
+    })
 }
 
 /// This phone's own id, made the first time it is needed. None while the keychain can't be read.

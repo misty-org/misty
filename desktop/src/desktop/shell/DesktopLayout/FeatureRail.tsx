@@ -1,6 +1,16 @@
 import { browserAvailable } from "@/shared/platform/os";
 import { useEffect } from "react";
-import { Blocks, CodeXml, Folder, Globe, List, MessagesSquare, PanelsTopLeft } from "lucide-react";
+import {
+  Blocks,
+  CalendarDays,
+  CodeXml,
+  Folder,
+  FolderTree,
+  Globe,
+  List,
+  MessagesSquare,
+  PanelsTopLeft,
+} from "lucide-react";
 import { AppRail, MenuCheckItem, spaceIcons, type AppRailItem } from "@misty/ui";
 import { type WorkspaceView } from "@/features/app-windows";
 import { spaceArtifactsPath, useSpacesStore } from "@/features/spaces";
@@ -76,6 +86,8 @@ export function FeatureRail({
     }
   };
   const tasksPath = globalPagePath("agent-tasks");
+  const calendarPath = globalPagePath("calendar");
+  const memoryPath = globalPagePath("memory");
   const hubPath = globalPagePath("hub");
   const filesPath = globalPagePath("files");
   useShortcutHandler("space.open_tasks", () => open(tasksPath), true);
@@ -111,6 +123,20 @@ export function FeatureRail({
       icon: <List />,
       active: section === "tasks",
       onSelect: () => open(tasksPath),
+    },
+    {
+      id: "calendar",
+      label: "Calendar",
+      icon: <CalendarDays />,
+      active: section === "calendar",
+      onSelect: () => open(calendarPath),
+    },
+    {
+      id: "memory",
+      label: "Memory",
+      icon: <FolderTree />,
+      active: section === "memory",
+      onSelect: () => open(memoryPath),
     },
     {
       id: "hub",

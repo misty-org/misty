@@ -1,31 +1,32 @@
-import { saveNoticeFilter, type AgentNotices, type PhoneNoticeFilter } from "@misty/work/notices/phone_notices";
+import { saveNoticeFilter, type AgentNotices, type DueReminder, type PhoneNoticeFilter, type TaskNotices } from "@misty/work/notices/phone_notices";
 import { chatMuteId, withMuted, type SpaceNotices } from "@misty/work/spaces/message_notices";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { reasonOf } from "./asked";
-import { useChats } from "./chat_store";
-import { defaultChatId, type Chat } from "./chat_types";
+import { useAccount } from "./account_store";
+import { reasonOf } from "./reason";
+import { conversationOf, useChats } from "./chat_store";
+import { useDoNotDisturb } from "./do_not_disturb";
 import { keptOnPhone } from "./kept";
 import { server } from "./server";
 
 type NoticeState = {
   spaces: SpaceNotices;
   agents: AgentNotices;
+  tasks: TaskNotices;
+  due: DueReminder;
   /** Whole Spaces. A chat knows itself whether it is muted. */
   mutedSpaces: string[];
   /** Why the server doesn't know the latest of these. */
   problem?: string;
-  choose: (next: Partial<Pick<NoticeState, "spaces" | "agents">>) => void;
+  choose: (next: Partial<Pick<NoticeState, "spaces" | "agents" | "tasks" | "due">>) => void;
   muteSpace: (id: string, on: boolean) => void;
   save: () => Promise<void>;
 };
 
-/** The conversation behind a chat, as the server names it. A Space's own chat has none. */
-export const conversationOf = (chat: Pick<Chat, "id" | "spaceId">) => (chat.id === defaultChatId(chat.spaceId) ? "" : chat.id);
-
-const filterOf = ({ spaces, agents, mutedSpaces }: NoticeState): PhoneNoticeFilter => ({
-  spaces,
-  agents,
+/** What the server is told. "Do not disturb" sends none of the choices, and they come back once it is off. */
+const filterOf = ({ spaces, agents, tasks, due, mutedSpaces }: NoticeState): PhoneNoticeFilter => ({
+  ...(useDoNotDisturb.getState().on ? ({ spaces: "off", agents: "off", tasks: "off", due: "off" } as const) : { spaces, agents, tasks, due }),
+  timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   muted: [...mutedSpaces, ...useChats.getState().chats.flatMap((chat) => (chat.muted ? chatMuteId(chat.spaceId, conversationOf(chat)) : []))],
 });
 
@@ -35,6 +36,8 @@ export const useNotices = create<NoticeState>()(
     (set, get) => ({
       spaces: "mentions",
       agents: "all",
+      tasks: "all",
+      due: "day_before",
       mutedSpaces: [],
       choose: (next) => {
         set(next);
@@ -55,19 +58,27 @@ export const useNotices = create<NoticeState>()(
         }
       },
     }),
-    { name: "notices", storage: keptOnPhone(), partialize: ({ spaces, agents, mutedSpaces }) => ({ spaces, agents, mutedSpaces }) },
+    { name: "notices", storage: keptOnPhone(), partialize: ({ spaces, agents, tasks, due, mutedSpaces }) => ({ spaces, agents, tasks, due, mutedSpaces }) },
   ),
 );
 
-/** Tells the server whenever a chat is muted or unmuted, and once as Misty opens. */
+/** Tells the server whenever a chat is muted or unmuted or the phone is not to be disturbed, and once as Misty opens. */
 export function keepNoticesSaved() {
   const mutedNow = () => filterOf(useNotices.getState()).muted.join();
   let told = mutedNow();
   void useNotices.getState().save();
-  return useChats.subscribe(() => {
-    const next = mutedNow();
-    if (next === told) return;
-    told = next;
-    void useNotices.getState().save();
-  });
+  const stops = [
+    useChats.subscribe(() => {
+      const next = mutedNow();
+      if (next === told) return;
+      told = next;
+      void useNotices.getState().save();
+    }),
+    useDoNotDisturb.subscribe(() => void useNotices.getState().save()),
+    // The status of that name quiets this phone too, wherever it was chosen.
+    useAccount.subscribe(({ status }, before) => {
+      if (status.showing !== before.status.showing) useDoNotDisturb.setState({ on: status.showing === "dnd" });
+    }),
+  ];
+  return () => stops.forEach((stop) => stop());
 }

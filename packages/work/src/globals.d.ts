@@ -5,12 +5,15 @@ declare function cancelAnimationFrame(id: number): void;
 declare function setTimeout(callback: () => void, ms?: number): number;
 declare function clearTimeout(id: number | undefined): void;
 declare function setInterval(callback: () => void, ms?: number): number;
-declare function clearInterval(id: number): void;
+declare function clearInterval(id: number | undefined): void;
 declare const console: { warn(...args: unknown[]): void; error(...args: unknown[]): void };
-declare const crypto: {
+declare var crypto: {
   getRandomValues(bytes: Uint8Array): Uint8Array;
   /** React Native has none of its own. */
   randomUUID?: () => string;
+  subtle?: {
+    digest(algorithm: string, data: ArrayBufferView | ArrayBuffer): Promise<ArrayBuffer>;
+  };
 };
 declare function atob(base64: string): string;
 declare class TextDecoder {
@@ -23,6 +26,13 @@ declare class URL {
   constructor(address: string);
   readonly protocol: string;
   readonly host: string;
+  readonly hostname: string;
+  readonly port: string;
+  readonly origin: string;
+  readonly pathname: string;
+  readonly searchParams: URLSearchParams;
+  readonly username: string;
+  readonly password: string;
 }
 declare class URLSearchParams {
   constructor(from?: string | Record<string, string>);
@@ -33,7 +43,11 @@ declare class URLSearchParams {
 interface AbortSignal {
   readonly aborted: boolean;
   throwIfAborted(): void;
+  addEventListener(type: "abort", listener: () => void, options?: { once?: boolean }): void;
+  removeEventListener(type: "abort", listener: () => void): void;
 }
+/** Older ones have no way to make a signal that ends by itself. */
+declare const AbortSignal: { timeout?: (ms: number) => AbortSignal } | undefined;
 declare class AbortController {
   readonly signal: AbortSignal;
   abort(): void;

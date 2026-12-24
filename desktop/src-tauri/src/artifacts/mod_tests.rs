@@ -89,6 +89,9 @@ fn answer(storage: &mut Storage, multipart: Option<u64>, seen: &Seen, origin: &s
         ("POST", ["sp", "artifacts", "uploads", _, "complete"]) => Reply::json(200, json!({})),
         ("POST", ["sp", "artifacts"]) => {
             let body = seen.json();
+            if body.get("agent_id").is_some() || body.get("thread_id").is_some() {
+                return Reply::json(400, json!({ "code": "invalid_json" }));
+            }
             let id = body["id"].as_str().unwrap_or("").to_owned();
             let bytes = storage
                 .uploads
@@ -101,8 +104,8 @@ fn answer(storage: &mut Storage, multipart: Option<u64>, seen: &Seen, origin: &s
                 versions: BTreeMap::from([(1, bytes)]),
                 current: 1,
                 last: 1,
-                agent: body["agent_id"].as_str().unwrap_or("").to_owned(),
-                thread: body["thread_id"].as_str().unwrap_or("").to_owned(),
+                agent: String::new(),
+                thread: String::new(),
             };
             let made = wire(&id, &held);
             storage.artifacts.insert(id, held);
@@ -125,6 +128,9 @@ fn answer(storage: &mut Storage, multipart: Option<u64>, seen: &Seen, origin: &s
         }
         ("POST", ["sp", "artifacts", id, "versions"]) => {
             let body = seen.json();
+            if body.get("agent_id").is_some() || body.get("thread_id").is_some() {
+                return Reply::json(400, json!({ "code": "invalid_json" }));
+            }
             let bytes = storage
                 .uploads
                 .remove(body["upload_id"].as_str().unwrap_or(""))
@@ -241,8 +247,8 @@ async fn an_artifact_goes_up_as_its_own_bytes_and_comes_back() {
     assert_eq!(made["mime"], "application/pdf");
     assert_eq!(made["path"], "out/report.pdf");
     assert!(made.get("project_id").is_none());
-    assert_eq!(made["agent_id"], "scout");
-    assert_eq!(made["thread_id"], "th_1");
+    assert!(made.get("agent_id").is_none());
+    assert!(made.get("thread_id").is_none());
     assert!(made.get("meta").is_none());
 
     assert_eq!(
@@ -279,7 +285,7 @@ async fn an_artifact_goes_up_as_its_own_bytes_and_comes_back() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_new_version_names_its_number_and_a_race_tries_again() {
+async fn a_new_version_fails_on_conflict_instead_of_silently_bumping() {
     let (fake, storage) = space_server(None).await;
     let server = fake.signed_in("ada");
     let made = create(&server, "sp", &bytes(b"first"), "notes.md", "", &tags(""))
@@ -287,7 +293,12 @@ async fn a_new_version_names_its_number_and_a_race_tries_again() {
         .unwrap();
     storage.lock().unwrap().conflicts = 1;
 
-    let saved = add_version(&server, "sp", &made.id, &bytes(b"third"), "scout", "")
+    let err = add_version(&server, "sp", &made.id, &bytes(b"stale"), Some(1))
+        .await
+        .unwrap_err();
+    assert!(err.contains("Version conflict"), "{err}");
+
+    let saved = add_version(&server, "sp", &made.id, &bytes(b"third"), Some(2))
         .await
         .unwrap();
 
@@ -312,7 +323,7 @@ async fn a_new_version_names_its_number_and_a_race_tries_again() {
         .collect();
     assert_eq!(asked[0]["version"], 2);
     assert_eq!(asked[1]["version"], 3);
-    assert_eq!(asked[1]["agent_id"], "scout");
+    assert!(asked[1].get("agent_id").is_none());
     assert!(asked[1].get("thread_id").is_none());
 }
 

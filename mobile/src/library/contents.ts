@@ -1,9 +1,8 @@
-import { Asset } from "expo-asset";
 import { Directory, File, Paths } from "expo-file-system";
 import { createVideoPlayer, type VideoThumbnail } from "expo-video";
 import { useEffect, useState } from "react";
 import { privateFolder } from "@/places/phone/private_data";
-import { latest } from "@/model/library_store";
+import { latest, useLibrary } from "@/model/library_store";
 import type { FileVersion, LibraryFile } from "@/model/library_types";
 import { OfficeFile, drawPdfPage, drawSheet } from "../../modules/office";
 import { shownWith } from "./kinds";
@@ -28,20 +27,21 @@ export function dropPages() {
   for (const item of pictures) if (item instanceof File && !item.name.startsWith(coverStart)) item.delete();
 }
 /** Where another computer's file is only while it is open here. */
-export const passingFile = (name: string) => new File(folder(Paths.cache, "opened"), `${Date.now()}-${++count}${/\.[^.]+$/.exec(name)?.[0] ?? ""}`);
+export const passingFile = (name: string) =>
+  new File(folder(Paths.cache, "opened"), `${Date.now()}-${++count}${/\.[^.]+$/.exec(name)?.[0] ?? ""}`);
 /** Where a file this phone makes or changes is kept. iOS's Files app doesn't show it there. */
 export const keptFile = (name: string) => {
   const extension = /\.[^.]+$/.exec(name)?.[0] ?? "";
   return new File(folder(privateFolder, "library"), `${Date.now()}-${++count}${extension}`);
 };
 
-/** The address of a version's contents on this phone. */
-export async function contentsOf({ source }: FileVersion): Promise<string> {
-  if (typeof source === "string") return source;
-  if (source === undefined) throw new Error("This file isn't on this phone.");
-  const asset = await Asset.fromModule(source).downloadAsync();
-  if (!asset.localUri) throw new Error("This file isn't on this phone.");
-  return asset.localUri;
+/** The address of a version's contents on this phone, downloading from the server if not cached locally. */
+export async function contentsOf(file: LibraryFile, version: FileVersion): Promise<string> {
+  if (typeof version.source === "string") {
+    const local = new File(version.source);
+    if (local.exists) return version.source;
+  }
+  return useLibrary.getState().downloadContent(file.spaceId, file.id, version.version, file.name);
 }
 
 export type Cover = string | VideoThumbnail;
@@ -49,8 +49,17 @@ const covers = new Map<string, Promise<Cover | undefined>>();
 
 async function drawCover(file: LibraryFile, version: FileVersion): Promise<Cover | undefined> {
   const shown = shownWith(file.name);
-  if (shown !== "docs" && shown !== "sheets" && shown !== "slides" && shown !== "pdf" && shown !== "image" && shown !== "video") return undefined;
-  const uri = await contentsOf(version);
+  if (
+    shown !== "docs" &&
+    shown !== "sheets" &&
+    shown !== "slides" &&
+    shown !== "pdf" &&
+    shown !== "image" &&
+    shown !== "video"
+  ) {
+    return undefined;
+  }
+  const uri = await contentsOf(file, version);
   if (shown === "image") return uri;
   if (shown === "video") {
     if (!/\.(mp4|mov|m4v)$/i.test(file.name)) return undefined;
@@ -71,8 +80,16 @@ async function drawCover(file: LibraryFile, version: FileVersion): Promise<Cover
   try {
     if (open.kind === "sheets") {
       const book = open as OfficeFile<"sheets">;
-      await drawSheet(book, book.opened.sheets[0]?.index ?? 0, { x: 0, y: 0, width: 400, height: 300 }, 1.5, picture.uri);
-    } else await open.drawPage(0, 480, picture.uri);
+      await drawSheet(
+        book,
+        book.opened.sheets[0]?.index ?? 0,
+        { x: 0, y: 0, width: 400, height: 300 },
+        1.5,
+        picture.uri,
+      );
+    } else {
+      await open.drawPage(0, 480, picture.uri);
+    }
   } finally {
     await open.close();
   }

@@ -35,6 +35,8 @@ vi.mock("@/features/account", async () => ({
   ...(await import("@/features/account/devices/remote_control")),
   useUserStore: (select: (state: unknown) => unknown) =>
     select({ accountId: mocks.account, me: mocks.signedIn ? { id: mocks.account } : undefined }),
+}));
+vi.mock("@/features/account/settings/ComputersSection", () => ({
   LiveHostDialog: ({ hostId }: { hostId: string }) => <span>Inspect {hostId}</span>,
 }));
 vi.mock("@/features/spaces", () => ({
@@ -136,7 +138,7 @@ describe("Computers", () => {
     expect(screen.getByText("Remote control off")).toBeTruthy();
     expect(screen.getByText("Offline")).toBeTruthy();
     fireEvent.click(screen.getByText("Studio"));
-    expect(screen.getByText("Inspect Studio")).toBeTruthy();
+    expect(await screen.findByText("Inspect Studio")).toBeTruthy();
     act(() => useHostsStore.getState().applyPresence("Studio", true, false));
     expect(screen.getByRole("button", { name: "Computers, 0 connected" })).toBeTruthy();
     expect(screen.queryByText("Inspect Studio")).toBeNull();

@@ -44,7 +44,16 @@ export function WorkspaceTabPanels(props: {
         aria-hidden={!active}
         inert={!active && !kept}
       >
-        <div className="relative z-[1] min-h-0 min-w-0 flex-1">{props.renderTree(tab, active)}</div>
+        {/* A page left open keeps its scroll and its state, but takes no part in layout or drawing
+            until it is back. Otherwise every switch would lay out all of them. */}
+        <div
+          className={cn(
+            "relative z-[1] min-h-0 min-w-0 flex-1",
+            kept && "[content-visibility:hidden]",
+          )}
+        >
+          {props.renderTree(tab, active)}
+        </div>
       </PaneFrame>
     );
   });

@@ -1,8 +1,12 @@
 import { dueState, dueWords } from "@misty/work/tasks/task_dates";
+import type { TaskShown } from "@misty/work/tasks/task_display";
+import { fieldWords, orderedFields } from "@misty/work/tasks/task_fields";
+import { recurrenceWords } from "@misty/work/tasks/recurrence";
 import { taskIsOpen, type SpaceTask } from "@misty/work/tasks/task_types";
-import { TaskRow, type RowActions } from "@misty/ui-native";
+import { checklistOf } from "@misty/work/tasks/task_view";
+import { TaskCard, TaskRow, type RowActions, type TaskFactsShown, type TaskRowProps } from "@misty/ui-native";
 import { useChats } from "@/model/chat_store";
-import { useTasks } from "@/model/task_store";
+import { useSetup, useTasks } from "@/model/task_store";
 import { TaskFace } from "./TaskFace";
 
 /** A task's labels as the marks beside it. */
@@ -11,28 +15,49 @@ export const useTagsOf = (labelIds: readonly string[]) => {
   return labels.filter((label) => labelIds.includes(label.id)).map(({ name, tone }) => ({ name, color: tone }));
 };
 
-/** A task as every list draws it. */
-export function TaskItem({
-  task,
-  mine,
-  ...presses
-}: { task: SpaceTask; /** The list is only the person's own, so whose it is goes without saying. */ mine?: boolean; onPress: () => void; onLongPress?: () => void; onStatus?: () => void } & RowActions) {
+/** What a view leaves out of each task. */
+export type LeftOut = {
+  hidden?: readonly TaskShown[];
+  hiddenFields?: readonly string[];
+  /** The list is only the person's own, so whose it is goes without saying. */
+  mine?: boolean;
+};
+
+/** What a row or a card says of a task, less what the view leaves out. */
+function useFacts(task: SpaceTask, { hidden = [], hiddenFields = [], mine }: LeftOut): TaskFactsShown {
   const labels = useTagsOf(task.label_ids);
+  const fields = useSetup(task.project_id)?.fields;
   const assignee = useChats((state) => state.people.find((person) => person.id === task.assignee_user_id));
   const closed = !taskIsOpen(task);
-  return (
-    <TaskRow
-      {...presses}
-      taskKey={task.key}
-      title={task.title}
-      status={task.status}
-      priority={task.priority}
-      labels={labels}
-      subtasks={task.subtask_count ? { done: task.subtasks_done, total: task.subtask_count } : undefined}
-      due={task.due_on && dueWords(task.due_on, closed)}
-      dueTone={dueState(task.due_on, closed)}
-      assignee={assignee && !mine ? <TaskFace personId={assignee.id} /> : undefined}
-      assigneeName={mine ? undefined : assignee?.name}
-    />
-  );
+  const who = mine || hidden.includes("assignee") ? undefined : assignee;
+  return {
+    taskKey: task.key,
+    hideKey: hidden.includes("key"),
+    title: task.title,
+    status: task.status,
+    priority: task.priority,
+    labels: hidden.includes("labels") ? [] : labels,
+    subtasks: task.subtask_count ? { done: task.subtasks_done, total: task.subtask_count } : undefined,
+    checklist: hidden.includes("checklist") ? undefined : checklistOf(task.description),
+    due: task.due_on && !hidden.includes("due") ? dueWords(task.due_on, closed) : undefined,
+    dueTone: dueState(task.due_on, closed),
+    repeats: task.recurrence ? recurrenceWords(task.recurrence) : undefined,
+    fields: orderedFields(fields).flatMap((field) => {
+      const value = task.fields[field.id];
+      if (!value || hiddenFields.includes(field.id) || (field.kind === "checkbox" && value !== "true")) return [];
+      return { name: field.name, value: field.kind === "checkbox" ? "" : fieldWords(field, value) };
+    }),
+    assignee: who ? <TaskFace personId={who.id} /> : undefined,
+    assigneeName: who?.name,
+  };
+}
+
+/** A task as every list draws it. */
+export function TaskItem({ task, hidden, hiddenFields, mine, ...row }: { task: SpaceTask } & LeftOut & Omit<TaskRowProps, keyof TaskFactsShown>) {
+  return <TaskRow {...row} {...useFacts(task, { hidden, hiddenFields, mine })} />;
+}
+
+/** The same task on a board. */
+export function BoardItem({ task, hidden, hiddenFields, mine, ...card }: { task: SpaceTask; checked?: boolean; onPress: () => void } & LeftOut & RowActions) {
+  return <TaskCard {...card} {...useFacts(task, { hidden, hiddenFields, mine })} />;
 }

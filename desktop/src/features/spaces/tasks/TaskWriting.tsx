@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, Surface, Text, Textarea } from "@misty/ui";
-import { TaskTextEditor, type TaskEditorHandle, type UploadedTaskFile } from "./TaskTextEditor";
+import type { UploadedTaskFile } from "@misty/work/tasks/task_writing";
+import { TaskTextEditor, type TaskEditorHandle } from "./TaskTextEditor";
 import type { KnownTask } from "./task_editor_extensions";
 
 export function TaskTitleField({

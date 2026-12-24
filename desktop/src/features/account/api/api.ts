@@ -62,16 +62,23 @@ export const accountAPI = {
     requestJson<LoginResponse | { status: "confirm_email" }>("POST", "/register", body),
   answerSecondFactor: (challenge: string, code: string) =>
     requestJson<LoginResponse>("POST", "/auth/second-factor", { challenge, code }),
-  startSecondFactor: () =>
-    requestJson<{ secret: string; uri: string }>("POST", "/me/second-factor"),
+  startSecondFactor: (password?: string) =>
+    requestJson<{ secret: string; uri: string }>(
+      "POST",
+      "/me/second-factor",
+      password !== undefined ? { password } : undefined,
+    ),
   confirmSecondFactor: (code: string) =>
     requestJson<{ backup_codes: string[]; signed_out?: number }>(
       "POST",
       "/me/second-factor/confirm",
       { code },
     ),
-  removeSecondFactor: (code: string) =>
-    requestJson<unknown>("DELETE", "/me/second-factor", { code }),
+  removeSecondFactor: (code: string, password?: string) =>
+    requestJson<unknown>("DELETE", "/me/second-factor", {
+      code,
+      ...(password !== undefined ? { password } : {}),
+    }),
   regenerateBackupCodes: (code: string) =>
     requestJson<{ backup_codes: string[] }>("POST", "/me/second-factor/backup-codes", { code }),
   sessions: () => requestJson<{ sessions: AccountSessionRow[] }>("GET", "/me/sessions"),
@@ -184,6 +191,13 @@ async function requestJson<T>(
     throw new Error(message);
   }
 }
+/** Asks with the session that is being signed in, which the rest of the app may not use yet. */
+export const signingInRequest = <T>(path: string, init: RequestInit = {}): Promise<T> =>
+  requestJson<T>(
+    (init.method ?? "GET") as AccountMethod,
+    path,
+    typeof init.body === "string" ? JSON.parse(init.body) : undefined,
+  );
 async function accountAvatarRequest(
   method: "GET" | "PUT" | "DELETE",
   png?: Blob,

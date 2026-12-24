@@ -4,7 +4,8 @@ import type { ExtensionChange } from "@misty/work/extensions/extension_requests"
 import { askApp } from "@misty/work/host/app_requests";
 import { Badge, Button, ConfirmSheet, EmptyState, GroupRow, Mark, Notice, RowGroup, SectionHeading, SwitchRow, Text } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { useState } from "react";
+import { useIsFocused } from "@react-navigation/native";
+import { useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { askAgain, useAsked, useDoing } from "@/model/asked";
@@ -28,6 +29,15 @@ export function ExtensionScreen({ route, navigation }: NativeStackScreenProps<Pa
   };
   const does = (name: string, what: ExtensionChange) => void run(name, () => change(what));
   const busy = Boolean(doing);
+  // Someone finishes the sign-in at the computer, and nothing tells this phone when.
+  const focused = useIsFocused();
+  const waiting = focused && Boolean(item?.signIn?.waiting);
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setInterval(() => void askAgain(computerId, "extensions.list", {}), 4000);
+    return () => clearInterval(timer);
+  }, [computerId, waiting]);
+  const computerName = computer?.name ?? "that computer";
   const remove = item?.connected ? "Disconnect" : "Uninstall";
   return (
     <AskedPage title={item?.name ?? "Extension"} line={computer?.name} onBack={navigation.goBack} label="Reading this extension" computer={computer} nowhere="This computer isn’t yours anymore" asked={asked} problem={problem}>
@@ -47,7 +57,24 @@ export function ExtensionScreen({ route, navigation }: NativeStackScreenProps<Pa
               <View className="px-3"><Button size="lg" variant="primary" label={`Update${item.updateCommitSha ? ` (${item.updateCommitSha.slice(0, 7)})` : ""}`} busy={doing === "update"} disabled={busy} onPress={() => does("update", { updated: true })} /></View>
             ) : null}
             {signsIn ? (
-              <Notice message={`Connect this one in Misty on ${computer?.name ?? "that computer"}. You sign in there, and the sign-in stays there.`} className="mx-3" />
+              <View className="gap-2 px-3">
+                {item.signIn?.problem ? <Notice tone="error" message={item.signIn.problem} /> : null}
+                <Notice
+                  message={
+                    item.signIn?.waiting
+                      ? `The sign-in is open in the browser on ${computerName}. Finish it there and this page updates.`
+                      : `You sign in on ${computerName}, and the sign-in stays there. This opens its page in that computer’s browser.`
+                  }
+                />
+                <Button
+                  size="lg"
+                  variant={item.signIn?.waiting ? "secondary" : "primary"}
+                  label={blocked ? "Blocked" : item.signIn?.waiting ? "Open it again" : `Sign in on ${computerName}`}
+                  busy={doing === "connect"}
+                  disabled={busy || blocked}
+                  onPress={() => does("connect", { installed: true })}
+                />
+              </View>
             ) : item.installed ? null : (
               <View className="px-3"><Button size="lg" variant="primary" label={blocked ? "Blocked" : "Install"} busy={doing === "install"} disabled={busy || blocked} onPress={() => does("install", { installed: true })} /></View>
             )}

@@ -14,6 +14,7 @@ import {
 import { EmojiPicker, type EmojiChoice, type EmojiSection } from "@misty/ui";
 import {
   emojiCategoryLabels,
+  emojiName,
   findEmoji,
   rememberEmoji,
   searchEmoji,
@@ -39,8 +40,6 @@ const categoryIcons: Record<EmojiCategoryKey, LucideIcon> = {
   flags: Flag,
 };
 
-const nameOf = (emoji: ChatEmoji) => emoji.names[0]?.replace(/_/g, " ") ?? "";
-
 // Hundreds of message actions can share the same catalog. Only recents
 // belong to an individual open picker.
 const categories = new WeakMap<EmojiData, Map<number, EmojiSection[]>>();
@@ -54,7 +53,7 @@ function emojiCategories(data: EmojiData, tone: number) {
     icon: categoryIcons[key],
     emojis: (data[key] ?? []).map((emoji) => ({
       emoji: withSkinTone(emoji, tone),
-      name: nameOf(emoji),
+      name: emojiName(emoji),
     })),
   }));
   catalog.set(tone, sections);
@@ -78,7 +77,10 @@ export function ChatEmojiPicker(props: {
   const pinned = useRef(frequent);
   if (props.open === false) pinned.current = frequent;
   const choice = useCallback(
-    (emoji: ChatEmoji): EmojiChoice => ({ emoji: withSkinTone(emoji, tone), name: nameOf(emoji) }),
+    (emoji: ChatEmoji): EmojiChoice => ({
+      emoji: withSkinTone(emoji, tone),
+      name: emojiName(emoji),
+    }),
     [tone],
   );
   const sections = useMemo<EmojiSection[]>(() => {

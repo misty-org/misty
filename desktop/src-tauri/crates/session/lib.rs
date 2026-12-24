@@ -7,6 +7,13 @@ use serde_json::json;
 use sha2::{Digest, Sha256};
 use zeroize::Zeroizing;
 
+pub mod signed_record;
+pub use signed_record::{
+    payload_hash, verify_signed_record, VerifiedSignedRecord, DOMAIN_APPROVAL_ANSWER,
+    DOMAIN_AUTOMATION_SCRIPT, DOMAIN_BOT_CARD, DOMAIN_DEVICE_CONFIRM, DOMAIN_DEVICE_REVOKE,
+    DOMAIN_TURN_TAINT, SIGNED_RECORD_MAX_BYTES, SIGNED_RECORD_TYPE,
+};
+
 pub const SCHEME: &str = "DPoP";
 pub const HEADER: &str = "DPoP";
 pub const NONCE_HEADER: &str = "DPoP-Nonce";

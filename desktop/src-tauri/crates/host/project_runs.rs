@@ -276,6 +276,9 @@ impl RemoteControl {
                 write_file(path, bytes).map_err(|error| ("failed", error.to_string()))?;
             }
         }
+        // M12: When starting a non-Bot project/chat turn without a local engine session,
+        // seed recent server turns via `engine::history_seed::build_history_seed`.
+        self.seed_chat_history_if_needed(&mut params).await;
         let started = self.start_remote_turn(params);
         if first && started.is_err() && !files.is_empty() {
             let _ = std::fs::remove_dir_all(kept_files.join(&run));

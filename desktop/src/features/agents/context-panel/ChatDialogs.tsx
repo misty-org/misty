@@ -1,7 +1,8 @@
+import { useEffect } from "react";
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from "@misty/ui";
 import type { AgentProfile } from "@/shared/schemas";
-import { MemoryModal } from "@/features/agents/memory/MemoryModal";
 import { FileVersions } from "@/features/agents/grants/FileVersions";
+import { requestOpenRoute } from "@/shared/lib/open_route";
 import { useFilesStore } from "./files/files_store";
 import { nameOf } from "./ChatActivity";
 import { useChatDialog } from "./side_panel_store";
@@ -27,12 +28,17 @@ function VersionsDialog({ path }: { path: string }) {
   );
 }
 
-export function ChatDialogs({ agent }: { agent: AgentProfile }) {
+export function ChatDialogs({ agent: _agent }: { agent: AgentProfile }) {
   const open = useChatDialog((state) => state.open);
-  if (!open) return null;
+  useEffect(() => {
+    if (open?.kind === "memory") {
+      requestOpenRoute("/memory");
+      close();
+    }
+  }, [open]);
+
+  if (!open || open.kind === "memory") return null;
   switch (open.kind) {
-    case "memory":
-      return <MemoryModal spaceId={agent.space_id} onClose={close} />;
     case "versions":
       return <VersionsDialog path={open.path} />;
   }

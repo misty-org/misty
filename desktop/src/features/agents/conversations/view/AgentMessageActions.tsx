@@ -10,9 +10,10 @@ import {
 } from "@misty/ui";
 import { Copy, Link2, PencilLine, RefreshCw, Reply, RotateCcw } from "lucide-react";
 import { useState, type ReactElement, type ReactNode } from "react";
-import { buildPromptLink, PROMPT_LINK_MAX_PROMPT_LENGTH } from "@/shared/lib/prompt_links";
-import { formatCost, formatTokens } from "@misty/work/conversation/chat_usage";
-import { tookText } from "@misty/work/progress/step_view";
+import {
+  buildPromptLink,
+  PROMPT_LINK_MAX_PROMPT_LENGTH,
+} from "@misty/work/conversation/prompt_link";
 
 export type AgentMessageToolProps = {
   conversationId?: string;
@@ -132,28 +133,4 @@ function selectedTextIn(messageId: string) {
   const element = origin.nodeType === 1 ? (origin as Element) : origin.parentElement;
   const message = element?.closest<HTMLElement>("[data-message-id]");
   return message?.dataset.messageId === messageId ? selection.toString().trim() : "";
-}
-
-export function replyDetails(message: GlobalAiMessage, when: string) {
-  const usage = message.usage;
-  const cost = usage?.costUsd;
-  return [
-    when,
-    message.durationMs ? `worked for ${tookText(message.durationMs)}` : "",
-    usage?.output ? tokenBreakdown(usage) : "",
-    typeof cost === "number" && cost > 0 ? formatCost(cost) : "",
-  ]
-    .filter(Boolean)
-    .join(", ");
-}
-
-function tokenBreakdown(usage: NonNullable<GlobalAiMessage["usage"]>) {
-  return [
-    usage.input ? `${formatTokens(usage.input)} in` : "",
-    usage.output ? `${formatTokens(usage.output)} out` : "",
-    usage.reasoning ? `${formatTokens(usage.reasoning)} reasoning` : "",
-    usage.cacheRead ? `${formatTokens(usage.cacheRead)} cached` : "",
-  ]
-    .filter(Boolean)
-    .join(", ");
 }

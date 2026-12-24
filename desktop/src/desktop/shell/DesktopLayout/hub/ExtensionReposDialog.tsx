@@ -18,7 +18,7 @@ import {
   notify,
 } from "@misty/ui";
 import { extensionCount } from "@misty/work/extensions/extension_items";
-import { buildCompatibilityPrompt } from "@/features/extensions/adapter";
+import { buildCompatibilityPrompt } from "@misty/work/extensions/compatibility_prompt";
 import {
   fetchAndScanGitHubRepo,
   type AddedExtensionRepo,

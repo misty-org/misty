@@ -48,7 +48,7 @@ fn the_offered_modes_follow_what_each_engine_enforces() {
     );
     assert_eq!(
         support_for(EngineKind::PI, true, &[]).offered,
-        [Supervised, AcceptEdits, Auto, FullAccess]
+        [Supervised, AcceptEdits, FullAccess]
     );
     assert_eq!(
         support_for(EngineKind::ACP, true, &[]).offered,
@@ -290,5 +290,38 @@ fn modes_serialize_by_id() {
         })
         .unwrap(),
         serde_json::json!({ "engine": "codex", "approvalPolicy": "untrusted", "sandbox": "read-only", "plan": false })
+    );
+}
+
+#[test]
+fn fx_and_kiro_are_told_to_ask_unless_given_full_access() {
+    let sent = |engine: EngineKind, mode, ids: &[&str]| {
+        let ids: Vec<String> = ids.iter().map(|id| (*id).to_owned()).collect();
+        let support = support(engine, &Capabilities::for_engine(engine), true, &ids);
+        native(engine, mode, &support, &ids, &[]).unwrap()
+    };
+    let acp = |id: &str| NativeMode::Acp {
+        mode_id: Some(id.into()),
+    };
+    let fx = ["ask", "auto", "full-access"];
+    for mode in [MistyMode::Supervised, MistyMode::AcceptEdits] {
+        assert_eq!(sent(EngineKind::FX, mode, &fx), acp("ask"));
+        assert_eq!(
+            sent(EngineKind::KIRO, mode, &[]),
+            NativeMode::Kiro { autopilot: false }
+        );
+    }
+    assert_eq!(sent(EngineKind::FX, MistyMode::Auto, &fx), acp("auto"));
+    assert_eq!(
+        sent(EngineKind::FX, MistyMode::Auto, &["ask", "code"]),
+        acp("code")
+    );
+    assert_eq!(
+        sent(EngineKind::FX, MistyMode::FullAccess, &fx),
+        acp("full-access")
+    );
+    assert_eq!(
+        sent(EngineKind::KIRO, MistyMode::FullAccess, &[]),
+        NativeMode::Kiro { autopilot: true }
     );
 }

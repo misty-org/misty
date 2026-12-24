@@ -1,5 +1,8 @@
+import type { Held } from "@misty/work/keys/held_keys";
+
 /** The keys a phone's keyboard doesn't have. */
-export type TerminalKey = "escape" | "tab" | "up" | "down" | "left" | "right";
+export type TerminalKey =
+  "escape" | "tab" | "up" | "down" | "left" | "right" | "home" | "end" | "pageUp" | "pageDown";
 
 export interface TerminalLook {
   dark: boolean;
@@ -14,10 +17,12 @@ export type TerminalTold =
   | { type: "ready" }
   | { type: "opened" }
   | { type: "failed"; problem: string }
+  /** What is typed goes here now, so the keyboard should show. */
+  | { type: "typing" }
   | { type: "input"; data: string }
   | { type: "size"; cols: number; rows: number }
-  /** The key that Control was held for was typed. */
-  | { type: "controlled" }
+  /** A key was typed, so these modifiers are still held. */
+  | { type: "held"; held: Held }
   | { type: "text"; text: string };
 
 export interface TerminalPage {
@@ -26,8 +31,8 @@ export interface TerminalPage {
   /** Draws what the shell wrote, in base64. `reset` starts the screen over. */
   write(data: string, reset: boolean): void;
   key(key: TerminalKey): void;
-  /** Holds Control for the next key. */
-  control(on: boolean): void;
+  /** Holds modifiers for the keys that come next, from the bar or the keyboard. */
+  hold(held: Held): void;
   type(text: string): void;
   paste(text: string): void;
   focus(on: boolean): void;

@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { accountGlobalKey, createDeviceSettingMap } from "@/shared/lib/device_setting_map";
-import { folderOn, hostOf, parseRemoteFolder } from "@/shared/lib/remote_folder";
+import { folderOn, hostOf, parseRemoteFolder } from "@misty/work/project/remote_folder";
 
 export interface LocalRepositoryEntry {
   id: string;
@@ -95,6 +95,8 @@ export function useRepositoryRegistry(scope: string | undefined): LocalRepositor
 
 export const getLocalRepositories = (scope: string): LocalRepositoryEntry[] =>
   storage.get(scope)?.map(placed) ?? empty;
+
+export const subscribeLocalRepositories = (listener: () => void) => storage.subscribe(listener);
 
 /** Where a folder is when an older version kept it as a path here in a repository on another computer. */
 function placeIn(kept: readonly LocalRepositoryEntry[] | undefined, folder: string): string {

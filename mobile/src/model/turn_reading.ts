@@ -72,10 +72,14 @@ export const stateOf = (conversation: Conversation): RunState => {
   return state === "done" && conversation.queued.length ? "idle" : state;
 };
 
+/** Until its turns were read. */
+const unreadWords: Partial<Record<RunState, string>> = { waiting: "Needs you", working: "Working", failed: "Didn’t finish", done: "Finished" };
+
 /** What the conversation is at, for its row in a list. */
 export function lineOf(conversation: Conversation, computer?: string): string {
   const waiting = conversation.queued.length;
   if (waiting) return `${waiting === 1 ? "A message waits" : `${waiting} messages wait`} for ${computer ?? "its computer"}`;
   const last = conversation.turns.at(-1);
-  return last ? readTurn(last).line : "Nothing here yet";
+  if (last) return readTurn(last).line;
+  return conversation.loaded ? "Nothing here yet" : (unreadWords[stateOf(conversation)] ?? "");
 }

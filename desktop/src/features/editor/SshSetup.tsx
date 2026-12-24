@@ -7,6 +7,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  PaneLoading,
   Surface,
   Text,
   notify,
@@ -74,6 +75,7 @@ export function SshSetup({ health }: { health: RemoteTargetHealth }) {
                 {probe.installSummary}
               </Text>
             </Surface>
+            {busy && <PaneLoading inline label={`Setting up Misty on ${probe.remote}`} />}
           </DialogBody>
           <DialogFooter>
             <Button variant="quiet" disabled={busy} onClick={() => setAsking(false)}>

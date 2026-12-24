@@ -54,12 +54,12 @@ const SEARCH_MOST: usize = 200_000;
 const SEARCH_TIME: Duration = Duration::from_secs(10);
 const PATHS_MOST: usize = 200;
 
-pub(crate) fn offered(app: &AppHandle, name: &str) -> bool {
+pub(crate) fn offered(_app: &AppHandle, name: &str) -> bool {
     if !(name.starts_with("files.") || name.starts_with("files_")) {
         return true;
     }
     if name == DELETE || name == "files_delete" {
-        return crate::permissions::agent_delete_on(app);
+        return false;
     }
     true
 }
@@ -78,10 +78,10 @@ pub(crate) async fn call(
     name: &str,
     input: Value,
 ) -> Result<Value, Refused> {
-    if name == DELETE && !crate::permissions::agent_delete_on(app) {
+    if name == DELETE {
         return Err(Refused {
             code: "delete_off",
-            message: "Agents don't delete files. Move it to the trash with files.trash instead. \
+            message: "Agents never permanently delete files. Move it to the trash with files.trash instead. \
 Nothing was deleted."
                 .to_owned(),
         });
@@ -177,7 +177,6 @@ agent_op!(AgentTrash, "files.trash", Action);
 agent_op!(AgentTag, "files.tag", Action);
 agent_op!(AgentZip, "files.zip", Action);
 agent_op!(AgentExtract, "files.extract", Action);
-agent_op!(AgentDelete, DELETE, Action);
 
 fn run(app: &AppHandle, name: &str, input: &Value) -> Result<Value, String> {
     match name {
@@ -203,7 +202,6 @@ fn run(app: &AppHandle, name: &str, input: &Value) -> Result<Value, String> {
         "files.tag" => changes::tag(input),
         "files.zip" => archive::zip(input),
         "files.extract" => archive::extract(input),
-        DELETE => changes::delete(input),
         _ => Err(format!("There is no tool named {name}.")),
     }
 }

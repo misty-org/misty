@@ -8,10 +8,11 @@ import {
   IconButton,
   JumpToLatest,
   KeyboardPage,
-  MessageComposer,
   MessageSheet,
   Notice,
+  PaneLoading,
   RoleDot,
+  Spinner,
   SuggestionRows,
   TypingLine,
   keyboardDismissMode,
@@ -21,24 +22,29 @@ import type { SpacePermission } from "@misty/work/spaces/role_types";
 import { goesOn, isSameDay } from "@misty/work/spaces/message_groups";
 import { MAX_CHAT_ATTACHMENTS } from "@misty/work/spaces/upload_limits";
 import { dayName } from "@misty/work/time/days";
-import { useNavigation } from "@react-navigation/native";
+import { useIsFocused, useNavigation } from "@react-navigation/native";
 import * as Clipboard from "expo-clipboard";
 import { Copy, Hash, Library, MessagesSquare, Pencil, Pin, PinOff, Plus, Reply, Trash2 } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FlatList, View, type FlatListInstance, type TextInputInstance } from "react-native";
-import { chatName, isDirect, me, messageLine, othersIn, useChats, useMessages } from "@/model/chat_store";
+import { AppState, FlatList, View, type FlatListInstance, type TextInputInstance } from "react-native";
+import { chatName, conversationOf, isDirect, me, messageLine, othersIn, useChats, useMessages } from "@/model/chat_store";
 import type { Chat, Message, MessageFile } from "@/model/chat_types";
 import { useDraftFiles } from "@/model/draft_files";
-import { useLibrary } from "@/model/library_store";
+import { latest as latestVersion, useLibrary } from "@/model/library_store";
+import { showViewing } from "@/model/live";
 import { useNameColors, useSpace } from "@/model/space_store";
 import { DraftFiles, useFilePicks, useFilesOf } from "@/files/DraftFiles";
+import { MessageBox } from "@/shell/MessageBox";
 import type { PagesNavigation } from "@/shell/pages";
-import { ChatFace, Face, aboutPerson } from "./Face";
+import { ChatFace, Face, aboutPerson, authorOf } from "./Face";
+import { EmojiChoice } from "./EmojiChoice";
+import { FindInChat } from "./FindInChat";
 import { LibraryPickSheet } from "./LibraryPickSheet";
 import { titleOf } from "@/library/kinds";
 import { MessageRow } from "./MessageRow";
 import { PersonSheet } from "./PersonSheet";
 import { askedFor, withMention } from "./mention";
+import { useTypingSignal } from "./typing_signal";
 
 type Entry =
   | { type: "day"; id: string; label: string }
@@ -65,8 +71,8 @@ function entriesOf(messages: readonly Message[], newFrom: string | undefined, ro
     }
     const grouped =
       !broken &&
-      !message.draft &&
-      !before?.draft &&
+      !message.bySystem &&
+      !before?.bySystem &&
       goesOn(before && { author: before.authorId, at: before.at }, { author: message.authorId, at: message.at, reply: Boolean(message.replyTo) });
     entries.push({ type: "message", id: message.id, message, grouped });
     before = message;
@@ -74,27 +80,28 @@ function entriesOf(messages: readonly Message[], newFrom: string | undefined, ro
   return entries.reverse();
 }
 
+const noNames: string[] = [];
+
 /** A chat's history and its message box. With `root` it is that message's thread. */
-export function ChatView({ chat, root, messageId }: { chat: Chat; root?: Message; messageId?: string }) {
+export function ChatView({ chat, root, messageId, finding = false, onFound }: { chat: Chat; root?: Message; messageId?: string; finding?: boolean; onFound?: () => void }) {
   const navigation = useNavigation<PagesNavigation>();
   const people = useChats((state) => state.people);
-  const all = useChats((state) => state.messages);
   const key = root?.id ?? chat.id;
   const text = useChats((state) => state.drafts[key] ?? "");
-  const typing = useChats((state) => state.typing[key]);
-  const { send, edit, remove, react, read, setDraft, setPinned } = useChats.getState();
-  const messages = useMessages(chat.id, root?.id);
+  const typing = useChats((state) => state.typing[chat.id]) ?? noNames;
+  const history = useChats((state) => state.history[key]);
+  const problem = useChats((state) => state.problems[key]);
+  const pins = useChats((state) => state.pins[chat.id]);
+  const { send, edit, remove, react, setDraft, setPinned, loadOlder, dismiss } = useChats.getState();
+  const messages = useMessages(key);
   const list = useRef<FlatListInstance>(null);
   const input = useRef<TextInputInstance>(null);
+  const tellTyping = useTypingSignal(root ? undefined : chat);
+  const focused = useIsFocused();
 
-  // Where the unread messages began when the chat opened. Reading them must not move the line.
-  const [newFrom, setNewFrom] = useState(() =>
-    root || !chat.unread
-      ? undefined
-      : messages.filter((item) => item.authorId !== me && !item.draft).at(-chat.unread)?.id,
-  );
   const [answering, setAnswering] = useState<Message>();
   const [editing, setEditing] = useState<{ message: Message; text: string }>();
+  const [saving, setSaving] = useState(false);
   const [held, setHeld] = useState<{ message: Message; open: boolean }>();
   const [personId, setPersonId] = useState<string>();
   const [found, setFound] = useState<string>();
@@ -102,50 +109,75 @@ export function ChatView({ chat, root, messageId }: { chat: Chat; root?: Message
   const [adding, setAdding] = useState<"menu" | "library">();
   const [libraryIds, setLibraryIds] = useState<string[]>([]);
   const files = useFilesOf(key);
-  const picks = useFilePicks(key, MAX_CHAT_ATTACHMENTS - libraryIds.length);
+  const place = useMemo(() => ({ spaceId: chat.spaceId, conversationId: conversationOf(chat) }), [chat]);
+  const picks = useFilePicks(key, MAX_CHAT_ATTACHMENTS - libraryIds.length, place);
   const colors = useNameColors(chat.spaceId);
   const library = useLibrary((state) => state.files);
 
+  // Where the unread messages began when the chat opened. Reading them must not move the line.
+  const [unreadThen] = useState(root ? 0 : chat.unread);
+  const [newFrom, setNewFrom] = useState<string | null>();
+  if (newFrom === undefined && history) setNewFrom((unreadThen && messages.filter((item) => item.authorId !== me).at(-unreadThen)?.id) || null);
+
+  const load = useCallback(() => {
+    const { loadMessages, loadReplies } = useChats.getState();
+    return root ? loadReplies(root) : loadMessages(chat.id);
+    // The thread stays the same one while what is known of its message changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chat.id, root?.id]);
+  useEffect(() => void load(), [load]);
+  useEffect(() => void useChats.getState().loadPins(chat.id).catch(() => undefined), [chat.id]);
+
+  const newest = messages.findLast((item) => !item.sending)?.seq;
   useEffect(() => {
-    if (!root) read(chat.id);
-  }, [chat.id, chat.unread, read, root]);
+    if (!newest || !focused || AppState.currentState !== "active") return;
+    if (root) useChats.getState().readThread(root);
+    else useChats.getState().read(chat.id);
+  }, [chat.id, chat.unread, focused, newest, root]);
+  useEffect(() => (focused ? showViewing({ spaceId: chat.spaceId, place: "channel", itemId: conversationOf(chat) }) : undefined), [chat, focused]);
 
-  const entries = useMemo(() => entriesOf(messages, newFrom, root), [messages, newFrom, root]);
+  const entries = useMemo(() => entriesOf(messages, newFrom ?? undefined, root), [messages, newFrom, root]);
   const latest = useRef(entries);
-  latest.current = entries;
-
-  const replies = useMemo(() => {
-    const threads = new Map<string, Message[]>();
-    if (!root)
-      for (const item of all)
-        if (item.threadOf && item.chatId === chat.id && !item.draft)
-          threads.set(item.threadOf, [...(threads.get(item.threadOf) ?? []), item]);
-    return threads;
-  }, [all, chat.id, root]);
+  useEffect(() => void (latest.current = entries), [entries]);
 
   const inside = useMemo(() => people.filter((person) => chat.memberIds.includes(person.id)), [chat.memberIds, people]);
   const record = useSpace(chat.spaceId);
   const roles = useMemo(() => (isDirect(chat) ? [] : (record?.roles ?? []).filter((role) => role.mentionable && !role.is_default)), [chat, record]);
-  const mentions = useMemo(() => [...inside, ...roles].map((item) => item.name), [inside, roles]);
+  // Bots aren't in a chat, but whoever owns one can ask it there.
+  const mine = useMemo(() => people.filter((person) => person.ownerId === me), [people]);
+  const mentions = useMemo(() => mine.map((item) => item.name), [mine]);
+  const myRoles = record?.members.find((member) => member.user_id === me)?.role_ids ?? noNames;
   const allowed = record?.conversations.find((item) => item.id === chat.id)?.permissions;
   const may = (permission: SpacePermission) => !allowed || allowed.includes(permission);
 
-  const jump = useCallback((id: string) => {
-    const index = latest.current.findIndex((entry) => entry.id === id);
-    if (index < 0) return;
-    list.current?.scrollToIndex({ index, viewPosition: 0.5 });
-    setFound(id);
-  }, []);
+  const jump = useCallback(
+    async (id: string) => {
+      const show = () => {
+        const index = latest.current.findIndex((entry) => entry.id === id);
+        if (index < 0) return false;
+        list.current?.scrollToIndex({ index, viewPosition: 0.5 });
+        setFound(id);
+        return true;
+      };
+      if (show()) return;
+      const { find, reach } = useChats.getState();
+      const message = await find(chat.spaceId, id).catch(() => undefined);
+      // The rows are drawn a moment after they arrive.
+      if (message && (await reach(key, message))) setTimeout(show, 120);
+    },
+    [chat.spaceId, key],
+  );
   useEffect(() => {
     if (!found) return;
     const timer = setTimeout(() => setFound(undefined), 1600);
     return () => clearTimeout(timer);
   }, [found]);
+  const opened = Boolean(history);
   useEffect(() => {
-    if (!messageId) return;
-    const timer = setTimeout(() => jump(messageId), 350);
+    if (!messageId || !opened) return;
+    const timer = setTimeout(() => void jump(messageId), 350);
     return () => clearTimeout(timer);
-  }, [jump, messageId]);
+  }, [jump, messageId, opened]);
 
   const answer = useCallback((message: Message) => {
     setEditing(undefined);
@@ -153,26 +185,46 @@ export function ChatView({ chat, root, messageId }: { chat: Chat; root?: Message
     input.current?.focus();
   }, []);
   const hold = useCallback((message: Message) => setHeld({ message, open: true }), []);
-  const openThread = useCallback((id: string) => navigation.navigate("Thread", { id }), [navigation]);
+  const openThread = useCallback((id: string) => navigation.navigate("Thread", { id, spaceId: chat.spaceId }), [chat.spaceId, navigation]);
 
   const written = editing?.text ?? text;
-  const write = (value: string) => (editing ? setEditing({ ...editing, text: value }) : setDraft(key, value));
+  const write = (value: string) => {
+    if (editing) return setEditing({ ...editing, text: value });
+    setDraft(key, value);
+    tellTyping(value);
+  };
   const submit = () => {
     const said = written.trim();
     if (editing) {
-      if (!said) return;
-      edit(editing.message.id, said);
-      setEditing(undefined);
+      if (!said || saving) return;
+      setSaving(true);
+      edit(editing.message, said)
+        .then(() => setEditing(undefined))
+        .catch(() => undefined)
+        .finally(() => setSaving(false));
       return;
     }
-    const attachments = files.map(({ id, name, mime, size, uri }): MessageFile => ({ id, name, mime, size, uri }));
-    send(chat.id, said, { replyTo: answering?.id, threadOf: root?.id, ...(attachments.length ? { attachments } : {}), ...(libraryIds.length ? { libraryIds } : {}) });
-    setDraft(key, "");
-    useDraftFiles.getState().put(key, []);
-    setLibraryIds([]);
-    setAnswering(undefined);
-    setNewFrom(undefined);
-    list.current?.scrollToOffset({ offset: 0 });
+    const linked = libraryIds.flatMap((id) => library.find((file) => file.id === id) ?? []);
+    setSaving(true);
+    tellTyping("");
+    // The words stay in the box until the person has shown it is them.
+    send(chat.id, said, {
+      replyTo: answering?.id,
+      threadOf: root?.id,
+      attachments: files.flatMap((file) => file.space?.attachment ?? []),
+      library: linked.map((file) => ({ id: file.id, name: file.name, size: latestVersion(file).size, current_version: latestVersion(file).version })),
+      onStart: () => {
+        setDraft(key, "");
+        useDraftFiles.getState().put(key, []);
+        setLibraryIds([]);
+        setAnswering(undefined);
+        setNewFrom(null);
+        setSaving(false);
+        list.current?.scrollToOffset({ offset: 0 });
+      },
+    })
+      .catch(() => undefined)
+      .finally(() => setSaving(false));
   };
 
   const asked = askedFor(written);
@@ -180,16 +232,18 @@ export function ChatView({ chat, root, messageId }: { chat: Chat; root?: Message
   const suggested =
     asked === undefined
       ? []
-      : inside
-          .filter((person) => person.id !== me && (!person.ownerId || person.ownerId === me) && person.name.toLowerCase().startsWith(asked))
+      : [...inside, ...mine]
+          .filter((person) => person.id !== me && person.name.toLowerCase().startsWith(asked))
           .slice(0, 4);
 
   const suggestedRoles = asked === undefined ? [] : roles.filter((role) => role.name.toLowerCase().startsWith(asked)).slice(0, 2);
 
-  const openFile = useCallback(({ id, name: called, size, uri }: MessageFile) => navigation.navigate("Attachment", { id, name: called, size, uri }), [navigation]);
+  const openFile = useCallback(({ spaceId }: Message, { id, name: called, size }: MessageFile) => navigation.navigate("Attachment", { id, spaceId, name: called, size }), [navigation]);
   const openLibrary = useCallback((id: string) => navigation.navigate("File", { id }), [navigation]);
   const toolsFor = (message: Message): MessageTool[] => {
     const mine = message.authorId === me;
+    const pinned = Boolean(pins?.some((row) => row.id === message.id));
+    if (message.bySystem) return [];
     return [
       { id: "reply", label: "Reply", icon: Reply, onSelect: () => afterSheet(() => answer(message)) },
       ...(mine
@@ -209,20 +263,20 @@ export function ChatView({ chat, root, messageId }: { chat: Chat; root?: Message
         ? []
         : [{
             id: "thread",
-            label: replies.has(message.id) ? "Open thread" : "Create thread",
+            label: message.replies ? "Open thread" : "Create thread",
             icon: MessagesSquare,
             onSelect: () => openThread(message.id),
           }]),
       ...(may("messages.pin") ? [{
         id: "pin",
-        label: message.pinned ? "Unpin" : "Pin",
-        icon: message.pinned ? PinOff : Pin,
-        onSelect: () => setPinned(message.id, !message.pinned),
+        label: pinned ? "Unpin" : "Pin",
+        icon: pinned ? PinOff : Pin,
+        onSelect: () => void setPinned(message, !pinned),
       }] : []),
       { id: "copy", label: "Copy", icon: Copy, onSelect: () => void Clipboard.setStringAsync(message.text) },
       // The message a thread hangs from is deleted in its channel, not from inside the thread.
       ...((mine || (allowed && may("messages.manage"))) && message.id !== root?.id
-        ? [{ id: "delete", label: "Delete", icon: Trash2, danger: true, onSelect: () => remove(message.id) }]
+        ? [{ id: "delete", label: "Delete", icon: Trash2, danger: true, onSelect: () => void remove(message) }]
         : []),
     ];
   };
@@ -230,7 +284,7 @@ export function ChatView({ chat, root, messageId }: { chat: Chat; root?: Message
   const name = chatName(chat, people);
   const others = othersIn(chat, people);
   const activeId = editing?.message.id ?? answering?.id ?? found;
-  const writers = (typing ?? []).map((id) => people.find((person) => person.id === id)?.name).filter(Boolean);
+  const writers = (root ? noNames : typing).map((id) => people.find((person) => person.id === id)?.name).filter(Boolean);
   const context = editing?.message ?? answering;
 
   return (
@@ -239,6 +293,7 @@ export function ChatView({ chat, root, messageId }: { chat: Chat; root?: Message
         foot={
           <>
             <TypingLine label={writers.length ? `${writers.join(" and ")} ${writers.length > 1 ? "are" : "is"} writing` : undefined} />
+            {problem && opened ? <Notice tone="error" message={problem} action={{ label: "OK", onPress: () => dismiss(key) }} className="mx-3 mb-2" /> : null}
             {picks.problem ? <Notice tone="error" message={picks.problem} className="mx-3 mb-2" /> : null}
             <SuggestionRows
               items={[
@@ -256,7 +311,7 @@ export function ChatView({ chat, root, messageId }: { chat: Chat; root?: Message
               }}
             />
             {may("messages.write") ? (
-              <MessageComposer
+              <MessageBox
                 inputRef={input}
                 value={written}
                 onChangeText={write}
@@ -264,13 +319,13 @@ export function ChatView({ chat, root, messageId }: { chat: Chat; root?: Message
                 onSend={submit}
                 sendLabel={editing ? "Save" : "Send"}
                 ready={!editing && files.length + libraryIds.length > 0}
-                held={!editing && files.some((file) => file.state !== "ready")}
+                held={saving || (!editing && files.some((file) => file.state !== "ready"))}
                 leading={editing || !may("attachments.upload") ? undefined : <IconButton label="Add" icon={Plus} onPress={() => setAdding("menu")} />}
                 context={
                   <>
                     {context ? (
                       <ComposerContext
-                        label={editing ? "Editing" : `Replying to ${people.find((person) => person.id === context.authorId)?.name}`}
+                        label={editing ? "Editing" : `Replying to ${authorOf(context, people).name}`}
                         text={messageLine(context)}
                         onCancel={() => {
                           setAnswering(undefined);
@@ -292,6 +347,7 @@ export function ChatView({ chat, root, messageId }: { chat: Chat; root?: Message
         }
       >
         <View className="flex-1">
+          {opened ? null : <View className="absolute inset-0 z-10"><PaneLoading label="Opening the chat" problem={problem} onRetry={() => void load()} /></View>}
           <FlatList
             ref={list}
             inverted
@@ -308,8 +364,12 @@ export function ChatView({ chat, root, messageId }: { chat: Chat; root?: Message
               list.current?.scrollToOffset({ offset: index * averageItemLength });
               setTimeout(() => list.current?.scrollToIndex({ index, viewPosition: 0.5 }), 120);
             }}
+            onEndReachedThreshold={1.5}
+            onEndReached={() => void loadOlder(key)}
             ListFooterComponent={
-              root ? undefined : (
+              root ? undefined : history !== "complete" ? (
+                <View className="h-14 items-center justify-center">{history === "loading" ? <Spinner label="Loading older messages" /> : null}</View>
+              ) : (
                 <ChannelWelcome
                   mark={
                     isDirect(chat) ? (
@@ -332,8 +392,9 @@ export function ChatView({ chat, root, messageId }: { chat: Chat; root?: Message
                   message={item.message}
                   grouped={item.grouped}
                   active={item.id === activeId}
-                  mentions={mentions}
-                  replies={replies.get(item.id)}
+                  bots={mentions}
+                  myRoles={myRoles}
+                  inThread={Boolean(root)}
                   onReply={answer}
                   onHold={hold}
                   onPerson={setPersonId}
@@ -352,7 +413,8 @@ export function ChatView({ chat, root, messageId }: { chat: Chat; root?: Message
       <MessageSheet
         open={Boolean(held?.open)}
         onClose={() => setHeld((now) => now && { ...now, open: false })}
-        onReact={(emoji) => held && react(held.message.id, emoji)}
+        onReact={may("messages.react") ? (emoji) => held && void react(held.message, emoji) : undefined}
+        emojiPanel={(onPick) => <EmojiChoice onPick={onPick} />}
         tools={held ? toolsFor(held.message) : []}
       />
       <ActionSheet
@@ -362,6 +424,7 @@ export function ChatView({ chat, root, messageId }: { chat: Chat; root?: Message
         rows={[...picks.rows, { label: "Library file", icon: Library, onPress: () => afterSheet(() => setAdding("library")) }]}
       />
       <LibraryPickSheet spaceId={chat.spaceId} open={adding === "library"} picked={libraryIds} most={MAX_CHAT_ATTACHMENTS - files.length} onClose={() => setAdding(undefined)} onPick={setLibraryIds} />
+      {root ? null : <FindInChat chatId={chat.id} open={finding} onClose={() => onFound?.()} onPick={(id) => void jump(id)} />}
       <PersonSheet personId={personId} onClose={() => setPersonId(undefined)} />
     </>
   );

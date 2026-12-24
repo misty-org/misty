@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   Button,
   Checkbox,
@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
   Field,
+  FieldError,
   Input,
   Label,
   PaneLoading,
@@ -22,12 +23,10 @@ import {
 import { DesktopSettingsRow as Row } from "@/features/settings";
 import { accountAPI } from "@/features/account/api/api";
 import { useUserStore } from "@/features/account/sessions/use_user_store";
+import { errorText } from "@/shared/lib/format";
 import { useSessionsStore } from "./sessions_store";
 
-const message = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
-
 const groupedSecret = (secret: string) => secret.match(/.{1,4}/g)?.join(" ") ?? secret;
-
 const sixDigits = (code: string) => /^\d{6}$/.test(code.replace(/\s/g, ""));
 
 function BackupCodes(props: {
@@ -60,26 +59,34 @@ function BackupCodes(props: {
 }
 
 function TurnOnDialog(props: { onClose(): void; onTurnedOn(): void }) {
+  const [password, setPassword] = useState("");
   const [secret, setSecret] = useState("");
   const [uri, setUri] = useState("");
   const [startError, setStartError] = useState("");
+  const [starting, setStarting] = useState(false);
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [backupCodes, setBackupCodes] = useState<string[]>([]);
   const [saved, setSaved] = useState(false);
 
-  const start = () => {
+  const start = async () => {
+    if (!password.trim()) {
+      setStartError("Enter your current password to continue.");
+      return;
+    }
+    setStarting(true);
     setStartError("");
-    accountAPI
-      .startSecondFactor()
-      .then((answer) => {
-        setUri(answer.uri);
-        setSecret(answer.secret);
-      })
-      .catch((reason) => setStartError(message(reason)));
+    try {
+      const answer = await accountAPI.startSecondFactor(password);
+      setUri(answer.uri);
+      setSecret(answer.secret);
+    } catch (reason) {
+      setStartError(errorText(reason));
+    } finally {
+      setStarting(false);
+    }
   };
-  useEffect(start, []);
 
   const confirm = async () => {
     setBusy(true);
@@ -97,7 +104,7 @@ function TurnOnDialog(props: { onClose(): void; onTurnedOn(): void }) {
               : `${answer.signed_out} other sessions were signed out. They need your code to sign in again.`,
         });
     } catch (reason) {
-      setError(message(reason));
+      setError(errorText(reason));
     } finally {
       setBusy(false);
     }
@@ -119,13 +126,22 @@ function TurnOnDialog(props: { onClose(): void; onTurnedOn(): void }) {
         {showingCodes ? (
           <BackupCodes codes={backupCodes} saved={saved} onSavedChange={setSaved} />
         ) : !secret ? (
-          <DialogBody>
-            <PaneLoading
-              label="Two-factor"
-              inline
-              error={startError || undefined}
-              onRetry={start}
-            />
+          <DialogBody className="grid gap-4">
+            <Text as="p" size="body" tone="muted" wrap className="m-0">
+              Re-enter your current password before setting up two-factor authentication.
+            </Text>
+            <Field label="Current password" error={startError}>
+              <Input
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                disabled={starting}
+                onChange={(event) => {
+                  setPassword(event.target.value);
+                  setStartError("");
+                }}
+              />
+            </Field>
           </DialogBody>
         ) : (
           <DialogBody className="grid gap-4">
@@ -163,6 +179,19 @@ function TurnOnDialog(props: { onClose(): void; onTurnedOn(): void }) {
             <Button variant="primary" disabled={!saved} onClick={props.onClose}>
               Done
             </Button>
+          ) : !secret ? (
+            <>
+              <Button variant="quiet" disabled={starting} onClick={props.onClose}>
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                disabled={starting || !password.trim()}
+                onClick={() => void start()}
+              >
+                Continue
+              </Button>
+            </>
           ) : (
             <>
               <Button variant="quiet" onClick={props.onClose}>
@@ -196,7 +225,7 @@ function NewCodesDialog(props: { onClose(): void }) {
     try {
       setCodes((await accountAPI.regenerateBackupCodes(code.trim())).backup_codes);
     } catch (reason) {
-      setError(message(reason));
+      setError(errorText(reason));
     } finally {
       setBusy(false);
     }
@@ -256,6 +285,7 @@ function NewCodesDialog(props: { onClose(): void }) {
 }
 
 function TurnOffDialog(props: { onClose(): void; onTurnedOff(): void }) {
+  const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -264,11 +294,11 @@ function TurnOffDialog(props: { onClose(): void; onTurnedOff(): void }) {
     setBusy(true);
     setError("");
     try {
-      await accountAPI.removeSecondFactor(code.trim());
+      await accountAPI.removeSecondFactor(code.trim(), password);
       props.onTurnedOff();
       props.onClose();
     } catch (reason) {
-      setError(message(reason));
+      setError(errorText(reason));
     } finally {
       setBusy(false);
     }
@@ -284,19 +314,40 @@ function TurnOffDialog(props: { onClose(): void; onTurnedOff(): void }) {
           <Text as="p" size="body" tone="muted" wrap className="m-0">
             Signing in will only ask for your password. Your backup codes stop working.
           </Text>
-          <Field label="Code from your authenticator app, or a backup code" error={error}>
+          <Field label="Current password">
+            <Input
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              disabled={busy}
+              onChange={(event) => {
+                setPassword(event.target.value);
+                setError("");
+              }}
+            />
+          </Field>
+          <Field label="Code from your authenticator app, or a backup code">
             <Input
               value={code}
               autoComplete="one-time-code"
-              onChange={(event) => setCode(event.target.value)}
+              disabled={busy}
+              onChange={(event) => {
+                setCode(event.target.value);
+                setError("");
+              }}
             />
           </Field>
+          <FieldError message={error} />
         </DialogBody>
         <DialogFooter>
-          <Button variant="quiet" onClick={props.onClose}>
+          <Button variant="quiet" disabled={busy} onClick={props.onClose}>
             Cancel
           </Button>
-          <Button variant="danger" disabled={busy || !code.trim()} onClick={() => void turnOff()}>
+          <Button
+            variant="danger"
+            disabled={busy || !password.trim() || !code.trim()}
+            onClick={() => void turnOff()}
+          >
             Turn off
           </Button>
         </DialogFooter>

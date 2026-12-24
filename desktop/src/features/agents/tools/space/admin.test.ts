@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LocalToolRejected } from "@/features/agents/tools/host";
 import { spaceTools } from "@/features/agents/tools/space_tools";
-import { LocalToolUncertain } from "@/features/agents/tools/host";
 import { SPACES, call, refusedWith, serve } from "./test_routes";
 
 vi.mock("@/api/client", async (original) => ({
@@ -18,62 +17,10 @@ const refusal = (error: unknown) => (error as LocalToolRejected).message;
 
 beforeEach(() => vi.clearAllMocks());
 
-describe("item.delete", () => {
-  it("deletes a thread, naming one with no title", async () => {
-    serve({
-      ...SPACES,
-      "GET /spaces/s1/conversations": { conversations: [{ id: "t", title: " " }] },
-      "DELETE /spaces/s1/conversations/t": undefined,
-    });
-    await expect(
-      call(tool("item.delete"), { kind: "thread", id: "t", space: "s1" }),
-    ).resolves.toMatchObject({ title: "Untitled thread" });
-  });
-
-  it("deletes a thread in the Space it's told, and no other", async () => {
-    serve({
-      ...SPACES,
-      "GET /spaces/s1/conversations": { conversations: [{ id: "t", title: "Plan" }] },
-      "DELETE /spaces/s1/conversations/t": undefined,
-    });
-    await expect(
-      call(tool("item.delete"), { kind: "thread", id: "t", space: "s1" }),
-    ).resolves.toMatchObject({ title: "Plan", space_id: "s1" });
-    await expect(
-      call(tool("item.delete"), { kind: "thread", id: "t", space: "s0" }).catch(refusal),
-    ).resolves.toBe("I can only work in Work. Ask an agent in that Space.");
-    await expect(
-      call(tool("item.delete"), { kind: "thread", id: "t" }).catch(refusal),
-    ).resolves.toBe("pass space; call space_list for names and ids");
-  });
-
-  it("says what it couldn't find or may not delete", async () => {
-    serve({ ...SPACES, "GET /spaces/s1/conversations": { conversations: [] } });
-    await expect(
-      call(tool("item.delete"), { kind: "thread", id: "t", space: "s1" }).catch(refusal),
-    ).resolves.toBe("no thread t that you can delete");
-    serve({
-      ...SPACES,
-      "GET /spaces/s1/conversations": { conversations: [{ id: "t", title: "T" }] },
-      "DELETE /spaces/s1/conversations/t": refusedWith(403, "forbidden"),
-    });
-    await expect(
-      call(tool("item.delete"), { kind: "thread", id: "t", space: "s1" }).catch(refusal),
-    ).resolves.toBe("you do not have permission to delete that thread");
-    await expect(
-      call(tool("item.delete"), { kind: "library_item", id: "i", space: "s1" }).catch(refusal),
-    ).resolves.toBe("The arguments do not match this tool's input schema.");
-  });
-
-  it("doesn't call a failed delete a refusal when nobody answered", async () => {
-    serve({
-      ...SPACES,
-      "GET /spaces/s1/conversations": { conversations: [{ id: "t", title: "T" }] },
-      "DELETE /spaces/s1/conversations/t": new Error("Load failed"),
-    });
-    await expect(
-      call(tool("item.delete"), { kind: "thread", id: "t", space: "s1" }),
-    ).rejects.toBeInstanceOf(LocalToolUncertain);
+describe("forbidden destructive space tools", () => {
+  it("does not expose item.delete or spaces.delete", () => {
+    expect(spaceTools["item.delete"]).toBeUndefined();
+    expect(spaceTools["spaces.delete"]).toBeUndefined();
   });
 });
 
@@ -158,44 +105,29 @@ describe("space.manage", () => {
     });
   });
 
-  it("cancels, removes and leaves", async () => {
-    serve({
-      ...SPACES,
-      "DELETE /spaces/s1/invitations/i": undefined,
-      "DELETE /spaces/s1/members/u": undefined,
-      "POST /spaces/s1/leave": undefined,
-    });
-    await expect(
-      manage({ action: "cancel_invitation", space: "s1", invitation_id: "i" }),
-    ).resolves.toEqual({ canceled: "i" });
-    await expect(manage({ action: "remove_member", space: "s1", member_id: "u" })).resolves.toEqual(
-      { removed: "u", space: "Work" },
-    );
-    await expect(manage({ action: "leave", space: "s1" })).resolves.toEqual({ left: "Work" });
-  });
-
-  it("refuses in words the model can act on", async () => {
+  it("rejects destructive actions and refuses invalid inputs in words the model can act on", async () => {
     serve(SPACES);
     await expect(
       manage({ action: "invite", space: "s1", email: "nope" }).catch(refusal),
     ).resolves.toBe("invite needs the person's email address");
-    await expect(manage({ action: "remove_member", space: "s1" }).catch(refusal)).resolves.toBe(
-      "remove_member needs member_id from space_member_list",
-    );
     await expect(manage({ action: "rename", name: "x" }).catch(refusal)).resolves.toBe(
       "pass space; call space_list for names and ids",
     );
-    await expect(manage({ action: "explode", space: "s1" }).catch(refusal)).resolves.toBe(
-      "The arguments do not match this tool's input schema.",
-    );
+    for (const forbidden of ["delete", "remove_member", "cancel_invitation", "leave", "explode"]) {
+      await expect(manage({ action: forbidden, space: "s1" }).catch(refusal)).resolves.toBe(
+        "The arguments do not match this tool's input schema.",
+      );
+    }
     for (const [status, code, message] of [
       [403, "forbidden", "only the Space owner can do that"],
       [404, "not_found", "that Space, member or invitation was not found"],
       [400, "invalid_request", "those values are not valid for this action"],
       [409, "space_people_limit_reached", "this account has reached its plan limit for that"],
     ] as const) {
-      serve({ ...SPACES, "POST /spaces/s1/leave": refusedWith(status, code) });
-      await expect(manage({ action: "leave", space: "s1" }).catch(refusal)).resolves.toBe(message);
+      serve({ ...SPACES, "PATCH /spaces/s1": refusedWith(status, code) });
+      await expect(
+        manage({ action: "rename", space: "s1", name: "New" }).catch(refusal),
+      ).resolves.toBe(message);
     }
   });
 });

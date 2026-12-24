@@ -16,7 +16,7 @@ vi.mock("@/api/cache/api_cache", () => ({
 }));
 
 import { knownLinkPreview, loadLinkPreview } from "./api";
-import { extractLinks } from "./links";
+import { extractLinks } from "@misty/work/spaces/message_links";
 import { configureLinkPreviews, useLinkPreviewSetting } from "./settings";
 
 const preview = (url: string) => ({

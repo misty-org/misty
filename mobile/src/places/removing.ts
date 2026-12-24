@@ -1,8 +1,10 @@
 import { create } from "zustand";
-import { addDone, addFailed, startPutBack, type OpenPlace } from "./copies";
+import { startPutBack } from "./copies";
+import { addDone, addFailed } from "./copy_list";
 import { titleFor } from "./file_words";
 import { useFiles } from "./files_store";
-import { wasStopped, type PhoneFile, type PutBack } from "./source";
+import { dropKept } from "./kept_items";
+import { wasStopped, type OpenPlace, type PhoneFile, type PutBack } from "./source";
 
 /** What was moved to a computer's Trash from this phone, the last first. Only these can be put back from here. */
 type Trashed = { placeId: string; what: string; back: PutBack };
@@ -27,7 +29,11 @@ export const forgetTrashed = (gone: (placeId: string) => boolean) =>
 export async function removeFiles({ place, source }: OpenPlace, files: readonly PhoneFile[]): Promise<boolean> {
   try {
     const back = (await source.remove?.([...files])) || undefined;
-    if (!back) return true;
+    if (!back) {
+      // What waits in a trash can come back, and then its star and tags are still there.
+      if (source.removes === "forever") dropKept(place.id, files.map(({ path }) => path));
+      return true;
+    }
     const { stayed } = back;
     const went = files.filter((file) => !stayed?.files.includes(file));
     const item = { placeId: place.id, what: titleFor(went), back };

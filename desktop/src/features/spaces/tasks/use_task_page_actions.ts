@@ -2,9 +2,9 @@ import { useEffect, useRef } from "react";
 import { notify } from "@misty/ui";
 import { useShortcutHandler } from "@/features/shortcuts";
 import type { TaskChipContext } from "./TaskFacts";
-import { sortTasks } from "@misty/work/tasks/task_view";
 import { tasksAPI } from "./tasks_api";
-import { statusChoiceChange } from "@misty/work/tasks/task_columns";
+import { taskLink } from "@misty/work/tasks/task_copy";
+import { columnMove, reschedule as rescheduled } from "@misty/work/tasks/task_moves";
 import { type SpaceTask, type TaskChange } from "@misty/work/tasks/task_types";
 import type { TasksPageState } from "./use_tasks_page_state";
 import type { TaskPageGroups } from "./use_task_page_groups";
@@ -52,8 +52,6 @@ export function useTaskPageActions(s: TasksPageState, g: TaskPageGroups) {
     });
   const quietChange = (task: SpaceTask, next: TaskChange) =>
     void change(task, next).catch(() => undefined);
-  const taskLink = (task: SpaceTask) =>
-    `misty://open/spaces/${encodeURIComponent(spaceId)}/tasks?task=${encodeURIComponent(task.id)}`;
   const copy = (text: string, what: string) => {
     void navigator.clipboard.writeText(text).then(
       () => notify({ message: `${what} copied` }),
@@ -169,22 +167,12 @@ export function useTaskPageActions(s: TasksPageState, g: TaskPageGroups) {
     const task = findTask(taskId);
     if (!task) return;
     const column = boardColumns.find((item) => item.id === columnId);
-    const siblings = sortTasks(
-      (column?.tasks ?? []).filter((item) => item.id !== taskId),
-      { field: "manual", descending: false },
-    );
-    const found = beforeId ? siblings.findIndex((item) => item.id === beforeId) : -1;
-    const at = found < 0 ? siblings.length : found;
-    const after = at > 0 ? siblings[at - 1].id : "";
-    void change(task, { ...statusChoiceChange(columnId), after }).catch(() =>
+    void change(task, columnMove(task, columnId, column?.tasks ?? [], beforeId)).catch(() =>
       notify({ message: "Could not move task. Please try again.", tone: "error" }),
     );
   };
   const reschedule = (task: SpaceTask, start: string, end: string) =>
-    quietChange(task, {
-      ...(task.start_on || start !== end ? { start_on: start } : {}),
-      due_on: end,
-    });
+    quietChange(task, rescheduled(task, start, end));
 
   const pickedTasks = picked
     .map((id) => findTask(id))

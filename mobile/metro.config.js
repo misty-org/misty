@@ -2,10 +2,16 @@ const path = require("node:path");
 const { getDefaultConfig } = require("expo/metro-config");
 const { withUniwindConfig } = require("uniwind/metro");
 
+// Uniwind finds the stylesheet from the folder Metro was started in. From another one, the app would have no styles.
+process.chdir(__dirname);
+
 const config = getDefaultConfig(__dirname);
 const ui = path.resolve(__dirname, "../../misty-ui");
 const work = path.resolve(__dirname, "../packages/work");
 const entry = path.join(__dirname, "index.ts");
+
+// Metro keeps its cache in a folder every copy of this project shares, so one copy can spoil another's. Each has its own here.
+config.cacheStores = ({ FileStore }) => [new FileStore({ root: path.join(__dirname, "node_modules/.cache/metro") })];
 
 config.watchFolders = [...(config.watchFolders ?? []), path.join(ui, "native"), path.join(ui, "src"), work];
 

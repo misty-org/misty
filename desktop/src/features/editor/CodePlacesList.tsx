@@ -1,8 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { X } from "lucide-react";
 import { IconButton, ListRow, SectionHeading, Surface, Text } from "@misty/ui";
-import { showFoundPlaces, useFoundPlaces, type FoundPlaces } from "./code_places_store";
-import type { CodePlace } from "./lsp_replies";
+import {
+  showFoundPlaces,
+  useFoundPlaces,
+  type FoundPlaces,
+} from "@misty/work/project/code_places_store";
+import type { CodePlace } from "@misty/work/project/lsp_replies";
 
 /** More than this is hard to look through, and slow to draw. */
 const MOST_ROWS = 500;

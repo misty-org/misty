@@ -36,6 +36,7 @@ export type {
 export {
   checkDeviceRunnable,
   compatibleComputers,
+  listReachableComputers,
   listUnifiedDevices,
   toUnifiedDevice,
 } from "./devices/device_compatibility";

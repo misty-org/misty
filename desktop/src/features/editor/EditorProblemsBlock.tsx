@@ -1,8 +1,11 @@
 import { useMemo } from "react";
 import { EditorErrorList, Text, type EditorDiagnosticItem } from "@misty/ui";
 import type { ProjectTarget } from "./project_access";
-import { selectTargetDiagnostics, useEditorDiagnosticsStore } from "./editor_diagnostics_store";
-import { lspLanguageDisplayName, projectTargetKey } from "./editor_lsp_types";
+import {
+  selectTargetDiagnostics,
+  useEditorDiagnosticsStore,
+} from "@misty/work/project/editor_diagnostics_store";
+import { lspLanguageDisplayName, projectTargetKey } from "@misty/work/project/editor_lsp_types";
 
 /**
  * Dockable Problems block showing language server diagnostics for the open project, jumping

@@ -4,7 +4,7 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 
 use engine::acp::client_policy;
-use engine::engine::AcpFlavor;
+use engine::engine::{AcpFlavor, EngineKind};
 use engine::gate::{GateAsk, GateVerdict};
 use engine::hosted::HostedSpec;
 use engine::items::Attachment;
@@ -57,6 +57,9 @@ pub(super) async fn prepare(
     launch: &Launch,
     flavor: AcpFlavor,
 ) -> Result<(), String> {
+    if let Some(problem) = EngineKind::Acp(flavor).chat_problem() {
+        return Err(problem.into());
+    }
     prepared.env.retain(|(key, _)| {
         !matches!(
             key.to_str(),

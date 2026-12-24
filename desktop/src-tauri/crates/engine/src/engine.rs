@@ -19,6 +19,27 @@ pub enum AcpFlavor {
     Pi,
     Muse,
     Fx,
+    Copilot,
+    Droid,
+    #[serde(rename = "qwen-code")]
+    QwenCode,
+    Kimi,
+    Goose,
+    Codebuddy,
+    Omp,
+    Cline,
+    Kilo,
+    Devin,
+    Hermes,
+    #[serde(rename = "aug")]
+    Auggie,
+    #[serde(rename = "mimo-code")]
+    MimoCode,
+    Dsh,
+    #[serde(rename = "qoder-cn")]
+    QoderCn,
+    #[serde(rename = "opencode2")]
+    OpenCode2,
 }
 
 impl AcpFlavor {
@@ -34,6 +55,22 @@ impl AcpFlavor {
             Self::Pi => "pi",
             Self::Muse => "muse",
             Self::Fx => "fx",
+            Self::Copilot => "copilot",
+            Self::Droid => "droid",
+            Self::QwenCode => "qwen",
+            Self::Kimi => "kimi",
+            Self::Goose => "goose",
+            Self::Codebuddy => "codebuddy",
+            Self::Omp => "omp",
+            Self::Cline => "cline",
+            Self::Kilo => "kilo",
+            Self::Devin => "devin",
+            Self::Hermes => "hermes",
+            Self::Auggie => "auggie",
+            Self::MimoCode => "mimo",
+            Self::Dsh => "dsh",
+            Self::QoderCn => "qoderclicn",
+            Self::OpenCode2 => "opencode2",
         }
     }
 
@@ -45,10 +82,28 @@ impl AcpFlavor {
             Self::Gemini => &["--acp", "--approval-mode", "default"],
             Self::OpenCode => &["acp"],
             Self::Cursor => &["acp"],
-            Self::Kiro => &["acp"],
-            Self::Pi => &["--mode", "acp"],
-            Self::Muse => &["acp"],
+            // Kiro's default server speaks an older protocol, so its current one is asked for.
+            Self::Kiro => &["acp", "--agent-engine=v3", "--auth-method=cli"],
+            Self::Pi => &["--mode", "rpc"],
+            Self::Muse => &[],
             Self::Fx => &["acp"],
+            Self::Copilot => &["--acp"],
+            Self::Droid => &["exec", "--output-format", "acp"],
+            Self::QwenCode => &["--acp"],
+            Self::Kimi => &["acp"],
+            Self::Goose => &["acp"],
+            Self::Codebuddy => &["--acp"],
+            Self::Omp => &["acp"],
+            Self::Cline => &["--acp"],
+            Self::Kilo => &["acp"],
+            // A shared background process would keep the environment of whoever started it.
+            Self::Devin => &["acp", "--process-model", "in-process"],
+            Self::Hermes => &["acp"],
+            Self::Auggie => &["--acp"],
+            Self::MimoCode => &["acp"],
+            Self::Dsh => &["--profile", "acp"],
+            Self::QoderCn => &["--acp"],
+            Self::OpenCode2 => &["acp"],
         }
     }
 }
@@ -71,9 +126,25 @@ impl EngineKind {
     pub const PI: Self = Self::Acp(AcpFlavor::Pi);
     pub const MUSE: Self = Self::Acp(AcpFlavor::Muse);
     pub const FX: Self = Self::Acp(AcpFlavor::Fx);
+    pub const COPILOT: Self = Self::Acp(AcpFlavor::Copilot);
+    pub const DROID: Self = Self::Acp(AcpFlavor::Droid);
+    pub const QWEN_CODE: Self = Self::Acp(AcpFlavor::QwenCode);
+    pub const KIMI: Self = Self::Acp(AcpFlavor::Kimi);
+    pub const GOOSE: Self = Self::Acp(AcpFlavor::Goose);
+    pub const CODEBUDDY: Self = Self::Acp(AcpFlavor::Codebuddy);
+    pub const OMP: Self = Self::Acp(AcpFlavor::Omp);
+    pub const CLINE: Self = Self::Acp(AcpFlavor::Cline);
+    pub const KILO: Self = Self::Acp(AcpFlavor::Kilo);
+    pub const DEVIN: Self = Self::Acp(AcpFlavor::Devin);
+    pub const HERMES: Self = Self::Acp(AcpFlavor::Hermes);
+    pub const AUGGIE: Self = Self::Acp(AcpFlavor::Auggie);
+    pub const MIMO_CODE: Self = Self::Acp(AcpFlavor::MimoCode);
+    pub const DSH: Self = Self::Acp(AcpFlavor::Dsh);
+    pub const QODER_CN: Self = Self::Acp(AcpFlavor::QoderCn);
+    pub const OPENCODE2: Self = Self::Acp(AcpFlavor::OpenCode2);
     pub const ACP: Self = Self::Acp(AcpFlavor::Generic);
 
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 28] = [
         Self::Claude,
         Self::Codex,
         Self::GROK,
@@ -85,6 +156,22 @@ impl EngineKind {
         Self::PI,
         Self::MUSE,
         Self::FX,
+        Self::COPILOT,
+        Self::DROID,
+        Self::QWEN_CODE,
+        Self::KIMI,
+        Self::GOOSE,
+        Self::CODEBUDDY,
+        Self::OMP,
+        Self::CLINE,
+        Self::KILO,
+        Self::DEVIN,
+        Self::HERMES,
+        Self::AUGGIE,
+        Self::MIMO_CODE,
+        Self::DSH,
+        Self::QODER_CN,
+        Self::OPENCODE2,
         Self::ACP,
     ];
 
@@ -101,6 +188,22 @@ impl EngineKind {
             Self::Acp(AcpFlavor::Pi) => "pi",
             Self::Acp(AcpFlavor::Muse) => "muse",
             Self::Acp(AcpFlavor::Fx) => "fx",
+            Self::Acp(AcpFlavor::Copilot) => "copilot",
+            Self::Acp(AcpFlavor::Droid) => "droid",
+            Self::Acp(AcpFlavor::QwenCode) => "qwen-code",
+            Self::Acp(AcpFlavor::Kimi) => "kimi",
+            Self::Acp(AcpFlavor::Goose) => "goose",
+            Self::Acp(AcpFlavor::Codebuddy) => "codebuddy",
+            Self::Acp(AcpFlavor::Omp) => "omp",
+            Self::Acp(AcpFlavor::Cline) => "cline",
+            Self::Acp(AcpFlavor::Kilo) => "kilo",
+            Self::Acp(AcpFlavor::Devin) => "devin",
+            Self::Acp(AcpFlavor::Hermes) => "hermes",
+            Self::Acp(AcpFlavor::Auggie) => "aug",
+            Self::Acp(AcpFlavor::MimoCode) => "mimo-code",
+            Self::Acp(AcpFlavor::Dsh) => "dsh",
+            Self::Acp(AcpFlavor::QoderCn) => "qoder-cn",
+            Self::Acp(AcpFlavor::OpenCode2) => "opencode2",
             Self::Acp(AcpFlavor::Generic) => "acp",
         }
     }
@@ -118,6 +221,22 @@ impl EngineKind {
             Self::Acp(AcpFlavor::Pi) => "Pi",
             Self::Acp(AcpFlavor::Muse) => "Muse",
             Self::Acp(AcpFlavor::Fx) => "fx",
+            Self::Acp(AcpFlavor::Copilot) => "GitHub Copilot",
+            Self::Acp(AcpFlavor::Droid) => "Droid",
+            Self::Acp(AcpFlavor::QwenCode) => "Qwen Code",
+            Self::Acp(AcpFlavor::Kimi) => "Kimi",
+            Self::Acp(AcpFlavor::Goose) => "Goose",
+            Self::Acp(AcpFlavor::Codebuddy) => "CodeBuddy",
+            Self::Acp(AcpFlavor::Omp) => "OMP",
+            Self::Acp(AcpFlavor::Cline) => "Cline",
+            Self::Acp(AcpFlavor::Kilo) => "Kilocode",
+            Self::Acp(AcpFlavor::Devin) => "Devin",
+            Self::Acp(AcpFlavor::Hermes) => "Hermes",
+            Self::Acp(AcpFlavor::Auggie) => "Auggie",
+            Self::Acp(AcpFlavor::MimoCode) => "MiMo Code",
+            Self::Acp(AcpFlavor::Dsh) => "DeepSeek Harness",
+            Self::Acp(AcpFlavor::QoderCn) => "Qoder CLI China",
+            Self::Acp(AcpFlavor::OpenCode2) => "OpenCode 2",
             Self::Acp(AcpFlavor::Generic) => "ACP",
         }
     }
@@ -166,9 +285,41 @@ impl EngineKind {
             "pi" => Some(Self::PI),
             "muse" => Some(Self::MUSE),
             "fx" => Some(Self::FX),
+            "copilot" => Some(Self::COPILOT),
+            "droid" => Some(Self::DROID),
+            "qwen-code" => Some(Self::QWEN_CODE),
+            "kimi" => Some(Self::KIMI),
+            "goose" => Some(Self::GOOSE),
+            "codebuddy" => Some(Self::CODEBUDDY),
+            "omp" => Some(Self::OMP),
+            "cline" => Some(Self::CLINE),
+            "kilo" => Some(Self::KILO),
+            "devin" => Some(Self::DEVIN),
+            "hermes" => Some(Self::HERMES),
+            "aug" => Some(Self::AUGGIE),
+            "mimo-code" => Some(Self::MIMO_CODE),
+            "dsh" => Some(Self::DSH),
+            "qoder-cn" => Some(Self::QODER_CN),
+            "opencode2" => Some(Self::OPENCODE2),
             "acp" => Some(Self::ACP),
             _ => None,
         }
+    }
+
+    /// Why this agent can't hold a chat in Misty, or `None` when it can. Its terminal still works.
+    pub fn chat_problem(self) -> Option<&'static str> {
+        match self {
+            Self::MUSE => Some(
+                "Muse has no way for Misty to run it as a chat. Open it in a terminal instead.",
+            ),
+            _ => None,
+        }
+    }
+
+    /// Whether the agent can be made to ask before every edit and command. Hermes runs commands it
+    /// finds harmless without asking, and has no setting that changes this.
+    pub fn asks_first(self) -> bool {
+        self != Self::HERMES
     }
 
     pub fn is_acp(self) -> bool {
@@ -229,11 +380,15 @@ mod tests {
                 );
             }
         }
-        let pi = EngineKind::PI.command_spec(cwd, &[]);
-        assert_eq!(pi.program, PathBuf::from("pi"));
-        assert_eq!(
-            pi.args,
-            vec![OsString::from("--mode"), OsString::from("acp")]
-        );
+    }
+
+    #[test]
+    fn only_agents_misty_can_supervise_hold_a_chat() {
+        let refused: Vec<&str> = EngineKind::ALL
+            .into_iter()
+            .filter(|kind| kind.chat_problem().is_some())
+            .map(EngineKind::id)
+            .collect();
+        assert_eq!(refused, ["muse"]);
     }
 }

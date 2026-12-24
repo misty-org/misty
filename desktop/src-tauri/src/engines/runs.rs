@@ -108,6 +108,34 @@ pub(crate) fn cancel(run_id: &str) -> bool {
     true
 }
 
+pub(crate) fn stop_account(account: &str) -> usize {
+    let runs: Vec<String> = live()
+        .iter()
+        .filter(|(_, run)| !run.parked && run.account == account)
+        .map(|(id, _)| id.clone())
+        .collect();
+    let mut stopped_count = 0usize;
+    for run in runs {
+        if cancel(&run) {
+            stopped_count += 1;
+        }
+    }
+    stopped_count
+}
+
+pub(crate) fn live_run_ids_for_bot(account: &str, bot_id: &str) -> Vec<String> {
+    live()
+        .iter()
+        .filter(|(_, run)| {
+            !run.parked
+                && run.account == account
+                && (run.body["bot_id"].as_str() == Some(bot_id)
+                    || run.body["agent_id"].as_str() == Some(bot_id))
+        })
+        .map(|(id, _)| id.clone())
+        .collect()
+}
+
 pub fn stop_all() {
     let runs: Vec<String> = live()
         .iter()
@@ -189,9 +217,52 @@ pub(crate) async fn start_from(
 async fn launch(
     app: &AppHandle,
     run_id: String,
-    body: Value,
+    mut body: Value,
     _caller: Option<&str>,
 ) -> Result<(), String> {
+    if let Some(parent_id) = body["parent_run_id"]
+        .as_str()
+        .or_else(|| body["delegated_from"].as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+    {
+        if let Some(parent_body) = request_of(&parent_id) {
+            if body["toolsWindowLabel"]
+                .as_str()
+                .map(str::trim)
+                .unwrap_or("")
+                .is_empty()
+            {
+                if let Some(label) = parent_body["toolsWindowLabel"]
+                    .as_str()
+                    .filter(|s| !s.is_empty())
+                    .or_else(|| {
+                        parent_body["window_label"]
+                            .as_str()
+                            .filter(|s| !s.is_empty())
+                    })
+                {
+                    body["toolsWindowLabel"] = Value::String(label.to_owned());
+                    if body["window_label"]
+                        .as_str()
+                        .map(str::trim)
+                        .unwrap_or("")
+                        .is_empty()
+                    {
+                        body["window_label"] = Value::String(label.to_owned());
+                    }
+                }
+            }
+            if body.get("browser").is_none() {
+                if let Some(parent_browser) = parent_body["browser"].as_bool() {
+                    body["browser"] = Value::Bool(parent_browser);
+                }
+            } else if parent_body["browser"].as_bool() == Some(false) {
+                body["browser"] = Value::Bool(false);
+            }
+        }
+    }
     #[cfg(desktop)]
     let account_epoch = crate::browser::profiles::account_epoch();
     let engine = body["engine"]["id"]

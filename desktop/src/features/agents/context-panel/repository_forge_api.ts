@@ -3,8 +3,6 @@ import type {
   GithubProjectDirectory,
   GithubProjectChange,
   ReviewerPage,
-  PullRequestStack,
-  StackMergeMethod,
   ItemField,
   ItemFieldPage,
   ItemFieldChange,
@@ -14,15 +12,9 @@ import type {
   CheckJob,
   CheckViewer,
   CheckLogDetails,
-  TrackerPage,
-  TrackerState,
   GitBranchCatalog,
   GitBranchChange,
-  PRLineDraft,
-  PullRequestThread,
-  ReviewThreadAction,
   ReviewReactionAction,
-  GithubCommentEdit,
   GithubCommentChange,
   IssueReactionPage,
 } from "@misty/ui";
@@ -34,18 +26,11 @@ import type {
   GitRepoStatus,
   WorkingDiffScope,
 } from "@misty/work/git/repository_types";
+import { reviewForge, type PullRequestTarget } from "@misty/work/git/review_forge";
 import { invoke } from "@/native/invoke";
 
 export type * from "@misty/work/git/repository_types";
 
-interface PullRequestTarget {
-  folder: string;
-  account: string;
-  remote: string;
-  number: number;
-  url: string;
-  headSha: string;
-}
 interface CheckTarget extends PullRequestTarget {
   name: string;
   checkUrl: string;
@@ -58,13 +43,6 @@ export interface RepoRemoteInfo {
   defaultBranch: string;
 }
 
-type ReviewTarget = { number: number; url: string; headSha: string; cursor: string | null };
-export interface ViewedPage {
-  viewer: string;
-  baseSha: string;
-  files: Record<string, boolean>;
-  next: string | null;
-}
 interface GithubProjectRequest {
   account: string;
   remote: string;
@@ -74,58 +52,13 @@ interface GithubProjectRequest {
 }
 
 export const repositoryForgeAPI = {
+  ...reviewForge((command, args) => invoke(command, args)),
   discoverGithubProjects: (account: string, remote: string) =>
     invoke<GithubProjectDirectory>("repo_github_discover_projects", { account, remote }),
   githubProject: (request: GithubProjectRequest) =>
     invoke<GithubProjectPage>("repo_github_project", { request }),
   changeGithubProjectField: (request: GithubProjectRequest, change: GithubProjectChange) =>
     invoke<void>("repo_github_change_project_field", { request, change }),
-  trackerList: (
-    account: string,
-    folder: string | null,
-    remote: string | null,
-    kind: "issues" | "prs",
-    filter: TrackerState,
-    cursor?: string,
-  ) =>
-    invoke<TrackerPage>("repo_tracker_list", {
-      account,
-      folder,
-      remote,
-      kind,
-      filter,
-      ...(cursor && { cursor }),
-    }),
-  trackerIssue: (
-    account: string,
-    folder: string,
-    remote: string,
-    filter: TrackerState,
-    { number, url }: { number: number; url: string },
-  ) =>
-    invoke<ForgeIssue>("repo_tracker_list", {
-      account,
-      folder,
-      remote,
-      kind: "issues",
-      filter,
-      item: { number, url },
-    }),
-  trackerPullRequest: (
-    account: string,
-    folder: string,
-    remote: string,
-    filter: TrackerState,
-    { number, url }: { number: number; url: string },
-  ) =>
-    invoke<ForgePullRequest>("repo_tracker_list", {
-      account,
-      folder,
-      remote,
-      kind: "prs",
-      filter,
-      item: { number, url },
-    }),
   trackerDetails: (target: ItemTarget, duplicate?: number) =>
     invoke<GitHubItemDetails>("repo_tracker_details", { target, duplicate: duplicate ?? null }),
   updateTrackerDetails: (target: ItemTarget, update: GitHubItemUpdate) =>
@@ -158,77 +91,6 @@ export const repositoryForgeAPI = {
     invoke<CheckLogDetails>("repo_pr_check_details", { target, jobId: jobId ?? null }),
   rerunCheck: (target: CheckTarget, job: CheckJob, viewer: CheckViewer) =>
     invoke<void>("repo_pr_rerun_check", { target, job, viewer }),
-  viewedPage: (folder: string, target: ReviewTarget) =>
-    invoke<ViewedPage>("repo_pr_viewed_page", { folder, target }),
-  setViewed: (
-    folder: string,
-    target: ReviewTarget,
-    change: Pick<ViewedPage, "viewer" | "baseSha"> & { path: string; viewed: boolean },
-  ) => invoke<void>("repo_pr_set_viewed", { folder, target, change }),
-  lineComment: (
-    folder: string,
-    target: ReviewTarget,
-    comment: Pick<ViewedPage, "viewer" | "baseSha"> & PRLineDraft,
-  ) => invoke<string>("repo_pr_line_comment", { folder, target, comment }),
-  gitlabReviewFiles: (target: PullRequestTarget, page: number) =>
-    invoke<{
-      revision: string;
-      more: boolean;
-      files: { path: string; oldPath: string; patch: string; revision: string }[];
-    }>("repo_gitlab_review_files", { target, page }),
-  gitlabLineComment: (
-    target: PullRequestTarget,
-    page: number,
-    comment: Omit<PRLineDraft, "startLine"> & { revision: string },
-  ) =>
-    invoke<{ id: string; threadId: string }>("repo_gitlab_line_comment", { target, page, comment }),
-  gitlabDiscussions: (target: PullRequestTarget, page: number) =>
-    invoke<{ threads: (PullRequestThread & { revision: string })[]; next: string | null }>(
-      "repo_gitlab_discussions",
-      { target, page },
-    ),
-  gitlabDiscussionAction: (
-    target: PullRequestTarget,
-    page: number,
-    change: { id: string; revision: string; action: ReviewThreadAction },
-  ) => invoke<void>("repo_gitlab_discussion_action", { target, page, change }),
-  reviewThreads: (folder: string, target: ReviewTarget) =>
-    invoke<{ threads: PullRequestThread[]; next: string | null }>("repo_pr_threads", {
-      folder,
-      target,
-    }),
-  editReviewComment: (
-    source: PullRequestTarget,
-    cursor: string | null,
-    threadId: string,
-    change: Omit<GithubCommentEdit, "kind">,
-  ) =>
-    invoke<void>("repo_pr_edit_comment", {
-      folder: source.folder,
-      account: source.account,
-      remote: source.remote,
-      target: { number: source.number, url: source.url, headSha: source.headSha, cursor },
-      change: { threadId, ...change },
-    }),
-  reviewReaction: (
-    source: PullRequestTarget,
-    cursor: string | null,
-    threadId: string,
-    change: Omit<ReviewReactionAction, "kind">,
-  ) =>
-    invoke<void>("repo_pr_reaction", {
-      folder: source.folder,
-      account: source.account,
-      remote: source.remote,
-      target: { number: source.number, url: source.url, headSha: source.headSha, cursor },
-      change: { threadId, ...change },
-    }),
-  reviewThreadAction: (
-    folder: string,
-    target: ReviewTarget,
-    threadId: string,
-    action: ReviewThreadAction,
-  ) => invoke<void>("repo_pr_thread_action", { folder, target, threadId, action }),
   branches: (folder: string, account: string) =>
     invoke<GitBranchCatalog>("repo_git_branches", { folder, account }),
   switchBranch: (folder: string, account: string, change: GitBranchChange) =>
@@ -277,8 +139,6 @@ export const repositoryForgeAPI = {
     }),
   pullRequests: (folder: string, state: "open" | "closed" | "merged" | "all" = "open") =>
     invoke<ForgePullRequest[]>("repo_pr_list", { folder, state }),
-  pullRequestDiff: (folder: string, number: number) =>
-    invoke<GitPatchDiff>("repo_pr_diff", { folder, number }),
   commentPullRequest: (folder: string, number: number, body: string) =>
     invoke<string>("repo_pr_comment", { folder, number, body }),
   reviewPullRequest: (
@@ -296,27 +156,6 @@ export const repositoryForgeAPI = {
       body,
       base: base ?? null,
       draft,
-    }),
-  readPullRequestStack: (target: PullRequestTarget) =>
-    invoke<PullRequestStack | null>("repo_pr_stack_read", { target }),
-  mergePullRequestStack: (
-    target: PullRequestTarget,
-    expected: PullRequestStack,
-    method: StackMergeMethod,
-  ) => invoke<"merged" | "pending">("repo_pr_stack_merge", { target, expected, method }),
-  rebasePullRequestStack: (target: PullRequestTarget, expected: PullRequestStack) =>
-    invoke<"rebased" | "unchanged">("repo_pr_stack_rebase", { target, expected }),
-  autoMergePullRequestStack: (
-    target: PullRequestTarget,
-    expected: PullRequestStack,
-    method: StackMergeMethod | null,
-    enable: boolean,
-  ) =>
-    invoke<"enabled" | "disabled" | "merged">("repo_pr_stack_auto", {
-      target,
-      expected,
-      method,
-      enable,
     }),
   mergeOptions: (folder: string) =>
     invoke<{

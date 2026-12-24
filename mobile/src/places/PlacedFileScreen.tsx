@@ -8,15 +8,15 @@ import { FileContents } from "@/library/FileContents";
 import { agoText, titleOf } from "@/library/kinds";
 import { useBack } from "@/shell/back";
 import type { Pages, PagesNavigation } from "@/shell/pages";
-import { useClashes } from "./ClashSheet";
-import { startCopy, startDuplicate, type OpenPlace } from "./copies";
 import { CopyRows } from "./CopyRows";
 import type { FileKeeper } from "./file_keeper";
 import { FileSheets, type FarAct, type FilesStep } from "./FileSheets";
-import { useFilePlaces, usePlaceAt } from "./file_places";
+import { usePlaceAt } from "./file_places";
 import { bytesText, farText, keyOf, markOf, shownAs, type Step } from "./file_words";
+import { noteOpened } from "./kept_items";
 import { holdOpened } from "./phone_cache";
-import type { Brought, PhoneFile } from "./source";
+import { isFar, type Brought, type OpenPlace, type PhoneFile } from "./source";
+import { useFileActs } from "./use_file_acts";
 import { useFileKeeper } from "./use_file_keeper";
 import { asProblem } from "./use_folder";
 
@@ -47,14 +47,14 @@ type Trouble = { message: string; changed: boolean };
 function FilePage({ at, opened, trail }: { at: OpenPlace; opened: PhoneFile; trail: readonly Step[] }) {
   const { place } = at;
   const navigation = useNavigation<PagesNavigation>();
-  const { places, sourceOf } = useFilePlaces();
   const [file, setFile] = useState(opened);
   const [step, setStep] = useState<FilesStep>();
   const [frame, setFrame] = useState<EditFrame>();
   const [trouble, setTrouble] = useState<Trouble>();
   const [keeping, setKeeping] = useState(false);
   const keeper = useRef<FileKeeper>(undefined);
-  const { askThen, clashSheet } = useClashes();
+  const { act: actOn, clashSheet } = useFileActs();
+  useEffect(() => void noteOpened(place.id, opened), [opened, place.id]);
   const editing = Boolean(frame);
   useBack(editing, () => frame?.done());
   // Dragging a selection sideways must not also swipe the page away. The screen's edge still does.
@@ -62,18 +62,7 @@ function FilePage({ at, opened, trail }: { at: OpenPlace; opened: PhoneFile; tra
 
   /** What leaves this page takes the last change with it. While that isn't saved the page says so, and nothing leaves. */
   const go = (act: (saved: PhoneFile) => void) => void (keeper.current?.saved() ?? Promise.resolve(file)).then((saved) => saved && act(saved));
-  const misty = places.find((item) => item.kind === "misty");
-  const act = (what: FarAct) =>
-    go((saved) => {
-      if (what === "duplicate") startDuplicate(at, [saved]);
-      if (what === "save" && misty) {
-        const to = { place: misty, source: sourceOf(misty) };
-        void askThen([saved], to, misty.root, misty.name, (goes) => startCopy(at, goes.files, to, misty.root, misty.name, "copy", goes.over));
-      }
-      // A moved file isn't here any more, so its page gives way to the question.
-      if (what === "move") navigation.replace("PickFolder", { placeId: place.id, files: [saved], how: what });
-      if (what === "copy") navigation.navigate("PickFolder", { placeId: place.id, files: [saved], how: what });
-    });
+  const act = (what: FarAct) => go((saved) => actOn(at, what, [saved], { gives: true }));
   const both = async () => {
     setKeeping(true);
     await keeper.current?.both();
@@ -120,6 +109,7 @@ function FilePage({ at, opened, trail }: { at: OpenPlace; opened: PhoneFile; tra
         step={step}
         onStep={setStep}
         onAct={act}
+        onPage
         onRenamed={(renamed) => {
           keeper.current?.follow(renamed);
           setFile(renamed);
@@ -150,7 +140,7 @@ function Bring(props: BringProps) {
   const { at: { place, source }, file, onShare } = props;
   const [first] = useState(file);
   const shown = shownAs(first.name);
-  const far = place.kind === "computer";
+  const far = isFar(place);
   const [asked, setAsked] = useState(!far || first.size <= large);
   const [part, setPart] = useState({ done: 0, total: first.size });
   const [here, setHere] = useState<Brought>();

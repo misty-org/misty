@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCompatibilityPrompt } from "./adapter";
+import { buildCompatibilityPrompt } from "@misty/work/extensions/compatibility_prompt";
 import { parseGitHubExtensionSource } from "./parsers";
 
 describe("parseGitHubExtensionSource", () => {

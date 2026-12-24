@@ -1,7 +1,7 @@
-import { Directory, File } from "expo-file-system";
+import { File } from "expo-file-system";
 import { create } from "zustand";
+import { accountFolder } from "@/model/account_folder";
 import type { FilesSort } from "./file_words";
-import { privateFolder } from "./phone/private_data";
 import type { FilePlace } from "./source";
 
 /** How one place is shown, as far as the person chose it. */
@@ -23,7 +23,7 @@ type Store = {
   changed: (placeId: string) => void;
 };
 
-const kept = () => new File(new Directory(privateFolder, "files"), "views.json");
+const kept = () => new File(accountFolder("files"), "views.json");
 
 function readViews(): Record<string, View> {
   const views: Record<string, View> = {};

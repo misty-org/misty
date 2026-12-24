@@ -77,9 +77,6 @@ export function CreateEditConversationDialog({
   onSaved: (conversation: SpaceConversation) => void;
 }) {
   const { manage: canManage, direct: canDirect } = useChannelCreation(spaceId);
-  const personal = useSpacesStore(
-    (state) => state.spaces.find((space) => space.id === spaceId)?.is_personal,
-  );
   const modes = useMemo(
     () => allowedModes({ manage: canManage, direct: canDirect }),
     [canManage, canDirect],
@@ -157,7 +154,7 @@ export function CreateEditConversationDialog({
       const saved = await saveChannel(
         spacesAPI,
         draft,
-        { id: spaceId, personal, conversations, categories, roles, me: user?.id },
+        { id: spaceId, conversations, categories, roles, me: user?.id },
         conversation,
       );
       onSaved(saved);
@@ -293,10 +290,7 @@ export function CreateEditConversationDialog({
                 />
               </Field>
             ) : null}
-            {!personal &&
-            defaultRole &&
-            shared &&
-            (editing || (mode !== "direct" && mode !== "space_group")) ? (
+            {defaultRole && shared && (editing || (mode !== "direct" && mode !== "space_group")) ? (
               <ChannelAccessRows
                 defaultRole={defaultRole}
                 customRoles={customRoles}

@@ -6,7 +6,6 @@ pub mod lent_changes;
 pub mod recent_folders;
 pub mod shared_folders;
 pub mod task_scopes;
-pub mod web_fetch;
 pub(crate) mod working_files;
 
 use std::path::{Component, Path, PathBuf};

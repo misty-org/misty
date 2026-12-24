@@ -1,40 +1,28 @@
 import type { BotThreadState } from "@misty/work/bots/bot_runs";
-import type { BotDelegationRecord, BotScheduleRecord } from "@misty/work/bots/bot_records";
 
-const STORAGE_KEY = "misty.bot-controller.v1";
+const STORAGE_KEY = "misty.bot-controller.v2";
 
 export interface PersistedBotControllerSnapshot {
   threadsByBotId: Record<string, BotThreadState>;
-  delegationsById: Record<string, BotDelegationRecord>;
-  schedulesById: Record<string, BotScheduleRecord>;
 }
 
-// Local cache only for client thread UI recovery when offline; authoritative
-// schedule, delegation, and approval state lives on dedicated Bot host C.
+/** Local cache only for offline thread UI recovery; authoritative job/automation/approval state lives on the server. */
 export function readPersistedSnapshot(): PersistedBotControllerSnapshot {
   try {
     if (typeof localStorage === "undefined") {
-      return { threadsByBotId: {}, delegationsById: {}, schedulesById: {} };
+      return { threadsByBotId: {} };
     }
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { threadsByBotId: {}, delegationsById: {}, schedulesById: {} };
+    if (!raw) return { threadsByBotId: {} };
     const parsed = JSON.parse(raw) as Partial<PersistedBotControllerSnapshot>;
     return {
       threadsByBotId:
         parsed.threadsByBotId && typeof parsed.threadsByBotId === "object"
           ? parsed.threadsByBotId
           : {},
-      delegationsById:
-        parsed.delegationsById && typeof parsed.delegationsById === "object"
-          ? parsed.delegationsById
-          : {},
-      schedulesById:
-        parsed.schedulesById && typeof parsed.schedulesById === "object"
-          ? parsed.schedulesById
-          : {},
     };
   } catch {
-    return { threadsByBotId: {}, delegationsById: {}, schedulesById: {} };
+    return { threadsByBotId: {} };
   }
 }
 
@@ -43,6 +31,6 @@ export function writePersistedSnapshot(snapshot: PersistedBotControllerSnapshot)
     if (typeof localStorage === "undefined") return;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
   } catch {
-    // Ignore storage quota / private mode failures.
+    // Ignore storage quota or private mode failures.
   }
 }

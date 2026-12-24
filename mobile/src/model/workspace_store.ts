@@ -4,7 +4,8 @@ import type { WorkspaceRequests, WorkspaceTree } from "@misty/work/workspaces/wo
 import { checkoutTitle } from "@misty/work/workspaces/worktree_names";
 import { useEffect } from "react";
 import { create } from "zustand";
-import { askAgain, reasonOf, useAsked } from "./asked";
+import { askAgain, useAsked } from "./asked";
+import { reasonOf } from "./reason";
 import { server } from "./server";
 import { useStore } from "./store";
 import type { Computer, Workspace } from "./types";

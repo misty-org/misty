@@ -2,7 +2,7 @@
   "expo": {
     "name": "Misty Dev",
     "slug": "misty",
-    "scheme": "misty-dev",
+    "scheme": ["misty-dev", "misty"],
     "version": "0.1.0",
     "platforms": [
       "ios",
@@ -20,6 +20,7 @@
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "UIBackgroundModes": ["audio", "remote-notification"],
+        "NSSpeechRecognitionUsageDescription": "Misty writes down what you say in a message box. That happens on this phone.",
         "UIFileSharingEnabled": true,
         "LSSupportsOpeningDocumentsInPlace": true
       }
@@ -34,9 +35,7 @@
       "allowBackup": false,
       "predictiveBackGestureEnabled": false,
       "blockedPermissions": [
-        "android.permission.SYSTEM_ALERT_WINDOW",
-        "android.permission.READ_EXTERNAL_STORAGE",
-        "android.permission.WRITE_EXTERNAL_STORAGE"
+        "android.permission.SYSTEM_ALERT_WINDOW"
       ]
     },
     "plugins": [
@@ -82,7 +81,7 @@
         "expo-image-picker",
         {
           "cameraPermission": "Misty uses the camera when you turn it on in a call.",
-          "microphonePermission": "Misty uses the microphone so people in a call can hear you."
+          "microphonePermission": "Misty uses the microphone so people in a call can hear you, and to write down what you dictate."
         }
       ],
       [
@@ -90,15 +89,19 @@
         {
           "photosPermission": "Files shows your photos and videos, so you can open, share and delete them. They stay on this phone unless you send them somewhere.",
           "savePhotosPermission": "Files adds the pictures and videos you choose to your photos.",
-          "preventAutomaticLimitedAccessAlert": true
+          "preventAutomaticLimitedAccessAlert": true,
+          "isAccessMediaLocationEnabled": true,
+          "granularPermissions": ["photo", "video"]
         }
       ],
-      ["@livekit/react-native-expo-plugin", { "android": { "audioType": "communication" } }],
+      ["@livekit/react-native-expo-plugin", { "android": { "audioType": "communication", "enableScreenShareService": true } }],
       "expo-sharing",
       "expo-video",
+      "./plugins/screen_broadcast.js",
       "./plugins/android.js"
     ],
     "experiments": {
+      "reactCompiler": true,
       "tsconfigPaths": false
     }
   }

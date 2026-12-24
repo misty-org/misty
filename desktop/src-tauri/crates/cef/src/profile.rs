@@ -22,11 +22,27 @@ pub struct BrowserProfileInfo {
 /// which Chromium loads into every profile on disk, never run in it.
 pub const AGENTS: &str = "private-agents";
 
+/// Per-Bot authenticated in-memory profile prefix (`private-bot-<bot_id>`).
+pub const BOT_PREFIX: &str = "private-bot-";
+
+/// Ephemeral signed-out open-web Bot profile prefix (`private-openweb-<run_id>`).
+pub const OPEN_WEB_PREFIX: &str = "private-openweb-";
+
 /// Names the profile a window's private tabs share, before its own id.
 pub const PRIVATE_TABS: &str = "private-tabs-";
 
 pub fn in_memory(id: &str) -> bool {
     id.starts_with("private-")
+}
+
+/// Returns true if `id` identifies any Bot or agent profile where extensions are strictly forbidden.
+pub fn is_bot_or_agent(id: &str) -> bool {
+    let trimmed = id.trim();
+    trimmed == AGENTS
+        || trimmed.starts_with(&format!("{AGENTS}-"))
+        || trimmed.starts_with(BOT_PREFIX)
+        || trimmed.starts_with(OPEN_WEB_PREFIX)
+        || in_memory(trimmed)
 }
 
 pub struct ProfileRegistry {
@@ -87,6 +103,7 @@ impl ProfileRegistry {
         if let Some(existing) = map.get(&id) {
             return Ok(existing.clone());
         }
+        let incognito = incognito || in_memory(&id);
         let cache_path = if incognito {
             None
         } else {
@@ -107,6 +124,24 @@ impl ProfileRegistry {
         };
         map.insert(id, info.clone());
         Ok(info)
+    }
+
+    /// Ensures an isolated in-memory Bot profile (`MySites` or `OpenWeb`) with
+    /// extensions strictly disabled and no Chromium disk cache.
+    pub fn ensure_bot_profile(
+        &self,
+        kind: &crate::bot_profile::BotBrowserProfileKind,
+    ) -> Result<BrowserProfileInfo, String> {
+        let id = kind.profile_id()?;
+        let label = match kind {
+            crate::bot_profile::BotBrowserProfileKind::MySites { bot_id } => {
+                format!("Bot ({bot_id})")
+            }
+            crate::bot_profile::BotBrowserProfileKind::OpenWeb { run_id } => {
+                format!("Open Web ({run_id})")
+            }
+        };
+        self.ensure_profile(&id, Some(&label), true)
     }
 
     pub fn list(&self) -> Vec<BrowserProfileInfo> {

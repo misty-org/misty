@@ -23,13 +23,13 @@ export function Files({ task, attachments }: { task: SpaceTask; attachments: Tas
   const [held, setHeld] = useState<{ file: TaskAttachment; open: boolean }>();
   const removing = useDoing();
   const { problem, run } = useDoing();
-  const uploaded = waiting.flatMap((file) => (file.state === "ready" && file.sent ? file.sent.id : [])).join(" ");
+  const uploaded = waiting.flatMap((file) => (file.state === "ready" && file.space ? file.space.attachment.id : [])).join(" ");
   const attach = useCallback(
     (ids: string[]) =>
       void run("attach", async () => {
         await useTasks.getState().act(task.id, (api) => api.attach(task.space_id, task.id, ids));
         const { byDraft, put } = useDraftFiles.getState();
-        put(draft, (byDraft[draft] ?? []).filter((file) => !file.sent || !ids.includes(file.sent.id)));
+        put(draft, (byDraft[draft] ?? []).filter((file) => !file.space || !ids.includes(file.space.attachment.id)));
       }),
     [draft, run, task.id, task.space_id],
   );
@@ -52,7 +52,7 @@ export function Files({ task, attachments }: { task: SpaceTask; attachments: Tas
               label={file.name}
               lines={1}
               line={sizeText(file.byte_size)}
-              onPress={() => navigation.navigate("Attachment", { id: file.id, name: file.name, size: file.byte_size })}
+              onPress={() => navigation.navigate("Attachment", { id: file.id, spaceId: task.space_id, name: file.name, size: file.byte_size })}
               end={file.uploader_user_id === me || task.can_manage ? <IconButton label={`More for ${file.name}`} icon={Ellipsis} onPress={() => setHeld({ file, open: true })} /> : undefined}
             />
           ))}

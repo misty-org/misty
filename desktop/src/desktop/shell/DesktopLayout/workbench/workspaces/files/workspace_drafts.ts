@@ -1,7 +1,8 @@
 import { create } from "zustand";
 import { notify } from "@misty/ui";
 import { carryChange, isOfflineError, onHostBack } from "@/features/editor";
-import { hostOf } from "@/shared/lib/remote_folder";
+import { normalizedText, withLineEndings } from "@misty/work/project/file_text";
+import { hostOf } from "@misty/work/project/remote_folder";
 import { setWorkspaceFileDirty } from "@/features/app-windows";
 import { isChatEditorDirty } from "@/features/agents/project_repository";
 import { movingPath } from "./editor_path_move";
@@ -11,6 +12,8 @@ import {
   workspaceAbsolutePath,
   type WorkspaceRoot,
 } from "./workspace_files";
+
+export { normalizedText };
 
 export interface EditorOwner extends WorkspaceRoot {
   scope: string;
@@ -76,13 +79,9 @@ function change(owner: EditorOwner, relative: string, next: Draft | undefined) {
   if (previous.has(key) !== drafts.has(key)) setWorkspaceFileDirty(key, owner.viewId, !!next);
   useWorkspaceDrafts.setState({ drafts });
 }
-export function normalizedText(raw: string) {
-  return raw.replace(/\r\n/g, "\n");
-}
 export function draftBytes(draft: Draft, base = draft.original) {
   if (draft.serialized !== undefined) return draft.serialized;
-  const windows = base.includes("\r\n") && !/(^|[^\r])\n/.test(base);
-  return windows ? draft.text.replace(/\n/g, "\r\n") : draft.text;
+  return withLineEndings(draft.text, base);
 }
 
 export function editFile(

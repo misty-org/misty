@@ -1,15 +1,28 @@
-import type { BotRecord } from "@misty/work/bots/bot_identity";
+import type { SignedBotRecord } from "@misty/work/bots/bot_card_types";
 import { publishOwnerBotMention, updateOwnerBotMention, type OwnerBotMention } from "@misty/work/bots/bots_api";
 import { BottomSheet, Button, Field, MessageText, Notice, Text } from "@misty/ui-native";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 import { useDoing } from "@/model/asked";
-import { useChats } from "@/model/chat_store";
-import { server } from "@/model/server";
+import { authorOf } from "@/chats/Face";
+import { botDraftOf } from "@/model/bot_mentions";
+import { useChats, useMessage } from "@/model/chat_store";
+import { requirePresenceStepUp } from "@/model/presence_lock";
+import { ownerServer } from "@/model/owner_server";
+import { useStore } from "@/model/store";
 
 /** A message that asked for the Bot, and the reply its owner reads and changes before anyone else sees it. */
-export function MentionSheet({ bot, mention: given, onClose, onChange }: { bot: BotRecord; mention?: OwnerBotMention; onClose: () => void; onChange: (mention: OwnerBotMention) => void }) {
-  // It is still there while the sheet leaves.
+export function MentionSheet({
+  bot,
+  mention: given,
+  onClose,
+  onChange,
+}: {
+  bot: SignedBotRecord;
+  mention?: OwnerBotMention;
+  onClose: () => void;
+  onChange: (mention: OwnerBotMention) => void;
+}) {
   const [mention, setMention] = useState(given);
   const [reply, setReply] = useState("");
   const { doing, problem, setProblem, run } = useDoing();
@@ -18,9 +31,20 @@ export function MentionSheet({ bot, mention: given, onClose, onChange }: { bot: 
     setReply(given.draft_body);
     setProblem(undefined);
   }
-  const { messages, people } = useChats();
-  const message = messages.find((item) => item.id === mention?.source_message_id);
-  const author = people.find((item) => item.id === message?.authorId)?.name ?? "Someone";
+  const people = useChats((state) => state.people);
+  const message = useMessage(mention?.space_id, mention?.source_message_id);
+  const author = message ? authorOf(message, people).name : "Someone";
+  // The Bot answers in its own thread. What it wrote there is the draft until its owner changes it.
+  const thread = useStore((state) => state.conversations.find((item) => item.id === bot.thread_id));
+  useEffect(() => {
+    if (given) void useStore.getState().load(bot.thread_id);
+  }, [bot.thread_id, given]);
+  const written = useMemo(() => botDraftOf(thread, mention), [mention, thread]);
+  const [taken, setTaken] = useState("");
+  if (mention && written && !written.live && written.text && taken !== mention.id && !reply && !mention.draft_body) {
+    setTaken(mention.id);
+    setReply(written.text);
+  }
   const text = reply.trim();
   const act = (name: string, work: (mention: OwnerBotMention) => Promise<OwnerBotMention>) => () =>
     void run(name, async () => {
@@ -29,7 +53,7 @@ export function MentionSheet({ bot, mention: given, onClose, onChange }: { bot: 
       onClose();
     });
   const change = (edit: { status?: "dismissed"; draftBody?: string }) => (from: OwnerBotMention) =>
-    updateOwnerBotMention(server, { botId: bot.botId, mentionId: from.id, expectedRevision: from.revision, ...edit });
+    updateOwnerBotMention(ownerServer, { botId: bot.id, mentionId: from.id, expectedRevision: from.revision, ...edit });
   const published = mention?.status === "published";
   return (
     <BottomSheet
@@ -41,15 +65,38 @@ export function MentionSheet({ bot, mention: given, onClose, onChange }: { bot: 
           <Button size="lg" label="Close" onPress={onClose} className="mx-3 mt-2" />
         ) : (
           <View className="flex-row flex-wrap items-center justify-end gap-2 px-3 pt-2">
-            <Button size="lg" variant="quiet" label="Dismiss" busy={doing === "dismiss"} disabled={Boolean(doing)} className="mr-auto" onPress={act("dismiss", change({ status: "dismissed" }))} />
-            <Button size="lg" label="Save draft" busy={doing === "save"} disabled={Boolean(doing) || !text || text === mention?.draft_body} onPress={act("save", change({ draftBody: text }))} />
+            <Button
+              size="lg"
+              variant="quiet"
+              label="Dismiss"
+              busy={doing === "dismiss"}
+              disabled={Boolean(doing)}
+              className="mr-auto"
+              onPress={act("dismiss", change({ status: "dismissed" }))}
+            />
+            <Button
+              size="lg"
+              label="Save draft"
+              busy={doing === "save"}
+              disabled={Boolean(doing) || !text || text === mention?.draft_body}
+              onPress={act("save", change({ draftBody: text }))}
+            />
             <Button
               size="lg"
               variant="primary"
               label="Publish"
               busy={doing === "publish"}
               disabled={Boolean(doing) || !text}
-              onPress={act("publish", async (from) => (await publishOwnerBotMention(server, { botId: bot.botId, mentionId: from.id, body: text })).mention)}
+              onPress={act("publish", async (from) => {
+                await requirePresenceStepUp(`Publish ${bot.name}'s reply to the Space`);
+                return (
+                  await publishOwnerBotMention(ownerServer, {
+                    botId: bot.id,
+                    mentionId: from.id,
+                    body: text,
+                  })
+                ).mention;
+              })}
             />
           </View>
         )
@@ -57,16 +104,25 @@ export function MentionSheet({ bot, mention: given, onClose, onChange }: { bot: 
     >
       <View className="gap-4 px-3 pb-1">
         <View className="rounded-xl bg-row-hover px-3.5 py-3">
-          {message ? <MessageText text={message.text} /> : <Text tone="muted">The message was deleted.</Text>}
+          {message ? <MessageText text={message.text} mentions={message.mentions.map((item) => item.name)} /> : <Text tone="muted">{message === null ? "The message was deleted." : "Opening the message"}</Text>}
         </View>
         {problem ? <Notice tone="error" message={problem} /> : null}
         {published ? (
           <View className="gap-1 px-1">
-            <Text size="meta" tone="muted" weight="medium">Reply</Text>
+            <Text size="meta" tone="muted" weight="medium">
+              Reply
+            </Text>
             <MessageText text={mention?.draft_body || "Published."} />
           </View>
         ) : (
-          <Field multiline label="Reply" hint="Only you see this until you publish it." value={reply} onChangeText={setReply} className="min-h-28" />
+          <Field
+            multiline
+            label="Reply"
+            hint={written?.live ? `${bot.name} is still writing. Only you see this until you publish it.` : "Only you see this until you publish it."}
+            value={reply}
+            onChangeText={setReply}
+            className="min-h-28"
+          />
         )}
       </View>
     </BottomSheet>

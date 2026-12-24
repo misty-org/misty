@@ -9,12 +9,28 @@ import { desktopPageFromRoute } from "./route_surface";
 import type { WorkspaceLayout, WorkspaceTab } from "./workspace_views";
 
 export type MistyPage =
-  "work" | "editor" | "tasks" | "hub" | "chats" | "library" | "browser" | "files";
+  | "work"
+  | "editor"
+  | "tasks"
+  | "calendar"
+  | "memory"
+  | "hub"
+  | "chats"
+  | "library"
+  | "browser"
+  | "files";
 
 export function pageOfRoute(route: string): MistyPage {
   const [path = "", rawQuery = ""] = route.split("#")[0]!.split("?");
   const page = desktopPageFromRoute(path);
-  if (page === "editor" || page === "browser" || page === "files") return page;
+  if (
+    page === "editor" ||
+    page === "calendar" ||
+    page === "memory" ||
+    page === "browser" ||
+    page === "files"
+  )
+    return page;
   if (page === "agent-tasks" || /^\/spaces\/[^/]+\/tasks(?:\/|$)/.test(path)) return "tasks";
   if (page === "hub" || page === "skills") return "hub";
   const query = new URLSearchParams(rawQuery);

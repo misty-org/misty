@@ -47,6 +47,8 @@ import {
   liveAgentRoute,
 } from "@/desktop/shell/DesktopLayout/workbench/workspaces/live_agents";
 import { workDraftPort } from "@/shared/lib/work_draft_port";
+import { agentControlPort } from "@/shared/lib/agent_control_port";
+import * as desktopAgentControl from "@/native/agent_control";
 import {
   openWorkDraft,
   workDraftTargets,
@@ -180,5 +182,6 @@ engineConfigHost.provide({
 });
 
 hostTransportPort.provide(relayHostTransport);
+agentControlPort.provide(desktopAgentControl);
 sessionsPersistencePort.provide(desktopSessionsPersistence);
 botsPersistencePort.provide(desktopBotsPersistence);

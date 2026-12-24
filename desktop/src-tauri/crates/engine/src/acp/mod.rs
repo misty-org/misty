@@ -1,5 +1,6 @@
 pub mod agy;
 pub mod client_policy;
+pub mod consent;
 pub mod flavor;
 mod gemini;
 pub mod grok;
@@ -25,7 +26,7 @@ use crate::adapter::{
 };
 use crate::capabilities::{acp_mode_ids, Capabilities};
 use crate::engine::{AcpFlavor, EngineKind};
-use crate::gate::SharedGate;
+use crate::gate::{GateVerdict, SharedGate};
 use crate::ids::{RequestId, TurnId};
 use crate::modes::{self, ModeSupport, NativeMode};
 use crate::output::{EngineOutput, OutputSink};
@@ -153,6 +154,7 @@ impl AcpAdapter {
             generation: AtomicU64::new(0),
             caps: Mutex::new(caps),
             acp_modes: Mutex::new(Vec::new()),
+            options: Mutex::new(Value::Null),
             plan_on: Mutex::new(HashMap::new()),
             ended,
         });
@@ -222,6 +224,7 @@ struct Shared {
     generation: AtomicU64,
     caps: Mutex<Capabilities>,
     acp_modes: Mutex<Vec<String>>,
+    options: Mutex<Value>,
     plan_on: Mutex<HashMap<String, bool>>,
     ended: watch::Sender<u64>,
 }
@@ -310,7 +313,8 @@ fn run_effects(shared: &Arc<Shared>, effects: Vec<Effect>) {
             Effect::Gate { native, ask } => {
                 let shared = Arc::clone(shared);
                 tokio::spawn(async move {
-                    let verdict = shared.gate.decide(ask).await;
+                    let call = ask.input.clone();
+                    let verdict = by_mode(&shared, &call, shared.gate.decide(ask).await);
                     let effects =
                         shared.state(|state| state.gate_result(&native, verdict, now_ms()));
                     run_effects(&shared, effects);
@@ -352,6 +356,16 @@ async fn send_cancel(shared: &Arc<Shared>) {
     }
     let effects = shared.state(|state| state.cancel_pending(now_ms()));
     run_effects(shared, effects);
+}
+
+/// Answers for the person where the mode they chose already does. A refusal always stands.
+fn by_mode(shared: &Shared, call: &Value, verdict: GateVerdict) -> GateVerdict {
+    if verdict != GateVerdict::Ask || !consent::misty_decides(shared.flavor.0) {
+        return verdict;
+    }
+    let policy = lock(&shared.launch).open.policy.clone();
+    let mode = support_of(shared, &policy).resolve(Some(policy.mode()));
+    client_policy::verdict_by_mode(call, &shared.write_roots, mode)
 }
 
 fn write_passes(shared: &Shared, params: &Value) -> bool {
@@ -497,11 +511,17 @@ fn command_of(shared: &Shared, open: &OpenSession, native: Option<&NativeMode>) 
             agy::args(sandbox, &open.extra_dirs, &open.args)
         }
         (AcpFlavor::Generic, _) => open.args.clone(),
-        _ => {
-            shared
-                .kind
-                .command_spec(open.folder.clone(), &open.args)
-                .args
+        (flavor, native) => {
+            let asks = match native {
+                Some(NativeMode::Asking { asks, .. }) => *asks,
+                Some(NativeMode::Acp { mode_id }) => mode_id.as_deref() != Some("full-access"),
+                _ => true,
+            };
+            consent::env(flavor, asks, &mut env);
+            let command = shared.kind.command_spec(open.folder.clone(), &open.args);
+            let mut args = command.args;
+            args.extend(consent::args(flavor, asks));
+            args
         }
     };
     CommandSpec {
@@ -551,7 +571,11 @@ async fn attach(
         let params = json!({ "sessionId": session, "cwd": cwd, "mcpServers": servers.clone() });
         shared.state(|state| state.set_loading(true));
         let loaded = shared
-            .call(shared.flavor.resume_method(), params, SESSION_LOAD_TIMEOUT)
+            .call(
+                shared.flavor.resume_method(agent),
+                params,
+                SESSION_LOAD_TIMEOUT,
+            )
             .await;
         shared.state(|state| state.set_loading(false));
         if let Ok(result) = loaded {
@@ -648,28 +672,33 @@ async fn after_attach(
                 lock(&shared.plan_on).insert(session.to_owned(), want);
             }
         }
-        (
-            AcpFlavor::Generic
-            | AcpFlavor::OpenCode
-            | AcpFlavor::Cursor
-            | AcpFlavor::Kiro
-            | AcpFlavor::Pi
-            | AcpFlavor::Muse
-            | AcpFlavor::Fx,
-            native,
-        ) => {
-            if let Some(wanted) = open.selection.model.as_deref() {
-                match shared
-                    .call(
+        (flavor, native) => {
+            // Kiro and fx take their model as a session option and have no `session/set_model`.
+            let asking = matches!(native, Some(NativeMode::Asking { .. }));
+            let option = match flavor {
+                AcpFlavor::Kiro | AcpFlavor::Fx => Some("model".to_owned()),
+                _ if asking => consent::model_option(&result["configOptions"]),
+                _ => None,
+            };
+            let names_default = asking || option.is_some();
+            let wanted = open.selection.model.as_deref();
+            if let Some(wanted) = wanted.filter(|id| !names_default || *id != "default") {
+                let (method, params) = if let Some(option) = option {
+                    (
+                        "session/set_config_option",
+                        json!({ "sessionId": session, "configId": option, "value": wanted }),
+                    )
+                } else {
+                    (
                         "session/set_model",
                         json!({ "sessionId": session, "modelId": wanted }),
-                        CALL_TIMEOUT,
                     )
-                    .await
-                {
+                };
+                match shared.call(method, params, CALL_TIMEOUT).await {
                     Ok(set) => {
                         let mut resolved_model = None;
                         if let Some(updated) = set.get("configOptions").filter(|o| !o.is_null()) {
+                            *lock(&shared.options) = updated.clone();
                             let (updated_model, updated_effort) =
                                 choices_of(&json!({ "configOptions": updated }));
                             resolved_model = updated_model;
@@ -689,11 +718,41 @@ async fn after_attach(
                 mode_id: Some(mode),
             }) = native
             {
-                if lock(&shared.acp_modes).iter().any(|id| id == mode) {
+                let offered = lock(&shared.acp_modes).iter().any(|id| id == mode);
+                // fx follows its own saved mode, whatever it reports, until it is told one.
+                if !offered && shared.flavor.0 == AcpFlavor::Fx {
+                    return Err(AdapterError::Protocol(format!(
+                        "this version of fx has no \u{201c}{mode}\u{201d} mode, so Misty can't be sure it asks first. Update fx and try again."
+                    )));
+                }
+                if offered {
                     shared
                         .call(
                             "session/set_mode",
                             json!({ "sessionId": session, "modeId": mode }),
+                            CALL_TIMEOUT,
+                        )
+                        .await?;
+                }
+            }
+            if let Some(NativeMode::Asking {
+                value: Some(value), ..
+            }) = native
+            {
+                consent::apply(shared, session, value).await?;
+            }
+            if let Some(NativeMode::Kiro { autopilot }) = native {
+                let offered = result["configOptions"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .any(|option| option["id"] == "autopilot");
+                if offered {
+                    let value = if *autopilot { "on" } else { "off" };
+                    shared
+                        .call(
+                            "session/set_config_option",
+                            json!({ "sessionId": session, "configId": "autopilot", "value": value }),
                             CALL_TIMEOUT,
                         )
                         .await?;
@@ -786,6 +845,7 @@ async fn handshake(
         if shared.kind == EngineKind::GEMINI {
             gemini::restrict(&mut caps, &agent);
         }
+        *lock(&shared.options) = result["configOptions"].clone();
         let ids = acp_mode_ids(&result);
         if !ids.is_empty() {
             *lock(&shared.acp_modes) = ids;
@@ -1114,6 +1174,13 @@ impl EngineSession for AcpSession {
                     )
                     .await
                     .is_ok(),
+                (
+                    Some(NativeMode::Asking { asks: was, .. }),
+                    Some(NativeMode::Asking {
+                        asks: now,
+                        value: Some(value),
+                    }),
+                ) if was == now => consent::apply(&self.shared, &session, value).await.is_ok(),
                 _ => false,
             };
             if live {
@@ -1155,3 +1222,7 @@ impl EngineSession for AcpSession {
         })
     }
 }
+
+#[cfg(test)]
+#[path = "consent_tests.rs"]
+mod consent_tests;

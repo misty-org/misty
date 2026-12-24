@@ -141,14 +141,11 @@ export function discoverBotCatalog(input: {
   const turnCount = input.botId
     ? (controllerState.threadsByBotId[input.botId]?.runs.length ?? 0)
     : 0;
-  const delegationCount = input.botId
-    ? Object.values(controllerState.delegationsById).filter((d) => d.botId === input.botId).length
-    : Object.keys(controllerState.delegationsById).length;
-  const activeScheduleCount = input.botId
-    ? Object.values(controllerState.schedulesById).filter(
-        (s) => s.botId === input.botId && s.enabled,
-      ).length
-    : Object.values(controllerState.schedulesById).filter((s) => s.enabled).length;
+  const jobs = input.botId
+    ? (controllerState.jobsByBotId[input.botId] ?? [])
+    : Object.values(controllerState.jobsByBotId).flat();
+  const delegationCount = jobs.filter((job) => job.origin_kind === "bot").length;
+  const activeScheduleCount = jobs.filter((job) => job.origin_kind === "automation").length;
 
   return {
     workspaces: [...workspaceMap.values()],

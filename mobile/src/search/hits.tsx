@@ -8,13 +8,21 @@ import { useChats } from "@/model/chat_store";
 import { useTasks } from "@/model/task_store";
 import type { PagesNavigation } from "@/shell/pages";
 
-type Go = (navigation: PagesNavigation) => void;
+export type Go = (navigation: PagesNavigation) => void;
 
 /** Something the phone's search found. */
 export type PhoneHit = FoundHit & {
   mark: ReactNode;
   /** Gives where it opens. A chat that has to be made first takes a moment, and can fail. */
   open: () => Go | Promise<Go>;
+  /** Another page it can open on, such as the Editor. */
+  elsewhere?: { label: string; go: Go };
+  /** Opens the same thing in Misty on a computer. */
+  link?: string;
+  /** What is known about it, shown before it is opened. */
+  facts?: { label: string; value: string }[];
+  /** Given for a message, which is shown with the ones around it. */
+  message?: { spaceId: string; id: string };
 };
 
 /** What can be searched on its own. The desktop's kinds, called what the phone's tabs are called. */

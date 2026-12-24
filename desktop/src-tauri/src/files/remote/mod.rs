@@ -11,6 +11,7 @@ mod expected;
 mod link;
 mod ops;
 mod pack;
+mod power;
 mod receive;
 mod send;
 pub(crate) mod there;

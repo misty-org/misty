@@ -3,11 +3,12 @@ import { createMistyToolRouter, type MistyToolContext } from "./domains.js";
 
 const invoke = (
   context: Partial<MistyToolContext>,
-  body = "  Keep formatting\n",
+  text = "  Keep formatting\n",
+  channelId = "general",
 ) =>
   createMistyToolRouter().call(
     "spaces",
-    { action: "message_send", channelId: "team", body },
+    { action: "message_send", spaceId: "s", channelId, text },
     {
       spaceId: "s",
       agent: { id: "a", name: "Agent" },
@@ -28,18 +29,24 @@ it("can only prepare a private draft through the host and never calls the human 
     status: "draft",
     sent: false,
     reviewRequired: true,
+    channelId: "general",
   });
   expect(draftMessage).toHaveBeenCalledTimes(1);
-  expect(draftMessage).toHaveBeenCalledWith("team", "  Keep formatting\n");
+  expect(draftMessage).toHaveBeenCalledWith("general", "  Keep formatting\n", {
+    spaceId: "s",
+    replyToMessageId: undefined,
+    threadRootId: undefined,
+    mentionId: undefined,
+  });
   expect(sendMessage).not.toHaveBeenCalled();
 });
 
-it("rejects unavailable destinations and invalid bodies without falling back to a send", async () => {
+it("rejects unavailable destinations and invalid text without falling back to a send", async () => {
   const draftMessage = vi.fn(async () => {
     throw Error("Unavailable channel.");
   });
-  for (const body of ["", " ", "x".repeat(3001), "ok"]) {
-    expect((await invoke({ draftMessage }, body)).isError).toBe(true);
+  for (const text of ["", " ", "x".repeat(3001), "ok"]) {
+    expect((await invoke({ draftMessage }, text, "team")).isError).toBe(true);
   }
   expect(draftMessage).toHaveBeenCalledOnce();
 });

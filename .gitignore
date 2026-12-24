@@ -155,7 +155,6 @@
 !desktop/src/shared/assets/agents/*.webp
 !desktop/src/shared/assets/agents/*.png
 !desktop/src/shared/assets/agents/*.svg
-!desktop/src/shared/assets/portraits/*.svg
 
 # Live acceptance evidence (misty check acceptance)
 /.misty/acceptance/
@@ -166,6 +165,7 @@
 !desktop/src/features/**/*.webp
 !desktop/src-tauri/crates/host/sounds/*.mp3
 !desktop/src/features/voice/calls/sounds/*.mp3
+!mobile/assets/sounds/*.mp3
 !desktop/src/features/settings/assets/snap-shot-click.mp3
 !desktop/src/features/settings/assets/snap-shot-whoosh.mp3
 !desktop/src-tauri/gen/apple/Assets.xcassets/**/*.png

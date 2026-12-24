@@ -7,9 +7,10 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::{bucket, dal_stat, slash_less, store, Backend, CloudProvider, TRASH};
+use super::{bucket, dal_stat, slash_less, Backend, CloudProvider, TRASH};
 use crate::{
-    bytes::{ByteProvider, Stat, READ_MOST},
+    names,
+    reach::{ByteProvider, Stat, READ_MOST},
     sums::{plain_md5, Sum, SumKind, Sums},
     SourceError, SourceResult,
 };
@@ -119,16 +120,16 @@ impl CloudProvider {
     /// Changes only the capitals or accents of a name, in a storage where the new one leads to
     /// something already: to the item itself, unless the storage tells the two names apart.
     pub(super) async fn respell(&self, from: &str, to: &str) -> SourceResult<()> {
-        let beside = self.everything_in(store::parent_of(from)).await?;
+        let beside = self.everything_in(names::parent_of(from)).await?;
         if beside.iter().any(|item| item.path == to) {
-            return Err(SourceError::Taken(store::name_of(to).to_owned()));
+            return Err(SourceError::Taken(names::name_of(to).to_owned()));
         }
         match &self.backend {
             Backend::Drive(drive) if drive.respells() => drive.rename(from, to).await,
             _ => Err(SourceError::Invalid(format!(
                 "{} and {} are the same name there. Give it another name first, then this one.",
-                store::name_of(from),
-                store::name_of(to)
+                names::name_of(from),
+                names::name_of(to)
             ))),
         }
     }
@@ -154,7 +155,7 @@ impl CloudProvider {
     pub async fn carry_on(&self, from: &str, to: &str) -> SourceResult<()> {
         if !matches!(self.backend, Backend::S3(_)) && self.taken(to).await? {
             return if self.taken(from).await? {
-                Err(SourceError::Taken(store::name_of(to).to_owned()))
+                Err(SourceError::Taken(names::name_of(to).to_owned()))
             } else {
                 Ok(())
             };
@@ -172,11 +173,11 @@ impl CloudProvider {
         if to == from || inside(to, from) {
             return Err(SourceError::Invalid(format!(
                 "{} can't go inside itself.",
-                store::name_of(from)
+                names::name_of(from)
             )));
         }
         if !matches!(self.backend, Backend::S3(_)) {
-            self.make_folder(store::parent_of(to)).await?;
+            self.make_folder(names::parent_of(to)).await?;
         }
         match &self.backend {
             Backend::S3(op) => bucket::carry(op, from, to, folder, again).await,
@@ -288,8 +289,8 @@ impl CloudProvider {
         if self.carry_on(&swap.held, &swap.path).await.is_ok() {
             return why;
         }
-        let parent = store::parent_of(&swap.path);
-        for name in files::disk::place::keep_both_names(store::name_of(&swap.path)).take(9) {
+        let parent = names::parent_of(&swap.path);
+        for name in names::numbered(names::name_of(&swap.path)).take(9) {
             let free = if parent.is_empty() {
                 name.clone()
             } else {
@@ -333,7 +334,7 @@ impl CloudProvider {
             Ok(true) => {
                 let replaced = match self.taken(&swap.part).await {
                     Ok(true) if self.can_rename() => {
-                        Err(SourceError::Taken(store::name_of(&swap.path).to_owned()))
+                        Err(SourceError::Taken(names::name_of(&swap.path).to_owned()))
                     }
                     Ok(true) => self.carry_on(&swap.part, &swap.path).await,
                     other => other.map(drop),

@@ -5,9 +5,10 @@
 use std::collections::HashMap;
 
 use opendal::{EntryMode, Operator};
+use sha2::{Digest, Sha256};
 
 use super::{dal_error, dal_stat, exact, stat_of};
-use crate::{bytes::Stat, store, sums::plain_md5, SourceError, SourceResult};
+use crate::{names, reach::Stat, sums::plain_md5, SourceError, SourceResult};
 
 const PIECE: u64 = 8 * 1024 * 1024;
 /// S3 copies nothing bigger in one request, and OpenDAL asks for no other kind.
@@ -30,7 +31,7 @@ async fn look(op: &Operator, path: &str) -> SourceResult<Option<Stat>> {
 fn two_there(path: &str) -> SourceError {
     SourceError::Invalid(format!(
         "A file and a folder there are both named {}. Rename or delete one of them by itself first.",
-        store::name_of(path)
+        names::name_of(path)
     ))
 }
 
@@ -72,12 +73,12 @@ pub(super) fn movable(path: &str, size: u64) -> SourceResult<()> {
     }
     Err(SourceError::Invalid(format!(
         "{} is over 5 GB, and Misty can't rename, move or replace a file that big there. Copy it under the name you want, then delete the old one.",
-        store::name_of(path)
+        names::name_of(path)
     )))
 }
 
-async fn read_hash(op: &Operator, stat: &Stat) -> SourceResult<blake3::Hash> {
-    let mut hasher = blake3::Hasher::new();
+async fn read_hash(op: &Operator, stat: &Stat) -> SourceResult<[u8; 32]> {
+    let mut hasher = Sha256::new();
     let mut at = 0;
     while at < stat.size {
         let end = (at + PIECE).min(stat.size);
@@ -89,7 +90,7 @@ async fn read_hash(op: &Operator, stat: &Stat) -> SourceResult<blake3::Hash> {
         hasher.update(&bytes.to_vec());
         at = end;
     }
-    Ok(hasher.finalize())
+    Ok(hasher.finalize().into())
 }
 
 /// Whether two objects hold the same bytes. Their versions say so when both are plain checksums;
@@ -117,7 +118,7 @@ async fn copy(op: &Operator, from: &Stat, to: &str, again: bool) -> SourceResult
                 made: false,
             });
         }
-        return Err(SourceError::Taken(store::name_of(to).to_owned()));
+        return Err(SourceError::Taken(names::name_of(to).to_owned()));
     }
     op.copy(&from.path, to).await.map_err(dal_error)?;
     let copied = dal_stat(op, to).await?;

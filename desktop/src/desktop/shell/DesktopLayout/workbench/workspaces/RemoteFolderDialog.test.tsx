@@ -28,7 +28,7 @@ const mac = {
   platform: "macos",
   online: true,
   remote_control: true,
-  is_main: false,
+  main: false,
   last_seen_at: "",
 };
 const probe = {

@@ -58,11 +58,16 @@ fn a_worktree_with_unsaved_work_goes_only_after_a_yes_to_losing_it() {
     assert_eq!(asked.unsaved.as_deref(), Some(&*tree));
 
     for agreed in [json!({}), json!({ UNSAVED_IN: "/another" })] {
-        assert!(remove(&repo, &tree, &agreed).is_err());
+        assert!(remove(&repo, &tree, &agreed, false).is_err());
         assert!(tree.join("new.txt").exists());
     }
     let agreed = json!({ UNSAVED_IN: tree.to_string_lossy() });
-    remove(&repo, &tree, &agreed).unwrap();
+    // Bots can NEVER force-remove worktrees, even with UNSAVED_IN or force: true.
+    assert!(remove(&repo, &tree, &agreed, true).is_err());
+    assert!(remove(&repo, &tree, &json!({ "force": true }), true).is_err());
+    assert!(tree.join("new.txt").exists());
+
+    remove(&repo, &tree, &agreed, false).unwrap();
     assert!(!tree.exists());
 }
 
@@ -71,8 +76,36 @@ fn a_clean_worktree_goes_without_force() {
     let project = Project::new();
     let asked = removal(&project.tree());
     assert!(asked.unsaved.is_none() && asked.question.contains("no unsaved work"));
-    remove(&project.repo(), &project.tree(), &json!({})).unwrap();
+    remove(&project.repo(), &project.tree(), &json!({}), false).unwrap();
     assert!(!project.tree().exists());
+}
+
+#[test]
+fn bots_cannot_merge_prs_or_push_protected_branches() {
+    let project = Project::new();
+    assert!(run(
+        &project.repo(),
+        None,
+        "forge",
+        "pr_merge",
+        &json!({ "number": 42 }),
+        true,
+    )
+    .is_err());
+    let primary = misty_tools::DEFAULT_PROTECTED_BRANCHES[0];
+    let primary_upper = primary.to_ascii_uppercase();
+    for branch in [primary, primary_upper.as_str(), "master", "Master"] {
+        let err = run(
+            &project.repo(),
+            None,
+            "forge",
+            "branch_push",
+            &json!({ "branch": branch }),
+            true,
+        )
+        .unwrap_err();
+        assert!(err.contains("protected branch"), "{branch}: {err}");
+    }
 }
 
 #[test]

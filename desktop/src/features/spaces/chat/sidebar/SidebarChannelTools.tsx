@@ -119,7 +119,7 @@ export function ChannelRowMenu(props: {
         <>
           <MenuSeparator />
           <MenuItem icon={Pencil} label="Edit channel" onSelect={() => setEditing(true)} />
-          {conversation && audience === "space" && !rights.space?.is_personal ? (
+          {conversation && audience === "space" ? (
             <MenuItem
               icon={ShieldCheck}
               label="Channel access"

@@ -1,7 +1,9 @@
-import { Avatar, BotIcon, FaceStack, PresenceFace } from "@misty/ui-native";
+import { BotIcon, FaceStack, PresenceFace } from "@misty/ui-native";
 import { View } from "react-native";
 import { me, othersIn } from "@/model/chat_store";
-import type { Chat, Person } from "@/model/chat_types";
+import type { Chat, Message, Person } from "@/model/chat_types";
+import { usePicture } from "@/model/people_pictures";
+import { PersonAvatar } from "./PersonAvatar";
 
 const widths = { xs: 22.5, sm: 31.5, md: 40.5, lg: 45, xl: 81 } as const;
 export type FaceSize = keyof typeof widths;
@@ -9,12 +11,13 @@ export type FaceSize = keyof typeof widths;
 /** Someone's face, a Bot's as its own character. `presence` puts how they are on its corner. */
 export function Face({ person, size = "md", presence }: { person: Person; size?: FaceSize; presence?: boolean }) {
   const width = widths[size];
+  const picture = usePicture(person.id, person.picture);
   const face = person.ownerId ? (
     <View style={{ width, height: width }} className="items-center justify-center rounded-full bg-control-hover">
       <BotIcon seed={person.id} size={width * 0.72} state={person.presence === "working" ? "working" : "idle"} />
     </View>
   ) : (
-    <Avatar id={person.id} name={person.name} size={size} />
+    <PersonAvatar id={person.id} name={person.name} size={size} picture={picture} outline={person.outline} portrait={person.portrait} />
   );
   return presence ? <PresenceFace presence={person.presence} size={width}>{face}</PresenceFace> : face;
 }
@@ -51,7 +54,11 @@ export function Faces({ people, speaking = [], label, size = "xs" }: { people: P
 
 /** Whose Bot it is, or what a person says about themselves. */
 export function aboutPerson(person: Person, people: Person[]) {
-  if (!person.ownerId) return person.line;
+  if (!person.ownerId) return [person.emoji, person.line].filter(Boolean).join(" ") || undefined;
   const owner = person.ownerId === me ? "Your Bot" : `${people.find((item) => item.id === person.ownerId)?.name}'s Bot`;
   return person.line ? `${owner} · ${person.line}` : owner;
 }
+
+/** Who wrote a message. Someone who has left is still named as they were. */
+export const authorOf = (message: Pick<Message, "authorId" | "authorName">, people: Person[]): Person =>
+  people.find((person) => person.id === message.authorId) ?? { id: message.authorId, name: message.authorName, presence: "offline" };

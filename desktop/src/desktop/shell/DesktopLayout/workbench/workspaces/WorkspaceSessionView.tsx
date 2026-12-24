@@ -36,23 +36,27 @@ import {
   useWorkspaceViewFocused,
   useWorkspaceViewShown,
 } from "@/features/app-windows";
-import { parseRemoteFolder } from "@/shared/lib/remote_folder";
+import { parseRemoteFolder } from "@misty/work/project/remote_folder";
 import { useSessionDraft } from "./use_session_draft";
 import { useWorkspaceConversation } from "./use_workspace_conversation";
 import { parsePairedTarget } from "./execution_host_terminal";
 import { moveSavedConversation } from "./session_saving";
-import { useSlashCommandMenu } from "@/features/agents/composer_controls";
+import { selectThreadDevice, useSlashCommandMenu } from "@/features/agents/composer_controls";
 import { useChatFiles } from "./chat_files";
+import { ChatDeviceNotices } from "./ChatDeviceNotices";
+import { useChatDeviceSwitchState } from "./use_chat_device_switch";
 import { useSessionPrompts } from "./use_session_prompts";
 import { takeWaitingDraft, useWaitingDraft } from "./work_draft";
 import { useWorkComposerControls } from "./WorkComposerControls";
 import { workspaceAgentProfile } from "./workspace_agent_profile";
+import { TerminalAgentPane } from "./TerminalAgentPane";
 import { PendingPromptBar } from "./PendingPromptBar";
 import { useTranscriptScroll } from "./use_transcript_scroll";
 import { useWorkspaceStructuredSession } from "./use_workspace_structured_session";
 import { useWorkspaceStructuredSessionStore } from "./workspace_structured_session_store";
 import { localPlatformInfo, supportsStructuredSession } from "./workspace_session_support";
 import { WorkspacePromptQueue } from "./WorkspacePromptQueue";
+import { isScopedTerminalId } from "./RetainedTerminals";
 import {
   clearWorkspacePrompt,
   leaveWorkspaceSession,
@@ -65,7 +69,6 @@ export function WorkspaceSessionView({
   scope,
   account,
   spaceId,
-  personalSpace = true,
   workspaceId,
   name,
   folder,
@@ -76,7 +79,6 @@ export function WorkspaceSessionView({
   scope: string;
   account?: string;
   spaceId?: string;
-  personalSpace?: boolean;
   workspaceId: string;
   name: string;
   folder?: string;
@@ -90,8 +92,15 @@ export function WorkspaceSessionView({
   const hosted = useContext(ToolHostContext) !== null;
   const viewShown = useWorkspaceViewShown();
   const viewerUserId = account || "local";
-  const { registrySession, elsewhere, fallbackConversationId, effectiveConversationId } =
-    useWorkspaceConversation(workspaceId, target, viewerUserId);
+  const {
+    registrySession,
+    fromAnotherDevice,
+    previousDeviceId,
+    previousDeviceName,
+    stillUploading,
+    fallbackConversationId,
+    effectiveConversationId,
+  } = useWorkspaceConversation(workspaceId, target, viewerUserId);
   const agent = kind === "agent";
   const paired = parsePairedTarget(target);
   const remote = Boolean(parseRemoteFolder(folder));
@@ -134,7 +143,7 @@ export function WorkspaceSessionView({
     engine,
     registrySessionId: registrySession?.sessionId,
     conversationName: given,
-    savedIn: elsewhere ? "server" : structuredSupported ? "here" : "nowhere",
+    savedIn: fromAnotherDevice ? "server" : structuredSupported ? "here" : "nowhere",
   });
 
   const OverviewIcon = chatToolInfo.activity.icon;
@@ -144,12 +153,12 @@ export function WorkspaceSessionView({
   const { files, setFiles, composer: fileProps } = useChatFiles(scope, workspaceId, target);
   const waitingDraft = useWaitingDraft(scope, workspaceId);
   useLayoutEffect(() => {
-    if (waitingDraft === undefined || !viewShown || !structuredSupported || elsewhere) return;
+    if (waitingDraft === undefined || !viewShown || !structuredSupported) return;
     const text = takeWaitingDraft(scope, workspaceId);
     if (!text) return;
     setDraft((before) => (before.trim() ? `${before}\n\n${text}` : text));
     requestAnimationFrame(() => textareaRef.current?.focus());
-  }, [elsewhere, scope, setDraft, structuredSupported, viewShown, waitingDraft, workspaceId]);
+  }, [scope, setDraft, structuredSupported, viewShown, waitingDraft, workspaceId]);
   const slashMenu = useSlashCommandMenu({
     value: draft,
     onChange: setDraft,
@@ -184,7 +193,7 @@ export function WorkspaceSessionView({
   } = useSessionPrompts({
     target,
     enabled: structuredSupported,
-    elsewhere: Boolean(elsewhere),
+    elsewhere: false,
     runs: structured.runs,
     send: structured.sendPrompt,
     draft,
@@ -196,12 +205,12 @@ export function WorkspaceSessionView({
 
   const turnAnswers = useMemo<TurnAnswers>(
     () => ({
-      mayAnswer: () => !elsewhere,
+      mayAnswer: () => true,
       answer: (runId, requestId, decision) => structured.answerApproval(runId, requestId, decision),
       notesInComposer: false,
       ...structured.questions,
     }),
-    [elsewhere, structured],
+    [structured],
   );
 
   // Only the workspace on screen may open its folder, so a hidden tab never answers the shortcut.
@@ -250,13 +259,26 @@ export function WorkspaceSessionView({
   }, [editorFolder, hosted, overviewOpen, sideShown]);
 
   const localDevice = useMemo(() => localPlatformInfo(), []);
-  const { items: composerItems, deviceControl } = useWorkComposerControls({
+  const deviceSwitch = useChatDeviceSwitchState({
+    fromAnotherDevice,
+    previousDeviceId,
+    previousDeviceName,
+    localDeviceLabel: localDevice.label,
+    folder,
+    runs: structured.runs,
+  });
+  const {
+    items: composerItems,
+    deviceControl,
+    deviceReadiness,
+  } = useWorkComposerControls({
     account: account ?? "",
     scope,
     conversationId: effectiveConversationId,
     engine: session.provider || profile.engine || undefined,
     localDevice,
     folder,
+    workspaceId,
     disabled: sendingPending,
   });
 
@@ -309,7 +331,7 @@ export function WorkspaceSessionView({
       channelName={registrySession?.agentName || name}
       workingFolder={folder}
       tools
-      reviewOwner={spaceId && account ? { account, spaceId, personal: personalSpace } : undefined}
+      reviewOwner={spaceId && account ? { account, spaceId, personal: false } : undefined}
       header={header}
       overview={overview}
     >
@@ -366,18 +388,24 @@ export function WorkspaceSessionView({
                 agent={profile}
                 working={structured.working}
               />
-              {elsewhere ? (
-                <Text
-                  role="status"
-                  size="caption"
-                  tone="muted"
-                  wrap
-                  className="px-4 py-3 text-center"
-                >
-                  This conversation runs on {elsewhere}. You can read it here.
-                </Text>
-              ) : null}
-              {structuredSupported && !elsewhere && pendingPrompt ? (
+              <ChatDeviceNotices
+                markerText={deviceSwitch.markerText}
+                offlineBranchDevice={deviceSwitch.offlineBranchDevice}
+                stillUploadingDevice={stillUploading ? previousDeviceName : undefined}
+                uncommittedChanges={deviceSwitch.uncommittedChanges}
+                onGoBackToOldDevice={
+                  previousDeviceId
+                    ? () =>
+                        selectThreadDevice(
+                          effectiveConversationId,
+                          previousDeviceId,
+                          previousDeviceName,
+                        )
+                    : undefined
+                }
+                onContinueWithoutFiles={deviceSwitch.dismissUncommitted}
+              />
+              {structuredSupported && pendingPrompt ? (
                 <PendingPromptBar
                   prompt={pendingPrompt}
                   sending={sendingPending}
@@ -394,44 +422,50 @@ export function WorkspaceSessionView({
                 onCancel={structured.cancelQueuedPrompt}
                 onSteer={structured.steer}
               />
-              {elsewhere ? null : (
-                <MistyComposer
-                  value={draft}
-                  onChange={setDraft}
-                  {...fileProps}
-                  onError={(message) => notify({ tone: "error", message })}
-                  textareaRef={textareaRef}
-                  onKeyDown={slashMenu.onKeyDown}
-                  popup={slashMenu.popup}
-                  onSubmit={submitDraft}
-                  onQueue={structured.working ? submitDraft : undefined}
-                  submitLabel={structured.working ? "Queue" : undefined}
-                  busy={sendingPending && !structured.working}
-                  items={composerItems}
-                  end={
-                    <>
-                      {deviceControl}
-                      {structured.working ? (
-                        <IconButton label="Stop run" onClick={() => void structured.stop()}>
-                          <Square />
-                        </IconButton>
-                      ) : null}
-                      <DraftDictation
-                        textarea={textareaRef}
-                        setDraft={setDraft}
-                        reportError={(message) => notify({ tone: "error", message })}
-                      />
-                    </>
-                  }
-                  placeholder={
-                    structured.working
-                      ? `Queue a follow-up for ${agentLabel}…`
-                      : `Message ${agentLabel} in ${name}…`
-                  }
-                />
-              )}
+              <MistyComposer
+                value={draft}
+                onChange={setDraft}
+                {...fileProps}
+                onError={(message) => notify({ tone: "error", message })}
+                textareaRef={textareaRef}
+                onKeyDown={slashMenu.onKeyDown}
+                popup={slashMenu.popup}
+                onSubmit={submitDraft}
+                onQueue={structured.working ? submitDraft : undefined}
+                submitLabel={structured.working ? "Queue" : undefined}
+                busy={sendingPending && !structured.working}
+                sendBlocked={!deviceReadiness.canSend}
+                items={composerItems}
+                end={
+                  <>
+                    {deviceControl}
+                    {structured.working ? (
+                      <IconButton label="Stop run" onClick={() => void structured.stop()}>
+                        <Square />
+                      </IconButton>
+                    ) : null}
+                    <DraftDictation
+                      textarea={textareaRef}
+                      setDraft={setDraft}
+                      reportError={(message) => notify({ tone: "error", message })}
+                    />
+                  </>
+                }
+                placeholder={
+                  structured.working
+                    ? `Queue a follow-up for ${agentLabel}…`
+                    : `Message ${agentLabel} in ${name}…`
+                }
+              />
             </ComposerDock>
           </>
+        ) : agent && !paired && isScopedTerminalId(target) ? (
+          <TerminalAgentPane
+            name={agentLabel}
+            target={target}
+            prompt={pendingPrompt}
+            onDone={dismissPrompt}
+          />
         ) : (
           <div className="grid flex-1 place-items-center">
             <Text tone="muted" wrap>

@@ -313,8 +313,32 @@ fn now_epoch_ms() -> u64 {
         .unwrap_or(0)
 }
 
-const BUDDY_ENGINES: [&str; 9] = [
-    "codex", "claude", "agy", "grok", "opencode", "cursor", "kiro", "pi", "muse",
+const BUDDY_ENGINES: [&str; 25] = [
+    "codex",
+    "claude",
+    "agy",
+    "grok",
+    "opencode",
+    "cursor",
+    "kiro",
+    "fx",
+    "pi",
+    "copilot",
+    "droid",
+    "qwen-code",
+    "kimi",
+    "goose",
+    "codebuddy",
+    "omp",
+    "cline",
+    "kilo",
+    "devin",
+    "hermes",
+    "aug",
+    "mimo-code",
+    "dsh",
+    "qoder-cn",
+    "opencode2",
 ];
 const ENGINES_FRESH_FOR: Duration = Duration::from_secs(5);
 static ENGINES_SEEN: Mutex<Option<(Instant, Vec<BuddyEngineOption>)>> = Mutex::new(None);

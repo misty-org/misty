@@ -1,4 +1,4 @@
-import { FileKindMark, IconButton, PageHeader } from "@misty/ui-native";
+import { FileKindMark, IconButton, PageHeader, PaneLoading } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Share } from "lucide-react-native";
 import { View } from "react-native";
@@ -6,14 +6,16 @@ import { VersionContents } from "@/library/FileScreen";
 import { shareFile } from "@/library/FileSheets";
 import { kindOf, sizeText, titleOf } from "@/library/kinds";
 import type { LibraryFile } from "@/model/library_types";
+import { useSpaceFile } from "@/model/space_files";
 import type { Pages } from "@/shell/pages";
 
 /** A file that went with a message or a task. It is only read here. */
 export function AttachmentScreen({ route, navigation }: NativeStackScreenProps<Pages, "Attachment">) {
-  const { id, name, size, uri } = route.params;
+  const { id, spaceId, name, size } = route.params;
+  const { uri, problem, retry } = useSpaceFile(spaceId, { id, name });
   // The Library's viewers want a file with versions, and this one has only itself.
   const version = { version: 1, size, savedBy: "", at: 0, source: uri };
-  const file: LibraryFile = { id, spaceId: "", name, createdBy: "", versions: [version] };
+  const file: LibraryFile = { id, spaceId, name, createdBy: "", versions: [version] };
   return (
     <View className="flex-1 bg-charcoal-bg">
       <PageHeader
@@ -23,7 +25,7 @@ export function AttachmentScreen({ route, navigation }: NativeStackScreenProps<P
         onBack={navigation.goBack}
         actions={uri ? <IconButton label="Share a copy" icon={Share} onPress={() => void shareFile(file)} /> : undefined}
       />
-      <VersionContents file={file} version={version} />
+      {uri ? <VersionContents file={file} version={version} /> : <PaneLoading label={`Opening ${name}`} problem={problem} onRetry={retry} />}
     </View>
   );
 }

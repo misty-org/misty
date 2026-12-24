@@ -65,14 +65,19 @@ pub async fn space_folders_linked(
 }
 
 /// Tells the program that answers the person's other devices which folders they linked. It opens
-/// those projects and no others, and keeps the list while Misty is closed.
-async fn share(db: storage::store::Store, account: String) -> Result<(), String> {
+/// those projects and no others, and keeps the list while Misty is closed. `ssh` names the folders that the
+/// person opened on their servers. Each server checks them again.
+async fn share(
+    db: storage::store::Store,
+    account: String,
+    ssh: Option<Vec<String>>,
+) -> Result<(), String> {
     // Nobody is signed in to it, so it answers no other device.
     let Ok(host) = crate::host::current() else {
         return Ok(());
     };
     let folders = crate::files::blocking(move || store::folders_of(&db, &account)).await?;
-    host.request(protocol::ClientMessage::ProjectFoldersLinked { folders })
+    host.request(protocol::ClientMessage::ProjectFoldersLinked { folders, ssh })
         .await
         .map(|_| ())
         .map_err(|error| error.to_string())
@@ -83,9 +88,10 @@ pub async fn space_folders_share(
     webview: tauri::Webview,
     state: State<'_, MistyRuntime>,
     account: String,
+    ssh: Option<Vec<String>>,
 ) -> Result<(), String> {
     person_window(&webview)?;
-    share(state.environment.store(), account).await
+    share(state.environment.store(), account, ssh).await
 }
 
 /// Forgets a linked folder, and ends what runs in it. Nothing in the folder is touched.
@@ -109,7 +115,7 @@ pub async fn space_folder_forget(
         Ok::<_, String>(())
     })
     .await?;
-    share(shared, owner).await.map_err(|error| {
+    share(shared, owner, None).await.map_err(|error| {
         format!("Your other devices may still open this folder until Misty opens again: {error}")
     })
 }
@@ -169,7 +175,7 @@ pub async fn space_folder_grant(
         .await
         .map_err(|error| error.to_string())??;
     // The folder is linked here either way. The list is sent again the next time Misty opens.
-    if let Err(error) = share(shared, owner).await {
+    if let Err(error) = share(shared, owner, None).await {
         eprintln!("Couldn't open a linked folder to the person's other devices: {error}");
     }
     Ok(Some(text))

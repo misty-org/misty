@@ -5,6 +5,7 @@ export type SpaceRequest = <T = void>(
     method?: string;
     headers?: Record<string, string>;
     body?: string;
+    signal?: AbortSignal;
     /** Is given what the client already had while the server answers, where the client keeps it. */
     onCached?: (value: never) => void;
   },

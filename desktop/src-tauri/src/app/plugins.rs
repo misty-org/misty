@@ -3,7 +3,12 @@ use tauri::{Builder, Wry};
 
 pub fn register(builder: Builder<Wry>) -> Builder<Wry> {
     #[cfg(desktop)]
-    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+        // Never steal focus or surface the main window when launched quietly for a Bot browser.
+        if crate::app::lifecycle::has_hidden_bot_browser_arg(&args) {
+            return;
+        }
+        crate::app::lifecycle::clear_hidden_bot_browser();
         if !crate::app::macos_window_effects::mac_rounded_corners::main_window_ready() {
             return;
         }

@@ -255,6 +255,7 @@ op!(
 );
 
 op!(
+    PERSON_AND_PEER,
     Checksum,
     "files.checksum",
     Query,
@@ -264,6 +265,7 @@ op!(
 );
 
 op!(
+    PERSON_AND_PEER,
     MediaOp,
     "files.media",
     Query,
@@ -285,6 +287,7 @@ op!(
 );
 
 op!(
+    PERSON_AND_PEER,
     RenamePreviewOp,
     "files.rename_preview",
     Query,
@@ -294,6 +297,7 @@ op!(
 );
 
 op!(
+    PERSON_AND_PEER,
     RenameMany,
     "files.rename_many",
     Action,
@@ -394,7 +398,7 @@ op!(
     |input, cx| super::starred::note_recent_now(&asked_path(&input.path)?)
 );
 
-fn tracked<T: Send + 'static>(
+pub(super) fn tracked<T: Send + 'static>(
     cx: &OpContext,
     label: &'static str,
     work: impl FnOnce(&mut super::progress::Op) -> Result<T, String> + Send + 'static,
@@ -511,7 +515,7 @@ op!(
     }
 );
 
-fn unpacked(folder: &std::path::Path, left_out: u64) -> Result<String, String> {
+pub(super) fn unpacked(folder: &std::path::Path, left_out: u64) -> Result<String, String> {
     match left_out {
         0 => Ok(folder.display().to_string()),
         1 => Err("1 item in it couldn't be unpacked. The rest is there.".into()),
@@ -538,6 +542,7 @@ op!(
 );
 
 op!(
+    PERSON_AND_PEER,
     FreeSpaceOp,
     "files.free_space",
     Query,

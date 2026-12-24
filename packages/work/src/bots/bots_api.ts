@@ -1,43 +1,81 @@
 import { errorStatus, type ServerRequest } from "../conversation/conversations_api";
 import { hostBotFolderSet } from "../host/host_requests";
+import type {
+  BotCardSpec,
+  BotCardVersionRecord,
+  BotPermissionMode,
+  SignedBotRecord,
+} from "./bot_card_types";
 import type { BotRecord } from "./bot_identity";
+import { botCardVersionOf, signedBotOf } from "./bot_wire";
 
 /** The account event that says one of the owner's Bots changed. */
 export const botTopic = "bot";
 
-export interface ServerBot {
+export type ServerBot = SignedBotRecord;
+
+export interface SignedBotCardPayload {
+  usual_space_id?: string | null;
+  permission_mode?: BotPermissionMode;
+  daily_minutes_limit?: number;
+  daily_usd_limit_cents?: number;
+  card?: BotCardSpec;
+  card_version?: number;
+  card_signature?: string;
+  signed_by_device_id?: string;
+}
+
+export interface SaveSignedBotInput extends SignedBotCardPayload {
   id: string;
-  home_device_id: string;
+  default_device_id: string | null;
   name: string;
-  avatar: string;
-  /** The Bot's one conversation. Its turns are read like any other's. */
+  avatar?: string;
   thread_id: string;
   provider: string;
   model: string;
   instructions: string;
-  revision: number;
-  archived_at?: string | null;
-  created_at: string;
-  updated_at: string;
+  expected_revision?: number;
+  archived?: boolean;
 }
 
-const bots = "/me/bots";
+const botsPath = "/me/bots";
+const botPath = (botId: string) => `${botsPath}/${encodeURIComponent(botId)}`;
 const put = (body: unknown) => ({ method: "PUT", body: JSON.stringify(body) });
+const send = (method: string, body: unknown) => ({ method, body: JSON.stringify(body) });
 
 /** Every Bot of the owner, deleted ones with the time they were deleted. */
 export async function listServerBots(request: ServerRequest): Promise<ServerBot[]> {
-  return (await request<{ bots?: ServerBot[] }>(bots)).bots ?? [];
+  return ((await request<{ bots?: unknown[] }>(botsPath)).bots ?? []).map(signedBotOf);
 }
 
-const fieldsOf = (bot: BotRecord) => ({
+/** Reads one signed Bot record from the server. */
+export async function getServerBot(request: ServerRequest, botId: string): Promise<ServerBot> {
+  return signedBotOf(await request(botPath(botId)));
+}
+
+const fieldsOf = (bot: BotRecord, signed?: SignedBotCardPayload) => ({
   id: bot.botId,
-  home_device_id: bot.deviceId,
+  default_device_id: bot.deviceId || null,
   name: bot.name,
   avatar: bot.avatar ?? "",
   thread_id: bot.sessionId,
   provider: bot.provider,
   model: bot.model,
   instructions: bot.instructions,
+  ...(signed?.usual_space_id !== undefined ? { usual_space_id: signed.usual_space_id } : {}),
+  ...(signed?.permission_mode !== undefined ? { permission_mode: signed.permission_mode } : {}),
+  ...(signed?.daily_minutes_limit !== undefined
+    ? { daily_minutes_limit: signed.daily_minutes_limit }
+    : {}),
+  ...(signed?.daily_usd_limit_cents !== undefined
+    ? { daily_usd_limit_cents: signed.daily_usd_limit_cents }
+    : {}),
+  ...(signed?.card !== undefined ? { card_json: signed.card } : {}),
+  ...(signed?.card_version !== undefined ? { card_version: signed.card_version } : {}),
+  ...(signed?.card_signature !== undefined ? { card_signature: signed.card_signature } : {}),
+  ...(signed?.signed_by_device_id !== undefined
+    ? { signed_by_device_id: signed.signed_by_device_id }
+    : {}),
 });
 
 /** Tries again with the newest revision when another device changed the Bot in between. */
@@ -45,31 +83,57 @@ async function write(request: ServerRequest, id: string, body: (row?: ServerBot)
   for (let attempt = 0; ; attempt++) {
     const row = (await listServerBots(request)).find((item) => item.id === id);
     try {
-      return await request<ServerBot>(bots, put(body(row)));
+      return signedBotOf(await request(botsPath, put(body(row))));
     } catch (error) {
       if (errorStatus(error) !== 409 || attempt === 2) throw error;
     }
   }
 }
 
+/** Saves a signed Bot card directly to the server with optimistic concurrency. */
+export async function saveSignedBot(
+  request: ServerRequest,
+  input: SaveSignedBotInput,
+): Promise<ServerBot> {
+  const { card, ...rest } = input;
+  const wire = {
+    ...rest,
+    ...(card !== undefined ? { card_json: card } : {}),
+  };
+  if (input.expected_revision !== undefined) {
+    return signedBotOf(await request(botsPath, put(wire)));
+  }
+  return write(request, input.id, (row) => ({
+    ...wire,
+    expected_revision: row?.revision ?? 0,
+  }));
+}
+
 /** Saves a Bot for all of the owner's devices. The folder it works in stays on its computer. */
-export const saveServerBot = (request: ServerRequest, bot: BotRecord): Promise<ServerBot> =>
+export const saveServerBot = (
+  request: ServerRequest,
+  bot: BotRecord,
+  signed?: SignedBotCardPayload,
+): Promise<ServerBot> =>
   write(request, bot.botId, (row) => ({
-    ...fieldsOf(bot),
+    ...fieldsOf(bot, signed),
     expected_revision: row?.revision ?? 0,
     archived: false,
   }));
 
-/** Saves a Bot the owner changed. The folder it works in goes to its computer, which has to be awake for that. */
+/** Saves a Bot the owner changed. Local folder override is only sent when a default device is set. */
 export async function saveBot(
   request: ServerRequest,
   bot: BotRecord,
   before?: BotRecord,
-): Promise<void> {
+  signed?: SignedBotCardPayload,
+): Promise<ServerBot> {
   const folder = bot.locationOverride || null;
   const had = before?.deviceId === bot.deviceId ? before.locationOverride || null : null;
-  if (folder !== had) await hostBotFolderSet(bot.deviceId, bot.sessionId, folder);
-  await saveServerBot(request, bot);
+  if (bot.deviceId && folder !== had) {
+    await hostBotFolderSet(bot.deviceId, bot.sessionId, folder);
+  }
+  return saveServerBot(request, bot, signed);
 }
 
 export async function deleteServerBot(request: ServerRequest, bot: BotRecord): Promise<void> {
@@ -80,6 +144,34 @@ export async function deleteServerBot(request: ServerRequest, bot: BotRecord): P
   }));
 }
 
+/** Lists monotonic signed Bot card versions kept for rollback/history. */
+export async function listCardVersions(
+  request: ServerRequest,
+  botId: string,
+): Promise<BotCardVersionRecord[]> {
+  const res = await request<{ versions?: unknown[] }>(`${botPath(botId)}/card-versions`);
+  return (res.versions ?? []).map(botCardVersionOf);
+}
+
+/** Restores an earlier Bot card version by issuing a new monotonically higher signed card version. */
+export async function restoreCardVersion(
+  request: ServerRequest,
+  botId: string,
+  cardVersion: number,
+  input: {
+    card_json?: BotCardSpec;
+    card_signature: string;
+    signed_by_device_id: string;
+  },
+): Promise<ServerBot> {
+  return signedBotOf(
+    await request(
+      `${botPath(botId)}/card-versions/${encodeURIComponent(String(cardVersion))}/restore`,
+      send("POST", input),
+    ),
+  );
+}
+
 const time = (iso?: string) => Date.parse(iso ?? "") || Date.now();
 
 export const recordOfServerBot = (
@@ -87,14 +179,15 @@ export const recordOfServerBot = (
   account: string,
   known?: Pick<BotRecord, "deviceId" | "deviceName" | "locationOverride">,
 ): BotRecord => {
-  const same = known?.deviceId === row.home_device_id ? known : undefined;
+  const defaultDeviceId = row.default_device_id ?? null;
+  const same = defaultDeviceId && known?.deviceId === defaultDeviceId ? known : undefined;
   return {
     botId: row.id,
     account,
     name: row.name,
     avatar: row.avatar || null,
-    deviceId: row.home_device_id,
-    deviceName: same?.deviceName || row.home_device_id,
+    deviceId: defaultDeviceId,
+    deviceName: same?.deviceName || defaultDeviceId || "",
     locationOverride: same?.locationOverride ?? null,
     provider: row.provider,
     model: row.model,
@@ -136,8 +229,7 @@ export const mentionStates: Record<
 };
 
 const mentions = (botId: string, id = "", then = "") =>
-  `${bots}/${encodeURIComponent(botId)}/mentions${id && `/${encodeURIComponent(id)}`}${then}`;
-const send = (method: string, body: unknown) => ({ method, body: JSON.stringify(body) });
+  `${botPath(botId)}/mentions${id && `/${encodeURIComponent(id)}`}${then}`;
 
 /** Records that the owner named their Bot in a Space. Nothing is posted there. */
 export const createSpaceBotMention = (

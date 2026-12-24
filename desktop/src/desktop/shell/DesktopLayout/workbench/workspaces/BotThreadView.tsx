@@ -1,7 +1,8 @@
 import { Bot, Pencil, Square, Wrench } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   BotIcon,
+  Button,
   ChannelHeader,
   ChannelWelcome,
   ComposerDock,
@@ -26,25 +27,32 @@ import {
   baseTurnItems,
   seedTurnItems,
 } from "@/features/agents/transcript";
+import type { BotApprovalQuestion, BotJobRecord } from "@misty/work/bots/bot_job_types";
 import type { BotThreadRun } from "@misty/work/bots/bot_runs";
-import { providerProblem } from "@misty/work/bots/provider_status";
+import type { QueuedMessage } from "@misty/work/host/queued_messages";
 import { useBotsStore, useSessionRegistry } from "@/features/sessions";
 import type { AgentProfile } from "@/shared/schemas";
 import { BotEditorDialog } from "@/desktop/shell/DesktopLayout/workbench/BotEditorDialog";
-import { BotBlockedBanner } from "./BotBlockedBanner";
-import { BotDeviceWork } from "./BotDeviceWork";
+import { useCurrentDeviceId } from "@/desktop/shell/DesktopLayout/workbench/bot_registry";
+import {
+  dispatchBotBranchPush,
+  dispatchBotDraftPr,
+  type BotCodeReviewData,
+} from "./bot_code_review";
+import { BotApprovalBanner } from "./BotApprovalBanner";
 import { BotDetails } from "./BotDetails";
-import { BotSchedules } from "./BotSchedules";
-import { discoverBotCatalog } from "./bot_catalog";
+import { BotJobReportCard } from "./BotJobReportCard";
+import { BotQueueBanner } from "./BotQueueBanner";
 import { useBotControllerStore } from "./bot_controller";
-import { useRunOnDeviceForm } from "./use_run_on_device_form";
 import { useBotHost } from "./use_bot_host";
-import { useBotScheduleForm } from "./use_bot_schedule_form";
 import { useBotTurns } from "./use_bot_turns";
 import { buildBotThread } from "./bot_thread_transcript";
 import { useWorkComposerControls } from "./WorkComposerControls";
 
 const EMPTY_RUNS: BotThreadRun[] = [];
+const EMPTY_JOBS: BotJobRecord[] = [];
+const EMPTY_QUESTIONS: BotApprovalQuestion[] = [];
+const EMPTY_WAITING: QueuedMessage[] = [];
 
 export function BotThreadView({ botId }: { botId: string }) {
   const bot = useBotsStore((state) => state.botsById[botId]);
@@ -53,29 +61,17 @@ export function BotThreadView({ botId }: { botId: string }) {
   const session = useSessionRegistry((state) =>
     bot ? state.sessionsById[bot.sessionId] : undefined,
   );
-  const allSessions = useSessionRegistry((state) => state.sessionsById);
   const threadState = useBotControllerStore((state) => state.threadsByBotId[botId]);
-  const delegationsById = useBotControllerStore((state) => state.delegationsById);
-  const schedulesById = useBotControllerStore((state) => state.schedulesById);
+  const jobs = useBotControllerStore((state) => state.jobsByBotId[botId]) ?? EMPTY_JOBS;
+  const questions =
+    useBotControllerStore((state) => state.questionsByBotId[botId]) ?? EMPTY_QUESTIONS;
+  const waitingQueue =
+    useBotControllerStore((state) => state.waitingQueueByBotId[botId]) ?? EMPTY_WAITING;
+  const reconnecting = useBotControllerStore((state) => state.reconnectingByBotId[botId] ?? null);
+  const currentDeviceId = useCurrentDeviceId();
 
   const runs = threadState?.runs ?? EMPTY_RUNS;
   const activeRunId = threadState?.activeRunId ?? null;
-
-  const delegations = useMemo(
-    () =>
-      Object.values(delegationsById)
-        .filter((d) => d.botId === botId)
-        .sort((a, b) => b.createdAt - a.createdAt),
-    [botId, delegationsById],
-  );
-
-  const schedules = useMemo(
-    () =>
-      Object.values(schedulesById)
-        .filter((s) => s.botId === botId)
-        .sort((a, b) => b.createdAt - a.createdAt),
-    [botId, schedulesById],
-  );
 
   const [draft, setDraft] = useState("");
   const overviewOpen = useSidePanel((state) => state.activity);
@@ -84,8 +80,33 @@ export function BotThreadView({ botId }: { botId: string }) {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const transcriptRef = useRef<HTMLDivElement | null>(null);
 
-  const host = useBotHost(bot);
-  const { hosts, deviceOnline, envSummary, providerStatus } = host;
+  const localDevice = useMemo(
+    () => ({
+      platform: devicePlatform(typeof navigator === "undefined" ? "" : navigator.userAgent),
+      label: bot?.deviceName || "This computer",
+    }),
+    [bot?.deviceName],
+  );
+
+  const {
+    items: composerItems,
+    deviceControl,
+    deviceReadiness,
+  } = useWorkComposerControls({
+    account: bot?.account ?? "",
+    scope: `bot:${botId}`,
+    conversationId: bot?.sessionId ?? "",
+    engine: bot?.provider || undefined,
+    localDevice,
+    defaultDeviceId: bot?.default_device_id ?? null,
+    needsBrowser: Boolean(bot?.card?.open_web_enabled || bot?.card?.sites.length),
+    needsCommandLock: Boolean(bot?.card?.command_line_enabled),
+    requiredSiteOrigins: bot?.card?.sites.map((s) => s.origin),
+    disabled: false,
+  });
+
+  const host = useBotHost(bot, deviceReadiness.selectedDeviceId);
+  const { deviceOnline, envSummary, targetDeviceId, targetDeviceName } = host;
 
   const viewerUserId = bot?.account || "local";
 
@@ -99,14 +120,11 @@ export function BotThreadView({ botId }: { botId: string }) {
     [bot?.botId, bot?.name, bot?.provider, botId],
   );
 
-  // One normalized transcript across all runs in this Bot's continuous thread.
   const adapted = useMemo(
     () => (bot ? buildBotThread(bot, runs, viewerUserId) : { perRun: [], conversation: undefined }),
     [bot, runs, viewerUserId],
   );
 
-  // Keep useTurnItemsStore synchronized so AgentConversationTranscript renders tool calls,
-  // diffs, reasoning, Markdown, and inline approval cards cleanly.
   useEffect(() => {
     for (const { entry, result } of adapted.perRun) {
       if (!result.turnItems.length) continue;
@@ -126,52 +144,77 @@ export function BotThreadView({ botId }: { botId: string }) {
     if (transcriptRef.current) {
       transcriptRef.current.scrollTop = transcriptRef.current.scrollHeight;
     }
-  }, [adapted.conversation?.messages.length, activeRunId]);
+  }, [adapted.conversation?.messages.length, activeRunId, jobs.length]);
 
-  const catalog = useMemo(() => {
-    if (!bot) return null;
-    return discoverBotCatalog({
-      account: bot.account,
-      botId: bot.botId,
-      hosts,
-      sessions: Object.values(allSessions),
-    });
-  }, [allSessions, bot, hosts]);
-
-  const computerName = bot?.deviceName || bot?.deviceId || "";
-  const blockedMessage = !bot
-    ? null
-    : !deviceOnline
-      ? `${computerName} is asleep or offline. ${bot.name} works only there, so you can read this thread but not write in it.`
-      : providerProblem(providerStatus, bot.provider, computerName);
-
-  const { working, composerError, setComposerError, turnAnswers, deliverPrompt, handleStop } =
-    useBotTurns({
-      bot,
-      activeRunId,
-      viewerUserId,
-      deviceOnline,
-      blockedMessage,
-      root: envSummary?.root,
-    });
-  const deviceForm = useRunOnDeviceForm(bot, catalog);
-  const scheduleForm = useBotScheduleForm(bot);
-
-  const localDevice = useMemo(
-    () => ({
-      platform: devicePlatform(typeof navigator === "undefined" ? "" : navigator.userAgent),
-      label: bot?.deviceName || bot?.deviceId || "Remote",
-    }),
-    [bot?.deviceId, bot?.deviceName],
-  );
-  const { items: composerItems, deviceControl } = useWorkComposerControls({
-    account: bot?.account ?? "",
-    scope: `bot:${botId}`,
-    conversationId: bot?.sessionId ?? "",
-    engine: bot?.provider || undefined,
-    localDevice,
-    disabled: Boolean(blockedMessage) || working,
+  const {
+    working,
+    stopping,
+    busyQueue,
+    composerError,
+    setComposerError,
+    turnAnswers,
+    deliverPrompt,
+    enqueueNewJob,
+    tellItNow,
+    removeBusyMessage,
+    handleStop,
+  } = useBotTurns({
+    bot,
+    activeRunId,
+    viewerUserId,
+    selectedDeviceId: targetDeviceId,
+    selectedDeviceName: targetDeviceName,
+    deviceOnline,
+    root: envSummary?.root,
   });
+
+  const deviceNameOf = useCallback(
+    (id: string) => host.trustedDevices.find((d) => d.device_id === id)?.name || id,
+    [host.trustedDevices],
+  );
+
+  const interruptedJob = useMemo(
+    () => jobs.find((job) => job.state === "interrupted") ?? null,
+    [jobs],
+  );
+  const reportedJobs = useMemo(() => jobs.filter((job) => Boolean(job.report)).slice(0, 3), [jobs]);
+
+  const resolveCodeReviewFolder = useCallback(
+    (review: BotCodeReviewData) =>
+      review.repositoryFolder ||
+      bot?.locationOverride ||
+      envSummary?.root ||
+      bot?.card?.allowed_projects?.[0] ||
+      "",
+    [bot?.card?.allowed_projects, bot?.locationOverride, envSummary?.root],
+  );
+
+  const isLocalTarget =
+    !targetDeviceId || targetDeviceId === "local" || targetDeviceId === currentDeviceId;
+
+  const handlePushBranch = useCallback(
+    (branch: string, _job: BotJobRecord, review: BotCodeReviewData) =>
+      dispatchBotBranchPush({
+        branch,
+        folder: resolveCodeReviewFolder(review),
+        isLocalTarget,
+        deliverPrompt,
+      }),
+    [deliverPrompt, isLocalTarget, resolveCodeReviewFolder],
+  );
+
+  const handleOpenDraftPr = useCallback(
+    (branch: string, job: BotJobRecord, review: BotCodeReviewData) =>
+      dispatchBotDraftPr({
+        branch,
+        job,
+        review,
+        folder: resolveCodeReviewFolder(review),
+        isLocalTarget,
+        deliverPrompt,
+      }),
+    [deliverPrompt, isLocalTarget, resolveCodeReviewFolder],
+  );
 
   const headerActions = useMemo<ActionBarItem[]>(() => {
     const actions: ActionBarItem[] = [
@@ -216,20 +259,41 @@ export function BotThreadView({ botId }: { botId: string }) {
 
   function submitDraft() {
     const trimmed = draft.trim();
-    if (!trimmed || working || blockedMessage) return;
-    setDraft("");
-    void deliverPrompt(trimmed);
+    if (!trimmed) return;
+    if (!working && !deviceReadiness.canSend && !targetDeviceId) {
+      setComposerError("Choose a device before sending.");
+      return;
+    }
+    void deliverPrompt(trimmed).then((ok) => {
+      if (ok) setDraft("");
+    });
+  }
+
+  function submitTellNow() {
+    const trimmed = draft.trim();
+    if (!trimmed) return;
+    void tellItNow(trimmed).then((ok) => {
+      if (ok) setDraft("");
+    });
+  }
+
+  function submitNewJob() {
+    const trimmed = draft.trim();
+    if (!trimmed) return;
+    void enqueueNewJob(trimmed).then((ok) => {
+      if (ok) setDraft("");
+    });
   }
 
   const statusLabel =
-    session?.status === "needs_you"
+    session?.status === "needs_you" || questions.length > 0
       ? "Needs you"
       : session?.status === "working" || working
         ? "Working"
         : "Idle";
 
   const botState =
-    session?.status === "needs_you"
+    session?.status === "needs_you" || questions.length > 0
       ? "needs_you"
       : session?.status === "working" || working
         ? "working"
@@ -246,23 +310,17 @@ export function BotThreadView({ botId }: { botId: string }) {
         />
       }
       name={bot.name}
-      topic={blockedMessage ? `${bot.deviceName || bot.deviceId}, offline` : undefined}
+      topic={targetDeviceName || "Choose a device"}
       actionsLabel="Bot tools"
       actions={headerActions}
     />
   );
 
   const activityContent = (
-    <BotDetails bot={bot} host={host} statusLabel={statusLabel} onEdit={() => setEditing(true)}>
-      <BotDeviceWork work={delegations} form={deviceForm} />
-      <BotSchedules
-        schedules={schedules}
-        deviceOnline={deviceOnline}
-        working={working}
-        form={scheduleForm}
-      />
-    </BotDetails>
+    <BotDetails bot={bot} host={host} statusLabel={statusLabel} onEdit={() => setEditing(true)} />
   );
+
+  const canSendCurrent = working || (deviceReadiness.canSend && Boolean(targetDeviceId));
 
   return (
     <>
@@ -277,9 +335,27 @@ export function BotThreadView({ botId }: { botId: string }) {
         tools
       >
         <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-pane text-[var(--workbench-foreground)]">
-          {blockedMessage ? (
-            <BotBlockedBanner bot={bot} host={host} message={blockedMessage} />
-          ) : null}
+          <BotApprovalBanner bot={bot} questions={questions} />
+
+          <BotQueueBanner
+            bot={bot}
+            stopping={stopping}
+            reconnecting={reconnecting}
+            waitingQueue={waitingQueue}
+            interruptedJob={interruptedJob}
+            busyQueue={busyQueue}
+            reachableOptions={host.reachableOptions}
+            deviceNameOf={deviceNameOf}
+            onForceStop={() => void handleStop()}
+            onTellNow={(text, id) => void tellItNow(text, id)}
+            onRemoveBusyItem={removeBusyMessage}
+            onContinueHere={(job) =>
+              void deliverPrompt(`Continue interrupted job: ${job.title}`, {
+                deviceId: currentDeviceId || targetDeviceId,
+              })
+            }
+            onRefresh={() => void host.refreshHostState(true)}
+          />
 
           <div
             ref={transcriptRef}
@@ -305,7 +381,11 @@ export function BotThreadView({ botId }: { botId: string }) {
                           />
                         }
                         title={bot.name}
-                        line={bot.instructions || "This is the start of the conversation."}
+                        line={
+                          bot.card?.job ||
+                          bot.instructions ||
+                          "This is the start of the conversation."
+                        }
                       />
                     </div>
                   }
@@ -318,6 +398,19 @@ export function BotThreadView({ botId }: { botId: string }) {
                   }}
                 />
               </TurnAnswersContext.Provider>
+
+              {reportedJobs.length > 0 ? (
+                <div className="flex flex-col gap-3 px-4 pb-3">
+                  {reportedJobs.map((job) => (
+                    <BotJobReportCard
+                      key={job.id}
+                      job={job}
+                      onPushBranch={handlePushBranch}
+                      onOpenDraftPr={handleOpenDraftPr}
+                    />
+                  ))}
+                </div>
+              ) : null}
             </div>
           </div>
 
@@ -332,15 +425,34 @@ export function BotThreadView({ botId }: { botId: string }) {
               onChange={setDraft}
               textareaRef={textareaRef}
               onSubmit={submitDraft}
-              disabled={Boolean(blockedMessage)}
-              busy={working}
-              validationMessage={composerError ?? undefined}
+              onQueue={working ? submitNewJob : undefined}
+              submitLabel={working ? "Next pause" : undefined}
+              disabled={false}
+              sendBlocked={!canSendCurrent}
+              busy={false}
+              validationMessage={
+                composerError ??
+                (!working && !deviceReadiness.canSend ? deviceReadiness.reason : undefined)
+              }
               items={composerItems}
               end={
                 <>
                   {deviceControl}
+                  {working && draft.trim() ? (
+                    <>
+                      <Button size="sm" variant="quiet" onClick={submitNewJob}>
+                        New job
+                      </Button>
+                      <Button size="sm" variant="secondary" onClick={submitTellNow}>
+                        Tell it now
+                      </Button>
+                    </>
+                  ) : null}
                   {working ? (
-                    <IconButton label="Stop run" onClick={() => void handleStop()}>
+                    <IconButton
+                      label={stopping ? "Force stop" : "Stop run"}
+                      onClick={() => void handleStop()}
+                    >
                       <Square />
                     </IconButton>
                   ) : null}
@@ -352,8 +464,8 @@ export function BotThreadView({ botId }: { botId: string }) {
                 </>
               }
               placeholder={
-                blockedMessage
-                  ? "Execution blocked until dedicated computer/CLI is ready (read-only)."
+                working
+                  ? `Message ${bot.name} (joins at next pause, or click Tell it now)…`
                   : `Message ${bot.name}…`
               }
             />

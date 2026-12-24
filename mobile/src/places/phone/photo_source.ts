@@ -1,7 +1,9 @@
 import type * as Library from "expo-media-library";
+import { Platform } from "react-native";
 import { FilesProblem, type FileSource, type PhoneFile } from "@/places/source";
 import type { Folders } from "../../../modules/folders";
 import { followed } from "./folder_source";
+import { locatedIn, photoFacts } from "./photo_facts";
 import { keepableName, root } from "./paths";
 import { explained, problem, unlessStopped } from "./problems";
 
@@ -10,13 +12,18 @@ export type PhotoAccess = "unasked" | "some" | "all" | "denied";
 export const accessFrom = ({ status, accessPrivileges }: { status: string; accessPrivileges?: string }): PhotoAccess =>
   status === "undetermined" ? "unasked" : status !== "granted" ? "denied" : accessPrivileges === "limited" ? "some" : "all";
 
+const android = process.env.EXPO_OS === "android";
+/** From Android 11 the system puts its own question before a photo is deleted, and knows which ones are favorites, as iOS does. */
+const older = android && Number(Platform.Version) < 30;
+
 const refusals: Partial<Record<PhotoAccess, string>> = {
   unasked: "Allow access to your photos to see them here.",
-  denied: "Misty isn't allowed to see your photos. You can change that in iOS Settings, under Misty, Photos.",
+  denied: `Misty isn't allowed to see your photos. You can change that in ${android ? "this phone's settings" : "iOS Settings"}, under Misty, Photos.`,
 };
 
 const shelf = (path: string, name: string): PhoneFile => ({ path, name, folder: true, size: 0, modifiedAt: 0, readOnly: true });
-const everything = "all";
+/** The shelf with every photo, the newest first. */
+export const everything = "all";
 const favorites = "favorites";
 const videos = "videos";
 const inAlbum = "album/";
@@ -68,7 +75,7 @@ export function photoSource(library: typeof Library, native: Folders, access: ()
     return now;
   };
   const shelves = async () => {
-    const first = [shelf(everything, "All photos"), shelf(favorites, "Favorites"), shelf(videos, "Videos")];
+    const first = [shelf(everything, "All photos"), ...(older ? [] : [shelf(favorites, "Favorites")]), shelf(videos, "Videos")];
     // iOS only names the albums to an app that may see everything.
     if ((await allowed()) === "some") return first;
     return [...first, ...(await Album.getAlbumsMetadata()).map(({ id, title }) => shelf(inAlbum + id, title || "Album"))];
@@ -90,20 +97,25 @@ export function photoSource(library: typeof Library, native: Folders, access: ()
       unlessStopped(explained(path === root ? shelves() : pictures(path, signal, more?.arrived), "Photos"), signal),
     // expo-image asks Photos itself for a picture of the size it is shown at.
     thumbnail: async (file) => (file.folder ? undefined : file.path),
+    facts: async (file) => {
+      await allowed();
+      return explained(photoFacts(new Asset(file.path)), file.name);
+    },
+    located: async (told, signal) => unlessStopped(explained(locatedIn(await pictures(everything, signal), (id) => new Asset(id).getLocation(), told, signal), "Photos"), signal),
     contents: (file, progress, signal) => {
       const id = file.path.replace(/^ph:\/\//, "");
       const bring = followed(native, (job) => native.bringPhoto(id, keepableName(file.name), job), (part) => progress?.(Math.round(part * 100), 100), signal);
       return unlessStopped(explained(bring, file.name).then(({ uri, part }) => ({ uri, file, part })), signal);
     },
     removes: "forever",
-    iosAsks: true,
+    phoneAsks: !older,
     remove: async (files) => {
       await allowed();
       try {
         await Asset.delete(files.filter(({ folder }) => !folder).map(({ path }) => new Asset(path)));
       } catch (error) {
-        // Photos' own code for a person who said no to iOS's question.
-        if (/\b3072\b/.test(String(error))) throw new FilesProblem("stopped", "Nothing was deleted.");
+        // How each system says that the person answered no to its question.
+        if (android ? /grant/i.test(String(error)) : /\b3072\b/.test(String(error))) throw new FilesProblem("stopped", "Nothing was deleted.");
         throw new FilesProblem("failed", "Photos couldn't delete this. Try again.");
       }
     },

@@ -18,7 +18,7 @@ import {
   appendTrackerPage,
   type TrackerResult,
   type LocalTrackerTarget as TrackerTarget,
-} from "./tracker_pages";
+} from "@misty/work/git/tracker_pages";
 import { useTrackerViews } from "./use_tracker_views";
 import type { SpaceProject } from "@misty/work/tasks/task_types";
 

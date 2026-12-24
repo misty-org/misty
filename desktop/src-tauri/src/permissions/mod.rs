@@ -7,10 +7,7 @@ use std::{
     sync::{LazyLock, Mutex},
 };
 
-pub use disk::{
-    agent_delete_on, allow_agent_delete_async, allow_disk, disk_access, open_full_disk_settings,
-    remember_opened, revoke_disk, stop_agent_delete,
-};
+pub use disk::{allow_disk, disk_access, open_full_disk_settings, remember_opened, revoke_disk};
 use downloads::restore_downloads_grant;
 pub use downloads::{downloads_granted, revoke_downloads_folder};
 use tauri::AppHandle;

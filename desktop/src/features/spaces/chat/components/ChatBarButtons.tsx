@@ -12,7 +12,6 @@ import { IconButton, IndicatorDot, type ActionBarItem } from "@misty/ui";
 import { chatCallItems, chatMoreItem, type ChatBarCalls } from "@/shared/hooks/ChatBarItems";
 import { useMuted } from "@/shared/lib/message_notices";
 import { spaceChatFindKey, useChatFindStore } from "@/features/chat-find";
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { useScopedChatPanel } from "@/features/spaces/chat/chat_side_panel_store";
 import { useChatSidebarPreferences } from "@/features/spaces/chat/sidebar/chat_sidebar_preferences";
 
@@ -132,9 +131,6 @@ export function useChatBar(props: {
   more?: ReactNode;
 }) {
   const { spaceId, conversationId = "", muteId } = props;
-  const personal = useSpacesStore(
-    (state) => state.spaces.find((space) => space.id === spaceId)?.is_personal,
-  );
   const panel = useScopedChatPanel((state) => state);
   const threadOpen = Boolean(panel.threadRootId);
   const { pinnedOpen } = panel;
@@ -157,14 +153,12 @@ export function useChatBar(props: {
     threads: props.threads ? chatThreadsItem(props.threads) : undefined,
     mute: chatMuteItem(mute),
     pinned: chatPinnedItem({ open: pinnedOpen, toggle: togglePinned }),
-    members: personal
-      ? undefined
-      : chatMembersItem({
-          open: sidePressed,
-          toggle: toggleSide,
-          label: props.side?.label,
-          icon: props.side?.icon,
-        }),
+    members: chatMembersItem({
+      open: sidePressed,
+      toggle: toggleSide,
+      label: props.side?.label,
+      icon: props.side?.icon,
+    }),
     more: props.more,
   });
 

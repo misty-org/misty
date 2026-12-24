@@ -17,7 +17,6 @@ export interface SpaceArtifactTags {
 }
 
 export interface SpaceInfo {
-  is_personal?: boolean;
   owner_user_id?: string;
   id: string;
   name: string;

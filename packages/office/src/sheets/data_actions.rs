@@ -10,6 +10,7 @@ use misty_sheets_transaction::Operation;
 use serde_json::{json, Value};
 
 use super::actions::{capture_meta, check_range_editable, range_args, u32_arg};
+use super::address::{checked_range_args, parse_col_spec};
 use super::SheetSession;
 
 fn parse_dv_operator(s: &str) -> DvOperator {
@@ -330,7 +331,7 @@ fn clear_all_filters(st: &mut SheetSession, sidx: usize) -> Result<Value, String
 }
 
 fn sort_range_multi(st: &mut SheetSession, sidx: usize, p: &Value) -> Result<Value, String> {
-    let (mut r1, c1, r2, c2) = range_args(p);
+    let (mut r1, c1, r2, c2) = checked_range_args(p)?;
     let has_headers = p
         .get("hasHeaders")
         .and_then(Value::as_bool)
@@ -339,23 +340,25 @@ fn sort_range_multi(st: &mut SheetSession, sidx: usize, p: &Value) -> Result<Val
         r1 = r1.saturating_add(1);
     }
     if r1 >= r2 {
-        return Ok(Value::Null);
+        return Ok(json!({ "changed": false, "count": 0 }));
     }
     check_range_editable(st, sidx, (r1, c1, r2, c2))?;
 
-    let keys: Vec<(u32, bool)> = p
-        .get("keys")
-        .and_then(Value::as_array)
-        .map(|arr| {
-            arr.iter()
-                .map(|k| {
-                    let col = u32_arg(k, "col", c1);
-                    let asc = k.get("ascending").and_then(Value::as_bool).unwrap_or(true);
-                    (col, asc)
-                })
-                .collect()
-        })
-        .unwrap_or_else(|| vec![(c1, true)]);
+    let keys: Vec<(u32, bool)> = match p.get("keys").and_then(Value::as_array) {
+        Some(arr) => {
+            let mut out = Vec::with_capacity(arr.len());
+            for k in arr {
+                let col = match k.get("col").filter(|v| !v.is_null()) {
+                    Some(v) => parse_col_spec(v)?,
+                    None => c1,
+                };
+                let asc = k.get("ascending").and_then(Value::as_bool).unwrap_or(true);
+                out.push((col, asc));
+            }
+            out
+        }
+        None => vec![(c1, true)],
+    };
 
     if keys.is_empty() {
         return Ok(Value::Null);

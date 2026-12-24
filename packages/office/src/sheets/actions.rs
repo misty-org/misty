@@ -3,6 +3,9 @@ use misty_sheets_model::{BorderEdge, Borders, CellRange, CellRef, CellValue, HAl
 use misty_sheets_transaction::{CellShift, Operation, SheetMetadata};
 use serde_json::{json, Value};
 
+use super::address::{
+    checked_cell_args, checked_range_args, read_sheet_range, resolve_sheet_idx, resolve_sheet_value,
+};
 use super::data_actions::{dispatch_data, validate_cell_input};
 use super::objects_actions::dispatch_objects;
 use super::{clean_hex, parse_underline, CopiedBlock, CopiedCell, SheetSession};
@@ -22,31 +25,22 @@ pub(super) fn usize_arg(p: &Value, key: &str, default: usize) -> usize {
 }
 
 pub(super) fn range_args(p: &Value) -> (u32, u32, u32, u32) {
-    let r1 = u32_arg(p, "r1", 0);
-    let c1 = u32_arg(p, "c1", 0);
-    let r2 = u32_arg(p, "r2", r1);
-    let c2 = u32_arg(p, "c2", c1);
-    (r1.min(r2), c1.min(c2), r1.max(r2), c1.max(c2))
+    checked_range_args(p).unwrap_or_else(|_| {
+        let r1 = u32_arg(p, "r1", 0);
+        let c1 = u32_arg(p, "c1", 0);
+        let r2 = u32_arg(p, "r2", r1);
+        let c2 = u32_arg(p, "c2", c1);
+        (r1.min(r2), c1.min(c2), r1.max(r2), c1.max(c2))
+    })
 }
 
-fn multi_range_args(p: &Value) -> Vec<(u32, u32, u32, u32)> {
+fn checked_multi_range_args(p: &Value) -> Result<Vec<(u32, u32, u32, u32)>, String> {
     if let Some(arr) = p.get("ranges").and_then(Value::as_array) {
         if !arr.is_empty() {
-            return arr.iter().map(range_args).collect();
+            return arr.iter().map(checked_range_args).collect();
         }
     }
-    vec![range_args(p)]
-}
-
-fn sheet_idx(st: &SheetSession, p: &Value) -> usize {
-    let requested = p.get("sheet").and_then(Value::as_u64).map(|v| v as usize);
-    let idx = requested.unwrap_or(st.active_sheet);
-    let len = st.session.workbook().sheets.len();
-    if len == 0 {
-        0
-    } else {
-        idx.min(len - 1)
-    }
+    Ok(vec![checked_range_args(p)?])
 }
 
 pub(super) fn capture_meta(st: &SheetSession, sheet: usize) -> Result<SheetMetadata, String> {
@@ -175,7 +169,22 @@ fn apply_border_choice(
 }
 
 pub(super) fn dispatch(st: &mut SheetSession, action: &str, p: &Value) -> Result<Value, String> {
-    let sidx = sheet_idx(st, p);
+    if action == "setActiveSheet" {
+        let sel = p
+            .get("sheet")
+            .or_else(|| p.get("name"))
+            .or_else(|| p.get("index"))
+            .ok_or_else(|| "Missing `sheet`, `name`, or `index` for setActiveSheet.".to_string())?;
+        let idx = resolve_sheet_value(st, sel)?;
+        st.active_sheet = idx;
+        st.session.set_active_sheet(idx);
+        return Ok(json!({ "activeSheet": idx }));
+    }
+
+    let sidx = resolve_sheet_idx(st, p)?;
+    if action == "read" {
+        return read_sheet_range(st, sidx, p);
+    }
     if let Some(res) = dispatch_data(st, sidx, action, p) {
         return res;
     }
@@ -184,17 +193,8 @@ pub(super) fn dispatch(st: &mut SheetSession, action: &str, p: &Value) -> Result
     }
 
     match action {
-        "setActiveSheet" => {
-            let idx = usize_arg(p, "index", 0);
-            if idx < st.session.workbook().sheets.len() {
-                st.active_sheet = idx;
-                st.session.set_active_sheet(idx);
-            }
-            Ok(Value::Null)
-        }
         "setCell" => {
-            let row = u32_arg(p, "row", 0);
-            let col = u32_arg(p, "col", 0);
+            let (row, col) = checked_cell_args(p)?;
             let input = p.get("input").and_then(Value::as_str).unwrap_or("");
             check_cell_editable(st, sidx, row, col)?;
             validate_cell_input(st, sidx, row, col, input)?;
@@ -209,21 +209,22 @@ pub(super) fn dispatch(st: &mut SheetSession, action: &str, p: &Value) -> Result
                 .ok_or_else(|| "Missing edits array".to_string())?;
             let mut ops = Vec::with_capacity(edits.len());
             for item in edits {
-                let row = u32_arg(item, "row", 0);
-                let col = u32_arg(item, "col", 0);
+                let (row, col) = checked_cell_args(item)?;
                 let input = item.get("input").and_then(Value::as_str).unwrap_or("");
                 check_cell_editable(st, sidx, row, col)?;
+                validate_cell_input(st, sidx, row, col, input)?;
                 ops.push(st.session.input_edit(sidx, CellRef::new(row, col), input));
             }
+            let count = ops.len();
             if !ops.is_empty() {
                 st.session
                     .edit(Operation::Batch(ops))
                     .map_err(|e| e.to_string())?;
             }
-            Ok(Value::Null)
+            Ok(json!({ "count": count, "changed": count > 0 }))
         }
         "clearRange" => {
-            let ranges = multi_range_args(p);
+            let ranges = checked_multi_range_args(p)?;
             let mode = p.get("mode").and_then(Value::as_str).unwrap_or("contents");
             let mut ops = Vec::new();
             for (r1, c1, r2, c2) in ranges {
@@ -255,7 +256,7 @@ pub(super) fn dispatch(st: &mut SheetSession, action: &str, p: &Value) -> Result
             Ok(Value::Null)
         }
         "applyStyle" => {
-            let ranges = multi_range_args(p);
+            let ranges = checked_multi_range_args(p)?;
             let patch = p.get("patch").unwrap_or(p);
             let edge_style = patch
                 .get("borderStyle")
@@ -418,7 +419,7 @@ pub(super) fn dispatch(st: &mut SheetSession, action: &str, p: &Value) -> Result
             Ok(Value::Null)
         }
         "copyRange" => {
-            let (r1, c1, r2, c2) = range_args(p);
+            let (r1, c1, r2, c2) = checked_range_args(p)?;
             let cut = p.get("cut").and_then(Value::as_bool).unwrap_or(false);
             let rows = r2 - r1 + 1;
             let cols = c2 - c1 + 1;
@@ -585,7 +586,7 @@ pub(super) fn dispatch(st: &mut SheetSession, action: &str, p: &Value) -> Result
             Ok(Value::Null)
         }
         "mergeCells" => {
-            let (r1, c1, r2, c2) = range_args(p);
+            let (r1, c1, r2, c2) = checked_range_args(p)?;
             if r1 == r2 && c1 == c2 {
                 return Ok(Value::Null);
             }
@@ -601,7 +602,7 @@ pub(super) fn dispatch(st: &mut SheetSession, action: &str, p: &Value) -> Result
             Ok(Value::Null)
         }
         "unmergeCells" => {
-            let (r1, c1, r2, c2) = range_args(p);
+            let (r1, c1, r2, c2) = checked_range_args(p)?;
             let mut meta = capture_meta(st, sidx)?;
             let before = meta.merges.len();
             meta.merges.retain(|m| {

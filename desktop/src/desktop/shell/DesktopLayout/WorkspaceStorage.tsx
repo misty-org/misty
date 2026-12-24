@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { WorkspaceStoragePanel, type WorkspaceStorageRow } from "@misty/ui";
 import { invoke } from "@/native/invoke";
-import { hostOf } from "@/shared/lib/remote_folder";
+import { hostOf } from "@misty/work/project/remote_folder";
 import { useWorkspaceCatalog } from "./workbench/workspaces/catalog";
 import { useWorkspaceFolders } from "./workbench/workspaces/workspace_folder";
 

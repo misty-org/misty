@@ -24,7 +24,7 @@ export function useRemoteHits({
 }) {
   const spaces = useSpacesStore((state) => state.spaces);
   const others = spaces
-    .filter((space) => !space.is_personal && space.id !== spaceId)
+    .filter((space) => space.id !== spaceId)
     .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
     .slice(0, 16);
   const spacesKey = others.map((space) => space.id).join(",");
@@ -70,15 +70,9 @@ export function useRemoteHits({
     const current = spaces.find((space) => space.id === spaceId);
     if (current && !filesOnly) {
       sources.push(async (signal) =>
-        (await searchSpaceText(spaceId, words, signal))
-          .filter((hit) => !current.is_personal || hit.kind !== "message")
-          .map((hit, index) =>
-            spaceHit(
-              hit,
-              Math.max(fieldScore(words, hit.title, hit.text), 6 - index * 0.2),
-              current,
-            ),
-          ),
+        (await searchSpaceText(spaceId, words, signal)).map((hit, index) =>
+          spaceHit(hit, Math.max(fieldScore(words, hit.title, hit.text), 6 - index * 0.2), current),
+        ),
       );
     }
     for (const space of filesOnly ? [] : others)

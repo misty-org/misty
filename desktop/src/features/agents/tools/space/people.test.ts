@@ -23,6 +23,11 @@ const people = { "GET /spaces/s1/members": { members: [me, bob] }, "GET /me": { 
 beforeEach(() => vi.clearAllMocks());
 
 describe("messages", () => {
+  it("does not expose direct unapproved Space posting tools", () => {
+    expect(spaceTools["message.send"]).toBeUndefined();
+    expect(spaceTools["thread.post"]).toBeUndefined();
+  });
+
   it("searches with full-text search, and lists recent chat with no words", async () => {
     serve({
       ...SPACES,
@@ -40,62 +45,6 @@ describe("messages", () => {
       messages: [{ id: "a" }],
       count: 1,
     });
-  });
-
-  it("sends to the Space as plain text", async () => {
-    const calls = serve({
-      ...SPACES,
-      ...people,
-      "POST /spaces/s1/messages": { message: { id: "m" } },
-    });
-    await expect(
-      call(tool("message.send"), { space: "s1", message: " Hello ", audience: "space" }),
-    ).resolves.toEqual({
-      message_id: "m",
-      space_id: "s1",
-      conversation_id: "",
-      audience: "space",
-    });
-    expect(calls[calls.length - 1].body).toEqual({ content: [{ type: "text", text: "Hello" }] });
-  });
-
-  it("sends to the Space with the recipient's @name as a mention", async () => {
-    const calls = serve({
-      ...SPACES,
-      ...people,
-      "POST /spaces/s1/messages": { message: { id: "m" } },
-    });
-    await expect(
-      call(tool("message.send"), { space: "s1", message: "Hi @Bob Lee!", recipientUserId: "u2" }),
-    ).resolves.toEqual({
-      message_id: "m",
-      space_id: "s1",
-      conversation_id: "",
-      audience: "space",
-    });
-    expect(calls[calls.length - 1].body).toEqual({
-      content: [
-        { type: "text", text: "Hi " },
-        { type: "mention", user_id: "u2", label: "Bob Lee" },
-        { type: "text", text: "!" },
-      ],
-    });
-  });
-
-  it("refuses what it can't send, in words that say why", async () => {
-    serve({ ...SPACES, ...people });
-    const send = (input: Record<string, unknown>) =>
-      call(tool("message.send"), { space: "s1", ...input }).catch(refusal);
-    await expect(send({ message: "  " })).resolves.toBe("message is required");
-    await expect(send({ message: "x", recipientUserId: "u1" })).resolves.toBe(
-      "recipientUserId must identify another member of this Space",
-    );
-    await expect(send({ message: "x", audience: "private" })).resolves.toBe(
-      "there are no private messages; send it to the Space, naming the recipient with recipientUserId",
-    );
-    await expect(send({ message: "x", audience: "team" })).resolves.toBe(
-      "audience must be auto or space",
-    );
   });
 
   it("only mentions a whole @name", () => {
@@ -176,13 +125,9 @@ describe("threads", () => {
     serve({
       ...SPACES,
       "GET /spaces/s1/conversations/t/messages?limit=20": refusedWith(403, "forbidden"),
-      "POST /spaces/s1/conversations/t/messages": refusedWith(404, "not_found"),
     });
     await expect(
       call(tool("thread.read"), { space: "s1", thread_id: "t" }).catch(refusal),
-    ).resolves.toBe(wrong);
-    await expect(
-      call(tool("thread.post"), { space: "s1", thread_id: "t", message: "x" }).catch(refusal),
     ).resolves.toBe(wrong);
   });
 
@@ -206,20 +151,6 @@ describe("threads", () => {
     ).resolves.toBe(
       "a thread needs a title and members of this Space; resolve them with space_member_resolve",
     );
-  });
-
-  it("posts as the person's own message", async () => {
-    const calls = serve({
-      ...SPACES,
-      "POST /spaces/s1/conversations/t/messages": { message: { id: "m" } },
-    });
-    await expect(
-      call(tool("thread.post"), { space: "s1", thread_id: "t", message: "Hi" }),
-    ).resolves.toEqual({
-      posted: "m",
-      thread_id: "t",
-    });
-    expect(calls[1].body).toEqual({ content: [{ type: "text", text: "Hi" }] });
   });
 });
 

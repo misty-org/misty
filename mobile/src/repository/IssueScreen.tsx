@@ -1,12 +1,12 @@
-import { commentCanSave, reactions, type CommentReactionSummary, type IssueReactionPage, type ReactionKind } from "@misty/ui/review";
+import type { IssueReactionPage } from "@misty/ui/review";
 import { forgeLabelName, forgeKindFromUrl, relativeTime } from "@misty/work/git/forge_words";
 import { issuePrompt, issueTask } from "@misty/work/git/issue_draft";
 import type { ForgeIssue } from "@misty/work/git/repository_types";
 import { sourceBranch, sourceName } from "@misty/work/workspaces/workspace_name";
-import { ActionSheet, afterSheet, Badge, ConfirmSheet, Field, GroupRow, IconButton, KeyboardPage, Markdown, ReactionChip, RowGroup, SectionHeading, Text, keyboardDismissMode } from "@misty/ui-native";
+import { ActionSheet, afterSheet, Badge, GroupRow, IconButton, KeyboardPage, Markdown, RowGroup, SectionHeading, Text, keyboardDismissMode } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import * as Clipboard from "expo-clipboard";
-import { CircleCheck, CircleDot, Ellipsis, ExternalLink, FolderGit2, Link2, ListPlus, MessageSquarePlus, Pencil, SmilePlus, Tag, Trash2, Users } from "lucide-react-native";
+import { CircleCheck, CircleDot, Ellipsis, ExternalLink, FolderGit2, Link2, ListPlus, MessageSquarePlus, Pencil, Tag, Users } from "lucide-react-native";
 import { useState } from "react";
 import { Linking, RefreshControl, ScrollView, View } from "react-native";
 import { askWorkspace, useAsked, useDoing } from "@/model/asked";
@@ -15,6 +15,7 @@ import type { Pages } from "@/shell/pages";
 import { NewConversationSheet } from "@/work/NewConversationSheet";
 import { AskedPage, useWorkspace } from "./AskedPage";
 import { Byline } from "./Byline";
+import { CommentAnswers } from "./CommentAnswers";
 import { CommentBox } from "./CommentBox";
 import { isOpen, providerOf, targetOf, type ForgeItem } from "./forge_item";
 import { ForgeLabels } from "./ForgeLabels";
@@ -26,9 +27,9 @@ type Sheet = "menu" | "edit" | "state" | "labels" | "assignees" | "task" | "conv
 const copy = (text: string) => void Clipboard.setStringAsync(text);
 
 export function IssueScreen({ route, navigation }: NativeStackScreenProps<Pages, "Issue">) {
-  const { workspaceId, number, filter } = route.params;
+  const { workspaceId, number, filter, url } = route.params;
   const { computer, where } = useWorkspace(workspaceId);
-  const asked = useAsked(computer?.id, "issues.get", { workspace: workspaceId, number, filter });
+  const asked = useAsked(computer?.id, "issues.get", { workspace: workspaceId, number, filter, url });
   // Closing it moves it to another list, where it is read again.
   const [last, setLast] = useState<ForgeIssue>();
   if (asked.answer && asked.answer !== last) setLast(asked.answer);
@@ -152,57 +153,20 @@ function Issue({ issue, workspaceId, onRefresh, onField }: { issue: ForgeIssue; 
   );
 }
 
-const given = (summary: CommentReactionSummary, kind: ReactionKind) => summary.items.find((item) => item.content === kind);
-
 /** What people answered the issue or one of its comments with, and what its writer can do to it. */
 function Answers({ row, comment, item, workspaceId }: { row?: Row; comment?: boolean; item: ForgeItem; workspaceId: string }) {
-  const [sheet, setSheet] = useState<"react" | "edit" | "delete">();
-  const [body, setBody] = useState("");
-  const { doing, problem, run } = useDoing();
   if (!row) return null;
-  const { summary } = row;
   const target = targetOf(item);
-  const base = { commentId: row.id, revision: summary.revision };
-  const react = (content: ReactionKind) =>
-    void run(content, () => askWorkspace(workspaceId, "issues.react", { ...target, change: { ...base, content, reacted: !given(summary, content)?.viewerHasReacted } }));
-  const close = () => setSheet(undefined);
   return (
-    <View className="gap-1.5">
-      <View className="flex-row flex-wrap items-center gap-1.5">
-        {reactions.map(([kind, mark]) => {
-          const found = given(summary, kind);
-          return found?.count ? <ReactionChip key={kind} emoji={mark} count={found.count} mine={found.viewerHasReacted} onToggle={() => doing || react(kind)} /> : null;
-        })}
-        <IconButton label="React" icon={SmilePlus} disabled={Boolean(doing)} onPress={() => setSheet("react")} />
-        {comment && row.canUpdate ? <IconButton label="Edit comment" icon={Pencil} onPress={() => { setBody(row.body); setSheet("edit"); }} /> : null}
-        {comment && row.canDelete ? <IconButton label="Delete comment" icon={Trash2} onPress={() => setSheet("delete")} /> : null}
-      </View>
-      {problem ? <Text size="meta" tone="danger">{problem}</Text> : null}
-      <ActionSheet
-        open={sheet === "react"}
-        onClose={close}
-        label={`React as @${summary.viewer}`}
-        rows={reactions.map(([kind, mark, name]) => ({ label: `${mark}  ${name.charAt(0).toUpperCase()}${name.slice(1)}`, selected: Boolean(given(summary, kind)?.viewerHasReacted), onPress: () => react(kind) }))}
-      />
-      <ConfirmSheet
-        open={sheet === "edit"}
-        onClose={close}
-        title="Edit comment"
-        confirm="Save"
-        disabled={!commentCanSave(body, row.body)}
-        onConfirm={() => askWorkspace(workspaceId, "issues.comment.change", { ...target, change: { kind: "edit", ...base, body: body.trim() } })}
-      >
-        <Field multiline label="Comment" value={body} onChangeText={setBody} className="max-h-64 min-h-24" />
-      </ConfirmSheet>
-      <ConfirmSheet
-        open={sheet === "delete"}
-        onClose={close}
-        title="Delete this comment?"
-        body="It goes for good, for everyone who can see the issue."
-        confirm="Delete"
-        danger
-        onConfirm={() => askWorkspace(workspaceId, "issues.comment.change", { ...target, change: { kind: "delete", ...base } })}
-      />
-    </View>
+    <CommentAnswers
+      id={row.id}
+      body={row.body}
+      summary={row.summary}
+      canUpdate={comment && row.canUpdate}
+      canDelete={comment && row.canDelete}
+      where="the issue"
+      onReact={(change) => askWorkspace(workspaceId, "issues.react", { ...target, change })}
+      onChange={(change) => askWorkspace(workspaceId, "issues.comment.change", { ...target, change })}
+    />
   );
 }

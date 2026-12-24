@@ -1,12 +1,16 @@
 //! Flexible JSON-line / stream-json wire translation for CLIs that do not speak ACP natively
 //! (such as `cursor-agent --print --output-format stream-json` or `pi --mode rpc`).
 
+#[path = "pi.rs"]
+pub mod pi;
+
 use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::adapter::TurnInput;
+use crate::approvals::Grants;
 use crate::engine::EngineKind;
 use crate::ids::{ItemId, ThreadId, TurnId};
 use crate::items::{Item, ItemBody, ItemStatus};
@@ -46,6 +50,8 @@ pub struct State {
     model: Option<String>,
     turn: Option<TurnState>,
     stopped: bool,
+    held: HashMap<String, pi::Held>,
+    grants: Grants,
 }
 
 struct TurnState {
@@ -56,6 +62,8 @@ struct TurnState {
     assistant_item: Option<Item>,
     reasoning_item: Option<Item>,
     tools: HashMap<String, Item>,
+    approvals: HashMap<String, Item>,
+    failure: Option<String>,
     usage: TokenUsage,
     has_usage: bool,
     terminal_sent: bool,
@@ -71,6 +79,8 @@ impl TurnState {
             assistant_item: None,
             reasoning_item: None,
             tools: HashMap::new(),
+            approvals: HashMap::new(),
+            failure: None,
             usage: TokenUsage::default(),
             has_usage: false,
             terminal_sent: false,
@@ -99,6 +109,8 @@ impl State {
             model: None,
             turn: None,
             stopped: false,
+            held: HashMap::new(),
+            grants: Grants::default(),
         }
     }
 
@@ -163,6 +175,16 @@ impl State {
             return self.finish_turn(TerminalOutcome::Interrupted, Disposition::Broken, now_ms);
         }
         match exit_code {
+            Some(0) | None if self.protocol == JsonlProtocol::PiRpc => self.finish_turn(
+                TerminalOutcome::Failed {
+                    failure: Failure::new(
+                        FailureClass::TransportError,
+                        "Pi closed before it finished.",
+                    ),
+                },
+                Disposition::Broken,
+                now_ms,
+            ),
             Some(0) | None => {
                 self.finish_turn(TerminalOutcome::Completed, Disposition::Reusable, now_ms)
             }
@@ -189,7 +211,7 @@ impl State {
         )
     }
 
-    fn emit_session(
+    pub(super) fn emit_session(
         &mut self,
         session_id: Option<String>,
         model: Option<String>,
@@ -430,7 +452,7 @@ impl State {
                 out.push(EngineOutput::upserted(item));
             }
         }
-        for item in turn.tools.values_mut() {
+        for item in turn.tools.values_mut().chain(turn.approvals.values_mut()) {
             if item.settle(item_status, now_ms) {
                 out.push(EngineOutput::upserted(item));
             }
@@ -444,7 +466,7 @@ impl State {
         record.started_at_ms = Some(turn.started_at_ms);
         record.ended_at_ms = Some(now_ms);
         if turn.has_usage {
-            record.usage = Some(turn.usage.clone());
+            record.usage = Some(turn.usage);
         }
         out.push(EngineOutput::TurnUpdated(record));
         out.push(EngineOutput::Terminal(TurnTerminal {
@@ -604,6 +626,17 @@ impl State {
     fn on_pi_rpc(&mut self, value: &Value, now_ms: i64) -> Vec<EngineOutput> {
         let kind = value["type"].as_str().unwrap_or("");
         match kind {
+            "response" if value["command"] == "prompt" && value["success"] == true => {
+                // An extension's own command answers here and starts no run.
+                if value["data"]["disposition"] == "handled" {
+                    return self.finish_turn(
+                        TerminalOutcome::Completed,
+                        Disposition::Reusable,
+                        now_ms,
+                    );
+                }
+                Vec::new()
+            }
             "session_start" | "ready" | "response" => {
                 let session_id = value["sessionId"]
                     .as_str()
@@ -652,7 +685,34 @@ impl State {
                 let is_err = value["isError"].as_bool() == Some(true);
                 self.finish_tool(id, result, is_err, now_ms)
             }
-            "turn_end" | "agent_end" => {
+            // A run has many turns, and Pi may retry after `agent_end`. `agent_settled` is the end.
+            "turn_end" => Vec::new(),
+            "agent_end" if value["willRetry"].is_boolean() => Vec::new(),
+            "message_end" => self.end_pi_message(&value["message"], now_ms),
+            "agent_settled" => {
+                let failure = self.turn.as_mut().and_then(|turn| turn.failure.take());
+                let outcome = match failure {
+                    _ if self.stopped || value["aborted"] == true => TerminalOutcome::Interrupted,
+                    Some(message) => TerminalOutcome::Failed {
+                        failure: Failure::new(FailureClass::ProviderError, &message),
+                    },
+                    None => TerminalOutcome::Completed,
+                };
+                self.finish_turn(outcome, Disposition::Reusable, now_ms)
+            }
+            // These carry text of their own that isn't part of the answer.
+            "extension_ui_request"
+            | "extension_error"
+            | "message_start"
+            | "agent_start"
+            | "turn_start"
+            | "tool_execution_update"
+            | "compaction_start"
+            | "compaction_end"
+            | "auto_retry_start"
+            | "auto_retry_end"
+            | "queue_update" => Vec::new(),
+            "agent_end" => {
                 let mut out = Vec::new();
                 if let Some(usage) = value.get("usage").or_else(|| value["message"].get("usage")) {
                     out.extend(self.record_usage(usage));
@@ -676,6 +736,46 @@ impl State {
             }
             _ => self.on_generic_json(value, now_ms),
         }
+    }
+
+    /// Closes the message's text, so what comes after a tool starts a new one, and adds up its cost.
+    fn end_pi_message(&mut self, message: &Value, now_ms: i64) -> Vec<EngineOutput> {
+        if message["role"] != "assistant" {
+            return Vec::new();
+        }
+        let Some(turn) = self.turn.as_mut().filter(|turn| !turn.terminal_sent) else {
+            return Vec::new();
+        };
+        turn.failure = (message["stopReason"] == "error").then(|| {
+            message["errorMessage"]
+                .as_str()
+                .unwrap_or("Pi couldn't get an answer from the model.")
+                .to_owned()
+        });
+        let mut out = Vec::new();
+        for mut item in [turn.reasoning_item.take(), turn.assistant_item.take()]
+            .into_iter()
+            .flatten()
+        {
+            if item.settle(ItemStatus::Completed, now_ms) {
+                out.push(EngineOutput::upserted(&item));
+            }
+        }
+        let used = &message["usage"];
+        if used.is_object() {
+            let count = |key: &str| used[key].as_u64().unwrap_or(0);
+            turn.usage.input_uncached += count("input");
+            turn.usage.output += count("output");
+            turn.usage.input_cached += count("cacheRead");
+            turn.usage.cache_write += count("cacheWrite");
+            turn.usage.total = turn.usage.computed_total();
+            if let Some(cost) = used["cost"]["total"].as_f64() {
+                turn.usage.cost_usd = Some(turn.usage.cost_usd.unwrap_or(0.0) + cost);
+            }
+            turn.has_usage = true;
+            out.push(EngineOutput::UsageUpdated(turn.usage));
+        }
+        out
     }
 
     fn on_generic_json(&mut self, value: &Value, now_ms: i64) -> Vec<EngineOutput> {

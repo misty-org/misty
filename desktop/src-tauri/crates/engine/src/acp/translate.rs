@@ -1199,12 +1199,22 @@ impl State {
                     })];
                 };
                 let prompt = tool_title(&asking.call).unwrap_or_else(|| "Use a tool".to_owned());
+                // Kimi's title names only the tool. What it wants to do is in the text below it.
+                let reason = (self.engine == EngineKind::KIMI)
+                    .then(|| asking.call["content"].as_array())
+                    .flatten()
+                    .and_then(|content| {
+                        content
+                            .iter()
+                            .find_map(|entry| entry["content"]["text"].as_str())
+                    })
+                    .map(str::to_owned);
                 let (item, upsert) = turn.store.begin(
                     ItemBody::ApprovalRequest {
                         request_id: request.clone(),
                         kind: asking.kind,
                         prompt,
-                        reason: None,
+                        reason,
                         options: asking.options.clone(),
                         target_item: target,
                         action: None,

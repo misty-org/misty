@@ -1,3 +1,4 @@
+import { lazyPart } from "@/shared/lib/LazyPart";
 import { useListCommands } from "./use_list_commands";
 import { useWorkspaceCards } from "./workspaces/workspace_cards";
 import { hasTauriInternals } from "@/shared/platform/tauri";
@@ -16,11 +17,9 @@ import {
   botWorkspaceId,
   useBotsStore,
   useSessionRegistry,
-  type BotRecord,
+  type StoredBotRecord,
   type UnifiedSessionStatus,
 } from "@/features/sessions";
-import { BotEditorDialog } from "./BotEditorDialog";
-import { WorkspaceThreadDialog } from "./workspaces/WorkspaceThreadDialog";
 import {
   useWorkspaceThreadsStore,
   type WorkspaceThread,
@@ -32,7 +31,6 @@ import { WorkbenchOnboarding } from "./WorkbenchOnboarding";
 import { WorkspaceAgentGroups } from "./WorkspaceAgentGroups";
 import { buildActivityGroups } from "./activity_sessions";
 import { WorkSidebarList } from "./WorkSidebarList";
-import { WorktreeDialog } from "./WorktreeDialog";
 import { useBotControllerStore } from "./workspaces/bot_controller";
 import { workspacePath } from "./workspaces/catalog";
 import { useRepositoryRegistry } from "./repository_registry";
@@ -41,6 +39,18 @@ import { trustScriptConfig } from "./script_trust";
 import { ScriptTrustDialog, type ScriptTrustPrompt } from "./ScriptTrustDialog";
 import { readWorktreeSetup, runWorktreeSetup } from "./worktree_setup";
 import { failureText, revealWorktree, useWorktrees, type LinkedRepository } from "./worktrees";
+
+const WorktreeDialog = lazyPart(() =>
+  import("./WorktreeDialog").then((module) => module.WorktreeDialog),
+);
+
+const WorkspaceThreadDialog = lazyPart(() =>
+  import("./workspaces/WorkspaceThreadDialog").then((module) => module.WorkspaceThreadDialog),
+);
+
+const BotEditorDialog = lazyPart(() =>
+  import("./BotEditorDialog").then((module) => module.BotEditorDialog),
+);
 
 type Open = (view: WorkspaceView) => void;
 
@@ -135,7 +145,7 @@ function WorkbenchList({
   }
 
   const [botDialogOpen, setBotDialogOpen] = useState(false);
-  const [editingBot, setEditingBot] = useState<BotRecord | null>(null);
+  const [editingBot, setEditingBot] = useState<StoredBotRecord | null>(null);
   const [threadDialog, setThreadDialog] = useState<{
     workspaceId: string;
     workspaceName: string;
@@ -263,10 +273,11 @@ function WorkbenchList({
     rows: botList.map((bot) => {
       const status = botStatusMap.get(bot.sessionId) ?? "idle";
       const wsId = botWorkspaceId(bot.botId);
+      const deviceLabel = bot.deviceName || bot.deviceId;
       return {
         id: wsId,
         title: bot.name,
-        detail: `${bot.provider} on ${bot.deviceName || bot.deviceId}`,
+        detail: deviceLabel ? `${bot.provider} on ${deviceLabel}` : bot.provider,
         icon: (
           <BotIcon
             state={status}

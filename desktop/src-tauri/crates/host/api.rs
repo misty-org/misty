@@ -219,10 +219,29 @@ impl Api {
     }
 
     fn call(&self, scope: &Scope, method: &str, params: &Value) -> Result<Value, Failure> {
+        if scope.is_bot
+            && matches!(
+                method,
+                "terminal.spawn"
+                    | "terminal.split"
+                    | "terminal.prompt"
+                    | "terminal.read"
+                    | "terminal.wait"
+                    | "terminal.close"
+                    | "terminal.resize"
+                    | "terminal.label"
+                    | "terminal.resume"
+            )
+        {
+            return Err(failure(
+                "not_allowed",
+                format!("{method} is disallowed for Bots."),
+            ));
+        }
         if method.starts_with("terminal.")
             && params["id"]
                 .as_str()
-                .is_some_and(|id| protocol::private_terminal_id(id))
+                .is_some_and(protocol::private_terminal_id)
         {
             return Err(failure(
                 "denied",
@@ -278,14 +297,18 @@ impl Api {
                 }
             }
             _ => {
+                let force = params["force"].as_bool().unwrap_or(false);
+                if scope.is_bot && force {
+                    return Err(failure(
+                        "not_allowed",
+                        "Bots cannot force-remove git worktrees.",
+                    ));
+                }
                 let path = path_param(params, "path")?;
                 within(scope, &[&path], true)?;
                 let (root, common) = crate::git::repository(&path).map_err(host_failure)?;
                 within(scope, &[&root, &common], true)?;
-                WorktreeRequest::Remove {
-                    path,
-                    force: params["force"].as_bool().unwrap_or(false),
-                }
+                WorktreeRequest::Remove { path, force }
             }
         };
         let writable: Vec<PathBuf> = scope
@@ -295,11 +318,12 @@ impl Api {
             .map(|(root, _)| root.clone())
             .collect();
         let confined = (method != "worktree.list").then_some(writable.as_slice());
-        match self
-            .worktrees
-            .handle_within(request, confined)
-            .map_err(host_failure)?
-        {
+        let outcome = if scope.is_bot {
+            self.worktrees.handle_for_bot(request, confined)
+        } else {
+            self.worktrees.handle_within(request, confined)
+        };
+        match outcome.map_err(host_failure)? {
             Reply::Worktrees(worktrees) => Ok(json!({ "worktrees": worktrees })),
             Reply::Worktree(worktree) => Ok(json!({ "worktree": worktree })),
             _ => Ok(json!({ "removed": true })),

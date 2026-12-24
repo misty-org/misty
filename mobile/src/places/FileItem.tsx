@@ -1,13 +1,14 @@
 import { CheckMark, ChatRow, FileCard, FileKindMark, Icon, TagDots, type ThemeColor } from "@misty/ui-native";
 import { Image } from "expo-image";
-import { ChevronRight, HardDrive, Images, Laptop, Smartphone, FolderOpen, type LucideIcon } from "lucide-react-native";
+import { ChevronRight, Cloud, HardDrive, Images, Laptop, Smartphone, FolderOpen, Star, type LucideIcon } from "lucide-react-native";
 import { memo, useEffect, useState } from "react";
-import { StyleSheet } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { agoText } from "@/library/kinds";
 import { bytesText, kindWord, markOf } from "./file_words";
+import type { Tag } from "./kept_items";
 import type { FilePlace, FileSource, PhoneFile } from "./source";
 
-const placeIcons: Record<FilePlace["kind"], LucideIcon> = { computer: Laptop, misty: Smartphone, picked: FolderOpen, photos: Images };
+const placeIcons: Record<FilePlace["kind"], LucideIcon> = { computer: Laptop, misty: Smartphone, picked: FolderOpen, photos: Images, storage: Cloud };
 
 export const PlaceIcon = ({ place, color = "cream-muted" }: { place: FilePlace; color?: ThemeColor }) => <Icon icon={placeIcons[place.kind]} color={color} />;
 export const DriveIcon = () => <Icon icon={HardDrive} color="cream-muted" />;
@@ -37,6 +38,9 @@ export type FileItemProps = {
   grid: boolean;
   /** Where it is, for a file that search found. */
   where?: string;
+  /** The labels it was given on this phone. */
+  labels?: readonly Tag[];
+  starred?: boolean;
   /** Given while several are being picked. */
   selected?: boolean;
   onPress: (file: PhoneFile) => void;
@@ -44,13 +48,20 @@ export type FileItemProps = {
 };
 
 /** A file or a folder in a list, as a row or as a card with its picture. */
-export const FileItem = memo(function FileItem({ file, source, grid, where, selected, onPress, onLongPress }: FileItemProps) {
+export const FileItem = memo(function FileItem({ file, source, grid, where, labels, starred, selected, onPress, onLongPress }: FileItemProps) {
   const uri = useThumbnail(source, file);
   const picture = uri ? <Image source={uri} recyclingKey={uri} contentFit="cover" transition={160} style={StyleSheet.absoluteFill} /> : undefined;
   const when = file.modifiedAt > 0 ? agoText(file.modifiedAt) : "";
   const press = { onPress: () => onPress(file), onLongPress: onLongPress && (() => onLongPress(file)) };
-  const tags = file.tags?.length ? <TagDots tags={file.tags} /> : null;
-  const hint = file.tags?.length ? `tags: ${file.tags.map((tag) => tag.name).join(", ")}` : undefined;
+  const all = [...(file.tags ?? []), ...(labels ?? [])];
+  const marks =
+    all.length || starred ? (
+      <View className="flex-row items-center gap-1.5">
+        {starred ? <Icon icon={Star} size="detail" color="tone-amber" /> : null}
+        <TagDots tags={all} />
+      </View>
+    ) : null;
+  const hint = [starred ? "starred" : "", all.length ? `tags: ${all.map((tag) => tag.name).join(", ")}` : ""].filter(Boolean).join(", ") || undefined;
   if (grid)
     return (
       <FileCard
@@ -59,7 +70,7 @@ export const FileItem = memo(function FileItem({ file, source, grid, where, sele
         name={file.name}
         line={where ?? when}
         cover={picture}
-        end={tags}
+        end={marks}
         hint={hint}
         selected={selected}
         className="w-1/2"
@@ -76,7 +87,7 @@ export const FileItem = memo(function FileItem({ file, source, grid, where, sele
       hint={hint}
       end={
         <>
-          {tags}
+          {marks}
           {selected === undefined ? file.folder ? <Icon icon={ChevronRight} size="detail" color="cream-muted" /> : null : <CheckMark checked={selected} />}
         </>
       }

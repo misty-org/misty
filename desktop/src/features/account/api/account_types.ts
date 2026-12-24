@@ -1,3 +1,4 @@
+import type { DeviceCapabilitiesRow } from "@misty/work/devices/device_rows";
 import type { AvatarDecoration } from "@/shared/lib/avatar_decoration";
 
 export interface AccountAuthUser {
@@ -59,7 +60,14 @@ export interface AccountDeviceRow {
   name: string;
   platform: string;
   online: boolean;
+  host_online?: boolean;
   remote_control: boolean;
-  is_main: boolean;
+  main: boolean;
+  confirmed_at?: string | null;
+  confirmed_by_device_id?: string;
+  user_present_jkt?: string;
+  background_jkt?: string;
+  capabilities?: DeviceCapabilitiesRow;
+  revoked_at?: string | null;
   last_seen_at?: string;
 }

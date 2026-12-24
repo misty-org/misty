@@ -1,7 +1,7 @@
 import { openExternalLink } from "@/shared/platform/open_external_link";
 import { BookOpen, LogOut, MoreHorizontal, RefreshCw } from "lucide-react";
 import { Fragment, useState, type ReactNode } from "react";
-import { DesktopSettingsRow } from "@/features/settings";
+import { DesktopSettingsRow, DesktopSettingsSection } from "@/features/settings";
 import {
   Button,
   DropdownMenu,
@@ -26,6 +26,7 @@ import { geminiRequirement, geminiSignIn, supportedGemini } from "@/features/eng
 import type { CliVersionStatus } from "./api";
 import { SignInButton } from "./SignInButton";
 import { SignInDialog } from "./SignInDialog";
+import { TERMINAL_AGENT_HELP, type TerminalAgentHelp } from "./terminal_agents";
 import { useCliVersionStatus } from "./use_cli_version_status";
 
 function openDocs(url: string) {
@@ -79,6 +80,28 @@ function StatusLine({
   );
 }
 
+function AgentLogo({ id, name }: { id: string; name: string }) {
+  return (
+    <Text bare tone="default" className="flex size-8 shrink-0 items-center justify-center">
+      {hasMark(`engine:${id}`) ? <Mark of={`engine:${id}`} /> : <LogoInitial name={name} />}
+    </Text>
+  );
+}
+
+function TerminalAgentRow({ agent }: { agent: TerminalAgentHelp }) {
+  return (
+    <DesktopSettingsRow
+      label={agent.name}
+      leading={<AgentLogo id={agent.id} name={agent.name} />}
+      description={agent.signIn ? `Sign in with ${agent.signIn}` : undefined}
+    >
+      <Button aria-label={`${agent.name} docs`} onClick={() => openDocs(agent.docs)}>
+        Docs
+      </Button>
+    </DesktopSettingsRow>
+  );
+}
+
 function CliRow({ engine }: { engine: EngineId }) {
   const { status, signIn, loading, error, refresh } = useCliVersionStatus(engine);
   const name = ENGINE_NAMES[engine];
@@ -106,15 +129,7 @@ function CliRow({ engine }: { engine: EngineId }) {
     <>
       <DesktopSettingsRow
         label={name}
-        leading={
-          <Text bare tone="default" className="flex size-8 shrink-0 items-center justify-center">
-            {hasMark(`engine:${engine}`) ? (
-              <Mark of={`engine:${engine}`} />
-            ) : (
-              <LogoInitial name={name} />
-            )}
-          </Text>
-        }
+        leading={<AgentLogo id={engine} name={name} />}
         description={
           checking ? undefined : (
             <StatusLine
@@ -167,6 +182,11 @@ export function ClisSection() {
       {OFFERED_ENGINES.map((engine) => (
         <CliRow key={engine} engine={engine} />
       ))}
+      <DesktopSettingsSection title="More agents">
+        {TERMINAL_AGENT_HELP.map((agent) => (
+          <TerminalAgentRow key={agent.id} agent={agent} />
+        ))}
+      </DesktopSettingsSection>
     </>
   );
 }

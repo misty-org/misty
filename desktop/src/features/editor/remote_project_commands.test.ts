@@ -34,7 +34,7 @@ import {
 import { filesAPI } from "@/features/agents/context-panel/files/files_api";
 import { addWorktree, listWorktrees } from "@/desktop/shell/DesktopLayout/workbench/worktrees";
 import type { ProjectRequest } from "./project_access";
-import { FORGE_COMMANDS } from "./remote_forge_commands";
+import { FORGE_COMMANDS } from "@misty/work/project/remote_forge_commands";
 import { runElsewhere } from "./remote_project_commands";
 
 const ROOT = "ssh:box:/srv/site";

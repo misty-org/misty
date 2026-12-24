@@ -9,7 +9,7 @@ import {
   type LocalWorkspaceEntry,
 } from "./workspaces/catalog";
 
-import { hostOf } from "@/shared/lib/remote_folder";
+import { isElsewhere } from "@misty/work/project/remote_folder";
 import { useCurrentDeviceId } from "./bot_registry";
 import { getWorkspaceFolders } from "./workspaces/workspace_folder";
 import { fetchWorkMetadata, mergeWorkspaces } from "@/features/work/catalog";
@@ -66,12 +66,12 @@ export async function pushWorkSync(
   return { ok: true, snapshot: normalizeSnapshot(snapshot) };
 }
 
-/** This computer's list. Each workspace whose folder is here says so, for devices that open it from elsewhere. */
+/** This computer's list. Each workspace whose folder is here, or on a server this computer reaches, says so, for devices that open it from elsewhere. */
 function readLocalPayload(scope: string, device: string | null): WorkSyncPayload {
   const folders = getWorkspaceFolders(scope) ?? {};
   return {
     workspaces: getWorkspaceCatalog(scope).items.map((item) =>
-      device && hostOf(folders[item.id]) === "local" && folders[item.id] && item.deviceId !== device
+      device && folders[item.id] && !isElsewhere(folders[item.id]) && item.deviceId !== device
         ? { ...item, deviceId: device }
         : item,
     ),

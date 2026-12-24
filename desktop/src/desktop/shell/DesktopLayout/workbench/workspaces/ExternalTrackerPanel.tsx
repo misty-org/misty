@@ -3,22 +3,29 @@ import {
   ExternalTracker,
   type ExternalTrackerIssue,
   type ExternalIssueActions,
-  type ExternalIssueSnapshot,
   type ExternalTrackerProvider,
   type TrackerToken,
 } from "@misty/ui";
-import { digest } from "./workspace_recovery";
 import { linkedTrackerWorkspace } from "./catalog";
 import { invoke } from "@/native/invoke";
-import { addJiraSite, validateRequiredJiraFields } from "./jira_helpers";
+import { addJiraSite } from "./jira_helpers";
 import { JiraSitesBar } from "./JiraSitesBar";
 import { openExternalLink } from "@/shared/platform/open_external_link";
 import {
+  issueWorkspaceName,
   trackerLookup,
-  trackedIssues,
+  trackerProblems,
   validJiraSite,
   type TrackerStatus,
-} from "./tracker_references";
+} from "@misty/work/git/tracker_references";
+import {
+  findTrackerIssues,
+  isConnected,
+  prepareTrackerIssue,
+  readTracker,
+  sameConnection,
+  saveTrackerIssue,
+} from "./tracker_connection";
 
 interface Props {
   scope: string;
@@ -26,24 +33,6 @@ interface Props {
   onCreate(name: string, trackerRef: string): void;
   onVisit(id: string): void;
   onClose(): void;
-}
-function validWorkflow(snapshot: ExternalIssueSnapshot, editing: boolean) {
-  const flow = snapshot.workflow;
-  if (flow == null) return true; // Older hosts still support ordinary text edits.
-  const name = (v: string) => typeof v === "string" && !!v.trim() && v.length <= 512;
-  const id = (v: string) => typeof v === "string" && /^[A-Za-z0-9-]{1,128}$/.test(v);
-  return (
-    editing &&
-    id(flow.id) &&
-    name(flow.name) &&
-    Array.isArray(flow.options) &&
-    flow.options.length <= 400 &&
-    flow.options.every(
-      (row) =>
-        row && id(row.id) && id(row.toId) && row.toId !== flow.id && name(row.name) && name(row.to),
-    ) &&
-    new Set(flow.options.map((row) => row.id)).size === flow.options.length
-  );
 }
 export function ExternalTrackerPanel(props: Props) {
   const [provider, setProvider] = useState<ExternalTrackerProvider>("linear");
@@ -88,13 +77,7 @@ function ScopedTracker({
     },
     [active],
   );
-  const read = useCallback(async () => {
-    const statuses = await invoke<TrackerStatus[]>("repo_issue_tracker_status", { scope });
-    const status = statuses.find((row) => row.provider === provider);
-    if (!status || (status.connected && (!status.connectionId || !status.siteUrl)))
-      throw new Error();
-    return status;
-  }, [provider, scope]);
+  const read = useCallback(() => readTracker(scope, provider), [provider, scope]);
   const refresh = useCallback(async () => {
     const id = start("Checking connection");
     setIssues(undefined);
@@ -104,7 +87,7 @@ function ScopedTracker({
       if (active(id)) setConnection(status);
       finish(id);
     } catch {
-      finish(id, "Couldn’t read the connection. Check your account and try again.");
+      finish(id, trackerProblems.connection);
     }
   }, [active, finish, read, start]);
   const cancel = useCallback(() => {
@@ -148,44 +131,22 @@ function ScopedTracker({
     );
   }
   async function search(input: string) {
-    if (!connection?.connectionId || busy) return;
+    if (!connection || !isConnected(connection) || busy) return;
     setIssues(undefined);
     const lookup = trackerLookup(input, connection);
     if (!lookup) {
-      setError("Use an issue key, a title or a link from this tracker.");
+      setError(trackerProblems.lookup);
       return;
     }
     const id = start("Finding issues");
     try {
-      const rows = await invoke<
-        (Omit<ExternalTrackerIssue, "trackerRef" | "linked"> & {
-          provider: ExternalTrackerProvider;
-          id: string;
-        })[]
-      >("repo_issue_tracker_search", {
-        scope,
-        provider,
-        connectionId: connection.connectionId,
-        query: lookup.query,
-        limit: 50,
-      });
-      if (!active(id)) return;
-      const loaded = await Promise.all(
-        trackedIssues(rows, connection, lookup.match).map(async ({ id: issueId, ...entry }) => {
-          const trackerRef = await digest(JSON.stringify([scope, provider, issueId, entry.url]));
-          return {
-            ...entry,
-            id: issueId,
-            trackerRef,
-            linked: !!linkedTrackerWorkspace(scope, trackerRef),
-          };
-        }),
-      );
+      const found = await findTrackerIssues(scope, connection, lookup);
+      const loaded = found.map(({ workspace, ...issue }) => ({ ...issue, linked: !!workspace }));
       if (!active(id)) return;
       setIssues(loaded);
       finish(id);
     } catch {
-      finish(id, "Couldn’t find issues. Check your connection or try a different search.");
+      finish(id, trackerProblems.search);
     }
   }
   async function select(issue: ExternalTrackerIssue, action: "open" | "create") {
@@ -194,25 +155,17 @@ function ScopedTracker({
     try {
       const current = await read();
       if (!active(id)) return;
-      if (
-        !current.connected ||
-        current.connectionId !== connection.connectionId ||
-        current.siteUrl !== connection.siteUrl
-      ) {
+      if (!sameConnection(current, connection)) {
         setConnection(current);
         setIssues(undefined);
-        finish(id, "The tracker connection changed. Check your account and search again.");
+        finish(id, trackerProblems.changed);
         return;
       }
       if (action === "open") await openExternalLink(issue.url);
       else {
         const attached = linkedTrackerWorkspace(scope, issue.trackerRef);
         if (attached) onVisit(attached);
-        else
-          onCreate(
-            (issue.key + " " + issue.title.replace(/\s+/g, " ")).slice(0, 80).trim(),
-            issue.trackerRef,
-          );
+        else onCreate(issueWorkspaceName(issue), issue.trackerRef);
       }
       finish(id);
     } catch {
@@ -220,9 +173,8 @@ function ScopedTracker({
     }
   }
   function editorActions(): ExternalIssueActions | undefined {
-    if (!connection?.connected || !connection.connectionId) return;
+    if (!connection || !isConnected(connection)) return;
     const bound = connection;
-    const args = { scope, provider, connectionId: bound.connectionId };
     const id = generation.current;
     const allowed = (target: { key: string; id?: string; kind: string }) => {
       if (!active(id) || busy) throw Error("Tracker changed");
@@ -235,56 +187,13 @@ function ScopedTracker({
     return {
       async prepare(target) {
         allowed(target);
-        const snapshot = await invoke<ExternalIssueSnapshot>("repo_issue_tracker_prepare", {
-          ...args,
-          target,
-        });
+        const snapshot = await prepareTrackerIssue(scope, bound, target);
         allowed(target);
-        if (
-          !snapshot.ticket ||
-          !snapshot.revision ||
-          !snapshot.viewer ||
-          !snapshot.project ||
-          !validWorkflow(snapshot, target.kind === "edit") ||
-          !Array.isArray(snapshot.types) ||
-          typeof snapshot.title !== "string" ||
-          !(snapshot.description === null || typeof snapshot.description === "string") ||
-          (provider === "linear"
-            ? !Number.isInteger(snapshot.priority) || snapshot.types.length !== 0
-            : snapshot.priority !== null || (target.kind === "create" && !snapshot.types.length))
-        )
-          throw Error("Invalid issue");
         return snapshot;
       },
       async save(change) {
         allowed(change.target);
-        if (provider === "jira" && change.target.kind === "create") {
-          const check = validateRequiredJiraFields(
-            [{ key: "title", name: "Summary", required: true, type: "string" }],
-            { title: change.title },
-          );
-          if (!check.valid) {
-            throw Error(check.missing.map((item) => item.message).join(" "));
-          }
-        }
-        const latest = await read();
-        allowed(change.target);
-        if (
-          !latest.connected ||
-          latest.connectionId !== bound.connectionId ||
-          latest.siteUrl !== bound.siteUrl
-        )
-          throw Error("The tracker connection changed.");
-        const key = await invoke<string>("repo_issue_tracker_apply", { ...args, change });
-        allowed(change.target);
-        const expected = change.target;
-        if (
-          typeof key !== "string" ||
-          !trackerLookup(key, bound)?.match ||
-          (expected.kind === "edit" ? expected.key !== key : !key.startsWith(expected.key + "-"))
-        )
-          throw Error("Invalid issue");
-        return key;
+        return saveTrackerIssue(scope, bound, change, () => allowed(change.target));
       },
     };
   }

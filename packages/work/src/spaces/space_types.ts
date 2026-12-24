@@ -12,7 +12,6 @@ export interface Space {
   member_count: number;
   pending_count: number;
   is_shared: boolean;
-  is_personal?: boolean;
   avatar_version?: number;
   avatar_decoration?: AvatarDecoration;
   permissions?: SpacePermission[];

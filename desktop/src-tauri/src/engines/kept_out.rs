@@ -115,7 +115,9 @@ mod tests {
             ]
         );
         assert_eq!(around(&shut, &[root.join("else")]).unwrap(), [shut.clone()]);
-        assert!(around(&shut, std::slice::from_ref(&shut)).unwrap().is_empty());
+        assert!(around(&shut, std::slice::from_ref(&shut))
+            .unwrap()
+            .is_empty());
         assert!(around(&root.join("gone"), &[root.join("gone/open")]).is_err());
     }
 

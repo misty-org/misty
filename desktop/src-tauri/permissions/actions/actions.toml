@@ -14,6 +14,8 @@ permissions = [
   "allow-host-environment-apply",
   "allow-host-remote-control-set",
   "allow-host-remote-control-audit",
+  "allow-host-trusted-devices",
+  "allow-host-trust-device",
   "allow-host-going",
   "allow-host-queued-take",
   "allow-host-queued-finish",
@@ -299,6 +301,12 @@ permissions = [
   "allow-page-media-set-muted",
   "allow-browser-webviews-close-except",
   "allow-browser-webviews-set-overlay-active",
+  "allow-bot-browser-sites-list",
+  "allow-bot-browser-open-signin",
+  "allow-bot-browser-clear-signin",
+  "allow-bot-browser-set-click-allowed",
+  "allow-bot-browser-watch-frame",
+  "allow-bot-browser-take-over",
 ]
 
 [[set]]
@@ -327,6 +335,11 @@ permissions = [
   "allow-device-shell-job",
   "allow-device-sign-run-grants",
   "allow-device-verify-job",
+  "allow-agent-control-biometric-status",
+  "allow-agent-control-device-keys",
+  "allow-agent-control-sign-record",
+  "allow-agent-control-revoke-device-local",
+  "allow-agent-control-stop-all-bots",
 ]
 
 [[set]]
@@ -519,6 +532,7 @@ permissions = [
   "allow-repository-discover-repos",
   "allow-project-write-file",
   "allow-project-workspace-dirty",
+  "allow-project-workspace-changed",
   "allow-project-workspace-file-changed",
   "allow-space-tools-offer",
   "allow-space-tools-withdraw",
@@ -626,11 +640,8 @@ permissions = [
 
 [[set]]
 identifier = "action-files"
-description = "Files: opening this computer once the person allows it, browsing, searching, opening and handing over files; and the files lent to agents and the person's own picks: lending a folder, its versions and undoing an agent's change, picking a file, and turning off agents' deleting"
+description = "Files: opening this computer once the person allows it, browsing, searching, opening and handing over files; and the files lent to agents and the person's own picks: lending a folder, its versions and undoing an agent's change, and picking a file"
 permissions = [
-  "allow-files-agent-delete-allow",
-  "allow-files-agent-delete-status",
-  "allow-files-agent-delete-stop",
   "allow-agent-file-grant-create",
   "allow-agent-file-grant-revoke",
   "allow-agent-file-grants-list",

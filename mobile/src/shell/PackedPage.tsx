@@ -3,10 +3,13 @@ import { Asset } from "expo-asset";
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
 import { View } from "react-native";
 import WebView from "react-native-webview";
+import { showKeyboard } from "./show_keyboard";
 
 export interface PackedPageHandle {
   /** Calls one of the page's own functions. */
   run(what: string, ...values: unknown[]): void;
+  /** Brings up the keyboard for the field that has focus in the page. */
+  type(): void;
 }
 
 /** The app's colors by the CSS variables that packed pages use. */
@@ -20,12 +23,14 @@ export function useAppColors() {
     "--app-ink-quiet": useThemeColor("cream-muted"),
     "--app-hover": useThemeColor("charcoal-hover"),
     "--app-press": useThemeColor("charcoal-hover"),
+    "--app-added": useThemeColor("tone-added"),
+    "--app-removed": useThemeColor("tone-removed"),
   };
   const said = JSON.stringify(colors);
   return useMemo(() => JSON.parse(said) as Record<string, string>, [said]);
 }
 
-/** A page packed into the app. It has no network and no other files, and its links go to the app. */
+/** A page packed into the app. It has no other files, only the map uses the network, and its links go to the app. */
 export function PackedPage<Told>({
   ref,
   page,
@@ -53,6 +58,10 @@ export function PackedPage<Told>({
     () => ({
       run: (what, ...values) =>
         web.current?.injectJavaScript(`window.misty.${what}(${values.map((value) => JSON.stringify(value ?? null)).join(", ")}); true;`),
+      type: () => {
+        web.current?.requestFocus();
+        showKeyboard();
+      },
     }),
     [],
   );

@@ -8,6 +8,10 @@
 
 #[cfg(target_os = "macos")]
 pub mod app;
+pub mod bot_click_lock;
+pub mod bot_network_lock;
+mod bot_network_rules;
+pub mod bot_profile;
 pub mod cdp_proxy;
 #[cfg(target_os = "macos")]
 pub mod chrome;
@@ -16,8 +20,11 @@ pub mod cookies;
 mod crx;
 pub mod downloads;
 pub mod extensions;
+mod extensions_fs;
 #[cfg(target_os = "macos")]
 pub mod handlers;
+#[cfg(target_os = "macos")]
+mod handlers_ui;
 #[cfg_attr(not(target_os = "macos"), path = "unavailable/live.rs")]
 pub mod live;
 #[cfg(target_os = "macos")]
@@ -234,6 +241,8 @@ pub struct CefBrowserManager {
     pub extensions: Arc<extensions::ExtensionManager>,
     pub downloads: Arc<downloads::DownloadManager>,
     pub network_guard: Arc<network_guard::NetworkGuard>,
+    pub bot_network_lock: Arc<bot_network_lock::BotNetworkLockRegistry>,
+    pub bot_click_lock: Arc<bot_click_lock::BotClickLock>,
     pub cdp_proxy: Arc<cdp_proxy::ScopedCdpProxy>,
     event_sink: Mutex<Option<EventSink>>,
     key_sink: Mutex<Option<KeySink>>,
@@ -262,9 +271,13 @@ impl CefBrowserManager {
             profiles_root.join("downloads.json"),
         ));
         let network_guard = Arc::new(network_guard::NetworkGuard::default());
-        let cdp_proxy = Arc::new(cdp_proxy::ScopedCdpProxy::new(
+        let bot_network_lock = Arc::new(bot_network_lock::BotNetworkLockRegistry::default());
+        let bot_click_lock = Arc::new(bot_click_lock::BotClickLock);
+        let cdp_proxy = Arc::new(cdp_proxy::ScopedCdpProxy::with_bot_locks(
             tabs.clone(),
             network_guard.clone(),
+            bot_network_lock.clone(),
+            bot_click_lock.clone(),
         ));
         Self {
             profiles_root,
@@ -275,6 +288,8 @@ impl CefBrowserManager {
             extensions,
             downloads,
             network_guard,
+            bot_network_lock,
+            bot_click_lock,
             cdp_proxy,
             event_sink: Mutex::new(None),
             key_sink: Mutex::new(None),
@@ -305,6 +320,18 @@ impl CefBrowserManager {
     pub fn take_key(&self, key: KeyPress) -> bool {
         let sink = self.key_sink.lock().ok().and_then(|slot| slot.clone());
         sink.is_some_and(|sink| sink(key))
+    }
+
+    /// Evaluates a Bot UI interaction against `BotClickLock` and the tab's active
+    /// `BotNetworkLockRegistry` policy before dispatching to Chromium.
+    pub fn check_bot_click(
+        &self,
+        tab_id: &str,
+        page_url: &str,
+        target: &bot_click_lock::ClickTarget,
+    ) -> bot_click_lock::ClickLockDecision {
+        self.bot_click_lock
+            .evaluate_and_record(&self.bot_network_lock, tab_id, page_url, target)
     }
 
     /// Tells Misty what happened. AppKit also calls Chromium in the middle of Misty's own work,
@@ -341,7 +368,7 @@ impl CefBrowserManager {
     /// On macOS, call it before the app's run loop is entered. Chromium watches that loop
     /// from here on, and leaving one it never saw entered ends the process.
     pub fn initialize_cef(&self) -> Result<bool, String> {
-        let started = self.initialize(false);
+        let started = self.initialize();
         if let (Err(error), Ok(mut slot)) = (&started, self.start_error.lock()) {
             *slot = Some(error.clone());
         }
@@ -370,16 +397,16 @@ impl CefBrowserManager {
         {
             return Err("A disposable smoke profile is required.".into());
         }
-        self.initialize(true)
+        self.initialize()
     }
 
     #[cfg(not(target_os = "macos"))]
-    fn initialize(&self, _isolated_test: bool) -> Result<bool, String> {
+    fn initialize(&self) -> Result<bool, String> {
         Err(UNAVAILABLE.to_owned())
     }
 
     #[cfg(target_os = "macos")]
-    fn initialize(&self, isolated_test: bool) -> Result<bool, String> {
+    fn initialize(&self) -> Result<bool, String> {
         let mut init = self
             .initialized
             .lock()
@@ -405,7 +432,7 @@ impl CefBrowserManager {
         let _ = cef::api_hash(cef::sys::CEF_API_VERSION_LAST, 0);
 
         let root_cache = cef::CefString::from(self.profiles_root.to_string_lossy().as_ref());
-        let dedicated = !isolated_test
+        let dedicated = !cfg!(debug_assertions)
             && dedicated_keychain(&self.profiles_root)
                 .map_err(|e| format!("Cannot determine the Browser Keychain entry: {e}"))?;
         let settings = cef::Settings {
@@ -427,10 +454,7 @@ impl CefBrowserManager {
         };
 
         let main_args = cef::args::Args::new();
-        let mut app = Some(app::MistyApp::new(
-            self.extensions.take_for_launch(),
-            isolated_test,
-        ));
+        let mut app = Some(app::MistyApp::new(self.extensions.take_for_launch()));
         let ok = cef::initialize(
             Some(main_args.as_main_args()),
             Some(&settings),

@@ -276,12 +276,13 @@ describe("TerminalView wiring", () => {
 
   it("does not steal focus after a delayed attach or send input from a hidden mode", async () => {
     await mount(true, true);
+    const term = xtermMocks.instances[0]!;
+    term.focus.mockClear();
     const composer = document.createElement("textarea");
     document.body.appendChild(composer);
     try {
       composer.focus();
       await started();
-      const term = xtermMocks.instances[0]!;
       expect(term.focus).not.toHaveBeenCalled();
       expect(document.activeElement).toBe(composer);
       container!.setAttribute("inert", "");
@@ -293,6 +294,58 @@ describe("TerminalView wiring", () => {
     } finally {
       composer.remove();
     }
+  });
+
+  it("holds typing until a new shell's prompt can take it", async () => {
+    await mount(true, true);
+    const term = xtermMocks.instances[0]!;
+    term.modes.bracketedPasteMode = false;
+    expect(term.focus).toHaveBeenCalledOnce();
+    await act(async () => {
+      term.emitData("ls");
+      term.emitData("\x1b[?1;2c");
+    });
+    await started();
+    const drawn = () => act(async () => term.parsed.forEach((handler) => handler()));
+    // What the shell runs as it starts gets its answers and can be stopped.
+    await act(async () => {
+      term.emitData("\x1b[200~ -a\x1b[201~");
+      term.emitData("\x03");
+      term.emitData("\x1b[?1;2c");
+      term.emitData("\r");
+    });
+    await drawn();
+    expect(apiMocks.write.mock.calls).toEqual([
+      [ID, "\x03"],
+      [ID, "\x1b[?1;2c"],
+    ]);
+    apiMocks.write.mockClear();
+    // A question drawn together with the prompt has nobody left to read its answer.
+    await act(async () => term.emitData("\x1b[4;632;1144t"));
+    term.modes.bracketedPasteMode = true;
+    await drawn();
+    expect(apiMocks.write).toHaveBeenCalledExactlyOnceWith(ID, "ls\x1b[200~ -a\x1b[201~\r");
+    await act(async () => term.emitData("x"));
+    expect(apiMocks.write).toHaveBeenLastCalledWith(ID, "x");
+  });
+
+  it("gives a shell that never says it is ready its typing anyway", async () => {
+    await mount(true, true);
+    const term = xtermMocks.instances[0]!;
+    term.modes.bracketedPasteMode = false;
+    await started();
+    await act(async () => term.emitData("ls\r"));
+    expect(apiMocks.write).not.toHaveBeenCalled();
+    await act(async () => vi.advanceTimersByTimeAsync(2000).then(() => undefined));
+    expect(apiMocks.write).toHaveBeenCalledExactlyOnceWith(ID, "ls\r");
+  });
+
+  it("forgets early typing when the terminal is gone", async () => {
+    apiMocks.open.mockRejectedValueOnce(new Error(TERMINAL_GONE));
+    await mount(true, true);
+    await act(async () => xtermMocks.instances[0]!.emitData("rm x\r"));
+    await started();
+    expect(apiMocks.write).not.toHaveBeenCalled();
   });
 
   it("keeps paired shell input and resize on the chosen host without local fallback", async () => {

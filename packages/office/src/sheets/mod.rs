@@ -1,4 +1,5 @@
 mod actions;
+pub mod address;
 mod data_actions;
 mod edit_actions;
 mod objects_actions;
@@ -172,19 +173,71 @@ pub fn snapshot(session_id: String) -> Result<Value, String> {
     Ok(snapshot::snapshot_of(st))
 }
 
+/// Reads cells from a specific sheet (by name or index; unknown names are refused)
+/// and optional A1 `range`.
+pub fn read(
+    session_id: String,
+    sheet: Option<Value>,
+    range: Option<String>,
+) -> Result<Value, String> {
+    let guard = sessions()
+        .lock()
+        .map_err(|_| "Sheets engine lock poisoned".to_string())?;
+    let st = guard
+        .get(&session_id)
+        .ok_or_else(|| "Spreadsheet session not found.".to_string())?;
+    let mut payload = serde_json::Map::new();
+    if let Some(sh) = sheet {
+        payload.insert("sheet".into(), sh);
+    }
+    if let Some(rng) = range {
+        payload.insert("range".into(), Value::String(rng));
+    }
+    let val = Value::Object(payload);
+    let sidx = address::resolve_sheet_idx(st, &val)?;
+    address::read_sheet_range(st, sidx, &val)
+}
+
 pub fn action(session_id: String, action: String, payload: Value) -> Result<Value, String> {
+    let trimmed = action.trim();
+    if trimmed.is_empty() {
+        return Err("Missing sheets action name.".to_string());
+    }
     let mut guard = sessions()
         .lock()
         .map_err(|_| "Sheets engine lock poisoned".to_string())?;
     let st = guard
         .get_mut(&session_id)
         .ok_or_else(|| "Spreadsheet session not found.".to_string())?;
-    let extra = actions::dispatch(st, &action, &payload)?;
-    st.revision = st.revision.saturating_add(1);
+    let edits_before = st.session.edits_applied();
+    let active_before = st.active_sheet;
+    let extra = actions::dispatch(st, trimmed, &payload)?;
+    let mutated = st.session.edits_applied() != edits_before
+        || st.active_sheet != active_before
+        || extra
+            .get("changed")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+    if mutated {
+        st.revision = st.revision.saturating_add(1);
+    }
+    let count = extra
+        .get("count")
+        .or_else(|| extra.get("replaced"))
+        .and_then(Value::as_u64)
+        .unwrap_or(u64::from(mutated)) as usize;
+    let ids = extra
+        .get("id")
+        .and_then(Value::as_u64)
+        .map(|id| vec![json!(id)])
+        .unwrap_or_default();
     let snap = snapshot::snapshot_of(st);
     Ok(json!({
         "snapshot": snap,
         "extra": extra,
+        "changed": mutated,
+        "count": count,
+        "ids": ids,
     }))
 }
 
@@ -613,5 +666,142 @@ mod tests {
         );
 
         close(sid).expect("close");
+    }
+
+    #[test]
+    fn sheets_refuses_unknown_tab_invalid_ranges_preserves_sort_headers_and_uses_stable_chart_ids()
+    {
+        let opened = open(None, None, Some("Tester".into())).unwrap();
+        let sid = opened["sessionId"].as_str().unwrap().to_string();
+
+        // Unknown tab name MUST error instead of silently defaulting to tab 0!
+        assert!(action(
+            sid.clone(),
+            "setCell".into(),
+            json!({ "sheet": "DoesNotExist", "cell": "A1", "input": "oops" })
+        )
+        .is_err());
+        assert!(read(sid.clone(), Some(json!("GhostTab")), None).is_err());
+
+        // Invalid cell/range addresses MUST error!
+        assert!(action(
+            sid.clone(),
+            "setCell".into(),
+            json!({ "cell": "A0", "input": "bad" })
+        )
+        .is_err());
+        assert!(action(
+            sid.clone(),
+            "clearRange".into(),
+            json!({ "range": "A1:B2:C3" })
+        )
+        .is_err());
+        assert!(read(sid.clone(), None, Some("INVALID_RANGE".into())).is_err());
+
+        // Seed header + unsorted rows via A1 cell addresses.
+        action(
+            sid.clone(),
+            "setCells".into(),
+            json!({
+                "edits": [
+                    { "cell": "A1", "input": "Name" },
+                    { "cell": "B1", "input": "Score" },
+                    { "cell": "A2", "input": "Zoe" },
+                    { "cell": "B2", "input": "10" },
+                    { "cell": "A3", "input": "Amy" },
+                    { "cell": "B3", "input": "30" },
+                    { "cell": "A4", "input": "Bob" },
+                    { "cell": "B4", "input": "20" }
+                ]
+            }),
+        )
+        .unwrap();
+
+        // `read` honors `range` strictly (only B1:B3 returned, not A1 or row 4).
+        let sub = read(sid.clone(), None, Some("B1:B3".into())).unwrap();
+        assert_eq!(sub["range"], "B1:B3");
+        assert_eq!(sub["rows"], json!([["Score"], ["10"], ["30"]]));
+        assert!(sub["cells"].get("A1").is_none());
+
+        // `sortRange` / `sort` passes `hasHeaders` via `sortRangeMulti` — header stays at A1!
+        action(
+            sid.clone(),
+            "sortRange".into(),
+            json!({ "range": "A1:B4", "col": "A", "ascending": true, "hasHeaders": true }),
+        )
+        .unwrap();
+        let after_sort = read(sid.clone(), None, Some("A1:B4".into())).unwrap();
+        assert_eq!(
+            after_sort["rows"],
+            json!([
+                ["Name", "Score"],
+                ["Amy", "30"],
+                ["Bob", "20"],
+                ["Zoe", "10"]
+            ])
+        );
+
+        // Chart lookup by stable ID (and missing ID errors instead of no-op).
+        let c1 = action(
+            sid.clone(),
+            "createChart".into(),
+            json!({ "range": "A1:B4", "kind": "column", "title": "First" }),
+        )
+        .unwrap();
+        let id1 = c1["extra"]["id"].as_u64().unwrap();
+        let c2 = action(
+            sid.clone(),
+            "createChart".into(),
+            json!({ "range": "A1:B4", "kind": "line", "title": "Second" }),
+        )
+        .unwrap();
+        let id2 = c2["extra"]["id"].as_u64().unwrap();
+
+        // Deleting chart 1 shifts array indices, yet chart 2 is still updated/deleted by stable ID!
+        action(sid.clone(), "deleteChart".into(), json!({ "id": id1 })).unwrap();
+        assert!(action(sid.clone(), "deleteChart".into(), json!({ "id": id1 })).is_err());
+        assert!(action(
+            sid.clone(),
+            "updateChart".into(),
+            json!({ "id": 9999, "title": "X" })
+        )
+        .is_err());
+        let upd = action(
+            sid.clone(),
+            "updateChart".into(),
+            json!({ "id": id2, "title": "Updated Second" }),
+        )
+        .unwrap();
+        assert_eq!(upd["snapshot"]["charts"][0]["title"], "Updated Second");
+
+        // `replace` honors `all: false` vs `all: true`.
+        action(
+            sid.clone(),
+            "setCells".into(),
+            json!({
+                "edits": [
+                    { "cell": "D1", "input": "foo one" },
+                    { "cell": "D2", "input": "foo two" },
+                    { "cell": "D3", "input": "foo three" }
+                ]
+            }),
+        )
+        .unwrap();
+        let one = action(
+            sid.clone(),
+            "replace".into(),
+            json!({ "query": "foo", "replacement": "bar", "all": false }),
+        )
+        .unwrap();
+        assert_eq!(one["extra"]["replaced"], 1);
+        let rest = action(
+            sid.clone(),
+            "replace".into(),
+            json!({ "query": "foo", "replacement": "bar", "all": true }),
+        )
+        .unwrap();
+        assert_eq!(rest["extra"]["replaced"], 2);
+
+        close(sid).unwrap();
     }
 }

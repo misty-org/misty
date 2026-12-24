@@ -1,3 +1,4 @@
+import { avatarOutline } from "@misty/work/spaces/avatar_decoration";
 import { channelAudience } from "@misty/work/spaces/channel_audience";
 import { createSpaceChannelsAPI } from "@misty/work/spaces/channels_api";
 import type { SpaceChannelCategory, SpaceConversation } from "@misty/work/spaces/conversation_types";
@@ -12,10 +13,17 @@ import type { Space, SpaceInvitation } from "@misty/work/spaces/space_types";
 import { createSpaceLifecycleAPI } from "@misty/work/spaces/spaces_api";
 import { useMemo } from "react";
 import { create } from "zustand";
-import { reasonOf } from "./asked";
-import { me, useChats } from "./chat_store";
-import { defaultChatId, type Chat } from "./chat_types";
-import { server } from "./server";
+import { persist } from "zustand/middleware";
+import { useAccount } from "./account_store";
+import { reasonOf } from "./reason";
+import { useBots } from "./bot_store";
+import { currentUserId, rolesOf, useChats } from "./chat_store";
+import { defaultChatId, type Chat, type Person } from "./chat_types";
+import { keptOnPhone } from "./kept";
+import { onPeopleStatus, statusOf } from "./people_status";
+import { server, ServerError } from "./server";
+import { isBotThread, useStore } from "./store";
+import { stateOf } from "./turn_reading";
 
 const request: SpaceRequest = (path, init) => server(path, init);
 
@@ -36,67 +44,100 @@ export type SpaceRecord = {
   roles: SpaceRoleDef[];
   conversations: SpaceConversation[];
   categories: SpaceChannelCategory[];
+  /** Unread messages in the Space's own channel. */
+  unread: number;
 };
 
 type SpaceState = {
   /** Left out until the server answered once. */
   records?: Record<string, SpaceRecord>;
+  /** The ones that ask for two-factor authentication, which this person doesn't have on. Nothing in them can be read. */
+  closed: Space[];
   /** What others asked this person to join. */
   invitations: SpaceInvitation[];
   problem?: string;
   load: () => Promise<void>;
+  /** Reads one Space again, or only its channels and what is unread in them. */
+  reload: (id: string, part?: "channels") => Promise<void>;
   /** Does something in a Space, then shows how the server has it now. */
   change: <T>(work: () => Promise<T>) => Promise<T>;
 };
 
 async function read(space: Space): Promise<SpaceRecord> {
-  const [{ members }, roles, { conversations, categories = [] }] = await Promise.all([
+  const [{ members }, roles, { conversations, categories = [], everyone_unread_count: unread = 0 }] = await Promise.all([
     spaceApi.members(space.id),
     spaceApi.roles(space.id),
     spaceApi.conversations(space.id),
   ]);
-  return { space, members, roles: roles.sort((a, b) => b.position - a.position), conversations, categories };
+  return { space, members, roles: roles.sort((a, b) => b.position - a.position), conversations, categories, unread };
 }
 
-/** Puts the Spaces' people and channels where Chats draws them from. What it knows of a chat stays. */
+/** Whether a Space that can't be read is closed to people without two-factor. The server only says no, so its settings are asked for too, as on the desktop. */
+const isClosed = async (space: Space, reason: unknown) =>
+  !useAccount.getState().account?.twoFactor &&
+  reason instanceof ServerError &&
+  reason.status === 403 &&
+  (await spaceApi.security.get(space.id).then(
+    () => false,
+    (refused: unknown) => refused instanceof ServerError && refused.status === 403,
+  ));
+
+/** The Bots that are at something right now, as one text so a change of it is easy to see. */
+const workingBots = () => {
+  const threads = new Set(useStore.getState().conversations.flatMap((item) => (isBotThread(item) && stateOf(item) === "working" ? [item.id] : [])));
+  return useBots.getState().bots.flatMap((bot) => (threads.has(bot.thread_id) ? [bot.id] : [])).join(" ");
+};
+
+/** The person's own Bots, who can be named in a chat but aren't in it. */
+const botPeople = (ownerId: string): Person[] => {
+  const working = new Set(workingBots().split(" "));
+  return useBots
+    .getState()
+    .bots
+    .filter((bot) => !bot.disabled_at)
+    .map((bot) => ({ id: bot.id, name: bot.name, ownerId, line: bot.card.job || undefined, presence: working.has(bot.id) ? "working" : "idle" }));
+};
+
+/** Everyone the Spaces hold, with how they are right now. */
+function everyone(records: SpaceRecord[]): Person[] {
+  const members = new Map(records.flatMap((record) => record.members.map((member) => [member.user_id, member] as const)));
+  return [
+    ...[...members.values()].map((member): Person => ({ id: member.user_id, name: member.name, picture: member.avatar_version || undefined, outline: avatarOutline(member.avatar_decoration), portrait: member.portrait_slot ?? undefined, ...statusOf(member.user_id) })),
+    ...botPeople(currentUserId()),
+  ];
+}
+
+const chatsOf = ({ space, members, roles, conversations, unread }: SpaceRecord): Chat[] => [
+  {
+    id: defaultChatId(space.id),
+    spaceId: space.id,
+    kind: "text",
+    name: space.general_channel_name || "general",
+    memberIds: members.map((member) => member.user_id),
+    unread,
+  },
+  ...conversations.map((item): Chat => {
+    const audience = channelAudience(item);
+    return {
+      id: item.id,
+      spaceId: space.id,
+      kind: audience === "space" ? item.kind : audience,
+      // The other person may have left the Space, and then nobody in it has their name.
+      name: audience === "direct" ? (item.left_name ?? "") : item.title,
+      memberIds: audience === "space" ? channelReaders(item, members, roles).map((member) => member.user_id) : item.participants.flatMap((person) => person.user_id ?? []),
+      unread: item.unread_count ?? 0,
+    };
+  }),
+];
+
+/** Puts the Spaces' people and channels where Chats draws them from. Only what is muted is the phone's own. */
 function show(records: SpaceRecord[]) {
   useChats.setState((state) => {
-    const known = new Map(state.chats.map((chat) => [chat.id, chat]));
-    const bots = new Set(state.people.flatMap((person) => (person.ownerId ? [person.id] : [])));
-    const botsIn = (id: string) => known.get(id)?.memberIds.filter((each) => bots.has(each)) ?? [];
-    const chats = records.flatMap(({ space, members, roles, conversations }): Chat[] => {
-      const everyone = members.map((member) => member.user_id);
-      const main = defaultChatId(space.id);
-      return [
-        { ...(known.get(main) ?? { unread: 0 }), id: main, spaceId: space.id, kind: "text", name: space.general_channel_name || "general", memberIds: [...everyone, ...botsIn(main)] },
-        ...conversations.map((item): Chat => {
-          const audience = channelAudience(item);
-          const inside =
-            audience === "space"
-              ? channelReaders(item, members, roles).map((member) => member.user_id)
-              : item.participants.flatMap((person) => person.user_id ?? []);
-          return {
-            ...(known.get(item.id) ?? { unread: item.unread_count ?? 0 }),
-            id: item.id,
-            spaceId: space.id,
-            kind: audience === "space" ? item.kind : audience,
-            name: audience === "direct" ? "" : item.title,
-            memberIds: [...inside, ...botsIn(item.id)],
-          };
-        }),
-      ];
-    });
-    const met = new Set(state.people.map((person) => person.id));
-    const fresh = new Map(records.flatMap(({ members }) => members.filter((member) => !met.has(member.user_id)).map((member) => [member.user_id, member])));
-    const old = new Map(state.spaces.map((space) => [space.id, space]));
+    const muted = new Set(state.chats.flatMap((chat) => (chat.muted ? [chat.id] : [])));
     return {
-      chats,
-      people: [...state.people, ...[...fresh.values()].map((member) => ({ id: member.user_id, name: member.name, presence: "offline" as const }))],
-      spaces: records.map(({ space, members }) => ({
-        id: space.id,
-        name: space.name,
-        memberIds: [...members.map((member) => member.user_id), ...(old.get(space.id)?.memberIds.filter((id) => bots.has(id)) ?? [])],
-      })),
+      chats: records.flatMap(chatsOf).map((chat) => (muted.has(chat.id) ? { ...chat, muted: true } : chat)),
+      people: everyone(records),
+      spaces: records.map(({ space, members }) => ({ id: space.id, name: space.name, memberIds: members.map((member) => member.user_id) })),
       spaceId: records.some(({ space }) => space.id === state.spaceId) ? state.spaceId : (records[0]?.space.id ?? ""),
     };
   });
@@ -105,36 +146,84 @@ function show(records: SpaceRecord[]) {
 let latest = 0;
 
 /** The person's Spaces. The server keeps them, so no computer has to be awake. */
-export const useSpaces = create<SpaceState>((set, get) => ({
-  invitations: [],
-  load: async () => {
-    const asked = ++latest;
-    try {
-      const { spaces, invitations } = await request<{ spaces: Space[]; invitations: SpaceInvitation[] }>("/spaces");
-      const results = await Promise.allSettled(spaces.map(read));
-      // A newer question's answer must not be replaced by an older one.
-      if (asked !== latest) return;
-      const before = get().records;
-      const records = results.flatMap((result, index) => {
-        const last = before?.[spaces[index]!.id];
-        return result.status === "fulfilled" ? result.value : last ? { ...last, space: spaces[index]! } : [];
-      });
-      const failed = results.find((result) => result.status === "rejected");
-      set({ records: Object.fromEntries(records.map((item) => [item.space.id, item])), invitations, problem: failed && reasonOf(failed.reason) });
-      show(records);
-    } catch (reason) {
-      if (asked === latest) set({ problem: reasonOf(reason) });
-    }
-  },
-  change: async (work) => {
-    try {
-      return await work();
-    } finally {
-      // Some of it can have happened before it failed.
-      await get().load();
-    }
-  },
-}));
+export const useSpaces = create<SpaceState>()(
+  persist(
+    (set, get) => ({
+      closed: [],
+      invitations: [],
+      load: async () => {
+        const asked = ++latest;
+        try {
+          const { spaces, invitations } = await request<{ spaces: Space[]; invitations: SpaceInvitation[] }>("/spaces");
+          const results = await Promise.allSettled(spaces.map(read));
+          const shut = await Promise.all(results.map((result, index) => result.status === "rejected" && isClosed(spaces[index]!, result.reason)));
+          // A newer question's answer must not be replaced by an older one.
+          if (asked !== latest) return;
+          const before = get().records;
+          const records = results.flatMap((result, index) => {
+            const last = shut[index] ? undefined : before?.[spaces[index]!.id];
+            return result.status === "fulfilled" ? result.value : last ? { ...last, space: spaces[index]! } : [];
+          });
+          const failed = results.find((result, index): result is PromiseRejectedResult => result.status === "rejected" && !shut[index]);
+          set({ records: Object.fromEntries(records.map((item) => [item.space.id, item])), closed: spaces.filter((_, index) => shut[index]), invitations, problem: failed && reasonOf(failed.reason) });
+          show(records);
+        } catch (reason) {
+          if (asked === latest) set({ problem: reasonOf(reason) });
+        }
+      },
+      reload: async (id, part) => {
+        const before = get().records?.[id];
+        if (!before) return;
+        const next: SpaceRecord =
+          part === "channels"
+            ? await spaceApi.conversations(id).then(({ conversations, categories = [], everyone_unread_count: unread = 0 }) => ({ ...before, conversations, categories, unread }))
+            : await read(before.space);
+        const { records } = get();
+        // It can be gone, or be read in full, while this was on its way.
+        if (!records?.[id]) return;
+        const now = { ...records, [id]: part ? { ...records[id], conversations: next.conversations, categories: next.categories, unread: next.unread } : next };
+        set({ records: now });
+        show(Object.values(now));
+      },
+      change: async (work) => {
+        try {
+          return await work();
+        } finally {
+          // Some of it can have happened before it failed.
+          await get().load();
+        }
+      },
+    }),
+    {
+      name: "spaces",
+      version: 2,
+      storage: keptOnPhone(),
+      partialize: ({ records, invitations }) => ({ records, invitations }),
+    },
+  ),
+);
+
+const redraw = () => {
+  const { records } = useSpaces.getState();
+  if (records) useChats.setState({ people: everyone(Object.values(records)) });
+};
+onPeopleStatus(redraw);
+useBots.subscribe((state, before) => {
+  if (state.bots !== before.bots) redraw();
+});
+let atWork = workingBots();
+useStore.subscribe((state, before) => {
+  if (state.conversations === before.conversations) return;
+  const now = workingBots();
+  if (now === atWork) return;
+  atWork = now;
+  redraw();
+});
+useAccount.subscribe((state, before) => {
+  if (state.account?.twoFactor && !before.account?.twoFactor && useSpaces.getState().closed.length) void useSpaces.getState().load();
+  if (state.account?.id !== before.account?.id && before.account) useSpaces.setState({ records: undefined, closed: [], invitations: [], problem: undefined });
+});
+rolesOf.current = (spaceId) => (useSpaces.getState().records?.[spaceId]?.roles ?? []).filter((role) => role.mentionable && !role.is_default);
 
 export const useSpace = (id: string | undefined): SpaceRecord | undefined => useSpaces((state) => (id ? state.records?.[id] : undefined));
 
@@ -153,7 +242,7 @@ export function useNameColors(spaceId: string) {
 /** Opens the chat with exactly these people in the open Space, made if there is none yet. */
 export async function openDirect(personIds: string[]): Promise<string> {
   const { chats, spaceId } = useChats.getState();
-  const inside = [me, ...personIds];
+  const inside = [currentUserId(), ...personIds];
   const known = chats.find(
     (item) =>
       item.spaceId === spaceId &&

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { invoke } from "@/native/invoke";
 import { accountGlobalKey, createDeviceSettingMap } from "@/shared/lib/device_setting_map";
 import { pickPaths } from "@/shared/lib/file_pick";
-import { isAbsoluteFolder, parseRemoteFolder } from "@/shared/lib/remote_folder";
+import { isAbsoluteFolder, parseRemoteFolder } from "@misty/work/project/remote_folder";
 import { isOfflineError, resolveProjectTarget, useRemoteTargetHealth } from "@/features/editor";
 import { pickRemoteFolder } from "./remote_folder_pick";
 import { failureText } from "@/desktop/shell/DesktopLayout/workbench/worktrees";
@@ -43,6 +43,7 @@ export function getWorkspaceFolders(scope: string) {
     Object.fromEntries(Object.entries(kept).map(([id, path]) => [id, placeFolder(scope, path)]))
   );
 }
+export const subscribeWorkspaceFolders = (listener: () => void) => folders.subscribe(listener);
 export function useWorkspaceFolder(scope: string, id?: string) {
   const map = folders.useEntry(id ? scope : undefined);
   return usePlacedFolder(scope, id && map && Object.hasOwn(map, id) ? map[id] : undefined);

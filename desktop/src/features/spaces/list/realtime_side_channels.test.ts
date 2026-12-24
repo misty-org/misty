@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { coalescedReload, coalescedReloadPending, resetCoalescedReloads } from "./coalesced_reload";
+import {
+  coalescedReload,
+  coalescedReloadPending,
+  resetCoalescedReloads,
+} from "@misty/work/realtime/coalesced_reload";
 import {
   dispatchRealtimeExtra,
   onRealtimeOpen,

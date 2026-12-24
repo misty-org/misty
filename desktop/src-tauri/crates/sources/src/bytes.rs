@@ -5,59 +5,18 @@
 //! per source, kept under a size limit, the oldest going first), so a preview opened twice is
 //! fetched once.
 use std::{
-    future::Future,
     io::{Read, Seek, SeekFrom},
     path::{Path, PathBuf},
-    pin::Pin,
     sync::Arc,
 };
 
 use files::{disk::CheckedDir, Access};
-use serde::{Deserialize, Serialize};
 
+pub use crate::reach::{Boxed, ByteProvider, Stat, READ_MOST};
 use crate::{millis, store, Origin, Source, SourceError, SourceResult};
-
-pub type Boxed<'a, T> = Pin<Box<dyn Future<Output = SourceResult<T>> + Send + 'a>>;
 
 const BLOCK: u64 = 1024 * 1024;
 const CACHE_MOST: u64 = 4 * 1024 * 1024 * 1024;
-pub const READ_MOST: u64 = 8 * 1024 * 1024;
-
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Stat {
-    pub path: String,
-    pub name: String,
-    pub folder: bool,
-    pub size: u64,
-    pub modified: i64,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub etag: Option<String>,
-    /// Shown by the storage, with no bytes to copy, such as a Google Doc.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub online_only: bool,
-}
-
-impl Stat {
-    /// Whether two looks at one item saw the same version of it.
-    pub fn same_version(&self, other: &Self) -> bool {
-        match (&self.etag, &other.etag) {
-            (Some(one), Some(two)) => one.trim_matches('"') == two.trim_matches('"'),
-            (None, None) => self.size == other.size && self.modified == other.modified,
-            // One look was a listing, which may say its times more exactly than the other.
-            _ => self.size == other.size && self.modified / 1000 == other.modified / 1000,
-        }
-    }
-}
-
-pub trait ByteProvider: Send + Sync {
-    fn stat<'a>(&'a self, path: &'a str) -> Boxed<'a, Stat>;
-    fn list<'a>(&'a self, path: &'a str) -> Boxed<'a, Vec<Stat>>;
-    fn read_range<'a>(&'a self, path: &'a str, offset: u64, len: u64) -> Boxed<'a, Vec<u8>>;
-    fn remote(&self) -> bool {
-        true
-    }
-}
 
 pub struct Local {
     root: PathBuf,

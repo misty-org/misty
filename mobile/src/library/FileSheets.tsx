@@ -1,21 +1,23 @@
-import { afterSheet, ActionSheet, BottomSheet, Button, ChatRow, Text, TextField } from "@misty/ui-native";
+import { afterSheet, ActionSheet, ConfirmSheet, Field } from "@misty/ui-native";
+import { useNavigation } from "@react-navigation/native";
 import * as Sharing from "expo-sharing";
 import { File, Paths } from "expo-file-system";
-import { Clock, PencilLine, Share, Trash2 } from "lucide-react-native";
+import { Clock, Info, PencilLine, Share, Trash2, Upload } from "lucide-react-native";
 import { useState } from "react";
-import { View } from "react-native";
-import { Face } from "@/chats/Face";
-import { me, useChats } from "@/model/chat_store";
-import { latest, useLibrary } from "@/model/library_store";
-import type { FileVersion, LibraryFile } from "@/model/library_types";
+import { reasonOf } from "@/model/reason";
+import { latest, useLibrary, versionCount } from "@/model/library_store";
+import type { LibraryFile } from "@/model/library_types";
+import type { PagesNavigation } from "@/shell/pages";
 import { contentsOf } from "./contents";
-import { agoText, renamed, sizeText, titleOf } from "./kinds";
+import { renamed, titleOf } from "./kinds";
+import { useLibraryRights } from "./rights";
+import { uploadVersion } from "./upload";
 
-export type FileStep = "menu" | "rename" | "versions" | "delete";
+export type FileStep = "menu" | "rename" | "delete";
 
 /** Hands a copy to another app, under the name it has in the Library. */
 export async function shareFile(file: LibraryFile, version = latest(file)) {
-  const from = new File(await contentsOf(version));
+  const from = new File(await contentsOf(file, version));
   const copy = new File(Paths.cache, file.name.replace(/\//g, "-"));
   if (copy.exists) copy.delete();
   await from.copy(copy);
@@ -27,20 +29,27 @@ export function FileSheets({
   file,
   step,
   onStep,
-  onVersion,
+  onProblem,
   onDeleted,
 }: {
   file: LibraryFile;
   step?: FileStep;
   onStep: (step?: FileStep) => void;
-  onVersion: (version: FileVersion) => void;
+  /** Says why something didn't work, or takes that back. */
+  onProblem: (problem?: string) => void;
   onDeleted?: () => void;
 }) {
+  const navigation = useNavigation<PagesNavigation>();
   const { rename, remove } = useLibrary();
+  const { canWrite, canDelete } = useLibraryRights(file.spaceId);
   const close = () => onStep(undefined);
   // iOS won't raise a sheet while another is leaving, so a step waits for the menu to go.
   const next = (to: FileStep) => afterSheet(() => onStep(to));
-  const onPhone = latest(file).source !== undefined;
+  const later = (work: () => Promise<unknown>) =>
+    afterSheet(async () => {
+      onProblem(undefined);
+      await work().catch((reason: unknown) => onProblem(reasonOf(reason)));
+    });
   return (
     <>
       <ActionSheet
@@ -48,10 +57,16 @@ export function FileSheets({
         onClose={close}
         label={titleOf(file.name)}
         rows={[
-          { label: "Rename", icon: PencilLine, onPress: () => next("rename") },
-          { label: "Versions", icon: Clock, detail: String(file.versions.length), onPress: () => next("versions") },
-          ...(onPhone ? [{ label: "Share a copy", icon: Share, onPress: () => afterSheet(() => shareFile(file)) }] : []),
-          { label: "Delete", icon: Trash2, danger: true, onPress: () => next("delete") },
+          { label: "Details", icon: Info, onPress: () => navigation.navigate("FileDetails", { id: file.id }) },
+          { label: "Activity", icon: Clock, detail: String(versionCount(file)), onPress: () => navigation.navigate("FileDetails", { id: file.id, tab: "activity" }) },
+          { label: "Share a copy", icon: Share, onPress: () => later(() => shareFile(file)) },
+          ...(canWrite
+            ? [
+                { label: "Upload new version", icon: Upload, onPress: () => later(() => uploadVersion(file)) },
+                { label: "Rename", icon: PencilLine, onPress: () => next("rename") },
+              ]
+            : []),
+          ...(canDelete(file) ? [{ label: "Delete", icon: Trash2, danger: true, onPress: () => next("delete") }] : []),
         ]}
       />
       <RenameSheet
@@ -59,92 +74,29 @@ export function FileSheets({
         open={step === "rename"}
         name={file.name}
         onClose={close}
-        onRename={(name) => {
-          rename(file.id, name);
-          close();
-        }}
+        onRename={(name) => rename(file.id, name)}
       />
-      <VersionsSheet
-        open={step === "versions"}
-        file={file}
-        onClose={close}
-        onVersion={(version) => {
-          close();
-          onVersion(version);
-        }}
-      />
-      <BottomSheet
+      <ConfirmSheet
         open={step === "delete"}
         onClose={close}
         title={`Delete “${titleOf(file.name)}”?`}
-        footer={
-          <View className="flex-row gap-2 px-3 pt-4">
-            <Button size="lg" variant="quiet" label="Cancel" onPress={close} className="flex-1" />
-            <Button
-              size="lg"
-              variant="danger"
-              label="Delete"
-              className="flex-1"
-              onPress={() => {
-                close();
-                onDeleted?.();
-                remove(file.id);
-              }}
-            />
-          </View>
-        }
-      >
-        <Text tone="muted" className="px-4">
-          {file.versions.length > 1 ? `All ${file.versions.length} versions go too, for everyone in the Space.` : "It goes for everyone in the Space."}
-        </Text>
-      </BottomSheet>
+        body="It and all its versions are deleted for everyone in this Space. This can’t be undone."
+        confirm="Delete"
+        danger
+        onConfirm={async () => {
+          await remove(file.id);
+          onDeleted?.();
+        }}
+      />
     </>
   );
 }
 
-function RenameSheet({ open, name, onClose, onRename }: { open: boolean; name: string; onClose: () => void; onRename: (name: string) => void }) {
+function RenameSheet({ open, name, onClose, onRename }: { open: boolean; name: string; onClose: () => void; onRename: (name: string) => Promise<void> }) {
   const [title, setTitle] = useState(titleOf(name));
-  const done = () => title.trim() && onRename(renamed(name, title));
   return (
-    <BottomSheet
-      open={open}
-      onClose={onClose}
-      title="Rename"
-      footer={
-        <View className="flex-row gap-2 px-3 pt-4">
-          <Button size="lg" variant="quiet" label="Cancel" onPress={onClose} className="flex-1" />
-          <Button size="lg" variant="primary" label="Rename" disabled={!title.trim()} onPress={done} className="flex-1" />
-        </View>
-      }
-    >
-      <TextField autoFocus selectTextOnFocus label="Name" value={title} onChangeText={setTitle} onSubmitEditing={done} returnKeyType="done" className="mx-3" />
-    </BottomSheet>
-  );
-}
-
-function VersionsSheet({ open, file, onClose, onVersion }: { open: boolean; file: LibraryFile; onClose: () => void; onVersion: (version: FileVersion) => void }) {
-  const people = useChats((state) => state.people);
-  const now = latest(file).version;
-  return (
-    <BottomSheet
-      open={open}
-      onClose={onClose}
-      title="Versions"
-      footer={<Button size="lg" variant="secondary" label="Close" onPress={onClose} className="mx-3 mt-2" />}
-    >
-      {[...file.versions].reverse().map((version) => {
-        const person = people.find((item) => item.id === version.savedBy);
-        return (
-          <ChatRow
-            key={version.version}
-            face={person ? <Face person={person} /> : null}
-            name={version.version === now ? "Latest" : `Version ${version.version}`}
-            line={`${version.savedBy === me ? "You" : (person?.name ?? "Someone")}, ${sizeText(version.size)}`}
-            when={agoText(version.at)}
-            onPress={() => onVersion(version)}
-          />
-        );
-      })}
-    </BottomSheet>
+    <ConfirmSheet open={open} onClose={onClose} title="Rename" confirm="Rename" disabled={!title.trim()} onConfirm={() => onRename(renamed(name, title))}>
+      {(submit) => <Field autoFocus selectTextOnFocus label="Name" value={title} onChangeText={setTitle} onSubmitEditing={submit} returnKeyType="done" />}
+    </ConfirmSheet>
   );
 }

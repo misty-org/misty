@@ -1,6 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type * as UiModule from "@misty/ui";
 
 const mocks = vi.hoisted(() => ({
   setPassword: vi.fn(),
@@ -8,12 +7,6 @@ const mocks = vi.hoisted(() => ({
   current: "",
   choice: null as null | { mode: string; url?: string },
   tauri: true,
-  notify: vi.fn((_notice: { message: string }) => ({ dismiss: () => undefined })),
-}));
-
-vi.mock("@misty/ui", async (original) => ({
-  ...(await original<typeof UiModule>()),
-  notify: mocks.notify,
 }));
 
 vi.mock("@/features/account/sessions/account_password", () => ({
@@ -31,11 +24,9 @@ import { AuthContext } from "@/features/account/sessions/auth_state";
 import type { AuthContextValue } from "@/features/account/sessions/auth_session";
 import { ChoosePasswordScreen } from "./ChoosePasswordScreen";
 
-const said = () => mocks.notify.mock.calls.map(([notice]) => notice.message);
 const flush = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
 beforeEach(() => {
-  mocks.notify.mockClear();
   for (const fn of [mocks.setPassword, mocks.save]) fn.mockReset();
   mocks.current = "";
   mocks.choice = null;
@@ -74,27 +65,29 @@ describe("choosing the first password after a setup key", () => {
 
   it("says when the two don't match", () => {
     const { fill } = show();
-    fill("one", "two");
-    expect(said()).toContain("The passwords don't match.");
+    fill("correct horse", "correct mule");
+    expect(screen.getByText("The passwords don't match.")).toBeTruthy();
     expect(mocks.setPassword).not.toHaveBeenCalled();
   });
 
   it("says why the password wasn't set", async () => {
     const { onDone, fill } = show();
     mocks.setPassword.mockRejectedValueOnce(new Error("Too short."));
-    fill("a", "a");
+    fill("correct horse", "correct horse");
     await flush();
-    expect(said()).toContain("Too short.");
+    expect(screen.getByText("Too short.")).toBeTruthy();
     mocks.setPassword.mockRejectedValueOnce("x");
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     await flush();
-    expect(said()).toContain("Misty couldn't set that password.");
+    expect(screen.getByText("Misty couldn't set that password.")).toBeTruthy();
     expect(onDone).not.toHaveBeenCalled();
   });
 
   it("asks for a new setup key once the session has ended", () => {
     const { fill } = show(null);
-    fill("a", "a");
-    expect(said()).toContain("Your session ended. Use a new setup key to sign in again.");
+    fill("correct horse", "correct horse");
+    expect(
+      screen.getByText("Your session ended. Use a new setup key to sign in again."),
+    ).toBeTruthy();
   });
 });

@@ -1,5 +1,5 @@
 import { invoke as tauriInvoke } from "@tauri-apps/api/core";
-import { parseRemoteFolder, type RemoteFolder } from "@/shared/lib/remote_folder";
+import { parseRemoteFolder, type RemoteFolder } from "@misty/work/project/remote_folder";
 import { hasTauriInternals } from "./tauri";
 
 type Args = Record<string, unknown>;
@@ -41,6 +41,9 @@ function folderElsewhere(args: Args): RemoteFolder | undefined {
   return undefined;
 }
 
+/** What this app tells one of the person's other devices. An answer can name a folder without working in it. */
+const ANSWERS = new Set(["host_request_answer"]);
+
 /** The computer a command is for, when that isn't this one. */
 function elsewhere(args: Args): RemoteFolder | undefined {
   const found = folderElsewhere(args);
@@ -56,7 +59,7 @@ function elsewhere(args: Args): RemoteFolder | undefined {
 export function invoke<T>(command: string, args?: Args): Promise<T> {
   // Work in a folder on another computer never falls back to this one.
   const folder = args && elsewhere(args);
-  if (folder) {
+  if (folder && !ANSWERS.has(command)) {
     const call = elsewherePort.call;
     if (!call) return Promise.reject(new Error("That folder is on another computer."));
     return call(command, args, folder) as Promise<T>;

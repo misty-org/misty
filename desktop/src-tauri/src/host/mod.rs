@@ -513,8 +513,13 @@ async fn after_connect() {
     if let Ok(client) = hub.client().await {
         watch_client_lifecycle(client);
     }
-    if let Err(error) = provide_session(&hub, &api_base, &account).await {
+    if let Err(error) = join_account(&hub, &api_base, &account).await {
         eprintln!("Misty's agents host has no session of its own yet: {error}");
+        in_background(join_account_later(
+            hub.clone(),
+            api_base.clone(),
+            account.clone(),
+        ));
     }
     adopt::adopt_tokens(&hub).await;
     announce_mcp(&hub).await;
@@ -594,6 +599,47 @@ async fn hand_off_later() {
     if client.request(stop).await.is_ok() {
         handoff_wanted().store(false, std::sync::atomic::Ordering::SeqCst);
     }
+}
+
+async fn join_account(hub: &Arc<Hub>, api_base: &url::Url, account: &str) -> Result<(), String> {
+    provide_session(hub, api_base, account).await?;
+    if let Err(error) = tell_own_keys(hub, account).await {
+        eprintln!("Misty's agents host doesn't know this computer's keys: {error}");
+    }
+    Ok(())
+}
+
+/// The server gives the host a session once this computer is confirmed and it can be reached, so this asks
+/// again until then, or until the account or the host is another one.
+async fn join_account_later(hub: Arc<Hub>, api_base: url::Url, account: String) {
+    for wait in [5, 10, 20].into_iter().chain(std::iter::repeat(30)) {
+        tokio::time::sleep(std::time::Duration::from_secs(wait)).await;
+        let still = signed().is_some_and(|(base, id)| base == api_base && id == account)
+            && current().is_ok_and(|now| Arc::ptr_eq(&now, &hub));
+        if !still || join_account(&hub, &api_base, &account).await.is_ok() {
+            return;
+        }
+    }
+}
+
+/// The host counts a Bot's card or a removed device only when a key it knows signed it, and it can't read
+/// the app's own store.
+async fn tell_own_keys(hub: &Arc<Hub>, account: &str) -> Result<(), String> {
+    let account = account.to_owned();
+    let keys = tokio::task::spawn_blocking(move || {
+        let device_id = crate::devices::agent_control_commands::account_device_id()?;
+        crate::devices::agent_control_commands::device_keys_summary(&account, &device_id)
+    })
+    .await
+    .map_err(|error| error.to_string())??;
+    hub.request(ClientMessage::RemoteControlOwnKeys {
+        device_id: keys.device_id,
+        user_present_jkt: keys.user_present_jkt,
+        background_jkt: keys.background_jkt,
+    })
+    .await
+    .map(|_| ())
+    .map_err(failed)
 }
 
 async fn provide_session(hub: &Arc<Hub>, api_base: &url::Url, account: &str) -> Result<(), String> {
@@ -890,79 +936,4 @@ async fn connect(paths: &SessionPaths) -> Result<HostClient, HostError> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[cfg(unix)]
-    #[test]
-    fn the_same_build_number_can_still_need_a_terminal_host_upgrade() {
-        assert!(needs_handoff(APP_VERSION, APP_VERSION, true));
-        assert!(!needs_handoff(APP_VERSION, APP_VERSION, false));
-        assert!(needs_handoff("0.9.4", "0.9.5", false));
-        assert!(!needs_handoff("0.9.5", "0.9.4", true));
-    }
-
-    #[test]
-    fn only_an_older_host_is_handed_over() {
-        assert!(older("0.9.4", "0.9.5"));
-        assert!(older("0.9.9", "0.10.0"));
-        assert!(older("1.0.0-beta.1", "1.0.0"));
-        assert!(!older("0.9.5", "0.9.5"));
-        assert!(!older("0.10.0", "0.9.9"));
-        assert!(!older("1.0.0", "1.0.0-beta.1"));
-        assert!(!older("1.0.1", "1.0.0"));
-    }
-
-    #[test]
-    fn a_dev_build_keeps_its_hosts_apart_from_releases() {
-        assert!(channel().starts_with("dev-"));
-        let paths = session_paths("https://misty.example", "acct-1").unwrap();
-        assert_eq!(paths.channel, channel());
-        assert_eq!(
-            paths.session,
-            protocol::paths::session_name("https://misty.example", "acct-1")
-        );
-        assert!(paths.dir.ends_with(
-            Path::new("shared/host")
-                .join(channel())
-                .join(&paths.session)
-        ));
-    }
-
-    #[test]
-    fn self_heal_backoff_starts_immediate_and_caps_cleanly() {
-        assert_eq!(backoff_for_failure(0), Duration::ZERO);
-        assert_eq!(backoff_for_failure(1), Duration::from_millis(500));
-        assert_eq!(backoff_for_failure(2), Duration::from_secs(2));
-        assert_eq!(backoff_for_failure(3), Duration::from_secs(5));
-        assert_eq!(backoff_for_failure(10), Duration::from_secs(15));
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn detects_live_current_pid_and_dead_zero_pid() {
-        assert!(is_pid_alive(std::process::id()));
-        assert!(!is_pid_alive(0));
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn host_lock_held_reports_true_while_locked_and_false_otherwise() {
-        let dir = std::env::temp_dir().join(format!("misty-host-lock-test-{}", std::process::id()));
-        let paths = SessionPaths::new(&dir, "dev-test", "sess-test").unwrap();
-        std::fs::create_dir_all(&paths.dir).unwrap();
-        assert!(!host_lock_held(&paths));
-        let file = std::fs::File::options()
-            .create(true)
-            .truncate(false)
-            .write(true)
-            .open(&paths.lock)
-            .unwrap();
-        assert!(!host_lock_held(&paths));
-        file.try_lock().unwrap();
-        assert!(host_lock_held(&paths));
-        drop(file);
-        assert!(!host_lock_held(&paths));
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-}
+mod tests;
