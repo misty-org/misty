@@ -4,6 +4,7 @@ import { createBotJobsApi } from "@misty/work/bots/bot_jobs_api";
 import { makeBotId } from "@misty/work/bots/bot_records";
 import { hostSteerTurn } from "@misty/work/host/host_requests";
 import { sendQueuedMessage } from "@misty/work/host/queued_messages";
+import { refusedByHost } from "@misty/work/host/refused";
 import { apiRequest } from "@/api/client/request";
 import { resolveAPIBase } from "@/api/deployment/api";
 import {
@@ -32,14 +33,14 @@ export function formatStopStatus(status: BotStopStatus | null): string | null {
   return "Stopping";
 }
 
-function signHostProof(params: {
+async function signHostProof(params: {
   requestId: string;
   targetDeviceId: string;
   op: string;
   args: string;
 }): Promise<string> {
   return invoke<string>("auth_host_proof", {
-    apiBase: resolveAPIBase(),
+    apiBase: await resolveAPIBase(),
     requestId: params.requestId,
     targetDeviceId: params.targetDeviceId,
     op: params.op,
@@ -157,9 +158,11 @@ export function useBotTurns({
       );
       useSessionRegistry.getState().updateStatus(bot.sessionId, "working", "Running turn");
 
-      // Create server-side Bot job record when online (best-effort if offline/local test).
-      void createBotJobsApi(apiRequest)
+      // The host uses the run's id for the job too, so both sides write to one record.
+      const jobs = createBotJobsApi(apiRequest);
+      const created = jobs
         .createJob(bot.botId, {
+          id: runId,
           session_id: bot.sessionId,
           device_id: targetDeviceId,
           card_version: bot.card_version || 1,
@@ -168,6 +171,12 @@ export function useBotTurns({
         })
         .then((job) => useBotControllerStore.getState().upsertJob(bot.botId, job))
         .catch(() => undefined);
+      // A turn the host refused never reports an end, so its job is closed here.
+      const closeJob = (reason: string) =>
+        void created
+          .then(() => jobs.stopJob(bot.botId, runId, reason))
+          .then((job) => useBotControllerStore.getState().upsertJob(bot.botId, job))
+          .catch(() => undefined);
 
       try {
         const ack = await hostRemoteTurnStart(targetDeviceId, {
@@ -187,6 +196,7 @@ export function useBotTurns({
           useBotControllerStore
             .getState()
             .appendBotEvent(bot.botId, runId, "failed", { error: msg });
+          closeJob(msg);
           useSessionRegistry.getState().updateStatus(bot.sessionId, "needs_you", msg);
           setComposerError(msg);
           notify({ tone: "error", message: msg });
@@ -199,6 +209,7 @@ export function useBotTurns({
       } catch (err) {
         const msg = errorText(err);
         useBotControllerStore.getState().appendBotEvent(bot.botId, runId, "failed", { error: msg });
+        if (refusedByHost(err)) closeJob(msg);
         useSessionRegistry.getState().updateStatus(bot.sessionId, "needs_you", msg);
         setComposerError(msg);
         notify({ tone: "error", message: msg });

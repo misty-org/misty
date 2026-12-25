@@ -29,6 +29,8 @@ export function validEvent(value: unknown): value is AccountEvent {
       "conversation-titles",
       "conversation",
       "bot",
+      "bot_job",
+      "bot_question",
       "queued_message",
       "security.new_sign_in",
       "security.session_revoked",

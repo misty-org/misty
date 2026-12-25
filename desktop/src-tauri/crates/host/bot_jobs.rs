@@ -423,6 +423,8 @@ pub struct ActiveBotJob {
     pub job_id: String,
     pub bot_id: String,
     pub session_id: String,
+    /// The turn it is on now. The first one has the job's ID.
+    pub turn_id: String,
     pub queue_entry_id: String,
     pub provider: String,
     pub origin_kind: String,
@@ -459,6 +461,7 @@ impl ActiveBotJob {
     ) -> Self {
         let now = Instant::now();
         Self {
+            turn_id: job_id.clone(),
             job_id,
             bot_id,
             session_id,

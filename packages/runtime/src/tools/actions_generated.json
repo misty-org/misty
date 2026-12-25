@@ -1445,6 +1445,39 @@
       "undo": "none"
     },
     {
+      "action": "start",
+      "allowed_fields": [
+        "tasks",
+        "folder"
+      ],
+      "audience": "owner_only",
+      "card_covered": false,
+      "domain": "helpers",
+      "fixed_limit": "always_ask",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "tasks"
+      ],
+      "safety": "admin",
+      "summary": "Start up to 3 local agents (agent: claude, codex or grok) on separate parts of this job in a project folder from your card. The owner approves the exact tasks first. Say everything the agent needs in task, and give agents that work at the same time different files",
+      "undo": "none"
+    },
+    {
+      "action": "wait",
+      "allowed_fields": [],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "helpers",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "outside",
+      "required_fields": [],
+      "safety": "read",
+      "summary": "Wait for the agents this job started and read what they did. Call it again until all_finished is true. Agents that still work when your turn ends are stopped",
+      "undo": "none"
+    },
+    {
       "action": "list",
       "allowed_fields": [
         "botId"

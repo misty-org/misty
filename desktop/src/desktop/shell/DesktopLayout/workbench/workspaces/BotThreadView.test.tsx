@@ -24,6 +24,7 @@ const mocks = vi.hoisted(() => ({
   listDevices: vi.fn(),
   listJobs: vi.fn(),
   createJob: vi.fn(),
+  stopJob: vi.fn(),
   listQuestions: vi.fn(),
   listQueuedMessages: vi.fn(),
   listTurns: vi.fn(),
@@ -74,6 +75,7 @@ vi.mock("@misty/work/bots/bot_jobs_api", () => ({
   createBotJobsApi: () => ({
     listJobs: mocks.listJobs,
     createJob: mocks.createJob,
+    stopJob: mocks.stopJob,
     listQuestions: mocks.listQuestions,
     getDailyUsage: vi.fn().mockResolvedValue([]),
     listAuditLog: vi.fn().mockResolvedValue([]),
@@ -181,6 +183,7 @@ describe("BotThreadView", () => {
     ]);
     mocks.listJobs.mockResolvedValue([]);
     mocks.createJob.mockResolvedValue({ id: "job_1", bot_id: "bot_ops" });
+    mocks.stopJob.mockResolvedValue({ id: "job_1", bot_id: "bot_ops" });
     mocks.listQuestions.mockResolvedValue([]);
     mocks.listQueuedMessages.mockResolvedValue([]);
     mocks.listTurns.mockResolvedValue({ turns: [], change: 0, hasMore: false });

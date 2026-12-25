@@ -156,9 +156,9 @@ export const useHostsStore = useRemoteDevicesStore;
 
 const connection = createHostConnection({
   send: sendRealtimeMessage,
-  sign: ({ requestId, targetDeviceId, op, args }) =>
+  sign: async ({ requestId, targetDeviceId, op, args }) =>
     invoke<string>("auth_host_proof", {
-      apiBase: resolveAPIBase(),
+      apiBase: await resolveAPIBase(),
       requestId,
       targetDeviceId,
       op,

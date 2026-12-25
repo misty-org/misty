@@ -83,6 +83,7 @@ impl RemoteControl {
             owner_client: REMOTE_ENGINE_CLIENT,
             host_label: computer_name(),
             project: args["project"] == true,
+            approved_here: false,
             verified_card: None,
             origin_kind: "user".to_owned(),
         };

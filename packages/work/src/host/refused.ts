@@ -7,3 +7,8 @@ export class Refused extends Error {
     this.code = code;
   }
 }
+
+/** The other computer answered no. A lost or slow connection isn't that: the work may have started there. */
+export function refusedByHost(error: unknown): boolean {
+  return error instanceof Refused && error.code !== "no_answer" && error.code !== "unavailable";
+}

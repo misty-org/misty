@@ -239,6 +239,53 @@ fn tainted_bot_asks_before_delegating_to_more_powerful_bot() {
 }
 
 #[test]
+fn a_bot_asks_every_time_before_it_starts_agents() {
+    let params = json!({ "tasks": [{ "agent": "codex", "title": "Fix", "task": "Fix it" }] });
+    let taint = TaintState::default();
+    let on_card = BotCardScope {
+        allowed_projects: vec!["/work/shop".into()],
+        approved_actions: vec!["helpers.start".into()],
+        ..Default::default()
+    };
+    let no_project = BotCardScope::default();
+    let decide = |caller, mode, card| {
+        evaluate_call(&GateInput {
+            caller,
+            mode,
+            domain: "helpers",
+            action: "start",
+            params: &params,
+            taint: &taint,
+            card,
+            target_bot_card: None,
+            target_is_public_memory: false,
+            automation_has_script: false,
+            script_is_approved: true,
+        })
+    };
+    for mode in [
+        PermissionMode::Ask,
+        PermissionMode::ApprovedAhead,
+        PermissionMode::Bypass,
+    ] {
+        assert!(matches!(
+            decide(CallerKind::Bot, mode, &on_card),
+            GateDecision::Ask { .. }
+        ));
+        assert!(matches!(
+            decide(CallerKind::Bot, mode, &no_project),
+            GateDecision::Deny { .. }
+        ));
+        for caller in [CallerKind::OrdinaryChat, CallerKind::AutomationScript] {
+            assert!(matches!(
+                decide(caller, mode, &on_card),
+                GateDecision::Deny { .. }
+            ));
+        }
+    }
+}
+
+#[test]
 fn catalog_has_unique_entries_and_exports_valid_json() {
     let all = catalog();
     assert!(all.len() >= 70);

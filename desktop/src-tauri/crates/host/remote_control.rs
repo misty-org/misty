@@ -47,15 +47,16 @@ mod remote_control_types;
 mod remote_projects;
 
 use remote_control_types::{
-    compact_args, computer_name, host_platform, now_ms, now_secs, requires_two_factor, shown_file,
-    str_arg, subject_of, terminal_payload, turn_end, u16_arg, ActiveStream, BufferedStreamState,
+    compact_args, host_platform, now_ms, now_secs, requires_two_factor, shown_file, str_arg,
+    subject_of, terminal_payload, turn_end, u16_arg, ActiveStream, BufferedStreamState,
     DispatchOutcome, IncomingRequest, StoredLedger, StreamKind, AUDIT_FILE, AUDIT_KEEP_MS,
     LEDGER_FILE, MAX_DIFF_BYTES, MAX_LEDGER_ENTRIES, MAX_LIST_ENTRIES, MAX_READ_BYTES,
-    MAX_SEEN_JTIS, REMOTE_ENGINE_CLIENT, VIRTUAL_CLIENT_BASE,
+    MAX_SEEN_JTIS, VIRTUAL_CLIENT_BASE,
 };
 pub(crate) use remote_control_types::{
-    extract_outcome, lock, normalize_and_cap_approval_policy, normalize_request_answer, random_id,
-    RemoteTurnStartParams, RemoteTurnStartResult, RequestLedgerEntry,
+    computer_name, extract_outcome, lock, normalize_and_cap_approval_policy,
+    normalize_request_answer, random_id, RemoteTurnStartParams, RemoteTurnStartResult,
+    RequestLedgerEntry, REMOTE_ENGINE_CLIENT,
 };
 
 /// How long the signed confirmations read for one unknown device count for the next.
@@ -80,6 +81,10 @@ pub(crate) struct RemoteControl {
     pub(super) card_verifier: Arc<BotCardVerifier>,
     pub(super) local_db: Arc<LocalJobDb>,
     pub(super) active_jobs: Arc<ActiveJobs>,
+    /// The key this computer's app signed in with, told by the app itself and forgotten with this process.
+    own_sign_in: Mutex<Option<String>>,
+    /// The agents each Bot job started.
+    pub(crate) helpers: crate::bot_helpers::BotHelpers,
     pub(super) automations: Arc<AutomationController>,
     pub(super) exchanges: Arc<BotExchangeCoordinator>,
     pub(super) mcp_proxy: Arc<McpProxy>,
@@ -193,6 +198,8 @@ impl RemoteControl {
             card_verifier,
             local_db,
             active_jobs: Arc::new(ActiveJobs::default()),
+            own_sign_in: Mutex::new(None),
+            helpers: crate::bot_helpers::BotHelpers::default(),
             automations,
             exchanges,
             mcp_proxy,
@@ -217,6 +224,7 @@ impl RemoteControl {
             #[cfg(test)]
             binary_override: Mutex::new(None),
         });
+        control.mcp_server.attach_control(Arc::downgrade(&control));
         control.prune_audit();
         control.spawn_automation_poller();
         control
@@ -636,6 +644,7 @@ impl RemoteControl {
                                     owner_client: REMOTE_ENGINE_CLIENT,
                                     host_label: computer_name(),
                                     project: false,
+                                    approved_here: false,
                                     verified_card: Some(card),
                                     origin_kind: "automation".to_owned(),
                                 })
@@ -802,6 +811,7 @@ impl RemoteControl {
                 owner_client: REMOTE_ENGINE_CLIENT,
                 host_label: computer_name(),
                 project: false,
+                approved_here: false,
                 verified_card: None,
                 origin_kind: "automation".to_owned(),
             })
@@ -902,7 +912,7 @@ impl RemoteControl {
     ) -> Result<(), crate::device_trust::TrustError> {
         use crate::device_trust::TrustError;
         let mut learned = self.learned.lock().await;
-        let known = self.device_trust.verify_device_key(device_id, jkt);
+        let known = self.verify_request_key(device_id, jkt);
         let new = matches!(
             known,
             Err(TrustError::UnknownDevice(_) | TrustError::KeyMismatch(_))
@@ -912,7 +922,7 @@ impl RemoteControl {
         }
         self.sync_account_trust_now().await;
         *learned = Some(std::time::Instant::now());
-        self.device_trust.verify_device_key(device_id, jkt)
+        self.verify_request_key(device_id, jkt)
     }
 
     pub(crate) fn send_hello(&self) {
@@ -988,6 +998,31 @@ impl RemoteControl {
         Ok(())
     }
 
+    /// The app on this computer says which key it signed in with. It has to give its own keys first.
+    pub(crate) fn know_own_sign_in(&self, device_id: &str, jkt: &str) -> Result<(), String> {
+        if jkt.trim().is_empty() || !self.device_trust.is_self(device_id) {
+            return Err("This computer's keys aren't known yet.".to_owned());
+        }
+        *lock(&self.own_sign_in) = Some(jkt.to_owned());
+        Ok(())
+    }
+
+    /// Whether `device_id` signed a request with a key it is known by. The app here signs what it asks this same
+    /// computer with its sign-in key. That key counts for nothing else: not for a Bot's card, not for an approval.
+    pub(super) fn verify_request_key(
+        &self,
+        device_id: &str,
+        jkt: &str,
+    ) -> Result<(), crate::device_trust::TrustError> {
+        if self.device_trust.is_self(device_id)
+            && !self.device_trust.is_removed(device_id)
+            && lock(&self.own_sign_in).as_deref() == Some(jkt)
+        {
+            return Ok(());
+        }
+        self.device_trust.verify_device_key(device_id, jkt)
+    }
+
     pub(crate) fn audit(&self, limit: usize) -> Vec<RemoteAuditEntry> {
         let _guard = lock(&self.audit_lock);
         let Ok(raw) = std::fs::read_to_string(&self.audit_path) else {
@@ -1059,7 +1094,13 @@ impl RemoteControl {
         let Ok(request) = serde_json::from_value::<IncomingRequest>(frame.clone()) else {
             return;
         };
-        if !self.settings.kept().remote_control {
+        let subject = subject_of(&request.op, &request.args);
+        let target_device = lock(&self.device_id).clone().unwrap_or_default();
+        // Remote control is about other devices. A Bot's message from this computer comes the same way, and the
+        // checks below hold it to this computer's own key.
+        let from_here = !target_device.is_empty()
+            && request.from_device_id.eq_ignore_ascii_case(&target_device);
+        if !from_here && !self.settings.kept().remote_control {
             self.reply_error(
                 &request.request_id,
                 "remote_control_off",
@@ -1067,8 +1108,6 @@ impl RemoteControl {
             );
             return;
         }
-        let subject = subject_of(&request.op, &request.args);
-        let target_device = lock(&self.device_id).clone().unwrap_or_default();
         let args_bytes = compact_args(&request.args);
         let proof_req = session::HostRequest {
             request_id: &request.request_id,
@@ -1116,10 +1155,7 @@ impl RemoteControl {
             return;
         }
         // Milestone 2: NO TOFU! Verify against sealed DeviceTrust store + local_removed_devices blocklist.
-        if let Err(err) = self
-            .device_trust
-            .verify_device_key(&request.from_device_id, &verified.jkt)
-        {
+        if let Err(err) = self.verify_request_key(&request.from_device_id, &verified.jkt) {
             if !self.realtime.status().signed_in {
                 return self.refuse_device(&request, &subject, &err);
             }

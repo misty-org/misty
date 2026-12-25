@@ -210,6 +210,9 @@ impl RemoteControl {
                 "All Bots are stopped on this computer. Re-enable Bots to run jobs again.".into(),
             ));
         }
+        if params.verified_card.is_none() && self.realtime.status().connected {
+            self.follow_signed_card(&mut params).await?;
+        }
         if !engine::EngineKind::from_id(&params.provider).is_some_and(BotLockdownConfig::supports) {
             return Err((
                 "invalid",
@@ -506,6 +509,7 @@ impl RemoteControl {
                         .follow(current_asked, folder.clone(), device.clone(), current_hears)
                         .await;
                     this.clients.remove_broadcast_sink(current_sink);
+                    this.helpers.stop_all(&job_id);
                     if !turn_res.last_assistant_text.trim().is_empty() {
                         final_summary = turn_res.last_assistant_text.clone();
                     }
@@ -614,6 +618,7 @@ impl RemoteControl {
                         break;
                     };
                     let next_run_id = random_id("bturn_");
+                    lock(&job_arc).turn_id.clone_from(&next_run_id);
                     let turn_input = engine::adapter::TurnInput {
                         turn: engine::TurnId::from(next_run_id.as_str()),
                         text: follow_text.clone(),
@@ -654,6 +659,10 @@ impl RemoteControl {
                     }
                 }
 
+                // The agent was started with this job's pass, limits and sign-in, which all end here. The next job starts
+                // a new one, which gets the chat so far with its first message.
+                drop(this.engines.close(&follow_session).await);
+
                 // M5: Build standardized 5-part report (running `detect_proof_mismatch`!) and
                 // POST `/me/bots/{botID}/jobs/{jobID}/complete` logging any HTTP failure cleanly!
                 if let Some(job_arc) = this.active_jobs.get(&job_id) {
@@ -666,10 +675,12 @@ impl RemoteControl {
                         report.cost_cents.unwrap_or(0),
                     );
                     if this.realtime.status().connected {
-                        if let Err(err) = this
-                            .realtime
-                            .call(
-                                &format!("/me/bots/{bot_id}/jobs/{job_id}/complete"),
+                        // Stopping has its own route: it also closes the job's open questions and its run pass.
+                        let (route, body) = if final_state == "stopped" {
+                            ("stop", json!({ "reason": stop_reason }))
+                        } else {
+                            (
+                                "complete",
                                 json!({
                                     "state": final_state,
                                     "report_json": report,
@@ -679,6 +690,10 @@ impl RemoteControl {
                                     "stop_reason": stop_reason,
                                 }),
                             )
+                        };
+                        if let Err(err) = this
+                            .realtime
+                            .call(&format!("/me/bots/{bot_id}/jobs/{job_id}/{route}"), body)
                             .await
                         {
                             tracing::warn!(
@@ -694,6 +709,7 @@ impl RemoteControl {
 
                 this.mcp_server.unregister_run(&mcp_run_token);
                 this.active_jobs.remove(&job_id);
+                this.helpers.forget(&job_id);
                 // H5: Remove isolated `.cli_config` auth folder as soon as the job finishes!
                 let _ = std::fs::remove_dir_all(&isolated_config_dir);
             });
@@ -738,6 +754,48 @@ impl RemoteControl {
         if !seed.context_text.is_empty() {
             params.prompt_prefix = Some(format!("{}\n\n", seed.context_text));
         }
+    }
+
+    /// Fills in the Bot's signed card for a turn asked for directly. What the card says about the agent, the
+    /// instructions and the approvals replaces what was asked for, the same as for a queued message.
+    async fn follow_signed_card(
+        &self,
+        params: &mut RemoteTurnStartParams,
+    ) -> Result<(), (&'static str, String)> {
+        let card = self
+            .fetch_verified_card(params.session.trim(), None, None)
+            .await
+            .map_err(|problem| match problem {
+                super::queued::Problem::Refused(why) => ("card_refused", why),
+                super::queued::Problem::Later(why) => (
+                    "card_unavailable",
+                    format!("Misty couldn\u{2019}t check this Bot\u{2019}s card. {why}"),
+                ),
+            })?;
+        self.local_db
+            .check_daily_cap(
+                &card.bot_id,
+                &card.provider,
+                card.daily_minutes_limit,
+                card.daily_usd_limit_cents,
+                None,
+            )
+            .map_err(|why| ("daily_limit", why))?;
+        params.provider = card.provider.clone();
+        if card.model.is_some() {
+            params.model = card.model.clone();
+        }
+        params.instructions = card.instructions.clone();
+        params.approval_policy = Some(
+            match card.permission_mode {
+                PermissionMode::Bypass => "full_access",
+                PermissionMode::ApprovedAhead => "accept_edits",
+                PermissionMode::Ask => "supervised",
+            }
+            .to_owned(),
+        );
+        params.verified_card = Some(card);
+        Ok(())
     }
 
     pub(super) async fn acquire_run_pass(
@@ -882,11 +940,22 @@ impl RemoteControl {
         };
 
         // 4. Normalize approval_policy and cap by host policy ceiling.
-        let mode = normalize_and_cap_approval_policy(
-            params.approval_policy.as_deref(),
-            self.host_max_approval_policy(),
-        )
-        .map_err(|msg| ("invalid", msg))?;
+        let (mode, engine_args) = if params.approved_here {
+            engine::bot_lockdown::helper_run(engine_kind).ok_or_else(|| {
+                let name = engine_kind.display_name();
+                (
+                    "invalid",
+                    format!("{name} has no sandbox Misty can use here."),
+                )
+            })?
+        } else {
+            let mode = normalize_and_cap_approval_policy(
+                params.approval_policy.as_deref(),
+                self.host_max_approval_policy(),
+            )
+            .map_err(|msg| ("invalid", msg))?;
+            (mode, Vec::new())
+        };
         if !engine_kind.asks_first() && mode != engine::modes::MistyMode::FullAccess {
             return Err((
                 "invalid",
@@ -944,7 +1013,7 @@ impl RemoteControl {
                 mcp: mcp_val,
                 system: params.instructions.clone(),
                 budget_usd: None,
-                args: Vec::new(),
+                args: engine_args,
                 reported_modes: Vec::new(),
                 thread_config: json!({ "same_owner_control": true }),
                 writable: vec![folder.clone()],

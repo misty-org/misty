@@ -1,4 +1,4 @@
-import type { BotApprovalQuestion } from "@misty/work/bots/bot_job_types";
+import { approvalReach, type BotApprovalQuestion } from "@misty/work/bots/bot_job_types";
 import { Button, Notice, PhoneBotApprovalCard, type BotApprovalDecision } from "@misty/ui-native";
 import { ShieldCheck } from "lucide-react-native";
 import { View } from "react-native";
@@ -23,9 +23,13 @@ export function BotApprovalBlock({
 }) {
   const { doing, problem, setProblem, run } = useDoing();
   const devices = useDeviceTrust((state) => state.devices);
-  const job = useBots((state) => state.jobsByBot[question.bot_id]?.find((item) => item.id === question.job_id));
+  const job = useBots((state) =>
+    state.jobsByBot[question.bot_id]?.find((item) => item.id === question.job_id),
+  );
   const deviceName =
-    devices.find((device) => device.device_id === job?.device_id)?.name || job?.device_id || "Your computer";
+    devices.find((device) => device.device_id === job?.device_id)?.name ||
+    job?.device_id ||
+    "Your computer";
 
   const detailText = [
     question.action && `Action: ${question.action.replace(/[._]/g, " ")}`,
@@ -80,17 +84,19 @@ export function BotApprovalBlock({
         busy={Boolean(doing)}
         onDecide={(decision) => submit(mapCardDecision(decision))}
       />
-      <View className="flex-row justify-end px-1">
-        <Button
-          size="sm"
-          variant="quiet"
-          icon={ShieldCheck}
-          label="Always for this Bot"
-          busy={doing === "allowed_always"}
-          disabled={Boolean(doing)}
-          onPress={() => submit("allowed_always")}
-        />
-      </View>
+      {approvalReach(question.action) === "always" ? (
+        <View className="flex-row justify-end px-1">
+          <Button
+            size="sm"
+            variant="quiet"
+            icon={ShieldCheck}
+            label="Always for this Bot"
+            busy={doing === "allowed_always"}
+            disabled={Boolean(doing)}
+            onPress={() => submit("allowed_always")}
+          />
+        </View>
+      ) : null}
     </View>
   );
 }

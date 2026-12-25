@@ -527,6 +527,7 @@ impl RemoteControl {
                 owner_client: REMOTE_ENGINE_CLIENT,
                 host_label: computer_name(),
                 project: false,
+                approved_here: false,
                 verified_card: Some(verified_card),
                 origin_kind: message
                     .origin_kind
@@ -731,10 +732,7 @@ impl RemoteControl {
                 refused("The message's signature isn't valid."),
             )
         })?;
-        if let Err(err) = self
-            .device_trust
-            .verify_device_key(&message.from_device_id, &verified.jkt)
-        {
+        if let Err(err) = self.verify_request_key(&message.from_device_id, &verified.jkt) {
             return Err(("device_key_changed", Problem::Refused(err.to_string())));
         }
         let args: Value = serde_json::from_str(&message.args)

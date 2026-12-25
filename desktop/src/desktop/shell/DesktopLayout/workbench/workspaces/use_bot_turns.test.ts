@@ -1,6 +1,7 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultBotCard, useSessionRegistry, type StoredBotRecord } from "@/features/sessions";
+import { Refused } from "@misty/work/host/refused";
 import { useBotControllerStore } from "./bot_controller";
 import { useBotTurns } from "./use_bot_turns";
 
@@ -10,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   hostStopTurn: vi.fn(),
   hostSteerTurn: vi.fn(),
   createJob: vi.fn(),
+  stopJob: vi.fn(),
   notify: vi.fn(),
 }));
 
@@ -32,6 +34,7 @@ vi.mock("@misty/work/host/host_requests", async (original) => ({
 vi.mock("@misty/work/bots/bot_jobs_api", () => ({
   createBotJobsApi: () => ({
     createJob: mocks.createJob,
+    stopJob: mocks.stopJob,
   }),
 }));
 
@@ -72,6 +75,7 @@ describe("useBotTurns", () => {
     useBotControllerStore.getState().resetAll();
     useSessionRegistry.setState({ account: "acc_1", sessionsById: {}, hydrated: true });
     mocks.createJob.mockResolvedValue({ id: "job_1", bot_id: "bot_1" });
+    mocks.stopJob.mockResolvedValue({ id: "job_1", bot_id: "bot_1" });
     mocks.hostRemoteTurnStart.mockResolvedValue({
       accepted: true,
       session: bot.sessionId,
@@ -144,6 +148,33 @@ describe("useBotTurns", () => {
       force: false,
     });
     expect(result.current.busyQueue.some((i) => i.text === "Stop and fix tests first")).toBe(true);
+  });
+
+  it("keeps one job per run, and closes it when the host says no but not when the connection is lost", async () => {
+    const { result } = renderHook(() =>
+      useBotTurns({
+        bot,
+        activeRunId: null,
+        viewerUserId: "acc_1",
+        selectedDeviceId: "dev_macbook",
+        selectedDeviceName: "MacBook",
+        deviceOnline: true,
+        root: "/work",
+      }),
+    );
+    mocks.hostRemoteTurnStart.mockRejectedValueOnce(new Refused("Too slow", "no_answer"));
+    await act(async () => {
+      await result.current.deliverPrompt("One");
+    });
+    expect(mocks.stopJob).not.toHaveBeenCalled();
+
+    mocks.hostRemoteTurnStart.mockRejectedValueOnce(new Refused("Not signed", "card_refused"));
+    await act(async () => {
+      await result.current.deliverPrompt("Two");
+    });
+    const runId = mocks.hostRemoteTurnStart.mock.calls[1][1].run_id;
+    expect(mocks.createJob.mock.calls[1][1].id).toBe(runId);
+    expect(mocks.stopJob).toHaveBeenCalledExactlyOnceWith("bot_1", runId, "Not signed");
   });
 
   it("implements Honest Stop: never fabricates local canceled, escalates to force: true, and waits for host confirmation", async () => {

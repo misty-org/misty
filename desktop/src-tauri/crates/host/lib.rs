@@ -18,6 +18,7 @@ pub mod automations;
 )]
 pub mod bot_card;
 pub mod bot_exchanges;
+mod bot_helpers;
 #[allow(
     clippy::disallowed_methods,
     clippy::disallowed_types,

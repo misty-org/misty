@@ -360,11 +360,22 @@ async fn send_cancel(shared: &Arc<Shared>) {
 
 /// Answers for the person where the mode they chose already does. A refusal always stands.
 fn by_mode(shared: &Shared, call: &Value, verdict: GateVerdict) -> GateVerdict {
-    if verdict != GateVerdict::Ask || !consent::misty_decides(shared.flavor.0) {
+    if verdict != GateVerdict::Ask {
         return verdict;
     }
-    let policy = lock(&shared.launch).open.policy.clone();
-    let mode = support_of(shared, &policy).resolve(Some(policy.mode()));
+    let (policy, boxed) = {
+        let launch = lock(&shared.launch);
+        let boxed = shared.kind == EngineKind::GROK && grok::is_sandboxed(&launch.open.args);
+        (launch.open.policy.clone(), boxed)
+    };
+    // Grok has no mode of its own for edits, so one a Bot starts in the sandbox gets Misty's answer.
+    let mode = if boxed {
+        policy.mode()
+    } else if consent::misty_decides(shared.flavor.0) {
+        support_of(shared, &policy).resolve(Some(policy.mode()))
+    } else {
+        return verdict;
+    };
     client_policy::verdict_by_mode(call, &shared.write_roots, mode)
 }
 

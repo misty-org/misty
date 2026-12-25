@@ -146,6 +146,7 @@ export async function triggerSpaceMentionHandover(
 
   try {
     const job = await createBotJobsApi(apiRequest).createJob(bot.botId, {
+      id: runId,
       session_id: bot.sessionId,
       device_id: targetDeviceId,
       card_version: bot.card_version || 1,

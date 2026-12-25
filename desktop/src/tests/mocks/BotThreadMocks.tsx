@@ -13,6 +13,7 @@ export async function agentsMock() {
     { getState: () => panelState },
   );
   return {
+    MistyMarkdown: ({ children }: { children: string }) => <div>{children}</div>,
     AgentWorkspaceFrame: ({
       header,
       activityContent,

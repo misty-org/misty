@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ShieldAlert } from "lucide-react";
 import { Badge, Button, FieldError, PropertyList, Surface, Text, notify } from "@misty/ui";
 import { createBotJobsApi } from "@misty/work/bots/bot_jobs_api";
-import type { BotApprovalQuestion } from "@misty/work/bots/bot_job_types";
+import { approvalReach, type BotApprovalQuestion } from "@misty/work/bots/bot_job_types";
 import { saveSignedBot } from "@misty/work/bots/bots_api";
 import {
   DOMAIN_BOT_APPROVAL,
@@ -28,7 +28,20 @@ export function BotApprovalBanner({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [errorById, setErrorById] = useState<Record<string, string>>({});
 
-  const pending = questions.filter((q) => q.state === "pending");
+  const [now, setNow] = useState(() => Date.now());
+  const pending = questions.filter(
+    (q) => q.state === "pending" && !(Date.parse(q.expires_at) <= now),
+  );
+  // An answer after this time reaches nobody, so the card goes away.
+  const nextExpiry = Math.min(...pending.map((q) => Date.parse(q.expires_at) || Infinity));
+  useEffect(() => {
+    if (!Number.isFinite(nextExpiry)) return;
+    const timer = window.setTimeout(
+      () => setNow(Date.now()),
+      Math.min(Math.max(nextExpiry - Date.now(), 0) + 50, 60_000),
+    );
+    return () => window.clearTimeout(timer);
+  }, [nextExpiry, now]);
   if (pending.length === 0) return null;
 
   async function answer(
@@ -118,9 +131,13 @@ export function BotApprovalBanner({
   }
 
   return (
-    <div className="flex flex-col gap-2 px-4 py-2" data-slot="bot-approval-banners">
+    <div
+      className="flex max-h-[50%] shrink-0 flex-col gap-2 overflow-y-auto px-4 py-2"
+      data-slot="bot-approval-banners"
+    >
       {pending.map((q) => {
         const isBusy = busyId === q.id;
+        const reach = approvalReach(q.action);
         const detailsList = Object.entries(q.details ?? {}).map(([label, val]) => ({
           label,
           value: typeof val === "string" ? val : JSON.stringify(val),
@@ -133,7 +150,7 @@ export function BotApprovalBanner({
             state="waiting"
             radius="xl"
             data-testid={`bot-approval-question-${q.id}`}
-            className="flex flex-col gap-3 p-4"
+            className="flex shrink-0 flex-col gap-3 p-4"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex min-w-0 items-start gap-2">
@@ -147,7 +164,9 @@ export function BotApprovalBanner({
                   </Text>
                 </div>
               </div>
-              {q.audience ? <Badge variant="outline">{q.audience}</Badge> : null}
+              {q.audience && q.audience !== "owneronly" ? (
+                <Badge variant="outline">{q.audience}</Badge>
+              ) : null}
             </div>
 
             {q.taint_sources.length > 0 ? (
@@ -161,7 +180,9 @@ export function BotApprovalBanner({
             ) : null}
 
             {detailsList.length > 0 ? (
-              <PropertyList label="Approval details" layout="side" items={detailsList} />
+              <div className="max-h-40 overflow-y-auto">
+                <PropertyList label="Approval details" layout="info" items={detailsList} />
+              </div>
             ) : null}
 
             {errorById[q.id] ? <FieldError message={errorById[q.id]} /> : null}
@@ -178,28 +199,32 @@ export function BotApprovalBanner({
               <div className="flex items-center gap-1.5">
                 <Button
                   size="sm"
-                  variant="secondary"
+                  variant={reach === "always" ? "secondary" : "primary"}
                   disabled={isBusy}
                   onClick={() => void answer(q, "allowed_once")}
                 >
                   Allow once
                 </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={isBusy}
-                  onClick={() => void answer(q, "allowed_run")}
-                >
-                  Allow for this run
-                </Button>
-                <Button
-                  size="sm"
-                  variant="primary"
-                  disabled={isBusy}
-                  onClick={() => void answer(q, "allowed_always")}
-                >
-                  Always for this Bot
-                </Button>
+                {reach === "once" ? null : (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={isBusy}
+                    onClick={() => void answer(q, "allowed_run")}
+                  >
+                    Allow for this run
+                  </Button>
+                )}
+                {reach === "always" ? (
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    disabled={isBusy}
+                    onClick={() => void answer(q, "allowed_always")}
+                  >
+                    Always for this Bot
+                  </Button>
+                ) : null}
               </div>
             </div>
           </Surface>

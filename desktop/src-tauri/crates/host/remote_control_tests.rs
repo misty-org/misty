@@ -151,6 +151,60 @@ pub(super) fn signed_frame(
 }
 
 #[test]
+fn this_computers_own_requests_need_its_key_but_not_remote_control() {
+    let dir = tempfile::tempdir().unwrap();
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let (remote, settings, _clients, mut rx) = harness(dir.path(), &runtime);
+    assert!(!settings.kept().remote_control);
+    let own = ProofKey::generate().unwrap();
+    let (up, bg) = (ProofKey::generate().unwrap(), ProofKey::generate().unwrap());
+    // The app says its own two keys first.
+    assert!(remote
+        .know_own_sign_in("dev-computer", own.thumbprint())
+        .is_err());
+    remote
+        .know_own_keys("dev-computer", up.thumbprint(), bg.thumbprint())
+        .unwrap();
+    remote
+        .know_own_sign_in("dev-computer", own.thumbprint())
+        .unwrap();
+    let ask = |key: &ProofKey, id: &str, from: &str| {
+        signed_frame(key, id, from, "dev-computer", "status.get", json!({}))
+    };
+
+    remote.handle_frame(&ask(&own, "req_own_0000000001", "dev-computer"));
+    assert_eq!(next_frame(&runtime, &mut rx)["ok"], true);
+
+    // The sign-in key only carries requests. It isn't one of the keys that sign cards and approvals.
+    let trust = &remote.device_trust;
+    assert!(trust
+        .verify_device_key("dev-computer", own.thumbprint())
+        .is_err());
+    assert!(remote
+        .verify_request_key("dev-phone", own.thumbprint())
+        .is_err());
+
+    // Saying it is this computer isn't enough.
+    let other = ProofKey::generate().unwrap();
+    remote.handle_frame(&ask(&other, "req_own_0000000002", "dev-computer"));
+    let refused = next_frame(&runtime, &mut rx);
+    assert_eq!(refused["ok"], false);
+    assert_ne!(refused["error"]["code"], "remote_control_off");
+
+    // Another device is still kept out, even one that is trusted.
+    remote
+        .trust(
+            "dev-phone".to_owned(),
+            other.thumbprint().to_owned(),
+            other.thumbprint().to_owned(),
+        )
+        .unwrap();
+    remote.handle_frame(&ask(&other, "req_own_0000000003", "dev-phone"));
+    let refused = next_frame(&runtime, &mut rx);
+    assert_eq!(refused["error"]["code"], "remote_control_off");
+}
+
+#[test]
 fn remote_control_refuses_unknown_keys_enforces_two_factor_proof_replay_and_audit() {
     let dir = tempfile::tempdir().unwrap();
     let runtime = tokio::runtime::Runtime::new().unwrap();

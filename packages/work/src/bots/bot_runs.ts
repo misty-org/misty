@@ -31,6 +31,7 @@ export interface BotRunEvent {
     | "message"
     | "reasoning_delta"
     | "tool_call"
+    | "item"
     | "approval_request"
     | "approval_decision"
     | "completed"
@@ -307,6 +308,8 @@ function outputEvent(
 }
 
 function itemEvent(item: Item, ownerUserId: string): BotRunEvent | null {
+  // What an agent the Bot started does shows under that agent.
+  if (item.parentId) return { kind: "item", payload: { item } };
   switch (item.type) {
     case "assistant_message":
       return item.text ? { kind: "message", payload: { item_id: item.id, text: item.text } } : null;
@@ -324,6 +327,9 @@ function itemEvent(item: Item, ownerUserId: string): BotRunEvent | null {
         },
       };
     }
+    // An agent the Bot started. Each report replaces the one before it.
+    case "subagent":
+      return { kind: "item", payload: { item } };
     case "approval_request":
       return item.answer
         ? {

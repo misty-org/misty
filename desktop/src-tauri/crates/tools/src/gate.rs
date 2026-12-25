@@ -268,6 +268,20 @@ pub fn evaluate_call(input: &GateInput<'_>) -> GateDecision {
 fn check_domain_hard_limits(input: &GateInput<'_>) -> Option<GateDecision> {
     let obj = input.params.as_object();
 
+    // Only a Bot's own job starts agents this way, and only for the projects on its signed card.
+    if input.domain == "helpers" {
+        if input.caller != CallerKind::Bot {
+            return Some(GateDecision::Deny {
+                reason: "Only a Bot's job can use agents this way.".into(),
+            });
+        }
+        if input.action == "start" && input.card.allowed_projects.is_empty() {
+            return Some(GateDecision::Deny {
+                reason: "This Bot's card lists no project, so it can't start agents.".into(),
+            });
+        }
+    }
+
     // Valid desktop pages only.
     if input.domain == "app" && input.action == "navigate" {
         let page = obj

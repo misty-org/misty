@@ -17,7 +17,7 @@ vi.mock("@tauri-apps/api/core", () => ({
 }));
 
 vi.mock("@/api/deployment/api", () => ({
-  resolveAPIBase: () => "https://api.misty.test/v1",
+  resolveAPIBase: async () => "https://api.misty.test/v1",
 }));
 
 describe("host_transport & canonical host proofs", () => {

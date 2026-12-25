@@ -11,8 +11,10 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use crate::engine::EngineKind;
+use crate::acp::grok;
+use crate::engine::{AcpFlavor, EngineKind};
 use crate::hosted::HostedSpec;
+use crate::modes::MistyMode;
 use crate::transport::CommandSpec;
 
 /// Complete list of built-in CLI tools that must be disabled for Bot runs so
@@ -30,7 +32,12 @@ pub const BUILTIN_DISALLOWED_TOOLS: &[&str] = &[
     "WebFetch",
     "WebSearch",
     "Task",
+    "TaskStop",
     "Agent",
+    "Artifact",
+    "ArtifactComments",
+    "ArtifactData",
+    "SavePlugin",
     "TodoWrite",
     "TodoRead",
     "Skill",
@@ -174,6 +181,29 @@ pub fn claude_settings_for_mode(
     settings
 }
 
+/// How an agent that a Bot starts works in its folder: the CLI's own sandbox holds every command, edits there need no
+/// further answer, and what the sandbox doesn't let through asks the owner. `None` for an agent Misty can't hold.
+pub fn helper_run(engine: EngineKind) -> Option<(MistyMode, Vec<String>)> {
+    match engine {
+        EngineKind::Claude if cfg!(windows) => None,
+        EngineKind::Claude => {
+            let settings = claude_settings_for_mode("accept_edits", &[], false);
+            Some((
+                MistyMode::AcceptEdits,
+                vec!["--settings".to_owned(), settings.to_string()],
+            ))
+        }
+        // Its Auto runs commands in the sandbox and asks before one leaves it.
+        EngineKind::Codex => Some((MistyMode::Auto, Vec::new())),
+        // Its sandbox doesn't hold back the internet on macOS, so it keeps asking before commands.
+        EngineKind::Acp(AcpFlavor::Grok) if !cfg!(windows) => Some((
+            MistyMode::AcceptEdits,
+            grok::SANDBOX_ARGS.map(str::to_owned).to_vec(),
+        )),
+        _ => None,
+    }
+}
+
 /// Applies strict Claude CLI lockdown flags and isolated config directory.
 pub fn apply_claude_lockdown(spec: &mut CommandSpec, config: &BotLockdownConfig) {
     if !config.enabled {
@@ -190,6 +220,12 @@ pub fn apply_claude_lockdown(spec: &mut CommandSpec, config: &BotLockdownConfig)
         spec.arg("--disallowedTools")
             .arg(config.disallowed_tools.join(","));
     }
+    // Misty's own tool server checks every call and asks the owner for a signed answer when one is needed, so Claude
+    // Code doesn't ask a second, unsigned time. No other server can be loaded in a Bot run.
+    if !spec.args.iter().any(|arg| arg == "--allowedTools") {
+        spec.arg("--allowedTools")
+            .arg(format!("mcp__{}", config.allowed_mcp_server));
+    }
     if !has_setting_sources {
         // Ignore user, project, and local `.claude/settings.json` hooks & personal MCP servers.
         spec.arg("--setting-sources").arg("");
@@ -202,6 +238,14 @@ pub fn apply_claude_lockdown(spec: &mut CommandSpec, config: &BotLockdownConfig)
         &mut spec.env,
         "CLAUDE_CONFIG_DIR",
         config.isolated_config_dir.as_os_str(),
+    );
+    // On a Mac, Claude Code keeps its sign-in in the keychain under a name made from its folder. This lets it find
+    // the person's own sign-in itself, while its settings, memory and hooks stay in the Bot's folder.
+    #[cfg(target_os = "macos")]
+    set_env(
+        &mut spec.env,
+        "CLAUDE_SECURESTORAGE_CONFIG_DIR",
+        std::env::var_os("CLAUDE_CONFIG_DIR").unwrap_or_default(),
     );
     set_env(
         &mut spec.env,
@@ -299,6 +343,24 @@ fn set_env(env: &mut Vec<(OsString, OsString)>, key: &str, value: impl Into<OsSt
 mod tests {
     use super::*;
 
+    #[cfg(not(windows))]
+    #[test]
+    fn an_agent_a_bot_starts_is_held_in_its_sandbox() {
+        let (mode, args) = helper_run(EngineKind::Claude).unwrap();
+        assert_eq!(mode, MistyMode::AcceptEdits);
+        assert_eq!(args[0], "--settings");
+        let settings: Value = serde_json::from_str(&args[1]).unwrap();
+        assert_eq!(settings["sandbox"]["enabled"], true);
+        assert_eq!(settings["sandbox"]["failIfUnavailable"], true);
+        assert_eq!(settings["sandbox"]["allowUnsandboxedCommands"], false);
+        let (_, args) = helper_run(EngineKind::GROK).unwrap();
+        assert_eq!(args, grok::SANDBOX_ARGS);
+        assert_eq!(helper_run(EngineKind::Codex).unwrap().0, MistyMode::Auto);
+        for unheld in [EngineKind::GEMINI, EngineKind::AGY, EngineKind::HERMES] {
+            assert!(helper_run(unheld).is_none());
+        }
+    }
+
     fn test_config(mode: &str) -> BotLockdownConfig {
         BotLockdownConfig::for_bot(mode, PathBuf::from("/tmp/misty-bot-isolated"))
     }
@@ -334,6 +396,9 @@ mod tests {
             .map(|a| a.to_string_lossy().into_owned())
             .collect();
         assert!(args.contains(&"--strict-mcp-config".to_owned()));
+        assert!(args
+            .windows(2)
+            .any(|w| w[0] == "--allowedTools" && w[1] == "mcp__misty"));
         assert!(args.contains(&"--disallowedTools".to_owned()));
         assert!(args.contains(&"--setting-sources".to_owned()));
         let disallowed = args

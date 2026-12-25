@@ -13,7 +13,7 @@
 //! - Tracks open MCP sessions and emits `notifications/tools/list_changed` on tool changes.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use misty_tools::{
@@ -26,9 +26,11 @@ use tokio::sync::broadcast;
 
 use crate::bot_card::{BotCardVerifier, SignedBotRecord, VerifiedBotCard};
 use crate::bot_exchanges::BotExchangeCoordinator;
+use crate::bot_helpers::HelperPlan;
 use crate::bot_jobs::{ActiveBotJob, LocalJobDb, RecordedFact, SkippedStep};
 use crate::device_trust::DeviceTrust;
 use crate::mcp_proxy::McpProxy;
+use crate::remote_control::RemoteControl;
 
 #[allow(
     clippy::disallowed_methods,
@@ -41,8 +43,18 @@ mod dispatch;
 pub const WINDOW_CLOSED_MESSAGE: &str = "Misty isn't open on this computer. Nothing was done.";
 /// < 5 min in-call wait before telling the Bot to skip and carry on.
 pub const APPROVAL_IN_CALL_WAIT: Duration = Duration::from_secs(285);
-/// Questions expire on the server after 10 minutes.
-pub const QUESTION_EXPIRY_SECS: u64 = 600;
+/// How long an agent waits for one call to Misty: an approval, and then the work it allows.
+const CALL_LIMIT: Duration = Duration::from_secs(600);
+
+tokio::task_local! {
+    /// Turns true when the agent hangs up on the call being answered.
+    pub(crate) static CALLER_GONE: tokio::sync::watch::Receiver<bool>;
+}
+
+/// The agent gave up on this call, so an approval would start work nobody is waiting for.
+fn caller_gone() -> bool {
+    CALLER_GONE.try_with(|gone| *gone.borrow()).unwrap_or(false)
+}
 const APPROVAL_POLL_INTERVAL: Duration = Duration::from_millis(500);
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -119,6 +131,8 @@ pub struct HostMcpServer {
     mcp_proxy: Mutex<Option<Arc<McpProxy>>>,
     http: reqwest::Client,
     approval_wait: Duration,
+    /// Starts agents for a Bot's job.
+    control: Mutex<Weak<RemoteControl>>,
 }
 
 impl Default for HostMcpServer {
@@ -138,6 +152,7 @@ impl Default for HostMcpServer {
                 .build()
                 .unwrap_or_default(),
             approval_wait: APPROVAL_IN_CALL_WAIT,
+            control: Mutex::default(),
         }
     }
 }
@@ -164,11 +179,22 @@ impl HostMcpServer {
                 .build()
                 .unwrap_or_default(),
             approval_wait: APPROVAL_IN_CALL_WAIT,
+            control: Mutex::default(),
         })
     }
 
     pub(crate) fn attach_mcp_proxy(&self, proxy: Arc<McpProxy>) {
         *lock(&self.mcp_proxy) = Some(proxy);
+    }
+
+    pub(crate) fn attach_control(&self, control: Weak<RemoteControl>) {
+        *lock(&self.control) = control;
+    }
+
+    fn control(&self) -> Result<Arc<RemoteControl>, String> {
+        lock(&self.control)
+            .upgrade()
+            .ok_or_else(|| "Misty can't start agents right now.".to_owned())
     }
 
     pub(crate) fn mcp_proxy_ref(&self) -> Option<Arc<McpProxy>> {
@@ -196,6 +222,7 @@ impl HostMcpServer {
             mcp_proxy: Mutex::new(lock(&self.mcp_proxy).clone()),
             http: self.http.clone(),
             approval_wait: wait,
+            control: Mutex::new(lock(&self.control).clone()),
         };
         std::mem::swap(&mut *lock(&inner.runs), &mut *lock(&self.runs));
         Arc::new(inner)
@@ -251,7 +278,10 @@ impl HostMcpServer {
                 "url": format!("http://127.0.0.1:{port}/mcp"),
                 "headers": {
                     "Authorization": format!("Bearer {run_token}"),
-                }
+                },
+                // Claude Code gives up on a call after a minute unless told otherwise, and the owner gets longer
+                // than that to answer.
+                "timeout": CALL_LIMIT.as_millis() as u64,
             }
         })
     }
@@ -518,8 +548,24 @@ impl HostMcpServer {
                 .is_some_and(|s| !s.trim().is_empty()),
             script_is_approved: config.script_is_approved,
         };
+        let decision = evaluate_call(&gate_input);
+        // Agents are checked before the owner is asked, so the question names the folder and shows each task.
+        let helper_plan = if domain == "helpers"
+            && action == "start"
+            && !matches!(decision, GateDecision::Deny { .. })
+        {
+            match self
+                .control()
+                .and_then(|control| control.plan_helpers(&config, arguments))
+            {
+                Ok(plan) => Some(plan),
+                Err(why) => return tool_error(&why),
+            }
+        } else {
+            None
+        };
         let mut owner_approved = false;
-        match evaluate_call(&gate_input) {
+        match decision {
             GateDecision::Deny { reason } => {
                 self.record_fact(
                     &config,
@@ -541,7 +587,19 @@ impl HostMcpServer {
             {
                 let call_id = crate::remote_control::random_id("qcall_");
                 match self
-                    .ask_owner_approval(&config, &call_id, spec, &reason, arguments, &taint)
+                    .ask_owner(
+                        &config,
+                        &call_id,
+                        &OwnerQuestion {
+                            action: spec.full_name(),
+                            summary: helper_plan.as_ref().map_or(reason, HelperPlan::question),
+                            details: helper_plan
+                                .as_ref()
+                                .map_or_else(|| arguments.clone(), HelperPlan::details),
+                            audience: format!("{:?}", spec.audience).to_lowercase(),
+                            taint_sources: taint.sources.clone(),
+                        },
+                    )
                     .await
                 {
                     ApprovalOutcome::AllowedOnce => {
@@ -615,14 +673,34 @@ impl HostMcpServer {
             target_bot: target_bot.as_ref(),
             owner_approved,
         };
-        let exec_result = self
-            .execute_action(&config, &domain, &action, arguments, &dispatch_ctx)
-            .await;
+        let exec_result = match (domain.as_str(), helper_plan) {
+            ("helpers", Some(plan)) if owner_approved => match self.control() {
+                Ok(control) => control.start_helpers(&config, plan).await,
+                Err(why) => Err(why),
+            },
+            ("helpers", None) if action == "wait" => match self.control() {
+                Ok(control) => control.wait_for_helpers(&config).await,
+                Err(why) => Err(why),
+            },
+            _ => {
+                self.execute_action(&config, &domain, &action, arguments, &dispatch_ctx)
+                    .await
+            }
+        };
 
         // 4. Propagate taint marks (`private` + `from_outside`) on successful reads.
         match exec_result {
             Ok(data) => {
                 self.propagate_taint(run_token, &config, spec.read_sensitivity, &spec.full_name());
+                // An agent reads the project's files as well as whatever it met outside.
+                if domain == "helpers" {
+                    self.propagate_taint(
+                        run_token,
+                        &config,
+                        ReadSensitivity::Private,
+                        &spec.full_name(),
+                    );
+                }
                 json!({
                     "content": [{ "type": "text", "text": data.to_string() }],
                     "isError": false,
@@ -698,14 +776,11 @@ impl HostMcpServer {
     /// Posts an approval question to the server using the job's run pass (`mrp_<token>`)
     /// and polls up to `self.approval_wait` (< 5 min). Verifies owner's `DOMAIN_APPROVAL_ANSWER`
     /// signature from a confirmed device's `user_present_jkt` before accepting!
-    async fn ask_owner_approval(
+    pub(crate) async fn ask_owner(
         &self,
         config: &HostMcpRun,
         call_id: &str,
-        spec: &misty_tools::ActionSpec,
-        reason: &str,
-        arguments: &Value,
-        taint: &TaintState,
+        question: &OwnerQuestion,
     ) -> ApprovalOutcome {
         let Some(base) = config.api_base.as_deref().filter(|b| !b.is_empty()) else {
             return ApprovalOutcome::TimedOut;
@@ -718,12 +793,13 @@ impl HostMcpServer {
             "id": call_id,
             "bot_id": config.bot_id,
             "job_id": config.job_id,
-            "action": spec.full_name(),
-            "summary": reason,
-            "details_json": arguments,
-            "taint_sources": taint.sources,
-            "audience": format!("{:?}", spec.audience).to_lowercase(),
-            "ttl_seconds": QUESTION_EXPIRY_SECS,
+            "action": question.action,
+            "summary": question.summary,
+            "details_json": question.details,
+            "taint_sources": question.taint_sources,
+            "audience": question.audience,
+            // The card goes away when nobody waits for the answer anymore.
+            "ttl_seconds": self.approval_wait.as_secs().max(1),
         });
         let created = self
             .http
@@ -754,7 +830,7 @@ impl HostMcpServer {
         let poll_url = format!("{}/me/bots/questions/{qid}", base.trim_end_matches('/'));
         let deadline = tokio::time::Instant::now() + self.approval_wait;
         loop {
-            if tokio::time::Instant::now() >= deadline {
+            if tokio::time::Instant::now() >= deadline || caller_gone() {
                 return ApprovalOutcome::TimedOut;
             }
             if let Ok(r) = self
@@ -771,6 +847,9 @@ impl HostMcpServer {
                     if let Ok(q) = r.json::<Value>().await {
                         match q["state"].as_str().unwrap_or("pending") {
                             "allowed_once" | "allowed_run" | "allowed_always" => {
+                                if caller_gone() {
+                                    return ApprovalOutcome::TimedOut;
+                                }
                                 if self.verify_answer_signature(&qid, &q) {
                                     return if q["state"] == "allowed_run"
                                         || q["state"] == "allowed_always"
@@ -1012,7 +1091,16 @@ impl HostMcpServer {
     }
 }
 
-enum ApprovalOutcome {
+/// What the owner is asked before a step of a Bot's job.
+pub(crate) struct OwnerQuestion {
+    pub action: String,
+    pub summary: String,
+    pub details: Value,
+    pub audience: String,
+    pub taint_sources: Vec<String>,
+}
+
+pub(crate) enum ApprovalOutcome {
     AllowedOnce,
     AllowedRun,
     Refused(String),
@@ -1289,6 +1377,58 @@ mod tests {
                 "spaces_message_send",
                 &json!({"spaceId": "sp_1", "channelId": "general", "text": "Hi"}),
                 false,
+            )
+            .await;
+        assert_eq!(resp["isError"], true);
+        let text = resp["content"][0]["text"].as_str().unwrap();
+        assert!(
+            text.contains("permanently closed") && text.contains("Skip this step"),
+            "{text}"
+        );
+    }
+
+    #[tokio::test]
+    async fn an_approval_that_comes_after_the_agent_hung_up_starts_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let vault: Arc<dyn Vault> = Arc::new(MemoryVault::new());
+        let trust = DeviceTrust::open(dir.path(), "owner_1", vault);
+        let owner_key = ProofKey::generate().unwrap();
+        trust
+            .pin_self("dev_mac", owner_key.thumbprint(), "")
+            .unwrap();
+        let db = LocalJobDb::open(dir.path(), "owner_1");
+        let verifier = BotCardVerifier::new(dir.path(), "owner_1", Arc::clone(&trust));
+        let exchanges = Arc::new(BotExchangeCoordinator::default());
+        let base = mock_run_pass_server("mrp_timeout_pass".into(), owner_key, true).await;
+
+        let server = HostMcpServer::new(trust, verifier, db, exchanges)
+            .with_approval_wait(Duration::from_secs(5));
+        server.register_run(HostMcpRun {
+            run_token: "host_tok_2".into(),
+            job_id: "job_2".into(),
+            bot_id: "bot_1".into(),
+            provider: "claude".into(),
+            caller: CallerKind::Bot,
+            mode: PermissionMode::Ask,
+            card: BotCardScope::default(),
+            daily_minutes_limit: 60,
+            daily_usd_limit_cents: 500,
+            run_pass_token: "mrp_timeout_pass".into(),
+            api_base: Some(base),
+            active_job: None,
+            allowed_tools: None,
+            script_is_approved: false,
+            origin_kind: "user".into(),
+            parent_job_id: String::new(),
+            inside_ask_turn: false,
+        });
+
+        let (_hung_up, gone) = tokio::sync::watch::channel(true);
+        let args = json!({"spaceId": "sp_1", "channelId": "general", "text": "Hi"});
+        let resp = CALLER_GONE
+            .scope(
+                gone,
+                server.call_tool("host_tok_2", "spaces_message_send", &args, false),
             )
             .await;
         assert_eq!(resp["isError"], true);

@@ -266,6 +266,13 @@ impl DeviceTrust {
         self.save_locked(&state)
     }
 
+    pub(crate) fn is_self(&self, device_id: &str) -> bool {
+        lock(&self.state)
+            .self_device
+            .as_ref()
+            .is_some_and(|own| own.device_id == device_id)
+    }
+
     /// Whether these are the keys this computer is already known by.
     pub(crate) fn knows_self(
         &self,

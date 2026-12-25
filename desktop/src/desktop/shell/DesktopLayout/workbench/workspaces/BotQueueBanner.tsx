@@ -69,7 +69,7 @@ export function BotQueueBanner({
         instructions: bot.instructions || undefined,
       });
       const proof = await invoke<string>("auth_host_proof", {
-        apiBase: resolveAPIBase(),
+        apiBase: await resolveAPIBase(),
         requestId: entry.id,
         targetDeviceId,
         op: "bot.message",

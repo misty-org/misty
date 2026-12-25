@@ -600,7 +600,7 @@ async fn hand_off_later() {
 
 async fn join_account(hub: &Arc<Hub>, api_base: &url::Url, account: &str) -> Result<(), String> {
     provide_session(hub, api_base, account).await?;
-    if let Err(error) = tell_own_keys(hub, account).await {
+    if let Err(error) = tell_own_keys(hub, api_base, account).await {
         eprintln!("Misty's agents host doesn't know this computer's keys: {error}");
     }
     Ok(())
@@ -621,7 +621,7 @@ async fn join_account_later(hub: Arc<Hub>, api_base: url::Url, account: String) 
 
 /// The host counts a Bot's card or a removed device only when a key it knows signed it, and it can't read
 /// the app's own store.
-async fn tell_own_keys(hub: &Arc<Hub>, account: &str) -> Result<(), String> {
+async fn tell_own_keys(hub: &Arc<Hub>, api_base: &url::Url, account: &str) -> Result<(), String> {
     let account = account.to_owned();
     let keys = tokio::task::spawn_blocking(move || {
         let device_id = crate::devices::agent_control_commands::account_device_id()?;
@@ -630,9 +630,16 @@ async fn tell_own_keys(hub: &Arc<Hub>, account: &str) -> Result<(), String> {
     .await
     .map_err(|error| error.to_string())??;
     hub.request(ClientMessage::RemoteControlOwnKeys {
-        device_id: keys.device_id,
+        device_id: keys.device_id.clone(),
         user_present_jkt: keys.user_present_jkt,
         background_jkt: keys.background_jkt,
+    })
+    .await
+    .map_err(failed)?;
+    let key = crate::account::session::proof::key_for(api_base)?;
+    hub.request(ClientMessage::RemoteControlOwnSignIn {
+        device_id: keys.device_id,
+        jkt: key.thumbprint().to_owned(),
     })
     .await
     .map(|_| ())

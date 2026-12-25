@@ -95,6 +95,16 @@ impl Host {
                 false,
             );
         }
+        if matches!(body, ClientMessage::RemoteControlOwnSignIn { .. })
+            && (peer.class != PeerClass::App || *hello != Some(ClientKind::App))
+        {
+            return Handled::Now(
+                Err(HostError::Denied(
+                    "Only Misty on this computer says which key it signs with.".into(),
+                )),
+                false,
+            );
+        }
         if peer.class == PeerClass::Bridge && !self.bridge_may(client, &body) {
             return Handled::Now(
                 Err(HostError::Denied(format!(
@@ -443,6 +453,11 @@ impl Host {
             } => now(done(
                 self.remote
                     .know_own_keys(&device_id, &user_present_jkt, &background_jkt)
+                    .map_err(HostError::Failed),
+            )),
+            ClientMessage::RemoteControlOwnSignIn { device_id, jkt } => now(done(
+                self.remote
+                    .know_own_sign_in(&device_id, &jkt)
                     .map_err(HostError::Failed),
             )),
             ClientMessage::ProvidersProbe { refresh } => {

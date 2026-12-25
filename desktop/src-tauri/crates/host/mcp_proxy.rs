@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::{TcpListener, TcpStream};
 
-use crate::mcp_server::{HostMcpServer, WINDOW_CLOSED_MESSAGE};
+use crate::mcp_server::{HostMcpServer, CALLER_GONE, WINDOW_CLOSED_MESSAGE};
 
 pub(crate) const USUAL_PORT: u16 = 47601;
 pub(crate) const CLOSED_MESSAGE: &str = WINDOW_CLOSED_MESSAGE;
@@ -140,9 +140,21 @@ async fn serve(
     // Token-routed dispatch: host-issued tokens are answered DIRECTLY by host with zero desktop window!
     if let (Some(server), Some(token)) = (&host, raw.request.token.as_deref()) {
         if server.is_host_token(token) {
-            let response = answer_host(server, &raw.request, target.is_some()).await;
-            stream.write_all(&response).await?;
-            return stream.shutdown().await;
+            let (mut incoming, mut outgoing) = stream.split();
+            let (hung_up, gone) = tokio::sync::watch::channel(false);
+            let answer =
+                CALLER_GONE.scope(gone, answer_host(server, &raw.request, target.is_some()));
+            tokio::pin!(answer);
+            // The answer always runs to its end, so a write isn't cut in half; only a waiting approval looks at this.
+            let response = tokio::select! {
+                response = &mut answer => response,
+                () = until_closed(&mut incoming) => {
+                    let _ = hung_up.send(true);
+                    answer.await
+                }
+            };
+            outgoing.write_all(&response).await?;
+            return outgoing.shutdown().await;
         }
     }
 
@@ -158,6 +170,12 @@ async fn serve(
     let response = answer_closed(&raw.request);
     stream.write_all(&response).await?;
     stream.shutdown().await
+}
+
+/// Returns once the other side closes the connection.
+async fn until_closed(incoming: &mut (impl tokio::io::AsyncRead + Unpin)) {
+    let mut rest = [0u8; 256];
+    while !matches!(incoming.read(&mut rest).await, Ok(0) | Err(_)) {}
 }
 
 struct RawRequest {

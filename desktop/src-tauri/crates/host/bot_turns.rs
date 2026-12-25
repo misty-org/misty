@@ -145,6 +145,18 @@ impl Turn {
     }
 
     fn end(&mut self, state: &'static str, payload: Value) {
+        // An agent the Bot started stops with the turn.
+        for event in &mut self.events {
+            let item = &mut event["payload"]["item"];
+            if item["type"] == "subagent"
+                && matches!(
+                    item["status"].as_str(),
+                    Some("pending" | "running" | "waiting")
+                )
+            {
+                item["status"] = json!("cancelled");
+            }
+        }
         self.put(None, state, payload);
         self.state = state;
     }

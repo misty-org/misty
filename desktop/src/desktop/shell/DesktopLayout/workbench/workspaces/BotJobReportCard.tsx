@@ -27,6 +27,7 @@ import {
 import { createPagesApi } from "@misty/work/pages/pages_api";
 import type { OwnerPageRecord } from "@misty/work/pages/page_types";
 import { apiRequest } from "@/api/client/request";
+import { MistyMarkdown } from "@/features/agents";
 import { spaceRequest, useSpacesStore } from "@/features/spaces";
 import { errorText } from "@/shared/lib/format";
 import { formatDollarsCents } from "@/desktop/shell/DesktopLayout/workbench/bot_card_draft";
@@ -168,9 +169,7 @@ export function BotJobReportCard({
 
         <div className="flex flex-col gap-1.5">
           <SectionHeading title="Done" />
-          <Text size="body" wrap>
-            {report.done}
-          </Text>
+          <MistyMarkdown>{report.done}</MistyMarkdown>
         </div>
 
         <div className="flex flex-col gap-1.5">

@@ -18,7 +18,7 @@ use super::{app_requests, remote_projects};
 pub(super) const AUDIT_FILE: &str = "remote_control_audit.jsonl";
 pub(super) const LEDGER_FILE: &str = "remote_turn_ledger.json";
 pub(super) const MAX_LEDGER_ENTRIES: usize = 512;
-pub(super) const REMOTE_ENGINE_CLIENT: u64 = 0;
+pub(crate) const REMOTE_ENGINE_CLIENT: u64 = 0;
 pub(super) const AUDIT_KEEP_MS: u64 = 90 * 24 * 60 * 60 * 1000;
 pub(super) const MAX_SEEN_JTIS: usize = 512;
 pub(super) const MAX_READ_BYTES: usize = 256 * 1024;
@@ -44,7 +44,7 @@ pub(super) fn now_ms() -> u64 {
         .unwrap_or(0)
 }
 
-pub(super) fn computer_name() -> String {
+pub(crate) fn computer_name() -> String {
     std::env::var("COMPUTERNAME")
         .or_else(|_| std::env::var("HOSTNAME"))
         .ok()
@@ -233,6 +233,9 @@ pub(crate) struct RemoteTurnStartParams {
     pub owner_client: u64,
     pub host_label: String,
     pub project: bool,
+    /// The owner approved this exact work on this computer, so it runs in the agent's own sandbox and the limit for
+    /// requests from other devices doesn't apply. Set only by `bot_helpers`.
+    pub approved_here: bool,
     pub verified_card: Option<VerifiedBotCard>,
     pub origin_kind: String,
 }

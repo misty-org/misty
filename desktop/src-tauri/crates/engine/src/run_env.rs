@@ -127,15 +127,19 @@ pub fn installed_program_folders() -> Vec<PathBuf> {
             }
         }
     }
+    // The login shell comes first, so a run uses the same copy of a program as the person's terminal.
+    let mut found: Vec<PathBuf> = Vec::new();
     for folder in login_shell_path()
         .map(|path| std::env::split_paths(&path).collect::<Vec<_>>())
         .unwrap_or_default()
+        .into_iter()
+        .chain(paths)
     {
-        if !paths.contains(&folder) {
-            paths.push(folder);
+        if !found.contains(&folder) {
+            found.push(folder);
         }
     }
-    paths
+    found
 }
 
 #[cfg(not(windows))]

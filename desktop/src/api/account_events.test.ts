@@ -67,6 +67,18 @@ it("shares one stream, delivers split events, and sends no idle status requests"
   expect(first).toHaveBeenCalledTimes(1);
 });
 
+it("passes on a Bot's new questions and job changes, so its approval card shows by itself", async () => {
+  vi.useFakeTimers();
+  const push = liveStream();
+  const heard = vi.fn();
+  stops.push(subscribeAccountEvents("account", heard));
+  await vi.advanceTimersByTimeAsync(0);
+  push('data: {"topic":"bot_question","id":"q1"}\n\n');
+  push('data: {"topic":"bot_job","id":"j1"}\n\n');
+  await vi.advanceTimersByTimeAsync(0);
+  expect(heard.mock.calls.map(([event]) => event.topic)).toEqual(["bot_question", "bot_job"]);
+});
+
 it("honors Retry-After before attempting another connection", async () => {
   vi.useFakeTimers();
   mocks.http.mockResolvedValue(

@@ -14,7 +14,7 @@ vi.mock("@tauri-apps/api/core", () => ({
 }));
 
 vi.mock("@/api/deployment/api", () => ({
-  resolveAPIBase: () => "https://api.misty.test/v1",
+  resolveAPIBase: async () => "https://api.misty.test/v1",
 }));
 
 describe("remote_control", () => {
@@ -114,6 +114,11 @@ describe("remote_control", () => {
         }),
     );
     const pending = sendHostRequest("mac", "terminal.input", { data: "a", id: "t" });
+    await vi.waitFor(() => expect(signed).toBeTypeOf("function"));
+    expect(invokeMock).toHaveBeenLastCalledWith(
+      "auth_host_proof",
+      expect.objectContaining({ apiBase: "https://api.misty.test/v1" }),
+    );
     setRealtimeSender(null);
     setRealtimeSender(send);
     setRealtimeConnectionId("replacement");

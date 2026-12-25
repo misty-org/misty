@@ -513,6 +513,12 @@ pub enum ClientMessage {
         user_present_jkt: String,
         background_jkt: String,
     },
+    /// The key this computer's app signed in with. It signs what the app asks this same computer over the relay,
+    /// such as a message for a Bot that runs here.
+    RemoteControlOwnSignIn {
+        device_id: String,
+        jkt: String,
+    },
 }
 
 /// Why the app doesn't do what another device asked: a code for that device's app, and words for its owner.
@@ -575,6 +581,7 @@ impl ClientMessage {
             Self::RemoteControlTrust { .. } => "remote.trust",
             Self::RemoteControlTrusted => "remote.trusted",
             Self::RemoteControlOwnKeys { .. } => "remote.own_keys",
+            Self::RemoteControlOwnSignIn { .. } => "remote.own_sign_in",
             Self::TerminalSetLabel { .. } => "terminal.set_label",
             Self::TerminalResume { .. } => "terminal.resume",
             Self::TerminalRead { .. } => "terminal.read",

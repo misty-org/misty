@@ -123,3 +123,10 @@ export type BotDailyUsage = {
   cost_cents: number;
   updated_at: string;
 };
+
+/**
+ * How far one answer can reach. Starting agents is asked every time, because each start has its own tasks. What one
+ * of those agents asks for can be allowed until it finishes, but never saved on the Bot's card.
+ */
+export const approvalReach = (action: string): "once" | "run" | "always" =>
+  action === "helpers.start" ? "once" : action.startsWith("helpers.") ? "run" : "always";

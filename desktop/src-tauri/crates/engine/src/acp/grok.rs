@@ -10,6 +10,13 @@ pub const EXIT_PLAN_METHOD: &str = "x.ai/exit_plan_mode";
 pub const TOGGLE_PLAN_METHOD: &str = "_x.ai/toggle_plan_mode";
 pub const NO_PLAN: &str = "No plan written yet.";
 
+/// Lets Grok and what it starts write only in its folder, its own data folder and the temporary folders.
+pub const SANDBOX_ARGS: [&str; 2] = ["--sandbox", "workspace"];
+
+pub fn is_sandboxed(args: &[OsString]) -> bool {
+    args.windows(2).any(|pair| pair == SANDBOX_ARGS)
+}
+
 pub fn is_exit_plan(method: &str) -> bool {
     method.trim_start_matches('_') == EXIT_PLAN_METHOD
 }

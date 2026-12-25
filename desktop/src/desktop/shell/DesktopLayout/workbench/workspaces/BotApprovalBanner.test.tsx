@@ -85,7 +85,7 @@ const question: BotApprovalQuestion = {
   target_version: 1,
   state: "pending",
   answered_by_device_id: "",
-  expires_at: "2026-12-24T00:00:00Z",
+  expires_at: new Date(Date.now() + 280_000).toISOString(),
   created_at: "2026-12-23T12:00:00Z",
   answered_at: null,
 };
@@ -138,6 +138,14 @@ describe("BotApprovalBanner", () => {
 
   afterEach(() => {
     cleanup();
+  });
+
+  it.each([
+    ["helpers.start", ["Don’t allow", "Allow once"]],
+    ["helpers.permission", ["Don’t allow", "Allow once", "Allow for this run"]],
+  ])("never offers to always allow %s", (action, answers) => {
+    render(<BotApprovalBanner bot={bot} questions={[{ ...question, action }]} />);
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(answers);
   });
 
   it.each([

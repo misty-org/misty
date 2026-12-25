@@ -245,6 +245,10 @@ const CATALOG: &[ActionSpec] = {
         spec("bots", "job_history", "Read an older job report or reply (imports its taint labels)", Read, Private, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &["botId", "jobId", "turnId"], &["botId"], true),
         spec("bots", "update_permissions", "Change a Bot's permissions or limits (prohibited for agents)", Admin, Public, Host, UndoKind::None, OwnerOnly, Never, &["botId"], &["botId"], false),
 
+        // --- AGENTS A BOT STARTS FOR PARTS OF ITS JOB ---
+        spec("helpers", "start", "Start up to 3 local agents (agent: claude, codex or grok) on separate parts of this job in a project folder from your card. The owner approves the exact tasks first. Say everything the agent needs in task, and give agents that work at the same time different files", Admin, Public, Host, UndoKind::None, OwnerOnly, AlwaysAsk, &["tasks", "folder"], &["tasks"], false),
+        spec("helpers", "wait", "Wait for the agents this job started and read what they did. Call it again until all_finished is true. Agents that still work when your turn ends are stopped", Read, Outside, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &[], &[], true),
+
         // --- AUTOMATIONS (M9/M13) ---
         spec("automations", "list", "List a Bot's automations", Read, Private, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &["botId"], &[], true),
         spec("automations", "get", "Get one automation and its recent runs", Read, Private, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &["automationId"], &["automationId"], true),
@@ -347,6 +351,21 @@ pub fn field_json_schema(field: &str) -> Value {
         "argv" | "notChecked" | "scriptTools" | "networkHosts" | "spaceIds" | "kinds" => {
             serde_json::json!({ "type": "array", "items": { "type": "string" } })
         }
+        "tasks" => serde_json::json!({
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 3,
+            "items": {
+                "type": "object",
+                "properties": {
+                    "agent": { "type": "string", "description": "The agent's ID: claude, codex or grok" },
+                    "title": { "type": "string", "description": "A few words the owner sees while it works" },
+                    "task": { "type": "string", "description": "Complete instructions" },
+                },
+                "required": ["agent", "title", "task"],
+                "additionalProperties": false,
+            },
+        }),
         "items" | "ops" | "sources" | "columns" | "fields" => {
             serde_json::json!({ "type": "array", "items": { "type": "object" } })
         }
