@@ -158,8 +158,7 @@ export default function TasksPane({ conversationId }: { conversationId: string }
       return;
     }
     useOpenHelper.getState().close();
-    if (parent.closeTasks) parent.closeTasks();
-    else useSidePanel.getState().hide();
+    useSidePanel.getState().hide();
     requestAnimationFrame(() => {
       if (
         !message.isConnected ||

@@ -6,7 +6,7 @@ use std::{
     time::SystemTime,
 };
 
-use super::{agent_rule, closed, closed_places, files_allowed, owned_by_person, same_place, sys};
+use super::{agent_rule, closed, closed_places, owned_by_person, same_place, sys};
 use crate::{paths::normalize_asked, real_path, secrets, Access, POLICY};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -23,7 +23,6 @@ pub struct DirItem {
     pub kind: ItemKind,
     pub len: u64,
     pub modified: Option<SystemTime>,
-    pub created: Option<SystemTime>,
     pub mode: u32,
     pub ino: u64,
     pub dev: u64,
@@ -37,7 +36,6 @@ impl DirItem {
             kind: stat.kind,
             len: stat.len,
             modified: stat.modified,
-            created: stat.created,
             mode: stat.mode,
             ino: stat.ino,
             dev: stat.dev,
@@ -49,7 +47,7 @@ impl DirItem {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Gate {
     Person,
-    /// The person's Files windows: the whole computer once they allow it, else what `Person` opens.
+    /// The person's own files: what `Person` opens, secrets and all that is kept with a file included.
     Files,
     Agent,
     App,
@@ -57,7 +55,7 @@ pub(crate) enum Gate {
     /// what `Person` opens.
     Trash,
     /// Clearing what Misty left half made: names only it makes up (`is_held`), wherever they are,
-    /// and what `Files` opens. Files may be off again by the time there is something to clear.
+    /// and what `Files` opens. The folder may not be open any more when there is something to clear.
     Held,
 }
 
@@ -122,21 +120,11 @@ impl Gate {
                     Verdict::Closed(NOT_ALLOWED)
                 }
             }
-            Gate::Person => {
+            Gate::Person | Gate::Files => {
                 if let Some(why) = closed_places().why(real, access) {
                     return Verdict::Closed(why);
                 }
                 if policy_allows(real, access) {
-                    Verdict::Open
-                } else {
-                    Verdict::Closed(NOT_ALLOWED)
-                }
-            }
-            Gate::Files => {
-                if let Some(why) = closed_places().why(real, access) {
-                    return Verdict::Closed(why);
-                }
-                if files_allowed() || policy_allows(real, access) {
                     Verdict::Open
                 } else {
                     Verdict::Closed(NOT_ALLOWED)
@@ -459,13 +447,6 @@ impl CheckedDir {
             }
         }
         Ok(items)
-    }
-
-    /// Makes a link that points at `points`, which is only text: whoever makes one decides where it
-    /// may lead.
-    pub fn create_link(&self, name: &OsStr, points: &Path) -> io::Result<()> {
-        self.admit_child(name, Access::Write)?;
-        self.dir.symlink(points, name, &self.real.join(points))
     }
 
     pub fn read_link(&self, name: &OsStr) -> io::Result<PathBuf> {

@@ -1,4 +1,4 @@
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { ArrowLeft, Square, SquareArrowOutUpRight, Wrench } from "lucide-react";
 import {
   ChannelHeader,
@@ -21,7 +21,6 @@ import {
   sidePanelShown,
   useSidePanel,
 } from "@/features/agents";
-import { ToolHostContext } from "@/features/agents/tool_host";
 import { AgentWorkspaceFrame } from "@/features/agents/work_screens";
 import { engineDisplayName } from "@/features/agents/engine_catalog";
 import {
@@ -90,17 +89,14 @@ export function WorkspaceSessionView({
   overview?: ReactNode;
   /**
    * The agent's own terminal, for a tab opened as one (the agent's CLI in place of the chat).
-   * Without it such a session points to where its terminal is shown instead.
    */
-  terminal?: ReactNode;
+  terminal: ReactNode;
   /** What the panel itself offers, such as docking another chat beside it. */
   panelActions?: readonly ActionBarItem[];
 }) {
   const { kind, target } = session;
   const overviewOpen = useSidePanel((state) => state.activity);
   const sideShown = useSidePanel(sidePanelShown);
-  // The Editor draws the tools as its own blocks, so its chat offers no Toolkit.
-  const hosted = useContext(ToolHostContext) !== null;
   const viewShown = useWorkspaceViewShown();
   const viewerUserId = account || "local";
   const {
@@ -262,7 +258,7 @@ export function WorkspaceSessionView({
       pressed: overviewOpen,
       onSelect: () => useSidePanel.getState().toggleActivity(),
     });
-    if (!hosted && (!sideShown || overviewOpen)) {
+    if (!sideShown || overviewOpen) {
       items.push({
         id: "tools",
         icon: Wrench,
@@ -273,7 +269,7 @@ export function WorkspaceSessionView({
       });
     }
     return items;
-  }, [editorFolder, hosted, overviewOpen, panelActions, sideShown]);
+  }, [editorFolder, overviewOpen, panelActions, sideShown]);
 
   const localDevice = useMemo(() => localPlatformInfo(), []);
   const deviceSwitch = useChatDeviceSwitchState({
@@ -327,7 +323,7 @@ export function WorkspaceSessionView({
       >
         <chatToolInfo.activity.icon />
       </IconButton>
-      {!hosted && (!sideShown || overviewOpen) && (
+      {(!sideShown || overviewOpen) && (
         <IconButton
           label="Toolkit"
           aria-pressed={false}

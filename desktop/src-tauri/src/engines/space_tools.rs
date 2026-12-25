@@ -1,6 +1,6 @@
 //! Tools Misty windows serve to agents working for the owner's account.
 //!
-//! Splits window-only tools (`app`, `theme`, `preview`, `editor`) — which always bind
+//! Splits window-only tools (`app`, `theme`, `preview`) — which always bind
 //! strictly to the run's own `toolsWindowLabel` / `windowLabel` — from account/Space
 //! tools (`spaces`, `library`, `projects`, `memory`, `docs`, `sheets`, `slides`,
 //! `canvas`, `whiteboard`, `calendar`, `pages`, `bots`, `automations`, `help`), which
@@ -33,7 +33,7 @@ fn offers() -> MutexGuard<'static, HashMap<String, Offer>> {
 /// Domains that operate on a specific desktop window's UI state rather than
 /// account-wide or Space-scoped data.
 pub(crate) fn is_window_only_domain(domain: &str) -> bool {
-    matches!(domain, "app" | "theme" | "preview" | "editor")
+    matches!(domain, "app" | "theme" | "preview")
 }
 
 fn parse(raw: &Value) -> Result<Value, String> {
@@ -143,7 +143,7 @@ fn offers_action(tools: &[Value], domain: &str, input: &Value) -> bool {
 impl RunTools {
     /// Returns the window label that serves this exact tool and action.
     ///
-    /// Window-only domains (`app`, `theme`, `preview`, `editor`) always route to the
+    /// Window-only domains (`app`, `theme`, `preview`) always route to the
     /// run's own window. Account/Space domains prefer a window serving the requested
     /// `spaceId` (from `input["spaceId"]` or the run's default Space), falling back to
     /// the run's window or an active peer window of the same account that offers it.

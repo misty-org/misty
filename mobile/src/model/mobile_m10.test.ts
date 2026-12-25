@@ -35,7 +35,6 @@ vi.mock("react-native", () => ({
   Platform: { OS: "ios" },
   AppState: { currentState: "active", addEventListener: () => ({ remove: () => undefined }) },
 }));
-vi.mock("expo-file-system", () => import("../places/tests/phone_files"));
 vi.mock("../calls/call_sounds", () => ({ playCallSound: () => undefined }));
 vi.mock("../../modules/session", () => ({
   DOMAIN_DEVICE_CONFIRM: "misty.device.confirm.v1",
@@ -84,13 +83,12 @@ vi.mock("./kept", () => ({
 import { emptyBotCardSpec, useBots } from "./bot_store";
 import { useCalendar } from "./calendar_store";
 import { useVoicePresence, watchVoicePresence } from "./call_store";
-import { blake3Hex, sha256Hex, sha256HexSync } from "./crypto_hash";
+import { sha256Hex, sha256HexSync } from "./crypto_hash";
 import { useDeviceTrust } from "./device_trust_store";
 import { useLibrary } from "./library_store";
 import { useMemory } from "./memory_store";
 import { phoneHostTransport, startLive, useLive } from "./live";
 import { server, ServerError } from "./server";
-import { fileTransferCarrier } from "../places/transfer_carrier";
 
 class FakeWebSocket {
   static readonly CONNECTING = 0;
@@ -137,7 +135,7 @@ const ok = (body: unknown, status = 200) => ({
   ended: false,
 });
 
-describe("M10 authenticated mobile server, unified signing, streaming, library, calls, files, calendar", () => {
+describe("M10 authenticated mobile server, unified signing, streaming, library, calls, calendar", () => {
   const originalWebSocket = globalThis.WebSocket;
   let stopLive: (() => void) | undefined;
   const originalFetch = globalThis.fetch;
@@ -165,7 +163,7 @@ describe("M10 authenticated mobile server, unified signing, streaming, library, 
     vi.stubGlobal("fetch", originalFetch);
   });
 
-  test("crypto_hash matches official SHA-256 and BLAKE3 test vectors (including multi-chunk)", async () => {
+  test("crypto_hash matches official SHA-256 test vectors", async () => {
     const enc = new TextEncoder();
     // SHA-256 official NIST vectors
     expect(await sha256Hex(enc.encode(""))).toBe(
@@ -173,27 +171,6 @@ describe("M10 authenticated mobile server, unified signing, streaming, library, 
     );
     expect(sha256HexSync(enc.encode("abc"))).toBe(
       "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
-    );
-    // BLAKE3 official vectors (empty, "abc", 1025, 2048, and 4096 bytes of i % 251)
-    expect(blake3Hex(enc.encode(""))).toBe(
-      "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262",
-    );
-    expect(blake3Hex(enc.encode("abc"))).toBe(
-      "6437b3ac38465133ffb63b75273a8db548c558465d79db03fd359c6cd5bd9d85",
-    );
-    const seq = (len: number) => {
-      const out = new Uint8Array(len);
-      for (let i = 0; i < len; i++) out[i] = i % 251;
-      return out;
-    };
-    expect(blake3Hex(seq(1025))).toBe(
-      "d00278ae47eb27b34faecf67b4fe263f82d5412916c1ffd97c8cb7fb814b8444",
-    );
-    expect(blake3Hex(seq(2048))).toBe(
-      "e776b6028c7cd22a4d0ba182a8bf62205d2ef576467e838ed6f2529b85fba24a",
-    );
-    expect(blake3Hex(seq(4096))).toBe(
-      "015094013f57a5277b59d8475c0501042c0b642e531b0a1c8f58d2163229e969",
     );
   });
 
@@ -766,55 +743,6 @@ describe("M10 authenticated mobile server, unified signing, streaming, library, 
     });
     expect(useVoicePresence.getState().bySpace.sp_voice?.ch_lounge).toEqual(["user_2"]);
     unwatch();
-  });
-
-  test("H1: fileTransferCarrier uses /me/files/transfers with BLAKE3 hashing", async () => {
-    mocks.deviceIdentity.mockResolvedValueOnce({ deviceId: "dev_phone_1", jkt: "jkt", jwk: {} });
-    mocks.request.mockResolvedValueOnce(ok({ id: "tr_1" }));
-    const transferId = await fileTransferCarrier.start({ to: "dev_mac_1" });
-    expect(transferId).toBe("tr_1");
-    expect(mocks.request).toHaveBeenCalledWith(
-      "https://api.misty.test/v1",
-      "/me/files/transfers",
-      expect.objectContaining({
-        method: "POST",
-        body: { from_device_id: "dev_phone_1", to_device_id: "dev_mac_1" },
-      }),
-    );
-
-    const src = new File(Paths.cache, "hello.txt");
-    src.writeSync("abc");
-    const hash = await fileTransferCarrier.hash(src.uri);
-    expect(hash).toBe("6437b3ac38465133ffb63b75273a8db548c558465d79db03fd359c6cd5bd9d85");
-
-    mocks.request.mockResolvedValueOnce(ok(null, 204));
-    const moved = vi.fn();
-    await fileTransferCarrier.send(
-      { transfer: "tr_1", part: 0, from: src.uri, at: 0, size: 3, hash },
-      moved,
-    );
-    expect(moved).toHaveBeenCalledWith(3);
-    expect(mocks.request).toHaveBeenCalledWith(
-      "https://api.misty.test/v1",
-      "/me/files/transfers/tr_1/parts/0",
-      expect.objectContaining({
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/octet-stream",
-          "X-Misty-Last": "1",
-          "X-Misty-Hash": hash,
-        },
-        bytesBase64: "YWJj",
-      }),
-    );
-
-    mocks.request.mockResolvedValueOnce(ok(null, 204));
-    await fileTransferCarrier.end("tr_1");
-    expect(mocks.request).toHaveBeenCalledWith(
-      "https://api.misty.test/v1",
-      "/me/files/transfers/tr_1",
-      expect.objectContaining({ method: "DELETE" }),
-    );
   });
 
   test("B9-Mobile: calendar_store handles range settings/suggestions/shortfalls, omitted trashed_at, unwrapped event, and restoreEvent", async () => {

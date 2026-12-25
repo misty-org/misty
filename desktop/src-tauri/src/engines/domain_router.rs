@@ -47,7 +47,6 @@ const ALL_DOMAINS: &[&str] = &[
     "forge",
     "orchestration",
     "command",
-    "editor",
     "workspaces",
     "chats",
     "computers",
@@ -328,7 +327,7 @@ const FALLBACK_DOMAINS: &[DomainMeta] = &[
     },
     DomainMeta {
         name: "app",
-        description: "Control the Misty desktop app UI: open editors/views, manage tabs/panes, safe preferences, and notifications.",
+        description: "Control the Misty desktop app UI: open views, manage tabs/panes, safe preferences, and notifications.",
         actions: &[
             "open_artifact", "open_channel", "open_project", "navigate", "tabs_list", "tab_focus",
             "tab_close", "pane_split", "pane_resize", "notify", "ui_state", "settings_get",

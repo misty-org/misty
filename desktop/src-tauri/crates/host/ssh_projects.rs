@@ -9,11 +9,10 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
-use project::{LspEvent, LspLanguage, LspState};
 use protocol::remote::{connect_with_options, validate_target, Remote, RemoteHost, Remotes};
 use protocol::{ClientMessage, HostError, HostEvent, Reply, SessionPaths, TerminalInfo};
-use serde::{de::DeserializeOwned, Deserialize};
-use tokio::sync::{broadcast, mpsc, watch, Mutex as AsyncMutex};
+use serde::Deserialize;
+use tokio::sync::{broadcast, mpsc, Mutex as AsyncMutex};
 
 use crate::clients::Clients;
 use crate::project_folders::Refusal;
@@ -29,8 +28,6 @@ const REQUEST_PART: usize = 512 * 1024;
 const MOST_TERMINALS: usize = 32;
 const RING_BYTES: usize = 1024 * 1024;
 const REDRAWN_LINES: usize = 2000;
-/// What the phone starts code help again for, as in `device_projects.ts`.
-const CONNECTION_LOST: &str = "connection_lost";
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -153,33 +150,12 @@ impl Connection {
         reply.map_err(|error| plain(&self.name, error))
     }
 
-    async fn ask_json<T: DeserializeOwned>(
-        &self,
-        message: ClientMessage,
-        timeout: Duration,
-    ) -> Result<T, Refusal> {
-        match self.ask(message, timeout).await? {
-            Reply::Json(raw) => serde_json::from_str(&raw).map_err(|_| outdated(&self.name)),
-            _ => Err(outdated(&self.name)),
-        }
-    }
-
     fn is_closed(&self) -> bool {
         self.host.client().is_closed()
     }
 }
 
 type Slot = Arc<AsyncMutex<Option<Arc<Connection>>>>;
-
-/// A message to a language server, which has to arrive in order.
-type Said = (PathBuf, LspLanguage, String);
-
-/// Code help for one open project. The server keeps language servers by connection, so each project has its own.
-struct Help {
-    connection: Arc<Connection>,
-    running: Mutex<HashSet<LspLanguage>>,
-    messages: mpsc::UnboundedSender<Said>,
-}
 
 /// What a terminal showed, for a device that comes back to it.
 struct Screen {
@@ -243,7 +219,6 @@ pub(crate) struct SshProjects {
     runtime: tokio::runtime::Handle,
     clients: Arc<Clients>,
     shared: Mutex<HashMap<String, Slot>>,
-    help: Mutex<HashMap<u64, Arc<Help>>>,
     terminals: Mutex<HashMap<String, Arc<SshTerminal>>>,
 }
 
@@ -284,7 +259,6 @@ impl SshProjects {
             runtime,
             clients,
             shared: Mutex::default(),
-            help: Mutex::default(),
             terminals: Mutex::default(),
         })
     }
@@ -329,7 +303,7 @@ impl SshProjects {
         }))
     }
 
-    /// The connection that everything but code help shares. Two requests never open two.
+    /// The connection to a server. Two requests never open two.
     async fn shared(&self, server: &str) -> Result<Arc<Connection>, Refusal> {
         let slot = lock(&self.shared)
             .entry(server.to_owned())
@@ -392,134 +366,7 @@ impl SshProjects {
         Ok(whole)
     }
 
-    // Code help.
-
-    async fn helped(self: &Arc<Self>, client: u64, at: &SshFolder) -> Result<Arc<Help>, Refusal> {
-        let open = |help: &&Arc<Help>| !help.connection.is_closed();
-        if let Some(help) = lock(&self.help).get(&client).filter(open) {
-            return Ok(help.clone());
-        }
-        let connection = self.connect(&at.server).await?;
-        let (messages, mut waiting) = mpsc::unbounded_channel::<Said>();
-        let help = Arc::new(Help {
-            connection: connection.clone(),
-            running: Mutex::default(),
-            messages,
-        });
-        let mut all = lock(&self.help);
-        // Two requests came at once, and the other one was faster.
-        if let Some(first) = all.get(&client).filter(open) {
-            return Ok(first.clone());
-        }
-        // It may have left while the server was being reached.
-        if !self.clients.hears(client) {
-            return Err(("stream_gone", "This project was closed.".into()));
-        }
-        all.insert(client, help.clone());
-        drop(all);
-        let events = connection.host.client().events();
-        let hears = hear_code_help(
-            (events, connection.host.client().closing()),
-            Arc::downgrade(&help),
-            self.clients.clone(),
-            client,
-            at.path.clone(),
-        );
-        self.runtime.spawn(hears);
-        let says = Arc::downgrade(&connection);
-        self.runtime.spawn(async move {
-            while let Some((root, language, message)) = waiting.recv().await {
-                let Some(connection) = says.upgrade() else {
-                    return;
-                };
-                let language = crate::project_bridge::language_name(language).to_owned();
-                let said = ClientMessage::ProjectLspSend {
-                    root,
-                    language,
-                    message,
-                };
-                // Its own status says when a language server is gone.
-                if let Err((code, why)) = connection.ask(said, QUICK_TIMEOUT).await {
-                    tracing::debug!(code, %why, "a language server there didn't take a message");
-                }
-            }
-        });
-        Ok(help)
-    }
-
-    /// Asks a server about code help. `message` is one of the `ProjectLsp` requests.
-    pub(crate) fn code_help<T: DeserializeOwned>(
-        self: &Arc<Self>,
-        client: u64,
-        at: &SshFolder,
-        message: ClientMessage,
-    ) -> Result<T, Refusal> {
-        self.runtime.block_on(async {
-            let help = self.helped(client, at).await?;
-            let starts = match &message {
-                ClientMessage::ProjectLspStart { language, .. } => {
-                    crate::project_bridge::parse_lsp_language(language).ok()
-                }
-                _ => None,
-            };
-            let timeout = match &message {
-                ClientMessage::ProjectLspInstall { .. } => WORK_TIMEOUT,
-                _ => QUICK_TIMEOUT,
-            };
-            if let Some(language) = starts {
-                lock(&help.running).insert(language);
-            }
-            let answer = help.connection.ask_json(message, timeout).await;
-            if let (Some(language), Err(_)) = (starts, &answer) {
-                lock(&help.running).remove(&language);
-            }
-            answer
-        })
-    }
-
-    /// Never waits, so messages leave in the order they came.
-    pub(crate) fn say_to_code_help(
-        &self,
-        client: u64,
-        at: &SshFolder,
-        language: LspLanguage,
-        message: String,
-    ) -> Result<(), Refusal> {
-        lock(&self.help)
-            .get(&client)
-            .and_then(|help| {
-                help.messages
-                    .send((at.path.clone(), language, message))
-                    .ok()
-            })
-            .ok_or_else(|| ("failed", "Code help isn\u{2019}t running there.".into()))
-    }
-
-    pub(crate) fn stop_code_help(
-        &self,
-        client: u64,
-        at: &SshFolder,
-        language: LspLanguage,
-    ) -> Result<(), Refusal> {
-        let Some(help) = lock(&self.help).get(&client).cloned() else {
-            return Ok(());
-        };
-        lock(&help.running).remove(&language);
-        let stop = ClientMessage::ProjectLspStop {
-            root: at.path.clone(),
-            language: crate::project_bridge::language_name(language).to_owned(),
-        };
-        let stopped = help.connection.ask(stop, QUICK_TIMEOUT);
-        self.runtime.block_on(stopped).map(drop)
-    }
-
-    /// Ends what a device had going there. The language servers end with their connection.
-    pub(crate) fn client_gone(&self, client: u64) {
-        lock(&self.help).remove(&client);
-    }
-
     pub(crate) fn stop_all(&self) {
-        lock(&self.help).clear();
         for id in lock(&self.terminals).keys().cloned().collect::<Vec<_>>() {
             self.close_terminal(&id);
         }
@@ -733,62 +580,6 @@ async fn close_when_idle(
             *held = None;
         }
         return;
-    }
-}
-
-/// Passes on what language servers there say, and that they ended when the connection did.
-async fn hear_code_help(
-    (mut events, mut closing): (broadcast::Receiver<HostEvent>, watch::Receiver<bool>),
-    help: Weak<Help>,
-    clients: Arc<Clients>,
-    client: u64,
-    root: PathBuf,
-) {
-    use broadcast::error::RecvError;
-    let root = root.to_string_lossy().into_owned();
-    let ended = |help: &Help| {
-        for language in lock(&help.running).drain() {
-            let stopped = LspEvent::Status {
-                root: root.clone(),
-                language,
-                state: LspState::Stopped,
-                detail: Some(CONNECTION_LOST.into()),
-            };
-            let Ok(event_json) = serde_json::to_string(&stopped) else {
-                continue;
-            };
-            let event = HostEvent::ProjectLsp {
-                root: root.clone(),
-                language: crate::project_bridge::language_name(language).into(),
-                event_json,
-            };
-            clients.send(client, event);
-        }
-    };
-    loop {
-        let event = tokio::select! {
-            event = events.recv() => event,
-            _ = closing.wait_for(|closed| *closed) => Err(RecvError::Closed),
-        };
-        match event {
-            Ok(event @ HostEvent::ProjectLsp { .. }) => {
-                clients.send(client, event);
-            }
-            Ok(_) => {}
-            // What a language server says can't have gaps, so it starts again.
-            Err(RecvError::Lagged(_)) => {
-                if let Some(help) = help.upgrade() {
-                    ended(&help);
-                }
-            }
-            Err(RecvError::Closed) => break,
-        }
-        if help.strong_count() == 0 {
-            return;
-        }
-    }
-    if let Some(help) = help.upgrade() {
-        ended(&help);
     }
 }
 

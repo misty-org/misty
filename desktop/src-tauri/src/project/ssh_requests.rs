@@ -1,6 +1,6 @@
 //! Requests to a server's host over SSH, such as running an agent there.
 //!
-//! The Editor and Work ask a server the same way they ask a paired computer. Here the requests and what comes
+//! Work asks a server the same way it asks a paired computer. Here the requests and what comes
 //! back go through the SSH connection instead of Misty's server.
 
 use protocol::ClientMessage;

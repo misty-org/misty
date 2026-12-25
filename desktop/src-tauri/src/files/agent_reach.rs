@@ -98,7 +98,7 @@ impl Reach {
         Ok(Self {
             chat,
             grants: file_grants::live_on(connection, agent)?,
-            refusals: agent_access::refusals(connection, agent, None)?,
+            refusals: agent_access::refusals(connection, agent)?,
             once: once()
                 .iter()
                 .filter(|kept| kept.run == run && kept.agent == agent)

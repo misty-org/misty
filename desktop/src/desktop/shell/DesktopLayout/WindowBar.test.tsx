@@ -30,10 +30,6 @@ vi.mock("@/features/account/core", () => ({
     select({ me: null, accountId: null }),
 }));
 
-vi.mock("@/features/browser", () => ({
-  BrowserTravel: () => <div data-testid="browser-travel" />,
-}));
-
 vi.mock("@/features/shortcuts", () => ({
   useShortcutLabel: () => "⌘K",
 }));
@@ -54,12 +50,12 @@ import { WindowBar } from "./WindowBar";
 let host: HTMLDivElement | null = null;
 let root: Root | null = null;
 
-function renderBar(section: "work" | "browser") {
+function renderBar() {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
   act(() => {
-    root!.render(<WindowBar gridColumn="1 / -1" section={section} onOpen={vi.fn()} />);
+    root!.render(<WindowBar gridColumn="1 / -1" onOpen={vi.fn()} />);
   });
   return host;
 }
@@ -76,17 +72,8 @@ afterEach(() => {
 });
 
 describe("WindowBar", () => {
-  it("keeps sidebar toggle and browser navigation in the top bar even when sidebar is expanded", () => {
-    useSidebarCollapsedStore.setState({ collapsed: false });
-    const container = renderBar("browser");
-
-    expect(container.querySelector('button[aria-label="Hide the sidebar"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="browser-travel"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="sidebar-nav"]')).toBeNull();
-  });
-
   it("renders a search icon beside the navigation that opens search, and right-side quick controls", () => {
-    const container = renderBar("work");
+    const container = renderBar();
 
     expect(container.querySelector('button[aria-label="Hide the sidebar"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="sidebar-nav"]')).not.toBeNull();

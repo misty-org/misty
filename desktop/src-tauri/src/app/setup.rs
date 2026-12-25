@@ -45,8 +45,6 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     crate::engines::commands::allow_linked_folders(&runtime.environment.store());
     #[cfg(desktop)]
     crate::repository::restore(runtime.environment.store());
-    #[cfg(desktop)]
-    crate::sources_app::archives::apply_pending_restore(&runtime.environment.store());
     crate::files::versions::load_limit(&runtime.environment.store());
     crate::config::setup(app.handle());
     app.manage(crate::permissions::Backing(runtime.environment.store()));
@@ -56,30 +54,20 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         let retiring = app.handle().clone();
         std::thread::spawn(move || crate::files::agent_trash::retire(&retiring));
     }
-    #[cfg(desktop)]
-    crate::files::remember_app(app.handle());
-    #[cfg(target_os = "macos")]
-    crate::files::drive_events::install(app.handle());
     crate::engines::start(app);
     #[cfg(desktop)]
     crate::permissions::restore(app.handle());
-    // After what the person allowed is back, since a copy it picks up again may need it, and after
-    // the places it may read.
     #[cfg(desktop)]
-    crate::sources_app::open();
-    #[cfg(desktop)]
-    crate::files::agent_ask::keep_elsewhere_with(
-        crate::files::remote::there::for_agents::keep_there,
-    );
-    #[cfg(desktop)]
-    crate::background::start(app.handle());
+    {
+        // Read before anything new is made, so none of it is in use.
+        let left = crate::files::left_over();
+        std::thread::spawn(move || crate::files::clear_left_over(left));
+    }
     #[cfg(desktop)]
     {
         let handle = app.handle().clone();
         crate::app::first_draw::after_first_draw(move || {
             crate::files::trash::attach(&handle);
-            crate::files::grant::resume(&handle);
-            crate::sources_app::start(&handle);
             crate::agents::file_grants::open_granted_folders(&handle);
         });
     }

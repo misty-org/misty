@@ -7,7 +7,7 @@ import { readTrackerViews, type TrackerState, type TrackerView } from "@misty/ui
 import { useEffect } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { findFolder, projectAt } from "@/editor/projects";
+import { findFolder, projectAt } from "@/workspaces/projects";
 import { reasonOf } from "@/model/reason";
 import { keptOnPhone } from "@/model/kept";
 import { useStore } from "@/model/store";

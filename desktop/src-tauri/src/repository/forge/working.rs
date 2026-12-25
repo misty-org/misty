@@ -1,6 +1,6 @@
 use ::project::{
     git::with_trusted_programs,
-    git_client::{git_push, PushOptions},
+    git_client::git_push,
     git_ops::{self, CommitQuery, CommitSelection},
     git_remote::{self, GitOrigin},
     git_review::{git_review, GitReview},
@@ -90,7 +90,6 @@ pub async fn repo_git_commits(
                 limit: limit.unwrap_or(100).clamp(1, 100),
                 offset: offset.unwrap_or_default(),
                 anchor: anchor.as_deref(),
-                ..Default::default()
             },
         )
     })
@@ -221,10 +220,7 @@ pub async fn repo_git_discard(
 
 #[tauri::command]
 pub async fn repo_git_push(folder: String) -> Result<String, String> {
-    in_checkout(folder, |cwd| {
-        git_push(cwd, PushOptions::default()).map(|done| done.outcome.unwrap_or_default())
-    })
-    .await
+    in_checkout(folder, |cwd| git_push(cwd, false).map(|()| "pushed".into())).await
 }
 
 #[tauri::command]

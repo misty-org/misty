@@ -27,7 +27,7 @@ import { useIsFocused } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import * as Clipboard from "expo-clipboard";
 import { ClipboardPaste, Copy, Ellipsis, Plus, SquareTerminal, X } from "lucide-react-native";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { AppState, View } from "react-native";
 import { workspaceGone } from "@/model/asked";
 import { reasonOf } from "@/model/reason";
@@ -42,18 +42,10 @@ import { TerminalView, type TerminalViewHandle } from "./TerminalView";
  * writes and sends what is typed. Nothing runs on the phone.
  */
 export function TerminalScreen({ route, navigation }: NativeStackScreenProps<Pages, "Terminal">) {
+  const { workspaceId, run } = route.params;
   // Dragging over the screen scrolls the shell. The screen's edge still goes back.
   useLayoutEffect(() => navigation.setOptions({ fullScreenGestureEnabled: false }), [navigation]);
   const visible = useIsFocused();
-  return (
-    <View className="flex-1 bg-charcoal-bg">
-      <Terminals visible={visible} workspaceId={route.params.workspaceId} run={route.params.run} header={(line, actions) => <PageHeader title="Terminal" line={line} onBack={navigation.goBack} actions={actions} />} />
-    </View>
-  );
-}
-
-/** The shells of a workspace, one at a time. The page around it has the header. */
-export function Terminals({ workspaceId, visible, run, header }: { workspaceId: string; visible: boolean; /** A command to start with, in a shell of its own. */ run?: string; header: (line: string | undefined, actions: ReactNode) => ReactNode }) {
   const { workspace, computer } = useWorkspace(workspaceId);
   const computerId = computer?.id;
   const online = computer?.online ?? false;
@@ -127,16 +119,20 @@ export function Terminals({ workspaceId, visible, run, header }: { workspaceId: 
   };
   const asleep = !online && `${name} is asleep or offline. The terminal runs on it, so it has to be awake.`;
   return (
-    <>
-      {header(
-        workspace && runsOn ? `${workspace.name} · runs on ${runsOn}` : workspace?.name,
-        shells ? (
-          <>
-            <IconButton label="New terminal" icon={Plus} disabled={opening || !online} onPress={() => void add()} />
-            {shells.length ? <IconButton label="More" icon={Ellipsis} onPress={() => setMenu(true)} /> : null}
-          </>
-        ) : undefined,
-      )}
+    <View className="flex-1 bg-charcoal-bg">
+      <PageHeader
+        title="Terminal"
+        line={workspace && runsOn ? `${workspace.name} · runs on ${runsOn}` : workspace?.name}
+        onBack={navigation.goBack}
+        actions={
+          shells ? (
+            <>
+              <IconButton label="New terminal" icon={Plus} disabled={opening || !online} onPress={() => void add()} />
+              {shells.length ? <IconButton label="More" icon={Ellipsis} onPress={() => setMenu(true)} /> : null}
+            </>
+          ) : undefined
+        }
+      />
       {problem && shells ? <Notice tone="error" message={problem} className="mx-3 mt-3" /> : null}
       {!computer ? (
         <EmptyState title={workspaceGone} />
@@ -177,7 +173,7 @@ export function Terminals({ workspaceId, visible, run, header }: { workspaceId: 
         }}
       />
       <TextSheet text={text} onClose={() => setText(undefined)} />
-    </>
+    </View>
   );
 }
 

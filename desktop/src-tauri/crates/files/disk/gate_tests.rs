@@ -7,11 +7,8 @@ use std::{
 
 use super::checked::{CheckedDir, Gate, Verdict};
 use super::place::{clone_or_copy_new, keep_both_names, rename_keep_both, rename_new};
-use super::walk::{copy_tree_checked, remove_tree_checked, tree_size_checked, WalkFor};
-use super::{
-    allow_files, check_agent, check_disk, check_files, check_files_link, files_allowed, files_turn,
-    fs_disk, fs_files, normalize_asked, revoke_files, sys, DiskFolder,
-};
+use super::walk::{copy_tree_checked, WalkFor};
+use super::{normalize_asked, sys};
 use crate::Access;
 
 fn scratch() -> (tempfile::TempDir, PathBuf) {
@@ -120,22 +117,12 @@ fn copying_a_tree_leaves_secrets_behind() {
         std::os::unix::fs::symlink("/etc/hosts", project.join("app/outside")).unwrap();
         std::os::unix::fs::symlink("../../escape", project.join("app/escape")).unwrap();
     }
-    let outcome = copy_tree_checked(
-        &project,
-        &root,
-        OsStr::new("copy"),
-        WalkFor::Person,
-        &mut |_, _| true,
-    )
-    .unwrap();
+    let skipped = copy_tree_checked(&project, &root, OsStr::new("copy"), WalkFor::Person).unwrap();
     let copy = root.join("copy");
     assert!(copy.join("app/main.rs").exists());
     assert!(!copy.join(".ssh").exists());
     assert!(!copy.join("app/.env").exists());
-    assert!(outcome
-        .skipped
-        .iter()
-        .any(|(path, _)| path.ends_with(".ssh")));
+    assert!(skipped.iter().any(|(path, _)| path.ends_with(".ssh")));
     #[cfg(unix)]
     {
         assert!(fs::symlink_metadata(copy.join("app/inside")).is_ok());
@@ -143,18 +130,12 @@ fn copying_a_tree_leaves_secrets_behind() {
         assert!(fs::symlink_metadata(copy.join("app/escape")).is_err());
     }
 
-    let agent = copy_tree_checked(
-        &project,
-        &root,
-        OsStr::new("agent-copy"),
-        WalkFor::Agent,
-        &mut |_, _| true,
-    );
-    let agent = agent.unwrap();
+    let agent = copy_tree_checked(&project, &root, OsStr::new("agent-copy"), WalkFor::Agent);
+    let skipped = agent.unwrap();
     assert!(root.join("agent-copy/app/main.rs").exists());
     assert!(!root.join("agent-copy/.ssh/id_ed25519").exists());
     assert!(!root.join("agent-copy/app/.env").exists());
-    assert!(!agent.skipped.is_empty());
+    assert!(!skipped.is_empty());
 }
 
 #[test]
@@ -164,243 +145,47 @@ fn copying_a_tree_leaves_keychains_behind() {
     fs::write(library.join("Keychains/login.keychain-db"), b"keys").unwrap();
     fs::write(library.join("notes.txt"), b"notes").unwrap();
     let (_directory, root) = scratch();
-    let outcome = copy_tree_checked(
-        &library,
-        &root,
-        OsStr::new("Library"),
-        WalkFor::Person,
-        &mut |_, _| true,
-    );
+    let skipped = copy_tree_checked(&library, &root, OsStr::new("Library"), WalkFor::Person);
     if cfg!(target_os = "macos") {
-        let outcome = outcome.unwrap();
+        let skipped = skipped.unwrap();
         assert!(root.join("Library/notes.txt").exists());
         assert!(!root.join("Library/Keychains").exists());
-        assert!(outcome
-            .skipped
-            .iter()
-            .any(|(path, _)| path.ends_with("Keychains")));
+        assert!(skipped.iter().any(|(path, _)| path.ends_with("Keychains")));
     }
-}
-
-#[test]
-fn removing_a_tree_that_holds_a_closed_place_is_refused() {
-    let library = home().join("Library");
-    fs::create_dir_all(library.join("Keychains")).unwrap();
-    fs::write(library.join("Keychains/login.keychain-db"), b"keys").unwrap();
-    if cfg!(target_os = "macos") {
-        let error = remove_tree_checked(&library, WalkFor::Person, &mut |_| true).unwrap_err();
-        assert_eq!(error.kind(), ErrorKind::PermissionDenied);
-        assert!(library.join("Keychains/login.keychain-db").exists());
-    }
-    let misty = crate::paths::misty_root_dir().expect("misty root");
-    fs::create_dir_all(&misty).unwrap();
-    assert!(remove_tree_checked(&home(), WalkFor::Person, &mut |_| true).is_err());
-    assert!(misty.exists());
-}
-
-#[test]
-fn removing_and_sizing_a_plain_tree_works() {
-    let (_directory, root) = scratch();
-    let tree = root.join("tree");
-    fs::create_dir_all(tree.join("a/b")).unwrap();
-    fs::write(tree.join("a/one"), b"12345").unwrap();
-    fs::write(tree.join("a/b/two"), b"123").unwrap();
-    let (bytes, items) = tree_size_checked(&tree, WalkFor::Person, &|| false).unwrap();
-    assert_eq!(bytes, 8);
-    assert_eq!(items, 5);
-    let mut removed = 0;
-    remove_tree_checked(&tree, WalkFor::Person, &mut |_| {
-        removed += 1;
-        true
-    })
-    .unwrap();
-    assert!(!tree.exists());
-    assert_eq!(removed, 5);
-}
-
-/// Holds Files' access on, and turns it off again however the test ends.
-struct Allowed(#[allow(dead_code)] std::sync::MutexGuard<'static, ()>);
-
-impl Allowed {
-    fn on() -> Self {
-        let turn = files_turn();
-        allow_files();
-        Self(turn)
-    }
-}
-
-impl Drop for Allowed {
-    fn drop(&mut self) {
-        revoke_files();
-    }
-}
-
-fn outside() -> PathBuf {
-    if cfg!(windows) {
-        PathBuf::from(r"C:\misty-outside-test\photo.jpg")
-    } else {
-        PathBuf::from("/misty-outside-test/photo.jpg")
-    }
-}
-
-#[test]
-fn files_open_the_disk_only_while_the_person_allows_it() {
-    let allowed = Allowed::on();
-    let outside = outside();
-    assert!(files_allowed());
-    assert_eq!(Gate::Files.verdict(&outside, Access::Write), Verdict::Open);
-    #[cfg(unix)]
-    {
-        assert!(check_files(Path::new("/usr/bin"), Access::Read).is_ok());
-        assert!(check_files_link(Path::new("/usr/bin"), Access::Read).is_ok());
-        assert!(CheckedDir::open_for_files(Path::new("/usr"), Access::Read).is_ok());
-        assert!(fs_files::is_dir("/usr/bin"));
-        let usr = DiskFolder::open(Path::new("/usr")).unwrap();
-        assert!(usr.allows("bin", Access::Read));
-    }
-
-    revoke_files();
-    assert!(!files_allowed());
-    assert_ne!(Gate::Files.verdict(&outside, Access::Read), Verdict::Open);
-    #[cfg(unix)]
-    {
-        assert!(check_files(Path::new("/usr/bin"), Access::Read).is_err());
-        assert!(check_files_link(Path::new("/usr/bin"), Access::Read).is_err());
-        assert!(CheckedDir::open_for_files(Path::new("/usr"), Access::Read).is_err());
-        assert!(!fs_files::is_dir("/usr/bin"));
-        let usr = DiskFolder::open(Path::new("/usr")).unwrap();
-        assert!(!usr.allows("bin", Access::Read));
-    }
-    drop(allowed);
-}
-
-#[test]
-fn files_reach_what_the_policy_opens_with_the_switch_off() {
-    let _turn = files_turn();
-    revoke_files();
-    let (_directory, root) = scratch();
-    fs::write(root.join("a.txt"), b"a").unwrap();
-    assert!(CheckedDir::open_for_files(&root, Access::Write).is_ok());
-    assert!(fs_files::exists(root.join("a.txt")));
-}
-
-#[test]
-fn letting_files_in_changes_nothing_for_projects_agents_or_the_app() {
-    let turn = files_turn();
-    revoke_files();
-    let (_directory, root) = scratch();
-    let misty = crate::paths::misty_root_dir().expect("misty root");
-    let mut places = vec![
-        outside(),
-        root.join("notes.txt"),
-        root.join(".env"),
-        root.join(".ssh/id_ed25519"),
-        home().join("Documents/letter.txt"),
-        home().join(".ssh/id_ed25519"),
-        home().join("Library/Keychains/login.keychain-db"),
-        misty.join("misty.conf"),
-    ];
-    if cfg!(unix) {
-        places.push(PathBuf::from("/usr/bin/true"));
-        places.push(PathBuf::from("/etc/hosts"));
-    }
-    let seen = || {
-        let mut seen = Vec::new();
-        for place in &places {
-            for access in [Access::Read, Access::Write] {
-                for gate in [Gate::Person, Gate::Agent, Gate::App] {
-                    seen.push(format!(
-                        "{} {access:?} {gate:?} {:?} {}",
-                        place.display(),
-                        gate.verdict(place, access),
-                        gate.skips_secret(place.file_name().unwrap()),
-                    ));
-                }
-                seen.push(format!(
-                    "{} {access:?} {:?} {:?} {:?}",
-                    place.display(),
-                    check_disk(place, access).map_err(|error| error.to_string()),
-                    check_agent(place, access).map_err(|error| error.to_string()),
-                    crate::check(place, access).map_err(|error| error.to_string()),
-                ));
-            }
-            seen.push(format!("{} {}", place.display(), fs_disk::exists(place)));
-        }
-        seen
-    };
-    let off = seen();
-    drop(turn);
-    let allowed = Allowed::on();
-    let on = seen();
-    drop(allowed);
-    assert_eq!(off, on);
 }
 
 /// Only asks the gate. Nothing in a closed place is made, changed or removed here.
 #[test]
-fn closed_places_stay_closed_to_files() {
+fn closed_places_stay_closed_to_the_person_s_own_files() {
     let misty = crate::paths::misty_root_dir().expect("misty root");
-    let _allowed = Allowed::on();
     for access in [Access::Read, Access::Write] {
         for path in [misty.clone(), misty.join("misty.conf")] {
             assert_ne!(Gate::Files.verdict(&path, access), Verdict::Open);
-            assert!(check_files(&path, access).is_err());
         }
         if cfg!(target_os = "macos") {
             let keychain = home().join("Library/Keychains/login.keychain-db");
             assert_ne!(Gate::Files.verdict(&keychain, access), Verdict::Open);
-            assert!(check_files(&keychain, access).is_err());
         }
-    }
-    #[cfg(target_os = "macos")]
-    {
-        let tool = Path::new("/usr/bin/true");
-        assert_eq!(Gate::Files.verdict(tool, Access::Read), Verdict::Open);
-        assert_ne!(Gate::Files.verdict(tool, Access::Write), Verdict::Open);
     }
 }
 
 #[test]
-fn a_copy_through_files_leaves_nothing_behind() {
-    let _allowed = Allowed::on();
+fn the_person_s_own_files_open_only_where_the_policy_does() {
     let (_directory, root) = scratch();
-    let project = root.join("project");
-    fs::create_dir_all(project.join(".ssh")).unwrap();
-    fs::create_dir_all(project.join("app")).unwrap();
-    fs::write(project.join(".ssh/id_ed25519"), b"key").unwrap();
-    fs::write(project.join("app/.env"), b"TOKEN=1").unwrap();
+    assert!(CheckedDir::open_for_files(&root, Access::Write).is_ok());
+    let outside = if cfg!(windows) {
+        Path::new(r"C:\misty-outside-test\photo.jpg")
+    } else {
+        Path::new("/misty-outside-test/photo.jpg")
+    };
+    assert_ne!(Gate::Files.verdict(outside, Access::Read), Verdict::Open);
     #[cfg(unix)]
-    std::os::unix::fs::symlink("../../beside", project.join("app/beside")).unwrap();
-    let outcome = copy_tree_checked(
-        &project,
-        &root,
-        OsStr::new("copy"),
-        WalkFor::Files,
-        &mut |_, _| true,
-    )
-    .unwrap();
-    assert!(outcome.skipped.is_empty(), "{:?}", outcome.skipped);
-    let copy = root.join("copy");
-    assert_eq!(fs::read(copy.join("app/.env")).unwrap(), b"TOKEN=1");
-    assert_eq!(fs::read(copy.join(".ssh/id_ed25519")).unwrap(), b"key");
-    #[cfg(unix)]
-    assert_eq!(
-        fs::read_link(copy.join("app/beside")).unwrap(),
-        Path::new("../../beside")
-    );
-
-    let mut seen = Vec::new();
-    super::walk::walk(&project, Access::Read, WalkFor::Files, &mut |step| {
-        seen.push(step.relative.to_path_buf());
-        Ok(super::WalkFlow::Continue)
-    })
-    .unwrap();
-    assert!(seen.contains(&PathBuf::from("app/.env")));
+    assert!(CheckedDir::open_for_files(Path::new("/usr"), Access::Read).is_err());
 }
 
 #[cfg(target_os = "macos")]
 #[test]
-fn a_copy_through_files_keeps_dates_modes_and_extended_attributes() {
+fn a_copy_of_the_person_s_own_file_keeps_dates_modes_and_extended_attributes() {
     use std::os::unix::{ffi::OsStrExt, fs::PermissionsExt};
     use std::time::{Duration, SystemTime};
 
@@ -439,49 +224,23 @@ fn a_copy_through_files_keeps_dates_modes_and_extended_attributes() {
         read == 2 && value.starts_with(b"ok")
     }
 
-    let _allowed = Allowed::on();
     let (_directory, root) = scratch();
-    let from = root.join("from");
-    fs::create_dir_all(from.join("inner")).unwrap();
-    let file = from.join("inner/run.sh");
+    let file = root.join("run.sh");
     fs::write(&file, b"echo").unwrap();
     fs::set_permissions(&file, fs::Permissions::from_mode(0o750)).unwrap();
-    for path in [&file, &from, &from.join("inner")] {
-        mark(path);
-    }
+    mark(&file);
     let then = SystemTime::now() - Duration::from_secs(86_400);
     let opened = fs::File::options().write(true).open(&file).unwrap();
     opened.set_modified(then).unwrap();
     drop(opened);
     let then = fs::metadata(&file).unwrap().modified().unwrap();
 
-    copy_tree_checked(
-        &from,
-        &root,
-        OsStr::new("to"),
-        WalkFor::Files,
-        &mut |_, _| true,
-    )
-    .unwrap();
-    let to = root.join("to");
-    assert!(marked(&to) && marked(&to.join("inner")));
+    let dir = CheckedDir::open_for_files(&root, Access::Write).unwrap();
+    clone_or_copy_new(&dir, OsStr::new("run.sh"), &dir, OsStr::new("copy.sh")).unwrap();
 
-    // Read and written piece by piece, as between two disks, where nothing can be cloned.
-    let source = CheckedDir::open_for_files(&from.join("inner"), Access::Read).unwrap();
-    let target = CheckedDir::open_for_files(&root, Access::Write).unwrap();
-    super::place::stream_file(
-        &source,
-        OsStr::new("run.sh"),
-        &target,
-        OsStr::new("streamed.sh"),
-        0,
-        &mut |_| true,
-    )
-    .unwrap();
-    for copied in [to.join("inner/run.sh"), root.join("streamed.sh")] {
-        let meta = fs::metadata(&copied).unwrap();
-        assert!(marked(&copied), "{}", copied.display());
-        assert_eq!(meta.permissions().mode() & 0o777, 0o750);
-        assert_eq!(meta.modified().unwrap(), then);
-    }
+    let copied = root.join("copy.sh");
+    let meta = fs::metadata(&copied).unwrap();
+    assert!(marked(&copied));
+    assert_eq!(meta.permissions().mode() & 0o777, 0o750);
+    assert_eq!(meta.modified().unwrap(), then);
 }

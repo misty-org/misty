@@ -349,7 +349,6 @@ pub(crate) fn extract_outcome(raw: &str) -> (Value, String) {
 pub(super) enum StreamKind {
     Terminal { terminal_id: String },
     HostEvents,
-    Project { owner: String, root: PathBuf },
     Run,
     Reply,
 }
@@ -467,7 +466,7 @@ pub(super) fn subject_of(op: &str, args: &Value) -> String {
             .and_then(Value::as_str)
             .unwrap_or("")
             .to_owned(),
-        op if app_requests::is_app_op(op) => app_requests::subject(op, args),
+        op if app_requests::is_app_op(op) => app_requests::subject(args),
         op if remote_projects::is_project_op(op) => remote_projects::subject(args),
         "folder.list" | "folder.read" | "changes.get" => args
             .get("root")

@@ -4,9 +4,9 @@ import {
   agentChanged,
   finishAgentReview,
   getAgentReview,
-  RemoteHostOfflineError,
   useAgentReviewStore,
-} from "@/features/editor";
+} from "@misty/work/project/agent_review_store";
+import { RemoteHostOfflineError } from "@/features/remote-projects";
 import { undoAgentEdits, watchAgentEdits, watchRunsElsewhere } from "./agent_reviews";
 import type { EditorOwner } from "./workspace_drafts";
 
@@ -63,7 +63,7 @@ vi.mock("@/features/agents/personal/agent_account", () => ({
 vi.mock("@/features/agents/runs/local-run/local_run_events", () => ({
   watchAllRunEvents: () => () => {},
 }));
-vi.mock("@/features/editor", async (original) => ({
+vi.mock("@/features/remote-projects", async (original) => ({
   ...(await original<object>()),
   onHostBack: (listener: (host: string) => void) => {
     world.back.add(listener);

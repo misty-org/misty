@@ -142,24 +142,3 @@ it("saves the settled cursor for restart without moving the live editor or writi
     vi.useRealTimers();
   }
 });
-
-it("reopens the second code pane after a restart, without saving its filenames", async () => {
-  const current = await createEditorHistory(owner);
-  const tabs = openFile(initialTabs([]), { relative: "server.ts" });
-  const split = openFile(initialTabs([]), { relative: "beside.ts", line: 7, column: 2 });
-  current.memory.remember(key, { tabs });
-  current.memory.remember(key, { split });
-  await waitFor(() => expect(cache()).toContain("split"));
-  expect(cache()).not.toContain("beside.ts");
-  sessionStorage.clear();
-  vi.resetModules();
-  const { createEditorHistory: restart } = await import("./editor_history");
-  const next = await restart(owner);
-  invoke.mockResolvedValueOnce([
-    { rel: "server.ts", isDir: false },
-    { rel: "beside.ts", isDir: false },
-  ]);
-  await next.restore(new AbortController().signal);
-  expect(next.memory.read(key)?.tabs?.active).toBe("server.ts");
-  expect(next.memory.read(key)?.split?.files).toMatchObject([{ relative: "beside.ts", line: 7 }]);
-});

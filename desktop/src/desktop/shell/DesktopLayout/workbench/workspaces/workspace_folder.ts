@@ -3,7 +3,11 @@ import { invoke } from "@/native/invoke";
 import { accountGlobalKey, createDeviceSettingMap } from "@/shared/lib/device_setting_map";
 import { pickPaths } from "@/shared/lib/file_pick";
 import { isAbsoluteFolder, parseRemoteFolder } from "@misty/work/project/remote_folder";
-import { isOfflineError, resolveProjectTarget, useRemoteTargetHealth } from "@/features/editor";
+import {
+  isOfflineError,
+  resolveProjectTarget,
+  useRemoteTargetHealth,
+} from "@/features/remote-projects";
 import { pickRemoteFolder } from "./remote_folder_pick";
 import { failureText } from "@/desktop/shell/DesktopLayout/workbench/worktrees";
 import {

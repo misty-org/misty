@@ -1,12 +1,8 @@
-import { browserAvailable } from "@/shared/platform/os";
 import { useEffect } from "react";
 import {
   Blocks,
   CalendarDays,
-  CodeXml,
-  Folder,
   FolderTree,
-  Globe,
   List,
   MessagesSquare,
   PanelsTopLeft,
@@ -28,7 +24,6 @@ import {
 } from "./shell_modes";
 import { revealDestination, revealPage, type RailSection } from "./use_shell_navigation";
 import { usePageSpaceContext } from "./page_space_context";
-import { editorPath, workspacePath } from "./workbench/workspaces/catalog";
 
 const autoHideRail = createDeviceSettingMap<boolean>({
   scope: "shell.workbench-rail-auto-hide.v1",
@@ -47,7 +42,6 @@ export function useRailAutoHide(mode: ShellMode) {
 export function FeatureRail({
   autoHide,
   accountSlot,
-  activeWorkspaceId,
   mode,
   section = "work",
   openSurface,
@@ -56,7 +50,6 @@ export function FeatureRail({
 }: {
   mode: ShellMode;
   section?: RailSection;
-  activeWorkspaceId?: string;
   openSurface(target: ShellMode): void;
   side: "left" | "right";
   onOpen(view: WorkspaceView): void;
@@ -74,25 +67,11 @@ export function FeatureRail({
   const pageContext = usePageSpaceContext();
   const unread = useShellUnread();
   const open = (route: string) => revealPage(route, onOpen);
-  const openEditor = () => {
-    if (activeWorkspaceId) revealDestination(editorPath(null, activeWorkspaceId), onOpen);
-    else open(globalPagePath("editor"));
-  };
-  const openWork = () => {
-    if (section === "editor" && activeWorkspaceId) {
-      revealDestination(workspacePath(null, activeWorkspaceId), onOpen);
-    } else {
-      openSurface("workbench");
-    }
-  };
   const tasksPath = globalPagePath("agent-tasks");
   const calendarPath = globalPagePath("calendar");
   const memoryPath = globalPagePath("memory");
   const hubPath = globalPagePath("hub");
-  const filesPath = globalPagePath("files");
   useShortcutHandler("space.open_tasks", () => open(tasksPath), true);
-  useShortcutHandler("app.open_files", () => open(filesPath), true);
-  useShortcutHandler("app.open_editor", openEditor, true);
   useEffect(() => {
     const openTasks = () => revealDestination(tasksPath, onOpen, true);
     window.addEventListener(openProjectsEvent, openTasks);
@@ -108,14 +87,7 @@ export function FeatureRail({
       label: "Work",
       icon: <PanelsTopLeft />,
       active: section === "work",
-      onSelect: openWork,
-    },
-    {
-      id: "editor",
-      label: "Editor",
-      icon: <CodeXml />,
-      active: section === "editor",
-      onSelect: openEditor,
+      onSelect: () => openSurface("workbench"),
     },
     {
       id: "tasks",
@@ -159,24 +131,6 @@ export function FeatureRail({
       icon: <spaceIcons.artifacts />,
       active: section === "library",
       onSelect: () => open(library),
-    },
-    ...(browserAvailable()
-      ? [
-          {
-            id: "browser",
-            label: "Browser",
-            icon: <Globe />,
-            active: section === "browser",
-            onSelect: () => open(globalPagePath("browser")),
-          },
-        ]
-      : []),
-    {
-      id: "files",
-      label: "Files",
-      icon: <Folder />,
-      active: section === "files",
-      onSelect: () => open(filesPath),
     },
   ];
 

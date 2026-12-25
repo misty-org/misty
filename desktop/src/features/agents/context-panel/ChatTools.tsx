@@ -1,18 +1,15 @@
-import { useContext, useEffect, useRef, type RefObject } from "react";
+import { useEffect, type RefObject } from "react";
 import { useShortcutHandler, useShortcutLabel } from "@/features/shortcuts";
 import {
-  closeAgentBrowser,
-  isBrowserOpen,
+  setBrowserExpanded,
   useAgentBrowser,
 } from "@/features/agents/agent-browser/agent_browser_store";
-import { openChatBrowser } from "@/features/agents/tabs/agent_person_tabs";
 import { chatKey } from "@/features/agents/conversations/state/draft_chat";
 import { useBrowserLog } from "@/features/agents/browser-log/browser_log_store";
 import { useOpenHelper } from "@/features/agents/conversations/view/open_helper";
 import { usePanelShortcuts } from "./use_panel_shortcuts";
 import { chatToolInfo } from "./chat_tools";
 import { useSidePanel, type ChatPane, type ChatTool } from "./side_panel_store";
-import { ToolHostContext } from "@/features/agents/tool_host";
 
 export function useToolShortcuts(): Record<ChatTool | "toolkit", string> {
   return {
@@ -27,14 +24,8 @@ export function useToolShortcuts(): Record<ChatTool | "toolkit", string> {
   };
 }
 
-export function useChatToolShortcuts(
-  shown: RefObject<HTMLElement | null>,
-  active: boolean,
-  toggleTasks: () => void = () => useSidePanel.getState().toggle("tasks"),
-) {
-  // A page with its own blocks answers for those tools, and its chat has no side panel.
-  const host = useContext(ToolHostContext);
-  usePanelShortcuts(shown, active && !host);
+export function useChatToolShortcuts(shown: RefObject<HTMLElement | null>, active: boolean) {
+  usePanelShortcuts(shown, active);
   const visible = () =>
     active && Boolean(shown.current?.isConnected && shown.current.getClientRects().length);
   useShortcutHandler(
@@ -43,62 +34,38 @@ export function useChatToolShortcuts(
     visible,
   );
   const pane = (id: ChatPane) => () => useSidePanel.getState().toggle(id);
-  const drawn = (id: ChatPane) => () => !host?.panes.has(id) && visible();
-  useShortcutHandler(chatToolInfo.changes.command, pane("changes"), drawn("changes"));
-  useShortcutHandler(chatToolInfo.browser.command, pane("browser"), drawn("browser"));
-  useShortcutHandler(chatToolInfo.files.command, pane("files"), drawn("files"));
-  useShortcutHandler(chatToolInfo.terminal.command, pane("terminal"), drawn("terminal"));
-  useShortcutHandler(chatToolInfo.tasks.command, toggleTasks, visible);
+  useShortcutHandler(chatToolInfo.changes.command, pane("changes"), visible);
+  useShortcutHandler(chatToolInfo.browser.command, pane("browser"), visible);
+  useShortcutHandler(chatToolInfo.files.command, pane("files"), visible);
+  useShortcutHandler(chatToolInfo.terminal.command, pane("terminal"), visible);
+  useShortcutHandler(chatToolInfo.tasks.command, pane("tasks"), visible);
 }
 
 /**
- * Keeps the chat's browser and the place that shows it together: the side panel, or `own` for a
- * page with its own Browser.
+ * Opens the Browser pane for the browser log. While the pane is shut, an agent at work decides what
+ * it opens on: its page, or else the person's own tabs. Once open, only the person switches it.
  */
-export function useBrowserPaneSync(
-  conversationId: string,
-  active: boolean,
-  own?: { open: boolean; show(): void },
-) {
+export function useBrowserPaneSync(conversationId: string, active: boolean) {
   const chat = chatKey(conversationId);
-  const agentOpened = useAgentBrowser((state) => isBrowserOpen(state.chats[chat]));
-  const detached = useAgentBrowser((state) => Boolean(state.chats[chat]?.detached));
   const logOpen = useBrowserLog((state) => Boolean(state.chats[chat]));
-  const inPanel = useSidePanel((state) => state.panes.includes("browser"));
-  const paneOpen = own ? own.open : inPanel;
-  const show = useRef(own?.show);
+  const paneOpen = useSidePanel((state) => state.panes.includes("browser"));
+  const working = useAgentBrowser((state) =>
+    Boolean(
+      state.chats[chat]?.views.some((view) => view.status === "working" && view.tabs.length > 0),
+    ),
+  );
   useEffect(() => {
-    show.current = own?.show;
-  });
-  const was = useRef({ chat, agentOpened, logOpen, paneOpen });
+    if (active && logOpen) useSidePanel.getState().open("browser");
+  }, [active, chat, logOpen]);
   useEffect(() => {
-    const before = was.current;
-    was.current = { chat, agentOpened, logOpen, paneOpen };
-    if (!active) return;
-    if ((agentOpened && !before.agentOpened) || (logOpen && !before.logOpen)) {
-      if (show.current) show.current();
-      else useSidePanel.getState().open("browser");
-      return;
-    }
-    if (paneOpen && !agentOpened && !detached) {
-      openChatBrowser(chat);
-      return;
-    }
-    if (!paneOpen && before.paneOpen && before.chat === chat && agentOpened)
-      closeAgentBrowser(chat);
-  }, [active, chat, agentOpened, detached, logOpen, paneOpen]);
+    if (active && !paneOpen) setBrowserExpanded(chat, working);
+  }, [active, chat, paneOpen, working]);
 }
 
-export function useHelperPane(
-  conversationId: string,
-  active: boolean,
-  frame?: string,
-  showTasks?: () => void,
-) {
+export function useHelperPane(conversationId: string, active: boolean, frame?: string) {
   const open = useOpenHelper((state) => state.open);
   useEffect(() => {
     if (!active || !open || open.conversationId !== conversationId || open.frame !== frame) return;
-    if (showTasks) showTasks();
-    else useSidePanel.getState().open("tasks", !!useOpenHelper.getState().alternate);
-  }, [active, open, conversationId, frame, showTasks]);
+    useSidePanel.getState().open("tasks", !!useOpenHelper.getState().alternate);
+  }, [active, open, conversationId, frame]);
 }

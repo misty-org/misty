@@ -40,8 +40,6 @@ export interface AgentFolder {
   agent: string;
   path: string;
   allowed: "change" | "ask" | "read" | "never_change" | "nothing";
-  computer: string | null;
-  computerName: string | null;
 }
 
 export interface ControlLogEntry {
@@ -74,7 +72,7 @@ export interface ComputerRequests {
   };
   /** Takes back one approval or one folder. */
   "computer.permissions.forget": {
-    args: { approval: string } | { agentId: string; path: string; computer: string | null };
+    args: { approval: string } | { agentId: string; path: string };
     answer: null;
   };
   "computer.log": { args: Record<string, never>; answer: { entries: ControlLogEntry[] } };

@@ -28,10 +28,6 @@ impl File {
         check(path.as_ref(), Access::Write)?;
         fs::File::create(path).map(Self)
     }
-
-    pub(crate) fn from_std(file: fs::File) -> Self {
-        Self(file)
-    }
 }
 
 impl Deref for File {

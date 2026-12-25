@@ -1,10 +1,10 @@
 use std::{
     ffi::{OsStr, OsString},
     io,
-    path::Path,
+    path::{Path, PathBuf},
 };
 
-use ::files::disk::{walk::WalkFor, CheckedDir, CheckedFile as File};
+use ::files::disk::{fs_disk, place, walk::WalkFor, CheckedDir, CheckedFile as File};
 use ::files::Access;
 
 pub(crate) fn split(path: &Path) -> io::Result<(&Path, &OsStr)> {
@@ -51,18 +51,12 @@ pub(crate) fn open_read_for(path: &Path, who: WalkFor) -> io::Result<File> {
     folder.open_file(&name)
 }
 
-#[cfg(test)]
-pub(crate) fn stat(path: &Path) -> io::Result<std::fs::Metadata> {
-    let (folder, name) = parent(path, Access::Read)?;
-    folder.metadata(&name)
-}
-
 pub(crate) fn create_file_keep_both(
     folder: &CheckedDir,
     wanted: &str,
 ) -> io::Result<(OsString, File)> {
     let first = std::iter::once(wanted.to_owned());
-    for name in first.chain(::files::disk::place::keep_both_names(wanted)) {
+    for name in first.chain(place::keep_both_names(wanted)) {
         let name = OsString::from(name);
         match folder.create_file(&name) {
             Ok(file) => return Ok((name, file)),
@@ -76,6 +70,16 @@ pub(crate) fn create_file_keep_both(
     ))
 }
 
-pub(crate) fn cancelled() -> io::Error {
-    io::Error::new(io::ErrorKind::Interrupted, "Cancelled.")
+/// The next free name in a folder like one that is taken.
+pub(crate) fn keep_both_name(dir: &Path, name: &str) -> PathBuf {
+    let free = |candidate: &PathBuf| {
+        matches!(
+            fs_disk::symlink_metadata(candidate),
+            Err(error) if error.kind() == io::ErrorKind::NotFound
+        )
+    };
+    place::keep_both_names(name)
+        .map(|candidate| dir.join(candidate))
+        .find(free)
+        .unwrap_or_else(|| dir.join(format!("{name} {}", uuid::Uuid::new_v4())))
 }

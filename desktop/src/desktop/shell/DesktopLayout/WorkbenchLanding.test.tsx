@@ -5,7 +5,6 @@ import type { WorkspaceView } from "@/features/app-windows";
 import { requestWorkspace } from "./workbench/workspaces/catalog";
 import { ShellPage } from "./ShellPage";
 
-vi.mock("@/features/file-manager", () => ({ FilesPage: () => <p>Your files</p> }));
 vi.mock("./workbench/workspaces/BotThreadView", () => ({ BotThreadView: () => null }));
 vi.mock("./workbench/workspaces/WorkspaceHome", () => ({ WorkspaceHome: () => null }));
 vi.mock("./workbench/bot_registry", () => ({
@@ -132,17 +131,4 @@ it("respects disabled shortcut hints and the no-Space fallback", () => {
   expect(screen.queryByRole("button", { name: "Create workspace" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Open tasks" }));
   expect(screen.getByText("/tasks")).toBeTruthy();
-});
-
-it("keeps Files open while another page is in front", async () => {
-  const page = () => (
-    <MemoryRouter>
-      <ShellPage page="files" tab={{ id: "files", route: "/files" } as WorkspaceView} />
-    </MemoryRouter>
-  );
-  const { rerender } = render(page());
-  const files = await screen.findByText("Your files");
-  owner.shown = false;
-  rerender(page());
-  expect(screen.getByText("Your files")).toBe(files);
 });

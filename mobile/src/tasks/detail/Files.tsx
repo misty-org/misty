@@ -4,7 +4,7 @@ import { useNavigation } from "@react-navigation/native";
 import { Ellipsis, Trash2 } from "lucide-react-native";
 import { useCallback, useEffect, useState } from "react";
 import { View } from "react-native";
-import { DraftFiles, useFilesOf } from "@/files/DraftFiles";
+import { DraftFiles, useFilesOf } from "@/shell/DraftFiles";
 import { kindOf, sizeText } from "@/library/kinds";
 import { useDoing } from "@/model/asked";
 import { me } from "@/model/chat_store";

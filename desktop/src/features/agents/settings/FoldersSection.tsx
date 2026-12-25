@@ -25,8 +25,7 @@ const choices = (current: FolderAllowed) =>
     .filter((allowed) => allowed !== "never_change" || allowed === current)
     .map((value) => ({ value, label: allowedLabels[value] }));
 
-const keyOf = (folder: FolderAccess) =>
-  [folder.agentId, folder.computer ?? "", folder.path].join("\n");
+const keyOf = (folder: FolderAccess) => `${folder.agentId}\n${folder.path}`;
 
 function byAgent(folders: FolderAccess[]) {
   const agents = new Map<string, FolderAccess[]>();
@@ -37,7 +36,7 @@ function byAgent(folders: FolderAccess[]) {
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** Every answer about agents and folders. Settings shows it under Agents and under Files. */
+/** Every answer about agents and folders. */
 export function FoldersSection() {
   const native = hasTauriInternals();
   const listing = useCachedResource(native ? "agents/folder-grants:access" : null, () =>
@@ -104,29 +103,21 @@ export function FoldersSection() {
               key={keyOf(folder)}
               indent
               label={folderName(folder.path)}
-              description={
-                folder.computer
-                  ? `${folder.path} on ${folder.computerName || "another computer"}`
-                  : folder.path
-              }
+              description={folder.path}
             >
-              {folder.computer ? (
-                allowedLabels[folder.allowed]
-              ) : (
-                <DropdownControl
-                  label={`What ${name} can do in ${folderName(folder.path)}`}
-                  value={folder.allowed}
-                  options={choices(folder.allowed)}
-                  disabled={Boolean(working)}
-                  onValueChange={(allowed) =>
-                    void change(
-                      folder,
-                      () => disk.setFolderAccess(folder, allowed as FolderAllowed),
-                      "The access couldn't be changed. Try again.",
-                    )
-                  }
-                />
-              )}
+              <DropdownControl
+                label={`What ${name} can do in ${folderName(folder.path)}`}
+                value={folder.allowed}
+                options={choices(folder.allowed)}
+                disabled={Boolean(working)}
+                onValueChange={(allowed) =>
+                  void change(
+                    folder,
+                    () => disk.setFolderAccess(folder, allowed as FolderAllowed),
+                    "The access couldn't be changed. Try again.",
+                  )
+                }
+              />
               <Button
                 aria-label={`Remove ${folderName(folder.path)} from ${name}`}
                 disabled={Boolean(working)}

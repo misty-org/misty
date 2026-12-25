@@ -24,7 +24,6 @@ describe("Misty domain router", () => {
       "app",
       "preview",
       "theme",
-      "editor",
     ]);
 
     const ctx: MistyToolContext = { spaceId: "sp_1", agent: { id: "ag_1", name: "Claude" } };
@@ -67,16 +66,15 @@ describe("Misty domain router", () => {
     expect(router.safetyOf("pages", "add_to_library")).toBe("admin");
     expect(router.safetyOf("theme", "get")).toBe("read");
     expect(router.safetyOf("preview", "list")).toBe("read");
-    expect(router.safetyOf("editor", "open")).toBe("write");
   });
 
   it("offers native domain actions with readOnlyOnly filtering and host dispatch", async () => {
     const router = createMistyToolRouter();
-    const nativeNames = ["preview", "theme", "editor"];
+    const nativeNames = ["preview", "theme"];
     const nativeActionCount = router.domains
       .filter((d) => nativeNames.includes(d.name))
       .reduce((sum, d) => sum + d.actions.length, 0);
-    expect(nativeActionCount).toBe(5);
+    expect(nativeActionCount).toBe(4);
 
     const readOnlyTools = router.tools({ readOnlyOnly: true });
     const previewReadOnly = readOnlyTools.find((t) => t.name === "preview");

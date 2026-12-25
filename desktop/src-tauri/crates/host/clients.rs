@@ -48,11 +48,6 @@ impl Clients {
         lock(&self.map).contains_key(&id)
     }
 
-    /// Whether somebody still hears what is sent to it, as an app here or a device elsewhere.
-    pub(crate) fn hears(&self, id: u64) -> bool {
-        self.is_open(id) || lock(&self.sinks).contains_key(&id)
-    }
-
     pub(crate) fn len(&self) -> usize {
         lock(&self.map).len()
     }

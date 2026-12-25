@@ -1,10 +1,5 @@
 import { create } from "zustand";
 
-export interface NamedTabProfile {
-  id: string;
-  name: string;
-  storeId: string;
-}
 export interface AgentBrowserTab {
   scopeId: string;
   title: string;
@@ -13,7 +8,6 @@ export interface AgentBrowserTab {
   loading?: boolean;
   faviconUrl?: string;
   pinned?: boolean;
-  namedProfile?: NamedTabProfile;
 }
 
 export type AgentViewStatus = "working" | "waiting" | "done";
@@ -33,9 +27,8 @@ export interface AgentBrowserChat {
   conversationId: string;
   views: AgentBrowserView[];
   shownView: string;
+  /** The pane shows these pages. Otherwise it shows the person's own tabs. */
   expanded: boolean;
-  detached?: boolean;
-  hidden?: boolean;
 }
 
 export const MAX_VIEWS = 4;
@@ -167,14 +160,14 @@ export function addBrowserTab(
           lastActed: Date.now(),
         });
     return {
-      chats: { ...state.chats, [conversationId]: { ...chat, views, hidden: false } },
+      chats: { ...state.chats, [conversationId]: { ...chat, views } },
       tabs: { ...state.tabs, [tab.scopeId]: tab },
     };
   });
 }
 
 export const isBrowserOpen = (chat: AgentBrowserChat | undefined) =>
-  Boolean(chat?.expanded && !chat.hidden && chat.views.some((view) => view.tabs.length > 0));
+  Boolean(chat?.expanded && chat.views.some((view) => view.tabs.length > 0));
 
 export function viewOfTab(
   scopeId: string,
@@ -287,46 +280,7 @@ export const setBrowserExpanded = (conversationId: string, expanded: boolean) =>
       ? {
           chats: {
             ...state.chats,
-            [conversationId]: {
-              ...state.chats[conversationId]!,
-              expanded,
-              detached: false,
-              ...(expanded ? { hidden: false } : {}),
-            },
-          },
-        }
-      : {},
-  );
-
-export const detachAgentBrowser = (conversationId: string) =>
-  set((state) =>
-    state.chats[conversationId]
-      ? {
-          chats: {
-            ...state.chats,
-            [conversationId]: {
-              ...state.chats[conversationId]!,
-              expanded: false,
-              detached: true,
-              hidden: false,
-            },
-          },
-        }
-      : {},
-  );
-
-export const closeAgentBrowser = (conversationId: string) =>
-  set((state) =>
-    state.chats[conversationId]
-      ? {
-          chats: {
-            ...state.chats,
-            [conversationId]: {
-              ...state.chats[conversationId]!,
-              expanded: false,
-              detached: false,
-              hidden: true,
-            },
+            [conversationId]: { ...state.chats[conversationId]!, expanded },
           },
         }
       : {},

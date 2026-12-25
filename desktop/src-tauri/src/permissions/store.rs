@@ -1,6 +1,4 @@
-use std::path::{Path, PathBuf};
-
-use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
+use rusqlite::{params, Connection, OptionalExtension};
 use tauri::{AppHandle, Manager};
 
 use crate::permissions::Backing;
@@ -41,35 +39,4 @@ pub(super) fn write(app: &AppHandle, scope: &str, on: bool) -> bool {
         eprintln!("Could not save the answer for {scope}.");
     }
     saved
-}
-
-pub(super) fn read_paths(connection: &Connection, scope: &str) -> rusqlite::Result<Vec<PathBuf>> {
-    let document: Option<String> = connection
-        .query_row(
-            "SELECT document FROM settings_state WHERE scope = ?1",
-            [scope],
-            |row| row.get(0),
-        )
-        .optional()?;
-    Ok(document
-        .and_then(|document| serde_json::from_str(&document).ok())
-        .unwrap_or_default())
-}
-
-pub(super) fn add_path(
-    connection: &mut Connection,
-    scope: &str,
-    path: &Path,
-) -> rusqlite::Result<()> {
-    let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    let mut paths = read_paths(&transaction, scope)?;
-    if !paths.iter().any(|kept| kept == path) {
-        paths.push(path.to_path_buf());
-        transaction.execute(
-            "INSERT INTO settings_state (scope, revision, document) VALUES (?1, 1, ?2)
-             ON CONFLICT(scope) DO UPDATE SET revision = revision + 1, document = excluded.document",
-            params![scope, serde_json::json!(paths).to_string()],
-        )?;
-    }
-    transaction.commit()
 }

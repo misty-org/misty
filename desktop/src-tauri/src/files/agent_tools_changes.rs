@@ -93,10 +93,8 @@ pub(super) fn rename(input: &Value) -> Result<Value, String> {
 /// Copies an item, and answers with what was left out of it and why.
 fn copy_item(source: &Path, target: &Path) -> std::io::Result<Vec<Value>> {
     let (folder, name) = gated::split(target)?;
-    let done =
-        walk::copy_tree_checked(source, folder, name, walk::WalkFor::Agent, &mut |_, _| true)?;
-    Ok(done
-        .skipped
+    let skipped = walk::copy_tree_checked(source, folder, name, walk::WalkFor::Agent)?;
+    Ok(skipped
         .iter()
         .take(LEFT_OUT_SHOWN)
         .map(|(path, why)| json!({ "path": shown(path), "why": why }))

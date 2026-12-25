@@ -6,6 +6,7 @@ import { agentTab, closeAgentTab } from "@/features/agents/tabs/agent_tabs";
 import { openSystemExternalLink } from "@/shared/platform/open_external_link";
 import {
   isBrowserOpen,
+  setBrowserExpanded,
   showViewTab,
   useAgentBrowser,
   type AgentBrowserTab,
@@ -49,14 +50,14 @@ function AgentTabIcon({ tab }: { tab: AgentBrowserTab | undefined }) {
 export const browserPageScope = (id: string) =>
   id.startsWith(PAGE) ? id.slice(PAGE.length) : undefined;
 
-/** The pages this chat's agents have open, as tabs of the side panel. */
-export function useBrowserPages(conversationId: string, onEmpty?: () => void) {
+/** The pages this chat's agents have open, as tabs of the side panel after the person's own. */
+export function useBrowserPages(conversationId: string) {
   const chat = useAgentBrowser((state) => state.chats[conversationId]);
   const pages = useAgentBrowser((state) => state.tabs);
-  const view = isBrowserOpen(chat)
-    ? (chat!.views.find((item) => item.id === chat!.shownView) ?? chat!.views[0])
-    : undefined;
-  if (!view || !view.tabs.length) return undefined;
+  const view =
+    chat?.views.find((item) => item.id === chat.shownView && item.tabs.length) ??
+    chat?.views.find((item) => item.tabs.length);
+  if (!view) return undefined;
 
   const busy = (scope: string) => view.status === "working" || Boolean(agentTab(scope)?.busy);
   const close = (scope: string) => {
@@ -64,7 +65,6 @@ export function useBrowserPages(conversationId: string, onEmpty?: () => void) {
       notify({ message: "Wait for the agent to finish using this page before closing it." });
       return;
     }
-    if (view.tabs.length < 2) onEmpty?.();
     return closeAgentTab(scope);
   };
   const tabs: TabStripTab[] = view.tabs.map((scope) => {
@@ -110,10 +110,13 @@ export function useBrowserPages(conversationId: string, onEmpty?: () => void) {
     };
   });
   return {
-    view,
     tabs,
-    shown: PAGE + view.shownScope,
-    show: (scope: string) => showViewTab(conversationId, view.id, scope),
+    /** Nothing while the pane shows the person's own tabs. */
+    shown: isBrowserOpen(chat) ? PAGE + view.shownScope : undefined,
+    show: (scope: string) => {
+      showViewTab(conversationId, view.id, scope);
+      setBrowserExpanded(conversationId, true);
+    },
     close,
   };
 }

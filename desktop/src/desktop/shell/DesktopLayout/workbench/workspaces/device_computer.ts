@@ -105,8 +105,7 @@ export const computerAnswers: {
       return null;
     }
     const folder = (await disk.folderAccess()).find(
-      (item) =>
-        item.agentId === what.agentId && item.path === what.path && item.computer === what.computer,
+      (item) => item.agentId === what.agentId && item.path === what.path,
     );
     if (folder) await disk.removeFolderAccess(folder);
     await refreshWatchedCachedResources("agents/folder-grants:");

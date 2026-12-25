@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { useAgentBrowser } from "./agent-browser/agent_browser_store";
 import { useSidePanel } from "./context-panel/side_panel_store";
-import { focusFileOpener, focusToolHost, openInWorkspace, openTool } from "./tool_host";
+import { focusFileOpener, openInWorkspace, openPersonBrowser } from "./tool_host";
 
 const release: (() => void)[] = [];
 afterEach(() => {
@@ -8,24 +9,12 @@ afterEach(() => {
   useSidePanel.setState({ tabs: [], panes: [], active: null, activeTabId: null, panelOpen: false });
 });
 
-it("opens a tool in the focused page's own block and leaves the side panel alone", () => {
-  const show = vi.fn();
-  const host = { panes: new Set(["files", "terminal"] as const), show };
-  release.push(focusToolHost(host));
-  openTool("files");
-  expect(show).toHaveBeenCalledWith("files");
-  expect(useSidePanel.getState().panes).toEqual([]);
-  // A tool the page has no block for still has the side panel.
-  openTool("tasks");
-  expect(useSidePanel.getState().panes).toEqual(["tasks"]);
-});
-
-it("goes back to the side panel once the page loses the focus", () => {
-  const show = vi.fn();
-  focusToolHost({ panes: new Set(["changes"] as const), show })();
-  openTool("changes");
-  expect(show).not.toHaveBeenCalled();
-  expect(useSidePanel.getState().panes).toEqual(["changes"]);
+it("opens the person's own tabs, whichever agent's page was up", () => {
+  const chat = { conversationId: "c", views: [], shownView: "v", expanded: true };
+  useAgentBrowser.setState({ chats: { c: chat }, tabs: {} });
+  openPersonBrowser();
+  expect(useAgentBrowser.getState().chats.c!.expanded).toBe(false);
+  expect(useSidePanel.getState().active).toBe("browser");
 });
 
 it("asks the focused workspace to open a file and reports one it can't", () => {

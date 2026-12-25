@@ -1,14 +1,10 @@
 import type { IssueStateFilter } from "@misty/work/git/issue_list";
-import type { WorkingDiffScope } from "@misty/work/git/repository_types";
 import type { DiffSource, PullRequestFilter } from "@misty/work/git/repository_requests";
 import type { StartedOnIssue } from "@misty/work/git/tracker_requests";
 import type { TrackerStatus } from "@misty/work/git/tracker_references";
 import type { ExternalIssueTarget, ExternalTrackerProvider } from "@misty/ui/review";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import type { Step } from "@/places/file_words";
 import type { ReviewedPull } from "@/repository/review_store";
-import type { PhoneFile } from "@/places/source";
-import type { StorageService } from "../../modules/session/storage";
 
 /** The pages pushed over the app's tabs, and what each needs. */
 export type Pages = {
@@ -59,27 +55,6 @@ export type Pages = {
   Conflict: { workspaceId: string; path: string };
   Commits: { workspaceId: string };
   Commit: { workspaceId: string; sha: string };
-  /** A workspace's project in the Editor, with a file to open. */
-  Editor: { workspaceId: string; path?: string; line?: number };
-  /** `project` is a project's address, `device:<id>:/path`, here and in the pages after it. */
-  GitHistory: { project: string };
-  ProjectCommit: { project: string; sha: string };
-  ProjectDiff: { project: string; path: string; source: { kind: "commit"; sha: string; parent: number } | { kind: "working"; scope: WorkingDiffScope } };
-  ProjectConflict: { project: string; path: string };
-  GitBranches: { project: string };
-  /** Replays `branch`, or the open one, onto another. */
-  GitRebase: { project: string; onto?: string; branch?: string };
-  GitStashes: { project: string };
-  GitTags: { project: string };
-  GitRemotes: { project: string };
-  GitBisect: { project: string };
-  GitWorktrees: { project: string };
-  GitSubmodules: { project: string };
-  /** What Git did that can be taken back, and commits no branch has anymore. */
-  GitUndo: { project: string };
-  FileHistory: { project: string; relative: string };
-  /** Who last changed each line. */
-  Blame: { project: string; relative: string; line?: number };
   PullRequests: { workspaceId: string };
   /** `url` is given for one that can be too old for its repository's list, here and for an issue. */
   PullRequest: { workspaceId: string; number: number; filter: PullRequestFilter; url?: string };
@@ -135,32 +110,6 @@ export type Pages = {
   File: { id: string; version?: number };
   /** What a Library file is, and who changed it. */
   FileDetails: { id: string; tab?: "details" | "activity" };
-  /** One of the person's own places in Files, or with a `trail` the last folder of it. */
-  Place: { placeId: string; trail?: Step[]; /** Words to start searching the whole place for. */ find?: string };
-  /** A file from one of those places. */
-  PlacedFile: { placeId: string; file: PhoneFile; trail: Step[] };
-  /** Where these files should go, or what to compare the first one with. */
-  PickFolder: { placeId: string; files: PhoneFile[]; how: "copy" | "move" | "merge" | "compare" };
-  /** What the person opened, starred and put together in Files, and every Trash. */
-  FilesOverview: undefined;
-  /** `key` is the tag's name or the album's ID. */
-  FilesKept: { what: "recent" | "starred" | "tag" | "album"; key?: string };
-  FilesAlbums: undefined;
-  /** Where the photos of a place were taken. */
-  FilesMap: { placeId: string };
-  /** Without `month`, all of them. */
-  FilesDates: { placeId: string; month?: string };
-  FilesTransfers: undefined;
-  FilesTrash: { placeId: string };
-  FilesArchive: { placeId: string; file: PhoneFile };
-  FilesSizes: { placeId: string; folder: PhoneFile };
-  FilesDuplicates: { placeId: string; folder: PhoneFile };
-  /** Two files or two folders. */
-  FilesCompare: { left: { placeId: string; file: PhoneFile }; right: { placeId: string; file: PhoneFile } };
-  FilesRename: { placeId: string; files: PhoneFile[] };
-  /** With `into`, the folder is merged into that one. */
-  FilesArrange: { placeId: string; folder: PhoneFile; into?: Step };
-  FilesVersions: { placeId: string; file: PhoneFile };
   Settings: undefined;
   /** What may reach the lock screen. */
   Notifications: undefined;
@@ -172,11 +121,6 @@ export type Pages = {
   Extensions: { computerId?: string } | undefined;
   Extension: { computerId: string; id: string };
   ExtensionRepos: { computerId: string };
-  EditorAi: undefined;
-  /** The storage Files opens on this phone. */
-  StorageAccounts: undefined;
-  /** Without `id`, a new one. */
-  StorageAccount: { service: StorageService; id?: string };
   /** What is left of the agents' plans on a computer, and what its runs used. */
   Usage: { computerId?: string } | undefined;
   /** `exporting` opens the way to copy the account out at once. */

@@ -31,7 +31,6 @@ it("still says why an answer didn't count once the question is gone", async () =
       place: "Documents › Budget",
       path: "/Users/ana/Documents/Budget",
       change: false,
-      computer: null,
       once: true,
     },
   });

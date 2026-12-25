@@ -28,7 +28,6 @@ describe("actions_generated.json catalog parity", () => {
       "app",
       "preview",
       "theme",
-      "editor",
     ]);
 
     for (const spec of ACTION_CATALOG.actions) {
@@ -140,10 +139,10 @@ describe("actions_generated.json catalog parity", () => {
 
     const goodSetting = await router.call(
       "app",
-      { action: "settings_update", key: "editor.word_wrap", value: true },
+      { action: "settings_update", key: "appearance.font_size", value: 15 },
       ctx,
     );
     expect(goodSetting.isError).toBeUndefined();
-    expect(updateSettings).toHaveBeenCalledWith({ "editor.word_wrap": true });
+    expect(updateSettings).toHaveBeenCalledWith({ "appearance.font_size": 15 });
   });
 });

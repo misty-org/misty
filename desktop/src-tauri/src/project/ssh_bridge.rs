@@ -1,17 +1,14 @@
 //! Projects on an SSH server, through one lasting connection to the `misty-agents` there.
 //!
 //! The connection uses the person's own `ssh`, with its config, keys and agent. Misty never reads or keeps a key.
-//! Errors start with a code the Editor knows, such as `ssh_offline: `. See `F/remote_project_transport.ts`.
+//! Errors start with a code the page knows, such as `ssh_offline: `. See `F/remote_project_transport.ts`.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::Duration;
 
-use project::{
-    LspEvent, LspInstallResult, LspLanguage, LspServerStatus, LspState, ProjectRequest,
-    ProjectResponse,
-};
+use project::{ProjectRequest, ProjectResponse};
 use protocol::remote::{connect_with_options, validate_target, Remote, RemoteHost, Remotes};
 use protocol::{ClientMessage, HostError, HostEvent, Reply, SessionPaths};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
@@ -28,8 +25,6 @@ const REQUEST_PART: usize = 512 * 1024;
 
 struct Bridge {
     host: RemoteHost,
-    /// Language servers that ran over this connection, to say that they ended with it.
-    code_help: Mutex<HashSet<(String, LspLanguage)>>,
 }
 
 type Slot = Arc<AsyncMutex<Option<Arc<Bridge>>>>;
@@ -140,10 +135,7 @@ async fn connected<R: tauri::Runtime>(
         HostError::Incompatible(_) | HostError::Unsupported(_) => plain(&remote.name, error),
         other => unreachable(&remote.name, &other.to_string()),
     })?;
-    let bridge = Arc::new(Bridge {
-        host,
-        code_help: Mutex::default(),
-    });
+    let bridge = Arc::new(Bridge { host });
     *held = Some(bridge.clone());
     drop(held);
     tell(app, remote_key, true);
@@ -161,25 +153,6 @@ fn listen<R: tauri::Runtime>(app: tauri::AppHandle<R>, remote: String, bridge: &
     let mut events = bridge.host.client().events();
     let bridge = Arc::downgrade(bridge);
     tokio::spawn(async move {
-        let help = |root: &str, event| {
-            crate::editor::lsp::emit_remote_lsp_event(&app, format!("ssh:{remote}:{root}"), event);
-        };
-        // Said when code help can't go on, so that the Editor starts it again.
-        let ended = |why: &str| {
-            let Some(bridge) = bridge.upgrade() else {
-                return;
-            };
-            let running: Vec<_> = lock(&bridge.code_help).drain().collect();
-            for (root, language) in running {
-                let event = LspEvent::Status {
-                    root: root.clone(),
-                    language,
-                    state: LspState::Stopped,
-                    detail: Some(why.to_owned()),
-                };
-                help(&root, event);
-            }
-        };
         loop {
             let closed = async {
                 match bridge.upgrade() {
@@ -189,18 +162,12 @@ fn listen<R: tauri::Runtime>(app: tauri::AppHandle<R>, remote: String, bridge: &
             };
             tokio::select! {
                 event = events.recv() => match event {
-                    Ok(HostEvent::ProjectLsp { root, event_json, .. }) => {
-                        if let Ok(event) = serde_json::from_str::<LspEvent>(&event_json) {
-                            help(&root, event);
-                        }
-                    }
                     Ok(HostEvent::DeviceFrame { frame }) => {
                         super::ssh_requests::arrived(&app, &remote, Some(frame));
                     }
                     Ok(_) => {}
-                    // Neither a language server's messages nor a run's can have gaps.
+                    // A run's messages can't have gaps.
                     Err(RecvError::Lagged(_)) => {
-                        ended("connection_lost");
                         super::ssh_requests::arrived(&app, &remote, None);
                     }
                     Err(RecvError::Closed) => break,
@@ -208,7 +175,6 @@ fn listen<R: tauri::Runtime>(app: tauri::AppHandle<R>, remote: String, bridge: &
                 () = closed => break,
             }
         }
-        ended("connection_lost");
         tell(&app, &remote, false);
     });
 }
@@ -226,20 +192,6 @@ pub(super) async fn ask<R: tauri::Runtime>(
         .request_within(message, timeout)
         .await
         .map_err(|error| plain(remote_key, error))
-}
-
-async fn ask_json<R: tauri::Runtime, T: DeserializeOwned>(
-    app: &tauri::AppHandle<R>,
-    remote_key: &str,
-    message: ClientMessage,
-    timeout: Duration,
-) -> Result<T, String> {
-    match ask(app, remote_key, message, timeout).await? {
-        Reply::Json(raw) => read(remote_key, &raw),
-        _ => Err(format!(
-            "host_outdated: Update Misty on {remote_key} to do this."
-        )),
-    }
 }
 
 fn read<T: DeserializeOwned>(remote_key: &str, raw: &str) -> Result<T, String> {
@@ -314,92 +266,6 @@ pub async fn ssh_project_call<R: tauri::Runtime>(
         }
     }
     read(remote_key, &whole)
-}
-
-fn language_name(language: LspLanguage) -> String {
-    match language {
-        LspLanguage::Typescript => "typescript",
-        LspLanguage::Python => "python",
-        LspLanguage::Rust => "rust",
-        LspLanguage::Go => "go",
-    }
-    .to_owned()
-}
-
-pub async fn ssh_lsp_status<R: tauri::Runtime>(
-    app: &tauri::AppHandle<R>,
-    remote_key: &str,
-    root: &str,
-    language: LspLanguage,
-) -> Result<LspServerStatus, String> {
-    let message = ClientMessage::ProjectLspStatus {
-        root: PathBuf::from(root),
-        language: language_name(language),
-    };
-    ask_json(app, remote_key, message, QUICK_TIMEOUT).await
-}
-
-/// `allow` is the person's own answer that code help may run the project's code there.
-pub async fn ssh_lsp_start<R: tauri::Runtime>(
-    app: &tauri::AppHandle<R>,
-    remote_key: &str,
-    root: &str,
-    language: LspLanguage,
-    allow: bool,
-) -> Result<LspServerStatus, String> {
-    let bridge = connected(app, remote_key).await?;
-    lock(&bridge.code_help).insert((root.to_owned(), language));
-    let message = ClientMessage::ProjectLspStart {
-        root: PathBuf::from(root),
-        language: language_name(language),
-        allow,
-    };
-    ask_json(app, remote_key, message, QUICK_TIMEOUT).await
-}
-
-pub async fn ssh_lsp_send<R: tauri::Runtime>(
-    app: &tauri::AppHandle<R>,
-    remote_key: &str,
-    root: &str,
-    language: LspLanguage,
-    message: String,
-) -> Result<(), String> {
-    let message = ClientMessage::ProjectLspSend {
-        root: PathBuf::from(root),
-        language: language_name(language),
-        message,
-    };
-    ask(app, remote_key, message, QUICK_TIMEOUT).await.map(drop)
-}
-
-pub async fn ssh_lsp_stop<R: tauri::Runtime>(
-    app: &tauri::AppHandle<R>,
-    remote_key: &str,
-    root: &str,
-    language: LspLanguage,
-) -> Result<(), String> {
-    let bridge = connected(app, remote_key).await?;
-    lock(&bridge.code_help).remove(&(root.to_owned(), language));
-    let message = ClientMessage::ProjectLspStop {
-        root: PathBuf::from(root),
-        language: language_name(language),
-    };
-    ask(app, remote_key, message, QUICK_TIMEOUT).await.map(drop)
-}
-
-pub async fn ssh_lsp_install<R: tauri::Runtime>(
-    app: &tauri::AppHandle<R>,
-    remote_key: &str,
-    root: &str,
-    language: LspLanguage,
-    allow: bool,
-) -> Result<LspInstallResult, String> {
-    let message = ClientMessage::ProjectLspInstall {
-        root: PathBuf::from(root),
-        language: language_name(language),
-        allow,
-    };
-    ask_json(app, remote_key, message, WORK_TIMEOUT).await
 }
 
 /// Connects to a server again, or says that it already is.

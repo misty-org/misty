@@ -401,10 +401,7 @@ fn an_older_host_still_understands_hello_and_handoff() {
 #[test]
 fn what_the_app_and_the_host_relay_comes_after_everything_older() {
     let first = |bytes: Vec<u8>| bytes[0];
-    let take = ClientMessage::AppRequestTake {
-        id: "app_1".into(),
-        by: AppSide::Files,
-    };
+    let take = ClientMessage::AppRequestTake { id: "app_1".into() };
     let finish = ClientMessage::QueuedFinish {
         id: "q".into(),
         refusal: None,
@@ -417,7 +414,7 @@ fn what_the_app_and_the_host_relay_comes_after_everything_older() {
     );
     let asked = HostEvent::AppRequest {
         id: "app_1".into(),
-        op: "files.list".into(),
+        op: "git.changes".into(),
     };
     let closed = HostEvent::EngineClosed {
         session: "s".into(),

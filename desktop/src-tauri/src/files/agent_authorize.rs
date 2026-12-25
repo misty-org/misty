@@ -564,65 +564,6 @@ pub(crate) fn history(
     })
 }
 
-#[tauri::command]
-pub async fn files_agent_changes(
-    app: AppHandle,
-    webview: tauri::Webview,
-    path: String,
-) -> Result<Vec<AuditRow>, String> {
-    super::person_window(&webview)?;
-    super::blocking(move || history(&app, Some(&path), None, true, 20)).await
-}
-
-/// Puts back what an agent replaced, unless the item changed after the agent's last change to it.
-fn undo_change(app: &AppHandle, path: &Path, replaced: &str) -> Result<Vec<String>, String> {
-    let changes = history(app, Some(&path.to_string_lossy()), None, true, 200)?;
-    if !changes
-        .iter()
-        .any(|row| row.replaced.as_deref() == Some(replaced))
-    {
-        return Err("That change isn't one an agent made here.".into());
-    }
-    super::trash::attach(app);
-    let left = changes.first().and_then(|row| row.content_hash.as_deref());
-    put_back_replaced(path, replaced, left)
-}
-
-fn put_back_replaced(
-    path: &Path,
-    replaced: &str,
-    left: Option<&str>,
-) -> Result<Vec<String>, String> {
-    if !super::trash::can_put_back(replaced) {
-        return Err("What the agent replaced isn't in the Trash anymore.".into());
-    }
-    if let Some(now) = super::agent_paths::tools::content_hash(path)? {
-        if now.as_deref() != left {
-            return Err(
-                "It has changed since the agent changed it, so Misty left it as it is.".into(),
-            );
-        }
-        return super::trash::trade_back(path, replaced);
-    }
-    let (result, _) = super::trash::put_back_ids(&[replaced.to_owned()]);
-    match result.failed.into_iter().next() {
-        Some(failure) => Err(failure.error),
-        None => Ok(result.created),
-    }
-}
-
-#[tauri::command]
-pub async fn files_agent_change_undo(
-    app: AppHandle,
-    webview: tauri::Webview,
-    path: String,
-    replaced: String,
-) -> Result<Vec<String>, String> {
-    super::person_window(&webview)?;
-    let path = super::asked_path(&path)?;
-    super::blocking(move || undo_change(&app, &path, &replaced)).await
-}
-
 #[cfg(all(test, unix))]
 #[path = "agent_authorize_tests.rs"]
 mod path_tests;

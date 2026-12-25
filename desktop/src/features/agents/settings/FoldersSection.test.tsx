@@ -22,8 +22,6 @@ const folder = (over: Record<string, unknown> = {}) => ({
   agentId: "a1",
   path: "/Users/ana/Budget",
   allowed: "ask",
-  computer: null,
-  computerName: null,
   ...over,
 });
 let folders: unknown[] = [];
@@ -71,7 +69,6 @@ describe("FoldersSection", () => {
       expect(mocks.invoke).toHaveBeenCalledWith("agent_folder_access_remove", {
         agentId: "a1",
         path: "/Users/ana/Budget",
-        computer: null,
       }),
     );
     expect(await screen.findByText("No folders yet")).toBeTruthy();
@@ -91,14 +88,6 @@ describe("FoldersSection", () => {
         allowed: "nothing",
       }),
     );
-  });
-
-  it("shows a folder on another computer without offering to change it from here", async () => {
-    folders = [folder({ allowed: "nothing", computer: "d2", computerName: "Studio" })];
-    ui();
-    expect(await screen.findByText("/Users/ana/Budget on Studio")).toBeTruthy();
-    expect(screen.queryByRole("combobox")).toBeNull();
-    expect(screen.getByRole("button", { name: "Remove Budget from Scout" })).toBeTruthy();
   });
 
   it("says what went wrong and keeps the list", async () => {

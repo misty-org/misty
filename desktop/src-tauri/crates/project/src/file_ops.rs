@@ -1,4 +1,4 @@
-//! File work for a project on another computer, where the Editor can't reach the disk itself.
+//! File work for a project on another computer, where Work can't reach the disk itself.
 
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -33,7 +33,7 @@ fn revision_of(path: &Path) -> Option<String> {
     Some(blake3::hash(&bytes).to_hex().to_string())
 }
 
-/// Saves a file that still has the revision the Editor read, so the old text needn't be sent.
+/// Saves a file that still has the revision the person's device read, so the old text needn't be sent.
 /// Saving the same text twice is fine, as after a connection was lost before the answer came.
 pub fn write_file_at(
     root: &Path,
@@ -117,16 +117,6 @@ fn unchanged(root: &Path, relative: &str, expected: Option<&str>) -> Result<(), 
     Ok(())
 }
 
-pub fn rename_entry(
-    root: &Path,
-    from: &str,
-    to: &str,
-    expected: Option<&str>,
-) -> Result<(), String> {
-    unchanged(root, from, expected)?;
-    files::rename_entry(root, from, to)
-}
-
 /// Puts a file or folder in that computer's Trash, never deletes it.
 pub fn trash_entry(root: &Path, relative: &str, expected: Option<&str>) -> Result<(), String> {
     unchanged(root, relative, expected)?;
@@ -202,8 +192,6 @@ mod tests {
         let part = read_bytes(dir.path(), "a.png", 1, Some(2)).unwrap();
         assert_eq!((part.base64.as_str(), part.size), ("AQI=", 4));
         assert!(trash_entry(dir.path(), "a.png", Some("old")).is_err());
-        assert!(rename_entry(dir.path(), "a.png", "b.png", Some("old")).is_err());
-        rename_entry(dir.path(), "a.png", "b.png", Some(&part.version)).unwrap();
-        assert!(dir.path().join("b.png").exists());
+        assert!(dir.path().join("a.png").exists());
     }
 }

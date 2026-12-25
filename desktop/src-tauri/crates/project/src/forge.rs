@@ -65,7 +65,7 @@ pub fn validate_folder(folder: &str) -> Result<&Path, String> {
 
 /// Where `gh` and `glab` are looked for. A program started at login has almost no `PATH`.
 pub fn augmented_cli_path() -> String {
-    crate::lsp_programs::search_path()
+    crate::search_path::search_path()
         .to_string_lossy()
         .into_owned()
 }

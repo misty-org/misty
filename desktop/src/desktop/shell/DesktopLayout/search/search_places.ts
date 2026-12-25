@@ -9,8 +9,9 @@ import {
   useWindowSpace,
 } from "@/features/spaces";
 import { spaceIcons } from "@misty/ui";
-import { CodeXml, Folder, Globe } from "lucide-react";
+import { Globe } from "lucide-react";
 import { openWorkspaceRoute } from "@/desktop/shell/DesktopLayout/space_navigation";
+import { showPersonBrowser } from "@/desktop/shell/DesktopLayout/show_person_browser";
 
 export interface SearchPlace {
   id: string;
@@ -32,14 +33,6 @@ export function useSearchPlaces(onOpen: (view: WorkspaceView) => void): SearchPl
         label: "Work",
         icon: spaceIcons.agents,
         open: () => go(spaceId ? spaceAgentsPath(spaceId) : "/work"),
-      },
-      {
-        id: "editor",
-        label: "Editor",
-        icon: CodeXml,
-        shortcutId: "app.open_editor",
-        keywords: ["code", "ide", "git", "source", "files"],
-        open: () => go("/editor"),
       },
     ];
     if (spaceId)
@@ -70,16 +63,8 @@ export function useSearchPlaces(onOpen: (view: WorkspaceView) => void): SearchPl
         id: "browser",
         label: "Browser",
         icon: Globe,
-        open: () => go("/browser"),
+        open: () => showPersonBrowser(onOpen),
       });
-    places.push({
-      id: "files",
-      label: "Files",
-      icon: Folder,
-      shortcutId: "app.open_files",
-      keywords: ["folders", "documents", "downloads", "finder", "disk"],
-      open: () => go("/files"),
-    });
     return places;
   }, [spaceId, onOpen]);
 }

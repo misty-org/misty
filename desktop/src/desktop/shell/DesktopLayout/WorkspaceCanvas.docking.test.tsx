@@ -76,7 +76,7 @@ it("keeps tab panels direct children of the pane frame so its rounded corner app
   ).not.toBeNull();
 });
 
-it.each(["/browser", "/agents"])("keeps the shared framed pane outline at %s", (route) => {
+it.each(["/tasks", "/agents"])("keeps the shared framed pane outline at %s", (route) => {
   useWorkspaceStore.getState().reset();
   useWorkspaceStore.getState().newTab(route);
   const { container } = render(

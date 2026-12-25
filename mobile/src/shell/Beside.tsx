@@ -9,15 +9,15 @@ import { useHomeTab } from "./home_tab";
 import { Opened, useBeside } from "./opened";
 import type { Pages, PagesNavigation } from "./pages";
 
-/** Pages that take the whole window, over the list too. */
-const whole = new Set<string>(["Call", "Editor"] satisfies (keyof Pages)[]);
+/** The page that takes the whole window, over the list too. */
+const whole: string = "Call" satisfies keyof Pages;
 
 type State = StackNavigationState<ParamListBase>;
 
 /** The page beside the list: the first one after Home, whatever was opened from it since. */
 const firstOf = (state: State) => {
   const route = state.routes[1];
-  return route && !whole.has(route.name) ? route : undefined;
+  return route && route.name !== whole ? route : undefined;
 };
 
 const alike = (one: object | undefined, other: object | undefined) => JSON.stringify(one ?? {}) === JSON.stringify(other ?? {});
@@ -28,7 +28,7 @@ function useListNavigation(navigation: NavigationHelpers<ParamListBase>) {
     const open = (name: string, params?: object) => {
       const state = navigation.getState() as State;
       const [home, first] = state.routes;
-      if (!home || name === "Home" || whole.has(name)) return navigation.navigate(name, params);
+      if (!home || name === "Home" || name === whole) return navigation.navigate(name, params);
       const same = first?.name === name && alike(first.params, params);
       if (same && state.routes.length === 2) return;
       const next = same ? first : { key: `${name}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`, name, params };
@@ -47,7 +47,7 @@ export function PagesBeside({ state, navigation, children }: { state: State; nav
   const [home] = state.routes;
   const beside = wide && home?.name === "Home";
   const first = beside ? firstOf(state) : undefined;
-  const covered = whole.has(state.routes[state.index]?.name ?? "");
+  const covered = state.routes[state.index]?.name === whole;
   // A board and a calendar of tasks need more than a column, so they have the window until a task is opened.
   const layout = useTaskView().display.layout;
   const fills = useHomeTab(({ tab }) => tab === "tasks") && layout !== "list";

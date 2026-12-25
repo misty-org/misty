@@ -1,9 +1,9 @@
 import {
   createProjectAccess,
   resolveProjectTarget,
-  type AgentRun,
   type ProjectRunFiles,
-} from "@/features/editor";
+} from "@/features/remote-projects";
+import { type AgentRun } from "@misty/work/project/agent_review_store";
 import { agentAccountId } from "@/features/agents/run_events";
 import { invoke } from "@/native/invoke";
 import type { RunFiles } from "@misty/work/project/agent_edits";

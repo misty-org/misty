@@ -363,20 +363,3 @@ export function countChanges(before: string, after: string): number {
   const [a, b] = numberLines(splitLines(before), splitLines(after));
   return findHunks(a!, b!).length;
 }
-
-/** The lines to replace to get from one text to the other, by their place in `before`. */
-export function lineChanges(
-  before: string,
-  after: string,
-): { from: number; to: number; insert: string }[] {
-  if (before === after) return [];
-  const [lines, next] = [splitLines(before), splitLines(after)];
-  const [a, b] = numberLines(lines, next);
-  const starts = [0];
-  for (const line of lines) starts.push(starts[starts.length - 1]! + line.length);
-  return findHunks(a!, b!).map((hunk) => ({
-    from: starts[hunk.baseStart]!,
-    to: starts[hunk.baseEnd]!,
-    insert: next.slice(hunk.start, hunk.end).join(""),
-  }));
-}

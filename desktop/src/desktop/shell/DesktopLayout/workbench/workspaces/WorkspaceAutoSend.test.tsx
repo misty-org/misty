@@ -109,6 +109,7 @@ function renderSession() {
   return render(
     <WorkspaceSessionView
       tabs={<div>Tabs</div>}
+      terminal={null}
       scope="scope"
       account="me"
       workspaceId="ws-1"

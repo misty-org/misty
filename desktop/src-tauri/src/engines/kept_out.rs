@@ -1,9 +1,9 @@
 //! What no engine may read, whichever agent runs in it and whatever the person allowed: other
-//! browsers' profiles, Misty's own data and the other chats. Files' tools close these too, but an
-//! engine's own tools and what it runs don't go through them, so each engine is told.
+//! browsers' profiles, Misty's own data and the other chats. The file tools close these too, but
+//! an engine's own tools and what it runs don't go through them, so each engine is told.
 //!
 //! The folders with a person's keys for other programs (`~/.ssh`, `~/.aws`) are not here: what an
-//! engine runs needs them, to push with git for one. Files' tools do close those.
+//! engine runs needs them, to push with git for one. The file tools do close those.
 use std::path::{Path, PathBuf};
 
 use super::SendRequest;

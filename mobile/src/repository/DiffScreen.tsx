@@ -169,7 +169,7 @@ function InTurn({ conversationId, runId, path, onBack, onGo }: Going & { convers
   return <FileChanges path={path} file={file} files={files} inputs={file?.changes ?? []} onBack={onBack} onGo={onGo} nothing="The lines of this change weren’t kept" />;
 }
 
-export function FileChanges({
+function FileChanges({
   path,
   file,
   files,

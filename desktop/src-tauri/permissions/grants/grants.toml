@@ -25,7 +25,3 @@ description = "Work in a project folder the person links to a Space: the agent e
 [[permission]]
 identifier = "grant-repository-clone"
 description = "Read a Git repository the person picks as their copy of an agent channel's repository, and add Misty's own folders to its list of files Git ignores. Git itself, the person's own, does the rest."
-
-[[permission]]
-identifier = "grant-disk"
-description = "Files reaches the whole disk, as far as the person's own user can, asked the first time Files opens. Never Misty's own data, the keychains or writing into system folders; agents never reach secrets and change only what the person's user owns."

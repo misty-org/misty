@@ -86,16 +86,6 @@ pub fn check_git_ref_arg(value: &str, label: &str) -> Result<String, String> {
     Ok(trimmed.to_owned())
 }
 
-/// A branch or commit as a person reads it: a whole commit hash is cut to its usual length.
-pub(crate) fn plain_revision(rev: &str) -> &str {
-    let hash = matches!(rev.len(), 40 | 64) && rev.bytes().all(|byte| byte.is_ascii_hexdigit());
-    if hash {
-        &rev[..7]
-    } else {
-        rev
-    }
-}
-
 /// Validates a commit SHA or revision expression (hex SHA, `HEAD`, or ref name).
 pub fn check_git_revision(value: &str) -> Result<String, String> {
     let trimmed = value.trim();

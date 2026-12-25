@@ -19,13 +19,12 @@ import {
 import type { AgentProfile } from "@/shared/schemas";
 import { useWorkspaceViewId } from "@/features/app-windows";
 import {
-  agentTabLabel,
   browserPageScope,
   useBrowserPages,
 } from "@/features/agents/agent-browser/AgentBrowserTabs";
-import { useAgentBrowser } from "@/features/agents/agent-browser/agent_browser_store";
-import { closeAgentTab } from "@/features/agents/tabs/agent_tabs";
-import { browserPaneKey } from "./panes/BrowserPane";
+import { setBrowserExpanded } from "@/features/agents/agent-browser/agent_browser_store";
+import { newTab } from "@/features/browser";
+import { isWebTab, moveWebTab, useWebTabs } from "@/features/browser/WebTabs";
 import { chatKey } from "@/features/agents/conversations/state/draft_chat";
 import {
   terminalChatKey,
@@ -147,6 +146,12 @@ function PaneMenu({
             }
             onSelect={() => {
               const panel = useSidePanel.getState();
+              if (pane === "browser" && !tools.browser && panel.panes.includes("browser")) {
+                setBrowserExpanded(chatKey(conversationId), false);
+                panel.open("browser");
+                newTab();
+                return;
+              }
               if (tools[pane]?.again) {
                 if (panel.panes.includes(pane)) tools[pane].again();
                 panel.open(pane);
@@ -190,7 +195,7 @@ function OpenPane(props: {
           />
         );
       case "browser":
-        return <BrowserPane conversationId={props.conversationId} tabId={props.tabId} />;
+        return <BrowserPane conversationId={props.conversationId} />;
       case "files":
         return (
           <FilesPane
@@ -215,32 +220,14 @@ function OpenPane(props: {
   );
 }
 
-/** What the agent left running, for a chat whose page draws every other tool itself. */
-export function BackgroundTasks({ conversationId }: { conversationId: string }) {
-  return (
-    <ToolSuspense label="Loading background tasks" what="background tasks">
-      <TasksPane conversationId={conversationId} />
-    </ToolSuspense>
-  );
-}
-
-function closeExtraBrowserTabs(conversationId: string, tabId: string) {
-  const scope = browserPaneKey(conversationId, tabId);
-  const chat = useAgentBrowser.getState().chats[scope];
-  if (!chat) return;
-  for (const view of chat.views) {
-    for (const scopeId of view.tabs) void closeAgentTab(scopeId);
-  }
-}
-
 export function ChatSidePanelHeader(props: { conversationId: string }) {
   const { tabs: shownTabs, active, activeId } = useShownTabs();
   const tools = useContext(WorkspaceToolsContext);
   const widened = useSidePanel(sidePanelWidened);
   const panel = useSidePanel.getState();
-  const pages = useBrowserPages(chatKey(props.conversationId), () => panel.closeTab("browser"));
-  const browserChats = useAgentBrowser((state) => state.chats);
-  const browserTabMap = useAgentBrowser((state) => state.tabs);
+  const chat = chatKey(props.conversationId);
+  const pages = useBrowserPages(chat);
+  const web = useWebTabs(() => panel.closeTab("browser"));
   const terminalChat = terminalChatKey(props.conversationId, useWorkspaceViewId());
   const terminalTabs = useTerminalStore(
     (state) => state.tabsByChat[terminalChat] ?? noTerminalTabs,
@@ -266,24 +253,6 @@ export function ChatSidePanelHeader(props: { conversationId: string }) {
         closeLabel: `Close ${item.label}`,
       }));
     }
-    if (pane === "browser" && entry.id === "browser" && pages) return pages.tabs;
-    if (pane === "browser" && entry.id !== "browser") {
-      const scope = browserPaneKey(props.conversationId, entry.id);
-      const bChat = browserChats[scope];
-      const bView = bChat?.views.find((v) => v.id === bChat.shownView) ?? bChat?.views[0];
-      const bTab = bView ? browserTabMap[bView.shownScope] : undefined;
-      const Icon = chatToolInfo.browser.icon;
-      const label = bTab?.title || bTab?.url ? agentTabLabel(bTab) : `Browser ${occurrence}`;
-      return [
-        {
-          id: entry.id,
-          label,
-          full: label,
-          icon: <Icon aria-hidden="true" />,
-          closeLabel: `Close ${label}`,
-        },
-      ];
-    }
     if (pane === "terminal" && !tools.terminal && terminalTabs.length && occurrence === 1) {
       const Icon = chatToolInfo.terminal.icon;
       return terminalTabs.map((tab, index) => {
@@ -298,6 +267,8 @@ export function ChatSidePanelHeader(props: { conversationId: string }) {
         };
       });
     }
+    // The person's own web tabs, then the pages this chat's agents opened.
+    if (pane === "browser" && web.tabs.length) return [...web.tabs, ...(pages?.tabs ?? [])];
     const Icon = chatToolInfo[pane].icon;
     const baseName = chatToolInfo[pane].name;
     const label = occurrence > 1 ? `${baseName} ${occurrence}` : baseName;
@@ -308,13 +279,14 @@ export function ChatSidePanelHeader(props: { conversationId: string }) {
         icon: <Icon aria-hidden="true" />,
         closeLabel: `Close ${label.toLowerCase()}`,
       },
+      ...(pane === "browser" ? (pages?.tabs ?? []) : []),
     ];
   });
   const ownTabs = active ? tools[active]?.tabs : undefined;
   const activeTabId = ownTabs?.active
     ? `${TOOL_TAB}${active}:${ownTabs.active}`
-    : activeId === "browser" && pages
-      ? pages.shown
+    : activeId === "browser" && (pages?.shown || web.active)
+      ? (pages?.shown ?? web.active)
       : active === "terminal" && !tools.terminal && shownTerminalId
         ? TERMINAL_TAB + shownTerminalId
         : activeId;
@@ -329,15 +301,16 @@ export function ChatSidePanelHeader(props: { conversationId: string }) {
       void pages?.close(scope);
       return;
     }
+    if (isWebTab(id)) {
+      web.close(id);
+      if (web.tabs.length < 2 && !pages?.tabs.length) panel.closeTab("browser");
+      return;
+    }
     const termId = terminalTabId(id);
     if (termId) {
       if (terminalTabs.length < 2) panel.close("terminal");
       useTerminalStore.getState().closeTab(terminalChat, termId);
       return;
-    }
-    const closing = useSidePanel.getState().tabs.find((tab) => tab.id === id);
-    if (closing?.pane === "browser" && closing.id !== "browser") {
-      closeExtraBrowserTabs(props.conversationId, closing.id);
     }
     panel.closeTab(id);
   };
@@ -352,7 +325,7 @@ export function ChatSidePanelHeader(props: { conversationId: string }) {
     )
       return false;
     // Closing terminal tabs destroys live sessions. Keep that action explicit.
-    if (active === "terminal" || (activeId === "browser" && !pages)) return false;
+    if (active === "terminal" || activeTabId === "browser") return false;
     closeTab(activeTabId);
     return true;
   };
@@ -385,14 +358,25 @@ export function ChatSidePanelHeader(props: { conversationId: string }) {
               panel.select("terminal");
               return;
             }
+            if (isWebTab(id)) web.show(id);
+            if (id === "browser" || isWebTab(id)) {
+              setBrowserExpanded(chat, false);
+              panel.selectTab("browser");
+              return;
+            }
             panel.selectTab(id);
           }}
           onClose={closeTab}
-          onReorder={(id, index) => {
+          groups={web.groups}
+          onToggleGroup={web.toggleGroup}
+          onMoveGroup={web.moveGroup}
+          onDropOnTab={web.join}
+          onDropOnGroup={web.joinGroup}
+          onReorder={(id, index, group) => {
             const ownerTabId = (tabId: string): string | undefined => {
               const own = toolTab(tabId);
               if (own) return shownTabs.find((tab) => tab.pane === own.pane)?.id;
-              if (browserPageScope(tabId)) return "browser";
+              if (browserPageScope(tabId) || isWebTab(tabId)) return "browser";
               if (terminalTabId(tabId)) return shownTabs.find((tab) => tab.pane === "terminal")?.id;
               return shownTabs.some((tab) => tab.id === tabId) ? tabId : undefined;
             };
@@ -404,6 +388,7 @@ export function ChatSidePanelHeader(props: { conversationId: string }) {
             const nextIds = [...currentIds];
             nextIds.splice(fromIndex, 1);
             nextIds.splice(Math.max(0, Math.min(nextIds.length, index)), 0, id);
+            if (moveWebTab(id, nextIds, group)) return;
             const nextTabOrder: string[] = [];
             for (const tabId of nextIds) {
               const owner = ownerTabId(tabId);
@@ -428,6 +413,7 @@ export function ChatSidePanelHeader(props: { conversationId: string }) {
         />
       }
     >
+      {web.dialogs}
       {tabs.length ? (
         <IconButton
           label={widened ? "Restore width" : "Widen"}

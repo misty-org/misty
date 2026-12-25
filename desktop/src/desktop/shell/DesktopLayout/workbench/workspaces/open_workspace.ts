@@ -1,6 +1,6 @@
 import { Refused } from "@misty/work/host/refused";
 import { isElsewhere } from "@misty/work/project/remote_folder";
-import { isOfflineError } from "@/features/editor";
+import { isOfflineError } from "@/features/remote-projects";
 import { useProjectRepositoryStore } from "@/features/spaces";
 import { getWorkspaceCatalog } from "./catalog";
 import { getWorkspaceFolders, readWorkspaceFolder } from "./workspace_folder";

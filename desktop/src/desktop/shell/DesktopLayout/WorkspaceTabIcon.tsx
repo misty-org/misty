@@ -1,8 +1,5 @@
 import {
   BookOpen,
-  CodeXml,
-  Folder,
-  Globe,
   ListChecks,
   MessagesSquare,
   PanelsTopLeft,
@@ -28,9 +25,6 @@ export function WorkspaceTabIcon({ view }: { view?: WorkspaceView }) {
   const parts = new URL(view.route, "https://misty.local").pathname.split("/").filter(Boolean);
   const page = desktopPageFromRoute(view.route);
   if (page === "workbench") return <Glyph icon={PanelsTopLeft} />;
-  if (page === "editor") return <Glyph icon={CodeXml} />;
-  if (page === "browser") return <Glyph icon={Globe} />;
-  if (page === "files") return <Glyph icon={Folder} />;
   if (page === "skills") return <Glyph icon={BookOpen} />;
   if (page === "agent-tasks") return <Glyph icon={ListChecks} />;
   if (page === "hub") return <Glyph icon={Waypoints} />;

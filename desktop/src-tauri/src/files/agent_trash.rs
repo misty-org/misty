@@ -23,11 +23,7 @@ fn connect(app: &AppHandle) -> Result<rusqlite::Connection, String> {
 
 pub fn move_to_trash_for_agent(app: &AppHandle, path: &Path) -> Result<Landed, String> {
     super::trash::attach(app);
-    let (_, failures) = super::trash::trash_paths(&[path.to_path_buf()]);
-    match failures.into_iter().next() {
-        Some(failure) => Err(failure.error),
-        None => Ok(Landed::SystemTrash),
-    }
+    super::trash::trash_path(path).map(|_| Landed::SystemTrash)
 }
 
 fn to_system_trash(app: &AppHandle, original: &Path, holding: &Path) -> Result<(), String> {
@@ -38,17 +34,13 @@ fn to_system_trash(app: &AppHandle, original: &Path, holding: &Path) -> Result<(
         .parent()
         .ok_or("That item has no folder to go back to.")?;
     let target: PathBuf = if fs_disk::exists(original) {
-        super::transfer::keep_both_name(folder, &display_name(original))
+        super::gated::keep_both_name(folder, &display_name(original))
     } else {
         original.to_path_buf()
     };
     moves::out_of_holding(holding, &target)?;
     super::trash::attach(app);
-    let (_, failures) = super::trash::trash_paths(&[target]);
-    failures
-        .into_iter()
-        .next()
-        .map_or(Ok(()), |failure| Err(failure.error))
+    super::trash::trash_path(&target).map(|_| ())
 }
 
 pub(crate) fn retire(app: &AppHandle) {

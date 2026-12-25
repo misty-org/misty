@@ -376,7 +376,7 @@ fn run_shell_script(folder: &Path, script_name: &str, command: &str) -> Result<S
     let output = Command::new("sh")
         .args(["-c", command])
         .current_dir(folder)
-        .env("PATH", crate::lsp_programs::search_path())
+        .env("PATH", crate::search_path::search_path())
         .output();
 
     let output = output.map_err(|err| format!("Couldn't run `{script_name}`: {err}"))?;
@@ -644,7 +644,7 @@ pub(crate) fn set_up_worktree(root: &Path, worktree: &str) -> Result<MistyJsonHo
     const DENIED: &str = "That isn't a worktree of this repository.";
     let real = |path: &str| Path::new(path).canonicalize().ok();
     let asked = real(worktree).ok_or(DENIED)?;
-    let known = crate::git_advanced::git_worktree_list(root)?
+    let known = crate::git_worktree::git_worktree_list(root)?
         .iter()
         .any(|tree| !tree.main && real(&tree.path).as_ref() == Some(&asked));
     if !known {

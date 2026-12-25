@@ -44,7 +44,7 @@ export const filters = [
   { value: "media", label: "Media" },
   { value: "file", label: "Other files" },
 ] as const;
-export type LibraryFilter = (typeof filters)[number]["value"];
+type LibraryFilter = (typeof filters)[number]["value"];
 
 export function filterOf(name: string): LibraryFilter {
   const kind = kindOf(name);

@@ -22,7 +22,7 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { ArrowDown, ArrowUp, GitBranch, GitCommitHorizontal, GitMerge, GitPullRequest, Minus, Plus, Undo2 } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import { FlatList, View } from "react-native";
-import { AskAgentSheet } from "@/editor/ask_agent";
+import { AskAgentSheet } from "@/work/ask_agent";
 import { askWorkspace, useAsked, useDoing } from "@/model/asked";
 import { requirePresenceStepUp } from "@/model/presence_lock";
 import type { Pages } from "@/shell/pages";

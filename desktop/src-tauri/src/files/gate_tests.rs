@@ -7,14 +7,9 @@ const CRATES: [&str; 2] = ["files", "file_access"];
 const LAYER: &str = "disk";
 
 /// The places outside `files/` that reach the disk layer themselves, each by its exact path.
-/// `permissions/disk.rs` holds the person's answer and turns the gate for Files on and off.
-/// Storage places put down what they fetch the same way as Files does.
-const ALLOWED: [&str; 5] = [
+const ALLOWED: [&str; 2] = [
     "engines/skill_manifest.rs",
-    "permissions/disk.rs",
     "project/terminal/workspace_storage.rs",
-    "sources_app/transfer/copy.rs",
-    "sources_app/transfer/land.rs",
 ];
 
 fn allowed(relative: &Path) -> bool {
@@ -203,7 +198,7 @@ fn an_offender_is_found_however_it_names_the_disk() {
     };
     put(
         "agents/plain.rs",
-        "fn a() { ::files::disk::allow_files(); }",
+        "fn a() { ::files::disk::owned_by_you(); }",
     );
     put("agents/short.rs", "use files::disk::CheckedDir;");
     put("agents/old.rs", "use file_access::disk::fs_disk;");
@@ -219,7 +214,7 @@ fn an_offender_is_found_however_it_names_the_disk() {
     put("engines/skill_manifest.rs", "use ::files::disk;");
     put(
         "agents/after_quotes.rs",
-        "const Q: char = '\"'; const R: &str = r#\"a \" b\"#; fn a<'a>() { ::files::disk::revoke_files() }",
+        "const Q: char = '\"'; const R: &str = r#\"a \" b\"#; fn a<'a>() { ::files::disk::agent_trash_folder() }",
     );
     put("files/watch.rs", "use ::files::disk::CheckedDir;");
     put(

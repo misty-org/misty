@@ -169,7 +169,6 @@ export function pageHost(state: ProgramState) {
           id: tab.scopeId,
           url: tab.url,
           title: tab.title,
-          ...(tab.byPerson ? { addedByPerson: true } : {}),
         }));
       case "tab": {
         const which = String(args.which ?? "");

@@ -7,14 +7,13 @@ import {
   type TerminalAgentId,
 } from "@/features/agents";
 import { hasChat } from "@misty/work/engines/engine_names";
-import { hostLabel } from "@/features/editor";
+import { hostLabel } from "@/features/remote-projects";
 import { parseRemoteFolder } from "@misty/work/project/remote_folder";
 import { createLogicalSessionId, useSessionRegistry } from "@/features/sessions";
 import { useAgentsOn } from "./elsewhere/agents_elsewhere";
 import { availableTerminalAgents, workspaceAgents } from "./workspace_agent_catalog";
 import { readWorkspaceFolder } from "./workspace_folder";
 import { rememberSession, sessionKey } from "./workspace_sessions";
-import { showAgentTerminal } from "./agent_terminal";
 import { rememberTerminalTab } from "./agent_terminal_tabs";
 import { registerNewChat } from "./new_chat";
 import { showWorkspaceSession, stageWorkspacePrompt } from "./workspace_session_view";
@@ -170,7 +169,6 @@ export function useWorkspaceAgentLauncher(
         target: id,
         mode: inTerminal ? "terminal" : "chat",
       });
-      if (inTerminal) showAgentTerminal();
       updateLocalWorkspace(scope, workspaceId, { lastActivityAt: Date.now() });
       return true;
     } finally {

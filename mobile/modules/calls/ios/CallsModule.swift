@@ -7,8 +7,8 @@ import ReplayKit
 public class CallsModule: Module {
   private var players: [URL: AVAudioPlayer] = [:]
   private var picker: RPSystemBroadcastPickerView?
-  private var started: String { "\(Bundle.main.bundleIdentifier ?? "").screen.started" }
-  private var stopped: String { "\(Bundle.main.bundleIdentifier ?? "").screen.stopped" }
+  private var started: String { "\(Bundle.main.bundleIdentifier ?? "").broadcast.started" }
+  private var stopped: String { "\(Bundle.main.bundleIdentifier ?? "").broadcast.stopped" }
 
   public func definition() -> ModuleDefinition {
     Name("MistyCalls")
@@ -35,7 +35,7 @@ public class CallsModule: Module {
         let window = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first
       else { return false }
       let picker = self.picker ?? RPSystemBroadcastPickerView(frame: CGRect(x: -60, y: -60, width: 50, height: 50))
-      picker.preferredExtension = "\(app).screen"
+      picker.preferredExtension = "\(app).broadcast"
       picker.showsMicrophoneButton = false
       picker.accessibilityElementsHidden = true
       window.addSubview(picker)

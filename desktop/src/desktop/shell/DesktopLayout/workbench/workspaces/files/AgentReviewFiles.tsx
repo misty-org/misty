@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { Button, IconButton, ListRow, Surface, Text, notify } from "@misty/ui";
-import { useAgentReviewStore, type AgentReview } from "@/features/editor";
+import { useAgentReviewStore, type AgentReview } from "@misty/work/project/agent_review_store";
 import { FileNameIcon } from "@/features/files";
 import {
   keepAgentEdits,

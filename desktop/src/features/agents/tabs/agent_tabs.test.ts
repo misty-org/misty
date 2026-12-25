@@ -24,7 +24,6 @@ import {
   resetAgentBrowser,
   useAgentBrowser,
 } from "@/features/agents/agent-browser/agent_browser_store";
-import { openChatBrowser } from "./agent_person_tabs";
 import {
   agentTab,
   noteAgentPage,
@@ -169,19 +168,4 @@ describe("agent tabs", () => {
     expect(agentTab("s9")!.viewId).toBe("v9");
     expect(agentTab("other")!.viewId).toBe("vo");
   });
-});
-
-it("opens a page for the person when the agent has none", () => {
-  openChatBrowser("c", "https://example.com/");
-  const { chats, tabs } = useAgentBrowser.getState();
-  const scope = chats.c!.views[0]!.tabs[0]!;
-  expect(tabs[scope]!.url).toBe("https://example.com/");
-  expect(agentTab(scope)).toMatchObject({ byPerson: true });
-});
-
-it("shows the agents' pages again, and opens none of its own", () => {
-  trackAgentTab({ scopeId: "s", viewId: "v", taskId: "t", runId: "r", conversationId: "c" });
-  openChatBrowser("c");
-  expect(useAgentBrowser.getState().chats.c).toMatchObject({ expanded: true, hidden: false });
-  expect(commands("browser_webview_create")).toEqual([]);
 });

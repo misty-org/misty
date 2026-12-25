@@ -3,7 +3,7 @@ import { useCallback, useEffect } from "react";
 import { create } from "zustand";
 import { accountResets } from "@/features/account";
 import type { TerminalAgentId } from "@/features/agents";
-import { askHost, onHostBack, reachHost } from "@/features/editor";
+import { askHost, onHostBack, reachHost } from "@/features/remote-projects";
 import type { EngineModel } from "@misty/work/engines/engine_models";
 import { mistyModes, mistyModesOf, type EngineModeOption } from "@misty/work/engines/engine_modes";
 import { failureText } from "@/desktop/shell/DesktopLayout/workbench/worktrees";

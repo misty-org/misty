@@ -1,12 +1,11 @@
 import * as engine from "../../modules/session";
 import { clearAllNotices } from "../../modules/notices";
-import { keepEditorNow } from "@/editor/documents";
-import { setComputersAside } from "@/places/sign_out";
 import { phoneWord } from "@/shell/this_phone";
 import { forgetAccountFolder } from "./account_folder";
 import { save, saved } from "./account_saved";
 import { client, useAccount } from "./account_store";
 import { usePhoneCall } from "./call_store";
+import { dropPictures } from "./phone_storage";
 import { startAgainAs } from "./start_again";
 
 /**
@@ -19,8 +18,7 @@ export async function openAccount(id?: string) {
   if (id && !next) throw new Error(`That account isn't on this ${phoneWord} any more. Add it again.`);
   if (account) {
     usePhoneCall.getState().controls?.leave();
-    await setComputersAside();
-    keepEditorNow();
+    await dropPictures();
     engine.stopNotifying();
     clearAllNotices();
     // Without a connection its server hears it the next time Misty opens.

@@ -15,8 +15,6 @@ mod artifacts;
 #[cfg(desktop)]
 mod audio;
 #[cfg(desktop)]
-mod background;
-#[cfg(desktop)]
 mod browser;
 #[cfg(any(target_os = "macos", windows))]
 mod buddy;
@@ -24,8 +22,6 @@ mod buddy;
 mod config;
 #[cfg(desktop)]
 mod devices;
-#[cfg(desktop)]
-mod editor;
 #[cfg(desktop)]
 mod engines;
 #[cfg(desktop)]
@@ -47,8 +43,6 @@ mod repository;
 mod server_api;
 #[cfg(desktop)]
 mod sessions;
-#[cfg(desktop)]
-mod sources_app;
 #[cfg(desktop)]
 mod voice;
 

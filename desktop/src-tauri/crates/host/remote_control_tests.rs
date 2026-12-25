@@ -65,7 +65,7 @@ pub(super) fn device_fixture(
             Box::new(move || engines.personal_folders("acc-1")),
         )
     };
-    let project_bridge = ProjectBridge::new(clients.clone(), project_folders);
+    let project_bridge = ProjectBridge::new(project_folders);
     let mcp_proxy = Arc::new(McpProxy::default());
     let remote = RemoteControl::new(
         dir,

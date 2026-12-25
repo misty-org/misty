@@ -1,6 +1,6 @@
 //! What the phone's native module calls: one function that takes a request as JSON and answers later.
 
-use crate::{approval, archive, code_ai, device, keys, storage, tokens, transport, Problem};
+use crate::{approval, device, keys, retired, tokens, transport, Problem};
 use base64::{engine::general_purpose::STANDARD as BASE64_STANDARD, Engine as _};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -34,20 +34,10 @@ enum Task {
         base: String,
         account: String,
     },
-    /// AI in code, which goes to OpenRouter and not to a Misty server.
-    CodeAi {
-        account: String,
-        #[serde(flatten)]
-        ask: code_ai::CodeAi,
-    },
     /// What a web page says about itself, asked for by this phone and not through a server.
     LinkPreview {
         url: String,
     },
-    /// Files' storage accounts, each reached straight from this phone.
-    Storage(storage::Storage),
-    /// Zip archives and checksums of files in the app's own folders.
-    Archive(archive::Archive),
     /// Returns this phone's device ID, JWK, and thumbprint for a server.
     DeviceIdentity {
         base: String,
@@ -78,8 +68,7 @@ enum Task {
 
 #[derive(Deserialize)]
 struct Asked {
-    /// The app's own name for it, to give up on it by. No two at once share one. What is asked for has
-    /// fields beside this one, such as the `id` of something in a storage's trash.
+    /// The app's own name for it, to give up on it by. No two at once share one.
     request: String,
     #[serde(flatten)]
     task: Task,
@@ -137,13 +126,10 @@ async fn done(task: Task) -> Value {
         Task::SignedIn { base, account } => transport::address(&base, "/me")
             .and_then(|(_, origin)| tokens::of(&tokens::slot(&origin, &account)))
             .map(|pair| json!({ "result": pair.is_some() })),
-        Task::CodeAi { account, ask } => Ok(code_ai::told(&account, ask).await),
         Task::LinkPreview { url } => {
             transport::prepare_tls();
             Ok(json!({ "result": link_preview::preview(&url).await }))
         }
-        Task::Storage(ask) => Ok(storage::told(ask).await),
-        Task::Archive(ask) => Ok(archive::told(ask).await),
         Task::SignOut { base, account } => transport::sign_out(&base, &account)
             .await
             .map(|()| json!({ "result": true })),
@@ -214,7 +200,6 @@ pub unsafe extern "C" fn misty_session_set_up(about: *const c_char) {
     let about = unsafe { read(about) }.and_then(|text| serde_json::from_str::<About>(&text).ok());
     let Some(about) = about else { return };
     if let Some(folder) = about.storage_dir.filter(|folder| !folder.trim().is_empty()) {
-        storage::set_folder(std::path::Path::new(&folder));
         keys::set_storage_dir(PathBuf::from(folder));
     }
     if let Some(raw) = about
@@ -227,8 +212,7 @@ pub unsafe extern "C" fn misty_session_set_up(about: *const c_char) {
     if about.fresh {
         tokens::forget_all();
         device::forget();
-        code_ai::forget();
-        storage::forget();
+        retired::forget();
     }
     device::set(&about.version, &about.name);
 }
@@ -273,24 +257,5 @@ pub unsafe extern "C" fn misty_session_start(ask: *const c_char, context: *mut c
 pub unsafe extern "C" fn misty_session_stop(id: *const c_char) {
     if let Some(stop) = unsafe { read(id) }.and_then(|id| running().remove(&id)) {
         let _ = stop.send(());
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_request_keeps_the_id_of_what_it_is_about() {
-        let text = json!({
-            "request": "r-1", "account": "", "do": "storage",
-            "ask": "untrash", "place": "p", "id": "in-trash", "to": "a.md",
-        });
-        let asked: Asked = serde_json::from_value(text).unwrap();
-        assert_eq!(asked.request, "r-1");
-        let Task::Storage(storage::Storage::Untrash { id, .. }) = asked.task else {
-            panic!("it was read as something else");
-        };
-        assert_eq!(id, "in-trash");
     }
 }

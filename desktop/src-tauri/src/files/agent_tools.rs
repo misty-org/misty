@@ -23,8 +23,6 @@ mod more;
 #[path = "agent_tools_search.rs"]
 mod search_content;
 
-pub(in crate::files) use more::content_hash;
-
 pub(crate) const INSTRUCTIONS: &str = "The files_* tools reach your chat's folder and the \
 folders the person lets you use, by full path. You may name a path outside them: the call waits \
 while the person is asked about that folder, once for reading and once for changing, and their \
@@ -40,12 +38,9 @@ files_restore brings them back. Each change asks the person first unless they ch
 mode. Never delete: to clean up, propose a plan, then move what should go with files_trash: files \
 go to the system Trash, where the person looks them over. files_reveal shows an item in Finder or \
 Explorer. files_search_content searches what the files in the folders you may already read say, or \
-one folder you name. files_places lists your folders and the person's other computers. To work with \
-files on one of those, name it as computer in files_list, files_search, files_info, files_stat, \
-files_read, files_create_folder, files_rename, files_trash, files_copy or files_move; the last two \
-also take to_computer. That computer has folders of its own for you: the person is asked about \
-those the same way, their answer is kept there, and a no there counts too. It must be on. What you \
-read there is for this run only: never pass it on to another agent or person unless the person asks.";
+one folder you name. files_places lists your folders. They are on this computer: these tools reach \
+no other one. What you read there is for this run only: never pass it on to another agent or person \
+unless the person asks.";
 
 pub(crate) const DELETE: &str = "files.delete";
 
@@ -97,22 +92,17 @@ Nothing was deleted."
         code: "files_failed",
         message,
     };
-    // Another computer's paths mean nothing here, so none of this computer's checks see them.
-    if let Some(done) = crate::files::remote::there::for_agents::call(&caller, name, &input).await {
-        return done.map_err(refused);
-    }
+    this_computer_only(&input).map_err(refused)?;
     crate::files::agent_ask::ready(&caller, name, &input)
         .await
         .map_err(refused)?;
     let name = name.to_owned();
-    let cx = ::files::ops::OpContext::agent(chat_id, agent_id);
+    let app = app.clone();
     tokio::task::spawn_blocking(move || {
-        let again = (caller.clone(), input.clone());
-        let done = crate::files::agent_authorize::within(caller, || {
-            ::files::ops::call(&name, input, &cx)
-        })?;
+        let again = caller.clone();
+        let done = crate::files::agent_authorize::within(caller, || run(&app, &name, &input))?;
         if only_reads(&name) {
-            crate::files::agent_ask::still_allowed(&again.0, &name, &again.1)?;
+            crate::files::agent_ask::still_allowed(&again, &name, &input)?;
         }
         Ok(done)
     })
@@ -136,53 +126,26 @@ fn only_reads(name: &str) -> bool {
     )
 }
 
-macro_rules! agent_op {
-    ($ty:ident, $name:expr, $kind:ident) => {
-        pub struct $ty;
-
-        impl ::files::ops::Op for $ty {
-            const NAME: &'static str = $name;
-            const KIND: ::files::ops::Kind = ::files::ops::Kind::$kind;
-            const CALLERS: ::files::ops::Callers = ::files::ops::Callers::AGENT;
-            type Input = Value;
-            type Output = Value;
-
-            fn call(input: Value, _: &::files::ops::OpContext) -> Result<Value, String> {
-                run(crate::files::app()?, $name, &input)
-            }
-        }
-
-        ::files::register_op!($ty);
-    };
+/// A path on another computer means nothing here, so a call that names one is refused rather than
+/// answered with what is at that path on this one.
+fn this_computer_only(input: &Value) -> Result<(), String> {
+    let named = ["computer", "to_computer"]
+        .iter()
+        .any(|key| input.get(key).is_some_and(|value| !value.is_null()));
+    if named {
+        return Err(
+            "The files tools reach only this computer. Leave out computer and to_computer. Nothing \
+             was done."
+                .into(),
+        );
+    }
+    Ok(())
 }
-
-agent_op!(AgentList, "files.list", Query);
-agent_op!(AgentPlaces, "files.places", Query);
-agent_op!(AgentSearch, "files.search", Query);
-agent_op!(AgentInfo, "files.info", Query);
-agent_op!(AgentStat, "files.stat", Query);
-agent_op!(AgentRead, "files.read", Query);
-agent_op!(AgentGlob, "files.glob", Query);
-agent_op!(AgentGrep, "files.grep", Query);
-agent_op!(AgentSearchContent, "files.search_content", Query);
-agent_op!(AgentWrite, "files.write", Action);
-agent_op!(AgentHistory, "files.history", Query);
-agent_op!(AgentRestore, "files.restore", Action);
-agent_op!(AgentReveal, "files.reveal", Action);
-agent_op!(AgentCreateFolder, "files.create_folder", Action);
-agent_op!(AgentRename, "files.rename", Action);
-agent_op!(AgentMove, "files.move", Action);
-agent_op!(AgentCopy, "files.copy", Action);
-agent_op!(AgentTrash, "files.trash", Action);
-agent_op!(AgentTag, "files.tag", Action);
-agent_op!(AgentZip, "files.zip", Action);
-agent_op!(AgentExtract, "files.extract", Action);
 
 fn run(app: &AppHandle, name: &str, input: &Value) -> Result<Value, String> {
     match name {
         "files.list" => list(input),
-        // `call` answers it before it gets here, since it has to ask the server.
-        "files.places" => Err("The places can't be listed this way.".into()),
+        "files.places" => places(app),
         "files.search" => search(input),
         "files.info" => info(input),
         "files.stat" => more::stat(input),
@@ -273,6 +236,17 @@ fn folders_first(entries: &mut [FileEntry]) {
             entry.name.to_lowercase(),
         )
     });
+}
+
+fn places(app: &AppHandle) -> Result<Value, String> {
+    let agent = agent_authorize::caller()
+        .ok_or("No agent is asking.")?
+        .agent;
+    let folders: Vec<Value> = crate::agents::file_grants::live_for(app, &agent)?
+        .into_iter()
+        .map(|grant| json!({ "path": grant.root, "change": grant.caps.writes() }))
+        .collect();
+    Ok(json!({ "home": dirs::home_dir(), "folders": folders }))
 }
 
 fn list(input: &Value) -> Result<Value, String> {

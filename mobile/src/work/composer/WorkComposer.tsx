@@ -4,7 +4,7 @@ import { ActionSheet, afterSheet, IconButton, Notice, SuggestionRows } from "@mi
 import { FolderSearch, Plus, SquareSlash } from "lucide-react-native";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ScrollView, View, type TextInputInstance } from "react-native";
-import { DraftFiles, useFilePicks, useFilesOf } from "@/files/DraftFiles";
+import { DraftFiles, useFilePicks, useFilesOf } from "@/shell/DraftFiles";
 import { useAgents, useAgentSettings } from "@/model/agent_store";
 import { useDraftFiles } from "@/model/draft_files";
 import { policyOf, type Message } from "@/model/store";

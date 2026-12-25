@@ -1,5 +1,5 @@
 import { Directory, File } from "expo-file-system";
-import { moveAll, privateFolder } from "@/places/phone/private_data";
+import { moveAll, privateFolder } from "@/model/private_folder";
 import { saved } from "./account_saved";
 
 let keeping = true;
@@ -19,7 +19,7 @@ function takeOld(name: string, now: Directory) {
 }
 
 /** A folder of the open account's own, so nothing in it shows in another account on this phone. */
-export function accountFolder(name: "files" | "editor" | "links"): Directory {
+export function accountFolder(name: "links"): Directory {
   const id = saved.account?.id;
   const folder = new Directory(folderOf(id ?? nobody), name);
   if (id) takeOld(name, folder);
@@ -39,10 +39,8 @@ export function accountFile(name: string): File {
   return file;
 }
 
-/** Takes away what an account kept here. Changes that no computer has yet stay, and come up again when it does. */
+/** Takes away what an account kept here. */
 export function forgetAccountFolder(id: string) {
-  for (const name of ["kept", "editor", "links"]) {
-    const folder = new Directory(folderOf(id), name);
-    if (folder.exists) folder.delete();
-  }
+  const folder = folderOf(id);
+  if (folder.exists) folder.delete();
 }

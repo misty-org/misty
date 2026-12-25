@@ -9,7 +9,7 @@
 use std::{
     ffi::OsString,
     io::{BufRead, BufReader, Read, Seek, SeekFrom, Write},
-    path::{Path, PathBuf},
+    path::Path,
     time::{Duration, Instant, UNIX_EPOCH},
 };
 
@@ -70,11 +70,6 @@ impl State {
             "revision": self.revision,
         })
     }
-}
-
-/// What a file holds now, hashed as each change an agent makes is noted. None when it isn't there.
-pub(in crate::files) fn content_hash(path: &Path) -> Result<Option<Option<String>>, String> {
-    Ok(state_of(path)?.map(|state| state.content_hash))
 }
 
 pub(super) fn state_of(path: &Path) -> Result<Option<State>, String> {
@@ -598,12 +593,10 @@ fn write_attaching(input: &Value, attach: impl FnOnce()) -> Result<Value, String
             kept_as_version = true;
         } else {
             attach();
-            let (trashed, failures) = crate::files::trash::trash_paths(std::slice::from_ref(&path));
-            if let Some(failure) = failures.into_iter().next() {
+            let trashed = crate::files::trash::trash_path(&path).inspect_err(|_| {
                 let _ = folder.remove_file(&part);
-                return Err(failure.error);
-            }
-            replaced = trashed.into_iter().next().map(|item| item.id);
+            })?;
+            replaced = Some(trashed.id);
         }
     }
     let wanted = name.to_string_lossy().into_owned();
@@ -712,27 +705,17 @@ pub(super) fn restore(app: &AppHandle, input: &Value) -> Result<Value, String> {
     crate::files::trash::attach(app);
     let mut set_aside = None;
     if fs_disk::symlink_metadata(&path).is_ok() {
-        let (trashed, failures) = crate::files::trash::trash_paths(std::slice::from_ref(&path));
-        if let Some(failure) = failures.into_iter().next() {
-            return Err(failure.error);
-        }
-        set_aside = trashed.into_iter().next().map(|item| item.id);
+        set_aside = Some(crate::files::trash::trash_path(&path)?.id);
     }
-    let (result, _) = crate::files::trash::put_back_ids(&[replaced]);
-    if let Some(failure) = result.failed.first() {
-        return Err(failure.error.clone());
-    }
-    let back: Vec<PathBuf> = result.created.iter().map(PathBuf::from).collect();
+    let back = crate::files::trash::put_back(&replaced)?;
     if let Some(caller) = agent_authorize::caller() {
-        let state = back
-            .first()
-            .and_then(|first| state_of(first).ok().flatten());
+        let state = state_of(&back).ok().flatten();
         agent_authorize::record(
             &caller,
             &agent_authorize::Entry {
                 grant: None,
                 op: "files.restore",
-                path: back.first().map(PathBuf::as_path).unwrap_or(&path),
+                path: &back,
                 result: "ok",
                 reason: None,
                 content_hash: state
@@ -743,7 +726,7 @@ pub(super) fn restore(app: &AppHandle, input: &Value) -> Result<Value, String> {
             },
         )?;
     }
-    Ok(json!({ "restored": result.created, "setAsideToTrash": set_aside.is_some() }))
+    Ok(json!({ "restored": [back.display().to_string()], "setAsideToTrash": set_aside.is_some() }))
 }
 
 #[cfg(test)]

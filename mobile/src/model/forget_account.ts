@@ -1,6 +1,7 @@
-import { forgetProjects } from "@/editor/forget";
 import { forgetInbox } from "@/repository/inbox_store";
 import { forgetReviews } from "@/repository/review_store";
+import { forgetReads } from "@/workspaces/project_reads";
+import { forgetFolders } from "@/workspaces/projects";
 import { forgetAccountFolder, setKeeping } from "./account_folder";
 import { useAccount } from "./account_store";
 import { useAgents } from "./agent_store";
@@ -14,6 +15,7 @@ import { useLibrary } from "./library_store";
 import { forgetLinkPreviews } from "./link_previews";
 import { useMemory } from "./memory_store";
 import { useNotices } from "./notice_store";
+import { dropPictures } from "./phone_storage";
 import { useSearchUses } from "./search_store";
 import { forgetSpaceFiles } from "./space_files";
 import { useSpaces } from "./space_store";
@@ -43,11 +45,13 @@ function forgetAccount() {
   clear(useWorkspaceList);
   clear(useThreads);
   clear(useDraftFiles);
-  forgetProjects();
+  forgetReads();
+  forgetFolders();
   forgetReviews();
   forgetInbox();
   forgetSpaceFiles();
   forgetLinkPreviews();
+  void dropPictures();
 }
 
 useAccount.subscribe((state, before) => {

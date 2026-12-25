@@ -202,14 +202,11 @@ pub fn git_status(root: &Path) -> Result<GitStatusSnapshot, String> {
 pub struct CommitQuery<'a> {
     pub limit: u32,
     pub offset: u32,
-    pub all: bool,
     pub anchor: Option<&'a str>,
-    /// Words to find in messages, authors, branch names or hashes, across the whole history.
-    pub search: Option<&'a str>,
 }
 
 const COMMIT_FORMAT: &str = "--pretty=format:%H%x00%h%x00%s%x00%an%x00%aI%x00%P%x00%D%x00%b";
-/// Misty's own recovery points are not part of the person's history.
+/// Copies older versions of Misty kept. They are not part of the person's history.
 const HIDDEN: &str = "refs/misty-recovery/*";
 
 fn parse_commits(raw: &str) -> Vec<GitCommitSummary> {
@@ -230,157 +227,30 @@ fn parse_commits(raw: &str) -> Vec<GitCommitSummary> {
         .collect()
 }
 
-/// One file's commits, across its earlier names.
-pub(crate) fn log_file(
-    repo: &Repo,
-    path: &str,
-    limit: u32,
-) -> Result<Vec<GitCommitSummary>, String> {
+pub fn git_commits(root: &Path, query: &CommitQuery<'_>) -> Result<Vec<GitCommitSummary>, String> {
+    let repo = Repo::read(root)?;
+    let from = match query.anchor {
+        Some(rev) => check_git_revision(rev)?,
+        None if repo.head().is_none() => return Ok(Vec::new()),
+        None => "HEAD".into(),
+    };
     repo.run()
         .args([
-            "--literal-pathspecs",
             "log",
-            "--follow",
             "--no-color",
             "--no-show-signature",
+            "--topo-order",
             "--decorate=full",
             "-z",
             COMMIT_FORMAT,
         ])
         .arg(format!("--decorate-refs-exclude={HIDDEN}"))
-        .arg(format!("--max-count={}", limit.clamp(1, 500)))
-        .args(["--", path])
+        .arg(format!("--max-count={}", query.limit.clamp(1, 500)))
+        .arg(format!("--skip={}", query.offset))
+        .args([from.as_str(), "--"])
         .run()
         .map(|out| parse_commits(&out.raw()))
         .map_err(|e| e.plain(None))
-}
-
-fn is_hash(text: &str) -> bool {
-    (4..=64).contains(&text.len()) && text.bytes().all(|b| b.is_ascii_hexdigit())
-}
-
-pub fn git_commits(root: &Path, query: &CommitQuery<'_>) -> Result<Vec<GitCommitSummary>, String> {
-    let repo = Repo::read(root)?;
-    let search = query.search.map(str::trim).filter(|text| !text.is_empty());
-    let scope: Vec<String> = match query.anchor {
-        Some(rev) => vec![check_git_revision(rev)?],
-        // Stashes have a list of their own, and git keeps each as several commits.
-        None if query.all => vec![
-            format!("--exclude={HIDDEN}"),
-            "--exclude=refs/stash".into(),
-            "--all".into(),
-        ],
-        None if repo.head().is_none() => return Ok(Vec::new()),
-        None => vec!["HEAD".into()],
-    };
-    let log = |extra: &[String], limit: u32, offset: u32, scope: &[String]| {
-        repo.run()
-            .args([
-                "log",
-                "--no-color",
-                "--no-show-signature",
-                "--topo-order",
-                "--decorate=full",
-                "-z",
-                COMMIT_FORMAT,
-            ])
-            .arg(format!("--decorate-refs-exclude={HIDDEN}"))
-            .arg(format!("--max-count={limit}"))
-            .arg(format!("--skip={offset}"))
-            .args(extra)
-            .args(scope)
-            .arg("--")
-            .run()
-            .map(|out| parse_commits(&out.raw()))
-            .map_err(|e| e.plain(None))
-    };
-    let limit = query.limit.clamp(1, 500);
-    let Some(text) = search else {
-        return log(&[], limit, query.offset, &scope);
-    };
-
-    // Git can't match a message or an author in one pass, so collect each and put them back in
-    // graph order. A search shows the newest matches rather than pages.
-    let matching = [
-        vec![
-            "--fixed-strings".into(),
-            "--regexp-ignore-case".into(),
-            format!("--grep={text}"),
-        ],
-        vec![
-            "--fixed-strings".into(),
-            "--regexp-ignore-case".into(),
-            format!("--author={text}"),
-        ],
-    ];
-    let wanted = limit.saturating_add(query.offset).min(5000);
-    let mut found: Vec<GitCommitSummary> = Vec::new();
-    for extra in &matching {
-        found.extend(log(extra, wanted, 0, &scope)?);
-    }
-    if is_hash(text) {
-        if let Some(sha) = repo.oid(&format!("{text}^{{commit}}")) {
-            found.extend(log(&[], 1, 0, &[sha])?);
-        }
-    }
-    let needle = text.to_lowercase();
-    let refs = repo
-        .run()
-        .args([
-            "for-each-ref",
-            "--format=%(refname:short)",
-            "refs/heads",
-            "refs/remotes",
-            "refs/tags",
-        ])
-        .run()
-        .map_err(|e| e.plain(None))?;
-    for name in refs
-        .lines()
-        .iter()
-        .filter(|name| name.to_lowercase().contains(&needle))
-        .take(50)
-    {
-        if let Some(sha) = repo.oid(&format!("{name}^{{commit}}")) {
-            found.extend(log(&[], 1, 0, &[sha])?);
-        }
-    }
-    let mut seen = std::collections::HashSet::new();
-    found.retain(|commit| seen.insert(commit.sha.clone()));
-    found.sort_by(|a, b| instant(&b.date_iso).cmp(&instant(&a.date_iso)));
-    Ok(found
-        .into_iter()
-        .skip(query.offset as usize)
-        .take(limit as usize)
-        .collect())
-}
-
-/// Seconds since 1970 for a strict ISO date, so different time zones sort together.
-fn instant(iso: &str) -> i64 {
-    let number = |range: std::ops::Range<usize>| -> i64 {
-        iso.get(range)
-            .and_then(|part| part.parse().ok())
-            .unwrap_or(0)
-    };
-    let (year, month, day) = (number(0..4), number(5..7), number(8..10));
-    let shifted = if month <= 2 { year - 1 } else { year };
-    let era = shifted.div_euclid(400);
-    let year_of_era = shifted - era * 400;
-    let day_of_year = (153 * ((month + 9) % 12) + 2) / 5 + day - 1;
-    let days =
-        era * 146_097 + year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
-    let zone = match iso.as_bytes().get(19) {
-        Some(sign @ (b'+' | b'-')) => {
-            let away = number(20..22) * 3600 + number(23..25) * 60;
-            if *sign == b'-' {
-                -away
-            } else {
-                away
-            }
-        }
-        _ => 0,
-    };
-    days * 86_400 + number(11..13) * 3600 + number(14..16) * 60 + number(17..19) - zone
 }
 
 pub fn git_branches(root: &Path) -> Result<GitBranchesSnapshot, String> {
@@ -514,7 +384,7 @@ pub fn git_commit_and_push(
 ) -> Result<(String, Result<(), String>), String> {
     let repo = Repo::write_files(root)?;
     let said = commit_in(&repo, message, selection, signed)?;
-    let pushed = crate::git_client::push_in(&repo, Default::default()).map(|_| ());
+    let pushed = crate::git_client::push_in(&repo, false);
     Ok((said, pushed))
 }
 
@@ -548,21 +418,15 @@ fn commit_in(
         }
         (None | Some(CommitSelection::Staged), true) => {}
     }
-    let finishing = repo.unfinished().is_some();
     let mut run = repo.run().with_hooks().arg("commit");
     if signed {
         run = run.arg("-S");
     }
     // A failing hook says why in its own words, so pass them on.
-    let said = run
-        .args(["-m", message])
+    run.args(["-m", message])
         .run()
         .map(|out| out.raw())
-        .map_err(|e| e.detail())?;
-    if finishing {
-        crate::git_recovery::settle(repo);
-    }
-    Ok(said)
+        .map_err(|e| e.detail())
 }
 
 /// Brings in the upstream's commits when the branch has none of its own to combine with them.
@@ -742,12 +606,11 @@ mod tests {
             dir.path(),
             &CommitQuery {
                 limit: 50,
-                all: true,
                 ..Default::default()
             },
         )
         .unwrap();
-        assert_eq!(all_commits.len(), 2);
+        assert_eq!(all_commits.len(), 1);
         let branches = git_branches(dir.path()).unwrap();
         assert_eq!(branches.current.as_deref(), Some("main"));
         assert_eq!(branches.branches.len(), 2);

@@ -3,7 +3,7 @@ import { requireCatalogAction } from "./catalog.js";
 import { textResult, type DomainAction, type DomainSpec } from "./router.js";
 import type { MistyToolContext } from "./domains.js";
 
-export const NATIVE_DOMAIN_NAMES = ["preview", "theme", "editor"] as const;
+export const NATIVE_DOMAIN_NAMES = ["preview", "theme"] as const;
 
 export type NativeDomainName = (typeof NATIVE_DOMAIN_NAMES)[number];
 
@@ -63,18 +63,5 @@ export function createNativeDomains(): DomainSpec<MistyToolContext>[] {
     ],
   };
 
-  const editor: DomainSpec<MistyToolContext> = {
-    name: "editor",
-    description: "Open files in Misty Editor.",
-    actions: [
-      nativeAction(
-        "editor",
-        "open",
-        { path: { type: "string" }, line: { type: "number" } },
-        "(path, line?)",
-      ),
-    ],
-  };
-
-  return [preview, theme, editor];
+  return [preview, theme];
 }

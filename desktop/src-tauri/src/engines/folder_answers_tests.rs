@@ -58,15 +58,8 @@ fn a_folder_to_change_is_handed_over_and_one_to_read_is_not() {
 fn a_closed_folder_is_never_handed_over_whoever_shared_it() {
     let desk = desk();
     let (shared, other) = (desk.folder("shared/deep"), desk.folder("other"));
-    refuse(
-        &desk.data,
-        "scout",
-        None,
-        &desk.folder("shared"),
-        Access::Read,
-    )
-    .unwrap();
-    refuse(&desk.data, "scout", None, &other, Access::Write).unwrap();
+    refuse(&desk.data, "scout", &desk.folder("shared"), Access::Read).unwrap();
+    refuse(&desk.data, "scout", &other, Access::Write).unwrap();
     let folders = desk.folders(&[&shared, &other]);
     assert!(folders.dirs.is_empty());
     assert_eq!(folders.closed.len(), 2);
@@ -77,7 +70,7 @@ fn a_closed_folder_inside_an_open_one_is_passed_on_as_closed() {
     let desk = desk();
     let (work, private) = (desk.folder("work"), desk.folder("work/private"));
     allow(&desk.data, "scout", &work, Access::Write).unwrap();
-    refuse(&desk.data, "scout", None, &private, Access::Read).unwrap();
+    refuse(&desk.data, "scout", &private, Access::Read).unwrap();
     let folders = desk.folders(&[]);
     assert_eq!(folders.dirs, [text(&work)]);
     assert_eq!(folders.closed, [(private, Access::Read)]);
@@ -88,21 +81,14 @@ fn an_engine_is_never_kept_out_of_the_folder_it_works_in() {
     let desk = desk();
     let beside = desk.folder("beside");
     std::fs::write(desk.root.join("note.txt"), "x").unwrap();
-    refuse(&desk.data, "scout", None, &desk.root, Access::Read).unwrap();
+    refuse(&desk.data, "scout", &desk.root, Access::Read).unwrap();
     let closed = desk.folders(&[]).closed;
     assert!(!closed.iter().any(|(root, _)| root.ends_with("chat")));
     // But of everything beside it.
     for shut in [beside, desk.root.join("note.txt")] {
         assert!(closed.contains(&(shut, Access::Read)));
     }
-    refuse(
-        &desk.data,
-        "scout",
-        None,
-        &desk.folder("chat"),
-        Access::Read,
-    )
-    .unwrap();
+    refuse(&desk.data, "scout", &desk.folder("chat"), Access::Read).unwrap();
     let closed = desk.folders(&[]).closed;
     assert!(!closed.iter().any(|(root, _)| root.ends_with("chat")));
 }
@@ -114,7 +100,7 @@ fn a_closed_folder_that_was_renamed_is_passed_on_where_it_is_now() {
     let work = desk.folder("work");
     let (old, new) = (desk.folder("work/private"), work.join("renamed"));
     allow(&desk.data, "scout", &work, Access::Write).unwrap();
-    refuse(&desk.data, "scout", None, &old, Access::Read).unwrap();
+    refuse(&desk.data, "scout", &old, Access::Read).unwrap();
     std::fs::rename(&old, &new).unwrap();
     let shut = (new, Access::Read);
     assert!(desk.folders(&[]).closed.contains(&shut));
@@ -180,10 +166,10 @@ fn what_an_engine_asks_about_is_checked_against_the_answers_now() {
         refusal(&reach, kind, &paths, &chat)
     };
     assert_eq!(asks(RequestKind::FileRead), None);
-    refuse(&desk.data, "scout", None, &shut, Access::Write).unwrap();
+    refuse(&desk.data, "scout", &shut, Access::Write).unwrap();
     assert_eq!(asks(RequestKind::FileRead), None);
     assert!(asks(RequestKind::FileChange).is_some());
-    refuse(&desk.data, "scout", None, &shut, Access::Read).unwrap();
+    refuse(&desk.data, "scout", &shut, Access::Read).unwrap();
     assert!(asks(RequestKind::FileRead).is_some());
 }
 

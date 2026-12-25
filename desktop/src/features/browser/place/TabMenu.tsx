@@ -1,7 +1,8 @@
 import {
-  ArrowDownToLine,
+  ArrowRightToLine,
   Copy,
   CopyPlus,
+  EyeOff,
   FolderOpen,
   Layers,
   Pencil,
@@ -37,10 +38,13 @@ export function TabMenu({
   tab,
   onRename,
   onEditGroup,
+  onHide,
 }: {
   tab: WebTab;
   onRename(id: string): void;
   onEditGroup(id: string): void;
+  /** Takes the browser out of the toolkit with its tabs still open. */
+  onHide(): void;
 }) {
   const groups = useBrowserTabs((state) => state.groups);
   const kept = useBrowserTabs((state) => state.kept);
@@ -49,7 +53,7 @@ export function TabMenu({
   const page = useLivePage(tab.id);
   const tabs = useBrowserTabs((state) => state.tabs);
   const others = tabs.filter((item) => item.id !== tab.id);
-  const below = tabs.slice(tabs.findIndex((item) => item.id === tab.id) + 1);
+  const after = tabs.slice(tabs.findIndex((item) => item.id === tab.id) + 1);
   const close = (list: readonly WebTab[]) => list.forEach((item) => closeTab(item.id));
   return (
     <>
@@ -152,11 +156,13 @@ export function TabMenu({
         onSelect={() => close(others)}
       />
       <MenuItem
-        icon={ArrowDownToLine}
-        label="Close tabs below"
-        disabled={!below.length}
-        onSelect={() => close(below)}
+        icon={ArrowRightToLine}
+        label="Close tabs to the right"
+        disabled={!after.length}
+        onSelect={() => close(after)}
       />
+      <MenuSeparator />
+      <MenuItem icon={EyeOff} label="Hide browser tabs" onSelect={onHide} />
     </>
   );
 }

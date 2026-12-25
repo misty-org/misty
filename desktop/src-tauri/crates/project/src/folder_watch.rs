@@ -6,9 +6,9 @@ use std::sync::{mpsc, Arc, Weak};
 use std::time::Duration;
 
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
+use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 
 use crate::git_dirs;
-use crate::lsp_watch::watch_all;
 
 /// How long to gather changes, so switching a branch is one message.
 const GATHER: Duration = Duration::from_millis(250);
@@ -25,6 +25,24 @@ const GIT_STATE: [&str; 9] = [
     "rebase-merge",
     "rebase-apply",
 ];
+
+/// Folders git doesn't ignore. Linux watches one folder at a time and has few watches to give.
+#[cfg(target_os = "linux")]
+fn watch_all(watcher: &mut RecommendedWatcher, from: &Path) {
+    let folders = ignore::WalkBuilder::new(from)
+        .hidden(true)
+        .build()
+        .filter_map(Result::ok)
+        .filter(|entry| entry.file_type().is_some_and(|kind| kind.is_dir()));
+    for folder in folders {
+        let _ = watcher.watch(folder.path(), RecursiveMode::NonRecursive);
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn watch_all(watcher: &mut RecommendedWatcher, from: &Path) {
+    let _ = watcher.watch(from, RecursiveMode::Recursive);
+}
 
 struct Rules {
     root: PathBuf,

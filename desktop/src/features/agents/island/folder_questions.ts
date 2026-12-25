@@ -61,6 +61,5 @@ export async function answerFolderQuestion(id: string, said: FolderAnswer) {
 
 export function folderQuestionText(question: FolderQuestion, agentName: string) {
   const doing = question.change ? "change files in" : "read files in";
-  const where = question.computer ? ` on ${question.computer}` : "";
-  return `${agentName} wants to ${doing} ${question.place}${where}.`;
+  return `${agentName} wants to ${doing} ${question.place}.`;
 }

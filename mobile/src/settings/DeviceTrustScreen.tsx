@@ -35,7 +35,6 @@ import { useDeviceTrust } from "@/model/device_trust_store";
 import { pendingDevices } from "@/model/pending_devices";
 import { currentApiBase } from "@/model/server";
 import { useStore } from "@/model/store";
-import { forgetComputers } from "@/places/sign_out";
 import type { Pages } from "@/shell/pages";
 import { SettingsPage } from "./SettingsPage";
 
@@ -302,7 +301,6 @@ export function DeviceTrustScreen({ navigation }: NativeStackScreenProps<Pages, 
         danger
         onProven={async (proof) => {
           const { affectedBotIds } = await removeThisDevice(proof);
-          await forgetComputers("keep");
           await client.signOut();
           const note =
             affectedBotIds.length > 0

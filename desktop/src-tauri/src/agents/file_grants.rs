@@ -279,11 +279,10 @@ pub(crate) fn revoke(app: &tauri::AppHandle, id: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Ends what an agent does with a folder the person just took back: its copies, and the agent's
-/// runs, since an engine keeps the folders it was opened with. The answer has to be kept first.
+/// Ends the runs of an agent whose folder the person just took back, since an engine keeps the
+/// folders it was opened with. The answer has to be kept first.
 pub(crate) fn taken_back(agent: &str, root: &Path) {
     crate::files::agent_reach::forget_once(agent, root);
-    crate::files::remote::stop_for_agent(agent, root);
     crate::engines::runs::stop_agent(agent);
 }
 

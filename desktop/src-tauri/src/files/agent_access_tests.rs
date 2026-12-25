@@ -40,7 +40,7 @@ impl Desk {
     }
 
     fn refuse(&self, folder: &Path, access: Access) {
-        refuse(&self.data, "scout", None, folder, access).unwrap();
+        refuse(&self.data, "scout", folder, access).unwrap();
     }
 }
 
@@ -76,7 +76,7 @@ fn the_newest_answer_takes_the_other_one_away() {
 
     desk.allow(&folder, Access::Write);
     assert_eq!(desk.allowed(&folder), Some(Allowed::Change));
-    assert!(refusals(&desk.data, "scout", None).unwrap().is_empty());
+    assert!(refusals(&desk.data, "scout").unwrap().is_empty());
 }
 
 #[test]
@@ -123,7 +123,7 @@ fn settings_changes_an_answer_and_takes_it_away() {
         set(&desk.data, "scout", &folder, to).unwrap();
         assert_eq!(desk.allowed(&folder), Some(to));
     }
-    forget(&desk.data, "scout", None, &folder).unwrap();
+    forget(&desk.data, "scout", &folder).unwrap();
     assert_eq!(desk.allowed(&folder), None);
 }
 
@@ -144,7 +144,7 @@ fn what_settings_takes_back_is_gone_for_a_run_that_had_it_once() {
         agent_reach::allow_once(&run, "scout", &folder, Access::Write);
         assert!(may_change());
         match to {
-            None => forget(&desk.data, "scout", None, &folder).unwrap(),
+            None => forget(&desk.data, "scout", &folder).unwrap(),
             Some(to) => set(&desk.data, "scout", &folder, to).unwrap(),
         }
         assert!(!may_change(), "{to:?}");
@@ -168,7 +168,7 @@ fn a_no_moves_with_its_folder() {
     let (old, new) = (desk.folder("budget"), desk.folder("x").join("budget 2027"));
     desk.refuse(&old, Access::Read);
     std::fs::rename(&old, &new).unwrap();
-    let refusal = refusals(&desk.data, "scout", None).unwrap().remove(0);
+    let refusal = refusals(&desk.data, "scout").unwrap().remove(0);
     assert_eq!(refusal.identity, identity_of(&new));
 
     follow(&desk.data, &refusal, &new).unwrap();
@@ -183,32 +183,37 @@ fn a_no_stays_where_another_folder_took_the_name() {
     desk.refuse(&old, Access::Read);
     std::fs::rename(&old, &new).unwrap();
     std::fs::create_dir(&old).unwrap();
-    let refusal = refusals(&desk.data, "scout", None).unwrap().remove(0);
+    let refusal = refusals(&desk.data, "scout").unwrap().remove(0);
     follow(&desk.data, &refusal, &new).unwrap();
     assert_eq!(desk.allowed(&old), Some(Allowed::Nothing));
 }
 
 #[test]
-fn another_computer_s_folders_are_kept_apart() {
+fn an_older_answer_about_another_computer_counts_for_nothing_and_stays() {
     let desk = desk();
     let folder = desk.folder("budget");
-    let studio = Device {
-        id: "d2".into(),
-        name: "Studio".into(),
-    };
+    desk.data
+        .execute(
+            "INSERT INTO agent_file_refusals
+             (agent_id, computer, computer_name, root, access, identity, created_at)
+             VALUES ('scout', 'd2', 'Studio', ?1, 'read', NULL, 1)",
+            [folder.to_string_lossy()],
+        )
+        .unwrap();
+
+    assert!(refusals(&desk.data, "scout").unwrap().is_empty());
+    assert!(listed(&desk.data, None).unwrap().is_empty());
+    assert_eq!(desk.allowed(&folder), None);
+
     desk.allow(&folder, Access::Write);
-    refuse(&desk.data, "scout", Some(&studio), &folder, Access::Read).unwrap();
-
-    assert!(refusals(&desk.data, "scout", None).unwrap().is_empty());
-    assert_eq!(refusals(&desk.data, "scout", Some("d2")).unwrap().len(), 1);
-    let rows = listed(&desk.data, None).unwrap();
-    assert_eq!(rows.len(), 2);
-    assert!(rows.iter().any(
-        |row| row.computer_name.as_deref() == Some("Studio") && row.allowed == Allowed::Nothing
-    ));
-
-    forget(&desk.data, "scout", Some(&studio), &folder).unwrap();
-    assert_eq!(desk.allowed(&folder), Some(Allowed::Change));
+    forget(&desk.data, "scout", &folder).unwrap();
+    let left: i64 = desk
+        .data
+        .query_row("SELECT count(*) FROM agent_file_refusals", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(left, 1);
 }
 
 #[test]

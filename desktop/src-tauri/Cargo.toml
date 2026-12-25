@@ -20,16 +20,13 @@ members = [
     "crates/documents",
     "crates/files",
     "crates/project",
-    "crates/jobs",
     "crates/protocol",
     "crates/storage",
     "crates/host",
     "crates/engine",
     "crates/agents",
     "crates/session",
-    "crates/openrouter",
     "crates/link-preview",
-    "crates/sources",
     "crates/thread-folder",
     "crates/cef",
     "crates/tools",
@@ -86,9 +83,6 @@ misty_page_runtime = { path = "../../harness/crates/page-runtime" }
 misty-cef = { path = "crates/cef" }
 files = { path = "crates/files", features = ["tauri"] }
 project = { path = "crates/project" }
-jobs = { path = "crates/jobs" }
-sources = { path = "crates/sources" }
-openrouter = { path = "crates/openrouter" }
 link-preview = { path = "crates/link-preview" }
 thread-folder = { path = "crates/thread-folder" }
 engine = { path = "crates/engine" }
@@ -133,9 +127,6 @@ toml = "1"
 toml_edit = "0.25"
 sysinfo = "0.36.1"
 which = "7"
-tar = "0.4"
-# Gzipped tar archives in Files (MIT/Apache-2.0).
-flate2 = "1"
 zip = { version = "4", default-features = false, features = ["deflate"] }
 # Following Antigravity's subagent folders as they change (CC0-1.0).
 notify = { version = "6", default-features = false, features = ["macos_fsevent"] }
@@ -152,8 +143,6 @@ enigo = "0.6"
 [target.'cfg(target_os = "linux")'.dependencies]
 # System notices that open their chat when clicked.
 notify-rust = "4"
-# Which apps open a file, from the desktop's own list (MIT).
-gio = "0.18"
 # Reloads a window whose page crashed.
 webkit2gtk = "2.0"
 
@@ -172,7 +161,7 @@ core-foundation = "0.10"
 objc = "0.2.7"
 objc2 = "0.6.4"
 dispatch2 = "0.3.1"
-objc2-app-kit = { version = "0.3.2", default-features = false, features = ["NSAccessibility", "NSAnimation", "NSAnimationContext", "NSAppearance", "NSApplication", "NSBezierPath", "NSBitmapImageRep", "NSButton", "NSButtonCell", "NSCell", "NSColor", "NSControl", "NSDragging", "NSDraggingItem", "NSDraggingSession", "NSEvent", "NSFont", "NSFontDescriptor", "NSGraphics", "NSGraphicsContext", "NSImage", "NSImageRep", "NSLayoutConstraint", "NSMenu", "NSMenuItem", "NSPanel", "NSParagraphStyle", "NSPasteboard", "NSPasteboardItem", "NSPopover", "NSResponder", "NSRunningApplication", "NSScreen", "NSScrollView", "NSSharingService", "NSText", "NSTextField", "NSTextFieldCell", "NSTextInputClient", "NSTrackingArea", "NSView", "NSWindow", "NSWindowController", "NSWorkspace", "block2", "libc", "objc2-core-foundation", "objc2-core-graphics", "objc2-core-image", "std"] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["NSAccessibility", "NSAnimation", "NSAnimationContext", "NSAppearance", "NSApplication", "NSBezierPath", "NSBitmapImageRep", "NSButton", "NSButtonCell", "NSCell", "NSColor", "NSControl", "NSDragging", "NSDraggingItem", "NSDraggingSession", "NSEvent", "NSFont", "NSFontDescriptor", "NSGraphics", "NSGraphicsContext", "NSImage", "NSImageRep", "NSLayoutConstraint", "NSMenu", "NSMenuItem", "NSPanel", "NSParagraphStyle", "NSPasteboard", "NSPasteboardItem", "NSPopover", "NSResponder", "NSRunningApplication", "NSScreen", "NSScrollView", "NSText", "NSTextField", "NSTextFieldCell", "NSTextInputClient", "NSTrackingArea", "NSView", "NSWindow", "NSWindowController", "NSWorkspace", "block2", "libc", "objc2-core-foundation", "objc2-core-graphics", "objc2-core-image", "std"] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSData", "NSBundle", "NSDictionary", "NSError", "NSObject", "NSProcessInfo", "NSUserDefaults", "NSUUID", "NSString", "NSURL", "NSURLResponse", "NSHTTPCookie", "NSDate", "NSSet", "NSJSONSerialization", "NSNotification", "NSNull", "NSFileHandle", "NSFileManager", "NSPathUtilities", "NSRegularExpression", "NSLocale", "NSCharacterSet", "NSRange", "NSValue", "NSOrderedSet", "NSTask", "NSURLRequest", "NSThread", "NSRunLoop", "NSGeometry", "NSEnumerator", "NSTimer", "NSOperation", "block2", "NSObjCRuntime"] }
 objc2-web-kit = { version = "0.3.2", default-features = false, features = ["WKSecurityOrigin", "WKSnapshotConfiguration", "WKFindConfiguration", "WKFindResult", "objc2-core-foundation", "WKContentWorld", "WKFrameInfo", "WKScriptMessage", "WKScriptMessageHandler", "objc2-app-kit", "WKWebView", "WKWebViewConfiguration", "WKUserContentController", "WKUserScript", "WKNavigationResponse", "WKNavigationDelegate", "WKHTTPCookieStore", "WKWebsiteDataStore", "block2", "WKNavigationAction", "WKNavigation", "WKWebsiteDataRecord", "WKDownload", "WKUIDelegate", "WKWindowFeatures", "WKError"] }
 # Agent pointer, mist, desktop control and capture (src/agents/*/macos).
@@ -192,8 +181,8 @@ winreg = "0.55"
 dunce = "1"
 # Confined helpers and agent commands (AppContainer and Job objects).
 webview2-com = "0.39"
-windows = { version = "0.62", features = ["ApplicationModel_DataTransfer", "Foundation", "Foundation_Collections", "Storage", "Storage_Streams", "Graphics", "Graphics_Capture", "Graphics_DirectX", "Graphics_DirectX_Direct3D11", "Win32_Foundation", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Gdi", "Win32_Media_MediaFoundation", "Win32_Security", "Win32_Security_Cryptography", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Console", "Win32_System_Com_StructuredStorage", "Win32_System_JobObjects", "Win32_System_Ole", "Win32_System_Threading", "Win32_System_Variant", "Win32_System_WinRT", "Win32_System_WinRT_Direct3D11", "Win32_System_WinRT_Graphics_Capture", "Win32_UI_Accessibility", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
-windows-sys = { version = "0.59", features = ["Wdk_Storage_FileSystem", "Win32_Devices_DeviceAndDriverInstallation", "Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_NetworkManagement_WNet", "Win32_Security", "Win32_Security_Isolation", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Console", "Win32_System_DataExchange", "Win32_System_Diagnostics_Debug", "Win32_System_Diagnostics_ToolHelp", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_JobObjects", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Power", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_SystemServices", "Win32_System_Threading", "Win32_System_WindowsProgramming", "Win32_UI_Accessibility", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows = { version = "0.62", features = ["Foundation", "Foundation_Collections", "Storage", "Storage_Streams", "Graphics", "Graphics_Capture", "Graphics_DirectX", "Graphics_DirectX_Direct3D11", "Win32_Foundation", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Gdi", "Win32_Media_MediaFoundation", "Win32_Security", "Win32_Security_Cryptography", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Console", "Win32_System_Com_StructuredStorage", "Win32_System_JobObjects", "Win32_System_Ole", "Win32_System_Threading", "Win32_System_Variant", "Win32_System_WinRT", "Win32_System_WinRT_Direct3D11", "Win32_System_WinRT_Graphics_Capture", "Win32_UI_Accessibility", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.59", features = ["Wdk_Storage_FileSystem", "Win32_Devices_DeviceAndDriverInstallation", "Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_NetworkManagement_WNet", "Win32_Security", "Win32_Security_Isolation", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Console", "Win32_System_Diagnostics_Debug", "Win32_System_Diagnostics_ToolHelp", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_JobObjects", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Power", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_SystemServices", "Win32_System_Threading", "Win32_System_WindowsProgramming", "Win32_UI_Accessibility", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [target.'cfg(any(target_os = "ios", target_os = "macos"))'.dependencies]
 objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFBase", "CFData", "CFDictionary", "CFError", "CFNumber", "CFString"] }
@@ -210,22 +199,6 @@ objc2-user-notifications = { version = "0.3.2", default-features = false, featur
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.21.1"
 ndk-context = "0.1.1"
-
-# Files, the file manager (src/files). TypeScript types for its operations made at test time (MIT),
-# a names-only, typo-tolerant search index of the home folder (MIT), dragging files out to other
-# apps (MIT/Apache-2.0), one resumable stream of file events, and thumbnails from the system.
-[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
-ts-rs = { version = "10", features = ["no-serde-warnings"] }
-tantivy = { version = "0.26.2", default-features = false, features = ["mmap", "lz4-compression", "columnar-zstd-compression"] }
-drag = "2.1.1"
-[target.'cfg(all(target_os = "macos"))'.dependencies]
-objc2-core-services = { version = "0.3.2", default-features = false, features = ["std", "FSEvents", "dispatch2"] }
-objc2-core-media = "0.3.2"
-objc2-image-io = "0.3.2"
-objc2-quick-look-thumbnailing = "0.3.2"
-objc2-av-foundation = { version = "0.3.2", features = ["objc2-core-media", "objc2-core-graphics"] }
-[target.'cfg(all(windows))'.dependencies]
-windows-collections = "0.3"
 
 [features]
 custom-protocol = ["tauri/custom-protocol"]

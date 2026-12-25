@@ -1,6 +1,6 @@
 import { Directory, File } from "expo-file-system";
 import { createJSONStorage } from "zustand/middleware";
-import { privateFolder } from "@/places/phone/private_data";
+import { privateFolder } from "@/model/private_folder";
 import { accountFile, isKeeping } from "./account_folder";
 
 const phoneFile = (name: string) => new File(new Directory(privateFolder, "kept"), `${name}.json`);

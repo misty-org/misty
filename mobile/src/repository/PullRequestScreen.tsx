@@ -28,7 +28,7 @@ import * as Clipboard from "expo-clipboard";
 import { Ellipsis, ExternalLink, GitBranch, Link2, CircleCheck, CircleDot, CircleX, CircleMinus, MessageSquare, CircleSlash, FolderGit2, NotebookPen, Pencil, Route, Square, SquareCheck, Tag, UserRoundPlus, Users, Wrench } from "lucide-react-native";
 import { useState, type ReactNode } from "react";
 import { Linking, RefreshControl, ScrollView, View } from "react-native";
-import { askAgent, AskAgentSheet } from "@/editor/ask_agent";
+import { askAgent, AskAgentSheet } from "@/work/ask_agent";
 import { askWorkspace, useAsked, useDoing } from "@/model/asked";
 import type { Pages } from "@/shell/pages";
 import { AskedPage, useWorkspace } from "./AskedPage";

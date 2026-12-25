@@ -14,7 +14,6 @@ interface SavedEditorFile {
 }
 interface SavedEditor {
   files: SavedEditorFile[];
-  split?: SavedEditorFile[];
   explorerWidth?: number;
 }
 function position(n: unknown) {
@@ -24,13 +23,11 @@ function position(n: unknown) {
 }
 function normalize(raw: unknown): SavedEditor | undefined {
   if (!raw || typeof raw !== "object") return;
-  const { files, split, explorerWidth } = raw as Partial<SavedEditor>;
+  const { files, explorerWidth } = raw as Partial<SavedEditor>;
   const saved = normalizeFiles(files);
   if (!saved.length) return;
-  const beside = normalizeFiles(split);
   return {
     files: saved,
-    ...(beside.length ? { split: beside } : {}),
     explorerWidth:
       typeof explorerWidth === "number" && explorerWidth >= 20 && explorerWidth <= 55
         ? explorerWidth
@@ -88,22 +85,19 @@ export async function saveEditorRecovery(key: string, snapshot: EditorSnapshot) 
       recovery.set(key, undefined);
       return;
     }
-    const describe = (open: EditorTabs) =>
-      Promise.all(
-        open.files.slice(0, 48).map(async (tab) => ({
-          hash: await fileKey(key, tab.relative),
-          length: tab.relative.length,
-          line: tab.line,
-          column: tab.column,
-          pinned: tab.pinned,
-          preview: tab.preview,
-          active: open.active === tab.relative,
-        })),
-      );
-    const files = await describe(tabs);
-    const split = snapshot.split && (await describe(snapshot.split));
+    const files = await Promise.all(
+      tabs.files.slice(0, 48).map(async (tab) => ({
+        hash: await fileKey(key, tab.relative),
+        length: tab.relative.length,
+        line: tab.line,
+        column: tab.column,
+        pinned: tab.pinned,
+        preview: tab.preview,
+        active: tabs.active === tab.relative,
+      })),
+    );
     if (writers.get(key) === ticket)
-      recovery.set(key, normalize({ files, split, explorerWidth: snapshot.explorerWidth }));
+      recovery.set(key, normalize({ files, explorerWidth: snapshot.explorerWidth }));
   } catch {
     // Storage being inaccessible must not delay the editor or affect a draft.
   } finally {
@@ -119,9 +113,8 @@ export async function restoreEditorRecovery(
   if (signal.aborted) return;
   const saved = recovery.get(key);
   if (!saved) return;
-  const every = [...saved.files, ...(saved.split ?? [])];
-  const lengths = new Set(every.map((file) => file.length));
-  const ids = new Set(every.map((file) => file.hash));
+  const lengths = new Set(saved.files.map((file) => file.length));
+  const ids = new Set(saved.files.map((file) => file.hash));
   const files = (await indexWorkspaceFiles(owner)).filter((path) => lengths.has(path.length));
   const found = new Map<string, string>();
   // Bound simultaneous hashing on large checkouts. The index never contains
@@ -136,8 +129,8 @@ export async function restoreEditorRecovery(
     );
   }
   if (signal.aborted) return;
-  const reopen = (files: readonly SavedEditorFile[]): EditorTabs => {
-    const tabs = files.flatMap(({ hash, line, column, pinned, preview }) => {
+  const reopen = (saved: readonly SavedEditorFile[]): EditorTabs => {
+    const tabs = saved.flatMap(({ hash, line, column, pinned, preview }) => {
       const relative = found.get(hash);
       return relative
         ? [
@@ -151,7 +144,7 @@ export async function restoreEditorRecovery(
           ]
         : [];
     });
-    const active = files.find((file) => file.active);
+    const active = saved.find((file) => file.active);
     return {
       files: tabs,
       active: (active && found.get(active.hash)) ?? tabs[0]?.relative,
@@ -161,6 +154,5 @@ export async function restoreEditorRecovery(
   return {
     explorerWidth: saved.explorerWidth,
     tabs: reopen(saved.files),
-    ...(saved.split ? { split: reopen(saved.split) } : {}),
   };
 }

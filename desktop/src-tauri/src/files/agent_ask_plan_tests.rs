@@ -128,7 +128,7 @@ fn nothing_is_asked_for_what_was_answered() {
         desk.needs("files.write", json!({ "path": file })).unwrap(),
         [(desk.at("budget"), Access::Write)]
     );
-    refuse(&desk.data, "scout", None, &desk.at("budget"), Access::Write).unwrap();
+    refuse(&desk.data, "scout", &desk.at("budget"), Access::Write).unwrap();
     let refused = desk
         .needs("files.write", json!({ "path": file }))
         .unwrap_err();
@@ -139,7 +139,7 @@ fn nothing_is_asked_for_what_was_answered() {
 fn one_closed_path_stops_the_call_before_any_question() {
     let desk = desk();
     let (open, shut) = (desk.file("open/a.txt"), desk.file("shut/b.txt"));
-    refuse(&desk.data, "scout", None, &desk.at("shut"), Access::Read).unwrap();
+    refuse(&desk.data, "scout", &desk.at("shut"), Access::Read).unwrap();
     assert!(desk
         .needs("files.trash", json!({ "paths": [open, shut] }))
         .is_err());

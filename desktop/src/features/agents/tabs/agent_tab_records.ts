@@ -1,7 +1,4 @@
-import {
-  useAgentBrowser,
-  type NamedTabProfile,
-} from "@/features/agents/agent-browser/agent_browser_store";
+import { useAgentBrowser } from "@/features/agents/agent-browser/agent_browser_store";
 
 export interface AgentTab {
   scopeId: string;
@@ -12,8 +9,6 @@ export interface AgentTab {
   title: string;
   lastUsed: number;
   busy: number;
-  byPerson?: boolean;
-  namedProfile?: NamedTabProfile;
 }
 
 export function restoredAgentTabs(): Map<string, AgentTab> {
@@ -32,7 +27,6 @@ export function restoredAgentTabs(): Map<string, AgentTab> {
             title: tab.title,
             lastUsed: 0,
             busy: 0,
-            ...(scopeId.startsWith("person-") ? { byPerson: true } : {}),
           });
       }
   return tabs;

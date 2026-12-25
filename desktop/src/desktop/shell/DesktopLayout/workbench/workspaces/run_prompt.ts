@@ -4,7 +4,7 @@ import {
   conversationIdFor,
   type AiInvocationEvent,
 } from "@/features/agents/transcript";
-import { hostLabel } from "@/features/editor";
+import { hostLabel } from "@/features/remote-projects";
 import { useSessionRegistry } from "@/features/sessions";
 import { hostOf, parseRemoteFolder } from "@misty/work/project/remote_folder";
 import { choicesElsewhere } from "./elsewhere/choices_elsewhere";

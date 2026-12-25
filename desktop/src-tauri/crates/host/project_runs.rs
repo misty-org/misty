@@ -1,4 +1,4 @@
-//! Agents the owner starts in a project here from another computer, in the Editor or in Work.
+//! Agents the owner starts in a project here from another computer, in Work.
 //!
 //! The other computer keeps the conversation. This one runs the agent, checks that the folder is
 //! open to the owner's devices, and can say again what a run did after a connection was lost.

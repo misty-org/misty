@@ -15,8 +15,6 @@ export type PhoneHit = FoundHit & {
   mark: ReactNode;
   /** Gives where it opens. A chat that has to be made first takes a moment, and can fail. */
   open: () => Go | Promise<Go>;
-  /** Another page it can open on, such as the Editor. */
-  elsewhere?: { label: string; go: Go };
   /** Opens the same thing in Misty on a computer. */
   link?: string;
   /** What is known about it, shown before it is opened. */
@@ -32,7 +30,7 @@ export const searchKinds = [
   { kind: "chats", label: "Chats", empty: "Search channels, groups, people and Bots" },
   { kind: "messages", label: "Messages", empty: "Search messages in every Space" },
   { kind: "space", label: "Tasks and Library", empty: "No tasks or files yet" },
-  { kind: "files", label: "Files", empty: "Search your own files and your workspaces" },
+  { kind: "files", label: "Files", empty: "Search the Library and your workspaces" },
   { kind: "settings", label: "Settings", empty: "Search settings, memory and skills" },
 ] as const;
 

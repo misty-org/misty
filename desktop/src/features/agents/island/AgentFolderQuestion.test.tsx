@@ -18,7 +18,6 @@ const question = {
   place: "Documents › Budget",
   path: "/Users/ana/Documents/Budget",
   change: false,
-  computer: null as string | null,
   once: true,
 };
 
@@ -60,13 +59,6 @@ describe("AgentFolderQuestion", () => {
     expect(screen.getByText(/wants to change files in/)).toBeTruthy();
     expect(screen.getByText(/This lets it read them too\./)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Only this time" })).toBeNull();
-  });
-
-  it("says which computer keeps the answer", () => {
-    ui({ computer: "Studio" });
-    expect(
-      screen.getByText(/Misty on Studio remembers your answer\. Change it there/),
-    ).toBeTruthy();
   });
 
   it.each([

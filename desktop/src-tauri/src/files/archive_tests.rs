@@ -45,34 +45,17 @@ fn an_agent_s_archive_leaves_links_out() {
     put(&folder.join("main.rs"), "fn main() {}");
     std::os::unix::fs::symlink("/etc/hosts", folder.join("hosts")).unwrap();
     let dir = CheckedDir::open(root.path(), Access::Write).unwrap();
-    let stop = Stop::default();
-    let mut progress = |_: u64, _: &str| {};
 
     let (zip, tally) = pack(
         std::slice::from_ref(&folder),
         &dir,
         Naming::Exact("agent.zip"),
-        walk::WalkFor::Agent,
-        &stop,
-        &mut progress,
     )
     .unwrap();
 
     assert_eq!(tally.skipped, 1);
     assert_eq!(tally.files, 1);
     assert_eq!(names_in(&zip), vec!["Project/", "Project/main.rs"]);
-
-    let (person, tally) = pack(
-        std::slice::from_ref(&folder),
-        &dir,
-        Naming::KeepBoth("person.zip"),
-        walk::WalkFor::Person,
-        &stop,
-        &mut progress,
-    )
-    .unwrap();
-    assert_eq!(tally.skipped, 0);
-    assert!(names_in(&person).contains(&"Project/hosts".to_owned()));
 }
 
 #[test]

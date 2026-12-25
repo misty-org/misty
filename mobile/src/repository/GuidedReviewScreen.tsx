@@ -7,7 +7,7 @@ import { ChevronDown, ChevronUp, ClipboardPaste, Ellipsis, FilePenLine, ListOrde
 import { useMemo, useRef, useState } from "react";
 import { ScrollView, View, type ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { askAgent, AskAgentSheet } from "@/editor/ask_agent";
+import { askAgent, AskAgentSheet } from "@/work/ask_agent";
 import { useDoing } from "@/model/asked";
 import { reasonOf } from "@/model/reason";
 import type { Pages } from "@/shell/pages";

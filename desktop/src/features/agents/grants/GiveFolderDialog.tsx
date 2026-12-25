@@ -57,7 +57,7 @@ export function GiveFolderDialog({
           <DialogTitle>{`Give an agent ${folderName(path)}`}</DialogTitle>
           <DialogDescription>
             The agent can read and change everything in this folder, until you take it back in
-            Settings, Files.
+            Settings, Agents.
           </DialogDescription>
         </DialogHeader>
         <DialogBody>

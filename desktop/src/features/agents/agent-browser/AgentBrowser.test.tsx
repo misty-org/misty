@@ -6,7 +6,6 @@ import { updateBrowserTab, useAgentBrowser } from "./agent_browser_store";
 import { useBrowserLog } from "@/features/agents/browser-log/browser_log_store";
 
 const m = vi.hoisted(() => ({
-  openTab: vi.fn(),
   invoke: vi.fn(),
   pause: vi.fn(),
   resume: vi.fn(),
@@ -27,7 +26,6 @@ vi.mock("./AgentBrowserStage", () => ({
 vi.mock("./AgentViewSwitcher", () => ({ AgentViewSwitcher: () => null }));
 vi.mock("@/features/agents/tabs/agent_tabs", () => ({
   agentTab: () => ({ runId: "run-1" }),
-  openPersonAgentTab: m.openTab,
 }));
 vi.mock("@/features/agents/browser-log/BrowserLog", () => ({
   BrowserLog: (props: { runId: string }) => <div>Log of {props.runId}</div>,
@@ -82,13 +80,12 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-it("starts a page of the person's own when the chat has none", () => {
-  render(<AgentBrowser conversationId="none" />);
-  expect(m.openTab).toHaveBeenCalledExactlyOnceWith("none", undefined);
-  expect(screen.getByLabelText("Starting browser")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Sign-ins" })).toBeTruthy();
-  expect(screen.queryByRole("button", { name: /new tab/i })).toBeNull();
-  cleanup();
+it("draws nothing for a chat whose agents have no pages", () => {
+  const { container } = render(<AgentBrowser conversationId="none" />);
+  expect(container.textContent).toBe("");
+});
+
+it("offers no extensions or downloads on an agent's page", () => {
   view();
   expect(screen.queryByRole("textbox")).toBeNull();
   expect(screen.queryByRole("button", { name: /extensions|downloads/i })).toBeNull();
@@ -138,12 +135,6 @@ it("opens the browser log and goes back to the page", () => {
   view();
   more("Browser log");
   expect(screen.getByText("Log of run-1")).toBeTruthy();
-  press("Back to the page");
+  press("Back to the browser");
   expect(screen.getByText("Stage locked")).toBeTruthy();
-});
-
-it("shrinks into a picture", () => {
-  view();
-  more("Shrink to a picture");
-  expect(useAgentBrowser.getState().chats.c1!.detached).toBe(true);
 });

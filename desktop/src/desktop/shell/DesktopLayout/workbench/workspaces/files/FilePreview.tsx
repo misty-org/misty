@@ -12,34 +12,22 @@ import {
   draftBytes,
   editFile,
   changeOnDisk,
-  onFileSaved,
   saveFile,
 } from "./workspace_drafts";
 import { keepAgentEdits, undoAgentEdits } from "./agent_reviews";
 import { isDataset, type EditorTarget } from "./editor_tabs";
 import { WorkspaceFileDataset } from "./WorkspaceFileDataset";
 import type { useWorkspaceTabs } from "./use_workspace_tabs";
-import { lazy, useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { lazy, useLayoutEffect, useMemo, useState } from "react";
 import type { EditorView } from "@codemirror/view";
 import { EmptyState, ErrorState, PaneLoading, type DatasetViews, ToolSuspense } from "@misty/ui";
-import {
-  useEditorCodeAi,
-  useEditorCodeLsp,
-  useEditorFileGit,
-  type CodeFileEdit,
-  type EditorInlineFallbackRequest,
-  type EditorReviewActions,
-  type EditorSelectionContext,
-  type ProjectAccessClient,
-  type ProjectTarget,
-} from "@/features/editor";
+import { useAgentReview, type FileReviewActions } from "./UseAgentReview";
 import { EmbeddedUniversalPreview } from "@/features/files";
 import {
   isHtmlFile,
   isMarkdownFile,
   WorkspaceSourcePreview,
 } from "@/features/agents/project_repository";
-import { applyWorkspaceEdits } from "./workspace_edits";
 import { workspaceAbsolutePath } from "./workspace_files";
 
 const WorkspaceMarkdownDocument = lazy(() => import("./WorkspaceMarkdownDocument"));
@@ -53,11 +41,6 @@ export function FilePreview({
   onSearchWorkspace,
   onOpen,
   onRead,
-  onAskSelection,
-  onInlineEditFallback,
-  projectTarget,
-  projectAccess,
-  onOpenCommit,
 }: {
   owner: EditorOwner;
   datasetViews: DatasetViews;
@@ -67,11 +50,6 @@ export function FilePreview({
   onOpen(target: EditorTarget): void;
   onSearchWorkspace(query: string): void;
   onRead(path: string): void;
-  onAskSelection?(selection: EditorSelectionContext): void;
-  onInlineEditFallback?(request: EditorInlineFallbackRequest): void;
-  projectTarget?: ProjectTarget;
-  projectAccess?: ProjectAccessClient;
-  onOpenCommit?(sha: string): void;
 }) {
   const path = target.relative;
   const [editorView, setEditorView] = useState<EditorView | null>(null);
@@ -90,7 +68,7 @@ export function FilePreview({
       ? snapshot.file.text
       : null;
   const truncated = snapshot?.file.truncated ?? true;
-  const reviewActions = useMemo<EditorReviewActions>(
+  const reviewActions = useMemo<FileReviewActions>(
     () => ({
       undo: (before, after) => changeOnDisk(owner, path, before, after),
       undoAll: () => undoAgentEdits(owner, path),
@@ -98,64 +76,13 @@ export function FilePreview({
     }),
     [owner, path],
   );
-  const ai = useEditorCodeAi({
+  const agentReview = useAgentReview({
     view: editorView,
     reviewPath: workspaceAbsolutePath(owner, path),
-    relative: path,
-    workspaceRoot: owner.root,
+    name: path.split("/").pop() ?? path,
     readOnly: fileText === null || truncated,
-    review: reviewActions,
-    onAskSelection,
-    onInlineEditFallback,
+    actions: reviewActions,
   });
-  const handleLspOpenFile = useCallback(
-    (loc: { relative: string; line?: number; column?: number }) => {
-      onOpen({ relative: loc.relative, line: loc.line, column: loc.column });
-    },
-    [onOpen],
-  );
-  const onApplyEdits = useCallback(
-    (files: CodeFileEdit[], name: string) => applyWorkspaceEdits(owner, files, name),
-    [owner],
-  );
-  const lsp = useEditorCodeLsp({
-    target: projectTarget,
-    relative: path,
-    readOnly: fileText === null || truncated,
-    view: editorView,
-    viewKey: documentKey(owner, ""),
-    onOpenFile: handleLspOpenFile,
-    onApplyEdits,
-  });
-  const { saved } = lsp;
-  useEffect(() => onFileSaved(owner, path, () => saved()), [owner, path, saved]);
-  const fileGit = useEditorFileGit({
-    access: projectAccess,
-    relative: path,
-    readOnly: fileText === null || truncated,
-    view: editorView,
-    onOpenCommit,
-  });
-  const combinedExtensions = useMemo(
-    () => [...ai.extensions, ...lsp.extensions, ...fileGit.extensions],
-    [ai.extensions, fileGit.extensions, lsp.extensions],
-  );
-  const combinedTopSlot =
-    lsp.banner || ai.topSlot || fileGit.topSlot ? (
-      <div className="flex shrink-0 flex-col">
-        {lsp.banner}
-        {fileGit.topSlot}
-        {ai.topSlot}
-      </div>
-    ) : null;
-  const combinedHeaderExtra =
-    fileGit.headerExtra || lsp.headerExtra || ai.headerExtra ? (
-      <div className="flex items-center gap-0.5">
-        {lsp.headerExtra}
-        {fileGit.headerExtra}
-        {ai.headerExtra}
-      </div>
-    ) : null;
   if (snapshot === undefined) return <PaneLoading label="Read file" />;
   if (!snapshot)
     return (
@@ -236,9 +163,8 @@ export function FilePreview({
           onSave: async () => {
             if (!external) await saveFile(owner, path);
           },
-          extraExtensions: combinedExtensions,
-          topSlot: combinedTopSlot,
-          headerExtra: combinedHeaderExtra,
+          extraExtensions: agentReview.extensions,
+          topSlot: agentReview.bar,
           onEditorView: setEditorView,
         }}
       />
@@ -247,8 +173,6 @@ export function FilePreview({
   return (
     <>
       <WorkspaceFileConflict owner={owner} path={path} disk={disk} />
-      {fileGit.dialogs}
-      {lsp.dialogs}
       {isDataset(path) ? (
         <WorkspaceFileDataset
           owner={owner}

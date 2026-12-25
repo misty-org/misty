@@ -42,15 +42,6 @@ const BotThreadView = lazy(() =>
 const WorkspaceHome = lazy(() =>
   import("./workbench/workspaces/WorkspaceHome").then((m) => ({ default: m.WorkspaceHome })),
 );
-const EditorPage = lazy(() =>
-  import("./workbench/editor/EditorPage").then((m) => ({ default: m.EditorPage })),
-);
-const BrowserPage = lazy(() =>
-  import("@/features/browser/place").then((place) => ({ default: place.BrowserPage })),
-);
-const FilesPage = lazy(() =>
-  import("@/features/file-manager").then((files) => ({ default: files.FilesPage })),
-);
 const CalendarPage = lazy(() =>
   import("@/features/calendar").then((calendar) => ({ default: calendar.CalendarPage })),
 );
@@ -65,14 +56,11 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
   const shown = useWorkspaceViewShown();
   const globalPages = new Set<DesktopPage>([
     "workbench",
-    "editor",
     "agent-tasks",
     "calendar",
     "memory",
     "skills",
     "hub",
-    "browser",
-    "files",
     "mobile",
   ]);
   const scope = globalPages.has(page)
@@ -83,9 +71,7 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
       ? new URLSearchParams(tab.route.split("?")[1]?.split("#")[0] ?? "").get("workspace")
       : null;
   const workspaceId =
-    (page === "workbench" || page === "editor") && hasTauriInternals()
-      ? workspaceRouteId(tab.route)
-      : undefined;
+    page === "workbench" && hasTauriInternals() ? workspaceRouteId(tab.route) : undefined;
   const botId =
     page === "workbench"
       ? (remoteBotRouteId(tab.route) ?? parseBotWorkspaceId(rawWorkspaceParam) ?? undefined)
@@ -93,7 +79,7 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
   const unifiedBot = useBotsStore((s) => (botId ? s.botsById[botId] : undefined));
   const taskWorkspaces = page === "agent-tasks" && hasTauriInternals();
   const catalog = useWorkspaceCatalog(
-    (workspaceId || page === "editor" || taskWorkspaces) && account ? scope : undefined,
+    (workspaceId || taskWorkspaces) && account ? scope : undefined,
   );
   const local = catalog.items.find((item) => item.id === workspaceId);
   const requestId =
@@ -108,14 +94,11 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
         : botId
           ? (unifiedBot?.name ?? "Bot")
           : (local?.name ?? "Work"),
-      editor: local?.name ?? "Editor",
       skills: "Skills",
       "agent-tasks": "Tasks",
       calendar: "Calendar",
       memory: "Memory",
       hub: "Hub",
-      browser: "Browser",
-      files: "Files",
       mobile: "Mobile",
     }[page],
   );
@@ -124,23 +107,18 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
   // Work also answers for the pages it replaced, so a saved tab from before still opens.
   const validPath =
     tabPath === globalPagePath(page) ||
-    (page === "workbench" && /\/(?:workbench|terminal|activity|browser)$/.test(tabPath ?? ""));
+    (page === "workbench" &&
+      /\/(?:workbench|terminal|activity|browser|editor|files)$/.test(tabPath ?? ""));
   if (!account || (id && !space && tabPath !== globalPagePath(page)) || !validPath) {
     return <EmptyState title="This page isn’t available in this Space" />;
   }
   return (
     <Surface tone="page" className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <Suspense fallback={null}>
-        {page === "browser" ? (
-          <BrowserPage />
-        ) : page === "files" ? (
-          <FilesPage />
-        ) : page === "calendar" ? (
+        {page === "calendar" ? (
           <CalendarPage />
         ) : page === "memory" ? (
           <MemoryPage />
-        ) : page === "editor" ? (
-          <EditorPage key={scope} id={workspaceId} scope={scope} space={space} tabId={tab.id} />
         ) : page === "mobile" ? (
           <MobileSettingsRedirect />
         ) : page === "hub" || page === "skills" ? (
@@ -180,11 +158,8 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
 
 const keptPages = new Set<DesktopPage>([
   "workbench",
-  "editor",
   "calendar",
   "memory",
-  "browser",
-  "files",
   "agent-tasks",
   "hub",
   "skills",

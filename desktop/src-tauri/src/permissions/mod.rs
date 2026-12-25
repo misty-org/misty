@@ -1,13 +1,6 @@
-mod disk;
 mod downloads;
 mod store;
 
-use std::{
-    collections::HashSet,
-    sync::{LazyLock, Mutex},
-};
-
-pub use disk::{allow_disk, disk_access, open_full_disk_settings, remember_opened, revoke_disk};
 use downloads::restore_downloads_grant;
 pub use downloads::{downloads_granted, revoke_downloads_folder};
 use tauri::AppHandle;
@@ -58,34 +51,7 @@ pub fn is_on(app: &AppHandle, permission: Permission) -> bool {
 
 pub fn restore(app: &AppHandle) {
     restore_downloads_grant(app);
-    disk::restore_disk(app);
 }
-
-pub(crate) struct Asking(&'static str);
-
-impl Asking {
-    pub(crate) fn start(scope: &'static str) -> Option<Self> {
-        let mut asking = ASKING
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        if asking.insert(scope) {
-            Some(Self(scope))
-        } else {
-            None
-        }
-    }
-}
-
-impl Drop for Asking {
-    fn drop(&mut self) {
-        ASKING
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .remove(self.0);
-    }
-}
-
-static ASKING: LazyLock<Mutex<HashSet<&'static str>>> = LazyLock::new(Mutex::default);
 
 #[cfg(test)]
 mod tests;

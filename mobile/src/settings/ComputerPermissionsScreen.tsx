@@ -16,10 +16,10 @@ const approval = ({ id, agent, label }: RememberedApproval): Taking => ({
   body: `${agent} asks again before: ${label}.`,
   what: { approval: id },
 });
-const folder = ({ agentId, agent, path, computer }: AgentFolder): Taking => ({
+const folder = ({ agentId, agent, path }: AgentFolder): Taking => ({
   title: "Take this folder back?",
   body: `${agent} asks again before it opens ${path}. If it is working there now, it stops.`,
-  what: { agentId, path, computer },
+  what: { agentId, path },
 });
 
 /** What agents on a computer may do without asking. It can be taken back here, and is given only on that computer. */
@@ -63,10 +63,10 @@ export function ComputerPermissionsScreen({ route, navigation }: NativeStackScre
               <RowGroup>
                 {value.folders.map((item) => (
                   <GroupRow
-                    key={`${item.agentId} ${item.computer ?? ""} ${item.path}`}
+                    key={`${item.agentId} ${item.path}`}
                     acts
                     label={item.path}
-                    line={[item.agent, folderAccessNames[item.allowed], item.computer && `on ${item.computerName ?? "another computer"}`].filter(Boolean).join(", ")}
+                    line={[item.agent, folderAccessNames[item.allowed]].join(", ")}
                     onPress={() => take(folder(item))}
                   />
                 ))}

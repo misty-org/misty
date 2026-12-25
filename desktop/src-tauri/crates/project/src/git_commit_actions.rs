@@ -220,7 +220,7 @@ pub fn execute(
                 return Err(STALE.into());
             }
             if abort {
-                guard.share(|| git_pick::git_stop(root, Some(paused.operation.command())))?;
+                guard.share(|| git_pick::git_stop(root, paused.operation.command()))?;
                 return Ok(Outcome::Aborted);
             }
             (paused.operation, None)

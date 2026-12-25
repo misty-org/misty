@@ -30,7 +30,7 @@ export function useAppColors() {
   return useMemo(() => JSON.parse(said) as Record<string, string>, [said]);
 }
 
-/** A page packed into the app. It has no other files, only the map uses the network, and its links go to the app. */
+/** A page packed into the app. It has no other files and no network, and its links go to the app. */
 export function PackedPage<Told>({
   ref,
   page,

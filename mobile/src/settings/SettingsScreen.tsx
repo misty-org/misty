@@ -14,10 +14,8 @@ import { useNotices } from "@/model/notice_store";
 import { usePresenceLock } from "@/model/presence_lock";
 import { alertsMessage, useServerAlerts } from "@/model/server_alerts";
 import { mistyCloud } from "@/model/servers";
-import { forgetComputers } from "@/places/sign_out";
 import type { Pages } from "@/shell/pages";
 import { settingsPages, type SettingsPageName } from "@/shell/settings_pages";
-import { phoneWord } from "@/shell/this_phone";
 import { MicrophoneSheet } from "./MicrophoneSheet";
 import { appVersion, notifyForNames, themeNames } from "./names";
 import { SettingsPage } from "./SettingsPage";
@@ -82,8 +80,6 @@ export function SettingsScreen({ navigation }: NativeStackScreenProps<Pages, "Se
         {row("Calendar")}
         {row("Memory")}
         {row("Extensions")}
-        {row("EditorAi")}
-        {row("StorageAccounts")}
         {row("Usage")}
         {row("Storage")}
       </RowGroup>
@@ -97,12 +93,10 @@ export function SettingsScreen({ navigation }: NativeStackScreenProps<Pages, "Se
         open={leaving}
         onClose={() => setLeaving(false)}
         title="Sign out of Misty?"
-        body={`Your agents keep running on your computers. File changes they don't have yet are kept on this ${phoneWord}.`}
+        body="Your agents keep running on your computers."
         confirm="Sign out"
         danger
         onConfirm={async () => {
-          // It needs the sign-in to send the last changes to the computers.
-          await forgetComputers("keep");
           await client.signOut();
           usePresenceLock.getState().reset();
           // The sheet goes first, so the welcome page isn't raised under it.

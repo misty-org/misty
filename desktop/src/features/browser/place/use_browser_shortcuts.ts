@@ -1,8 +1,16 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import { registerShortcutHandler, type ShortcutInvocation } from "@/features/shortcuts";
 import { editAddress, newTab } from "./browser_actions";
 import { moveTab, neighborTab, reopenTab, showTab, useBrowserTabs } from "./browser_tabs";
-import { closeTab, goBack, goForward, hardReload, reloadPage, toggleDevTools } from "./web_pages";
+import {
+  closeTab,
+  goBack,
+  goForward,
+  hardReload,
+  livePage,
+  reloadPage,
+  toggleDevTools,
+} from "./web_pages";
 
 const state = useBrowserTabs.getState;
 
@@ -19,11 +27,21 @@ function slide(direction: 1 | -1) {
   });
 }
 
-/** Tab and page shortcuts, while the Browser is the page on screen. */
-export function useBrowserShortcuts(open: { find(): void; history(): void }) {
+/** Tab and page shortcuts, while the keyboard is in the browser, on its tabs or on its page. */
+export function useBrowserShortcuts(
+  root: RefObject<HTMLElement | null>,
+  open: { find(): void; history(): void },
+) {
   const latest = useRef(open);
   latest.current = open;
   useEffect(() => {
+    const inside = ({ event, browserPageId }: Omit<ShortcutInvocation, "command" | "scope">) =>
+      browserPageId
+        ? browserPageId === livePage(state().active)?.view
+        : event.target instanceof Element &&
+          Boolean(
+            root.current?.contains(event.target) || event.target.closest('[data-tab-id^="web-"]'),
+          );
     const onActive = (run: (id: string) => void) => () => {
       const { active } = state();
       if (active) run(active);
@@ -81,10 +99,18 @@ export function useBrowserShortcuts(open: { find(): void; history(): void }) {
         },
       ]),
     ];
-    const stop = handlers.map(([id, run]) => registerShortcutHandler(id, run, () => true, 100));
+    const stop = handlers.map(([id, run]) =>
+      registerShortcutHandler(
+        id,
+        (invocation) => inside(invocation) && run(invocation),
+        () => true,
+        100,
+      ),
+    );
     const onF12 = (event: KeyboardEvent) => {
       if (
         event.key !== "F12" ||
+        !inside({ event }) ||
         event.repeat ||
         event.metaKey ||
         event.ctrlKey ||
@@ -103,5 +129,5 @@ export function useBrowserShortcuts(open: { find(): void; history(): void }) {
       window.removeEventListener("keydown", onF12, true);
       stop.forEach((remove) => remove());
     };
-  }, []);
+  }, [root]);
 }

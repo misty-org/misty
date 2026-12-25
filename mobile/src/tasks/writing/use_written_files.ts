@@ -1,7 +1,7 @@
 import { isImageType, taskFileMarkdown } from "@misty/work/tasks/task_writing";
 import type { SpaceTask } from "@misty/work/tasks/task_types";
 import { useEffect, useRef } from "react";
-import { useFilePicks, useFilesOf } from "@/files/DraftFiles";
+import { useFilePicks, useFilesOf } from "@/shell/DraftFiles";
 import { useDoing } from "@/model/asked";
 import { useDraftFiles, type DraftFile } from "@/model/draft_files";
 import { useTasks } from "@/model/task_store";

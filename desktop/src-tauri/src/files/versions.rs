@@ -95,39 +95,6 @@ pub fn load_limit(store: &storage::store::Store) {
     CHOSEN_LIMIT.store(chosen, std::sync::atomic::Ordering::SeqCst);
 }
 
-#[tauri::command]
-pub async fn files_set_versions_limit(
-    webview: tauri::Webview,
-    state: tauri::State<'_, crate::app::runtime::MistyRuntime>,
-    bytes: Option<u64>,
-) -> Result<(), String> {
-    crate::project::person_window(&webview)?;
-    if bytes.is_some_and(|bytes| bytes < 100 * 1024 * 1024) {
-        return Err("Keep at least 100 MB of versions.".into());
-    }
-    let store = state.environment.store();
-    let value = bytes.map_or(Value::Null, Value::from);
-    super::blocking(move || {
-        let connection = store
-            .connect()
-            .map_err(|_| "Misty couldn't read its settings.".to_string())?;
-        connection
-            .execute(
-                "INSERT INTO settings_state (scope, revision, document) VALUES (?1, 1, ?2)
-                 ON CONFLICT(scope) DO UPDATE SET revision = revision + 1, document = excluded.document",
-                params![LIMIT_SCOPE, value.to_string()],
-            )
-            .map_err(|_| "Misty couldn't save its settings.".to_string())?;
-        CHOSEN_LIMIT.store(bytes.unwrap_or(u64::MAX), std::sync::atomic::Ordering::SeqCst);
-        if let Some(db) = open() {
-            let _held = LOCK.lock();
-            cap(&db, None);
-        }
-        Ok(())
-    })
-    .await
-}
-
 pub fn keep(path: &Path, who: &str) -> Option<i64> {
     let metadata = ::files::fs::metadata(path).ok()?;
     if !metadata.is_file() || metadata.len() > MOST_FILE {
@@ -140,9 +107,8 @@ pub fn keep(path: &Path, who: &str) -> Option<i64> {
     })
 }
 
-/// As `keep`, for a change made in the person's Files windows, which reach more than the rest of
-/// Misty does.
-pub(crate) fn keep_for_files(path: &Path, who: &str) -> Option<i64> {
+/// As `keep`, for what the person's own windows change, through the gate they use.
+fn keep_for_files(path: &Path, who: &str) -> Option<i64> {
     let metadata = files_gate::stat(path).ok()?;
     if !metadata.is_file() || metadata.len() > MOST_FILE {
         return None;
@@ -196,7 +162,7 @@ fn keep_as(
     .ok()?;
     let id = db.last_insert_rowid();
     thin(&db, &key(path), at);
-    cap(&db, Some(id));
+    cap(&db, id);
     Some(id)
 }
 
@@ -261,7 +227,7 @@ fn forget(db: &Connection, id: i64) {
 
 /// Drops the oldest versions until the rest fit the limit, but never the one just kept, which
 /// someone may be about to rely on.
-fn cap(db: &Connection, just_kept: Option<i64>) {
+fn cap(db: &Connection, just_kept: i64) {
     let total = |db: &Connection| -> u64 {
         db.query_row(
             "SELECT COALESCE(sum(size), 0) FROM (SELECT hash, max(size) AS size FROM version GROUP BY hash)",
@@ -355,7 +321,7 @@ pub fn restore(path: &Path, id: i64, who: &str) -> Result<(), String> {
     put
 }
 
-/// As `restore`, for the person's Files windows. The file keeps its permissions and tags, the
+/// As `restore`, for the person's own windows. The file keeps its permissions and tags, the
 /// bytes it has now are kept as a version first, and it changes in one step or not at all.
 pub(crate) fn restore_for_files(path: &Path, id: i64, who: &str) -> Result<(), String> {
     let stored = stored_for(path, id)?;
@@ -391,7 +357,7 @@ fn write_new(dir: &CheckedDir, held: &OsStr, stored: &Path) -> io::Result<()> {
 }
 
 /// Writes new bytes into a copy of the file, which brings the file's tags and permissions along.
-pub(super) fn write_over_copy(
+fn write_over_copy(
     dir: &CheckedDir,
     name: &OsStr,
     held: &OsStr,
@@ -441,10 +407,7 @@ pub fn copy_of(path: &Path, id: i64) -> Result<PathBuf, String> {
 #[tauri::command]
 pub async fn files_versions(webview: tauri::Webview, path: String) -> Result<Vec<Version>, String> {
     crate::project::person_window(&webview)?;
-    let path = super::asked_paths(&[path])?
-        .into_iter()
-        .next()
-        .ok_or("Name a file.")?;
+    let path = super::asked_path(&path)?;
     files_gate::stat(&path).map_err(|error| error.to_string())?;
     super::blocking(move || Ok(list(&path))).await
 }
@@ -456,13 +419,10 @@ pub async fn files_version_restore(
     id: i64,
 ) -> Result<(), String> {
     crate::project::person_window(&webview)?;
-    let path = super::asked_paths(&[path])?
-        .into_iter()
-        .next()
-        .ok_or("Name a file.")?;
+    let path = super::asked_path(&path)?;
     super::blocking(move || {
-        // Files opens more than the rest of Misty does, except Misty's own folders, where an
-        // agent's chat keeps its files.
+        // The person's windows open everything but Misty's own folders, where an agent's chat keeps
+        // its files.
         if files_gate::parent(&path, Access::Write).is_ok() {
             restore_for_files(&path, id, "person")
         } else {
@@ -479,10 +439,7 @@ pub async fn files_version_copy(
     id: i64,
 ) -> Result<String, String> {
     crate::project::person_window(&webview)?;
-    let path = super::asked_paths(&[path])?
-        .into_iter()
-        .next()
-        .ok_or("Name a file.")?;
+    let path = super::asked_path(&path)?;
     super::blocking(move || copy_of(&path, id).map(|copy| copy.display().to_string())).await
 }
 

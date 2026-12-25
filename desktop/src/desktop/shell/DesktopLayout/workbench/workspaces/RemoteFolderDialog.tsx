@@ -22,7 +22,7 @@ import {
   resolveProjectTarget,
   SshSetup,
   useRemoteTargetHealth,
-} from "@/features/editor";
+} from "@/features/remote-projects";
 import { folderOn } from "@misty/work/project/remote_folder";
 import { useCurrentDeviceId } from "@/desktop/shell/DesktopLayout/workbench/bot_registry";
 import { HostPickerDialog } from "@/desktop/shell/DesktopLayout/workbench/HostPicker";

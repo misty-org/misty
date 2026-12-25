@@ -5,7 +5,7 @@ import ReplayKit
 /// folder the two share. It sends nothing anywhere else, keeps nothing, and leaves out all sound.
 final class SampleHandler: RPBroadcastSampleHandler {
   private var sender: PictureSender?
-  private var app: String { (Bundle.main.bundleIdentifier ?? "").replacingOccurrences(of: ".screen", with: "", options: [.backwards, .anchored]) }
+  private var app: String { (Bundle.main.bundleIdentifier ?? "").replacingOccurrences(of: ".broadcast", with: "", options: [.backwards, .anchored]) }
 
   override func broadcastStarted(withSetupInfo setupInfo: [String: NSObject]?) {
     guard
@@ -35,7 +35,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
   }
 
   private func tell(_ what: String) {
-    let name = CFNotificationName("\(app).screen.\(what)" as CFString)
+    let name = CFNotificationName("\(app).broadcast.\(what)" as CFString)
     CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), name, nil, nil, true)
   }
 }

@@ -7,8 +7,6 @@ use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
-use serde::{Deserialize, Serialize};
-
 pub const NO_GIT: &str = "Git isn't installed on this computer.";
 pub const QUICK: Duration = Duration::from_secs(30);
 pub const NETWORK: Duration = Duration::from_secs(120);
@@ -191,40 +189,7 @@ fn lock_file(admin: &Path) -> Option<std::fs::File> {
         .ok()
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct GitAvailability {
-    pub installed: bool,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub version: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub install_steps: Option<String>,
-}
-
-pub fn check_git_availability() -> GitAvailability {
-    match Git::find() {
-        Ok(git) => {
-            let version = git
-                .in_dir(Path::new("."))
-                .arg("--version")
-                .run()
-                .ok()
-                .map(|o| o.text());
-            GitAvailability {
-                installed: true,
-                version,
-                install_steps: None,
-            }
-        }
-        Err(_) => GitAvailability {
-            installed: false,
-            version: None,
-            install_steps: Some(missing_git_install_steps().into()),
-        },
-    }
-}
-
-pub fn missing_git_install_steps() -> &'static str {
+fn missing_git_install_steps() -> &'static str {
     #[cfg(target_os = "macos")]
     {
         "Install Git with Xcode Command Line Tools by running `xcode-select --install` in Terminal, or install it from https://git-scm.com/download/mac."
@@ -336,20 +301,6 @@ impl Failure {
         said.chars().skip(count.saturating_sub(4000)).collect()
     }
 
-    /// Hooks explain themselves in full. Git's own errors read better in plain words.
-    pub fn detail_or_plain(&self) -> String {
-        let git_said = ["fatal: ", "error: "];
-        if self
-            .stderr()
-            .lines()
-            .any(|line| git_said.iter().any(|sign| line.starts_with(sign)))
-        {
-            self.plain(None)
-        } else {
-            self.detail()
-        }
-    }
-
     /// A push also fails when the person's own hook or the remote's rules refuse it.
     pub fn push_error(&self, remote: &str) -> String {
         let plain = self.plain(Some(remote));
@@ -412,7 +363,7 @@ fn plain_error(stderr: &str, reaching: Option<&str>) -> String {
         .map(str::trim)
         .collect();
     if lower.contains("would be overwritten by") && !named.is_empty() {
-        let files = crate::git_snapshot::name_files(named);
+        let files = name_files(named);
         return if lower.contains("untracked working tree files") {
             format!("Move {files} first. Git would overwrite files it doesn't track.")
         } else {
@@ -1016,6 +967,15 @@ impl Repo {
             Some(what) => Err(format!("Finish or stop the {what} in progress first.")),
             None => Ok(()),
         }
+    }
+}
+
+/// "a.txt, b.txt and 3 more"
+pub(crate) fn name_files<'a>(paths: impl IntoIterator<Item = &'a str>) -> String {
+    let paths: Vec<&str> = paths.into_iter().collect();
+    match paths.len() {
+        0..=3 => paths.join(", "),
+        count => format!("{} and {} more", paths[..3].join(", "), count - 3),
     }
 }
 

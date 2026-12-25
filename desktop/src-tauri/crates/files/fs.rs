@@ -78,15 +78,8 @@ pub fn copy_tree(from: impl AsRef<Path>, to: impl AsRef<Path>) -> io::Result<()>
             "A whole drive can't be used here.",
         ));
     };
-    crate::disk::walk::copy_tree_with(
-        &from,
-        folder,
-        name,
-        crate::disk::checked::Gate::App,
-        false,
-        &mut |_, _| true,
-    )
-    .map(drop)
+    crate::disk::walk::copy_tree_with(&from, folder, name, crate::disk::checked::Gate::App)
+        .map(drop)
 }
 
 pub fn metadata(path: impl AsRef<Path>) -> io::Result<Metadata> {

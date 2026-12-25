@@ -34,7 +34,6 @@ interface SearchContext {
   openIn(route: string, place: OpenIn): void;
   places: SearchPlace[];
   quickHits?: readonly SearchHit[];
-  personalFiles?: readonly SearchHit[];
 }
 
 interface SearchResults {
@@ -220,23 +219,9 @@ export function useSearchHits(context: SearchContext): SearchResults {
 
   const hits = useMemo(() => {
     const now = Date.now();
-    const found = [
-      ...(context.quickHits ?? []),
-      ...(context.personalFiles ?? []),
-      ...local,
-      ...remote.hits,
-    ];
+    const found = [...(context.quickHits ?? []), ...local, ...remote.hits];
     return rankHits(found, kind, words, uses, context.here, now).ranked;
-  }, [
-    local,
-    remote.hits,
-    kind,
-    uses,
-    words,
-    context.here,
-    context.quickHits,
-    context.personalFiles,
-  ]);
+  }, [local, remote.hits, kind, uses, words, context.here, context.quickHits]);
 
   return {
     hits,

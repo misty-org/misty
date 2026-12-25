@@ -20,7 +20,7 @@ use crate::notify::Notices;
 use crate::outbox::{Outbox, OUTBOX_LIMIT};
 use crate::peer::{self, Peer, PeerClass, PeerPolicy};
 use crate::processes::Processes;
-use crate::project_bridge::{parse_lsp_language, ProjectBridge};
+use crate::project_bridge::ProjectBridge;
 use crate::project_folders::{ProjectFolders, Refusal};
 use crate::realtime::Realtime;
 use crate::runs::Runs;
@@ -127,10 +127,6 @@ fn refused((code, message): Refusal) -> HostError {
         code: code.to_owned(),
         message,
     }
-}
-
-fn spoken(language: &str) -> Result<project::LspLanguage, Refusal> {
-    parse_lsp_language(language).map_err(|error| ("invalid", error))
 }
 
 fn json_reply(value: &impl serde::Serialize) -> Reply {
@@ -312,7 +308,7 @@ pub(crate) fn start_with(
             }),
         )
     };
-    let project_bridge = ProjectBridge::new(clients.clone(), project_folders);
+    let project_bridge = ProjectBridge::new(project_folders);
     project_bridge.reach_servers(crate::ssh_projects::SshProjects::new(
         paths.clone(),
         "ssh".into(),
@@ -564,7 +560,6 @@ impl Host {
         self.processes.client_gone(id);
         self.engines.client_gone(id);
         self.mcp.client_gone(id);
-        self.project_bridge.client_gone(id);
         self.remote.bridge_gone(id);
         tracing::info!(
             event = "host.client.detach",

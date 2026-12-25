@@ -4,7 +4,6 @@ import {
   Bell,
   Cpu,
   FileDiff,
-  Folder,
   FolderGit2,
   GitBranch,
   GitFork,
@@ -40,7 +39,6 @@ type SettingsArea =
   | "projects"
   | "diffs"
   | "worktrees"
-  | "files"
   | "chat"
   | "snap-shot"
   | "voice"
@@ -69,7 +67,6 @@ export const settingsAreas: Record<SettingsArea, SettingsAreaInfo> = {
   git: { label: "Git", icon: GitBranch, group: "Workspace" },
   diffs: { label: "Diffs", icon: FileDiff, group: "Workspace" },
   worktrees: { label: "Worktrees", icon: GitFork, group: "Workspace" },
-  files: { label: "Files", icon: Folder, group: "Workspace" },
   chat: { label: "Chat", icon: MessagesSquare, group: "Workspace" },
   agents: { label: "Agents", icon: spaceIcons.agents, group: "Tools" },
   engines: { label: "Engines", icon: Cpu, group: "Tools" },
@@ -94,7 +91,6 @@ export const settingsAreaOrder: readonly SettingsArea[] = [
   "git",
   "diffs",
   "worktrees",
-  "files",
   "chat",
   "agents",
   "engines",
@@ -162,21 +158,10 @@ const settingsBlocks: readonly SettingsBlock[] = [
   section("notifications", "notifications", undefined),
   section("appearance", "appearance", "Theme"),
   section("appearance", "display", "Display", { also: ["accessibility"] }),
-  section("appearance", "editor", "Editor"),
   section("git", "source-control", "Source control"),
   section("projects", "projects", undefined, resource),
   section("diffs", "diffs", undefined),
   section("worktrees", "worktrees", undefined),
-  section("files", "files-access", "This computer", resource),
-  section("files", "files-agents", "Agent access", resource),
-  section("files", "files-google-drive", "Google Drive", resource),
-  section("files", "files-onedrive", "OneDrive", resource),
-  section("files", "files-dropbox", "Dropbox", resource),
-  section("files", "files-s3", "S3", resource),
-  section("files", "files-webdav", "WebDAV", resource),
-  section("files", "files-sftp", "SFTP", resource),
-  section("files", "files-versions", "Earlier versions"),
-  section("files", "files-backups", "Backups", resource),
   section("chat", "chat", undefined),
   section("snap-shot", "snap-shot", undefined),
   section("voice", "voice-audio", "Audio"),

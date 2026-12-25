@@ -25,7 +25,6 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Ellipsis, FileDiff, Info } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ScrollView, View, type ScrollViewInstance, type TextInputInstance } from "react-native";
-import { AgentsInWorkspace } from "@/editor/documents";
 import { BotApprovalBlock } from "@/bots/BotApprovalBlock";
 import { BotFace, useBotState } from "@/bots/BotRow";
 import { useAgents } from "@/model/agent_store";
@@ -60,10 +59,7 @@ export function ConversationScreen({ route, navigation }: NativeStackScreenProps
             navigation={navigation}
           />
         ) : (
-          <>
-            {conversation.workspace_id ? <AgentsInWorkspace id={conversation.workspace_id} /> : null}
-            <Transcript key={conversation.id} conversation={conversation} navigation={navigation} />
-          </>
+          <Transcript key={conversation.id} conversation={conversation} navigation={navigation} />
         )
       ) : (
         <>
@@ -212,16 +208,13 @@ const shownAtOnce = 20;
 const nearEnd = 120;
 const wordsOf = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
 
-export function Transcript({
+function Transcript({
   conversation,
   navigation,
-  header,
   bot,
 }: {
   conversation: Conversation;
   navigation: PagesNavigation;
-  /** In place of its own, such as in the Editor. */
-  header?: ReactNode;
   bot?: {
     name: string;
     header: ReactNode;
@@ -425,7 +418,7 @@ export function Transcript({
 
   return (
     <>
-      {bot?.header ?? header ?? (
+      {bot?.header ?? (
         <PageHeader
           title={conversation.title}
           line={[workspace?.name, conversation.branch, computer?.name].filter(Boolean).join(" · ")}

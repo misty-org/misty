@@ -22,7 +22,7 @@ import { Ban, ChevronDown, ChevronUp, CornerDownRight, CornerLeftUp, Ellipsis, L
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, View, type ScrollViewInstance, type TextInputInstance } from "react-native";
 import { PersonSheet } from "@/chats/PersonSheet";
-import { DraftFiles, useFilePicks } from "@/files/DraftFiles";
+import { DraftFiles, useFilePicks } from "@/shell/DraftFiles";
 import { useDoing } from "@/model/asked";
 import { reasonOf } from "@/model/reason";
 import { useChats } from "@/model/chat_store";

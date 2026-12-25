@@ -1,20 +1,14 @@
-//! Projects on this computer, opened in the Editor of another device over Misty's server.
+//! Projects on this computer, opened on another device over Misty's server.
 //!
 //! `remote_control::handle_frame` has checked who asks. `ProjectBridge` checks the folder each time.
 
 use std::path::Path;
-use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
-use protocol::HostEvent;
 use serde_json::{json, Value};
 
 use super::app_requests::Working;
-use super::{
-    lock, pieces, random_id, str_arg, ActiveStream, DispatchOutcome, IncomingRequest,
-    RemoteControl, StreamKind,
-};
-use crate::project_bridge::parse_lsp_language;
+use super::{random_id, str_arg, DispatchOutcome, IncomingRequest, RemoteControl};
 use crate::project_folders::Refusal;
 
 const LONGEST_ERROR: usize = 500;
@@ -35,10 +29,6 @@ fn count(args: &Value, key: &str) -> Result<usize, Refusal> {
         .and_then(Value::as_u64)
         .and_then(|value| usize::try_from(value).ok())
         .ok_or_else(|| ("invalid", format!("Missing {key}.")))
-}
-
-fn value(of: impl serde::Serialize) -> Answer {
-    serde_json::to_value(of).map_err(|error| ("failed", error.to_string()))
 }
 
 impl RemoteControl {
@@ -80,120 +70,15 @@ impl RemoteControl {
                 });
             }
             "project.subscribe" => {
-                let root = str_arg(args, "root")?;
-                if let Some(run) = args.get("run_id").and_then(Value::as_str) {
-                    return self.run_stream(root, run, args["since"].as_u64().unwrap_or_default());
-                }
-                return self.project_stream(&owner, root);
-            }
-            op if op.starts_with("project.lsp.") => {
-                return self.project_lsp(request, subject, &owner);
+                return self.run_stream(
+                    str_arg(args, "root")?,
+                    str_arg(args, "run_id")?,
+                    args["since"].as_u64().unwrap_or_default(),
+                );
             }
             op => return Err(("unsupported", format!("Operation {op} is not supported."))),
         }
         Ok(DispatchOutcome::Async)
-    }
-
-    fn project_lsp(
-        self: &Arc<Self>,
-        request: &IncomingRequest,
-        subject: &str,
-        owner: &str,
-    ) -> Result<DispatchOutcome, Refusal> {
-        let args = &request.args;
-        // Its messages go to the stream the device opened for this project, so it names that stream.
-        let (client, root) = self.project_client(owner, str_arg(args, "stream_id")?)?;
-        let language =
-            parse_lsp_language(str_arg(args, "language")?).map_err(|error| ("invalid", error))?;
-        let allow = args["allow"] == true;
-        let bridge = self.project_bridge.clone();
-        match request.op.as_str() {
-            "project.lsp.status" => self.answer_later(request, subject, move || {
-                value(bridge.lsp_status(client, &root, language)?)
-            }),
-            "project.lsp.start" => self.answer_later(request, subject, move || {
-                value(bridge.lsp_start(client, &root, language, allow)?)
-            }),
-            "project.lsp.stop" => self.answer_later(request, subject, move || {
-                bridge.lsp_stop(client, &root, language)?;
-                Ok(json!({}))
-            }),
-            "project.lsp.install" => self.answer_later(request, subject, move || {
-                value(bridge.lsp_install(client, &root, language, allow)?)
-            }),
-            // Messages keep their order, so they are handed on before the next request is read. They hold what the
-            // person types, so the list of what other devices did says nothing about each.
-            "project.lsp.send" => {
-                if let Some(transfer) = args.get("transfer_id").and_then(Value::as_str) {
-                    let message = bridge.whole(owner, transfer)?;
-                    bridge.lsp_send(client, &root, language, message)?;
-                }
-                let messages = args.get("messages").and_then(Value::as_array);
-                for message in messages.into_iter().flatten().filter_map(Value::as_str) {
-                    bridge.lsp_send(client, &root, language, message.to_owned())?;
-                }
-                self.reply_small(&request.request_id, json!({}));
-            }
-            op => return Err(("unsupported", format!("Operation {op} is not supported."))),
-        }
-        Ok(DispatchOutcome::Async)
-    }
-
-    fn project_client(
-        &self,
-        owner: &str,
-        stream: &str,
-    ) -> Result<(u64, std::path::PathBuf), Refusal> {
-        match lock(&self.streams).get(stream) {
-            Some(ActiveStream {
-                virtual_client,
-                kind: StreamKind::Project { owner: of, root },
-            }) if of == owner => Ok((*virtual_client, root.clone())),
-            _ => Err((
-                "stream_gone",
-                "The connection to that project ended. Open it again.".into(),
-            )),
-        }
-    }
-
-    /// Code help in one project, as it happens. Its language servers end with the stream.
-    fn project_stream(
-        self: &Arc<Self>,
-        owner: &str,
-        root: &str,
-    ) -> Result<DispatchOutcome, Refusal> {
-        let root = self.project_bridge.followed(Path::new(root))?;
-        let stream_id = random_id("str_");
-        let virtual_client = self.next_virtual_client.fetch_add(1, Ordering::Relaxed);
-        let (queue, items) = pieces::StreamQueue::new();
-        let overflow = queue.overflow.clone();
-        self.clients.insert_sink(
-            virtual_client,
-            Arc::new(move |event| {
-                if let HostEvent::ProjectLsp { event_json, .. } = event {
-                    if let Ok(event) = serde_json::from_str::<Value>(&event_json) {
-                        queue.push(json!({ "event": "lsp", "lsp": event }));
-                    }
-                }
-            }),
-        );
-        let result = json!({ "root": root.to_string_lossy() });
-        lock(&self.streams).insert(
-            stream_id.clone(),
-            ActiveStream {
-                virtual_client,
-                kind: StreamKind::Project {
-                    owner: owner.to_owned(),
-                    root,
-                },
-            },
-        );
-        let (this, sid) = (self.clone(), stream_id.clone());
-        Ok(DispatchOutcome::Stream {
-            result,
-            stream_id,
-            flush: Box::new(move || this.drain_stream(sid, overflow, None, Some(items))),
-        })
     }
 
     /// Does the work away from the connection, which other requests share.
@@ -214,7 +99,7 @@ impl RemoteControl {
             }));
         });
         let mut working = Working::new(request, subject, answer);
-        working.routine = is_routine(&request.op, &request.args);
+        working.routine = is_routine(&request.args);
         self.runtime.spawn(self.clone().give_app_answer(
             request.request_id.clone(),
             random_id("prj_"),
@@ -224,10 +109,9 @@ impl RemoteControl {
 }
 
 /// What an open project asks for by itself all the time.
-fn is_routine(op: &str, args: &Value) -> bool {
-    op == "project.lsp.status"
-        || asked_of(args)
-            .is_some_and(|asked| asked["op"] == "waitForChange" || asked["op"] == "waitForRuns")
+fn is_routine(args: &Value) -> bool {
+    asked_of(args)
+        .is_some_and(|asked| asked["op"] == "waitForChange" || asked["op"] == "waitForRuns")
 }
 
 fn asked_of(args: &Value) -> Option<Value> {
@@ -352,15 +236,12 @@ mod tests {
         );
         let open = device.ask("project.folders", json!({}));
         assert_eq!(open["result"]["folders"][0]["name"], "site");
-        for op in [
-            "project.folders",
-            "project.call",
-            "project.subscribe",
-            "project.lsp.start",
-        ] {
+        for op in ["project.folders", "project.call", "project.subscribe"] {
             let refused = device.ask_from("dev-phone", false, op, json!({}));
             assert_eq!(refused["error"]["code"], "two_factor_required", "{op}");
         }
+        let gone = device.ask("project.lsp.start", json!({}));
+        assert_eq!(gone["error"]["code"], "unsupported");
     }
 
     #[test]
@@ -451,49 +332,6 @@ mod tests {
         assert!(!kept
             .iter()
             .any(|entry| entry.subject.contains("waitForChange")));
-    }
-
-    #[test]
-    fn code_help_asks_first_and_reaches_only_the_device_that_opened_the_project() {
-        let mut device = Device::new();
-        device
-            .remote
-            .project_bridge
-            .folders
-            .link(vec![device.site.clone()], None)
-            .unwrap();
-        let root = device.site.clone();
-        let opened = device.ask("project.subscribe", json!({ "root": root }));
-        let stream = opened["stream_id"].as_str().unwrap().to_owned();
-        let start = json!({ "stream_id": stream, "language": "go" });
-        assert_eq!(
-            device.ask("project.lsp.start", start.clone())["error"]["code"],
-            "trust_required"
-        );
-        assert_eq!(
-            device.ask_from("dev-other", true, "project.lsp.start", start.clone())["error"]["code"],
-            "stream_gone"
-        );
-        let client = lock(&device.remote.streams)[&stream].virtual_client;
-        device.remote.clients.send(
-            client,
-            HostEvent::ProjectLsp {
-                root: String::new(),
-                language: "go".into(),
-                event_json: r#"{"hello":1}"#.into(),
-            },
-        );
-        let pushed = next_frame(&device.runtime, &mut device.frames);
-        assert_eq!(pushed["type"], "host.stream");
-        assert_eq!(
-            pushed["data"],
-            json!({ "event": "lsp", "lsp": { "hello": 1 } })
-        );
-        device.remote.close_stream(&stream);
-        assert_eq!(
-            device.ask("project.lsp.start", start)["error"]["code"],
-            "stream_gone"
-        );
     }
 
     #[test]

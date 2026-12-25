@@ -40,23 +40,6 @@ export const pageSearchCommands = (["settings", "page"] as const).map((scope) =>
   }),
 );
 
-// These work while typing in the code, so they stay available in a text field.
-const editorBlockCommands = [
-  ["history", "Show or hide History", "Browse the checkout’s commits in Editor.", "G", "git log"],
-  ["problems", "Show or hide Problems", "List the errors and warnings in Editor.", "P", "errors"],
-  ["agent", "Show or hide Agent", "Open the workspace’s chats beside the code.", "A", "chat"],
-].map(([id, label, description, key, alias]) =>
-  command("workspace.show_" + id, label!, {
-    category: "Editor",
-    description: description!,
-    scope: "workspace",
-    aliases: [alias!, "editor block"],
-    mac: "Cmd+Option+" + key,
-    windows: "Ctrl+Alt+" + key,
-    allowInEditable: true,
-  }),
-);
-
 export const workbenchCommands: ShortcutCommandDefinition[] = [
   ...pageSearchCommands,
   command("tab.closeAll", "Close all editor tabs", {
@@ -74,7 +57,6 @@ export const workbenchCommands: ShortcutCommandDefinition[] = [
     scope: "workspace",
     desktopOnly: true,
   }),
-  ...editorBlockCommands,
   command("app.forceReload", "Reload Misty window", {
     description: "Confirm and reload this window after saving recovery data.",
     category: "View",

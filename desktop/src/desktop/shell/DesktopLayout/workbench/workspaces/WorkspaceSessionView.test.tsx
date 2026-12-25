@@ -93,6 +93,7 @@ function renderSession(kind: "agent" | "terminal" = "agent") {
   return render(
     <WorkspaceSessionView
       tabs={<div>Tabs</div>}
+      terminal={null}
       scope="scope"
       account="usr_alex"
       workspaceId="ws-1"
@@ -274,6 +275,7 @@ describe("WorkspaceSessionView structured sessions", () => {
     render(
       <WorkspaceSessionView
         tabs={<div>Tabs</div>}
+        terminal={null}
         scope="scope"
         account="usr_alex"
         workspaceId="ws-orbit-a"
@@ -336,6 +338,7 @@ describe("WorkspaceSessionView structured sessions", () => {
       render(
         <WorkspaceSessionView
           tabs={null}
+          terminal={null}
           scope="scope"
           account="usr_alex"
           workspaceId="ws-1"

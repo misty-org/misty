@@ -1,69 +1,40 @@
-//! Cherry-pick and revert, and continuing or stopping whatever Git is in the middle of.
+//! Cherry-pick and revert, and continuing or stopping one that waits for the person.
 
 use std::path::Path;
 
-use crate::git::{Failure, Repo};
-use crate::git_client::GitMutationResult;
-use crate::git_recovery::{self as recovery, record};
-use crate::git_snapshot::name_files;
+use crate::git::{name_files, Failure, Repo, LONG};
 use crate::path::check_git_revision;
 
 /// Which parent a merge commit is compared with, or nothing for an ordinary commit.
-pub(crate) fn mainline(repo: &Repo, sha: &str) -> Option<&'static str> {
+fn mainline(repo: &Repo, sha: &str) -> Option<&'static str> {
     repo.oid(&format!("{sha}^2")).map(|_| "1")
 }
 
-fn pick(root: &Path, sha: &str, command: &'static str) -> Result<GitMutationResult, String> {
+fn pick(root: &Path, sha: &str, command: &'static str) -> Result<(), String> {
     let rev = check_git_revision(sha)?;
     let repo = Repo::write_files(root)?;
     repo.ensure_idle()?;
-    let title = repo
-        .ask(["log", "-1", "--format=%h %s", &rev])
+    repo.oid(&format!("{rev}^{{commit}}"))
         .ok_or("That commit isn't here any more. Refresh history.")?;
-    let verb = if command == "revert" {
-        "Revert"
-    } else {
-        "Cherry-pick"
-    };
-    record(&repo, &format!("{verb} {title}"), None, || {
-        let mut run = repo
-            .run()
-            .with_hooks()
-            .env("GIT_EDITOR", "true")
-            .args([command, "--no-edit"]);
-        if let Some(parent) = mainline(&repo, &rev) {
-            run = run.args(["-m", parent]);
-        }
-        let ran = run.arg(&rev).run().map(|_| ());
-        settle_pick(&repo, command, ran)
-    })
+    let mut run = repo
+        .run()
+        .with_hooks()
+        .env("GIT_EDITOR", "true")
+        .args([command, "--no-edit"]);
+    if let Some(parent) = mainline(&repo, &rev) {
+        run = run.args(["-m", parent]);
+    }
+    let ran = run.arg(&rev).run().map(|_| ());
+    settle(&repo, command, ran)
 }
 
-/// Turns how a cherry-pick or revert ended into an outcome.
-fn settle_pick(
-    repo: &Repo,
-    command: &str,
-    ran: Result<(), Failure>,
-) -> Result<GitMutationResult, String> {
-    let outcome = |text: &str| GitMutationResult {
-        sha: repo.head(),
-        outcome: Some(text.into()),
-        ..Default::default()
-    };
+/// Accepts a stop at a conflict, which waits for the person, and changes that are already here.
+fn settle(repo: &Repo, command: &str, ran: Result<(), Failure>) -> Result<(), String> {
     let Err(error) = ran else {
-        return Ok(outcome(if command == "revert" {
-            "Reverted the commit."
-        } else {
-            "Added the commit to this branch."
-        }));
+        return Ok(());
     };
-    let conflicts = repo.conflicts();
-    if !conflicts.is_empty() {
-        return Ok(GitMutationResult {
-            conflicted_files: conflicts,
-            paused: true,
-            ..outcome("conflicts")
-        });
+    if !repo.conflicts().is_empty() {
+        return Ok(());
     }
     let said = format!("{}\n{}", error.stdout(), error.stderr());
     let nothing = [
@@ -73,21 +44,14 @@ fn settle_pick(
     ]
     .iter()
     .any(|sign| said.contains(sign));
-    let staged = repo
-        .run()
-        .args(["diff", "--cached", "--quiet"])
-        .run()
-        .is_err();
-    if nothing && !staged {
+    if nothing && !has_staged(repo) {
         if repo.unfinished() == Some(command) {
             repo.run()
                 .args([command, "--skip"])
                 .run()
                 .map_err(|e| e.plain(None))?;
         }
-        return Ok(outcome(
-            "Those changes are already here, so nothing was committed.",
-        ));
+        return Ok(());
     }
     if repo.unfinished() == Some(command) {
         // Something other than a conflict stopped it, such as a hook. Leave nothing half done.
@@ -96,22 +60,31 @@ fn settle_pick(
     Err(error.detail())
 }
 
-pub fn git_cherry_pick(root: &Path, sha: &str) -> Result<GitMutationResult, String> {
+fn has_staged(repo: &Repo) -> bool {
+    repo.run()
+        .args(["diff", "--cached", "--quiet"])
+        .run()
+        .is_err()
+}
+
+pub(crate) fn git_cherry_pick(root: &Path, sha: &str) -> Result<(), String> {
     pick(root, sha, "cherry-pick")
 }
 
-pub fn git_revert(root: &Path, sha: &str) -> Result<GitMutationResult, String> {
+pub(crate) fn git_revert(root: &Path, sha: &str) -> Result<(), String> {
     pick(root, sha, "revert")
 }
 
-/// Finishes a merge, rebase, cherry-pick or revert once its conflicts are resolved and staged.
-pub fn git_continue(root: &Path) -> Result<GitMutationResult, String> {
+/// The cherry-pick or revert that waits for the person.
+fn waiting(repo: &Repo) -> Option<&'static str> {
+    repo.unfinished()
+        .filter(|what| matches!(*what, "cherry-pick" | "revert"))
+}
+
+/// Finishes a cherry-pick or revert once its conflicts are resolved and staged.
+pub(crate) fn git_continue(root: &Path) -> Result<(), String> {
     let repo = Repo::write_files(root)?;
-    let what = repo.unfinished().ok_or("There is nothing to continue.")?;
-    if what == "rebase" {
-        drop(repo);
-        return crate::git_rebase::git_rebase_continue(root);
-    }
+    let what = waiting(&repo).ok_or("There is nothing to continue.")?;
     let conflicts = repo.conflicts();
     if !conflicts.is_empty() {
         return Err(format!(
@@ -119,7 +92,6 @@ pub fn git_continue(root: &Path) -> Result<GitMutationResult, String> {
             name_files(conflicts.iter().map(String::as_str))
         ));
     }
-    let open = recovery::waiting(&repo);
     let ran = repo
         .run()
         .with_hooks()
@@ -127,41 +99,25 @@ pub fn git_continue(root: &Path) -> Result<GitMutationResult, String> {
         .args([what, "--continue"])
         .run()
         .map(|_| ());
-    let mut result = if what == "merge" {
-        ran.map_err(|e| e.detail())?;
-        GitMutationResult {
-            sha: repo.head(),
-            outcome: Some("The merge is done.".into()),
-            ..Default::default()
-        }
-    } else if let Err(error) = ran {
-        let staged = repo
-            .run()
-            .args(["diff", "--cached", "--quiet"])
-            .run()
-            .is_err();
-        if staged {
-            // A hook refused. The resolved files stay as they are.
-            return Err(error.detail());
-        }
-        settle_pick(&repo, what, Err(error))?
-    } else {
-        settle_pick(&repo, what, Ok(()))?
-    };
-    result.recovery_point = recovery::settle(&repo).or(open);
-    Ok(result)
+    match ran {
+        // A hook refused. The resolved files stay as they are.
+        Err(error) if has_staged(&repo) => Err(error.detail()),
+        ran => settle(&repo, what, ran),
+    }
 }
 
-/// Stops whatever is in progress and goes back to where it started.
-pub fn git_stop(root: &Path, only: Option<&str>) -> Result<GitMutationResult, String> {
+/// Stops a cherry-pick or revert and goes back to where it started.
+pub(crate) fn git_stop(root: &Path, command: &str) -> Result<(), String> {
     let repo = Repo::write_files(root)?;
-    match repo.unfinished() {
-        Some(what) if only.is_none_or(|only| only == what) => recovery::stop(&repo, what),
-        _ => Err(format!(
-            "There is no {} in progress.",
-            only.unwrap_or("Git action")
-        )),
+    if waiting(&repo) != Some(command) {
+        return Err(format!("There is no {command} in progress."));
     }
+    repo.run()
+        .timeout(LONG)
+        .args([command, "--abort"])
+        .run()
+        .map(|_| ())
+        .map_err(|e| e.plain(None))
 }
 
 #[cfg(test)]

@@ -1,7 +1,7 @@
 import { checkoutNote } from "@misty/work/workspaces/worktree_names";
 import { EmptyState, GroupRow, IconButton, NavRow, Icon, Notice, PageHeader, RowGroup, SectionHeading, Spinner, Text } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { Ellipsis, FileDiff, Folder, FolderGit2, GitBranch, GitCommitHorizontal, GitPullRequest, Play, Plus, SquareCode, SquareTerminal, CircleDot } from "lucide-react-native";
+import { Ellipsis, FileDiff, Folder, FolderGit2, GitBranch, GitCommitHorizontal, GitPullRequest, Play, Plus, SquareTerminal, CircleDot } from "lucide-react-native";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -61,7 +61,6 @@ function Opened({ workspace, problem: made, navigation }: { workspace: Workspace
         {online && unread ? <Notice tone="error" message={unread} action={{ label: "Try again", onPress: () => void Promise.all([tree.reload(), changes.reload()]) }} className="mx-3" /> : null}
         {online ? (
           <RowGroup>
-            <GroupRow icon={SquareCode} label="Editor" onPress={() => navigation.navigate("Editor", { workspaceId: id })} />
             {repository?.git ? (
               <>
                 <GroupRow icon={GitBranch} label="Branch" value={changes.answer?.status.branch} acts busy={!changes.answer && changes.loading} onPress={() => setSheet("branch")} />

@@ -29,7 +29,7 @@ import {
   createLocalWorkspace,
   updateLocalWorkspace,
   requestWorkspace,
-  workspacePathFrom,
+  workspacePath,
   workspaceRouteId,
   useWorkspaceCatalog,
   useWorkspaceBoardButton,
@@ -54,9 +54,6 @@ const WorkspaceJumpPalette = lazyPart(() =>
 );
 
 type Open = (view: WorkspaceView) => void;
-
-const herePath = (spaceId: string | null, id: string) =>
-  workspacePathFrom(activeLayoutView(useWorkspaceStore.getState().layout)?.route, spaceId, id);
 
 export function WorkspaceCommands({ onOpen }: { onOpen: Open }) {
   const { account, profile, windowId } = useNavigationOwner();
@@ -148,7 +145,7 @@ function WorkspaceCommandsInScope({
             () => mounted.current,
             () => {
               setIntent(undefined);
-              revealDestination(herePath(spaceId, next.id), onOpen);
+              revealDestination(workspacePath(spaceId, next.id), onOpen);
             },
           );
           return;
@@ -166,7 +163,7 @@ function WorkspaceCommandsInScope({
             )
           ) {
             setIntent(undefined);
-            revealDestination(herePath(spaceId, next.id), onOpen);
+            revealDestination(workspacePath(spaceId, next.id), onOpen);
           }
           return;
         }
@@ -178,7 +175,7 @@ function WorkspaceCommandsInScope({
           );
           if (existing) {
             setIntent(undefined);
-            revealDestination(herePath(spaceId, existing.id), onOpen);
+            revealDestination(workspacePath(spaceId, existing.id), onOpen);
             return;
           }
         }
@@ -199,7 +196,7 @@ function WorkspaceCommandsInScope({
   const close = () => setIntent(undefined);
   function visit(id: string) {
     close();
-    revealDestination(herePath(spaceId, id), onOpen);
+    revealDestination(workspacePath(spaceId, id), onOpen);
   }
   const visible = useMemo(
     () => workspaceNavigationOrder(tree.ordered, groupBy, projects, sidebar),

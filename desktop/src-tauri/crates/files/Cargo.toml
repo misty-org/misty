@@ -22,9 +22,7 @@ tauri = { version = "2", features = ["protocol-asset", "macos-private-api", "tra
 tempfile = "3"
 tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt-multi-thread", "sync", "time"] }
 uuid = { version = "1", features = ["v4"] }
-inventory = "0.3"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
 
 [dev-dependencies]
 ctor = "0.8"

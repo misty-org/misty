@@ -33,7 +33,7 @@ describe("workspace route memory", () => {
     expect(useAppRouteMemoryStore.getState().lastAppRoute).toBe("/agents");
   });
 
-  it.each(["/code", "/marketplace", "/home", "/browser"])(
+  it.each(["/code", "/marketplace", "/home", "/browser", "/editor", "/files"])(
     "recovers an old %s startup into Work",
     async (lastAppRoute) => {
       localStorage.setItem(
@@ -47,7 +47,7 @@ describe("workspace route memory", () => {
   );
 });
 
-it.each(["/spaces/project/files", "/files"])("remembers %s across reloads", async (route) => {
+it.each(["/spaces/project/files", "/tasks"])("remembers %s across reloads", async (route) => {
   useAppRouteMemoryStore.getState().rememberAppRoute(route);
   await useAppRouteMemoryStore.persist.rehydrate();
   expect(useAppRouteMemoryStore.getState().lastAppRoute).toBe(route);

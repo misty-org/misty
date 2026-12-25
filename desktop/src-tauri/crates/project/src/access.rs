@@ -12,24 +12,14 @@ use crate::files::{
 };
 use crate::find::{self, FoundItem};
 use crate::forge;
-use crate::git::{self, GitAvailability};
-use crate::git_advanced::{
-    self, GitBisectStatus, GitBlameLine, GitLfsStatus, GitLostCommit, GitSubmoduleItem,
-    GitWorktreeItem,
-};
-use crate::git_client::{
-    self, GitCommitDetail, GitFileDiffDetail, GitMutationResult, GitRemoteInfo, GitStashEntry,
-    GitTagInfo, MergeOptions, PushOptions,
-};
+use crate::git_blame::{self, GitBlameLine};
+use crate::git_client::{self, GitRemoteInfo};
 use crate::git_commit_actions::{self, Change, CommitState, Outcome};
 use crate::git_conflicts::{self, Conflict, Resolution};
 use crate::git_ops::{
     self, CommitQuery, CommitSelection, GitBranchesSnapshot, GitCommitSummary, GitStatusSnapshot,
 };
-use crate::git_pick;
-use crate::git_preview::{self, GitActionPreview, GitPreviewRequest};
-use crate::git_rebase::{self, GitRebaseStatus, GitRebaseStep};
-use crate::git_recovery::{self, GitRecoveryPoint};
+use crate::git_worktree::{self, GitWorktreeItem};
 use crate::html_preview;
 use crate::item_changes::{self, Mutation, MutationResult, Owner};
 use crate::path::resolve_workspace_path;
@@ -60,18 +50,6 @@ pub enum ProjectRequest {
         relative: String,
         #[serde(default)]
         content: String,
-    },
-    CreateFolder {
-        relative: String,
-    },
-    RenameEntry {
-        from: String,
-        to: String,
-        #[serde(default)]
-        expected: Option<String>,
-    },
-    DeleteEntry {
-        relative: String,
     },
     TrashEntry {
         relative: String,
@@ -111,18 +89,13 @@ pub enum ProjectRequest {
         #[serde(default)]
         options: ProjectSearchOptions,
     },
-    GitAvailability,
     GitStatus,
     GitCommits {
         #[serde(default = "default_limit")]
         limit: u32,
         #[serde(default)]
         offset: u32,
-        #[serde(default)]
-        all: bool,
         anchor: Option<String>,
-        #[serde(default)]
-        search: Option<String>,
     },
     GitBranches,
     GitStage {
@@ -144,10 +117,6 @@ pub enum ProjectRequest {
         #[serde(default)]
         untracked: bool,
     },
-    GitWorkingDiff {
-        #[serde(default = "default_scope")]
-        scope: String,
-    },
     /// Everything a review shows, with new files in it.
     GitReview {
         #[serde(default = "default_scope")]
@@ -158,15 +127,6 @@ pub enum ProjectRequest {
     GitCommitDiff {
         sha: String,
         parent_number: Option<u32>,
-    },
-    GitCommitDetails {
-        sha: String,
-        parent_number: Option<u32>,
-    },
-    GitFileDiff {
-        path: String,
-        #[serde(default)]
-        staged: bool,
     },
     GitSwitchBranch {
         name: String,
@@ -179,177 +139,20 @@ pub enum ProjectRequest {
         #[serde(default)]
         checkout: bool,
     },
-    GitBranchRename {
-        old_name: String,
-        new_name: String,
-    },
-    GitBranchDelete {
-        name: String,
-        #[serde(default)]
-        force: bool,
-    },
-    GitCommitAmend {
-        message: Option<String>,
-        #[serde(default)]
-        stage_all: bool,
-    },
-    GitFetch {
-        remote: Option<String>,
-        #[serde(default)]
-        prune: bool,
-    },
-    GitMerge {
-        source: String,
-        /// The branch that receives the merge. The open one when missing.
-        #[serde(default)]
-        into: Option<String>,
-        #[serde(default)]
-        no_ff: bool,
-        #[serde(default)]
-        squash: bool,
-    },
-    GitCherryPick {
-        sha: String,
-    },
-    GitRevert {
-        sha: String,
-    },
-    /// Finishes the merge, rebase, cherry-pick or revert in progress.
-    GitContinue,
-    /// Stops the action in progress and goes back to where it started.
-    GitStop,
-    GitStashList,
-    GitStashSave {
-        message: Option<String>,
-        #[serde(default)]
-        include_untracked: bool,
-    },
-    GitStashApply {
-        index: u32,
-        /// The stash the person picked, in case the list moved.
-        #[serde(default)]
-        oid: Option<String>,
-        #[serde(default)]
-        pop: bool,
-    },
-    GitStashDrop {
-        index: u32,
-        #[serde(default)]
-        oid: Option<String>,
-    },
-    GitTagsList,
-    GitTagCreate {
-        name: String,
-        target: Option<String>,
-        message: Option<String>,
-    },
-    GitTagDelete {
-        name: String,
-    },
-    GitTagPush {
-        name: String,
-        #[serde(default)]
-        remote: Option<String>,
-    },
     GitRemotesList,
-    GitRemoteAdd {
-        name: String,
-        url: String,
-    },
-    GitRemoteRename {
-        old_name: String,
-        new_name: String,
-    },
-    GitRemoteRemove {
-        name: String,
-    },
     GitPushSafe {
-        remote: Option<String>,
-        branch: Option<String>,
-        #[serde(default)]
-        force_with_lease: bool,
-        /// The remote's commit from the preview. A force push needs it.
-        #[serde(default)]
-        expected_remote_sha: Option<String>,
         #[serde(default)]
         set_upstream: bool,
-    },
-    GitPreviewAction {
-        preview: GitPreviewRequest,
-    },
-    GitRecoveryList,
-    GitRecoveryUndo {
-        id: String,
-        /// The preview's token, needed when the branch has newer commits.
-        #[serde(default)]
-        token: Option<String>,
-    },
-    GitRebasePlan {
-        onto: String,
-        #[serde(default)]
-        branch: Option<String>,
-    },
-    GitRebaseStatus,
-    GitRebaseStart {
-        onto: String,
-        #[serde(default)]
-        branch: Option<String>,
-        #[serde(default)]
-        steps: Vec<GitRebaseStep>,
-    },
-    GitRebaseContinue,
-    GitRebaseSkip,
-    GitRebaseAbort,
-    GitReset {
-        target: String,
-        mode: String,
     },
     GitFileBlame {
         relative: String,
     },
-    GitFileHistory {
-        relative: String,
-        #[serde(default = "default_limit")]
-        limit: u32,
-    },
-    GitBisectStatus,
-    GitBisectStart {
-        bad: String,
-        good: String,
-    },
-    GitBisectMark {
-        verdict: String,
-    },
-    GitBisectReset,
     GitWorktreeList,
     GitWorktreeAdd {
         path: String,
         branch: String,
         #[serde(default)]
         create_branch: bool,
-    },
-    GitWorktreeRemove {
-        path: String,
-        #[serde(default)]
-        force: bool,
-    },
-    GitSubmodulesList,
-    GitSubmodulesUpdate {
-        #[serde(default = "default_true")]
-        init: bool,
-    },
-    GitLfsStatus,
-    GitLfsPull,
-    GitLfsTrack {
-        pattern: String,
-    },
-    GitLostCommits {
-        #[serde(default = "default_limit")]
-        limit: u32,
-    },
-    GitRecoverCommit {
-        sha: String,
-        branch_name: String,
     },
     /// An unmerged file as it is now.
     GitConflict {
@@ -404,10 +207,6 @@ pub enum ProjectRequest {
     },
 }
 
-fn default_true() -> bool {
-    true
-}
-
 fn default_limit() -> u32 {
     100
 }
@@ -433,7 +232,6 @@ pub enum ProjectResponse {
     Ok,
     Index(Vec<ProjectIndexEntry>),
     SearchHits(Vec<ProjectSearchHit>),
-    GitAvailability(GitAvailability),
     GitStatus(GitStatusSnapshot),
     GitCommits(Vec<GitCommitSummary>),
     GitBranches(GitBranchesSnapshot),
@@ -441,22 +239,12 @@ pub enum ProjectResponse {
         patch: String,
     },
     GitReview(crate::git_review::GitReview),
-    GitCommitDetail(GitCommitDetail),
-    GitFileDiff(GitFileDiffDetail),
-    GitMutation(GitMutationResult),
-    GitStashes(Vec<GitStashEntry>),
-    GitTags(Vec<GitTagInfo>),
+    GitMutation {
+        outcome: String,
+    },
     GitRemotes(Vec<GitRemoteInfo>),
-    GitPreview(GitActionPreview),
-    GitRecoveryPoints(Vec<GitRecoveryPoint>),
-    GitRebasePlan(Vec<GitRebaseStep>),
-    GitRebaseStatus(GitRebaseStatus),
     GitBlame(Vec<GitBlameLine>),
-    GitBisect(GitBisectStatus),
     GitWorktrees(Vec<GitWorktreeItem>),
-    GitSubmodules(Vec<GitSubmoduleItem>),
-    GitLfs(GitLfsStatus),
-    GitLostCommits(Vec<GitLostCommit>),
     /// Nothing once the file is resolved.
     GitConflict(Option<Conflict>),
     GitCommitState(CommitState),
@@ -544,14 +332,6 @@ impl LocalProjectAccess {
                 files::create_file(root, &relative, &content)?;
                 Ok(ProjectResponse::Ok)
             }
-            ProjectRequest::CreateFolder { relative } => {
-                files::create_folder(root, &relative)?;
-                Ok(ProjectResponse::Ok)
-            }
-            ProjectRequest::RenameEntry { from, to, expected } => {
-                file_ops::rename_entry(root, &from, &to, expected.as_deref())?;
-                Ok(ProjectResponse::Ok)
-            }
             ProjectRequest::TrashEntry { relative, expected } => {
                 file_ops::trash_entry(root, &relative, expected.as_deref())?;
                 Ok(ProjectResponse::Ok)
@@ -576,32 +356,21 @@ impl LocalProjectAccess {
             } => Ok(ProjectResponse::RunFiles(
                 run_log::served()?.files(root, &run_id, &paths, ended)?,
             )),
-            ProjectRequest::DeleteEntry { relative } => {
-                files::delete_entry(root, &relative)?;
-                Ok(ProjectResponse::Ok)
-            }
             ProjectRequest::IndexFiles => Ok(ProjectResponse::Index(files::index_files(root)?)),
             ProjectRequest::SearchText { query, options } => Ok(ProjectResponse::SearchHits(
-                files::search_text(root, &query, options, files::Listing::Editor)?,
-            )),
-            ProjectRequest::GitAvailability => Ok(ProjectResponse::GitAvailability(
-                git::check_git_availability(),
+                files::search_text(root, &query, options, files::Listing::Project)?,
             )),
             ProjectRequest::GitStatus => Ok(ProjectResponse::GitStatus(git_ops::git_status(root)?)),
             ProjectRequest::GitCommits {
                 limit,
                 offset,
-                all,
                 anchor,
-                search,
             } => Ok(ProjectResponse::GitCommits(git_ops::git_commits(
                 root,
                 &CommitQuery {
                     limit,
                     offset,
-                    all,
                     anchor: anchor.as_deref(),
-                    search: search.as_deref(),
                 },
             )?)),
             ProjectRequest::GitBranches => {
@@ -628,23 +397,12 @@ impl LocalProjectAccess {
             ProjectRequest::GitDiscard { path, untracked } => Ok(ProjectResponse::Text {
                 text: git_ops::git_discard(root, &path, untracked)?,
             }),
-            ProjectRequest::GitWorkingDiff { scope } => Ok(ProjectResponse::Diff {
-                patch: git_ops::git_working_diff(root, &scope)?,
-            }),
             ProjectRequest::GitReview { scope, base } => Ok(ProjectResponse::GitReview(
                 crate::git_review::git_review(root, &scope, base.as_deref())?,
             )),
             ProjectRequest::GitCommitDiff { sha, parent_number } => Ok(ProjectResponse::Diff {
                 patch: git_ops::git_commit_diff(root, &sha, parent_number)?,
             }),
-            ProjectRequest::GitCommitDetails { sha, parent_number } => {
-                Ok(ProjectResponse::GitCommitDetail(
-                    git_client::git_commit_details(root, &sha, parent_number)?,
-                ))
-            }
-            ProjectRequest::GitFileDiff { path, staged } => Ok(ProjectResponse::GitFileDiff(
-                git_client::git_file_diff(root, &path, staged)?,
-            )),
             ProjectRequest::GitSwitchBranch { name, create } => {
                 git_ops::git_switch_branch(root, &name, create)?;
                 Ok(ProjectResponse::Ok)
@@ -657,206 +415,28 @@ impl LocalProjectAccess {
                 git_client::git_branch_create(root, &name, start_point.as_deref(), checkout)?;
                 Ok(ProjectResponse::Ok)
             }
-            ProjectRequest::GitBranchRename { old_name, new_name } => {
-                Ok(ProjectResponse::GitMutation(git_client::git_branch_rename(
-                    root, &old_name, &new_name,
-                )?))
-            }
-            ProjectRequest::GitBranchDelete { name, force } => Ok(ProjectResponse::GitMutation(
-                git_client::git_branch_delete(root, &name, force)?,
-            )),
-            ProjectRequest::GitCommitAmend { message, stage_all } => {
-                Ok(ProjectResponse::GitMutation(git_client::git_commit_amend(
-                    root,
-                    message.as_deref(),
-                    stage_all,
-                )?))
-            }
-            ProjectRequest::GitFetch { remote, prune } => {
-                git_client::git_fetch(root, remote.as_deref(), prune)?;
-                Ok(ProjectResponse::Ok)
-            }
-            ProjectRequest::GitMerge {
-                source,
-                into,
-                no_ff,
-                squash,
-            } => Ok(ProjectResponse::GitMutation(git_client::git_merge(
-                root,
-                &source,
-                MergeOptions {
-                    into: into.as_deref(),
-                    no_ff,
-                    squash,
-                },
-            )?)),
-            ProjectRequest::GitCherryPick { sha } => Ok(ProjectResponse::GitMutation(
-                git_pick::git_cherry_pick(root, &sha)?,
-            )),
-            ProjectRequest::GitRevert { sha } => Ok(ProjectResponse::GitMutation(
-                git_pick::git_revert(root, &sha)?,
-            )),
-            ProjectRequest::GitContinue => {
-                Ok(ProjectResponse::GitMutation(git_pick::git_continue(root)?))
-            }
-            ProjectRequest::GitStop => Ok(ProjectResponse::GitMutation(git_pick::git_stop(
-                root, None,
-            )?)),
-            ProjectRequest::GitStashList => Ok(ProjectResponse::GitStashes(
-                git_client::git_stash_list(root)?,
-            )),
-            ProjectRequest::GitStashSave {
-                message,
-                include_untracked,
-            } => Ok(ProjectResponse::GitMutation(git_client::git_stash_save(
-                root,
-                message.as_deref(),
-                include_untracked,
-            )?)),
-            ProjectRequest::GitStashApply { index, oid, pop } => Ok(ProjectResponse::GitMutation(
-                git_client::git_stash_apply(root, index, oid.as_deref(), pop)?,
-            )),
-            ProjectRequest::GitStashDrop { index, oid } => Ok(ProjectResponse::GitMutation(
-                git_client::git_stash_drop(root, index, oid.as_deref())?,
-            )),
-            ProjectRequest::GitTagsList => {
-                Ok(ProjectResponse::GitTags(git_client::git_tags_list(root)?))
-            }
-            ProjectRequest::GitTagCreate {
-                name,
-                target,
-                message,
-            } => {
-                git_client::git_tag_create(root, &name, target.as_deref(), message.as_deref())?;
-                Ok(ProjectResponse::Ok)
-            }
-            ProjectRequest::GitTagDelete { name } => Ok(ProjectResponse::GitMutation(
-                git_client::git_tag_delete(root, &name)?,
-            )),
-            ProjectRequest::GitTagPush { name, remote } => Ok(ProjectResponse::GitMutation(
-                git_client::git_tag_push(root, &name, remote.as_deref())?,
-            )),
             ProjectRequest::GitRemotesList => Ok(ProjectResponse::GitRemotes(
                 git_client::git_remotes_list(root)?,
             )),
-            ProjectRequest::GitRemoteAdd { name, url } => {
-                git_client::git_remote_add(root, &name, &url)?;
-                Ok(ProjectResponse::Ok)
+            ProjectRequest::GitPushSafe { set_upstream } => {
+                git_client::git_push(root, set_upstream)?;
+                Ok(ProjectResponse::GitMutation {
+                    outcome: "pushed".into(),
+                })
             }
-            ProjectRequest::GitRemoteRename { old_name, new_name } => {
-                git_client::git_remote_rename(root, &old_name, &new_name)?;
-                Ok(ProjectResponse::Ok)
-            }
-            ProjectRequest::GitRemoteRemove { name } => Ok(ProjectResponse::GitMutation(
-                git_client::git_remote_remove(root, &name)?,
-            )),
-            ProjectRequest::GitPushSafe {
-                remote,
-                branch,
-                force_with_lease,
-                expected_remote_sha,
-                set_upstream,
-            } => Ok(ProjectResponse::GitMutation(git_client::git_push(
-                root,
-                PushOptions {
-                    remote: remote.as_deref(),
-                    branch: branch.as_deref(),
-                    force: force_with_lease,
-                    expected: expected_remote_sha.as_deref(),
-                    set_upstream,
-                },
-            )?)),
-            ProjectRequest::GitPreviewAction { preview } => Ok(ProjectResponse::GitPreview(
-                git_preview::preview_history_action(root, &preview)?,
-            )),
-            ProjectRequest::GitRecoveryList => Ok(ProjectResponse::GitRecoveryPoints(
-                git_recovery::list_recovery_points(root)?,
-            )),
-            ProjectRequest::GitRecoveryUndo { id, token } => Ok(ProjectResponse::GitMutation(
-                git_recovery::undo_recovery_point(root, &id, token.as_deref())?,
-            )),
-            ProjectRequest::GitRebasePlan { onto, branch } => Ok(ProjectResponse::GitRebasePlan(
-                git_rebase::git_rebase_plan(root, &onto, branch.as_deref())?,
-            )),
-            ProjectRequest::GitRebaseStatus => Ok(ProjectResponse::GitRebaseStatus(
-                git_rebase::git_rebase_status(root)?,
-            )),
-            ProjectRequest::GitRebaseStart {
-                onto,
-                branch,
-                steps,
-            } => Ok(ProjectResponse::GitMutation(git_rebase::git_rebase_start(
-                root,
-                &onto,
-                branch.as_deref(),
-                steps,
-            )?)),
-            ProjectRequest::GitRebaseContinue => Ok(ProjectResponse::GitMutation(
-                git_rebase::git_rebase_continue(root)?,
-            )),
-            ProjectRequest::GitRebaseSkip => Ok(ProjectResponse::GitMutation(
-                git_rebase::git_rebase_skip(root)?,
-            )),
-            ProjectRequest::GitRebaseAbort => Ok(ProjectResponse::GitMutation(
-                git_rebase::git_rebase_abort(root)?,
-            )),
-            ProjectRequest::GitReset { target, mode } => Ok(ProjectResponse::GitMutation(
-                git_rebase::git_reset(root, &target, &mode)?,
-            )),
             ProjectRequest::GitFileBlame { relative } => Ok(ProjectResponse::GitBlame(
-                git_advanced::git_file_blame(root, &relative)?,
-            )),
-            ProjectRequest::GitFileHistory { relative, limit } => Ok(ProjectResponse::GitCommits(
-                git_advanced::git_file_history(root, &relative, limit)?,
-            )),
-            ProjectRequest::GitBisectStatus => Ok(ProjectResponse::GitBisect(
-                git_advanced::git_bisect_status(root)?,
-            )),
-            ProjectRequest::GitBisectStart { bad, good } => Ok(ProjectResponse::GitBisect(
-                git_advanced::git_bisect_start(root, &bad, &good)?,
-            )),
-            ProjectRequest::GitBisectMark { verdict } => Ok(ProjectResponse::GitBisect(
-                git_advanced::git_bisect_mark(root, &verdict)?,
-            )),
-            ProjectRequest::GitBisectReset => Ok(ProjectResponse::GitBisect(
-                git_advanced::git_bisect_reset(root)?,
+                git_blame::git_file_blame(root, &relative)?,
             )),
             ProjectRequest::GitWorktreeList => Ok(ProjectResponse::GitWorktrees(
-                git_advanced::git_worktree_list(root)?,
+                git_worktree::git_worktree_list(root)?,
             )),
             ProjectRequest::GitWorktreeAdd {
                 path,
                 branch,
                 create_branch,
             } => {
-                git_advanced::git_worktree_add(root, &path, &branch, create_branch)?;
+                git_worktree::git_worktree_add(root, &path, &branch, create_branch)?;
                 Ok(ProjectResponse::Ok)
-            }
-            ProjectRequest::GitWorktreeRemove { path, force } => Ok(ProjectResponse::GitMutation(
-                git_advanced::git_worktree_remove(root, &path, force)?,
-            )),
-            ProjectRequest::GitSubmodulesList => Ok(ProjectResponse::GitSubmodules(
-                git_advanced::git_submodules_list(root)?,
-            )),
-            ProjectRequest::GitSubmodulesUpdate { init } => Ok(ProjectResponse::Text {
-                text: git_advanced::git_submodules_update(root, init)?,
-            }),
-            ProjectRequest::GitLfsStatus => {
-                Ok(ProjectResponse::GitLfs(git_advanced::git_lfs_status(root)?))
-            }
-            ProjectRequest::GitLfsPull => Ok(ProjectResponse::Text {
-                text: git_advanced::git_lfs_pull(root)?,
-            }),
-            ProjectRequest::GitLfsTrack { pattern } => Ok(ProjectResponse::Text {
-                text: git_advanced::git_lfs_track(root, &pattern)?,
-            }),
-            ProjectRequest::GitLostCommits { limit } => Ok(ProjectResponse::GitLostCommits(
-                git_advanced::git_lost_commits(root, limit)?,
-            )),
-            ProjectRequest::GitRecoverCommit { sha, branch_name } => {
-                Ok(ProjectResponse::GitMutation(
-                    git_advanced::git_recover_commit(root, &sha, &branch_name)?,
-                ))
             }
             ProjectRequest::GitConflict { path } => Ok(ProjectResponse::GitConflict(Some(
                 git_conflicts::inspect(root, &path)?,

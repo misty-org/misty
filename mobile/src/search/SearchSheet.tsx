@@ -9,15 +9,13 @@ import { shortTime } from "@/chats/time";
 import { useDoing } from "@/model/asked";
 import { reasonOf } from "@/model/reason";
 import { useSearchUses } from "@/model/search_store";
-import { FoundFiles } from "@/places/FoundFiles";
-import { useFilesFound } from "@/places/use_files_found";
 import type { PagesNavigation } from "@/shell/pages";
 import { HitButtons, HitDetails } from "./HitDetails";
-import { searchKinds, type Go, type PhoneHit, type PhoneSearchKind } from "./hits";
+import { searchKinds, type PhoneHit, type PhoneSearchKind } from "./hits";
 import { useLocalHits } from "./use_local_hits";
 import { useRemoteHits } from "./use_remote_hits";
 
-/** Finds anything in Misty: work, chats, messages, tasks, files, memory, skills and settings, and the person's own files. */
+/** Finds anything in Misty: work, chats, messages, tasks, files, memory, skills and settings. */
 export function SearchSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const navigation = useNavigation<PagesNavigation>();
   const [raw, setRaw] = useState("");
@@ -33,9 +31,6 @@ export function SearchSheet({ open, onClose }: { open: boolean; onClose: () => v
   const typed = Boolean(words);
   const local = useLocalHits(open, words);
   const remote = useRemoteHits(open, words, kind);
-  const own = useFilesFound(open && (kind === "all" || kind === "files") ? words : "");
-  const looking = own.some((item) => !item.files);
-  const ownShown = own.some((item) => item.files?.length || item.silent);
   const groups = useMemo(
     () => grouped(rankHits<PhoneHit>([...local, ...remote.hits], kind, words, uses).ranked, kind, typed),
     [kind, local, remote.hits, typed, uses, words],
@@ -53,19 +48,16 @@ export function SearchSheet({ open, onClose }: { open: boolean; onClose: () => v
     void run(hit.id, async () => {
       const go = await hit.open();
       note(hit.id, words);
-      leave(go);
+      close();
+      go(navigation);
     });
-  const leave = (go: Go) => {
-    close();
-    go(navigation);
-  };
   const empty = typed ? `Nothing matches “${words}”` : searchKinds.find((item) => item.kind === kind)?.empty;
   const trouble = problem ? <Notice tone="error" message={problem} action={{ label: "Dismiss", onPress: () => setProblem(undefined) }} className="mx-3 mb-2" /> : null;
   if (about)
     return (
       <BottomSheet full open={open} onClose={close} label={about.title} footer={<HitButtons opening={doing === about.id} onBack={() => setAbout(undefined)} onOpen={() => openHit(about)} />}>
         {trouble}
-        <HitDetails hit={about} onBack={() => setAbout(undefined)} onGo={leave} />
+        <HitDetails hit={about} onBack={() => setAbout(undefined)} />
       </BottomSheet>
     );
   return (
@@ -94,22 +86,14 @@ export function SearchSheet({ open, onClose }: { open: boolean; onClose: () => v
               when={hit.updatedAt && shortTime(Date.parse(hit.updatedAt))}
               end={doing === hit.id ? <Spinner /> : undefined}
               onPress={() => openHit(hit)}
-              onLongPress={hit.message || hit.facts || hit.link || hit.elsewhere ? () => setAbout(hit) : undefined}
+              onLongPress={hit.message || hit.facts || hit.link ? () => setAbout(hit) : undefined}
             />
           ))}
         </View>
       ))}
-      <FoundFiles
-        found={own}
-        words={words}
-        go={(act) => {
-          close();
-          act();
-        }}
-      />
-      {remote.waiting || looking ? (
+      {remote.waiting ? (
         <View className="items-center py-4"><Spinner label="Searching" /></View>
-      ) : groups.length || ownShown || remote.problem ? null : (
+      ) : groups.length || remote.problem ? null : (
         <Text tone="muted" className="px-6 pt-8 text-center">{empty}</Text>
       )}
     </BottomSheet>

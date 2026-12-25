@@ -198,9 +198,11 @@ pub(crate) fn run_windows_locked(
     env_vars.push((OsString::from("GIT_TERMINAL_PROMPT"), OsString::from("0")));
     env_vars.push((OsString::from("GIT_CONFIG_NOSYSTEM"), OsString::from("1")));
 
-    let arg_refs: Vec<&OsStr> = args.iter().map(|s| OsStr::new(s.as_str())).collect();
     let app_path = PathBuf::from(program);
-    let cmd_line = command_line(app_path.as_os_str(), &arg_refs);
+    let cmd_line = command_line(
+        std::iter::once(app_path.as_os_str())
+            .chain(args.iter().map(|arg| OsStr::new(arg.as_str()))),
+    );
     let env_block = environment_block(env_vars);
 
     let process = spawn(&Launch {

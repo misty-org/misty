@@ -3,13 +3,13 @@
 // before the run on its own computer, and a review comes back only when both are exactly as before.
 // An edit asked for in the editor has no run, so the lines it replaced are kept until it is decided
 // about. Files that may hold secrets never go to a model, so they have none of those.
+import { carryChange } from "@misty/work/project/three_way_merge";
 import {
-  carryChange,
   getAgentReview,
   restoreAgentReview,
   useAgentReviewStore,
   type AgentRun,
-} from "@/features/editor";
+} from "@misty/work/project/agent_review_store";
 import { agentAccountId } from "@/features/agents/run_events";
 import { hostOf } from "@misty/work/project/remote_folder";
 import { pathInFolder } from "@misty/work/project/agent_edit_items";

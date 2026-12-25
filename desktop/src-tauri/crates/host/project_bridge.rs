@@ -1,21 +1,16 @@
-//! Projects on this computer that the owner's other devices open in the Editor.
+//! Projects on this computer that the owner's other devices open in Work.
 //!
 //! It serves two ways in, by the same rules: a device that comes over SSH (`ClientMessage::Project*`), and a device
 //! that comes through Misty's server (`remote_projects.rs`). Which folders are open is decided in `ProjectFolders`.
 //! A folder on one of the owner's SSH servers is reached from here as well (`ssh_projects.rs`).
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
-use project::{
-    LocalProjectAccess, LspEvent, LspInstallResult, LspLanguage, LspManager, LspServerStatus,
-    ProjectAccess, ProjectRequest,
-};
-use protocol::{ClientMessage, HostEvent};
+use project::{LocalProjectAccess, ProjectAccess, ProjectRequest};
 
-use crate::clients::Clients;
 use crate::project_folders::{OpenFolder, ProjectFolders, Refusal};
 use crate::ssh_projects::{is_ssh, SshFolder, SshProjects};
 
@@ -43,40 +38,16 @@ type TransferKey = (String, String);
 
 pub(crate) struct ProjectBridge {
     pub(crate) folders: Arc<ProjectFolders>,
-    clients: Arc<Clients>,
-    /// Each device has its own language servers. Two editors can't share one.
-    lsp: Mutex<HashMap<u64, Arc<LspManager>>>,
     incoming: Mutex<HashMap<TransferKey, Transfer>>,
     answers: Mutex<HashMap<TransferKey, (String, Instant)>>,
     /// Projects on SSH servers. Set once when the host starts.
     ssh: OnceLock<Arc<SshProjects>>,
 }
 
-pub(crate) fn parse_lsp_language(raw: &str) -> Result<LspLanguage, String> {
-    match raw.trim().to_ascii_lowercase().as_str() {
-        "typescript" => Ok(LspLanguage::Typescript),
-        "python" => Ok(LspLanguage::Python),
-        "rust" => Ok(LspLanguage::Rust),
-        "go" => Ok(LspLanguage::Go),
-        other => Err(format!("Misty has no code help for {other}.")),
-    }
-}
-
-pub(crate) fn language_name(language: LspLanguage) -> &'static str {
-    match language {
-        LspLanguage::Typescript => "typescript",
-        LspLanguage::Python => "python",
-        LspLanguage::Rust => "rust",
-        LspLanguage::Go => "go",
-    }
-}
-
 impl ProjectBridge {
-    pub(crate) fn new(clients: Arc<Clients>, folders: Arc<ProjectFolders>) -> Arc<Self> {
+    pub(crate) fn new(folders: Arc<ProjectFolders>) -> Arc<Self> {
         Arc::new(Self {
             folders,
-            clients,
-            lsp: Mutex::default(),
             incoming: Mutex::default(),
             answers: Mutex::default(),
             ssh: OnceLock::new(),
@@ -105,17 +76,6 @@ impl ProjectBridge {
             .ok_or_else(|| ("failed", "SSH isn\u{2019}t ready on that computer.".into()))
     }
 
-    /// The project a device follows, as the computer or the server names it.
-    pub(crate) fn followed(&self, root: &Path) -> Result<PathBuf, Refusal> {
-        if is_ssh(root) {
-            return self
-                .folders
-                .open_on_server(root)
-                .map(|_| root.to_path_buf());
-        }
-        self.folders.open(root)
-    }
-
     pub(crate) fn open_folders(&self) -> Vec<OpenFolder> {
         self.folders.list()
     }
@@ -142,9 +102,7 @@ impl ProjectBridge {
 
     /// A worktree is a folder of its own, outside the project, so it has to be open too.
     fn check_paths(&self, root: &Path, request: &ProjectRequest) -> Result<(), Refusal> {
-        let (ProjectRequest::GitWorktreeAdd { path, .. }
-        | ProjectRequest::GitWorktreeRemove { path, .. }) = request
-        else {
+        let ProjectRequest::GitWorktreeAdd { path, .. } = request else {
             return Ok(());
         };
         if self.folders.may_hold(&root.join(path.trim())) {
@@ -246,142 +204,9 @@ impl ProjectBridge {
         Ok(text)
     }
 
-    fn servers(&self, client: u64) -> Arc<LspManager> {
-        let clients = self.clients.clone();
-        lock(&self.lsp)
-            .entry(client)
-            .or_insert_with(|| {
-                LspManager::new(Arc::new(move |event: LspEvent| {
-                    let (LspEvent::Message { root, language, .. }
-                    | LspEvent::Status { root, language, .. }) = &event;
-                    let Ok(event_json) = serde_json::to_string(&event) else {
-                        return;
-                    };
-                    clients.send(
-                        client,
-                        HostEvent::ProjectLsp {
-                            root: root.clone(),
-                            language: language_name(*language).to_owned(),
-                            event_json,
-                        },
-                    );
-                }))
-            })
-            .clone()
-    }
-
-    pub(crate) fn lsp_status(
-        &self,
-        client: u64,
-        root: &Path,
-        language: LspLanguage,
-    ) -> Result<LspServerStatus, Refusal> {
-        if let Some((ssh, at)) = self.on_server(root)? {
-            let ask = ClientMessage::ProjectLspStatus {
-                root: at.path.clone(),
-                language: language_name(language).into(),
-            };
-            return ssh.code_help(client, &at, ask);
-        }
-        Ok(self
-            .servers(client)
-            .status(&self.folders.open(root)?, language))
-    }
-
-    pub(crate) fn lsp_start(
-        &self,
-        client: u64,
-        root: &Path,
-        language: LspLanguage,
-        allow: bool,
-    ) -> Result<LspServerStatus, Refusal> {
-        if let Some((ssh, at)) = self.on_server(root)? {
-            let ask = ClientMessage::ProjectLspStart {
-                root: at.path.clone(),
-                language: language_name(language).into(),
-                allow,
-            };
-            return ssh.code_help(client, &at, ask);
-        }
-        let root = self.folders.open(root)?;
-        self.folders.check_code_help(&root, allow)?;
-        self.servers(client)
-            .start(&root, language)
-            .map_err(|error| ("failed", error))
-    }
-
-    pub(crate) fn lsp_send(
-        &self,
-        client: u64,
-        root: &Path,
-        language: LspLanguage,
-        message: String,
-    ) -> Result<(), Refusal> {
-        if let Some((ssh, at)) = self.on_server(root)? {
-            return ssh.say_to_code_help(client, &at, language, message);
-        }
-        self.servers(client)
-            .send(&self.folders.open(root)?, language, message)
-            .map_err(|error| ("failed", error))
-    }
-
-    pub(crate) fn lsp_stop(
-        &self,
-        client: u64,
-        root: &Path,
-        language: LspLanguage,
-    ) -> Result<(), Refusal> {
-        if let Some((ssh, at)) = self.on_server(root)? {
-            return ssh.stop_code_help(client, &at, language);
-        }
-        self.servers(client)
-            .stop(&self.folders.open(root)?, language);
-        Ok(())
-    }
-
-    pub(crate) fn lsp_install(
-        &self,
-        client: u64,
-        root: &Path,
-        language: LspLanguage,
-        allow: bool,
-    ) -> Result<LspInstallResult, Refusal> {
-        if let Some((ssh, at)) = self.on_server(root)? {
-            let ask = ClientMessage::ProjectLspInstall {
-                root: at.path.clone(),
-                language: language_name(language).into(),
-                allow,
-            };
-            return ssh.code_help(client, &at, ask);
-        }
-        let root: PathBuf = self.folders.open(root)?;
-        self.folders.check_code_help(&root, allow)?;
-        self.servers(client)
-            .install(&root, language)
-            .map_err(|error| ("failed", error))
-    }
-
-    /// Ends what a device had going here once it is gone.
-    pub(crate) fn client_gone(&self, client: u64) {
-        if let Some(ssh) = self.ssh.get() {
-            ssh.client_gone(client);
-        }
-        let servers = lock(&self.lsp).remove(&client);
-        if let Some(servers) = servers {
-            servers.stop_all();
-        }
-    }
-
     pub(crate) fn stop_all(&self) {
         if let Some(ssh) = self.ssh.get() {
             ssh.stop_all();
-        }
-        let all: Vec<_> = lock(&self.lsp)
-            .drain()
-            .map(|(_, servers)| servers)
-            .collect();
-        for servers in all {
-            servers.stop_all();
         }
     }
 }
@@ -413,9 +238,9 @@ fn split(text: &str) -> impl Iterator<Item = &str> {
 mod tests {
     use super::*;
 
-    fn bridge(dir: &Path, open: Vec<PathBuf>) -> Arc<ProjectBridge> {
+    fn bridge(dir: &Path, open: Vec<std::path::PathBuf>) -> Arc<ProjectBridge> {
         let folders = ProjectFolders::new(dir, None, Box::new(move || open.clone()));
-        ProjectBridge::new(Arc::new(Clients::default()), folders)
+        ProjectBridge::new(folders)
     }
 
     #[test]

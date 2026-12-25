@@ -14,7 +14,6 @@ import { availableTerminalAgents, workspaceAgents } from "./workspace_agent_cata
 import { failureText } from "@/desktop/shell/DesktopLayout/workbench/worktrees";
 import { getWorkspaceCatalog, workspaceRouteId, updateLocalWorkspace } from "./catalog";
 import { rememberSession, sessionKey } from "./workspace_sessions";
-import { showAgentTerminal } from "./agent_terminal";
 import { rememberTerminalTab } from "./agent_terminal_tabs";
 import { registerNewChat } from "./new_chat";
 import { useFileTarget } from "./files/workspace_file_target";
@@ -147,7 +146,6 @@ export async function startCreatedWorkspace(
       title: name,
       mode: inTerminal ? "terminal" : "chat",
     });
-    if (inTerminal) showAgentTerminal();
   } catch (cause) {
     if (current()) notify({ tone: "error", message: errorPrefix + failureText(cause) });
   }

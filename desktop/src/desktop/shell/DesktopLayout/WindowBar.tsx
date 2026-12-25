@@ -1,10 +1,5 @@
 import { useEffect, type ReactNode } from "react";
-import {
-  activeLayoutView,
-  useWorkspaceStore,
-  type MistyPage,
-  type WorkspaceView,
-} from "@/features/app-windows";
+import { activeLayoutView, useWorkspaceStore, type WorkspaceView } from "@/features/app-windows";
 import {
   Button,
   OverflowFadeText,
@@ -34,7 +29,6 @@ import {
   useWindowSpace,
 } from "@/features/spaces";
 import { useUserStore } from "@/features/account/core";
-import { BrowserTravel } from "@/features/browser";
 import { openWorkspaceRoute } from "./space_navigation";
 import { windowsCaptionSlotId } from "./WindowsTitlebarControls";
 
@@ -90,7 +84,6 @@ export function WindowBar(props: {
   side?: "left" | "right";
   captionSlot?: boolean;
   tray?: ReactNode;
-  section: MistyPage;
   onOpen(view: WorkspaceView): void;
 }) {
   const layout = useWorkspaceStore((state) => state.layout);
@@ -134,7 +127,7 @@ export function WindowBar(props: {
       clearsLights={side === "left" && platform() === "macos"}
       sidebarButton={!props.railOnly && <SidebarButton side={side} />}
       walkers={walkers}
-      history={props.section === "browser" ? <BrowserTravel /> : <SidebarNav />}
+      history={<SidebarNav />}
       searchShortcut={searchShortcut}
       onSearch={() => useSearchDialog.getState().setOpen(true)}
     >

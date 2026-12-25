@@ -13,11 +13,9 @@
     "code": "node ../packages/code/build.mjs",
     "terminal": "node ../packages/terminal/build.mjs",
     "licenses": "node ../tasks/mobile_licenses.ts",
-    "map": "node ../packages/map/build.mjs",
     "prebuild": "expo prebuild",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --config src/places/phone/tests/vitest.config.mjs",
-    "test:folders": "sh modules/folders/tests/run.sh"
+    "test": "vitest run"
   },
   "dependencies": {
     "@expo-google-fonts/inter": "^0.4.2",
@@ -39,7 +37,6 @@
     "expo-haptics": "~58.0.8",
     "expo-image": "~58.0.19",
     "expo-image-picker": "~58.0.10",
-    "expo-media-library": "~58.0.15",
     "expo-sharing": "~58.0.25",
     "expo-splash-screen": "~58.0.16",
     "expo-status-bar": "~58.0.6",

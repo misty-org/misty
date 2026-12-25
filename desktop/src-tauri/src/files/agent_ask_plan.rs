@@ -23,11 +23,11 @@ const FOLDERS_MOST: usize = 5;
 const CALL_WAIT: Duration = Duration::from_secs(270);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Want {
-    pub(crate) path: PathBuf,
-    pub(crate) access: Access,
+struct Want {
+    path: PathBuf,
+    access: Access,
     /// The call takes a folder with everything in it.
-    pub(crate) whole: bool,
+    whole: bool,
 }
 
 fn text(input: &Value, key: &str) -> Option<PathBuf> {
@@ -235,8 +235,8 @@ pub(crate) async fn ready(caller: &AgentCaller, name: &str, input: &Value) -> Re
     ready_for(caller, wants(name, input)).await
 }
 
-/// `ready` for the paths on this computer of a call that also reaches another one.
-pub(crate) async fn ready_for(caller: &AgentCaller, wants: Vec<Want>) -> Result<(), String> {
+/// `ready` for paths that are known already.
+async fn ready_for(caller: &AgentCaller, wants: Vec<Want>) -> Result<(), String> {
     if wants.is_empty() {
         return Ok(());
     }
@@ -249,7 +249,7 @@ pub(crate) async fn ready_for(caller: &AgentCaller, wants: Vec<Want>) -> Result<
     .await?;
     let ends = tokio::time::Instant::now() + CALL_WAIT;
     for (folder, access) in folders {
-        let asked = tokio::time::timeout_at(ends, for_folder(caller, None, &folder, access));
+        let asked = tokio::time::timeout_at(ends, for_folder(caller, &folder, access));
         if let Err(reason) = asked.await.unwrap_or_else(|_| Err(AWAY.into())) {
             let caller = caller.clone();
             return crate::files::blocking(move || Err(refused(&caller, &folder, reason))).await;

@@ -1,7 +1,7 @@
-//! The hidden items Files is making outside its queue: an archive being unpacked, a duplicate, a
-//! download. Each is noted in Misty's own folder before it is made, and cleared when the work ends
+//! The hidden items Misty is making: an archive being unpacked, a version coming
+//! back. Each is noted in Misty's own folder before it is made, and cleared when the work ends
 //! whichever way it ends, so one left by a crash or a lost drive is found and cleared at a later
-//! start. A transfer finds its own again, since its job goes on after a restart.
+//! start.
 use std::{
     ffi::{OsStr, OsString},
     path::{Path, PathBuf},
@@ -31,13 +31,6 @@ fn clear(path: &Path, note: Option<&Path>) {
     }
 }
 
-/// Clears what a job of the queue made and won't finish, now or once its drive is back.
-pub(crate) fn clear_part(path: &Path) {
-    if !matches!(settle::discard_tree(path, WalkFor::Files), Ok(true)) {
-        note(path);
-    }
-}
-
 /// A hidden name in a folder, and whatever is made under it. Once that has its final name there is
 /// nothing left here to clear.
 pub(crate) struct Unfinished {
@@ -56,10 +49,6 @@ impl Unfinished {
 
     pub(crate) fn name(&self) -> &OsStr {
         &self.name
-    }
-
-    pub(crate) fn path(&self) -> &Path {
-        &self.path
     }
 }
 
@@ -101,15 +90,15 @@ mod tests {
         let scratch = tempfile::tempdir().unwrap();
         let root = std::fs::canonicalize(scratch.path()).unwrap();
         let half = Unfinished::new(&root);
-        std::fs::create_dir_all(half.path().join("in")).unwrap();
-        std::fs::write(half.path().join("in/a.txt"), "half").unwrap();
-        let (path, noted) = (half.path().to_path_buf(), half.note.clone().unwrap());
+        std::fs::create_dir_all(half.path.join("in")).unwrap();
+        std::fs::write(half.path.join("in/a.txt"), "half").unwrap();
+        let (path, noted) = (half.path.to_path_buf(), half.note.clone().unwrap());
         // As a crash does: nothing runs on the way out.
         std::mem::forget(half);
         assert!(left_over().contains(&noted));
 
         let away = root.join("away").join(files_gate::held_name());
-        clear_part(&away);
+        note(&away).unwrap();
         let waits = folder().unwrap().join(away.file_name().unwrap());
         let theirs = root.join("notes.txt");
         std::fs::write(&theirs, "words").unwrap();
@@ -134,9 +123,9 @@ mod tests {
         let root = std::fs::canonicalize(scratch.path()).unwrap();
         for finish in [true, false] {
             let made = Unfinished::new(&root);
-            std::fs::write(made.path(), "whole").unwrap();
+            std::fs::write(&made.path, "whole").unwrap();
             if finish {
-                std::fs::rename(made.path(), root.join("done.txt")).unwrap();
+                std::fs::rename(&made.path, root.join("done.txt")).unwrap();
             }
             let noted = made.note.clone().unwrap();
             assert!(noted.exists());

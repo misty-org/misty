@@ -1,6 +1,6 @@
 import { Refused } from "@misty/work/host/refused";
 import { listen } from "@tauri-apps/api/event";
-import { isOfflineError } from "@/features/editor";
+import { isOfflineError } from "@/features/remote-projects";
 import { invoke } from "@/native/invoke";
 import type { Owner } from "./open_workspace";
 import { followSharedFolders } from "./shared_folders";

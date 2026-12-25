@@ -3,26 +3,7 @@ export { loadLinkPreview } from "./link-previews/api";
 export { configureLinkPreviews } from "./link-previews/settings";
 export { FileNameIcon, readFileFromPath, type MistyPickerSource } from "./picker";
 export { EmbeddedUniversalPreview } from "./preview/EmbeddedUniversalPreview";
-export { previewKind, type PreviewKind } from "./preview/preview_format";
-export type { PreviewText } from "./preview/EmbeddedUniversalPreviewView";
-export * from "./api/albums";
-export * from "./api/computers";
 export * from "./api/disk";
-export * from "./api/sources";
-export type {
-  ArchiveItem,
-  ArchiveLook,
-  MergePolicy,
-  Move,
-  OrganizeBy,
-  Period,
-  Plan,
-  PutBackDoubt,
-  RenameRule,
-  Steps,
-  TextFile,
-  Typed,
-} from "./api/ops";
 export {
   audioMimeTypes,
   imageMimeTypes,

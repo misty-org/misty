@@ -465,93 +465,29 @@ mod imp {
         pub(crate) fn raw(&self) -> RawFd {
             self.fd.as_raw_fd()
         }
-
-        pub(crate) fn sync(&self) -> io::Result<()> {
-            sync(self.raw())
-        }
-
-        /// Sets when the folder was made, as well as when it changed, where the system keeps both.
-        pub(crate) fn set_dates(
-            &self,
-            modified: Option<SystemTime>,
-            created: Option<SystemTime>,
-        ) -> io::Result<()> {
-            let handle = File::from(self.fd.try_clone()?);
-            handle.set_times(dates(modified, created))
-        }
     }
 
-    pub(crate) fn dates(
-        modified: Option<SystemTime>,
-        created: Option<SystemTime>,
-    ) -> std::fs::FileTimes {
-        let mut times = std::fs::FileTimes::new();
-        if let Some(modified) = modified {
-            times = times.set_modified(modified);
-        }
+    /// The date an item was made, where the system lets it be set.
+    pub(crate) fn made_on(created: SystemTime) -> std::fs::FileTimes {
+        let times = std::fs::FileTimes::new();
         #[cfg(target_os = "macos")]
-        if let Some(created) = created {
+        let times = {
             use std::os::macos::fs::FileTimesExt;
-            times = times.set_created(created);
-        }
+            times.set_created(created)
+        };
         #[cfg(not(target_os = "macos"))]
         let _ = created;
         times
     }
 
-    /// Whether a disk refused a flush because it has no such thing, as some network disks do.
-    fn cannot_flush(error: &io::Error) -> bool {
-        matches!(
-            error.raw_os_error(),
-            Some(libc::EINVAL | libc::ENOTSUP | libc::ENOTTY)
-        )
-    }
-
-    fn sync(fd: RawFd) -> io::Result<()> {
-        // SAFETY: fd is open.
-        match checked(unsafe { libc::fsync(fd) }) {
-            Err(error) if !cannot_flush(&error) => Err(error),
-            _ => Ok(()),
-        }
-    }
-
-    pub(crate) fn sync_file(file: &File) -> io::Result<()> {
-        sync(file.as_raw_fd())
-    }
-
-    /// Asks the drive itself to write out what it holds. On macOS `fsync` leaves it in the drive's
-    /// own cache, which losing power empties.
-    pub(crate) fn sync_drive(dir: &Dir) -> io::Result<()> {
-        #[cfg(target_os = "macos")]
-        {
-            // SAFETY: dir is open; F_FULLFSYNC takes no argument.
-            if unsafe { libc::fcntl(dir.raw(), libc::F_FULLFSYNC) } == 0 {
-                return Ok(());
-            }
-        }
-        sync(dir.raw())
-    }
-
     /// Whether the item is hidden, taken from its flags, and never whether it is locked: a locked
     /// copy couldn't be given its final name.
     #[cfg(target_os = "macos")]
-    fn set_hidden_flag(fd: RawFd, flags: u32) {
-        // SAFETY: fd is open.
-        unsafe {
-            libc::fchflags(fd, flags & libc::UF_HIDDEN);
-        }
-    }
-
-    #[cfg(target_os = "macos")]
     pub(crate) fn copy_file_flags(to: &File, flags: u32) {
-        set_hidden_flag(to.as_raw_fd(), flags);
-    }
-
-    pub(crate) fn copy_dir_flags(to: &Dir, flags: u32) {
-        #[cfg(target_os = "macos")]
-        set_hidden_flag(to.raw(), flags);
-        #[cfg(not(target_os = "macos"))]
-        let _ = (to, flags);
+        // SAFETY: to is open.
+        unsafe {
+            libc::fchflags(to.as_raw_fd(), flags & libc::UF_HIDDEN);
+        }
     }
 
     #[cfg(target_os = "macos")]
@@ -616,27 +552,19 @@ mod imp {
 
     /// Copies extended attributes (Finder tags among them) and access lists. A disk that can't hold
     /// them still gets the file, so a refusal is not an error.
-    fn copy_extended(from: RawFd, to: RawFd) {
+    pub(crate) fn copy_file_extended(from: &File, to: &File) {
         #[cfg(target_os = "macos")]
-        // SAFETY: both descriptors are open, and a null state asks for the defaults.
+        // SAFETY: both files are open, and a null state asks for the defaults.
         unsafe {
             libc::fcopyfile(
-                from,
-                to,
+                from.as_raw_fd(),
+                to.as_raw_fd(),
                 std::ptr::null_mut(),
                 libc::COPYFILE_XATTR | libc::COPYFILE_ACL,
             );
         }
         #[cfg(not(target_os = "macos"))]
         let _ = (from, to);
-    }
-
-    pub(crate) fn copy_file_extended(from: &File, to: &File) {
-        copy_extended(from.as_raw_fd(), to.as_raw_fd());
-    }
-
-    pub(crate) fn copy_dir_extended(from: &Dir, to: &Dir) {
-        copy_extended(from.raw(), to.raw());
     }
 
     pub(crate) fn clone_file(source: &File, to_dir: &Dir, to: &OsStr) -> io::Result<bool> {
@@ -843,48 +771,12 @@ mod imp {
         pub(crate) fn set_modified(&self, _modified: SystemTime) -> io::Result<()> {
             Ok(())
         }
-
-        pub(crate) fn set_dates(
-            &self,
-            _modified: Option<SystemTime>,
-            _created: Option<SystemTime>,
-        ) -> io::Result<()> {
-            Ok(())
-        }
-
-        pub(crate) fn sync(&self) -> io::Result<()> {
-            Ok(())
-        }
     }
 
-    pub(crate) fn dates(
-        modified: Option<SystemTime>,
-        created: Option<SystemTime>,
-    ) -> fs::FileTimes {
+    pub(crate) fn made_on(created: SystemTime) -> fs::FileTimes {
         use std::os::windows::fs::FileTimesExt;
-        let mut times = fs::FileTimes::new();
-        if let Some(modified) = modified {
-            times = times.set_modified(modified);
-        }
-        if let Some(created) = created {
-            times = times.set_created(created);
-        }
-        times
+        fs::FileTimes::new().set_created(created)
     }
-
-    pub(crate) fn sync_file(file: &File) -> io::Result<()> {
-        match file.sync_all() {
-            // A file opened only to read can't be flushed here; it was when it was written.
-            Err(error) if error.kind() == io::ErrorKind::PermissionDenied => Ok(()),
-            other => other,
-        }
-    }
-
-    pub(crate) fn sync_drive(_dir: &Dir) -> io::Result<()> {
-        Ok(())
-    }
-
-    pub(crate) fn copy_dir_flags(_to: &Dir, _flags: u32) {}
 
     fn wide(path: &Path) -> Vec<u16> {
         path.as_os_str().encode_wide().chain(Some(0)).collect()
@@ -920,16 +812,11 @@ mod imp {
 
     pub(crate) fn copy_file_extended(_from: &File, _to: &File) {}
 
-    pub(crate) fn copy_dir_extended(_from: &Dir, _to: &Dir) {}
-
     pub(crate) fn clone_file(_source: &File, _to_dir: &Dir, _to: &OsStr) -> io::Result<bool> {
         Ok(false)
     }
 }
 
-pub(crate) use imp::{
-    clone_file, copy_dir_extended, copy_dir_flags, copy_file_extended, dates, file_path, rename,
-    sync_drive, sync_file, Dir,
-};
+pub(crate) use imp::{clone_file, copy_file_extended, file_path, made_on, rename, Dir};
 #[cfg(target_os = "macos")]
 pub(crate) use imp::{copy_file_flags, locked};

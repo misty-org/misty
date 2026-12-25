@@ -13,7 +13,7 @@ vi.mock("@/features/account", async (original) => ({
 }));
 
 import { useRemoteDevicesStore } from "@/features/account";
-import { useSshHealthStore } from "@/features/editor";
+import { useSshHealthStore } from "@/features/remote-projects";
 import {
   addLocalRepository,
   getLocalRepositories,

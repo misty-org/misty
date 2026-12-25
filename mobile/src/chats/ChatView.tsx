@@ -33,7 +33,7 @@ import { useDraftFiles } from "@/model/draft_files";
 import { latest as latestVersion, useLibrary } from "@/model/library_store";
 import { showViewing } from "@/model/live";
 import { useNameColors, useSpace } from "@/model/space_store";
-import { DraftFiles, useFilePicks, useFilesOf } from "@/files/DraftFiles";
+import { DraftFiles, useFilePicks, useFilesOf } from "@/shell/DraftFiles";
 import { MessageBox } from "@/shell/MessageBox";
 import type { PagesNavigation } from "@/shell/pages";
 import { ChatFace, Face, aboutPerson, authorOf } from "./Face";

@@ -3,7 +3,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use futures_util::StreamExt;
-use reqwest::header::{HeaderMap, HeaderName, HeaderValue, CONTENT_LENGTH, CONTENT_TYPE};
+use reqwest::header::{HeaderName, HeaderValue, CONTENT_LENGTH, CONTENT_TYPE};
 use reqwest::Method;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -22,7 +22,7 @@ pub(crate) struct ServerError {
 }
 
 impl ServerError {
-    pub(super) fn new(status: u16, code: &str, message: impl Into<String>) -> Self {
+    fn new(status: u16, code: &str, message: impl Into<String>) -> Self {
         Self {
             status,
             code: code.to_owned(),
@@ -42,7 +42,7 @@ impl ServerError {
         )
     }
 
-    pub(super) fn of_answer(status: u16, body: &[u8]) -> Self {
+    fn of_answer(status: u16, body: &[u8]) -> Self {
         let parsed: Option<Value> = serde_json::from_slice(body).ok();
         let code = parsed
             .as_ref()
@@ -82,22 +82,7 @@ impl From<ServerError> for String {
 pub(crate) struct Answer {
     pub status: u16,
     pub location: Option<String>,
-    pub headers: HeaderMap,
     pub body: Vec<u8>,
-}
-
-/// What a request carries. Bytes are cheap to send again after a new nonce or token.
-#[derive(Clone)]
-pub(super) enum Sent {
-    Nothing,
-    Json(Value),
-    Bytes(bytes::Bytes),
-}
-
-impl From<Option<Value>> for Sent {
-    fn from(body: Option<Value>) -> Self {
-        body.map_or(Self::Nothing, Self::Json)
-    }
 }
 
 #[derive(Clone)]
@@ -129,15 +114,6 @@ impl Server {
         url::Url::parse(&joined).map_err(|_| ServerError::new(0, "bad_path", "A bad address."))
     }
 
-    /// Which account on which server this is.
-    pub(crate) fn scope(&self) -> String {
-        format!("{}\n{}", self.base, self.account)
-    }
-
-    pub(super) fn base(&self) -> &url::Url {
-        &self.base
-    }
-
     fn refresh_endpoint(&self) -> url::Url {
         let mut endpoint = self.base.clone();
         endpoint.set_path(&format!(
@@ -164,19 +140,6 @@ impl Server {
         body: Option<Value>,
         headers: &[(&str, &str)],
     ) -> Result<Answer, ServerError> {
-        self.request_through(None, method, path, body.into(), headers)
-            .await
-    }
-
-    /// `through` is for what takes longer than the account's own client waits.
-    pub(super) async fn request_through(
-        &self,
-        through: Option<&reqwest::Client>,
-        method: Method,
-        path: &str,
-        body: Sent,
-        headers: &[(&str, &str)],
-    ) -> Result<Answer, ServerError> {
         let url = self.url(path)?;
         let client = session::current(&self.base).map_err(|_| ServerError::signed_out())?;
         if client.require_account(&self.base, &self.account).is_err() {
@@ -187,9 +150,7 @@ impl Server {
         let mut nonced = false;
         for _ in 0..3 {
             let used = client.access_header();
-            let mut builder = through
-                .unwrap_or(&client.http)
-                .request(method.clone(), url.clone());
+            let mut builder = client.http.request(method.clone(), url.clone());
             if let Some((id, name)) = &device {
                 builder = builder.header("X-Misty-Device", id.as_str());
                 if let Ok(value) = HeaderValue::from_str(&segment(name)) {
@@ -207,19 +168,10 @@ impl Server {
                     .map_err(|_| ServerError::new(0, "bad_header", "A bad request header."))?;
                 builder = builder.header(header_name, header_value);
             }
-            match &body {
-                Sent::Json(body) => {
-                    builder = builder
-                        .header(CONTENT_TYPE, "application/json")
-                        .body(body.to_string());
-                }
-                Sent::Bytes(bytes) => {
-                    builder = builder
-                        .header(CONTENT_TYPE, "application/octet-stream")
-                        .header(CONTENT_LENGTH, bytes.len())
-                        .body(bytes.clone());
-                }
-                Sent::Nothing => {}
+            if let Some(body) = &body {
+                builder = builder
+                    .header(CONTENT_TYPE, "application/json")
+                    .body(body.to_string());
             }
             let builder = client
                 .authorize(builder, &method, &url, Token::Access)
@@ -255,16 +207,13 @@ impl Server {
                 return Ok(Answer {
                     status,
                     location,
-                    headers: response.headers().clone(),
                     body: Vec::new(),
                 });
             }
-            let headers = response.headers().clone();
             let body = body_of(response).await?;
             return Ok(Answer {
                 status,
                 location,
-                headers,
                 body,
             });
         }

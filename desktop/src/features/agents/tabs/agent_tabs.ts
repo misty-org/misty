@@ -65,36 +65,6 @@ export function trackAgentTab(
   followAgentPages(noteAgentPage);
 }
 
-/** Spawns a person-owned Chrome CEF tab inside a chat/toolkit browser without waiting for an agent. */
-export function openPersonAgentTab(conversationId: string, url?: string): string {
-  const scopeId = "person-" + crypto.randomUUID();
-  const target = url || "https://www.google.com/";
-  tabs.set(scopeId, {
-    scopeId,
-    viewId: "",
-    taskId: "",
-    runId: "",
-    url: target,
-    title: "",
-    lastUsed: Date.now(),
-    busy: 0,
-    byPerson: true,
-  });
-  addBrowserTab(
-    conversationId,
-    { id: "browser", label: "Browser", taskId: "" },
-    {
-      scopeId,
-      url: target,
-      title: "",
-      viewId: "",
-    },
-  );
-  timer ??= setInterval(() => void sleepIdleAgentTabs(), CHECK_MS);
-  followAgentPages(noteAgentPage);
-  return scopeId;
-}
-
 export function noteAgentPage(
   viewId: string,
   change: Partial<Pick<AgentBrowserTab, "url" | "title" | "loading" | "faviconUrl">>,
@@ -164,10 +134,9 @@ export async function wakeAgentTab(scopeId: string, host?: HTMLElement | null): 
 async function openAgentTab(scopeId: string, host?: HTMLElement | null): Promise<boolean> {
   const tab = tabs.get(scopeId);
   if (!tab) return false;
-  const named = tab.byPerson && !tab.taskId && !tab.runId ? tab.namedProfile : undefined;
   if (tab.viewId) return true;
   await makeRoom(scopeId);
-  const id = (named ? "person-profile-" : "agent-") + crypto.randomUUID();
+  const id = "agent-" + crypto.randomUUID();
   const finished = viewOfTab(scopeId)?.view.status === "done";
   const shown = shownPageBox(host);
   try {
@@ -178,13 +147,11 @@ async function openAgentTab(scopeId: string, host?: HTMLElement | null): Promise
         url: tab.url && tab.url !== "about:blank" ? tab.url : "https://www.google.com/",
         originSpaceId: "",
         personStore: personStore() || undefined,
-        ...(named ? { storeId: named.storeId } : {}),
-        agentRunId: finished || named ? undefined : tab.runId,
+        agentRunId: finished ? undefined : tab.runId,
         ...(shown ?? agentPageBounds()),
       },
     });
-    if (!named && !finished)
-      await invoke("agent_workspace_bind_scope", { taskId: tab.taskId, scopeId });
+    if (!finished) await invoke("agent_workspace_bind_scope", { taskId: tab.taskId, scopeId });
     if (!shown) await invoke("browser_webview_hide", { request: { id } });
   } catch {
     await invoke("browser_webview_close", { request: { id } }).catch(() => undefined);

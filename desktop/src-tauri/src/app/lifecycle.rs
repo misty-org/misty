@@ -127,8 +127,6 @@ pub fn run_event(app: &AppHandle, event: RunEvent) {
         }
         crate::project::terminal::leave_all();
         crate::app::workers::shutdown();
-        #[cfg(desktop)]
-        crate::background::shutdown();
         if QUIT_CONFIRMED.load(Ordering::SeqCst) {
             tauri::async_runtime::block_on(crate::engines::shutdown());
             #[cfg(all(desktop, not(test)))]

@@ -5,11 +5,10 @@ import {
   Hand,
   LockKeyhole,
   MoreHorizontal,
-  PictureInPicture2,
   ScrollText,
   ShieldAlert,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import {
   Button,
   DropdownMenu,
@@ -21,7 +20,6 @@ import {
   MenuTrigger,
   notify,
   OverflowFadeText,
-  PaneLoading,
   Text,
 } from "@misty/ui";
 import { aiSurfaceAPI } from "@/features/agents/runs/invocations/api";
@@ -32,67 +30,39 @@ import {
   useBrowserLog,
 } from "@/features/agents/browser-log/browser_log_store";
 import { agentTab } from "@/features/agents/tabs/agent_tabs";
-import { openChatBrowser } from "@/features/agents/tabs/agent_person_tabs";
 import { BrowserNavigationButtons, SignInsButton } from "@/features/browser";
 import { searchEngine, webAddress } from "@/features/browser/web_address";
 import { AgentBrowserStage } from "./AgentBrowserStage";
 import { AgentViewSwitcher } from "./AgentViewSwitcher";
-import { detachAgentBrowser, useAgentBrowser } from "./agent_browser_store";
+import { useAgentBrowser } from "./agent_browser_store";
 import { hostAddress } from "./host_address";
 
-/**
- * The browser in the toolkit side panel: spawns Chrome CEF immediately and also shows
- * pages opened by the chat's agents, with takeover controls when an agent is driving.
- */
-export function AgentBrowser({ conversationId }: { conversationId?: string }) {
-  const chat = useAgentBrowser((state) =>
-    conversationId ? state.chats[conversationId] : undefined,
-  );
+/** The pages a chat's agents have open, with the page held while an agent drives it. */
+export function AgentBrowser({ conversationId }: { conversationId: string }) {
+  const chat = useAgentBrowser((state) => state.chats[conversationId]);
   const tabs = useAgentBrowser((state) => state.tabs);
-  const log = useBrowserLog((state) => (conversationId ? state.chats[conversationId] : undefined));
+  const log = useBrowserLog((state) => state.chats[conversationId]);
   const [heldRun, setHeldRun] = useState<string>();
   const [editingAddress, setEditingAddress] = useState(false);
   const [addressDraft, setAddressDraft] = useState("");
-  const spawnedFor = useRef<string | undefined>(undefined);
   const view = chat?.views.find((item) => item.id === chat.shownView) ?? chat?.views[0];
   const shown = view && view.tabs.includes(view.shownScope) ? tabs[view.shownScope] : undefined;
 
-  useEffect(() => {
-    if (!conversationId || log || chat?.detached) return;
-    if (chat?.expanded && !chat.hidden && view && shown) {
-      spawnedFor.current = undefined;
-      return;
-    }
-    if (spawnedFor.current === conversationId) return;
-    spawnedFor.current = conversationId;
-    openChatBrowser(conversationId);
-  }, [conversationId, log, chat?.detached, chat?.expanded, chat?.hidden, view, shown]);
-
-  if (log && conversationId)
+  if (log)
     return (
       <section
         className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 p-1.5"
         aria-label="Browser log"
       >
-        {view ? (
-          <div className="flex min-w-0 shrink-0 items-center gap-1">
-            <Button variant="quiet" icon={Globe} onClick={() => closeBrowserLog(conversationId)}>
-              Back to the page
-            </Button>
-          </div>
-        ) : null}
+        <div className="flex min-w-0 shrink-0 items-center gap-1">
+          <Button variant="quiet" icon={Globe} onClick={() => closeBrowserLog(conversationId)}>
+            Back to the browser
+          </Button>
+        </div>
         <BrowserLog key={log.runId} runId={log.runId} callId={log.callId} openedAt={log.openedAt} />
       </section>
     );
-  if (!chat?.expanded || chat.hidden || !view || !shown)
-    return (
-      <section className="flex min-h-0 min-w-0 flex-1 flex-col" aria-label="Agent browser">
-        <FramedBar size="tools" className="px-2">
-          <SignInsButton />
-        </FramedBar>
-        <PaneLoading label="Starting browser" />
-      </section>
-    );
+  if (!chat || !view || !shown) return null;
 
   const page = shown.viewId;
   const runId = agentTab(view.shownScope)?.runId;
@@ -225,11 +195,6 @@ export function AgentBrowser({ conversationId }: { conversationId?: string }) {
                 onSelect={() => openBrowserLog(chat.conversationId, runId)}
               />
             ) : null}
-            <MenuItem
-              icon={PictureInPicture2}
-              label="Shrink to a picture"
-              onSelect={() => detachAgentBrowser(chat.conversationId)}
-            />
           </DropdownMenuContent>
         </DropdownMenu>
       </FramedBar>

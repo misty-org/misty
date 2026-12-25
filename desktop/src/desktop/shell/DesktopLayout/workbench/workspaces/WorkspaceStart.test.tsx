@@ -10,7 +10,6 @@ const f = vi.hoisted(() => ({
   engines: vi.fn(),
   extras: vi.fn(),
   agent: vi.fn(),
-  terminal: vi.fn(),
   scratch: vi.fn(),
   linked: vi.fn(),
   show: vi.fn(),
@@ -35,7 +34,6 @@ vi.mock("@/features/agents", () => ({
   openScratchTerminal: f.scratch,
   openWorkspaceAgent: f.agent,
 }));
-vi.mock("./agent_terminal", () => ({ showAgentTerminal: f.terminal }));
 vi.mock("@/features/engine-config/channels", () => ({
   OFFERED_ENGINES: ["codex", "claude", "gemini"],
   ENGINE_NAMES: { codex: "Codex", claude: "Claude Code", gemini: "Gemini CLI" },
@@ -227,14 +225,12 @@ it("only opens files for the new view's matching, verified root and stops listen
 it("opens the terminal of an agent that has no chat", async () => {
   await startCreatedWorkspace(scope, name, "/project", "codex", () => true);
   expect(f.show).toHaveBeenLastCalledWith(scope, name, expect.objectContaining({ mode: "chat" }));
-  expect(f.terminal).not.toHaveBeenCalled();
   await startCreatedWorkspace(scope, name, "/project", "amp", () => true);
   expect(f.show).toHaveBeenLastCalledWith(
     scope,
     name,
     expect.objectContaining({ title: "Amp", mode: "terminal" }),
   );
-  expect(f.terminal).toHaveBeenCalledOnce();
 });
 it("does not launch after leaving the newly created view", async () => {
   f.active = "other";

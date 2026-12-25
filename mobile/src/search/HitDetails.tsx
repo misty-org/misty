@@ -2,7 +2,7 @@ import { Button, ButtonPair, Icon, IconButton, Markdown, Notice, OptionRow, Spin
 import { goesOn } from "@misty/work/spaces/message_groups";
 import type { SpaceMessage } from "@misty/work/spaces/message_types";
 import * as Clipboard from "expo-clipboard";
-import { ArrowLeft, Check, CodeXml, Link } from "lucide-react-native";
+import { ArrowLeft, Check, Link } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 import { authorOf, Face } from "@/chats/Face";
@@ -12,12 +12,12 @@ import { messageLine, useChats } from "@/model/chat_store";
 import { useLoaded } from "@/model/loaded";
 import { server } from "@/model/server";
 import { messageOf } from "@/model/space_message";
-import type { Go, PhoneHit } from "./hits";
+import type { PhoneHit } from "./hits";
 
 /** One thing the search found, before it is opened: what is known about it, or the messages around it. */
-export function HitDetails({ hit, onBack, onGo }: { hit: PhoneHit; onBack: () => void; onGo: (go: Go) => void }) {
+export function HitDetails({ hit, onBack }: { hit: PhoneHit; onBack: () => void }) {
   const [copied, setCopied] = useState(false);
-  const { link, elsewhere } = hit;
+  const { link } = hit;
   return (
     <View className="gap-3 pb-3">
       <View className="flex-row items-center gap-1 px-2">
@@ -39,18 +39,13 @@ export function HitDetails({ hit, onBack, onGo }: { hit: PhoneHit; onBack: () =>
           ))}
         </View>
       ) : null}
-      {link || elsewhere ? (
-        <View>
-          {elsewhere ? <OptionRow label={elsewhere.label} mark={<Icon icon={CodeXml} color="cream-muted" />} onPress={() => onGo(elsewhere.go)} /> : null}
-          {link ? (
-            <OptionRow
-              label={copied ? "Copied" : "Copy link"}
-              line="It opens in Misty on a computer."
-              mark={<Icon icon={copied ? Check : Link} color="cream-muted" />}
-              onPress={() => void Clipboard.setStringAsync(link).then(() => setCopied(true))}
-            />
-          ) : null}
-        </View>
+      {link ? (
+        <OptionRow
+          label={copied ? "Copied" : "Copy link"}
+          line="It opens in Misty on a computer."
+          mark={<Icon icon={copied ? Check : Link} color="cream-muted" />}
+          onPress={() => void Clipboard.setStringAsync(link).then(() => setCopied(true))}
+        />
       ) : null}
     </View>
   );

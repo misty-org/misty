@@ -52,7 +52,7 @@ impl Desk {
     }
 
     fn no(&self, folder: &Path, access: Access) {
-        refuse(&self.data, "scout", None, folder, access).unwrap();
+        refuse(&self.data, "scout", folder, access).unwrap();
     }
 }
 

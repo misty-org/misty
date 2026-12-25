@@ -13,7 +13,6 @@ expo-env.d.ts
 /assets/boards/
 /assets/code/
 /assets/terminal/
-/assets/map/
 # Built by `npm run licenses`. It holds NOTICE, whose names stay out of every other file.
 /assets/licenses.json.txt
 # Pictures and office files are ignored everywhere else in the repository.

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { notify } from "@misty/ui";
-import { isOfflineError, mergeTextThreeWay } from "@/features/editor";
+import { isOfflineError } from "@/features/remote-projects";
+import { mergeTextThreeWay } from "@misty/work/project/three_way_merge";
 import { useWorkspaceViewFocused } from "@/features/app-windows";
 import { diskChanged, registerOpenFile, reviewOpenFile } from "./agent_reviews";
 import { createEditorWatcherReloadCoalescer } from "./editor_watcher_reload_coalescer";

@@ -1,10 +1,5 @@
-//! Files, Misty's own file manager: folders kept live, Get Info, tags, starred and recent items,
-//! search, copying and moving, undo, thumbnails and previews, and handing files to other apps. It opens the
-//! whole computer once the person allows it (`grant.rs`), through `files_gate.rs`.
-//!
-//! Also the files agents reach and the person's own picks: the agent file tools, lent folders'
-//! versions and the Trash for agents' changes, and picked files. Those keep to the narrower gates
-//! in `gated.rs`, whatever the person allowed Files.
+//! The files agents reach and the person's own picks: the agent file tools, the folders each agent
+//! may use, the versions and the Trash that undo what agents changed, picked files, and previews.
 //!
 //! Every path a window names reaches the disk only through `::files::disk`, which this folder
 //! alone may use (`gate_tests.rs` holds the rest of the code to that), as open, checked folder
@@ -12,64 +7,20 @@
 //! window. Agents reach the same code only through `agent_paths::admit` and the
 //! agent gate.
 
-pub mod clipboard;
+mod archive;
 mod date_added;
-pub mod drag_out;
-#[cfg(target_os = "macos")]
-pub(crate) mod drive_events;
-#[cfg(any(target_os = "macos", test))]
-mod ds_store;
-pub mod entry;
-pub(crate) mod files_gate;
-#[cfg(target_os = "macos")]
-mod finder_trash;
-mod fs_events;
-pub(crate) mod gated;
-pub mod grant;
-pub mod info;
-pub mod listing;
-pub mod open;
-mod paste_new;
-pub mod pick;
-pub mod places;
-pub mod progress;
-pub mod protocol;
-#[cfg(target_os = "macos")]
-mod quick_look_thumbnail;
-pub mod share;
-#[cfg(windows)]
-pub(crate) mod shell_thumbnail;
-mod system_clipboard;
-#[cfg(target_os = "macos")]
-mod system_thumbnail;
-pub mod terminal;
-pub mod thumbnail_cache;
-pub mod transfer;
-pub mod trash;
-pub mod versions;
-#[cfg(target_os = "macos")]
-pub(crate) mod video_frames;
-pub(crate) mod volume;
-pub mod watch;
-
-pub mod archive;
-pub mod archive_look;
-pub mod arrange;
-pub mod compress;
 pub mod db;
-pub mod jobs;
-pub mod ops;
-pub mod power;
-pub mod registered_ops;
-pub(crate) mod remote;
-pub mod runtime;
-pub mod search;
-pub mod starred;
-pub(crate) mod swap;
-pub mod tags;
-pub mod text_file;
-pub mod undo;
-pub(crate) mod unfinished;
+mod entry;
+mod files_gate;
+mod gated;
+mod listing;
+pub mod pick;
+pub mod protocol;
+mod tags;
+pub mod trash;
+mod unfinished;
+pub mod versions;
+pub(crate) mod volume;
 
 pub mod agent_access;
 pub mod agent_ask;
@@ -78,22 +29,12 @@ pub mod agent_paths;
 pub(crate) mod agent_reach;
 pub mod agent_trash;
 
+pub(crate) use unfinished::{clear_left_over, left_over};
+
 #[cfg(test)]
 mod gate_tests;
 
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
-
-static APP: OnceLock<tauri::AppHandle> = OnceLock::new();
-
-pub(crate) fn remember_app(app: &tauri::AppHandle) {
-    let _ = APP.set(app.clone());
-}
-
-pub(crate) fn app() -> Result<&'static tauri::AppHandle, String> {
-    APP.get()
-        .ok_or_else(|| "Files hasn't started yet.".to_owned())
-}
 
 pub(crate) use crate::project::person_window;
 
@@ -112,10 +53,6 @@ pub(crate) fn is_whole_drive(real: &Path) -> bool {
 
 pub(crate) fn asked_path(path: &str) -> Result<PathBuf, String> {
     ::files::disk::normalize_asked(Path::new(path)).map_err(|error| error.to_string())
-}
-
-pub(crate) fn asked_paths(paths: &[String]) -> Result<Vec<PathBuf>, String> {
-    paths.iter().map(|path| asked_path(path)).collect()
 }
 
 pub(crate) fn display_name(path: &Path) -> String {

@@ -12,7 +12,6 @@ const workspaceRoutes = [
   "/hub",
   "/chats",
   "/library",
-  "/files",
   "/mobile",
 ];
 
@@ -54,7 +53,7 @@ function normalizeRememberedRoute(path: string): string | null {
   if (typeof path !== "string") return null;
   const pathname = path.split(/[?#]/, 1)[0];
   if (
-    ["/home", "/new", "/browser", "/apps/browser"].includes(pathname) ||
+    ["/home", "/new", "/browser", "/editor", "/files", "/apps/browser"].includes(pathname) ||
     pathname.startsWith("/home/")
   )
     return defaultAppRoute;

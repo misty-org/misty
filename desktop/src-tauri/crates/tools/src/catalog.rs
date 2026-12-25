@@ -101,8 +101,8 @@ impl ActionSpec {
 /// `activity`, `shell`) are intentionally absent and rejected.
 pub fn valid_desktop_pages() -> &'static [&'static str] {
     &[
-        "work", "editor", "tasks", "calendar", "memory", "hub", "chats", "library", "browser",
-        "files", "mobile", "settings",
+        "work", "tasks", "calendar", "memory", "hub", "chats", "library", "browser", "mobile",
+        "settings",
     ]
 }
 
@@ -114,10 +114,6 @@ pub fn writable_setting_allowlist() -> &'static [&'static str] {
         "appearance.theme",
         "appearance.font_size",
         "appearance.compact_sidebar",
-        "editor.tab_size",
-        "editor.word_wrap",
-        "editor.minimap",
-        "editor.line_numbers",
         "notifications.sound",
     ]
 }
@@ -296,13 +292,13 @@ const CATALOG: &[ActionSpec] = {
         spec("worktree", "status", "Get git worktree status", Read, Private, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &["path"], &["path"], true),
         spec("worktree", "create", "Create a git worktree", Write, Public, Host, ReverseAction, OwnerOnly, FixedLimit::None, &["projectId", "branch"], &["projectId", "branch"], false),
         spec("worktree", "remove", "Remove a clean git worktree (force prohibited for Bots)", Destructive, Public, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &["path", "force"], &["path"], false),
-        spec("files", "places", "List owner's computers and storage places", Read, Private, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &[], &[], true),
-        spec("files", "list", "List files in an authorized folder or storage place", Read, Private, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &["place", "path"], &["path"], false),
-        spec("files", "read", "Read a file from an authorized folder", Read, Private, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &["place", "path"], &["path"], false),
-        spec("files", "write", "Write a file in an authorized folder (keeps version)", Write, Public, Host, EarlierVersion, OwnerOnly, FixedLimit::None, &["place", "path", "content"], &["path", "content"], false),
-        spec("files", "move", "Move or rename a file", Write, Public, Host, ReverseAction, OwnerOnly, FixedLimit::None, &["place", "from", "to"], &["from", "to"], false),
-        spec("files", "trash", "Move a file to OS Trash", Write, Public, Host, Trash, OwnerOnly, FixedLimit::None, &["place", "path"], &["path"], false),
-        spec("files", "delete", "Permanently delete a file (prohibited; use trash)", Destructive, Public, Host, UndoKind::None, OwnerOnly, Never, &["place", "path"], &["path"], false),
+        spec("files", "places", "List the folders the agent may use on this computer", Read, Private, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &[], &[], true),
+        spec("files", "list", "List files in an authorized folder", Read, Private, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &["path"], &["path"], false),
+        spec("files", "read", "Read a file from an authorized folder", Read, Private, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &["path"], &["path"], false),
+        spec("files", "write", "Write a file in an authorized folder (keeps version)", Write, Public, Host, EarlierVersion, OwnerOnly, FixedLimit::None, &["path", "content"], &["path", "content"], false),
+        spec("files", "move", "Move or rename a file", Write, Public, Host, ReverseAction, OwnerOnly, FixedLimit::None, &["from", "to"], &["from", "to"], false),
+        spec("files", "trash", "Move a file to OS Trash", Write, Public, Host, Trash, OwnerOnly, FixedLimit::None, &["path"], &["path"], false),
+        spec("files", "delete", "Permanently delete a file (prohibited; use trash)", Destructive, Public, Host, UndoKind::None, OwnerOnly, Never, &["path"], &["path"], false),
 
         // --- OFFICE EDITORS (Headless Rust worker in M14, window-hosted earlier) ---
         spec("docs", "read", "Read a Misty Docs document", Read, Outside, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &["spaceId", "artifactId"], &["spaceId", "artifactId"], true),
@@ -322,13 +318,12 @@ const CATALOG: &[ActionSpec] = {
         spec("app", "ui_state", "Read open tabs and pane tree IDs", Read, Private, Window, UndoKind::None, OwnerOnly, FixedLimit::None, &[], &[], true),
         spec("app", "navigate", "Open or focus a valid desktop page", Write, Public, Window, ReverseAction, OwnerOnly, FixedLimit::None, &["page", "newTab"], &["page"], true),
         spec("app", "settings_get", "Read desktop settings schema and current values", Read, Private, Window, UndoKind::None, OwnerOnly, FixedLimit::None, &["key"], &[], true),
-        spec("app", "settings_update", "Update a safe appearance/editor preference (explicit allowlist only)", Write, Public, Window, ReverseAction, OwnerOnly, FixedLimit::None, &["key", "value"], &["key", "value"], false),
+        spec("app", "settings_update", "Update a safe appearance preference (explicit allowlist only)", Write, Public, Window, ReverseAction, OwnerOnly, FixedLimit::None, &["key", "value"], &["key", "value"], false),
         spec("app", "notify", "Show an in-app notification to owner", Write, Public, Window, UndoKind::None, OwnerOnly, FixedLimit::None, &["title", "body"], &["title"], true),
         spec("theme", "get", "Get active UI theme", Read, Public, Window, UndoKind::None, OwnerOnly, FixedLimit::None, &[], &[], true),
         spec("theme", "set", "Change active UI theme", Write, Public, Window, ReverseAction, OwnerOnly, FixedLimit::None, &["theme"], &["theme"], false),
         spec("preview", "list", "List workspace preview URLs", Read, Private, Window, UndoKind::None, OwnerOnly, FixedLimit::None, &[], &[], true),
         spec("preview", "open", "Open a URL in the workspace preview pane", Write, Public, Window, ReverseAction, OwnerOnly, FixedLimit::None, &["url"], &["url"], false),
-        spec("editor", "open", "Open a file at a line in Misty Editor", Write, Public, Window, ReverseAction, OwnerOnly, FixedLimit::None, &["path", "line"], &["path"], false),
         spec("workspaces", "list", "List owner's workspaces", Read, Private, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &[], &[], true),
         spec("chats", "list", "List owner's recent chats", Read, Private, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &["limit"], &[], true),
         spec("chats", "read", "Read messages from one of owner's chats", Read, Private, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &["sessionId", "limit"], &["sessionId"], true),

@@ -11,20 +11,19 @@ use std::{
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicU64, Ordering},
-        Mutex, MutexGuard, OnceLock, PoisonError,
+        Mutex, MutexGuard, PoisonError,
     },
     time::Duration,
 };
 
 use ::files::Access;
-use futures_util::future::BoxFuture;
 use serde::{Deserialize, Serialize};
 use storage::store::Store;
 use tauri::{AppHandle, Runtime, Webview};
 use tokio::sync::{oneshot, watch};
 
 use super::{
-    agent_access::{self, Device},
+    agent_access,
     agent_authorize::{self as authorize, shown, AgentCaller, Entry},
     agent_reach::{self as reach, Reach, Standing},
 };
@@ -33,10 +32,7 @@ use crate::agents::run_control::windows;
 #[path = "agent_ask_plan.rs"]
 mod plan;
 
-#[path = "agent_ask_elsewhere.rs"]
-mod elsewhere;
-
-pub(crate) use plan::{may_be_asked, ready, ready_for, ready_in_run, still_allowed, Want};
+pub(crate) use plan::{ready, ready_in_run, still_allowed};
 
 const ASKED: &str = "misty://agent-folder-question";
 const CLOSED: &str = "misty://agent-folder-question-closed";
@@ -85,8 +81,7 @@ pub struct Question {
     place: String,
     path: String,
     change: bool,
-    computer: Option<String>,
-    /// Whether "only this time" can be answered. A folder on another computer is kept there.
+    /// "Only this time" can be answered.
     once: bool,
 }
 
@@ -94,7 +89,6 @@ pub struct Question {
 struct About {
     account: String,
     agent: String,
-    computer: Option<Device>,
     folder: PathBuf,
     access: Access,
 }
@@ -345,20 +339,12 @@ fn join(asker: &Asker, about: About) -> Joined {
         question: Question {
             id: question.clone(),
             agent_id: about.agent.clone(),
-            place: match &about.computer {
-                None => place_of(&about.folder),
-                Some(_) => elsewhere::place_of(&about.folder),
-            },
+            place: place_of(&about.folder),
             path: shown(&about.folder),
             change: about.access == Access::Write,
-            computer: about.computer.as_ref().map(|device| device.name.clone()),
-            once: about.computer.is_none(),
+            once: true,
         },
-        identity: about
-            .computer
-            .is_none()
-            .then(|| agent_access::identity_of(&about.folder))
-            .flatten(),
+        identity: agent_access::identity_of(&about.folder),
         chat: asker.chat.clone(),
         op: asker.op.clone(),
         about,
@@ -414,34 +400,8 @@ async fn ask<R: Runtime>(
     }
 }
 
-/// A yes for a folder on another computer, on its way there.
-pub(crate) struct Elsewhere {
-    pub(crate) account: String,
-    pub(crate) computer: Device,
-    pub(crate) agent: String,
-    pub(crate) folder: PathBuf,
-    pub(crate) change: bool,
-}
-
-type KeepElsewhere = fn(Elsewhere) -> BoxFuture<'static, Result<(), String>>;
-
-static KEEP_ELSEWHERE: OnceLock<KeepElsewhere> = OnceLock::new();
-
-/// Says how a yes reaches another computer, which keeps it (`files.allow_agent`).
-pub(crate) fn keep_elsewhere_with(keep: KeepElsewhere) {
-    let _ = KEEP_ELSEWHERE.set(keep);
-}
-
 /// Lets an agent reach a folder, asking the person when they haven't answered for it yet.
-/// `computer` names another of the owner's computers; None is this one. For another computer,
-/// `folder` is the real path as that computer gave it, and the caller asks only after that computer
-/// said the agent has no grant there: a yes is kept there, so it isn't known here.
-pub(crate) async fn for_folder(
-    caller: &AgentCaller,
-    computer: Option<Device>,
-    folder: &Path,
-    access: Access,
-) -> Result<(), String> {
+async fn for_folder(caller: &AgentCaller, folder: &Path, access: Access) -> Result<(), String> {
     let app = caller.app()?;
     let facts = crate::agents::run_control::tool_gate::facts_of_run(app, &caller.run).await;
     let asker = Asker {
@@ -460,66 +420,39 @@ pub(crate) async fn for_folder(
     };
     let chat = authorize::chat_folder(caller);
     let present = windows::has_own(app, &asker.account);
-    ask_for(app, &store, &asker, present, chat, computer, folder, access).await
+    ask_for(app, &store, &asker, present, chat, folder, access).await
 }
 
-#[allow(
-    clippy::too_many_arguments,
-    reason = "everything `for_folder` finds out about the call, so tests can say it themselves"
-)]
+/// `for_folder` with everything it finds out about the call, so that tests can say it themselves.
 async fn ask_for<R: Runtime>(
     app: &AppHandle<R>,
     store: &Store,
     asker: &Asker,
     present: bool,
     chat: Option<PathBuf>,
-    computer: Option<Device>,
     folder: &Path,
     access: Access,
 ) -> Result<(), String> {
-    let folder = match &computer {
-        Some(_) => elsewhere::named(folder)?,
-        None => authorize::resolve(folder)?,
-    };
+    let folder = authorize::resolve(folder)?;
     let about = About {
         account: asker.account.clone(),
         agent: asker.agent.clone(),
-        computer: computer.clone(),
         folder: folder.clone(),
         access,
     };
     let settled = || -> Result<bool, String> {
         let connection = connect(store)?;
-        let Some(computer) = &computer else {
-            let reach = Reach::load(&connection, &asker.agent, &asker.run, chat.clone())?;
-            return match reach.standing(&folder, access) {
-                Standing::Open { .. } => Ok(true),
-                Standing::Closed { folder, .. } => Err(authorize::closed_text(&folder, access)),
-                Standing::Outside => Ok(false),
-            };
-        };
-        let closed = agent_access::refusals(&connection, &asker.agent, Some(&computer.id))?
-            .into_iter()
-            .find(|no| no.closes(access) && elsewhere::inside(&folder, &no.root));
-        match closed {
-            Some(no) => Err(authorize::closed_text(&no.root, access)),
-            None => Ok(false),
+        let reach = Reach::load(&connection, &asker.agent, &asker.run, chat.clone())?;
+        match reach.standing(&folder, access) {
+            Standing::Open { .. } => Ok(true),
+            Standing::Closed { folder, .. } => Err(authorize::closed_text(&folder, access)),
+            Standing::Outside => Ok(false),
         }
     };
     if settled()? {
         return Ok(());
     }
-    match &computer {
-        None => plan::may_be_asked(&folder)?,
-        Some(device) if KEEP_ELSEWHERE.get().is_none() => {
-            return Err(format!(
-                "Misty can't give agents folders on {} yet, so the person wasn't asked. Nothing \
-was done.",
-                device.name
-            ))
-        }
-        Some(_) => {}
-    }
+    plan::may_be_asked(&folder)?;
     if asker.agent.trim().is_empty() {
         return Err(
             "Misty can't tell which agent this is, so the person wasn't asked. Nothing was done."
@@ -536,7 +469,7 @@ was done.",
 }
 
 /// Keeps an answer before the calls that wait hear it, so the next one finds it.
-async fn keep(store: &Store, open: &Kept, answer: Answer) -> Result<(), String> {
+fn keep(store: &Store, open: &Kept, answer: Answer) -> Result<(), String> {
     let Kept {
         about,
         identity,
@@ -547,32 +480,7 @@ async fn keep(store: &Store, open: &Kept, answer: Answer) -> Result<(), String> 
     let who = (about.agent.as_str(), chat.as_str(), op.as_str());
     if answer == Answer::Deny {
         note(&connection, who, &about.folder, "refused", about.access)?;
-        return agent_access::refuse(
-            &connection,
-            &about.agent,
-            about.computer.as_ref(),
-            &about.folder,
-            about.access,
-        );
-    }
-    if let Some(computer) = &about.computer {
-        if answer == Answer::Once {
-            return Err("A folder on another computer can't be allowed for one time.".into());
-        }
-        let keep = KEEP_ELSEWHERE
-            .get()
-            .ok_or("That computer can't be reached now. Nothing was opened.")?;
-        drop(connection);
-        keep(Elsewhere {
-            account: about.account.clone(),
-            computer: computer.clone(),
-            agent: about.agent.clone(),
-            folder: about.folder.clone(),
-            change: about.access == Access::Write,
-        })
-        .await?;
-        let connection = connect(store)?;
-        return note(&connection, who, &about.folder, "allowed", about.access);
+        return agent_access::refuse(&connection, &about.agent, &about.folder, about.access);
     }
     // The folder that was asked about has to be the one that is there now.
     if ::files::disk::agent_finds_folder(&about.folder)
@@ -624,7 +532,7 @@ async fn answer<R: Runtime>(
             op: asked.op.clone(),
         }
     };
-    let result = keep(store, &kept, answer).await;
+    let result = keep(store, &kept, answer);
     let done = {
         let mut open = open();
         let at = open.iter().position(|open| open.question.id == id);

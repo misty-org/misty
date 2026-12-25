@@ -1,34 +1,13 @@
 use std::{
     ffi::{OsStr, OsString},
     fs::File,
-    io::{self, Read, Seek, SeekFrom, Write},
+    io,
     path::PathBuf,
 };
 
 use super::checked::{CheckedDir, Gate, ItemKind};
 use super::{closed, closed_places, same_place, sys};
 use crate::Access;
-
-const CHUNK: usize = 1 << 20;
-
-#[derive(Debug)]
-pub(crate) struct Cancelled;
-
-impl std::fmt::Display for Cancelled {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str("Cancelled.")
-    }
-}
-
-impl std::error::Error for Cancelled {}
-
-pub(crate) fn cancelled() -> io::Error {
-    io::Error::new(io::ErrorKind::Interrupted, Cancelled)
-}
-
-pub(crate) fn is_cancelled(error: &io::Error) -> bool {
-    error.get_ref().is_some_and(|inner| inner.is::<Cancelled>())
-}
 
 fn counter_base(stem: &str) -> (&str, u32) {
     match stem.rsplit_once(' ') {
@@ -94,7 +73,7 @@ pub(crate) fn inside_itself(name: &OsStr) -> io::Error {
 
 /// Whether `dir` is the folder `name` in `parent`, or is anywhere inside it. Asks the disk which
 /// folder each one is, so another spelling of the same path is still the same folder.
-pub fn sits_in(dir: &CheckedDir, parent: &CheckedDir, name: &OsStr) -> bool {
+pub(crate) fn sits_in(dir: &CheckedDir, parent: &CheckedDir, name: &OsStr) -> bool {
     let Ok(outer) = parent.stat_at(name) else {
         return false;
     };
@@ -186,7 +165,7 @@ pub fn clone_or_copy_new(
     let source = from_dir.admit_child(from, Access::Read)?;
     to_dir.admit_child(to, Access::Write)?;
     match from_dir.stat_at(from)?.kind {
-        ItemKind::File => copy_file(from_dir, from, to_dir, to, false, &mut |_| true),
+        ItemKind::File => copy_file(from_dir, from, to_dir, to),
         ItemKind::Link => {
             let points = from_dir.read_link(from)?;
             to_dir.sys().symlink(&points, to, &source)?;
@@ -200,28 +179,6 @@ pub fn clone_or_copy_new(
             io::ErrorKind::InvalidInput,
             "Only files, folders and links can be copied.",
         )),
-    }
-}
-
-fn chunked(
-    source: &mut File,
-    target: &mut File,
-    progress: &mut dyn FnMut(u64) -> bool,
-) -> io::Result<u64> {
-    let mut buffer = vec![0u8; CHUNK];
-    let mut total = 0u64;
-    loop {
-        let read = match source.read(&mut buffer) {
-            Ok(0) => return Ok(total),
-            Ok(read) => read,
-            Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
-            Err(error) => return Err(error),
-        };
-        target.write_all(&buffer[..read])?;
-        total += read as u64;
-        if !progress(read as u64) {
-            return Err(cancelled());
-        }
     }
 }
 
@@ -239,7 +196,7 @@ fn finish(target: &File, meta: &std::fs::Metadata) -> io::Result<()> {
     Ok(())
 }
 
-/// As `finish`, with the rest of what a copy keeps in the person's own Files: tags and the other
+/// As `finish`, with the rest of what a copy of the person's own file keeps: tags and the other
 /// extended attributes, whether it is hidden, and when it was made.
 fn finish_for(
     gate: Gate,
@@ -259,36 +216,9 @@ fn finish_for(
     finish(target, meta)?;
     // Last, since macOS moves this date back when an item is said to have changed before it.
     if let Ok(created) = meta.created() {
-        let _ = target.set_times(sys::dates(None, Some(created)));
+        let _ = target.set_times(sys::made_on(created));
     }
     Ok(())
-}
-
-pub fn stream_file(
-    from_dir: &CheckedDir,
-    from: &OsStr,
-    to_dir: &CheckedDir,
-    to: &OsStr,
-    offset: u64,
-    progress: &mut dyn FnMut(u64) -> bool,
-) -> io::Result<u64> {
-    let mut source = from_dir.open_file(from)?;
-    let meta = source.metadata()?;
-    let (mut target, start) = if offset == 0 {
-        (to_dir.create_file(to)?, 0)
-    } else {
-        let target = to_dir.open_write(to)?;
-        let had = target.metadata()?.len();
-        let start = had.min(offset).min(meta.len());
-        target.set_len(start)?;
-        (target, start)
-    };
-    source.seek(SeekFrom::Start(start))?;
-    target.seek(SeekFrom::Start(start))?;
-    let copied = chunked(&mut source, &mut target, progress)?;
-    target.sync_data()?;
-    finish_for(from_dir.gate(), &source, &target, &meta)?;
-    Ok(start + copied)
 }
 
 pub(crate) fn copy_file(
@@ -296,8 +226,6 @@ pub(crate) fn copy_file(
     from: &OsStr,
     to_dir: &CheckedDir,
     to: &OsStr,
-    keep_partial: bool,
-    progress: &mut dyn FnMut(u64) -> bool,
 ) -> io::Result<u64> {
     to_dir.admit_child(to, Access::Write)?;
     let mut source = from_dir.open_file(from)?;
@@ -317,59 +245,14 @@ pub(crate) fn copy_file(
                 }
             }
         }
-        if !progress(meta.len()) {
-            return Err(cancelled());
-        }
         return Ok(meta.len());
     }
     let mut target = to_dir.create_file(to)?;
-    let copied = chunked(&mut source, &mut target, progress)
+    let copied = io::copy(&mut source, &mut target)
         .and_then(|bytes| finish_for(from_dir.gate(), &source, &target, &meta).map(|()| bytes));
-    let keep = keep_partial && copied.as_ref().is_err_and(is_cancelled);
-    if copied.is_err() && !keep {
+    if copied.is_err() {
         drop(target);
         let _ = to_dir.sys().unlink(to);
     }
     copied
-}
-
-/// Whether the file already copied so far holds the same bytes as the start of the original, so a
-/// copy may go on from its end.
-pub(crate) fn starts_the_same(
-    from_dir: &CheckedDir,
-    from: &OsStr,
-    to_dir: &CheckedDir,
-    to: &OsStr,
-    goes_on: &mut dyn FnMut() -> bool,
-) -> io::Result<bool> {
-    let mut whole = from_dir.open_file(from)?;
-    let mut part = to_dir.open_file(to)?;
-    same_start(&mut whole, &mut part, goes_on)
-}
-
-/// Whether `part` is the start of `whole`.
-pub(crate) fn same_start(
-    whole: &mut File,
-    part: &mut File,
-    goes_on: &mut dyn FnMut() -> bool,
-) -> io::Result<bool> {
-    let mut left = part.metadata()?.len();
-    let (mut ours, mut theirs) = (vec![0u8; CHUNK], vec![0u8; CHUNK]);
-    while left > 0 {
-        if !goes_on() {
-            return Err(cancelled());
-        }
-        let size = left.min(CHUNK as u64) as usize;
-        part.read_exact(&mut ours[..size])?;
-        match whole.read_exact(&mut theirs[..size]) {
-            Ok(()) => {}
-            Err(error) if error.kind() == io::ErrorKind::UnexpectedEof => return Ok(false),
-            Err(error) => return Err(error),
-        }
-        if ours[..size] != theirs[..size] {
-            return Ok(false);
-        }
-        left -= size as u64;
-    }
-    Ok(true)
 }

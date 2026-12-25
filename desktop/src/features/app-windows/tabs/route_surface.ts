@@ -1,4 +1,3 @@
-import { browserAvailable } from "@/shared/platform/os";
 import type { OpenWorkspaceSurfaceRequest, WorkspaceSurfaceId } from "./workspace_views";
 
 export function isRetiredWebRoute(pathname: string): boolean {
@@ -107,24 +106,15 @@ export function workspaceSurfaceFromRoute(pathname: string): OpenWorkspaceSurfac
 }
 
 export type DesktopPage =
-  | "workbench"
-  | "editor"
-  | "skills"
-  | "agent-tasks"
-  | "calendar"
-  | "memory"
-  | "hub"
-  | "browser"
-  | "files"
-  | "mobile";
+  "workbench" | "skills" | "agent-tasks" | "calendar" | "memory" | "hub" | "mobile";
 const TOP_LEVEL_DESKTOP_PAGES: Record<string, DesktopPage> = {
   "/work": "workbench",
   "/workbench": "workbench",
-  "/editor": "editor",
   // Retired pages. A saved tab or an old link lands on Work.
   "/terminal": "workbench",
-  "/browser": "browser",
-  "/files": "files",
+  "/browser": "workbench",
+  "/editor": "workbench",
+  "/files": "workbench",
   "/tasks": "agent-tasks",
   "/agent-tasks": "agent-tasks",
   "/calendar": "calendar",
@@ -139,8 +129,6 @@ const TOP_LEVEL_DESKTOP_PAGES: Record<string, DesktopPage> = {
 export function desktopPageFromRoute(route: string): DesktopPage | null {
   const path = route.split(/[?#]/)[0]!.replace(/\/+$/, "") || "/";
   const topLevel = TOP_LEVEL_DESKTOP_PAGES[path];
-  // A saved Browser tab opens Work where the Browser is off.
-  if (topLevel === "browser" && !browserAvailable()) return "workbench";
   if (topLevel) return topLevel;
   const match =
     /^\/spaces\/[^/]+\/(terminal|workbench|activity|skills|agent-tasks|hub|mobile)$/.exec(path);
@@ -153,15 +141,12 @@ type SpaceWorkspaceTool = "social" | "tasks" | "artifacts" | "agents" | "space" 
 
 const spaceToolTitles: Record<SpaceWorkspaceTool, string> = {
   workbench: "Work",
-  editor: "Editor",
   skills: "Skills",
   "agent-tasks": "Tasks",
   calendar: "Calendar",
   memory: "Memory",
   mobile: "Mobile",
   hub: "Hub",
-  browser: "Browser",
-  files: "Files",
   agents: "Agents",
   tasks: "Tasks",
   artifacts: "Library",

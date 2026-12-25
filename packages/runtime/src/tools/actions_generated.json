@@ -2183,13 +2183,12 @@
       "read_sensitivity": "private",
       "required_fields": [],
       "safety": "read",
-      "summary": "List owner's computers and storage places",
+      "summary": "List the folders the agent may use on this computer",
       "undo": "none"
     },
     {
       "action": "list",
       "allowed_fields": [
-        "place",
         "path"
       ],
       "audience": "owner_only",
@@ -2202,13 +2201,12 @@
         "path"
       ],
       "safety": "read",
-      "summary": "List files in an authorized folder or storage place",
+      "summary": "List files in an authorized folder",
       "undo": "none"
     },
     {
       "action": "read",
       "allowed_fields": [
-        "place",
         "path"
       ],
       "audience": "owner_only",
@@ -2227,7 +2225,6 @@
     {
       "action": "write",
       "allowed_fields": [
-        "place",
         "path",
         "content"
       ],
@@ -2248,7 +2245,6 @@
     {
       "action": "move",
       "allowed_fields": [
-        "place",
         "from",
         "to"
       ],
@@ -2269,7 +2265,6 @@
     {
       "action": "trash",
       "allowed_fields": [
-        "place",
         "path"
       ],
       "audience": "owner_only",
@@ -2288,7 +2283,6 @@
     {
       "action": "delete",
       "allowed_fields": [
-        "place",
         "path"
       ],
       "audience": "owner_only",
@@ -2630,7 +2624,7 @@
         "value"
       ],
       "safety": "write",
-      "summary": "Update a safe appearance/editor preference (explicit allowlist only)",
+      "summary": "Update a safe appearance preference (explicit allowlist only)",
       "undo": "reverse_action"
     },
     {
@@ -2714,25 +2708,6 @@
       ],
       "safety": "write",
       "summary": "Open a URL in the workspace preview pane",
-      "undo": "reverse_action"
-    },
-    {
-      "action": "open",
-      "allowed_fields": [
-        "path",
-        "line"
-      ],
-      "audience": "owner_only",
-      "card_covered": false,
-      "domain": "editor",
-      "fixed_limit": "none",
-      "home": "window",
-      "read_sensitivity": "public",
-      "required_fields": [
-        "path"
-      ],
-      "safety": "write",
-      "summary": "Open a file at a line in Misty Editor",
       "undo": "reverse_action"
     },
     {
@@ -2867,7 +2842,6 @@
   ],
   "valid_desktop_pages": [
     "work",
-    "editor",
     "tasks",
     "calendar",
     "memory",
@@ -2875,7 +2849,6 @@
     "chats",
     "library",
     "browser",
-    "files",
     "mobile",
     "settings"
   ],
@@ -2884,10 +2857,6 @@
     "appearance.theme",
     "appearance.font_size",
     "appearance.compact_sidebar",
-    "editor.tab_size",
-    "editor.word_wrap",
-    "editor.minimap",
-    "editor.line_numbers",
     "notifications.sound"
   ]
 }

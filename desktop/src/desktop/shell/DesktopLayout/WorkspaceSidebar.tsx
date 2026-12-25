@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { MessagesSquare } from "lucide-react";
 import type { TabSide } from "@/shell/docking_layout";
 import { useSpacesStore } from "@/features/spaces";
@@ -11,11 +11,6 @@ import { SpaceSwitcher } from "./SpaceSwitcher";
 import { ModeSidebarHeader, WorkbenchViews } from "./ModeSidebar";
 import type { ChatsViewMode } from "./page_space_context";
 import type { ShellMode } from "./shell_modes";
-import type { RailSection } from "./use_shell_navigation";
-
-const BrowserSidebar = lazy(() =>
-  import("@/features/browser/place").then((place) => ({ default: place.BrowserSidebar })),
-);
 
 export function WorkspaceSidebar(props: {
   position?: TabSide;
@@ -25,7 +20,6 @@ export function WorkspaceSidebar(props: {
   chatsToggle?: ReactNode;
   footer?: ReactNode;
   mode: ShellMode;
-  section?: RailSection;
   contextSpaceId?: string | null;
   onSelectContextSpace?(spaceId: string | null): void;
   onOpen(view: WorkspaceView): void;
@@ -38,7 +32,6 @@ export function WorkspaceSidebar(props: {
     : undefined;
   const activeSpace = chosenSpace ?? spaces[0];
   useSpaceMentionCounting();
-  const browser = props.section === "browser";
   const workbench = props.mode === "workbench";
   const railSide = position === "right" ? "right" : "left";
   const headerSwitcher = props.onSelectContextSpace ? (
@@ -72,11 +65,7 @@ export function WorkspaceSidebar(props: {
               left ? "border-r" : "border-l",
             )}
           >
-            {browser ? (
-              <Suspense fallback={null}>
-                <BrowserSidebar />
-              </Suspense>
-            ) : workbench ? (
+            {workbench ? (
               <WorkbenchViews onOpen={props.onOpen} />
             ) : (
               <>

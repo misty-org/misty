@@ -10,7 +10,7 @@ import {
   useAgentBrowser,
 } from "./agent_browser_store";
 
-const host = vi.hoisted(() => ({ close: vi.fn(), empty: vi.fn(), external: vi.fn() }));
+const host = vi.hoisted(() => ({ close: vi.fn(), external: vi.fn() }));
 vi.mock("@/features/agents/tabs/agent_tabs", () => ({
   agentTab: () => ({ busy: 0 }),
   closeAgentTab: host.close,
@@ -19,12 +19,12 @@ vi.mock("@/features/browser", () => ({ SiteIcon: () => null }));
 vi.mock("@/shared/platform/open_external_link", () => ({ openSystemExternalLink: host.external }));
 
 function Header() {
-  const pages = useBrowserPages("chat", host.empty)!;
+  const pages = useBrowserPages("chat")!;
   return (
     <TabStrip
       label="Agent pages"
       tabs={pages.tabs}
-      active={pages.shown}
+      active={pages.shown ?? null}
       onSelect={(id) => pages.show(browserPageScope(id)!)}
       onClose={(id) => void pages.close(browserPageScope(id)!)}
     />
@@ -55,18 +55,17 @@ it("shows each page the agent opened, and closes none while it works", () => {
   expect(host.close).not.toHaveBeenCalled();
 });
 
-it("closes a finished agent's page and says when the last one goes", () => {
+it("closes a finished agent's page", () => {
   finishTaskViews("one");
-  const { unmount } = render(<Header />);
+  render(<Header />);
   fireEvent.click(screen.getByRole("button", { name: "Close Page b" }));
   expect(host.close).toHaveBeenCalledExactlyOnceWith("b");
-  expect(host.empty).not.toHaveBeenCalled();
-  unmount();
-  resetAgentBrowser();
-  add("a");
-  finishTaskViews("one");
-  setBrowserExpanded("chat", true);
+});
+
+it("marks no page while the person's own tabs show, and a click on one brings it up", () => {
+  setBrowserExpanded("chat", false);
   render(<Header />);
-  fireEvent.click(screen.getByRole("button", { name: "Close Page a" }));
-  expect(host.empty).toHaveBeenCalledOnce();
+  expect(screen.queryByRole("tab", { selected: true })).toBeNull();
+  fireEvent.click(screen.getByRole("tab", { name: "Page a" }));
+  expect(screen.getByRole("tab", { selected: true }).textContent).toContain("Page a");
 });

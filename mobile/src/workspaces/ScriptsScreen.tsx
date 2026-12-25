@@ -7,12 +7,12 @@ import { FolderCog, Play } from "lucide-react-native";
 import { useState } from "react";
 import { ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { projectAt, useWorkspaceFolder } from "@/editor/projects";
-import { useProjectRead } from "@/git/project_reads";
 import { useDoing } from "@/model/asked";
 import { askWorkspaces } from "@/model/workspace_store";
 import { AskedPage, useWorkspace } from "@/repository/AskedPage";
 import type { Pages } from "@/shell/pages";
+import { useProjectRead } from "./project_reads";
+import { projectAt, useWorkspaceFolder } from "./projects";
 
 const says: Record<string, string> = { setup: "Prepares a new worktree", dev: "Starts the project", settle: "Runs when work is done" };
 

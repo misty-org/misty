@@ -1,4 +1,4 @@
-// The lock every Git and pull request action takes. The project crate owns it, so Editor and
+// The lock every Git and pull request action takes. The project crate owns it, so workspaces and
 // misty-agents hold the same one.
 pub(crate) use ::project::git::CheckoutGuard as CheckoutWrite;
 

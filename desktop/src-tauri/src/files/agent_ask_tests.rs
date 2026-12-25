@@ -52,7 +52,7 @@ impl Desk {
 
     async fn ask_as(&self, asker: &Asker, folder: &Path, access: Access) -> Result<(), String> {
         let app = self.app.handle();
-        ask_for(app, &self.store, asker, true, None, None, folder, access).await
+        ask_for(app, &self.store, asker, true, None, folder, access).await
     }
 
     async fn ask(&self, folder: &Path, access: Access) -> Result<(), String> {
@@ -185,7 +185,7 @@ async fn no_answer_in_time_is_not_a_no() {
     assert_eq!(desk.ask(&folder, Access::Read).await, Err(AWAY.into()));
     assert_eq!(desk.own(), 0);
     let connection = desk.store.connect().unwrap();
-    assert!(refusals(&connection, "scout", None).unwrap().is_empty());
+    assert!(refusals(&connection, "scout").unwrap().is_empty());
     let (asked, _) = tokio::join!(desk.ask(&folder, Access::Read), desk.say(Answer::Allow));
     assert_eq!(asked, Ok(()));
 }
@@ -200,7 +200,6 @@ async fn without_a_window_of_its_owner_a_run_is_told_at_once() {
         &desk.store,
         &desk.asker,
         false,
-        None,
         None,
         &folder,
         Access::Read,
@@ -397,62 +396,6 @@ async fn the_question_reaches_only_the_owner_s_windows() {
     assert!(heard[0]["place"].as_str().unwrap().ends_with("Budget"));
 }
 
-#[tokio::test]
-async fn a_folder_on_another_computer_is_kept_there() {
-    let desk = desk();
-    let studio = Device {
-        id: "d2".into(),
-        name: "Studio".into(),
-    };
-    let ask = |folder: &'static str| {
-        ask_for(
-            desk.app.handle(),
-            &desk.store,
-            &desk.asker,
-            true,
-            None,
-            Some(studio.clone()),
-            Path::new(folder),
-            Access::Read,
-        )
-    };
-    assert!(ask("/Users/ana/Budget")
-        .await
-        .unwrap_err()
-        .contains("on Studio yet"));
-
-    static SENT: Mutex<Vec<(String, PathBuf, bool)>> = Mutex::new(Vec::new());
-    keep_elsewhere_with(|kept| {
-        assert_eq!(kept.agent, "scout");
-        SENT.lock()
-            .unwrap()
-            .push((kept.computer.id, kept.folder, kept.change));
-        Box::pin(async { Ok(()) })
-    });
-    let (asked, question) = tokio::join!(ask("/Users/ana/Budget"), async {
-        let question = desk.shows().await;
-        desk.say(Answer::Allow).await.unwrap();
-        question
-    });
-    assert_eq!(asked, Ok(()));
-    assert_eq!(question.computer.as_deref(), Some("Studio"));
-    assert!(!question.once);
-    assert_eq!(
-        *SENT.lock().unwrap(),
-        [("d2".to_owned(), PathBuf::from("/Users/ana/Budget"), false)]
-    );
-
-    // A whole disk or a home folder there is refused without asking.
-    for wide in ["/", "/Users/ana", "/Users/ana/Budget/.."] {
-        assert!(ask(wide).await.is_err(), "{wide}");
-    }
-
-    // A no stays on this computer, which is the one that asks.
-    let (asked, _) = tokio::join!(ask("/Users/ana/Notes"), desk.say(Answer::Deny));
-    assert!(asked.is_err());
-    assert!(ask("/Users/ana/Notes/deep").await.is_err());
-}
-
 #[test]
 fn what_an_agent_names_can_t_change_how_the_question_reads() {
     let shown = shown(Path::new("/a/b\u{202e}txt.\n\u{2066}c\u{61c}\u{3164}"));
@@ -503,7 +446,7 @@ fn listing_and_searching_go_past_a_closed_folder() {
     ::files::allow_shared_folder(&folder, Access::Write);
     given(&desk, &folder);
     let connection = desk.store.connect().unwrap();
-    agent_access::refuse(&connection, "scout", None, &shut, Access::Read).unwrap();
+    agent_access::refuse(&connection, "scout", &shut, Access::Read).unwrap();
     for name in ["shut", "renamed"] {
         let now = folder.join(name);
         if name == "renamed" {

@@ -1,6 +1,6 @@
 import type { WorkspaceFileChoice } from "@misty/ui";
 import { hasPendingChatEditsIn, isChatEditorDirty } from "@/features/agents/project_repository";
-import { RemoteProjectError } from "@/features/editor";
+import { RemoteProjectError } from "@/features/remote-projects";
 import { invoke } from "@/native/invoke";
 import {
   inside,

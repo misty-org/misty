@@ -64,10 +64,8 @@ export const hasEngine = Boolean(native);
 /** The server gave no answer: it couldn't be reached, the request was given up, or it couldn't be made. */
 export class NoAnswer extends Error {
   constructor(
-    readonly why: "unreachable" | "aborted" | "locked" | "invalid" | "refused",
+    readonly why: "unreachable" | "aborted" | "locked" | "invalid",
     detail?: string,
-    /** What kind of refusal it was, where the engine says so. */
-    readonly code?: string,
   ) {
     super(detail || why);
   }
@@ -106,7 +104,7 @@ export type Ask = {
 };
 
 /** The engine takes a path, not an address. */
-export const pathOf = (uri?: string) => uri && decodeURIComponent(uri.replace(/^file:\/\//, ""));
+const pathOf = (uri?: string) => uri && decodeURIComponent(uri.replace(/^file:\/\//, ""));
 const engine = () => {
   if (!native) throw new Error("This build of Misty has no sign-in engine.");
   return native;
@@ -130,8 +128,8 @@ export async function start<Value>(ask: Record<string, unknown>, signal?: AbortS
   const stop = () => engine().stop(id);
   signal?.addEventListener("abort", stop);
   try {
-    const told = JSON.parse(await engine().start(JSON.stringify({ account: acting, ...ask, request: id }))) as Value | { error: NoAnswer["why"]; detail: string; code?: string };
-    if (told && typeof told === "object" && "error" in told) throw new NoAnswer(told.error, told.detail, told.code);
+    const told = JSON.parse(await engine().start(JSON.stringify({ account: acting, ...ask, request: id }))) as Value | { error: NoAnswer["why"]; detail: string };
+    if (told && typeof told === "object" && "error" in told) throw new NoAnswer(told.error, told.detail);
     return told as Value;
   } finally {
     signal?.removeEventListener("abort", stop);

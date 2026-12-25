@@ -33,14 +33,6 @@ pub async fn project_access_call<R: tauri::Runtime>(
 ) -> Result<ProjectResponse, String> {
     match target {
         ProjectTarget::Local { account, root } => {
-            if matches!(request, ProjectRequest::GitAvailability) {
-                super::person_window(&webview)?;
-                return tokio::task::spawn_blocking(move || {
-                    LocalProjectAccess::new(std::path::PathBuf::from(".")).execute(request)
-                })
-                .await
-                .map_err(|err| err.to_string())?;
-            }
             let verified_root = workspace_folder(&webview, &account, &root).await?;
             tokio::task::spawn_blocking(move || {
                 LocalProjectAccess::new(verified_root).execute(request)

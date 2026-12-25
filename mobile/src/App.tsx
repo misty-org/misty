@@ -27,8 +27,6 @@ import { ThreadScreen } from "./chats/ThreadScreen";
 import { ExtensionReposScreen } from "./extensions/ExtensionReposScreen";
 import { ExtensionScreen } from "./extensions/ExtensionScreen";
 import { ExtensionsScreen } from "./extensions/ExtensionsScreen";
-import { FolderScreen } from "./files/FolderScreen";
-import { WorkspaceFileScreen } from "./files/WorkspaceFileScreen";
 import { FileDetailsScreen } from "./library/FileDetailsScreen";
 import { FileScreen } from "./library/FileScreen";
 import { MemoryEditorScreen } from "./memory/MemoryEditorScreen";
@@ -52,23 +50,6 @@ import { SetupScreen } from "./onboarding/SetupScreen";
 import { SignInScreen } from "./onboarding/SignInScreen";
 import { StoppedScreen } from "./onboarding/StoppedScreen";
 import { WelcomeScreen } from "./onboarding/WelcomeScreen";
-import { AlbumsScreen } from "./places/AlbumsScreen";
-import { ArchiveScreen } from "./places/ArchiveScreen";
-import { ArrangeScreen } from "./places/ArrangeScreen";
-import { CompareScreen } from "./places/CompareScreen";
-import { DatesScreen } from "./places/DatesScreen";
-import { DuplicatesScreen } from "./places/DuplicatesScreen";
-import { FilesOverviewScreen } from "./places/FilesOverviewScreen";
-import { KeptScreen } from "./places/KeptScreen";
-import { MapScreen } from "./places/MapScreen";
-import { PickFolderScreen } from "./places/PickFolderScreen";
-import { PlacedFileScreen } from "./places/PlacedFileScreen";
-import { PlaceScreen } from "./places/PlaceScreen";
-import { RenameScreen } from "./places/RenameScreen";
-import { SizesScreen } from "./places/SizesScreen";
-import { TransfersScreen } from "./places/TransfersScreen";
-import { TrashScreen } from "./places/TrashScreen";
-import { VersionsScreen } from "./places/VersionsScreen";
 import { LabelsScreen } from "./projects/LabelsScreen";
 import { NewProjectScreen } from "./projects/NewProjectScreen";
 import { ProjectFieldScreen } from "./projects/ProjectFieldScreen";
@@ -80,13 +61,6 @@ import { ProjectsScreen } from "./projects/ProjectsScreen";
 import { ChangesScreen } from "./repository/ChangesScreen";
 import { CheckScreen } from "./repository/CheckScreen";
 import { CommitScreen, CommitsScreen } from "./repository/CommitsScreen";
-import { EditorScreen } from "./editor/EditorScreen";
-import { BranchesScreen } from "./git/BranchesScreen";
-import { BlameScreen, FileHistoryScreen, ProjectConflictScreen, ProjectDiffScreen } from "./git/FileScreens";
-import { HistoryScreen, ProjectCommitScreen } from "./git/HistoryScreen";
-import { RemotesScreen, StashesScreen, TagsScreen } from "./git/ListScreens";
-import { RebaseScreen } from "./git/RebaseScreen";
-import { BisectScreen, SubmodulesScreen, UndoScreen, WorktreesScreen } from "./git/RepositoryScreens";
 import { ConflictScreen } from "./repository/ConflictScreen";
 import { DiffScreen } from "./repository/DiffScreen";
 import { GuidedReviewScreen } from "./repository/GuidedReviewScreen";
@@ -136,9 +110,6 @@ import { SpacePeopleScreen } from "./spaces/SpacePeopleScreen";
 import { SpaceRoleScreen } from "./spaces/SpaceRoleScreen";
 import { SpaceRolesScreen } from "./spaces/SpaceRolesScreen";
 import { SpaceScreen } from "./spaces/SpaceScreen";
-import { EditorAiScreen } from "./settings/EditorAiScreen";
-import { StorageAccountScreen } from "./settings/StorageAccountScreen";
-import { StorageAccountsScreen } from "./settings/StorageAccountsScreen";
 import { TaskScreen } from "./tasks/TaskScreen";
 import { TerminalScreen } from "./terminal/TerminalScreen";
 import { UsageScreen } from "./usage/UsageScreen";
@@ -149,7 +120,9 @@ import { TasksScreen as BackgroundTasksScreen } from "./work/TasksScreen";
 import { AddWorkspaceScreen } from "./workspaces/AddWorkspaceScreen";
 import { NewWorktreeScreen } from "./workspaces/NewWorktreeScreen";
 import { CleanupScreen } from "./workspaces/CleanupScreen";
+import { FolderScreen } from "./workspaces/FolderScreen";
 import { ScriptsScreen } from "./workspaces/ScriptsScreen";
+import { WorkspaceFileScreen } from "./workspaces/WorkspaceFileScreen";
 import { WorkspaceScreen } from "./workspaces/WorkspaceScreen";
 import { WorkspacesScreen } from "./workspaces/WorkspacesScreen";
 
@@ -279,22 +252,6 @@ export function App() {
                     <Stack.Screen name="Diff" component={DiffScreen} />
                     <Stack.Screen name="Conflict" component={ConflictScreen} />
                     <Stack.Screen name="Commits" component={CommitsScreen} />
-                    <Stack.Screen name="Editor" component={EditorScreen} />
-                    <Stack.Screen name="GitHistory" component={HistoryScreen} />
-                    <Stack.Screen name="ProjectCommit" component={ProjectCommitScreen} />
-                    <Stack.Screen name="ProjectDiff" component={ProjectDiffScreen} />
-                    <Stack.Screen name="ProjectConflict" component={ProjectConflictScreen} />
-                    <Stack.Screen name="GitBranches" component={BranchesScreen} />
-                    <Stack.Screen name="GitRebase" component={RebaseScreen} />
-                    <Stack.Screen name="GitStashes" component={StashesScreen} />
-                    <Stack.Screen name="GitTags" component={TagsScreen} />
-                    <Stack.Screen name="GitRemotes" component={RemotesScreen} />
-                    <Stack.Screen name="GitBisect" component={BisectScreen} />
-                    <Stack.Screen name="GitWorktrees" component={WorktreesScreen} />
-                    <Stack.Screen name="GitSubmodules" component={SubmodulesScreen} />
-                    <Stack.Screen name="GitUndo" component={UndoScreen} />
-                    <Stack.Screen name="FileHistory" component={FileHistoryScreen} />
-                    <Stack.Screen name="Blame" component={BlameScreen} />
                     <Stack.Screen name="Commit" component={CommitScreen} />
                     <Stack.Screen name="PullRequests" component={PullRequestsScreen} />
                     <Stack.Screen name="PullRequest" component={PullRequestScreen} />
@@ -323,23 +280,6 @@ export function App() {
                     <Stack.Screen name="Labels" component={LabelsScreen} />
                     <Stack.Screen name="File" component={FileScreen} />
                     <Stack.Screen name="FileDetails" component={FileDetailsScreen} />
-                    <Stack.Screen name="Place" component={PlaceScreen} />
-                    <Stack.Screen name="PlacedFile" component={PlacedFileScreen} />
-                    <Stack.Screen name="PickFolder" component={PickFolderScreen} options={{ animation: "slide_from_bottom" }} />
-                    <Stack.Screen name="FilesOverview" component={FilesOverviewScreen} />
-                    <Stack.Screen name="FilesKept" component={KeptScreen} />
-                    <Stack.Screen name="FilesAlbums" component={AlbumsScreen} />
-                    <Stack.Screen name="FilesMap" component={MapScreen} />
-                    <Stack.Screen name="FilesDates" component={DatesScreen} />
-                    <Stack.Screen name="FilesTransfers" component={TransfersScreen} />
-                    <Stack.Screen name="FilesTrash" component={TrashScreen} />
-                    <Stack.Screen name="FilesArchive" component={ArchiveScreen} />
-                    <Stack.Screen name="FilesSizes" component={SizesScreen} />
-                    <Stack.Screen name="FilesDuplicates" component={DuplicatesScreen} />
-                    <Stack.Screen name="FilesCompare" component={CompareScreen} />
-                    <Stack.Screen name="FilesRename" component={RenameScreen} />
-                    <Stack.Screen name="FilesArrange" component={ArrangeScreen} />
-                    <Stack.Screen name="FilesVersions" component={VersionsScreen} />
                     <Stack.Screen name="Settings" component={SettingsScreen} />
                     <Stack.Screen name="Attachment" component={AttachmentScreen} />
                     <Stack.Screen name="Space" component={SpaceScreen} />
@@ -353,9 +293,6 @@ export function App() {
                     <Stack.Screen name="Extensions" component={ExtensionsScreen} />
                     <Stack.Screen name="Extension" component={ExtensionScreen} />
                     <Stack.Screen name="ExtensionRepos" component={ExtensionReposScreen} />
-                    <Stack.Screen name="EditorAi" component={EditorAiScreen} />
-                    <Stack.Screen name="StorageAccounts" component={StorageAccountsScreen} />
-                    <Stack.Screen name="StorageAccount" component={StorageAccountScreen} />
                     <Stack.Screen name="Usage" component={UsageScreen} />
                     <Stack.Screen name="Notifications" component={NotificationsScreen} />
                     <Stack.Screen name="Profile" component={ProfileScreen} />

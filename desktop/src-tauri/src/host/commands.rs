@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use protocol::{
     remote::{Remote, RemoteHost, Remotes},
-    AgentState, AppSide, ClientMessage, GitInfo, HostError, HostEvent, HostSettingsPatch, Refusal,
+    AgentState, ClientMessage, GitInfo, HostError, HostEvent, HostSettingsPatch, Refusal,
     RemoteAuditEntry, Reply, WorktreeInfo, WorktreeRequest,
 };
 use tauri::Emitter as _;
@@ -939,24 +939,23 @@ pub struct AppRequest {
     pub(super) key: String,
 }
 
-/// Takes a request another device made, or `None` when another window has it. The host refuses one that Files answers.
+/// Takes a request another device made, or `None` when another window has it.
 #[tauri::command]
 pub async fn host_request_take(
     webview: tauri::Webview,
     id: String,
 ) -> Result<Option<AppRequest>, String> {
     person_window(&webview)?;
-    let by = AppSide::Window;
-    let Reply::Json(asked) = ask(ClientMessage::AppRequestTake { id, by }).await? else {
+    let Reply::Json(asked) = ask(ClientMessage::AppRequestTake { id }).await? else {
         return Err("This device couldn't read that request.".into());
     };
     serde_json::from_str(&asked).map_err(|error| error.to_string())
 }
 
 /// The host takes at most 2 MB at once, and an answer is written as text inside its message.
-pub(super) const LARGEST_ANSWER: usize = 1_500_000;
+const LARGEST_ANSWER: usize = 1_500_000;
 
-pub(super) fn too_large() -> Refusal {
+fn too_large() -> Refusal {
     Refusal {
         code: "too_large".into(),
         why: "That is too large to send to another device.".into(),
@@ -982,8 +981,7 @@ pub async fn host_request_answer(
         None if answer.len() > LARGEST_ANSWER => Err(too_large()),
         None => Ok(answer),
     };
-    let by = AppSide::Window;
-    ask(ClientMessage::AppRequestAnswer { id, by, result })
+    ask(ClientMessage::AppRequestAnswer { id, result })
         .await
         .map(|_| ())
 }

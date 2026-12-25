@@ -13,22 +13,13 @@ export function WorkspaceFileTreeBlock({
   name,
   root,
   commandsRef,
-  selected,
-  onOpen,
 }: {
   state: WorkspaceFileState;
   name: string;
   root: string;
   commandsRef?: WorkspaceFileTreeProps["commandsRef"];
-  selected?: string;
-  onOpen?(relative: string): void;
 }) {
   const shortcut = useShortcutLabel("workspace.quick_open");
-  const activeSelection =
-    selected ??
-    (state.focusedSplit === "secondary"
-      ? state.splitActive?.relative
-      : state.primary.active?.relative);
 
   return (
     <div
@@ -66,12 +57,9 @@ export function WorkspaceFileTreeBlock({
         search={state.search}
         onCopyPath={(path, absolute, line) => void state.copyPath(path, absolute, line)}
         onReveal={state.reveal}
-        selected={activeSelection}
+        selected={state.primary.active?.relative}
         list={state.list}
-        onOpen={(relative) => {
-          if (onOpen) onOpen(relative);
-          else state.openInSplit({ relative });
-        }}
+        onOpen={(relative) => state.primary.open({ relative })}
         fileIcon={(file) => <FileNameIcon name={file} />}
         onQuickOpen={state.quickOpen}
         shortcut={shortcut}

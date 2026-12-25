@@ -1,4 +1,4 @@
-//! Which folders on this computer its owner's other devices may open in the Editor.
+//! Which folders on this computer its owner's other devices may open.
 //!
 //! A folder is open when the owner linked it in Misty here or allowed it with `misty-agents host folder allow`, and
 //! then everything in it is too. The folder an agent works in is open by itself, without what is around it. A
@@ -15,7 +15,7 @@ use crate::ssh_projects::{real_addresses, SshFolder};
 const FILE: &str = "project_folders.json";
 const MOST_LINKED: usize = 512;
 
-/// What a refused folder is answered with. The first part is a code the Editor knows.
+/// What a refused folder is answered with. The first part is a code the app knows.
 pub(crate) type Refusal = (&'static str, String);
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
@@ -26,9 +26,6 @@ struct Kept {
     /// The same on the owner's SSH servers, as addresses. Each server decides for itself too.
     #[serde(default)]
     ssh: BTreeSet<String>,
-    /// Where the owner let code help run, which can run a project's own code.
-    #[serde(default)]
-    code_help: BTreeSet<PathBuf>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -322,23 +319,6 @@ impl ProjectFolders {
         );
         open
     }
-
-    /// Code help runs the project's own tools here, so it starts only where the owner said so once.
-    pub(crate) fn check_code_help(&self, folder: &Path, allow: bool) -> Result<(), Refusal> {
-        if lock(&self.kept).code_help.contains(folder) {
-            return Ok(());
-        }
-        if !allow {
-            return Err((
-                "trust_required",
-                "Code help can run this project\u{2019}s own code on that computer. Allow it first.".into(),
-            ));
-        }
-        self.change(|kept| {
-            kept.code_help.insert(folder.to_path_buf());
-        })
-        .map_err(|error| ("failed", error))
-    }
 }
 
 #[cfg(test)]
@@ -504,20 +484,5 @@ mod tests {
         assert_eq!(code("ssh:box:/srv/site/../x"), Err("denied"));
         let again = ProjectFolders::with_own(&f.home, None, Box::new(Vec::new), Vec::new());
         assert!(again.open_on_server(Path::new("ssh:box:/srv/site")).is_ok());
-    }
-
-    #[test]
-    fn code_help_is_asked_about_once_for_each_project() {
-        let f = fixture(&["work/site", "work/api"], &[]);
-        let site = f.home.join("work/site");
-        let code = |folder: &Path, allow| {
-            f.folders
-                .check_code_help(folder, allow)
-                .map_err(|(code, _)| code)
-        };
-        assert_eq!(code(&site, false), Err("trust_required"));
-        assert_eq!(code(&site, true), Ok(()));
-        assert_eq!(code(&site, false), Ok(()));
-        assert_eq!(code(&f.home.join("work/api"), false), Err("trust_required"));
     }
 }

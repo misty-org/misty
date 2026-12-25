@@ -3,7 +3,7 @@ import { itemRemote } from "@misty/work/git/forge_items";
 import type { ForgePullRequest } from "@misty/work/git/repository_types";
 import type { DraftContext } from "@misty/work/git/source_drafts";
 import { askApp } from "@misty/work/host/app_requests";
-import { askAgent } from "@/editor/ask_agent";
+import { askAgent } from "@/work/ask_agent";
 import { workspaceGone } from "@/model/asked";
 import { useStore } from "@/model/store";
 import { forgeAt } from "./review_store";

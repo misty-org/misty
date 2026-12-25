@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   addBrowserTab,
   browserTabActed,
-  closeAgentBrowser,
   finishTaskViews,
   hydrateAgentBrowser,
+  isBrowserOpen,
   MAX_VIEWS,
   removeBrowserTab,
   resetAgentBrowser,
@@ -24,25 +24,23 @@ const chat = () => useAgentBrowser.getState().chats.c!;
 beforeEach(resetAgentBrowser);
 
 describe("the agent browser's views", () => {
-  it("opens a chat with its first view as the PiP, showing the newest tab", () => {
+  it("starts a chat with its first view, showing the newest tab", () => {
     addBrowserTab("c", { id: "task", label: "Main", taskId: "task" }, tab("a"));
     addBrowserTab("c", { id: "task", label: "Main", taskId: "task" }, tab("b"));
     expect(chat()).toMatchObject({ shownView: "task", expanded: false });
     expect(chat().views[0]).toMatchObject({ tabs: ["a", "b"], shownScope: "b", status: "working" });
   });
 
-  it("puts the browser away until the agent opens another page or the person opens it", () => {
+  it("shows the agents' pages only once something opens them", () => {
     addBrowserTab("c", { id: "task", label: "Main", taskId: "task" }, tab("a"));
+    expect(isBrowserOpen(chat())).toBe(false);
     setBrowserExpanded("c", true);
-    closeAgentBrowser("c");
-    expect(chat()).toMatchObject({ expanded: false, hidden: true });
-    browserTabActed("a");
-    expect(chat().hidden).toBe(true);
+    expect(isBrowserOpen(chat())).toBe(true);
     addBrowserTab("c", { id: "task", label: "Main", taskId: "task" }, tab("b"));
-    expect(chat()).toMatchObject({ expanded: false, hidden: false });
-    closeAgentBrowser("c");
-    setBrowserExpanded("c", true);
-    expect(chat()).toMatchObject({ expanded: true, hidden: false });
+    expect(isBrowserOpen(chat())).toBe(true);
+    removeBrowserTab("a");
+    removeBrowserTab("b");
+    expect(isBrowserOpen(chat())).toBe(false);
   });
 
   it("keeps each sub-agent in a view of its own, at most four", () => {

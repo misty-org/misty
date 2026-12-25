@@ -16,7 +16,7 @@ import { Refused } from "@misty/work/host/refused";
 import type { HostStreamHandlers } from "@misty/work/host/host_connection";
 import { useRemoteDevicesStore } from "@/features/account";
 import { useSessionRegistry } from "@/features/sessions";
-import type { HostFile } from "@/features/editor";
+import type { HostFile } from "@/features/remote-projects";
 import { parseRemoteFolder } from "@misty/work/project/remote_folder";
 import { runPrompt } from "@/desktop/shell/DesktopLayout/workbench/workspaces/run_prompt";
 import { useWorkspaceStructuredSessionStore } from "@/desktop/shell/DesktopLayout/workbench/workspaces/workspace_structured_session_store";

@@ -7,7 +7,7 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { FilePenLine, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, Plus } from "lucide-react-native";
 import { useState } from "react";
 import { FlatList, View } from "react-native";
-import { AskAgentSheet } from "@/editor/ask_agent";
+import { AskAgentSheet } from "@/work/ask_agent";
 import { askWorkspace, useAsked, useDoing } from "@/model/asked";
 import type { Pages } from "@/shell/pages";
 import { AskedPage, useWorkspace } from "./AskedPage";

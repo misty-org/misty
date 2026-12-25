@@ -6,7 +6,6 @@ export { aiSurfaceAPI } from "./runs/invocations/api";
 export { MistyMarkdown } from "./runs/markdown/MistyMarkdown";
 export { AgentFoldersSection, AgentPermissionsSection } from "./settings/FeatureSections";
 export { AgentBehaviorSection } from "./settings/AgentBehaviorSection";
-export { EditorSection } from "./settings/EditorSection";
 export { AgentGrantsSection } from "./settings/AgentGrantsSection";
 export { FoldersSection } from "./settings/FoldersSection";
 export { SandboxPermissionsSection } from "./settings/SandboxPermissionsSection";
@@ -51,6 +50,7 @@ export { openFolderFile, searchFolderFiles } from "./context-panel/files/folder_
 export { loadRunEntry } from "./tools/run_contexts";
 export { LocalToolRejected, registerLocalTools, type LocalToolHandler } from "./tools/host";
 export { useAgentBrowser } from "./agent-browser/agent_browser_store";
+export { openPersonBrowser } from "./tool_host";
 export { watchTurnItems } from "./turns/turn_items_store";
 export { listEngines } from "./engines/engines_api";
 export { thisComputerDeviceId } from "./personal/use_agents_store";

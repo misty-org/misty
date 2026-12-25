@@ -1,10 +1,10 @@
 import { invoke } from "@tauri-apps/api/core";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePresentedPageHost } from "@/features/browser";
-import { useBrowserRuntimeStore, type BrowserBounds } from "@/features/app-windows";
+import { useBrowserRuntimeStore } from "@/features/app-windows";
 import { PaneLoading, Surface, Text } from "@misty/ui";
 import { loadRunEntry } from "@/features/agents/tools/run_contexts";
-import { agentTab, setShownAgentTab, wakeAgentTab } from "@/features/agents/tabs/agent_tabs";
+import { setShownAgentTab, wakeAgentTab } from "@/features/agents/tabs/agent_tabs";
 import { useAgentBrowser } from "./agent_browser_store";
 import { agentPageKey, useAgentPageGeometry } from "./use_agent_page_geometry";
 
@@ -15,15 +15,11 @@ export function AgentBrowserStage({
   locked,
   picture,
   runId,
-  presentation,
-  newTab,
 }: {
   scopeId: string;
   locked: boolean;
   picture?: string;
   runId?: string;
-  presentation?: BrowserBounds["presentation"];
-  newTab?: ReactNode;
 }) {
   const [agent, setAgent] = useState<string>();
   useEffect(() => {
@@ -49,34 +45,27 @@ export function AgentBrowserStage({
   const [switched, setSwitched] = useState({ scopeId, before: undefined as string | undefined });
   if (switched.scopeId !== scopeId) setSwitched({ scopeId, before: picture });
   const ownPicture = picture && picture !== switched.before ? picture : undefined;
-  const blank = useAgentBrowser(
-    (state) => !state.tabs[scopeId]?.url && Boolean(agentTab(scopeId)?.byPerson),
-  );
 
   useEffect(() => {
     if (!scopeId) return;
     let current = true;
     setClosed(false);
     setShownAgentTab(scopeId);
-    if (!blank)
-      void wakeAgentTab(scopeId, ref.current).then(
-        (open) => {
-          if (current) setClosed(!open);
-        },
-        () => {
-          if (current) setClosed(true);
-        },
-      );
+    void wakeAgentTab(scopeId, ref.current).then(
+      (open) => {
+        if (current) setClosed(!open);
+      },
+      () => {
+        if (current) setClosed(true);
+      },
+    );
     return () => {
       current = false;
       setShownAgentTab(undefined);
     };
-  }, [scopeId, blank, attempt]);
+  }, [scopeId, attempt]);
 
-  useAgentPageGeometry(ref, viewId, {
-    handoff: true,
-    presentation: !locked && agentTab(scopeId)?.byPerson ? presentation : undefined,
-  });
+  useAgentPageGeometry(ref, viewId, { handoff: true });
 
   useEffect(() => {
     if (!viewId) return;
@@ -103,11 +92,7 @@ export function AgentBrowserStage({
         data-browser-page-presented={viewId && presented ? "" : undefined}
         data-agent-page-awaiting={presented ? undefined : ""}
       >
-        {presented ? null : blank && !viewId ? (
-          locked ? null : (
-            newTab
-          )
-        ) : ownPicture ? (
+        {presented ? null : ownPicture ? (
           <img
             className="block size-full object-cover object-top"
             src={ownPicture}

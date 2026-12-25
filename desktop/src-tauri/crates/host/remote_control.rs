@@ -1020,10 +1020,6 @@ impl RemoteControl {
             StreamKind::HostEvents | StreamKind::Run => {
                 self.clients.remove_broadcast_sink(active.virtual_client);
             }
-            StreamKind::Project { .. } => {
-                self.clients.remove_sink(active.virtual_client);
-                self.project_bridge.client_gone(active.virtual_client);
-            }
             StreamKind::Reply => {}
         }
     }
@@ -1124,22 +1120,20 @@ impl RemoteControl {
             .device_trust
             .verify_device_key(&request.from_device_id, &verified.jkt)
         {
-            if !self.app_checks_key(&request) {
-                if !self.realtime.status().signed_in {
-                    return self.refuse_device(&request, &subject, &err);
-                }
-                let this = self.clone();
-                self.runtime.spawn(async move {
-                    match this
-                        .learn_device(&request.from_device_id, &verified.jkt)
-                        .await
-                    {
-                        Ok(()) => this.run_known(&request, &subject, &target_device),
-                        Err(err) => this.refuse_device(&request, &subject, &err),
-                    }
-                });
-                return;
+            if !self.realtime.status().signed_in {
+                return self.refuse_device(&request, &subject, &err);
             }
+            let this = self.clone();
+            self.runtime.spawn(async move {
+                match this
+                    .learn_device(&request.from_device_id, &verified.jkt)
+                    .await
+                {
+                    Ok(()) => this.run_known(&request, &subject, &target_device),
+                    Err(err) => this.refuse_device(&request, &subject, &err),
+                }
+            });
+            return;
         }
         self.run_known(&request, &subject, &target_device);
     }

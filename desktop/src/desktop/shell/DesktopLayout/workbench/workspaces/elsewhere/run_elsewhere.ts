@@ -19,7 +19,7 @@ import {
   streamFromHost,
   textForHost,
   untilHostBack,
-} from "@/features/editor";
+} from "@/features/remote-projects";
 import type { RemoteFolder } from "@misty/work/project/remote_folder";
 import { turnEvents } from "./turn_events";
 

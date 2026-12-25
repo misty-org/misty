@@ -16,7 +16,7 @@ export function StorageScreen({ navigation }: NativeStackScreenProps<Pages, "Sto
   return (
     <SettingsPage title={`Storage on this ${phoneWord}`} onBack={navigation.goBack}>
       {cleared ? <Notice className="mx-3" message="Local cache cleared." /> : null}
-      <RowGroup note={`Pictures, link previews and copies of files that were opened. They come again when you need them. Drafts, changes that aren't saved yet and files you keep on this ${phoneWord} aren't part of it.`}>
+      <RowGroup note="Pictures, link previews and copies of files that were opened. They come again when you need them. Drafts aren't part of it.">
         <GroupRow label="Local cache" icon={HardDrive} value={bytes ? sizeText(bytes) : "Empty"} />
         <GroupRow label="Clear cache" icon={Trash2} acts danger disabled={!bytes} onPress={() => setAsking(true)} />
       </RowGroup>
@@ -25,7 +25,7 @@ export function StorageScreen({ navigation }: NativeStackScreenProps<Pages, "Sto
         open={asking}
         onClose={() => setAsking(false)}
         title="Clear the local cache?"
-        body="Nothing is deleted from your Spaces, your computers or your storage accounts. Some things load slower the next time."
+        body="Nothing is deleted from your Spaces or your computers. Some things load slower the next time."
         confirm="Clear cache"
         onConfirm={async () => {
           await clearCached();

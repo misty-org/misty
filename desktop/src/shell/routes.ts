@@ -1,7 +1,6 @@
 export const routes = {
   root: "/",
   work: "/work",
-  editor: "/editor",
   tasks: "/tasks",
   hub: "/hub",
   automations: "/automations",
@@ -9,7 +8,6 @@ export const routes = {
   mobile: "/mobile",
   chats: "/chats",
   library: "/library",
-  files: "/files",
   agents: "/agents",
   invite: "/invite",
   newTab: "/new",

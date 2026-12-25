@@ -69,24 +69,17 @@ export const ALLOWED_SETTING_KEYS: ReadonlySet<string> = new Set([
   "appearance.theme",
   "appearance.font_size",
   "appearance.compact_sidebar",
-  "editor.tab_size",
-  "editor.word_wrap",
-  "editor.minimap",
-  "editor.line_numbers",
   "notifications.sound",
 ]);
 
 export const VALID_DESKTOP_PAGES: ReadonlySet<string> = new Set([
   "work",
-  "editor",
   "tasks",
   "calendar",
   "memory",
   "hub",
   "chats",
   "library",
-  "browser",
-  "files",
   "mobile",
   "settings",
 ]);
@@ -96,6 +89,9 @@ const REMOVED_DESKTOP_PAGES: ReadonlySet<string> = new Set([
   "plugins",
   "activity",
   "shell",
+  "editor",
+  "browser",
+  "files",
 ]);
 
 const LOCAL_PREVIEW_ORIGIN_RE = /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\]):([1-9]\d{3,4})$/;
@@ -538,22 +534,6 @@ const sheetsHandler = createSheetsEditorHandler();
 const slidesHandler = createSlidesEditorHandler();
 const appControl = createAppControlHost();
 
-const editorNativeHandler: NativeDomainHandler = async (action, input) => {
-  if (action !== "open") return textResult(`Unknown editor action "${action}".`, true);
-  const path = typeof input.path === "string" ? input.path.trim() : "";
-  if (!path) return textResult("Provide a file path to open in Editor.", true);
-  const params = new URLSearchParams({ path });
-  if (typeof input.line === "number" && Number.isFinite(input.line)) {
-    params.set("line", String(Math.max(1, Math.floor(input.line))));
-  }
-  try {
-    const result = await appControl.navigate?.(`/editor?${params.toString()}`, false);
-    return jsonResult(result ?? { opened: `/editor?${params.toString()}` });
-  } catch (reason) {
-    return textResult(errorText(reason), true);
-  }
-};
-
 export function useMistyDomainTools(spaceId: string | undefined) {
   useEffect(() => {
     if (!spaceId) return undefined;
@@ -594,7 +574,6 @@ export function useMistyDomainTools(spaceId: string | undefined) {
           native: {
             theme: themeHandler,
             preview: previewHandler,
-            editor: editorNativeHandler,
           },
           editors: {
             docs: docsHandler,

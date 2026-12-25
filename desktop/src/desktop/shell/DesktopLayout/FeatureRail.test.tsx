@@ -33,21 +33,19 @@ vi.mock("./use_shell_navigation", () => ({
 }));
 
 const owner = JSON.stringify(["me", "personal"]);
-const beforeFiles = "shell.rail-pins.v4";
-const beforeEditor = "shell.rail-pins.v5";
+const beforeCalendar = "shell.rail-pins.v6";
 const saved = "shell.rail-pins.v7";
 
 /** Starts Misty again with what the last launch saved, and shows its rail. */
-async function launch(activeWorkspaceId?: string) {
+async function launch() {
   cleanup();
   vi.resetModules();
   const { FeatureRail } = await import("./FeatureRail");
   render(
     <FeatureRail
       mode="workbench"
-      section="files"
+      section="hub"
       side="left"
-      activeWorkspaceId={activeWorkspaceId}
       openSurface={vi.fn()}
       onOpen={vi.fn()}
       autoHide={{ enabled: false, setEnabled: vi.fn() }}
@@ -77,90 +75,40 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("the rail's order", () => {
-  it("puts Editor right next to Work and Calendar/Memory beside Tasks, ending with Browser and Files by default", async () => {
+  it("starts with every page, Calendar and Memory beside Tasks", async () => {
     await launch();
     expect(shown()).toEqual([
       "work",
-      "editor",
       "tasks",
       "calendar",
       "memory",
       "hub",
       "chats",
       "library",
-      "browser",
-      "files",
       "more",
     ]);
   });
 
-  it("adds Editor, Calendar, Memory and Files for someone who removed Browser on v4, leaving Browser out", async () => {
-    native.current.write(beforeFiles, { [owner]: ["work", "tasks", "hub", "chats", "library"] });
+  it("keeps someone's own pins and adds Calendar and Memory once", async () => {
+    native.current.write(beforeCalendar, { [owner]: ["work", "tasks", "library"] });
     await launch();
-    expect(shown()).toEqual([
-      "work",
-      "editor",
-      "tasks",
-      "calendar",
-      "memory",
-      "hub",
-      "chats",
-      "library",
-      "files",
-      "more",
-    ]);
+    expect(shown()).toEqual(["work", "tasks", "calendar", "memory", "library", "more"]);
+    await unpin("Memory");
+    await launch();
+    expect(shown()).toEqual(["work", "tasks", "calendar", "library", "more"]);
   });
 
-  it("keeps someone's own v5 pins and adds Editor, Calendar and Memory", async () => {
-    native.current.write(beforeEditor, { [owner]: ["library", "browser", "work", "own-page"] });
+  it("leaves out pinned pages that Misty no longer has", async () => {
+    native.current.write(saved, { [owner]: ["work", "editor", "library", "browser", "files"] });
     await launch();
-    expect(shown()).toEqual(["work", "editor", "calendar", "memory", "library", "browser", "more"]);
-    await unpin("Work");
-    expect(native.current.read(saved)).toEqual({
-      [owner]: ["library", "browser", "editor", "own-page", "calendar", "memory"],
-    });
-  });
-
-  it("adds Editor once, so unpinning it lasts past the next launch", async () => {
-    native.current.write(beforeEditor, { [owner]: ["work", "browser", "library", "files"] });
-    await launch();
-    expect(shown()).toEqual([
-      "work",
-      "editor",
-      "calendar",
-      "memory",
-      "library",
-      "browser",
-      "files",
-      "more",
-    ]);
-    await unpin("Editor");
-    await launch();
-    expect(shown()).toEqual(["work", "calendar", "memory", "library", "browser", "files", "more"]);
+    expect(shown()).toEqual(["work", "library", "more"]);
   });
 });
 
-it("opens Files and Editor from their rail buttons and shortcuts", async () => {
+it("opens a page from its rail button and marks the one in front", async () => {
   await launch();
-  const files = screen.getByRole("button", { name: "Files" });
-  expect(files.getAttribute("aria-current")).toBe("page");
-  fireEvent.click(files);
-  expect(shell.reveal).toHaveBeenLastCalledWith("/files", expect.any(Function));
-  shell.shortcuts.get("app.open_files")?.();
-  expect(shell.reveal).toHaveBeenCalledTimes(2);
-
-  const editor = screen.getByRole("button", { name: "Editor" });
-  fireEvent.click(editor);
-  expect(shell.reveal).toHaveBeenLastCalledWith("/editor", expect.any(Function));
-  shell.shortcuts.get("app.open_editor")?.();
-  expect(shell.reveal).toHaveBeenCalledTimes(4);
-});
-
-it("carries the active workspace into Editor when switching from Work", async () => {
-  await launch("local-11111111-1111-1111-1111-111111111111");
-  fireEvent.click(screen.getByRole("button", { name: "Editor" }));
-  expect(shell.revealDest).toHaveBeenLastCalledWith(
-    "/editor?workspace=local-11111111-1111-1111-1111-111111111111",
-    expect.any(Function),
-  );
+  const hub = screen.getByRole("button", { name: "Hub" });
+  expect(hub.getAttribute("aria-current")).toBe("page");
+  fireEvent.click(hub);
+  expect(shell.reveal).toHaveBeenLastCalledWith("/hub", expect.any(Function));
 });

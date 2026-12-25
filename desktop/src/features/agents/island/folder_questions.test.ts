@@ -41,7 +41,6 @@ const question = {
   place: "Documents › Budget",
   path: "/Users/ana/Documents/Budget",
   change: false,
-  computer: null as string | null,
   once: true,
 };
 const shown = () => useFolderQuestion.getState().question?.id;
@@ -57,8 +56,8 @@ describe("folder questions", () => {
     expect(folderQuestionText(question, "Atlas")).toBe(
       "Atlas wants to read files in Documents › Budget.",
     );
-    expect(folderQuestionText({ ...question, change: true, computer: "Studio" }, "Atlas")).toBe(
-      "Atlas wants to change files in Documents › Budget on Studio.",
+    expect(folderQuestionText({ ...question, change: true }, "Atlas")).toBe(
+      "Atlas wants to change files in Documents › Budget.",
     );
   });
 

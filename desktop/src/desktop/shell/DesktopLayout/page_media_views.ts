@@ -9,13 +9,15 @@ import {
   usePageMedia,
   type PlayingPage,
 } from "@/features/browser";
+import { showPersonBrowser } from "./show_person_browser";
 
 export interface PlayingSource {
   page: PlayingPage;
   view?: WorkspaceView;
   name: string;
   site?: { url: string; icon?: string };
-  focus?(): void;
+  /** Brings up a page that has no window view of its own, such as a tab in the toolkit. */
+  show?(onOpen: (view: WorkspaceView) => void): void;
 }
 
 function routeParts(route: string) {
@@ -67,10 +69,12 @@ export function usePlayingSources(): PlayingSource[] {
         if (!webTab) continue;
         sources.push({
           page,
-          view: routed.find(({ parts }) => parts[0] === "browser")?.view,
           name: pageLabel(webTab.url, webTab.title),
           site: webTab.url ? { url: webTab.url, icon: webTab.icon } : undefined,
-          focus: () => showTab(webTab.id),
+          show: (onOpen) => {
+            showTab(webTab.id);
+            showPersonBrowser(onOpen);
+          },
         });
         continue;
       }

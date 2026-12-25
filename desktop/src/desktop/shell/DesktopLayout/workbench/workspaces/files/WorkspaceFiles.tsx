@@ -135,7 +135,7 @@ export function WorkspaceFiles({
           />
         )}
         {!active && tabs.closed.length > 0 && (
-          <IconButton label="Reopen closed file" onClick={() => state.reopen("primary")}>
+          <IconButton label="Reopen closed file" onClick={() => state.reopen()}>
             <RotateCcw />
           </IconButton>
         )}

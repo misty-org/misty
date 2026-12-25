@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-pub const PROTOCOL_VERSION: u32 = 4;
+pub const PROTOCOL_VERSION: u32 = 5;
 
 pub const AGENT_TERMINAL_PREFIX: &str = "mode-terminal-agent-";
 pub fn valid_agent_terminal_id(id: &str) -> bool {
@@ -463,11 +463,9 @@ pub enum ClientMessage {
     /// Takes a request another device made of the app, as JSON, or `null` when another window has it.
     AppRequestTake {
         id: String,
-        by: AppSide,
     },
     AppRequestAnswer {
         id: String,
-        by: AppSide,
         /// The answer as JSON, or why there is none.
         result: Result<String, Refusal>,
     },
@@ -475,30 +473,6 @@ pub enum ClientMessage {
     ProjectCall {
         root: PathBuf,
         request_json: String,
-    },
-    ProjectLspStatus {
-        root: PathBuf,
-        language: String,
-    },
-    ProjectLspStart {
-        root: PathBuf,
-        language: String,
-        /// The owner said that code help may run this project's code there.
-        allow: bool,
-    },
-    ProjectLspSend {
-        root: PathBuf,
-        language: String,
-        message: String,
-    },
-    ProjectLspStop {
-        root: PathBuf,
-        language: String,
-    },
-    ProjectLspInstall {
-        root: PathBuf,
-        language: String,
-        allow: bool,
     },
     /// The folders on this host that are open to the owner's other devices.
     ProjectFolders,
@@ -539,14 +513,6 @@ pub enum ClientMessage {
         user_present_jkt: String,
         background_jkt: String,
     },
-}
-
-/// Which part of the app does what another device asked. The app's own code says so, never a page, and the host
-/// checks it against what was asked.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum AppSide {
-    Window,
-    Files,
 }
 
 /// Why the app doesn't do what another device asked: a code for that device's app, and words for its owner.
@@ -623,11 +589,6 @@ impl ClientMessage {
             Self::AppRequestTake { .. } => "app_request.take",
             Self::AppRequestAnswer { .. } => "app_request.answer",
             Self::ProjectCall { .. } => "project.call",
-            Self::ProjectLspStatus { .. } => "project.lsp.status",
-            Self::ProjectLspStart { .. } => "project.lsp.start",
-            Self::ProjectLspSend { .. } => "project.lsp.send",
-            Self::ProjectLspStop { .. } => "project.lsp.stop",
-            Self::ProjectLspInstall { .. } => "project.lsp.install",
             Self::ProjectFolders => "project.folders",
             Self::ProjectFoldersLinked { .. } => "project.folders.linked",
             Self::ProjectPart { .. } => "project.part",
@@ -652,8 +613,6 @@ impl ClientMessage {
                 | Self::QueuedFinish { .. }
                 | Self::ProjectCall { .. }
                 | Self::ProjectCallParts { .. }
-                | Self::ProjectLspStart { .. }
-                | Self::ProjectLspInstall { .. }
         )
     }
 
@@ -953,12 +912,6 @@ pub enum HostEvent {
     AppRequest {
         id: String,
         op: String,
-    },
-    /// Language server event emitted by the host's shared `project::LspManager`.
-    ProjectLsp {
-        root: String,
-        language: String,
-        event_json: String,
     },
     /// An answer or a stream frame for a computer that asked with `ClientMessage::DeviceFrame`.
     DeviceFrame {

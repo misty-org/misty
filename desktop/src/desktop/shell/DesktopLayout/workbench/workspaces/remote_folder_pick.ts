@@ -4,7 +4,7 @@ import {
   listDeviceFolders,
   listSshFolders,
   type OpenFolder,
-} from "@/features/editor";
+} from "@/features/remote-projects";
 
 /** A question for a folder on another computer, which `RemoteFolderDialog` asks. */
 export interface RemoteFolderQuestion {

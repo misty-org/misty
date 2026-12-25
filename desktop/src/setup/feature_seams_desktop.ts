@@ -120,7 +120,7 @@ if (import.meta.hot)
     checkouts.stop();
   });
 elsewherePort.call = async (command, args, folder) => {
-  const { runElsewhere } = await import("@/features/editor/remote_project_commands");
+  const { runElsewhere } = await import("@/features/remote-projects/remote_project_commands");
   return runElsewhere(command, args, folder);
 };
 signOutSheetPort.provide(openSignOutSheet);

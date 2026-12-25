@@ -268,25 +268,6 @@ fn text<'a>(input: &'a Value, name: &str) -> &'a str {
     input.get(name).and_then(Value::as_str).unwrap_or("")
 }
 
-/// Says which other computer a files tool would change, since its paths alone don't show it.
-fn other_computers(input: &Value) -> String {
-    let (from, to) = (
-        text(input, "computer").trim(),
-        text(input, "to_computer").trim(),
-    );
-    let named = |name| match name {
-        "this" => "this computer",
-        name => name,
-    };
-    let (from, to) = (named(from), named(to));
-    match (from, to) {
-        ("" | "this computer", "") => String::new(),
-        (from, "") => format!("This is on {from}, not on this computer."),
-        ("", to) => format!("This goes from this computer to {to}."),
-        (from, to) => format!("This goes from {from} to {to}."),
-    }
-}
-
 pub(crate) fn prepared_input(name: &str, input: &Value) -> Value {
     if name == "browser.act"
         && input["allowConsequential"] == true
@@ -671,7 +652,7 @@ pub(crate) fn decide(facts: &RunFacts, taint: &Taint, name: &str, input: &Value)
         };
     }
     if name.starts_with("files.") && ASK_MODE_STOPS.contains(&name) && !facts.bypass {
-        return ask(&other_computers(input));
+        return ask("");
     }
     if facts.bypass {
         return Decision::Run;

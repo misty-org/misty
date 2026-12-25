@@ -15,7 +15,6 @@ import { useNavigation } from "@react-navigation/native";
 import { Archive, Ellipsis, Folder, GitPullRequest, ListFilter, Plus, Square } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { ScrollView, View, type ScrollViewInstance } from "react-native";
-import { FoldersGroup } from "@/places/FoldersGroup";
 import { usePassing } from "@/notices/passing";
 import { useOpened } from "@/shell/opened";
 import type { PagesNavigation } from "@/shell/pages";
@@ -144,7 +143,6 @@ export function WorkScreen({ returns, onNew }: { returns: number; onNew: () => v
         {shown.length || bots.length || !loaded ? null : (
           <EmptyState title="No work here yet" action={{ label: "New conversation", onPress: onNew }} />
         )}
-        <FoldersGroup computerId={computerId} />
       </ScrollView>
       {picked ? <ConversationMenu conversation={picked} step={step} onStep={setStep} /> : null}
       <ActionSheet

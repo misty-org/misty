@@ -41,27 +41,6 @@ describe("shortcut platform defaults", () => {
     });
   });
 
-  it("goes to Files from anywhere, in a field too", () => {
-    expect(shortcutCommandsById.get("app.open_files")).toMatchObject({
-      label: "Go to Files",
-      scope: "global",
-      allowInEditable: true,
-      defaults: {
-        macos: { primary: "Cmd+Shift+K" },
-        windows: { primary: "Ctrl+Shift+K" },
-      },
-    });
-  });
-
-  it("lists the keys of Files, which only Files answers", () => {
-    const files = shortcutCommandRegistry.filter((command) => command.id.startsWith("files."));
-    expect(files.length).toBeGreaterThan(30);
-    expect(files.every((command) => command.scope === "tool:files")).toBe(true);
-    expect(files.every((command) => command.category === "Files" && command.allowShadowing)).toBe(
-      true,
-    );
-  });
-
   it("uses Vim directions for pane focus", () => {
     expect(shortcutCommandsById.get("workspace.focus_pane_left")?.defaults.macos.primary).toBe(
       "Option+H",

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-type Tab = { scopeId: string; taskId: string; url: string; title: string; byPerson?: boolean };
+type Tab = { scopeId: string; taskId: string; url: string; title: string };
 
 const tabs = new Map<string, Tab>();
 const executeBrowserJob = vi.fn();
@@ -77,10 +77,9 @@ describe("page host", () => {
   });
 
   it("lists only the run's own tabs and finds one by its address", async () => {
-    tabs.get("tab-1")!.byPerson = true;
     const call = pageHost(makeState());
     await expect(call("tabs", {})).resolves.toEqual([
-      { id: "tab-1", url: "https://shop.test/", title: "Shop", addedByPerson: true },
+      { id: "tab-1", url: "https://shop.test/", title: "Shop" },
     ]);
     await expect(call("tab", { which: "shop.test" })).resolves.toMatchObject({ id: "tab-1" });
     await expect(call("tab", { which: "x.test" })).rejects.toThrow(

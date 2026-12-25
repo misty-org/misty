@@ -362,7 +362,6 @@ export function FileEditor({
           editorView &&
           viewMode === "edit" && (
             <>
-              {workspace.headerExtra}
               <WorkspaceEditorCommands
                 view={editorView}
                 line={line}

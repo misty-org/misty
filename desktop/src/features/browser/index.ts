@@ -1,5 +1,5 @@
-export { BrowserTravel } from "./place/BrowserTravel";
 export { SignInsButton } from "./place/SignInsButton";
+export { newTab } from "./place/browser_actions";
 export { personStore, showTab, useBrowserTabs } from "./place/browser_tabs";
 export { useLivePages } from "./place/web_pages";
 export { allBrowsingData, clearBrowsingData } from "./place/browsing_data";

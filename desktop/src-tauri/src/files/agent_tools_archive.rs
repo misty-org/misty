@@ -10,7 +10,6 @@ use crate::files::{
     agent_paths::{admit, admit_path, admit_whole},
     archive::{free_name, pack, unpack_zip, Limits, Naming, Unpacker},
     display_name, failed, gated,
-    progress::Stop,
 };
 
 /// Secrets, and what tells agents how to work, are never an agent's to make.
@@ -59,16 +58,7 @@ pub(super) fn zip(input: &Value) -> Result<Value, String> {
     } else {
         Naming::KeepBoth(&name)
     };
-    let stop = Stop::default();
-    let (archive, tally) = pack(
-        &sources,
-        &dir,
-        naming,
-        walk::WalkFor::Agent,
-        &stop,
-        &mut |_, _| {},
-    )
-    .map_err(|error| {
+    let (archive, tally) = pack(&sources, &dir, naming).map_err(|error| {
         if error.kind() == std::io::ErrorKind::AlreadyExists {
             format!("{} is there already.", display_name(&target))
         } else {
@@ -124,10 +114,7 @@ pub(super) fn extract(input: &Value) -> Result<Value, String> {
         bytes: room.bytes.min(BYTES_MOST),
         entries: ENTRIES_MOST,
     };
-    let stop = Stop::default();
-    let mut progress = |_: u64, _: &str| {};
-    let mut unpacker =
-        Unpacker::new(&root, limits, &stop, &mut progress).leaving_out(resolve(&into)?, never_made);
+    let mut unpacker = Unpacker::new(&root, limits).leaving_out(resolve(&into)?, never_made);
     let unpacked = unpack_zip(file, &mut unpacker);
     let tally = std::mem::take(&mut unpacker.tally);
     let left_out = std::mem::take(&mut unpacker.left_out);

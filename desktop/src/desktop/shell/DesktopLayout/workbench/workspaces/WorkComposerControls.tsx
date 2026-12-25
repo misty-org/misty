@@ -24,7 +24,7 @@ import {
   type EngineModel,
   type EngineSpeedSettings,
 } from "@misty/work/engines/engine_models";
-import { resolveProjectTarget, useRemoteTargetHealth } from "@/features/editor";
+import { resolveProjectTarget, useRemoteTargetHealth } from "@/features/remote-projects";
 import { parseRemoteFolder } from "@misty/work/project/remote_folder";
 import { useAgentsOn } from "./elsewhere/agents_elsewhere";
 import {

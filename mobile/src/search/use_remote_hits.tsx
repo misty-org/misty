@@ -63,7 +63,6 @@ export function useRemoteHits(open: boolean, words: string, kind: PhoneSearchKin
             match: Math.max(fieldScore(words, nameOf(file.path), file.path), 4 - index * 0.1),
             mark: file.isDir ? glyph(Folder) : fileMark(file.path),
             facts: [{ label: "Workspace", value: workspace.name }, { label: "Path", value: file.path }],
-            elsewhere: file.isDir ? undefined : { label: "Open in Editor", go: (navigation) => navigation.navigate("Editor", { workspaceId: workspace.id, path: file.path }) },
             open: () => (navigation) =>
               file.isDir
                 ? navigation.navigate("Folder", { workspaceId: workspace.id, path: file.path })

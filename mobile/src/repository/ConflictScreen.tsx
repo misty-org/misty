@@ -36,7 +36,7 @@ export function ConflictScreen({ route, navigation }: NativeStackScreenProps<Pag
   );
 }
 
-export function ResolveConflict({ file, onResolve }: { file: GitConflictFile; onResolve: (resolution: ConflictResolution, choices: BlockChoice[]) => Promise<unknown> }) {
+function ResolveConflict({ file, onResolve }: { file: GitConflictFile; onResolve: (resolution: ConflictResolution, choices: BlockChoice[]) => Promise<unknown> }) {
   const { bottom } = useSafeAreaInsets();
   const blocks = useMemo(() => (file.text === null ? [] : findGitConflictBlocks(file.text, "file")), [file.text]);
   const [picked, setPicked] = useState<(BlockChoice | undefined)[]>(() => blocks.map(() => undefined));

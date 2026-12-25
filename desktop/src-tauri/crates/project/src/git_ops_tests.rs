@@ -100,51 +100,39 @@ fn a_folder_inside_the_repository_uses_repository_paths() {
 }
 
 #[test]
-fn search_reads_the_whole_history_and_hides_recovery_points() {
+fn history_comes_in_pages_and_hides_old_recovery_points() {
     let repo = TestRepo::new();
     let root = repo.path();
-    repo.commit("a.txt", "needle\n", "the needle commit");
-    let hidden = repo.git(&["rev-parse", "HEAD"]);
-    for n in 0..5 {
+    let first = repo.git(&["rev-parse", "HEAD"]);
+    repo.git(&["update-ref", "refs/misty-recovery/x/head", &first]);
+    for n in 0..3 {
         repo.commit("a.txt", &format!("{n}\n"), &format!("change {n}"));
     }
-    let find = |text: &str| {
-        git_commits(
-            root,
-            &CommitQuery {
-                limit: 2,
-                all: true,
-                search: Some(text),
-                ..Default::default()
-            },
-        )
-        .unwrap()
-        .into_iter()
-        .map(|c| c.subject)
-        .collect::<Vec<_>>()
+    let page = |query: CommitQuery<'_>| git_commits(root, &query).unwrap();
+    let subjects = |commits: &[GitCommitSummary]| {
+        commits
+            .iter()
+            .map(|c| c.subject.clone())
+            .collect::<Vec<_>>()
     };
-    assert_eq!(find("NEEDLE"), ["the needle commit"]);
-    assert_eq!(find(&hidden[..8]), ["the needle commit"]);
-    assert_eq!(find("Tester").len(), 2);
-    assert_eq!(find("main"), ["change 4"]);
-    assert!(find("--output=x").is_empty());
-
-    repo.git(&["checkout", "-q", "--detach"]);
-    repo.commit("b.txt", "b\n", "only a recovery point has this");
-    let lone = repo.git(&["rev-parse", "HEAD"]);
-    repo.git(&["checkout", "-q", "main"]);
-    repo.git(&["update-ref", "refs/misty-recovery/x/head", &lone]);
-    let all = git_commits(
-        root,
-        &CommitQuery {
-            limit: 100,
-            all: true,
-            ..Default::default()
-        },
-    )
-    .unwrap();
-    assert!(all.iter().all(|c| c.sha != lone));
-    assert!(find("only a recovery").is_empty());
+    let newest = page(CommitQuery {
+        limit: 2,
+        ..Default::default()
+    });
+    assert_eq!(subjects(&newest), ["change 2", "change 1"]);
+    let next = page(CommitQuery {
+        limit: 2,
+        offset: 2,
+        ..Default::default()
+    });
+    assert_eq!(subjects(&next), ["change 0", "initial"]);
+    assert_eq!(next[1].decorations, "");
+    let anchored = page(CommitQuery {
+        limit: 1,
+        anchor: Some(&newest[1].sha),
+        ..Default::default()
+    });
+    assert_eq!(subjects(&anchored), ["change 1"]);
 }
 
 #[test]
@@ -178,7 +166,7 @@ fn a_repositorys_own_programs_never_run() {
     std::fs::write(root.join("a.txt"), "two\n").unwrap();
     git_status(root).unwrap();
     assert!(git_working_diff(root, "all").unwrap().contains("+two"));
-    crate::git_advanced::git_file_blame(root, "a.txt").unwrap();
+    crate::git_blame::git_file_blame(root, "a.txt").unwrap();
     // Skipping a filter could commit the wrong bytes, so writing refuses instead.
     assert!(git_stage(root, &["a.txt".into()])
         .unwrap_err()

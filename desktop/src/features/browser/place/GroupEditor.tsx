@@ -1,30 +1,17 @@
-import { SquarePlus, Trash2, Ungroup, X } from "lucide-react";
 import { useRef } from "react";
-import {
-  Button,
-  Input,
-  Popover,
-  PopoverAnchor,
-  PopoverContent,
-  Separator,
-  TabGroupSwatches,
-} from "@misty/ui";
-import { newTab } from "./browser_actions";
-import { closeGroup, ungroup, updateGroup, useBrowserTabs } from "./browser_tabs";
+import { Input, Popover, PopoverAnchor, PopoverContent, TabGroupSwatches } from "@misty/ui";
+import { updateGroup, useBrowserTabs } from "./browser_tabs";
 
-/** Names, colors, and closes a tab group, beneath its label. Changes show as they are made. */
+/** Names and colors a tab group, beneath its chip. Changes show as they are made. */
 export function GroupEditor({ id, onClose }: { id: string; onClose(): void }) {
   const group = useBrowserTabs((state) => state.groups.find((item) => item.id === id));
   const anchor = useRef({
     getBoundingClientRect: () =>
-      document.querySelector(`[data-browser-group="${CSS.escape(id)}"]`)?.getBoundingClientRect() ??
-      new DOMRect(8, 38, 0, 0),
+      document
+        .querySelector(`[data-reorder-item="${CSS.escape(`tab-group:${id}`)}"]`)
+        ?.getBoundingClientRect() ?? new DOMRect(8, 38, 0, 0),
   });
   if (!group) return null;
-  const act = (run: () => void) => () => {
-    onClose();
-    run();
-  };
   return (
     <Popover open onOpenChange={(open) => !open && onClose()}>
       <PopoverAnchor virtualRef={anchor} />
@@ -45,45 +32,6 @@ export function GroupEditor({ id, onClose }: { id: string; onClose(): void }) {
             onChange={(event) => updateGroup(id, { title: event.target.value })}
           />
           <TabGroupSwatches value={group.color} onChange={(color) => updateGroup(id, { color })} />
-          <div className="-mx-1.5 -mb-1.5 flex flex-col">
-            <Separator strong className="mb-1.5 h-(--hairline)" />
-            <Button
-              variant="quiet"
-              justify="start"
-              fill
-              icon={SquarePlus}
-              onClick={act(() => newTab(id))}
-            >
-              New tab in group
-            </Button>
-            <Button
-              variant="quiet"
-              justify="start"
-              fill
-              icon={Ungroup}
-              onClick={act(() => ungroup(id))}
-            >
-              Ungroup
-            </Button>
-            <Button
-              variant="quiet"
-              justify="start"
-              fill
-              icon={X}
-              onClick={act(() => closeGroup(id, true))}
-            >
-              Close group
-            </Button>
-            <Button
-              variant="quiet"
-              justify="start"
-              fill
-              icon={Trash2}
-              onClick={act(() => closeGroup(id, false))}
-            >
-              Delete group
-            </Button>
-          </div>
         </form>
       </PopoverContent>
     </Popover>

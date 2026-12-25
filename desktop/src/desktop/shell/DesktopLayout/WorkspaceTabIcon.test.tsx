@@ -44,17 +44,6 @@ describe("a tab's icon", () => {
     }
   });
 
-  it("wears the browser glyph for the browser page", () => {
-    expect(icon("work", "/browser").kind).toBe("glyph");
-  });
-
-  it("wears a folder for Files", () => {
-    const { container } = render(
-      <WorkspaceTabIcon view={{ id: "v", surfaceId: "work", route: "/files" } as never} />,
-    );
-    expect(container.querySelector(".lucide-folder")).not.toBeNull();
-  });
-
   it("shows nothing for a surface it doesn't know", () => {
     expect(icon("other", "/other").kind).toBeUndefined();
   });

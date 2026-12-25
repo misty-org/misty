@@ -48,13 +48,9 @@ fn assert_kept(sent: &Value, read: &Value, place: &str) {
 fn reads_every_request_the_page_sends() {
     let sent: Vec<Value> = serde_json::from_str(SENT).unwrap();
     let mut ops = BTreeSet::new();
-    let mut previews = BTreeSet::new();
     for request in &sent {
         let op = request["op"].as_str().unwrap();
         ops.insert(op.to_owned());
-        if let Some(kind) = request["preview"]["kind"].as_str() {
-            previews.insert(kind.to_owned());
-        }
         let read: ProjectRequest =
             serde_json::from_value(request.clone()).unwrap_or_else(|e| panic!("{op}: {e}"));
         assert_kept(request, &serde_json::to_value(read).unwrap(), op);
@@ -66,5 +62,4 @@ fn reads_every_request_the_page_sends() {
         .cloned()
         .collect();
     assert!(unsent.is_empty(), "not covered: {unsent:?}");
-    assert_eq!(previews, names::<GitPreviewRequest>("kind"));
 }

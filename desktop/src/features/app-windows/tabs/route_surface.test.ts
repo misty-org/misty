@@ -42,18 +42,17 @@ describe("browser workspace deep links", () => {
   it("no longer opens the old /apps/files link as a tool", () => {
     expect(workspaceSurfaceFromRoute("/apps/files?path=%2FUsers%2Fada")).toBeNull();
   });
-  it("keeps Files in one tab, whichever folder its route names", () => {
-    const route = "/files?path=%2FUsers%2Fada";
-    expect(workspaceSurfaceFromRoute(route)).toMatchObject({
-      surfaceId: "work",
-      groupKey: "app:files",
-      instanceKey: "files",
-      instancePolicy: "single",
-      title: "Files",
-      route,
-    });
-    expect(isRetiredWebRoute(route)).toBe(false);
-  });
+  it.each(["/browser", "/editor?workspace=local-1", "/files?path=%2FUsers%2Fada"])(
+    "opens Work for a saved %s tab, a page that is gone",
+    (route) => {
+      expect(workspaceSurfaceFromRoute(route)).toMatchObject({
+        surfaceId: "work",
+        instanceKey: "workbench",
+        instancePolicy: "single",
+        title: "Work",
+      });
+    },
+  );
   it("keeps agent run links intact", () => {
     expect(workspaceSurfaceFromRoute("/agents?run=task-1")).toMatchObject({
       surfaceId: "agents",

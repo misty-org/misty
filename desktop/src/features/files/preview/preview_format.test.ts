@@ -5,25 +5,12 @@ import {
   documentXmlFile,
   friendlyType,
   naturalPathSort,
-  previewKind,
   rtfToText,
   sourceExtension,
   xmlToText,
 } from "./preview_format";
 
-describe("preview kinds", () => {
-  it("reads a file's kind from its name or type", () => {
-    expect(previewKind("a.png", "")).toBe("image");
-    expect(previewKind("a", "image/webp")).toBe("image");
-    expect(previewKind("a.mov", "")).toBe("video");
-    expect(previewKind("a.flac", "")).toBe("audio");
-    expect(previewKind("a", "application/pdf")).toBe("pdf");
-    expect(previewKind("a.rs", "")).toBe("text");
-    expect(previewKind("a.docx", "")).toBe("document");
-    expect(previewKind("a.zip", "")).toBe("document");
-    expect(previewKind("a.bin", "application/octet-stream")).toBe("other");
-  });
-
+describe("file types", () => {
   it("names a file's type for people", () => {
     expect(friendlyType("png")).toBe("PNG image");
     expect(friendlyType("x", "video/mp4")).toBe("X video");

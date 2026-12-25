@@ -6,10 +6,10 @@ import { hostOf, parseRemoteFolder } from "@misty/work/project/remote_folder";
 import {
   finishAgentReview,
   getAgentReview,
-  onHostBack,
   useAgentReviewStore,
   type AgentReview,
-} from "@/features/editor";
+} from "@misty/work/project/agent_review_store";
+import { onHostBack } from "@/features/remote-projects";
 import {
   agentAccountId,
   onAgentAccountChange,

@@ -6,7 +6,7 @@ import { Badge, Button, ConfirmSheet, DiffBlock, Field, Markdown, Notice, Press,
 import * as Clipboard from "expo-clipboard";
 import { useState } from "react";
 import { View } from "react-native";
-import { useWorkspaceFolder } from "@/editor/projects";
+import { useWorkspaceFolder } from "@/workspaces/projects";
 import { askWorkspace, useAsked, useDoing, workspaceChanged } from "@/model/asked";
 import { useWorkspace } from "./AskedPage";
 import { Byline } from "./Byline";

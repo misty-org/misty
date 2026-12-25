@@ -1,7 +1,7 @@
 import { Directory, File, Paths } from "expo-file-system";
 import { createVideoPlayer, type VideoThumbnail } from "expo-video";
 import { useEffect, useState } from "react";
-import { privateFolder } from "@/places/phone/private_data";
+import { privateFolder } from "@/model/private_folder";
 import { latest, useLibrary } from "@/model/library_store";
 import type { FileVersion, LibraryFile } from "@/model/library_types";
 import { OfficeFile, drawPdfPage, drawSheet } from "../../modules/office";

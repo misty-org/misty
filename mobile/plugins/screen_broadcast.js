@@ -2,7 +2,7 @@ const { withEntitlementsPlist, withInfoPlist, withXcodeProject } = require("expo
 const { copyFileSync, mkdirSync, writeFileSync } = require("node:fs");
 const path = require("node:path");
 
-const target = "MistyScreen";
+const target = "BroadcastExtension";
 const sources = ["SampleHandler.swift", "PictureSender.swift"];
 const groupKey = "com.apple.security.application-groups";
 
@@ -69,7 +69,7 @@ module.exports = (config) => {
     // Without these sections the project can't note that the app waits for the new part.
     project.hash.project.objects.PBXTargetDependency ??= {};
     project.hash.project.objects.PBXContainerItemProxy ??= {};
-    const { uuid } = project.addTarget(target, "app_extension", target, `${app}.screen`);
+    const { uuid } = project.addTarget(target, "app_extension", target, `${app}.broadcast`);
     project.addBuildPhase(sources, "PBXSourcesBuildPhase", "Sources", uuid);
     project.addBuildPhase([], "PBXFrameworksBuildPhase", "Frameworks", uuid);
     project.addBuildPhase([], "PBXResourcesBuildPhase", "Resources", uuid);

@@ -13,7 +13,6 @@ aes-gcm = "0.10"
 base64 = "0.22"
 getrandom = "0.3"
 link-preview = { path = "../../desktop/src-tauri/crates/link-preview" }
-openrouter = { path = "../../desktop/src-tauri/crates/openrouter" }
 p256 = { version = "0.13", default-features = false, features = ["ecdsa", "std"] }
 percent-encoding = "2"
 reqwest = { version = "0.13.4", default-features = false, features = ["rustls-no-provider"] }
@@ -22,13 +21,10 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 session = { path = "../../desktop/src-tauri/crates/session" }
 sha2 = "0.10"
-# Without its computer part: no index, and no disk to walk.
-sources = { path = "../../desktop/src-tauri/crates/sources", default-features = false }
 tokio = { version = "1", features = ["fs", "io-util", "macros", "rt-multi-thread", "sync", "time"] }
 url = "2"
 uuid = { version = "1", features = ["v4"] }
 zeroize = "1"
-zip = { version = "4.6.1", default-features = false, features = ["deflate"] }
 
 [target.'cfg(target_vendor = "apple")'.dependencies]
 objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFBase", "CFData", "CFDictionary", "CFError", "CFNumber", "CFString"] }

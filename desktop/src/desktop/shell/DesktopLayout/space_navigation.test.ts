@@ -22,7 +22,6 @@ describe("opening routes in the workspace", () => {
       "/spaces/s1/docs/one",
       "/chats",
       "/spaces/s1/chat?conversation=c1",
-      "/browser",
       "/work",
     ])
       openSidebarRoute(route, onOpen);
@@ -31,7 +30,6 @@ describe("opening routes in the workspace", () => {
         .map((view) => view.route)
         .sort(),
     ).toEqual([
-      "/browser",
       "/spaces/s1/artifacts",
       "/spaces/s1/chat?conversation=c1",
       "/spaces/s1/docs/one",

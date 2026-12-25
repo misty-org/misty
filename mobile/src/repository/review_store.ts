@@ -12,7 +12,7 @@ import { forgeArgs } from "@misty/work/project/remote_forge_commands";
 import type { GuideStop, PRLineDraft, PRLineNote, ReviewThreadAction } from "@misty/ui/review";
 import { useEffect, useMemo } from "react";
 import { create } from "zustand";
-import { projectAt, useWorkspaceFolder, workspacesAt } from "@/editor/projects";
+import { projectAt, useWorkspaceFolder, workspacesAt } from "@/workspaces/projects";
 import { workspaceChanged } from "@/model/asked";
 import { newId } from "@/model/turn_events";
 import { providerOf } from "./forge_item";
@@ -42,7 +42,7 @@ export type Review = {
 };
 
 const fresh: Review = { reading: false, kept: [], batch: false, staged: [] };
-export const useReviews = create<Record<string, Review>>(() => ({}));
+const useReviews = create<Record<string, Review>>(() => ({}));
 const latest = new Map<string, symbol>();
 const readingNotes = new Set<string>();
 

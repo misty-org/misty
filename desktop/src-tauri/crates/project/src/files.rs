@@ -383,42 +383,9 @@ pub fn create_file(root: &Path, relative: &str, content: &str) -> Result<(), Str
     disk::write(&path, content).map_err(|e| format!("Couldn't create file: {e}"))
 }
 
-pub fn create_folder(root: &Path, relative: &str) -> Result<(), String> {
-    let path = resolve_workspace_path(root, relative)?;
-    if disk::exists(&path) {
-        return Err("A folder with that name already exists.".into());
-    }
-    disk::create_dir_all(&path).map_err(|e| format!("Couldn't create folder: {e}"))
-}
-
-pub fn rename_entry(root: &Path, from: &str, to: &str) -> Result<(), String> {
-    let src = resolve_workspace_path(root, from)?;
-    let dst = resolve_workspace_path(root, to)?;
-    if !disk::exists(&src) {
-        return Err("That path no longer exists.".into());
-    }
-    if disk::exists(&dst) {
-        return Err("The destination already exists.".into());
-    }
-    disk::rename(&src, &dst).map_err(|e| format!("Couldn't rename: {e}"))
-}
-
-pub fn delete_entry(root: &Path, relative: &str) -> Result<(), String> {
-    let canonical_root = disk::canonicalize(root).map_err(|_| "Workspace folder not found.")?;
-    let target = resolve_workspace_path(root, relative)?;
-    if target == canonical_root {
-        return Err("Can't delete the workspace folder itself.".into());
-    }
-    if target.is_dir() {
-        disk::remove_dir_all(&target).map_err(|e| format!("Couldn't delete folder: {e}"))
-    } else {
-        disk::remove_file(&target).map_err(|e| format!("Couldn't delete file: {e}"))
-    }
-}
-
 pub fn index_files(root: &Path) -> Result<Vec<ProjectIndexEntry>, String> {
     let canonical_root = disk::canonicalize(root).map_err(|_| "Workspace folder not found.")?;
-    Ok(walk(&canonical_root, Listing::Editor))
+    Ok(walk(&canonical_root, Listing::Project))
 }
 
 /// Which entries a walk leaves out, besides what Git ignores.
@@ -429,19 +396,19 @@ pub enum Listing {
     /// Hidden names, links, and names that a workspace's other actions refuse.
     Workspace,
     /// Only Git's own folder and the system's files, so `.github` and `.env.example` are found.
-    Editor,
+    Project,
 }
 
 /// Every file and folder that Git wouldn't ignore, up to a limit.
 pub fn walk(root: &Path, listing: Listing) -> Vec<ProjectIndexEntry> {
-    let editor = listing == Listing::Editor;
+    let project = listing == Listing::Project;
     let mut out = Vec::new();
     let walker = WalkBuilder::new(root)
-        .hidden(!editor)
-        .require_git(editor)
+        .hidden(!project)
+        .require_git(project)
         .follow_links(false)
         .filter_entry(move |entry| {
-            if editor {
+            if project {
                 let name = entry.file_name().to_string_lossy();
                 return !(name.eq_ignore_ascii_case(".git")
                     || name == "node_modules"
@@ -548,7 +515,7 @@ pub fn search_text(
         if entry.is_dir || filters.matched(Path::new(&entry.rel), false).is_ignore() {
             continue;
         }
-        let read = if listing == Listing::Editor {
+        let read = if listing == Listing::Project {
             read_file(&canonical_root, &entry.rel)
         } else {
             let path = canonical_root.join(&entry.rel);
@@ -741,7 +708,7 @@ mod tests {
             .map(|hit| hit.path)
             .collect::<Vec<_>>()
         };
-        assert_eq!(found(Listing::Editor), [".github/ci.yml"]);
+        assert_eq!(found(Listing::Project), [".github/ci.yml"]);
         assert!(found(Listing::Workspace).is_empty());
         let index = index_files(dir.path()).unwrap();
         assert!(index.iter().any(|entry| entry.rel == ".github/ci.yml"));

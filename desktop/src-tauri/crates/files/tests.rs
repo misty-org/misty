@@ -263,7 +263,6 @@ fn the_list_matches_grants_toml() {
     ]
     .into_iter()
     .flat_map(|reach| grants_for(reach).iter().copied())
-    .chain(["grant-disk"])
     .collect();
     assert_eq!(listed, declared);
 }

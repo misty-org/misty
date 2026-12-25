@@ -17,7 +17,7 @@ import {
   reserveMistyUpdate,
 } from "@/features/app-windows/recovery/unsaved_changes";
 
-import { RemoteHostOfflineError, useSshHealthStore } from "@/features/editor";
+import { RemoteHostOfflineError, useSshHealthStore } from "@/features/remote-projects";
 
 const local = vi.hoisted(() => ({ invoke: vi.fn(), chatDirty: vi.fn() }));
 vi.mock("@/native/invoke", () => ({ invoke: local.invoke }));

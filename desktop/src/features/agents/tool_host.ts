@@ -1,34 +1,19 @@
-import { createContext } from "react";
 import { notify } from "@misty/ui";
+import { useAgentBrowser } from "./agent-browser/agent_browser_store";
 import { useFilesStore } from "./context-panel/files/files_store";
 import { useSidePanel, type ChatPane } from "./context-panel/side_panel_store";
 
-/** A page that lays the chat's tools out itself, such as the Editor's blocks. */
-export interface ToolHost {
-  /** The tools the page shows. The side panel never draws these beside its chat. */
-  panes: ReadonlySet<ChatPane>;
-  show(pane: ChatPane): void;
-}
+/** Opens a tool in the side panel beside the chat the person is working in. */
+export const openTool = (pane: ChatPane) => useSidePanel.getState().open(pane);
 
-/** Set around a chat that lives inside such a page. */
-export const ToolHostContext = createContext<ToolHost | null>(null);
-
-let focusedHost: ToolHost | undefined;
-/** Makes `host` answer for its tools while its page has the focus. */
-export function focusToolHost(host: ToolHost) {
-  focusedHost = host;
-  return () => {
-    if (focusedHost === host) focusedHost = undefined;
-  };
-}
-
-/** Whether the focused page draws this tool itself, in a block of its own. */
-export const hostsTool = (pane: ChatPane) => Boolean(focusedHost?.panes.has(pane));
-
-/** Opens a tool where the person is working: the focused page's own, else the side panel. */
-export function openTool(pane: ChatPane) {
-  if (focusedHost?.panes.has(pane)) focusedHost.show(pane);
-  else useSidePanel.getState().open(pane);
+/** Opens the person's own browser tabs, whichever agent's page was up. */
+export function openPersonBrowser() {
+  useAgentBrowser.setState(({ chats }) => ({
+    chats: Object.fromEntries(
+      Object.entries(chats).map(([id, chat]) => [id, { ...chat, expanded: false }]),
+    ),
+  }));
+  openTool("browser");
 }
 
 /** Opens an absolute path in the focused workspace. False when it lies outside its folder. */

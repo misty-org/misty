@@ -20,7 +20,7 @@ import { Button, ChoiceGroup, ConfirmSheet, GroupRow, Notice, RowGroup, SectionH
 import { Clock, GitMerge, GitPullRequestArrow } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
-import { projectChanged, useProjectRead } from "@/git/project_reads";
+import { projectChanged, useProjectRead } from "@/workspaces/project_reads";
 import { useAsked } from "@/model/asked";
 import { requirePresenceStepUp } from "@/model/presence_lock";
 import { useWorkspace } from "./AskedPage";

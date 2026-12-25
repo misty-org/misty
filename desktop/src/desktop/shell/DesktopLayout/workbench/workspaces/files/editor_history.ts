@@ -61,12 +61,11 @@ function targets(raw: unknown, seen: Set<string>) {
 // Only file editor tabs can be serialized. Recreate the shape rather than
 // spreading a draft, transient diff/preview document or any extra fields.
 function normalizeSnapshot(raw: unknown): EditorSnapshot {
-  const { explorerWidth, tabs, split } = record(raw);
+  const { explorerWidth, tabs } = record(raw);
   const snapshot: EditorSnapshot = {};
   if (typeof explorerWidth === "number" && explorerWidth >= 20 && explorerWidth <= 55)
     snapshot.explorerWidth = explorerWidth;
   if (tabs) snapshot.tabs = normalizeTabs(tabs);
-  if (split) snapshot.split = normalizeTabs(split);
   return snapshot;
 }
 
@@ -145,7 +144,6 @@ export async function createEditorHistory(owner: EditorOwner) {
       for (const [id, snapshot] of views) {
         if (!snapshot.tabs) continue;
         snapshot.tabs = remapOpenEditorTabs(snapshot.tabs, moves);
-        if (snapshot.split) snapshot.split = remapOpenEditorTabs(snapshot.split, moves);
         void saveEditorRecovery(id, snapshot);
       }
     }
@@ -191,10 +189,10 @@ export async function createEditorHistory(owner: EditorOwner) {
       remember(ownerKey: string, state: EditorSnapshot) {
         if (key !== ownerKey) return;
         const previous = memory.read(key);
-        if (!state.tabs && !state.split && previous?.explorerWidth === state.explorerWidth) return;
+        if (!state.tabs && previous?.explorerWidth === state.explorerWidth) return;
         memory.remember(key, state);
         clearTimeout(resizing);
-        if (state.tabs || state.split) {
+        if (state.tabs) {
           resizing = undefined;
           save();
         } else
@@ -211,7 +209,6 @@ export async function createEditorHistory(owner: EditorOwner) {
         remapped?.add(state.navigation);
       }
       if (state?.tabs) memory.remember(key, { tabs: remapOpenEditorTabs(state.tabs, moves) });
-      if (state?.split) memory.remember(key, { split: remapOpenEditorTabs(state.split, moves) });
       recent = [...new Set(recent.map((path) => movedPath(path, moves)))];
       save(undefined, moves, remapped);
     },

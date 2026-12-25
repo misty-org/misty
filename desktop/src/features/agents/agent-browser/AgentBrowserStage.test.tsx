@@ -7,7 +7,6 @@ const m = vi.hoisted(() => ({
   loadRunEntry: vi.fn(),
   wake: vi.fn(),
   setShown: vi.fn(),
-  tabs: new Map<string, { byPerson?: boolean }>(),
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: m.invoke }));
@@ -18,7 +17,6 @@ vi.mock("@/features/app-windows", () => ({
 }));
 vi.mock("@/features/agents/tools/run_contexts", () => ({ loadRunEntry: m.loadRunEntry }));
 vi.mock("@/features/agents/tabs/agent_tabs", () => ({
-  agentTab: (scope: string) => m.tabs.get(scope),
   setShownAgentTab: m.setShown,
   wakeAgentTab: m.wake,
 }));
@@ -39,7 +37,6 @@ beforeEach(() => {
   m.loadRunEntry.mockReset().mockResolvedValue({ agentId: "agent-7" });
   m.wake.mockReset().mockResolvedValue(true);
   m.setShown.mockReset();
-  m.tabs.clear();
 });
 afterEach(cleanup);
 
@@ -59,14 +56,6 @@ describe("AgentBrowserStage", () => {
     );
     view.unmount();
     expect(m.setShown).toHaveBeenLastCalledWith(undefined);
-  });
-
-  it("leaves a blank tab the person opened empty, without waking it", () => {
-    m.tabs.set("s1", { byPerson: true });
-    seedTab("", "");
-    const { container } = render(<AgentBrowserStage scopeId="s1" locked={false} />);
-    expect(container.querySelector("[data-browser-page-host]")?.textContent).toBe("");
-    expect(m.wake).not.toHaveBeenCalled();
   });
 
   it("says the page is closed when it can't be woken, and when waking fails", async () => {

@@ -12,7 +12,7 @@ use crate::processes;
 use crate::shells;
 use crate::terminals;
 
-use super::{admits, json_reply, refused, spoken, terminal_may, Handled, Host, VERSION};
+use super::{admits, json_reply, refused, terminal_may, Handled, Host, VERSION};
 
 impl Host {
     pub(super) fn handle(
@@ -499,9 +499,9 @@ impl Host {
                     Box::pin(async move { remote.finish_for_app(&id, refusal.as_deref()).await });
                 self.engine_later(client, req, Ok(finished))
             }
-            ClientMessage::AppRequestTake { id, by } => now(self.remote.take_app_request(&id, by)),
-            ClientMessage::AppRequestAnswer { id, by, result } => {
-                now(self.remote.answer_app_request(&id, by, result))
+            ClientMessage::AppRequestTake { id } => now(self.remote.take_app_request(&id)),
+            ClientMessage::AppRequestAnswer { id, result } => {
+                now(self.remote.answer_app_request(&id, result))
             }
             ClientMessage::ProjectFolders => {
                 let bridge = self.project_bridge.clone();
@@ -554,54 +554,6 @@ impl Host {
                 .handle_bridge_frame(client, &frame)
                 .map(|()| Reply::Done)
                 .map_err(refused)),
-            ClientMessage::ProjectLspStatus { root, language } => {
-                let bridge = self.project_bridge.clone();
-                self.project(client, req, move || {
-                    let status = bridge.lsp_status(client, &root, spoken(&language)?)?;
-                    Ok(json_reply(&status))
-                })
-            }
-            ClientMessage::ProjectLspStart {
-                root,
-                language,
-                allow,
-            } => {
-                let bridge = self.project_bridge.clone();
-                self.project(client, req, move || {
-                    let status = bridge.lsp_start(client, &root, spoken(&language)?, allow)?;
-                    Ok(json_reply(&status))
-                })
-            }
-            // Messages to a language server keep their order, so this one is never put off.
-            ClientMessage::ProjectLspSend {
-                root,
-                language,
-                message,
-            } => now(spoken(&language)
-                .and_then(|language| {
-                    self.project_bridge
-                        .lsp_send(client, &root, language, message)
-                })
-                .map(|()| Reply::Done)
-                .map_err(refused)),
-            ClientMessage::ProjectLspStop { root, language } => {
-                let bridge = self.project_bridge.clone();
-                self.project(client, req, move || {
-                    bridge.lsp_stop(client, &root, spoken(&language)?)?;
-                    Ok(Reply::Done)
-                })
-            }
-            ClientMessage::ProjectLspInstall {
-                root,
-                language,
-                allow,
-            } => {
-                let bridge = self.project_bridge.clone();
-                self.project(client, req, move || {
-                    let done = bridge.lsp_install(client, &root, spoken(&language)?, allow)?;
-                    Ok(json_reply(&done))
-                })
-            }
             other => now(Err(HostError::Unsupported(other.name().to_owned()))),
         }
     }
@@ -618,12 +570,7 @@ impl Host {
             | ClientMessage::ProjectCallParts { .. }
             | ClientMessage::ProjectAnswerPart { .. }
             | ClientMessage::DeviceFrame { .. }
-            | ClientMessage::ProjectCall { .. }
-            | ClientMessage::ProjectLspStatus { .. }
-            | ClientMessage::ProjectLspStart { .. }
-            | ClientMessage::ProjectLspSend { .. }
-            | ClientMessage::ProjectLspStop { .. }
-            | ClientMessage::ProjectLspInstall { .. } => true,
+            | ClientMessage::ProjectCall { .. } => true,
             ClientMessage::TerminalOpen { id, .. } => {
                 id.starts_with("bridge-") && !self.terminals.has_terminal(id)
             }

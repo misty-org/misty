@@ -8,6 +8,7 @@ import {
   type NamedBrowserProfile,
 } from "@/features/browser/settings/browser_profiles";
 import { createDeviceSettingMap } from "@/shared/lib/device_setting_map";
+import { pageLabel } from "@/features/browser/webviews/page_label";
 import { create } from "zustand";
 
 export interface WebTab {
@@ -255,6 +256,8 @@ export function changeLibrary(change: (library: SavedLibrary) => SavedLibrary) {
 const nextUse = () => Math.max(Date.now(), ...get().tabs.map((tab) => tab.usedAt + 1));
 
 export const webTab = (id: string | null) => get().tabs.find((tab) => tab.id === id);
+/** What the person named the tab, or its page's title. */
+export const tabName = (tab: WebTab) => tab.name || pageLabel(tab.url, tab.title);
 
 export function updateTab(id: string, change: Partial<WebTab>) {
   const current = webTab(id);
@@ -362,6 +365,16 @@ export function moveTab(id: string, place: { before: string | null; group?: stri
   const at = next.findIndex((item) => item.id === place.before);
   next.splice(at < 0 ? next.length : at, 0, moved);
   save({ tabs: next, groups: withoutEmptyGroups(next, groups) });
+}
+
+/** Moves a group's tabs together, to just before `before` or to the end. */
+export function moveGroup(id: string, before: string | null) {
+  const { tabs } = get();
+  const own = tabs.filter((tab) => tab.group === id);
+  const rest = tabs.filter((tab) => tab.group !== id);
+  const at = rest.findIndex((tab) => tab.id === before);
+  rest.splice(at < 0 ? rest.length : at, 0, ...own);
+  save({ tabs: rest });
 }
 
 export function groupTab(id: string, group: string | null): string | null {

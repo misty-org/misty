@@ -299,7 +299,7 @@ describe("AppFrameLayout", () => {
   it("resets the workspace only when the account changes", async () => {
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
     const view = () => (
-      <MemoryRouter initialEntries={["/browser"]}>
+      <MemoryRouter initialEntries={["/work"]}>
         <AppFrameLayout />
       </MemoryRouter>
     );
@@ -331,7 +331,7 @@ describe("AppFrameLayout", () => {
     });
     await act(async () => {
       root.render(
-        <MemoryRouter initialEntries={["/browser"]}>
+        <MemoryRouter initialEntries={["/work"]}>
           <AppFrameLayout />
         </MemoryRouter>,
       );

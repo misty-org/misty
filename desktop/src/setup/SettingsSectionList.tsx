@@ -15,7 +15,6 @@ import {
   AgentFoldersSection,
   AgentGrantsSection,
   AgentPermissionsSection,
-  EditorSection,
   ConnectedAppsSection,
   EngineSection,
   FoldersSection,
@@ -30,17 +29,6 @@ import {
 } from "@/features/app-windows";
 import { SourceControlSection } from "@/features/spaces";
 import { DeviceHubSection } from "@/features/devices/hub";
-import {
-  FilesAccessSection,
-  FilesBackupsSection,
-  FilesDropboxSection,
-  FilesGoogleDriveSection,
-  FilesOneDriveSection,
-  FilesS3Section,
-  FilesSftpSection,
-  FilesVersionsSection,
-  FilesWebDavSection,
-} from "@/features/file-manager";
 import { MobilePairingSection } from "@/desktop/shell/DesktopLayout/MobilePairingSection";
 import { BuddySection } from "@/features/buddy/BuddySection";
 import { McpServersSection } from "@/features/engine-config/mcp";
@@ -127,20 +115,9 @@ export const settingsSections = {
   notifications: NotificationsSection,
   appearance: AppearanceSection,
   display: DisplayRows,
-  editor: EditorSection,
   "source-control": SourceControlSection,
   diffs: DiffsSection,
   worktrees: WorktreesSection,
-  "files-access": FilesAccessSection,
-  "files-agents": FoldersSection,
-  "files-google-drive": FilesGoogleDriveSection,
-  "files-onedrive": FilesOneDriveSection,
-  "files-dropbox": FilesDropboxSection,
-  "files-s3": FilesS3Section,
-  "files-webdav": FilesWebDavSection,
-  "files-sftp": FilesSftpSection,
-  "files-versions": FilesVersionsSection,
-  "files-backups": FilesBackupsSection,
   chat: ChatSection,
   "snap-shot": SnapShotSection,
   "voice-audio": () => (

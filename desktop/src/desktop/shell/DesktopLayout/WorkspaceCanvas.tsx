@@ -5,7 +5,6 @@ import { pageContextKey, updatePageSpaceContext } from "./page_space_context";
 import { useNavigationOwner, useStatusBarVisibility } from "./shell_modes";
 import { useShellNavigation } from "./use_shell_navigation";
 import { PromptLinkHost } from "./PromptLinkHost";
-import { workspaceRouteId } from "./workbench/workspaces/catalog";
 import { PaneSwapMode } from "./PaneSwapMode";
 import { routes } from "@/shell";
 import type { TabSide } from "@/shell/docking_layout";
@@ -53,7 +52,7 @@ import { useSidebarCollapsedStore } from "@/shell/sidebar_collapsed";
 import { RailAccount } from "./SidebarAccountBar";
 import { CallAudioControls } from "@/features/voice";
 import { BuddyButton } from "@/features/buddy";
-import { NowPlayingButton, SidebarNowPlaying } from "./SidebarNowPlaying";
+import { NowPlayingButton } from "./NowPlayingButton";
 
 const SpaceToolHost = lazy(() =>
   import("@/features/spaces/rooms/SpaceToolHost").then((m) => ({ default: m.SpaceToolHost })),
@@ -157,24 +156,17 @@ export function WorkspaceCanvas(props: {
   const windowSpace = useWindowSpace();
   const defaultSpaceId = useSpacesStore((s) => s.spaces[0]?.id ?? null);
   const navigation = useShellNavigation(openTab);
-  // Editor, Tasks, Calendar, Hub, Library and Files fill the window with their own internal layout.
+  // Tasks, Calendar, Hub and Library fill the window with their own internal layout.
   const hideSidebar =
-    navigation.section === "editor" ||
     navigation.section === "tasks" ||
     navigation.section === "calendar" ||
     navigation.section === "hub" ||
-    navigation.section === "library" ||
-    navigation.section === "files";
+    navigation.section === "library";
   const collapsed = useSidebarCollapsedStore((s) => s.collapsed);
   const railAutoHide = useRailAutoHide(navigation.mode);
   const compactSidebar = collapsed || hideSidebar;
   const accountInRail = true;
-  const sidebarFooter = !compactSidebar ? (
-    <>
-      {navigation.section === "browser" ? <SidebarNowPlaying onOpen={openTab} /> : null}
-      {props.stripCall}
-    </>
-  ) : null;
+  const sidebarFooter = compactSidebar ? null : props.stripCall;
   const status = useStatusBarVisibility();
   useSpaceLanding(windowSpace?.id, openTab, false, Boolean(user), navigation.fallback);
   useEffect(() => {
@@ -262,7 +254,6 @@ export function WorkspaceCanvas(props: {
           rail={
             <FeatureRail
               autoHide={railAutoHide}
-              activeWorkspaceId={workspaceRouteId(activeLayoutView(layout)?.route)}
               accountSlot={
                 accountInRail && props.stripAccount ? (
                   <RailAccount side={side}>{props.stripAccount}</RailAccount>
@@ -281,7 +272,6 @@ export function WorkspaceCanvas(props: {
             <WorkspaceSidebar
               position={side}
               mode={navigation.mode}
-              section={navigation.section}
               contextSpaceId={activeContextSpaceId}
               onSelectContextSpace={handleSelectContextSpace}
               chatsView={navigation.chatsView}
@@ -310,7 +300,6 @@ export function WorkspaceCanvas(props: {
                 <CallAudioControls menuSide="bottom" joined />
               </div>
             }
-            section={navigation.section}
             onOpen={openTab}
           />
         </>

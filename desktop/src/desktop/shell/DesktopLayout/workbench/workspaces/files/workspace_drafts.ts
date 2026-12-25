@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { notify } from "@misty/ui";
-import { carryChange, isOfflineError, onHostBack } from "@/features/editor";
+import { carryChange } from "@misty/work/project/three_way_merge";
+import { isOfflineError, onHostBack } from "@/features/remote-projects";
 import { normalizedText, withLineEndings } from "@misty/work/project/file_text";
 import { hostOf } from "@misty/work/project/remote_folder";
 import { setWorkspaceFileDirty } from "@/features/app-windows";

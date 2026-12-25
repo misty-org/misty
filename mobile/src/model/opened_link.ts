@@ -1,7 +1,7 @@
 import { File } from "expo-file-system";
 import { Linking } from "react-native";
 import { create } from "zustand";
-import { privateFolder } from "@/places/phone/private_data";
+import { privateFolder } from "@/model/private_folder";
 
 /** The link Misty was opened with. It waits here while someone still signs in or sets up. */
 export const useOpenedLink = create<{ url?: string }>(() => ({}));

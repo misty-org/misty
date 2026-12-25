@@ -1,9 +1,5 @@
 #![allow(clippy::disallowed_methods, clippy::disallowed_types)]
 
-pub mod ops;
-#[cfg(any(target_os = "macos", target_os = "linux", windows))]
-pub mod sandbox;
-pub use ops::inventory;
 pub mod autostart_entry;
 pub mod disk;
 pub mod fs;
@@ -11,9 +7,10 @@ pub mod fs_async;
 mod fs_handles;
 pub mod looks;
 mod policy;
-pub mod protected;
 pub mod quarantine;
 mod real_path;
+#[cfg(any(target_os = "macos", target_os = "linux", windows))]
+pub mod sandbox;
 pub mod secrets;
 
 use std::{

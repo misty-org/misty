@@ -14,7 +14,6 @@ import { ChatFace, Face } from "@/chats/Face";
 import { ExtensionMark } from "@/extensions/ExtensionsScreen";
 import { sizeText } from "@/library/kinds";
 import { conversationOf } from "@/model/chat_store";
-import { useFilePlaces } from "@/places/file_places";
 import { useBots } from "@/model/bot_store";
 import { chatName, isDirect, me, useChats } from "@/model/chat_store";
 import { changedAt, latest, useLibrary, versionCount } from "@/model/library_store";
@@ -26,7 +25,6 @@ import { useTasks } from "@/model/task_store";
 import { useWorkspaceList } from "@/model/workspace_store";
 import type { PagesNavigation } from "@/shell/pages";
 import { settingsPages, type SettingsPageName } from "@/shell/settings_pages";
-import { phoneWord } from "@/shell/this_phone";
 import { TaskMark, fileMark, glyph, type PhoneHit } from "./hits";
 
 const places = [
@@ -42,8 +40,6 @@ const places = [
   { page: "BotGroups", label: "Bot groups", icon: Users, keywords: "agents together" },
   { page: "MemoryEditor", label: "New memory", icon: Brain, keywords: "remember" },
 ] as const;
-
-const placeDetails = { computer: "On your computer", misty: `On this ${phoneWord}`, picked: `On this ${phoneWord}`, photos: `On this ${phoneWord}`, storage: "Storage account" } as const;
 
 type Installed = { computerId: string; item: ListedExtension };
 
@@ -76,7 +72,6 @@ export function useLocalHits(open: boolean, words: string): PhoneHit[] {
   const { chats, people, spaces, spaceId } = useChats();
   const bots = useBots((state) => state.bots);
   const { tasks, projects } = useTasks();
-  const { places: filePlaces } = useFilePlaces();
   const files = useLibrary((state) => state.files);
   const { files: memoryFiles, load: loadMemory } = useMemory();
   const uses = useSearchUses((state) => state.uses);
@@ -128,7 +123,6 @@ export function useLocalHits(open: boolean, words: string): PhoneHit[] {
         title: item.name,
         detail: computerName(item.computerId),
         mark: glyph(Folder),
-        elsewhere: { label: "Open in Editor", go: (navigation) => navigation.navigate("Editor", { workspaceId: item.id }) },
         open: go((navigation) => navigation.navigate("Workspace", { id: item.id })),
       });
     for (const bot of bots)
@@ -227,17 +221,6 @@ export function useLocalHits(open: boolean, words: string): PhoneHit[] {
         project,
       );
     }
-    for (const place of filePlaces)
-      add({
-        id: `place:${place.id}`,
-        kind: "files",
-        group: "Places in Files",
-        title: place.name,
-        detail: placeDetails[place.kind],
-        mark: glyph(Folder),
-        open: go((navigation) => navigation.navigate("Place", { placeId: place.id })),
-      });
-
     for (const file of memoryFiles)
       add(
         {
@@ -283,5 +266,5 @@ export function useLocalHits(open: boolean, words: string): PhoneHit[] {
       );
     }
     return hits;
-  }, [bots, chats, computers, conversations, filePlaces, files, installed, memoryFiles, open, people, projects, spaceId, spaces, tasks, uses, words, workspaces]);
+  }, [bots, chats, computers, conversations, files, installed, memoryFiles, open, people, projects, spaceId, spaces, tasks, uses, words, workspaces]);
 }

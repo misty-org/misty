@@ -14,7 +14,7 @@
 
 **Tools that people and agents use together.**
 
-Misty is an open-source, multiplayer workspace for desktop and mobile. You and your agents use the same editor, browser, files and calendar. In a Space, you share chat, tasks and live documents with your teammates and their agents. AI becomes something you work with, instead of a chatbot you copy answers from.
+Misty is an open-source, multiplayer workspace for desktop and mobile. You and your agents use the same browser, documents, tasks and calendar. In a Space, you share chat, tasks and live documents with your teammates and their agents. AI becomes something you work with, instead of a chatbot you copy answers from.
 
 ## Why we're building it
 
@@ -36,9 +36,8 @@ Your group talks through a trip, an event or a launch in a Space. Your agent tur
 - **Spaces.** Channels, DMs, calls and shared work for people and their agents.
 - **Library.** Docs, Sheets, Slides, Canvas and Whiteboard, edited live with teammates and agents.
 - **Tasks and Calendar.** Plan work together, hand a task to your agent, and see your Bots' work beside your own.
-- **Files.** Your own files on this computer, your other computers and the storage you connect. Agents ask before they look.
-- **Browser.** Browse beside your agents, watch what they do and take over when you want to. macOS only for now.
-- **Work and Editor.** Run Claude Code, Codex, Grok, Antigravity or Gemini CLI side by side, on this computer, a paired one or over SSH. Edit code with your agents, then keep or undo each change.
+- **Work.** Run Claude Code, Codex, Grok, Antigravity or Gemini CLI side by side, on this computer, a paired one or over SSH. Open the files they change, then keep or undo each edit. Agents ask before they look outside their folder.
+- **Browser.** Your own tabs, profiles and Chrome extensions beside a chat, next to the pages its agents open. Watch what they do and take over when you want to. macOS only for now.
 - **Bots.** Agents with their own thread, schedule and memory. Each job runs on a computer you pick.
 - **Memory.** Notes your agents can use, private until you share them with a Space.
 - **Hub.** Skills and MCP servers for your agents.

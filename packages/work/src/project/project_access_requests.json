@@ -19,10 +19,6 @@
     "content": "text"
   },
   {
-    "op": "createFolder",
-    "relative": "src"
-  },
-  {
     "op": "writeFile",
     "relative": "a.ts",
     "expectedRevision": "rev",
@@ -57,16 +53,6 @@
     "expected": "rev"
   },
   {
-    "op": "renameEntry",
-    "from": "a.ts",
-    "to": "b.ts",
-    "expected": "rev"
-  },
-  {
-    "op": "deleteEntry",
-    "relative": "a.ts"
-  },
-  {
     "op": "indexFiles"
   },
   {
@@ -81,18 +67,13 @@
     }
   },
   {
-    "op": "gitAvailability"
-  },
-  {
     "op": "gitStatus"
   },
   {
     "op": "gitCommits",
     "limit": 5,
     "offset": 5,
-    "all": true,
-    "anchor": "abc1234",
-    "search": "fix"
+    "anchor": "abc1234"
   },
   {
     "op": "gitBranches"
@@ -124,10 +105,6 @@
     "untracked": true
   },
   {
-    "op": "gitWorkingDiff",
-    "scope": "staged"
-  },
-  {
     "op": "gitReview",
     "scope": "base",
     "base": "main"
@@ -136,16 +113,6 @@
     "op": "gitCommitDiff",
     "sha": "abc1234",
     "parentNumber": 1
-  },
-  {
-    "op": "gitCommitDetails",
-    "sha": "abc1234",
-    "parentNumber": 1
-  },
-  {
-    "op": "gitFileDiff",
-    "path": "a.ts",
-    "staged": true
   },
   {
     "op": "gitSwitchBranch",
@@ -159,301 +126,15 @@
     "checkout": true
   },
   {
-    "op": "gitBranchRename",
-    "oldName": "topic",
-    "newName": "feature"
-  },
-  {
-    "op": "gitBranchDelete",
-    "name": "topic",
-    "force": true
-  },
-  {
-    "op": "gitCommitAmend",
-    "message": "Start",
-    "stageAll": true
-  },
-  {
-    "op": "gitFetch",
-    "remote": "origin",
-    "prune": true
-  },
-  {
-    "op": "gitMerge",
-    "source": "topic",
-    "into": "main",
-    "noFf": true,
-    "squash": true
-  },
-  {
-    "op": "gitCherryPick",
-    "sha": "abc1234"
-  },
-  {
-    "op": "gitRevert",
-    "sha": "abc1234"
-  },
-  {
-    "op": "gitContinue"
-  },
-  {
-    "op": "gitStop"
-  },
-  {
-    "op": "gitStashList"
-  },
-  {
-    "op": "gitStashSave",
-    "message": "wip",
-    "includeUntracked": true
-  },
-  {
-    "op": "gitStashApply",
-    "index": 1,
-    "oid": "abc1234",
-    "pop": true
-  },
-  {
-    "op": "gitStashDrop",
-    "index": 1,
-    "oid": "abc1234"
-  },
-  {
-    "op": "gitTagsList"
-  },
-  {
-    "op": "gitTagCreate",
-    "name": "v1",
-    "target": "abc1234",
-    "message": "One"
-  },
-  {
-    "op": "gitTagDelete",
-    "name": "v1"
-  },
-  {
-    "op": "gitTagPush",
-    "name": "v1",
-    "remote": "origin"
-  },
-  {
     "op": "gitRemotesList"
   },
   {
-    "op": "gitRemoteAdd",
-    "name": "origin",
-    "url": "https://example.com/a.git"
-  },
-  {
-    "op": "gitRemoteRename",
-    "oldName": "origin",
-    "newName": "upstream"
-  },
-  {
-    "op": "gitRemoteRemove",
-    "name": "origin"
-  },
-  {
     "op": "gitPushSafe",
-    "remote": "origin",
-    "branch": "main",
-    "forceWithLease": true,
-    "expectedRemoteSha": "abc1234",
     "setUpstream": true
-  },
-  {
-    "op": "gitPreviewAction",
-    "preview": {
-      "kind": "amend",
-      "stageAll": true
-    }
-  },
-  {
-    "op": "gitPreviewAction",
-    "preview": {
-      "kind": "merge",
-      "source": "topic",
-      "into": "main",
-      "noFf": true,
-      "squash": true
-    }
-  },
-  {
-    "op": "gitPreviewAction",
-    "preview": {
-      "kind": "deleteBranch",
-      "name": "topic",
-      "force": true
-    }
-  },
-  {
-    "op": "gitPreviewAction",
-    "preview": {
-      "kind": "renameBranch",
-      "oldName": "topic",
-      "newName": "feature"
-    }
-  },
-  {
-    "op": "gitPreviewAction",
-    "preview": {
-      "kind": "deleteTag",
-      "name": "v1"
-    }
-  },
-  {
-    "op": "gitPreviewAction",
-    "preview": {
-      "kind": "removeRemote",
-      "name": "origin"
-    }
-  },
-  {
-    "op": "gitPreviewAction",
-    "preview": {
-      "kind": "dropStash",
-      "index": 1
-    }
-  },
-  {
-    "op": "gitPreviewAction",
-    "preview": {
-      "kind": "forcePush",
-      "remote": "origin",
-      "branch": "main"
-    }
-  },
-  {
-    "op": "gitPreviewAction",
-    "preview": {
-      "kind": "reset",
-      "target": "abc1234",
-      "mode": "hard"
-    }
-  },
-  {
-    "op": "gitPreviewAction",
-    "preview": {
-      "kind": "rebase",
-      "onto": "main",
-      "branch": "topic"
-    }
-  },
-  {
-    "op": "gitPreviewAction",
-    "preview": {
-      "kind": "cherryPick",
-      "sha": "abc1234"
-    }
-  },
-  {
-    "op": "gitPreviewAction",
-    "preview": {
-      "kind": "revert",
-      "sha": "abc1234"
-    }
-  },
-  {
-    "op": "gitPreviewAction",
-    "preview": {
-      "kind": "bisectStart",
-      "bad": "HEAD",
-      "good": "abc1234"
-    }
-  },
-  {
-    "op": "gitPreviewAction",
-    "preview": {
-      "kind": "worktreeAdd",
-      "path": "../tree",
-      "branch": "topic",
-      "createBranch": true
-    }
-  },
-  {
-    "op": "gitPreviewAction",
-    "preview": {
-      "kind": "worktreeRemove",
-      "path": "../tree",
-      "force": true
-    }
-  },
-  {
-    "op": "gitPreviewAction",
-    "preview": {
-      "kind": "undo",
-      "id": "id"
-    }
-  },
-  {
-    "op": "gitRecoveryList"
-  },
-  {
-    "op": "gitRecoveryUndo",
-    "id": "id",
-    "token": "abc1234"
-  },
-  {
-    "op": "gitRebasePlan",
-    "onto": "main",
-    "branch": "topic"
-  },
-  {
-    "op": "gitRebaseStatus"
-  },
-  {
-    "op": "gitRebaseStart",
-    "onto": "main",
-    "branch": "topic",
-    "steps": [
-      {
-        "sha": "abc1234",
-        "shortSha": "abc1234",
-        "subject": "Init",
-        "author": "Me",
-        "message": "Init",
-        "action": "reword",
-        "newMessage": "Start"
-      }
-    ]
-  },
-  {
-    "op": "gitRebaseContinue"
-  },
-  {
-    "op": "gitRebaseSkip"
-  },
-  {
-    "op": "gitRebaseAbort"
-  },
-  {
-    "op": "gitReset",
-    "target": "abc1234",
-    "mode": "hard"
   },
   {
     "op": "gitFileBlame",
     "relative": "a.ts"
-  },
-  {
-    "op": "gitFileHistory",
-    "relative": "a.ts",
-    "limit": 5
-  },
-  {
-    "op": "gitBisectStatus"
-  },
-  {
-    "op": "gitBisectStart",
-    "bad": "HEAD",
-    "good": "abc1234"
-  },
-  {
-    "op": "gitBisectMark",
-    "verdict": "skip"
-  },
-  {
-    "op": "gitBisectReset"
   },
   {
     "op": "gitWorktreeList"
@@ -463,37 +144,6 @@
     "path": "../tree",
     "branch": "topic",
     "createBranch": true
-  },
-  {
-    "op": "gitWorktreeRemove",
-    "path": "../tree",
-    "force": true
-  },
-  {
-    "op": "gitSubmodulesList"
-  },
-  {
-    "op": "gitSubmodulesUpdate",
-    "init": false
-  },
-  {
-    "op": "gitLfsStatus"
-  },
-  {
-    "op": "gitLfsPull"
-  },
-  {
-    "op": "gitLfsTrack",
-    "pattern": "*.psd"
-  },
-  {
-    "op": "gitLostCommits",
-    "limit": 5
-  },
-  {
-    "op": "gitRecoverCommit",
-    "sha": "abc1234",
-    "branchName": "found"
   },
   {
     "op": "gitConflict",

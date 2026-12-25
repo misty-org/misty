@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { FileNameIcon } from "@/features/files";
-import { workspacePathFrom } from "@/desktop/shell/DesktopLayout/workbench/workspaces/catalog";
+import { workspacePath } from "@/desktop/shell/DesktopLayout/workbench/workspaces/catalog";
 import { useFileTarget } from "@/desktop/shell/DesktopLayout/workbench/workspaces/files/workspace_file_target";
 import {
   indexWorkspaceFiles,
@@ -17,7 +17,7 @@ export function useWorkspaceFiles(input: QuickOpenSource | undefined, text: stri
     registered &&
     registered.scope === jump?.scope &&
     registered.viewId === current?.id &&
-    current.route === workspacePathFrom(current.route, jump.spaceId, registered.id) &&
+    current.route === workspacePath(jump.spaceId, registered.id) &&
     JSON.parse(jump.scope)[0] === registered.account
       ? registered
       : undefined;

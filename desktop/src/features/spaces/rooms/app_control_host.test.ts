@@ -113,10 +113,6 @@ describe("app control host security and navigation", () => {
       "appearance.compact_sidebar",
       "appearance.font_size",
       "appearance.theme",
-      "editor.line_numbers",
-      "editor.minimap",
-      "editor.tab_size",
-      "editor.word_wrap",
       "notifications.sound",
     ]);
 

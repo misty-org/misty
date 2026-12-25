@@ -141,6 +141,11 @@ export const useSidePanel = create<SidePanelState>((set, get) => ({
       };
     }),
   spawn: (pane, alternate) => {
+    // The browser has tabs of its own, so a second one would show the same.
+    if (pane === "browser") {
+      get().open(pane);
+      return pane;
+    }
     let createdId: string = pane;
     set((state) => {
       const current = sidePanelTabs(state);
@@ -300,6 +305,7 @@ const saved = createDeviceSetting<SavedSidePanel>({
       for (const item of value.tabs) {
         if (!item || typeof item.id !== "string" || !isPane(item.pane) || seen.has(item.id))
           continue;
+        if (item.pane === "browser" && item.id !== "browser") continue;
         seen.add(item.id);
         tabs.push({ id: item.id, pane: item.pane });
       }

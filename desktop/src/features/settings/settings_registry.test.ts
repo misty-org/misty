@@ -39,37 +39,10 @@ describe("settings routing", () => {
     for (const keyword of ["simulator", "emulator", "adb", "xcode"])
       expect(searchSettings(keyword).some((item) => item.page === "device-hub")).toBe(true);
   });
-  it("finds each storage provider, access, versions and backups under Files", () => {
-    expect(settingsAreaEntry("files")?.id).toBe("files-access");
-    const pages: Record<string, SettingsSection> = {
-      "google drive": "files-google-drive",
-      onedrive: "files-onedrive",
-      dropbox: "files-dropbox",
-      s3: "files-s3",
-      webdav: "files-webdav",
-      sftp: "files-sftp",
-      "full disk access": "files-access",
-      "agent access": "files-agents",
-      "earlier versions": "files-versions",
-      "file versions": "files-versions",
-      "back up": "files-backups",
-    };
-    for (const [words, page] of Object.entries(pages)) {
-      expect(settingsPage(page)?.area, page).toBe("files");
-      expect(
-        searchSettings(words).some((item) => item.page === page),
-        words,
-      ).toBe(true);
-    }
-  });
-  it("keeps the versions limit in one place, under Files", () => {
-    for (const words of ["file versions", "storage limit"]) {
-      const pages = searchSettings(words).map((item) => item.page);
-      expect(pages.filter((page) => page.endsWith("-versions"))).toEqual(["files-versions"]);
-    }
-    expect(settingsSections.filter((section) => section.endsWith("-versions"))).toEqual([
-      "files-versions",
-    ]);
+  it("finds what agents may do in folders under Agents", () => {
+    expect(settingsPage("agents-lending")?.area).toBe("agents");
+    for (const words of ["agent access", "folder grants"])
+      expect(searchSettings(words).some((item) => item.page === "agents-lending")).toBe(true);
   });
   it("resolves every section id to a block that exists", () => {
     for (const section of settingsSections) expect(settingsPage(section), section).toBeDefined();
