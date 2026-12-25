@@ -231,7 +231,7 @@ export function useEditorFileGit({
 
   const dialogs = historyOpen ? (
     <Dialog open={historyOpen} onOpenChange={(next) => !next && setHistoryOpen(false)}>
-      <DialogContent className="max-w-xl">
+      <DialogContent size="lg" className="max-w-xl">
         <DialogHeader>
           <DialogTitle>File history: {relative.split("/").pop()}</DialogTitle>
         </DialogHeader>

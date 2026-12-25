@@ -26,6 +26,7 @@ import { useTasks } from "@/model/task_store";
 import { useWorkspaceList } from "@/model/workspace_store";
 import type { PagesNavigation } from "@/shell/pages";
 import { settingsPages, type SettingsPageName } from "@/shell/settings_pages";
+import { phoneWord } from "@/shell/this_phone";
 import { TaskMark, fileMark, glyph, type PhoneHit } from "./hits";
 
 const places = [
@@ -42,7 +43,7 @@ const places = [
   { page: "MemoryEditor", label: "New memory", icon: Brain, keywords: "remember" },
 ] as const;
 
-const placeDetails = { computer: "On your computer", misty: "On this phone", picked: "On this phone", photos: "On this phone", storage: "Storage account" } as const;
+const placeDetails = { computer: "On your computer", misty: `On this ${phoneWord}`, picked: `On this ${phoneWord}`, photos: `On this ${phoneWord}`, storage: "Storage account" } as const;
 
 type Installed = { computerId: string; item: ListedExtension };
 

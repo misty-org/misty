@@ -92,7 +92,6 @@ export function BuddyPermissionsFold({
         <Button
           size="sm"
           variant={missingCount > 0 ? "primary" : "secondary"}
-          className="flex-1"
           onClick={() => onSetUp()}
         >
           {missingCount > 0 ? "Guided setup" : "Verify permissions"}

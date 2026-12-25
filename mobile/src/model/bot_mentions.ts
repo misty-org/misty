@@ -1,11 +1,10 @@
 import type { SignedBotRecord } from "@misty/work/bots/bot_card_types";
 import { createSpaceBotMention, type OwnerBotMention } from "@misty/work/bots/bots_api";
-import { sendQueuedMessage } from "@misty/work/host/queued_messages";
 import { buildMessageSpans } from "@misty/work/spaces/message_list";
 import { useBots } from "./bot_store";
 import { defaultChatId, type Chat, type Message, type Person } from "./chat_types";
 import { ownerServer } from "./owner_server";
-import { server, signHostProof } from "./server";
+import { sendMessage } from "./send_message";
 import { readTurn } from "./turn_reading";
 import type { Conversation } from "./types";
 
@@ -34,7 +33,7 @@ export async function startBotMentions(chat: Chat, message: Message, people: Per
     try {
       await createSpaceBotMention(ownerServer, { spaceId: chat.spaceId, messageId: message.id, botId: bot.id, conversationId });
       if (!bot.default_device_id) throw new Error("it has no computer yet. Choose one on its page.");
-      await sendQueuedMessage(server, signHostProof, {
+      await sendMessage({
         computerId: bot.default_device_id,
         op: "bot.message",
         args: {

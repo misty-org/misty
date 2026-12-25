@@ -7,7 +7,7 @@ import { useCover } from "./contents";
 import { agoText, kindName, kindOf, titleOf } from "./kinds";
 import { useNamed } from "./rights";
 
-type Props = { file: LibraryFile; onPress: () => void; onLongPress?: () => void };
+type Props = { file: LibraryFile; /** It is open beside the list. */ active?: boolean; onPress: () => void; onLongPress?: () => void };
 
 const useSaver = (file: LibraryFile) => useNamed(file.updatedBy ?? latest(file).savedBy)?.split(" ")[0] ?? "Someone";
 

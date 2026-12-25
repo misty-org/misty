@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from "react";
-import { Button, Text, ToolBody, ToolList, TurnStatus } from "@misty/ui";
+import { Button, Text, ToolBody, ToolList, TurnStatus, type StepKind } from "@misty/ui";
 import { useProxyStatus } from "@/features/engine-config/network";
 import { openSettings } from "@/features/settings";
 import { useNow } from "@/shared/hooks/use_now";
@@ -9,6 +9,7 @@ import { RollingStat } from "./RollingStat";
 
 export function LiveStatus({
   phrase,
+  kind,
   since,
   tokens = 0,
   waiting = false,
@@ -16,6 +17,7 @@ export function LiveStatus({
   output,
 }: {
   phrase: string;
+  kind?: StepKind;
   since?: number;
   tokens?: number;
   waiting?: boolean;
@@ -31,6 +33,7 @@ export function LiveStatus({
     <>
       <TurnStatus
         phrase={phrase}
+        kind={kind}
         waiting={waiting}
         elapsed={elapsed >= 1000 ? tookText(elapsed) : undefined}
         extra={
@@ -59,7 +62,7 @@ export function LiveStatus({
       ) : null}
       {output ? (
         <Fold id={outputId} open={open} onReveal={() => setOpen(true)}>
-          <ToolList label={phrase}>
+          <ToolList label={phrase} plain>
             <li>
               <ToolBody>{output}</ToolBody>
             </li>

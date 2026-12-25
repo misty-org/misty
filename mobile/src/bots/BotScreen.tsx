@@ -20,6 +20,7 @@ import { messageLine, useChats, useMessage } from "@/model/chat_store";
 import { useLoaded } from "@/model/loaded";
 import { ownerServer } from "@/model/owner_server";
 import type { Pages, PagesNavigation } from "@/shell/pages";
+import { phoneWord } from "@/shell/this_phone";
 import { BotApprovalBlock } from "./BotApprovalBlock";
 import { BotFace, useBotState } from "./BotRow";
 import { bypassWarning, cardDisplay } from "./card_display";
@@ -108,7 +109,7 @@ function Opened({ bot, navigation }: { bot: SignedBotRecord; navigation: PagesNa
 
       <ScrollView
         className="flex-1"
-        contentContainerClassName="gap-5 pt-3"
+        contentContainerClassName="w-full max-w-3xl self-center gap-5 pt-3"
         contentContainerStyle={{ paddingBottom: bottom + 24 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
       >
@@ -214,7 +215,7 @@ function Opened({ bot, navigation }: { bot: SignedBotRecord; navigation: PagesNa
         open={sheet === "bypass"}
         onClose={() => setSheet(undefined)}
         title={`Let ${bot.name} work without asking?`}
-        body={isBypassRisky({ ...bot.card, permission_mode: "bypass" }) ? bypassWarning : "In Bypass it doesn’t ask before it acts. Changing this is confirmed with this phone."}
+        body={isBypassRisky({ ...bot.card, permission_mode: "bypass" }) ? bypassWarning : `In Bypass it doesn’t ask before it acts. Changing this is confirmed with this ${phoneWord}.`}
         confirm="Turn on Bypass"
         danger
         onConfirm={async () => {

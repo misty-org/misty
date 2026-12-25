@@ -78,7 +78,7 @@ export function TrustDeviceDialog(props: {
             Cancel
           </Button>
           <Button variant="primary" disabled={busy} onClick={() => void trust()}>
-            Codes are the same
+            Codes match
           </Button>
         </DialogFooter>
       </DialogContent>

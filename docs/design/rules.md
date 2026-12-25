@@ -48,6 +48,8 @@ baseline only shrinks. Write code that never trips one, rather than code that wa
 - `arbitrary-px`: spacing and sizes come from the 4px scale (w-80, h-8, gap-3), never one-off pixels; a size the shared set lacks is added to @misty/ui first
 - `icon-sizing`: icons take no size or stroke of their own: the control they sit in draws every glyph at one size and stroke, so leave off size, strokeWidth and size classes
 - `button-sizing`: a shared button's height, width and padding come from its size prop and the bar it sits in: drop the size, height, width and padding classes
+- `stretched-button`: a button never stretches across what holds it: drop w-full, flex-1, grow and max-w-full, and put a page's or a form's buttons in a ButtonStack. Only a button that stands as a row or a tile fills its place, with fill, and never a primary or danger one
+- `stretched-field`: a field stops at the shared limit: drop max-w-none and max-w-full, and never set --ui-button-max, --ui-field-max or --ui-form-max in a feature. A title over its description, or a search over a pane's list, fills its place with wide; a dialog of short fields takes size sm
 - `small-icon-button`: IconButton size sm is only for an inline closer (Close, Remove, Clear, Dismiss) in a row or tab; controls in a toolbar, rail or composer are md, so a row shares one height. A row's own buttons go in RowTools, which makes them sm itself
 - `row-hover-reveal`: put a row's buttons in RowTools (reveal="hover", or "cover" to keep the name's width) and its ⋯ in RowActions: they show with the row and take its 24px size
 - `raw-color-class`: features don't pick colors: compose shared components, and for text use Text tone=default|muted|bright|danger

@@ -423,7 +423,7 @@ it("reviews the editor selection, including a trailing newline but excluding the
   expect(preview.value).not.toContain("/approved/");
   expect(preview.value).not.toContain("> end");
   expect(save).not.toHaveBeenCalled();
-  fireEvent.click(modal.getByRole("button", { name: "Create private draft" }));
+  fireEvent.click(modal.getByRole("button", { name: "Create draft" }));
   await waitFor(() =>
     expect(save).toHaveBeenCalledExactlyOnceWith(preview.value, expect.any(Function)),
   );
@@ -452,7 +452,7 @@ it("takes F8 only within the editor, uses the current line and invalidates stale
   expect(modal.getByLabelText<HTMLTextAreaElement>("Draft preview").value).toContain("> green");
   act(() => view().dispatch({ changes: { from: 0, insert: "other" } }));
   await modal.findByText(/source changed/);
-  fireEvent.click(modal.getByRole("button", { name: "Create private draft" }));
+  fireEvent.click(modal.getByRole("button", { name: "Create draft" }));
   expect(save).not.toHaveBeenCalled();
 });
 

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { WorkbenchOnboarding } from "./WorkbenchOnboarding";
 const world = vi.hoisted(() => ({
@@ -91,7 +91,7 @@ it("opens the real settings destination only on click and hides the checklist", 
   render(checklist());
   expect(world.settings).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText("Onboarding checklist"));
-  fireEvent.click(await screen.findByText("Review notifications"));
+  fireEvent.click(await screen.findByText("Open"));
   expect(world.settings).toHaveBeenCalledWith("notifications");
   fireEvent.click(screen.getByText("Hide"));
   expect(screen.queryByText("Onboarding checklist")).toBeNull();
@@ -100,7 +100,7 @@ it("remembers hiding only for the current profile and Space", () => {
   world.space = "two";
   const { rerender } = render(checklist());
   fireEvent.click(screen.getByText("Onboarding checklist"));
-  fireEvent.click(screen.getByText("Hide"));
+  fireEvent.click(within(screen.getByRole("dialog")).getByText("Hide"));
   world.profile = "new";
   rerender(checklist());
   expect(screen.getByText("Onboarding checklist")).toBeTruthy();

@@ -11,6 +11,7 @@ import {
   type CodeDiffLineKind,
 } from "@misty/ui";
 import { argsText, commandOf, resultText } from "@misty/work/progress/tool_result";
+import { isEngineTool, toolKind, toolParts, type ToolKind } from "@misty/work/progress/tool_words";
 import {
   computeDiffLines,
   isEditToolName,
@@ -314,6 +315,35 @@ const GenericToolViewer = memo(function GenericToolViewer({
   );
 });
 
+/** What a look at something found: the file, search or page in full, then what it gave back. */
+const FoundViewer = memo(function FoundViewer({
+  about,
+  path,
+  result,
+}: {
+  about: string;
+  /** The whole path, which its row shortens. */
+  path?: string;
+  result?: unknown;
+}) {
+  const found = useMemo(() => resultText(result), [result]);
+  return (
+    <PayloadFrame>
+      {path || !found ? (
+        <PayloadHeader>
+          <Text tone="default" full>
+            {path || about}
+          </Text>
+          <CopyButton value={found?.text || path || about} label="Copy" className="ml-auto" />
+        </PayloadHeader>
+      ) : null}
+      {found ? <PayloadOutput failed={found.isError}>{found.text}</PayloadOutput> : null}
+    </PayloadFrame>
+  );
+});
+
+const looks = new Set<ToolKind>(["read", "search", "web", "skill"]);
+
 export function hasToolPayload(args: unknown, result: unknown): boolean {
   return args != null || result != null;
 }
@@ -349,5 +379,9 @@ export const ToolPayloadViewer = memo(function ToolPayloadViewer({
         />
       );
   }
+  // Its one parameter is what the row already names, so only what it found is worth showing.
+  const words = toolParts(toolName, false, args);
+  if (words.named && isEngineTool(toolName) && looks.has(toolKind(toolName, args)))
+    return <FoundViewer about={words.subject} path={path ?? undefined} result={result} />;
   return <GenericToolViewer args={args} result={result} />;
 });

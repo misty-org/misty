@@ -147,6 +147,19 @@ describe("listReachableDevices", () => {
     ]);
   });
 
+  it("takes the computer the folder is linked on as having the project", () => {
+    const { capabilities } = makeDevice();
+    const unreported = { ...capabilities, workspace_ids: [] };
+    const list = listReachableDevices(
+      [
+        makeDevice({ capabilities: unreported }),
+        makeDevice({ device_id: "dev_other", name: "Studio", capabilities: unreported }),
+      ],
+      { provider: "claude", workspaceId: "ws_app", workspaceDeviceId: "dev_mac" },
+    );
+    expect(list.map((entry) => entry.unmetReasons)).toEqual([[], ["This project isn't on Studio"]]);
+  });
+
   it("marks device eligible when all required origins and capabilities match", () => {
     const macBook = makeDevice();
     const res = listReachableDevices([macBook], {

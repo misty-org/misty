@@ -2,6 +2,7 @@ import * as engine from "../../modules/session";
 import { clearAllNotices } from "../../modules/notices";
 import { keepEditorNow } from "@/editor/documents";
 import { setComputersAside } from "@/places/sign_out";
+import { phoneWord } from "@/shell/this_phone";
 import { forgetAccountFolder } from "./account_folder";
 import { save, saved } from "./account_saved";
 import { client, useAccount } from "./account_store";
@@ -15,7 +16,7 @@ import { startAgainAs } from "./start_again";
 export async function openAccount(id?: string) {
   const { others, server, account } = useAccount.getState();
   const next = others.find((other) => other.account.id === id);
-  if (id && !next) throw new Error("That account isn't on this phone any more. Add it again.");
+  if (id && !next) throw new Error(`That account isn't on this ${phoneWord} any more. Add it again.`);
   if (account) {
     usePhoneCall.getState().controls?.leave();
     await setComputersAside();

@@ -12,7 +12,9 @@ import { AgentMessageChecklist } from "@/features/agents/plans/AgentChecklist";
 import { AgentProgress, runningOutput } from "@/features/agents/progress/AgentProgress";
 import { continuationEvent } from "@misty/work/conversation/continuation_event";
 import { splitUnfinished } from "@misty/work/progress/unfinished";
+import { ProjectFolder } from "@/features/agents/progress/project_folder";
 import { useMessageProgress } from "@/features/agents/progress/use_message_progress";
+import { useChatFolders } from "@/features/agents/shared-folders/chat_folder";
 import { replyDetails } from "@misty/work/conversation/reply_details";
 import { AgentMessageFrame } from "./AgentMessageActions";
 import { AgentRunOutcome } from "./AgentRunOutcome";
@@ -80,6 +82,10 @@ function AgentMessageView(props: AgentMessageProps) {
   const view = useTurnView(message.role === "assistant" ? message.invocationId : undefined, live);
   const opened = useOpenHelper((state) => state.open);
   const taskParent = useContext(TaskParentContext);
+  const chatFolder = useChatFolders((state) =>
+    props.conversationId ? state.byConversation[props.conversationId]?.path : undefined,
+  );
+  const folder = useContext(ProjectFolder) ?? chatFolder;
   const items = useMemo(() => view?.items ?? [], [view]);
   const body = useTurnItemsView(items);
   const itemized = items.length > 0 && Boolean(message.invocationId);
@@ -125,6 +131,7 @@ function AgentMessageView(props: AgentMessageProps) {
     progress: activity,
     engine: view,
     writing: Boolean(content),
+    folder,
   });
   if (
     !itemized &&
@@ -191,96 +198,99 @@ function AgentMessageView(props: AgentMessageProps) {
           tools={bar}
           active={active}
         >
-          <div className="min-w-0 max-w-209">
-            {props.steps?.map((step) => (
-              <EarlierReply key={step.id} message={step} />
-            ))}
-            {itemized && message.invocationId ? (
-              <TurnItemsBody
-                conversationId={props.conversationId}
-                runId={message.invocationId}
-                view={body}
-                live={live}
-                engine={view}
-                tokens={message.usage?.output}
-                helpers={helperRows}
-                asks={
-                  view ? (
+          <ProjectFolder value={folder}>
+            <div className="min-w-0 max-w-209">
+              {props.steps?.map((step) => (
+                <EarlierReply key={step.id} message={step} />
+              ))}
+              {itemized && message.invocationId ? (
+                <TurnItemsBody
+                  conversationId={props.conversationId}
+                  runId={message.invocationId}
+                  view={body}
+                  live={live}
+                  engine={view}
+                  tokens={message.usage?.output}
+                  helpers={helperRows}
+                  asks={
+                    view ? (
+                      <EngineAsks
+                        runId={message.invocationId}
+                        turn={view}
+                        conversationId={props.conversationId}
+                        onSend={(prompt) => props.onRetry(prompt)}
+                      />
+                    ) : null
+                  }
+                  extras={checklist}
+                />
+              ) : (
+                <>
+                  {shownProgress?.length ? (
+                    <AgentProgress
+                      items={shownProgress}
+                      live={live}
+                      thinking={thinking ? { text: thinking, answering } : undefined}
+                    />
+                  ) : thinking ? (
+                    <EngineThinking text={thinking} answering={answering} />
+                  ) : null}
+                  {helperRows}
+                  {view && message.invocationId ? (
                     <EngineAsks
                       runId={message.invocationId}
                       turn={view}
                       conversationId={props.conversationId}
                       onSend={(prompt) => props.onRetry(prompt)}
                     />
-                  ) : null
-                }
-                extras={checklist}
+                  ) : null}
+                </>
+              )}
+              {content && !itemized ? (
+                <Text bare as="div" tone="default" className="mt-3 first:mt-0">
+                  <div data-assistant-citation-source="reply">
+                    <MistyMarkdown size="body">{content}</MistyMarkdown>
+                  </div>
+                  {!live && !ended && <LinkPreviews text={content} />}
+                </Text>
+              ) : null}
+              {itemAnswer && !ended ? <LinkPreviews text={itemAnswer} /> : null}
+              {itemized ? null : checklist}
+              {live && !itemized && !status.talking ? (
+                <LiveStatus
+                  phrase={status.phrase}
+                  kind={status.waiting ? "question" : status.kind}
+                  waiting={status.waiting}
+                  retrying={Boolean(view?.retry)}
+                  since={status.since}
+                  tokens={message.usage?.output}
+                  output={runningOutput(activity)}
+                />
+              ) : null}
+              <ForceStopCard
+                runId={message.invocationId}
+                stopped={message.state === "canceled"}
+                engineName={props.agent?.engine ? engineDisplayName(props.agent.engine) : ""}
               />
-            ) : (
-              <>
-                {shownProgress?.length ? (
-                  <AgentProgress
-                    items={shownProgress}
-                    live={live}
-                    thinking={thinking ? { text: thinking, answering } : undefined}
-                  />
-                ) : thinking ? (
-                  <EngineThinking text={thinking} answering={answering} />
-                ) : null}
-                {helperRows}
-                {view && message.invocationId ? (
-                  <EngineAsks
-                    runId={message.invocationId}
-                    turn={view}
-                    conversationId={props.conversationId}
-                    onSend={(prompt) => props.onRetry(prompt)}
-                  />
-                ) : null}
-              </>
-            )}
-            {content && !itemized ? (
-              <Text bare as="div" tone="default" className="mt-3 first:mt-0">
-                <div data-assistant-citation-source="reply">
-                  <MistyMarkdown size="body">{content}</MistyMarkdown>
-                </div>
-                {!live && !ended && <LinkPreviews text={content} />}
-              </Text>
-            ) : null}
-            {itemAnswer && !ended ? <LinkPreviews text={itemAnswer} /> : null}
-            {itemized ? null : checklist}
-            {live && !itemized && !status.talking ? (
-              <LiveStatus
-                phrase={status.phrase}
-                waiting={status.waiting}
-                retrying={Boolean(view?.retry)}
-                since={status.since}
-                tokens={message.usage?.output}
-                output={runningOutput(activity)}
-              />
-            ) : null}
-            <ForceStopCard
-              runId={message.invocationId}
-              stopped={message.state === "canceled"}
-              engineName={props.agent?.engine ? engineDisplayName(props.agent.engine) : ""}
-            />
-            {ended ? (
-              <AgentRunOutcome
-                compact={props.personal && Boolean(content || itemAnswer || failure)}
-                message={message}
-                remaining={remaining}
-                failure={failure}
-                retryPrompt={props.retryPrompt}
-                working={props.working}
-                onRetry={props.onRetry}
-              />
-            ) : null}
-            {props.conversationId ? (
-              <AgentAnsweredQuestions
-                conversationId={props.conversationId}
-                invocationId={message.invocationId}
-              />
-            ) : null}
-          </div>
+              {ended ? (
+                <AgentRunOutcome
+                  compact={props.personal && Boolean(content || itemAnswer || failure)}
+                  message={message}
+                  remaining={remaining}
+                  failure={failure}
+                  retryPrompt={props.retryPrompt}
+                  working={props.working}
+                  onRetry={props.onRetry}
+                />
+              ) : null}
+              {props.conversationId ? (
+                <AgentAnsweredQuestions
+                  conversationId={props.conversationId}
+                  invocationId={message.invocationId}
+                />
+              ) : null}
+            </div>
+          </ProjectFolder>
         </ChannelMessage>
       )}
     />

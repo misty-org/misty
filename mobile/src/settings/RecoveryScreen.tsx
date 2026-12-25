@@ -12,10 +12,11 @@ import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Clock, ShieldCheck } from "lucide-react-native";
 import { useCallback, useEffect, useState } from "react";
-import { Platform, View } from "react-native";
+import { View } from "react-native";
 import { useDoing } from "@/model/asked";
 import { useDeviceTrust } from "@/model/device_trust_store";
 import type { Pages } from "@/shell/pages";
+import { phoneName, phoneWord } from "@/shell/this_phone";
 import { SettingsPage } from "./SettingsPage";
 
 function formatRemaining(readyAtIso: string, nowMs: number): string {
@@ -38,9 +39,7 @@ export function RecoveryScreen({ navigation }: NativeStackScreenProps<Pages, "Re
   const { doing, problem: actionProblem, setProblem, run } = useDoing();
 
   const [backupCode, setBackupCode] = useState("");
-  const [deviceName, setDeviceName] = useState(
-    Platform.OS === "android" ? "Android phone" : "iPhone",
-  );
+  const [deviceName, setDeviceName] = useState(phoneName);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [notice, setNotice] = useState<string>();
 
@@ -125,7 +124,7 @@ export function RecoveryScreen({ navigation }: NativeStackScreenProps<Pages, "Re
               onPress={() =>
                 void run("complete", async () => {
                   await completeRecovery(waitingRecovery.id);
-                  setNotice("Recovery completed. This phone is now confirmed.");
+                  setNotice(`Recovery completed. This ${phoneWord} is now confirmed.`);
                 })
               }
             />
@@ -135,7 +134,7 @@ export function RecoveryScreen({ navigation }: NativeStackScreenProps<Pages, "Re
         <View className="gap-4 px-3">
           <SectionHeading title="Lost your last trusted device?" />
           <Text size="meta" tone="muted" className="px-1">
-            If you no longer have access to any confirmed computer or phone, enter one of your two-factor backup codes to start a 24-hour recovery hold for this phone.
+            If you no longer have access to any confirmed computer or phone, enter one of your two-factor backup codes to start a 24-hour recovery hold for this {phoneWord}.
           </Text>
           <Field
             label="Backup code"
@@ -148,7 +147,7 @@ export function RecoveryScreen({ navigation }: NativeStackScreenProps<Pages, "Re
             className="font-mono"
           />
           <Field
-            label="This phone's name"
+            label={`This ${phoneWord}'s name`}
             value={deviceName}
             onChangeText={setDeviceName}
           />

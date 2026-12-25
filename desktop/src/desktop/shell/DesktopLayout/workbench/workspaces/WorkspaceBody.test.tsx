@@ -185,53 +185,36 @@ afterEach(() => {
   leaveWorkspaceSession(scope, entry.id);
 });
 
-it("mounts retained local agent terminals into the workspace dock so the pane is never blank", () => {
-  showWorkspaceSession(scope, entry.id, {
-    kind: "agent",
-    title: "Claude Code",
-    target: agentA,
-    mode: "chat",
-  });
-
-  const { rerender } = render(
+it("keeps every agent's terminal mounted, and shows one only in a tab that is that terminal", () => {
+  const show = (target: string, title: string, mode: "chat" | "terminal") =>
+    showWorkspaceSession(scope, entry.id, { kind: "agent", title, target, mode });
+  const page = () => (
     <MemoryRouter>
       <WorkspaceBody entry={entry} entries={[entry]} scope={scope} />
-    </MemoryRouter>,
+    </MemoryRouter>
   );
-
-  const dock = document.querySelector('[data-slot="retained-terminals"]');
-  expect(dock).toBeTruthy();
-
+  show(agentA, "Claude Code", "chat");
+  const { rerender } = render(page());
   const first = screen.getByTestId(`terminal-${agentA}`);
   const second = screen.getByTestId(`terminal-${agentB}`);
-  expect(dock!.contains(first)).toBe(true);
-  expect(dock!.contains(second)).toBe(true);
-  expect(first.parentElement!.hidden).toBe(false);
-  expect(second.parentElement!.hidden).toBe(true);
   expect(first.dataset.hasProjection).toBe("false");
-  expect(first.closest("[hidden]")).not.toBeNull();
-  panel.open = true;
-  rerender(
-    <MemoryRouter>
-      <WorkspaceBody entry={entry} entries={[entry]} scope={scope} />
-    </MemoryRouter>,
-  );
-  expect(screen.getByRole("complementary").contains(first)).toBe(true);
-  expect(screen.getByTestId(`terminal-${agentA}`)).toBe(first);
   expect(screen.getByTestId("misty-composer")).toBeTruthy();
+  expect(first.closest("[hidden]")).not.toBeNull();
+  expect(second.closest("[hidden]")).not.toBeNull();
 
-  showWorkspaceSession(scope, entry.id, {
-    kind: "agent",
-    title: "Codex",
-    target: agentB,
-    mode: "chat",
-  });
-  rerender(
-    <MemoryRouter>
-      <WorkspaceBody entry={entry} entries={[entry]} scope={scope} />
-    </MemoryRouter>,
-  );
+  // The Toolkit's Terminal is the workspace's own shells, never an agent's.
+  panel.open = true;
+  rerender(page());
+  expect(screen.getByRole("complementary").contains(first)).toBe(false);
 
-  expect(first.parentElement!.hidden).toBe(true);
-  expect(second.parentElement!.hidden).toBe(false);
+  show(agentB, "Codex", "terminal");
+  rerender(page());
+  expect(screen.getByTestId(`terminal-${agentB}`)).toBe(second);
+  expect(second.closest("[hidden]")).toBeNull();
+  expect(first.closest("[hidden]")).not.toBeNull();
+
+  show(agentA, "Claude Code", "chat");
+  rerender(page());
+  expect(screen.getByTestId(`terminal-${agentA}`)).toBe(first);
+  expect(second.closest("[hidden]")).not.toBeNull();
 });

@@ -48,6 +48,7 @@ import { useBotHost } from "./use_bot_host";
 import { useBotTurns } from "./use_bot_turns";
 import { buildBotThread } from "./bot_thread_transcript";
 import { useWorkComposerControls } from "./WorkComposerControls";
+import { useFollowEnd } from "./use_follow_end";
 
 const EMPTY_RUNS: BotThreadRun[] = [];
 const EMPTY_JOBS: BotJobRecord[] = [];
@@ -78,7 +79,7 @@ export function BotThreadView({ botId }: { botId: string }) {
   const sideShown = useSidePanel(sidePanelShown);
   const [editing, setEditing] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const transcriptRef = useRef<HTMLDivElement | null>(null);
+  const { transcriptRef, toEnd } = useFollowEnd();
 
   const localDevice = useMemo(
     () => ({
@@ -140,11 +141,7 @@ export function BotThreadView({ botId }: { botId: string }) {
     }
   }, [adapted.perRun]);
 
-  useLayoutEffect(() => {
-    if (transcriptRef.current) {
-      transcriptRef.current.scrollTop = transcriptRef.current.scrollHeight;
-    }
-  }, [adapted.conversation?.messages.length, activeRunId, jobs.length]);
+  useLayoutEffect(toEnd, [adapted.conversation?.messages.length, activeRunId, jobs.length, toEnd]);
 
   const {
     working,

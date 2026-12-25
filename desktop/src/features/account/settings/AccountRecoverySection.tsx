@@ -250,7 +250,7 @@ export function AccountRecoverySection({
               disabled={busy || !backupCode.trim()}
               onClick={() => void startRecovery()}
             >
-              Start 24-hour wait
+              Start
             </Button>
           </DialogFooter>
         </DialogContent>

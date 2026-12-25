@@ -98,13 +98,13 @@ export function TemplateDialog({
             />
           </Field>
           <div className="flex flex-col gap-2">
-            <Input
-              value={title}
-              placeholder="Task title"
-              aria-label="Task title"
-              maxLength={240}
-              onChange={(event) => setTitle(event.target.value)}
-            />
+            <Field wide label="Task title">
+              <Input
+                value={title}
+                maxLength={240}
+                onChange={(event) => setTitle(event.target.value)}
+              />
+            </Field>
             <Surface tone="none" edge="field" radius="lg" className="min-h-24 px-2.5 py-1.5">
               <TaskTextEditor
                 spaceId={spaceId}

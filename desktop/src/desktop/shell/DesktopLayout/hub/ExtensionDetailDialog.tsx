@@ -96,23 +96,27 @@ export function ExtensionDetailDialog({
             </SettingsSection>
           ) : null}
         </DialogBody>
-        <DialogFooter>
-          {item.installed && item.onUninstall && !item.builtin ? (
-            <Button
-              variant="danger"
-              disabled={busy}
-              onClick={() => {
-                void item.onUninstall?.();
-                onClose();
-              }}
-            >
-              {item.connected ? "Disconnect" : "Uninstall"}
-            </Button>
-          ) : (
+        <DialogFooter
+          start={
+            item.installed && item.onUninstall && !item.builtin ? (
+              <Button
+                variant="danger"
+                disabled={busy}
+                onClick={() => {
+                  void item.onUninstall?.();
+                  onClose();
+                }}
+              >
+                {item.connected ? "Disconnect" : "Uninstall"}
+              </Button>
+            ) : null
+          }
+        >
+          {(!item.installed && item.onPrimaryAction) || (item.hasUpdate && item.onUpdate) ? (
             <Button variant="quiet" onClick={onClose}>
               Close
             </Button>
-          )}
+          ) : null}
           {!item.installed && item.onPrimaryAction ? (
             <Button
               variant="primary"
@@ -133,7 +137,7 @@ export function ExtensionDetailDialog({
                 onClose();
               }}
             >
-              Update{item.updateCommitSha ? ` (${item.updateCommitSha.slice(0, 7)})` : ""}
+              Update
             </Button>
           ) : (
             <Button variant="primary" onClick={onClose}>

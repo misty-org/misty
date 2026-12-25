@@ -43,7 +43,7 @@ const button = (name: string) => screen.getByRole("button", { name }) as HTMLBut
 const field = (name: string) => screen.getByRole("textbox", { name }) as HTMLInputElement;
 const base = () => field("Start from");
 const branch = () => field("Branch name");
-const create = () => button("Create worktree");
+const create = () => button("Create");
 beforeEach(() => {
   vi.resetAllMocks();
   local.prefs = { branchPrefix: "team/fix", startFromRemote: true };

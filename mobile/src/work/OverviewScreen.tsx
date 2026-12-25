@@ -88,7 +88,7 @@ function Overview({ conversation, navigation }: { conversation: Conversation; na
   const reading = last && readTurn(last);
   const todos = reading && showsTodos(reading.body.todos.todos, reading.live) ? reading.body.todos : undefined;
   return (
-    <ScrollView className="flex-1" contentContainerClassName="gap-4 pt-2" contentContainerStyle={{ paddingBottom: bottom + 18 }}>
+    <ScrollView className="flex-1" contentContainerClassName="w-full max-w-3xl self-center gap-4 pt-2" contentContainerStyle={{ paddingBottom: bottom + 18 }}>
       <Group title="Environment">
         <GroupRow icon={Box} label="Workspace" value={workspace?.name ?? "Removed"} onPress={workspace ? () => navigation.navigate("Workspace", { id: workspace.id }) : undefined} />
         <GroupRow icon={Monitor} label="Computer" value={computer ? `${computer.name}${computer.online ? "" : ", asleep or offline"}` : "Removed"} />

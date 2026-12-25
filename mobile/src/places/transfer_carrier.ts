@@ -1,6 +1,7 @@
 import { RemoteFilesError } from "@misty/work/files/remote_files";
 import { partBytes, type Carrier } from "@misty/work/files/remote_transfers";
 import { Directory, File, FileMode, Paths } from "expo-file-system";
+import { phoneWord } from "@/shell/this_phone";
 import * as engine from "../../modules/session";
 import { blake3Hex } from "@/model/crypto_hash";
 import { useDeviceTrust } from "@/model/device_trust_store";
@@ -45,7 +46,7 @@ async function resolveThisDeviceId(): Promise<string> {
   if (cached) return cached;
   const identity = await engine.deviceIdentity(currentApiBase());
   if (!identity?.deviceId) {
-    throw new RemoteFilesError("failed", "This phone's device identity isn't available yet.");
+    throw new RemoteFilesError("failed", `This ${phoneWord}'s device identity isn't available yet.`);
   }
   useDeviceTrust.setState({ currentDeviceId: identity.deviceId });
   return identity.deviceId;

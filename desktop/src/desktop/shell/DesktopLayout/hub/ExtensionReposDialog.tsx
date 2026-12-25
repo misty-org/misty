@@ -75,7 +75,7 @@ export function ExtensionReposDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-xl">
+      <DialogContent size="lg" className="max-w-xl">
         <DialogHeader>
           <DialogTitle>Extension repos</DialogTitle>
         </DialogHeader>

@@ -1,4 +1,4 @@
-import { Bot, Copy, RefreshCw, Send } from "lucide-react";
+import { Bot, Copy, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Badge,
@@ -392,24 +392,24 @@ export function DeviceEnvironmentDialog({
             </>
           )}
         </DialogBody>
-        <DialogFooter className="flex items-center justify-between gap-2">
-          <Button variant="secondary" onClick={onClose}>
-            Close
-          </Button>
-          <div className="flex items-center gap-2">
-            {saving ? <Spinner label="Sending environment.toml" size="sm" /> : null}
+        <DialogFooter
+          start={
             <Button variant="secondary" icon={Copy} onClick={() => void handleCopy()}>
               Copy TOML
             </Button>
-            <Button
-              variant="primary"
-              icon={Send}
-              disabled={saving || Boolean(validationError) || loading || Boolean(error)}
-              onClick={() => void handleApply()}
-            >
-              {isLocal ? "Save locally" : "Send request to host"}
-            </Button>
-          </div>
+          }
+        >
+          {saving ? <Spinner label="Sending environment.toml" size="sm" /> : null}
+          <Button variant="quiet" onClick={onClose}>
+            Close
+          </Button>
+          <Button
+            variant="primary"
+            disabled={saving || Boolean(validationError) || loading || Boolean(error)}
+            onClick={() => void handleApply()}
+          >
+            {isLocal ? "Save" : "Send"}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

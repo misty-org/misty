@@ -3,7 +3,7 @@ import AuthField from "@/features/account/components/AuthField";
 import NewPasswordField from "@/features/account/components/NewPasswordField";
 import { passwordProblem } from "@/features/account/sessions/password_rules";
 import { accountSetFirstPassword } from "@/features/account/sessions/account_password";
-import { Button } from "@misty/ui";
+import { Button, ButtonStack } from "@misty/ui";
 import { useState, type FormEvent } from "react";
 
 export function ChoosePasswordScreen(props: {
@@ -59,14 +59,16 @@ export function ChoosePasswordScreen(props: {
         disabled={busy}
         onChange={setConfirmation}
       />
-      <Button
-        type="submit"
-        variant="primary"
-        size="lg"
-        disabled={busy || Boolean(passwordProblem(password)) || !confirmation}
-      >
-        Continue
-      </Button>
+      <ButtonStack>
+        <Button
+          type="submit"
+          variant="primary"
+          size="lg"
+          disabled={busy || Boolean(passwordProblem(password)) || !confirmation}
+        >
+          Continue
+        </Button>
+      </ButtonStack>
     </form>
   );
 }

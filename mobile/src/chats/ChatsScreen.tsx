@@ -38,6 +38,7 @@ import { defaultChatId, type Chat, type Message } from "@/model/chat_types";
 import { messageOf } from "@/model/space_message";
 import { spaceApi, useSpace, useSpaces } from "@/model/space_store";
 import { NameSheet } from "@/shell/NameSheet";
+import { useOpened } from "@/shell/opened";
 import type { PagesNavigation } from "@/shell/pages";
 import { InviteSheet } from "@/spaces/InviteSheet";
 import { NewSpaceSheet } from "@/spaces/NewSpaceSheet";
@@ -51,6 +52,7 @@ type List = "channels" | "direct";
 /** The open Space's channels, and the direct messages in it. */
 export function ChatsScreen({ returns, onNew }: { returns: number; onNew: () => void }) {
   const navigation = useNavigation<PagesNavigation>();
+  const opened = useOpened();
   const { spaces, spaceId, chats, people, rows, openSpace, read, setMuted } = useChats();
   const mutedSpaces = useNotices((state) => state.mutedSpaces);
   const [list, setList] = useState<List>("channels");
@@ -136,6 +138,7 @@ export function ChatsScreen({ returns, onNew }: { returns: number; onNew: () => 
         label={chat.name}
         unread={chat.unread}
         muted={chat.muted}
+        active={opened.is("Chat", { id: chat.id })}
         onPress={() => open(chat.id)}
         onLongPress={() => hold(chat.id)}
       />
@@ -154,6 +157,7 @@ export function ChatsScreen({ returns, onNew }: { returns: number; onNew: () => 
         when={message && shortTime(message.at)}
         unread={chat.unread}
         muted={chat.muted}
+        active={opened.is("Chat", { id: chat.id })}
         onPress={() => open(chat.id)}
         onLongPress={() => hold(chat.id)}
       />

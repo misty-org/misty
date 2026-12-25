@@ -101,10 +101,9 @@ it("keeps terminal launchers out of the landing page", () => {
   expect(screen.queryByRole("button", { name: "Open folder" })).toBeNull();
 });
 
-it("renders the Misty landing tile, per-key shortcuts, and board creation route", () => {
+it("renders the landing without a logo or title, per-key shortcuts, and board creation route", () => {
   const { container } = landing();
-  expect(screen.getByRole("heading", { name: "MISTY" })).toBeTruthy();
-  expect(container.querySelector("[data-slot=landing-brand] svg")).toBeTruthy();
+  expect(screen.queryByRole("heading")).toBeNull();
   expect(screen.getByText("Select a workspace from the sidebar to begin.")).toBeTruthy();
   expect(Array.from(container.querySelectorAll("kbd")).map((key) => key.textContent)).toEqual([
     "Ctrl",

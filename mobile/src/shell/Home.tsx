@@ -1,4 +1,4 @@
-import { IconButton, Press, TabBar, TopBar, type TabItem } from "@misty/ui-native";
+import { EmptyState, IconButton, MistyMark, Press, TabBar, TopBar, type TabItem } from "@misty/ui-native";
 import { useIsFocused, useNavigation } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import {
@@ -11,7 +11,7 @@ import {
   Plus,
   Search,
 } from "lucide-react-native";
-import { memo, useCallback, useMemo, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { View } from "react-native";
 import { CalendarScreen } from "@/calendar/CalendarScreen";
 import { ChatsScreen } from "@/chats/ChatsScreen";
@@ -27,13 +27,13 @@ import { useStore } from "@/model/store";
 import { stateOf } from "@/model/turn_reading";
 import { SearchSheet } from "@/search/SearchSheet";
 import { useBack } from "@/shell/back";
+import { openTab, useHomeTab, type Tab } from "@/shell/home_tab";
+import { useBeside, useOpened } from "@/shell/opened";
 import type { Pages, PagesNavigation } from "@/shell/pages";
 import { NewTaskSheet } from "@/tasks/NewTaskSheet";
 import { TasksScreen } from "@/tasks/TasksScreen";
 import { NewConversationSheet } from "@/work/NewConversationSheet";
 import { WorkScreen } from "@/work/WorkScreen";
-
-type Tab = "work" | "calendar" | "chats" | "tasks" | "library";
 
 // Home draws again on every change of tab, and as a page opens over it or closes. Its pages don't.
 const Work = memo(WorkScreen);
@@ -51,14 +51,31 @@ const news: Record<Tab, string> = {
   library: "Add to the library",
 };
 
-/** The app's tabs under the one top bar they share. */
+/** Beside the list, until something in it is opened. */
+function NothingOpen() {
+  const { covered } = useOpened();
+  return (
+    <View className="flex-1 bg-charcoal-bg">
+      {covered ? null : <EmptyState mark={<MistyMark size={36} color="cream-muted" />} title="Nothing open" line="Choose something in the list to see it here." />}
+    </View>
+  );
+}
+
+/** The first page. With room for a page beside them, the tabs are in a column of their own and this is what is under every page there. */
 export function Home({ route }: NativeStackScreenProps<Pages, "Home">) {
-  const [tab, setTab] = useState<Tab>("work");
-  const [asked, setAsked] = useState(route.params);
-  if (route.params !== asked) {
-    setAsked(route.params);
-    if (route.params?.tab) setTab(route.params.tab);
-  }
+  return useBeside() ? <NothingOpen /> : <HomeLists params={route.params} />;
+}
+
+/** The app's tabs under the one top bar they share. */
+export function HomeLists({ params }: { /** What Home was last opened with. */ params: Pages["Home"] }) {
+  const tab = useHomeTab((state) => state.tab);
+  const opened = useOpened();
+  const asked = useRef(params);
+  useEffect(() => {
+    if (asked.current === params) return;
+    asked.current = params;
+    if (params?.tab) openTab(params.tab);
+  }, [params]);
   const [sheet, setSheet] = useState<"search" | "new">();
   const [returns, setReturns] = useState(0);
   const [calendarNewTrigger, setCalendarNewTrigger] = useState(0);
@@ -88,7 +105,8 @@ export function Home({ route }: NativeStackScreenProps<Pages, "Home">) {
   ];
   const close = () => setSheet(undefined);
   const make = useCallback(() => setSheet("new"), []);
-  useBack(tab !== "work", () => setTab("work"));
+  // Beside an open page, Back is that page's.
+  useBack(tab !== "work" && !opened.any, () => openTab("work"));
   return (
     <View className="flex-1 bg-charcoal-bg">
       <TopBar
@@ -122,7 +140,7 @@ export function Home({ route }: NativeStackScreenProps<Pages, "Home">) {
       <TabBar
         items={tabs}
         value={tab}
-        onChange={setTab}
+        onChange={openTab}
         onReselect={() => setReturns((count) => count + 1)}
         action={{
           label: news[tab],

@@ -122,7 +122,7 @@ export function PasswordSection() {
                 void submit();
               }}
             >
-              Update password
+              Change
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

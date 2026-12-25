@@ -6,6 +6,7 @@ import { useCallback, useMemo } from "react";
 import { Linking } from "react-native";
 import { useChats } from "@/model/chat_store";
 import { useTasks } from "@/model/task_store";
+import { phoneWord } from "@/shell/this_phone";
 import { isDrawn, TaskImage } from "./TaskImage";
 import type { SpaceTask, TaskAttachment } from "@misty/work/tasks/task_types";
 import { useNavigation } from "@react-navigation/native";
@@ -29,7 +30,7 @@ export function useTaskWords(task: Pick<SpaceTask, "id" | "space_id">, names: re
         const file = attachments.find((item) => item.id === id);
         return navigation.navigate("Attachment", { id, spaceId, name: file?.name ?? "File", size: file?.byte_size ?? 0 });
       }
-      void Linking.openURL(url).catch(() => useTasks.setState({ problem: "Nothing on this phone opens that link." }));
+      void Linking.openURL(url).catch(() => useTasks.setState({ problem: `Nothing on this ${phoneWord} opens that link.` }));
     },
     [attachments, navigation, openTask, spaceId],
   );

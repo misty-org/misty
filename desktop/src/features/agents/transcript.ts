@@ -6,6 +6,7 @@ export {
 } from "@misty/work/bots/structured_transcript";
 export { AgentTypingLine } from "./conversations/view/AgentTypingLine";
 export { AgentConversationTranscript } from "./conversations/view/AgentConversationTranscript";
+export { ProjectFolder } from "./progress/project_folder";
 export { answerHere, TurnAnswersContext, type TurnAnswers } from "./turns/turn_answers";
 export type {
   GlobalAiConversation,

@@ -180,6 +180,10 @@ fn same_owner_devices_and_automated_turns_may_be_stopped_or_steered() {
     let bob_phone = owner_scoped_sender("bob", "dev_iphone");
     assert!(may_steer_or_stop(&mac, &iphone));
     assert!(!may_steer_or_stop(&mac, &bob_phone));
+    // The app names its person by account alone.
+    assert!(may_steer_or_stop("alice", &iphone));
+    assert!(!may_steer_or_stop("alice", &bob_phone));
+    assert!(!same_owner("", &iphone));
     assert!(may_steer_or_stop("schedule", "dev_iphone"));
     assert!(may_steer_or_stop("automation:nightly", "dev_mac"));
     assert!(may_steer_or_stop("bot:researcher", "dev_mac"));

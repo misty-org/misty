@@ -17,6 +17,7 @@ import { useEffect, useRef, useState } from "react";
 import { ScrollView, View, type ScrollViewInstance } from "react-native";
 import { FoldersGroup } from "@/places/FoldersGroup";
 import { usePassing } from "@/notices/passing";
+import { useOpened } from "@/shell/opened";
 import type { PagesNavigation } from "@/shell/pages";
 import { BotRow } from "@/bots/BotRow";
 import { useBots } from "@/model/bot_store";
@@ -25,12 +26,14 @@ import { useWorkspaceList } from "@/model/workspace_store";
 import { isBotThread, useStore } from "@/model/store";
 import { stateOf } from "@/model/turn_reading";
 import type { Conversation } from "@/model/types";
+import { phoneWord } from "@/shell/this_phone";
 import { ConversationMenu, type ConversationStep } from "./ConversationMenu";
 import { ConversationRow } from "./ConversationRow";
 
 /** Work from every computer in one list, what needs the person first. */
 export function WorkScreen({ returns, onNew }: { returns: number; onNew: () => void }) {
   const navigation = useNavigation<PagesNavigation>();
+  const opened = useOpened();
   const { conversations, computers, workspaces, archived, stop } = useStore();
   const { bots, loaded, problem: unread, load } = useBots();
   const currentConfirmation = useDeviceTrust((state) => state.currentConfirmation);
@@ -80,7 +83,7 @@ export function WorkScreen({ returns, onNew }: { returns: number; onNew: () => v
                 { label: "More", icon: Ellipsis, onPress: () => pick(item, "menu") },
               ]}
             >
-              {(rowActions) => <ConversationRow {...rowActions} conversation={item} onPress={() => open(item.id)} />}
+              {(rowActions) => <ConversationRow {...rowActions} conversation={item} active={opened.is("Conversation", { id: item.id })} onPress={() => open(item.id)} />}
             </SwipeRow>
           ))}
         </View>
@@ -99,8 +102,8 @@ export function WorkScreen({ returns, onNew }: { returns: number; onNew: () => v
           <Notice
             message={
               currentConfirmation.shortCode
-                ? `This phone isn't confirmed yet. Code: ${currentConfirmation.shortCode}`
-                : "This phone needs confirmation from a trusted device before signing Bot cards."
+                ? `This ${phoneWord} isn't confirmed yet. Code: ${currentConfirmation.shortCode}`
+                : `This ${phoneWord} needs confirmation from a trusted device before signing Bot cards.`
             }
             action={{ label: "Confirm", onPress: () => navigation.navigate("DeviceTrust") }}
             className="mx-4 my-2"
@@ -117,8 +120,8 @@ export function WorkScreen({ returns, onNew }: { returns: number; onNew: () => v
         <View>
           <SectionHeading title="Bots" />
           {unread ? <Notice tone="error" message={unread} action={{ label: "Try again", onPress: () => void load() }} className="mx-4 my-2" /> : null}
-          {shownBots.map((bot) => <BotRow key={bot.id} bot={bot} onPress={() => open(bot.thread_id)} />)}
-          <NavRow mark={<Icon icon={Plus} color="cream-muted" />} label="New Bot" onPress={() => navigation.navigate("BotEditor")} />
+          {shownBots.map((bot) => <BotRow key={bot.id} bot={bot} active={opened.is("Conversation", { id: bot.thread_id })} onPress={() => open(bot.thread_id)} />)}
+          <NavRow mark={<Icon icon={Plus} color="cream-muted" />} label="New Bot" active={opened.is("BotEditor")} onPress={() => navigation.navigate("BotEditor")} />
         </View>
         <View>
           <SectionHeading title="Workspaces" end={<IconButton label="Add a workspace" icon={Plus} onPress={() => navigation.navigate("AddWorkspace", { computerId })} />} />
@@ -129,14 +132,15 @@ export function WorkScreen({ returns, onNew }: { returns: number; onNew: () => v
               mark={<Icon icon={Folder} color="cream-muted" />}
               label={item.name}
               end={<Text oneLine size="meta" tone="muted" className="max-w-2/5">{computers.find((each) => each.id === item.computerId)?.name}</Text>}
+              active={opened.is("Workspace", { id: item.id })}
               onPress={() => navigation.navigate("Workspace", { id: item.id })}
             />
           ))}
-          <NavRow mark={<Icon icon={Ellipsis} color="cream-muted" />} label="All workspaces" onPress={() => navigation.navigate("Workspaces")} />
-          {computers.length ? <NavRow mark={<Icon icon={GitPullRequest} color="cream-muted" />} label="Pull requests and issues" onPress={() => navigation.navigate("Inbox")} /> : null}
+          <NavRow mark={<Icon icon={Ellipsis} color="cream-muted" />} label="All workspaces" active={opened.is("Workspaces")} onPress={() => navigation.navigate("Workspaces")} />
+          {computers.length ? <NavRow mark={<Icon icon={GitPullRequest} color="cream-muted" />} label="Pull requests and issues" active={opened.is("Inbox")} onPress={() => navigation.navigate("Inbox")} /> : null}
         </View>
         {list(before)}
-        {archived.length ? <NavRow mark={<Icon icon={Archive} color="cream-muted" />} label="Archived conversations" onPress={() => navigation.navigate("Archived")} /> : null}
+        {archived.length ? <NavRow mark={<Icon icon={Archive} color="cream-muted" />} label="Archived conversations" active={opened.is("Archived")} onPress={() => navigation.navigate("Archived")} /> : null}
         {shown.length || bots.length || !loaded ? null : (
           <EmptyState title="No work here yet" action={{ label: "New conversation", onPress: onNew }} />
         )}

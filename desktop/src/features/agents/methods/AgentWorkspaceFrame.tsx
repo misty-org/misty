@@ -28,10 +28,11 @@ import {
   ChatSidePanelHeader,
 } from "@/features/agents/context-panel/ChatSidePanel";
 import { ToolHostContext } from "@/features/agents/tool_host";
+import { DockedChatContext } from "./DockedChats";
 import { ChatActivity } from "@/features/agents/context-panel/ChatActivity";
 import { ChatDialogs } from "@/features/agents/context-panel/ChatDialogs";
 import { TurnReviewOwner } from "@/features/agents/turns/turn_review_context";
-import { FramedBar, FramedPage, IconButton, Text } from "@misty/ui";
+import { FramedBar, FramedPage, IconButton, Portal, Text, type FramedPageColumn } from "@misty/ui";
 
 const noMessages: readonly GlobalAiMessage[] = [];
 
@@ -78,6 +79,11 @@ export function AgentWorkspaceFrame({
   ]);
   // The page around the chat draws the tools, so only the chat's own tasks open here.
   const hosted = useContext(ToolHostContext) !== null;
+  // Sharing its page with other chats, the page draws one bar and one side column for them all.
+  // Only the chat that has the focus fills them, answers the tools' shortcuts and opens their
+  // dialogs.
+  const docked = useContext(DockedChatContext);
+  const owns = tools && (!docked || docked.focused);
   const [tasksOpen, setTasksOpen] = useState(false);
   const showTasks = useCallback(() => {
     useSidePanel.getState().closeActivity();
@@ -94,14 +100,81 @@ export function AgentWorkspaceFrame({
   );
   useChatToolShortcuts(
     frameRef,
-    tools,
+    owns,
     hosted ? () => (tasksOpen ? setTasksOpen(false) : showTasks()) : undefined,
   );
-  useBrowserPaneSync(conversationId, tools && !hosted);
-  useHelperPane(conversationId, tools, scope, hosted ? showTasks : undefined);
-  const sideShown = useSidePanel(sidePanelShown) && tools && !hosted;
+  useBrowserPaneSync(conversationId, owns && !hosted);
+  useHelperPane(conversationId, owns, scope, hosted ? showTasks : undefined);
+  const sideShown = useSidePanel(sidePanelShown) && owns && !hosted;
   const widened = useSidePanel(sidePanelWidened);
-  const activity = useSidePanel((state) => state.activity) && tools;
+  const activity = useSidePanel((state) => state.activity) && owns;
+  const column: FramedPageColumn | null = activity
+    ? {
+        id: "activity",
+        label: "Resize the activity",
+        width: ACTIVITY_WIDTH,
+        minWidth: ACTIVITY_MIN_WIDTH,
+        maxWidth: ACTIVITY_MAX_WIDTH,
+        narrow: "cover",
+        onClose: () => useSidePanel.getState().closeActivity(),
+        content: activityContent ?? (
+          <ChatActivity
+            overview={overview}
+            channelName={channelName}
+            channelId={channelId}
+            workingFolder={workingFolder}
+            key={`${agent.id}:${conversationId}`}
+            conversationId={conversationId}
+            agent={agent}
+          />
+        ),
+      }
+    : hosted && tasksOpen
+      ? {
+          id: "tasks",
+          label: "Resize the background tasks",
+          width: ACTIVITY_WIDTH,
+          minWidth: ACTIVITY_MIN_WIDTH,
+          maxWidth: ACTIVITY_MAX_WIDTH,
+          narrow: "cover",
+          onClose: () => setTasksOpen(false),
+          header: (
+            <FramedBar
+              aria-label="Background tasks"
+              start={
+                <Text size="control" weight="semibold">
+                  Background tasks
+                </Text>
+              }
+            >
+              <IconButton label="Close background tasks" onClick={() => setTasksOpen(false)}>
+                <X />
+              </IconButton>
+            </FramedBar>
+          ),
+          content: (
+            <TaskParentContext.Provider value={taskParent}>
+              <BackgroundTasks conversationId={conversationId} />
+            </TaskParentContext.Provider>
+          ),
+        }
+      : sideShown
+        ? {
+            id: "side-panel",
+            label: "Resize the side panel",
+            width: SIDE_PANEL_WIDTH,
+            minWidth: SIDE_PANEL_MIN_WIDTH,
+            maxWidth: SIDE_PANEL_MAX_WIDTH,
+            narrow: "cover",
+            expanded: widened,
+            header: <ChatSidePanelHeader conversationId={conversationId} />,
+            content: (
+              <TaskParentContext.Provider value={taskParent}>
+                <ChatSidePanel conversationId={conversationId} agent={agent} />
+              </TaskParentContext.Provider>
+            ),
+          }
+        : null;
   return (
     <ChatMessages.Provider value={messages}>
       <ChatId.Provider value={conversationId}>
@@ -112,80 +185,9 @@ export function AgentWorkspaceFrame({
           <FramedPage
             autoSaveId="agent-chat"
             workMinWidth={CHAT_MIN_WIDTH}
-            toolbar={sideShown && !activity ? undefined : header}
-            header={sideShown && !activity ? header : undefined}
-            end={
-              activity
-                ? {
-                    id: "activity",
-                    label: "Resize the activity",
-                    width: ACTIVITY_WIDTH,
-                    minWidth: ACTIVITY_MIN_WIDTH,
-                    maxWidth: ACTIVITY_MAX_WIDTH,
-                    narrow: "cover",
-                    onClose: () => useSidePanel.getState().closeActivity(),
-                    content: activityContent ?? (
-                      <ChatActivity
-                        overview={overview}
-                        channelName={channelName}
-                        channelId={channelId}
-                        workingFolder={workingFolder}
-                        key={`${agent.id}:${conversationId}`}
-                        conversationId={conversationId}
-                        agent={agent}
-                      />
-                    ),
-                  }
-                : hosted && tasksOpen
-                  ? {
-                      id: "tasks",
-                      label: "Resize the background tasks",
-                      width: ACTIVITY_WIDTH,
-                      minWidth: ACTIVITY_MIN_WIDTH,
-                      maxWidth: ACTIVITY_MAX_WIDTH,
-                      narrow: "cover",
-                      onClose: () => setTasksOpen(false),
-                      header: (
-                        <FramedBar
-                          aria-label="Background tasks"
-                          start={
-                            <Text size="control" weight="semibold">
-                              Background tasks
-                            </Text>
-                          }
-                        >
-                          <IconButton
-                            label="Close background tasks"
-                            onClick={() => setTasksOpen(false)}
-                          >
-                            <X />
-                          </IconButton>
-                        </FramedBar>
-                      ),
-                      content: (
-                        <TaskParentContext.Provider value={taskParent}>
-                          <BackgroundTasks conversationId={conversationId} />
-                        </TaskParentContext.Provider>
-                      ),
-                    }
-                  : sideShown
-                    ? {
-                        id: "side-panel",
-                        label: "Resize the side panel",
-                        width: SIDE_PANEL_WIDTH,
-                        minWidth: SIDE_PANEL_MIN_WIDTH,
-                        maxWidth: SIDE_PANEL_MAX_WIDTH,
-                        narrow: "cover",
-                        expanded: widened,
-                        header: <ChatSidePanelHeader conversationId={conversationId} />,
-                        content: (
-                          <TaskParentContext.Provider value={taskParent}>
-                            <ChatSidePanel conversationId={conversationId} agent={agent} />
-                          </TaskParentContext.Provider>
-                        ),
-                      }
-                    : null
-            }
+            toolbar={docked || (sideShown && !activity) ? undefined : header}
+            header={!docked && sideShown && !activity ? header : undefined}
+            end={docked ? null : column}
           >
             <div className="flex min-h-0 min-w-0 flex-1">
               <div
@@ -202,7 +204,18 @@ export function AgentWorkspaceFrame({
               </div>
             </div>
           </FramedPage>
-          {tools ? <ChatDialogs agent={agent} /> : null}
+          {owns ? <ChatDialogs agent={agent} /> : null}
+          {docked?.focused && docked.head && header ? (
+            <Portal container={docked.head}>{header}</Portal>
+          ) : null}
+          {docked && column ? (
+            <>
+              {docked.bar && column.header ? (
+                <Portal container={docked.bar}>{column.header}</Portal>
+              ) : null}
+              {docked.body ? <Portal container={docked.body}>{column.content}</Portal> : null}
+            </>
+          ) : null}
         </div>
       </ChatId.Provider>
     </ChatMessages.Provider>

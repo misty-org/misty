@@ -324,6 +324,7 @@ function CheckoutChanges({
             {unstaged.length > 0 && untracked.length > 0 && scope !== "base" && (
               <Button
                 variant="quiet"
+                className="self-center"
                 disabled={busy || loading}
                 onClick={() =>
                   stage([...unstaged.map((e) => e.path), ...untracked.map((e) => e.path)])
@@ -373,6 +374,7 @@ function CheckoutChanges({
         {hasConflicts && (scope === "base" || !conflicts.length) && (
           <Button
             variant="quiet"
+            className="self-center"
             onClick={() => {
               setScope("all");
               setQuery("");
@@ -397,11 +399,10 @@ function CheckoutChanges({
             }
           }}
         />
-        <div className="flex min-w-0 items-center gap-1.5">
+        <div className="flex min-w-0 items-center justify-end gap-1.5">
           <Button
             variant="secondary"
             shrink
-            className="flex-1"
             disabled={!canCommit}
             onClick={() => void handleCommit(false)}
           >

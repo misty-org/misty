@@ -3,6 +3,7 @@ import {
   Avatar,
   AvatarFallback,
   Button,
+  ButtonStack,
   FieldError,
   InlineLink,
   ListCard,
@@ -136,20 +137,22 @@ export default function SignIn() {
           <div role="alert" className="empty:hidden">
             <FieldError message={error} />
           </div>
-          <Button
-            variant="secondary"
-            icon={UserPlus}
-            size="lg"
-            disabled={Boolean(busyAccountId) || transitioning}
-            onClick={() => {
-              setError("");
-              setEmail("");
-              setLine("");
-              setMode("login");
-            }}
-          >
-            Use another account
-          </Button>
+          <ButtonStack>
+            <Button
+              variant="secondary"
+              icon={UserPlus}
+              size="lg"
+              disabled={Boolean(busyAccountId) || transitioning}
+              onClick={() => {
+                setError("");
+                setEmail("");
+                setLine("");
+                setMode("login");
+              }}
+            >
+              Use another account
+            </Button>
+          </ButtonStack>
         </div>
       </StepPage>
     );

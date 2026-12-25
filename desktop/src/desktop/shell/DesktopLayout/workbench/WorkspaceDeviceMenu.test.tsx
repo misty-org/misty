@@ -146,4 +146,49 @@ describe("WorkspaceDeviceMenu", () => {
       }),
     );
   });
+
+  it("sends to the SSH server a folder is on, though the account has no such device", () => {
+    const onReadinessChange = vi.fn<(r: DeviceReadiness) => void>();
+    render(
+      <WorkspaceDeviceMenu
+        scope="scope_1"
+        sessionId="sess_server"
+        folderHost={{ id: "ssh:buildbox", label: "buildbox", online: true }}
+        localDevice={{ platform: "mac", label: "MacBook" }}
+        trustedDevices={[makeTrusted({ device_id: "dev_mac", name: "MacBook" })]}
+        requirements={{ provider: "claude", workspaceId: "ws_1" }}
+        iconOnly={false}
+        disabled={false}
+        onReadinessChange={onReadinessChange}
+      />,
+    );
+
+    expect(onReadinessChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ canSend: true, selectedDeviceId: "ssh:buildbox" }),
+    );
+  });
+
+  it("sends to the paired computer a folder is on before that computer reports its projects", () => {
+    const onReadinessChange = vi.fn<(r: DeviceReadiness) => void>();
+    const studio = makeTrusted({ device_id: "dev_studio", name: "Studio" });
+    render(
+      <WorkspaceDeviceMenu
+        scope="scope_1"
+        sessionId="sess_paired"
+        folderHost={{ id: "device:dev_studio", label: "Studio", online: true }}
+        localDevice={{ platform: "mac", label: "MacBook" }}
+        trustedDevices={[
+          { ...studio, capabilities: { ...studio.capabilities, workspace_ids: [] } },
+        ]}
+        requirements={{ provider: "claude", workspaceId: "ws_1" }}
+        iconOnly={false}
+        disabled={false}
+        onReadinessChange={onReadinessChange}
+      />,
+    );
+
+    expect(onReadinessChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ canSend: true, selectedDeviceId: "dev_studio" }),
+    );
+  });
 });

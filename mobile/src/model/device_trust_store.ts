@@ -17,6 +17,7 @@ import { hostTransport } from "@misty/work/host/host_requests";
 import { Platform } from "react-native";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { phoneName, phoneWord } from "@/shell/this_phone";
 import * as engine from "../../modules/session";
 import type { Proof } from "./account_types";
 import { useAccount } from "./account_store";
@@ -138,7 +139,7 @@ export const useDeviceTrust = create<DeviceTrustStore>()(
           method: "POST",
           body: JSON.stringify({
             device_id: keys.deviceId,
-            name: deviceName.trim() || (Platform.OS === "android" ? "Android phone" : "iPhone"),
+            name: deviceName.trim() || phoneName,
             platform: currentPlatform(),
             user_present_jkt: keys.userPresentJkt,
             user_present_jwk: keys.userPresentJwk,
@@ -225,7 +226,7 @@ export const useDeviceTrust = create<DeviceTrustStore>()(
           DOMAIN_DEVICE_REVOKE,
           deviceRevokeSignPayload(deviceId),
           1,
-          "Remove this phone from your Misty account",
+          `Remove this ${phoneWord} from your Misty account`,
         );
         const res = await server<{ affected_bot_ids?: string[] }>(
           `/me/devices/${encodeURIComponent(deviceId)}`,
@@ -269,7 +270,7 @@ export const useDeviceTrust = create<DeviceTrustStore>()(
           body: JSON.stringify({
             backup_code: backupCode.trim(),
             device_id: keys.deviceId,
-            name: deviceName.trim() || (Platform.OS === "android" ? "Android phone" : "iPhone"),
+            name: deviceName.trim() || phoneName,
             platform: currentPlatform(),
             user_present_jkt: keys.userPresentJkt,
             user_present_jwk: keys.userPresentJwk,

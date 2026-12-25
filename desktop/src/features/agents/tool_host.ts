@@ -22,6 +22,9 @@ export function focusToolHost(host: ToolHost) {
   };
 }
 
+/** Whether the focused page draws this tool itself, in a block of its own. */
+export const hostsTool = (pane: ChatPane) => Boolean(focusedHost?.panes.has(pane));
+
 /** Opens a tool where the person is working: the focused page's own, else the side panel. */
 export function openTool(pane: ChatPane) {
   if (focusedHost?.panes.has(pane)) focusedHost.show(pane);

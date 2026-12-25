@@ -75,7 +75,7 @@ describe("ExplorerTransferBar", () => {
         screen.getByText("/Users/alice/repo-a/src/index.ts -> /Users/alice/repo-b/src/index.ts"),
       ).toBeTruthy(),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Confirm transfer" }));
+    fireEvent.click(screen.getByRole("button", { name: "Transfer" }));
     await waitFor(() => expect(onDone).toHaveBeenCalledOnce());
     expect(mocks.paste).toHaveBeenCalledWith(
       "/Users/alice/repo-a/src/index.ts",

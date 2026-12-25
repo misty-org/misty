@@ -11,6 +11,14 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { restoreDocumentInteractivityAfterModalClose } from "./spaces_shell_storage";
 
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** The email address in what was typed, or nothing while it isn't one yet. */
+export function inviteEmail(typed: string): string {
+  const email = typed.trim().toLowerCase();
+  return emailPattern.test(email) ? email : "";
+}
+
 export function useCreateSpaceDialog(options: {
   createSpace: (input: CreateSpaceRequest) => Promise<CreateSpaceResult>;
   clearError: () => void;
@@ -20,6 +28,8 @@ export function useCreateSpaceDialog(options: {
   const [name, setName] = useState("");
   const [people, setPeople] = useState<SpacePerson[]>([]);
   const [invites, setInvites] = useState<string[]>([]);
+  const [inviteDraft, setInviteDraft] = useState("");
+  const [inviteError, setInviteError] = useState("");
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState("");
 
@@ -41,6 +51,8 @@ export function useCreateSpaceDialog(options: {
     setCreateError("");
     setName("");
     setInvites([]);
+    setInviteDraft("");
+    setInviteError("");
   };
 
   const close = () => {
@@ -60,9 +72,14 @@ export function useCreateSpaceDialog(options: {
     event.preventDefault();
     const trimmed = name.trim();
     if (!trimmed || creating) return;
+    const typed = inviteEmail(inviteDraft);
+    if (inviteDraft.trim() && !typed) {
+      setInviteError("Enter a whole email address, or clear it.");
+      return;
+    }
     setCreating(true);
     setCreateError("");
-    const pendingInvites = invites;
+    const pendingInvites = typed && !invites.includes(typed) ? [...invites, typed] : invites;
     let created: CreateSpaceResult;
     try {
       created = await options.createSpace({ name: trimmed });
@@ -103,10 +120,19 @@ export function useCreateSpaceDialog(options: {
     open,
     setOpen,
     name,
-    setName,
+    setName: (next: string) => {
+      setName(next);
+      setCreateError("");
+    },
     people,
     invites,
     setInvites,
+    inviteDraft,
+    setInviteDraft: (next: string) => {
+      setInviteDraft(next);
+      setInviteError("");
+    },
+    inviteError,
     creating,
     createError,
     close,

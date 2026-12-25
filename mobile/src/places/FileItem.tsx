@@ -1,14 +1,15 @@
 import { CheckMark, ChatRow, FileCard, FileKindMark, Icon, TagDots, type ThemeColor } from "@misty/ui-native";
 import { Image } from "expo-image";
-import { ChevronRight, Cloud, HardDrive, Images, Laptop, Smartphone, FolderOpen, Star, type LucideIcon } from "lucide-react-native";
+import { ChevronRight, Cloud, HardDrive, Images, Laptop, Smartphone, FolderOpen, Star, Tablet, type LucideIcon } from "lucide-react-native";
 import { memo, useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { agoText } from "@/library/kinds";
+import { onPad } from "@/shell/this_phone";
 import { bytesText, kindWord, markOf } from "./file_words";
 import type { Tag } from "./kept_items";
 import type { FilePlace, FileSource, PhoneFile } from "./source";
 
-const placeIcons: Record<FilePlace["kind"], LucideIcon> = { computer: Laptop, misty: Smartphone, picked: FolderOpen, photos: Images, storage: Cloud };
+const placeIcons: Record<FilePlace["kind"], LucideIcon> = { computer: Laptop, misty: onPad ? Tablet : Smartphone, picked: FolderOpen, photos: Images, storage: Cloud };
 
 export const PlaceIcon = ({ place, color = "cream-muted" }: { place: FilePlace; color?: ThemeColor }) => <Icon icon={placeIcons[place.kind]} color={color} />;
 export const DriveIcon = () => <Icon icon={HardDrive} color="cream-muted" />;

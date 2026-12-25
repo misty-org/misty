@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Misty Dev",
+    "name": "Misty",
     "slug": "misty",
     "scheme": ["misty-dev", "misty"],
     "version": "0.1.0",
@@ -12,7 +12,7 @@
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
     "ios": {
-      "bundleIdentifier": "com.mistysys.mobile.rn.dev",
+      "bundleIdentifier": "com.mistysys.mobile",
       "supportsTablet": true,
       "entitlements": {
         "aps-environment": "development"
@@ -26,7 +26,7 @@
       }
     },
     "android": {
-      "package": "com.mistysys.mobile.rn.dev",
+      "package": "com.mistysys.mobile",
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon-android.png",
         "monochromeImage": "./assets/icon-android.png",

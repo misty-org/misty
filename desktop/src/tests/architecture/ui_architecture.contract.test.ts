@@ -212,6 +212,26 @@ describe("UI rules", () => {
     });
   });
 
+  it("finds buttons that stretch, and allows a row or a tile that fills its place", () => {
+    const stretched = { "stretched-button": 1 };
+    expect(count(feature, `<Button className="w-full">Save</Button>`)).toEqual(stretched);
+    expect(count(feature, `<Button className="mt-2 flex-1">Save</Button>`)).toEqual(stretched);
+    expect(count(feature, `<Button className="max-w-(--wide)">Save</Button>`)).toEqual(stretched);
+    expect(count(feature, `<Button variant="primary" fill>Save</Button>`)).toEqual(stretched);
+    expect(count(feature, `<Button className="self-center">Save</Button>`)).toEqual({});
+    expect(count(feature, `<Button variant="quiet" justify="start" fill>Row</Button>`)).toEqual({});
+    expect(count(feature, `<MenuTrigger label="Model" className="max-w-full" />`)).toEqual({});
+  });
+
+  it("finds fields that pass the shared limit, and allows a wide one", () => {
+    const stretched = { "stretched-field": 1 };
+    expect(count(feature, `<Input className="max-w-none" />`)).toEqual(stretched);
+    expect(count(feature, `<SearchField containerClassName="max-w-full" />`)).toEqual(stretched);
+    expect(count(feature, `<div className="[--ui-field-max:100%]" />`)).toEqual(stretched);
+    expect(count(feature, `<SearchField wide aria-label="Search" />`)).toEqual({});
+    expect(count(feature, `<OptionSelect className="w-50 max-w-full" />`)).toEqual({});
+  });
+
   it("keeps menu rows shared, with icons only where they tell rows apart", () => {
     expect(count(feature, `<MenuItem label="Rename" onSelect={() => rename()} />`)).toEqual({});
     expect(count(feature, `<MenuItem icon={Pencil} label="Rename" />`)).toEqual({});

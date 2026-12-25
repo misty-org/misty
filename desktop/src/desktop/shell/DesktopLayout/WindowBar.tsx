@@ -219,6 +219,7 @@ export function WindowBar(props: {
                         if (targetRoute) openWorkspaceRoute(targetRoute, props.onOpen);
                       }}
                       justify="between"
+                      fill
                       className="gap-2 text-left"
                     >
                       <span className="flex min-w-0 items-center gap-2">

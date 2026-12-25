@@ -239,7 +239,7 @@ export function RemoveDeviceDialog(props: {
                 disabled={busy || !password.trim()}
                 onClick={() => void removeDevice()}
               >
-                Remove device
+                Remove
               </Button>
             </>
           ) : (
@@ -252,7 +252,7 @@ export function RemoveDeviceDialog(props: {
                 disabled={busy || pendingBots.length === 0}
                 onClick={() => void resignAffectedBots()}
               >
-                Re-sign Bots
+                Re-sign
               </Button>
             </>
           )}

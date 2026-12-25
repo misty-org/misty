@@ -49,3 +49,13 @@ export function readCap(text: string, most: number, whole: boolean): number | un
   if (!Number.isFinite(value) || value < 0 || value > most) return undefined;
   return whole ? Math.round(value) : Math.round(value * 100) / 100;
 }
+
+/**
+ * The conversation a computer's agent works for. A session is named after its conversation, and one that the desktop
+ * app started also names the agent, the account and the run, each on a line of its own.
+ */
+export function conversationOf<Known extends { id: string }>(session: string, conversations: readonly Known[]): Known | undefined {
+  const named = session.split("\n");
+  const id = named.length === 4 ? named[2] : session;
+  return conversations.find((known) => known.id === id);
+}

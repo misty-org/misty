@@ -213,6 +213,35 @@ export const countButtonSizing: Counter = (text) =>
     );
   });
 
+/** Buttons told to grow past the shared limit, and `fill` on one that isn't a row or a tile. */
+export const countStretchedButtons: Counter = (text) =>
+  countTags(text, /^(?:Button|IconButton)$/, (tag) => {
+    if (hasAttribute(tag, "fill"))
+      return literalValues(attributeValue(tag, "variant")).some((variant) =>
+        /^(?:primary|danger)$/.test(variant),
+      );
+    const classes = attributeValue(tag, "className") ?? "";
+    return /(?<![\w-])(?:[a-z-]+:)*!?(?:w-full|flex-1|flex-auto|grow|basis-full|self-stretch|justify-self-stretch|max-w-(?:full|none))(?![\w-])|(?<![\w-])(?:[a-z-]+:)*!?max-w-\(/.test(
+      classes,
+    );
+  });
+
+/** Fields told to pass the shared limit by hand, and a feature that sets the limits itself. */
+export const countStretchedFields: Counter = (text) =>
+  (text.match(/--ui-(?:button|field|form)-max\s*:/g)?.length ?? 0) +
+  countTags(
+    text,
+    /^(?:Field|Input|SearchField|SecretField|ShortcutField|OptionSelect|SelectTrigger|Slider|Progress)$/,
+    (tag) => {
+      const classes = `${attributeValue(tag, "className") ?? ""} ${attributeValue(tag, "containerClassName") ?? ""}`;
+      if (/(?<![\w-])max-w-none(?![\w-])/.test(classes)) return true;
+      // Beside a width of its own, max-w-full only keeps the field inside a narrow row.
+      return (
+        /(?<![\w-])max-w-full(?![\w-])/.test(classes) && !/(?<![\w-])w-(?:\d|\[)/.test(classes)
+      );
+    },
+  );
+
 export const countSmallIconButtons: Counter = (text) =>
   countTags(text, /^IconButton$/, (tag) => {
     if (!literalValues(attributeValue(tag, "size")).includes("sm")) return false;

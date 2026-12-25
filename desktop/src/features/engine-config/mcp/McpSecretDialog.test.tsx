@@ -87,14 +87,14 @@ it("checks on explicit request and writes only the selected vault reference to t
   change("New server name", "docs");
   change("Local executable name without arguments", "docs-mcp");
   change("Variable name", "API_KEY");
-  click("Review server");
+  click("Review");
   expect(host.invoke).toHaveBeenCalledOnce();
   click("Check reference");
   await screen.findByText(/confirmed access/);
-  click("Review server");
+  click("Review");
   expect(await screen.findByText(/Claude Code will save the reference as API_KEY/)).toBeTruthy();
   expect(host.invoke).toHaveBeenCalledTimes(2);
-  click("Add server");
+  click("Add");
   await waitFor(() => expect(host.onAdded).toHaveBeenCalledOnce());
   expect(host.invoke).toHaveBeenLastCalledWith("engine_mcp_add", {
     request: {
@@ -120,12 +120,12 @@ it("uses a Bearer pointer and never echoes a failed CLI response or adds after a
   await choose("Save in", "Claude Code");
   change("New server name", "docs");
   change("HTTPS endpoint without credentials", "https://example.com/mcp");
-  click("Review server");
+  click("Review");
   expect(
     await screen.findByText(/Authorization header sent to https:\/\/example.com\/mcp/),
   ).toBeTruthy();
   host.invoke.mockRejectedValueOnce(Error("credential-like private diagnostic"));
-  click("Add server");
+  click("Add");
   await screen.findByText(/Couldn’t confirm/);
   expect(screen.queryByText(/private diagnostic/)).toBeNull();
   expect(host.invoke).toHaveBeenLastCalledWith("engine_mcp_add", {
@@ -138,9 +138,9 @@ it("uses a Bearer pointer and never echoes a failed CLI response or adds after a
       headers: [["Authorization", "Bearer " + ref]],
     },
   });
-  click("Review server");
+  click("Review");
   host.session++;
-  click("Add server");
+  click("Add");
   expect(host.onClose).toHaveBeenCalledOnce();
   expect(host.invoke).toHaveBeenCalledTimes(2);
 });
@@ -193,7 +193,7 @@ it("pins a named account for a check without saving an unbound server", async ()
     header: false,
   });
   expect(screen.queryByLabelText("Save in")).toBeNull();
-  click("Review server");
+  click("Review");
   expect(screen.queryByText("Review MCP server")).toBeNull();
   change("1Password account", "");
   expect(screen.queryByText(/confirmed access/)).toBeNull();

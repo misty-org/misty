@@ -270,6 +270,7 @@ export function MemoryPage({ initialSpaceId }: { initialSpaceId?: string } = {})
           <SplitPane defaultSize={34} minSize={24} maxSize={52} className="h-full min-h-0">
             <div className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto p-3 misty-scrollbar-stable">
               <SearchField
+                wide
                 aria-label="Search memory files"
                 placeholder="Search memory"
                 value={searchQuery}
@@ -473,7 +474,7 @@ export function MemoryPage({ initialSpaceId }: { initialSpaceId?: string } = {})
               disabled={mutating || !newPath.trim()}
               onClick={() => void createNewFile()}
             >
-              Create file
+              Create
             </Button>
           </DialogFooter>
         </DialogContent>

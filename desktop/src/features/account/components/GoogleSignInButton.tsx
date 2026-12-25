@@ -1,6 +1,6 @@
 import { accountAPI, SecondFactorRequired } from "@/features/account/api/api";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { Button, Field, Input, Mark, Separator, Text, useNotice } from "@misty/ui";
+import { Button, ButtonStack, Field, Input, Mark, Separator, Text, useNotice } from "@misty/ui";
 import { openSystemExternalLink } from "@/shared/platform/open_external_link";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/features/account/AuthContext";
@@ -122,16 +122,18 @@ export default function GoogleSignInButton({
         or
         <Separator className="flex-1" />
       </Text>
-      <Button
-        type="button"
-        variant="secondary"
-        size="lg"
-        icon={<Mark of="google-logo" aria-hidden />}
-        disabled={disabled && !pending}
-        onClick={() => (pending ? controller.current?.abort() : void signIn())}
-      >
-        {pending ? "Cancel Google sign-in" : "Continue with Google"}
-      </Button>
+      <ButtonStack>
+        <Button
+          type="button"
+          variant="secondary"
+          size="lg"
+          icon={<Mark of="google-logo" aria-hidden />}
+          disabled={disabled && !pending}
+          onClick={() => (pending ? controller.current?.abort() : void signIn())}
+        >
+          {pending ? "Cancel Google sign-in" : "Continue with Google"}
+        </Button>
+      </ButtonStack>
       {pending && awaitingCode ? (
         <div className="flex flex-col gap-4">
           <Field label="Code from your browser">
@@ -149,9 +151,11 @@ export default function GoogleSignInButton({
               }}
             />
           </Field>
-          <Button type="button" variant="secondary" size="lg" onClick={submitCode}>
-            Finish signing in
-          </Button>
+          <ButtonStack>
+            <Button type="button" variant="secondary" size="lg" onClick={submitCode}>
+              Finish signing in
+            </Button>
+          </ButtonStack>
         </div>
       ) : null}
     </div>

@@ -392,7 +392,7 @@ function ProjectSourceDialog(props: CreateProjectProps | LinkRepositoryProps) {
               Back
             </Button>
             <Button variant="primary" disabled={!ready || busy} onClick={() => void submit()}>
-              {linking ? "Link repository" : "Create project"}
+              {linking ? "Link" : "Create"}
             </Button>
           </DialogFooter>
         )}

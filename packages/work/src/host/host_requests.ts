@@ -109,9 +109,13 @@ export function hostAnswerApproval(
   hostId: string,
   params:
     | { session?: string; run_id?: string; ask: number; verdict: string }
-    | { session?: string; run_id?: string; request_id: string; answer: unknown },
+    | { session?: string; run_id?: string; request_id: string; answer: RemoteTurnAnswerInput },
 ) {
-  return hostTransport().request<{ ok: boolean }>(hostId, "approval.answer", params);
+  return hostTransport().request<{ ok: boolean }>(
+    hostId,
+    "approval.answer",
+    "answer" in params ? { ...params, answer: normalizeRequestAnswer(params.answer) } : params,
+  );
 }
 
 export interface HostEnvironmentApplyResponse {

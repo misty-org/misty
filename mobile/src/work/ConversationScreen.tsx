@@ -444,6 +444,7 @@ export function Transcript({
         />
       )}
       <KeyboardPage
+        reading
         foot={
           <View className="gap-2">
             {problem ? <Notice tone="error" message={problem} className="mx-3" /> : null}
@@ -496,7 +497,7 @@ export function Transcript({
           <ScrollView
             ref={scroller}
             className="flex-1"
-            contentContainerClassName="gap-6 px-4 py-4"
+            contentContainerClassName="w-full max-w-3xl self-center gap-6 px-4 py-4"
             keyboardDismissMode={keyboardDismissMode}
             keyboardShouldPersistTaps="handled"
             maintainVisibleContentPosition={adding ? { minIndexForVisible: 1 } : undefined}

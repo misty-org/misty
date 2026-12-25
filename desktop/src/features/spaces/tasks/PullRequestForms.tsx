@@ -199,7 +199,7 @@ export function NewPullRequestDialog({
             disabled={submittingPr || !newTitle.trim()}
             onClick={() => void submitNewPr()}
           >
-            Create pull request
+            Create
           </Button>
         </DialogFooter>
       </DialogContent>

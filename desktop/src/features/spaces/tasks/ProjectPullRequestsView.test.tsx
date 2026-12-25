@@ -401,7 +401,7 @@ it("posts a line range only after explicit review, retaining the text after prov
   fireEvent.change(body, { target: { value: "Keep the two expressions together." } });
   const through = editor.getByLabelText("Through line (optional)");
   fireEvent.change(through, { target: { value: "21" } });
-  const post = editor.getByRole("button", { name: "Post to GitHub" });
+  const post = editor.getByRole("button", { name: "Post" });
   expect(post.hasAttribute("disabled")).toBe(true);
   expect(api.lineComment).not.toHaveBeenCalled();
   fireEvent.change(through, { target: { value: "18" } });

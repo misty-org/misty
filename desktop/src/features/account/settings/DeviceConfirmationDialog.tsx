@@ -78,13 +78,16 @@ export function ConfirmThisDevice() {
           <PaneLoading inline label="Waiting for your other device" />
           {lost ? <AccountRecoverySection signingIn={waiting.accountId} /> : null}
         </DialogBody>
-        <DialogFooter>
-          {lost ? null : (
-            <Button variant="quiet" onClick={() => setLost(true)}>
-              I don&apos;t have my other devices
-            </Button>
-          )}
-          <Button variant="secondary" onClick={waiting.cancel}>
+        <DialogFooter
+          start={
+            lost ? null : (
+              <Button variant="quiet" onClick={() => setLost(true)}>
+                I don&apos;t have my other devices
+              </Button>
+            )
+          }
+        >
+          <Button variant="quiet" onClick={waiting.cancel}>
             Cancel
           </Button>
         </DialogFooter>
@@ -265,7 +268,7 @@ export function DeviceConfirmationDialog(props: {
             disabled={busy || normalized.length !== 8}
             onClick={() => void approve()}
           >
-            Confirm device
+            Confirm
           </Button>
         </DialogFooter>
       </DialogContent>

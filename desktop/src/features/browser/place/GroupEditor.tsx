@@ -50,17 +50,25 @@ export function GroupEditor({ id, onClose }: { id: string; onClose(): void }) {
             <Button
               variant="quiet"
               justify="start"
+              fill
               icon={SquarePlus}
               onClick={act(() => newTab(id))}
             >
               New tab in group
             </Button>
-            <Button variant="quiet" justify="start" icon={Ungroup} onClick={act(() => ungroup(id))}>
+            <Button
+              variant="quiet"
+              justify="start"
+              fill
+              icon={Ungroup}
+              onClick={act(() => ungroup(id))}
+            >
               Ungroup
             </Button>
             <Button
               variant="quiet"
               justify="start"
+              fill
               icon={X}
               onClick={act(() => closeGroup(id, true))}
             >
@@ -69,6 +77,7 @@ export function GroupEditor({ id, onClose }: { id: string; onClose(): void }) {
             <Button
               variant="quiet"
               justify="start"
+              fill
               icon={Trash2}
               onClick={act(() => closeGroup(id, false))}
             >

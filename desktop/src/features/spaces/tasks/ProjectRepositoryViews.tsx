@@ -8,7 +8,7 @@ import type { LocalTrackerTarget as TrackerTarget } from "@misty/work/git/tracke
 import { trackerProvider } from "@misty/work/tasks/project_source";
 import { WorkbenchTrackerInbox } from "./WorkbenchTrackerInbox";
 import { ExternalLink, GitBranch } from "lucide-react";
-import { Button, FramedBar, IconButton, RowGroup, Text, notify } from "@misty/ui";
+import { Button, ButtonStack, FramedBar, IconButton, RowGroup, Text, notify } from "@misty/ui";
 import { useCheckoutPicker, useRepositoryKey } from "./use_checkout_picker";
 import { openExternalLink } from "@/shared/platform/open_external_link";
 import { repositoryForgeAPI, type ForgeIssue } from "@/features/agents/project_repository";
@@ -210,12 +210,14 @@ function ScopedProjectRepositoryViews({
                 </Text>
               </div>
               {provider && (
-                <Button variant="primary" disabled={busy} onClick={() => setReading(browseKey)}>
-                  Read from {provider}
-                </Button>
+                <ButtonStack>
+                  <Button variant="primary" disabled={busy} onClick={() => setReading(browseKey)}>
+                    Read from {provider}
+                  </Button>
+                </ButtonStack>
               )}
               {projectTable}
-              <div className="grid gap-2 @sm:grid-cols-2">
+              <ButtonStack row>
                 <Button
                   variant={provider ? "secondary" : "primary"}
                   disabled={busy}
@@ -226,7 +228,7 @@ function ScopedProjectRepositoryViews({
                 <Button variant="secondary" disabled={busy} onClick={() => void locateFolder()}>
                   Locate folder
                 </Button>
-              </div>
+              </ButtonStack>
             </RowGroup>
           </div>
         </div>

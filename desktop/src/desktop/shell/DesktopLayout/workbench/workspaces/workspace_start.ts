@@ -12,13 +12,15 @@ import { hasChat } from "@misty/work/engines/engine_names";
 import { activeLayoutView, useWorkspaceStore } from "@/features/app-windows";
 import { availableTerminalAgents, workspaceAgents } from "./workspace_agent_catalog";
 import { failureText } from "@/desktop/shell/DesktopLayout/workbench/worktrees";
-import { workspaceRouteId, updateLocalWorkspace } from "./catalog";
+import { getWorkspaceCatalog, workspaceRouteId, updateLocalWorkspace } from "./catalog";
 import { rememberSession, sessionKey } from "./workspace_sessions";
 import { showAgentTerminal } from "./agent_terminal";
+import { rememberTerminalTab } from "./agent_terminal_tabs";
+import { registerNewChat } from "./new_chat";
 import { useFileTarget } from "./files/workspace_file_target";
 
 export type WorkspaceStart = "workspace" | "files" | TerminalAgentId;
-export function useWorkspaceStart(scope: string, folder: string | undefined, isolated: boolean) {
+export function useWorkspaceStart(scope: string, folder: string | undefined) {
   const owner = JSON.stringify([scope, folder]);
   const [choice, setChoice] = useState<{ owner: string; value: WorkspaceStart }>();
   const [inventory, setInventory] = useState<{
@@ -42,14 +44,7 @@ export function useWorkspaceStart(scope: string, folder: string | undefined, iso
   const current = inventory?.owner === owner ? inventory : undefined;
   const agents = workspaceAgents(current?.engines, current?.extras ?? []);
   const value = choice?.owner === owner ? choice.value : "workspace";
-  const action =
-    value === "workspace"
-      ? undefined
-      : value === "files"
-        ? "browse files"
-        : "start " + (agents.find((agent) => agent.id === value)?.name ?? value);
   return {
-    label: action ? (isolated ? "Create worktree and " : "Create and ") + action : undefined,
     start: {
       value,
       linked: !!folder,
@@ -129,17 +124,27 @@ export async function startCreatedWorkspace(
   }
   try {
     if (!folder) return;
-    const session = await openWorkspaceAgent(scope, folder, destination, current);
+    const inTerminal = !hasChat(destination);
+    const name = terminalAgentName(destination) ?? destination;
+    // A chat has no terminal. Only an agent that works in its own CLI gets one started.
+    const session = inTerminal
+      ? await openWorkspaceAgent(scope, folder, destination, current)
+      : registerNewChat({
+          workspaceId: id,
+          workspaceName: getWorkspaceCatalog(scope).items.find((entry) => entry.id === id)?.name,
+          agentName: name,
+          engine: destination,
+        });
     if (!session) return;
     rememberSession(sessionKey(scope, id), session);
     updateLocalWorkspace(scope, id, { lastActivityAt: Date.now() });
     if (!current()) return;
-    const inTerminal = !hasChat(destination);
+    if (inTerminal) rememberTerminalTab(session);
     showWorkspaceSession(scope, id, {
       kind: "agent",
       target: session,
       provider: destination,
-      title: terminalAgentName(destination) ?? destination,
+      title: name,
       mode: inTerminal ? "terminal" : "chat",
     });
     if (inTerminal) showAgentTerminal();

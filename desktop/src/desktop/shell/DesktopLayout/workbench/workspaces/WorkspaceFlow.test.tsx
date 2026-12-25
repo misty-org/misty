@@ -61,7 +61,7 @@ it("offers the scoped composer without starting a shell or leaving another page"
   expect(((await screen.findByRole("textbox")) as HTMLInputElement).value).toBe("Launch");
   expect(screen.queryByText("Confidential")).toBeNull();
   expect(screen.queryByText("Old")).toBeNull();
-  fireEvent.click(button("Create workspace"));
+  fireEvent.click(button("Create"));
   const id = workspaceRouteId(active()?.route);
   expect(id).toMatch(/^local-/);
   expect(active()?.route).toBe(workspacePath("alpha", id!));
@@ -76,7 +76,7 @@ it("offers the scoped composer without starting a shell or leaving another page"
   expect(result.current.items[0]).toMatchObject({ id, name: "Launch", status: "todo" });
   act(() => host.shortcuts.get("workspace.rename_local")?.());
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "Publish" } });
-  fireEvent.click(button("Save changes"));
+  fireEvent.click(button("Save"));
   expect(result.current.items[0]).toMatchObject({ id, name: "Publish" });
 });
 
@@ -91,7 +91,7 @@ it("drops the draft when switching sides and keeps Personal catalog independent 
   expect(screen.queryByDisplayValue("Sensitive draft")).toBeNull();
   expect(screen.queryByRole("combobox", { name: "Project" })).toBeNull();
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "Personal" } });
-  fireEvent.click(button("Create workspace"));
+  fireEvent.click(button("Create"));
   expect(active()?.route).toMatch(/^\/work\?workspace=local-/);
   const { result } = renderHook(() => [
     useWorkspaceCatalog(scope()),
@@ -183,7 +183,7 @@ it("opens the scoped board by command, persists moves and creates a workspace in
   fireEvent.change(screen.getByRole("textbox", { name: "Workspace name" }), {
     target: { value: "Review updates" },
   });
-  fireEvent.click(button("Create workspace"));
+  fireEvent.click(button("Create"));
   expect(result.current.items[0]).toMatchObject({ name: "Review updates", status: "in-review" });
   expect(host.open).not.toHaveBeenCalled();
   expect(host.invoke).not.toHaveBeenCalled();
@@ -196,7 +196,7 @@ it("retains the task association only for the selected project and verifies it o
   const intent = { projectId: "valid", taskId: "t" };
   render(<WorkspaceCommands onOpen={open} />);
   act(() => requestWorkspace.run(scope(), { kind: "new", suggestedName: "AL-1", ...intent }));
-  fireEvent.click(button("Create workspace"));
+  fireEvent.click(button("Create"));
   const id = workspaceRouteId(active()?.route)!;
   const { result } = renderHook(() => useWorkspaceCatalog(scope()));
   expect(result.current.items[0]).toMatchObject({ ...intent, id });

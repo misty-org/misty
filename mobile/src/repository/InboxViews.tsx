@@ -4,6 +4,7 @@ import { Bookmark, BookmarkCheck, Pencil, Plus, Save, Trash2 } from "lucide-reac
 import { useState } from "react";
 import { newId } from "@/model/turn_events";
 import { NameSheet } from "@/shell/NameSheet";
+import { phoneWord } from "@/shell/this_phone";
 import { saveViews, useInboxViews, type InboxSource } from "./inbox_store";
 
 /** Filters kept by name: opening one, saving the ones that are set, and changing or deleting one. */
@@ -73,7 +74,7 @@ export function InboxViews({ source, filters, state, onApply }: { source: InboxS
         open={sheet === "delete"}
         onClose={close}
         title={`Delete “${held?.name ?? ""}”?`}
-        body="This removes the saved filters from this phone. Project items stay in place."
+        body={`This removes the saved filters from this ${phoneWord}. Project items stay in place.`}
         confirm="Delete"
         danger
         onConfirm={() => {

@@ -248,7 +248,7 @@ export function RequestTraces() {
           <TraceTable rows={visible} />
         )}
         {view === "recent" && filtered.length > limit && (
-          <Button variant="quiet" onClick={() => setLimit(limit + 20)}>
+          <Button variant="quiet" className="self-center" onClick={() => setLimit(limit + 20)}>
             Show older requests
           </Button>
         )}

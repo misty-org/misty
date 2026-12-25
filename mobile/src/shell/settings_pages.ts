@@ -19,6 +19,7 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react-native";
+import { phoneWord } from "./this_phone";
 import type { Pages } from "./pages";
 
 type SettingsPage = { label: string; icon: LucideIcon; /** Other words someone may look for it with. */ keywords: string };
@@ -34,7 +35,7 @@ export const settingsPages = {
   Notifications: { label: "Notifications", icon: Bell, keywords: "lock screen alerts mute do not disturb quiet badge count sounds" },
   Appearance: { label: "Appearance", icon: SunMoon, keywords: "theme dark light link previews cards" },
   Diffs: { label: "Diffs", icon: FileDiff, keywords: "changes review wrap lines whitespace colors blue orange" },
-  Storage: { label: "Storage on this phone", icon: HardDrive, keywords: "clear cache space local" },
+  Storage: { label: `Storage on this ${phoneWord}`, icon: HardDrive, keywords: "clear cache space local" },
   Blocked: { label: "Blocked people", icon: UserX, keywords: "unblock" },
   Calendar: { label: "Calendar", icon: Calendar, keywords: "week day plan schedule due" },
   Memory: { label: "Memory", icon: Brain, keywords: "remember agents files tree" },

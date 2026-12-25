@@ -418,12 +418,9 @@ export function BotEditorDialog({
         </DialogBody>
 
         {!needsSpaceFirst && step === "describe" ? (
-          <DialogFooter className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Button variant="secondary" onClick={onClose} disabled={busy}>
-                Cancel
-              </Button>
-              {existing && onDelete ? (
+          <DialogFooter
+            start={
+              existing && onDelete ? (
                 <Button
                   variant="danger"
                   icon={Trash2}
@@ -432,10 +429,14 @@ export function BotEditorDialog({
                 >
                   Delete
                 </Button>
-              ) : null}
-            </div>
+              ) : null
+            }
+          >
+            <Button variant="quiet" onClick={onClose} disabled={busy}>
+              Cancel
+            </Button>
             <Button variant="primary" disabled={busy} onClick={goToReview}>
-              Review card
+              Review
             </Button>
           </DialogFooter>
         ) : null}

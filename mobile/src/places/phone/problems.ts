@@ -1,4 +1,5 @@
 import { FilesProblem } from "@/places/source";
+import { phoneWord } from "@/shell/this_phone";
 
 const system = process.env.EXPO_OS === "android" ? "Android" : "iOS";
 
@@ -10,7 +11,7 @@ const sentences: Record<string, (item: string, place: string) => string> = {
   closed: (item) => `${system} doesn't let Misty do this with “${item}”.`,
   read_only: (_, place) => `Nothing in “${place}” can be changed.`,
   full: () => "There isn't enough room. Free up some space, then try again.",
-  offline: (item) => `“${item}” isn't on this phone yet, and it couldn't be fetched. Check your connection, then try again.`,
+  offline: (item) => `“${item}” isn't on this ${phoneWord} yet, and it couldn't be fetched. Check your connection, then try again.`,
   changed: (item) => `“${item}” was changed somewhere else after you opened it, so your changes weren't saved over it. Save them as a new file.`,
   newer: (item) => `“${item}” changed after you were asked, so it wasn't replaced. Try again to keep both.`,
   link: (item) => `“${item}” leads to another place, so Misty doesn't open it here.`,

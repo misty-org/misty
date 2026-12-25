@@ -1,344 +1,259 @@
-import { useEffect, useState } from "react";
-import { BookOpen, Check, FileText, Pencil, RotateCcw, Trash2, X } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { BookOpen, Check, RotateCcw, X } from "lucide-react";
 import {
   Badge,
   Button,
-  Checkbox,
   Dialog,
   DialogBody,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  EmptyState,
   Field,
   FieldError,
   Input,
+  InspectorSection,
+  Kbd,
   ListRow,
   OptionSelect,
   PaneLoading,
-  RowGroupSection,
-  RowGroupStack,
-  Surface,
+  SectionHeading,
   Text,
+  dayDate,
+  formatShortDuration,
   notify,
+  type CalendarDueItem,
 } from "@misty/ui";
-import type {
-  CalendarChangeRecord,
-  CalendarEventRecord,
-} from "@misty/work/calendar/calendar_types";
+import type { CalendarChangeRecord } from "@misty/work/calendar/calendar_types";
 import type { OwnerPageRecord } from "@misty/work/pages/page_types";
-import type { SelectedCalendarItem } from "./calendar_store";
 import { errorText } from "@/shared/lib/format";
 
-export interface CalendarSidePanelProps {
-  selectedItem: SelectedCalendarItem | null;
-  events: readonly CalendarEventRecord[];
-  suggestions: readonly CalendarChangeRecord[];
-  changes: readonly CalendarChangeRecord[];
-  selectedPage: OwnerPageRecord | null;
-  pageLoading: boolean;
-  pageError: string;
-  spaces: readonly { id: string; name: string }[];
-  saving: boolean;
-  onEditEvent: (event: CalendarEventRecord) => void;
-  onToggleComplete: (eventId: string, completed: boolean) => Promise<void>;
-  onTrashEvent: (eventId: string) => Promise<void>;
-  onOpenPage: (pageId: string) => Promise<void>;
-  onClosePage: () => void;
-  onAddPageToLibrary: (pageId: string, spaceId: string, name?: string) => Promise<void>;
-  onAcceptSuggestion: (changeId: string) => Promise<void>;
-  onDeclineSuggestion: (changeId: string) => Promise<void>;
-  onUndoChange: (changeId: string) => Promise<void>;
+const dueFormat = new Intl.DateTimeFormat(undefined, {
+  weekday: "short",
+  month: "short",
+  day: "numeric",
+});
+const changedFormat = new Intl.DateTimeFormat(undefined, {
+  month: "short",
+  day: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+});
+
+const shortcuts: ReadonlyArray<{ label: string; keys: string }> = [
+  { label: "New item", keys: "C" },
+  { label: "Go to today", keys: "T" },
+  { label: "Previous or next", keys: "← →" },
+  { label: "Day view", keys: "D" },
+  { label: "Week view", keys: "W" },
+  { label: "Month view", keys: "M" },
+  { label: "Search", keys: "/" },
+];
+
+export const failed = (reason: unknown) => notify({ message: errorText(reason), tone: "error" });
+
+function PanelScroll(props: { children: ReactNode }) {
+  return <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{props.children}</div>;
 }
 
-export function CalendarSidePanel(props: CalendarSidePanelProps) {
-  const {
-    selectedItem,
-    events,
-    suggestions,
-    changes,
-    selectedPage,
-    pageLoading,
-    pageError,
-    spaces,
-    saving,
-  } = props;
-
-  const [publishOpen, setPublishOpen] = useState(false);
-  const [targetSpaceId, setTargetSpaceId] = useState(spaces[0]?.id ?? "");
-  const [artifactName, setArtifactName] = useState("");
-  const [actionError, setActionError] = useState("");
-
-  useEffect(() => {
-    if (!targetSpaceId && spaces[0]?.id) setTargetSpaceId(spaces[0].id);
-  }, [targetSpaceId, spaces]);
-
-  useEffect(() => {
-    if (publishOpen && selectedPage) {
-      setArtifactName(`${selectedPage.title}.md`);
-      setActionError("");
-    }
-  }, [publishOpen, selectedPage]);
-
-  const selectedEvent =
-    selectedItem?.kind === "event"
-      ? (events.find((item) => item.id === selectedItem.eventId) ?? null)
-      : null;
-
-  const appliedBotChanges = changes.filter(
-    (change) => change.state === "applied" || change.state === "accepted",
+/** What the panel holds while nothing is open: what needs a look, then the keys to know. */
+export function CalendarOverview(props: {
+  shortfalls: readonly CalendarDueItem[];
+  suggestions: readonly CalendarChangeRecord[];
+  changes: readonly CalendarChangeRecord[];
+  saving: boolean;
+  onOpenDue: (item: CalendarDueItem) => void;
+  onAccept: (changeId: string) => Promise<void>;
+  onDecline: (changeId: string) => Promise<void>;
+  onUndo: (changeId: string) => Promise<void>;
+}) {
+  const { shortfalls, suggestions, saving } = props;
+  const applied = props.changes
+    .filter((change) => change.state === "applied" || change.state === "accepted")
+    .slice(0, 5);
+  return (
+    <PanelScroll>
+      {shortfalls.length ? (
+        <InspectorSection label="What won't fit">
+          <SectionHeading strong title="What won't fit" />
+          {shortfalls.map((item) => (
+            <ListRow
+              key={item.id}
+              label={item.title}
+              description={`Due ${dueFormat.format(dayDate(item.dueDay))}`}
+              trailing={
+                <Badge tone="amber">
+                  {item.shortfallMinutes
+                    ? `${formatShortDuration(item.shortfallMinutes)} short`
+                    : "Needs free time"}
+                </Badge>
+              }
+              onOpen={() => props.onOpenDue(item)}
+            />
+          ))}
+        </InspectorSection>
+      ) : null}
+      {suggestions.length ? (
+        <InspectorSection label="Bot suggestions">
+          <SectionHeading strong title="Bot suggestions" />
+          {suggestions.map((change) => (
+            <div key={change.id} className="grid gap-2 px-2 pb-2 pt-1">
+              <Text size="control" wrap>
+                {change.note || "Proposed schedule update"}
+              </Text>
+              <div className="flex items-center justify-end gap-1">
+                <Button
+                  variant="quiet"
+                  size="sm"
+                  icon={X}
+                  disabled={saving}
+                  onClick={() => void props.onDecline(change.id).catch(failed)}
+                >
+                  Decline
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={Check}
+                  disabled={saving}
+                  onClick={() => void props.onAccept(change.id).catch(failed)}
+                >
+                  Accept
+                </Button>
+              </div>
+            </div>
+          ))}
+        </InspectorSection>
+      ) : null}
+      {applied.length ? (
+        <InspectorSection label="Changed by Bots">
+          <SectionHeading strong title="Changed by Bots" />
+          {applied.map((change) => (
+            <ListRow
+              key={change.id}
+              label={change.note || "Calendar update"}
+              description={changedFormat.format(new Date(change.created_at))}
+              trailing={
+                <Button
+                  variant="quiet"
+                  size="sm"
+                  icon={RotateCcw}
+                  disabled={saving}
+                  onClick={() => void props.onUndo(change.id).catch(failed)}
+                >
+                  Undo
+                </Button>
+              }
+            />
+          ))}
+        </InspectorSection>
+      ) : null}
+      <InspectorSection label="Useful shortcuts">
+        <SectionHeading strong title="Useful shortcuts" />
+        {shortcuts.map((item) => (
+          <div key={item.label} className="flex min-h-7 items-center gap-1 px-2">
+            <Text size="control" tone="muted" className="min-w-0 flex-1">
+              {item.label}
+            </Text>
+            {item.keys.split(" ").map((key) => (
+              <Kbd key={key}>{key}</Kbd>
+            ))}
+          </div>
+        ))}
+      </InspectorSection>
+    </PanelScroll>
   );
+}
 
-  const runAction = async (fn: () => Promise<void>) => {
-    setActionError("");
-    try {
-      await fn();
-    } catch (reason) {
-      const msg = errorText(reason);
-      setActionError(msg);
-      notify({ message: msg, tone: "error" });
-    }
-  };
+/** A private page a Bot attached to a session, read beside it and copied to a Library on request. */
+export function CalendarAttachedPage(props: {
+  page: OwnerPageRecord | null;
+  loading: boolean;
+  error: string;
+  spaces: readonly { id: string; name: string }[];
+  saving: boolean;
+  onAddToLibrary: (pageId: string, spaceId: string, name?: string) => Promise<unknown>;
+}) {
+  const { page, spaces, saving } = props;
+  const [publishing, setPublishing] = useState(false);
+  const [spaceId, setSpaceId] = useState("");
+  const [name, setName] = useState("");
+  const [error, setError] = useState("");
+  const targetId = spaceId || spaces[0]?.id || "";
+
+  useEffect(() => {
+    if (!publishing || !page) return;
+    setName(`${page.title}.md`);
+    setError("");
+  }, [publishing, page]);
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-y-auto p-3 misty-scrollbar-stable">
-      <RowGroupStack>
-        <FieldError message={actionError} />
-
-        {selectedItem?.kind === "assigned_task" ? (
-          <Surface tone="card" edge="hairline" radius="xl" className="grid gap-2 p-3">
-            <div className="flex items-center justify-between gap-2">
-              <Text size="control" weight="semibold" tone="bright" wrap>
-                {selectedItem.task.title}
-              </Text>
-              <Badge variant="outline">Read-only</Badge>
-            </div>
-            <Text size="meta" tone="muted">
-              {`${selectedItem.task.spaceName}, due ${selectedItem.task.dueDate.slice(0, 10)}`}
-            </Text>
-            <Text as="p" size="caption" tone="muted" wrap className="m-0">
-              Assigned Space tasks appear on your private calendar automatically. Edit them from
-              Tasks.
-            </Text>
-          </Surface>
-        ) : selectedEvent ? (
-          <Surface tone="card" edge="hairline" radius="xl" className="grid gap-3 p-3">
-            <div className="flex items-start justify-between gap-2">
-              <div className="grid min-w-0 gap-1">
-                <Text size="control" weight="semibold" tone="bright" wrap>
-                  {selectedEvent.title}
-                </Text>
-                <div className="flex items-center gap-1.5">
-                  <Badge tone="blue">{selectedEvent.kind.replace("_", " ")}</Badge>
-                  {selectedEvent.moved_note ? (
-                    <Badge tone="amber">{selectedEvent.moved_note}</Badge>
-                  ) : null}
-                </div>
-              </div>
-              {selectedEvent.kind !== "event" ? (
-                <Checkbox
-                  checked={selectedEvent.done_at !== null}
-                  aria-label={`Mark ${selectedEvent.title} complete`}
-                  disabled={saving}
-                  onCheckedChange={(checked) =>
-                    void runAction(() => props.onToggleComplete(selectedEvent.id, checked === true))
-                  }
-                />
-              ) : null}
-            </div>
-
-            {selectedEvent.note ? (
-              <Text as="p" size="meta" tone="muted" wrap className="m-0">
-                {selectedEvent.note}
-              </Text>
-            ) : null}
-
-            {selectedEvent.attached_page_id ? (
-              <Button
-                variant="secondary"
-                icon={FileText}
-                onClick={() => void props.onOpenPage(selectedEvent.attached_page_id)}
-              >
-                View attached page
-              </Button>
-            ) : null}
-
-            <div className="flex items-center justify-between gap-2">
-              <Button
-                variant="quiet"
-                icon={Trash2}
-                disabled={saving}
-                onClick={() => void runAction(() => props.onTrashEvent(selectedEvent.id))}
-              >
-                Trash
-              </Button>
-              <Button
-                variant="secondary"
-                icon={Pencil}
-                disabled={saving}
-                onClick={() => props.onEditEvent(selectedEvent)}
-              >
-                Edit
-              </Button>
-            </div>
-          </Surface>
-        ) : (
-          <EmptyState
-            inline
-            title="Select a calendar item"
-            line="Click an event, due item, or work session to inspect or edit it."
-          />
-        )}
-
-        {pageLoading ? (
-          <PaneLoading label="Attached page" inline />
-        ) : pageError ? (
-          <FieldError message={pageError} />
-        ) : selectedPage ? (
-          <Surface
-            tone="card"
-            edge="hairline"
-            radius="xl"
-            role="region"
-            aria-label="Attached private page"
-            className="grid gap-3 p-3"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div className="grid min-w-0 gap-1">
-                <Text size="control" weight="semibold" tone="bright" wrap>
-                  {selectedPage.title}
-                </Text>
-                <div className="flex items-center gap-1.5">
-                  <Badge
-                    tone={selectedPage.published_artifact_id ? "green" : undefined}
-                    variant={selectedPage.published_artifact_id ? undefined : "outline"}
-                  >
-                    {selectedPage.published_artifact_id ? "In Library" : "Private page"}
-                  </Badge>
-                  {selectedPage.taint_outside ? <Badge tone="amber">From outside</Badge> : null}
-                </div>
-              </div>
-              <Button variant="quiet" size="sm" onClick={props.onClosePage}>
-                Close
-              </Button>
-            </div>
-
-            <Text as="p" size="meta" tone="default" wrap className="m-0 whitespace-pre-wrap">
-              {selectedPage.body || "Empty page."}
-            </Text>
-
-            {selectedPage.sources.length > 0 ? (
-              <div className="grid gap-1">
-                <Text size="caption" weight="medium" tone="muted">
-                  Sources
-                </Text>
-                {selectedPage.sources.map((src, idx) => (
-                  <Text key={`${src.url}-${idx}`} size="caption" tone="muted" wrap>
-                    {`${src.title || src.url} (${src.url})`}
-                  </Text>
-                ))}
-              </div>
-            ) : null}
-
-            {selectedPage.not_checked.length > 0 ? (
-              <div className="grid gap-1">
-                <Text size="caption" weight="medium" tone="muted">
-                  Not checked
-                </Text>
-                {selectedPage.not_checked.map((item, idx) => (
-                  <Text key={idx} size="caption" tone="muted" wrap>
-                    {item}
-                  </Text>
-                ))}
-              </div>
-            ) : null}
-
-            <div className="flex justify-end">
-              <Button
-                variant="primary"
-                icon={BookOpen}
-                disabled={saving || spaces.length === 0}
-                onClick={() => setPublishOpen(true)}
-              >
-                Add to Library
-              </Button>
-            </div>
-          </Surface>
-        ) : null}
-
-        <RowGroupSection
-          title="Bot suggestions"
-          count={suggestions.length}
-          description="Review schedule changes proposed by your Bots."
+    <PanelScroll>
+      {props.loading && !page ? (
+        <PaneLoading label="Attached page" inline />
+      ) : props.error || !page ? (
+        <div className="p-3">
+          <FieldError message={props.error || "This page couldn't be found."} />
+        </div>
+      ) : (
+        <div
+          role="region"
+          aria-label="Attached private page"
+          className="flex min-w-0 flex-col gap-3 px-3.5 pb-4 pt-2"
         >
-          {suggestions.length === 0 ? (
-            <ListRow label="No pending suggestions" />
-          ) : (
-            suggestions.map((suggestion) => (
-              <Surface key={suggestion.id} tone="card" radius="lg" className="grid gap-2 p-2.5">
-                <Text size="control" weight="medium" tone="bright" wrap>
-                  {suggestion.note || "Proposed schedule update"}
+          <Text size="page" weight="semibold" tone="bright" wrap>
+            {page.title}
+          </Text>
+          <div className="flex items-center gap-1.5">
+            <Badge
+              tone={page.published_artifact_id ? "green" : undefined}
+              variant={page.published_artifact_id ? undefined : "outline"}
+            >
+              {page.published_artifact_id ? "In Library" : "Private page"}
+            </Badge>
+            {page.taint_outside ? <Badge tone="amber">From outside</Badge> : null}
+          </div>
+          <Text size="control" wrap className="whitespace-pre-wrap">
+            {page.body || "Empty page."}
+          </Text>
+          {page.sources.length ? (
+            <div className="grid gap-1">
+              <Text size="caption" weight="medium" tone="muted">
+                Sources
+              </Text>
+              {page.sources.map((source, index) => (
+                <Text key={`${source.url}-${index}`} size="caption" tone="muted" wrap>
+                  {`${source.title || source.url} (${source.url})`}
                 </Text>
-                <Text size="caption" tone="muted">
-                  {`${suggestion.after.length} item${suggestion.after.length === 1 ? "" : "s"}`}
+              ))}
+            </div>
+          ) : null}
+          {page.not_checked.length ? (
+            <div className="grid gap-1">
+              <Text size="caption" weight="medium" tone="muted">
+                Not checked
+              </Text>
+              {page.not_checked.map((item, index) => (
+                <Text key={index} size="caption" tone="muted" wrap>
+                  {item}
                 </Text>
-                <div className="flex items-center justify-between gap-2">
-                  <Button
-                    variant="quiet"
-                    size="sm"
-                    icon={X}
-                    disabled={saving}
-                    onClick={() => void runAction(() => props.onDeclineSuggestion(suggestion.id))}
-                  >
-                    Decline
-                  </Button>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    icon={Check}
-                    disabled={saving}
-                    onClick={() => void runAction(() => props.onAcceptSuggestion(suggestion.id))}
-                  >
-                    Accept
-                  </Button>
-                </div>
-              </Surface>
-            ))
-          )}
-        </RowGroupSection>
+              ))}
+            </div>
+          ) : null}
+          <div className="flex justify-end">
+            <Button
+              variant="secondary"
+              icon={BookOpen}
+              disabled={saving || spaces.length === 0}
+              onClick={() => setPublishing(true)}
+            >
+              Add to Library
+            </Button>
+          </div>
+        </div>
+      )}
 
-        <RowGroupSection
-          title="Bot change history"
-          count={appliedBotChanges.length}
-          description="Undo any recent change applied to your calendar."
-        >
-          {appliedBotChanges.length === 0 ? (
-            <ListRow label="No recent Bot changes" />
-          ) : (
-            appliedBotChanges.map((change) => (
-              <ListRow
-                key={change.id}
-                label={change.note || "Calendar update"}
-                description={new Date(change.created_at).toLocaleString()}
-                trailing={
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    icon={RotateCcw}
-                    disabled={saving}
-                    onClick={() => void runAction(() => props.onUndoChange(change.id))}
-                  >
-                    Undo
-                  </Button>
-                }
-              />
-            ))
-          )}
-        </RowGroupSection>
-      </RowGroupStack>
-
-      <Dialog open={publishOpen} onOpenChange={(open) => !saving && setPublishOpen(open)}>
+      <Dialog open={publishing} onOpenChange={(open) => !saving && setPublishing(open)}>
         <DialogContent size="sm">
           <DialogHeader>
             <DialogTitle>Add private page to Space Library?</DialogTitle>
@@ -351,39 +266,38 @@ export function CalendarSidePanel(props: CalendarSidePanelProps) {
             <Field label="Target Space">
               <OptionSelect
                 aria-label="Target Space"
-                value={targetSpaceId}
+                value={targetId}
                 disabled={saving}
-                onValueChange={setTargetSpaceId}
+                onValueChange={setSpaceId}
                 options={spaces.map((space) => ({ value: space.id, label: space.name }))}
               />
             </Field>
             <Field label="Library file name">
               <Input
-                value={artifactName}
+                value={name}
                 disabled={saving}
-                onChange={(event) => setArtifactName(event.target.value)}
+                onChange={(event) => setName(event.target.value)}
               />
             </Field>
-            <FieldError message={actionError} />
+            <FieldError message={error} />
           </DialogBody>
           <DialogFooter>
-            <Button variant="quiet" disabled={saving} onClick={() => setPublishOpen(false)}>
+            <Button variant="quiet" disabled={saving} onClick={() => setPublishing(false)}>
               Cancel
             </Button>
             <Button
               variant="primary"
-              disabled={saving || !selectedPage || !targetSpaceId}
+              disabled={saving || !page || !targetId}
               onClick={() => {
-                if (!selectedPage) return;
-                void runAction(async () => {
-                  await props.onAddPageToLibrary(
-                    selectedPage.id,
-                    targetSpaceId,
-                    artifactName.trim() || undefined,
-                  );
-                  setPublishOpen(false);
-                  notify({ message: "Added page to Space Library." });
-                });
+                if (!page) return;
+                setError("");
+                props.onAddToLibrary(page.id, targetId, name.trim() || undefined).then(
+                  () => {
+                    setPublishing(false);
+                    notify({ message: "Added page to Space Library." });
+                  },
+                  (reason: unknown) => setError(errorText(reason)),
+                );
               }}
             >
               Add to Library
@@ -391,6 +305,6 @@ export function CalendarSidePanel(props: CalendarSidePanelProps) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </PanelScroll>
   );
 }

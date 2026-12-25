@@ -1,20 +1,18 @@
-import { useState } from "react";
 import { Plus, X } from "lucide-react";
 import type { SpacePerson } from "@/features/spaces/api/dto/entities";
+import { inviteEmail } from "./use_create_space_dialog";
 import { avatarColorClass, avatarInkClass } from "@/shared/lib/avatar_palette";
 import {
   Avatar,
   AvatarFallback,
   Checkbox,
+  Field,
   IconButton,
   Input,
   ListRow,
   RowGroup,
-  Text,
   cn,
 } from "@misty/ui";
-
-const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function initials(label: string) {
   const words = label
@@ -36,39 +34,73 @@ function PersonAvatar({ label }: { label: string }) {
   );
 }
 
+/** Who gets an invitation: an email typed at the top, then the people you know and the emails added. */
 export function CreateSpaceInvitePeople({
   people,
   invites,
+  draft,
+  error,
   disabled,
   onChange,
+  onDraft,
 }: {
   people: SpacePerson[];
   invites: string[];
+  /** What is typed and not added yet. Creating the Space invites it too. */
+  draft: string;
+  error?: string;
   disabled: boolean;
   onChange: (invites: string[]) => void;
+  onDraft: (draft: string) => void;
 }) {
-  const [draft, setDraft] = useState("");
   const known = new Set(people.map((person) => person.email.toLowerCase()));
   const extra = invites.filter((email) => !known.has(email));
   const toggle = (email: string) =>
     onChange(
       invites.includes(email) ? invites.filter((item) => item !== email) : [...invites, email],
     );
-  const draftEmail = draft.trim().toLowerCase();
-  const draftValid = emailPattern.test(draftEmail);
+  const email = inviteEmail(draft);
   const add = () => {
-    if (!draftValid) return;
-    if (!invites.includes(draftEmail)) onChange([...invites, draftEmail]);
-    setDraft("");
+    if (!email) return;
+    if (!invites.includes(email)) onChange([...invites, email]);
+    onDraft("");
   };
 
   return (
-    <div className="grid gap-1.5">
-      <Text bare id="create-space-invite-label" size="control" tone="default" weight="medium">
-        Invite people
-      </Text>
+    <div className="grid gap-2">
+      <Field
+        label="Invite people (optional)"
+        hint="They get an invitation once the Space is made."
+        error={error || undefined}
+      >
+        <EmailInput
+          value={draft}
+          ready={Boolean(email)}
+          disabled={disabled}
+          onChange={onDraft}
+          onAdd={add}
+        />
+      </Field>
       {people.length || extra.length ? (
-        <RowGroup as="ul" aria-labelledby="create-space-invite-label">
+        <RowGroup as="ul" aria-label="People to invite" className="max-h-48 overflow-y-auto">
+          {extra.map((email) => (
+            <li key={email}>
+              <ListRow
+                label={email}
+                leading={<PersonAvatar label={email} />}
+                trailing={
+                  <IconButton
+                    size="sm"
+                    label={`Remove ${email}`}
+                    disabled={disabled}
+                    onClick={() => toggle(email)}
+                  >
+                    <X />
+                  </IconButton>
+                }
+              />
+            </li>
+          ))}
           {people.map((person) => {
             const email = person.email.toLowerCase();
             const label = person.name || person.email;
@@ -91,53 +123,55 @@ export function CreateSpaceInvitePeople({
               </li>
             );
           })}
-          {extra.map((email) => (
-            <li key={email}>
-              <ListRow
-                label={email}
-                leading={<PersonAvatar label={email} />}
-                trailing={
-                  <IconButton
-                    size="sm"
-                    label={`Remove ${email}`}
-                    disabled={disabled}
-                    onClick={() => toggle(email)}
-                  >
-                    <X />
-                  </IconButton>
-                }
-              />
-            </li>
-          ))}
         </RowGroup>
       ) : null}
-      <div className="flex gap-1.5">
-        <Input
-          type="email"
-          value={draft}
-          placeholder="Add by email"
-          aria-label="Add by email"
-          disabled={disabled}
-          onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
-            event.preventDefault();
-            add();
-          }}
-        />
-        <IconButton
-          type="button"
-          variant="secondary"
-          label="Add"
-          disabled={disabled || !draftValid}
-          onClick={add}
-        >
-          <Plus aria-hidden="true" />
-        </IconButton>
-      </div>
-      <Text as="p" size="meta" tone="muted" wrap className="m-0">
-        Invitations send once the Space exists.
-      </Text>
+    </div>
+  );
+}
+
+/** An email box whose Add stands inside it once there is a whole address, so the box keeps its width. */
+function EmailInput({
+  value,
+  ready,
+  onChange,
+  onAdd,
+  ...field
+}: {
+  value: string;
+  ready: boolean;
+  disabled: boolean;
+  onChange: (value: string) => void;
+  onAdd: () => void;
+  id?: string;
+  "aria-describedby"?: string;
+  "aria-invalid"?: boolean | "true" | "false";
+}) {
+  return (
+    <div className="relative">
+      <Input
+        {...field}
+        // Not type="email": the browser's own message would stand in front of Misty's.
+        inputMode="email"
+        autoComplete="off"
+        autoCapitalize="none"
+        spellCheck={false}
+        value={value}
+        placeholder="name@example.com"
+        className={ready ? "pr-8" : undefined}
+        onChange={(event) => onChange(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" || event.nativeEvent.isComposing || !ready) return;
+          event.preventDefault();
+          onAdd();
+        }}
+      />
+      {ready ? (
+        <span className="absolute inset-y-0 right-0 flex items-center">
+          <IconButton label="Add" disabled={field.disabled} onClick={onAdd}>
+            <Plus aria-hidden="true" />
+          </IconButton>
+        </span>
+      ) : null}
     </div>
   );
 }

@@ -192,7 +192,7 @@ function MergeBody({
         ) : null}
         {typed !== null ? (
           <Button variant="quiet" disabled={busy} onClick={() => type(null)}>
-            Discard what I typed
+            Discard
           </Button>
         ) : (
           <Button variant="quiet" disabled={busy} onClick={onClose}>

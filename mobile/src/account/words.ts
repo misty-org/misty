@@ -15,7 +15,7 @@ export function agoText(at: number) {
 }
 export const activeText = (at: number) => (Date.now() - at < 2 * minute ? "Active now" : `Active ${agoText(at)}`);
 
-const platforms: Record<string, string> = { macos: "macOS", windows: "Windows", linux: "Linux", ios: "iPhone", web: "Browser", android: "Android" };
+const platforms: Record<string, string> = { macos: "macOS", windows: "Windows", linux: "Linux", ios: "iOS", web: "Browser", android: "Android" };
 export const platformName = (platform: string) => platforms[platform] ?? "Unknown";
 export const sessionName = ({ name, platform }: { name: string; platform: string }) => name.trim() || platforms[platform] || "Unknown device";
 /** What runs there: the app with its version, a browser, or a terminal. */

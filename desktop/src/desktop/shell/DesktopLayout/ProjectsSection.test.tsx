@@ -220,14 +220,14 @@ it("creates custom actions and rejects duplicate names and multi-line paste", as
     fireEvent.change(screen.getByLabelText("Action " + name), { target: { value } });
   field("name", "BUILD");
   field("command", "pnpm test");
-  fireEvent.click(button("Save action"));
+  fireEvent.click(button("Save"));
   expect(screen.getByRole("alert").textContent).toContain("already uses");
   field("name", "Test");
   field("command", "pnpm test\nnext");
-  fireEvent.click(button("Save action"));
+  fireEvent.click(button("Save"));
   expect(screen.getByRole("alert").textContent).toContain("single line");
   field("command", "pnpm test");
-  fireEvent.click(button("Save action"));
+  fireEvent.click(button("Save"));
   await find("Copy Test");
   expect(host.disk.get(scope)).toEqual({
     scripts: [command, { name: "Test", command: "pnpm test", icon: "play" }],
@@ -245,7 +245,7 @@ it("edits a saved command from its row menu and requires confirmation to delete 
   };
   await choose("Build", "Edit action");
   fireEvent.change(screen.getByLabelText("Action name"), { target: { value: "Compile" } });
-  fireEvent.click(button("Save action"));
+  fireEvent.click(button("Save"));
   await find("Copy Compile");
   const edited = { scripts: [{ ...command, name: "Compile" }] };
   expect(host.disk.get(scope)).toEqual(edited);

@@ -216,6 +216,44 @@ fn file_change_body(changes: &[wire::FileUpdateChange]) -> ItemBody {
     }
 }
 
+/// What a command only looked at, in plain words, from how Codex itself reads it
+/// ("Read cart.ts"). None when any part of the command does something else.
+fn looked_at(actions: &[wire::CommandAction]) -> Option<String> {
+    let last = |path: &str| {
+        path.rsplit(['/', '\\'])
+            .find(|part| !part.is_empty() && *part != ".")
+            .map(str::to_owned)
+    };
+    let mut words: Vec<String> = Vec::new();
+    for action in actions {
+        let said = match action {
+            wire::CommandAction::Read { name, .. } => format!("Read {name}"),
+            wire::CommandAction::ListFiles { path, .. } => match path.as_deref().and_then(last) {
+                Some(folder) => format!("Listed {folder}"),
+                None => "Listed files".to_owned(),
+            },
+            wire::CommandAction::Search { query, path, .. } => {
+                let query = query.as_deref().filter(|query| !query.trim().is_empty())?;
+                match path.as_deref().and_then(last) {
+                    Some(place) => format!("Searched {query} in {place}"),
+                    None => format!("Searched {query}"),
+                }
+            }
+            wire::CommandAction::Unknown { .. } | wire::CommandAction::Unrecognized => return None,
+        };
+        if !words.contains(&said) {
+            words.push(said);
+        }
+    }
+    let more = words.len().saturating_sub(2);
+    words.truncate(2);
+    match (words.is_empty(), more) {
+        (true, _) => None,
+        (false, 0) => Some(words.join(", ")),
+        (false, more) => Some(format!("{} and {more} more", words.join(", "))),
+    }
+}
+
 pub fn changes_of(item: &Value) -> Vec<Value> {
     item["changes"]
         .as_array()
@@ -1196,6 +1234,7 @@ impl State {
             }
             Some(wire::ThreadItem::CommandExecution {
                 command,
+                command_actions,
                 cwd,
                 aggregated_output,
                 exit_code,
@@ -1208,6 +1247,7 @@ impl State {
                 ) {
                     finish = ItemStatus::Failed;
                 }
+                title = looked_at(&command_actions);
                 ItemBody::Command {
                     command,
                     cwd: Some(cwd),

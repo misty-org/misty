@@ -33,7 +33,7 @@ export function DeleteMessageDialog({
               onConfirm();
             }}
           >
-            Delete message
+            Delete
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

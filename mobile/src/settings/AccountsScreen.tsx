@@ -10,6 +10,7 @@ import type { SavedAccount } from "@/model/account_saved";
 import { useAccount, useMe } from "@/model/account_store";
 import { openAccount, signOutOther } from "@/model/switch_account";
 import type { Pages } from "@/shell/pages";
+import { phoneWord } from "@/shell/this_phone";
 import { SettingsPage } from "./SettingsPage";
 
 /** The accounts on this phone. One is open at a time, and nothing of the others shows in it. */
@@ -71,7 +72,7 @@ export function AccountsScreen({ navigation }: NativeStackScreenProps<Pages, "Ac
         open={sheet === "leave"}
         onClose={() => setSheet(undefined)}
         title={`Sign out of ${held?.account.username ?? "this account"}?`}
-        body="What this phone kept for it is removed. File changes its computers don’t have yet are kept."
+        body={`What this ${phoneWord} kept for it is removed. File changes its computers don’t have yet are kept.`}
         confirm="Sign out"
         onConfirm={() => held && signOutOther(held.account.id)}
       />

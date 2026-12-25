@@ -14,6 +14,7 @@ import {
   type ActionBarItem,
 } from "@misty/ui";
 import {
+  AgentAvatar,
   DraftDictation,
   MistyComposer,
   chatToolInfo,
@@ -22,11 +23,11 @@ import {
 } from "@/features/agents";
 import { ToolHostContext } from "@/features/agents/tool_host";
 import { AgentWorkspaceFrame } from "@/features/agents/work_screens";
-import { AgentAvatar } from "@/features/agents";
 import { engineDisplayName } from "@/features/agents/engine_catalog";
 import {
   AgentTypingLine,
   AgentConversationTranscript,
+  ProjectFolder,
   TurnAnswersContext,
   type TurnAnswers,
 } from "@/features/agents/transcript";
@@ -50,6 +51,7 @@ import { takeWaitingDraft, useWaitingDraft } from "./work_draft";
 import { useWorkComposerControls } from "./WorkComposerControls";
 import { workspaceAgentProfile } from "./workspace_agent_profile";
 import { TerminalAgentPane } from "./TerminalAgentPane";
+import { useOpenedAsTerminal } from "./agent_terminal_tabs";
 import { PendingPromptBar } from "./PendingPromptBar";
 import { useTranscriptScroll } from "./use_transcript_scroll";
 import { useWorkspaceStructuredSession } from "./use_workspace_structured_session";
@@ -74,6 +76,8 @@ export function WorkspaceSessionView({
   folder,
   session,
   overview,
+  terminal,
+  panelActions,
 }: {
   tabs: ReactNode;
   scope: string;
@@ -84,6 +88,13 @@ export function WorkspaceSessionView({
   folder?: string;
   session: WorkspaceSession;
   overview?: ReactNode;
+  /**
+   * The agent's own terminal, for a tab opened as one (the agent's CLI in place of the chat).
+   * Without it such a session points to where its terminal is shown instead.
+   */
+  terminal?: ReactNode;
+  /** What the panel itself offers, such as docking another chat beside it. */
+  panelActions?: readonly ActionBarItem[];
 }) {
   const { kind, target } = session;
   const overviewOpen = useSidePanel((state) => state.activity);
@@ -103,9 +114,16 @@ export function WorkspaceSessionView({
   } = useWorkspaceConversation(workspaceId, target, viewerUserId);
   const agent = kind === "agent";
   const paired = parsePairedTarget(target);
-  const remote = Boolean(parseRemoteFolder(folder));
-  const structuredSupported = supportsStructuredSession(session, registrySession, paired);
-  const inChat = structuredSupported;
+  const remoteFolder = parseRemoteFolder(folder);
+  const remote = Boolean(remoteFolder);
+  const ownsTerminal = agent && !paired && isScopedTerminalId(target);
+  // A tab is the chat or the agent's own CLI, whichever it was opened as. That is remembered
+  // for the terminal, so the tab comes back the same way from the sidebar or after a restart.
+  const rememberedAsTerminal = useOpenedAsTerminal(target);
+  const openedAsTerminal = session.mode === "terminal" || rememberedAsTerminal;
+  const structuredSupported =
+    supportsStructuredSession(session, registrySession, paired) &&
+    !(ownsTerminal && openedAsTerminal);
 
   const engine = registrySession?.provider || session.provider || undefined;
   const given = registrySession?.agentName || session.title || "Agent";
@@ -146,8 +164,6 @@ export function WorkspaceSessionView({
     savedIn: fromAnotherDevice ? "server" : structuredSupported ? "here" : "nowhere",
   });
 
-  const OverviewIcon = chatToolInfo.activity.icon;
-
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [draft, setDraft] = useSessionDraft(scope, workspaceId, target);
   const { files, setFiles, composer: fileProps } = useChatFiles(scope, workspaceId, target);
@@ -169,7 +185,7 @@ export function WorkspaceSessionView({
     disabled: !structuredSupported || remote,
   });
   const { transcriptRef, showEarlier } = useTranscriptScroll({
-    shown: inChat,
+    shown: structuredSupported,
     conversationId: effectiveConversationId,
     conversation: structured.conversation,
     working: structured.working,
@@ -237,6 +253,7 @@ export function WorkspaceSessionView({
         priority: 2,
         onSelect: () => editorRef.current.begin(),
       });
+    items.push(...(panelActions ?? []));
     items.push({
       id: "activity",
       icon: chatToolInfo.activity.icon,
@@ -256,7 +273,7 @@ export function WorkspaceSessionView({
       });
     }
     return items;
-  }, [editorFolder, hosted, overviewOpen, sideShown]);
+  }, [editorFolder, hosted, overviewOpen, panelActions, sideShown]);
 
   const localDevice = useMemo(() => localPlatformInfo(), []);
   const deviceSwitch = useChatDeviceSwitchState({
@@ -308,7 +325,7 @@ export function WorkspaceSessionView({
         aria-pressed={overviewOpen}
         onClick={() => useSidePanel.getState().toggleActivity()}
       >
-        <OverviewIcon />
+        <chatToolInfo.activity.icon />
       </IconButton>
       {!hosted && (!sideShown || overviewOpen) && (
         <IconButton
@@ -337,7 +354,7 @@ export function WorkspaceSessionView({
     >
       {editor.dialog}
       <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-pane text-[var(--workbench-foreground)]">
-        {inChat ? (
+        {structuredSupported ? (
           <>
             <div
               ref={transcriptRef}
@@ -346,40 +363,42 @@ export function WorkspaceSessionView({
               className={`misty-scrollbar-stable flex min-h-0 min-w-0 flex-1 select-text flex-col overflow-y-auto pt-3 ${composerScrollClass}`}
             >
               <div className="flex w-full flex-1 flex-col gap-4">
-                <TurnAnswersContext.Provider value={turnAnswers}>
-                  <AgentConversationTranscript
-                    showCreate={false}
-                    onCreate={() => {}}
-                    onRunPlan={(planPrompt) => void deliverPrompt(planPrompt, false)}
-                    onKeepPlanning={() => {}}
-                    emptyContent={
-                      structured.loading ? (
-                        <PaneLoading label="Loading conversation" />
-                      ) : structured.problem ? (
-                        <ErrorState
-                          title="Couldn’t load this conversation"
-                          line="Check your connection, then try again."
-                          action={{ label: "Try again", onClick: structured.reload }}
-                        />
-                      ) : !pendingPrompt ? (
-                        <div className="px-4">
-                          <ChannelWelcome
-                            mark={<AgentAvatar agent={profile} size="lg" />}
-                            title={agentLabel}
-                            line="This is the start of the conversation."
+                <ProjectFolder value={remoteFolder?.path ?? folder}>
+                  <TurnAnswersContext.Provider value={turnAnswers}>
+                    <AgentConversationTranscript
+                      showCreate={false}
+                      onCreate={() => {}}
+                      onRunPlan={(planPrompt) => void deliverPrompt(planPrompt, false)}
+                      onKeepPlanning={() => {}}
+                      emptyContent={
+                        structured.loading ? (
+                          <PaneLoading label="Loading conversation" />
+                        ) : structured.problem ? (
+                          <ErrorState
+                            title="Couldn’t load this conversation"
+                            line="Check your connection, then try again."
+                            action={{ label: "Try again", onClick: structured.reload }}
                           />
-                        </div>
-                      ) : null
-                    }
-                    view={{
-                      personal: true,
-                      conversation: structured.conversation,
-                      agent: profile,
-                      working: structured.working,
-                      onRetry: retry,
-                    }}
-                  />
-                </TurnAnswersContext.Provider>
+                        ) : !pendingPrompt ? (
+                          <div className="px-4">
+                            <ChannelWelcome
+                              mark={<AgentAvatar agent={profile} size="lg" />}
+                              title={agentLabel}
+                              line="This is the start of the conversation."
+                            />
+                          </div>
+                        ) : null
+                      }
+                      view={{
+                        personal: true,
+                        conversation: structured.conversation,
+                        agent: profile,
+                        working: structured.working,
+                        onRetry: retry,
+                      }}
+                    />
+                  </TurnAnswersContext.Provider>
+                </ProjectFolder>
               </div>
             </div>
             <ComposerDock>
@@ -459,10 +478,11 @@ export function WorkspaceSessionView({
               />
             </ComposerDock>
           </>
-        ) : agent && !paired && isScopedTerminalId(target) ? (
+        ) : ownsTerminal ? (
           <TerminalAgentPane
             name={agentLabel}
             target={target}
+            terminal={terminal}
             prompt={pendingPrompt}
             onDone={dismissPrompt}
           />

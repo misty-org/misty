@@ -12,6 +12,7 @@ use super::{
     IncomingRequest, RemoteControl, RemoteTurnStartParams, RemoteTurnStartResult, StreamKind,
     REMOTE_ENGINE_CLIENT,
 };
+use crate::engines::Meant;
 
 impl RemoteControl {
     pub(super) fn dispatch_remote_turn_start(
@@ -188,7 +189,16 @@ impl RemoteControl {
             .get("answer")
             .ok_or_else(|| ("invalid", "Missing answer.".into()))?;
         let by = self.owner_actor_id(&request.from_device_id);
-        let fut = self.answer_remote_turn(&session, ask_id.clone(), raw_answer, by)?;
+        let target = self
+            .engines
+            .find(&Meant {
+                session: Some(session.trim()),
+                run_id: None,
+                request: Some(&ask_id),
+                by: &by,
+            })
+            .unwrap_or_else(|| session.clone());
+        let fut = self.answer_remote_turn(&target, ask_id.clone(), raw_answer, by)?;
         let this = self.clone();
         let envelope_request_id = request.request_id.clone();
         let from_device_id = request.from_device_id.clone();
@@ -208,7 +218,7 @@ impl RemoteControl {
                     );
                 }
                 Err(err) => {
-                    this.clear_answered_ask(&session, &ask_id);
+                    this.clear_answered_ask(&target, &ask_id);
                     this.record_audit(&from_device_id, &op, &subject, "refused", "failed");
                     this.reply_error(&envelope_request_id, "failed", &err.to_string());
                 }

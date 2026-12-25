@@ -137,6 +137,7 @@ export function SiteInfo({ tab }: { tab?: WebTab }) {
               <SiteSettings key={origin} view={live} origin={origin} />
               <Button
                 variant="secondary"
+                className="self-start"
                 onClick={() => {
                   setOpen(false);
                   void clear(tab.id, live, origin);

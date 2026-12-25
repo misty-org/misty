@@ -477,3 +477,29 @@ fn a_changed_patch_cannot_receive_the_previous_approval() {
         .iter()
         .any(|effect| matches!(effect,Effect::Reply{result,..} if result["decision"]=="decline")));
 }
+
+#[test]
+fn a_command_that_only_looks_says_at_what() {
+    let actions = |value: Value| serde_json::from_value::<Vec<wire::CommandAction>>(value).unwrap();
+    let read = |name: &str| json!({ "type": "read", "command": "cat", "name": name, "path": format!("/w/{name}") });
+    assert_eq!(
+        looked_at(&actions(json!([read("cart.ts")]))).as_deref(),
+        Some("Read cart.ts")
+    );
+    assert_eq!(
+        looked_at(&actions(json!([
+            { "type": "search", "command": "rg", "query": "total", "path": "src/cart" },
+            { "type": "listFiles", "command": "ls", "path": null },
+            read("a.ts"),
+        ])))
+        .as_deref(),
+        Some("Searched total in cart, Listed files and 1 more")
+    );
+    assert_eq!(
+        looked_at(&actions(
+            json!([read("a.ts"), { "type": "unknown", "command": "rm a.ts" }])
+        )),
+        None
+    );
+    assert_eq!(looked_at(&[]), None);
+}

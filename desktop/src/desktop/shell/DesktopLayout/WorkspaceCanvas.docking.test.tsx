@@ -1,4 +1,4 @@
-import { cleanup, render } from "@testing-library/react";
+import { act, cleanup, render } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useWorkspaceStore } from "@/features/app-windows/tabs/use_workspace_store";
@@ -31,7 +31,9 @@ beforeEach(() => {
     removeEventListener: vi.fn(),
   }));
 });
-afterEach(() => {
+afterEach(async () => {
+  // The window's bars read their state as they open. Let that land before the page goes away.
+  await act(() => new Promise<void>((resolve) => setTimeout(resolve)));
   cleanup();
   vi.unstubAllGlobals();
 });

@@ -24,7 +24,8 @@ import {
   Trash2,
 } from "lucide-react-native";
 import { useCallback, useEffect, useState } from "react";
-import { Platform, View } from "react-native";
+import { View } from "react-native";
+import { phoneName, phoneWord } from "@/shell/this_phone";
 import * as engine from "../../modules/session";
 import { ProofSheet } from "@/account/Proof";
 import { useDoing } from "@/model/asked";
@@ -91,8 +92,7 @@ export function DeviceTrustScreen({ navigation }: NativeStackScreenProps<Pages, 
 
   const handleRequestCode = () =>
     void run("request-code", async () => {
-      const name = Platform.OS === "android" ? "Android phone" : "iPhone";
-      await requestThisDeviceConfirmation(name);
+      await requestThisDeviceConfirmation(phoneName);
     });
 
   return (
@@ -122,7 +122,7 @@ export function DeviceTrustScreen({ navigation }: NativeStackScreenProps<Pages, 
               <Icon icon={ShieldAlert} color="tone-amber" />
             )}
             <Text weight="semibold" tone="bright" className="shrink">
-              {isConfirmed ? "This phone is trusted" : "Waiting for confirmation"}
+              {isConfirmed ? `This ${phoneWord} is trusted` : "Waiting for confirmation"}
             </Text>
           </View>
           <Badge label={isConfirmed ? "Confirmed" : "Unconfirmed"} tone={isConfirmed ? "green" : "amber"} />
@@ -130,11 +130,11 @@ export function DeviceTrustScreen({ navigation }: NativeStackScreenProps<Pages, 
         {isConfirmed ? (
           <View className="gap-2.5">
             <Text size="meta" tone="muted">
-              This phone can sign Bot cards, answer approval questions, and confirm new devices.
+              This {phoneWord} can sign Bot cards, answer approval questions, and confirm new devices.
             </Text>
             {check ? (
               <View className="gap-0.5">
-                <Text size="meta" tone="muted">A computer shows this check code when it asks whether this phone may control it:</Text>
+                <Text size="meta" tone="muted">A computer shows this check code when it asks whether this {phoneWord} may control it:</Text>
                 <Text selectable mono tone="bright" weight="medium" accessibilityLabel={[...check].join(" ")}>{check}</Text>
               </View>
             ) : null}
@@ -142,7 +142,7 @@ export function DeviceTrustScreen({ navigation }: NativeStackScreenProps<Pages, 
         ) : (
           <View className="gap-3">
             <Text size="meta" tone="muted">
-              Confirm this phone from one of your already-trusted devices using this code before signing Bot cards or raising Bot powers.
+              Confirm this {phoneWord} from one of your already-trusted devices using this code before signing Bot cards or raising Bot powers.
             </Text>
             {thisShortCode ? (
               <Text
@@ -296,8 +296,8 @@ export function DeviceTrustScreen({ navigation }: NativeStackScreenProps<Pages, 
         onClose={() => {
           setConfirmRemoveSelf(false);
         }}
-        title="Remove this phone?"
-        body="Confirm it's you to revoke this phone's trust key. Any Bots signed by this phone will require re-signing, and Misty will sign out here."
+        title={`Remove this ${phoneWord}?`}
+        body={`Confirm it's you to revoke this ${phoneWord}'s trust key. Any Bots signed by this ${phoneWord} will require re-signing, and Misty will sign out here.`}
         confirm="Remove this device"
         danger
         onProven={async (proof) => {
@@ -306,8 +306,8 @@ export function DeviceTrustScreen({ navigation }: NativeStackScreenProps<Pages, 
           await client.signOut();
           const note =
             affectedBotIds.length > 0
-              ? `This phone was removed. Re-sign ${affectedBotIds.length} affected ${affectedBotIds.length === 1 ? "Bot" : "Bots"} from another trusted device.`
-              : "This phone was removed from your account.";
+              ? `This ${phoneWord} was removed. Re-sign ${affectedBotIds.length} affected ${affectedBotIds.length === 1 ? "Bot" : "Bots"} from another trusted device.`
+              : `This ${phoneWord} was removed from your account.`;
           setTimeout(() => forget(note), 250);
         }}
       />

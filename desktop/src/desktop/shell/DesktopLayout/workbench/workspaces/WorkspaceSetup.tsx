@@ -115,7 +115,7 @@ export function WorkspaceSetup({
     .flatMap((row) => row.worktrees)
     .filter((tree) => tree.path !== path && !tree.bare && !tree.prunable);
   const isolated = mode !== "use";
-  const launch = useWorkspaceStart(scope, folder?.path, isolated);
+  const launch = useWorkspaceStart(scope, folder?.path);
   function changeFolder(next: string | null) {
     launch.reset();
     setPicked(next);
@@ -294,6 +294,7 @@ export function WorkspaceSetup({
               )}
               <Button
                 type="button"
+                className="justify-self-start"
                 disabled={busy}
                 icon={FolderOpen}
                 onClick={() => void pick(true)}
@@ -339,14 +340,6 @@ export function WorkspaceSetup({
       busy={busy}
       canSave={
         (!path || !!folder || saved === path) && (!isolated || !!(git && parent && branchReady))
-      }
-      saveLabel={
-        launch.label ??
-        (isolated
-          ? editing
-            ? "Create worktree and save"
-            : "Create worktree and workspace"
-          : undefined)
       }
       onSave={(draft) => void save(draft)}
     />

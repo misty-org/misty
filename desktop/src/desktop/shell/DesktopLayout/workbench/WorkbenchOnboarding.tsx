@@ -82,7 +82,7 @@ function Checklist({ owner, progress, spaceId, worktreeCount = 0, onOpen }: Cont
       name: "Turn on notifications",
       done: notifications && !!progress.notifications,
       description: "Choose which updates should reach you while an agent works.",
-      action: "Review notifications",
+      action: "Open",
       onSelect: () => {
         openSettings("notifications");
         record(owner, { notifications: true });
@@ -93,7 +93,7 @@ function Checklist({ owner, progress, spaceId, worktreeCount = 0, onOpen }: Cont
       name: "Choose your default agent",
       done: !!engine,
       description: "Pick a local CLI for new agent sessions.",
-      action: "Open CLI settings",
+      action: "Open",
       onSelect: () => openSettings("engines-clis"),
     },
     {
@@ -101,7 +101,7 @@ function Checklist({ owner, progress, spaceId, worktreeCount = 0, onOpen }: Cont
       name: "Review agent skills",
       done: !!progress.skills,
       description: "See which skills your local CLIs can use.",
-      action: "Open Skills",
+      action: "Open",
       onSelect: () => visit(globalPagePath("skills")),
     },
   ];
@@ -122,7 +122,7 @@ function Checklist({ owner, progress, spaceId, worktreeCount = 0, onOpen }: Cont
         name: "Connect a repository",
         done: available.some((p) => !!p.repository_url),
         description: "Connect a project to its repository for issues and pull requests.",
-        action: "Open Projects",
+        action: "Open",
         onSelect: settings,
       },
       {
@@ -130,7 +130,7 @@ function Checklist({ owner, progress, spaceId, worktreeCount = 0, onOpen }: Cont
         name: "Start work in multiple repos",
         done: new Set(linked.map((p) => paths[p.id])).size >= 2,
         description: "Link local checkouts for two projects to switch between repositories.",
-        action: "Open Projects",
+        action: "Open",
         onSelect: () => visit(spaceTasksPath(spaceId)),
       },
       {
@@ -139,7 +139,7 @@ function Checklist({ owner, progress, spaceId, worktreeCount = 0, onOpen }: Cont
         done: worktreeCount > linked.length,
         description:
           "Choose New worktree in a linked project’s sidebar menu for an isolated checkout.",
-        action: "Open Projects",
+        action: "Open",
         onSelect: () => visit(spaceTasksPath(spaceId)),
       },
     );

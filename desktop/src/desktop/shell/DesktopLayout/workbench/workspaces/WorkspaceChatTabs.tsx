@@ -4,18 +4,23 @@ import {
   DropdownMenuContent,
   MenuItem,
   MenuSeparator,
+  MenuSubmenu,
   MenuTrigger,
   PaneLoading,
   TabStrip,
   type ResourceSession,
   type TabStripTab,
 } from "@misty/ui";
-import { Plus, Settings } from "lucide-react";
+import { Grid2x2Plus, MessageSquare, Plus, Settings, SquareTerminal } from "lucide-react";
+import { hasChat } from "@misty/work/engines/engine_names";
+import { useShallow } from "zustand/react/shallow";
 import { engineIcon } from "./WorkspaceEngineIcon";
 import { isWorkspaceAgentSession } from "./workspace_sessions";
 import type { WorkspaceAgentLauncher } from "./use_workspace_agent_launcher";
 import type { useChatDrafts } from "./use_chat_drafts";
 import { leaveWorkspaceSession, type WorkspaceSession } from "./workspace_session_view";
+import { useTerminalTabs } from "./agent_terminal_tabs";
+import { useSessionRegistry } from "@/features/sessions";
 import { useWorkspaceThreadsStore } from "@/features/sessions/workspace_threads_store";
 
 /** The shell's tab strip, scoped to the agents attached to this workspace. */
@@ -31,6 +36,13 @@ export function WorkspaceChatTabs(props: {
   chats: ReturnType<typeof useChatDrafts>;
   focusComposer(): void;
   onSelect(session: ResourceSession): void;
+  /** Opens a chat in a new quadrant of the chat area. Left out when it is already in four. */
+  onDock?(session: ResourceSession): void;
+  /**
+   * Opens a new tab that is the agent's own CLI in its terminal, instead of a chat. With it the
+   * New chat menu asks which of the two the tab is to be. Left out where a tab can only be a chat.
+   */
+  onStartTerminal?(engine: WorkspaceAgentLauncher["options"][number]["value"]): void;
 }) {
   const { chats, launcher, active } = props;
   const activeThreadId = useWorkspaceThreadsStore(
@@ -58,16 +70,37 @@ export function WorkspaceChatTabs(props: {
     if (!trimmed) return undefined;
     return launcher.options.find((item) => item.label.trim().toLowerCase() === trimmed)?.value;
   }
-  const rawTabs: TabStripTab[] = agents.map((item) => ({
+  // A chat's label is often its title, so the agent comes from the chat itself first.
+  const providers = useSessionRegistry(
+    useShallow((s) => agents.map((item) => item.agent || s.findByRuntimeId(item.id)?.provider)),
+  );
+  const activeProvider = useSessionRegistry((s) =>
+    active ? active.provider || s.findByRuntimeId(active.target)?.provider : undefined,
+  );
+  // A terminal names itself after whatever its program sets, often the folder. A tab that is an
+  // agent's CLI is named after the agent instead, as its chat would be.
+  const terminalTabs = useTerminalTabs();
+  const agentName = (engine?: string | null) =>
+    launcher.options.find((option) => option.value === engine)?.label;
+  const rawTabs: TabStripTab[] = agents.map((item, index) => ({
     id: item.id,
-    icon: engineIcon(tabEngine(item.agent, item.label)),
-    label: item.label || item.agent || "Agent",
+    icon: engineIcon(
+      tabEngine(providers[index] || (item.id === target ? activeProvider : undefined), item.label),
+    ),
+    label:
+      (terminalTabs.includes(item.id) ? agentName(providers[index] || item.agent) : undefined) ||
+      item.label ||
+      item.agent ||
+      "Agent",
+    menu: props.onDock ? (
+      <MenuItem icon={Grid2x2Plus} label="Open in a split" onSelect={() => props.onDock?.(item)} />
+    ) : undefined,
   }));
   if (active && !rawTabs.some((item) => item.id === active.target)) {
     rawTabs.push({
       id: active.target,
       label: active.title || "Agent",
-      icon: engineIcon(tabEngine(undefined, active.title)),
+      icon: engineIcon(tabEngine(activeProvider, active.title)),
     });
   }
   for (const draft of chats.drafts) {
@@ -135,6 +168,22 @@ export function WorkspaceChatTabs(props: {
     if (next) select(next.id);
     else if (active) leaveWorkspaceSession(props.scope, props.workspaceId, true);
   }
+  const chatRow = (option: WorkspaceAgentLauncher["options"][number]) => (
+    <MenuItem
+      key={option.value}
+      label={option.label}
+      icon={engineIcon(option.value)}
+      onSelect={() => {
+        const created = chats.create(option.value);
+        if (activeThreadId && typeof created === "string") {
+          useWorkspaceThreadsStore.getState().assignSessionToThread(created, activeThreadId);
+        }
+        focusDraft();
+      }}
+    />
+  );
+  // An agent with no chat is only ever its terminal, so it is not offered as a chat.
+  const chatOptions = launcher.options.filter((option) => hasChat(option.value));
   return (
     <TabStrip
       inline
@@ -161,22 +210,25 @@ export function WorkspaceChatTabs(props: {
         <DropdownMenu onOpenChange={launcher.discover}>
           <MenuTrigger iconOnly label="New chat" icon={Plus} disabled={props.busy} />
           <DropdownMenuContent align="start">
-            {launcher.options.map((option) => (
-              <MenuItem
-                key={option.value}
-                label={option.label}
-                icon={engineIcon(option.value)}
-                onSelect={() => {
-                  const created = chats.create(option.value);
-                  if (activeThreadId && typeof created === "string") {
-                    useWorkspaceThreadsStore
-                      .getState()
-                      .assignSessionToThread(created, activeThreadId);
-                  }
-                  focusDraft();
-                }}
-              />
-            ))}
+            {props.onStartTerminal ? (
+              <>
+                <MenuSubmenu icon={MessageSquare} label="Chat" disabled={!chatOptions.length}>
+                  {chatOptions.map(chatRow)}
+                </MenuSubmenu>
+                <MenuSubmenu icon={SquareTerminal} label="TUI" disabled={!launcher.options.length}>
+                  {launcher.options.map((option) => (
+                    <MenuItem
+                      key={option.value}
+                      label={option.label}
+                      icon={engineIcon(option.value)}
+                      onSelect={() => props.onStartTerminal?.(option.value)}
+                    />
+                  ))}
+                </MenuSubmenu>
+              </>
+            ) : (
+              launcher.options.map(chatRow)
+            )}
             {launcher.loading || launcher.discovering ? (
               <PaneLoading row label="Checking installed agents" className="px-2" />
             ) : !launcher.options.length ? (

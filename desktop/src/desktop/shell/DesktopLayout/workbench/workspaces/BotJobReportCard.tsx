@@ -388,7 +388,7 @@ export function BotJobReportCard({
                 {openPage.body}
               </Text>
             </DialogBody>
-            <DialogFooter className="flex items-center justify-between gap-2">
+            <DialogFooter>
               <Button variant="secondary" onClick={() => setOpenPage(null)}>
                 Close
               </Button>
@@ -430,7 +430,7 @@ export function BotJobReportCard({
                 onValueChange={setLibrarySpaceId}
               />
             </DialogBody>
-            <DialogFooter className="flex items-center justify-between gap-2">
+            <DialogFooter>
               <Button variant="secondary" onClick={() => setLibraryTargetPage(null)}>
                 Cancel
               </Button>
@@ -439,7 +439,7 @@ export function BotJobReportCard({
                 disabled={!librarySpaceId || busyKey === `page:${libraryTargetPage.id}`}
                 onClick={() => void handleAddToLibrary()}
               >
-                Add to Library
+                Add
               </Button>
             </DialogFooter>
           </DialogContent>

@@ -128,6 +128,7 @@ function OnboardingView({ asksSpace, reset }: { asksSpace: boolean; reset(): voi
       <StepPage
         {...page}
         key="agents"
+        wide
         title="Set up your agents"
         line="They run on this computer with your own accounts. Get at least one ready to go on."
         actions={

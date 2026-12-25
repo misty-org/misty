@@ -113,6 +113,37 @@ describe("host_transport & canonical host proofs", () => {
     expect(JSON.stringify(frame.args)).toBe(expectedArgs);
   });
 
+  it.each([
+    ["allow", '{"answer":{"decision":"allow_once"},"kind":"approval"}'],
+    ["deny", '{"answer":{"decision":"deny"},"kind":"approval"}'],
+  ] as const)("answers an approval with %s in the words the host reads", async (kind, answer) => {
+    invokeMock.mockResolvedValue("signed.jws.proof");
+    setRealtimeSender((payload) => {
+      const frame = JSON.parse(payload) as { request_id: string };
+      dispatchRealtimeExtra({
+        type: "host.answer",
+        request_id: frame.request_id,
+        ok: true,
+        result: { ok: true },
+      } as Record<string, unknown>);
+      return true;
+    });
+
+    await hostAnswerApproval("dev-linux-1", {
+      session: "sess_1",
+      request_id: "ask_9",
+      answer: { kind },
+    });
+
+    expect(invokeMock).toHaveBeenCalledWith(
+      "auth_host_proof",
+      expect.objectContaining({
+        op: "approval.answer",
+        args: `{"answer":${answer},"request_id":"ask_9","session":"sess_1"}`,
+      }),
+    );
+  });
+
   it("accepts linux, macos, and windows in isComputer and rejects phones", () => {
     const linux = {
       id: "c-linux",

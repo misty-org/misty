@@ -74,7 +74,7 @@ function Opened({ bot, automation, onBack }: { bot: SignedBotRecord; automation:
   return (
     <>
       <PageHeader title={automation.name} line={bot.name} onBack={onBack} actions={<IconButton label="More" icon={Ellipsis} onPress={() => setSheet("menu")} />} />
-      <ScrollView className="flex-1" contentContainerClassName="gap-4 pt-2" contentContainerStyle={{ paddingBottom: bottom + 18 }}>
+      <ScrollView className="flex-1" contentContainerClassName="w-full max-w-3xl self-center gap-4 pt-2" contentContainerStyle={{ paddingBottom: bottom + 18 }}>
         {problem ? <Notice tone="error" message={problem} action={{ label: "Dismiss", onPress: () => setProblem(undefined) }} className="mx-3" /> : null}
         <View className="flex-row flex-wrap items-center gap-2 px-4">
           <Badge label={automation.enabled ? "Active" : "Paused"} tone={automation.enabled ? "green" : undefined} />

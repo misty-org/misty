@@ -8,6 +8,7 @@ import { useMemo, useRef, useEffect, type ReactElement } from "react";
 import { FlatList, RefreshControl, type FlatListInstance } from "react-native";
 import { reasonOf } from "@/model/reason";
 import { changeTask, isActive, useTasks } from "@/model/task_store";
+import { useOpened } from "@/shell/opened";
 import { TaskItem } from "../TaskItem";
 import { useWasRead, type TasksPage } from "./use_tasks_page";
 
@@ -55,6 +56,7 @@ export function ListPage({
 }) {
   const { ready, problem, tasks: known, load, loadFinished, loadArchived, changeDisplay } = useTasks();
   const { display, scope, picked } = page;
+  const opened = useOpened();
   const list = useRef<FlatListInstance>(null);
   useEffect(() => {
     list.current?.scrollToOffset({ offset: 0 });
@@ -153,6 +155,7 @@ export function ListPage({
           ...page.leftOut,
           task,
           depth,
+          active: opened.is("Task", { id: task.id }),
           onPress: () => page.press(task, order()),
           ...(task.subtask_count && depth < deepest ? { expanded: display.expanded.includes(task.id), onExpand: () => expand(task) } : {}),
         };

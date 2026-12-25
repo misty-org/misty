@@ -25,6 +25,7 @@ import { useChats } from "@/model/chat_store";
 import { changedAt, latest, useLibrary } from "@/model/library_store";
 import type { LibraryFile } from "@/model/library_types";
 import { useTasks } from "@/model/task_store";
+import { useOpened } from "@/shell/opened";
 import type { PagesNavigation } from "@/shell/pages";
 import { FileRow, FileTile } from "./FileRow";
 import { FileSheets, type FileStep } from "./FileSheets";
@@ -38,6 +39,8 @@ const kindOrder = Object.keys(fileKindNames) as FileKind[];
 /** The open Space's files: the ones that moved last as pictures, then all of them. */
 export function LibraryScreen({ returns, onNew }: { returns: number; onNew: () => void }) {
   const navigation = useNavigation<PagesNavigation>();
+  const opened = useOpened();
+  const isOpen = (file: LibraryFile) => opened.is("File", { id: file.id });
   const { spaces, spaceId, openSpace } = useChats();
   const { files, layout, sort, direction, problem, loadingSpaceId, setLayout, setSort, load } = useLibrary();
   const projects = useTasks((state) => state.projects);
@@ -141,7 +144,7 @@ export function LibraryScreen({ returns, onNew }: { returns: number; onNew: () =
                 <SectionHeading title="Recent" />
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="px-2.5 pt-0.5">
                   {here.slice(0, 6).map(({ file }) => (
-                    <FileTile key={file.id} file={file} className="w-40" onPress={() => open(file)} onLongPress={() => hold(file)} />
+                    <FileTile key={file.id} file={file} className="w-40" active={isOpen(file)} onPress={() => open(file)} onLongPress={() => hold(file)} />
                   ))}
                 </ScrollView>
               </>
@@ -160,9 +163,9 @@ export function LibraryScreen({ returns, onNew }: { returns: number; onNew: () =
         }
         renderItem={({ item }) =>
           grid ? (
-            <FileTile file={item} className="w-1/2" onPress={() => open(item)} onLongPress={() => hold(item)} />
+            <FileTile file={item} className="w-1/2" active={isOpen(item)} onPress={() => open(item)} onLongPress={() => hold(item)} />
           ) : (
-            <FileRow file={item} onPress={() => open(item)} onLongPress={() => hold(item)} />
+            <FileRow file={item} active={isOpen(item)} onPress={() => open(item)} onLongPress={() => hold(item)} />
           )
         }
       />

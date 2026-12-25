@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { AppState, View } from "react-native";
 import { reasonOf } from "@/model/reason";
 import { usePhoneCall } from "@/model/call_store";
+import { phoneWord } from "@/shell/this_phone";
 import { canTestMicrophone, discardTest, finishTest, longestTest, onTest, pauseTest, playTest, recordTest } from "../../modules/dictation/microphone";
 
 type Phase = "idle" | "asking" | "recording" | "ready" | "playing";
@@ -87,7 +88,7 @@ function Test({ inCall }: { inCall: boolean }) {
     : inCall
       ? "Available after your call ends."
       : recording
-        ? `Recording on this phone. ${left} ${left === 1 ? "second" : "seconds"} left.`
+        ? `Recording on this ${phoneWord}. ${left} ${left === 1 ? "second" : "seconds"} left.`
         : phase === "asking"
           ? "Waiting for microphone access."
           : `Record up to ${longestTest} seconds and play it back here. Nothing is saved, uploaded or transcribed.`;

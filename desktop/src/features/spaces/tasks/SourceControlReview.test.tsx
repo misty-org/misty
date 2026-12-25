@@ -148,7 +148,7 @@ it("respects the draft default, leaves the form editable and only creates after 
     "Title",
   );
   fireEvent.click(checkbox);
-  fireEvent.click(button("Create pull request"));
+  fireEvent.click(button("Create"));
   await waitFor(() =>
     expect(api.createPullRequest).toHaveBeenCalledExactlyOnceWith(
       "/fixture",

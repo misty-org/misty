@@ -134,6 +134,7 @@ export function EditorHistoryBlock({
         />
         <div className="min-w-0 flex-1">
           <SearchField
+            wide
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search all commits"

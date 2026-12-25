@@ -33,7 +33,7 @@ function Settings({ project, setup, changes, navigation }: { project: SpaceProje
   const icon = setup?.icon ?? "";
   return (
     <>
-      <ScrollView className="flex-1" contentContainerClassName="gap-3 pt-3" contentContainerStyle={{ paddingBottom: bottom + 18 }}>
+      <ScrollView className="flex-1" contentContainerClassName="w-full max-w-3xl self-center gap-3 pt-3" contentContainerStyle={{ paddingBottom: bottom + 18 }}>
         <RowGroup note={project.description || undefined}>
           <GroupRow icon={Pencil} label={project.name} line={`Tasks start with ${project.key}, such as ${project.key}-123`} acts disabled={!manage} onPress={manage ? () => setEditing(true) : undefined} />
           <GroupRow icon={projectIcons[icon] ?? Smile} label="Icon" value={icon ? "Change" : "Choose"} busy={doing === "icon"} disabled={!manage} onPress={manage ? () => setChoosing(true) : undefined} />

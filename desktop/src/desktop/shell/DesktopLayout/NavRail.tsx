@@ -60,6 +60,7 @@ export const AccountNavButton = memo(
       <Button
         ref={ref}
         className={cn("group/profile", props.className ?? profileDockClass)}
+        fill
         variant="quiet"
         type="button"
         aria-label="Account"

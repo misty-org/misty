@@ -102,7 +102,7 @@ it("downloads only explicitly selected artifact versions and handles names as fl
   fireEvent.click(screen.getByRole("button", { name: "Download files as ZIP" }));
   fireEvent.click(screen.getByRole("checkbox", { name: "Select visible files" }));
   expect(host.bytes).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Download ZIP" }));
+  fireEvent.click(screen.getByRole("button", { name: "Download" }));
   await waitFor(() => expect(click).toHaveBeenCalledOnce());
   expect(host.bytes.mock.calls).toEqual(host.rows.map((f) => ["alpha", f.id, 3]));
   const zip = await JSZip.loadAsync(await urls.mock.calls[0]![0].arrayBuffer());

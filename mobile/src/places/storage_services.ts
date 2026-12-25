@@ -1,3 +1,4 @@
+import { phoneWord } from "@/shell/this_phone";
 import type { StorageAccount, StorageClients, StorageService } from "../../modules/session/storage";
 
 export type StorageField = { key: string; label: string; secret?: boolean; /** Kept with the secrets, but no secret to read on the screen. */ readable?: boolean; optional?: boolean; placeholder?: string; /** Takes several lines, as a key does. */ long?: boolean; hint?: string };
@@ -85,7 +86,7 @@ export function removalOf({ name, service }: StorageAccount) {
   const { title, client } = storageServices[service];
   return {
     title: client ? `Sign out of ${name}?` : `Remove ${name}?`,
-    body: `It leaves Files, and this phone forgets its sign-in. The files stay in ${title}.`,
+    body: `It leaves Files, and this ${phoneWord} forgets its sign-in. The files stay in ${title}.`,
     confirm: client ? "Sign out" : "Remove",
   };
 }

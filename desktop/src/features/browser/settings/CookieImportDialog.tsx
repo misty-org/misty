@@ -96,7 +96,7 @@ export function CookieImportDialog({
 
   return (
     <Dialog open onOpenChange={(next) => !next && onClose()}>
-      <DialogContent>
+      <DialogContent size="sm">
         <DialogHeader>
           <DialogTitle>{`Import cookies into ${name}`}</DialogTitle>
         </DialogHeader>
@@ -145,7 +145,7 @@ export function CookieImportDialog({
             disabled={importing || !sourceId}
             onClick={() => void confirm()}
           >
-            Confirm import
+            Import
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -4,7 +4,7 @@ import { Linking, View } from "react-native";
 import type { PagesNavigation } from "@/shell/pages";
 import type { usePhonePlaces } from "./phone";
 import type { FilePlace, FilesProblem } from "./source";
-import { onAndroid, phoneSettings } from "@/shell/this_phone";
+import { onAndroid, phoneSettings, phoneSystem, phoneWord } from "@/shell/this_phone";
 
 /** "Remote control is off. Turn it on." as a title and what to do about it. */
 function parts(message: string) {
@@ -43,7 +43,7 @@ export function photosClosed(place: FilePlace, photos: Photos, onAsk: () => void
     return (
       <EmptyState
         title="See your photos here"
-        line={trouble ?? `${onAndroid ? "Android" : "iPhone"} asks which ones Misty can see. They stay on this phone until you copy them somewhere.`}
+        line={trouble ?? `${phoneSystem} asks which ones Misty can see. They stay on this ${phoneWord} until you copy them somewhere.`}
         action={{ label: "Choose photos", onPress: onAsk }}
       />
     );
@@ -52,7 +52,7 @@ export function photosClosed(place: FilePlace, photos: Photos, onAsk: () => void
       <EmptyState
         title="Misty can't see your photos"
         line={`You can allow it in ${phoneSettings}, under ${onAndroid ? "Permissions" : "Photos"}.`}
-        action={{ label: onAndroid ? "Open settings" : "Open iPhone Settings", onPress: () => void Linking.openSettings() }}
+        action={{ label: onAndroid ? "Open settings" : `Open ${phoneSettings}`, onPress: () => void Linking.openSettings() }}
       />
     );
   return undefined;

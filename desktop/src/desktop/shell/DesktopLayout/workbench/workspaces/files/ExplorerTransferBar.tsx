@@ -195,7 +195,7 @@ export function ExplorerTransferBar({
               disabled={busy || plan.length === 0}
               onClick={() => void handleTransfer()}
             >
-              Confirm transfer
+              Transfer
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -70,7 +70,7 @@ describe("TextCompareDialog", () => {
     expect(await screen.findByText("x.txt was changed by something else.")).toBeTruthy();
     expect((text as HTMLTextAreaElement).value).toBe("my own words\n");
     expect(onSaved).not.toHaveBeenCalled();
-    fireEvent.click(button("Discard what I typed"));
+    fireEvent.click(button("Discard"));
     expect((text as HTMLTextAreaElement).value).toBe(texts["/a/x.txt"].text);
   });
 

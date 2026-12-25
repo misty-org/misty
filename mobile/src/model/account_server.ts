@@ -3,6 +3,7 @@ import { avatarOutline } from "@misty/work/spaces/avatar_decoration";
 import { isJoinPending } from "@misty/work/spaces/spaces_api";
 import { Directory, File, Paths } from "expo-file-system";
 import { Platform } from "react-native";
+import { phoneName, phoneWord } from "@/shell/this_phone";
 import * as engine from "../../modules/session";
 import { FieldProblem, type Account, type AccountClient, type AccountComputer, type Confirming, type Proof, type Session, type SetupStep, type Status, type Stop } from "./account_types";
 import { exported, saved } from "./account_saved";
@@ -31,7 +32,6 @@ export class Unreachable extends Error {
   }
 }
 
-const phoneName = () => (Platform.OS === "android" ? "Android phone" : Platform.OS === "ios" && Platform.isPad ? "iPad" : "iPhone");
 const field = (body: unknown, name: string) => (body && typeof body === "object" ? (body as Record<string, unknown>)[name] : undefined);
 const textOf = (value: unknown) => (typeof value === "string" ? value : "");
 const time = (value: string) => new Date(value).getTime();
@@ -115,7 +115,7 @@ export function serverClient({ api, stopped, confirming }: Wiring): AccountClien
     engine.request(api(), path, options).catch((error: unknown) => {
       if (!(error instanceof engine.NoAnswer) || error.why === "aborted") throw error;
       if (error.why === "unreachable") throw new Unreachable();
-      throw new Error(error.why === "locked" ? "Unlock your phone, then try again." : "Something went wrong. Try again.");
+      throw new Error(error.why === "locked" ? `Unlock your ${phoneWord}, then try again.` : "Something went wrong. Try again.");
     });
 
   async function ask<Value>(path: string, { says, ...options }: engine.Ask & { says?: Says } = {}): Promise<Value> {
@@ -171,7 +171,7 @@ export function serverClient({ api, stopped, confirming }: Wiring): AccountClien
       method: "POST",
       body: {
         device_id: keys.deviceId,
-        name: phoneName(),
+        name: phoneName,
         platform: Platform.OS === "android" ? "android" : "ios",
         user_present_jkt: keys.userPresentJkt,
         user_present_jwk: keys.userPresentJwk,
@@ -194,11 +194,11 @@ export function serverClient({ api, stopped, confirming }: Wiring): AccountClien
         let now: Trust = given;
         while (!now.confirmed && Date.now() < expiresAt) {
           await pause(3000, signal);
-          if (signal.aborted) throw new Error("This phone wasn't confirmed, so it isn't signed in.");
+          if (signal.aborted) throw new Error(`This ${phoneWord} wasn't confirmed, so it isn't signed in.`);
           const answer = await send("/me/device-confirmations/current").catch(() => undefined);
           // A phone that loses its connection while it waits just asks again.
           if (!answer || answer.status === 429 || answer.status >= 500) continue;
-          if (answer.ended || field(field(answer.body, "confirmation"), "state") === "refused") throw new Error("Your other device refused this phone, so it isn't signed in.");
+          if (answer.ended || field(field(answer.body, "confirmation"), "state") === "refused") throw new Error(`Your other device refused this ${phoneWord}, so it isn't signed in.`);
           if (answer.status >= 300) throw refusal(answer);
           now = answer.body as Trust;
         }
@@ -318,7 +318,7 @@ export function serverClient({ api, stopped, confirming }: Wiring): AccountClien
     sendReset: (email) => ask("/auth/forgot-password", { method: "POST", body: { email } }),
     startComputerSignIn: async () => {
       await engine.readyToSignIn(api());
-      const name = phoneName();
+      const name = phoneName;
       const given = await ask<{ id: string; user_code: string; expires_in: number }>("/auth/device", { method: "POST", body: { name, client: "mobile" } });
       asking = given.id;
       return { code: given.user_code, expiresAt: Date.now() + given.expires_in * 1000 };

@@ -89,7 +89,7 @@ it("sets up a server once the person agrees, then opens only the folder they cho
   fireEvent.click(await screen.findByRole("button", { name: "Set up" }));
   fireEvent.click(await screen.findByText("site"));
   await screen.findByText("No folders inside this one.");
-  fireEvent.click(screen.getByRole("button", { name: "Choose this folder" }));
+  fireEvent.click(screen.getByRole("button", { name: "Choose" }));
   // The server answers with the folder's real place.
   await expect(picked).resolves.toBe("ssh:box:/data/site");
   const allowed = native.mock.calls.filter(([command]) => command === "project_ssh_allow_folder");
@@ -118,19 +118,15 @@ it("offers only the folders that a paired computer's owner opened there", async 
   render(<RemoteFolderDialog account="me" />);
   const picked = pickRemoteFolder({ title: "Pick", hostId: "device:mac" });
   await screen.findByText("run");
-  expect(
-    screen.getByRole<HTMLButtonElement>("button", { name: "Choose this folder" }).disabled,
-  ).toBe(true);
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Choose" }).disabled).toBe(true);
   fireEvent.click(screen.getByText("work"));
   fireEvent.click(await screen.findByText("api"));
   await screen.findByText("/work/api");
   expect(screen.queryByText("notes.md")).toBeNull();
   await waitFor(() =>
-    expect(
-      screen.getByRole<HTMLButtonElement>("button", { name: "Choose this folder" }).disabled,
-    ).toBe(false),
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Choose" }).disabled).toBe(false),
   );
-  fireEvent.click(screen.getByRole("button", { name: "Choose this folder" }));
+  fireEvent.click(screen.getByRole("button", { name: "Choose" }));
   await expect(picked).resolves.toBe("device:mac:/work/api");
   expect(native).not.toHaveBeenCalledWith("host_git_info", expect.anything());
 });

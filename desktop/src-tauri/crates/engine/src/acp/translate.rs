@@ -183,6 +183,74 @@ fn tool_title(update: &Value) -> Option<String> {
         .map(str::to_owned)
 }
 
+/// The tool's own name. A title that is a whole sentence ("Write `notes.txt`") names the
+/// call, not the tool, so the kind stands in for it.
+fn tool_name(update: &Value) -> Option<String> {
+    let title = tool_title(update)?;
+    if !title.contains(|c: char| c.is_whitespace() || matches!(c, '`' | '/' | '\\')) {
+        return Some(title);
+    }
+    update
+        .get("kind")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|kind| !kind.is_empty() && *kind != "other")
+        .map(str::to_owned)
+        .or(Some(title))
+}
+
+/// What the engine says the call is about, once it says more than the tool's name.
+fn call_title(update: &Value) -> Option<String> {
+    tool_title(update).filter(|title| title.contains(char::is_whitespace))
+}
+
+/// The call's input, with the file and the change filled in from its locations and diff when
+/// the engine left them out of the raw input.
+fn told_input(update: &Value, known: &Value) -> Option<Value> {
+    let raw = update
+        .get("rawInput")
+        .filter(|input| !input.is_null() && **input != json!({}));
+    let mut input = match raw.unwrap_or(known) {
+        Value::Null => serde_json::Map::new(),
+        Value::Object(fields) => fields.clone(),
+        other => return raw.is_some().then(|| other.clone()),
+    };
+    let names_file = [
+        "path",
+        "file_path",
+        "filePath",
+        "absolute_path",
+        "target_file",
+    ]
+    .iter()
+    .any(|key| input.contains_key(*key));
+    let diff = update["content"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|part| part["type"] == "diff");
+    let path = diff
+        .and_then(|diff| diff["path"].as_str())
+        .or_else(|| update["locations"][0]["path"].as_str());
+    if raw.is_none() && path.is_none() {
+        return None;
+    }
+    if let (false, Some(path)) = (names_file, path) {
+        input.insert("path".into(), json!(path));
+    }
+    if let (true, Some(diff)) = (input.keys().all(|key| key == "path"), diff) {
+        input.insert(
+            "old_string".into(),
+            json!(diff["oldText"].as_str().unwrap_or("")),
+        );
+        input.insert(
+            "new_string".into(),
+            json!(diff["newText"].as_str().unwrap_or("")),
+        );
+    }
+    Some(Value::Object(input))
+}
+
 fn tool_output(update: &Value) -> Option<Value> {
     update
         .get("rawOutput")
@@ -837,11 +905,9 @@ impl State {
             return self.tool_updated(update, parent, now);
         }
         let name = tool_title(update).unwrap_or_else(|| "tool".to_owned());
-        let input = update
-            .get("rawInput")
-            .filter(|input| !input.is_null())
-            .cloned()
-            .unwrap_or(Value::Null);
+        let shown = tool_name(update).unwrap_or_else(|| name.clone());
+        let title = call_title(update);
+        let input = told_input(update, &Value::Null).unwrap_or(Value::Null);
         let spawns = parent.is_none() && self.flavor.spawns_subagent(&name);
         let Some(turn) = self.turn.as_mut() else {
             return Vec::new();
@@ -853,7 +919,7 @@ impl State {
         };
         let (id, upsert) = turn.store.begin(
             ItemBody::Tool {
-                name: name.clone(),
+                name: shown,
                 server: None,
                 input: input.clone(),
                 output: None,
@@ -864,10 +930,10 @@ impl State {
             now,
         );
         out.extend(upsert);
-        out.extend(
-            turn.store
-                .update(&id, now, |item| item.status = ItemStatus::Running),
-        );
+        out.extend(turn.store.update(&id, now, |item| {
+            item.status = ItemStatus::Running;
+            item.title = title;
+        }));
         if spawns {
             let prompt = input["prompt"]
                 .as_str()
@@ -917,10 +983,7 @@ impl State {
         }
         let id = self.tools[&call].clone();
         let status = update["status"].as_str().unwrap_or("");
-        let input = update
-            .get("rawInput")
-            .filter(|input| !input.is_null())
-            .cloned();
+        let title = call_title(update);
         let output = tool_output(update);
         let Some(turn) = self.turn.as_mut() else {
             return Vec::new();
@@ -928,13 +991,16 @@ impl State {
         let mut out = Vec::new();
         let done = matches!(status, "completed" | "failed");
         out.extend(turn.store.update(&id, now, |item| {
+            if title.is_some() {
+                item.title = title;
+            }
             if let ItemBody::Tool {
                 input: kept,
                 output: kept_output,
                 ..
             } = &mut item.body
             {
-                if let Some(input) = input {
+                if let Some(input) = told_input(update, kept) {
                     *kept = input;
                 }
                 if done {

@@ -5,6 +5,7 @@ import { Copy, Trash2 } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 import { useDoing } from "@/model/asked";
+import { phoneWord } from "@/shell/this_phone";
 import { dropNotes, notesPrompt, verifyNotes, type ReviewPlace } from "./review_store";
 
 /** The notes someone kept for themselves during a review. They are never posted. */
@@ -55,7 +56,7 @@ export function PrivateNotesSheet({
       }
     >
       <View className="gap-3 px-3">
-        <Text size="meta" tone="muted" className="px-1">These notes stay on this phone while Misty is open. Copy them or prepare a private draft before leaving.</Text>
+        <Text size="meta" tone="muted" className="px-1">These notes stay on this {phoneWord} while Misty is open. Copy them or prepare a private draft before leaving.</Text>
         <View className="flex-row items-center justify-between gap-2">
           <PropertyChip label="Include notes from" value={only ? only.slice(only.lastIndexOf("/") + 1) : "All files"} onPress={() => setChoosing(true)} />
           <Button variant="quiet" label="Clear notes" disabled={!rows.length} onPress={() => setRemoving({ rows, open: true })} />

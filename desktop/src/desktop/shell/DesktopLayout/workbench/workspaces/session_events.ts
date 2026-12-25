@@ -29,6 +29,20 @@ export function syncRegistryStatus(
 const waitingFor = (item: Item) =>
   item.type === "input_request" ? (item.questions[0]?.question ?? "") : "Review its plan";
 
+/** How much of one thought its run already holds. */
+const thoughtLength = (conversationId: string, runId: string, itemId: string) =>
+  (
+    useWorkspaceStructuredSessionStore
+      .getState()
+      .sessions[conversationId]?.runs.find((entry) => entry.run.id === runId)?.events ?? []
+  ).reduce(
+    (length, { kind, payload }) =>
+      kind === "reasoning_delta" && payload.item_id === itemId
+        ? length + String(payload.delta ?? "").length
+        : length,
+    0,
+  );
+
 function handleEngineOutput(
   conversationId: string,
   runId: string,
@@ -83,14 +97,17 @@ function handleEngineOutput(
           waits ? "needs_you" : "working",
           waits ? waitingFor(item) : "",
         );
-    } else if (item.type === "reasoning" && item.text) {
-      store.appendEvent(
-        conversationId,
-        runId,
-        "reasoning_delta",
-        { text: item.text },
-        { status: "running" },
-      );
+    } else if (item.type === "reasoning") {
+      // A whole thought adds only what its streamed text left out.
+      const rest = item.text.slice(thoughtLength(conversationId, runId, item.id));
+      if (rest)
+        store.appendEvent(
+          conversationId,
+          runId,
+          "reasoning_delta",
+          { item_id: item.id, delta: rest },
+          { status: "running" },
+        );
     }
   } else if (output.type === "item_delta") {
     if (output.data.field === "reasoning" && output.data.chunk) {
@@ -98,7 +115,7 @@ function handleEngineOutput(
         conversationId,
         runId,
         "reasoning_delta",
-        { delta: output.data.chunk },
+        { item_id: output.data.itemId, delta: output.data.chunk },
         { status: "running" },
       );
     }

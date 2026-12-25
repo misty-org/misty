@@ -142,7 +142,12 @@ export function AgentPlanEditor({
           </div>
         ))}
       </div>
-      <Button variant="quiet" disabled={steps.length >= maxSteps} onClick={addStep}>
+      <Button
+        variant="quiet"
+        className="justify-self-start"
+        disabled={steps.length >= maxSteps}
+        onClick={addStep}
+      >
         <Plus aria-hidden="true" />
         Add step
       </Button>

@@ -15,20 +15,26 @@ export interface WorkspaceSession {
 
 type SessionByWorkspace = Record<string, WorkspaceSession>;
 
+/** A saved session as it was written, or nothing when it is not one. */
+export function readSavedSession(value: unknown): WorkspaceSession | undefined {
+  const session = value as Partial<WorkspaceSession> | null;
+  if (!session || typeof session.target !== "string" || !session.target) return undefined;
+  if (session.kind !== "agent" && session.kind !== "terminal") return undefined;
+  return {
+    kind: session.kind,
+    title: typeof session.title === "string" ? session.title.slice(0, 120) : "",
+    ...(typeof session.provider === "string" ? { provider: session.provider } : {}),
+    target: session.target,
+    mode: session.mode === "chat" ? "chat" : "terminal",
+  };
+}
+
 function normalize(raw: unknown): SessionByWorkspace | undefined {
   if (!raw || typeof raw !== "object") return undefined;
   const kept: SessionByWorkspace = {};
   for (const [workspace, value] of Object.entries(raw as Record<string, unknown>)) {
-    const session = value as Partial<WorkspaceSession> | null;
-    if (!workspace || !session || typeof session.target !== "string" || !session.target) continue;
-    if (session.kind !== "agent" && session.kind !== "terminal") continue;
-    kept[workspace] = {
-      kind: session.kind,
-      title: typeof session.title === "string" ? session.title.slice(0, 120) : "",
-      ...(typeof session.provider === "string" ? { provider: session.provider } : {}),
-      target: session.target,
-      mode: session.mode === "chat" ? "chat" : "terminal",
-    };
+    const session = workspace ? readSavedSession(value) : undefined;
+    if (session) kept[workspace] = session;
   }
   return kept;
 }
@@ -40,6 +46,10 @@ const sessions = createDeviceSettingMap<SessionByWorkspace>({
 
 export const useWorkspaceSession = (scope: string, workspace: string) =>
   useSyncExternalStore(sessions.subscribe, () => sessions.get(scope)?.[workspace]);
+
+/** The session a workspace shows right now, read outside a component. */
+export const currentWorkspaceSession = (scope: string, workspace: string) =>
+  sessions.get(scope)?.[workspace];
 
 export function showWorkspaceSession(scope: string, workspace: string, session: WorkspaceSession) {
   sessions.set(scope, (current) => ({ ...current, [workspace]: session }));

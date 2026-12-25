@@ -62,6 +62,7 @@ vi.mock("./workspace_folder", () => ({
 vi.mock("./files/workspace_drafts", () => ({ hasWorkspaceDraft: () => false }));
 vi.mock("./catalog", () => ({
   workspaceRouteId: (route: string) => route,
+  getWorkspaceCatalog: () => ({ items: [] }),
   updateLocalWorkspace: vi.fn(),
   worktreesChanged: { run: vi.fn() },
 }));
@@ -155,10 +156,8 @@ it("never applies new-branch defaults to an existing branch", async () => {
   expect(screen.queryByRole("textbox", { name: "Start from" })).toBeNull();
   fireEvent.change(existing, { target: { value: "release" } });
   fireEvent.click(button("Choose worktree parent"));
-  await waitFor(() =>
-    expect(button("Create worktree and workspace").hasAttribute("disabled")).toBe(false),
-  );
-  fireEvent.click(button("Create worktree and workspace"));
+  await waitFor(() => expect(button("Create").hasAttribute("disabled")).toBe(false));
+  fireEvent.click(button("Create"));
   await waitFor(() =>
     expect(f.createTree).toHaveBeenCalledExactlyOnceWith(
       "alice",
@@ -184,24 +183,26 @@ it("launches in the newly created worktree, never the repository or its parent",
     />,
   );
   fireEvent.click(button("Choose worktree parent"));
-  await waitFor(() =>
-    expect(button("Create worktree and workspace").hasAttribute("disabled")).toBe(false),
-  );
+  await waitFor(() => expect(button("Create").hasAttribute("disabled")).toBe(false));
   await choose("Codex · Terminal");
   expect(f.agent).not.toHaveBeenCalled();
   expect(f.createTree).not.toHaveBeenCalled();
-  fireEvent.click(button("Create worktree and start Codex"));
+  fireEvent.click(button("Create"));
   await waitFor(() =>
     expect(f.save).toHaveBeenCalledWith(expect.anything(), "/approved/feature", "codex"),
   );
+  // A chat starts no terminal. An agent that is only its own CLI starts one in the worktree.
   await startCreatedWorkspace(scope, name, "/approved/feature", "codex", () => true);
+  expect(f.agent).not.toHaveBeenCalled();
+  expect(sessionIds(sessionKey(scope, name))).toHaveLength(1);
+  await startCreatedWorkspace(scope, name, "/approved/feature", "amp", () => true);
   expect(f.agent).toHaveBeenCalledExactlyOnceWith(
     scope,
     "/approved/feature",
-    "codex",
+    "amp",
     expect.any(Function),
   );
-  expect(sessionIds(sessionKey(scope, name))).toEqual(["mode-terminal-agent-123"]);
+  expect(sessionIds(sessionKey(scope, name))).toContain("mode-terminal-agent-123");
   expect(f.linked).not.toHaveBeenCalled();
 });
 it("only opens files for the new view's matching, verified root and stops listening afterward", async () => {
@@ -269,10 +270,8 @@ it("uses the selected remote reference only after explicit worktree creation", a
   expect(f.createTree).not.toHaveBeenCalled();
   expect(f.save).not.toHaveBeenCalled();
   fireEvent.click(button("Choose worktree parent"));
-  await waitFor(() =>
-    expect(button("Create worktree and workspace").hasAttribute("disabled")).toBe(false),
-  );
-  fireEvent.click(button("Create worktree and workspace"));
+  await waitFor(() => expect(button("Create").hasAttribute("disabled")).toBe(false));
+  fireEvent.click(button("Create"));
   await waitFor(() =>
     expect(f.createTree).toHaveBeenCalledExactlyOnceWith(
       "alice",
@@ -294,7 +293,7 @@ it("only offers compatible Gemini after linking a checkout and selecting the sta
   expect(f.engines).not.toHaveBeenCalled();
   await choose("Gemini CLI · Terminal");
   expect(f.agent).not.toHaveBeenCalled();
-  fireEvent.click(button("Create and start Gemini CLI"));
+  fireEvent.click(button("Create"));
   await waitFor(() => expect(f.save).toHaveBeenCalledWith(expect.anything(), "/source", "gemini"));
   expect(f.agent).not.toHaveBeenCalled();
 });
@@ -311,22 +310,22 @@ it("finds installed extra tools on demand, preserving create-before-launch for t
   expect(f.extras).toHaveBeenCalledExactlyOnceWith(scope);
   expect(f.agent).not.toHaveBeenCalled();
   expect(f.save).not.toHaveBeenCalled();
-  fireEvent.click(button("Create and start OpenCode"));
+  fireEvent.click(button("Create"));
   await waitFor(() =>
     expect(f.save).toHaveBeenCalledWith(expect.anything(), "/source", "opencode"),
   );
   await startCreatedWorkspace(scope, name, "/source", "opencode", () => true);
-  expect(f.agent).toHaveBeenCalledExactlyOnceWith(
+  expect(f.agent).not.toHaveBeenCalled();
+  expect(f.show).toHaveBeenCalledExactlyOnceWith(
     scope,
-    "/source",
-    "opencode",
-    expect.any(Function),
+    name,
+    expect.objectContaining({ provider: "opencode", mode: "chat" }),
   );
 });
 it("keeps standard engines selectable when the host lacks terminal discovery", async () => {
   f.extras.mockRejectedValueOnce(new Error("old host"));
   render(<WorkspaceSetup {...props} initialFolder="/source" />);
   await choose("Codex · Terminal");
-  expect(button("Create and start Codex")).toBeTruthy();
+  expect(button("After creation").textContent).toContain("Codex");
   expect(f.agent).not.toHaveBeenCalled();
 });

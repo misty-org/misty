@@ -22,6 +22,7 @@ import type {
   HostStreamHandle,
   HostSubscribeInitial,
 } from "@misty/work/host/host_types";
+import { answerRefusal } from "./answer_refusal";
 import { hostAnswerApproval, hostStatus, hostStopTurn, hostSubscribe } from "./host_transport";
 import { errorText } from "@/shared/lib/format";
 
@@ -153,7 +154,7 @@ export function LiveHostPanel({
                                 request_id: reqId,
                                 answer: { kind: "allow" },
                               }).catch((reason) =>
-                                notify({ message: errorText(reason), tone: "error" }),
+                                notify({ message: answerRefusal(name, reason), tone: "error" }),
                               )
                             }
                           >
@@ -169,7 +170,7 @@ export function LiveHostPanel({
                                 request_id: reqId,
                                 answer: { kind: "deny" },
                               }).catch((reason) =>
-                                notify({ message: errorText(reason), tone: "error" }),
+                                notify({ message: answerRefusal(name, reason), tone: "error" }),
                               )
                             }
                           >

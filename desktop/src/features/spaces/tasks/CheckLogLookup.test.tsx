@@ -110,7 +110,7 @@ it("loads a bounded job log only on demand and requires confirmation for a singl
   await click("Rerun job");
   expect(await screen.findByText(/@viewer.*dependent jobs/)).toBeTruthy();
   expect(api.rerunCheck).not.toHaveBeenCalled();
-  await click("Rerun job");
+  await click("Rerun");
   await waitFor(() => expect(api.rerunCheck).toHaveBeenCalledExactlyOnceWith(target, job, viewer));
   await waitFor(() => expect(api.pullRequests).toHaveBeenCalledTimes(2));
 });
@@ -147,7 +147,7 @@ it("does not issue a write if the profile changed after opening confirmation", a
   await click("Rerun job");
   await screen.findByText(/@viewer/);
   api.profile = "other";
-  await click("Rerun job");
+  await click("Rerun");
   await screen.findByText("Refresh checks before retrying this job.");
   expect(api.rerunCheck).not.toHaveBeenCalled();
 });

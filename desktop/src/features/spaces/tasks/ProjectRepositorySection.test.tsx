@@ -95,7 +95,7 @@ it("asks before unlinking the shared repository, sends the reviewed revision and
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   expect(saveProjectRepository).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Unlink" }));
-  fireEvent.click(screen.getByRole("button", { name: "Unlink repository" }));
+  fireEvent.click(screen.getByRole("button", { name: "Unlink" }));
   expect(saveProjectRepository).toHaveBeenCalledExactlyOnceWith("space", "p", "", "", 7);
   act(() => useProjectRepositoryStore.setState({ byProjectId: { p: "/new" } }));
   await act(async () => done());
@@ -113,7 +113,7 @@ it("drops an obsolete unlink prompt and keeps the checkout after a revision conf
   expect(saveProjectRepository).not.toHaveBeenCalled();
   vi.mocked(saveProjectRepository).mockRejectedValueOnce(Error("conflict"));
   fireEvent.click(screen.getByRole("button", { name: "Unlink" }));
-  fireEvent.click(screen.getByRole("button", { name: "Unlink repository" }));
+  fireEvent.click(screen.getByRole("button", { name: "Unlink" }));
   expect((await screen.findByRole("alert")).textContent).toContain("Refresh the project");
   expect(useProjectRepositoryStore.getState().byProjectId.p).toBe("/old");
 });

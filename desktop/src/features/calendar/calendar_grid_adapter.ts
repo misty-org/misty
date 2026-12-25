@@ -1,10 +1,12 @@
-import type {
-  CalendarDueItem,
-  CalendarMutedEvent,
-  CalendarWorkSession,
-  DayString,
-  UsableHoursRange,
-  UsableHoursWindow,
+import {
+  formatClock,
+  type CalendarAllDayEvent,
+  type CalendarDueItem,
+  type CalendarMutedEvent,
+  type CalendarWorkSession,
+  type DayString,
+  type UsableHoursRange,
+  type UsableHoursWindow,
 } from "@misty/ui";
 import type {
   CalendarEventRecord,
@@ -12,7 +14,11 @@ import type {
   CalendarShortfall,
   UsableHourWindow,
 } from "@misty/work/calendar/calendar_types";
-import { buildWeekGrid, computeCalendarShortfalls } from "@misty/work/calendar/week_layout";
+import {
+  buildWeekGrid,
+  computeCalendarShortfalls,
+  wallTimeOf,
+} from "@misty/work/calendar/week_layout";
 import type { OwnerPageRecord } from "@misty/work/pages/page_types";
 import type { AssignedSpaceTaskItem } from "./api/calendar_api";
 
@@ -47,14 +53,15 @@ export function shiftDayString(day: DayString, deltaDays: number): DayString {
   return toDayString(next);
 }
 
-export function weekRangeIso(weekStart: DayString): { from: string; to: string } {
+/** The days a range of the calendar covers, as moments to ask the server for. */
+export function weekRangeIso(weekStart: DayString, days = 7): { from: string; to: string } {
   const startMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(weekStart);
   const year = Number(startMatch?.[1] ?? 2026);
   const month = Number(startMatch?.[2] ?? 1) - 1;
   const day = Number(startMatch?.[3] ?? 1);
   // Pad 1 day on each end so timezone offsets around midnight are always covered.
   const fromDate = new Date(Date.UTC(year, month, day - 1, 0, 0, 0));
-  const toDate = new Date(Date.UTC(year, month, day + 8, 0, 0, 0));
+  const toDate = new Date(Date.UTC(year, month, day + days + 1, 0, 0, 0));
   return { from: fromDate.toISOString(), to: toDate.toISOString() };
 }
 
@@ -92,16 +99,10 @@ export function toUsableHoursWindow(
 }
 
 function formatDueClock(iso: string | null, timezone: string): string | undefined {
-  if (!iso) return undefined;
-  const ms = Date.parse(iso);
-  if (!Number.isFinite(ms)) return undefined;
+  if (!iso || !Number.isFinite(Date.parse(iso))) return undefined;
   try {
-    return new Intl.DateTimeFormat(undefined, {
-      timeZone: timezone,
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-    }).format(new Date(ms));
+    const [hour = 0, minute = 0] = wallTimeOf(iso, timezone).clock.split(":").map(Number);
+    return formatClock(hour * 60 + minute);
   } catch {
     return undefined;
   }
@@ -110,16 +111,17 @@ function formatDueClock(iso: string | null, timezone: string): string | undefine
 export interface CalendarGridViewData {
   dueItems: CalendarDueItem[];
   events: CalendarMutedEvent[];
+  allDayEvents: CalendarAllDayEvent[];
   sessions: CalendarWorkSession[];
   usableHours: UsableHoursWindow;
-  startHour: number;
-  endHour: number;
   eventIdByGridId: Record<string, string>;
   assignedTaskByDueId: Record<string, AssignedSpaceTaskItem>;
 }
 
 export function buildCalendarGridView(params: {
   weekStart: DayString;
+  /** How many days from `weekStart` on. Defaults to a week. */
+  days?: number;
   events: readonly CalendarEventRecord[];
   settings: CalendarSettingsRecord | null;
   shortfalls: readonly CalendarShortfall[];
@@ -129,7 +131,11 @@ export function buildCalendarGridView(params: {
 }): CalendarGridViewData {
   const settings = params.settings ?? DEFAULT_CALENDAR_SETTINGS;
   const timezone = settings.timezone || "UTC";
-  const layout = buildWeekGrid(params.events, params.weekStart, timezone);
+  const dayCount = params.days ?? 7;
+  const weeks = Array.from({ length: Math.ceil(dayCount / 7) }, (_, index) =>
+    buildWeekGrid(params.events, shiftDayString(params.weekStart, index * 7), timezone),
+  );
+  const dayColumns = weeks.flatMap((week) => week.days).slice(0, dayCount);
   const resolvedShortfalls =
     params.shortfalls.length > 0
       ? params.shortfalls
@@ -142,13 +148,27 @@ export function buildCalendarGridView(params: {
   const shortfallByDueId = new Map(resolvedShortfalls.map((item) => [item.due_item_id, item]));
   const dueItems: CalendarDueItem[] = [];
   const mutedEvents: CalendarMutedEvent[] = [];
+  const allDayEvents = new Map<string, CalendarAllDayEvent>();
   const sessions: CalendarWorkSession[] = [];
   const eventIdByGridId: Record<string, string> = {};
   const assignedTaskByDueId: Record<string, AssignedSpaceTaskItem> = {};
   const seenDueIds = new Set<string>();
 
-  for (const dayCol of layout.days) {
+  for (const dayCol of dayColumns) {
     const dayKey = dayCol.dayKey as DayString;
+
+    for (const occurrence of dayCol.allDay) {
+      const gridId = occurrence.occurrenceKey;
+      if (allDayEvents.has(gridId)) continue;
+      eventIdByGridId[gridId] = occurrence.event.id;
+      allDayEvents.set(gridId, {
+        id: gridId,
+        title: occurrence.event.title,
+        day: wallTimeOf(occurrence.startAt, timezone).day as DayString,
+        lastDay: wallTimeOf(new Date(occurrence.endMs - 1).toISOString(), timezone)
+          .day as DayString,
+      });
+    }
 
     for (const due of dayCol.dueItems) {
       seenDueIds.add(due.id);
@@ -239,17 +259,12 @@ export function buildCalendarGridView(params: {
     });
   }
 
-  const usableHours = toUsableHoursWindow(settings.usable_hours);
-  const startHour = Math.max(0, Math.min(7, usableHours.startHour - 1));
-  const endHour = Math.min(24, Math.max(22, usableHours.endHour + 1));
-
   return {
     dueItems,
     events: mutedEvents,
+    allDayEvents: [...allDayEvents.values()],
     sessions,
-    usableHours,
-    startHour,
-    endHour,
+    usableHours: toUsableHoursWindow(settings.usable_hours),
     eventIdByGridId,
     assignedTaskByDueId,
   };

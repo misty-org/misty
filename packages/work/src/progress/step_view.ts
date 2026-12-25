@@ -7,16 +7,17 @@ import {
   stepMeta,
   stepSaid,
   stepsOf,
-  stepTarget,
+  stepSubject,
   toolKind,
   toolParts,
   type ProgressStep,
+  type ToolKind,
 } from "./progress_timeline";
+import { shortPath } from "./tool_words";
 import { usageLimitNotice } from "./usage_limits";
 
 export type StepEntry = { type: "step"; key: string; step: ProgressStep };
 export type NoteEntry = { type: "note"; key: string; text: string };
-export type RunItem = StepEntry | { type: "explore"; key: string; steps: ProgressStep[] };
 
 /** What the agent said and the runs of steps between, in order. A step still running is left to the status line. */
 export function progressParts(
@@ -41,42 +42,8 @@ export function progressParts(
   return parts;
 }
 
-/** Whether a step only looked at something. Several in a row are shown as one. */
-export const exploring = (step: ProgressStep) => {
-  const kind = toolKind(step.name);
-  return (kind === "read" || kind === "search") && step.state !== "failed";
-};
-
-export function exploreGroups(steps: readonly StepEntry[]): RunItem[] {
-  const items: RunItem[] = [];
-  let group: StepEntry[] = [];
-  const flush = () => {
-    if (group.length > 1)
-      items.push({ type: "explore", key: group[0]!.key, steps: group.map((entry) => entry.step) });
-    else items.push(...group);
-    group = [];
-  };
-  for (const entry of steps) {
-    if (exploring(entry.step)) group.push(entry);
-    else {
-      flush();
-      items.push(entry);
-    }
-  }
-  flush();
-  return items;
-}
-
-export function exploreSummary(steps: readonly ProgressStep[]) {
-  const reads = steps.filter((step) => toolKind(step.name) === "read").length;
-  const searches = steps.length - reads;
-  return [
-    reads ? (reads === 1 ? "1 file" : `${reads} files`) : "",
-    searches ? (searches === 1 ? "1 search" : `${searches} searches`) : "",
-  ]
-    .filter(Boolean)
-    .join(", ");
-}
+/** How many of its latest steps a run shows while the agent works through it. */
+export const LATEST_STEPS = 5;
 
 export const stepNotFinished = "This step didn't finish.";
 
@@ -92,11 +59,14 @@ export function failureLine(step: ProgressStep): string {
 }
 
 export interface StepView {
+  kind: ToolKind;
   /** What it did, such as "Edited". */
   verb: string;
   /** What the agent said the step is for. */
   said: string;
   target: string;
+  /** The target's whole path, when it is a file. */
+  path?: string;
   lines: EditLineStat | null;
   /** How it ended, such as "Failed" or how long it took. */
   end: string;
@@ -104,14 +74,18 @@ export interface StepView {
   running: boolean;
 }
 
-/** One step's row, in the words every app uses. */
-export function stepView(step: ProgressStep): StepView {
+/** One step's row, in the words every app uses. `folder` is the project's, which its files are named from. */
+export function stepView(step: ProgressStep, folder?: string): StepView {
   const running = step.state === "running";
   const failed = step.state === "failed";
+  const args = stepArgs(step);
+  const subject = stepSubject(step);
   return {
-    verb: toolParts(step.name, running, stepArgs(step)).verb,
+    kind: toolKind(step.name, args),
+    verb: toolParts(step.name, running, args).verb,
     said: stepSaid(step),
-    target: stepTarget(step),
+    target: subject.path ? shortPath(subject.text, folder) : subject.text,
+    path: subject.path ? subject.text : undefined,
     lines: step.args === undefined ? null : countEditLines(step.args),
     end: failed ? (step.attempts > 1 ? `Failed ${step.attempts}×` : "Failed") : stepMeta(step),
     failed,

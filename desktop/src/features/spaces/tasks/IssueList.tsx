@@ -175,6 +175,7 @@ export function IssueList({
       <div className="flex shrink-0 flex-col gap-2 p-3">
         <SearchField
           framed
+          wide
           containerClassName="w-full"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
@@ -203,7 +204,7 @@ export function IssueList({
         </Text>
       </div>
       {filtering && filtered.length > 0 && (
-        <Button variant="quiet" className="mx-2" onClick={reset}>
+        <Button variant="quiet" className="self-center" onClick={reset}>
           Clear filters
         </Button>
       )}

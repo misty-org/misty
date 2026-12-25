@@ -116,19 +116,19 @@ async function load() {
 async function add(file = path, body = "My private note", left = false) {
   await click("Add private note in " + file);
   const modal = within(await screen.findByRole("dialog"));
-  expect(modal.queryByRole("button", { name: "Post to GitHub" })).toBeNull();
+  expect(modal.queryByRole("button", { name: "Post" })).toBeNull();
   if (left) fireEvent.click(modal.getByRole("radio", { name: "Original" }));
   else
     fireEvent.change(modal.getByLabelText("Through line (optional)"), { target: { value: "18" } });
   fireEvent.change(modal.getByLabelText("Note"), { target: { value: body } });
-  await click("Keep private note");
+  await click("Keep private");
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 }
 async function start() {
   await load();
   await add();
   await click("Private notes (1)");
-  await click("Prepare private draft");
+  await click("Create draft");
   await screen.findByLabelText("Workspace");
   return screen.getByLabelText<HTMLTextAreaElement>("Draft");
 }
@@ -157,7 +157,7 @@ it("collects separate old and new line ranges, restores them across Overview, an
   expect(text).not.toContain(props.checkout);
   expect(text).not.toContain("const data");
   expect(api.open).not.toHaveBeenCalled();
-  await click("Prepare private draft");
+  await click("Create draft");
   await screen.findByLabelText("Workspace");
   expect(screen.getByLabelText<HTMLTextAreaElement>("Draft").value).toBe(text);
   fireEvent.change(screen.getByLabelText("Draft"), { target: { value: "Reviewed request" } });
@@ -231,7 +231,7 @@ it("only opens the existing private selection menu for a current review with uns
   act(() => {
     expect(invoke()).toBe(true);
   });
-  expect(await screen.findByRole("button", { name: "Prepare private draft" })).toBeTruthy();
+  expect(await screen.findByRole("button", { name: "Create draft" })).toBeTruthy();
   expect(api.open).not.toHaveBeenCalled();
   expect(api.list).not.toHaveBeenCalled();
 });

@@ -8,6 +8,7 @@ import { FileContents } from "@/library/FileContents";
 import { agoText, titleOf } from "@/library/kinds";
 import { useBack } from "@/shell/back";
 import type { Pages, PagesNavigation } from "@/shell/pages";
+import { phoneWord } from "@/shell/this_phone";
 import { CopyRows } from "./CopyRows";
 import type { FileKeeper } from "./file_keeper";
 import { FileSheets, type FarAct, type FilesStep } from "./FileSheets";
@@ -174,7 +175,7 @@ function Bring(props: BringProps) {
     return (
       <EmptyState
         title={`This file is ${bytesText(first.size)}`}
-        line={`Opening it brings all of it from ${place.name} to this phone.`}
+        line={`Opening it brings all of it from ${place.name} to this ${phoneWord}.`}
         action={{ label: "Open it", onPress: () => setAsked(true) }}
       />
     );

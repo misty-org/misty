@@ -1,6 +1,7 @@
 import type * as Library from "expo-media-library";
 import { Platform } from "react-native";
 import { FilesProblem, type FileSource, type PhoneFile } from "@/places/source";
+import { phoneWord } from "@/shell/this_phone";
 import type { Folders } from "../../../modules/folders";
 import { followed } from "./folder_source";
 import { locatedIn, photoFacts } from "./photo_facts";
@@ -18,7 +19,7 @@ const older = android && Number(Platform.Version) < 30;
 
 const refusals: Partial<Record<PhotoAccess, string>> = {
   unasked: "Allow access to your photos to see them here.",
-  denied: `Misty isn't allowed to see your photos. You can change that in ${android ? "this phone's settings" : "iOS Settings"}, under Misty, Photos.`,
+  denied: `Misty isn't allowed to see your photos. You can change that in ${android ? `this ${phoneWord}'s settings` : "iOS Settings"}, under Misty, Photos.`,
 };
 
 const shelf = (path: string, name: string): PhoneFile => ({ path, name, folder: true, size: 0, modifiedAt: 0, readOnly: true });

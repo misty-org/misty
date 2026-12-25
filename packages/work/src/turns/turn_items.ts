@@ -1,5 +1,6 @@
 import type { AiProgressItem, EngineTodo } from "../runs/invocation_types";
-import { stepTarget } from "../progress/progress_timeline";
+import { stepView } from "../progress/step_view";
+import { editsFiles, pathOf, toolKind, type ToolKind } from "../progress/tool_words";
 import type {
   DeltaField,
   EngineOutput,
@@ -203,6 +204,8 @@ export function stepToProgress(item: Item): Extract<AiProgressItem, { type: "too
       return {
         ...base,
         name: item.name,
+        title: item.title ?? undefined,
+        path: ["read", "edit"].includes(toolKind(item.name)) ? pathOf(item.input) : undefined,
         args: item.input,
         result: item.output ?? undefined,
         error: failed && error ? error : undefined,
@@ -344,6 +347,8 @@ export type TurnHelperState = "working" | "waiting" | "done" | "failed" | "stopp
 
 export interface TurnHelperStep {
   id: string;
+  kind: ToolKind;
+  /** What it did, such as "Read", or the engine's own words for the whole step. */
   name: string;
   state: "running" | "completed" | "failed";
   detail?: string;
@@ -387,10 +392,18 @@ export function helpersOf(items: readonly Item[]): TurnHelper[] {
         .filter((child) => child.parentId === helper.id && isStep(child))
         .flatMap((child) => {
           const step = stepToProgress(child);
-          const detail = step ? stepTarget(step) : "";
-          return step
-            ? [{ id: step.id, name: step.name, state: step.state, ...(detail ? { detail } : {}) }]
-            : [];
+          if (!step) return [];
+          const { kind, verb, said, target } = stepView({ ...step, attempts: 1 });
+          const detail = said ? "" : target;
+          return [
+            {
+              id: step.id,
+              kind,
+              name: said || verb,
+              state: step.state,
+              ...(detail ? { detail } : {}),
+            },
+          ];
         }),
     }));
 }
@@ -407,8 +420,6 @@ export interface ChangedFile {
   added?: number;
   removed?: number;
 }
-
-const editTools = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
 
 export function changedFiles(
   items: readonly Item[],
@@ -428,10 +439,9 @@ export function changedFiles(
     if (item.type === "file_change") {
       for (const change of item.changes.length ? item.changes : [{ path: item.path }])
         add(change.path, item.additions ?? 0, item.deletions ?? 0);
-    } else if (item.type === "tool" && editTools.has(item.name)) {
-      const input = item.input as { file_path?: unknown; notebook_path?: unknown } | null;
-      const path = input?.file_path ?? input?.notebook_path;
-      if (typeof path !== "string" || !path) continue;
+    } else if (item.type === "tool" && !item.server && editsFiles(item.name)) {
+      const path = pathOf(item.input);
+      if (!path) continue;
       const counted = lines(item.input);
       add(path, counted?.additions ?? 0, counted?.deletions ?? 0);
     }

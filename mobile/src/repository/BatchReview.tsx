@@ -2,6 +2,7 @@ import { Button, ConfirmSheet, Notice, RowGroup, SwitchRow, Text } from "@misty/
 import { useState } from "react";
 import { View } from "react-native";
 import { useDoing } from "@/model/asked";
+import { phoneWord } from "@/shell/this_phone";
 import { postBatch, setBatch, unstage, type Review, type ReviewPlace } from "./review_store";
 
 type Props = { place: ReviewPlace; review: Review };
@@ -28,7 +29,7 @@ export function BatchBar({ place, review }: Props) {
         open={clearing}
         onClose={() => setClearing(false)}
         title="Clear these comments?"
-        body={`${waiting(staged.length)}. They are only on this phone, so they can’t be brought back.`}
+        body={`${waiting(staged.length)}. They are only on this ${phoneWord}, so they can’t be brought back.`}
         confirm="Clear"
         danger
         onConfirm={() => unstage(place, staged)}

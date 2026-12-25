@@ -1,7 +1,5 @@
 export { CalendarPage } from "./CalendarPage";
-export { CalendarSidePanel, type CalendarSidePanelProps } from "./CalendarSidePanel";
 export { CalendarSettingsDialog } from "./CalendarSettingsDialog";
-export { CalendarEventDialog } from "./CalendarEventDialog";
 export { useCalendarStore, type SelectedCalendarItem } from "./calendar_store";
 export {
   calendarAPI,

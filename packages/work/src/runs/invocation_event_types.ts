@@ -213,6 +213,8 @@ export type AiProgressItem =
       type: "tool";
       id: string;
       name: string;
+      /** The engine's own words for the call, when it gave any. */
+      title?: string;
       state: "running" | "completed" | "failed";
       activity?: AiToolActivity;
       startedAt?: number;

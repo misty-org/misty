@@ -333,35 +333,32 @@ export function BuddyOnboarding({
           ) : null}
         </DialogBody>
 
-        <DialogFooter>
-          <div className="flex w-full items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              {prevStep ? (
-                <Button variant="quiet" onClick={() => setStep(prevStep)}>
-                  Back
-                </Button>
-              ) : null}
-              <Button
-                variant="quiet"
-                icon={MousePointer2}
-                disabled={busy}
-                onClick={handlePreviewCursor}
-              >
-                Preview cursor
-              </Button>
-            </div>
-            <div className="flex items-center gap-2">
-              {nextStep ? (
-                <Button variant="primary" onClick={() => setStep(nextStep)}>
-                  Continue
-                </Button>
-              ) : (
-                <Button variant="primary" onClick={handleFinish}>
-                  Open Buddy
-                </Button>
-              )}
-            </div>
-          </div>
+        <DialogFooter
+          start={
+            <Button
+              variant="quiet"
+              icon={MousePointer2}
+              disabled={busy}
+              onClick={handlePreviewCursor}
+            >
+              Preview cursor
+            </Button>
+          }
+        >
+          {prevStep ? (
+            <Button variant="quiet" onClick={() => setStep(prevStep)}>
+              Back
+            </Button>
+          ) : null}
+          {nextStep ? (
+            <Button variant="primary" onClick={() => setStep(nextStep)}>
+              Continue
+            </Button>
+          ) : (
+            <Button variant="primary" onClick={handleFinish}>
+              Open Buddy
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -106,7 +106,7 @@ export function AccountDeleteDialog(props: {
                 void run({ password });
               }}
             >
-              Delete account
+              Delete
             </AlertDialogAction>
           )}
         </AlertDialogFooter>

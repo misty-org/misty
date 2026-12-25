@@ -22,6 +22,7 @@ import { FlatList, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBack } from "@/shell/back";
 import type { Pages, PagesNavigation } from "@/shell/pages";
+import { phoneWord } from "@/shell/this_phone";
 import { useClashes } from "./ClashSheet";
 import { isComputer } from "./computer_source";
 import { dropPicked, pickFiles, startAdding } from "./copies";
@@ -165,7 +166,7 @@ function FolderPage({ at, trail, find = "" }: { at: OpenPlace; trail: readonly S
     ...(source.createFolder ? [{ label: "New folder", icon: FolderPlus, onPress: () => afterSheet(() => setSheet("folder")) }] : []),
     ...(source.add
       ? [{
-          label: "Add files from this phone",
+          label: `Add files from this ${phoneWord}`,
           icon: FileUp,
           onPress: () => afterSheet(() => attempt(async () => askThen(await pickFiles(), at, path, name, (goes) => startAdding(goes.files, at, path, name, goes.over), dropPicked))),
         }]

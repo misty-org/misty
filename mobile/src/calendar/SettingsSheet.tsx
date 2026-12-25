@@ -4,6 +4,7 @@ import { Fragment, useState } from "react";
 import { View } from "react-native";
 import { useDoing } from "@/model/asked";
 import { useCalendar } from "@/model/calendar_store";
+import { phoneWord } from "@/shell/this_phone";
 import { phoneTimezone } from "./day_plan";
 
 const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -68,7 +69,7 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
         {problem ? <Notice tone="error" message={problem} className="mx-3" /> : null}
         <View className="gap-2 px-3">
           <Field label="Timezone" autoCapitalize="none" autoCorrect={false} value={form.timezone} placeholder="America/Los_Angeles" onChangeText={(timezone) => change({ timezone })} />
-          {form.timezone === phoneTimezone() ? null : <Button label={`Use this phone's, ${phoneTimezone()}`} className="self-start" onPress={() => change({ timezone: phoneTimezone() })} />}
+          {form.timezone === phoneTimezone() ? null : <Button label={`Use this ${phoneWord}'s, ${phoneTimezone()}`} className="self-start" onPress={() => change({ timezone: phoneTimezone() })} />}
         </View>
         <SectionHeading title="Usable hours by weekday" />
         <RowGroup note="Work is only planned in these hours.">

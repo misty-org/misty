@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use engine::adapter::{RequestAnswer, TurnInput};
-use engine::approvals::Grant;
+use engine::approvals::{same_owner, Grant};
 use engine::gate::{Gate, GateAsk, GateVerdict};
 use engine::hosted::{self, Call, Driver, Hooks, HostedSpec};
 use engine::items::Attachment;
@@ -52,6 +52,8 @@ struct SessionState {
 
 struct Session {
     key: String,
+    /// The conversation's own ID. The app's sessions have a longer key.
+    conversation: String,
     run_id: String,
     account: String,
     engine: String,
@@ -114,6 +116,16 @@ pub(crate) struct OpenRequest {
     pub spec: String,
     pub grants: Vec<(PathBuf, bool)>,
     pub wake: bool,
+}
+
+/// Which session one of the owner's devices means.
+pub(crate) struct Meant<'a> {
+    /// Its key, or the ID of its conversation.
+    pub session: Option<&'a str>,
+    pub run_id: Option<&'a str>,
+    /// What is being answered, if anything.
+    pub request: Option<&'a str>,
+    pub by: &'a str,
 }
 
 struct HostControl {
@@ -332,6 +344,38 @@ impl Engines {
             .get(key)
             .cloned()
             .ok_or_else(|| HostError::NotFound(format!("engine session {key}")))
+    }
+
+    /// The key of the session that is meant. Other devices only know the conversation of a session the app opened, and
+    /// that finds nobody else's. A conversation can have an idle session next to the one that works.
+    pub(crate) fn find(&self, meant: &Meant<'_>) -> Option<String> {
+        lock(&self.map)
+            .values()
+            .filter_map(|session| {
+                let exact = meant.session.is_none_or(|named| named == session.key);
+                let own = meant.session == Some(session.conversation.as_str())
+                    && same_owner(&session.account, meant.by);
+                if !exact && !own {
+                    return None;
+                }
+                let info = session.info();
+                let open = info.open_turn.as_deref();
+                // An agent that goes on by itself names its turn after the run, as in `run-1+1`.
+                let runs = |run: &str| {
+                    run == info.run_id
+                        || open
+                            .is_some_and(|turn| turn == run || turn.split('+').next() == Some(run))
+                };
+                if !meant.run_id.is_none_or(runs) {
+                    return None;
+                }
+                let asks = meant
+                    .request
+                    .is_some_and(|request| info.waiting.iter().any(|waiting| waiting == request));
+                Some(((asks, open.is_some(), exact), info.session))
+            })
+            .max_by_key(|(fit, _)| *fit)
+            .map(|(_, key)| key)
     }
 
     pub(crate) fn session_info(&self, key: &str) -> Option<EngineInfo> {
@@ -577,6 +621,7 @@ impl Engines {
         let slot: Arc<OnceLock<Weak<Session>>> = Arc::new(OnceLock::new());
         let session = Arc::new(Session {
             key: request.session.clone(),
+            conversation: spec.thread.to_string(),
             run_id: request.run_id.clone(),
             account: request.account.clone(),
             engine: spec.engine.id().to_owned(),

@@ -1,0 +1,430 @@
+import { useState, type ReactNode } from "react";
+import {
+  AlignLeft,
+  ArrowRight,
+  Bell,
+  Check,
+  CircleDot,
+  Clock,
+  Copy,
+  Ellipsis,
+  ExternalLink,
+  FileText,
+  Link2,
+  MoveRight,
+  Timer,
+  Trash2,
+} from "lucide-react";
+import {
+  Button,
+  Checkbox,
+  DatePickerMenu,
+  DropdownMenu,
+  DropdownMenuContent,
+  IconButton,
+  Input,
+  InspectorRow,
+  InspectorSection,
+  MenuItem,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuSeparator,
+  MenuTrigger,
+  RowTools,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  Stepper,
+  TagDot,
+  Text,
+  Textarea,
+  TimeField,
+  dayLabel,
+  formatShortDuration,
+  type DayString,
+} from "@misty/ui";
+import type { CalendarEventRecord, CalendarItemKind } from "@misty/work/calendar/calendar_types";
+import { calendarKinds, kindOf } from "./calendar_kinds";
+import {
+  minutesLong,
+  repeatChoiceOf,
+  repeatChoices,
+  repeatLabel,
+  type CalendarItemFields,
+} from "./calendar_item_fields";
+
+const draftKinds: ReadonlyArray<{ value: CalendarItemKind; label: string }> = [
+  { value: "event", label: "Event" },
+  { value: "work_session", label: "Work session" },
+  { value: "due_item", label: "Due item" },
+];
+
+/** Text that is saved once it is left, and put back by Escape. */
+function useTyped(value: string, onSave: (next: string) => void) {
+  const [typed, setTyped] = useState<string | null>(null);
+  return {
+    value: typed ?? value,
+    onChange: (event: { target: { value: string } }) => setTyped(event.target.value),
+    onBlur: () => {
+      if (typed !== null && typed !== value) onSave(typed);
+      setTyped(null);
+    },
+    revert: () => setTyped(null),
+  };
+}
+
+function DateButton(props: {
+  label: string;
+  value: DayString;
+  min?: DayString;
+  onChange: (day: DayString) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <MenuTrigger
+          kind="popover"
+          size="sm"
+          chevron={false}
+          label={props.label}
+          value={dayLabel(props.value)}
+        />
+      </PopoverTrigger>
+      <PopoverContent kind="flush" align="start" aria-label={props.label}>
+        <DatePickerMenu
+          required
+          label={props.label}
+          placeholder="Go to a date…"
+          value={props.value}
+          min={props.min}
+          onChange={(day) => {
+            setOpen(false);
+            if (day) props.onChange(day);
+          }}
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** What kind of item is open, chosen for a new one, with what can be done to a saved one. */
+export function CalendarItemHeader(props: {
+  fields: CalendarItemFields;
+  record: CalendarEventRecord | null;
+  onChange: (patch: Partial<CalendarItemFields>) => void;
+  onToggleComplete: (completed: boolean) => void;
+  onDuplicate: () => void;
+  onDelete: () => void;
+}) {
+  const { fields, record } = props;
+  const name = draftKinds.find((item) => item.value === fields.kind)?.label ?? "Event";
+  if (!record) {
+    return (
+      <DropdownMenu>
+        <MenuTrigger label="Kind of item" value={name} />
+        <DropdownMenuContent align="start" width="sm">
+          <MenuRadioGroup
+            value={fields.kind}
+            onValueChange={(value) => props.onChange({ kind: value as CalendarItemKind })}
+          >
+            {draftKinds.map((item) => (
+              <MenuRadioItem key={item.value} value={item.value} label={item.label} />
+            ))}
+          </MenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  }
+  return (
+    <>
+      <Text size="control" weight="medium" className="min-w-0 flex-1 pl-1">
+        {name}
+      </Text>
+      <DropdownMenu>
+        <MenuTrigger iconOnly label="Item actions" icon={Ellipsis} />
+        <DropdownMenuContent align="end" width="sm">
+          {record.kind !== "event" ? (
+            <MenuItem
+              icon={Check}
+              label={record.done_at ? "Mark not complete" : "Mark complete"}
+              onSelect={() => props.onToggleComplete(!record.done_at)}
+            />
+          ) : null}
+          <MenuItem icon={Copy} label="Duplicate" onSelect={props.onDuplicate} />
+          <MenuSeparator />
+          <MenuItem icon={Trash2} danger label="Delete" onSelect={props.onDelete} />
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
+  );
+}
+
+/**
+ * A calendar item written where it stands, a new one or a saved one: its title, when it is, what
+ * goes with it and which calendar it is on, each edited in place with no form around it.
+ */
+export function CalendarItemEditor(props: {
+  fields: CalendarItemFields;
+  /** The saved item, or null for a new one, which has Cancel and Save. */
+  record: CalendarEventRecord | null;
+  saving: boolean;
+  reminderMinutes: number;
+  pageTitle?: string;
+  onChange: (patch: Partial<CalendarItemFields>) => void;
+  onToggleComplete: (completed: boolean) => void;
+  onOpenPage: () => void;
+  onOpenLink: (url: string) => void;
+  onOpenSettings: () => void;
+  onCancel: () => void;
+  onSave: () => void;
+}) {
+  const { fields, record, onChange } = props;
+  const title = useTyped(fields.title, (next) => {
+    if (next.trim()) onChange({ title: next });
+  });
+  const link = useTyped(fields.link, (next) => onChange({ link: next }));
+  const note = useTyped(fields.note, (next) => onChange({ note: next }));
+  const due = fields.kind === "due_item";
+  const kind = calendarKinds[kindOf(fields.kind, record?.created_by_kind === "bot")];
+  const repeats = Boolean(fields.recurrence.freq);
+  const revertOnEscape = (revert: () => void) => (event: React.KeyboardEvent) => {
+    if (event.key !== "Escape") return;
+    event.stopPropagation();
+    revert();
+  };
+  const dates: ReactNode = (
+    <>
+      <DateButton
+        label={due ? "Due date" : repeats ? "First day" : "Start date"}
+        value={fields.day}
+        onChange={(day) => onChange({ day })}
+      />
+      {!due && fields.allDay ? (
+        <>
+          <Text tone="muted" className="mx-0.5 inline-flex">
+            <ArrowRight aria-label="to" className="size-(--ui-icon-detail)" />
+          </Text>
+          <DateButton
+            label="Last day"
+            value={fields.lastDay}
+            min={fields.day}
+            onChange={(lastDay) => onChange({ lastDay })}
+          />
+        </>
+      ) : null}
+    </>
+  );
+  return (
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <InspectorSection>
+        <div className="flex min-w-0 items-center gap-2 px-0.5">
+          {record && record.kind !== "event" ? (
+            <Checkbox
+              checked={record.done_at !== null}
+              aria-label={record.done_at ? "Mark not complete" : "Mark complete"}
+              onCheckedChange={(checked) => props.onToggleComplete(checked === true)}
+            />
+          ) : null}
+          <Input
+            variant="title"
+            aria-label="Title"
+            placeholder={due ? "What is due" : "Title"}
+            autoFocus={!record}
+            value={title.value}
+            onChange={(event) => {
+              title.onChange(event);
+              // A new item draws its title on the calendar while it is typed.
+              if (!record) onChange({ title: event.target.value });
+            }}
+            onBlur={title.onBlur}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                if (record) event.currentTarget.blur();
+                else if (fields.title.trim()) props.onSave();
+              } else if (record) revertOnEscape(title.revert)(event);
+            }}
+          />
+        </div>
+      </InspectorSection>
+
+      <InspectorSection label="When">
+        <InspectorRow icon={Clock}>
+          {fields.allDay ? (
+            dates
+          ) : due ? (
+            <TimeField label="Due time" value={fields.due} onChange={(due) => onChange({ due })} />
+          ) : (
+            <>
+              <TimeField
+                label="Start time"
+                value={fields.start}
+                onChange={(start) => onChange({ start })}
+              />
+              <Text tone="muted" className="mx-0.5 inline-flex">
+                <ArrowRight aria-label="to" className="size-(--ui-icon-detail)" />
+              </Text>
+              <TimeField
+                label="End time"
+                value={fields.end}
+                near={fields.start}
+                onChange={(end) => onChange({ end })}
+              />
+              <Text size="meta" tone="muted" className="shrink-0 pl-1.5 tabular-nums">
+                {formatShortDuration(minutesLong(fields))}
+              </Text>
+            </>
+          )}
+        </InspectorRow>
+        {fields.allDay ? null : <InspectorRow>{dates}</InspectorRow>}
+        <InspectorRow>
+          <Button
+            variant="quiet"
+            size="sm"
+            aria-pressed={fields.allDay}
+            onClick={() => onChange({ allDay: !fields.allDay })}
+          >
+            All-day
+          </Button>
+          {due && !repeats ? null : (
+            <DropdownMenu>
+              <MenuTrigger
+                size="sm"
+                chevron={false}
+                label="Repeat"
+                value={repeatLabel(fields.recurrence)}
+              />
+              <DropdownMenuContent align="start" width="md">
+                <MenuRadioGroup
+                  value={repeatChoiceOf(fields.recurrence)}
+                  onValueChange={(id) => {
+                    const choice = repeatChoices.find((item) => item.id === id);
+                    if (choice) onChange({ recurrence: choice.recurrence });
+                  }}
+                >
+                  {repeatChoices.map((item) => (
+                    <MenuRadioItem key={item.id} value={item.id} label={item.label} />
+                  ))}
+                </MenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </InspectorRow>
+        {record && repeats ? (
+          <InspectorRow>
+            <Text size="caption" tone="muted" className="px-1.5">
+              Changes apply to every repeat.
+            </Text>
+          </InspectorRow>
+        ) : null}
+      </InspectorSection>
+
+      <InspectorSection label="Details">
+        {due ? (
+          <InspectorRow icon={Timer}>
+            <Stepper
+              label="Estimated work"
+              value={fields.estimatedMinutes}
+              min={15}
+              max={600}
+              step={15}
+              size="sm"
+              formatValue={formatShortDuration}
+              onChange={(estimatedMinutes) => onChange({ estimatedMinutes })}
+            />
+          </InspectorRow>
+        ) : null}
+        <InspectorRow icon={Link2}>
+          <div className="flex min-w-0 flex-1 items-center">
+            <Input
+              variant="quiet"
+              aria-label="Link"
+              placeholder="Link"
+              spellCheck={false}
+              value={link.value}
+              onChange={link.onChange}
+              onBlur={link.onBlur}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") event.currentTarget.blur();
+                else revertOnEscape(link.revert)(event);
+              }}
+            />
+            {/^https?:\/\//i.test(fields.link) ? (
+              <RowTools>
+                <IconButton label="Open link" onClick={() => props.onOpenLink(fields.link)}>
+                  <ExternalLink />
+                </IconButton>
+              </RowTools>
+            ) : null}
+          </div>
+        </InspectorRow>
+        {record?.attached_page_id ? (
+          <InspectorRow icon={FileText}>
+            <Button variant="quiet" size="sm" onClick={props.onOpenPage}>
+              {props.pageTitle || "Attached page"}
+            </Button>
+          </InspectorRow>
+        ) : null}
+        <InspectorRow icon={AlignLeft}>
+          <Textarea
+            variant="quiet"
+            aria-label="Note"
+            placeholder="Note"
+            rows={1}
+            value={note.value}
+            onChange={note.onChange}
+            onBlur={note.onBlur}
+            onKeyDown={revertOnEscape(note.revert)}
+          />
+        </InspectorRow>
+      </InspectorSection>
+
+      <InspectorSection label="Calendar">
+        <InspectorRow icon={<TagDot shape="square" color={kind.color} label={kind.label} />}>
+          <Text size="control" className="px-1.5">
+            {kind.label}
+          </Text>
+        </InspectorRow>
+        {record?.created_by_kind === "bot" ? (
+          <InspectorRow icon={CircleDot}>
+            <Text size="control" tone="muted" className="px-1.5">
+              {`Planned by ${record.created_by_bot_id || "a Bot"}`}
+            </Text>
+          </InspectorRow>
+        ) : null}
+        {record?.moved_note ? (
+          <InspectorRow icon={MoveRight}>
+            <Text size="control" tone="muted" className="px-1.5">
+              {record.moved_note}
+            </Text>
+          </InspectorRow>
+        ) : null}
+        {due ? null : (
+          <InspectorRow icon={Bell}>
+            <Button variant="quiet" size="sm" onClick={props.onOpenSettings}>
+              {props.reminderMinutes > 0
+                ? `Remind ${formatShortDuration(props.reminderMinutes)} before`
+                : "No reminder"}
+            </Button>
+          </InspectorRow>
+        )}
+      </InspectorSection>
+
+      {record ? null : (
+        <div className="flex items-center justify-end gap-1 px-3 py-2">
+          <Button variant="quiet" disabled={props.saving} onClick={props.onCancel}>
+            Cancel
+          </Button>
+          <Button
+            variant="primary"
+            disabled={props.saving || !fields.title.trim()}
+            onClick={props.onSave}
+          >
+            Save
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -5,6 +5,7 @@ import { View } from "react-native";
 import { useDoing } from "@/model/asked";
 import { useBots } from "@/model/bot_store";
 import { useLoaded } from "@/model/loaded";
+import { phoneWord } from "@/shell/this_phone";
 
 /** The cards a Bot had before. Going back to one signs it again as the newest. */
 export function CardHistorySheet({ bot, open, onClose }: { bot: SignedBotRecord; open: boolean; onClose: () => void }) {
@@ -19,7 +20,7 @@ export function CardHistorySheet({ bot, open, onClose }: { bot: SignedBotRecord;
         ) : !versions ? (
           <View className="items-center py-8"><Spinner label="Opening the card history" /></View>
         ) : versions.length ? (
-          <RowGroup note="Restoring a card confirms it with this phone and saves it as a new version.">
+          <RowGroup note={`Restoring a card confirms it with this ${phoneWord} and saves it as a new version.`}>
             {versions.slice(0, 20).map((version) => (
               <GroupRow
                 key={version.id}

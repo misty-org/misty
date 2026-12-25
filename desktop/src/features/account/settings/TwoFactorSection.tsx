@@ -274,7 +274,7 @@ function NewCodesDialog(props: { onClose(): void }) {
                 Cancel
               </Button>
               <Button variant="primary" disabled={busy || !code.trim()} onClick={() => void make()}>
-                Make new codes
+                Make codes
               </Button>
             </>
           )}

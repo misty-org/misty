@@ -130,19 +130,19 @@ it("pins MR metadata edits to the GitLab subgroup, MR IID and CI SHA", async () 
   expect(api.trackerDetails).toHaveBeenCalledExactlyOnceWith(mr, undefined);
   expect(screen.getByText(/team\/app MR !7/)).toBeTruthy();
   fireEvent.change(title, { target: { value: "Draft: Docs" } });
-  await press("Review changes");
+  await press("Review");
   await screen.findByText(/draft status unchanged/);
   fireEvent.change(title, { target: { value: "Docs" } });
   const body = screen.getByLabelText("Description");
   fireEvent.change(body, { target: { value: "text\n/assign @other-user" } });
-  await press("Review changes");
+  await press("Review");
   await screen.findByText(/slash commands/);
   expect(api.updateTrackerDetails).not.toHaveBeenCalled();
   fireEvent.change(body, { target: { value: "Only documentation" } });
-  await press("Review changes");
+  await press("Review");
   await screen.findByText(/shared item on GitLab/);
   expect(api.updateTrackerDetails).not.toHaveBeenCalled();
-  await press("Save changes");
+  await press("Save");
   await waitFor(() => expect(api.pullRequests).toHaveBeenCalledTimes(2));
   expect(api.updateTrackerDetails).toHaveBeenCalledExactlyOnceWith(mr, {
     viewer,
@@ -159,7 +159,7 @@ it("supports MR labels with explicit review and no issue assignee control", asyn
   fireEvent.click(await screen.findByText("Add release"));
   await screen.findByText(/using @local on GitLab/);
   expect(api.changeTrackerField).not.toHaveBeenCalled();
-  await press("Add label");
+  await press("Add");
   expect(api.changeTrackerField).toHaveBeenCalledExactlyOnceWith(
     { ...target, url: pr.url, headSha: pr.ciHeadSha },
     {
@@ -210,9 +210,10 @@ it.each([false, true])(
     fireEvent.click(await screen.findByRole("menuitemradio", { name: closed ? "Open" : "Closed" }));
     await screen.findByText(closed ? /back to Open on GitLab/ : /Close this issue on GitLab/);
     expect(screen.queryByRole("radio", { name: "Duplicate" })).toBeNull();
-    await press("Review changes");
+    await press("Review");
     expect(api.updateTrackerDetails).not.toHaveBeenCalled();
-    await press(closed ? "Reopen issue" : "Close issue");
+    // The dialog's corner button is also named Close, so press the one whose text says it.
+    fireEvent.click(await screen.findByText(closed ? "Reopen" : "Close"));
     expect(api.updateTrackerDetails).toHaveBeenCalledExactlyOnceWith(target, {
       viewer,
       revision: details.revision,

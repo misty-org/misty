@@ -9,6 +9,8 @@ import { useWatchedCheckout } from "./files/watch_checkout";
 import { useWorkspaceFileTarget } from "./files/workspace_file_target";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { notify, type ResourceSession, type WorkspaceEntry } from "@misty/ui";
+import { ChatQuadrants, EmptyChatQuadrant } from "./ChatQuadrants";
+import { chatOf, chatSplitActions } from "./chat_split";
 import {
   WorkspaceToolsContext,
   controlResourceSession,
@@ -19,11 +21,9 @@ import {
   sidePanelWidened,
   terminalAPI,
   useSidePanel,
-  type WorkspaceTools,
 } from "@/features/agents";
 import { useProjectListResource, useProjectRepositoryStore, type Space } from "@/features/spaces";
 import { openSettings } from "@/features/settings";
-import { SimulatorSection } from "@/features/devices/hub";
 import { useNavigationOwner } from "@/desktop/shell/DesktopLayout/shell_modes";
 import { useWorkspaceFolder, useVerifiedFolder, readWorkspaceFolder } from "./workspace_folder";
 import { chatFolder } from "./elsewhere/chat_folder";
@@ -43,10 +43,9 @@ import {
   useExecutionHostId,
 } from "./execution_host_terminal";
 import { RunningSessions } from "./RunningSessions";
-import { UnlinkedFolder, WorkspaceFilesPane } from "./WorkspaceFilesPane";
 import { WorkspaceRecovery } from "./WorkspaceRecovery";
 import { KillTerminalDialog } from "./KillTerminalDialog";
-import { WorkspaceChangesPane } from "./WorkspaceChangesPane";
+import { workspaceToolset } from "./WorkspaceToolset";
 import { workspaceTerminalTool } from "./WorkspaceTerminalTool";
 import {
   dropWorkspaceShell,
@@ -58,7 +57,9 @@ import {
   leaveWorkspaceSession,
   showWorkspaceSession,
   useWorkspaceSession,
+  type WorkspaceSession,
 } from "./workspace_session_view";
+import { MOST_DOCK_PANELS, dockPanel, focusDockPanel, useWorkspaceDock } from "./workspace_dock";
 import { useWorkspaceAgentLauncher } from "./use_workspace_agent_launcher";
 import { useChatDrafts } from "./use_chat_drafts";
 import { takeWaitingDraft, useWaitingDraft } from "./work_draft";
@@ -66,6 +67,7 @@ import { WorkspaceChatTabs } from "./WorkspaceChatTabs";
 import {
   DockSlot,
   RetainedTerminals,
+  TerminalSlot,
   createTerminalDock,
   isScopedTerminalId,
 } from "./RetainedTerminals";
@@ -169,6 +171,8 @@ export function WorkspaceBody({
   }, []);
   const { sessions, error, refresh, stop } = useWorkspaceSessions(scope, key);
   const session = useWorkspaceSession(scope, entry.id);
+  const layout = useWorkspaceDock(scope, entry.id);
+  const canDock = layout.panels.length < MOST_DOCK_PANELS;
   const chats = useChatDrafts(key, launcher.options[0]?.value, session?.target);
   const waitingDraft = useWaitingDraft(scope, entry.id);
   const composing = Boolean(chats.current);
@@ -256,12 +260,7 @@ export function WorkspaceBody({
         id = await openLinkedTerminal(scope, checkout, current);
       } else {
         if (isWorkspaceAgentSession(action)) {
-          showWorkspaceSession(scope, entry.id, {
-            kind: "agent",
-            title: action.label || action.agent || "Agent",
-            target: action.id,
-            mode: "chat",
-          });
+          showWorkspaceSession(scope, entry.id, chatOf(action));
           return;
         }
         await controlResourceSession(scope, action, "reveal", current);
@@ -293,79 +292,47 @@ export function WorkspaceBody({
   }
   const live = session && hasTauriInternals() ? session : undefined;
   const editWorkspace = () => requestWorkspace.run(scope, { kind: "edit", id: entry.id } as const);
-  const noFolder = (what: string) => (
-    <UnlinkedFolder what={what} checking={verified.busy} onEdit={editWorkspace} />
-  );
-  const files = (paneTabId?: string) =>
-    verified.folder ? (
-      <WorkspaceFilesPane
-        paneTabId={paneTabId}
-        explorer={explorer}
-        folder={verified.folder}
-        commandsRef={commandsRef}
-        scope={scope}
-        workspaceId={entry.id}
-        account={account}
-        name={entry.name}
-        stacked={!widened}
-      />
-    ) : (
-      noFolder("files")
-    );
-  const changes = (paneTabId?: string) => {
-    if (!checkout || !verified.folder) return noFolder("changes");
-    return (
-      <WorkspaceChangesPane
-        paneTabId={paneTabId}
-        checkout={checkout}
-        folder={verified.folder}
-        project={project}
-        spaceId={space?.id}
-        account={account}
-        stacked={!widened}
-      />
-    );
-  };
-  const tools: WorkspaceTools = {
-    files: { render: files },
-    changes: { render: changes },
-    ...(hasTauriInternals()
-      ? {
-          terminal: workspaceTerminalTool({
-            scope,
-            workspaceId: entry.id,
-            folder,
-            dock,
-            shells,
-            agent: live,
-            selectedAgent: selectedAgentTerminal,
-            selectAgent: selectAgentTerminal,
-            waiting: verified.busy || busy,
-            onStart: startShell,
-            onGone: closeShell,
-            onClose: setKilling,
-            onAgain: () => void launch(verified.folder ? "project" : "scratch"),
-          }),
-        }
-      : {}),
-    ...(preview.surface ? { ports: { render: () => preview.surface } } : {}),
-    ...(hasTauriInternals()
-      ? {
-          simulator: {
-            render: () => (
-              <SimulatorSection simulator={{ workspaceName: entry.name, active: focused }} />
-            ),
-          },
-        }
-      : {}),
-  };
-  const tabs = (
+  const tools = workspaceToolset({
+    entry,
+    scope,
+    account,
+    spaceId: space?.id,
+    project,
+    explorer,
+    commandsRef,
+    checkout,
+    verified,
+    stacked: !widened,
+    simulatorActive: focused,
+    preview: preview.surface,
+    onEditWorkspace: editWorkspace,
+    terminal: () =>
+      workspaceTerminalTool({
+        scope,
+        workspaceId: entry.id,
+        folder,
+        dock,
+        shells,
+        // The Toolkit's Terminal is the workspace's own shells. An agent's CLI is a tab.
+        agent: undefined,
+        selectedAgent: selectedAgentTerminal,
+        selectAgent: selectAgentTerminal,
+        waiting: verified.busy || busy,
+        onStart: startShell,
+        onGone: closeShell,
+        onClose: setKilling,
+        onAgain: () => void launch(verified.folder ? "project" : "scratch"),
+      }),
+  });
+  // The one bar carries the workspace's tabs for the quadrant that has the focus, so a tab picked
+  // there opens in that quadrant.
+  const tabsFor = (shown: WorkspaceSession | undefined) => (
     <WorkspaceChatTabs
       scope={scope}
       workspaceId={entry.id}
       name={entry.name}
       sessions={sessions}
-      active={live}
+      active={shown}
       chats={chats}
       focusComposer={() => requestAnimationFrame(() => textareaRef.current?.focus())}
       launcher={launcher}
@@ -373,14 +340,21 @@ export function WorkspaceBody({
       onManageEngines={() => openSettings("engines-clis")}
       onSelect={(item) => {
         if (!isWorkspaceAgentSession(item)) return void launch(item);
-        showWorkspaceSession(scope, entry.id, {
-          kind: "agent",
-          title: item.label || item.agent || "Agent",
-          provider: item.agent || undefined,
-          target: item.id,
-          mode: "chat",
-        });
+        showWorkspaceSession(scope, entry.id, chatOf(item));
       }}
+      onDock={canDock ? (item) => void dockPanel(scope, entry.id, chatOf(item)) : undefined}
+      onStartTerminal={
+        // An agent on another computer has no terminal here, so its tabs are chats.
+        launcher.elsewhere
+          ? undefined
+          : (engine) =>
+              void launcher.start(engine, "", undefined, "terminal").catch((cause: unknown) =>
+                notify({
+                  tone: "error",
+                  message: cause instanceof Error ? cause.message : String(cause),
+                }),
+              )
+      }
     />
   );
   const showRunningSessions =
@@ -401,29 +375,37 @@ export function WorkspaceBody({
       }}
     />
   ) : undefined;
-  const page = () => {
-    if (live)
-      return (
-        <WorkspaceSessionView
-          tabs={tabs}
-          scope={scope}
-          account={account}
-          spaceId={space?.id}
-          workspaceId={entry.id}
-          name={entry.name}
-          folder={chatFolder(verified.folder, checkout)}
-          key={JSON.stringify([scope, entry.id, live.target])}
-          session={{
-            ...live,
-            provider:
-              live.provider || sessions.find((item) => item.id === live.target)?.agent || undefined,
-          }}
-          overview={overview}
-        />
-      );
+  const sessionPage = (shown: WorkspaceSession, index: number, focused: boolean) => (
+    <WorkspaceSessionView
+      tabs={tabsFor(shown)}
+      scope={scope}
+      account={account}
+      spaceId={space?.id}
+      workspaceId={entry.id}
+      name={entry.name}
+      folder={chatFolder(verified.folder, checkout)}
+      key={JSON.stringify([scope, entry.id, shown.target])}
+      session={{
+        ...shown,
+        provider:
+          shown.provider || sessions.find((item) => item.id === shown.target)?.agent || undefined,
+      }}
+      overview={focused ? overview : undefined}
+      terminal={<TerminalSlot dock={dock} id={shown.target} />}
+      panelActions={chatSplitActions(scope, entry.id, layout, index, true)}
+    />
+  );
+  /** A quadrant without the focus: the chat it holds, until a press brings the focus to it. */
+  const heldPage = (index: number) => {
+    const held = hasTauriInternals() ? layout.panels[index]?.session : undefined;
+    if (held) return sessionPage(held, index, false);
+    return <EmptyChatQuadrant onChoose={() => focusDockPanel(scope, entry.id, index)} />;
+  };
+  const page = (index: number) => {
+    if (live) return sessionPage(live, index, true);
     return (
       <WorkspaceAgentChat
-        tabs={tabs}
+        tabs={tabsFor(undefined)}
         textareaRef={textareaRef}
         key={chats.current?.id ?? "choose-engine"}
         prompt={chats.current?.prompt ?? ""}
@@ -442,6 +424,7 @@ export function WorkspaceBody({
         onManageEngines={() => openSettings("engines-clis")}
         onSessionStarted={() => chats.current && chats.remove(chats.current.id)}
         overview={overview}
+        panelActions={chatSplitActions(scope, entry.id, layout, index, false)}
         recovery={
           error || preview.recovery || verified.error || unavailable ? (
             <WorkspaceRecovery
@@ -467,12 +450,22 @@ export function WorkspaceBody({
   ];
   return (
     <WorkspaceToolsContext value={tools}>
-      {page()}
-      {!terminalOpen && (
-        <div hidden>
-          <DockSlot dock={dock} />
-        </div>
+      {layout.panels.length > 1 ? (
+        <ChatQuadrants
+          quadrants={layout.panels.map((panel, index) => ({
+            id: panel.id,
+            focused: index === layout.focused,
+            onFocus: () => focusDockPanel(scope, entry.id, index),
+            content: index === layout.focused ? page(index) : heldPage(index),
+          }))}
+        />
+      ) : (
+        page(0)
       )}
+      {/* The agents' terminals rest here, out of sight, until a tab that is one takes it. */}
+      <div hidden>
+        <DockSlot dock={dock} />
+      </div>
       {hasTauriInternals() && agentIds.length > 0 && (
         <RetainedTerminals
           dock={dock}
@@ -481,6 +474,7 @@ export function WorkspaceBody({
           folder={folder ?? ""}
           ids={agentIds}
           active={live?.kind === "agent" ? live.target : undefined}
+          apart
         />
       )}
       <KillTerminalDialog

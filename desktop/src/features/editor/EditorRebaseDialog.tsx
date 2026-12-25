@@ -106,7 +106,7 @@ export function EditorRebaseDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && !running && onClose()}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent size="lg">
         <DialogHeader>
           <DialogTitle>{preview?.title ?? "Rebase"}</DialogTitle>
         </DialogHeader>
@@ -186,7 +186,7 @@ export function EditorRebaseDialog({
             }
             onClick={() => void handleStart()}
           >
-            Start rebase
+            Rebase
           </Button>
         </DialogFooter>
       </DialogContent>

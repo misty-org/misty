@@ -7,6 +7,8 @@ export interface DevicePickerRequirements {
   provider?: string;
   /** Project/workspace ID required on the device. */
   workspaceId?: string;
+  /** The computer the project's folder is linked on. It has the project, whatever it last reported. */
+  workspaceDeviceId?: string | null;
   /** Whether the job requires the macOS embedded browser for websites. */
   needsBrowser?: boolean;
   /** Whether the job requires Misty's locked command sandbox. */
@@ -103,7 +105,7 @@ export function listReachableDevices(
       }
     }
 
-    if (workspaceId) {
+    if (workspaceId && device.device_id !== requirements.workspaceDeviceId) {
       const workspaces = device.capabilities?.workspace_ids ?? [];
       if (!workspaces.includes(workspaceId)) {
         unmetReasons.push(`This project isn't on ${name}`);

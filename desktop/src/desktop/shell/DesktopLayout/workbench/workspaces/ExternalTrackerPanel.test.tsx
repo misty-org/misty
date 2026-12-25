@@ -274,12 +274,12 @@ it("explicitly reviews a fresh Linear draft before submitting to the same connec
   });
   input("Title", "  Update layout ");
   input("Description", "A new issue");
-  click("Review changes");
+  click("Review");
   expect(writes()).toEqual([]);
   click("Back");
   expect(screen.getByDisplayValue("A new issue")).toBeTruthy();
-  click("Review changes");
-  click("Create issue in Linear");
+  click("Review");
+  click("Create");
   await waitFor(() => expect(writes()).toHaveLength(1));
   expect(writes()[0][1]).toEqual({
     ...bindings,
@@ -302,11 +302,11 @@ it("edits only the selected immutable issue ID and searches again on confirmatio
   mockEditor();
   await openEdit();
   expect(host.invoke).toHaveBeenCalledWith("repo_issue_tracker_prepare", { ...bindings, target });
-  expect(button("Review changes").hasAttribute("disabled")).toBeTruthy();
+  expect(button("Review").hasAttribute("disabled")).toBeTruthy();
   input("Title", "New title");
-  click("Review changes");
+  click("Review");
   expect(writes()).toHaveLength(0);
-  click("Save changes in Linear");
+  click("Save");
   await waitFor(() => expect(writes()).toHaveLength(1));
   expect(writes()[0][1]).toEqual({
     ...bindings,
@@ -333,13 +333,13 @@ it("preserves draft contents after an unconfirmed save and never exposes raw net
   mockEditor();
   await openEdit();
   input("Title", "Keep this");
-  click("Review changes");
+  click("Review");
   host.invoke.mockResolvedValueOnce([linear]).mockRejectedValueOnce(Error("private credential"));
-  click("Save changes in Linear");
+  click("Save");
   await screen.findByText(/Couldn’t verify the change/);
   expect(screen.getByDisplayValue("Keep this")).toBeTruthy();
   expect(document.body.textContent).not.toContain("private credential");
-  expect(screen.queryByRole("button", { name: "Save changes in Linear" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
   expect(writes()).toHaveLength(1);
 });
 
@@ -347,9 +347,9 @@ it("rejects a changed connection before invoking an issue mutation", async () =>
   mockEditor();
   await openEdit();
   input("Title", "New");
-  click("Review changes");
+  click("Review");
   host.invoke.mockResolvedValueOnce([{ ...linear, connectionId: "v2" }]);
-  click("Save changes in Linear");
+  click("Save");
   await screen.findByText(/Couldn’t verify the change/);
   expect(writes()).toHaveLength(0);
 });
@@ -362,7 +362,7 @@ it("stops after a Space switch while verifying account ownership for a write", a
   click("Find team");
   await screen.findByLabelText("Title");
   input("Title", "Unsent");
-  click("Review changes");
+  click("Review");
   let finish!: (value: unknown) => void;
   host.invoke.mockImplementationOnce(
     () =>
@@ -370,7 +370,7 @@ it("stops after a Space switch while verifying account ownership for a write", a
         finish = r;
       }),
   );
-  click("Create issue in Linear");
+  click("Create");
   rerender(pane("next"));
   await act(async () => finish([linear]));
   expect(screen.queryByText("Unsent")).toBeNull();
@@ -399,10 +399,10 @@ it("creates a Jira issue with the confirmed non-subtask type from the current pr
   click("Find project");
   await screen.findByLabelText("Title");
   input("Title", "Regression");
-  click("Review changes");
+  click("Review");
   expect(screen.getByText("Bug")).toBeTruthy();
   expect(writes()).toHaveLength(0);
-  click("Create issue in Jira");
+  click("Create");
   await waitFor(() => expect(writes()).toHaveLength(1));
   expect(writes()[0][1]).toMatchObject({
     provider: "jira",
@@ -432,10 +432,10 @@ it("confirms the exact Linear state before applying it to the original issue", a
   mockEditor(snapshot);
   await openEdit();
   await selectTransition();
-  click("Review changes");
+  click("Review");
   expect(screen.getByText("Backlog → Active (Start)")).toBeTruthy();
   expect(writes()).toHaveLength(0);
-  click("Save changes in Linear");
+  click("Save");
   await waitFor(() => expect(writes()).toHaveLength(1));
   expect(writes()[0][1]).toMatchObject({
     ...bindings,
@@ -475,9 +475,9 @@ it("keeps Jira updates separate and sends only the action id after review", asyn
   input("Title", editor.title);
   await selectTransition();
   expect(screen.getByLabelText("Description").hasAttribute("readonly")).toBe(true);
-  click("Review changes");
+  click("Review");
   expect(writes()).toHaveLength(0);
-  click("Save changes in Jira");
+  click("Save");
   await waitFor(() => expect(writes()).toHaveLength(1));
   expect(writes()[0][1]).toMatchObject({
     provider: "jira",

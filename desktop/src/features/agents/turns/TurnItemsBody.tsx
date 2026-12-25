@@ -6,6 +6,8 @@ import { turnReviewFiles } from "@misty/work/turns/turn_review";
 import { Button, Text, TurnChanges, TurnReviewDialog } from "@misty/ui";
 import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
 import { AgentProgress, runningOutput } from "@/features/agents/progress/AgentProgress";
+import { ProjectFolder } from "@/features/agents/progress/project_folder";
+import { projectPath } from "@misty/work/progress/tool_words";
 import { turnPhrase } from "@misty/work/progress/turn_model";
 import { EngineThinking } from "@/features/agents/conversations/view/engine/EngineThinking";
 import { EngineTasks } from "@/features/agents/conversations/view/engine/EngineTodos";
@@ -35,7 +37,8 @@ export function TurnItemsBody(props: {
   const steps = view.segments.filter((segment) => segment.kind === "steps");
   const lastSteps = steps[steps.length - 1];
   const writing = view.segments[view.segments.length - 1]?.kind === "text";
-  const status = turnPhrase({ progress: view.progress, engine: props.engine, writing });
+  const folder = useContext(ProjectFolder);
+  const status = turnPhrase({ progress: view.progress, engine: props.engine, writing, folder });
   const waiting = view.approvals.length > 0 || status.waiting;
   const phrase = view.approvals.length ? "Waiting for you" : status.phrase;
   return (
@@ -151,6 +154,7 @@ export function TurnItemsBody(props: {
       {live && (!status.talking || waiting) ? (
         <LiveStatus
           phrase={props.runBy ? `${phrase} on ${props.runBy}'s device` : phrase}
+          kind={waiting ? "question" : status.kind}
           waiting={waiting}
           retrying={Boolean(props.engine?.retry)}
           since={status.since}
@@ -178,10 +182,15 @@ interface ReviewProps {
 
 function ReviewableChanges({ view, conversationId, runId }: ReviewProps) {
   const [selected, setSelected] = useState("");
+  const folder = useContext(ProjectFolder);
   return (
     <>
       <TurnChanges
-        files={view.changes.map((file) => ({ ...file, onOpen: () => setSelected(file.path) }))}
+        files={view.changes.map((file) => ({
+          ...file,
+          shown: projectPath(file.path, folder),
+          onOpen: () => setSelected(file.path),
+        }))}
         action={
           <Button size="sm" onClick={() => openTool("changes")}>
             Review changes

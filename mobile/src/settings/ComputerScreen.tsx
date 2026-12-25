@@ -13,7 +13,8 @@ import { agoText } from "@/account/words";
 import { useAccount } from "@/model/account_store";
 import { useStore } from "@/model/store";
 import type { Pages } from "@/shell/pages";
-import { mergeMethods, readCap, writingStyles } from "./computer_words";
+import { phoneWord } from "@/shell/this_phone";
+import { conversationOf, mergeMethods, readCap, writingStyles } from "./computer_words";
 import { SettingsPage } from "./SettingsPage";
 import { useAsked } from "./use_asked";
 
@@ -74,7 +75,7 @@ function Working({ id }: { id: string }) {
   const conversations = useStore((state) => state.conversations);
   const [stopping, setStopping] = useState<HostEngineSession>();
   const [asked, setAsked] = useState(false);
-  const titleOf = (item: HostEngineSession) => conversations.find((known) => known.id === item.session)?.title ?? engineName(item.engine);
+  const titleOf = (item: HostEngineSession) => conversationOf(item.session, conversations)?.title || engineName(item.engine);
   const working = value?.engines.filter((item) => item.open_turn);
   return (
     <Part title="Working now">
@@ -311,7 +312,7 @@ function Access({ id, name }: { id: string; name: string }) {
         open={asked}
         onClose={() => setAsked(false)}
         title={`Turn off control of ${name}?`}
-        body={`This phone and your other devices can’t run agents, use terminals or read files there anymore. You can turn it on again only on ${name}.`}
+        body={`This ${phoneWord} and your other devices can’t run agents, use terminals or read files there anymore. You can turn it on again only on ${name}.`}
         confirm="Turn off"
         onConfirm={() => askApp(id, "computer.access.off", {})}
       />

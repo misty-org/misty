@@ -223,7 +223,7 @@ function Browse({
           Cancel
         </Button>
         <Button variant="primary" disabled={!choosable} onClick={() => void choose()}>
-          Choose this folder
+          Choose
         </Button>
       </DialogFooter>
     </>

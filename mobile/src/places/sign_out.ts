@@ -1,5 +1,6 @@
 import { Image } from "expo-image";
 import { dropPages } from "@/library/contents";
+import { phoneWord } from "@/shell/this_phone";
 import { endCopies } from "./copy_list";
 import { openKeepers } from "./file_keeper";
 import { forgetSources } from "./file_places";
@@ -37,7 +38,7 @@ async function flushOpen() {
 
 function checkWritten(keepers: ReturnType<typeof openKeepers>) {
   const behind = keepers.map((keeper) => keeper.behind()).find(Boolean);
-  if (behind) throw new FilesProblem("unsaved", `Your last changes to “${behind}” are still being written down. Make sure there is room on this phone, then try again.`);
+  if (behind) throw new FilesProblem("unsaved", `Your last changes to “${behind}” are still being written down. Make sure there is room on this ${phoneWord}, then try again.`);
 }
 
 /**

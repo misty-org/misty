@@ -141,7 +141,7 @@ export function WorkspaceThreadDialog({
             disabled={busy || !name.trim()}
             onClick={() => void handleSubmit()}
           >
-            {existing ? "Save" : "Create thread"}
+            {existing ? "Save" : "Create"}
           </Button>
         </DialogFooter>
       </DialogContent>

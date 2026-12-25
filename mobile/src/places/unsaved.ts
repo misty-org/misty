@@ -1,4 +1,5 @@
 import { File } from "expo-file-system";
+import { phoneWord } from "@/shell/this_phone";
 import { isComputer } from "./computer_source";
 import { addFailed, addNote } from "./copy_list";
 import { useFiles } from "./files_store";
@@ -84,7 +85,7 @@ export function offerUnsaved(place: FilePlace, source: FileSource, unsaved: Unsa
     problem,
     places: [place.id],
     again: { label: both ? "Keep both" : "Try again", act: () => void act() },
-    loses: { title: "Discard your changes?", body: `Your changes to “${file.name}” are only on this phone. You can't get them back.` },
+    loses: { title: "Discard your changes?", body: `Your changes to “${file.name}” are only on this ${phoneWord}. You can't get them back.` },
     forget: () => forgetUnsaved(uri),
   });
 }

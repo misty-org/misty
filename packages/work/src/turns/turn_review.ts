@@ -1,5 +1,6 @@
 import type { DiffInput, TurnReviewFile } from "@misty/ui/diff-input";
 import { parseEditArgs } from "../progress/edit_line_stats";
+import { editsFiles, pathOf } from "../progress/tool_words";
 import type { Item } from "./turn_item_types";
 import type { ChangedFile } from "./turn_items";
 
@@ -11,12 +12,6 @@ export function capturedPatch(path: string, diff: string): DiffInput {
     path,
     patch: diff.startsWith("@@ ") ? `--- a/${safePath}\n+++ b/${safePath}\n${diff}` : diff,
   };
-}
-
-function editedPath(input: unknown): string | undefined {
-  const { file_path, notebook_path } = (input ?? {}) as Record<string, unknown>;
-  const path = file_path ?? notebook_path;
-  return typeof path === "string" && path ? path : undefined;
 }
 
 /** What an edit tool's arguments say it changed in a file. */
@@ -34,12 +29,12 @@ function editChanges(path: string, input: unknown): DiffInput[] {
 
 /** What one step changed, for a row that opens to it. */
 export function stepChanges(args: unknown): DiffInput[] {
-  const { path, changes } = (args ?? {}) as { path?: unknown; changes?: unknown };
+  const { changes } = (args ?? {}) as { changes?: unknown };
   if (Array.isArray(changes))
     return (changes as { path: string; diff?: string | null }[]).flatMap((change) =>
       change.diff ? [capturedPatch(change.path, change.diff)] : [],
     );
-  const edited = editedPath(args) ?? (typeof path === "string" ? path : undefined);
+  const edited = pathOf(args);
   return edited ? editChanges(edited, args) : [];
 }
 
@@ -60,9 +55,8 @@ export function turnReviewFiles(
       }
       continue;
     }
-    if (item.type !== "tool" || !["Edit", "Write", "MultiEdit", "NotebookEdit"].includes(item.name))
-      continue;
-    const path = editedPath(item.input);
+    if (item.type !== "tool" || item.server || !editsFiles(item.name)) continue;
+    const path = pathOf(item.input);
     if (path) captured.get(path)?.push(...editChanges(path, item.input));
   }
   return files.map((file) => ({ ...file, changes: captured.get(file.path) ?? [] }));

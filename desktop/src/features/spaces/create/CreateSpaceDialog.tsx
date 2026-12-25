@@ -9,8 +9,8 @@ import {
   DialogHeader,
   DialogTitle,
   Field,
-  FieldError,
   Input,
+  Text,
   cn,
 } from "@misty/ui";
 import { avatarColorClass, avatarInkClass } from "@/shared/lib/avatar_palette";
@@ -25,14 +25,17 @@ export function CreateSpaceDialog({ dialog }: { dialog: ReturnType<typeof useCre
       open={dialog.open}
       onOpenChange={(open) => (open ? dialog.setOpen(true) : dialog.close())}
     >
-      <DialogContent aria-describedby={undefined} size="md">
+      <DialogContent aria-describedby={undefined} size="sm">
         <form className="contents" onSubmit={(event) => void dialog.submit(event)}>
           <DialogHeader>
             <DialogTitle>Create a Space</DialogTitle>
+            <Text as="p" tone="muted" wrap className="m-0">
+              Invited to one already? <JoinWithInvite inline onJoin={dialog.close} />
+            </Text>
           </DialogHeader>
 
           <DialogBody className="grid gap-5">
-            <div className="flex items-end gap-3">
+            <div className="flex items-start gap-3">
               <Avatar shape="tile" className="size-12 shrink-0" aria-hidden="true">
                 <AvatarFallback
                   className={cn(avatarColorClass(dialog.name || "new-space"), avatarInkClass)}
@@ -40,7 +43,11 @@ export function CreateSpaceDialog({ dialog }: { dialog: ReturnType<typeof useCre
                   {spaceInitials(dialog.name)}
                 </AvatarFallback>
               </Avatar>
-              <Field label="Name" className="min-w-0 flex-1">
+              <Field
+                label="Name"
+                className="min-w-0 flex-1"
+                error={dialog.createError || undefined}
+              >
                 <Input
                   autoFocus
                   value={dialog.name}
@@ -55,30 +62,24 @@ export function CreateSpaceDialog({ dialog }: { dialog: ReturnType<typeof useCre
             <CreateSpaceInvitePeople
               people={dialog.people}
               invites={dialog.invites}
+              draft={dialog.inviteDraft}
+              error={dialog.inviteError}
               disabled={dialog.creating}
               onChange={dialog.setInvites}
+              onDraft={dialog.setInviteDraft}
             />
           </DialogBody>
 
           <DialogFooter>
-            <JoinWithInvite onJoin={dialog.close} />
-            <FieldError className="mr-auto min-w-0" message={dialog.createError} />
-            <Button
-              type="button"
-              variant="quiet"
-              size="lg"
-              disabled={dialog.creating}
-              onClick={dialog.close}
-            >
+            <Button variant="quiet" disabled={dialog.creating} onClick={dialog.close}>
               Cancel
             </Button>
             <Button
               type="submit"
               variant="primary"
-              size="lg"
               disabled={!dialog.name.trim() || dialog.creating}
             >
-              Create Space
+              Create
             </Button>
           </DialogFooter>
         </form>

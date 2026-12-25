@@ -52,7 +52,7 @@ export function GiveFolderDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent>
+      <DialogContent size="sm">
         <DialogHeader>
           <DialogTitle>{`Give an agent ${folderName(path)}`}</DialogTitle>
           <DialogDescription>

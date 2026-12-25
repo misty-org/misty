@@ -207,12 +207,15 @@ export function HostPickerDialog({ open, onClose }: { open: boolean; onClose(): 
             </div>
           </div>
         </DialogBody>
-        <DialogFooter>
-          {!adding && (
-            <Button variant="quiet" icon={Plus} onClick={() => setAdding(true)}>
-              Add server
-            </Button>
-          )}
+        <DialogFooter
+          start={
+            adding ? null : (
+              <Button variant="quiet" icon={Plus} onClick={() => setAdding(true)}>
+                Add server
+              </Button>
+            )
+          }
+        >
           <Button variant="secondary" onClick={onClose}>
             Done
           </Button>

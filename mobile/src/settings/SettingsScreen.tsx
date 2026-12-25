@@ -17,6 +17,7 @@ import { mistyCloud } from "@/model/servers";
 import { forgetComputers } from "@/places/sign_out";
 import type { Pages } from "@/shell/pages";
 import { settingsPages, type SettingsPageName } from "@/shell/settings_pages";
+import { phoneWord } from "@/shell/this_phone";
 import { MicrophoneSheet } from "./MicrophoneSheet";
 import { appVersion, notifyForNames, themeNames } from "./names";
 import { SettingsPage } from "./SettingsPage";
@@ -96,7 +97,7 @@ export function SettingsScreen({ navigation }: NativeStackScreenProps<Pages, "Se
         open={leaving}
         onClose={() => setLeaving(false)}
         title="Sign out of Misty?"
-        body="Your agents keep running on your computers. File changes they don't have yet are kept on this phone."
+        body={`Your agents keep running on your computers. File changes they don't have yet are kept on this ${phoneWord}.`}
         confirm="Sign out"
         danger
         onConfirm={async () => {

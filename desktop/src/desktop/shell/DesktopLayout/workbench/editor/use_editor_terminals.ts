@@ -125,6 +125,7 @@ export function useEditorTerminals({
             showWorkspaceSession(scope, workspaceId, {
               kind: "agent",
               title: action.label || action.agent || "Agent",
+              provider: action.agent || undefined,
               target: action.id,
               mode: "chat",
             });

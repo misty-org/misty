@@ -34,7 +34,7 @@ const words: Record<string, string> = {
   same_bot_exchange: "Choose two different Bots.",
   bot_busy: "This Bot is busy with another job.",
   bot_mismatch: "This automation belongs to another Bot.",
-  invalid_proof: "This phone’s signature couldn’t be checked. Try again.",
+  invalid_proof: "This device’s signature couldn’t be checked. Try again.",
   unknown_device: "That computer isn’t signed in to Misty anymore.",
   remote_control_off: "Turn on access from your other devices on that computer first.",
   // Memory

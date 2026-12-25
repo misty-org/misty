@@ -1,4 +1,4 @@
-import { BottomSheet, Button, IconButton, KeyboardPage, OptionRow, SelectionMenu, type SelectionAction } from "@misty/ui-native";
+import { BottomSheet, Button, IconButton, KeyboardPage, OptionRow, SelectionMenu, usePaneWidth, type SelectionAction } from "@misty/ui-native";
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
 import { BookOpen, FileText, TableOfContents } from "lucide-react-native";
@@ -23,7 +23,8 @@ type Grip = "start" | "end" | "corner";
 
 /** A document, laid out for this screen and the text size set in iOS, or as its own pages. A tap writes where it lands. */
 export function DocViewer({ doc, keep }: { doc: OfficeFile<"docs">; keep?: Keeper }) {
-  const { width, fontScale } = useWindowDimensions();
+  const { fontScale } = useWindowDimensions();
+  const width = usePaneWidth();
   const [info, setInfo] = useState<DocInfo>();
   const [reading, setReading] = useState(true);
   const [page, setPage] = useState(0);

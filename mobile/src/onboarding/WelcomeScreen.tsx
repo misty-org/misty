@@ -59,7 +59,7 @@ export function WelcomeScreen({ navigation }: NativeStackScreenProps<Pages, "Wel
         <View className="mx-5 h-11 flex-row border-b-[0.5px] border-charcoal-border">
           <Walkers ids={crew} paused={!focused} />
         </View>
-        <View className="gap-2 px-5 pt-5">
+        <View className="w-full max-w-[460px] gap-2 self-center px-5 pt-5">
           <Button size="lg" variant="primary" label="Get started" onPress={() => navigation.navigate("CreateAccount")} />
           <Button size="lg" label="Sign in" onPress={() => navigation.navigate("SignIn")} />
           <Button

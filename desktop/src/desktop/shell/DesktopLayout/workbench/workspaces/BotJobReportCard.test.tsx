@@ -236,8 +236,7 @@ describe("BotJobReportCard", () => {
 
     // Add private page explicitly to Space Library
     fireEvent.click(screen.getByRole("button", { name: "Add to Library" }));
-    const confirmButtons = screen.getAllByRole("button", { name: "Add to Library" });
-    fireEvent.click(confirmButtons[confirmButtons.length - 1]!);
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
 
     await waitFor(() => {
       expect(mocks.addToLibrary).toHaveBeenCalledWith("page_1", {

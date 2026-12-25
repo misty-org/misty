@@ -142,7 +142,7 @@ describe("DeviceTrustSection & AccountRecoverySection", () => {
       expect(mocks.host.trustDevice).not.toHaveBeenCalled();
 
       mocks.host.readTrustedDevices.mockResolvedValue({ dev_mac: "present" });
-      fireEvent.click(within(dialog).getByRole("button", { name: "Codes are the same" }));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Codes match" }));
       await screen.findByText("macos, Trusted");
       expect(mocks.host.trustDevice).toHaveBeenCalledWith({
         id: "dev_mac",
@@ -213,7 +213,7 @@ describe("DeviceTrustSection & AccountRecoverySection", () => {
     fireEvent.change(within(dialog).getByLabelText("8-character confirmation code"), {
       target: { value: "WXYZ-6789" },
     });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Confirm device" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Confirm" }));
 
     await waitFor(() =>
       expect(mocks.native.signDeviceRecordWithBiometrics).toHaveBeenCalledWith(
@@ -272,7 +272,7 @@ describe("DeviceTrustSection & AccountRecoverySection", () => {
     fireEvent.change(within(dialog).getByLabelText("Current password"), {
       target: { value: "correct-horse-battery" },
     });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Remove device" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
 
     await waitFor(() =>
       expect(mocks.trustAPI.removeDeviceWithResult).toHaveBeenCalledWith("dev_mac", {
@@ -294,7 +294,7 @@ describe("DeviceTrustSection & AccountRecoverySection", () => {
 
     expect(await within(dialog).findByText("Re-sign affected Bots")).toBeTruthy();
     expect(within(dialog).getByText("School Bot")).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Re-sign Bots" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Re-sign" }));
 
     await waitFor(() =>
       expect(mocks.trustAPI.resignOwnerBot).toHaveBeenCalledWith(
@@ -342,7 +342,7 @@ describe("DeviceTrustSection & AccountRecoverySection", () => {
     fireEvent.change(within(dialog).getByLabelText("Backup code"), {
       target: { value: "AAAA-BBBB-CCCC-DDDD" },
     });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Start 24-hour wait" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Start" }));
 
     await waitFor(() =>
       expect(mocks.trustAPI.startRecovery).toHaveBeenCalledWith(

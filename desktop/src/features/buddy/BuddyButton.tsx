@@ -222,7 +222,6 @@ export function BuddyButton() {
             <div className="flex items-center gap-2">
               <Button
                 variant={state.visible ? "secondary" : "primary"}
-                className="flex-1"
                 onClick={() =>
                   void buddyControls
                     .toggle()

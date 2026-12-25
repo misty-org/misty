@@ -1,4 +1,4 @@
-import { FieldError, Text } from "@misty/ui";
+import { ButtonStack, FieldError, Text } from "@misty/ui";
 import type { FormEvent } from "react";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/features/account/AuthContext";
@@ -118,7 +118,9 @@ export default function RegisterForm(props: { onSuccess: () => void; onConfirmin
       <div role="alert" className="empty:hidden">
         <FieldError message={error} />
       </div>
-      <AuthSubmitButton idleLabel="Create account" loading={loading} disabled={!ready} />
+      <ButtonStack>
+        <AuthSubmitButton idleLabel="Create account" loading={loading} disabled={!ready} />
+      </ButtonStack>
       <GoogleSignInButton
         disabled={loading}
         onBusy={setLoading}

@@ -185,7 +185,7 @@ function ScopedProjectRepositorySection({
           onOpenChange={setReviewUnlink}
           title={"Unlink the repository from " + project.name + "?"}
           what="Everyone in this project loses the repository link. Files on your computer and the remote repository stay intact."
-          confirmLabel="Unlink repository"
+          confirmLabel="Unlink"
           onConfirm={unlinkRepo}
         />
       ) : null}

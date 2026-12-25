@@ -35,8 +35,12 @@ impl TestRepo {
                     .status();
             }
         }
+        // A commit hook hands down the author of the commit being made, which would replace Tester.
         let out = Command::new("git")
             .current_dir(self.path())
+            .env_remove("GIT_AUTHOR_NAME")
+            .env_remove("GIT_AUTHOR_EMAIL")
+            .env_remove("GIT_AUTHOR_DATE")
             .args(args)
             .output()
             .unwrap();

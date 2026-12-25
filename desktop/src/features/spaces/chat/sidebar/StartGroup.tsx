@@ -113,7 +113,7 @@ export function StartGroup({
             disabled={!ids.length || busy}
             onClick={() => void create(ids, title, group)}
           >
-            {group ? "Create group" : "Start chat"}
+            {group ? "Create" : "Start"}
           </Button>
         </DialogFooter>
       </DialogContent>

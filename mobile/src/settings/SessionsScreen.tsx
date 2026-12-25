@@ -8,6 +8,7 @@ import { activeText, sessionName, sessionPlace } from "@/account/words";
 import { client, useAccount } from "@/model/account_store";
 import type { Session } from "@/model/account_types";
 import type { Pages } from "@/shell/pages";
+import { phoneWord } from "@/shell/this_phone";
 import { SettingsPage } from "./SettingsPage";
 
 const iconOf = ({ platform, commandLine }: Session) => (commandLine ? SquareTerminal : platform === "ios" || platform === "android" ? Smartphone : platform === "web" ? Globe : Monitor);
@@ -47,7 +48,7 @@ export function SessionsScreen({ navigation }: NativeStackScreenProps<Pages, "Se
           ) : null}
           {here && fits(here) ? (
             <RowGroup>
-              <GroupRow label={sessionName(here)} line={["This phone", sessionPlace(here)].filter(Boolean).join(" · ")} icon={iconOf(here)} />
+              <GroupRow label={sessionName(here)} line={[`This ${phoneWord}`, sessionPlace(here)].filter(Boolean).join(" · ")} icon={iconOf(here)} />
             </RowGroup>
           ) : null}
           {others.length ? (

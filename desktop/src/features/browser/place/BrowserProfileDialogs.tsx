@@ -109,7 +109,7 @@ export function SwitchProfileDialog({
               onClose();
             }}
           >
-            Switch profile
+            Switch
           </Button>
         </DialogFooter>
       </DialogContent>

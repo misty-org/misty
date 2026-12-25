@@ -67,6 +67,7 @@ function Rows({ tasks }: { tasks: { helper: TurnHelper; runId: string }[] }) {
           <ToolRow
             // An agent can use the same id again in another turn.
             key={`${runId} ${helper.id}`}
+            kind="agent"
             name={helperWords[helper.state]}
             target={helperName(helper)}
             end={helperSteps(helper)}

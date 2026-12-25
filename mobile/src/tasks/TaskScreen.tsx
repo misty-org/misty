@@ -155,6 +155,7 @@ function Opened({ task, detail, unread, onRetry, navigation }: { task: SpaceTask
         }
       />
       <KeyboardPage
+        reading
         foot={
           rewriting ? (
             <View className="border-t-[0.5px] border-charcoal-border pt-1">
@@ -194,7 +195,7 @@ function Opened({ task, detail, unread, onRetry, navigation }: { task: SpaceTask
         <ScrollView
           ref={scroller}
           className="flex-1"
-          contentContainerClassName="pt-4 pb-6"
+          contentContainerClassName="w-full max-w-3xl self-center pt-4 pb-6"
           keyboardDismissMode={keyboardDismissMode}
           keyboardShouldPersistTaps="handled"
           onContentSizeChange={() => {

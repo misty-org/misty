@@ -122,7 +122,7 @@ export function WorktreeDialog({
             disabled={busy || !creation.valid || !parent}
             onClick={() => void create()}
           >
-            Create worktree
+            Create
           </Button>
         </DialogFooter>
       </DialogContent>

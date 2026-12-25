@@ -1,5 +1,5 @@
 import { isMistyCloud, mistyWebsite, useServerChoice } from "@/api/deployment/server_choice";
-import { Button, InlineLink, Text } from "@misty/ui";
+import { Button, ButtonStack, InlineLink, Text } from "@misty/ui";
 import { openSystemExternalLink } from "@/shared/platform/open_external_link";
 import type { FormEvent } from "react";
 import { useState } from "react";
@@ -89,7 +89,7 @@ export default function SignInForm(props: {
           disabled={loading || transitioning}
           onChange={setCode}
         />
-        <div className="grid grid-cols-2 gap-2">
+        <ButtonStack row>
           <Button
             type="button"
             size="lg"
@@ -107,7 +107,7 @@ export default function SignInForm(props: {
             loading={loading}
             disabled={transitioning || !code.trim()}
           />
-        </div>
+        </ButtonStack>
       </form>
     );
   }
@@ -144,11 +144,13 @@ export default function SignInForm(props: {
           </Text>
         ) : null}
       </div>
-      <AuthSubmitButton
-        idleLabel="Sign in"
-        loading={loading}
-        disabled={transitioning || !props.email.trim() || !password}
-      />
+      <ButtonStack>
+        <AuthSubmitButton
+          idleLabel="Sign in"
+          loading={loading}
+          disabled={transitioning || !props.email.trim() || !password}
+        />
+      </ButtonStack>
       <GoogleSignInButton
         disabled={loading || transitioning}
         onBusy={setLoading}

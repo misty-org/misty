@@ -7,6 +7,7 @@ import { View } from "react-native";
 import { lookForKey, removeKey, saveKey, setEditorAi, useEditorAi } from "@/editor/editor_ai";
 import { reasonOf } from "@/model/reason";
 import type { Pages } from "@/shell/pages";
+import { phoneWord } from "@/shell/this_phone";
 import { hasEngine } from "../../modules/session";
 import { openRouterModels, openRouterSpending } from "../../modules/session/code_ai";
 import { SettingsPage } from "./SettingsPage";
@@ -54,7 +55,7 @@ export function EditorAiScreen({ navigation }: NativeStackScreenProps<Pages, "Ed
       {problem ? <Notice tone="error" className="mx-3" message={problem} action={hasKey ? { label: "Try again", onPress: () => void read() } : undefined} /> : null}
       <View>
         <SectionHeading title="OpenRouter" />
-        <RowGroup note="Requests go straight from this phone to OpenRouter, using providers that don’t collect code. Files that may hold secrets, like .env, are never sent. The key stays in this phone’s secure storage and never syncs.">
+        <RowGroup note={`Requests go straight from this ${phoneWord} to OpenRouter, using providers that don’t collect code. Files that may hold secrets, like .env, are never sent. The key stays in this ${phoneWord}’s secure storage and never syncs.`}>
           <GroupRow
             acts
             label="API key"
@@ -93,7 +94,7 @@ export function EditorAiScreen({ navigation }: NativeStackScreenProps<Pages, "Ed
         open={sheet === "key"}
         onClose={close}
         title={hasKey ? "Replace the OpenRouter key" : "Add an OpenRouter key"}
-        body="It is kept in this phone’s secure storage. Misty can use it but never shows it again."
+        body={`It is kept in this ${phoneWord}’s secure storage. Misty can use it but never shows it again.`}
         confirm="Save"
         disabled={!typed.trim()}
         onConfirm={async () => {

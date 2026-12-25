@@ -303,7 +303,7 @@ export function McpSecretDialog({
                 variant="primary"
                 onClick={() => void add()}
               >
-                Add server
+                Add
               </Button>
             </>
           ) : (
@@ -312,7 +312,7 @@ export function McpSecretDialog({
               variant="primary"
               onClick={() => setPhase("review")}
             >
-              Review server
+              Review
             </Button>
           )}
         </DialogFooter>

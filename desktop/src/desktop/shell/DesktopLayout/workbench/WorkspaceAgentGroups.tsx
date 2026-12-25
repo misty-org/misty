@@ -36,6 +36,7 @@ function DesktopAgentRow({ row, scope, onOpen, activeId }: Navigation & { row: A
           kind: "agent",
           target: session.id,
           title,
+          provider: session.agent || undefined,
           mode: "chat",
         });
         openWorkPage(workspacePath(null, workspaceId), onOpen);

@@ -1,5 +1,6 @@
 import type { ServerRequest } from "@misty/work/conversation/conversations_api";
 import type { HostSigning } from "@misty/work/host/host_connection";
+import { phoneWord } from "@/shell/this_phone";
 import * as engine from "../../modules/session";
 import { useAccount } from "./account_store";
 import { apiOf } from "./servers";
@@ -115,7 +116,7 @@ export const server: ServerRequest = async <T>(
         throw new ServerError("Misty can't be reached. Check your connection and try again.", 0, "unreachable");
       }
       if (reason.why === "locked") {
-        throw new ServerError("Unlock your phone, then try again.", 0, "locked");
+        throw new ServerError(`Unlock your ${phoneWord}, then try again.`, 0, "locked");
       }
       if (reason.why === "aborted") {
         throw new ServerError("The request was canceled.", 0, "aborted");

@@ -236,10 +236,10 @@ function PullRequest({
   const added = pull.additions ?? 0;
   const removed = pull.deletions ?? 0;
   return (
-    <KeyboardPage foot={<CommentBox onPost={(body) => askWorkspace(workspaceId, "pulls.comment", { number: pull.number, body })} />}>
+    <KeyboardPage reading foot={<CommentBox onPost={(body) => askWorkspace(workspaceId, "pulls.comment", { number: pull.number, body })} />}>
       <ScrollView
         className="flex-1"
-        contentContainerClassName="gap-5 py-4"
+        contentContainerClassName="w-full max-w-3xl self-center gap-5 py-4"
         keyboardDismissMode={keyboardDismissMode}
         keyboardShouldPersistTaps="handled"
         refreshControl={

@@ -262,14 +262,13 @@ export function DevicesMenu() {
               ) : null}
             </div>
 
-            <DialogFooter className="mt-2 justify-between border-t pt-3 sm:justify-between">
+            <DialogFooter>
               {selected.isComputer &&
               !(
                 ("main" in selected && Boolean((selected as { main?: boolean }).main)) ||
                 selected.isMain
               ) ? (
                 <Button
-                  size="sm"
                   variant="secondary"
                   icon={Star}
                   disabled={busy}
@@ -277,17 +276,14 @@ export function DevicesMenu() {
                 >
                   Make main
                 </Button>
-              ) : (
-                <span />
-              )}
+              ) : null}
               <Button
-                size="sm"
                 variant="danger"
                 icon={Trash2}
                 disabled={busy}
                 onClick={() => setRevokeTarget(selected)}
               >
-                Revoke device
+                Revoke
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -301,7 +297,7 @@ export function DevicesMenu() {
         }}
         title={revokeTarget ? `Revoke “${revokeTarget.name}”?` : "Revoke device?"}
         what="This signs out and removes the device from your account. Workspaces and Bots can be run on any of your other computers — no server context is lost."
-        confirmLabel="Revoke device"
+        confirmLabel="Revoke"
         onConfirm={async () => {
           if (revokeTarget) await revoke(revokeTarget);
         }}

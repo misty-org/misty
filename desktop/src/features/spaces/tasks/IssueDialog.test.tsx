@@ -86,7 +86,7 @@ const view = (open = true, checkout = "/linked", webUrl = repo) => (
     onClose={fixture.onClose}
   />
 );
-const create = () => screen.getByRole("button", { name: "Create issue" }) as HTMLButtonElement;
+const create = () => screen.getByRole("button", { name: "Create" }) as HTMLButtonElement;
 const title = () => screen.getByPlaceholderText("Issue title") as HTMLInputElement;
 async function pick(name: string) {
   fireEvent.keyDown(await screen.findByLabelText("Issue template"), { key: "ArrowDown" });

@@ -84,7 +84,12 @@ function TaskBody({ helper }: { helper: TurnHelper }) {
         <ToolList label="Steps">
           {helper.steps.map((step) => (
             <li key={step.id}>
-              <ToolRow name={step.name} target={step.detail} state={stepStates[step.state]} />
+              <ToolRow
+                kind={step.kind}
+                name={step.name}
+                target={step.detail}
+                state={stepStates[step.state]}
+              />
             </li>
           ))}
         </ToolList>

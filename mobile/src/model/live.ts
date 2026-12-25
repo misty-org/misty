@@ -154,6 +154,8 @@ function refusal(error?: { code?: string; message?: string }) {
   const code = error?.code;
   if (code === "asleep") return new Refused("That device is asleep.", code);
   if (code === "off") return new Refused("Remote control is off on that device.", code);
+  if (code === "two_factor_required")
+    return new Refused("Turn on two-factor in Settings, under Security, to control your computers from here.", code);
   return new Refused(error?.message || code || "Remote request failed.", code);
 }
 

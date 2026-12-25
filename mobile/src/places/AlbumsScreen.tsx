@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { PagesNavigation } from "@/shell/pages";
+import { phoneWord } from "@/shell/this_phone";
 import { AlbumNameSheet } from "./AlbumSheet";
 import { countText } from "./file_words";
 import { useKept } from "./kept_items";
@@ -31,7 +32,7 @@ export function AlbumsScreen() {
                 onPress={() => navigation.navigate("FilesKept", { what: "album", key: id })}
               />
             ))}
-            <Text size="meta" tone="muted" className="px-4 pt-2">Albums stay on this phone. The files in them stay where they are.</Text>
+            <Text size="meta" tone="muted" className="px-4 pt-2">Albums stay on this {phoneWord}. The files in them stay where they are.</Text>
           </>
         ) : (
           <EmptyState title="No albums yet" line="Put pictures and videos from any of your places together. The files stay where they are." action={{ label: "New album", onPress: () => setNaming(true) }} />

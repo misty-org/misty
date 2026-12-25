@@ -4,6 +4,7 @@ import { Button, ButtonPair, Field, GroupRow, Notice, RowGroup, Text } from "@mi
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useState } from "react";
 import { View } from "react-native";
+import { phoneWord } from "@/shell/this_phone";
 import * as engine from "../../modules/session";
 import { confirmationCode, wholeDeviceCode } from "@/account/rules";
 import { useAttempt } from "@/account/use_attempt";
@@ -51,7 +52,7 @@ export function ConfirmDeviceScreen({ navigation, route }: NativeStackScreenProp
         foot={<Button size="lg" variant="primary" label="Done" onPress={navigation.goBack} />}
       >
         <View className="gap-5 px-3">
-          <Text className="px-1">{`${done.name} now asks whether this phone may control it. Say yes there only if it shows this check code.`}</Text>
+          <Text className="px-1">{`${done.name} now asks whether this ${phoneWord} may control it. Say yes there only if it shows this check code.`}</Text>
           <Text selectable mono tone="bright" weight="medium" accessibilityLabel={[...(done.check ?? "")].join(" ")} adjustsFontSizeToFit numberOfLines={1} className="rounded-xl bg-row-hover py-6 text-center text-[24px] leading-[32px] tracking-[1px]">
             {done.check}
           </Text>

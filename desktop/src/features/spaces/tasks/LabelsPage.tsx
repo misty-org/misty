@@ -46,7 +46,7 @@ function NewLabelDialog({ spaceId, onClose }: { spaceId: string; onClose(): void
   };
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
-      <DialogContent>
+      <DialogContent size="sm">
         <DialogHeader>
           <DialogTitle>New label</DialogTitle>
         </DialogHeader>
@@ -79,7 +79,7 @@ function NewLabelDialog({ spaceId, onClose }: { spaceId: string; onClose(): void
             Cancel
           </Button>
           <Button variant="primary" disabled={!name.trim()} onClick={() => void save()}>
-            Make label
+            Create
           </Button>
         </DialogFooter>
       </DialogContent>

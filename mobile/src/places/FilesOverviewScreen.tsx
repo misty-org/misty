@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { PagesNavigation } from "@/shell/pages";
+import { phoneWord } from "@/shell/this_phone";
 import { isComputer } from "./computer_source";
 import { useCopies } from "./copy_list";
 import { PlaceIcon } from "./FileItem";
@@ -66,16 +67,16 @@ export function FilesOverviewScreen() {
         {bins.map(({ place }) => (
           <NavRow key={place.id} mark={<Icon icon={Trash2} color="cream-muted" />} label={place.name} hint="Trash" onPress={() => navigation.navigate("FilesTrash", { placeId: place.id })} />
         ))}
-        {computers.length ? <SectionHeading title="This phone’s access" /> : null}
+        {computers.length ? <SectionHeading title={`This ${phoneWord}’s access`} /> : null}
         {computers.map((at) => (
           <Access key={at.place.id} at={at} onPress={() => navigation.navigate("Place", { placeId: at.place.id })} />
         ))}
         {computers.length ? (
           <Text size="meta" tone="muted" className="px-4 pt-1">
-            Each computer decides which of your devices can open its files. To let this phone in or keep it out, open Settings, Files on that computer.
+            Each computer decides which of your devices can open its files. To let this {phoneWord} in or keep it out, open Settings, Files on that computer.
           </Text>
         ) : null}
-        <Text size="meta" tone="muted" className="px-4 pt-3">Recent files, stars, tags and albums stay on this phone.</Text>
+        <Text size="meta" tone="muted" className="px-4 pt-3">Recent files, stars, tags and albums stay on this {phoneWord}.</Text>
       </ScrollView>
     </View>
   );

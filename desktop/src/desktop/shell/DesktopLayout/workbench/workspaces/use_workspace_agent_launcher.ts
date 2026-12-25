@@ -15,6 +15,8 @@ import { availableTerminalAgents, workspaceAgents } from "./workspace_agent_cata
 import { readWorkspaceFolder } from "./workspace_folder";
 import { rememberSession, sessionKey } from "./workspace_sessions";
 import { showAgentTerminal } from "./agent_terminal";
+import { rememberTerminalTab } from "./agent_terminal_tabs";
+import { registerNewChat } from "./new_chat";
 import { showWorkspaceSession, stageWorkspacePrompt } from "./workspace_session_view";
 import { updateLocalWorkspace } from "./catalog";
 
@@ -75,12 +77,22 @@ export function useWorkspaceAgentLauncher(
     [engines.data, extras, hostId, there.agents],
   );
 
-  async function start(engine: TerminalAgentId, prompt = "", files?: EngineRunFile[]) {
+  /**
+   * Starts an agent in a new tab. `as` is what the tab is: the chat, or the agent's own CLI in its
+   * terminal. An agent that has no chat is always its terminal.
+   */
+  async function start(
+    engine: TerminalAgentId,
+    prompt = "",
+    files?: EngineRunFile[],
+    as: "chat" | "terminal" = "chat",
+  ) {
     if (pending.current) return false;
     if (!folder) throw new Error("Link a local folder to start an agent in this workspace.");
     const selected = options.find((option) => option.value === engine);
     if (!selected) throw new Error("Choose an installed agent.");
-    const inTerminal = !hasChat(engine);
+    // An agent on another computer has no terminal here, so it is always its chat.
+    const inTerminal = !hasChat(engine) || (as === "terminal" && !hostId);
     if (inTerminal && files?.length)
       throw new Error(
         `${selected.label} works in its terminal, which can’t take attached files. Remove them to start.`,
@@ -92,18 +104,32 @@ export function useWorkspaceAgentLauncher(
     try {
       const live = await readWorkspaceFolder(account, folder);
       if (!current()) return false;
-      // An agent on another computer has no terminal here. Its chat stands for it.
-      const chat = hostId ? createLogicalSessionId() : undefined;
-      const id = chat ?? (await openWorkspaceAgent(scope, live.path, engine, current));
+      const trimmed = prompt.trim();
+      // A chat has no terminal: its turns run on the engine as messages are sent. Only a tab
+      // that is the agent's own CLI starts one.
+      const id = inTerminal
+        ? await openWorkspaceAgent(scope, live.path, engine, current)
+        : registerNewChat({
+            account,
+            workspaceId,
+            workspaceName,
+            checkout: live.git?.branch || undefined,
+            agentName: selected.label,
+            engine,
+            device: hostId ? { id: hostId, name: hostLabel(hostId) } : undefined,
+            working: Boolean(trimmed),
+          });
       if (!id) return false;
       rememberSession(sessionKey(scope, workspaceId), id);
       if (!current()) return false;
-      const trimmed = prompt.trim();
       const reg = useSessionRegistry.getState();
-      if (typeof reg?.findByRuntimeId === "function" && typeof reg?.upsertSession === "function") {
+      if (
+        inTerminal &&
+        typeof reg?.findByRuntimeId === "function" &&
+        typeof reg?.upsertSession === "function"
+      ) {
         const existing = reg.findByRuntimeId(id);
-        const now = Date.now();
-        const sessionId = chat ?? existing?.sessionId ?? createLogicalSessionId();
+        const sessionId = existing?.sessionId ?? createLogicalSessionId();
         reg.upsertSession({
           sessionId,
           account: account || reg.account || "local",
@@ -111,32 +137,31 @@ export function useWorkspaceAgentLauncher(
           workspaceName: workspaceName || workspaceId,
           checkoutId: live.git?.branch || "default",
           checkoutLabel: live.git?.branch || "default",
-          activeDeviceId: hostId ?? "local",
-          activeDeviceName: hostId ? hostLabel(hostId) : "Local",
+          activeDeviceId: "local",
+          activeDeviceName: "Local",
           agentName: selected.label,
           provider: engine,
           model: existing?.model ?? "",
-          status: trimmed && !inTerminal ? "working" : "idle",
+          status: "idle",
           statusDetail: "",
           linkedTaskId: existing?.linkedTaskId ?? null,
           linkedSpaceId: existing?.linkedSpaceId ?? null,
           linkedTaskKey: existing?.linkedTaskKey ?? null,
-          bindings: chat
-            ? []
-            : [
-                ...(existing?.bindings ?? []).filter((b) => b.bindingId !== id),
-                {
-                  bindingId: id,
-                  sessionId,
-                  deviceId: "local",
-                  kind: inTerminal ? "terminal_pty" : "agent_engine",
-                  ptyId: id,
-                  alive: true,
-                  updatedAt: now,
-                },
-              ],
+          bindings: [
+            ...(existing?.bindings ?? []).filter((binding) => binding.bindingId !== id),
+            {
+              bindingId: id,
+              sessionId,
+              deviceId: "local",
+              kind: "terminal_pty",
+              ptyId: id,
+              alive: true,
+              updatedAt: Date.now(),
+            },
+          ],
         });
       }
+      if (inTerminal) rememberTerminalTab(id);
       if (trimmed) stageWorkspacePrompt(id, trimmed, files);
       showWorkspaceSession(scope, workspaceId, {
         kind: "agent",

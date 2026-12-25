@@ -47,7 +47,7 @@ A development build signs in to the development Misty Cloud. To use a server on 
 "Use another server" on the welcome page and enter its address, such as `localhost:8081`. An Android
 emulator reaches this computer after `adb reverse tcp:8081 tcp:8081`.
 
-- `src/shell`: the top bar, tabs and search
+- `src/shell`: the top bar, tabs and search, and `Beside`, which puts the open page beside them on an iPad
 - `src/work`: conversations, approvals and starting new work. A conversation is kept in the server's
   own format, and `packages/work` reads it for both apps: `src/model/turn_reading.ts` only joins them.
   `src/work/composer` is the message box. What an agent offers comes from the computer that runs it,

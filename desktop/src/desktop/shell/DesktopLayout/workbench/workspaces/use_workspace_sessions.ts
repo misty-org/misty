@@ -3,6 +3,7 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { notify, type ResourceSession } from "@misty/ui";
 import {
+  aiSurfaceAPI,
   readResourceSessions,
   controlResourceSession,
   useTerminalLive,
@@ -13,7 +14,7 @@ import { placeOfRun, stopElsewhere } from "./elsewhere/run_elsewhere";
 import { useWorkspaceStructuredSessionStore } from "./workspace_structured_session_store";
 import {
   forgetSession,
-  isChatElsewhere,
+  isTerminalFreeChat,
   onSessionsChanged,
   sessionIds,
   sessionsChanged,
@@ -40,7 +41,7 @@ export function listenWorkspaceSessionExits(refresh: (id: string) => void) {
 
 const states = { needs_you: "blocked", working: "working", idle: "idle" } as const;
 
-const chatElsewhere = (chat: AgentSession): ResourceSession => ({
+const chatRow = (chat: AgentSession): ResourceSession => ({
   id: chat.sessionId,
   folder: "",
   workspace: chat.workspaceId,
@@ -68,8 +69,8 @@ export function useWorkspaceSessions(scope: string, key: string) {
   const refresh = useCallback(async () => {
     const read = ++pendingRead.current;
     const all = hasTauriInternals() && scope ? sessionIds(key) : [];
-    const ids = new Set(all.filter((id) => !isChatElsewhere(id)));
-    if (owner.current === key) setChats(all.filter(isChatElsewhere));
+    const ids = new Set(all.filter((id) => !isTerminalFreeChat(id)));
+    if (owner.current === key) setChats(all.filter(isTerminalFreeChat));
     try {
       const list = ids.size ? await readResourceSessions(scope) : [];
       if (owner.current !== key || read !== pendingRead.current) return;
@@ -95,9 +96,9 @@ export function useWorkspaceSessions(scope: string, key: string) {
     };
   }, [refresh, key]);
 
-  const elsewhere = chats.flatMap((id) => {
+  const withoutTerminal = chats.flatMap((id) => {
     const chat = registry?.[id];
-    return chat && !chat.archived ? [chatElsewhere(chat)] : [];
+    return chat && !chat.archived ? [chatRow(chat)] : [];
   });
   const terminals = inventory.map((row) => {
     const state = live[row.id];
@@ -105,7 +106,7 @@ export function useWorkspaceSessions(scope: string, key: string) {
       ? { ...row, agent: state.agent, state: state.state, label: state.customLabel || row.label }
       : row;
   });
-  const sessions = elsewhere.length ? [...elsewhere, ...terminals] : terminals;
+  const sessions = withoutTerminal.length ? [...withoutTerminal, ...terminals] : terminals;
   async function stop(session: ResourceSession) {
     await stopWorkspaceSession(scope, key, session, () => owner.current === key);
   }
@@ -128,10 +129,12 @@ export async function stopWorkspaceSession(
 ) {
   const current = () => mounted() && sessionIds(key).includes(session.id);
   if (!current()) throw new Error("This session is no longer attached to this workspace.");
-  if (isChatElsewhere(session.id)) {
+  if (isTerminalFreeChat(session.id)) {
     const chat = useWorkspaceStructuredSessionStore.getState().sessions[session.id];
     const run = chat?.activeRunId;
+    // The turn stops where it runs: on the other computer, or on this one's engine.
     if (run && placeOfRun(run)) await stopElsewhere(run);
+    else if (run) await aiSurfaceAPI.cancelInvocation(run).catch(() => undefined);
     return forgetSession(key, session.id);
   }
   // controlResourceSession rechecks the host inventory and process state after confirmation.

@@ -83,7 +83,7 @@ it("confirms a local folder before storing the checkout and its branch", async (
   fireEvent.click(screen.getByText("Local folder"));
   await screen.findByText("/work/app");
   expect(api.updateProject).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Link repository" }));
+  fireEvent.click(screen.getByRole("button", { name: "Link" }));
   await waitFor(() => expect(onLinked).toHaveBeenCalledOnce());
   expect(api.updateProject).toHaveBeenCalledWith("space", "app", {
     repository_url: "git@github.com:demo/app.git",
@@ -102,7 +102,7 @@ it("does not carry a local branch or checkout into a different Git URL", async (
   fireEvent.change(screen.getByRole("textbox", { name: "Git URL" }), {
     target: { value: "https://example.org/new.git" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "Link repository" }));
+  fireEvent.click(screen.getByRole("button", { name: "Link" }));
   await waitFor(() => expect(onLinked).toHaveBeenCalledOnce());
   expect(api.updateProject).toHaveBeenCalledWith("space", "app", {
     repository_url: "https://example.org/new.git",
@@ -123,7 +123,7 @@ it("still allows making a blank project from the original dialog", () => {
     </TooltipProvider>,
   );
   fireEvent.click(screen.getByRole("option", { name: /New project/ }));
-  expect(screen.getByRole("button", { name: "Create project" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Create" })).toBeTruthy();
 });
 
 it("keeps the source selection and Enter hint with keyboard focus", async () => {
@@ -168,8 +168,6 @@ it("forgets a previous selection if a replacement folder has an unsafe remote", 
   fireEvent.click(screen.getByRole("button", { name: "Change" }));
   await screen.findByText(/without embedded credentials/);
   expect(screen.queryByText("/work/app")).toBeNull();
-  expect(screen.getByRole("button", { name: "Link repository" }).hasAttribute("disabled")).toBe(
-    true,
-  );
+  expect(screen.getByRole("button", { name: "Link" }).hasAttribute("disabled")).toBe(true);
   expect(api.updateProject).not.toHaveBeenCalled();
 });

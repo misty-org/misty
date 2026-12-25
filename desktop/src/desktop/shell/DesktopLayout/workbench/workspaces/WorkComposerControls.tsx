@@ -209,6 +209,7 @@ export function useWorkComposerControls(input: {
     () => (hostId ? { id: hostId, label: hostName, online } : undefined),
     [hostId, hostName, online],
   );
+  const folderHere = Boolean(folder) && !hostId;
   const requirements = useMemo(
     () => ({
       provider: engine,
@@ -226,6 +227,7 @@ export function useWorkComposerControls(input: {
         sessionId={conversationId}
         workspaceDefaultHostId={defaultDeviceId}
         folderHost={folderHost}
+        folderHere={folderHere}
         localDevice={localDevice}
         requirements={requirements}
         iconOnly={false}
@@ -233,7 +235,16 @@ export function useWorkComposerControls(input: {
         onReadinessChange={setDeviceReadiness}
       />
     ),
-    [conversationId, defaultDeviceId, disabled, folderHost, localDevice, requirements, scope],
+    [
+      conversationId,
+      defaultDeviceId,
+      disabled,
+      folderHere,
+      folderHost,
+      localDevice,
+      requirements,
+      scope,
+    ],
   );
 
   return { items, deviceControl, deviceReadiness };

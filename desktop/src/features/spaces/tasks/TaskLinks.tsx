@@ -50,7 +50,7 @@ export function AddLinkDialog({
   };
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
-      <DialogContent>
+      <DialogContent size="sm">
         <DialogHeader>
           <DialogTitle>Add link</DialogTitle>
         </DialogHeader>
@@ -82,7 +82,7 @@ export function AddLinkDialog({
             Cancel
           </Button>
           <Button variant="primary" disabled={!url.trim() || busy} onClick={() => void submit()}>
-            Add link
+            Add
           </Button>
         </DialogFooter>
       </DialogContent>

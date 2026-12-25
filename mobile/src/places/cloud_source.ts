@@ -1,4 +1,5 @@
 import { File } from "expo-file-system";
+import { phoneWord } from "@/shell/this_phone";
 import { NoAnswer } from "../../modules/session";
 import {
   deleteStored,
@@ -213,7 +214,7 @@ export function cloudSource({ id, service, name: place }: StorageAccount): FileS
       return going.length ? sameNames(going, await list(into)) : new Map();
     },
     put: async (files, into, how, progress, signal, over) => {
-      if (how === "copy") throw new FilesProblem("failed", "Copies here go through this phone.");
+      if (how === "copy") throw new FilesProblem("failed", `Copies here go through this ${phoneWord}.`);
       checkInto(files, into);
       const move = async (file: PhoneFile) => {
         const old = over?.get(file.path);

@@ -6,6 +6,7 @@ import { reasonOf } from "@/model/reason";
 import { keepAccount, nameAccount, removeAccount, signIn, useStorage } from "@/places/storage_accounts";
 import { removalOf, storageServices, type StorageClient } from "@/places/storage_services";
 import type { Pages } from "@/shell/pages";
+import { phoneWord } from "@/shell/this_phone";
 import { NoAnswer } from "../../modules/session";
 import {
   serverKey,
@@ -33,7 +34,7 @@ export function StorageAccountScreen(props: Props) {
   if (id && !first)
     return (
       <SettingsPage title={title} onBack={props.navigation.goBack}>
-        <EmptyState title="This account isn’t on this phone any more" />
+        <EmptyState title={`This account isn’t on this ${phoneWord} any more`} />
       </SettingsPage>
     );
   return client ? <SignInForm {...props} client={client} account={account ?? first} /> : <AddressForm {...props} account={account ?? first} />;
@@ -184,7 +185,7 @@ function AddressForm({ navigation, route, account }: Props & { account?: Storage
     try {
       if (service === "sftp") {
         const found = await serverKey(options.endpoint ?? "");
-        if (found.standing === "changed") return setProblem("This server’s key isn’t the one this phone knows for it, so Misty won’t connect.");
+        if (found.standing === "changed") return setProblem(`This server’s key isn’t the one this ${phoneWord} knows for it, so Misty won’t connect.`);
         if (found.standing === "unknown") {
           setServer(found);
           return setAsking(true);
@@ -228,7 +229,7 @@ function AddressForm({ navigation, route, account }: Props & { account?: Storage
         open={asking}
         onClose={() => setAsking(false)}
         title={server ? `Trust ${server.port === 22 ? server.host : `${server.host}:${server.port}`}?` : ""}
-        body="This phone hasn’t connected to this server before. Trust it only if this fingerprint matches the one whoever runs the server gives you."
+        body={`This ${phoneWord} hasn’t connected to this server before. Trust it only if this fingerprint matches the one whoever runs the server gives you.`}
         confirm="Trust"
         onConfirm={async () => {
           if (server) await trustServer(server);

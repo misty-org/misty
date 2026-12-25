@@ -125,7 +125,7 @@ it("keeps branch creation local to the reviewed commit and permits cancellation 
   const first = await request("Create branch here");
   const field = within(first).getByRole("textbox", { name: "Branch name" });
   fireEvent.change(field, { target: { value: "topic..invalid" } });
-  confirm(first, "Create branch");
+  confirm(first, "Create");
   expect(api.apply).not.toHaveBeenCalled();
   confirm(first, "Cancel");
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -134,7 +134,7 @@ it("keeps branch creation local to the reviewed commit and permits cancellation 
   const name = within(second).getByRole("textbox", { name: "Branch name" }) as HTMLInputElement;
   expect(name.value).toBe("");
   fireEvent.change(name, { target: { value: "fix/sidebar" } });
-  confirm(second, "Create branch");
+  confirm(second, "Create");
   await waitFor(() =>
     expect(api.apply).toHaveBeenCalledExactlyOnceWith(
       { ...place, account: api.fallback },

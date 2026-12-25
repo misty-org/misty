@@ -17,6 +17,7 @@ import { useNotices } from "@/model/notice_store";
 import { spaceApi, useSpaces } from "@/model/space_store";
 import { NameSheet } from "@/shell/NameSheet";
 import type { Pages } from "@/shell/pages";
+import { phoneWord } from "@/shell/this_phone";
 import { InviteSheet } from "./InviteSheet";
 import { needsSecondFactor } from "./second_factor";
 import { setSpaceOutline, setSpacePicture } from "./space_picture";
@@ -36,7 +37,7 @@ export function SpaceScreen({ route, navigation }: NativeStackScreenProps<Pages,
   return (
     <SpacePage spaceId={id} title="Space settings" onBack={navigation.goBack}>
       {({ space, members, roles }) => (
-        <ScrollView className="flex-1" contentContainerClassName="gap-3 pt-3" contentContainerStyle={{ paddingBottom: bottom + 18 }}>
+        <ScrollView className="flex-1" contentContainerClassName="w-full max-w-3xl self-center gap-3 pt-3" contentContainerStyle={{ paddingBottom: bottom + 18 }}>
           <View className="items-center gap-2 pb-1">
             {canEditSpace(space) ? (
               <>
@@ -58,7 +59,7 @@ export function SpaceScreen({ route, navigation }: NativeStackScreenProps<Pages,
             {spaceCan(space, "space.invite") ? <GroupRow icon={UserPlus} label="Invite people" acts onPress={() => setSheet("invite")} /> : null}
           </RowGroup>
           <RowGroup>
-            <SwitchRow icon={BellOff} label="Mute this Space" line="On this phone, for every chat in it" on={muted} onChange={(on) => useNotices.getState().muteSpace(id, on)} />
+            <SwitchRow icon={BellOff} label="Mute this Space" line={`On this ${phoneWord}, for every chat in it`} on={muted} onChange={(on) => useNotices.getState().muteSpace(id, on)} />
           </RowGroup>
           {canManageSecurity(space) ? <Security spaceId={id} onTurnOn={() => navigation.navigate("TwoFactor")} /> : null}
           {canManageSpaceLifecycle(space, "leave") || canDeleteSpace(space) ? (

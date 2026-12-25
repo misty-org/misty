@@ -3,6 +3,7 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { ShieldCheck } from "lucide-react-native";
 import { client, useAccount } from "@/model/account_store";
 import type { Pages } from "@/shell/pages";
+import { phoneWord } from "@/shell/this_phone";
 import { Waiting } from "./Waiting";
 
 /** The account is open on another device already, so that one has to say this phone belongs to it too. */
@@ -11,7 +12,7 @@ export function ConfirmPhoneScreen({ navigation }: NativeStackScreenProps<Pages,
   return (
     <StepPage
       icon={<Icon icon={ShieldCheck} size={36} color="cream-bright" />}
-      title="Confirm this phone"
+      title={`Confirm this ${phoneWord}`}
       line="Misty now asks for this code on a device where you're signed in already. There it's in Settings, under Security."
       actions={
         <>

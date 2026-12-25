@@ -13,7 +13,7 @@ export function HelperBody({ helper }: { helper: TurnHelper }) {
     <>
       {helper.steps.length ? (
         <ToolList>
-          {helper.steps.map((step) => <ToolRow key={step.id} name={step.name} target={step.detail} state={stepStates[step.state]} />)}
+          {helper.steps.map((step) => <ToolRow key={step.id} kind={step.kind} name={step.name} target={step.detail} state={stepStates[step.state]} />)}
         </ToolList>
       ) : null}
       {summary ? <Markdown text={summary} onCopy={(code) => void Clipboard.setStringAsync(code)} /> : null}

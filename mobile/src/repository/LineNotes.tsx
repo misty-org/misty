@@ -5,6 +5,7 @@ import { Trash2 } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 import { useDoing } from "@/model/asked";
+import { phoneWord } from "@/shell/this_phone";
 import { Byline } from "./Byline";
 import { changeThread, dropNotes, unstage, type Review, type ReviewPlace } from "./review_store";
 
@@ -82,7 +83,7 @@ function Own({ note, label, onRemove }: { note: PRLineDraft; label: string; onRe
         open={removing}
         onClose={() => setRemoving(false)}
         title="Remove this note?"
-        body="It was only on this phone, so it can’t be brought back."
+        body={`It was only on this ${phoneWord}, so it can’t be brought back.`}
         confirm="Remove"
         danger
         onConfirm={onRemove}

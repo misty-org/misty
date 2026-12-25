@@ -3,6 +3,8 @@ import {
   countIconSizing,
   countLeadingRowIcons,
   countSmallIconButtons,
+  countStretchedButtons,
+  countStretchedFields,
   countLegacySizes,
   countLegacyVariants,
   countRawMenuRows,
@@ -301,6 +303,23 @@ export const uiRules = {
     guidance:
       "a shared button's height, width and padding come from its size prop and the bar it sits " +
       "in: drop the size, height, width and padding classes",
+  },
+  "stretched-button": {
+    count: countStretchedButtons,
+    jsx: true,
+    guidance:
+      "a button never stretches across what holds it: drop w-full, flex-1, grow and max-w-full, and " +
+      "put a page's or a form's buttons in a ButtonStack. Only a button that stands as a row or a " +
+      "tile fills its place, with fill, and never a primary or danger one",
+  },
+  "stretched-field": {
+    count: countStretchedFields,
+    jsx: true,
+    guidance:
+      "a field stops at the shared limit: drop max-w-none and max-w-full, and never set " +
+      "--ui-button-max, --ui-field-max or --ui-form-max in a feature. A title over its " +
+      "description, or a search over a pane's list, fills its place with wide; a dialog of short " +
+      "fields takes size sm",
   },
   "small-icon-button": {
     count: countSmallIconButtons,

@@ -5,7 +5,7 @@ const phone = globalThis as unknown as { crypto?: Random; expo?: { uuidv4?: () =
 const systemUuid = () => {
   const made = phone.expo?.uuidv4?.();
   // Guessable numbers would be worse than none.
-  if (!made) throw new Error("This phone couldn't make a random number. Restart Misty.");
+  if (!made) throw new Error("This device couldn't make a random number. Restart Misty.");
   return made.toLowerCase();
 };
 

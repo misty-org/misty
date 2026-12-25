@@ -11,7 +11,6 @@ import {
   cancelQueuedMessage,
   listQueuedMessages,
   reorderQueuedMessages,
-  sendQueuedMessage,
   type MessageRequest,
   type QueuedMessage,
 } from "@misty/work/host/queued_messages";
@@ -20,7 +19,8 @@ import { persist } from "zustand/middleware";
 import { reasonOf } from "./reason";
 import { useDeviceTrust } from "./device_trust_store";
 import { keptOnPhone } from "./kept";
-import { server, ServerError, signHostProof } from "./server";
+import { sendMessage } from "./send_message";
+import { server, ServerError } from "./server";
 import { liveTurn, newId, newTurn } from "./turn_events";
 import type { Computer, Conversation, Workspace } from "./types";
 
@@ -284,7 +284,7 @@ export const useStore = create<Store>()(
             ...(attachments && attachments.length > 0 ? { attachments } : {}),
           };
           if (isBot) {
-            await sendQueuedMessage(server, signHostProof, {
+            await sendMessage({
               computerId: targetDeviceId,
               op: "bot.message",
               args: {
@@ -295,7 +295,7 @@ export const useStore = create<Store>()(
               },
             });
           } else {
-            await sendQueuedMessage(server, signHostProof, {
+            await sendMessage({
               computerId: targetDeviceId,
               op: "conversation.message",
               args: baseArgs,
@@ -325,8 +325,8 @@ export const useStore = create<Store>()(
           const args = { session: id, text: message.text, attachments: message.attachments };
           const sendTo = (computerId: string) =>
             message.op === "bot.message"
-              ? sendQueuedMessage(server, signHostProof, { computerId, op: "bot.message", args: { ...args, provider: conversation.engine_id || "claude" } })
-              : sendQueuedMessage(server, signHostProof, { computerId, op: "conversation.message", args });
+              ? sendMessage({ computerId, op: "bot.message", args: { ...args, provider: conversation.engine_id || "claude" } })
+              : sendMessage({ computerId, op: "conversation.message", args });
           try {
             await sendTo(trimmedTarget);
           } catch (reason) {

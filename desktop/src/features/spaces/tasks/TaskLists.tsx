@@ -172,13 +172,7 @@ export function GlobalWorkbenchTasksPage(props: Omit<WorkbenchTasksProps, "space
           ]}
         />
       </div>
-      <div
-        className={
-          props.hideSpaceSelect
-            ? "grid min-w-0 grid-cols-1 items-center gap-2"
-            : "grid min-w-0 grid-cols-1 items-center gap-2 @lg/tasks:grid-cols-2"
-        }
-      >
+      <div className="grid min-w-0 grid-cols-1 items-center gap-2 @lg/tasks:grid-cols-[repeat(2,minmax(0,var(--ui-field-max)))]">
         {WorkbenchTrackerInbox && (
           <ChoiceGroup
             fill
@@ -355,7 +349,7 @@ export function SingleSpaceWorkbenchTasksPage({
           ]}
         />
       </div>
-      <div className="grid min-w-0 grid-cols-1 items-center gap-2 @lg/tasks:grid-cols-2">
+      <div className="grid min-w-0 grid-cols-1 items-center gap-2 @lg/tasks:grid-cols-[repeat(2,minmax(0,var(--ui-field-max)))]">
         {WorkbenchTrackerInbox && (
           <ChoiceGroup
             fill

@@ -128,7 +128,7 @@ it("requires a separate deletion confirmation for my exact comment", async () =>
   fireEvent.click(await screen.findByRole("button", { name: "Delete comment" }));
   await screen.findByText("response");
   expect(api.changeIssueComment).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Delete on GitHub" }));
+  fireEvent.click(screen.getByRole("button", { name: "Delete" }));
   await waitFor(() =>
     expect(api.changeIssueComment).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ account: "me", url: issue.url }),

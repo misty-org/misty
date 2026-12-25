@@ -1,9 +1,10 @@
 import { useContext, useMemo, useState, type ReactNode } from "react";
-import { Wrench } from "lucide-react";
+import { FolderSearch, Wrench } from "lucide-react";
 import {
   Button,
   ChannelHeader,
   ComposerDock,
+  EmptyState,
   Text,
   devicePlatform,
   type ActionBarItem,
@@ -46,6 +47,8 @@ interface WorkspaceAgentChatProps {
   verifiedBusy: boolean;
   overview?: ReactNode;
   recovery?: ReactNode;
+  /** What the panel itself offers, such as docking another chat beside it. */
+  panelActions?: readonly ActionBarItem[];
   onEditWorkspace(): void;
   onManageEngines(): void;
   onSessionStarted(): void;
@@ -77,6 +80,7 @@ export function WorkspaceAgentChat({
   verifiedBusy,
   overview,
   recovery,
+  panelActions,
   onEditWorkspace,
   onManageEngines,
   onSessionStarted,
@@ -162,8 +166,9 @@ export function WorkspaceAgentChat({
             },
           ]
         : []),
+      ...(panelActions ?? []),
     ];
-  }, [hosted, overviewOpen, sideShown]);
+  }, [hosted, overviewOpen, panelActions, sideShown]);
 
   const header = (
     <ChannelHeader
@@ -233,15 +238,20 @@ export function WorkspaceAgentChat({
                 ))}
               </div>
             )}
-            {!verifiedBusy && !recovery && (
+            {!verifiedBusy && !recovery && !folder?.path ? (
+              // Nothing can start without a folder, so the page says so in its middle, as the
+              // workspace's Files and Changes do, instead of leaving a lone button at the top.
+              <div className="flex min-h-0 flex-1">
+                <EmptyState
+                  icon={FolderSearch}
+                  title="Link a folder to start an agent"
+                  action={{ label: "Link folder", onClick: onEditWorkspace }}
+                />
+              </div>
+            ) : null}
+            {!verifiedBusy && !recovery && folder?.path && (
               <div className="flex flex-col gap-1">
-                {!folder?.path ? (
-                  <div className="pt-2">
-                    <Button variant="secondary" onClick={onEditWorkspace}>
-                      Link folder
-                    </Button>
-                  </div>
-                ) : !launcher.loading && !launcher.error && engineOptions.length === 0 ? (
+                {!launcher.loading && !launcher.error && engineOptions.length === 0 ? (
                   <>
                     <Text size="meta" tone="muted" wrap>
                       {elsewhere

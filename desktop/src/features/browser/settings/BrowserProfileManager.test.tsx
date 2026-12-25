@@ -68,7 +68,7 @@ describe("BrowserProfileManager", () => {
     fireEvent.change(screen.getByLabelText("Domain filter"), {
       target: { value: "github.com" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Confirm import" }));
+    fireEvent.click(screen.getByRole("button", { name: "Import" }));
 
     await waitFor(() =>
       expect(mocks.invoke).toHaveBeenCalledWith(

@@ -660,6 +660,189 @@ cat > /dev/null
     std::thread::sleep(Duration::from_millis(50));
 }
 
+/// Stands in for Claude. It asks before a command and waits until it is answered.
+#[cfg(unix)]
+const ASKS_FIRST: &str = r#"#!/bin/sh
+read -r line
+echo '{"type":"system","subtype":"init","session_id":"sess-app","model":"haiku","tools":[],"mcp_servers":[]}'
+echo '{"type":"control_request","request_id":"ask-1","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"echo hi","description":"Echo"},"tool_use_id":"toolu_1","display_name":"Bash"}}'
+while read -r line; do
+  case "$line" in *control_response*) break ;; esac
+done
+printf '%s\n' "$line" > "$PWD/answered.log"
+echo '{"type":"result","subtype":"success","is_error":false,"result":"done","session_id":"sess-app","usage":{"input_tokens":1,"output_tokens":1}}'
+cat > /dev/null
+"#;
+
+/// The app opens its sessions under a longer key, and the phone only knows the conversation.
+#[cfg(unix)]
+#[test]
+fn the_phone_answers_steers_and_stops_what_the_app_started_but_nobody_elses() {
+    use std::os::unix::fs::PermissionsExt;
+    use std::time::Duration;
+
+    let dir = tempfile::tempdir().unwrap();
+    let cli = dir.path().join("fake-claude");
+    std::fs::write(&cli, ASKS_FIRST).unwrap();
+    std::fs::set_permissions(&cli, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let (remote, settings, _clients, mut rx) = harness(dir.path(), &runtime);
+    settings
+        .apply(HostSettingsPatch {
+            remote_control: Some(true),
+            ..Default::default()
+        })
+        .unwrap();
+    let phone = ProofKey::generate().unwrap();
+    remote
+        .trust(
+            "dev-phone".to_owned(),
+            phone.thumbprint().to_owned(),
+            phone.thumbprint().to_owned(),
+        )
+        .unwrap();
+
+    let key_of = |account: &str, chat: &str, run: &str| format!("claude\n{account}\n{chat}\n{run}");
+    let open = |account: &str, chat: &str, run: &str| {
+        let folder = dir.path().join(run);
+        std::fs::create_dir_all(&folder).unwrap();
+        let spec = engine::hosted::HostedSpec {
+            engine: engine::EngineKind::Claude,
+            thread: engine::ThreadId::from(chat),
+            folder: folder.clone(),
+            extra_dirs: Vec::new(),
+            binary: cli.clone(),
+            env: vec![("PATH".into(), "/usr/bin:/bin".into())],
+            resume: None,
+            selection: Default::default(),
+            policy: engine::adapter::RuntimePolicy::of(engine::modes::MistyMode::Supervised, false),
+            mcp: Value::Null,
+            system: None,
+            budget_usd: None,
+            args: Vec::new(),
+            reported_modes: Vec::new(),
+            thread_config: Value::Null,
+            writable: Vec::new(),
+            observe: Vec::new(),
+            caps: Default::default(),
+            interrupt_timeout_ms: None,
+        };
+        let _entered = runtime.enter();
+        remote
+            .engines
+            .open(
+                0,
+                crate::engines::OpenRequest {
+                    session: key_of(account, chat, run),
+                    run_id: run.into(),
+                    account: account.into(),
+                    spec: serde_json::to_string(&spec).unwrap(),
+                    grants: vec![(folder, true)],
+                    wake: false,
+                },
+            )
+            .unwrap();
+    };
+    // Starts a turn as the app does and gives what the agent asks.
+    let start = |account: &str, chat: &str, run: &str| -> String {
+        open(account, chat, run);
+        let key = key_of(account, chat, run);
+        let input = json!({
+            "turn": run, "text": "go", "attachments": [], "sender": account, "intent": "turn_start",
+        });
+        let sent = remote
+            .engines
+            .send(&key, run.into(), &input.to_string(), run.into(), Vec::new())
+            .unwrap();
+        runtime.block_on(sent).unwrap();
+        for _ in 0..400 {
+            if let Some(request) = remote.engines.session_info(&key).unwrap().waiting.first() {
+                return request.clone();
+            }
+            std::thread::sleep(Duration::from_millis(25));
+        }
+        panic!("the agent never asked");
+    };
+    let mut asked = 0;
+    let mut ask = |op: &str, args: Value| -> Value {
+        asked += 1;
+        let id = format!("req_{asked:020}");
+        let mut frame = signed_frame(&phone, &id, "dev-phone", "dev-computer", op, args);
+        frame["two_factor_verified"] = json!(true);
+        remote.handle_frame(&frame);
+        loop {
+            let frame = next_frame(&runtime, &mut rx);
+            if frame["type"] == "host.answer" && frame["request_id"] == id.as_str() {
+                return frame;
+            }
+        }
+    };
+    let answered = |run: &str| -> String {
+        let log = dir.path().join(run).join("answered.log");
+        for _ in 0..400 {
+            match std::fs::read_to_string(&log) {
+                Ok(text) if text.ends_with('\n') => return text,
+                _ => std::thread::sleep(Duration::from_millis(25)),
+            }
+        }
+        panic!("the agent never heard the answer");
+    };
+    let approval =
+        |decision: &str| json!({ "kind": "approval", "answer": { "decision": decision } });
+
+    // The conversation also has an earlier session that does nothing.
+    open("owner", "sess_allow", "run-before");
+    let request = start("owner", "sess_allow", "run-allow");
+    let args =
+        json!({ "session": "sess_allow", "request_id": request, "answer": approval("allow_once") });
+    let told = ask("remote.turn.answer", args.clone());
+    assert_eq!(told["ok"], true, "{told}");
+    assert!(answered("run-allow").contains("\"allow\""));
+    assert_eq!(ask("remote.turn.answer", args)["ok"], false);
+
+    let request = start("owner", "sess_deny", "run-deny");
+    let told = ask(
+        "approval.answer",
+        json!({ "session": "sess_deny", "request_id": request, "answer": approval("deny") }),
+    );
+    assert_eq!(told["ok"], true, "{told}");
+    assert!(answered("run-deny").contains("\"deny\""));
+
+    start("owner", "sess_stop", "run-stop");
+    let told = ask(
+        "turn.steer",
+        json!({ "run_id": "run-stop", "text": "Hurry", "client_message_id": "m-1" }),
+    );
+    assert_eq!(told["result"]["outcome"], "steered", "{told}");
+    let told = ask(
+        "turn.stop",
+        json!({ "session": "sess_stop", "run_id": "run-stop", "force": true }),
+    );
+    assert_eq!(told["result"]["outcome"], "force_stopped", "{told}");
+
+    let request = start("someone", "sess_theirs", "run-theirs");
+    for op in ["remote.turn.answer", "approval.answer", "turn.stop"] {
+        let told = ask(
+            op,
+            json!({ "session": "sess_theirs", "request_id": request, "answer": approval("allow_once") }),
+        );
+        assert_eq!(told["error"]["code"], "not_found", "{op}: {told}");
+        let words = told["error"]["message"].as_str().unwrap();
+        assert!(!words.contains("sess_"), "{words}");
+    }
+    let theirs = remote
+        .engines
+        .session_info(&key_of("someone", "sess_theirs", "run-theirs"))
+        .unwrap();
+    assert_eq!(theirs.waiting, vec![request]);
+
+    for info in remote.engines.list() {
+        runtime
+            .block_on(remote.engines.close(&info.session))
+            .unwrap();
+    }
+}
+
 #[test]
 fn b5_sync_account_trust_rebinds_pins_self_and_reconciles_confirmations_and_revocations() {
     use std::io::{BufRead as _, BufReader, Write as _};

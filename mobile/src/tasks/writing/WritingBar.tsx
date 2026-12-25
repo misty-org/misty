@@ -1,8 +1,8 @@
 import { writtenHref } from "@misty/work/tasks/task_writing";
-import { ActionSheet, afterSheet, ConfirmSheet, EditBar, EditBarGap, Field, IconButton, Notice, SuggestionRows, type ActionRow } from "@misty/ui-native";
+import { ActionSheet, afterSheet, ConfirmSheet, EditBar, EditBarGap, Field, IconButton, Notice, readingWidth, SuggestionRows, usePaneWidth, type ActionRow } from "@misty/ui-native";
 import { AtSign, Bold, Braces, Code, Columns2, Heading, Image, Italic, Link, List, ListChecks, ListOrdered, Pilcrow, Plus, Rows2, SquareCode, Strikethrough, Table, TextQuote, Trash2 } from "lucide-react-native";
 import { useState } from "react";
-import { useWindowDimensions, View } from "react-native";
+import { View } from "react-native";
 import { Face } from "@/chats/Face";
 import { askedFor, withMention } from "@/chats/mention";
 import { heading, markLines, wrap, type Written } from "@/library/edit/markdown";
@@ -49,7 +49,8 @@ export function WritingBar({ writing, files, problem, onRetry }: { writing: Writ
   /** What the sheet with a field asks for. It keeps its words while it slides away. */
   const [about, setAbout] = useState<"caption" | "language" | "link">("link");
   const [typed, setTyped] = useState("");
-  const { width } = useWindowDimensions();
+  // A picture is measured against the words it stands in.
+  const width = Math.min(usePaneWidth(), readingWidth);
   const { written, change } = writing;
   const code = codeAt(written);
   const picture = code ? undefined : pictureAt(written);

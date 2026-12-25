@@ -61,7 +61,7 @@ function LimitsPage({ computer, line, choose, onBack, over }: PageProps) {
       {({ providers }) => (
         <ScrollView
           className="flex-1"
-          contentContainerClassName="gap-3 pt-3"
+          contentContainerClassName="w-full max-w-3xl self-center gap-3 pt-3"
           contentContainerStyle={{ paddingBottom: bottom + 18 }}
           refreshControl={<RefreshControl refreshing={doing === "refresh"} onRefresh={() => void ask("refresh", { refresh: true })} />}
         >
@@ -99,7 +99,7 @@ function HistoryPage({ computer, line, choose, onBack, over, metric }: PageProps
         return (
           <ScrollView
             className="flex-1"
-            contentContainerClassName="grow gap-4 pt-4"
+            contentContainerClassName="w-full max-w-3xl self-center grow gap-4 pt-4"
             contentContainerStyle={{ paddingBottom: bottom + 18 }}
             refreshControl={
               <RefreshControl

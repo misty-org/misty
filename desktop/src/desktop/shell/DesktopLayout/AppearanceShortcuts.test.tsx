@@ -126,7 +126,7 @@ it("uses a preview until applied and restores the active mode when remounted", a
   fireEvent.click(screen.getByRole("button", { name: "Canvas #161f24" }));
   expect(canvas()).toBe(original);
   expect(localStorage.getItem(paletteKey)).toBeNull();
-  fireEvent.click(control("Apply colors"));
+  fireEvent.click(control("Apply"));
   expect(canvas()).toBe("#161f24");
   expect(host.edit).not.toHaveBeenCalled();
   view.unmount();
@@ -139,7 +139,7 @@ it("uses a preview until applied and restores the active mode when remounted", a
   expect(canvas()).toBe("#161f24");
   key("U");
   fireEvent.click(control("Reset dark"));
-  fireEvent.click(control("Apply colors"));
+  fireEvent.click(control("Apply"));
   expect(canvas()).toBe(original);
   expect(localStorage.getItem(paletteKey)).toBeNull();
 });
@@ -169,7 +169,7 @@ it.each(["session", "another window", "storage"])(
       vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
         throw Error("unavailable");
       });
-    fireEvent.click(control("Apply colors"));
+    fireEvent.click(control("Apply"));
     expect(screen.getByRole("alert")).toBeTruthy();
     expect(canvas()).not.toBe("#161f24");
   },

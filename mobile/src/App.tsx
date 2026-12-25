@@ -124,7 +124,10 @@ import { StatusScreen } from "./settings/StatusScreen";
 import { StorageScreen } from "./settings/StorageScreen";
 import { TwoFactorScreen } from "./settings/TwoFactorScreen";
 import { WhatsNewScreen } from "./settings/WhatsNewScreen";
+import { besideOptions, PageBeside, PagesBeside } from "./shell/Beside";
 import { Home } from "./shell/Home";
+import { openTab } from "./shell/home_tab";
+import { useBeside } from "./shell/opened";
 import type { Pages } from "./shell/pages";
 import { useTypingEnds } from "./shell/typing_ends";
 import { ChannelAccessScreen } from "./spaces/ChannelAccessScreen";
@@ -163,6 +166,7 @@ export function App() {
   useTypingEnds();
   const [page, setPage] = useState<keyof Pages>("Home");
   const [ready, setReady] = useState(false);
+  const beside = useBeside();
   const light = useColorScheme() === "light";
   const base = light ? DefaultTheme : DarkTheme;
   const { account, stop, check } = useAccount();
@@ -192,7 +196,8 @@ export function App() {
   }, [confirming, ready]);
 
   useEffect(() => {
-    if (!inside) return;
+    // Whoever signs in next starts on Work.
+    if (!inside) return openTab("work");
     return startUpdates();
   }, [inside]);
 
@@ -220,7 +225,11 @@ export function App() {
               {ready && inside && <OpenedLinks />}
               {ready && settingUp && account && !stop && <OpenedCodeLink />}
               <DiffColors value={diffColors}>
-              <Stack.Navigator screenOptions={{ headerShown: false, fullScreenGestureEnabled: true }}>
+              <Stack.Navigator
+                layout={(props) => <PagesBeside {...props} />}
+                screenLayout={(props) => <PageBeside {...props} />}
+                screenOptions={({ route, navigation }) => ({ headerShown: false, ...besideOptions(beside, route, navigation) })}
+              >
                 {covered ? (
                   <Stack.Screen name="Stopped" component={StoppedScreen} />
                 ) : !account || ended ? (

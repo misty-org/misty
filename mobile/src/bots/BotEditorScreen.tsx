@@ -40,6 +40,7 @@ import {
 import { useChats } from "@/model/chat_store";
 import { useDeviceTrust } from "@/model/device_trust_store";
 import type { Pages } from "@/shell/pages";
+import { phoneWord } from "@/shell/this_phone";
 import { bypassWarning, cardDisplay } from "./card_display";
 
 const siteText = (site: BotSiteConfig) => site.origin.replace(/^https:\/\//i, "");
@@ -294,7 +295,7 @@ export function BotEditorScreen({ route, navigation }: NativeStackScreenProps<Pa
             }
             signature={{
               version: nextVersion,
-              signerDevice: "This phone",
+              signerDevice: `This ${phoneWord}`,
               status: existing ? "needs_resign" : "unsigned",
             }}
             confirmLabel={existing ? "Sign & save" : "Sign & create"}

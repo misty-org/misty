@@ -14,6 +14,7 @@ use super::{
     IncomingRequest, RemoteControl, MAX_DIFF_BYTES, MAX_LIST_ENTRIES, MAX_READ_BYTES,
 };
 use crate::device_trust::{DeviceConfirmNote, DeviceRevokeNote};
+use crate::engines::Meant;
 use crate::terminals::OpenRequest as TerminalOpenRequest;
 
 impl RemoteControl {
@@ -90,31 +91,31 @@ impl RemoteControl {
             .collect()
     }
 
-    fn resolve_engine_session(&self, args: &Value) -> Result<String, (&'static str, String)> {
-        let session = args
-            .get("session")
-            .and_then(Value::as_str)
-            .filter(|s| !s.is_empty());
-        let run = args
-            .get("run_id")
-            .and_then(Value::as_str)
-            .filter(|s| !s.is_empty());
-        if session.is_none() && run.is_none() {
+    fn resolve_engine_session(
+        &self,
+        args: &Value,
+        by: &str,
+    ) -> Result<String, (&'static str, String)> {
+        let given = |key: &str| {
+            args.get(key)
+                .and_then(Value::as_str)
+                .filter(|value| !value.is_empty())
+        };
+        let (session, run_id) = (given("session"), given("run_id"));
+        if session.is_none() && run_id.is_none() {
             return Err(("invalid", "Missing session or run_id.".into()));
         }
-        let target = self
-            .engines
-            .list()
-            .into_iter()
-            .find(|e| {
-                session.is_none_or(|s| s == e.session)
-                    && run.is_none_or(|r| r == e.run_id || Some(r) == e.open_turn.as_deref())
+        self.engines
+            .find(&Meant {
+                session,
+                run_id,
+                request: given("request_id"),
+                by,
             })
             .ok_or((
                 "not_found",
                 "The engine session is no longer active.".into(),
-            ))?;
-        Ok(target.session)
+            ))
     }
 
     pub(super) fn dispatch(
@@ -322,7 +323,8 @@ impl RemoteControl {
                 Ok(DispatchOutcome::Now(json!({ "ok": true })))
             }
             "approval.answer" => {
-                let session = self.resolve_engine_session(args)?;
+                let by = self.owner_actor_id(&request.from_device_id);
+                let session = self.resolve_engine_session(args, &by)?;
                 if let (Some(ask), Some(verdict)) = (
                     args.get("ask").and_then(Value::as_u64),
                     args.get("verdict").and_then(Value::as_str),
@@ -340,7 +342,6 @@ impl RemoteControl {
                     }
                     None => return Err(("invalid", "Missing answer or verdict.".into())),
                 };
-                let by = self.owner_actor_id(&request.from_device_id);
                 let fut = self
                     .engines
                     .answer(&session, ask_id, &answer_str, by)
@@ -349,7 +350,8 @@ impl RemoteControl {
                 Ok(DispatchOutcome::Async)
             }
             "turn.steer" => {
-                let session = self.resolve_engine_session(args)?;
+                let sender = self.owner_actor_id(&request.from_device_id);
+                let session = self.resolve_engine_session(args, &sender)?;
                 let text = str_arg(args, "text")?;
                 let run_id = args
                     .get("run_id")
@@ -370,7 +372,7 @@ impl RemoteControl {
                     turn: engine::TurnId::from(turn_id.as_str()),
                     text: text.to_owned(),
                     attachments: Vec::new(),
-                    sender: self.owner_actor_id(&request.from_device_id),
+                    sender,
                     intent: engine::items::InputIntent::Steer,
                 };
                 let input_json = serde_json::to_string(&turn_input)
@@ -383,10 +385,10 @@ impl RemoteControl {
                 Ok(DispatchOutcome::Async)
             }
             "turn.stop" => {
-                let session = self.resolve_engine_session(args)?;
-                let force = args.get("force").and_then(Value::as_bool).unwrap_or(false);
                 // Any confirmed device of the same owner can stop any turn (including scheduled/Bot turns).
                 let by = self.owner_actor_id(&request.from_device_id);
+                let session = self.resolve_engine_session(args, &by)?;
+                let force = args.get("force").and_then(Value::as_bool).unwrap_or(false);
                 // Cancel any delegated child exchanges owned by this session's active job.
                 if let Some((job_id, _)) = self
                     .active_jobs

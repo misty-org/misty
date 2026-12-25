@@ -280,20 +280,18 @@ fn is_automated_turn_sender(turn_sender: &str) -> bool {
         || turn_sender.starts_with("automation:")
 }
 
+/// Whether both are the same person. The app names its person by account alone, and other devices
+/// add the device.
+pub fn same_owner(one: &str, other: &str) -> bool {
+    let owner = |identity| extract_owner(identity).unwrap_or(identity);
+    !one.trim().is_empty() && !other.trim().is_empty() && owner(one) == owner(other)
+}
+
 pub fn may_steer_or_stop(turn_sender: &str, user: &str) -> bool {
     if user.trim().is_empty() || turn_sender.trim().is_empty() {
         return false;
     }
-    if turn_sender == user {
-        return true;
-    }
-    if is_automated_turn_sender(turn_sender) {
-        return true;
-    }
-    if let (Some(a), Some(b)) = (extract_owner(turn_sender), extract_owner(user)) {
-        return a == b;
-    }
-    false
+    is_automated_turn_sender(turn_sender) || same_owner(turn_sender, user)
 }
 
 /// Authorizes stop/steer for single-owner hosts where `same_owner_control` means

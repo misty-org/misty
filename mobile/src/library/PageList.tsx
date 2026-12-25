@@ -1,7 +1,7 @@
-import { Text } from "@misty/ui-native";
+import { Text, usePaneWidth } from "@misty/ui-native";
 import { Image } from "expo-image";
 import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
-import { PixelRatio, Pressable, View, useWindowDimensions, type GestureResponderEvent } from "react-native";
+import { PixelRatio, Pressable, View, type GestureResponderEvent } from "react-native";
 import { dropFile, pictureFile } from "./contents";
 import { ZoomList, type ZoomHandle, type Zoomed } from "./ZoomList";
 
@@ -114,7 +114,7 @@ export function PageList({
   /** Told once the pages have come to rest, and with nothing when they move again. */
   onRest?: (view?: PageView) => void;
 }) {
-  const { width: screen } = useWindowDimensions();
+  const screen = usePaneWidth();
   const [sharp, setSharp] = useState(1);
   const across = screen - gap * 2;
   const heights = useMemo(() => pages.map((page) => (across * page.height) / Math.max(page.width, 1)), [across, pages]);

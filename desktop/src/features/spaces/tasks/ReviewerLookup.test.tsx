@@ -115,7 +115,7 @@ it("lazily lists reviewers, filters loaded pages and requires a separate confirm
   expect(screen.getByRole("combobox")).toBe(document.activeElement);
   expect(api.changeReviewer).not.toHaveBeenCalled();
   fireEvent.click(await screen.findByText("@person"));
-  await click("Request review");
+  await click("Request");
   await waitFor(() => expect(api.pullRequests).toHaveBeenCalledTimes(2));
   expect(api.changeReviewer).toHaveBeenCalledExactlyOnceWith(target, {
     page: 1,
@@ -139,7 +139,7 @@ it("loads inherited GitLab members, uses the MR revision and preserves the selec
   await click("Manage reviewers");
   await click("Load more");
   fireEvent.click(await screen.findByText("@next"));
-  await click("Request review");
+  await click("Request");
   const exact = { ...target, remote, url, headSha };
   expect(api.reviewers).toHaveBeenLastCalledWith(exact, 2);
   expect(api.changeReviewer).toHaveBeenCalledExactlyOnceWith(exact, {
@@ -156,7 +156,7 @@ it("rereads after an unconfirmed removal and never retries a write automatically
   await manage();
   fireEvent.click(await screen.findByText("@existing"));
   expect(api.changeReviewer).not.toHaveBeenCalled();
-  await click("Remove request");
+  await click("Remove");
   await waitFor(() => expect(api.pullRequests).toHaveBeenCalledTimes(2));
   expect(api.changeReviewer).toHaveBeenCalledExactlyOnceWith(target, {
     page: 1,
@@ -197,7 +197,7 @@ it("preserves the read-only list if the provider cannot establish the account", 
 it("dismisses a pending confirmation when switching Space and ignores late responses", async () => {
   await manage();
   fireEvent.click(await screen.findByText("@person"));
-  await screen.findByRole("button", { name: "Request review" });
+  await screen.findByRole("button", { name: "Request" });
   api.space = "other";
   act(() => api.invalidate());
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -237,7 +237,7 @@ it("pins the review owner, holds a pending write and ignores repeat activation",
   await manage();
   fireEvent.click(await screen.findByText("@person"));
   expect(await screen.findByText(/org\/repo#7.*aaaaaaaa/)).toBeTruthy();
-  const submit = await screen.findByRole("button", { name: "Request review" });
+  const submit = await screen.findByRole("button", { name: "Request" });
   fireEvent.click(submit);
   fireEvent.click(submit);
   fireEvent.keyDown(submit, { key: "Escape" });
@@ -274,7 +274,7 @@ it("does not steal focus on a changed revision after a denied reviewer change", 
   await manage();
   fireEvent.click(await screen.findByText("@person"));
   api.pullRequests.mockResolvedValue([{ ...pr, headSha: "b".repeat(40) }]);
-  await click("Request review");
+  await click("Request");
   await waitFor(() => expect(api.pullRequests).toHaveBeenCalledTimes(2));
   expect(await screen.findByRole("button", { name: "Manage reviewers" })).not.toBe(
     document.activeElement,
@@ -323,7 +323,7 @@ it("keeps overlapping team and user IDs distinct and confirms the exact team fro
   fireEvent.keyDown(search, { key: "Enter" });
   await screen.findByText(/team @org\/support using @viewer.*notify team members/);
   expect(api.changeReviewer).not.toHaveBeenCalled();
-  await click("Request review");
+  await click("Request");
   await waitFor(() =>
     expect(api.changeReviewer).toHaveBeenCalledExactlyOnceWith(target, {
       action: "request",
@@ -345,7 +345,7 @@ it("allows explicit removal from an exact requested snapshot even when teams can
   fireEvent.click(screen.getByText("@org/engineering"));
   await screen.findByText(/Remove the review request for team @org\/engineering using @viewer/);
   expect(api.changeReviewer).not.toHaveBeenCalled();
-  await click("Remove request");
+  await click("Remove");
   await waitFor(() =>
     expect(api.changeReviewer).toHaveBeenCalledExactlyOnceWith(target, {
       action: "remove",

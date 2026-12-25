@@ -23,6 +23,7 @@ export function EngineHelpers(props: {
           return (
             <li key={helper.id}>
               <ToolRow
+                kind="agent"
                 name={helperWords[helper.state]}
                 target={helperName(helper)}
                 meta={helperSteps(helper)}

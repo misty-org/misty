@@ -93,7 +93,7 @@ export function SignInSheet() {
 
   return (
     <Dialog open={open} onOpenChange={(next) => (next || busy ? undefined : finish())}>
-      <DialogContent aria-describedby={undefined} className="max-w-110">
+      <DialogContent aria-describedby={undefined} size="form">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
@@ -122,21 +122,22 @@ export function SignInSheet() {
             <RegisterForm onSuccess={signedIn} />
           ) : null}
         </DialogBody>
-        <DialogFooter className="justify-between">
-          {screen === "cloud" ? (
-            <BackButton disabled={busy} onClick={() => setScreen("signin")} />
-          ) : screen === "signin" ? (
-            <Button variant="quiet" onClick={() => setScreen("register")}>
-              Create account
-            </Button>
-          ) : screen === "register" ? (
-            <Button variant="quiet" onClick={() => setScreen("signin")}>
-              Sign in instead
-            </Button>
-          ) : (
-            <span />
-          )}
-          <Button variant="secondary" disabled={busy} onClick={finish}>
+        <DialogFooter
+          start={
+            screen === "cloud" ? (
+              <BackButton disabled={busy} onClick={() => setScreen("signin")} />
+            ) : screen === "signin" ? (
+              <Button variant="quiet" onClick={() => setScreen("register")}>
+                Create account
+              </Button>
+            ) : screen === "register" ? (
+              <Button variant="quiet" onClick={() => setScreen("signin")}>
+                Sign in instead
+              </Button>
+            ) : null
+          }
+        >
+          <Button variant="quiet" disabled={busy} onClick={finish}>
             Not now
           </Button>
         </DialogFooter>

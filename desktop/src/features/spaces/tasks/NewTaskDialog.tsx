@@ -405,7 +405,7 @@ export function NewTaskDialog({
               disabled={!title.trim() || !projectId || busy}
               onClick={() => void create()}
             >
-              <span>Create task</span>
+              Create
             </Button>
           </DialogFooter>
         </DialogContent>

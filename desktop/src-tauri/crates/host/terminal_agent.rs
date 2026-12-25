@@ -70,6 +70,9 @@ pub(super) fn flags(engine: protocol::TerminalAgent) -> &'static [&'static str] 
         protocol::TerminalAgent::Rovo => &["rovodev", "run"],
         protocol::TerminalAgent::Hermes => &["--tui"],
         protocol::TerminalAgent::Dsh => &["."],
+        // The CLI's shared background server lives outside this terminal's sandbox, where it
+        // can't be started or looked up, so the CLI runs without it here.
+        protocol::TerminalAgent::Codex => &["--no-daemon"],
         // Leave workspace trust to the person in the CLI.
         _ => &[],
     }
@@ -206,7 +209,7 @@ mod tests {
             flags(protocol::TerminalAgent::Gemini),
             ["--approval-mode", "default"]
         );
-        assert!(flags(protocol::TerminalAgent::Codex).is_empty());
+        assert_eq!(flags(protocol::TerminalAgent::Codex), ["--no-daemon"]);
     }
 
     #[test]

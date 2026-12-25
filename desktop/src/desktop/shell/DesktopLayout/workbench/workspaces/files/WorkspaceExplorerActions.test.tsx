@@ -446,6 +446,6 @@ it("reviews a folder copy before submitting its original revision", async () => 
   renderExplorer();
   const dialog = await choose("Duplicate folder", "src");
   expect(calls()).toHaveLength(0);
-  fireEvent.click(within(dialog).getByRole("button", { name: "Duplicate folder" }));
+  fireEvent.click(within(dialog).getByRole("button", { name: "Duplicate" }));
   await waitFor(() => sent({ action: "duplicate", relative: "src", expected: "directory" }));
 });

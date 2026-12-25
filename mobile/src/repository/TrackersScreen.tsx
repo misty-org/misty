@@ -14,6 +14,7 @@ import { useStore } from "@/model/store";
 import type { Computer } from "@/model/types";
 import { useWorkspaceTree } from "@/model/workspace_store";
 import type { Pages, PagesNavigation } from "@/shell/pages";
+import { phoneWord } from "@/shell/this_phone";
 import { askTracker } from "./tracker_requests";
 
 const trackers: { value: ExternalTrackerProvider; label: string }[] = [
@@ -80,7 +81,7 @@ function Tracker({ tracker, computer, start, navigation }: { tracker: ExternalTr
   const { answer: tree } = useWorkspaceTree(computer);
 
   if (!status) return <PaneLoading label="Checking connection" problem={connection.problem} onRetry={() => void connect()} />;
-  if (!connectionId) return <EmptyState title={`${computer.name} isn’t connected to ${name}`} line="Connect it in Misty on that computer, under Linear and Jira issues. The key stays there and never comes to this phone." />;
+  if (!connectionId) return <EmptyState title={`${computer.name} isn’t connected to ${name}`} line={`Connect it in Misty on that computer, under Linear and Jira issues. The key stays there and never comes to this ${phoneWord}.`} />;
   const go = () => {
     setIssues(undefined);
     setAsked({ text: query.trim() });

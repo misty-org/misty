@@ -7,16 +7,17 @@ import type { Conversation } from "@/model/types";
 
 export function ConversationRow({
   conversation,
+  active,
   onPress,
   ...rowActions
-}: { conversation: Conversation; onPress: () => void } & RowActions) {
+}: { conversation: Conversation; /** It is open beside the list. */ active?: boolean; onPress: () => void } & RowActions) {
   const { workspace, computer } = usePlace(conversation);
   const state = stateOf(conversation);
   const line = lineOf(conversation, computer?.name);
   const large = useLargeText();
   const at = <Text size="meta" tone="muted" className="tabular-nums">{shortTime(Date.parse(conversation.updated_at))}</Text>;
   return (
-    <Press {...rowActions} scrolls wash="bg-row-active" className="flex-row gap-3 bg-charcoal-bg px-4 py-2.5" onPress={onPress}>
+    <Press {...rowActions} scrolls active={active} wash="bg-row-active" className="flex-row gap-3 bg-charcoal-bg px-4 py-2.5" onPress={onPress}>
       <View className="pt-0.5">
         <Mark of={`engine:${conversation.engine_id}`} size={21} />
       </View>

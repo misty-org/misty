@@ -12,19 +12,39 @@
   <a href="https://github.com/misty-org/misty/releases">Download</a>
 </p>
 
-Misty is an open-source agentic development environment for desktop and mobile. Your agents run on authorized computers using your own engine sign-ins. A [Misty server](https://github.com/misty-org/misty-server) coordinates the team's Spaces. People and their agents can edit the same live document while each person controls their own work.
+**Tools that people and agents use together.**
 
-The [system map](docs/system-map.svg) shows how the parts fit together.
+Misty is an open-source, multiplayer workspace for desktop and mobile. You and your agents use the same editor, browser, files and calendar. In a Space, you share chat, tasks and live documents with your teammates and their agents. AI becomes something you work with, instead of a chatbot you copy answers from.
+
+## Why we're building it
+
+Most AI lives in a chat box, away from the work. People carry the context in and carry the answers back out, and everyone on a team does it alone.
+
+We want agents to work where people already work:
+
+- **The same tools.** A tool in Misty should be good for a person to use by hand and give an agent a proper way to use it too.
+- **Multiplayer from the start.** People bring their own agents into a shared Space, and everyone can edit the same live document.
+- **You stay in control.** Only you can approve, stop or steer your agents. Bots draft replies, and nothing is posted until you approve it.
+- **Yours to run and change.** Agents run on computers you choose, with your own sign-ins. Misty is open source, and you can host the server yourself.
+
+## What it looks like
+
+Your group talks through a trip, an event or a launch in a Space. Your agent turns the conversation into a plan, and you both edit it. It looks up options, puts the costs in a sheet and drafts an update for the group. You change what you don't like, then approve the message.
 
 ## What's inside
 
-- **Agents on any engine.** Run Claude Code, Codex, Grok, Antigravity or Gemini CLI side by side, inside folders you grant or separate git worktrees, on this computer, a paired one or over SSH. You get approval cards, activity timelines, terminals that keep running, and an embedded browser you can watch or take over.
-- **Bots.** Agents with their own computer, private thread, schedules and memory. They can hand work to your other computers.
-- **Spaces.** Channels, DMs, calls and live artifacts for people and their agents.
-- **Work & Tasks.** Work shows repositories, worktrees, diffs and commits. Tasks holds tasks, pull requests, issues and checks.
+- **Spaces.** Channels, DMs, calls and shared work for people and their agents.
 - **Library.** Docs, Sheets, Slides, Canvas and Whiteboard, edited live with teammates and agents.
+- **Tasks and Calendar.** Plan work together, hand a task to your agent, and see your Bots' work beside your own.
+- **Files.** Your own files on this computer, your other computers and the storage you connect. Agents ask before they look.
+- **Browser.** Browse beside your agents, watch what they do and take over when you want to. macOS only for now.
+- **Work and Editor.** Run Claude Code, Codex, Grok, Antigravity or Gemini CLI side by side, on this computer, a paired one or over SSH. Edit code with your agents, then keep or undo each change.
+- **Bots.** Agents with their own thread, schedule and memory. Each job runs on a computer you pick.
+- **Memory.** Notes your agents can use, private until you share them with a Space.
 - **Hub.** Skills and MCP servers for your agents.
-- **Mobile.** Pair your phone to follow work, start it and answer approvals.
+- **Mobile.** Follow work, start it and answer approvals from your phone.
+
+The [system map](docs/system-map.svg) shows how the parts fit together.
 
 ## Install
 
@@ -40,7 +60,7 @@ We're actively looking for contributors and design-minded builders, especially *
 
 ## Repositories
 
-- [`misty`](https://github.com/misty-org/misty): Desktop and mobile Tauri + React app
+- [`misty`](https://github.com/misty-org/misty): The desktop app (Tauri and React) and the phone app (React Native)
 - [`misty-ui`](https://github.com/misty-org/misty-ui): Shared React + Tailwind v4 design system (`@misty/ui`)
 - [`misty-server`](https://github.com/misty-org/misty-server): Self-hostable sync, Spaces, and realtime server
 

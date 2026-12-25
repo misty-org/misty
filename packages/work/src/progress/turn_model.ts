@@ -1,13 +1,23 @@
 import type { AiProgressItem } from "../runs/invocation_types";
 import { planWaiting, questionWaiting, type TurnView } from "../turns/turn_view";
-import { stepArgs, stepSaid, stepTarget, toolParts } from "./progress_timeline";
+import { runningStep, stepView } from "./step_view";
+import type { ToolKind } from "./tool_words";
 
 export function turnPhrase(props: {
   progress: AiProgressItem[] | undefined;
   engine: TurnView | undefined;
   writing: boolean;
   waitingOnApp?: boolean;
-}): { phrase: string; waiting: boolean; talking: boolean; since?: number } {
+  /** The project's folder, which its files are named from. */
+  folder?: string;
+}): {
+  phrase: string;
+  waiting: boolean;
+  talking: boolean;
+  since?: number;
+  /** What sort of step is running, for the line's glyph. */
+  kind?: ToolKind;
+} {
   const { engine } = props;
   if (props.waitingOnApp || engine?.approvals.length || engine?.questions.some(questionWaiting))
     return { phrase: "Waiting for you", waiting: true, talking: false };
@@ -24,18 +34,15 @@ export function turnPhrase(props: {
   }
   if (engine?.compacting)
     return { phrase: "Compacting the conversation", waiting: false, talking: false };
-  const running = [...(props.progress ?? [])]
-    .reverse()
-    .find((item) => item.type === "tool" && item.state === "running");
-  if (running?.type === "tool") {
-    const said = stepSaid(running);
-    const { verb, subject } = toolParts(running.name, true, stepArgs(running));
-    const target = stepTarget(running) || subject;
+  const running = runningStep(props.progress);
+  if (running) {
+    const { kind, verb, said, target } = stepView(running, props.folder);
     return {
       phrase: said || (target ? `${verb} ${target}` : verb),
       waiting: false,
       talking: false,
       since: running.startedAt,
+      kind,
     };
   }
   if (engine?.background)
@@ -44,5 +51,10 @@ export function turnPhrase(props: {
       waiting: false,
       talking: false,
     };
-  return { phrase: props.writing ? "Writing" : "Thinking", waiting: false, talking: true };
+  return {
+    phrase: props.writing ? "Writing" : "Thinking",
+    waiting: false,
+    talking: true,
+    kind: props.writing ? undefined : "thought",
+  };
 }

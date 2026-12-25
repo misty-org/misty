@@ -9,11 +9,19 @@ import {
   DialogHeader,
   DialogTitle,
   Field,
+  InlineLink,
   Input,
 } from "@misty/ui";
 import { inviteToken } from "@misty/work/spaces/invite_token";
 
-export function JoinWithInvite({ onJoin }: { onJoin?: () => void } = {}) {
+export function JoinWithInvite({
+  inline = false,
+  onJoin,
+}: {
+  /** A link inside a line of text instead of a button. */
+  inline?: boolean;
+  onJoin?: () => void;
+} = {}) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [link, setLink] = useState("");
@@ -28,9 +36,13 @@ export function JoinWithInvite({ onJoin }: { onJoin?: () => void } = {}) {
   };
   return (
     <>
-      <Button type="button" variant="quiet" onClick={() => setOpen(true)}>
-        Join with an invite
-      </Button>
+      {inline ? (
+        <InlineLink onClick={() => setOpen(true)}>Join with an invite</InlineLink>
+      ) : (
+        <Button variant="quiet" onClick={() => setOpen(true)}>
+          Join with an invite
+        </Button>
+      )}
       <Dialog
         open={open}
         onOpenChange={(next) => {
@@ -38,7 +50,7 @@ export function JoinWithInvite({ onJoin }: { onJoin?: () => void } = {}) {
           setError("");
         }}
       >
-        <DialogContent>
+        <DialogContent size="sm">
           <DialogHeader>
             <DialogTitle>Join with an invite</DialogTitle>
           </DialogHeader>
@@ -59,10 +71,10 @@ export function JoinWithInvite({ onJoin }: { onJoin?: () => void } = {}) {
             </Field>
           </DialogBody>
           <DialogFooter>
-            <Button variant="quiet" size="lg" onClick={() => setOpen(false)}>
+            <Button variant="quiet" onClick={() => setOpen(false)}>
               Cancel
             </Button>
-            <Button variant="primary" size="lg" disabled={!link.trim()} onClick={join}>
+            <Button variant="primary" disabled={!link.trim()} onClick={join}>
               Join
             </Button>
           </DialogFooter>

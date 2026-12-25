@@ -134,7 +134,7 @@ describe("deleting a message", () => {
     const onOpenChange = vi.fn();
     render(<DeleteMessageDialog open onOpenChange={onOpenChange} onConfirm={onConfirm} />);
     expect(screen.getByText("Delete this message?")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Delete message" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     expect(onConfirm).toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onOpenChange).toHaveBeenCalledWith(false);

@@ -15,7 +15,6 @@ import {
   Field,
   FieldError,
   Input,
-  Kbd,
   MenuTrigger,
   SidewaysScroll,
   Text,
@@ -372,7 +371,7 @@ function IssueDraft({
           )}
           {error && <FieldError message={error} />}
         </DialogBody>
-        <DialogFooter start={<Kbd>{desktopOs() === "macos" ? "⌘↵" : "Ctrl+Enter"}</Kbd>}>
+        <DialogFooter>
           <Button variant="quiet" disabled={busy} onClick={onClose}>
             Cancel
           </Button>
@@ -381,7 +380,7 @@ function IssueDraft({
             disabled={busy || !ready || !title.trim()}
             onClick={() => void submit()}
           >
-            Create issue
+            Create
           </Button>
         </DialogFooter>
       </DialogContent>

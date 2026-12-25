@@ -101,6 +101,8 @@ const page = {
   hasMore: false,
 };
 const press = async (name: string) => fireEvent.click(await screen.findByRole("button", { name }));
+// The dialog's corner button is also named Close, so press the one whose text says it.
+const pressClose = async () => fireEvent.click(await screen.findByText("Close"));
 const scroll = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
 beforeEach(() => {
   HTMLElement.prototype.scrollIntoView = vi.fn();
@@ -141,7 +143,7 @@ it("loads only on request, confirms one exact GitHub label delta and retains the
   await press("Back");
   expect(api.changeTrackerField).not.toHaveBeenCalled();
   fireEvent.click(await screen.findByText("Add " + label.name));
-  await press("Add label");
+  await press("Add");
   await waitFor(() => expect(api.issues).toHaveBeenCalledTimes(2));
   expect(api.changeTrackerField).toHaveBeenCalledExactlyOnceWith(target, {
     revision,
@@ -191,8 +193,8 @@ it("reloads after a lost acknowledgement and does not replay the removal", async
   render(<ProjectIssuesView {...props} />);
   await press("Edit labels");
   fireEvent.click(await screen.findByText("Remove help"));
-  await press("Remove label");
-  await press("Remove label");
+  await press("Remove");
+  await press("Remove");
   expect(api.changeTrackerField).toHaveBeenCalledExactlyOnceWith(target, {
     revision,
     viewer,
@@ -277,7 +279,7 @@ it("reviews only changed text and requires explicit confirmation on the pinned p
   await press("Edit pull request");
   const body = await screen.findByLabelText("Description");
   fireEvent.change(body, { target: { value: "@no file\nNew detail  " } });
-  await press("Review changes");
+  await press("Review");
   expect(screen.getByText("Current description")).toBeTruthy();
   expect(screen.getByText("New description")).toBeTruthy();
   expect(screen.queryByText("New title")).toBeNull();
@@ -285,8 +287,8 @@ it("reviews only changed text and requires explicit confirmation on the pinned p
   await press("Back");
   await press("Cancel");
   await press("Keep editing");
-  await press("Review changes");
-  await press("Save changes");
+  await press("Review");
+  await press("Save");
   await waitFor(() => expect(api.pullRequests).toHaveBeenCalledTimes(2));
   expect(api.updateTrackerDetails).toHaveBeenCalledExactlyOnceWith(
     { ...target, headSha: pr.headSha, url: pr.url },
@@ -304,8 +306,8 @@ it("keeps issue drafts after a lost response and refreshes untouched fields befo
   await press("Edit issue");
   const title = await screen.findByLabelText("Title");
   fireEvent.change(title, { target: { value: "New story" } });
-  await press("Review changes");
-  await press("Save changes");
+  await press("Review");
+  await press("Save");
   await screen.findByText(/Couldn’t confirm this change/);
   const newer = { ...details, body: "Their updated note", revision: "e".repeat(64) };
   api.trackerDetails.mockResolvedValue(newer);
@@ -315,8 +317,8 @@ it("keeps issue drafts after a lost response and refreshes untouched fields befo
   );
   expect((screen.getByLabelText("Title") as HTMLInputElement).value).toBe("New story");
   expect(api.updateTrackerDetails).toHaveBeenCalledTimes(1);
-  await press("Review changes");
-  await press("Save changes");
+  await press("Review");
+  await press("Save");
   await waitFor(() => expect(api.issues).toHaveBeenCalledTimes(2));
   expect(api.updateTrackerDetails).toHaveBeenLastCalledWith(target, {
     viewer,
@@ -339,17 +341,17 @@ it("checks the duplicate issue number, actor and exact destination before closin
   const input = screen.getByLabelText("Original issue number");
   for (const number of ["#7", "0", "12abc", "https://github.com/other/app/issues/8"]) {
     fireEvent.change(input, { target: { value: number } });
-    await press("Review changes");
+    await press("Review");
     expect(api.trackerDetails).toHaveBeenCalledTimes(1);
   }
   fireEvent.change(input, { target: { value: "#8" } });
   const other = { ...details, title: "Original ticket", number: 8, revision: "c".repeat(64) };
   api.trackerDetails.mockResolvedValueOnce(other);
-  await press("Review changes");
+  await press("Review");
   await screen.findByText(/duplicate of #8.*Original ticket/);
   expect(api.trackerDetails).toHaveBeenLastCalledWith(target, 8);
   expect(api.updateTrackerDetails).not.toHaveBeenCalled();
-  await press("Close issue");
+  await pressClose();
   expect(api.updateTrackerDetails).toHaveBeenCalledExactlyOnceWith(target, {
     viewer,
     revision: details.revision,
@@ -362,9 +364,9 @@ it.each([
 ])("reviews the %s reason before closing", async (label, reason) => {
   await openStatus();
   fireEvent.click(await screen.findByRole("radio", { name: label }));
-  await press("Review changes");
+  await press("Review");
   expect(api.updateTrackerDetails).not.toHaveBeenCalled();
-  await press("Close issue");
+  await pressClose();
   expect(api.updateTrackerDetails).toHaveBeenCalledExactlyOnceWith(target, {
     viewer,
     revision: details.revision,
@@ -376,8 +378,8 @@ it("reopens only a freshly verified closed issue", async () => {
   api.trackerDetails.mockResolvedValue({ ...details, state: "closed" });
   await openStatus(true);
   await screen.findByText(/Move this issue back/);
-  await press("Review changes");
-  await press("Reopen issue");
+  await press("Review");
+  await press("Reopen");
   expect(api.updateTrackerDetails).toHaveBeenCalledExactlyOnceWith(target, {
     viewer,
     revision: details.revision,

@@ -1,4 +1,4 @@
-import { Button, IconButton, KeyboardPage, TextField } from "@misty/ui-native";
+import { Button, IconButton, KeyboardPage, TextField, usePaneWidth } from "@misty/ui-native";
 import * as Haptics from "expo-haptics";
 import { StatusBar } from "expo-status-bar";
 import { Play } from "lucide-react-native";
@@ -24,7 +24,7 @@ export function SlidesViewer({ deck, format, keep }: { deck: OfficeFile<"slides"
   const writer = useSlideWriter(deck, format, keep);
   const { info, scene, choose, act, ask, nameOf } = writer;
   const { width, height, slides } = info;
-  const { width: screen } = useWindowDimensions();
+  const screen = usePaneWidth();
   const [page, setPage] = useState(0);
   const [showing, setShowing] = useState<number>();
   // iOS keeps the status bar as it was if it is hidden before the slideshow is up.

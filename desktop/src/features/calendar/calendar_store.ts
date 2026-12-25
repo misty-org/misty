@@ -24,7 +24,12 @@ export type SelectedCalendarItem =
   { kind: "event"; eventId: string } | { kind: "assigned_task"; task: AssignedSpaceTaskItem };
 
 interface CalendarStoreState {
+  /** The first day of the range that is loaded and drawn. */
   weekStart: DayString;
+  /** How many days the range covers. */
+  days: number;
+  /** The day the calendar is on, once it has been moved. */
+  day: DayString | null;
   settings: CalendarSettingsRecord | null;
   events: CalendarEventRecord[];
   assignedTasks: AssignedSpaceTaskItem[];
@@ -40,6 +45,9 @@ interface CalendarStoreState {
   saving: boolean;
   error: string;
   setWeekStart: (weekStart: DayString) => void;
+  setDay: (day: DayString) => void;
+  setRange: (from: DayString, days: number) => void;
+  /** Loads the range. Without arguments it asks again for the Spaces and person it last had. */
   loadWeek: (
     spaces?: readonly { id: string; name: string }[],
     currentUserId?: string,
@@ -47,8 +55,11 @@ interface CalendarStoreState {
   updateSettings: (input: UpdateCalendarSettingsInput) => Promise<CalendarSettingsRecord>;
   createEvent: (input: CreateCalendarEventInput) => Promise<CalendarEventRecord>;
   updateEvent: (eventId: string, input: UpdateCalendarEventInput) => Promise<CalendarEventRecord>;
+  /** Shows a change at once and saves it, one after another, each on the revision before it. */
+  patchEvent: (eventId: string, input: Omit<UpdateCalendarEventInput, "revision">) => Promise<void>;
   toggleSessionComplete: (eventId: string, completed: boolean) => Promise<void>;
   trashEvent: (eventId: string) => Promise<void>;
+  restoreEvent: (eventId: string) => Promise<void>;
   acceptSuggestion: (changeId: string) => Promise<void>;
   declineSuggestion: (changeId: string) => Promise<void>;
   undoChange: (changeId: string) => Promise<void>;
@@ -74,8 +85,15 @@ function upsertEvent(
     : [...events, updated];
 }
 
+type LoadFor = { spaces: readonly { id: string; name: string }[]; userId: string };
+let loadedFor: LoadFor = { spaces: [], userId: "" };
+let loads = 0;
+let writes: Promise<unknown> = Promise.resolve();
+
 export const useCalendarStore = create<CalendarStoreState>((set, get) => ({
   weekStart: startOfWeekDayString(),
+  days: 7,
+  day: null,
   settings: null,
   events: [],
   assignedTasks: [],
@@ -92,10 +110,15 @@ export const useCalendarStore = create<CalendarStoreState>((set, get) => ({
   error: "",
 
   setWeekStart: (weekStart) => set({ weekStart }),
+  setDay: (day) => set({ day }),
+  setRange: (weekStart, days) => set({ weekStart, days }),
 
-  loadWeek: async (spaces = [], currentUserId = "") => {
+  loadWeek: async (spaces = loadedFor.spaces, currentUserId = loadedFor.userId) => {
+    loadedFor = { spaces, userId: currentUserId };
+    loads += 1;
+    const load = loads;
     set({ loading: true, error: "" });
-    const { from, to } = weekRangeIso(get().weekStart);
+    const { from, to } = weekRangeIso(get().weekStart, get().days);
     try {
       const [range, changes, pages, assignedTasks] = await Promise.all([
         calendarAPI.readRange({ from, to, includeSuggestions: true }),
@@ -103,6 +126,8 @@ export const useCalendarStore = create<CalendarStoreState>((set, get) => ({
         ownerPagesAPI.list({ limit: 100 }).catch(() => [] as OwnerPageRecord[]),
         listAssignedSpaceTasks(spaces, currentUserId),
       ]);
+      // Moving on quickly leaves earlier weeks still loading; only the last one asked for counts.
+      if (load !== loads) return;
       const pagesById: Record<string, OwnerPageRecord> = { ...get().pagesById };
       for (const page of pages) pagesById[page.id] = page;
       set({
@@ -116,7 +141,7 @@ export const useCalendarStore = create<CalendarStoreState>((set, get) => ({
         loading: false,
       });
     } catch (reason) {
-      set({ loading: false, error: errorText(reason) });
+      if (load === loads) set({ loading: false, error: errorText(reason) });
     }
   },
 
@@ -158,14 +183,35 @@ export const useCalendarStore = create<CalendarStoreState>((set, get) => ({
     }
   },
 
-  toggleSessionComplete: async (eventId, completed) => {
-    const existing = get().events.find((item) => item.id === eventId);
-    if (!existing) return;
-    await get().updateEvent(eventId, {
-      done: completed,
-      revision: existing.revision,
+  patchEvent: (eventId, input) => {
+    const { done, ...fields } = input;
+    set((state) => ({
+      events: state.events.map((item) =>
+        item.id === eventId
+          ? {
+              ...item,
+              ...fields,
+              ...(done === undefined ? {} : { done_at: done ? new Date().toISOString() : null }),
+            }
+          : item,
+      ),
+    }));
+    const write = writes.then(async () => {
+      const existing = get().events.find((item) => item.id === eventId);
+      if (!existing) return;
+      try {
+        await get().updateEvent(eventId, { ...input, revision: existing.revision });
+      } catch (reason) {
+        // What is on screen was never saved, so show what the server has.
+        await get().loadWeek();
+        throw reason;
+      }
     });
+    writes = write.catch(() => undefined);
+    return write;
   },
+
+  toggleSessionComplete: (eventId, completed) => get().patchEvent(eventId, { done: completed }),
 
   trashEvent: async (eventId) => {
     set({ saving: true });
@@ -181,6 +227,11 @@ export const useCalendarStore = create<CalendarStoreState>((set, get) => ({
     } finally {
       set({ saving: false });
     }
+  },
+
+  restoreEvent: async (eventId) => {
+    const restored = await calendarAPI.restoreEvent(eventId);
+    set((state) => ({ events: upsertEvent(state.events, restored) }));
   },
 
   acceptSuggestion: async (changeId) => {
@@ -255,6 +306,8 @@ export const useCalendarStore = create<CalendarStoreState>((set, get) => ({
   reset: () =>
     set({
       weekStart: startOfWeekDayString(),
+      days: 7,
+      day: null,
       settings: null,
       events: [],
       assignedTasks: [],

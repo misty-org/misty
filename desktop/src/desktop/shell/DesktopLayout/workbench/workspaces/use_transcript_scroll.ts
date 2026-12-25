@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { notify } from "@misty/ui";
 import { errorText } from "@/shared/lib/format";
+import { useFollowEnd } from "./use_follow_end";
 
 const nearTop = 400;
 
@@ -20,32 +21,49 @@ export function useTranscriptScroll({
   hasOlder: boolean;
   loadOlder(): Promise<void>;
 }) {
-  const transcriptRef = useRef<HTMLDivElement | null>(null);
+  const { element: transcript, transcriptRef, toEnd, shift, following } = useFollowEnd();
   const messageCount = conversation?.messages.length;
   const firstMessage = conversation?.messages[0]?.id;
-  const placed = useRef({ first: firstMessage, conversation: conversationId, height: 0 });
+  const placed = useRef({
+    first: firstMessage,
+    conversation: conversationId,
+    height: 0,
+    transcript,
+    working,
+  });
   useLayoutEffect(() => {
-    const transcript = transcriptRef.current;
     if (!shown || !transcript) return;
     const before = placed.current;
     const added =
       before.first !== undefined &&
       before.first !== firstMessage &&
       before.conversation === conversationId;
+    // A finished turn leaves a reader who scrolled up where they are.
+    const finished = before.transcript === transcript && before.working && !working;
     // Earlier messages go in above what is being read. Anything else shows the newest message.
-    transcript.scrollTop = added
-      ? transcript.scrollTop + transcript.scrollHeight - before.height
-      : transcript.scrollHeight;
+    if (added) shift(transcript.scrollHeight - before.height);
+    else if (!finished || following()) toEnd();
     placed.current = {
       first: firstMessage,
       conversation: conversationId,
       height: transcript.scrollHeight,
+      transcript,
+      working,
     };
-  }, [conversationId, firstMessage, shown, messageCount, working]);
+  }, [
+    conversationId,
+    firstMessage,
+    following,
+    messageCount,
+    shift,
+    shown,
+    toEnd,
+    transcript,
+    working,
+  ]);
 
   const loading = useRef(false);
   const showEarlier = useCallback(() => {
-    const transcript = transcriptRef.current;
     if (!hasOlder || loading.current || !transcript || transcript.scrollTop > nearTop) return;
     loading.current = true;
     placed.current.height = transcript.scrollHeight;
@@ -54,9 +72,8 @@ export function useTranscriptScroll({
       .finally(() => {
         loading.current = false;
       });
-  }, [hasOlder, loadOlder]);
+  }, [hasOlder, loadOlder, transcript]);
   useEffect(() => {
-    const transcript = transcriptRef.current;
     // A short page doesn't scroll, so it asks for more by itself.
     if (
       transcript &&
@@ -64,7 +81,7 @@ export function useTranscriptScroll({
       transcript.scrollHeight <= transcript.clientHeight
     )
       showEarlier();
-  }, [firstMessage, showEarlier]);
+  }, [firstMessage, showEarlier, transcript]);
 
   return { transcriptRef, showEarlier };
 }

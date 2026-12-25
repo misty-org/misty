@@ -49,7 +49,7 @@ function Opened({ bot, job, navigation }: { bot: SignedBotRecord; job: BotJobRec
 
   return (
     <>
-      <ScrollView className="flex-1" contentContainerClassName="gap-4 pt-2" contentContainerStyle={{ paddingBottom: bottom + 18 }}>
+      <ScrollView className="flex-1" contentContainerClassName="w-full max-w-3xl self-center gap-4 pt-2" contentContainerStyle={{ paddingBottom: bottom + 18 }}>
         <View className="gap-2 px-4">
           <View className="flex-row flex-wrap items-center gap-2">
             <Badge label={label} tone={tone} />

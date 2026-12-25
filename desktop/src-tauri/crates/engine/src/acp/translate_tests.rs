@@ -222,6 +222,51 @@ fn text_after_a_tool_starts_a_new_message() {
     assert!(seen.iter().all(|item| item.status.is_terminal()));
 }
 
+fn last_tool(out: &[EngineOutput]) -> (Option<String>, String, Value) {
+    items(out)
+        .into_iter()
+        .rev()
+        .find_map(|item| match item.body {
+            ItemBody::Tool { name, input, .. } => Some((item.title, name, input)),
+            _ => None,
+        })
+        .unwrap()
+}
+
+#[test]
+fn a_call_keeps_the_file_its_later_updates_name() {
+    let mut state = state(AcpFlavor::Generic);
+    let started = outputs(state.on_notification("session/update", &update(json!({ "sessionUpdate": "tool_call", "toolCallId": "c1", "title": "Read `src/cart.ts`", "kind": "read" })), 2));
+    let (title, name, input) = last_tool(&started);
+    assert_eq!(
+        (title.as_deref(), name.as_str()),
+        (Some("Read `src/cart.ts`"), "read")
+    );
+    assert!(input.is_null());
+    let told = outputs(state.on_notification("session/update", &update(json!({ "sessionUpdate": "tool_call_update", "toolCallId": "c1", "rawInput": {}, "locations": [{ "path": "/w/src/cart.ts" }] })), 3));
+    assert_eq!(last_tool(&told).2, json!({ "path": "/w/src/cart.ts" }));
+    let done = outputs(state.on_notification("session/update", &update(json!({ "sessionUpdate": "tool_call_update", "toolCallId": "c1", "status": "completed" })), 4));
+    assert_eq!(last_tool(&done).2, json!({ "path": "/w/src/cart.ts" }));
+}
+
+#[test]
+fn an_edit_told_only_as_a_diff_keeps_what_it_changed() {
+    let mut state = state(AcpFlavor::Generic);
+    let diff = json!([{ "type": "diff", "path": "/w/a.ts", "oldText": "one", "newText": "two" }]);
+    let out = outputs(state.on_notification("session/update", &update(json!({ "sessionUpdate": "tool_call", "toolCallId": "c1", "title": "Edit a.ts", "kind": "edit", "content": diff })), 2));
+    let (_, name, input) = last_tool(&out);
+    assert_eq!(name, "edit");
+    assert_eq!(
+        input,
+        json!({ "path": "/w/a.ts", "old_string": "one", "new_string": "two" })
+    );
+    let out = outputs(state.on_notification("session/update", &update(json!({ "sessionUpdate": "tool_call", "toolCallId": "c2", "title": "write", "rawInput": { "file_path": "/w/a.ts", "content": "x" }, "content": diff })), 3));
+    assert_eq!(
+        last_tool(&out).2,
+        json!({ "file_path": "/w/a.ts", "content": "x" })
+    );
+}
+
 #[test]
 fn a_dead_process_settles_every_open_row_and_card() {
     let mut state = state(AcpFlavor::Generic);

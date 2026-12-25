@@ -6,8 +6,11 @@ export function isWorkspaceAgentSession(session: ResourceSession) {
   return Boolean(session.agent) || session.id.startsWith("mode-terminal-agent-");
 }
 
-/** A chat with an agent on another computer has no terminal here, so its own ID stands for it. */
-export const isChatElsewhere = (id: string) => id.startsWith("sess_");
+/**
+ * A chat has no terminal behind it, here or on another computer, so its own ID stands for it. A
+ * tab that is an agent's own CLI is known by its terminal's ID instead.
+ */
+export const isTerminalFreeChat = (id: string) => id.startsWith("sess_");
 
 const changes = new Set<(key: string) => void>();
 export function onSessionsChanged(keys: ReadonlySet<string>, refresh: () => void) {
@@ -35,7 +38,7 @@ export function sessionIds(key: string): string[] {
     return Array.isArray(value)
       ? value.filter(
           (id) =>
-            typeof id === "string" && (id.startsWith("mode-terminal-") || isChatElsewhere(id)),
+            typeof id === "string" && (id.startsWith("mode-terminal-") || isTerminalFreeChat(id)),
         )
       : [];
   } catch {

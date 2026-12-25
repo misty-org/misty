@@ -1,7 +1,8 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { TooltipProvider } from "@misty/ui";
 import { AgentProgress, runningOutput } from "./AgentProgress";
+import { ProjectFolder } from "./project_folder";
 import type { AiProgressItem } from "@misty/work/runs/invocation_types";
 
 const tool = (id: string, name: string, extra: Record<string, unknown> = {}): AiProgressItem =>
@@ -25,35 +26,54 @@ describe("an agent's turn, step by step", () => {
     expect(container.textContent).toBe("");
   });
 
-  it("folds each run of steps behind one line saying what it did, the run being worked on open", async () => {
+  it("folds a run of steps behind one line saying what it did, and leaves a step on its own as its own line", async () => {
     show([
       tool("1", "Bash", { args: { command: "npm test" } }),
       { type: "note", text: "Tests pass. Now the docs." } as AiProgressItem,
       tool("2", "Bash", { args: { command: "ls" } }),
       tool("3", "Bash", { args: { command: "pwd" } }),
     ]);
-    expect(fold(/^Ran a command/)).toBeTruthy();
+    const alone = fold(/^Rannpm test/);
+    expect(alone.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(alone);
+    // In its row, and again in what the row opens to.
+    expect(screen.getAllByText(/npm test/)).toHaveLength(2);
     expect(fold(/^Ran 2 commands/).getAttribute("aria-expanded")).toBe("true");
     expect(
       await screen.findByText("Tests pass. Now the docs.", {}, { timeout: 5000 }),
     ).toBeTruthy();
-    const steps = screen.getAllByRole("list", { name: "Steps", hidden: true });
-    expect(fold(/^Ran a command/).getAttribute("aria-expanded")).toBe("false");
-    fireEvent.click(fold(/^Ran a command/));
-    expect(fold(/^Ran a command/).getAttribute("aria-expanded")).toBe("true");
-    // In its row, and again in what the row opens to.
-    expect(within(steps[0]!).getAllByText(/npm test/)).toHaveLength(2);
   });
 
-  it("gathers a run of reads and searches into one Explored row", () => {
-    show([
-      tool("1", "Read", { args: { file_path: "/repo/a.ts" } }),
-      tool("2", "Read", { args: { file_path: "/repo/b.ts" } }),
-      tool("3", "Grep", { args: { pattern: "TODO" } }),
+  it("names every file, search and page a step was about", () => {
+    render(
+      <ProjectFolder value="/repo">
+        <AgentProgress
+          items={[
+            tool("1", "Read", { args: { file_path: "/repo/src/checkout/order_summary.ts" } }),
+            tool("2", "Grep", { args: { pattern: "TODO", path: "/repo/src" } }),
+            tool("3", "WebSearch", { args: { query: "stockfish regression tests" } }),
+            tool("4", "Read", { args: { file_path: "/repo/b.ts" } }),
+          ]}
+        />
+      </ProjectFolder>,
+    );
+    expect(fold(/^Read 2 files, searched the code, searched the web/)).toBeTruthy();
+    expect(screen.getAllByRole("listitem").map((row) => row.textContent)).toEqual([
+      "Readsrc/checkout/order_summary.ts",
+      "SearchedTODO in src",
+      "Searchedstockfish regression tests",
+      "Readb.ts",
     ]);
-    expect(fold(/^Read 2 files, searched the code/)).toBeTruthy();
-    expect(screen.getByText("Explored")).toBeTruthy();
-    expect(screen.getByText("2 files, 1 search")).toBeTruthy();
+  });
+
+  it("shows a long run's latest steps while it works, and the rest when asked", () => {
+    const steps = Array.from({ length: 8 }, (_, index) =>
+      tool(`${index}`, "Read", { args: { file_path: `/repo/${index}.ts` } }),
+    );
+    show(steps);
+    expect(screen.getAllByRole("listitem")).toHaveLength(5);
+    fireEvent.click(fold(/^Read 8 files\+3 more/));
+    expect(screen.getAllByRole("listitem")).toHaveLength(8);
   });
 
   it("leaves a running step out until it ends, as the status line names it", () => {
@@ -61,7 +81,8 @@ describe("an agent's turn, step by step", () => {
       tool("1", "Bash", { args: { command: "ls" } }),
       tool("2", "Bash", { state: "running", args: { command: "sleep 9" } }),
     ]);
-    expect(fold(/^Ran a command$/)).toBeTruthy();
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.queryByText("sleep 9")).toBeNull();
   });
 
   it("shows a turn that ended with its unfinished step failed and why", () => {
@@ -76,7 +97,7 @@ describe("an agent's turn, step by step", () => {
       ],
       false,
     );
-    fireEvent.click(fold(/^Ran a command, read a file, 2 failed/));
+    fireEvent.click(fold(/^Ran npm run build, read x.ts, 2 failed/));
     expect(screen.getAllByText("Failed").length).toBe(2);
     expect(screen.getByText("missing module x")).toBeTruthy();
     expect(screen.getAllByText("This step didn't finish.").length).toBeGreaterThan(0);
@@ -90,7 +111,6 @@ describe("an agent's turn, step by step", () => {
       ],
       false,
     );
-    fireEvent.click(fold(/^Ran a command, 1 failed/));
     expect(screen.getByText("Failed 2×")).toBeTruthy();
   });
 
@@ -100,7 +120,6 @@ describe("an agent's turn, step by step", () => {
         args: { file_path: "/repo/src/workers.rs", old_string: "a\nb", new_string: "a\nc\nd" },
       }),
     ]);
-    expect(fold(/^Edited a file/).getAttribute("aria-expanded")).toBe("true");
     const row = screen.getByRole("list", { name: "Steps" }).querySelector("li")!;
     expect(row.textContent).toContain("workers.rs");
     expect(row.textContent).toMatch(/\+2/);

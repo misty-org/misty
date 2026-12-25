@@ -2,7 +2,7 @@ import { currentAPIBase } from "@/api/deployment/server_choice";
 import { useAuth } from "@/features/account/sessions/auth_state";
 import AuthField from "@/features/account/components/AuthField";
 import { accountRedeemSetupKey } from "@/features/account/sessions/use_account_store";
-import { Button } from "@misty/ui";
+import { Button, ButtonStack } from "@misty/ui";
 import { useEffect, useState, type FormEvent } from "react";
 import { isSetupKey, parseServerAddress, parseSetupLink } from "./server_address";
 import { takeSetupLink, useSetupLinkStore } from "./setup_link_store";
@@ -76,9 +76,11 @@ export function CloudScreen(props: {
           onChange={setKey}
         />
       ) : null}
-      <Button type="submit" variant="primary" size="lg" disabled={disabled || !ready || busy}>
-        Continue
-      </Button>
+      <ButtonStack>
+        <Button type="submit" variant="primary" size="lg" disabled={disabled || !ready || busy}>
+          Continue
+        </Button>
+      </ButtonStack>
     </form>
   );
 }

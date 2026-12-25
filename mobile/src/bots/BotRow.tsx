@@ -27,7 +27,7 @@ export const BotFace = ({ bot, state = "idle", size = 27 }: { bot: SignedBotReco
   <BotIcon seed={bot.id} variant={bot.avatar || undefined} size={size} state={faces[state]} />
 );
 
-export function BotRow({ bot, onPress }: { bot: SignedBotRecord; onPress: () => void }) {
+export function BotRow({ bot, active, onPress }: { bot: SignedBotRecord; /** It is open beside the list. */ active?: boolean; onPress: () => void }) {
   const thread = useStore((state) => state.conversations.find((item) => item.id === bot.thread_id));
   const computer = useStore((state) =>
     bot.default_device_id ? state.computers.find((item) => item.id === bot.default_device_id) : undefined,
@@ -59,7 +59,7 @@ export function BotRow({ bot, onPress }: { bot: SignedBotRecord; onPress: () => 
   ) : null;
 
   return (
-    <Press scrolls wash="bg-row-active" className="flex-row gap-3 px-4 py-2.5" onPress={onPress}>
+    <Press scrolls active={active} wash="bg-row-active" className="flex-row gap-3 px-4 py-2.5" onPress={onPress}>
       <View className="-mx-[3px]">
         <BotFace bot={bot} state={state} />
       </View>

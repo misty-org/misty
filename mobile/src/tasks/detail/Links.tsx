@@ -7,13 +7,14 @@ import { useState } from "react";
 import { Linking, View } from "react-native";
 import { useDoing } from "@/model/asked";
 import { useTasks } from "@/model/task_store";
+import { phoneWord } from "@/shell/this_phone";
 
 /** Pages that belong to a task. */
 export function Links({ task, links }: { task: SpaceTask; links: TaskLink[] }) {
   const [held, setHeld] = useState<{ link: TaskLink; open: boolean }>();
   const { problem, setProblem, run } = useDoing();
   if (!links.length) return null;
-  const open = (url: string) => void Linking.openURL(url).catch(() => setProblem("Nothing on this phone opens that link."));
+  const open = (url: string) => void Linking.openURL(url).catch(() => setProblem(`Nothing on this ${phoneWord} opens that link.`));
   return (
     <View className="pt-2">
       <SectionHeading title="Links" count={links.length} />

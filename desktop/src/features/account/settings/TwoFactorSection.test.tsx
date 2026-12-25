@@ -102,7 +102,7 @@ describe("new backup codes", () => {
     mocks.api.regenerateBackupCodes.mockResolvedValue({ backup_codes: codes });
     render(<TwoFactorSection />);
     fireEvent.click(screen.getByRole("button", { name: "Make new codes…" }));
-    const make = screen.getByRole("button", { name: "Make new codes" }) as HTMLButtonElement;
+    const make = screen.getByRole("button", { name: "Make codes" }) as HTMLButtonElement;
     expect(make.disabled).toBe(true);
     fireEvent.change(screen.getByLabelText("Code from your authenticator app, or a backup code"), {
       target: { value: " 123456 " },
@@ -131,7 +131,7 @@ describe("new backup codes", () => {
     fireEvent.change(screen.getByLabelText("Code from your authenticator app, or a backup code"), {
       target: { value: "000000" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Make new codes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Make codes" }));
     await flush();
     expect(screen.getByText("That code didn't work. Check it and try again.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Copy the codes" })).toBeNull();

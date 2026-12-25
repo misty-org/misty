@@ -1091,7 +1091,13 @@ impl RemoteControl {
             Ok(fut) => Ok(fut),
             Err(err) => {
                 lock(&self.answered_asks).remove(&key);
-                Err(("failed", err.to_string()))
+                Err(match err {
+                    protocol::HostError::NotFound(_) => (
+                        "not_found",
+                        "That agent isn\u{2019}t running anymore.".into(),
+                    ),
+                    err => ("failed", err.to_string()),
+                })
             }
         }
     }

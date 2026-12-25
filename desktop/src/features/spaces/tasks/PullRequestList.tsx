@@ -106,6 +106,7 @@ export function PullRequestList({
       <div className="flex shrink-0 flex-col gap-2 p-3">
         <SearchField
           framed
+          wide
           containerClassName="w-full"
           value={query}
           onChange={(event) => setQuery(event.target.value)}

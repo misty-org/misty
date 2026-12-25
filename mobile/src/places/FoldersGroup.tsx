@@ -2,6 +2,7 @@ import { ActionSheet, afterSheet, Icon, NavRow, Notice, SectionHeading, Text } f
 import { useNavigation } from "@react-navigation/native";
 import { CloudUpload, Eye, Folder, FolderPlus, PinOff, Star } from "lucide-react-native";
 import { Fragment, useEffect, useState } from "react";
+import { useOpened } from "@/shell/opened";
 import type { PagesNavigation } from "@/shell/pages";
 import { hasEngine } from "../../modules/session";
 import { CopyRows } from "./CopyRows";
@@ -17,6 +18,7 @@ import { asProblem } from "./use_folder";
 /** The computers and folders Files opens, as rows in Work, with the folders that are pinned on each. With a computer picked, only that one. */
 export function FoldersGroup({ computerId }: { computerId?: string }) {
   const navigation = useNavigation<PagesNavigation>();
+  const opened = useOpened();
   const { places, sourceOf, addFolder } = useFilePlaces();
   const pins = usePins((state) => state.pins);
   useEffect(() => void findUnsaved(places, sourceOf), [places, sourceOf]);
@@ -32,10 +34,10 @@ export function FoldersGroup({ computerId }: { computerId?: string }) {
   return (
     <>
       <SectionHeading title="Folders" />
-      {computerId ? null : <NavRow mark={<Icon icon={Star} color="cream-muted" />} label="Recent, starred and more" onPress={() => navigation.navigate("FilesOverview")} />}
+      {computerId ? null : <NavRow mark={<Icon icon={Star} color="cream-muted" />} label="Recent, starred and more" active={opened.is("FilesOverview")} onPress={() => navigation.navigate("FilesOverview")} />}
       {shown.map((place) => (
         <Fragment key={place.id}>
-          <NavRow mark={<PlaceIcon place={place} />} label={place.name} onPress={() => open(place)} />
+          <NavRow mark={<PlaceIcon place={place} />} label={place.name} active={opened.is("Place", { placeId: place.id, trail: undefined })} onPress={() => open(place)} />
           {pins[place.id]?.map((pin) => (
             <NavRow
               key={pin.path}
@@ -53,7 +55,7 @@ export function FoldersGroup({ computerId }: { computerId?: string }) {
         </Fragment>
       ))}
       {computerId || !addFolder ? null : <NavRow mark={<Icon icon={FolderPlus} color="cream-muted" />} label="Add folder" onPress={() => void add()} />}
-      {computerId || !hasEngine ? null : <NavRow mark={<Icon icon={CloudUpload} color="cream-muted" />} label="Add cloud or NAS" onPress={() => navigation.navigate("StorageAccounts")} />}
+      {computerId || !hasEngine ? null : <NavRow mark={<Icon icon={CloudUpload} color="cream-muted" />} label="Add cloud or NAS" active={opened.is("StorageAccounts")} onPress={() => navigation.navigate("StorageAccounts")} />}
       {problem ? <Notice className="mx-3 mt-1" tone="error" message={problem} /> : null}
       <CopyRows />
       {held ? (

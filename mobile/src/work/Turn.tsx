@@ -79,7 +79,7 @@ export const Turn = memo(function Turn({ turn, paused, onFile, onRetry, onQuote,
   return (
     <View className="gap-4">
       {said?.body ? <Asked text={said.body} quote={said.quote} files={files} onQuote={onQuote} onAgain={onRetry && prompt ? () => onRetry(prompt) : undefined} /> : null}
-      {!steps.length && thinking ? <ToolList><ThinkingRow {...thinking} /></ToolList> : null}
+      {!steps.length && thinking ? <ToolList plain><ThinkingRow {...thinking} /></ToolList> : null}
       {body.segments.map((segment, index) => {
         if (segment.kind === "said") return <Asked key={segment.key} text={segment.text ?? ""} onQuote={onQuote} />;
         if (segment.kind === "steps")
@@ -93,7 +93,7 @@ export const Turn = memo(function Turn({ turn, paused, onFile, onRetry, onQuote,
       {view?.plan ? <PlanReview item={view.plan} ended={!live} answers={plan} workspaceId={workspaceId} /> : null}
       {body.cards.map((item) => <Card key={item.id} item={item} />)}
       {showsTodos(body.todos.todos, live) ? <TurnTasks head={body.todos.note} tasks={todoTasks(body.todos.todos, live)} /> : null}
-      {live ? <TurnStatus phrase={paused ?? now.phrase} waiting={now.waiting || Boolean(paused)} since={paused ? undefined : now.since} tookText={tookText} /> : null}
+      {live ? <TurnStatus phrase={paused ?? now.phrase} kind={paused ? undefined : now.kind} waiting={now.waiting || Boolean(paused)} since={paused ? undefined : now.since} tookText={tookText} /> : null}
       {!live && answer ? <LinkCards text={answer} /> : null}
       {!live && answer ? <ReplyFoot reading={reading} onQuote={onQuote} /> : null}
       {live ? null : (
@@ -141,7 +141,7 @@ function Helpers({ helpers }: { helpers: TurnHelper[] }) {
   return (
     <ToolList>
       {helpers.map((helper) => (
-        <ToolRow key={helper.id} name={helperWords[helper.state]} target={helperName(helper)} end={helperSteps(helper)} state={helperStates[helper.state]}>
+        <ToolRow key={helper.id} kind="agent" name={helperWords[helper.state]} target={helperName(helper)} end={helperSteps(helper)} state={helperStates[helper.state]}>
           <HelperBody helper={helper} />
         </ToolRow>
       ))}

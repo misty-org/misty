@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from "react";
+import { useContext, useId, useState, type ReactNode } from "react";
 import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
 import type { AiProgressItem } from "@misty/work/runs/invocation_types";
 import {
@@ -10,6 +10,7 @@ import {
   ToolPath,
   ToolRow,
   TurnFold,
+  TurnPictures,
   type TurnPicture,
 } from "@misty/ui";
 import { Fold } from "./WorkGroup";
@@ -18,20 +19,14 @@ import {
   ThinkingStep,
 } from "@/features/agents/conversations/view/engine/EngineThinking";
 import {
-  looksLikePath,
   runSummary,
-  stepArgs,
-  stepTarget,
-  toolParts,
   toolLabel,
   type ProgressStep,
   type ProgressTool,
 } from "@misty/work/progress/progress_timeline";
 import {
-  exploreGroups,
-  exploreSummary,
-  exploring,
   failureLine,
+  LATEST_STEPS,
   progressParts,
   runningStep,
   stepNotFinished,
@@ -39,6 +34,7 @@ import {
   type StepEntry,
 } from "@misty/work/progress/step_view";
 import { usageLimitNotice, usageLimitNotices } from "@misty/work/progress/usage_limits";
+import { ProjectFolder } from "./project_folder";
 import { hasToolPayload, ToolPayloadViewer } from "./payload/ToolPayloadViewer";
 import { safeTauriAssetUrl } from "@/shared/platform/tauri";
 import {
@@ -71,7 +67,7 @@ export function AgentProgress({
     <ThinkingStep text={thinking.text} answering={thinking.answering} />
   ) : null;
   return (
-    <div className="grid gap-2 py-1">
+    <div className="grid grid-cols-1 gap-2 py-1">
       {firstRun < 0 && thinking ? (
         <EngineThinking text={thinking.text} answering={thinking.answering} />
       ) : null}
@@ -114,70 +110,57 @@ export function runningOutput(items: AiProgressItem[] | undefined): ReactNode {
 
 function Run({ steps, working, lead }: { steps: StepEntry[]; working: boolean; lead?: ReactNode }) {
   const [chosen, setChosen] = useState<boolean>();
-  const open = chosen ?? working;
-  const setOpen = (next: boolean) => setChosen(next);
   const stepsId = useId();
   const pictures = picturesOf(steps.map((entry) => entry.step));
+  // One step says all its fold would say.
+  const alone = steps.length === 1 && !lead;
+  const rows = (shown: StepEntry[]) => (
+    <ToolList label="Steps" plain={alone}>
+      {shown.length === steps.length ? lead : null}
+      {shown.map((entry) => (
+        <Step key={entry.key} step={entry.step} />
+      ))}
+    </ToolList>
+  );
+  if (alone)
+    return (
+      <div className="grid grid-cols-1">
+        {rows(steps)}
+        {pictures.length ? <TurnPictures pictures={pictures} /> : null}
+      </div>
+    );
+  const earlier = working && chosen === undefined ? Math.max(0, steps.length - LATEST_STEPS) : 0;
+  const open = chosen ?? (working && !earlier);
   return (
-    <div className="grid">
+    <div className="grid grid-cols-1">
       <TurnFold
         summary={runSummary(steps.map((entry) => entry.step))}
         open={open}
-        onToggle={() => setOpen(!open)}
+        more={earlier}
+        onToggle={() => setChosen(!open)}
         controls={stepsId}
         pictures={pictures.length ? pictures : undefined}
       />
-      <Fold id={stepsId} open={open} onReveal={() => setOpen(true)}>
-        <ToolList label="Steps">
-          {lead}
-          {exploreGroups(steps).map((item) =>
-            item.type === "explore" ? (
-              <Explore key={item.key} steps={item.steps} />
-            ) : (
-              <Step key={item.key} step={item.step} />
-            ),
-          )}
-        </ToolList>
+      <Fold id={stepsId} open={open || earlier > 0} onReveal={() => setChosen(true)}>
+        {rows(steps.slice(earlier))}
       </Fold>
     </div>
   );
 }
 
-function Explore({ steps }: { steps: ProgressStep[] }) {
-  const [open, setOpen] = useState(false);
-  const bodyId = useId();
-  return (
-    <li>
-      <ToolRow
-        name="Explored"
-        target={exploreSummary(steps)}
-        open={open}
-        onToggle={() => setOpen(!open)}
-        controls={bodyId}
-      />
-      <Fold id={bodyId} open={open} onReveal={() => setOpen(true)}>
-        <ToolBody>
-          {steps.map((step, index) => (
-            <Text key={step.id || index} size="meta" tone="muted">
-              {toolParts(step.name, false, stepArgs(step)).verb}{" "}
-              <Text as="span" bare size="meta" tone="default">
-                {stepTarget(step)}
-              </Text>
-            </Text>
-          ))}
-        </ToolBody>
-      </Fold>
-    </li>
-  );
-}
-
 function Step({ step }: { step: ProgressStep }) {
   const [open, setOpen] = useState(false);
+  // What a step printed can be long, so it is drawn once someone asks for it.
+  const [asked, setAsked] = useState(false);
   const outputId = useId();
-  const { verb, said, target, lines, end, running, failed } = stepView(step);
-  const output = exploring(step) ? null : stepOutput(step);
+  const view = stepView(step, useContext(ProjectFolder));
+  const { kind, verb, said, target, path, lines, end, running, failed } = view;
   const appView = hasConnectedAppView(step);
-  const opens = Boolean(output) || appView;
+  const opens = hasStepOutput(step) || appView;
+  const show = (next: boolean) => {
+    if (next) setAsked(true);
+    setOpen(next);
+  };
   const meta =
     lines || end ? (
       <>
@@ -188,33 +171,35 @@ function Step({ step }: { step: ProgressStep }) {
   return (
     <li>
       <ToolRow
+        kind={kind}
         name={verb}
         said={said || undefined}
-        target={target ? looksLikePath(target) ? <ToolPath path={target} /> : target : undefined}
+        target={path ? <ToolPath path={target} /> : target || undefined}
         meta={meta}
         state={running ? "running" : failed ? "failed" : "done"}
+        under={failed ? failureLine(step) : undefined}
         open={opens ? open : undefined}
-        onToggle={opens ? () => setOpen(!open) : undefined}
+        onToggle={opens ? () => show(!open) : undefined}
         controls={opens ? outputId : undefined}
       />
-      {failed && !open ? (
-        <ToolBody>
-          <Text size="meta" tone="muted">
-            {failureLine(step)}
-          </Text>
-        </ToolBody>
-      ) : null}
       {opens ? (
-        <Fold id={outputId} open={open} onReveal={() => setOpen(true)}>
-          <ToolBody>
-            {appView && open ? <ConnectedAppView args={step.args} result={step.result} /> : null}
-            {output}
-          </ToolBody>
+        <Fold id={outputId} open={open} onReveal={() => show(true)}>
+          {asked ? (
+            <ToolBody>
+              {appView ? <ConnectedAppView args={step.args} result={step.result} /> : null}
+              {stepOutput(step)}
+            </ToolBody>
+          ) : null}
         </Fold>
       ) : null}
     </li>
   );
 }
+
+const hasStepOutput = (step: ProgressStep) =>
+  step.state === "failed" ||
+  Boolean(step.activity?.rows?.length || step.activity?.output) ||
+  hasToolPayload(step.args, step.result);
 
 function stepOutput(step: ProgressStep): ReactNode {
   const { activity, error, state } = step;

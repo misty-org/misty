@@ -335,6 +335,7 @@ function Files(props: { conversationId: string; agent: AgentProfile; folder: str
           size="tools"
           start={
             <SearchField
+              wide
               aria-label="Filter files"
               placeholder="Filter, or ? to search"
               value={query}

@@ -12,13 +12,16 @@ import {
 import { engineOutputOf, itemsOfEvents } from "@misty/work/turns/run_items";
 import { turnView, type TurnView } from "@misty/work/turns/turn_view";
 
+/** A turn's items, and whether they were rebuilt from its saved conversation. */
+type StoredTurnItems = TurnItems & { rebuilt?: boolean };
+
 interface TurnItemsStore {
-  byRun: Record<string, TurnItems>;
+  byRun: Record<string, StoredTurnItems>;
 }
 
 export const useTurnItemsStore = create<TurnItemsStore>(() => ({ byRun: {} }));
 
-function change(runId: string, next: (current: TurnItems) => TurnItems) {
+function change(runId: string, next: (current: StoredTurnItems) => StoredTurnItems) {
   if (!runId) return;
   useTurnItemsStore.setState((state) => {
     const current = state.byRun[runId] ?? emptyTurnItems();
@@ -27,8 +30,39 @@ function change(runId: string, next: (current: TurnItems) => TurnItems) {
   });
 }
 
+/** Two copies of one growing reply as one, or nothing when they don't meet. */
+function joined(saved: string, reported: string): string | undefined {
+  if (saved.includes(reported)) return saved;
+  for (let shared = Math.min(saved.length, reported.length); shared > 0; shared -= 1) {
+    if (saved.endsWith(reported.slice(0, shared))) return saved + reported.slice(shared);
+  }
+  return undefined;
+}
+
+/**
+ * The saved conversation and the agent name the same reply differently. What the agent reports is
+ * added to the saved copy, so the reply never shows twice while it is being written.
+ */
+function addToSavedReply(current: StoredTurnItems, output: EngineOutput) {
+  if (!current.rebuilt || output.type !== "item_upserted") return undefined;
+  const item = output.data;
+  if (item.type !== "assistant_message" || item.parentId || item.id in current.items)
+    return undefined;
+  const alreadySaid = Object.values(current.items).some(
+    (known) =>
+      known.type === "assistant_message" && !known.parentId && known.text.includes(item.text),
+  );
+  if (alreadySaid) return current;
+  const last = current.items[current.order[current.order.length - 1] ?? ""];
+  if (last?.type !== "assistant_message" || last.parentId) return undefined;
+  const text = joined(last.text, item.text);
+  return text === undefined
+    ? undefined
+    : { ...current, items: { ...current.items, [last.id]: { ...last, text } } };
+}
+
 export function applyTurnOutput(runId: string, output: EngineOutput) {
-  change(runId, (current) => applyOutput(current, output));
+  change(runId, (current) => addToSavedReply(current, output) ?? applyOutput(current, output));
 }
 
 export function seedTurnItems(runId: string, items: readonly Item[]) {
@@ -41,7 +75,7 @@ export function seedTurnItems(runId: string, items: readonly Item[]) {
 export function baseTurnItems(runId: string, items: readonly Item[]) {
   if (!runId) return;
   useTurnItemsStore.setState((state) => ({
-    byRun: { ...state.byRun, [runId]: seedItems(items) },
+    byRun: { ...state.byRun, [runId]: { ...seedItems(items), rebuilt: true } },
   }));
 }
 

@@ -4,6 +4,7 @@ import { BottomSheet, Button, ButtonPair, ChoiceGroup, Field, Text } from "@mist
 import { useMemo, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useDoing } from "@/model/asked";
+import { phoneWord } from "@/shell/this_phone";
 
 /** Writes about lines of a pull request: a comment for everyone, or a note that stays on this phone. */
 export function LineCommentSheet({
@@ -89,7 +90,7 @@ export function LineCommentSheet({
           </ScrollView>
         )}
         <Field label="Comment" multiline value={body} onChangeText={setBody} editable={!doing} className="max-h-48 min-h-24" />
-        {onKeep ? <Text size="meta" tone="muted" className="px-1">{`A private note stays in this review on your phone. ${provider} doesn’t see it.`}</Text> : null}
+        {onKeep ? <Text size="meta" tone="muted" className="px-1">{`A private note stays in this review on your ${phoneWord}. ${provider} doesn’t see it.`}</Text> : null}
         {problem ? <Text size="meta" tone="danger" className="px-1">{problem}</Text> : null}
       </View>
     </BottomSheet>

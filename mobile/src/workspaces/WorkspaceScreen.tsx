@@ -56,7 +56,7 @@ function Opened({ workspace, problem: made, navigation }: { workspace: Workspace
         onBack={navigation.goBack}
         actions={online ? <IconButton label="Workspace menu" icon={Ellipsis} onPress={() => setSheet("menu")} /> : undefined}
       />
-      <ScrollView className="flex-1" contentContainerClassName="gap-4 pt-3" contentContainerStyle={{ paddingBottom: bottom + 18 }}>
+      <ScrollView className="flex-1" contentContainerClassName="w-full max-w-3xl self-center gap-4 pt-3" contentContainerStyle={{ paddingBottom: bottom + 18 }}>
         {wrong ? <Notice tone="error" message={wrong} action={{ label: "Dismiss", onPress: () => { setProblem(undefined); setTold(undefined); } }} className="mx-3" /> : null}
         {online && unread ? <Notice tone="error" message={unread} action={{ label: "Try again", onPress: () => void Promise.all([tree.reload(), changes.reload()]) }} className="mx-3" /> : null}
         {online ? (

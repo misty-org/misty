@@ -115,7 +115,7 @@ describe("BotEditorDialog", () => {
         target: { value: "Draft weekly release notes from merged PRs." },
       },
     );
-    fireEvent.click(screen.getByRole("button", { name: "Review card" }));
+    fireEvent.click(screen.getByRole("button", { name: "Review" }));
 
     expect(await screen.findByText("Draft weekly release notes from merged PRs.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));

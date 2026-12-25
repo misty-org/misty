@@ -18,6 +18,7 @@ import { bindWorkspaceFolder, useWorkspaceFolder } from "./workspace_folder";
 import { WorkspaceCommands } from "./WorkspaceCommands";
 import { WorkspaceHome } from "./WorkspaceHome";
 import { requestWorkspace, updateLocalWorkspace, workspacePath, workspaceRouteId } from "./catalog";
+import { currentWorkspaceSession } from "./workspace_session_view";
 
 const { host, agentsMock, spacesMock, shortcutsMock } = await vi.hoisted(
   () => import("@/tests/mocks/WorkspaceFlowMocks"),
@@ -46,6 +47,13 @@ vi.mock("@/features/shortcuts", () => shortcutsMock());
 
 setUpWorkspaceFlow();
 
+/** Opens a new tab from the New chat menu, as an agent's chat or as its own CLI. */
+async function newTab(name: string, as: "Chat" | "TUI" = "Chat") {
+  fireEvent.keyDown(button("New chat"), { key: "Enter" });
+  fireEvent.keyDown(await screen.findByRole("menuitem", { name: as }), { key: "ArrowRight" });
+  fireEvent.click(await screen.findByRole("menuitem", { name }));
+}
+
 it("switches workspace chat tabs without dropping the draft or starting another PTY", async () => {
   host.engines = [{ id: "codex", name: "Codex", installed: true }];
   const id = start("Workspace tabs");
@@ -66,8 +74,7 @@ it("switches workspace chat tabs without dropping the draft or starting another 
   expect(screen.queryByRole("button", { name: "Workspace actions" })).toBeNull();
   fireEvent.click(tab);
   expect((await screen.findByTestId("terminal-view")).textContent).toContain(live.id);
-  fireEvent.keyDown(button("New chat"), { key: "Enter" });
-  fireEvent.click(await screen.findByRole("menuitem", { name: "Codex" }));
+  await newTab("Codex");
   expect((screen.getByLabelText("Workspace prompt") as HTMLTextAreaElement).value).toBe("");
   fireEvent.change(screen.getByLabelText("Workspace prompt"), { target: { value: "Second" } });
   fireEvent.click(draftTab("Codex"));
@@ -150,12 +157,12 @@ it("creates the isolated branch only on explicit submit and opens the worktree i
   expect((screen.getByRole("textbox", { name: "Workspace name" }) as HTMLInputElement).value).toBe(
     "preview",
   );
-  expect(button("Create worktree and workspace").hasAttribute("disabled")).toBe(true);
+  expect(button("Create").hasAttribute("disabled")).toBe(true);
   host.selectFolder.mockResolvedValueOnce(["/trees"]);
   fireEvent.click(button("Choose worktree parent"));
   expect(await screen.findByText("/trees/preview")).toBeTruthy();
   expect(host.invoke.mock.calls.map((c) => c[0])).not.toContain("host_worktree_add");
-  fireEvent.click(button("Create worktree and workspace"));
+  fireEvent.click(button("Create"));
   await waitFor(() => expect(workspaceRouteId(active()?.route)).toBeTruthy());
   expect(host.invoke).toHaveBeenCalledWith("host_worktree_add", {
     account: host.account,
@@ -262,7 +269,6 @@ it("blocks launch with no installed engines and preserves submitted prompts when
   expect(host.linked).not.toHaveBeenCalled();
 
   host.engines = [{ id: "claude", name: "Claude Code", installed: true, version: "1.0.0" }];
-  host.linked.mockResolvedValueOnce("mode-terminal-agent-1");
   view.rerender(
     <MemoryRouter>
       <WorkspaceHome id={id} scope={scope()} />
@@ -270,29 +276,33 @@ it("blocks launch with no installed engines and preserves submitted prompts when
   );
   expect(button("Send prompt").hasAttribute("disabled")).toBe(false);
   fireEvent.change(screen.getByLabelText("Workspace prompt"), { target: { value: "Keep draft" } });
-  fireEvent.keyDown(button("New chat"), { key: "Enter" });
-  fireEvent.click(await screen.findByRole("menuitem", { name: "Claude Code" }));
+  await newTab("Claude Code");
   expect((screen.getByLabelText("Workspace prompt") as HTMLTextAreaElement).value).toBe("");
   fireEvent.change(screen.getByRole("textbox", { name: "Workspace prompt" }), {
     target: { value: "Explain the layout" },
   });
   fireEvent.click(button("Send prompt"));
   await waitFor(() =>
-    expect(host.linked).toHaveBeenCalledWith(scope(), "/project", "claude", expect.any(Function)),
+    expect(currentWorkspaceSession(scope(), id)).toMatchObject({
+      provider: "claude",
+      mode: "chat",
+    }),
   );
-  expect(await screen.findByTestId("terminal-view")).toBeTruthy();
   fireEvent.click(draftTab("Claude Code"));
   expect((screen.getByLabelText("Workspace prompt") as HTMLTextAreaElement).value).toBe(
     "Keep draft",
   );
-  expect(host.linked).toHaveBeenCalledTimes(1);
+  // A chat runs on the engine, so it starts no terminal.
+  expect(host.linked).not.toHaveBeenCalled();
 });
 
 it("presets the composer for each engine without launching or overwriting another draft", async () => {
   const id = start("Engines");
   bindWorkspaceFolder(scope(), id, "/project");
-  host.engines = [{ id: "codex", name: "Codex", installed: true }];
-  host.extras.mockResolvedValue([{ id: "aider", name: "Aider" }]);
+  host.engines = [
+    { id: "codex", name: "Codex", installed: true },
+    { id: "claude", name: "Claude Code", installed: true },
+  ];
   render(
     <MemoryRouter>
       <WorkspaceHome id={id} scope={scope()} />
@@ -300,24 +310,48 @@ it("presets the composer for each engine without launching or overwriting anothe
   );
   await screen.findByLabelText("Workspace prompt");
   fireEvent.change(screen.getByLabelText("Workspace prompt"), { target: { value: "Unsent" } });
-  for (const name of ["Aider", "Codex"]) {
-    fireEvent.keyDown(button("New chat"), { key: "Enter" });
+  for (const name of ["Claude Code", "Codex"]) {
+    await newTab(name);
     expect(screen.queryByText("Blank chat")).toBeNull();
-    fireEvent.click(await screen.findByRole("menuitem", { name }));
     expect(screen.getByPlaceholderText("Message " + name + " in Engines…")).toBeTruthy();
     expect(screen.queryByTestId("terminal-view")).toBeNull();
   }
   closeLast("Codex");
-  expect(screen.getByPlaceholderText("Message Aider in Engines…")).toBeTruthy();
-  fireEvent.click(button("Close Aider"));
+  expect(screen.getByPlaceholderText("Message Claude Code in Engines…")).toBeTruthy();
+  closeLast("Claude Code");
   expect((screen.getByLabelText("Workspace prompt") as HTMLTextAreaElement).value).toBe("Unsent");
-  closeLast("Codex");
+  closeLast("Claude Code");
   expect(screen.queryByRole("tab")).toBeNull();
-  fireEvent.keyDown(button("New chat"), { key: "Enter" });
-  fireEvent.click(await screen.findByRole("menuitem", { name: "Aider" }));
-  expect(screen.getByPlaceholderText("Message Aider in Engines…")).toBeTruthy();
+  await newTab("Claude Code");
+  expect(screen.getByPlaceholderText("Message Claude Code in Engines…")).toBeTruthy();
   expect(host.linked).not.toHaveBeenCalled();
   expect(host.write).not.toHaveBeenCalled();
+});
+
+it("starts an agent's own CLI only from the TUI list", async () => {
+  const id = start("Terminal tab");
+  bindWorkspaceFolder(scope(), id, "/project");
+  host.engines = [{ id: "codex", name: "Codex", installed: true }];
+  host.linked.mockResolvedValueOnce("mode-terminal-agent-1");
+  render(
+    <MemoryRouter>
+      <WorkspaceHome id={id} scope={scope()} />
+    </MemoryRouter>,
+  );
+  await screen.findByLabelText("Workspace prompt");
+  await newTab("Codex", "TUI");
+  await waitFor(() =>
+    expect(host.linked).toHaveBeenCalledExactlyOnceWith(
+      scope(),
+      "/project",
+      "codex",
+      expect.any(Function),
+    ),
+  );
+  expect(currentWorkspaceSession(scope(), id)).toMatchObject({
+    target: "mode-terminal-agent-1",
+    mode: "terminal",
+  });
 });
 
 it("closes a running tab without ending the agent and reopens it from Overview", async () => {

@@ -3,6 +3,7 @@ import { File } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { ArrowDownToLine, Copy, CopyPlus, Eye, FolderInput, GalleryVerticalEnd, Info, PencilLine, Pin, PinOff, Share, Star, StarOff, Tag, Trash2, Wrench } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
+import { phoneWord } from "@/shell/this_phone";
 import { AlbumSheet } from "./AlbumSheet";
 import { DetailsSheet } from "./DetailsSheet";
 import { farText, nameProblem, titleFor } from "./file_words";
@@ -104,7 +105,7 @@ export function FileSheets({
   const remove = source.phoneAsks ? () => afterSheet(() => removeAsked(at, files, onRemoved)) : next("remove");
   const rows: (ActionRow & { act: MenuAct })[] = [
     { act: "open", label: "Open", icon: Eye, onPress: act("open") },
-    { act: "save", label: "Save to this phone", icon: ArrowDownToLine, onPress: act("save") },
+    { act: "save", label: `Save to this ${phoneWord}`, icon: ArrowDownToLine, onPress: act("save") },
     { act: "share", label: "Share", icon: Share, onPress: next("share") },
     { act: "rename", label: "Rename", icon: PencilLine, onPress: next("rename") },
     { act: "copy", label: "Copy to", icon: Copy, onPress: act("copy") },

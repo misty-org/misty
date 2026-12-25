@@ -78,7 +78,7 @@ export function EditorGitManagerDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-        <DialogContent className="max-w-3xl">
+        <DialogContent size="lg" className="max-w-3xl">
           <DialogHeader>
             <DialogTitle>Git</DialogTitle>
           </DialogHeader>

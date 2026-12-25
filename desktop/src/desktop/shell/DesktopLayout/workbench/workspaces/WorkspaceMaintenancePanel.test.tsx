@@ -177,9 +177,9 @@ it("deduplicates roots, checks current projects only, and reports local Git, dra
   expect(props.onOpen).not.toHaveBeenCalled();
   fireEvent.click(button("Open workspace Workspace b"));
   expect(props.onOpen).toHaveBeenCalledExactlyOnceWith("b");
-  fireEvent.click(button("Inspect terminals"));
+  fireEvent.click(button("Terminals"));
   expect(props.onInspector).toHaveBeenCalledOnce();
-  fireEvent.click(button("Workspace board"));
+  fireEvent.click(button("Board"));
   expect(props.onBoard).toHaveBeenCalledOnce();
   fireEvent.click(button("Disk usage"));
   expect(props.onClose).toHaveBeenCalledOnce();
@@ -320,8 +320,8 @@ it("executes confirmed worktree removal and stale pruning, and keeps ancestors w
   fireEvent.click(screen.getByRole("checkbox", { name: "Select workspace Workspace c1" }));
   fireEvent.click(screen.getByRole("checkbox", { name: "Select workspace Workspace s1" }));
   fireEvent.click(screen.getByRole("checkbox", { name: "Select stale worktree gone-wt" }));
-  fireEvent.click(button("Review cleanup (4)"));
-  fireEvent.click(button("Confirm cleanup"));
+  fireEvent.click(button("Review 4"));
+  fireEvent.click(button("Clean up"));
 
   await screen.findByText("Workspace cleanup summary");
   expect(screen.getByText(/Worktree branch or commit changed since review/)).toBeTruthy();

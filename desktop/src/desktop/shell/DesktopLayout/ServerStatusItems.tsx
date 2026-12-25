@@ -76,6 +76,7 @@ export function ProxyStatus() {
   return (
     <Button
       variant="quiet"
+      shrink
       className="max-w-60"
       icon={<StateMark kind={status.reachable ? "online" : "failed"} label={label} />}
       onClick={() => openSettings("network")}

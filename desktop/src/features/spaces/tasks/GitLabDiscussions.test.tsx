@@ -225,7 +225,7 @@ it("posts only one verified GitLab line from its own diff page and keeps the dra
   const input = (await screen.findByRole("textbox", { name: "Comment" })) as HTMLTextAreaElement;
   fireEvent.change(input, { target: { value: "Inline note" } });
   expect(api.gitlabLineComment).not.toHaveBeenCalled();
-  await click("Post to GitLab");
+  await click("Post");
   await screen.findByText("Refresh this file first.");
   expect(input.value).toBe("Inline note");
   expect(api.gitlabLineComment).toHaveBeenCalledExactlyOnceWith(target, 2, {
@@ -235,7 +235,7 @@ it("posts only one verified GitLab line from its own diff page and keeps the dra
     line: 7,
     revision: file.revision,
   });
-  await click("Post to GitLab");
+  await click("Post");
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });
 

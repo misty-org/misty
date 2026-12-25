@@ -63,7 +63,7 @@ describe("deleting the account", () => {
 
   it("asks for DELETE and the password before it deletes, then signs out", async () => {
     const { onOpenChange, onDeleted } = open();
-    const remove = screen.getByRole("button", { name: "Delete account" }) as HTMLButtonElement;
+    const remove = screen.getByRole("button", { name: "Delete" }) as HTMLButtonElement;
     expect(remove.disabled).toBe(true);
     type("Type DELETE to confirm", "DELETE");
     expect(remove.disabled).toBe(true);
@@ -87,7 +87,7 @@ describe("deleting the account", () => {
     mocks.apiRequest.mockRejectedValueOnce(
       new APIRequestError("x", 401, "account_reauthentication_failed"),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Delete account" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     await flush();
     expect(mocks.notices).toContain("That password didn't work. Try again.");
     expect(onDeleted).not.toHaveBeenCalled();

@@ -127,7 +127,7 @@ const review = async (project = false) => {
   const surface = await start(project);
   await click("Check account");
   await enter("Repository name", "demo");
-  await click("Review publication");
+  await click("Review");
   return surface;
 };
 
@@ -173,7 +173,7 @@ it("publishes only after reviewing the exact signed-in namespace, checkout, bran
   expect(screen.getByText(/origin to \/approved\/work/)).toBeTruthy();
   expect(screen.getByText(/main at a{40} with its full committed history/)).toBeTruthy();
   expect(api.publish).not.toHaveBeenCalled();
-  const submit = await button("Publish private repository");
+  const submit = await button("Publish");
   fireEvent.click(submit);
   fireEvent.click(submit);
   await screen.findByText(/Published main/);
@@ -210,16 +210,16 @@ it("supports an empty GitLab project with SSH and requires fresh public consent 
   await enter("Remote name", "publish");
   fireEvent.click(screen.getByRole("radio", { name: "Public" }));
   fireEvent.click(screen.getByRole("radio", { name: "SSH" }));
-  await click("Review publication");
-  expect(await button("Publish public repository")).toHaveProperty("disabled", true);
+  await click("Review");
+  expect(await button("Publish")).toHaveProperty("disabled", true);
   expect(screen.getByText(/git@gitlab.com:alice\/demo.git/)).toBeTruthy();
   expect(screen.getByText(/empty repository and add the remote without pushing/)).toBeTruthy();
   fireEvent.click(screen.getByRole("checkbox"));
   await click("Back");
-  await click("Review publication");
-  expect(await button("Publish public repository")).toHaveProperty("disabled", true);
+  await click("Review");
+  expect(await button("Publish")).toHaveProperty("disabled", true);
   fireEvent.click(screen.getByRole("checkbox"));
-  await click("Publish public repository");
+  await click("Publish");
   await screen.findByText(/Created an empty repository and added publish/);
   expect(api.publish).toHaveBeenCalledExactlyOnceWith({
     ...owner,
@@ -237,7 +237,7 @@ it.each(["created", "remote_added", "unconfirmed", "unknown"])(
     if (value === "unknown") api.publish.mockRejectedValue(Error("unsafe CLI output"));
     else api.publish.mockResolvedValue({ ...receipt, status: value });
     await review();
-    await click("Publish private repository");
+    await click("Publish");
     await button("Done");
     expect(
       screen.getByText(
@@ -250,7 +250,7 @@ it.each(["created", "remote_added", "unconfirmed", "unknown"])(
     ).toBeTruthy();
     expect(screen.queryByText(/unsafe CLI output/)).toBeNull();
     expect(api.publish).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole("button", { name: "Publish private repository" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Publish" })).toBeNull();
   },
 );
 
@@ -259,7 +259,7 @@ it("does not accept a second provider account, changed head, or lost checkout gr
     const surface = await review();
     if (changed) api.host.mockResolvedValueOnce(changed);
     else api.host.mockRejectedValueOnce(Error("lost folder"));
-    await click("Publish private repository");
+    await click("Publish");
     await screen.findByText(/No publish request was sent/);
     expect(api.publish).not.toHaveBeenCalled();
     api.host.mockClear();
@@ -285,11 +285,11 @@ it("keeps the published namespace fixed, blocks bad names and retries only the a
     "x".repeat(101),
   ]) {
     await enter("Repository name", invalid);
-    expect(await button("Review publication")).toHaveProperty("disabled", true);
+    expect(await button("Review")).toHaveProperty("disabled", true);
   }
   await enter("Repository name", "valid");
   await enter("Remote name", "-bad");
-  expect(await button("Review publication")).toHaveProperty("disabled", true);
+  expect(await button("Review")).toHaveProperty("disabled", true);
   expect(api.publish).not.toHaveBeenCalled();
 });
 
@@ -299,7 +299,7 @@ it.each(["account", "profile", "windowId", "space", "generation", "folder", "own
     await review(true);
     const late = deferred<typeof host>();
     api.host.mockReturnValueOnce(late.promise);
-    await click("Publish private repository");
+    await click("Publish");
     if (key === "generation") api.generation++;
     else api[key] = "changed";
     await act(async () => late.resolve(host));

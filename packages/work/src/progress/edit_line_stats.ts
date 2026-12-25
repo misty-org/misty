@@ -23,14 +23,18 @@ export function parseEditArgs(args: unknown): EditArgs | null {
       ? obj.old_string
       : typeof obj.oldString === "string"
         ? obj.oldString
-        : undefined;
+        : typeof obj.oldText === "string"
+          ? obj.oldText
+          : undefined;
 
   const newString =
     typeof obj.new_string === "string"
       ? obj.new_string
       : typeof obj.newString === "string"
         ? obj.newString
-        : undefined;
+        : typeof obj.newText === "string"
+          ? obj.newText
+          : undefined;
 
   const content = typeof obj.content === "string" ? obj.content : undefined;
   const patch =

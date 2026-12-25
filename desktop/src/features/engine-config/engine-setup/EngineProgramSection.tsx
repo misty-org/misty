@@ -84,12 +84,15 @@ function PathDialog({
           </div>
           <FieldError message={error} />
         </DialogBody>
-        <DialogFooter>
-          {current ? (
-            <Button disabled={saving} onClick={() => void commit(null)}>
-              Clear
-            </Button>
-          ) : null}
+        <DialogFooter
+          start={
+            current ? (
+              <Button variant="quiet" disabled={saving} onClick={() => void commit(null)}>
+                Clear
+              </Button>
+            ) : null
+          }
+        >
           <Button variant="quiet" onClick={onClose}>
             Cancel
           </Button>

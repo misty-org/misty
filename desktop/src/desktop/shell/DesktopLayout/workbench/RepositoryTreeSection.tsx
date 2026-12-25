@@ -79,7 +79,7 @@ export function CloneRepositoryDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent>
+      <DialogContent size="sm">
         <DialogHeader>
           <DialogTitle>Clone repository</DialogTitle>
         </DialogHeader>

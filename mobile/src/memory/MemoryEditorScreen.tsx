@@ -49,7 +49,7 @@ function TeammatesFile({ file, onBack }: { file: MemoryFileRecord; onBack: () =>
   return (
     <View className="flex-1 bg-charcoal-bg">
       <PageHeader title={nameOf(file.path)} line={file.path} onBack={onBack} />
-      <ScrollView className="flex-1" contentContainerClassName="gap-4 pt-2" contentContainerStyle={{ paddingBottom: bottom + 18 }}>
+      <ScrollView className="flex-1" contentContainerClassName="w-full max-w-3xl self-center gap-4 pt-2" contentContainerStyle={{ paddingBottom: bottom + 18 }}>
         <View className="flex-row flex-wrap items-center gap-2 px-4">
           <Badge label="Public" tone="green" />
           <Badge label="Read-only" />

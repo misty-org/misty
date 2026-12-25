@@ -177,7 +177,7 @@ it("shows the reviewed viewer, base and pinned revisions only through this layer
   expect(screen.queryByText("Rebase stack")).toBeNull();
   expect(api.merge).not.toHaveBeenCalled();
   fireEvent.click(await dialog.findByText("Merge commit"));
-  const confirm = await button("Confirm stack merge");
+  const confirm = await button("Merge");
   fireEvent.click(confirm);
   fireEvent.click(confirm);
   expect(api.merge).toHaveBeenCalledExactlyOnceWith({ target, expected: stack, method: "merge" });
@@ -228,7 +228,7 @@ it.each(["account", "space", "profile", "generation"] as const)(
   async (key) => {
     render(<ProjectPullRequestsView {...props} />);
     await click("Merge through #52");
-    const submit = await button("Confirm stack merge");
+    const submit = await button("Merge");
     await waitFor(() => expect(submit).toHaveProperty("disabled", false));
     if (key === "generation") api.generation++;
     else api[key] = "different";
@@ -249,7 +249,7 @@ it.each(["pending", "error"])(
     else api.merge.mockRejectedValue(Error("private GitHub response"));
     render(<ProjectPullRequestsView {...props} />);
     await click("Merge through #52");
-    const submit = await button("Confirm stack merge");
+    const submit = await button("Merge");
     await waitFor(() => expect(submit).toHaveProperty("disabled", false));
     fireEvent.click(submit);
     await screen.findByText(/Check GitHub/);
@@ -270,11 +270,11 @@ it("never submits an unavailable method or a read-only viewer", async () => {
   render(<ProjectPullRequestsView {...props} />);
   await click("Merge through #52");
   await screen.findByText(/write access/);
-  expect(await button("Confirm stack merge")).toHaveProperty("disabled", true);
+  expect(await button("Merge")).toHaveProperty("disabled", true);
   await click("Cancel");
   await click("Merge through #52");
   await screen.findByText(/no enabled merge method/);
-  expect(await button("Confirm stack merge")).toHaveProperty("disabled", true);
+  expect(await button("Merge")).toHaveProperty("disabled", true);
   expect(api.merge).not.toHaveBeenCalled();
 });
 
@@ -300,7 +300,7 @@ it("requires separate consent for enabling and canceling through the selected la
   expect(dialog.queryByText("#53 Change 53")).toBeNull();
   expect(api.auto).not.toHaveBeenCalled();
   await dialog.findByRole("radio", { name: "Squash" });
-  await click("Confirm stack auto-merge");
+  await click("Auto-merge");
   await button("Cancel stack auto-merge");
   expect(api.auto).toHaveBeenCalledExactlyOnceWith({
     target,
@@ -319,7 +319,7 @@ it("requires separate consent for enabling and canceling through the selected la
   await screen.findByText(/cannot undo a completed merge/);
   expect(api.auto).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole("radio")).toBeNull();
-  const confirm = await button("Confirm cancellation");
+  const confirm = await button("Turn off");
   await waitFor(() => expect(confirm).toHaveProperty("disabled", false));
   fireEvent.click(confirm);
   await button("Auto-merge through #52");
@@ -343,7 +343,7 @@ it.each(["merged", "error"])(
     render(<ProjectPullRequestsView {...props} />);
     await click("Auto-merge through #52");
     await screen.findByRole("radio", { name: "Squash" });
-    await click("Confirm stack auto-merge");
+    await click("Auto-merge");
     if (result === "merged") await waitFor(() => expect(api.list).toHaveBeenCalledTimes(2));
     else await screen.findByText("This pull request or stack changed. Refresh the review.");
     expect(api.auto).toHaveBeenCalledTimes(1);
@@ -369,7 +369,7 @@ const rebase = async () => {
   api.list.mockResolvedValue([top]);
   render(<ProjectPullRequestsView {...props} />);
   await click("Rebase stack");
-  return button("Confirm stack rebase");
+  return button("Rebase");
 };
 
 it.each(["rebased", "unchanged"])(
@@ -410,7 +410,7 @@ it("requires write permission and an unchanged account for a stack rebase", asyn
   expect(confirm).toHaveProperty("disabled", true);
   await click("Cancel");
   await click("Rebase stack");
-  const next = await button("Confirm stack rebase");
+  const next = await button("Rebase");
   await waitFor(() => expect(next).toHaveProperty("disabled", false));
   api.generation++;
   fireEvent.click(next);

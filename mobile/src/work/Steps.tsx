@@ -1,8 +1,5 @@
-import { looksLikePath, runSummary, stepArgs, stepTarget, toolParts, type ProgressStep } from "@misty/work/progress/progress_timeline";
+import { runSummary, type ProgressStep } from "@misty/work/progress/progress_timeline";
 import {
-  exploreGroups,
-  exploreSummary,
-  exploring,
   failureLine,
   plainLine,
   progressParts,
@@ -23,47 +20,41 @@ export type Thinking = { text: string; answering: boolean };
 /** What the agent thought, in one quiet line that opens to all of it. */
 export function ThinkingRow({ text, answering }: Thinking) {
   return (
-    <ToolRow name={answering ? "Thought" : "Thinking"} target={answering ? plainLine(text) : ""} state={answering ? "done" : "running"}>
+    <ToolRow kind="thought" name={answering ? "Thought" : "Thinking"} said={answering ? plainLine(text) : undefined} state={answering ? "done" : "running"}>
       <ToolOutput plain text={text.trim()} />
     </ToolRow>
   );
 }
 
-/** Each run of an agent's steps behind one line that says what they did. */
+/** Each run of an agent's steps behind one line that says what they did. A step on its own is its own line. */
 export function Steps({ items, live, thinking }: { items: AiProgressItem[]; live: boolean; thinking?: Thinking }) {
   // A segment holds steps alone: what the agent wrote between them has segments of its own.
   const runs = progressParts(items, live).filter((part): part is [StepEntry, ...StepEntry[]] => Array.isArray(part));
-  if (!runs.length) return thinking ? <ToolList><ThinkingRow {...thinking} /></ToolList> : null;
-  return runs.map((run, index) => (
-    <TurnFold key={run[0].key} summary={runSummary(run.map((entry) => entry.step))} working={live && index === runs.length - 1}>
-      <ToolList>
-        {index === 0 && thinking ? <ThinkingRow {...thinking} /> : null}
-        {exploreGroups(run).map((item) => (item.type === "explore" ? <Explored key={item.key} steps={item.steps} /> : <Step key={item.key} step={item.step} />))}
+  if (!runs.length) return thinking ? <ToolList plain><ThinkingRow {...thinking} /></ToolList> : null;
+  return runs.map((run, index) => {
+    const thought = index === 0 && thinking;
+    const alone = run.length === 1 && !thought;
+    const steps = (
+      <ToolList key={run[0].key} plain={alone}>
+        {thought ? <ThinkingRow {...thinking} /> : null}
+        {run.map((item) => <Step key={item.key} step={item.step} />)}
       </ToolList>
-    </TurnFold>
-  ));
-}
-
-function Explored({ steps }: { steps: ProgressStep[] }) {
-  return (
-    <ToolRow name="Explored" target={exploreSummary(steps)}>
-      <View className="gap-1">
-        {steps.map((step, index) => (
-          <Text key={step.id || index} size="meta" tone="muted">
-            {toolParts(step.name, false, stepArgs(step)).verb} <Text size="meta">{stepTarget(step)}</Text>
-          </Text>
-        ))}
-      </View>
-    </ToolRow>
-  );
+    );
+    if (alone) return steps;
+    return (
+      <TurnFold key={run[0].key} summary={runSummary(run.map((entry) => entry.step))} working={live && index === runs.length - 1}>
+        {steps}
+      </TurnFold>
+    );
+  });
 }
 
 function Step({ step }: { step: ProgressStep }) {
-  const { verb, said, target, lines, end, failed, running } = stepView(step);
+  const { kind, verb, said, target, path, lines, end, failed, running } = stepView(step);
   const command = commandOf(step.args);
-  const looked = exploring(step);
+  const looked = ["read", "search", "web"].includes(kind) && Boolean(target);
   const why = failed ? (usageLimitNotice(step.error) ?? (step.error || failureLine(step))) : "";
-  const output = lines ? "" : (looked ? "" : (resultText(step.result)?.text ?? step.activity?.output ?? "")) || why;
+  const output = lines ? "" : (resultText(step.result)?.text ?? step.activity?.output ?? "") || why;
   // A command is whole in its own row unless the agent described it instead.
   const printed = [said && command ? `$ ${command.command}` : "", output].filter(Boolean).join("\n\n");
   // The row already names what a command, a search or an edit was about.
@@ -72,10 +63,11 @@ function Step({ step }: { step: ProgressStep }) {
   const changes = lines && !failed ? stepChanges(step.args) : [];
   return (
     <ToolRow
+      kind={kind}
       name={verb}
       said={said || undefined}
       target={target}
-      path={looksLikePath(target)}
+      path={Boolean(path)}
       lines={lines}
       end={end || undefined}
       state={running ? "running" : failed ? "failed" : "done"}

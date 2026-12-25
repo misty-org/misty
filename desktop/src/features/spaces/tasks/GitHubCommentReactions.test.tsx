@@ -228,7 +228,7 @@ it("only saves a reviewed edit on my GitHub note and refetches the original thre
   expect((field as HTMLTextAreaElement).value).toBe("Second");
   fireEvent.change(field, { target: { value: "Updated note" } });
   expect(api.editReviewComment).not.toHaveBeenCalled();
-  await click("Save on GitHub");
+  await click("Save");
   expect(api.editReviewComment).toHaveBeenCalledExactlyOnceWith(target, null, row.id, {
     commentId: "17",
     revision: meta.revision,

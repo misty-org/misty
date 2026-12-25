@@ -7,6 +7,7 @@ import { reasonOf } from "@/model/reason";
 import { accountLine, serviceOrder, storageServices } from "@/places/storage_services";
 import { loadStorage, useStorage } from "@/places/storage_accounts";
 import type { Pages } from "@/shell/pages";
+import { phoneWord } from "@/shell/this_phone";
 import { hasEngine } from "../../modules/session";
 import { SettingsPage } from "./SettingsPage";
 
@@ -41,7 +42,7 @@ export function StorageAccountsScreen({ navigation }: NativeStackScreenProps<Pag
       ) : null}
       <View>
         <SectionHeading title="Add" />
-        <RowGroup note="This phone signs in to each one itself and keeps the sign-in in its secure storage. It isn’t shared with your computers, and it stays here when you sign out of Misty.">
+        <RowGroup note={`This ${phoneWord} signs in to each one itself and keeps the sign-in in its secure storage. It isn’t shared with your computers, and it stays here when you sign out of Misty.`}>
           {serviceOrder.map((service) => (
             <GroupRow
               key={service}

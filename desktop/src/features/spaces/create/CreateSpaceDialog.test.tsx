@@ -61,7 +61,7 @@ describe("Create a Space", () => {
     mocks.people.mockRejectedValue(new Error("offline"));
     open();
     fireEvent.change(screen.getByPlaceholderText("Design team"), { target: { value: "Ops" } });
-    fireEvent.click(screen.getByRole("button", { name: "Create Space" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() => expect(createSpace).toHaveBeenCalledWith({ name: "Ops" }));
     expect(mocks.navigate).toHaveBeenCalledWith("/spaces/space-new/chat");
   });
@@ -70,23 +70,36 @@ describe("Create a Space", () => {
     open();
     fireEvent.change(screen.getByPlaceholderText("Design team"), { target: { value: "Studio" } });
     fireEvent.click(await screen.findByRole("button", { name: /Sam/ }));
-    const email = screen.getByLabelText("Add by email");
+    const email = screen.getByLabelText("Invite people (optional)");
     fireEvent.change(email, { target: { value: "dana@studio.dev" } });
     fireEvent.keyDown(email, { key: "Enter" });
     expect(screen.getByRole("button", { name: "Remove dana@studio.dev" })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Create Space" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() => expect(mocks.invite).toHaveBeenCalledTimes(2));
     expect(createSpace).toHaveBeenCalledWith({ name: "Studio" });
     expect(mocks.invite).toHaveBeenCalledWith("space-new", "sam@studio.dev");
     expect(mocks.invite).toHaveBeenCalledWith("space-new", "dana@studio.dev");
   });
 
+  it("invites an email that was typed but never added, and refuses half of one", async () => {
+    open();
+    fireEvent.change(screen.getByPlaceholderText("Design team"), { target: { value: "Studio" } });
+    const email = screen.getByLabelText("Invite people (optional)");
+    fireEvent.change(email, { target: { value: "dana@" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    expect(screen.getByText("Enter a whole email address, or clear it.")).toBeTruthy();
+    expect(createSpace).not.toHaveBeenCalled();
+    fireEvent.change(email, { target: { value: "dana@studio.dev" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    await waitFor(() => expect(mocks.invite).toHaveBeenCalledWith("space-new", "dana@studio.dev"));
+  });
+
   it("shows why the Space wasn't created and keeps the dialog open", async () => {
     createSpace.mockRejectedValueOnce(new Error("Name taken"));
     open();
     fireEvent.change(screen.getByPlaceholderText("Design team"), { target: { value: "Ops" } });
-    fireEvent.click(screen.getByRole("button", { name: "Create Space" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
     expect(await screen.findByText("Name taken")).toBeTruthy();
     expect(mocks.navigate).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
@@ -100,7 +113,7 @@ describe("Create a Space", () => {
     open();
     fireEvent.change(screen.getByPlaceholderText("Design team"), { target: { value: "Studio" } });
     fireEvent.click(await screen.findByRole("button", { name: /Sam/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Create Space" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() =>
       expect(setMessage).toHaveBeenCalledWith(
         "Space created. 1 invitation couldn't be made. Invite them from Members.",
@@ -114,7 +127,7 @@ describe("Create a Space", () => {
     open();
     fireEvent.change(screen.getByPlaceholderText("Design team"), { target: { value: "Studio" } });
     fireEvent.click(await screen.findByRole("button", { name: /Sam/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Create Space" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() =>
       expect(setMessage).toHaveBeenCalledWith(
         "Space created. If they don't get an email, choose New link in Members to share each invitation.",

@@ -180,7 +180,7 @@ function EditAction({
             disabled={saving || !draft.name.trim() || !draft.command.trim()}
             onClick={() => void save()}
           >
-            Save action
+            Save
           </Button>
         </DialogFooter>
       </DialogContent>

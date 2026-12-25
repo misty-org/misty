@@ -15,6 +15,7 @@ import {
 } from "@misty/work/devices/device_picker";
 import { createDeviceTrustApi } from "@misty/work/devices/device_trust_api";
 import type { TrustedDeviceRecord } from "@misty/work/devices/device_trust_types";
+import { parseHostId } from "@misty/work/project/remote_folder";
 import { apiRequest } from "@/api/client/request";
 import { useHostsStore } from "@/features/account";
 import { sessionDevices } from "@/features/environment";
@@ -32,11 +33,52 @@ export interface DeviceReadiness {
   reason?: string;
 }
 
+interface FolderHost {
+  id: string;
+  label: string;
+  online: boolean;
+}
+
+/** A paired computer goes by its plain device id, and an SSH server by its whole address. */
+function folderHostDeviceId(hostId: string): string {
+  const host = parseHostId(hostId);
+  return host?.kind === "device" ? host.name : hostId;
+}
+
+/** The computer a folder is on, for when the account's devices don't say. */
+function folderHostRecord(folderHost: FolderHost): TrustedDeviceRecord {
+  return {
+    device_id: folderHostDeviceId(folderHost.id),
+    name: folderHost.label,
+    platform: "macos",
+    main: false,
+    remote_control: true,
+    online: folderHost.online,
+    host_online: folderHost.online,
+    confirmed_at: "1970-01-01T00:00:00Z",
+    confirmed_by_device_id: "",
+    user_present_jkt: "",
+    background_jkt: "",
+    capabilities: {
+      providers: {},
+      workspace_ids: [],
+      browser_available: false,
+      command_lock: "none",
+      biometric_step_up: false,
+      misty_version: "",
+      supported_ops: [],
+    },
+    revoked_at: null,
+    last_seen_at: "",
+  };
+}
+
 export function WorkspaceDeviceMenu({
   scope,
   sessionId,
   workspaceDefaultHostId,
   folderHost,
+  folderHere = false,
   localDevice,
   trustedDevices: providedTrustedDevices,
   requirements,
@@ -48,7 +90,9 @@ export function WorkspaceDeviceMenu({
   sessionId?: string;
   workspaceDefaultHostId?: string | null;
   /** The other computer the folder is on. Its agents can only work there. */
-  folderHost?: { id: string; label: string; online: boolean };
+  folderHost?: FolderHost;
+  /** Whether the project's folder is linked on this computer. */
+  folderHere?: boolean;
   localDevice: { platform: ReturnType<typeof devicePlatform>; label: string };
   trustedDevices?: readonly TrustedDeviceRecord[];
   requirements?: Omit<DevicePickerRequirements, "currentDesktopDeviceId">;
@@ -58,6 +102,7 @@ export function WorkspaceDeviceMenu({
 }) {
   const hostRows = useHostsStore((state) => state.devices);
   const currentDeviceId = useCurrentDeviceId();
+  const folderServer = parseHostId(folderHost?.id)?.kind === "ssh";
   const [loadedTrusted, setLoadedTrusted] = useState<TrustedDeviceRecord[]>([]);
 
   useEffect(() => {
@@ -75,36 +120,11 @@ export function WorkspaceDeviceMenu({
   }, [providedTrustedDevices]);
 
   const trusted = useMemo<readonly TrustedDeviceRecord[]>(() => {
+    // An SSH server is never one of the account's devices.
+    if (folderHost && folderServer) return [folderHostRecord(folderHost)];
     if (providedTrustedDevices) return providedTrustedDevices;
     if (loadedTrusted.length > 0) return loadedTrusted;
-    if (folderHost) {
-      return [
-        {
-          device_id: folderHost.id,
-          name: folderHost.label,
-          platform: "macos",
-          main: false,
-          remote_control: true,
-          online: folderHost.online,
-          host_online: folderHost.online,
-          confirmed_at: "1970-01-01T00:00:00Z",
-          confirmed_by_device_id: "",
-          user_present_jkt: "",
-          background_jkt: "",
-          capabilities: {
-            providers: {},
-            workspace_ids: [],
-            browser_available: false,
-            command_lock: "none",
-            biometric_step_up: false,
-            misty_version: "",
-            supported_ops: [],
-          },
-          revoked_at: null,
-          last_seen_at: "",
-        },
-      ];
-    }
+    if (folderHost) return [folderHostRecord(folderHost)];
     if (hostRows.length > 0) return fallbackTrustedDevices(hostRows, currentDeviceId);
     return [
       {
@@ -140,15 +160,31 @@ export function WorkspaceDeviceMenu({
         last_seen_at: "",
       },
     ];
-  }, [currentDeviceId, folderHost, hostRows, loadedTrusted, localDevice, providedTrustedDevices]);
+  }, [
+    currentDeviceId,
+    folderHost,
+    folderServer,
+    hostRows,
+    loadedTrusted,
+    localDevice,
+    providedTrustedDevices,
+  ]);
 
+  const folderDeviceId = folderHost
+    ? folderHostDeviceId(folderHost.id)
+    : folderHere
+      ? currentDeviceId || "local"
+      : null;
   const reachable = useMemo(
     () =>
       listReachableDevices(trusted, {
         ...requirements,
+        // The agents offered for a folder on a server are the ones that server listed itself.
+        provider: folderServer ? undefined : requirements?.provider,
+        workspaceDeviceId: folderDeviceId,
         currentDesktopDeviceId: currentDeviceId || "local",
       }),
-    [trusted, requirements, currentDeviceId],
+    [trusted, requirements, currentDeviceId, folderDeviceId, folderServer],
   );
 
   const effectiveSessionId = sessionId || `draft:${scope}`;
@@ -157,7 +193,8 @@ export function WorkspaceDeviceMenu({
   const resolved = useMemo(
     () =>
       resolveReachableThreadDevice({
-        sessionId: effectiveSessionId,
+        // A folder on another computer decides where its agents work, whatever was chosen before.
+        sessionId: folderHost ? undefined : effectiveSessionId,
         defaultDeviceId: folderHost?.id ?? workspaceDefaultHostId ?? (currentDeviceId || "local"),
         currentDesktopDeviceId: currentDeviceId || "local",
         reachable,

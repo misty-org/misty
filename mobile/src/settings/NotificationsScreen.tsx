@@ -11,7 +11,7 @@ import { chatName, useChats } from "@/model/chat_store";
 import { useDoNotDisturb } from "@/model/do_not_disturb";
 import { useNotices } from "@/model/notice_store";
 import type { Pages } from "@/shell/pages";
-import { phoneSettings } from "@/shell/this_phone";
+import { phoneSettings, phoneWord } from "@/shell/this_phone";
 import { noticeAllowances, openNoticeSettings, type NoticeAllowances } from "../../modules/notices";
 import { CallSoundRows } from "./CallSoundRows";
 import { SettingsPage } from "./SettingsPage";
@@ -68,12 +68,12 @@ export function NotificationsScreen({ navigation }: NativeStackScreenProps<Pages
           action={{ label: "Turn on", onPress: () => void attempt(async () => useAccount.setState({ push: await client.askToNotify() })) }}
         />
       ) : push === "denied" ? (
-        <Notice className="mx-3" message="Notifications are off for Misty in this phone's settings." action={{ label: "Open settings", onPress: () => void Linking.openSettings() }} />
+        <Notice className="mx-3" message={`Notifications are off for Misty in this ${phoneWord}'s settings.`} action={{ label: "Open settings", onPress: () => void Linking.openSettings() }} />
       ) : null}
       {refused ? <Notice tone="error" className="mx-3" message={refused} /> : null}
       {problem ? <Notice tone="error" className="mx-3" message={`This isn't saved yet. ${problem}`} action={{ label: "Try again", onPress: () => void save() }} /> : null}
       <RowGroup note={quiet ? "The choices below come back when you turn this off." : undefined}>
-        <SwitchRow label="Do not disturb" line="Silence message, task and agent notifications on this phone" on={quiet} onChange={(on) => useDoNotDisturb.setState({ on })} />
+        <SwitchRow label="Do not disturb" line={`Silence message, task and agent notifications on this ${phoneWord}`} on={quiet} onChange={(on) => useDoNotDisturb.setState({ on })} />
       </RowGroup>
       <View>
         <SectionHeading title="Space messages" />
@@ -109,7 +109,7 @@ export function NotificationsScreen({ navigation }: NativeStackScreenProps<Pages
       </View>
       {allowed && phone ? (
         <View>
-          <SectionHeading title="On this phone" />
+          <SectionHeading title={`On this ${phoneWord}`} />
           <RowGroup note={`These are in ${phoneSettings}.`}>
             <GroupRow label="Sounds" value={phone.sound ? "On" : "Off"} onPress={() => void attempt(openNoticeSettings)} />
             <GroupRow label="Count on the app icon" value={phone.count ? "On" : "Off"} onPress={() => void attempt(openNoticeSettings)} />

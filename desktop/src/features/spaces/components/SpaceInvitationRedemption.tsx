@@ -8,6 +8,7 @@ import { spacesAPI } from "@/features/spaces/api/api";
 import type { SpaceInvitationPreview } from "@/features/spaces/api/dto/entities";
 import {
   Button,
+  ButtonStack,
   ErrorState,
   PaneLoading,
   PlaceholderIcon,
@@ -99,15 +100,17 @@ export function SpaceInvitationRedemption() {
               {preview.inviter_name} invited {preview.invited_email} to collaborate in this Space.
             </Text>
             <div className="mt-5 grid gap-2">
-              <Button
-                type="button"
-                variant="primary"
-                size="lg"
-                disabled={joining}
-                onClick={() => void join()}
-              >
-                Join Space
-              </Button>
+              <ButtonStack>
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="lg"
+                  disabled={joining}
+                  onClick={() => void join()}
+                >
+                  Join Space
+                </Button>
+              </ButtonStack>
               {user ? (
                 <Text as="p" size="meta" tone="muted" wrap className="m-0">
                   Signed in as {user.email}
