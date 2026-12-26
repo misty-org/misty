@@ -280,6 +280,10 @@ fn is_non_elevating_downgrade(
     {
         return false;
     }
+    // A card without teams on it leaves a Bot every team of its Space.
+    if prev_scope.limits_teams() && !next_scope.limits_teams() {
+        return false;
+    }
     if next_spec.default_device_id.is_some()
         && next_spec.default_device_id != prev.spec.default_device_id
     {
@@ -604,10 +608,10 @@ pub fn scope_from_spec(spec: &BotCardSpec) -> BotCardScope {
     let has_signed_in_sites = spec.sites.iter().any(|s| s.mode == "my_sites");
     let can_modify_spaces = spec.approved_actions.iter().any(|action| {
         action.starts_with("spaces.")
-            || action.starts_with("projects.")
+            || action.starts_with("teams.")
             || action.starts_with("library.")
             || action == "spaces"
-            || action == "projects"
+            || action == "teams"
             || action == "library"
     });
     BotCardScope {
@@ -648,7 +652,7 @@ mod tests {
             "open_web_enabled": false,
             "command_line_enabled": false,
             "allowed_network_hosts": [],
-            "approved_actions": ["projects.task_create"],
+            "approved_actions": ["teams.task_create"],
             "permission_mode": mode,
             "daily_minutes_limit": 90,
             "daily_usd_limit_cents": 400,
@@ -792,7 +796,27 @@ mod tests {
             Err(CardError::InvalidSignature(_))
         ));
 
-        // 5. Same elevation at v4 signed with user-present key succeeds!
+        // 5. Taking the last team off a card opens every team of its Space, so it MUST be refused too!
+        let with_reach = |key: &ProofKey, version: i64, reach: Value| {
+            let mut card = v3_downgrade.card.clone();
+            card["allowed_projects"] = reach;
+            let payload = canonical_card_payload("bot_1", version, &card);
+            let mut record = v3_downgrade.clone();
+            record.card_version = version;
+            record.card = card;
+            record.card_signature = key
+                .sign_record(DOMAIN_BOT_CARD, &payload, version, 1_790_000_000)
+                .unwrap();
+            record
+        };
+        for reach in [json!([]), json!(["/work/shop"])] {
+            assert!(matches!(
+                verifier.verify_before_run(&with_reach(&bg, 4, reach), Some(4)),
+                Err(CardError::InvalidSignature(_))
+            ));
+        }
+
+        // 6. Same elevation at v4 signed with user-present key succeeds!
         let v4_up_elevate = signed_record(&up, "dev_mac", "bot_1", 4, "approved_ahead");
         assert!(verifier.verify_before_run(&v4_up_elevate, Some(4)).is_ok());
     }

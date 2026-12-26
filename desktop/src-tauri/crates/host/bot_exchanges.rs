@@ -31,11 +31,13 @@ pub const ASK_READ_ONLY_TOOLS: &[&str] = &[
     "memory.search",
     "calendar.read",
     "calendar.availability",
-    "projects.list",
-    "projects.get",
-    "projects.task_list",
-    "projects.task_get",
-    "projects.task_search",
+    "teams.list",
+    "teams.get",
+    "teams.task_list",
+    "teams.task_get",
+    "teams.task_search",
+    "teams.project_list",
+    "teams.project_get",
     "bots.job_history",
 ];
 
@@ -258,6 +260,7 @@ impl BotExchangeCoordinator {
             card: &req.from_card,
             target_bot_card: Some(&req.to_card),
             target_is_public_memory: false,
+            involved_teams: None,
             automation_has_script: false,
             script_is_approved: false,
         };

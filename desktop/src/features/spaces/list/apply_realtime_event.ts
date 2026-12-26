@@ -106,12 +106,7 @@ async function applyRealtimeEvent(
   if (accountId !== scope.currentAccountId()) return;
   const generation = scope.accountGeneration();
   if (event.type.startsWith("artifact.")) return dispatchArtifactEvent(event);
-  if (
-    event.type.startsWith("project.") ||
-    event.type.startsWith("task.") ||
-    event.type.startsWith("task_comment.") ||
-    event.type.startsWith("task_label.")
-  ) {
+  if (/^(task|team|project)(_[a-z]+)?\./.test(event.type)) {
     window.dispatchEvent(new CustomEvent(spaceTaskEvent, { detail: event }));
     return;
   }

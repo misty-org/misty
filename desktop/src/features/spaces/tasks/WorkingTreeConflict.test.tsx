@@ -16,7 +16,7 @@ const text = (value: string) => ({
   text: ["<<<<<<< HEAD", value, "=======", "other", ">>>>>>> next"].join("\n"),
 });
 
-it("never falls back to a project diff read if the workspace account is unavailable", async () => {
+it("never falls back to a team diff read if the workspace account is unavailable", async () => {
   const readFile = vi.fn();
   render(
     <WorkingTreeConflict checkout="/root" path="a" unstaged snapshot={snapshot} readFile={readFile}>
@@ -75,11 +75,11 @@ it("requests a two-way diff on demand in the unstaged scope and uses only the ex
     ],
   });
   render(
-    <WorkingTreeConflict checkout="/project" path="mine" unstaged snapshot={snapshot}>
+    <WorkingTreeConflict checkout="/team" path="mine" unstaged snapshot={snapshot}>
       Diff
     </WorkingTreeConflict>,
   );
   expect(await screen.findByText("chosen")).toBeTruthy();
   expect(screen.queryByText("private")).toBeNull();
-  expect(workingDiff).toHaveBeenCalledExactlyOnceWith("/project", "all");
+  expect(workingDiff).toHaveBeenCalledExactlyOnceWith("/team", "all");
 });

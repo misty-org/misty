@@ -43,12 +43,12 @@ export function LibraryScreen({ returns, onNew }: { returns: number; onNew: () =
   const isOpen = (file: LibraryFile) => opened.is("File", { id: file.id });
   const { spaces, spaceId, openSpace } = useChats();
   const { files, layout, sort, direction, problem, loadingSpaceId, setLayout, setSort, load } = useLibrary();
-  const projects = useTasks((state) => state.projects);
+  const teams = useTasks((state) => state.teams);
   const { canWrite } = useLibraryRights(spaceId);
   const [query, setQuery] = useState("");
   const [kinds, setKinds] = useState<FileKind[]>([]);
   const [updated, setUpdated] = useState<LibraryUpdatedFilter>("all");
-  const [project, setProject] = useState("all");
+  const [team, setTeam] = useState("all");
   const [sheet, setSheet] = useState<"space" | "view" | "zip">();
   const [held, setHeld] = useState<{ id: string; step?: FileStep }>();
   const [trouble, setTrouble] = useState<string>();
@@ -67,9 +67,9 @@ export function LibraryScreen({ returns, onNew }: { returns: number; onNew: () =
   const clear = () => {
     setKinds([]);
     setUpdated("all");
-    setProject("all");
+    setTeam("all");
   };
-  // Another Space has other kinds and projects.
+  // Another Space has other kinds and teams.
   const [inSpace, setInSpace] = useState(spaceId);
   if (inSpace !== spaceId) {
     setInSpace(spaceId);
@@ -80,25 +80,25 @@ export function LibraryScreen({ returns, onNew }: { returns: number; onNew: () =
 
   const here = useMemo(() => sortArtifacts(files.filter((file) => file.spaceId === spaceId).map(listed), "updated", "asc"), [files, spaceId]);
   const kindsHere = kindOrder.filter((kind) => here.some(({ name }) => kindOf(name) === kind));
-  const projectsHere = [...new Set(here.flatMap(({ file }) => file.projectId ?? []))];
+  const teamsHere = [...new Set(here.flatMap(({ file }) => file.projectId ?? []))];
   const needle = query.trim().toLocaleLowerCase();
   const shown = useMemo(() => {
     const since = updatedSince(updated, Date.now());
     const kept = here.filter(
       ({ file, ...item }) =>
         (!kinds.length || kinds.includes(kindOf(item.name))) &&
-        (project === "all" || file.projectId === project) &&
+        (team === "all" || file.projectId === team) &&
         (since === null || changedAt(file) >= since) &&
         libraryMatches(item, needle),
     );
     return sortArtifacts(kept, sort, direction).map(({ file }) => file);
-  }, [direction, here, kinds, needle, project, sort, updated]);
+  }, [direction, here, kinds, needle, sort, team, updated]);
 
   const open = (file: LibraryFile) => navigation.navigate("File", { id: file.id });
   const hold = (file: LibraryFile) => setHeld({ id: file.id, step: "menu" });
   const heldFile = files.find((file) => file.id === held?.id);
   const grid = layout === "grid";
-  const filtered = kinds.length > 0 || updated !== "all" || project !== "all";
+  const filtered = kinds.length > 0 || updated !== "all" || team !== "all";
   // With only a few files, a shelf of the last ones would say everything twice.
   const shelf = !filtered && !needle && here.length > 5;
   const picked = librarySorts.find((item) => item.value === sort) ?? librarySorts[0];
@@ -221,12 +221,12 @@ export function LibraryScreen({ returns, onNew }: { returns: number; onNew: () =
           ))}
         </View>
         <Chips title="Updated" value={updated} options={libraryUpdatedFilters} onPick={setUpdated} />
-        {projectsHere.length || project !== "all" ? (
+        {teamsHere.length || team !== "all" ? (
           <Chips
-            title="Project"
-            value={project}
-            options={[{ value: "all", label: "Every project" }, ...projectsHere.map((id) => ({ value: id, label: projects.find((item) => item.id === id)?.name ?? "A project" }))]}
-            onPick={setProject}
+            title="Team"
+            value={team}
+            options={[{ value: "all", label: "Every team" }, ...teamsHere.map((id) => ({ value: id, label: teams.find((item) => item.id === id)?.name ?? "A team" }))]}
+            onPick={setTeam}
           />
         ) : null}
       </BottomSheet>

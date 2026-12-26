@@ -10,7 +10,7 @@ import {
 import { openSettings, useSettingsStore } from "@/features/settings";
 import {
   spaceTasksPath,
-  useProjectListResource,
+  useTeamListResource,
   useProjectRepositoryStore,
   useWindowSpace,
   type Space,
@@ -60,7 +60,7 @@ type Props = {
 type Context = { owner: string; spaceId: string | null; space?: Space; progress: Progress };
 
 function Checklist({ owner, progress, spaceId, worktreeCount = 0, onOpen }: Context & Props) {
-  const projects = useProjectListResource(spaceId ?? "");
+  const projects = useTeamListResource(spaceId ?? "");
   const repoStore = useProjectRepositoryStore();
   const paths = repoStore.byProjectId;
   const available = (projects.data ?? []).filter((p) => p.space_id === spaceId && !p.archived_at);
@@ -112,7 +112,7 @@ function Checklist({ owner, progress, spaceId, worktreeCount = 0, onOpen }: Cont
         spaceTasksPath(
           spaceId,
           new URLSearchParams(
-            project ? { project: project.id, surface: "settings" } : { newProject: "1" },
+            project ? { team: project.id, surface: "settings" } : { newTeam: "1" },
           ),
         ),
       );
@@ -121,7 +121,7 @@ function Checklist({ owner, progress, spaceId, worktreeCount = 0, onOpen }: Cont
         id: "task-sources",
         name: "Connect a repository",
         done: available.some((p) => !!p.repository_url),
-        description: "Connect a project to its repository for issues and pull requests.",
+        description: "Connect a team to its repository for issues and pull requests.",
         action: "Open",
         onSelect: settings,
       },
@@ -129,7 +129,7 @@ function Checklist({ owner, progress, spaceId, worktreeCount = 0, onOpen }: Cont
         id: "add-two-repos",
         name: "Start work in multiple repos",
         done: new Set(linked.map((p) => paths[p.id])).size >= 2,
-        description: "Link local checkouts for two projects to switch between repositories.",
+        description: "Link local checkouts for two teams to switch between repositories.",
         action: "Open",
         onSelect: () => visit(spaceTasksPath(spaceId)),
       },
@@ -138,7 +138,7 @@ function Checklist({ owner, progress, spaceId, worktreeCount = 0, onOpen }: Cont
         name: "Work on two tasks at once",
         done: worktreeCount > linked.length,
         description:
-          "Choose New worktree in a linked project’s sidebar menu for an isolated checkout.",
+          "Choose New worktree in a linked team’s sidebar menu for an isolated checkout.",
         action: "Open",
         onSelect: () => visit(spaceTasksPath(spaceId)),
       },

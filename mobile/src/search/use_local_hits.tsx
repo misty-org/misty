@@ -30,12 +30,11 @@ import { TaskMark, fileMark, glyph, type PhoneHit } from "./hits";
 const places = [
   { page: "Workspaces", label: "Workspaces", icon: PanelsTopLeft, keywords: "repositories folders computers" },
   { page: "Inbox", label: "Pull requests and issues", icon: GitPullRequest, keywords: "github gitlab review inbox projects" },
-  { page: "Calendar", label: "Calendar", icon: Calendar, keywords: "week day plan schedule due" },
-  { page: "Projects", label: "Projects", icon: FolderKanban, keywords: "tasks" },
+  { page: "Teams", label: "Teams", icon: FolderKanban, keywords: "tasks" },
   { page: "Settings", label: "Settings", icon: Settings, keywords: "account" },
   { page: "DeviceTrust", label: "Device trust & Stop all Bots", icon: ShieldAlert, keywords: "confirm revoke stop bots" },
   { page: "AddWorkspace", label: "Add a workspace", icon: FolderPlus, keywords: "clone repository folder new" },
-  { page: "NewProject", label: "New project", icon: FolderKanban, keywords: "tasks" },
+  { page: "NewTeam", label: "New team", icon: FolderKanban, keywords: "tasks" },
   { page: "BotEditor", label: "New Bot", icon: Bot, keywords: "agent" },
   { page: "BotGroups", label: "Bot groups", icon: Users, keywords: "agents together" },
   { page: "MemoryEditor", label: "New memory", icon: Brain, keywords: "remember" },
@@ -71,7 +70,7 @@ export function useLocalHits(open: boolean, words: string): PhoneHit[] {
   const { conversations, workspaces, computers } = useStore();
   const { chats, people, spaces, spaceId } = useChats();
   const bots = useBots((state) => state.bots);
-  const { tasks, projects } = useTasks();
+  const { tasks, teams } = useTasks();
   const files = useLibrary((state) => state.files);
   const { files: memoryFiles, load: loadMemory } = useMemory();
   const uses = useSearchUses((state) => state.uses);
@@ -196,7 +195,7 @@ export function useLocalHits(open: boolean, words: string): PhoneHit[] {
     }
     for (const file of files) {
       const kind = artifactTypeLabel({ name: file.name, mime: file.mime ?? "" });
-      const project = projects.find((item) => item.id === file.projectId)?.name;
+      const team = teams.find((item) => item.id === file.projectId)?.name;
       add(
         {
           id: `library:${file.id}`,
@@ -210,7 +209,7 @@ export function useLocalHits(open: boolean, words: string): PhoneHit[] {
           link: libraryLink(file.spaceId, file.id),
           facts: [
             { label: "Kind", value: kind },
-            ...(project ? [{ label: "Project", value: project }] : []),
+            ...(team ? [{ label: "Team", value: team }] : []),
             { label: "Size", value: sizeText(latest(file).size) },
             { label: "Versions", value: String(versionCount(file)) },
           ],
@@ -218,7 +217,7 @@ export function useLocalHits(open: boolean, words: string): PhoneHit[] {
         },
         "",
         kind,
-        project,
+        team,
       );
     }
     for (const file of memoryFiles)
@@ -257,6 +256,11 @@ export function useLocalHits(open: boolean, words: string): PhoneHit[] {
         "",
         keywords,
       );
+    add(
+      { id: "page:Calendar", kind: "settings", group: "Go to", title: "Calendar", mark: glyph(Calendar), open: go((navigation) => navigation.popTo("Home", { tab: "tasks", calendar: true })) },
+      "",
+      "week day plan schedule due",
+    );
     for (const page of Object.keys(settingsPages) as SettingsPageName[]) {
       const { label, icon, keywords } = settingsPages[page];
       add(
@@ -266,5 +270,5 @@ export function useLocalHits(open: boolean, words: string): PhoneHit[] {
       );
     }
     return hits;
-  }, [bots, chats, computers, conversations, files, installed, memoryFiles, open, people, projects, spaceId, spaces, tasks, uses, words, workspaces]);
+  }, [bots, chats, computers, conversations, files, installed, memoryFiles, open, people, spaceId, spaces, tasks, teams, uses, words, workspaces]);
 }

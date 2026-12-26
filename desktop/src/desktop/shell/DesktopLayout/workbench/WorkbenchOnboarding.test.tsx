@@ -39,7 +39,7 @@ vi.mock("@/features/spaces", () => ({
       spaces: [{ id: world.space, owner_user_id: world.account }],
     }),
   },
-  useProjectListResource: () => ({ data: world.projects }),
+  useTeamListResource: () => ({ data: world.projects }),
   useProjectRepositoryStore: Object.assign(
     () => ({ generation: 1, byProjectId: world.byProjectId, owns: () => true }),
     {

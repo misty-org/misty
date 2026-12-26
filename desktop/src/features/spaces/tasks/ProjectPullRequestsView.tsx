@@ -1,5 +1,5 @@
 import { ProjectTrackerPicker } from "./ProjectTrackerPicker";
-import type { SpaceProject } from "@misty/work/tasks/task_types";
+import type { SpaceTeam } from "@misty/work/tasks/task_types";
 import type { LocalTrackerTarget as TrackerTarget } from "@misty/work/git/tracker_pages";
 import { usePullRequestStack } from "./use_pull_request_stack";
 import { usePullRequestList } from "./use_pull_request_list";
@@ -48,7 +48,7 @@ function CheckoutPullRequests({
   checkout,
   initialItem,
   trackerProject,
-  projectTable,
+  teamTable,
   repoLabel,
   defaultBranch,
   webUrl,
@@ -58,8 +58,8 @@ function CheckoutPullRequests({
   checkout: string;
   spaceId?: string;
   initialItem?: TrackerTarget;
-  projectTable?: React.ReactNode;
-  trackerProject?: SpaceProject;
+  teamTable?: React.ReactNode;
+  trackerProject?: SpaceTeam;
   repoLabel: string;
   defaultBranch: string;
   webUrl: string | null;
@@ -129,7 +129,7 @@ function CheckoutPullRequests({
     checkout,
     webUrl,
     spaceId,
-    projectId: trackerProject?.id ?? initialItem?.projectId,
+    teamId: trackerProject?.id ?? initialItem?.projectId,
     filter: stateFilter,
     loading,
     failedList: !!error,
@@ -290,10 +290,10 @@ function CheckoutPullRequests({
             load={load}
             onCreate={() => setCreatingPr(true)}
           />
-          {projectTable}
+          {teamTable}
           {trackerProject && prs.length >= 50 && (
             <ProjectTrackerPicker
-              project={trackerProject}
+              team={trackerProject}
               source="prs"
               filter={stateFilter}
               disabled={loading}

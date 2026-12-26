@@ -58,18 +58,18 @@ const shellCommands: ShortcutCommandDefinition[] = [
     allowInEditable: true,
   }),
   command("tasks.new", "New task", {
-    description: "Make a task in the open project.",
+    description: "Make a task in the open team.",
     category: "Spaces",
     scope: "tool:space",
     aliases: ["issue", "todo", "create task"],
     mac: null,
     windows: null,
   }),
-  command("tasks.new_project", "New project", {
-    description: "Make a project in this Space's Projects.",
+  command("tasks.new_team", "New team", {
+    description: "Make a team in the Space Tasks is open in.",
     category: "Spaces",
     scope: "tool:space",
-    aliases: ["project", "create project", "repository"],
+    aliases: ["team", "create team", "repository"],
     mac: null,
     windows: null,
   }),

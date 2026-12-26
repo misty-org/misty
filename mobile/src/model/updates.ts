@@ -99,6 +99,7 @@ function takeSpaceEvent(event: SpaceEvent) {
       return reloadChannels(spaceId);
     case "artifact":
       return reloadLibrary(spaceId);
+    case "team":
     case "project":
     case "task":
     case "task_label":

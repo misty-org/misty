@@ -43,7 +43,7 @@ export interface DraftMessageOptions {
 export interface AppControlHost {
   openArtifact(spaceId: string, artifactId: string, kind?: EditorDomainName): Promise<unknown> | unknown;
   openChannel(spaceId: string, channelId: string): Promise<unknown> | unknown;
-  openProject(spaceId: string, projectId: string): Promise<unknown> | unknown;
+  openTeam(spaceId: string, teamId: string): Promise<unknown> | unknown;
   navigate?(route: string, newTab?: boolean): Promise<unknown> | unknown;
   listTabs(): Promise<unknown> | unknown;
   focusTab(tabId: string): Promise<unknown> | unknown;
@@ -121,6 +121,8 @@ function desktopRouteForPage(page: string, spaceId: string): string {
   switch (page) {
     case "tasks":
       return `/spaces/${sp}/tasks`;
+    case "calendar":
+      return "/tasks?view=calendar";
     case "library":
       return `/spaces/${sp}/artifacts`;
     default:

@@ -23,7 +23,7 @@ export function Subtasks({ task, subtasks, adding, onAdding, onOpen }: { task: S
     // Ready for the next one. A title that couldn't be saved comes back.
     setDraft("");
     void run("add", () =>
-      useTasks.getState().create(task.space_id, { project_id: task.project_id, title, status: task.status === "backlog" ? "backlog" : "todo", parent_task_id: task.id }),
+      useTasks.getState().create(task.space_id, { team_id: task.team_id, title, status: task.status === "backlog" ? "backlog" : "todo", parent_task_id: task.id }),
     ).then((worked) => {
       if (!worked) setDraft((now) => now || title);
     });

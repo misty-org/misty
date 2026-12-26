@@ -2,64 +2,110 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { addDays, dayString, useConfirmDelete } from "@misty/ui";
 import { useAuth } from "@/features/account";
-import { type NewTaskStart } from "./NewTaskDialog";
-import { useTaskPeople } from "./TaskFace";
-import { scopeKey, type TaskScope } from "./TasksRail";
-import { useProjectViews, useTaskDisplay, useTaskFilterMemory } from "./task_display";
-import type { TaskLayout } from "@misty/work/tasks/task_display";
-import { filterTasks, sortTasks, taskInScope, type TaskFilter } from "@misty/work/tasks/task_view";
-import { useTasksData } from "./use_tasks";
-import { type SpaceTask, type TaskStatus } from "@misty/work/tasks/task_types";
+import type { Space } from "@/features/spaces/api/dto/core";
+import { spaceCan } from "@/features/spaces/roles/use_space_roles";
+import type { NewProjectStart } from "./NewProjectDialog";
+import type { NewTaskStart } from "./NewTaskDialog";
+import type { NewViewStart } from "./ViewDialog";
+import type { ProjectRepoSurface } from "./ProjectRepositoryViews";
+import { assigneeName, useSpacesPeople } from "./TaskFace";
+import { firstScope, lastMadeIn, listsTasks, rememberScope, type TaskScope } from "./task_scope";
+import { projectIsOpen } from "@misty/work/tasks/project_types";
+import { filterSeed, filterTeam } from "@misty/work/tasks/task_display";
+import { filterName, type FilterFrom } from "@misty/work/tasks/task_filters";
+import { filterTasks, sortTasks } from "@misty/work/tasks/task_view";
+import { chooseTab, overviewTab, useOldViews, useTaskList } from "./use_task_list";
+import { useSpaceWork } from "./use_space_work";
+import { useTasksData, type TaskSource } from "./use_tasks";
+import type { SpaceTask, TaskChange } from "@misty/work/tasks/task_types";
 
-export type View = "tasks" | "schedule";
+/** What the page shows of a repository. */
+export type TasksSurface = ProjectRepoSurface;
 
-export function useTasksPageState(spaceId: string, initialSearch?: string) {
+/** The lists of the task menu that can be opened on their own. */
+export type CommandPage =
+  | "root"
+  | "status"
+  | "priority"
+  | "assignee"
+  | "labels"
+  | "due"
+  | "team"
+  | "project"
+  | "cycle"
+  | "estimate"
+  | "remind"
+  | "duplicate";
+
+export function useTasksPageState({
+  space,
+  initialSearch,
+}: {
+  space: Space;
+  initialSearch?: string;
+}) {
   const { user } = useAuth();
   const me = user?.id ?? "";
-  const data = useTasksData(spaceId);
-  const people = useTaskPeople(spaceId);
+  const place = space.id;
+  const spaces = useMemo(() => [space], [space]);
+  const spaceIds = useMemo(() => [place], [place]);
+  const data = useTasksData(spaceIds);
+  const work = useSpaceWork(place);
+  const people = useSpacesPeople(spaceIds);
   const { confirm, dialog } = useConfirmDelete();
-  const [scope, setScope] = useState<TaskScope>({ kind: "home" });
-  const projectViews = useProjectViews(spaceId, scopeKey(scope));
-  const viewScope = `${scopeKey(scope)}:${projectViews.activeView.id}`;
-  const layout: TaskLayout = projectViews.activeView.layout;
-  const view: View = layout === "calendar" || layout === "timeline" ? "schedule" : "tasks";
-  const setView = (next: View) => {
-    if (next === "schedule" && layout !== "calendar" && layout !== "timeline")
-      projectViews.setLayout("calendar");
-    else if (next === "tasks" && (layout === "calendar" || layout === "timeline"))
-      projectViews.setLayout("list");
-  };
-  const {
-    display: chosenDisplay,
-    update: updateDisplay,
-    reset: resetDisplay,
-    subtasksChosen,
-  } = useTaskDisplay(spaceId, viewScope);
-  const memory = useTaskFilterMemory(spaceId, viewScope);
-  const query = memory.query;
-  const setQuery = (next: string) => memory.save({ query: next, subjects: memory.subjects });
-  const filter: TaskFilter = { query, subjects: memory.subjects };
-  const setFilter = (next: TaskFilter) => memory.save(next);
+  const [scope, keepScope] = useState<TaskScope>(() => firstScope(place));
+  const setScope = useCallback(
+    (next: TaskScope) => {
+      rememberScope(place, next);
+      keepScope(next);
+    },
+    [place],
+  );
+  const teams = useMemo(() => data.teams.filter((item) => !item.archived_at), [data.teams]);
+  /** The teams the person is in, which their sidebar lists. */
+  const ownTeams = useMemo(() => teams.filter((item) => item.role), [teams]);
+  const list = useTaskList({ scope, work, teams, me });
+  useOldViews(work, teams, data.teamsReady);
+  const { team, tab, layout, filter, look } = list;
+  const setup = team && data.setups.find((item) => item.team_id === team.id);
+  const view = { id: tab.id, name: tab.name, layout };
+  const display = look.subtasksChosen
+    ? look.display
+    : { ...look.display, includeSubtasks: setup?.include_subtasks ?? true };
+
   const [openId, setOpenId] = useState<string | null>(null);
   const [pageId, setPageId] = useState<string | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null);
+  /** The task under the pointer, which keys act on until J or K picks another. */
+  const hovered = useRef<string | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [anchor, setAnchor] = useState<string | null>(null);
   const [fetched, setFetched] = useState<Record<string, SpaceTask>>({});
   const [creating, setCreating] = useState<NewTaskStart | null>(null);
-  const [makingProject, setMakingProject] = useState(false);
-  const [guided, setGuided] = useState(false);
+  const [addingTo, setAddingTo] = useState<string | null>(null);
+  const [makingTeam, setMakingTeam] = useState(false);
+  const [makingProject, setMakingProject] = useState<NewProjectStart | null>(null);
+  const [makingView, setMakingView] = useState<NewViewStart | null>(null);
+  const [wanted, setWanted] = useState<TasksSurface>("prs");
+  const [commanding, setCommanding] = useState<CommandPage | null>(null);
+  const [working, setWorking] = useState<SpaceTask | null>(null);
+  const [filterOpen, setFilterOpen] = useState(false);
   const [displayOpen, setDisplayOpen] = useState(false);
-  const [archiving, setArchiving] = useState<SpaceTask[] | null>(null);
+  const [breakdown, setBreakdown] = useState(false);
+  const [details, setDetails] = useState(true);
+  const [inboxId, setInboxId] = useState<string | null>(null);
+  const [snoozing, setSnoozing] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [finding, setFinding] = useState(false);
   const [showingKeys, setShowingKeys] = useState(false);
-  const [jumping, setJumping] = useState(false);
-  const sequence = useRef<string | null>(null);
-  const [month, setMonth] = useState(() => dayString(new Date()));
+  const [jumping, setJumping] = useState<"team" | "project" | "view" | "place" | null>(null);
   const [timelineFrom, setTimelineFrom] = useState(() => dayString(addDays(new Date(), -14)));
+  const sequence = useRef<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
-  const toldAboutGh = useRef(false);
+  /** How far down each list was left, for when the task opened from it is closed. */
+  const scrolled = useRef({ list: "", top: 0 });
+
   const route = useLocation();
   const navigate = useNavigate();
   // A stack entry owns its query. Consuming it must leave sibling tabs alone.
@@ -67,151 +113,226 @@ export function useTasksPageState(spaceId: string, initialSearch?: string) {
   const location = searchForEntry === undefined ? route : { ...route, search: searchForEntry };
   const consumeDestination = useCallback(() => {
     if (initialSearch !== undefined) setSearchForEntry("");
-    else void navigate(route.pathname, { replace: true });
+    else
+      void navigate(route.pathname === "/calendar" ? "/tasks" : route.pathname, { replace: true });
   }, [initialSearch, navigate, route.pathname]);
-  const linkedTask = new URLSearchParams(location.search).get("task");
-  const linkedPage = new URLSearchParams(location.search).get("page") === "1";
 
-  const projects = useMemo(
-    () => data.projects.filter((item) => !item.archived_at),
-    [data.projects],
+  const { team: withinTeam, project: withinProject, cycle: withinCycle } = list.within;
+  /** The lists finished and archived tasks are read from. */
+  const sources = useMemo<TaskSource[]>(
+    () => [
+      {
+        spaceId: place,
+        within: {
+          ...(withinTeam ? { team: withinTeam } : {}),
+          ...(withinProject ? { project: withinProject } : {}),
+          ...(withinCycle ? { cycle: withinCycle } : {}),
+        },
+      },
+    ],
+    [place, withinTeam, withinProject, withinCycle],
   );
-  const wholePage = scope.kind === "labels" || scope.kind === "home";
-  const project =
-    scope.kind === "project" || scope.kind === "settings"
-      ? projects.find((item) => item.id === scope.id)
-      : undefined;
-  const scopeId = scope.kind === "project" || scope.kind === "settings" ? scope.id : "";
-  const settingsProject = scope.kind === "settings" ? project : undefined;
-  const projectSetup = project
-    ? data.setups.find((item) => item.project_id === project.id)
-    : undefined;
-  const display = subtasksChosen
-    ? chosenDisplay
-    : { ...chosenDisplay, includeSubtasks: projectSetup?.include_subtasks ?? true };
-  const closedPage = data.closed[scopeId];
-  const archivedList = data.archived[scopeId];
+  const nameOf = (task: SpaceTask) => assigneeName(task, people.everyone);
+  const inView = (task: SpaceTask) =>
+    list.holds(task) && (display.includeSubtasks || !task.parent_task_id);
+  const narrowed = (tasks: SpaceTask[]) =>
+    sortTasks(filterTasks(tasks, filter, display.weekStart), display.sort, nameOf);
 
-  const inScope = (task: SpaceTask) =>
-    taskInScope(task, scopeId || (scope.kind === "mine" ? "mine" : "all"), me);
-  const subtaskRows = (task: SpaceTask) => display.includeSubtasks || !task.parent_task_id;
-  const pick = (tasks: SpaceTask[]) =>
-    sortTasks(
-      filterTasks(tasks.filter(inScope).filter(subtaskRows), filter, display.weekStart),
-      display.sort,
-    );
-  const openTasks = pick(data.tasks);
-  const closedTasks = closedPage ? pick(closedPage.tasks) : undefined;
-  const archivedTasks = archivedList ? pick(archivedList) : undefined;
-  const allKnown = useMemo(
-    () =>
-      [
-        ...data.tasks,
-        ...Object.values(data.closed).flatMap((page) => page.tasks),
-        ...Object.values(data.archived).flat(),
-        ...Object.values(fetched),
-      ].filter((task, index, all) => all.findIndex((other) => other.id === task.id) === index),
-    [data.tasks, data.closed, data.archived, fetched],
-  );
+  const closed = data.closedIn(sources);
+  const archived = data.archivedIn(sources);
+  /** The view's tasks before its filter, and after it. */
+  const viewTasks = data.tasks.filter(inView);
+  const openTasks = narrowed(viewTasks);
+  // Active work keeps what was finished at the end of its board.
+  const finishedInView = (task: SpaceTask) =>
+    view.id === "active" ? list.inPlace(task) : inView(task);
+  const closedTasks = closed && narrowed(closed.tasks.filter(finishedInView));
+  const archivedTasks = archived && narrowed(archived.filter(inView));
 
+  const allKnown = useMemo(() => {
+    const known = new Map<string, SpaceTask>();
+    for (const task of [
+      ...data.tasks,
+      ...Object.values(data.closed).flatMap((page) => page.tasks),
+      ...Object.values(data.archived).flat(),
+      ...Object.values(fetched),
+    ])
+      if (!known.has(task.id)) known.set(task.id, task);
+    return [...known.values()];
+  }, [data.tasks, data.closed, data.archived, fetched]);
   const findTask = (taskId: string | null) =>
     taskId ? (allKnown.find((task) => task.id === taskId) ?? null) : null;
   const openTask = findTask(openId);
   const pageTask = findTask(pageId);
-  const shownTask = pageTask ?? openTask;
-  const candidates = shownTask
-    ? allKnown.filter((task) => task.project_id === shownTask.project_id)
-    : [];
 
-  const defaultProject = project?.id ?? projects[0]?.id ?? "";
-  const startTask = (
-    status: TaskStatus = "todo",
-    parent?: SpaceTask,
-    columnId?: string,
-    dueOn?: string,
-  ) => {
-    if (!defaultProject && !parent) {
-      setMakingProject(true);
-      return;
-    }
+  const maker = spaceCan(space, "teams.create") ? space : undefined;
+  const lastMade = lastMadeIn.useEntry(place);
+  const teamOf = (id: string | undefined) => teams.find((item) => item.id === id);
+  // A project's own teams come first for its tasks, the last one used before the others.
+  const inProject = list.project?.team_ids;
+  const defaultTeam =
+    (inProject && lastMade && inProject.includes(lastMade) ? teamOf(lastMade) : undefined) ??
+    teamOf(list.seed.team_id) ??
+    team ??
+    teamOf(filterTeam(filter)) ??
+    teamOf(lastMade) ??
+    ownTeams[0] ??
+    teams[0];
+  const mayAdd = Boolean(defaultTeam);
+  /** What a task made here starts with, whatever group it goes in. */
+  const seedIn = (spaceId: string): TaskChange => {
+    const { team_id: _team, ...seed } = list.seed;
+    return {
+      ...seed,
+      ...filterSeed(filter, spaceId, data.labels, (userId) =>
+        people.of(spaceId).members.some((member) => member.user_id === userId),
+      ),
+    };
+  };
+  const startTask = (preset: TaskChange = {}, parent?: SpaceTask) => {
+    const chosen = teamOf(parent?.team_id) ?? teamOf(preset.team_id) ?? defaultTeam;
+    if (!chosen) return;
+    const seed = listsTasks(scope) && !parent ? seedIn(chosen.space_id) : {};
     setCreating({
-      projectId: parent?.project_id ?? defaultProject,
-      status,
+      spaceId: chosen.space_id,
+      teamId: chosen.id,
+      preset: { ...seed, ...preset },
       parent,
-      columnId,
-      dueOn,
     });
   };
-  const startColumn = (column: { id: string; kind: TaskStatus }) =>
-    startTask(column.kind, undefined, column.id.startsWith("kind:") ? undefined : column.id);
-  const archiveAll = (tasks: SpaceTask[]) => setArchiving(tasks);
+
+  const openProjects = work.projects.filter(projectIsOpen);
+  /** The projects tasks here can be in. */
+  const placeProjects = list.project
+    ? [list.project]
+    : team
+      ? openProjects.filter((item) => item.team_ids.includes(team.id))
+      : openProjects;
+  const placeCycles = team ? work.cycles.filter((item) => item.team_id === team.id) : [];
+  const filterFrom: FilterFrom = {
+    members: people.everyone.members,
+    labels: data.labels,
+    teams: team ? [] : teams,
+    projects: placeProjects,
+    cycles: placeCycles,
+    estimates: setup?.estimates ?? data.setups.find((item) => item.estimates)?.estimates ?? "",
+    me,
+    fields: team ? (setup?.fields ?? []) : data.setups.flatMap((item) => item.fields),
+  };
+  /** Asks for a name for a view of what the page shows now. */
+  const startView = () =>
+    setMakingView({
+      kind: "tasks",
+      name: filterName(filter, filterFrom),
+      config: list.config(),
+      teamId: list.within.team,
+      projectId: list.within.project,
+    });
+
+  const go = useCallback(
+    (next: TaskScope, tabId?: string) => {
+      if (tabId) chooseTab(place, next, tabId);
+      setPageId(null);
+      setOpenId(null);
+      setFocusId(null);
+      setPicked([]);
+      setAddingTo(null);
+      setSearching(false);
+      setScope(next);
+    },
+    [place, setScope],
+  );
   return {
-    user,
+    place,
+    space,
+    spaces,
     me,
     data,
+    work,
+    list,
     people,
     confirm,
     dialog,
     scope,
-    setScope,
-    projectViews,
+    go,
+    teams,
+    ownTeams,
+    team,
+    setup,
     view,
-    setView,
-    memory,
-    query,
-    setQuery,
+    /** Tasks are listed, rather than a page about something. */
+    listing: listsTasks(scope) && tab.id !== overviewTab && list.view?.kind !== "projects",
+    wanted,
+    setWanted,
+    layout,
+    display,
+    updateDisplay: look.update,
+    resetDisplay: look.reset,
     filter,
-    setFilter,
+    setFilter: look.setFilter,
+    filterFrom,
+    placeProjects,
+    placeCycles,
     openId,
     setOpenId,
     pageId,
     setPageId,
     focusId,
+    hovered,
     setFocusId,
     picked,
     setPicked,
     anchor,
     setAnchor,
-    fetched,
     setFetched,
     creating,
     setCreating,
+    addingTo,
+    setAddingTo,
+    makingTeam,
+    setMakingTeam,
     makingProject,
     setMakingProject,
-    guided,
-    setGuided,
+    makingView,
+    setMakingView,
+    commanding,
+    setCommanding,
+    working,
+    setWorking,
+    filterOpen,
+    setFilterOpen,
     displayOpen,
     setDisplayOpen,
-    archiving,
-    setArchiving,
+    breakdown,
+    setBreakdown,
+    /** Whether a project shows its facts beside it. */
+    details,
+    setDetails,
+    /** What is picked in the inbox. */
+    inboxId,
+    setInboxId,
+    snoozing,
+    setSnoozing,
+    searching,
+    setSearching,
+    /** Looking for any task of the Space, from anywhere on the page. */
+    finding,
+    setFinding,
     showingKeys,
     setShowingKeys,
     jumping,
     setJumping,
-    sequence,
-    month,
-    setMonth,
     timelineFrom,
     setTimelineFrom,
+    sequence,
     root,
     search,
-    toldAboutGh,
+    scrolled,
     location,
     consumeDestination,
-    linkedTask,
-    linkedPage,
-    projects,
-    wholePage,
-    project,
-    scopeId,
-    settingsProject,
-    projectSetup,
-    closedPage,
-    archivedList,
-    layout,
-    inScope,
-    subtaskRows,
-    pick,
+    sources,
+    closed,
+    viewTasks,
     openTasks,
     closedTasks,
     archivedTasks,
@@ -219,18 +340,12 @@ export function useTasksPageState(spaceId: string, initialSearch?: string) {
     findTask,
     openTask,
     pageTask,
-    shownTask,
-    candidates,
-    defaultProject,
+    maker,
+    defaultTeam,
+    mayAdd,
+    seedIn,
     startTask,
-    startColumn,
-    archiveAll,
-    subtasksChosen,
-    chosenDisplay,
-    updateDisplay,
-    resetDisplay,
-    display,
-    spaceId,
+    startView,
   };
 }
 

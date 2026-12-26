@@ -4133,7 +4133,7 @@
   "annotations": {
    "readOnlyHint": true
   },
-  "description": "List the projects in your Space's Tasks: each one's key, name, and how many tasks are open and done.",
+  "description": "List the teams in your Space's Tasks: each one's key, name, and how many tasks are open and done.",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {
@@ -4147,7 +4147,7 @@
    "required": [],
    "type": "object"
   },
-  "name": "project.list",
+  "name": "team.list",
   "outputSchema": {
    "type": "object"
   }
@@ -4161,7 +4161,7 @@
   "annotations": {
    "readOnlyHint": true
   },
-  "description": "List tasks in your Space, open ones by default. Filter by project key, status (or open, closed) and assignee (\"me\", \"nobody\", a user id or \"agent:\" and an agent id).",
+  "description": "List tasks in your Space, open ones by default. Filter by team key, project, cycle, status (or open, closed) and assignee (\"me\", \"nobody\", a user id or \"agent:\" and an agent id).",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {
@@ -4171,8 +4171,14 @@
      "minLength": 1,
      "type": "string"
     },
+    "cycle": {
+     "description": "With team: one of its cycles, by number or name, or \"current\".",
+     "maxLength": 80,
+     "minLength": 1,
+     "type": "string"
+    },
     "project": {
-     "description": "Project key or name from project_list.",
+     "description": "Project name or id from project_list.",
      "maxLength": 200,
      "minLength": 1,
      "type": "string"
@@ -4187,6 +4193,7 @@
      "enum": [
       "open",
       "closed",
+      "triage",
       "backlog",
       "todo",
       "in_progress",
@@ -4194,6 +4201,12 @@
       "done",
       "canceled"
      ],
+     "type": "string"
+    },
+    "team": {
+     "description": "Team key or name from team_list.",
+     "maxLength": 200,
+     "minLength": 1,
      "type": "string"
     }
    },
@@ -4214,7 +4227,7 @@
   "annotations": {
    "readOnlyHint": true
   },
-  "description": "Read one task in full: its description, details, subtasks, comments and recent history. It carries the task's column, the project's fields, the tasks it blocks, is blocked by or relates to, its links, files and the time logged on it.",
+  "description": "Read one task in full: its description, details, subtasks, comments and recent history. It carries the task's column, project, milestone, cycle and estimate, the team's fields, the tasks it blocks, is blocked by or relates to, its links, files and the time logged on it.",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {
@@ -4250,7 +4263,7 @@
   "annotations": {
    "readOnlyHint": false
   },
-  "description": "Make a task in a project of your Space. Only the project and title are needed; it starts in todo. Use when the user asks for a task, or to file follow-up work you found.",
+  "description": "Make a task in a team of your Space. Only the team and title are needed; it starts in todo. Use when the user asks for a task, or to file follow-up work you found.",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {
@@ -4261,8 +4274,14 @@
      "type": "string"
     },
     "column": {
-     "description": "A column of the task's project by name, from project_get; it sets the status the column stands for.",
+     "description": "A column of the task's team by name, from team_get; it sets the status the column stands for.",
      "maxLength": 40,
+     "minLength": 1,
+     "type": "string"
+    },
+    "cycle": {
+     "description": "The team's cycle it is planned for, by number or name, or \"current\".",
+     "maxLength": 80,
      "minLength": 1,
      "type": "string"
     },
@@ -4277,8 +4296,14 @@
      "minLength": 10,
      "type": "string"
     },
+    "estimate": {
+     "description": "How much work it is, in points.",
+     "maximum": 64,
+     "minimum": 0,
+     "type": "integer"
+    },
     "fields": {
-     "description": "The project's own fields by name, from project_get: text, a number, a date (YYYY-MM-DD), true or false, an option, or a list of options. null clears one.",
+     "description": "The team's own fields by name, from team_get: text, a number, a date (YYYY-MM-DD), true or false, an option, or a list of options. null clears one.",
      "type": "object"
     },
     "labels": {
@@ -4290,6 +4315,12 @@
      },
      "maxItems": 20,
      "type": "array"
+    },
+    "milestone": {
+     "description": "A milestone of its project by name, from project_get.",
+     "maxLength": 200,
+     "minLength": 1,
+     "type": "string"
     },
     "parent": {
      "description": "A task's key to make this one its subtask.",
@@ -4308,7 +4339,7 @@
      "type": "string"
     },
     "project": {
-     "description": "Project key or name from project_list.",
+     "description": "The project it is part of, by name or id from project_list. One of the project's teams must be the task's.",
      "maxLength": 200,
      "minLength": 1,
      "type": "string"
@@ -4354,6 +4385,7 @@
     },
     "status": {
      "enum": [
+      "triage",
       "backlog",
       "todo",
       "in_progress",
@@ -4363,6 +4395,12 @@
      ],
      "type": "string"
     },
+    "team": {
+     "description": "Team key or name from team_list.",
+     "maxLength": 200,
+     "minLength": 1,
+     "type": "string"
+    },
     "title": {
      "maxLength": 240,
      "minLength": 1,
@@ -4370,7 +4408,7 @@
     }
    },
    "required": [
-    "project",
+    "team",
     "title"
    ],
    "type": "object"
@@ -4389,7 +4427,7 @@
   "annotations": {
    "readOnlyHint": false
   },
-  "description": "Change a task: its title, description, status or column, priority, assignee, start and due dates, labels, the project's own fields, whether it repeats, or its parent. Take a task you start working on with assignee \"me\" and status in_progress. Tasks are never deleted: set status canceled instead.",
+  "description": "Change a task: its title, description, status or column, priority, assignee, start and due dates, labels, project, milestone, cycle, estimate, the team's own fields, whether it repeats, or its parent. Take a task you start working on with assignee \"me\" and status in_progress. Tasks are never deleted: set status canceled instead.",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {
@@ -4400,8 +4438,14 @@
      "type": "string"
     },
     "column": {
-     "description": "A column of the task's project by name, from project_get; it sets the status the column stands for.",
+     "description": "A column of the task's team by name, from team_get; it sets the status the column stands for.",
      "maxLength": 40,
+     "minLength": 1,
+     "type": "string"
+    },
+    "cycle": {
+     "description": "The team's cycle it is planned for, by number or name, or \"current\", or \"none\" to take it out.",
+     "maxLength": 80,
      "minLength": 1,
      "type": "string"
     },
@@ -4416,8 +4460,14 @@
      "minLength": 10,
      "type": "string"
     },
+    "estimate": {
+     "description": "How much work it is, in points.",
+     "maximum": 64,
+     "minimum": 0,
+     "type": "integer"
+    },
     "fields": {
-     "description": "The project's own fields by name, from project_get: text, a number, a date (YYYY-MM-DD), true or false, an option, or a list of options. null clears one.",
+     "description": "The team's own fields by name, from team_get: text, a number, a date (YYYY-MM-DD), true or false, an option, or a list of options. null clears one.",
      "type": "object"
     },
     "labels": {
@@ -4429,6 +4479,12 @@
      },
      "maxItems": 20,
      "type": "array"
+    },
+    "milestone": {
+     "description": "A milestone of its project by name, from project_get, or \"none\" to take it out.",
+     "maxLength": 200,
+     "minLength": 1,
+     "type": "string"
     },
     "parent": {
      "description": "Make it a subtask of this task's key, or \"none\" to make it a task of its own.",
@@ -4444,6 +4500,12 @@
       "high",
       "urgent"
      ],
+     "type": "string"
+    },
+    "project": {
+     "description": "The project it is part of, by name or id from project_list, or \"none\" to take it out. One of the project's teams must be the task's.",
+     "maxLength": 200,
+     "minLength": 1,
      "type": "string"
     },
     "repeat_every": {
@@ -4487,6 +4549,7 @@
     },
     "status": {
      "enum": [
+      "triage",
       "backlog",
       "todo",
       "in_progress",
@@ -4569,12 +4632,82 @@
   "annotations": {
    "readOnlyHint": true
   },
-  "description": "Show one project of your Space: its columns (each standing for a state), its own fields with their types and options, and its automations.",
+  "description": "Show one team of your Space: its columns (each standing for a state), and its own fields with their types and options.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "space": {
+     "description": "Your Space's name or id. Omit it: these tools act in your Space and no other.",
+     "maxLength": 200,
+     "minLength": 1,
+     "type": "string"
+    },
+    "team": {
+     "description": "Team key or name from team_list.",
+     "maxLength": 200,
+     "minLength": 1,
+     "type": "string"
+    }
+   },
+   "required": [
+    "team"
+   ],
+   "type": "object"
+  },
+  "name": "team.get",
+  "outputSchema": {
+   "type": "object"
+  }
+ },
+ {
+  "_meta": {
+   "misty/layer": "public",
+   "misty/locality": "routed",
+   "misty/risk": "read"
+  },
+  "annotations": {
+   "readOnlyHint": true
+  },
+  "description": "List the projects in your Space. A project is a piece of work with an end that one or more teams share: its status, health, lead, teams, dates, and how many of its tasks are open and done.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "space": {
+     "description": "Your Space's name or id. Omit it: these tools act in your Space and no other.",
+     "maxLength": 200,
+     "minLength": 1,
+     "type": "string"
+    },
+    "team": {
+     "description": "Only this team's projects: its key or name from team_list.",
+     "maxLength": 200,
+     "minLength": 1,
+     "type": "string"
+    }
+   },
+   "required": [],
+   "type": "object"
+  },
+  "name": "project.list",
+  "outputSchema": {
+   "type": "object"
+  }
+ },
+ {
+  "_meta": {
+   "misty/layer": "public",
+   "misty/locality": "routed",
+   "misty/risk": "read"
+  },
+  "annotations": {
+   "readOnlyHint": true
+  },
+  "description": "Read one project in full: its summary, description, milestones, newest updates and links.",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {
     "project": {
-     "description": "Project key or name from project_list.",
+     "description": "Project name or id from project_list.",
      "maxLength": 200,
      "minLength": 1,
      "type": "string"
@@ -4592,6 +4725,254 @@
    "type": "object"
   },
   "name": "project.get",
+  "outputSchema": {
+   "type": "object"
+  }
+ },
+ {
+  "_meta": {
+   "misty/layer": "public",
+   "misty/locality": "routed",
+   "misty/risk": "write"
+  },
+  "annotations": {
+   "readOnlyHint": false
+  },
+  "description": "Make a project for one or more teams of your Space. Only the name and teams are needed. Use when the user asks for a project; for a single piece of work, make a task.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "description": {
+     "description": "Markdown.",
+     "maxLength": 20000,
+     "type": "string"
+    },
+    "lead": {
+     "description": "Who leads it: \"me\", a member's user id.",
+     "maxLength": 200,
+     "minLength": 1,
+     "type": "string"
+    },
+    "name": {
+     "maxLength": 80,
+     "minLength": 1,
+     "type": "string"
+    },
+    "priority": {
+     "enum": [
+      "none",
+      "low",
+      "medium",
+      "high",
+      "urgent"
+     ],
+     "type": "string"
+    },
+    "space": {
+     "description": "Your Space's name or id. Omit it: these tools act in your Space and no other.",
+     "maxLength": 200,
+     "minLength": 1,
+     "type": "string"
+    },
+    "start_on": {
+     "description": "YYYY-MM-DD, on or before the target date.",
+     "maxLength": 10,
+     "minLength": 1,
+     "type": "string"
+    },
+    "status": {
+     "enum": [
+      "backlog",
+      "planned",
+      "in_progress",
+      "completed",
+      "canceled"
+     ],
+     "type": "string"
+    },
+    "summary": {
+     "description": "One line on what it is for.",
+     "maxLength": 255,
+     "type": "string"
+    },
+    "target_on": {
+     "description": "The day it should be done, YYYY-MM-DD.",
+     "maxLength": 10,
+     "minLength": 1,
+     "type": "string"
+    },
+    "teams": {
+     "description": "The teams that share it, by key or name from team_list.",
+     "items": {
+      "maxLength": 200,
+      "minLength": 1,
+      "type": "string"
+     },
+     "maxItems": 20,
+     "minItems": 1,
+     "type": "array"
+    }
+   },
+   "required": [
+    "name",
+    "teams"
+   ],
+   "type": "object"
+  },
+  "name": "project.create",
+  "outputSchema": {
+   "type": "object"
+  }
+ },
+ {
+  "_meta": {
+   "misty/layer": "public",
+   "misty/locality": "routed",
+   "misty/risk": "write"
+  },
+  "annotations": {
+   "readOnlyHint": false
+  },
+  "description": "Change a project: its name, summary, description, status, priority, lead, teams or dates. Projects are never deleted: set status canceled instead.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "description": {
+     "description": "Markdown; replaces the whole description.",
+     "maxLength": 20000,
+     "type": "string"
+    },
+    "lead": {
+     "description": "Who leads it: \"me\", a member's user id, or \"nobody\" to clear it.",
+     "maxLength": 200,
+     "minLength": 1,
+     "type": "string"
+    },
+    "name": {
+     "maxLength": 80,
+     "minLength": 1,
+     "type": "string",
+     "description": "Its new name."
+    },
+    "priority": {
+     "enum": [
+      "none",
+      "low",
+      "medium",
+      "high",
+      "urgent"
+     ],
+     "type": "string"
+    },
+    "project": {
+     "description": "Project name or id from project_list.",
+     "maxLength": 200,
+     "minLength": 1,
+     "type": "string"
+    },
+    "space": {
+     "description": "Your Space's name or id. Omit it: these tools act in your Space and no other.",
+     "maxLength": 200,
+     "minLength": 1,
+     "type": "string"
+    },
+    "start_on": {
+     "description": "YYYY-MM-DD, on or before the target date, or \"none\" to clear it.",
+     "maxLength": 10,
+     "minLength": 1,
+     "type": "string"
+    },
+    "status": {
+     "enum": [
+      "backlog",
+      "planned",
+      "in_progress",
+      "completed",
+      "canceled"
+     ],
+     "type": "string"
+    },
+    "summary": {
+     "description": "One line on what it is for.",
+     "maxLength": 255,
+     "type": "string"
+    },
+    "target_on": {
+     "description": "The day it should be done, YYYY-MM-DD, or \"none\" to clear it.",
+     "maxLength": 10,
+     "minLength": 1,
+     "type": "string"
+    },
+    "teams": {
+     "description": "The teams that share it, by key or name from team_list; replaces all of them.",
+     "items": {
+      "maxLength": 200,
+      "minLength": 1,
+      "type": "string"
+     },
+     "maxItems": 20,
+     "minItems": 1,
+     "type": "array"
+    }
+   },
+   "required": [
+    "project"
+   ],
+   "type": "object"
+  },
+  "name": "project.update",
+  "outputSchema": {
+   "type": "object"
+  }
+ },
+ {
+  "_meta": {
+   "misty/layer": "public",
+   "misty/locality": "routed",
+   "misty/risk": "write"
+  },
+  "annotations": {
+   "readOnlyHint": false
+  },
+  "description": "Post an update on how a project is going, with its health. Everyone on the project reads it.",
+  "inputSchema": {
+   "additionalProperties": false,
+   "properties": {
+    "health": {
+     "enum": [
+      "on_track",
+      "at_risk",
+      "off_track"
+     ],
+     "type": "string"
+    },
+    "message": {
+     "description": "Markdown.",
+     "maxLength": 10000,
+     "minLength": 1,
+     "type": "string"
+    },
+    "project": {
+     "description": "Project name or id from project_list.",
+     "maxLength": 200,
+     "minLength": 1,
+     "type": "string"
+    },
+    "space": {
+     "description": "Your Space's name or id. Omit it: these tools act in your Space and no other.",
+     "maxLength": 200,
+     "minLength": 1,
+     "type": "string"
+    }
+   },
+   "required": [
+    "project",
+    "health",
+    "message"
+   ],
+   "type": "object"
+  },
+  "name": "project.add_update",
   "outputSchema": {
    "type": "object"
   }
@@ -4633,7 +5014,7 @@
   "annotations": {
    "readOnlyHint": false
   },
-  "description": "Link two tasks: one blocks the other, is blocked by it, or they're related. With remove true, unlink them.",
+  "description": "Link two tasks: one blocks the other, is blocked by it, is a duplicate of it, is duplicated by it, or they're related. With remove true, unlink them.",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {
@@ -4641,7 +5022,9 @@
      "enum": [
       "blocks",
       "blocked_by",
-      "related"
+      "related",
+      "duplicate",
+      "duplicated_by"
      ],
      "type": "string"
     },
@@ -4733,16 +5116,10 @@
   "annotations": {
    "readOnlyHint": false
   },
-  "description": "Move a task, with its subtasks, to another project of your Space. It gets that project's key and a new number.",
+  "description": "Move a task, with its subtasks, to another team of your Space. It gets that team's key and a new number.",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {
-    "project": {
-     "description": "Project key or name from project_list.",
-     "maxLength": 200,
-     "minLength": 1,
-     "type": "string"
-    },
     "space": {
      "description": "Your Space's name or id. Omit it: these tools act in your Space and no other.",
      "maxLength": 200,
@@ -4751,6 +5128,7 @@
     },
     "status": {
      "enum": [
+      "triage",
       "backlog",
       "todo",
       "in_progress",
@@ -4765,11 +5143,17 @@
      "maxLength": 200,
      "minLength": 1,
      "type": "string"
+    },
+    "team": {
+     "description": "Team key or name from team_list.",
+     "maxLength": 200,
+     "minLength": 1,
+     "type": "string"
     }
    },
    "required": [
     "task",
-    "project"
+    "team"
    ],
    "type": "object"
   },
@@ -4787,7 +5171,7 @@
   "annotations": {
    "readOnlyHint": false
   },
-  "description": "Copy a task, with its description, labels, dates, fields and who has it, as a new task in the same project.",
+  "description": "Copy a task, with its description, labels, dates, fields and who has it, as a new task in the same team.",
   "inputSchema": {
    "additionalProperties": false,
    "properties": {

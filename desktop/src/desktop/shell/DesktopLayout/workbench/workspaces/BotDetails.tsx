@@ -25,7 +25,7 @@ import type { BotDailyUsage } from "@misty/work/bots/bot_job_types";
 import { listCardVersions, restoreCardVersion, saveSignedBot } from "@misty/work/bots/bots_api";
 import { DOMAIN_BOT_CARD, botCardSignPayload } from "@misty/work/devices/signed_records";
 import { apiRequest } from "@/api/client/request";
-import { useSpacesStore } from "@/features/spaces";
+import { useSpacesStore, useTeamListResource } from "@/features/spaces";
 import { useBotsStore, toSignedBotRecord, type StoredBotRecord } from "@/features/sessions";
 import { checkBiometricAvailability, signDeviceRecordWithBiometrics } from "@/native/agent_control";
 import { errorText } from "@/shared/lib/format";
@@ -96,6 +96,7 @@ export function BotDetails({
     void loadCardMeta();
   }, [loadCardMeta, bot.card_version]);
 
+  const teams = useTeamListResource(bot.usual_space_id ?? "").data;
   const cardDisplay = useMemo(() => {
     const signed = toSignedBotRecord(bot);
     return signedBotCardDisplay(signed, {
@@ -104,11 +105,12 @@ export function BotDetails({
         : "Choose each time",
       usualSpaceName:
         spaces.find((s) => s.id === bot.usual_space_id)?.name ?? (bot.usual_space_id || "None"),
+      teams,
       signerDeviceName: bot.signed_by_device_id
         ? deviceNameOf(bot.signed_by_device_id)
         : "This device",
     });
-  }, [bot, deviceNameOf, spaces]);
+  }, [bot, deviceNameOf, spaces, teams]);
 
   const signAndSaveCard = useCallback(
     async (nextCard: BotCardSpec, reason: string) => {

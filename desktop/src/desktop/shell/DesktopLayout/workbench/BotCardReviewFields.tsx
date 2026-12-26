@@ -8,9 +8,11 @@ import {
   Surface,
   Switch,
   Text,
+  TogglePills,
   type BotCardData,
 } from "@misty/ui";
 import type { BotPermissionMode } from "@misty/work/bots/bot_card_types";
+import type { SpaceTeam } from "@misty/work/tasks/task_types";
 
 const PERMISSION_OPTIONS = [
   { value: "ask" as const, label: "Ask" },
@@ -33,8 +35,12 @@ export function BotCardReviewFields({
   onDailyDollarsChange,
   sitesInput,
   onSitesInputChange,
-  projectsInput,
-  onProjectsInputChange,
+  foldersInput,
+  foldersError,
+  onFoldersInputChange,
+  teams,
+  teamIds,
+  onTeamIdsChange,
   openWebEnabled,
   onOpenWebChange,
   commandLineEnabled,
@@ -58,8 +64,13 @@ export function BotCardReviewFields({
   onDailyDollarsChange: (value: string) => void;
   sitesInput: string;
   onSitesInputChange: (value: string) => void;
-  projectsInput: string;
-  onProjectsInputChange: (value: string) => void;
+  foldersInput: string;
+  foldersError?: string;
+  onFoldersInputChange: (value: string) => void;
+  /** The teams of the Space it works in. */
+  teams: readonly SpaceTeam[];
+  teamIds: readonly string[];
+  onTeamIdsChange: (ids: string[]) => void;
   openWebEnabled: boolean;
   onOpenWebChange: (checked: boolean) => void;
   commandLineEnabled: boolean;
@@ -69,6 +80,13 @@ export function BotCardReviewFields({
   onEdit: () => void;
   onConfirm: () => void;
 }) {
+  // One that is on the card but not in the Space any more stays there to be taken off.
+  const teamChoices = [
+    ...teams.map((team) => ({ value: team.id, label: team.name })),
+    ...teamIds
+      .filter((id) => !teams.some((team) => team.id === id))
+      .map((id) => ({ value: id, label: id })),
+  ];
   return (
     <>
       <BotCard
@@ -136,15 +154,28 @@ export function BotCardReviewFields({
             onChange={(e) => onSitesInputChange(e.target.value)}
           />
         </Field>
-        <Field label="Projects (comma-separated)">
+        <Field label="Folders it may code in (comma-separated)" error={foldersError}>
           <Input
-            placeholder="misty, misty-server"
-            value={projectsInput}
+            placeholder="/Users/you/code/shop"
+            value={foldersInput}
             disabled={busy}
-            onChange={(e) => onProjectsInputChange(e.target.value)}
+            onChange={(e) => onFoldersInputChange(e.target.value)}
           />
         </Field>
       </div>
+
+      {teamChoices.length ? (
+        <Field label="Teams" hint="Pick none to let it work with every team of its Space.">
+          <TogglePills
+            label="Teams"
+            options={teamChoices}
+            selected={teamIds}
+            onToggle={(id, on) =>
+              onTeamIdsChange(on ? [...teamIds, id] : teamIds.filter((other) => other !== id))
+            }
+          />
+        </Field>
+      ) : null}
 
       <div className="flex items-center justify-between gap-4">
         <Text size="meta">Open web research (signed out)</Text>

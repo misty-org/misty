@@ -1,4 +1,3 @@
-import type { ComponentType } from "react";
 import { lazyTool } from "@misty/ui";
 import { accountResets } from "@/features/account";
 import { withMobileAttachment } from "@/shared/platform/MobileSurface";
@@ -22,8 +21,6 @@ import {
   useSpacesStore,
   useProjectRepositoryStore,
   useAgentPaceStore,
-  projectArtifacts,
-  type ProjectPartProps,
 } from "@/features/spaces";
 import { loadCanvasRoutes } from "@/features/spaces/canvas_setup";
 import { lazyPart } from "@/shared/lib/LazyPart";
@@ -31,13 +28,6 @@ import { lazyPart } from "@/shared/lib/LazyPart";
 const VoiceChannelPage = lazyPart(() =>
   import("@/features/voice/calls/VoiceChannelPage").then((module) => module.VoiceChannelPage),
 );
-const ProjectArtifactsPage = lazyPart(() =>
-  import("@/features/spaces/artifacts/ArtifactsPage").then(
-    (module) => module.ArtifactsPage as ComponentType<ProjectPartProps>,
-  ),
-);
-
-projectArtifacts.provide(ProjectArtifactsPage);
 
 {
   const loadDocs = () =>

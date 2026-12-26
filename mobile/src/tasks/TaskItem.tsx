@@ -1,3 +1,5 @@
+import { cycleName } from "@misty/work/tasks/cycles";
+import { estimateName } from "@misty/work/tasks/estimates";
 import { dueState, dueWords } from "@misty/work/tasks/task_dates";
 import type { TaskShown } from "@misty/work/tasks/task_display";
 import { fieldWords, orderedFields } from "@misty/work/tasks/task_fields";
@@ -6,7 +8,7 @@ import { taskIsOpen, type SpaceTask } from "@misty/work/tasks/task_types";
 import { checklistOf } from "@misty/work/tasks/task_view";
 import { TaskCard, TaskRow, type RowActions, type TaskFactsShown, type TaskRowProps } from "@misty/ui-native";
 import { useChats } from "@/model/chat_store";
-import { useSetup, useTasks } from "@/model/task_store";
+import { useProject, useSetup, useTasks } from "@/model/task_store";
 import { TaskFace } from "./TaskFace";
 
 /** A task's labels as the marks beside it. */
@@ -26,7 +28,15 @@ export type LeftOut = {
 /** What a row or a card says of a task, less what the view leaves out. */
 function useFacts(task: SpaceTask, { hidden = [], hiddenFields = [], mine }: LeftOut): TaskFactsShown {
   const labels = useTagsOf(task.label_ids);
-  const fields = useSetup(task.project_id)?.fields;
+  const setup = useSetup(task.team_id);
+  const project = useProject(task.project_id);
+  const cycle = useTasks((state) => state.cycles.find((item) => item.id === task.cycle_id));
+  const planned: { fact: TaskShown; name: string; value?: string }[] = [
+    { fact: "project", name: "Project", value: project?.name },
+    { fact: "milestone", name: "Milestone", value: project?.milestones.find((item) => item.id === task.milestone_id)?.name },
+    { fact: "cycle", name: "Cycle", value: cycle && cycleName(cycle) },
+    { fact: "estimate", name: "Estimate", value: task.estimate === undefined ? undefined : estimateName(task.estimate, setup?.estimates) },
+  ];
   const assignee = useChats((state) => state.people.find((person) => person.id === task.assignee_user_id));
   const closed = !taskIsOpen(task);
   const who = mine || hidden.includes("assignee") ? undefined : assignee;
@@ -42,11 +52,14 @@ function useFacts(task: SpaceTask, { hidden = [], hiddenFields = [], mine }: Lef
     due: task.due_on && !hidden.includes("due") ? dueWords(task.due_on, closed) : undefined,
     dueTone: dueState(task.due_on, closed),
     repeats: task.recurrence ? recurrenceWords(task.recurrence) : undefined,
-    fields: orderedFields(fields).flatMap((field) => {
-      const value = task.fields[field.id];
-      if (!value || hiddenFields.includes(field.id) || (field.kind === "checkbox" && value !== "true")) return [];
-      return { name: field.name, value: field.kind === "checkbox" ? "" : fieldWords(field, value) };
-    }),
+    fields: [
+      ...planned.flatMap(({ fact, name, value }) => (value && !hidden.includes(fact) ? [{ name, value }] : [])),
+      ...orderedFields(setup?.fields).flatMap((field) => {
+        const value = task.fields[field.id];
+        if (!value || hiddenFields.includes(field.id) || (field.kind === "checkbox" && value !== "true")) return [];
+        return { name: field.name, value: field.kind === "checkbox" ? "" : fieldWords(field, value) };
+      }),
+    ],
     assignee: who ? <TaskFace personId={who.id} /> : undefined,
     assigneeName: who?.name,
   };

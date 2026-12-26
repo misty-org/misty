@@ -19,6 +19,7 @@ import { botJobsApi, useBot, useBots, useBotSync } from "@/model/bot_store";
 import { messageLine, useChats, useMessage } from "@/model/chat_store";
 import { useLoaded } from "@/model/loaded";
 import { ownerServer } from "@/model/owner_server";
+import { useTasks } from "@/model/task_store";
 import type { Pages, PagesNavigation } from "@/shell/pages";
 import { phoneWord } from "@/shell/this_phone";
 import { BotApprovalBlock } from "./BotApprovalBlock";
@@ -61,6 +62,7 @@ function Opened({ bot, navigation }: { bot: SignedBotRecord; navigation: PagesNa
   const state = useBotState(bot);
   const nameOf = useDeviceName();
   const spaces = useChats((chats) => chats.spaces);
+  const teams = useTasks((state) => state.teams);
   const unread = useBots((bots) => bots.problem);
   const allAutomations = useBots((bots) => bots.automations);
   const automations = allAutomations.filter((item) => item.bot_id === bot.id);
@@ -136,7 +138,7 @@ function Opened({ bot, navigation }: { bot: SignedBotRecord; navigation: PagesNa
             name={bot.name}
             botSeed={bot.id}
             botVariant={bot.avatar || undefined}
-            {...cardDisplay(bot.card)}
+            {...cardDisplay(bot.card, teams)}
             defaultDevice={deviceLabel}
             usualSpace={spaces.find((item) => item.id === bot.usual_space_id)?.name ?? "None"}
             automationsSummary={automations.length ? `${active} active of ${automations.length}` : "None"}

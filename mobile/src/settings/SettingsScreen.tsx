@@ -77,7 +77,6 @@ export function SettingsScreen({ navigation }: NativeStackScreenProps<Pages, "Se
         {row("Blocked")}
       </RowGroup>
       <RowGroup>
-        {row("Calendar")}
         {row("Memory")}
         {row("Extensions")}
         {row("Usage")}

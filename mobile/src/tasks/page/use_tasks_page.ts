@@ -2,7 +2,7 @@ import type { TaskDraft } from "@misty/work/tasks/task_draft";
 import type { SpaceTask } from "@misty/work/tasks/task_types";
 import { useNavigation } from "@react-navigation/native";
 import { useDeferredValue, useMemo, useState } from "react";
-import { useTasks, useScopedTasks, useTaskView, viewedTasks } from "@/model/task_store";
+import { useHeldTasks, useTasks, useTaskView, viewedTasks } from "@/model/task_store";
 import type { PagesNavigation } from "@/shell/pages";
 import type { TaskStep } from "../TaskActions";
 
@@ -10,8 +10,8 @@ import type { TaskStep } from "../TaskActions";
 export function useTasksPage() {
   const navigation = useNavigation<PagesNavigation>();
   const { views, view, display, filter, scope, setup } = useTaskView();
-  const inside = useScopedTasks();
-  const project = useTasks((state) => state.projects.find((item) => item.id === scope));
+  const inside = useHeldTasks();
+  const team = useTasks((state) => state.teams.find((item) => item.id === scope));
   // Typing in the search comes first, and the list follows.
   const wanted = useDeferredValue(filter);
   const viewed = useMemo(() => viewedTasks(inside, wanted, display), [display, inside, wanted]);
@@ -27,7 +27,7 @@ export function useTasksPage() {
     filter,
     scope,
     setup,
-    project,
+    team,
     inside,
     viewed,
     held,
@@ -45,7 +45,7 @@ export function useTasksPage() {
       useTasks.getState().setOrder([...new Set(order.map((item) => item.id))]);
       navigation.navigate("Task", { id: task.id, spaceId: task.space_id });
     },
-    leftOut: { hidden: display.hidden, hiddenFields: display.hiddenFields, mine: scope === "mine" },
+    leftOut: { hidden: display.hidden, hiddenFields: display.hiddenFields, mine: view.id === "mine" },
   };
 }
 

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { ListTodo } from "lucide-react";
 import {
   EmptyState,
   ListRow,
@@ -14,6 +15,7 @@ import { errorText } from "@/shared/lib/format";
 import { calendarAPI } from "./api/calendar_api";
 import { calendarKinds, kindOf } from "./calendar_kinds";
 import { minutesOf } from "./calendar_item_fields";
+import type { CalendarTask } from "./calendar_tasks";
 
 export type CalendarFound = { record: CalendarEventRecord; day: DayString };
 
@@ -37,11 +39,16 @@ function shownAt(record: CalendarEventRecord, now: number, timezone: string): st
   );
 }
 
-/** Items with the words typed in their title or note, a year either side of today, soonest first. */
+/**
+ * Tasks and items with the words typed. Items are looked for in their title and note, a year either
+ * side of today, soonest first.
+ */
 export function CalendarSearch(props: {
   query: string;
   timezone: string;
+  tasks: readonly CalendarTask[];
   onOpen: (found: CalendarFound) => void;
+  onOpenTask: (task: CalendarTask) => void;
 }) {
   const [now] = useState(() => Date.now());
   const [events, setEvents] = useState<readonly CalendarEventRecord[] | null>(null);
@@ -76,11 +83,24 @@ export function CalendarSearch(props: {
     [events, words, now, props.timezone],
   );
 
+  const tasks = props.tasks
+    .filter((task) => `${task.key} ${task.title}`.toLowerCase().includes(words))
+    .slice(0, 10);
+
   if (error) return <EmptyState inline explain title="Search didn't work" line={error} />;
   if (!events) return <PaneLoading label="Search" inline />;
-  if (!found.length) return <EmptyState inline title="Nothing found" />;
+  if (!found.length && !tasks.length) return <EmptyState inline title="Nothing found" />;
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 py-1.5">
+      {tasks.map((task) => (
+        <ListRow
+          key={task.id}
+          label={`${task.key} ${task.title}`}
+          leading={ListTodo}
+          description={task.due ? `Due ${dayFormat.format(dayDate(task.due))}` : "No due date"}
+          onOpen={() => props.onOpenTask(task)}
+        />
+      ))}
       {found.map(({ record, wall }) => {
         const kind = calendarKinds[kindOf(record.kind, record.created_by_kind === "bot")];
         const day = dayFormat.format(dayDate(wall.day));

@@ -82,7 +82,6 @@ export function SpaceSwitcher({
   value,
   onSelect,
   isolated = false,
-  alternative,
   counts,
 }: {
   compact?: boolean;
@@ -90,7 +89,6 @@ export function SpaceSwitcher({
   value?: string | null;
   onSelect: (spaceId: string | null) => void;
   isolated?: boolean;
-  alternative?: { label: string; selected: boolean; onSelect(): void };
   counts: { total: number; bySpace: Map<string, SpaceAttentionMark> };
 }) {
   const [localOpen, setLocalOpen] = useState(false);
@@ -101,14 +99,8 @@ export function SpaceSwitcher({
   const spaces = useSpacesStore((state) => state.spaces);
   const invitationsCount = useSpacesStore((state) => state.invitations.length);
   const currentId = value ?? spaces[0]?.id ?? null;
-  const space = alternative?.selected
-    ? undefined
-    : (spaces.find((item) => item.id === currentId) ?? spaces[0]);
-  const name = space
-    ? spaceNavigationName(space)
-    : alternative?.selected
-      ? alternative.label
-      : "Spaces";
+  const space = spaces.find((item) => item.id === currentId) ?? spaces[0];
+  const name = space ? spaceNavigationName(space) : "Spaces";
   const label = `Switch Space, ${name}`;
   const activity = counts.total > 0;
   useShortcutHandler("app.switch_space", () => setOpen(!open), !isolated);
@@ -214,16 +206,7 @@ export function SpaceSwitcher({
               />
             );
           })}
-          {alternative ? (
-            <MenuCheckItem
-              icon={Layers}
-              label={alternative.label}
-              checked={alternative.selected}
-              closeOnSelect
-              onSelect={alternative.onSelect}
-            />
-          ) : null}
-          {spaces.length > 0 || alternative ? <DropdownMenuSeparator /> : null}
+          {spaces.length > 0 ? <DropdownMenuSeparator /> : null}
           <MenuItem
             icon={<Plus />}
             label="New Space"

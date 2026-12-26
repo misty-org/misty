@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { useSessionRegistry, type AgentSession } from "@/features/sessions";
 import { answerDeviceRequests } from "./device_requests";
 
@@ -66,6 +66,9 @@ async function ask(op: string, args: object = {}) {
   const [, said] = mocks.invoke.mock.calls.find(([command]) => command === "host_request_answer")!;
   return said.problem ?? said.answer;
 }
+
+// The first request loads the answers, which can take longer than a test waits for one.
+beforeAll(() => import("./device_answers"), 30_000);
 
 beforeEach(async () => {
   mocks.folder.mockResolvedValue({ path: "/code/misty", git: null });

@@ -1,6 +1,6 @@
-import { sortedBy } from "@misty/work/tasks/task_display";
-import { columnGroups } from "@misty/work/tasks/task_groups";
-import { columnMove } from "@misty/work/tasks/task_moves";
+import { isOwnView, sortedBy } from "@misty/work/tasks/task_display";
+import { columnGroups, statusGroup } from "@misty/work/tasks/task_groups";
+import { landing } from "@misty/work/tasks/task_moves";
 import type { SpaceTask } from "@misty/work/tasks/task_types";
 import { filterCount } from "@misty/work/tasks/task_view";
 import { TaskBoard } from "@misty/ui-native";
@@ -11,18 +11,22 @@ import { BoardItem } from "../TaskItem";
 import { pickStatus } from "./ListPage";
 import { useWasRead, type TasksPage } from "./use_tasks_page";
 
-/** The open view as columns. The backlog and what was canceled aren't on it, as on the desktop. */
+/** The open view as columns. What was canceled isn't on it, as on the desktop. */
 export function BoardPage({ page, room, onArchiveAll }: { page: TasksPage; room: number; onArchiveAll: (tasks: readonly SpaceTask[]) => void }) {
-  const { viewed, setup, project, picked, display, filter } = page;
+  const { viewed, setup, team, picked, display, filter, view } = page;
   const { finished } = useWasRead();
-  const columns = useMemo(() => columnGroups(viewed.filter((task) => !task.archived_at), setup), [setup, viewed]);
+  const columns = useMemo(() => {
+    const kept = viewed.filter((task) => !task.archived_at);
+    const triage = statusGroup(kept, "triage");
+    return [...(triage.tasks.length ? [triage] : []), ...(view.id === "active" ? [] : [statusGroup(kept, "backlog")]), ...(view.id === "backlog" ? [] : columnGroups(kept, setup))];
+  }, [setup, view.id, viewed]);
   const doneOnce = columns.filter((column) => column.kind === "done").length === 1;
   const order = () => columns.flatMap((column) => column.tasks);
-  // Not all of the finished tasks are read, but the project knows how many there are.
-  const countOf = (kind: string, listed: number) => (kind === "done" && project && doneOnce && !filterCount(filter) && !filter.query ? Math.max(project.done_count, listed) : listed);
+  // Not all of the finished tasks are read, but the team knows how many there are.
+  const countOf = (kind: string | undefined, listed: number) => (kind === "done" && team && doneOnce && !isOwnView(view.id) && !filterCount(filter) && !filter.query ? Math.max(team.done_count, listed) : listed);
   return (
     <TaskBoard
-      label={project?.name ?? "Tasks"}
+      label={team?.name ?? "Tasks"}
       room={room}
       sortedBy={sortedBy(display.sort)}
       columns={columns.map(({ key, title, kind, tasks }) => ({
@@ -31,7 +35,7 @@ export function BoardPage({ page, room, onArchiveAll }: { page: TasksPage; room:
         status: kind,
         items: tasks,
         count: countOf(kind, tasks.length),
-        onAdd: kind === "done" || picked ? undefined : () => page.add({ status: kind, ...pickStatus(key) }),
+        onAdd: kind === "done" || kind === "triage" || picked ? undefined : () => page.add({ status: kind, ...pickStatus(key) }),
         action: kind === "done" && finished && tasks.length && !picked ? { label: "Archive all completed", icon: Archive, onPress: () => onArchiveAll(tasks) } : undefined,
       }))}
       renderCard={(task) => (
@@ -50,7 +54,8 @@ export function BoardPage({ page, room, onArchiveAll }: { page: TasksPage; room:
           ? undefined
           : (id, column, before) => {
               const task = viewed.find((item) => item.id === id);
-              if (task) changeTask(id, columnMove(task, column, columns.find((item) => item.key === column)?.tasks ?? [], before));
+              const target = columns.find((item) => item.key === column);
+              if (task && target) changeTask(id, { ...target.change?.(task), ...landing(task, target.tasks, before) });
             }
       }
     />

@@ -3,6 +3,9 @@ import type { SpaceTask } from "./task_types";
 export const taskLink = (task: Pick<SpaceTask, "id" | "space_id">) =>
   `misty://open/spaces/${encodeURIComponent(task.space_id)}/tasks?task=${encodeURIComponent(task.id)}`;
 
+export const projectLink = (project: { id: string; space_id: string }) =>
+  `misty://open/spaces/${encodeURIComponent(project.space_id)}/tasks?project=${encodeURIComponent(project.id)}`;
+
 /** What a link to a task leads to, or nothing when it is a link to something else. */
 export function readTaskLink(url: string) {
   const found = /^misty(?:-dev)?:\/\/open\/spaces\/([^/?#]+)\/tasks\?(?:[^#]*&)?task=([^&#]+)/.exec(

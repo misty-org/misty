@@ -1,6 +1,6 @@
 import type { TaskActivity, TaskPriority, TaskStatus } from "@misty/work/tasks/task_types";
 import { Icon, PriorityMark, TaskStatusMark } from "@misty/ui-native";
-import { Archive, CalendarDays, CalendarRange, CircleDot, Columns3, CornerDownRight, FolderKanban, GitPullRequest, Link2, Paperclip, Pencil, Plus, Repeat, SlidersHorizontal, Tag, UserRound, type LucideIcon } from "lucide-react-native";
+import { Archive, Box, CalendarDays, CalendarRange, CircleDot, Columns3, CornerDownRight, Diamond, Flag, FolderKanban, GitPullRequest, IterationCcw, Link2, Paperclip, Pencil, Plus, Repeat, SlidersHorizontal, Tag, UserRound, type LucideIcon } from "lucide-react-native";
 
 const icons: Record<string, LucideIcon> = {
   created: Plus,
@@ -11,6 +11,10 @@ const icons: Record<string, LucideIcon> = {
   start: CalendarRange,
   due: CalendarDays,
   moved: FolderKanban,
+  project: Box,
+  milestone: Flag,
+  cycle: IterationCcw,
+  estimate: Diamond,
   archived: Archive,
   restored: Archive,
   column: Columns3,

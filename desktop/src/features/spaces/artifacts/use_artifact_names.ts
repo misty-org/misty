@@ -7,9 +7,9 @@ function useProjectNames(spaceId: string) {
   const [projects, setProjects] = useState<Map<string, string>>(() => new Map());
   useEffect(() => {
     let live = true;
-    void tasksAPI.projects(spaceId).then(
+    void tasksAPI.teams(spaceId).then(
       (answer) => {
-        if (live) setProjects(new Map(answer.projects.map((each) => [each.id, each.name])));
+        if (live) setProjects(new Map(answer.teams.map((each) => [each.id, each.name])));
       },
       () => undefined,
     );

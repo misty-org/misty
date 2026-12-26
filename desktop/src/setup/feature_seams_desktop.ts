@@ -87,6 +87,9 @@ projectRepositoryPort.provide({
     default: (await import("@/features/spaces/tasks/ProjectRepositoryViews"))
       .ProjectRepositoryViews,
   })),
+  Inbox: lazyTool(async () => ({
+    default: (await import("@/features/spaces/tasks/WorkbenchTrackerInbox")).WorkbenchTrackerInbox,
+  })),
   remoteInfo: repositoryForgeAPI.remoteInfo,
   clone: repositoryForgeAPI.clone,
   readMistyJson: skillsAndProjectAPI.readMistyJson,

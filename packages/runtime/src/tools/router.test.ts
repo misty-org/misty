@@ -15,7 +15,7 @@ describe("Misty domain router", () => {
       "canvas",
       "spaces",
       "library",
-      "projects",
+      "teams",
       "memory",
       "calendar",
       "pages",

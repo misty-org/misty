@@ -1,12 +1,12 @@
 import { offeredOptions, picks, toggledPick, typedValue } from "@misty/work/tasks/task_fields";
-import type { ProjectField } from "@misty/work/tasks/task_types";
+import type { TeamField } from "@misty/work/tasks/task_types";
 import { Button, Field, OptionRow } from "@misty/ui-native";
 import { useState } from "react";
 import { View } from "react-native";
 import { DayChoices } from "./DayChoices";
 
-/** Gives one of a project's own fields a value. `onChange` keeps the sheet open, for a field of several. */
-export function FieldChoices({ field, value, onPick, onChange }: { field: ProjectField; value: string; onPick: (value: string) => void; onChange: (value: string) => void }) {
+/** Gives one of a team's own fields a value. `onChange` keeps the sheet open, for a field of several. */
+export function FieldChoices({ field, value, onPick, onChange }: { field: TeamField; value: string; onPick: (value: string) => void; onChange: (value: string) => void }) {
   switch (field.kind) {
     case "date":
       return <DayChoices value={value || undefined} onPick={onPick} />;
@@ -37,7 +37,7 @@ export function FieldChoices({ field, value, onPick, onChange }: { field: Projec
   }
 }
 
-function Typed({ field, value, onPick }: { field: ProjectField; value: string; onPick: (value: string) => void }) {
+function Typed({ field, value, onPick }: { field: TeamField; value: string; onPick: (value: string) => void }) {
   const [typed, setTyped] = useState(value);
   const next = typedValue(field, typed);
   const save = () => {

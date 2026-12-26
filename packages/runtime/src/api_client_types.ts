@@ -1,3 +1,4 @@
+import type { ProjectsClient } from "./api_client_projects.js";
 import type { TokenSource } from "./transport.js";
 
 export type ServerApiOptions = {
@@ -40,7 +41,8 @@ export interface SpaceArtifactVersion {
   created_at?: string;
 }
 
-export interface SpaceProject {
+/** A group of people in a Space with their own tasks. */
+export interface SpaceTeam {
   id: string;
   space_id: string;
   name: string;
@@ -52,10 +54,15 @@ export interface SpaceProject {
   updated_at?: string;
 }
 
-export interface SpaceProjectSetup {
-  project_id: string;
+export interface SpaceTeamSetup {
+  team_id: string;
   icon?: string;
   include_subtasks?: boolean;
+  /** The team looks at what others ask of it before taking it on. */
+  triage?: boolean;
+  /** The scale it sizes tasks on, or nothing. */
+  estimates?: string;
+  cycle_weeks?: number;
   columns: Array<{ id: string; name: string; kind: string; position?: number }>;
   fields: Array<{
     id: string;
@@ -73,7 +80,7 @@ export interface SpaceProjectSetup {
 export interface SpaceTask {
   id: string;
   space_id: string;
-  project_id: string;
+  team_id: string;
   number?: number;
   key?: string;
   title: string;
@@ -86,6 +93,10 @@ export interface SpaceTask {
   due_on?: string | null;
   start_on?: string | null;
   parent_task_id?: string | null;
+  project_id?: string | null;
+  milestone_id?: string | null;
+  cycle_id?: string | null;
+  estimate?: number | null;
   revision?: number;
   archived_at?: string | null;
   created_at?: string;
@@ -98,13 +109,16 @@ export interface SpaceTaskPage {
 }
 
 export interface SpaceTaskSearchHit {
-  id: string;
-  project_id?: string;
-  key?: string;
-  title: string;
-  status?: string;
-  priority?: string;
-  snippet?: string;
+  task: {
+    id: string;
+    key: string;
+    title: string;
+    status?: string;
+    priority?: string;
+    assignee_user_id?: string;
+  };
+  excerpt?: string;
+  where?: string;
 }
 
 export interface SpaceTaskLabel {
@@ -221,25 +235,27 @@ export interface ArtifactsClient {
   usage(): Promise<Record<string, unknown>>;
 }
 
-export interface ProjectsClient {
-  list(): Promise<SpaceProject[]>;
-  get(projectId: string): Promise<SpaceProject>;
-  create(input: { name: string; key?: string; description?: string }): Promise<SpaceProject>;
+export interface TeamsClient {
+  list(): Promise<SpaceTeam[]>;
+  get(teamId: string): Promise<SpaceTeam>;
+  create(input: { name: string; key?: string; description?: string }): Promise<SpaceTeam>;
   update(
-    projectId: string,
+    teamId: string,
     input: { name?: string; key?: string; description?: string; archived?: boolean; revision?: number },
-  ): Promise<SpaceProject>;
-  listMembers(projectId: string): Promise<unknown[]>;
-  addMember(projectId: string, userId: string, role?: string): Promise<unknown>;
-  updateMember(projectId: string, userId: string, role: string): Promise<unknown>;
-  removeMember(projectId: string, userId: string): Promise<void>;
-  getSetup(projectId: string): Promise<SpaceProjectSetup>;
+  ): Promise<SpaceTeam>;
+  listMembers(teamId: string): Promise<unknown[]>;
+  addMember(teamId: string, userId: string, role?: string): Promise<unknown>;
+  updateMember(teamId: string, userId: string, role: string): Promise<unknown>;
+  removeMember(teamId: string, userId: string): Promise<void>;
+  getSetup(teamId: string): Promise<SpaceTeamSetup>;
   updateSetup(
-    projectId: string,
+    teamId: string,
     setup: { columns?: unknown[]; fields?: unknown[]; icon?: string; include_subtasks?: boolean },
-  ): Promise<SpaceProjectSetup>;
+  ): Promise<SpaceTeamSetup>;
   listTasks(options?: {
+    teamId?: string;
     projectId?: string;
+    cycleId?: string;
     scope?: "open" | "closed" | "archived";
     status?: string;
     assigneeUserId?: string;
@@ -247,10 +263,10 @@ export interface ProjectsClient {
     cursor?: string;
     limit?: number;
   }): Promise<SpaceTaskPage>;
-  searchTasks(query: string, options?: { projectId?: string; limit?: number }): Promise<SpaceTaskSearchHit[]>;
+  searchTasks(query: string, options?: { teamId?: string; limit?: number }): Promise<SpaceTaskSearchHit[]>;
   getTask(taskId: string): Promise<Record<string, unknown>>;
   createTask(input: {
-    projectId: string;
+    teamId: string;
     title: string;
     description?: string;
     status?: string;
@@ -259,6 +275,10 @@ export interface ProjectsClient {
     dueOn?: string;
     columnId?: string;
     parentTaskId?: string;
+    projectId?: string;
+    milestoneId?: string;
+    cycleId?: string;
+    estimate?: number;
     requestId?: string;
   }): Promise<SpaceTask>;
   updateTask(
@@ -271,13 +291,17 @@ export interface ProjectsClient {
       assigneeUserId?: string | null;
       dueOn?: string | null;
       columnId?: string | null;
+      projectId?: string | null;
+      milestoneId?: string | null;
+      cycleId?: string | null;
+      estimate?: number | null;
       archived?: boolean;
       revision?: number;
     },
   ): Promise<SpaceTask>;
   moveTask(
     taskId: string,
-    input: { projectId?: string; status?: string; columnId?: string; rank?: string },
+    input: { teamId?: string; status?: string; columnId?: string; rank?: string },
   ): Promise<SpaceTask>;
   duplicateTask(taskId: string, title?: string): Promise<SpaceTask>;
   taskFeed(): Promise<unknown[]>;
@@ -454,6 +478,7 @@ export interface BotsClient {
 
 export interface DirectSpaceClients {
   artifacts: ArtifactsClient;
+  teams: TeamsClient;
   projects: ProjectsClient;
   spaces: SpacesClient;
   memory: MemoryClient;

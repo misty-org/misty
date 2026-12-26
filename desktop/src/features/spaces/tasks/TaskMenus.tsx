@@ -1,13 +1,28 @@
 import {
+  AlarmClock,
   Archive,
+  ArchiveRestore,
   ArrowRightLeft,
+  Bell,
+  BellOff,
+  Bot,
+  Box,
+  CalendarClock,
   CalendarDays,
   Copy,
   CopyPlus,
+  Diamond,
   FileText,
+  Hash,
   Link2,
-  SquircleDashed,
+  Play,
+  RefreshCw,
+  SquareTerminal,
+  Star,
+  StarOff,
+  Tag,
   Trash2,
+  Triangle,
   Type,
 } from "lucide-react";
 import {
@@ -28,10 +43,20 @@ import {
   dayLabel,
 } from "@misty/ui";
 import { TaskPersonFace, type TaskPeople } from "./TaskFace";
-import { taskMarkdown } from "@misty/work/tasks/task_copy";
+import { cycleOptions, estimateOptions, milestoneOptions, projectOptions } from "./WorkOptions";
+import {
+  statusChoiceChange,
+  statusChoiceValue,
+  statusChoices,
+} from "@misty/work/tasks/task_columns";
+import type { SpaceProject, TeamCycle } from "@misty/work/tasks/project_types";
+import { laterChoices } from "@misty/work/tasks/inbox_words";
+import { taskLink, taskMarkdown } from "@misty/work/tasks/task_copy";
 import { dueChoices } from "@misty/work/tasks/task_moves";
+import { taskPrompt } from "@misty/work/tasks/task_prompt";
 import type {
-  SpaceProject,
+  TeamSetup,
+  SpaceTeam,
   SpaceTask,
   TaskChange,
   TaskLabel,
@@ -164,36 +189,147 @@ export function DueMenuItems({
   );
 }
 
-export function TaskMenuItems({
+/** When something put off comes back. */
+export function LaterMenuItems({ onPick }: { onPick(until: Date, words: string): void }) {
+  return laterChoices().map(({ label, at, words }) => (
+    <MenuItem key={label} label={label} onSelect={() => onPick(at, words)} />
+  ));
+}
+
+/** The project, the milestone, the cycle and the size a task can be given, where it can have them. */
+function PlanMenus({
   task,
-  people,
-  labels,
-  projects = [],
+  setup,
+  projects,
+  cycles,
   onChange,
-  onCopy,
-  onArchive,
-  onDelete,
-  onDuplicate,
-  onMove,
-  link,
 }: {
-  link?: string;
   task: SpaceTask;
-  people: TaskPeople;
-  labels: TaskLabel[];
-  projects?: SpaceProject[];
+  setup?: TeamSetup;
+  projects: readonly SpaceProject[];
+  cycles: readonly TeamCycle[];
+  onChange(change: TaskChange): void;
+}) {
+  const project = projects.find((item) => item.id === task.project_id);
+  const menus = [
+    {
+      label: "Project",
+      icon: Box,
+      options: projectOptions(projects, task.team_id, task.project_id),
+      value: task.project_id,
+      change: (project_id: string) => ({ project_id }),
+    },
+    {
+      label: "Milestone",
+      icon: Diamond,
+      options: milestoneOptions(project),
+      value: task.milestone_id,
+      change: (milestone_id: string) => ({ milestone_id }),
+    },
+    {
+      label: "Cycle",
+      icon: RefreshCw,
+      options: cycleOptions(cycles, task.team_id, task.cycle_id),
+      value: task.cycle_id,
+      change: (cycle_id: string) => ({ cycle_id }),
+    },
+    {
+      label: "Estimate",
+      icon: Triangle,
+      options: estimateOptions(setup?.estimates ?? ""),
+      value: task.estimate ? String(task.estimate) : "",
+      change: (value: string) => ({ estimate: value ? Number(value) : null }),
+    },
+  ];
+  // Each starts with "none", which on its own is nothing to pick from.
+  return menus
+    .filter(({ options }) => options.length > 1)
+    .map(({ label, icon, options, value, change }) => (
+      <MenuSubmenu key={label} icon={icon} label={label}>
+        <MenuRadioGroup value={value ?? ""} onValueChange={(next) => onChange(change(next))}>
+          {options.map((option) => (
+            <MenuRadioItem
+              key={option.value}
+              value={option.value}
+              icon={option.icon}
+              label={option.label}
+            />
+          ))}
+        </MenuRadioGroup>
+      </MenuSubmenu>
+    ));
+}
+
+/** What can be done with a task apart from changing it. Left out, its row isn't there. */
+export interface TaskMenuActions {
   onChange(change: TaskChange): void;
   onCopy(text: string, what: string): void;
   onArchive(): void;
   onDelete(): void;
   onDuplicate?(): void;
-  onMove?(projectId: string): void;
+  onRemind?(until: Date, words: string): void;
+  /** Whether the person hears about it, and has it among their favorites. */
+  followed?: boolean;
+  onFollow?(followed: boolean): void;
+  starred?: boolean;
+  onStar?(): void;
+  onMove?(teamId: string): void;
+  onRun?(): void;
+  onPlan?(): void;
+  workspace?: { attached: boolean; onClick(): void };
+}
+
+export function TaskMenuItems({
+  task,
+  people,
+  labels,
+  setup,
+  teams,
+  onChange,
+  onCopy,
+  onArchive,
+  onDelete,
+  onDuplicate,
+  onRemind,
+  followed,
+  onFollow,
+  starred,
+  onStar,
+  onMove,
+  onRun,
+  onPlan,
+  workspace,
+  projects = [],
+  cycles = [],
+}: TaskMenuActions & {
+  task: SpaceTask;
+  people: TaskPeople;
+  labels: TaskLabel[];
+  setup?: TeamSetup;
+  teams: readonly SpaceTeam[];
+  projects?: readonly SpaceProject[];
+  cycles?: readonly TeamCycle[];
 }) {
-  const others = projects.filter((item) => !item.archived_at && item.id !== task.project_id);
+  const team = teams.find((item) => item.id === task.team_id);
+  const others = teams.filter(
+    (item) => !item.archived_at && item.space_id === task.space_id && item.id !== task.team_id,
+  );
   return (
     <>
       <MenuSubmenu icon={<TaskStatusMark status={task.status} bare />} label="Status">
-        <StatusMenuItems value={task.status} onPick={(status) => onChange({ status })} />
+        <MenuRadioGroup
+          value={statusChoiceValue(task, setup)}
+          onValueChange={(value) => onChange(statusChoiceChange(value))}
+        >
+          {statusChoices(setup).map((choice) => (
+            <MenuRadioItem
+              key={choice.value}
+              value={choice.value}
+              icon={<TaskStatusMark status={choice.kind} bare />}
+              label={choice.label}
+            />
+          ))}
+        </MenuRadioGroup>
       </MenuSubmenu>
       <MenuSubmenu icon={<PriorityMark priority={task.priority} bare />} label="Priority">
         <PriorityMenuItems value={task.priority} onPick={(priority) => onChange({ priority })} />
@@ -209,7 +345,7 @@ export function TaskMenuItems({
         />
       </MenuSubmenu>
       {labels.length ? (
-        <MenuSubmenu label="Labels">
+        <MenuSubmenu icon={Tag} label="Labels">
           <LabelMenuItems
             labels={labels}
             picked={task.label_ids}
@@ -230,53 +366,87 @@ export function TaskMenuItems({
           onPick={(due_on) => onChange({ due_on })}
         />
       </MenuSubmenu>
-      <MenuSeparator />
-      {link ? (
-        <MenuItem
-          icon={Link2}
-          label="Copy link"
-          shortcut="⌘⇧,"
-          onSelect={() => onCopy(link, "Link")}
-        />
-      ) : null}
-      <MenuItem
-        icon={Copy}
-        label="Copy key"
-        shortcut="⌘."
-        onSelect={() => onCopy(task.key, "Key")}
+      <PlanMenus
+        task={task}
+        setup={setup}
+        projects={projects}
+        cycles={cycles}
+        onChange={onChange}
       />
-      <MenuItem
-        icon={Type}
-        label="Copy title"
-        shortcut="⌘⇧'"
-        onSelect={() => onCopy(task.title, "Title")}
-      />
-      <MenuItem
-        icon={FileText}
-        label="Copy as Markdown"
-        shortcut="⌘⌥C"
-        onSelect={() => onCopy(taskMarkdown(task), "Markdown")}
-      />
-      <MenuSeparator />
-      {onDuplicate ? <MenuItem icon={CopyPlus} label="Duplicate" onSelect={onDuplicate} /> : null}
       {onMove && others.length ? (
-        <MenuSubmenu icon={ArrowRightLeft} label="Move to project">
+        <MenuSubmenu icon={ArrowRightLeft} label="Move to team">
           {others.map((item) => (
             <MenuItem key={item.id} label={item.name} onSelect={() => onMove(item.id)} />
           ))}
         </MenuSubmenu>
       ) : null}
-      {task.status !== "backlog" ? (
+      {onRun || onPlan || workspace ? <MenuSeparator /> : null}
+      {onRun ? <MenuItem icon={Play} label="Run in Work" onSelect={onRun} /> : null}
+      {workspace ? (
         <MenuItem
-          icon={SquircleDashed}
-          label="Move to backlog"
-          onSelect={() => onChange({ status: "backlog" })}
+          icon={SquareTerminal}
+          label={workspace.attached ? "Open workspace" : "Start workspace"}
+          onSelect={workspace.onClick}
         />
       ) : null}
+      {onPlan ? <MenuItem icon={CalendarClock} label="Plan time" onSelect={onPlan} /> : null}
+      {onRemind || onFollow || onStar ? <MenuSeparator /> : null}
+      {onRemind ? (
+        <MenuSubmenu icon={AlarmClock} label="Remind me">
+          <LaterMenuItems onPick={onRemind} />
+        </MenuSubmenu>
+      ) : null}
+      {onFollow ? (
+        <MenuItem
+          icon={followed ? BellOff : Bell}
+          label={followed ? "Unsubscribe" : "Subscribe"}
+          shortcut="⇧S"
+          onSelect={() => onFollow(!followed)}
+        />
+      ) : null}
+      {onStar ? (
+        <MenuItem
+          icon={starred ? StarOff : Star}
+          label={starred ? "Remove from favorites" : "Add to favorites"}
+          onSelect={onStar}
+        />
+      ) : null}
+      <MenuSeparator />
+      <MenuSubmenu icon={Copy} label="Copy">
+        <MenuItem
+          icon={Link2}
+          label="Link"
+          shortcut="⌘⇧,"
+          onSelect={() => onCopy(taskLink(task), "Link")}
+        />
+        <MenuItem icon={Hash} label="Key" shortcut="⌘." onSelect={() => onCopy(task.key, "Key")} />
+        <MenuItem
+          icon={Type}
+          label="Title"
+          shortcut="⌘⇧'"
+          onSelect={() => onCopy(task.title, "Title")}
+        />
+        <MenuItem
+          icon={FileText}
+          label="Markdown"
+          shortcut="⌘⌥C"
+          onSelect={() => onCopy(taskMarkdown(task), "Markdown")}
+        />
+        <MenuItem
+          icon={Bot}
+          label="Prompt for an agent"
+          onSelect={() => onCopy(taskPrompt(task, team), "Prompt")}
+        />
+      </MenuSubmenu>
+      {onDuplicate ? <MenuItem icon={CopyPlus} label="Duplicate" onSelect={onDuplicate} /> : null}
       {task.can_manage ? (
         <>
           <MenuSeparator />
-          <MenuItem icon={Archive} label="Archive" onSelect={onArchive} />
+          <MenuItem
+            icon={task.archived_at ? ArchiveRestore : Archive}
+            label={task.archived_at ? "Restore" : "Archive"}
+            onSelect={onArchive}
+          />
           <MenuItem icon={Trash2} label="Delete" shortcut="⌘⌫" danger onSelect={onDelete} />
         </>
       ) : null}

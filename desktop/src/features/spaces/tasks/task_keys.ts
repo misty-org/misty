@@ -6,7 +6,11 @@ export type TaskViewAction =
   | "labels"
   | "due"
   | "clear_due"
+  | "team"
   | "project"
+  | "cycle"
+  | "estimate"
+  | "follow"
   | "rename"
   | "describe"
   | "comment"
@@ -14,6 +18,7 @@ export type TaskViewAction =
   | "blocked_by"
   | "blocks"
   | "related"
+  | "duplicate"
   | "set_parent"
   | "link"
   | "parent_task"
@@ -27,11 +32,17 @@ export type TaskViewAction =
   | "previous"
   | "close";
 
-const sequenceKeys: Record<string, TaskViewAction> = { b: "blocked_by", x: "blocks", r: "related" };
+const sequenceKeys: Record<string, TaskViewAction> = {
+  b: "blocked_by",
+  x: "blocks",
+  r: "related",
+  m: "duplicate",
+};
 const plainViewKeys: Record<string, TaskViewAction> = {
   s: "status",
   p: "priority",
   a: "assignee",
+  e: "estimate",
   i: "assign_me",
   l: "labels",
   j: "next",
@@ -59,7 +70,7 @@ export function taskViewKey(
     if (key === "ArrowUp") return "parent_task";
     if (key === "ArrowDown") return "first_subtask";
     if (lower === "d") return "clear_due";
-    if (lower === "m") return "project";
+    if (lower === "m") return "team";
     if (lower === "o") return "subtask";
     if (lower === "p") return "set_parent";
     if (key === "'" || key === '"') return "copy_title";
@@ -85,6 +96,9 @@ export function taskViewKey(
   if (event.shiftKey) {
     if (lower === "r") return "rename";
     if (lower === "d") return "due";
+    if (lower === "p") return "project";
+    if (lower === "c") return "cycle";
+    if (lower === "s") return "follow";
     return null;
   }
   if (lower === "m") {

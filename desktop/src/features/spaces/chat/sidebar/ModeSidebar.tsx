@@ -1,7 +1,7 @@
 import { Hash, MessageSquare } from "lucide-react";
 import type { ReactNode } from "react";
 import { ChoiceGroup, FramedBar, Separator, Text } from "@misty/ui";
-import { useSpacesStore, useWindowSpace } from "@/features/spaces";
+import { useSpacesStore } from "@/features/spaces";
 export type ChatsViewMode = "channels" | "dms";
 
 export function ChatsViewToggle({
@@ -31,14 +31,12 @@ export function ModeSidebarHeader({
   trailing,
 }: {
   spaceSwitcher?: ReactNode;
-  spaceId?: string | null;
+  spaceId: string | null;
   trailing?: ReactNode;
 }) {
-  const windowSpace = useWindowSpace();
-  const chosenSpace = useSpacesStore((s) =>
+  const space = useSpacesStore((s) =>
     spaceId ? s.spaces.find((item) => item.id === spaceId) : undefined,
   );
-  const space = spaceId !== undefined ? chosenSpace : windowSpace;
   const bar = (
     <FramedBar
       aria-label="Current Space"

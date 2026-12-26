@@ -1,4 +1,5 @@
 import { buildWeekGrid, computeCalendarShortfalls, wallTimeOf } from "@misty/work/calendar/week_layout";
+import type { SpaceTask } from "@misty/work/tasks/task_types";
 import type { PhoneDayPlan } from "@misty/ui-native";
 import { useMemo } from "react";
 import { useBots } from "@/model/bot_store";
@@ -15,9 +16,9 @@ const taskPrefix = "space-task:";
 export const phoneTimezone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 export const useCalendarTimezone = () => useCalendar((state) => state.settings.timezone) || phoneTimezone();
 
-/** The week as the day plan draws it, and what each thing on it is. */
-export function useDayPlan() {
-  const { weekStart, settings, events, shortfalls, assignedTasks, pagesById } = useCalendar();
+/** The week as the day plan draws it with the tasks that are due, and what each thing on it is. */
+export function useDayPlan(tasks: readonly SpaceTask[]) {
+  const { weekStart, settings, events, shortfalls, pagesById } = useCalendar();
   const bots = useBots((state) => state.bots);
   const spaces = useChats((state) => state.spaces);
   const timezone = useCalendarTimezone();
@@ -104,15 +105,15 @@ export function useDayPlan() {
       });
     }
 
-    for (const task of assignedTasks) {
-      const space = spaces.find((item) => item.id === task.space_id)?.name ?? "a Space";
+    for (const task of tasks) {
+      if (!task.due_on) continue;
       dueItems.push({
-        id: `${taskPrefix}${task.task_id}`,
+        id: `${taskPrefix}${task.id}`,
         title: task.title,
-        dueDay: task.due_on.slice(0, 10) as DayKey,
-        source: space,
-        linkLabel: `${space}, assigned task`,
-        completed: task.status === "done",
+        dueDay: task.due_on as DayKey,
+        source: spaces.find((item) => item.id === task.space_id)?.name,
+        linkLabel: task.key,
+        completed: false,
       });
     }
 
@@ -121,9 +122,8 @@ export function useDayPlan() {
       events: muted,
       sessions,
       eventIdOf: (planId: string) => eventIds[planId] ?? planId,
-      /** Set for a Space task, which opens in its Space and isn't changed here. */
-      taskOf: (planId: string) =>
-        planId.startsWith(taskPrefix) ? assignedTasks.find((task) => task.task_id === planId.slice(taskPrefix.length)) : undefined,
+      /** Set for a task, which opens as one and isn't changed here. */
+      taskOf: (planId: string) => (planId.startsWith(taskPrefix) ? tasks.find((task) => task.id === planId.slice(taskPrefix.length)) : undefined),
     };
-  }, [assignedTasks, bots, events, pagesById, settings, shortfalls, spaces, timezone, weekStart]);
+  }, [bots, events, pagesById, settings, shortfalls, spaces, tasks, timezone, weekStart]);
 }

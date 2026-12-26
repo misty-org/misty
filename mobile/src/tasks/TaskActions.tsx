@@ -65,7 +65,7 @@ export function TaskActions({
         label="Task actions"
         rows={[
           ...(onEdit ? [{ label: "Edit", icon: Pencil, onPress: () => afterSheet(onEdit) }] : []),
-          ...fields.map((field) => ({ label: field === "project" ? "Move to project" : fieldNames[field], icon: fieldIcons[field], onPress: () => afterSheet(() => onStep(field)) })),
+          ...fields.map((field) => ({ label: field === "team" ? "Move to team" : fieldNames[field], icon: fieldIcons[field], onPress: () => afterSheet(() => onStep(field)) })),
           ...(places.length ? [{ label: "Move in the list", icon: ArrowUpDown, onPress: () => afterSheet(() => onStep("move")) }] : []),
           ...(taskIsOpen(task) ? [{ label: backlog ? "Move to board" : "Move to backlog", icon: backlog ? ArrowUpFromLine : ArrowDownToLine, onPress: () => changeTask(task.id, { status: backlog ? "todo" : "backlog" }) }] : []),
           { label: "Copy", icon: Copy, onPress: () => afterSheet(() => onStep("copy")) },
@@ -95,7 +95,7 @@ export function TaskActions({
         field={step === "menu" || step === "move" || step === "copy" ? undefined : step}
         task={task}
         onChange={(next) => changeTask(task.id, next)}
-        onMove={(projectId) => tell(move(task.id, projectId))}
+        onMove={(teamId) => tell(move(task.id, teamId))}
         onClose={close}
       />
       <ConfirmSheet

@@ -10,40 +10,37 @@ import {
 import { useCheckoutPicker, useRepositoryKey } from "./use_checkout_picker";
 import type { MistyJsonConfig } from "@/features/agents/project_repository";
 import { projectRepositoryPort } from "./project_ports";
-import { LinkRepositoryDialog } from "./NewProjectDialog";
+import { LinkRepositoryDialog } from "./NewTeamDialog";
 import { saveProjectRepository } from "./use_tasks";
-import { type SpaceProject } from "@misty/work/tasks/task_types";
+import { type SpaceTeam } from "@misty/work/tasks/task_types";
 import { useProjectCheckout, useProjectRepositoryStore } from "./project_repository_store";
 
 export function ProjectRepositorySection(
   props: Parameters<typeof ScopedProjectRepositorySection>[0],
 ) {
-  const key = useRepositoryKey(props.spaceId, props.project);
+  const key = useRepositoryKey(props.spaceId, props.team);
   return <ScopedProjectRepositorySection key={key} {...props} />;
 }
 
 function ScopedProjectRepositorySection({
   spaceId,
-  project,
+  team,
   manage,
   onChanged,
 }: {
   spaceId: string;
-  project: SpaceProject;
+  team: SpaceTeam;
   manage: boolean;
   onChanged?: () => void;
 }) {
   const local = projectRepositoryPort.maybe();
-  const checkout = useProjectCheckout(project.id);
-  const { picking, cloneRepo, locateFolder } = useCheckoutPicker(project, local?.clone);
+  const checkout = useProjectCheckout(team.id);
+  const { picking, cloneRepo, locateFolder } = useCheckoutPicker(team, local?.clone);
   const clearCheckout = useProjectRepositoryStore((state) => state.clearCheckout);
   const [linking, setLinking] = useState(false);
   const [unlinking, setBusy] = useState(false);
   const [reviewUnlink, setReviewUnlink] = useState(false);
-  useEffect(
-    () => setReviewUnlink(false),
-    [manage, project.repository_url, project.revision, checkout],
-  );
+  useEffect(() => setReviewUnlink(false), [manage, team.repository_url, team.revision, checkout]);
   const busy = picking || unlinking;
   const [runningScript, setRunningScript] = useState<string | null>(null);
   const [readConfig, setReadConfig] = useState<{
@@ -75,28 +72,28 @@ function ScopedProjectRepositorySection({
   const unlinkRepo = async () => {
     const current = () => {
       const store = useProjectRepositoryStore.getState();
-      return store.clearCheckout === clearCheckout && store.byProjectId[project.id] === checkout;
+      return store.clearCheckout === clearCheckout && store.byProjectId[team.id] === checkout;
     };
     if (
       !reviewUnlink ||
       busy ||
       !current() ||
       !manage ||
-      project.space_id !== spaceId ||
-      !project.repository_url ||
-      !Number.isSafeInteger(project.revision) ||
-      project.revision < 1
+      team.space_id !== spaceId ||
+      !team.repository_url ||
+      !Number.isSafeInteger(team.revision) ||
+      team.revision < 1
     )
-      throw Error("This project changed. Review its current repository before unlinking.");
+      throw Error("This team changed. Review its current repository before unlinking.");
     setBusy(true);
     try {
-      await saveProjectRepository(spaceId, project.id, "", "", project.revision);
+      await saveProjectRepository(spaceId, team.id, "", "", team.revision);
       if (!current()) return;
-      if (checkout) clearCheckout(project.id);
+      if (checkout) clearCheckout(team.id);
       onChanged?.();
       notify({ message: "Unlinked repository." });
     } catch {
-      throw Error("Couldn’t unlink the repository. Refresh the project and check your access.");
+      throw Error("Couldn’t unlink the repository. Refresh the team and check your access.");
     } finally {
       setBusy(false);
     }
@@ -127,25 +124,25 @@ function ScopedProjectRepositorySection({
       <SettingsRow
         label="Shared repository"
         description={
-          project.repository_url
-            ? `${project.repository_url}${project.repository_default_branch ? ` (${project.repository_default_branch})` : ""}`
+          team.repository_url
+            ? `${team.repository_url}${team.repository_default_branch ? ` (${team.repository_default_branch})` : ""}`
             : "Link a Git repository so everyone in this Space can clone it and browse issues, pull requests, and commits."
         }
       >
         <div className="flex items-center gap-2">
           {manage ? (
             <Button variant="secondary" disabled={busy} onClick={() => setLinking(true)}>
-              {project.repository_url ? "Change" : "Link repository"}
+              {team.repository_url ? "Change" : "Link repository"}
             </Button>
           ) : null}
-          {manage && project.repository_url ? (
+          {manage && team.repository_url ? (
             <Button variant="danger" disabled={busy} onClick={() => setReviewUnlink(true)}>
               Unlink
             </Button>
           ) : null}
         </div>
       </SettingsRow>
-      {local && (project.repository_url || checkout) ? (
+      {local && (team.repository_url || checkout) ? (
         <SettingsRow
           label="Local checkout on this device"
           description={checkout ?? "Not cloned on this device yet."}
@@ -154,7 +151,7 @@ function ScopedProjectRepositorySection({
             <Button variant="secondary" disabled={busy} onClick={() => void locateFolder()}>
               {checkout ? "Change folder" : "Locate folder"}
             </Button>
-            {project.repository_url && !checkout ? (
+            {team.repository_url && !checkout ? (
               <Button variant="primary" disabled={busy} onClick={() => void cloneRepo()}>
                 Clone
               </Button>
@@ -179,12 +176,12 @@ function ScopedProjectRepositorySection({
           </Button>
         </SettingsRow>
       ))}
-      {reviewUnlink && manage && project.repository_url ? (
+      {reviewUnlink && manage && team.repository_url ? (
         <ConfirmDeleteDialog
           open
           onOpenChange={setReviewUnlink}
-          title={"Unlink the repository from " + project.name + "?"}
-          what="Everyone in this project loses the repository link. Files on your computer and the remote repository stay intact."
+          title={"Unlink the repository from " + team.name + "?"}
+          what="Everyone in this team loses the repository link. Files on your computer and the remote repository stay intact."
           confirmLabel="Unlink"
           onConfirm={unlinkRepo}
         />
@@ -192,7 +189,7 @@ function ScopedProjectRepositorySection({
       {linking && manage ? (
         <LinkRepositoryDialog
           spaceId={spaceId}
-          project={project}
+          team={team}
           onClose={() => setLinking(false)}
           onLinked={() => {
             setLinking(false);

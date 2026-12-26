@@ -6,7 +6,6 @@ import { ChatsViewToggle, ModeSidebarHeader } from "./ModeSidebar";
 vi.mock("@/features/spaces", () => ({
   useSpacesStore: (select: (store: unknown) => unknown) =>
     select({ spaces: [{ id: "s1", name: "Design" }] }),
-  useWindowSpace: () => ({ id: "s1", name: "Design" }),
 }));
 
 afterEach(cleanup);

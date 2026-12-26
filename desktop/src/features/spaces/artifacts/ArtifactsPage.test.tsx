@@ -30,7 +30,7 @@ vi.mock("@/features/spaces/api/artifacts", () => ({
 }));
 vi.mock("@/features/agents", () => ({}));
 vi.mock("@/features/files", () => ({ FileNameIcon: () => null }));
-vi.mock("@/features/spaces/tasks/tasks_api", () => ({ tasksAPI: { projects: vi.fn() } }));
+vi.mock("@/features/spaces/tasks/tasks_api", () => ({ tasksAPI: { teams: vi.fn() } }));
 vi.mock("@/features/spaces/list/use_spaces_store", async () => {
   const { create: make } = await import("zustand");
   stores.spaces = make<SpacesState>(() => ({
@@ -98,8 +98,8 @@ beforeEach(() => {
     membersBySpace: { s1: [{ user_id: "u1", name: "Ana" }] },
   });
   stores.user.setState({ me: { id: "u1" } });
-  vi.mocked(tasksAPI.projects).mockResolvedValue({
-    projects: [{ id: "p1", name: "Website" }],
+  vi.mocked(tasksAPI.teams).mockResolvedValue({
+    teams: [{ id: "p1", name: "Website" }],
   } as never);
   api.versions.mockResolvedValue([]);
   api.content.mockResolvedValue(new Blob(["text"]));

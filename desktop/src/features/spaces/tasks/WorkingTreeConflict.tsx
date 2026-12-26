@@ -45,7 +45,7 @@ async function inspect({
       };
     return { source: "file", content: file.text };
   }
-  // Projects are managed checkouts. A normal unstaged diff uses Git's
+  // Teams are managed checkouts. A normal unstaged diff uses Git's
   // combined format for unmerged paths. Only a two-way HEAD comparison
   // lets us reconstruct contiguous working-tree lines for this selection.
   const head = unstaged ? await repositoryForgeAPI.workingDiff(checkout, "all") : snapshot;

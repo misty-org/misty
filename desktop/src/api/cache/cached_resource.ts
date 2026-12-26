@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+} from "react";
 import { readAPIAccountId } from "@/api/client/session";
 import { readAPICache, writeAPICache } from "./api_cache";
 
@@ -184,6 +191,29 @@ export interface CachedResource<T> {
   set: (next: T | ((previous: T | undefined) => T)) => void;
 }
 
+function subscribe(key: string, listener: () => void) {
+  let set = listeners.get(key);
+  if (!set) listeners.set(key, (set = new Set()));
+  set.add(listener);
+  return () => {
+    set.delete(listener);
+  };
+}
+
+/** Restores and reads a resource, and keeps it among those read again, until it is let go. */
+function watch(key: string, run: () => Promise<unknown>, persist: CachePersistence) {
+  void restore(key, persist);
+  if (!fresh(key)) load(key, run, persist, true).catch(() => {});
+  const watched = watchedLoaders.get(key);
+  watchedLoaders.set(key, { loader: run, persist, watchers: (watched?.watchers ?? 0) + 1 });
+  return () => {
+    const current = watchedLoaders.get(key);
+    if (!current) return;
+    if (current.watchers <= 1) watchedLoaders.delete(key);
+    else watchedLoaders.set(key, { ...current, watchers: current.watchers - 1 });
+  };
+}
+
 export function useCachedResource<T>(
   key: string | null,
   loader: () => Promise<T>,
@@ -191,35 +221,14 @@ export function useCachedResource<T>(
 ): CachedResource<T> {
   const persist = options.persist ?? false;
   const snapshot = useSyncExternalStore(
-    useCallback(
-      (listener: () => void) => {
-        if (!key) return () => {};
-        let set = listeners.get(key);
-        if (!set) listeners.set(key, (set = new Set()));
-        set.add(listener);
-        return () => {
-          set.delete(listener);
-        };
-      },
-      [key],
-    ),
+    useCallback((listener: () => void) => (key ? subscribe(key, listener) : () => {}), [key]),
     () => (key ? entries.get(key) : undefined),
   );
 
   const latestLoader = useLatest(loader);
   useEffect(() => {
     if (!key) return;
-    void restore(key, persist);
-    if (!fresh(key)) load(key, () => latestLoader.current(), persist, true).catch(() => {});
-    const watched = watchedLoaders.get(key);
-    const run = () => latestLoader.current();
-    watchedLoaders.set(key, { loader: run, persist, watchers: (watched?.watchers ?? 0) + 1 });
-    return () => {
-      const current = watchedLoaders.get(key);
-      if (!current) return;
-      if (current.watchers <= 1) watchedLoaders.delete(key);
-      else watchedLoaders.set(key, { ...current, watchers: current.watchers - 1 });
-    };
+    return watch(key, () => latestLoader.current(), persist);
   }, [key, persist, latestLoader]);
 
   const reload = useCallback(
@@ -251,6 +260,56 @@ export function useCachedResource<T>(
     refreshing: running && hasValue,
     reload,
     set,
+  };
+}
+
+export interface CachedResources<T> {
+  /** What is known of each, in the order they were asked for. */
+  entries: readonly { data: T | undefined; error: unknown }[];
+  reload: () => void;
+}
+
+/** Several resources of one kind at once, each kept under its own key. */
+export function useCachedResources<T>(
+  keys: readonly string[],
+  loaderAt: (index: number) => Promise<T>,
+  options: { persist?: CachePersistence } = {},
+): CachedResources<T> {
+  const persist = options.persist ?? false;
+  const joined = keys.join("\n");
+  const list = useMemo(() => (joined ? joined.split("\n") : []), [joined]);
+  const seen = useRef<(Entry | undefined)[]>([]);
+  const snapshot = useSyncExternalStore(
+    useCallback(
+      (listener: () => void) => {
+        const stops = list.map((key) => subscribe(key, listener));
+        return () => stops.forEach((stop) => stop());
+      },
+      [list],
+    ),
+    () => {
+      const next = list.map((key) => entries.get(key));
+      if (next.length !== seen.current.length || next.some((item, at) => item !== seen.current[at]))
+        seen.current = next;
+      return seen.current;
+    },
+  );
+  const latestLoader = useLatest(loaderAt);
+  useEffect(() => {
+    const stops = list.map((key, at) => watch(key, () => latestLoader.current(at), persist));
+    return () => stops.forEach((stop) => stop());
+  }, [list, persist, latestLoader]);
+  const reload = useCallback(() => {
+    list.forEach((key, at) => {
+      load(key, () => latestLoader.current(at), persist, false).catch(() => {});
+    });
+  }, [list, persist, latestLoader]);
+  return {
+    entries: useMemo(
+      () => snapshot.map((item) => ({ data: item?.value as T | undefined, error: item?.error })),
+      [snapshot],
+    ),
+    reload,
   };
 }
 

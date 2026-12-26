@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Link2, Play, Plus } from "lucide-react";
-import { Button, InlineLink, SidewaysScroll, Surface, Text, notify } from "@misty/ui";
+import { GitCompareArrows, Link2, Play, Plus } from "lucide-react";
+import { Button, InlineLink, SidewaysScroll, Text, cn } from "@misty/ui";
 import { workDraftPort } from "@/shared/lib/work_draft_port";
 import { tasksAPI } from "./tasks_api";
 import { WorkDraftDialog } from "./WorkDraftDialog";
@@ -46,37 +46,24 @@ export function TaskWork({
   setAddingSubtask(adding: boolean): void;
   load(): void;
 }) {
-  const { spaceId, people, labels, projects, me } = props;
+  const { spaceId, people, labels, teams, me } = props;
   const canDraft = Boolean(workDraftPort.maybe());
   const [drafting, setDrafting] = useState(false);
   const editable = true;
-  const change = (next: TaskChange) =>
-    props.onUpdate(current, next).catch((error: unknown) => {
-      notify({
-        message: error instanceof Error ? error.message : "That change didn't save.",
-        tone: "error",
-      });
-      throw error;
-    });
+  const change = (next: TaskChange) => props.onUpdate(current, next);
   const files = (list: File[]) =>
     uploadTaskFiles(spaceId, current.id, list).then((made) => {
       if (made.length) load();
       return made;
     });
   const parent = detail.ancestors[detail.ancestors.length - 1];
-  const propertyProps = {
-    spaceId,
-    task: current,
-    projects,
-    setup: props.setups.find((item) => item.project_id === current.project_id),
-    people,
-    labels,
-    onChange: (next: TaskChange) => void change(next).catch(() => undefined),
-    onMove: (projectId: string) => props.onMove(current, projectId),
-    onLabelMade: props.onLabelMade,
-  };
   return (
-    <div className="flex flex-col gap-6 px-6 pt-5 pb-12">
+    <div
+      className={cn(
+        "flex flex-col gap-5",
+        layout === "page" ? "px-6 pt-12 pb-16" : "px-4 pt-3 pb-10",
+      )}
+    >
       <div className="flex flex-col gap-2">
         {parent ? (
           <Text size="meta" tone="muted">
@@ -98,45 +85,57 @@ export function TaskWork({
         taskId={current.id}
         description={current.description}
         editable={editable}
-        delay={0}
         onSave={(description) => change({ description })}
         onFiles={files}
         knownTasks={props.taskKeys}
         onOpenTask={(task) => props.onOpenTask(task.id)}
       />
       {layout === "panel" ? (
-        <Surface tone="card" edge="hairline" radius="xl" className="p-2">
-          <TaskProperties layout="rail" {...propertyProps} />
-        </Surface>
+        <TaskProperties
+          chips
+          spaceId={spaceId}
+          task={current}
+          teams={teams}
+          setups={props.setups}
+          people={people}
+          labels={labels}
+          projects={props.projects}
+          cycles={props.cycles}
+          onChange={(next) => void change(next).catch(() => undefined)}
+          onMove={(teamId) => props.onMove(current, teamId)}
+          onLabelMade={props.onLabelMade}
+        />
       ) : null}
-      {editable &&
-      ((!detail.subtasks.length && !addingSubtask) ||
-        (!detail.relations.length && !picker) ||
-        !detail.links.length) ? (
-        <SidewaysScroll fade className="gap-1.5">
+      {editable ? (
+        <SidewaysScroll fade className="-mx-2 gap-1">
           {!detail.subtasks.length && !addingSubtask ? (
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={Plus}
-              onClick={() => setAddingSubtask(true)}
-            >
+            <Button variant="quiet" size="sm" icon={Plus} onClick={() => setAddingSubtask(true)}>
               Add subtask
             </Button>
           ) : null}
           {!detail.relations.length && !picker ? (
-            <Button variant="secondary" size="sm" icon={Link2} onClick={() => setPicker("related")}>
+            <Button
+              variant="quiet"
+              size="sm"
+              icon={GitCompareArrows}
+              onClick={() => setPicker("related")}
+            >
               Link task
             </Button>
           ) : null}
           {!detail.links.length ? (
-            <Button variant="secondary" size="sm" icon={Plus} onClick={() => setAddingLink(true)}>
+            <Button variant="quiet" size="sm" icon={Link2} onClick={() => setAddingLink(true)}>
               Add link
+            </Button>
+          ) : null}
+          {canDraft ? (
+            <Button variant="quiet" size="sm" icon={Play} onClick={() => setDrafting(true)}>
+              Run in Work
             </Button>
           ) : null}
         </SidewaysScroll>
       ) : null}
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-3">
         {detail.subtasks.length || addingSubtask ? (
           <TaskSubtasks
             subtasks={detail.subtasks}
@@ -164,15 +163,9 @@ export function TaskWork({
             onSetParent={(other) =>
               void change({ parent_task_id: other.id }).then(load, () => undefined)
             }
+            onDuplicateOf={(other) => props.onDuplicateOf(current, other)}
             onChanged={load}
           />
-        ) : null}
-        {canDraft ? (
-          <div className="flex">
-            <Button size="md" variant="secondary" icon={Play} onClick={() => setDrafting(true)}>
-              Run in Work
-            </Button>
-          </div>
         ) : null}
         {drafting ? (
           <WorkDraftDialog
@@ -180,7 +173,7 @@ export function TaskWork({
             title={`Run ${current.key} in Work`}
             prompt={taskPrompt(
               current,
-              projects.find((item) => item.id === current.project_id),
+              teams.find((item) => item.id === current.team_id),
             )}
             onClose={() => setDrafting(false)}
           />
@@ -213,6 +206,9 @@ export function TaskWork({
         detail={detail}
         people={people}
         labels={labels}
+        me={me}
+        followed={props.followed}
+        onFollow={props.onFollow}
         onFiles={files}
         onPosted={load}
         knownTasks={props.taskKeys}

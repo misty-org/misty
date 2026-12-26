@@ -56,8 +56,8 @@ const REMOVED_LEGACY_ACTIONS: ReadonlySet<string> = new Set([
   "library.delete",
   "library.version_delete",
   "library.set_visibility",
-  "projects.delete",
-  "projects.task_delete",
+  "teams.delete",
+  "teams.task_delete",
   "memory.delete",
 ]);
 

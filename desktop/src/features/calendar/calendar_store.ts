@@ -3,25 +3,21 @@ import type { DayString } from "@misty/ui";
 import type {
   CalendarChangeRecord,
   CalendarEventRecord,
+  CalendarRecurrence,
   CalendarSettingsRecord,
   CalendarShortfall,
 } from "@misty/work/calendar/calendar_types";
 import type { OwnerPageRecord } from "@misty/work/pages/page_types";
 import {
   calendarAPI,
-  listAssignedSpaceTasks,
   ownerPagesAPI,
   type AddPageToLibraryResult,
-  type AssignedSpaceTaskItem,
   type CreateCalendarEventInput,
   type UpdateCalendarEventInput,
   type UpdateCalendarSettingsInput,
 } from "./api/calendar_api";
 import { startOfWeekDayString, weekRangeIso } from "./calendar_grid_adapter";
 import { errorText } from "@/shared/lib/format";
-
-export type SelectedCalendarItem =
-  { kind: "event"; eventId: string } | { kind: "assigned_task"; task: AssignedSpaceTaskItem };
 
 interface CalendarStoreState {
   /** The first day of the range that is loaded and drawn. */
@@ -32,12 +28,11 @@ interface CalendarStoreState {
   day: DayString | null;
   settings: CalendarSettingsRecord | null;
   events: CalendarEventRecord[];
-  assignedTasks: AssignedSpaceTaskItem[];
   suggestions: CalendarChangeRecord[];
   changes: CalendarChangeRecord[];
   shortfalls: CalendarShortfall[];
   pagesById: Record<string, OwnerPageRecord>;
-  selectedItem: SelectedCalendarItem | null;
+  selectedEventId: string | null;
   selectedPageId: string | null;
   pageLoading: boolean;
   pageError: string;
@@ -47,16 +42,29 @@ interface CalendarStoreState {
   setWeekStart: (weekStart: DayString) => void;
   setDay: (day: DayString) => void;
   setRange: (from: DayString, days: number) => void;
-  /** Loads the range. Without arguments it asks again for the Spaces and person it last had. */
-  loadWeek: (
-    spaces?: readonly { id: string; name: string }[],
-    currentUserId?: string,
-  ) => Promise<void>;
+  /** Loads the range. */
+  loadWeek: () => Promise<void>;
   updateSettings: (input: UpdateCalendarSettingsInput) => Promise<CalendarSettingsRecord>;
-  createEvent: (input: CreateCalendarEventInput) => Promise<CalendarEventRecord>;
-  updateEvent: (eventId: string, input: UpdateCalendarEventInput) => Promise<CalendarEventRecord>;
-  /** Shows a change at once and saves it, one after another, each on the revision before it. */
-  patchEvent: (eventId: string, input: Omit<UpdateCalendarEventInput, "revision">) => Promise<void>;
+  /** Shows a new item at once and saves it. */
+  createEvent: (input: CreateCalendarEventInput & { id: string }) => Promise<void>;
+  /**
+   * Shows a change at once and saves it, one after another, each on the revision before it.
+   * `known` is the item as it was last seen, for one that isn't in the range that is loaded.
+   */
+  patchEvent: (
+    eventId: string,
+    input: Omit<UpdateCalendarEventInput, "revision">,
+    known?: CalendarEventRecord,
+  ) => Promise<void>;
+  /**
+   * Takes repeats out of `item`, which goes on with the rule that is left, and makes them an item
+   * of their own. Either both are saved or neither is.
+   */
+  splitEvent: (
+    item: CalendarEventRecord,
+    left: CalendarRecurrence,
+    own: CreateCalendarEventInput & { id: string },
+  ) => Promise<void>;
   toggleSessionComplete: (eventId: string, completed: boolean) => Promise<void>;
   trashEvent: (eventId: string) => Promise<void>;
   restoreEvent: (eventId: string) => Promise<void>;
@@ -71,7 +79,6 @@ interface CalendarStoreState {
     name?: string,
   ) => Promise<AddPageToLibraryResult>;
   selectEvent: (eventId: string | null) => void;
-  selectAssignedTask: (task: AssignedSpaceTaskItem | null) => void;
   reset: () => void;
 }
 
@@ -85,10 +92,72 @@ function upsertEvent(
     : [...events, updated];
 }
 
-type LoadFor = { spaces: readonly { id: string; name: string }[]; userId: string };
-let loadedFor: LoadFor = { spaces: [], userId: "" };
 let loads = 0;
 let writes: Promise<unknown> = Promise.resolve();
+
+/** A change that is on screen and still on its way to the server. */
+type Edit = {
+  id: string;
+  apply: (item: CalendarEventRecord | undefined) => CalendarEventRecord | undefined;
+};
+let edits: Edit[] = [];
+/** The last revision the server gave each item changed here, for one that has left the range. */
+const revisions = new Map<string, number>();
+
+/** What the server sent, under the changes it hasn't had yet. */
+function withEdits(events: readonly CalendarEventRecord[]): CalendarEventRecord[] {
+  return edits.reduce<CalendarEventRecord[]>(
+    (shown, edit) => {
+      const changed = edit.apply(shown.find((item) => item.id === edit.id));
+      return changed ? upsertEvent(shown, changed) : shown.filter((item) => item.id !== edit.id);
+    },
+    [...events],
+  );
+}
+
+/** Saves after everything before it has been saved. */
+function inTurn<Result>(save: () => Promise<Result>): Promise<Result> {
+  const write = writes.then(save);
+  writes = write.catch(() => undefined);
+  return write;
+}
+
+/** A new item as it will be, before the server has made it. */
+function newRecord({
+  id,
+  ...input
+}: CreateCalendarEventInput & { id: string }): CalendarEventRecord {
+  const now = new Date().toISOString();
+  return {
+    start_at: null,
+    end_at: null,
+    due_at: null,
+    all_day: false,
+    recurrence: {},
+    link: "",
+    source_site: "",
+    source_id: "",
+    linked_due_id: "",
+    linked_task_id: "",
+    attached_page_id: "",
+    estimated_minutes: 0,
+    note: "",
+    ...input,
+    id,
+    done_at: null,
+    moved_note: "",
+    unscheduled_reason: "",
+    created_by_kind: "owner",
+    created_by_bot_id: "",
+    owner_touched_at: now,
+    last_changed_by: "owner",
+    reminder_sent_at: null,
+    revision: 0,
+    trashed_at: null,
+    created_at: now,
+    updated_at: now,
+  };
+}
 
 export const useCalendarStore = create<CalendarStoreState>((set, get) => ({
   weekStart: startOfWeekDayString(),
@@ -96,12 +165,11 @@ export const useCalendarStore = create<CalendarStoreState>((set, get) => ({
   day: null,
   settings: null,
   events: [],
-  assignedTasks: [],
   suggestions: [],
   changes: [],
   shortfalls: [],
   pagesById: {},
-  selectedItem: null,
+  selectedEventId: null,
   selectedPageId: null,
   pageLoading: false,
   pageError: "",
@@ -113,18 +181,16 @@ export const useCalendarStore = create<CalendarStoreState>((set, get) => ({
   setDay: (day) => set({ day }),
   setRange: (weekStart, days) => set({ weekStart, days }),
 
-  loadWeek: async (spaces = loadedFor.spaces, currentUserId = loadedFor.userId) => {
-    loadedFor = { spaces, userId: currentUserId };
+  loadWeek: async () => {
     loads += 1;
     const load = loads;
     set({ loading: true, error: "" });
     const { from, to } = weekRangeIso(get().weekStart, get().days);
     try {
-      const [range, changes, pages, assignedTasks] = await Promise.all([
+      const [range, changes, pages] = await Promise.all([
         calendarAPI.readRange({ from, to, includeSuggestions: true }),
         calendarAPI.listChanges({ limit: 30 }).catch(() => [] as CalendarChangeRecord[]),
         ownerPagesAPI.list({ limit: 100 }).catch(() => [] as OwnerPageRecord[]),
-        listAssignedSpaceTasks(spaces, currentUserId),
       ]);
       // Moving on quickly leaves earlier weeks still loading; only the last one asked for counts.
       if (load !== loads) return;
@@ -132,12 +198,11 @@ export const useCalendarStore = create<CalendarStoreState>((set, get) => ({
       for (const page of pages) pagesById[page.id] = page;
       set({
         settings: range.settings,
-        events: range.events ?? [],
+        events: withEdits(range.events ?? []),
         suggestions: (range.suggestions ?? []).filter((item) => item.state === "suggested"),
         shortfalls: range.shortfalls ?? [],
         changes,
         pagesById,
-        assignedTasks,
         loading: false,
       });
     } catch (reason) {
@@ -157,81 +222,116 @@ export const useCalendarStore = create<CalendarStoreState>((set, get) => ({
   },
 
   createEvent: async (input) => {
-    set({ saving: true });
+    const record = newRecord(input);
+    const edit: Edit = { id: input.id, apply: (item) => item ?? record };
+    edits.push(edit);
+    set((state) => ({ events: withEdits(state.events) }));
     try {
-      const created = await calendarAPI.createEvent(input);
-      set((state) => ({
-        events: upsertEvent(state.events, created),
-        selectedItem: { kind: "event", eventId: created.id },
-      }));
-      return created;
-    } finally {
-      set({ saving: false });
+      const created = await inTurn(() => calendarAPI.createEvent(input));
+      edits = edits.filter((item) => item !== edit);
+      revisions.set(created.id, created.revision);
+      set((state) => ({ events: withEdits(upsertEvent(state.events, created)) }));
+    } catch (reason) {
+      edits = edits.filter((item) => item !== edit);
+      set((state) => ({ events: state.events.filter((item) => item.id !== input.id) }));
+      throw reason;
     }
   },
 
-  updateEvent: async (eventId, input) => {
-    set({ saving: true });
-    try {
-      const updated = await calendarAPI.updateEvent(eventId, input);
-      set((state) => ({
-        events: upsertEvent(state.events, updated),
-      }));
-      return updated;
-    } finally {
-      set({ saving: false });
-    }
-  },
-
-  patchEvent: (eventId, input) => {
+  patchEvent: (eventId, input, known) => {
     const { done, ...fields } = input;
-    set((state) => ({
-      events: state.events.map((item) =>
-        item.id === eventId
-          ? {
-              ...item,
-              ...fields,
-              ...(done === undefined ? {} : { done_at: done ? new Date().toISOString() : null }),
-            }
-          : item,
-      ),
-    }));
-    const write = writes.then(async () => {
-      const existing = get().events.find((item) => item.id === eventId);
-      if (!existing) return;
+    const doneAt = done ? new Date().toISOString() : null;
+    const edit: Edit = {
+      id: eventId,
+      apply: (item = known) =>
+        item && { ...item, ...fields, ...(done === undefined ? {} : { done_at: doneAt }) },
+    };
+    edits.push(edit);
+    set((state) => ({ events: withEdits(state.events) }));
+    return inTurn(async () => {
+      const existing = get().events.find((item) => item.id === eventId) ?? known;
+      // It was deleted, or never made, while this waited.
+      if (!existing) {
+        edits = edits.filter((item) => item !== edit);
+        return;
+      }
       try {
-        await get().updateEvent(eventId, { ...input, revision: existing.revision });
+        const updated = await calendarAPI.updateEvent(eventId, {
+          ...input,
+          revision: Math.max(existing.revision, revisions.get(eventId) ?? 0),
+        });
+        edits = edits.filter((item) => item !== edit);
+        revisions.set(eventId, updated.revision);
+        set((state) => ({ events: withEdits(upsertEvent(state.events, updated)) }));
       } catch (reason) {
         // What is on screen was never saved, so show what the server has.
+        edits = edits.filter((item) => item !== edit);
         await get().loadWeek();
         throw reason;
       }
     });
-    writes = write.catch(() => undefined);
-    return write;
+  },
+
+  splitEvent: async (item, left, own) => {
+    const record = newRecord(own);
+    const mine: Edit[] = [
+      { id: own.id, apply: (made) => made ?? record },
+      { id: item.id, apply: (rest = item) => ({ ...rest, recurrence: left }) },
+    ];
+    const settle = () => {
+      edits = edits.filter((edit) => !mine.includes(edit));
+    };
+    edits.push(...mine);
+    set((state) => ({ events: withEdits(state.events) }));
+    await inTurn(async () => {
+      let made = false;
+      try {
+        const created = await calendarAPI.createEvent(own);
+        made = true;
+        const existing = get().events.find((other) => other.id === item.id) ?? item;
+        const rest = await calendarAPI.updateEvent(item.id, {
+          recurrence: left,
+          revision: Math.max(existing.revision, revisions.get(item.id) ?? 0),
+        });
+        settle();
+        revisions.set(created.id, created.revision);
+        revisions.set(rest.id, rest.revision);
+        set((state) => ({
+          events: withEdits(upsertEvent(upsertEvent(state.events, created), rest)),
+        }));
+      } catch (reason) {
+        // The repeats are still in the item, so they can't stand beside it too.
+        if (made) await calendarAPI.trashEvent(own.id).catch(() => undefined);
+        settle();
+        set((state) => ({ events: state.events.filter((other) => other.id !== own.id) }));
+        await get().loadWeek();
+        throw reason;
+      }
+    });
   },
 
   toggleSessionComplete: (eventId, completed) => get().patchEvent(eventId, { done: completed }),
 
   trashEvent: async (eventId) => {
-    set({ saving: true });
+    const edit: Edit = { id: eventId, apply: () => undefined };
+    edits.push(edit);
+    set((state) => ({
+      events: withEdits(state.events),
+      selectedEventId: state.selectedEventId === eventId ? null : state.selectedEventId,
+    }));
     try {
-      await calendarAPI.trashEvent(eventId);
-      set((state) => ({
-        events: state.events.filter((item) => item.id !== eventId),
-        selectedItem:
-          state.selectedItem?.kind === "event" && state.selectedItem.eventId === eventId
-            ? null
-            : state.selectedItem,
-      }));
-    } finally {
-      set({ saving: false });
+      await inTurn(() => calendarAPI.trashEvent(eventId));
+      edits = edits.filter((item) => item !== edit);
+    } catch (reason) {
+      edits = edits.filter((item) => item !== edit);
+      await get().loadWeek();
+      throw reason;
     }
   },
 
   restoreEvent: async (eventId) => {
-    const restored = await calendarAPI.restoreEvent(eventId);
-    set((state) => ({ events: upsertEvent(state.events, restored) }));
+    const restored = await inTurn(() => calendarAPI.restoreEvent(eventId));
+    set((state) => ({ events: withEdits(upsertEvent(state.events, restored)) }));
   },
 
   acceptSuggestion: async (changeId) => {
@@ -298,29 +398,28 @@ export const useCalendarStore = create<CalendarStoreState>((set, get) => ({
     }
   },
 
-  selectEvent: (eventId) => set({ selectedItem: eventId ? { kind: "event", eventId } : null }),
+  selectEvent: (selectedEventId) => set({ selectedEventId }),
 
-  selectAssignedTask: (task) =>
-    set({ selectedItem: task ? { kind: "assigned_task", task } : null }),
-
-  reset: () =>
+  reset: () => {
+    edits = [];
+    revisions.clear();
     set({
       weekStart: startOfWeekDayString(),
       days: 7,
       day: null,
       settings: null,
       events: [],
-      assignedTasks: [],
       suggestions: [],
       changes: [],
       shortfalls: [],
       pagesById: {},
-      selectedItem: null,
+      selectedEventId: null,
       selectedPageId: null,
       pageLoading: false,
       pageError: "",
       loading: false,
       saving: false,
       error: "",
-    }),
+    });
+  },
 }));

@@ -1,4 +1,4 @@
-// No link or private project content is persisted or posted to the Space.
+// No link or private team content is persisted or posted to the Space.
 import { useLayoutEffect, useRef, useState } from "react";
 import {
   GithubProjectDialog,
@@ -25,7 +25,7 @@ interface Snapshot {
 export function GithubProjectButton(props: Props) {
   const generation = useProjectRepositoryStore((s) => s.generation);
   return (
-    <ScopedProjectButton
+    <ScopedTeamButton
       key={JSON.stringify([props.account, props.profile, props.spaceId, props.remote, generation])}
       generation={generation}
       {...props}
@@ -33,7 +33,7 @@ export function GithubProjectButton(props: Props) {
   );
 }
 
-function ScopedProjectButton({
+function ScopedTeamButton({
   account,
   profile,
   spaceId,
@@ -67,7 +67,7 @@ function ScopedProjectButton({
       if (active.current === id && owns()) setDirectory(result);
     } catch {
       if (active.current === id && owns())
-        setMessage("Couldn’t list projects. Check GitHub CLI access or paste a link.");
+        setMessage("Couldn’t list teams. Check GitHub CLI access or paste a link.");
     } finally {
       if (active.current === id) {
         active.current = undefined;
@@ -107,10 +107,10 @@ function ScopedProjectButton({
       if (change) setSnapshot(undefined);
       setMessage(
         changed
-          ? "GitHub saved this change. Reopen the project to refresh."
+          ? "GitHub saved this change. Reopen the team to refresh."
           : change
-            ? "Couldn’t confirm the change. Reopen the project and check the field before trying again."
-            : "Couldn’t read this project. Check the link, GitHub CLI sign-in and Projects access.",
+            ? "Couldn’t confirm the change. Reopen the team and check the field before trying again."
+            : "Couldn’t read this team. Check the link, GitHub CLI sign-in and Teams access.",
       );
     } finally {
       if (active.current === operation) {

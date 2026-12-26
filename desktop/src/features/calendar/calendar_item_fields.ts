@@ -1,4 +1,4 @@
-import { dayDate, type DayString } from "@misty/ui";
+import { dayDate, type CalendarChange, type CalendarRange, type DayString } from "@misty/ui";
 import type {
   CalendarEventRecord,
   CalendarItemKind,
@@ -39,7 +39,7 @@ export function clockOf(minutes: number): string {
   return `${String(Math.floor(at / 60)).padStart(2, "0")}:${String(at % 60).padStart(2, "0")}`;
 }
 
-function daysBetween(from: DayString, to: DayString): number {
+export function daysBetween(from: DayString, to: DayString): number {
   return Math.round((dayDate(to).getTime() - dayDate(from).getTime()) / 86_400_000);
 }
 
@@ -71,6 +71,19 @@ export function draftFields(
     estimatedMinutes: 60,
     link: "",
     note: "",
+  };
+}
+
+/** A new item over the hours or the days drawn for it. */
+export function drawnFields(range: CalendarRange): CalendarItemFields {
+  const { day, lastDay, startMinute, endMinute } = range;
+  if (startMinute === undefined || endMinute === undefined) {
+    return { ...draftFields(day, null, "event"), lastDay };
+  }
+  return {
+    ...draftFields(day, startMinute),
+    lastDay: endMinute === DAY ? shiftDayString(lastDay, 1) : lastDay,
+    end: clockOf(endMinute),
   };
 }
 
@@ -110,6 +123,23 @@ export function changedFields(
   if (patch.day && !patch.lastDay) {
     next.lastDay = shiftDayString(patch.day, daysBetween(current.day, current.lastDay));
   }
+  if (patch.day && !patch.recurrence) {
+    // A rule with days of its own stays on them. The others go by the first day.
+    const { freq, by_weekday, skip } = current.recurrence;
+    if (skip && freq !== "daily" && !by_weekday?.length) {
+      const by = daysBetween(current.day, patch.day);
+      next.recurrence = { ...current.recurrence, skip: movedDays(skip, by) };
+    }
+  }
+  // Another rule still leaves out the days, and the later ones, that were taken out of this one.
+  if (patch.recurrence?.freq) {
+    const { skip, until } = current.recurrence;
+    next.recurrence = {
+      ...patch.recurrence,
+      ...(skip ? { skip } : {}),
+      ...(until ? { until } : {}),
+    };
+  }
   if (next.lastDay < next.day) next.lastDay = next.day;
   if (patch.allDay === false) next.lastDay = next.day;
   if (next.allDay) return next;
@@ -122,6 +152,58 @@ export function changedFields(
     next.lastDay =
       minutesOf(patch.end) <= minutesOf(next.start) ? shiftDayString(next.day, 1) : next.day;
   }
+  return next;
+}
+
+function movedDays(days: readonly string[], by: number): string[] {
+  return days.map((day) => shiftDayString(day as DayString, by));
+}
+
+/** The days a repeat falls on, skips and ends on, moved along with its first day. */
+function movedRepeat(rule: CalendarRecurrence, days: number): CalendarRecurrence {
+  if (!days || !rule.freq) return rule;
+  const next = { ...rule };
+  if (rule.by_weekday?.length) {
+    next.by_weekday = rule.by_weekday.map((day) => (((day + days) % 7) + 7) % 7);
+  }
+  if (rule.skip) next.skip = movedDays(rule.skip, days);
+  if (rule.until && Number.isFinite(Date.parse(rule.until))) {
+    next.until = new Date(Date.parse(rule.until) + days * DAY * 60_000).toISOString();
+  }
+  return next;
+}
+
+/** An item after a drag on the calendar. A repeating one moves with all its repeats. */
+export function movedFields(
+  fields: CalendarItemFields,
+  change: CalendarChange,
+): CalendarItemFields {
+  const next = { ...fields };
+  if (change.kind === "shift") {
+    const timed = !fields.allDay && fields.kind !== "due_item";
+    const starts = (timed ? minutesOf(fields.start) : 0) + change.startBy;
+    const ends = (timed ? minutesOf(fields.end) : 0) + change.endBy;
+    next.day = shiftDayString(fields.day, Math.floor(starts / DAY));
+    next.lastDay = shiftDayString(fields.lastDay, Math.floor(ends / DAY));
+    if (timed) {
+      next.start = clockOf(starts);
+      next.end = clockOf(ends);
+    }
+  } else {
+    next.day = shiftDayString(fields.day, change.daysBy);
+    next.allDay = change.kind === "all-day";
+    if (change.kind === "all-day") {
+      // One that ends at midnight doesn't reach into the day after.
+      const over = fields.end === "00:00" && fields.lastDay > fields.day ? 1 : 0;
+      next.lastDay = shiftDayString(next.day, daysBetween(fields.day, fields.lastDay) - over);
+    } else {
+      const ends = change.startMinute + 30;
+      next.start = clockOf(change.startMinute);
+      next.end = clockOf(ends);
+      next.lastDay = shiftDayString(next.day, Math.floor(ends / DAY));
+    }
+  }
+  next.recurrence = movedRepeat(fields.recurrence, daysBetween(fields.day, next.day));
   return next;
 }
 

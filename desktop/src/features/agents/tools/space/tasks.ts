@@ -1,5 +1,7 @@
 import type { LocalToolHandler, LocalToolRequest } from "@/features/agents/tools/host";
 import { agentAccountId } from "@/features/agents/personal/agent_account";
+import { cycleName } from "@misty/work/tasks/cycles";
+import { relationKind, type TaskRelation } from "@misty/work/tasks/task_types";
 import {
   BAD_SCHEMA,
   readRoute,
@@ -10,26 +12,27 @@ import {
   writeRoute,
 } from "./api";
 import { clipText, integer, onlyFields, text, textList } from "./args";
+import { cyclesOf, placeChange, placeFilter, projectsOf } from "./projects";
 import { routedTool, type SpaceRow } from "./routing";
+import { pickTeam, setupOf, teamNamed, teamsOf, type Team } from "./teams";
 
-const STATUSES = ["backlog", "todo", "in_progress", "in_review", "done", "canceled"] as const;
+const STATUSES = [
+  "triage",
+  "backlog",
+  "todo",
+  "in_progress",
+  "in_review",
+  "done",
+  "canceled",
+] as const;
 const PRIORITIES = ["none", "low", "medium", "high", "urgent"] as const;
 const NO_TASK = "no task with that key in this Space; call task_list";
-const NO_PROJECT = "no project with that key or name in this Space; call project_list";
+const RELATIONS = ["blocks", "blocked_by", "related", "duplicate", "duplicated_by"] as const;
 const LIST_LIMIT = 100;
-
-interface Project {
-  id: string;
-  name: string;
-  key: string;
-  task_count: number;
-  done_count: number;
-  archived_at?: string;
-}
 
 interface Task {
   id: string;
-  project_id: string;
+  team_id: string;
   key: string;
   title: string;
   description: string;
@@ -42,6 +45,10 @@ interface Task {
   recurrence?: Recurrence;
   fields?: Record<string, string>;
   parent_task_id?: string;
+  project_id?: string;
+  milestone_id?: string;
+  cycle_id?: string;
+  estimate?: number;
   label_ids: string[];
   subtask_count: number;
   subtasks_done: number;
@@ -61,21 +68,6 @@ interface Recurrence {
   time_zone?: string;
 }
 
-interface Setup {
-  project_id: string;
-  icon: string;
-  columns: { id: string; name: string; kind: string }[];
-  fields: {
-    id: string;
-    name: string;
-    kind: string;
-    options: string[];
-    hidden_options: string[];
-    required: boolean;
-    default_value: string;
-  }[];
-}
-
 interface Detail {
   task: Task;
   subtasks: Task[];
@@ -90,41 +82,11 @@ interface Detail {
     data: unknown;
     created_at: string;
   }[];
-  relations?: {
-    id: string;
-    kind: string;
-    direction: string;
-    task: { id: string; key: string; title: string; status: string };
-  }[];
+  relations?: TaskRelation[];
   links?: { id: string; url: string; title: string }[];
   attachments?: { id: string; name: string; mime_type: string; byte_size: number }[];
   time_entries?: { user_id?: string; started_at: string; ended_at?: string; note: string }[];
   ancestors?: { key: string; title: string }[];
-}
-
-const projects = (request: LocalToolRequest, space: SpaceRow) =>
-  readRoute<{ projects: Project[] }>(request, spacePath(space.id, "/projects")).then(
-    (result) => result.projects,
-  );
-
-async function setupOf(request: LocalToolRequest, space: SpaceRow, projectId: string) {
-  const { setups } = await readRoute<{ setups: Setup[] }>(
-    request,
-    spacePath(space.id, "/project-setups"),
-  );
-  return setups.find((setup) => setup.project_id === projectId);
-}
-
-async function projectNamed(request: LocalToolRequest, space: SpaceRow, reference: string) {
-  const wanted = reference.trim().toLowerCase();
-  const found = (await projects(request, space)).find(
-    (project) =>
-      project.id === reference ||
-      project.key.toLowerCase() === wanted ||
-      project.name.toLowerCase() === wanted,
-  );
-  if (!found) throw refuse(NO_PROJECT);
-  return found;
 }
 
 async function taskNamed(
@@ -141,16 +103,16 @@ async function taskNamed(
     );
     return detail.task;
   }
-  const project = await projectNamed(request, space, match[1]);
+  const team = await teamNamed(request, space, match[1]);
   const open = await readRoute<{ tasks: Task[] }>(
     request,
-    spacePath(space.id, `/tasks?project=${segment(project.id)}`),
+    spacePath(space.id, `/tasks?team=${segment(team.id)}`),
   );
   const hit = open.tasks.find((task) => task.key === wanted);
   if (hit) return hit;
   let before = "";
   for (let page = 0; page < 10; page += 1) {
-    const query = new URLSearchParams({ scope: "closed", project: project.id });
+    const query = new URLSearchParams({ scope: "closed", team: team.id });
     if (before) query.set("before", before);
     const closed = await readRoute<{ tasks: Task[]; next?: string }>(
       request,
@@ -164,17 +126,33 @@ async function taskNamed(
   throw refuse(NO_TASK);
 }
 
-function brief(task: Task, projectKeys: Map<string, string>) {
+/** The names behind the ids a task holds. Projects are read only when one of the tasks is part of one. */
+async function namesFor(
+  request: LocalToolRequest,
+  space: SpaceRow,
+  teams: readonly Team[],
+  tasks: readonly Task[],
+) {
+  const projects = tasks.some((task) => task.project_id) ? await projectsOf(request, space) : [];
+  return {
+    teams: new Map(teams.map((team) => [team.id, team.key])),
+    projects: new Map(projects.map((project) => [project.id, project])),
+  };
+}
+
+function brief(task: Task, names: Awaited<ReturnType<typeof namesFor>>) {
   return {
     key: task.key,
     title: task.title,
     status: task.status,
     priority: task.priority,
-    project: projectKeys.get(task.project_id) ?? "",
+    team: names.teams.get(task.team_id) ?? "",
+    project: (task.project_id && names.projects.get(task.project_id)?.name) || null,
     assignee: task.assignee_user_id ? { user_id: task.assignee_user_id } : null,
     start_on: task.start_on ?? null,
     due_on: task.due_on ?? null,
     ...(task.recurrence ? { repeats: task.recurrence } : {}),
+    estimate: task.estimate,
     subtasks: task.subtask_count ? `${task.subtasks_done}/${task.subtask_count}` : undefined,
   };
 }
@@ -217,32 +195,19 @@ const refusedChange = (refused: { status: number; code?: string }) =>
         ? NO_TASK
         : undefined;
 
-const projectList = routedTool("read", async (request, space) => {
-  onlyFields(request.input, ["space"]);
-  return {
-    projects: (await projects(request, space))
-      .filter((project) => !project.archived_at)
-      .map((project) => ({
-        key: project.key,
-        name: project.name,
-        open: project.task_count - project.done_count,
-        done: project.done_count,
-      })),
-  };
-});
-
 const taskList = routedTool("read", async (request, space) => {
-  onlyFields(request.input, ["project", "status", "assignee", "space"]);
-  const projectRef = text(request.input, "project", { min: 1, max: 200 });
+  onlyFields(request.input, ["team", "project", "cycle", "status", "assignee", "space"]);
+  const teamRef = text(request.input, "team", { min: 1, max: 200 });
   const status =
     text(request.input, "status", { allowed: [...STATUSES, "open", "closed"] }) || "open";
   const assignee = text(request.input, "assignee", { min: 1, max: 200 }).trim();
-  const all = await projects(request, space);
-  const keys = new Map(all.map((project) => [project.id, project.key]));
-  const project = projectRef ? await projectNamed(request, space, projectRef) : null;
+  const teams = await teamsOf(request, space);
+  const team = teamRef ? pickTeam(teams, teamRef) : null;
   const closed = status === "closed" || status === "done" || status === "canceled";
-  const query = new URLSearchParams();
-  if (project) query.set("project", project.id);
+  const query = new URLSearchParams({
+    ...(team ? { team: team.id } : {}),
+    ...(await placeFilter(request, space, team?.id)),
+  });
   if (closed) query.set("scope", "closed");
   const { tasks } = await readRoute<{ tasks: Task[] }>(
     request,
@@ -256,8 +221,9 @@ const taskList = routedTool("read", async (request, space) => {
           ? !task.assignee_user_id
           : task.assignee_user_id === (assignee === "me" ? agentAccountId() : assignee))),
   );
+  const names = await namesFor(request, space, teams, shown);
   return {
-    tasks: shown.slice(0, LIST_LIMIT).map((task) => brief(task, keys)),
+    tasks: shown.slice(0, LIST_LIMIT).map((task) => brief(task, names)),
     more: Math.max(0, shown.length - LIST_LIMIT),
   };
 });
@@ -270,17 +236,26 @@ const taskGet = routedTool("read", async (request, space) => {
     request,
     spacePath(space.id, `/tasks/${segment(found.id)}`),
   );
-  const keys = new Map(
-    (await projects(request, space)).map((project) => [project.id, project.key]),
-  );
-  const setup = await setupOf(request, space, detail.task.project_id);
+  const names = await namesFor(request, space, await teamsOf(request, space), [
+    detail.task,
+    ...detail.subtasks,
+  ]);
+  const setup = await setupOf(request, space, detail.task.team_id);
+  const milestones = names.projects.get(detail.task.project_id ?? "")?.milestones;
+  const cycle = detail.task.cycle_id
+    ? (await cyclesOf(request, space, detail.task.team_id)).find(
+        (item) => item.id === detail.task.cycle_id,
+      )
+    : undefined;
   return {
     task: {
-      ...brief(detail.task, keys),
+      ...brief(detail.task, names),
+      milestone: milestones?.find((item) => item.id === detail.task.milestone_id)?.name ?? null,
+      cycle: cycle ? cycleName(cycle) : null,
       description: clipText(detail.task.description, 8000),
       revision: detail.task.revision,
     },
-    subtasks: detail.subtasks.map((task) => brief(task, keys)),
+    subtasks: detail.subtasks.map((task) => brief(task, names)),
     comments: detail.comments.slice(-30).map((comment) => ({
       by: { user_id: comment.author_user_id },
       text: clipText(comment.body, 2000),
@@ -295,12 +270,7 @@ const taskGet = routedTool("read", async (request, space) => {
       (setup?.fields ?? []).map((field) => [field.name, detail.task.fields?.[field.id] ?? null]),
     ),
     relations: (detail.relations ?? []).map((relation) => ({
-      kind:
-        relation.kind === "related"
-          ? "related"
-          : relation.direction === "out"
-            ? "blocks"
-            : "blocked_by",
+      kind: relationKind(relation),
       task: relation.task.key,
       title: relation.task.title,
       status: relation.task.status,
@@ -379,11 +349,11 @@ function recurrenceOf(input: ReturnType<typeof fields>) {
 async function columnAndFields(
   request: LocalToolRequest,
   space: SpaceRow,
-  projectId: string,
+  teamId: string,
   input: ReturnType<typeof fields>,
 ) {
   if (!input.column && input.fieldValues === undefined) return {};
-  const setup = await setupOf(request, space, projectId);
+  const setup = await setupOf(request, space, teamId);
   const change: Record<string, unknown> = {};
   if (input.column) {
     const wanted = input.column.trim().toLowerCase();
@@ -391,7 +361,7 @@ async function columnAndFields(
     if (column) change.column_id = column.id;
     else {
       const byKind = setup?.columns.find((item) => item.name.toLowerCase() === wanted);
-      if (!byKind) throw refuse("no column with that name in this project; call project_get");
+      if (!byKind) throw refuse("no column with that name in this team; call team_get");
       change.status = byKind.kind;
     }
   }
@@ -407,7 +377,7 @@ async function columnAndFields(
       const field = setup?.fields.find(
         (item) => item.name.toLowerCase() === name.trim().toLowerCase(),
       );
-      if (!field) throw refuse(`no field named ${name} in this project; call project_get`);
+      if (!field) throw refuse(`no field named ${name} in this team; call team_get`);
       if (raw === null || raw === "") values[field.id] = "";
       else if (field.kind === "multiselect")
         values[field.id] = JSON.stringify(Array.isArray(raw) ? raw.map(String) : [String(raw)]);
@@ -442,7 +412,7 @@ async function changeOf(
 
 const taskCreate = routedTool("create", async (request, space) => {
   onlyFields(request.input, [
-    "project",
+    "team",
     "title",
     "description",
     "status",
@@ -456,13 +426,17 @@ const taskCreate = routedTool("create", async (request, space) => {
     "repeat_every",
     "repeat_on",
     "labels",
+    "project",
+    "milestone",
+    "cycle",
+    "estimate",
     "parent",
     "space",
   ]);
-  const project = await projectNamed(
+  const team = await teamNamed(
     request,
     space,
-    text(request.input, "project", { required: true, min: 1, max: 200 }),
+    text(request.input, "team", { required: true, min: 1, max: 200 }),
   );
   const input = fields(request.input);
   if (!input.title.trim()) throw refuse(BAD_SCHEMA);
@@ -471,9 +445,10 @@ const taskCreate = routedTool("create", async (request, space) => {
   const made = await rewordRefusal(
     async () =>
       writeRoute<Task>(request, spacePath(space.id, "/tasks"), "POST", {
-        project_id: project.id,
+        team_id: team.id,
         ...(await changeOf(request, space, input)),
-        ...(await columnAndFields(request, space, project.id, input)),
+        ...(await columnAndFields(request, space, team.id, input)),
+        ...(await placeChange(request, space, team.id)),
         ...(parent ? { parent_task_id: parent.id } : {}),
       }),
     refusedChange,
@@ -497,6 +472,10 @@ const taskUpdate = routedTool("change", async (request, space) => {
     "repeat_every",
     "repeat_on",
     "labels",
+    "project",
+    "milestone",
+    "cycle",
+    "estimate",
     "parent",
     "space",
   ]);
@@ -511,7 +490,8 @@ const taskUpdate = routedTool("change", async (request, space) => {
     parentRef && parentRef !== "none" ? await taskNamed(request, space, parentRef) : null;
   const change = {
     ...(await changeOf(request, space, input)),
-    ...(await columnAndFields(request, space, found.project_id, input)),
+    ...(await columnAndFields(request, space, found.team_id, input)),
+    ...(await placeChange(request, space, found.team_id, found.project_id)),
     ...(parentRef ? { parent_task_id: parent?.id ?? "" } : {}),
   };
   if (!Object.keys(change).length) throw refuse(BAD_SCHEMA);
@@ -545,28 +525,6 @@ const taskComment = routedTool("change", async (request, space) => {
   return { commented: found.key };
 });
 
-const projectGet = routedTool("read", async (request, space) => {
-  onlyFields(request.input, ["project", "space"]);
-  const project = await projectNamed(
-    request,
-    space,
-    text(request.input, "project", { required: true, min: 1, max: 200 }),
-  );
-  const setup = await setupOf(request, space, project.id);
-  return {
-    project: { key: project.key, name: project.name },
-    columns: (setup?.columns ?? []).map((column) => ({ name: column.name, state: column.kind })),
-    fields: (setup?.fields ?? []).map((field) => ({
-      name: field.name,
-      type: field.kind,
-      ...(field.options.length
-        ? { options: field.options.filter((option) => !field.hidden_options.includes(option)) }
-        : {}),
-      required: field.required,
-    })),
-  };
-});
-
 const labelList = routedTool("read", async (request, space) => {
   onlyFields(request.input, ["space"]);
   const { labels } = await readRoute<{ labels: Label[] }>(
@@ -588,8 +546,7 @@ const taskRelate = routedTool("change", async (request, space) => {
     space,
     text(request.input, "other", { required: true, min: 1, max: 200 }),
   );
-  const kind =
-    text(request.input, "kind", { allowed: ["blocks", "blocked_by", "related"] }) || "related";
+  const kind = text(request.input, "kind", { allowed: RELATIONS }) || "related";
   if (request.input.remove === true) {
     const detail = await readRoute<Detail>(
       request,
@@ -641,22 +598,22 @@ const taskAddLink = routedTool("change", async (request, space) => {
 });
 
 const taskMove = routedTool("change", async (request, space) => {
-  onlyFields(request.input, ["task", "project", "status", "space"]);
+  onlyFields(request.input, ["task", "team", "status", "space"]);
   const found = await taskNamed(
     request,
     space,
     text(request.input, "task", { required: true, min: 1, max: 200 }),
   );
-  const project = await projectNamed(
+  const team = await teamNamed(
     request,
     space,
-    text(request.input, "project", { required: true, min: 1, max: 200 }),
+    text(request.input, "team", { required: true, min: 1, max: 200 }),
   );
   const status = text(request.input, "status", { allowed: STATUSES });
   const moved = await rewordRefusal(
     async () =>
       writeRoute<Task>(request, spacePath(space.id, `/tasks/${segment(found.id)}/move`), "POST", {
-        project_id: project.id,
+        team_id: team.id,
         ...(status ? { status } : {}),
       }),
     refusedChange,
@@ -729,14 +686,12 @@ const taskTime = routedTool("change", async (request, space) => {
 });
 
 export const taskTools: Record<string, LocalToolHandler> = {
-  "project.get": projectGet,
   "label.list": labelList,
   "task.relate": taskRelate,
   "task.add_link": taskAddLink,
   "task.move": taskMove,
   "task.duplicate": taskDuplicate,
   "task.time": taskTime,
-  "project.list": projectList,
   "task.list": taskList,
   "task.get": taskGet,
   "task.create": taskCreate,

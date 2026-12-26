@@ -20,7 +20,7 @@ import {
   wallTimeOf,
 } from "@misty/work/calendar/week_layout";
 import type { OwnerPageRecord } from "@misty/work/pages/page_types";
-import type { AssignedSpaceTaskItem } from "./api/calendar_api";
+import type { CalendarTask } from "./calendar_tasks";
 
 export const DEFAULT_CALENDAR_SETTINGS: CalendarSettingsRecord = {
   timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
@@ -108,6 +108,9 @@ function formatDueClock(iso: string | null, timezone: string): string | undefine
   }
 }
 
+/** A task's id among the due items. */
+export const taskDueId = (taskId: string) => `space-task:${taskId}`;
+
 export interface CalendarGridViewData {
   dueItems: CalendarDueItem[];
   events: CalendarMutedEvent[];
@@ -115,7 +118,7 @@ export interface CalendarGridViewData {
   sessions: CalendarWorkSession[];
   usableHours: UsableHoursWindow;
   eventIdByGridId: Record<string, string>;
-  assignedTaskByDueId: Record<string, AssignedSpaceTaskItem>;
+  taskByDueId: Record<string, CalendarTask>;
 }
 
 export function buildCalendarGridView(params: {
@@ -125,7 +128,7 @@ export function buildCalendarGridView(params: {
   events: readonly CalendarEventRecord[];
   settings: CalendarSettingsRecord | null;
   shortfalls: readonly CalendarShortfall[];
-  assignedTasks: readonly AssignedSpaceTaskItem[];
+  tasks: readonly CalendarTask[];
   pagesById: Readonly<Record<string, OwnerPageRecord>>;
   nowIso?: string;
 }): CalendarGridViewData {
@@ -151,7 +154,7 @@ export function buildCalendarGridView(params: {
   const allDayEvents = new Map<string, CalendarAllDayEvent>();
   const sessions: CalendarWorkSession[] = [];
   const eventIdByGridId: Record<string, string> = {};
-  const assignedTaskByDueId: Record<string, AssignedSpaceTaskItem> = {};
+  const taskByDueId: Record<string, CalendarTask> = {};
   const seenDueIds = new Set<string>();
 
   for (const dayCol of dayColumns) {
@@ -244,18 +247,17 @@ export function buildCalendarGridView(params: {
     });
   }
 
-  // Merge live assigned Space tasks (read-only) into the due-items strip.
-  for (const task of params.assignedTasks) {
-    const dueDay = task.dueDate.slice(0, 10) as DayString;
-    const id = `space-task:${task.id}`;
-    assignedTaskByDueId[id] = task;
+  // Tasks stand with the due items of their day.
+  for (const task of params.tasks) {
+    if (!task.due) continue;
+    const id = taskDueId(task.id);
+    taskByDueId[id] = task;
     dueItems.push({
       id,
-      title: task.key ? `${task.key} ${task.title}` : task.title,
-      dueDay,
-      source: task.spaceName,
-      linkLabel: `${task.spaceName}, assigned task`,
-      completed: task.status === "done",
+      title: `${task.key} ${task.title}`,
+      dueDay: task.due,
+      source: task.place,
+      linkLabel: `${task.place}, task`,
     });
   }
 
@@ -266,6 +268,6 @@ export function buildCalendarGridView(params: {
     sessions,
     usableHours: toUsableHoursWindow(settings.usable_hours),
     eventIdByGridId,
-    assignedTaskByDueId,
+    taskByDueId,
   };
 }

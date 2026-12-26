@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { UnassignedFace, type AvatarSize } from "@misty/ui";
 import { avatarOutline } from "@/shared/lib/avatar_decoration";
 import { ChatAvatar } from "@/features/spaces/chat/components/ChatAvatar";
@@ -19,6 +19,35 @@ export function useTaskPeople(spaceId: string) {
 }
 
 export type TaskPeople = ReturnType<typeof useTaskPeople>;
+
+/** The people of several Spaces: everyone once, and each Space's own. */
+export function useSpacesPeople(spaceIds: readonly string[]) {
+  const membersBySpace = useSpacesStore((state) => state.membersBySpace);
+  const loadMembers = useSpacesStore((state) => state.loadMembers);
+  const joined = spaceIds.join(",");
+  useEffect(() => {
+    for (const spaceId of joined ? joined.split(",") : []) void loadMembers(spaceId);
+  }, [loadMembers, joined]);
+  return useMemo(() => {
+    const bySpace = new Map(
+      (joined ? joined.split(",") : []).map((spaceId): [string, TaskPeople] => [
+        spaceId,
+        { members: membersBySpace[spaceId] ?? noMembers },
+      ]),
+    );
+    const everyone = new Map(
+      [...bySpace.values()].flatMap(({ members }) =>
+        members.map((member): [string, SpaceMember] => [member.user_id, member]),
+      ),
+    );
+    return {
+      everyone: { members: [...everyone.values()] },
+      of: (spaceId: string) => bySpace.get(spaceId) ?? { members: noMembers },
+    };
+  }, [joined, membersBySpace]);
+}
+
+export type SpacesPeople = ReturnType<typeof useSpacesPeople>;
 
 export function assigneeName(task: Pick<SpaceTask, "assignee_user_id">, people: TaskPeople) {
   if (task.assignee_user_id)

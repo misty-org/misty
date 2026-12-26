@@ -8,7 +8,7 @@ const ctx = { spaceId: "test", agent: null };
 
 function example(schema: JsonSchema): unknown {
   if (Array.isArray(schema.enum)) return schema.enum[0];
-  switch (schema.type) {
+  switch (Array.isArray(schema.type) ? schema.type[0] : schema.type) {
     case "array":
       return [(schema.items as JsonSchema)?.type === "object" ? { type: "rectangle" } : "id"];
     case "object":

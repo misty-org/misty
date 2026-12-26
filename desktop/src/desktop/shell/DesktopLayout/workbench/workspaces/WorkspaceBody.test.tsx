@@ -104,7 +104,7 @@ vi.mock("@/features/app-windows", () => ({
 vi.mock("@/features/spaces", () => ({
   ProjectDiffsView: () => null,
   agentChannelPagePort: { maybe: () => undefined },
-  useProjectListResource: () => ({ data: [] }),
+  useTeamListResource: () => ({ data: [] }),
   useProjectRepositoryStore: () => undefined,
   useSpaceConversationList: () => ({ data: [] }),
 }));

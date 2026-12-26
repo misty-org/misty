@@ -1,19 +1,19 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { notify } from "@misty/ui";
 import { pickPaths } from "@/shared/lib/file_pick";
-import type { SpaceProject } from "@misty/work/tasks/task_types";
+import type { SpaceTeam } from "@misty/work/tasks/task_types";
 import { useProjectRepositoryStore } from "./project_repository_store";
 
 type Clone = (url: string, parent: string) => Promise<string>;
 
 // Remount the form and its child views on an owner change, even if the
 // two users have a clone at exactly the same path on the same computer.
-export function useRepositoryKey(spaceId: string, project?: SpaceProject) {
+export function useRepositoryKey(spaceId: string, team?: SpaceTeam) {
   const generation = useProjectRepositoryStore((state) => state.generation);
-  return JSON.stringify([generation, spaceId, project?.id]);
+  return JSON.stringify([generation, spaceId, team?.id]);
 }
 
-export function useCheckoutPicker(project: SpaceProject, clone: Clone | undefined) {
+export function useCheckoutPicker(team: SpaceTeam, clone: Clone | undefined) {
   const [picking, setPicking] = useState(false);
   const live = useRef<symbol | null>(null);
   const setCheckout = useProjectRepositoryStore((state) => state.setCheckout);
@@ -23,19 +23,19 @@ export function useCheckoutPicker(project: SpaceProject, clone: Clone | undefine
     return () => {
       live.current = null;
     };
-  }, [project.repository_url]);
+  }, [team.repository_url]);
 
   const pick = async (cloning: boolean) => {
-    const remote = project.repository_url;
+    const remote = team.repository_url;
     const operation = live.current;
     if (!operation || picking || (cloning && (!remote || !clone))) return;
-    const initial = useProjectRepositoryStore.getState().byProjectId[project.id];
+    const initial = useProjectRepositoryStore.getState().byProjectId[team.id];
     const current = () => {
       const state = useProjectRepositoryStore.getState();
       return (
         live.current === operation &&
         state.setCheckout === setCheckout &&
-        state.byProjectId[project.id] === initial
+        state.byProjectId[team.id] === initial
       );
     };
     setPicking(true);
@@ -47,8 +47,8 @@ export function useCheckoutPicker(project: SpaceProject, clone: Clone | undefine
       if (!picked || !current()) return;
       const path = cloning && clone && remote ? await clone(remote, picked) : picked;
       if (!current()) return;
-      setCheckout(project.id, path);
-      if (useProjectRepositoryStore.getState().byProjectId[project.id] !== path)
+      setCheckout(team.id, path);
+      if (useProjectRepositoryStore.getState().byProjectId[team.id] !== path)
         throw new Error("Choose an absolute checkout folder.");
       notify({ message: cloning ? `Cloned to ${path}.` : "Linked local checkout on this device." });
     } catch (cause) {

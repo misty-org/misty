@@ -358,7 +358,7 @@
       ],
       "audience": "owner_only",
       "card_covered": true,
-      "domain": "projects",
+      "domain": "teams",
       "fixed_limit": "none",
       "home": "host",
       "read_sensitivity": "private",
@@ -366,27 +366,27 @@
         "spaceId"
       ],
       "safety": "read",
-      "summary": "List projects in a Space",
+      "summary": "List teams in a Space",
       "undo": "none"
     },
     {
       "action": "get",
       "allowed_fields": [
         "spaceId",
-        "projectId"
+        "teamId"
       ],
       "audience": "owner_only",
       "card_covered": true,
-      "domain": "projects",
+      "domain": "teams",
       "fixed_limit": "none",
       "home": "host",
       "read_sensitivity": "private",
       "required_fields": [
         "spaceId",
-        "projectId"
+        "teamId"
       ],
       "safety": "read",
-      "summary": "Get project details",
+      "summary": "Get team details",
       "undo": "none"
     },
     {
@@ -399,7 +399,7 @@
       ],
       "audience": "space_members",
       "card_covered": false,
-      "domain": "projects",
+      "domain": "teams",
       "fixed_limit": "none",
       "home": "host",
       "read_sensitivity": "public",
@@ -408,78 +408,80 @@
         "name"
       ],
       "safety": "write",
-      "summary": "Create a project in a Space",
+      "summary": "Create a team in a Space",
       "undo": "reverse_action"
     },
     {
       "action": "update",
       "allowed_fields": [
         "spaceId",
-        "projectId",
+        "teamId",
         "name",
         "archived"
       ],
       "audience": "space_members",
       "card_covered": false,
-      "domain": "projects",
+      "domain": "teams",
       "fixed_limit": "none",
       "home": "host",
       "read_sensitivity": "public",
       "required_fields": [
         "spaceId",
-        "projectId"
+        "teamId"
       ],
       "safety": "write",
-      "summary": "Update or archive a project",
+      "summary": "Update or archive a team",
       "undo": "reverse_action"
     },
     {
       "action": "setup_get",
       "allowed_fields": [
         "spaceId",
-        "projectId"
+        "teamId"
       ],
       "audience": "owner_only",
       "card_covered": true,
-      "domain": "projects",
+      "domain": "teams",
       "fixed_limit": "none",
       "home": "host",
       "read_sensitivity": "private",
       "required_fields": [
         "spaceId",
-        "projectId"
+        "teamId"
       ],
       "safety": "read",
-      "summary": "Get project columns, labels, and fields",
+      "summary": "Get a team's columns, fields and settings",
       "undo": "none"
     },
     {
       "action": "setup_update",
       "allowed_fields": [
         "spaceId",
-        "projectId",
+        "teamId",
         "columns",
         "fields"
       ],
       "audience": "space_members",
       "card_covered": false,
-      "domain": "projects",
+      "domain": "teams",
       "fixed_limit": "none",
       "home": "host",
       "read_sensitivity": "public",
       "required_fields": [
         "spaceId",
-        "projectId"
+        "teamId"
       ],
       "safety": "write",
-      "summary": "Update project workflow setup",
+      "summary": "Update a team's columns and fields",
       "undo": "reverse_action"
     },
     {
       "action": "task_list",
       "allowed_fields": [
         "spaceId",
+        "teamId",
         "projectId",
+        "cycleId",
         "status",
         "assigneeUserId",
         "cursor",
@@ -487,7 +489,7 @@
       ],
       "audience": "owner_only",
       "card_covered": true,
-      "domain": "projects",
+      "domain": "teams",
       "fixed_limit": "none",
       "home": "host",
       "read_sensitivity": "outside",
@@ -495,7 +497,7 @@
         "spaceId"
       ],
       "safety": "read",
-      "summary": "List tasks in a Space or project",
+      "summary": "List tasks in a Space, or in one team, project or cycle",
       "undo": "none"
     },
     {
@@ -506,7 +508,7 @@
       ],
       "audience": "owner_only",
       "card_covered": true,
-      "domain": "projects",
+      "domain": "teams",
       "fixed_limit": "none",
       "home": "host",
       "read_sensitivity": "outside",
@@ -523,12 +525,12 @@
       "allowed_fields": [
         "spaceId",
         "query",
-        "projectId",
+        "teamId",
         "limit"
       ],
       "audience": "owner_only",
       "card_covered": true,
-      "domain": "projects",
+      "domain": "teams",
       "fixed_limit": "none",
       "home": "host",
       "read_sensitivity": "outside",
@@ -544,7 +546,7 @@
       "action": "task_create",
       "allowed_fields": [
         "spaceId",
-        "projectId",
+        "teamId",
         "title",
         "description",
         "status",
@@ -553,21 +555,25 @@
         "dueOn",
         "columnId",
         "parentTaskId",
+        "projectId",
+        "milestoneId",
+        "cycleId",
+        "estimate",
         "requestId"
       ],
       "audience": "space_members",
       "card_covered": true,
-      "domain": "projects",
+      "domain": "teams",
       "fixed_limit": "none",
       "home": "host",
       "read_sensitivity": "public",
       "required_fields": [
         "spaceId",
-        "projectId",
+        "teamId",
         "title"
       ],
       "safety": "write",
-      "summary": "Create a task in a project",
+      "summary": "Create a task in a team. Status is triage, backlog, todo, in_progress, in_review, done or canceled",
       "undo": "trash"
     },
     {
@@ -583,11 +589,15 @@
         "assigneeUserId",
         "dueOn",
         "columnId",
+        "projectId",
+        "milestoneId",
+        "cycleId",
+        "estimate",
         "archived"
       ],
       "audience": "space_members",
       "card_covered": true,
-      "domain": "projects",
+      "domain": "teams",
       "fixed_limit": "none",
       "home": "host",
       "read_sensitivity": "public",
@@ -596,7 +606,7 @@
         "taskId"
       ],
       "safety": "write",
-      "summary": "Update a task (status, due date, priority, assignee, title, description)",
+      "summary": "Update a task (status, due date, priority, assignee, title, description, project, milestone, cycle, estimate)",
       "undo": "reverse_action"
     },
     {
@@ -609,7 +619,7 @@
       ],
       "audience": "space_members",
       "card_covered": true,
-      "domain": "projects",
+      "domain": "teams",
       "fixed_limit": "none",
       "home": "host",
       "read_sensitivity": "public",
@@ -629,7 +639,7 @@
       ],
       "audience": "space_members",
       "card_covered": true,
-      "domain": "projects",
+      "domain": "teams",
       "fixed_limit": "none",
       "home": "host",
       "read_sensitivity": "public",
@@ -651,7 +661,7 @@
       ],
       "audience": "space_members",
       "card_covered": false,
-      "domain": "projects",
+      "domain": "teams",
       "fixed_limit": "always_ask",
       "home": "host",
       "read_sensitivity": "public",
@@ -674,7 +684,7 @@
       ],
       "audience": "space_members",
       "card_covered": true,
-      "domain": "projects",
+      "domain": "teams",
       "fixed_limit": "none",
       "home": "host",
       "read_sensitivity": "public",
@@ -697,7 +707,7 @@
       ],
       "audience": "space_members",
       "card_covered": true,
-      "domain": "projects",
+      "domain": "teams",
       "fixed_limit": "none",
       "home": "host",
       "read_sensitivity": "public",
@@ -708,14 +718,14 @@
         "kind"
       ],
       "safety": "write",
-      "summary": "Link two tasks",
+      "summary": "Link two tasks. Kind is blocks, blocked_by, related, duplicate or duplicated_by",
       "undo": "reverse_action"
     },
     {
       "action": "label_manage",
       "allowed_fields": [
         "spaceId",
-        "projectId",
+        "teamId",
         "op",
         "labelId",
         "name",
@@ -723,7 +733,7 @@
       ],
       "audience": "space_members",
       "card_covered": false,
-      "domain": "projects",
+      "domain": "teams",
       "fixed_limit": "none",
       "home": "host",
       "read_sensitivity": "public",
@@ -743,7 +753,7 @@
       ],
       "audience": "space_members",
       "card_covered": false,
-      "domain": "projects",
+      "domain": "teams",
       "fixed_limit": "never",
       "home": "host",
       "read_sensitivity": "public",
@@ -759,11 +769,153 @@
       "action": "delete",
       "allowed_fields": [
         "spaceId",
+        "teamId"
+      ],
+      "audience": "space_members",
+      "card_covered": false,
+      "domain": "teams",
+      "fixed_limit": "never",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "teamId"
+      ],
+      "safety": "destructive",
+      "summary": "Permanently delete a team (prohibited; archive instead)",
+      "undo": "none"
+    },
+    {
+      "action": "project_list",
+      "allowed_fields": [
+        "spaceId"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "teams",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "spaceId"
+      ],
+      "safety": "read",
+      "summary": "List projects in a Space. A project is a piece of work with an end that one or more teams share",
+      "undo": "none"
+    },
+    {
+      "action": "project_get",
+      "allowed_fields": [
+        "spaceId",
+        "projectId"
+      ],
+      "audience": "owner_only",
+      "card_covered": true,
+      "domain": "teams",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "outside",
+      "required_fields": [
+        "spaceId",
+        "projectId"
+      ],
+      "safety": "read",
+      "summary": "Read a project with its description, milestones, updates and resources",
+      "undo": "none"
+    },
+    {
+      "action": "project_create",
+      "allowed_fields": [
+        "spaceId",
+        "name",
+        "teamIds",
+        "summary",
+        "description",
+        "status",
+        "priority",
+        "leadUserId",
+        "startOn",
+        "targetOn"
+      ],
+      "audience": "space_members",
+      "card_covered": false,
+      "domain": "teams",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "name",
+        "teamIds"
+      ],
+      "safety": "write",
+      "summary": "Create a project for one or more teams. Status is backlog, planned, in_progress, completed or canceled",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "project_update",
+      "allowed_fields": [
+        "spaceId",
+        "projectId",
+        "revision",
+        "name",
+        "teamIds",
+        "summary",
+        "description",
+        "status",
+        "priority",
+        "leadUserId",
+        "startOn",
+        "targetOn",
+        "archived"
+      ],
+      "audience": "space_members",
+      "card_covered": false,
+      "domain": "teams",
+      "fixed_limit": "none",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "projectId"
+      ],
+      "safety": "write",
+      "summary": "Change or archive a project (name, summary, description, status, priority, lead, teams, dates)",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "project_update_add",
+      "allowed_fields": [
+        "spaceId",
+        "projectId",
+        "health",
+        "body"
+      ],
+      "audience": "space_members",
+      "card_covered": false,
+      "domain": "teams",
+      "fixed_limit": "always_ask",
+      "home": "host",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "projectId",
+        "health",
+        "body"
+      ],
+      "safety": "admin",
+      "summary": "Post an update on how a project is going (speaking for owner; always asks). Health is on_track, at_risk or off_track",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "project_delete",
+      "allowed_fields": [
+        "spaceId",
         "projectId"
       ],
       "audience": "space_members",
       "card_covered": false,
-      "domain": "projects",
+      "domain": "teams",
       "fixed_limit": "never",
       "home": "host",
       "read_sensitivity": "public",

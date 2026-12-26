@@ -43,7 +43,7 @@ vi.mock("@/features/spaces", async () => ({
   useSpacesStore: () => !host.referenceOnly,
   useWindowSpace: () => host.space,
   useSpaceCan: () => host.create,
-  useProjectListResource: () => ({ data: host.projects }),
+  useTeamListResource: () => ({ data: host.projects }),
 }));
 vi.mock("./workbench/preferences", () => ({
   defaults: { sort: "default", pinned: [], collapsed: [] },
@@ -118,20 +118,20 @@ afterEach(() => {
   else Reflect.deleteProperty(navigator, "clipboard");
 });
 
-it("keeps project controls searchable, uses exact Space routes, and pins the original Workbench row", async () => {
+it("keeps team controls searchable, uses exact Space routes, and pins the original Workbench row", async () => {
   expect(settingsAreaEntry("projects")?.id).toBe("projects");
   for (const query of ["project name", "checkouts"])
     expect(searchSettings(query).some((row) => row.page === "projects")).toBe(true);
   render(view());
   await find("Add project action");
   expect(screen.getByText("main")).toBeTruthy();
-  fireEvent.click(button("Add project"));
-  fireEvent.click(button("Project settings"));
+  fireEvent.click(button("Add team"));
+  fireEvent.click(button("Team settings"));
   fireEvent.click(button("View changes"));
   expect(host.open.mock.calls.map((args) => args[0])).toEqual([
-    "/spaces/team/tasks?newProject=1",
-    "/spaces/team/tasks?project=p&surface=settings",
-    "/spaces/team/tasks?project=p&surface=diffs",
+    "/spaces/team/tasks?newTeam=1",
+    "/spaces/team/tasks?team=p&surface=settings",
+    "/spaces/team/tasks?team=p&surface=diffs",
   ]);
   fireEvent.click(screen.getByRole("switch", { name: "Pin in Workbench" }));
   const [scope, toggle] = host.set.mock.calls[0]!;
@@ -148,20 +148,20 @@ it("keeps project controls searchable, uses exact Space routes, and pins the ori
   ]);
 });
 
-it("opens only a matching active workspace and routes members to their accessible project", async () => {
+it("opens only a matching active workspace and routes members to their accessible team", async () => {
   host.create = false;
   host.projects = [{ ...project, can_manage: false }];
   host.folders = { a: "/archive", o: "/foreign", w: "/workspace" };
   useProjectRepositoryStore.getState().clearCheckout("p");
   render(view());
   await find("Add project action");
-  expect(screen.queryByRole("button", { name: "Add project" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Project settings" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Add team" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Team settings" })).toBeNull();
   fireEvent.click(button("Open workspace"));
-  fireEvent.click(button("Open project"));
+  fireEvent.click(button("Open team"));
   expect(host.open.mock.calls).toEqual([
     ["/work?workspace=w"],
-    ["/spaces/team/tasks?project=p&surface=tasks"],
+    ["/spaces/team/tasks?team=p&surface=tasks"],
   ]);
   expect(host.invoke.mock.calls[0]).toEqual([
     "host_git_info",
@@ -169,11 +169,11 @@ it("opens only a matching active workspace and routes members to their accessibl
   ]);
 });
 
-it("keeps a project usable without a folder, and never silently grants one", () => {
+it("keeps a team usable without a folder, and never silently grants one", () => {
   useProjectRepositoryStore.getState().clearCheckout("p");
   render(view());
   expect(screen.getByText("No linked checkout")).toBeTruthy();
-  expect(button("Project settings")).toBeTruthy();
+  expect(button("Team settings")).toBeTruthy();
   expect(host.invoke).not.toHaveBeenCalled();
 });
 

@@ -1,10 +1,46 @@
 import { notify } from "@misty/ui";
-import { sortedBy } from "@misty/work/tasks/task_display";
+import type { KeyPress } from "@/shared/hooks/use_unfocused_keys";
+import { sortedBy, type TaskLayout } from "@misty/work/tasks/task_display";
+import { resetFilters } from "@misty/work/tasks/task_filters";
 import { nudge, type Nudge } from "@misty/work/tasks/task_moves";
-import { type SpaceTask } from "@misty/work/tasks/task_types";
-import type { TasksPageState } from "./use_tasks_page_state";
+import { currentCycle } from "@misty/work/tasks/cycles";
+import type { SpaceTask } from "@misty/work/tasks/task_types";
+import { inboxActions } from "./inbox_actions";
+import { startOfProject } from "./NewProjectDialog";
+import type { OwnPlace, SpacePlace } from "./task_scope";
+import { tasksSidebar } from "./tasks_sidebar";
+import type { CommandPage, TasksPageState } from "./use_tasks_page_state";
 import type { TaskPageGroups } from "./use_task_page_groups";
 import type { TaskPageActions } from "./use_task_page_actions";
+
+type KeyEvent = KeyPress;
+
+const layoutKeys: Record<string, TaskLayout> = {
+  l: "list",
+  b: "board",
+  c: "calendar",
+  g: "timeline",
+};
+/** Where G and then a key goes, whatever the page shows. */
+const placeKeys: Record<string, OwnPlace | SpacePlace> = {
+  i: "inbox",
+  m: "mine",
+  r: "reviews",
+  d: "calendar",
+  h: "home",
+  p: "projects",
+  v: "views",
+  l: "labels",
+};
+/** Where it goes in the team at hand: its lists, its triage and its cycles. */
+const listKeysOfTeam: Record<string, string> = { a: "active", b: "backlog", e: "all" };
+const commandKeys: Record<string, CommandPage> = {
+  s: "status",
+  p: "priority",
+  a: "assignee",
+  l: "labels",
+  e: "estimate",
+};
 
 function typingIn(target: EventTarget | null) {
   return Boolean(
@@ -15,59 +51,36 @@ function typingIn(target: EventTarget | null) {
 }
 
 export function taskPageKeys(s: TasksPageState, g: TaskPageGroups, a: TaskPageActions) {
-  const {
-    me,
-    setScope,
-    setView,
-    filter,
-    setFilter,
-    openId,
-    setOpenId,
-    setPageId,
-    focusId,
-    setFocusId,
-    picked,
-    setPicked,
-    setMakingProject,
-    setDisplayOpen,
-    setShowingKeys,
-    setJumping,
-    sequence,
-    root,
-    search,
-    projects,
-    wholePage,
-    project,
-    settingsProject,
-    layout,
-    findTask,
-    openTask,
-    pageTask,
-    startTask,
-    updateDisplay,
-    display,
-  } = s;
-  const { boardColumns, listGroups, ordered } = g;
-  const { quietChange, taskLink, copy, remove, open, move, pickedTasks, bulk, bulkDelete } = a;
-  const focused = () => findTask(focusId) ?? openTask;
-  const shownGroups = (): { key: string; tasks: SpaceTask[] }[] =>
-    layout === "board"
-      ? boardColumns.map((column) => ({ key: column.id, tasks: column.tasks }))
-      : listGroups.map((group) => ({
-          key: group.key,
-          tasks: display.folded.includes(group.key) ? [] : group.tasks,
-        }));
-  const groupOf = (task: SpaceTask) =>
-    shownGroups().find((group) => group.tasks.some((item) => item.id === task.id));
+  const { root, sequence, layout, display, updateDisplay, openId, hovered } = s;
+  const { groups, ordered, isFolded } = g;
+  const { focused, targets } = a;
+
+  const search = () => {
+    s.setSearching(true);
+    window.requestAnimationFrame(() => {
+      s.search.current?.focus();
+      s.search.current?.select();
+    });
+  };
+  const command = (page: CommandPage) => {
+    if (page !== "root" && !targets.length) return;
+    // The pointer may leave the row while the menu is open, and the menu stays about it.
+    if (focused) s.setFocusId(focused.id);
+    s.setCommanding(page);
+  };
   const focusOn = (task: SpaceTask) => {
-    setFocusId(task.id);
-    if (openId) setOpenId(task.id);
+    hovered.current = null;
+    s.setFocusId(task.id);
+    if (openId) s.setOpenId(task.id);
     root.current
       ?.querySelector(
         `[data-task-id="${CSS.escape(task.id)}"], [data-reorder-item="${CSS.escape(task.id)}"]`,
       )
       ?.scrollIntoView({ block: "nearest" });
   };
+  const groupOf = (task: SpaceTask) =>
+    groups.find((group) => !isFolded(group) && group.tasks.some((item) => item.id === task.id));
+
   const reorder = (task: SpaceTask, to: Nudge) => {
     const words = sortedBy(display.sort);
     if (words) {
@@ -75,7 +88,7 @@ export function taskPageKeys(s: TasksPageState, g: TaskPageGroups, a: TaskPageAc
       return;
     }
     const change = nudge(task, groupOf(task)?.tasks ?? [], to);
-    if (change) quietChange(task, change);
+    if (change) a.quietChange(task, change);
   };
   const sideways = (task: SpaceTask, direction: -1 | 1, carry: boolean) => {
     if (layout !== "board") {
@@ -86,349 +99,355 @@ export function taskPageKeys(s: TasksPageState, g: TaskPageGroups, a: TaskPageAc
         updateDisplay({ expanded: display.expanded.filter((item) => item !== task.id) });
       return;
     }
-    const at = boardColumns.findIndex((column) => column.tasks.some((item) => item.id === task.id));
-    const target = boardColumns[at + direction];
-    if (!target) return;
+    const at = groups.findIndex((group) => group.tasks.some((item) => item.id === task.id));
+    const target = groups[at + direction];
+    if (at < 0 || !target) return;
     if (carry) {
-      move(task.id, target.id, null);
+      a.move(task.id, target.key, null);
       return;
     }
-    const row = boardColumns[at].tasks.findIndex((item) => item.id === task.id);
-    const next = target.tasks[Math.min(row, target.tasks.length - 1)];
-    if (next) focusOn(next);
+    const row = groups[at]!.tasks.findIndex((item) => item.id === task.id);
+    const beside = direction < 0 ? groups.slice(0, at).reverse() : groups.slice(at + 1);
+    const held = beside.find((group) => group.tasks.length)?.tasks;
+    if (held) focusOn(held[Math.min(row, held.length - 1)]!);
   };
-  const goTo = (second: string, first: string) => {
+
+  /** The second key of a pair, such as G then M. */
+  const pair = (first: string, second: string) => {
     if (first === "g") {
-      const lead = project ?? projects[0];
-      if (second === "h") setScope({ kind: "home" });
-      else if (second === "m") setScope({ kind: "mine" });
-      else if (second === "l") setScope({ kind: "labels" });
-      else if (second === "s") {
-        if (lead) setScope({ kind: "settings", id: lead.id });
-      } else if (second === "a" || second === "b") {
-        setView("tasks");
-        if (second === "b")
-          updateDisplay({
-            layout: "list",
-            folded: display.folded.filter((item) => item !== "backlog"),
-          });
-        if (wholePage && lead) setScope({ kind: "project", id: lead.id });
-      } else return false;
-      setPageId(null);
-      return true;
-    }
-    if (first === "o") {
-      if (second === "i") {
-        search.current?.focus();
-        search.current?.select();
-      } else if (second === "p") setJumping(true);
+      const place = placeKeys[second];
+      const list = listKeysOfTeam[second];
+      const team = s.team ?? s.ownTeams[0];
+      const setup = s.data.setups.find((item) => item.team_id === team?.id);
+      if (place) s.go({ kind: place });
+      else if (list) s.go(team ? { kind: "team", id: team.id } : { kind: "all" }, list);
+      else if (second === "t" && team && setup?.triage) s.go({ kind: "triage", id: team.id });
+      else if (second === "c" && team && setup?.cycle_weeks) {
+        const now = currentCycle(s.work.cycles, team.id);
+        s.go(now ? { kind: "cycle", id: now.id } : { kind: "cycles", id: team.id });
+      } else if (second === "s" && team) s.go({ kind: "settings", id: team.id });
       else return false;
       return true;
     }
-    if (first === "n" && second === "p") {
-      setMakingProject(true);
+    if (first === "o") {
+      if (second === "i") s.setFinding(true);
+      else if (second === "t") s.setJumping("team");
+      else if (second === "p") s.setJumping("project");
+      else if (second === "v") s.setJumping("view");
+      else return false;
+      return true;
+    }
+    if (first === "n") {
+      if (second === "p") s.setMakingProject(startOfProject(s));
+      else if (second === "t" && s.maker) s.setMakingTeam(true);
+      else return false;
       return true;
     }
     if (first === "v") {
-      if (second === "c" || second === "g") {
-        setView("schedule");
-        updateDisplay({ scheduleLayout: second === "c" ? "calendar" : "timeline" });
-        return true;
-      }
-      const pickedLayout = ({ l: "list", b: "board" } as const)[second as "l"];
-      if (!pickedLayout) return false;
-      setView("tasks");
-      updateDisplay({ layout: pickedLayout });
+      if (s.listing && layoutKeys[second]) updateDisplay({ layout: layoutKeys[second] });
+      else return false;
       return true;
     }
     return false;
   };
-  const pageKeys = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.defaultPrevented || typingIn(event.target)) return false;
+
+  /** Keys that work wherever the page is. */
+  const pageKeys = (event: KeyEvent) => {
     const mod = event.metaKey || event.ctrlKey;
     const key = event.key.toLowerCase();
     if ((mod && key === "/") || (!mod && !event.altKey && event.key === "?")) {
-      event.preventDefault();
-      setShowingKeys(true);
+      s.setShowingKeys(true);
       return true;
     }
+    if (mod && key === "z" && !event.shiftKey && !event.altKey) return a.undo();
     if (mod || event.altKey) return false;
-    const first = sequence.current;
-    if (first) {
-      sequence.current = null;
-      if (goTo(key, first)) {
-        event.preventDefault();
-        event.stopPropagation();
-        return true;
-      }
-    }
-    if (!event.shiftKey && (key === "g" || key === "o" || key === "n" || key === "v")) {
+    if (!event.shiftKey && ["g", "o", "n", "v"].includes(key)) {
       sequence.current = key;
       window.setTimeout(() => {
         if (sequence.current === key) sequence.current = null;
       }, 1500);
-      event.preventDefault();
       return true;
     }
-    if (event.key === "/") {
-      event.preventDefault();
-      search.current?.focus();
-      search.current?.select();
-      return true;
-    }
-    return false;
+    if (event.key === "/") s.setFinding(true);
+    else if (event.key === "." && (s.listing || targets.length)) command("root");
+    else if (key === "c" && !event.shiftKey && !(s.listing && layout === "calendar")) s.startTask();
+    else if (event.key === "[") tasksSidebar.toggle();
+    else return false;
+    return true;
   };
-  const onPageKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (!root.current?.contains(event.target as Node)) return;
-    if (event.defaultPrevented) {
-      sequence.current = null;
-      return;
-    }
-    if (pageKeys(event)) return;
-    if (!(pageTask || settingsProject || wholePage)) onKeyDown(event);
-  };
-  const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.defaultPrevented) return;
-    const mod = event.metaKey || event.ctrlKey;
+
+  const modKeys = (event: KeyEvent) => {
     const key = event.key.toLowerCase();
-    if (mod && key === "f" && !event.shiftKey) {
-      event.preventDefault();
-      search.current?.focus();
-      search.current?.select();
-      return;
-    }
-    if (event.ctrlKey && event.shiftKey && /^Digit[1-9]$/.test(event.code)) {
-      const target = projects[Number(event.code.slice(5)) - 1];
-      if (target) {
-        event.preventDefault();
-        setScope({ kind: "project", id: target.id });
-      }
-      return;
-    }
-    if (typingIn(event.target)) return;
-    const done = () => {
-      event.preventDefault();
-      event.stopPropagation();
-    };
-    if (mod && event.altKey && event.code === "KeyA") {
-      done();
-      const task = focused();
-      const group = task ? groupOf(task) : undefined;
+    if (event.altKey) {
+      if (event.code !== "KeyA") return false;
+      const group = focused ? groupOf(focused) : undefined;
       if (group)
-        setPicked((previous) => [...new Set([...previous, ...group.tasks.map((item) => item.id)])]);
-      return;
+        s.setPicked((previous) => [
+          ...new Set([...previous, ...group.tasks.map((item) => item.id)]),
+        ]);
+      return true;
     }
-    if (mod && key === "a" && !event.shiftKey) {
-      done();
-      setPicked(ordered.map((task) => task.id));
-      return;
-    }
-    if (mod && event.shiftKey && event.code === "Comma") {
-      done();
-      const task = focused();
-      if (task) copy(taskLink(task), "Link");
-      return;
-    }
-    if (event.altKey && !mod) {
-      const task = focused();
-      if (event.code === "KeyF" && event.shiftKey) {
-        done();
-        setFilter({ ...filter, subjects: [] });
-        return;
-      }
-      if (event.code === "KeyT") {
-        done();
-        const keys = listGroups.map((group) => group.key);
-        const allFolded = keys.every((item) => display.folded.includes(item));
-        updateDisplay({ folded: allFolded ? [] : keys });
-        return;
-      }
-      if (!task) return;
-      if (event.key === "ArrowUp" || event.key === "ArrowDown") {
-        done();
-        reorder(
-          task,
-          event.shiftKey
-            ? event.key === "ArrowUp"
-              ? "top"
-              : "bottom"
-            : event.key === "ArrowUp"
-              ? "up"
-              : "down",
-        );
-        return;
-      }
-      if ((event.key === "ArrowLeft" || event.key === "ArrowRight") && !event.shiftKey) {
-        done();
-        sideways(task, event.key === "ArrowLeft" ? -1 : 1, true);
-        return;
-      }
-      return;
-    }
-    if (mod && key === "b") {
-      done();
-      setView("tasks");
-      updateDisplay({ layout: layout === "board" ? "list" : "board" });
-      return;
-    }
-    if (mod && event.key === "Backspace") {
-      done();
-      if (pickedTasks.length) bulkDelete();
-      else {
-        const task = focused();
-        if (task) remove(task);
-      }
-      return;
-    }
-    if (mod && event.shiftKey && key === "d") {
-      done();
-      if (pickedTasks.length) bulk({ due_on: "" });
-      else {
-        const task = focused();
-        if (task) quietChange(task, { due_on: "" });
-      }
-      return;
-    }
-    if (mod || (event.altKey && !event.shiftKey)) return;
     if (event.shiftKey) {
-      if (key === "f") {
-        done();
-        setFilter({ ...filter, subjects: filter.subjects.slice(0, -1) });
-      } else if (key === "v") {
-        done();
-        setDisplayOpen(true);
-      } else if (key === "d") {
-        done();
-        const task = focused();
-        if (task) {
-          open(task);
-          window.setTimeout(
-            () => root.current?.querySelector<HTMLElement>('[data-task-field="due"]')?.click(),
-            60,
-          );
-        }
-      }
-      return;
+      if (event.code === "Comma") {
+        if (focused) a.copy(a.taskLink(focused), "Link");
+      } else if (key === "d") a.changeTargets(targets, () => ({ due_on: "" }));
+      else if (key === "m") command("team");
+      else return false;
+      return true;
+    }
+    switch (key) {
+      case "a":
+        s.setPicked(ordered.map((task) => task.id));
+        return true;
+      case "b":
+        updateDisplay({ layout: layout === "board" ? "list" : "board" });
+        return true;
+      case "i":
+        s.setBreakdown(!s.breakdown);
+        return true;
+      case ".":
+        if (focused) a.copy(focused.key, "Key");
+        return true;
+      case "backspace":
+        a.remove(targets.filter((task) => task.can_manage));
+        return true;
+      default:
+        return false;
+    }
+  };
+
+  const altKeys = (event: KeyEvent) => {
+    if (event.code === "KeyF" && event.shiftKey) {
+      s.setFilter(resetFilters(s.filter));
+      return true;
+    }
+    if (event.code === "KeyT") {
+      const keys = [...new Set(groups.map((group) => group.foldKey))];
+      const allFolded = keys.every((item) => display.folded.includes(item));
+      updateDisplay({ folded: allFolded ? [] : keys });
+      return true;
+    }
+    if (!focused) return false;
+    if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+      const up = event.key === "ArrowUp";
+      reorder(focused, event.shiftKey ? (up ? "top" : "bottom") : up ? "up" : "down");
+      return true;
+    }
+    if (event.shiftKey || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return false;
+    sideways(focused, event.key === "ArrowLeft" ? -1 : 1, true);
+    return true;
+  };
+
+  const shiftKeys = (key: string) => {
+    if (key === "f") s.setFilter({ ...s.filter, subjects: s.filter.subjects.slice(0, -1) });
+    else if (key === "v") s.setDisplayOpen(true);
+    else if (key === "d") command("due");
+    else if (key === "p") command("project");
+    else if (key === "c") command("cycle");
+    else if (key === "h") command("remind");
+    else if (key === "s") {
+      if (!focused) return false;
+      const on = s.work.subscriptions.includes(focused.id);
+      void s.work.follow(focused.id, !on);
+      notify({ message: on ? "You won't hear about it" : "You'll hear about it" });
+    } else return false;
+    return true;
+  };
+
+  const plainKeys = (event: KeyEvent) => {
+    const page = commandKeys[event.key];
+    if (page) {
+      command(page);
+      return true;
     }
     switch (event.key) {
       case "j":
       case "ArrowDown":
       case "k":
       case "ArrowUp": {
-        done();
         const direction = event.key === "j" || event.key === "ArrowDown" ? 1 : -1;
-        const at = ordered.findIndex((task) => task.id === focusId);
+        const at = ordered.findIndex((task) => task.id === s.focusId);
         const next = ordered[Math.min(ordered.length - 1, Math.max(0, at + direction))];
-        if (next) {
-          setFocusId(next.id);
-          if (openId) setOpenId(next.id);
-          root.current
-            ?.querySelector(`[data-task-id="${CSS.escape(next.id)}"]`)
-            ?.scrollIntoView({ block: "nearest" });
-        }
-        return;
+        if (next) focusOn(next);
+        return true;
       }
-      case " ": {
-        done();
-        const task = focused();
-        if (task) {
-          if (openId === task.id) setOpenId(null);
-          else open(task);
-        }
-        return;
-      }
-      case "Enter": {
-        const task = focused();
-        if (task) {
-          done();
-          setPageId(task.id);
-          setOpenId(null);
-        }
-        return;
-      }
+      case " ":
+        if (focused && openId === focused.id) s.setOpenId(null);
+        else if (focused) a.peek(focused);
+        return true;
+      case "Enter":
+        if (!focused) return false;
+        a.open(focused);
+        return true;
       case "Escape":
-        if (picked.length) {
-          done();
-          setPicked([]);
-        } else if (openId) {
-          done();
-          setOpenId(null);
-        }
-        return;
+        if (s.picked.length) s.setPicked([]);
+        else if (openId) s.setOpenId(null);
+        else if (s.breakdown) s.setBreakdown(false);
+        else return false;
+        return true;
       case "ArrowLeft":
-      case "ArrowRight": {
-        const task = focused();
-        if (!task) return;
-        done();
-        sideways(task, event.key === "ArrowLeft" ? -1 : 1, false);
-        return;
-      }
+      case "ArrowRight":
+        if (!focused) return false;
+        sideways(focused, event.key === "ArrowLeft" ? -1 : 1, false);
+        return true;
       case "t": {
-        if (layout !== "list") return;
-        done();
-        const task = focused();
-        const group = task
-          ? listGroups.find((item) => item.tasks.some((other) => other.id === task.id))
-          : listGroups[0];
+        if (layout !== "list") return false;
+        const group = focused
+          ? groups.find((item) => item.tasks.some((other) => other.id === focused.id))
+          : groups[0];
         if (group)
           updateDisplay({
-            folded: display.folded.includes(group.key)
-              ? display.folded.filter((item) => item !== group.key)
-              : [...display.folded, group.key],
+            folded: isFolded(group)
+              ? display.folded.filter((item) => item !== group.foldKey)
+              : [...display.folded, group.foldKey],
           });
-        return;
+        return true;
       }
-      case "x": {
-        done();
-        const task = focused();
-        if (task)
-          setPicked((previous) =>
-            previous.includes(task.id)
-              ? previous.filter((id) => id !== task.id)
-              : [...previous, task.id],
-          );
-        return;
-      }
-      case "c":
-        done();
-        startTask();
-        return;
+      case "x":
+        if (focused) a.toggle(focused);
+        return true;
+      case "1":
+      case "2":
+      case "3":
+        if (s.scope.kind !== "triage" || !targets.length) return false;
+        if (event.key === "1") a.changeTargets(targets, () => ({ status: "todo" }));
+        else if (event.key === "2") a.changeTargets(targets, () => ({ status: "canceled" }));
+        else command("duplicate");
+        return true;
+      case "h":
+        if (s.scope.kind !== "triage") return false;
+        command("remind");
+        return true;
       case "f":
-        done();
-        root.current?.querySelector<HTMLElement>("[data-task-filter]")?.click();
-        return;
-      case "i": {
-        done();
-        if (pickedTasks.length) bulk({ assignee_user_id: me });
-        else {
-          const task = focused();
-          if (task) {
-            quietChange(task, { assignee_user_id: me });
-            notify({ message: "Assigned to you" });
-          }
-        }
-        return;
-      }
-      case "s":
-      case "p":
-      case "a":
-      case "l": {
-        done();
-        const field = { s: "status", p: "priority", a: "assignee", l: "labels" }[event.key];
-        if (pickedTasks.length) {
-          root.current?.querySelector<HTMLElement>(`[data-bulk-field="${field}"]`)?.click();
-          return;
-        }
-        const task = focused();
-        if (!task) return;
-        open(task);
-        window.setTimeout(
-          () => root.current?.querySelector<HTMLElement>(`[data-task-field="${field}"]`)?.click(),
-          60,
-        );
-        return;
-      }
+        s.setFilterOpen(true);
+        return true;
+      case "i":
+        a.changeTargets(targets, () => ({ assignee_user_id: s.me }));
+        if (targets.length === 1) notify({ message: "Assigned to you" });
+        return true;
+      default:
+        return false;
     }
   };
-  return onPageKeyDown;
+
+  const inboxKeys = (event: KeyEvent) => {
+    const inbox = inboxActions(s, a);
+    const { current } = inbox;
+    if (event.metaKey || event.ctrlKey) return false;
+    if (event.altKey) {
+      if (event.code !== "KeyU") return false;
+      inbox.readAll();
+      return true;
+    }
+    if (event.key === "Backspace") {
+      if (event.shiftKey) inbox.clear(false);
+      else if (current) inbox.remove(current);
+      return true;
+    }
+    if (event.shiftKey) {
+      const taskId = current?.task?.id;
+      if (event.key.toLowerCase() !== "s" || !taskId) return false;
+      void s.work.follow(taskId, !s.work.subscriptions.includes(taskId));
+      return true;
+    }
+    switch (event.key) {
+      case "j":
+      case "ArrowDown":
+        inbox.step(1);
+        return true;
+      case "k":
+      case "ArrowUp":
+        inbox.step(-1);
+        return true;
+      case "u":
+        if (current) inbox.toggleRead(current);
+        return true;
+      case "h":
+        if (current) s.setSnoozing(true);
+        return true;
+      case "Escape":
+        if (!current) return false;
+        inbox.pick(undefined);
+        return true;
+      default:
+        return false;
+    }
+  };
+
+  const listKeys = (event: KeyEvent) => {
+    const mod = event.metaKey || event.ctrlKey;
+    if (event.ctrlKey && event.shiftKey && /^Digit[1-9]$/.test(event.code)) {
+      const target = s.ownTeams[Number(event.code.slice(5)) - 1];
+      if (target) s.go({ kind: "team", id: target.id });
+      return Boolean(target);
+    }
+    if (mod) return modKeys(event);
+    if (event.altKey) return altKeys(event);
+    if (event.shiftKey) return shiftKeys(event.key.toLowerCase());
+    return plainKeys(event);
+  };
+
+  const projectKeys = (event: KeyEvent) => {
+    const mod = event.metaKey || event.ctrlKey;
+    if (!mod || event.shiftKey || event.altKey || event.key.toLowerCase() !== "i") return false;
+    s.setDetails(!s.details);
+    return true;
+  };
+
+  /** The keys that still do what they do elsewhere while the calendar has the rest. */
+  const calendarKeys = (event: KeyEvent) => {
+    const key = event.key.toLowerCase();
+    if (event.shiftKey || event.altKey) return false;
+    if (event.metaKey || event.ctrlKey) return key === "i" && modKeys(event);
+    if (key === "f") s.setFilterOpen(true);
+    else if (event.key === "Escape" && s.breakdown) s.setBreakdown(false);
+    else return false;
+    return true;
+  };
+
+  const taken = (event: KeyEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  // The second key of a pair comes before whatever the open task or the calendar does with it.
+  const onKeyDownCapture = (event: KeyEvent) => {
+    const first = sequence.current;
+    sequence.current = null;
+    if (!first || event.metaKey || event.ctrlKey || event.altKey || typingIn(event.target)) return;
+    if (pair(first, event.key.toLowerCase())) taken(event);
+  };
+  const press = (event: KeyEvent) => {
+    if (event.defaultPrevented) return;
+    const mod = event.metaKey || event.ctrlKey;
+    if (mod && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "f") {
+      taken(event);
+      search();
+      return;
+    }
+    if (typingIn(event.target)) return;
+    const keysOfView =
+      s.scope.kind === "inbox"
+        ? inboxKeys
+        : s.scope.kind === "project" && !s.listing
+          ? projectKeys
+          : layout === "calendar"
+            ? calendarKeys
+            : listKeys;
+    const here = s.scope.kind === "inbox" || s.scope.kind === "project" || s.listing;
+    if (pageKeys(event) || (!s.pageTask && here && keysOfView(event))) taken(event);
+  };
+  return {
+    keys: {
+      onKeyDownCapture,
+      // An open menu or dialog has keys of its own, and React passes them up to here.
+      onKeyDown: (event: KeyEvent) => {
+        if (root.current?.contains(event.target as Node)) press(event);
+      },
+    },
+    /** A key pressed while nothing on the page has the focus. */
+    onUnfocusedKey: (event: KeyEvent) => {
+      onKeyDownCapture(event);
+      press(event);
+    },
+  };
 }

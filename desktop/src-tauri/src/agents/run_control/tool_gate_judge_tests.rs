@@ -106,7 +106,14 @@ fn an_engine_run_opens_pages_without_asking_but_still_asks_to_act() {
 fn plan_mode_refuses_what_changes_things() {
     let (_directory, store) = store();
     let planning = facts(true, true, true);
-    for tool in ["task.create", "task.move", "shell.run"] {
+    for tool in [
+        "task.create",
+        "task.move",
+        "project.create",
+        "project.update",
+        "project.add_update",
+        "shell.run",
+    ] {
         assert_eq!(
             refused_code(judge(&store, &planning, &runs(), tool, json!({}))),
             "plan_mode",

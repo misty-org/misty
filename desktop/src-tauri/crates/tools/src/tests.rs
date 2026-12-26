@@ -38,7 +38,7 @@ fn fixed_limits_hold_even_in_bypass_mode() {
         ("memory", "delete", json!({"fileId": "mf_1"})),
         ("files", "delete", json!({"path": "/tmp/a"})),
         (
-            "projects",
+            "teams",
             "task_delete",
             json!({"spaceId": "spc_harbor", "taskId": "t_1"}),
         ),
@@ -89,6 +89,7 @@ fn fixed_limits_hold_even_in_bypass_mode() {
             card: &card,
             target_bot_card: None,
             target_is_public_memory: false,
+            involved_teams: None,
             automation_has_script: false,
             script_is_approved: false,
         });
@@ -116,7 +117,7 @@ fn fixed_limits_hold_even_in_bypass_mode() {
             json!({"spaceId": "spc_harbor", "email": "a@b.com"}),
         ),
         (
-            "projects",
+            "teams",
             "task_comment_add",
             json!({"spaceId": "spc_harbor", "taskId": "t_1", "body": "Done"}),
         ),
@@ -143,6 +144,7 @@ fn fixed_limits_hold_even_in_bypass_mode() {
             card: &card,
             target_bot_card: None,
             target_is_public_memory: false,
+            involved_teams: Some(&["proj_1".into()]),
             automation_has_script: false,
             script_is_approved: false,
         });
@@ -173,6 +175,7 @@ fn script_automation_always_requires_approval_even_in_bypass() {
         card: &card,
         target_bot_card: None,
         target_is_public_memory: false,
+        involved_teams: None,
         automation_has_script: true,
         script_is_approved: false,
     });
@@ -216,6 +219,7 @@ fn tainted_bot_asks_before_delegating_to_more_powerful_bot() {
         card: &school_bot,
         target_bot_card: Some(&coding_bot),
         target_is_public_memory: false,
+        involved_teams: None,
         automation_has_script: false,
         script_is_approved: false,
     });
@@ -232,6 +236,7 @@ fn tainted_bot_asks_before_delegating_to_more_powerful_bot() {
         card: &school_bot,
         target_bot_card: Some(&planner_bot),
         target_is_public_memory: false,
+        involved_teams: None,
         automation_has_script: false,
         script_is_approved: false,
     });
@@ -259,6 +264,7 @@ fn a_bot_asks_every_time_before_it_starts_agents() {
             card,
             target_bot_card: None,
             target_is_public_memory: false,
+            involved_teams: None,
             automation_has_script: false,
             script_is_approved: true,
         })
@@ -330,6 +336,7 @@ fn field_json_schema_returns_accurate_types() {
         "scriptTools",
         "networkHosts",
         "spaceIds",
+        "teamIds",
         "kinds",
     ] {
         let s = field_json_schema(arr_str);
@@ -358,6 +365,7 @@ fn field_json_schema_returns_accurate_types() {
         "timeLimitSeconds",
         "tone",
         "baseVersion",
+        "estimate",
     ] {
         assert_eq!(
             field_json_schema(int_field)["type"],

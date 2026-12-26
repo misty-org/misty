@@ -99,7 +99,7 @@ const connection = createLiveConnection(
 export const sendLive = (message: Record<string, unknown>) => connection.send(message);
 
 /** What this person has open, which others in the Space can see. */
-export type Viewing = { spaceId: string; place: "channel" | "project" | "file" | "hub"; itemId?: string };
+export type Viewing = { spaceId: string; place: "channel" | "team" | "project" | "file" | "hub"; itemId?: string };
 let viewing: { by: symbol; what: Viewing }[] = [];
 
 function sendViewing() {

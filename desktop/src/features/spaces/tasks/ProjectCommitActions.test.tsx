@@ -41,7 +41,7 @@ const view = () => (
   <ProjectCommitsView
     spaceId={api.space}
     checkout={api.folder}
-    repoLabel="project"
+    repoLabel="team"
     webUrl={null}
     branchLabel="old label"
   />

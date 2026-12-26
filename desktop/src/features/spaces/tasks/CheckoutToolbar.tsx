@@ -9,7 +9,7 @@ import {
 } from "@misty/ui";
 import { repositoryForgeAPI, type GitRepoStatus } from "@/features/agents/project_repository";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import type { SpaceProject } from "@misty/work/tasks/task_types";
+import type { SpaceTeam } from "@misty/work/tasks/task_types";
 
 // The personal publication surface is loaded only for a known local repository
 // with no remotes. No host lookup or sign-in check runs on opening a checkout.
@@ -20,7 +20,7 @@ const PublishToolbar = lazy(() =>
 type Props = Omit<WorkingTreeToolbarProps, "onPublish" | "branch" | "ahead" | "behind"> & {
   checkout: string;
   account?: string;
-  project?: SpaceProject;
+  team?: SpaceTeam;
   spaceId?: string;
   status?: GitRepoStatus;
   workspaceReview?: boolean;
@@ -32,7 +32,7 @@ type Props = Omit<WorkingTreeToolbarProps, "onPublish" | "branch" | "ahead" | "b
 export function CheckoutToolbar({
   checkout,
   account,
-  project,
+  team,
   spaceId,
   status,
   workspaceReview,
@@ -67,7 +67,7 @@ export function CheckoutToolbar({
     !account ||
     !spaceId ||
     !checkout ||
-    (!workspaceReview && !project) ||
+    (!workspaceReview && !team) ||
     controls.onWeb ||
     controls.busy ||
     loading ||
@@ -77,30 +77,23 @@ export function CheckoutToolbar({
     status.branch === "HEAD" ||
     status.branch === "(detached)" ||
     status.unstaged.some((entry) => entry.status === "U") ||
-    (project &&
-      (project.space_id !== spaceId ||
-        project.owner_user_id !== account ||
-        project.archived_at ||
-        project.repository_url)) ||
+    (team &&
+      (team.space_id !== spaceId ||
+        team.owner_user_id !== account ||
+        team.archived_at ||
+        team.repository_url)) ||
     !hasTauriInternals()
   )
     return standard;
   return (
     <Suspense fallback={standard}>
       <PublishToolbar
-        key={JSON.stringify([
-          account,
-          spaceId,
-          checkout,
-          status.branch,
-          project?.id,
-          project?.revision,
-        ])}
+        key={JSON.stringify([account, spaceId, checkout, status.branch, team?.id, team?.revision])}
         account={account}
         spaceId={spaceId}
         folder={checkout}
         branch={status.branch}
-        project={project}
+        team={team}
         toolbar={toolbar}
       />
     </Suspense>

@@ -32,7 +32,7 @@ export function CalendarBar({
   look: CalendarLook;
   day: DayString;
   today: DayString;
-  /** What leads the bar while the sidebar, which has it otherwise, is hidden. */
+  /** What leads the bar, such as the days it shows. */
   start?: ReactNode;
   go(day: DayString, view?: Partial<CalendarLook>): void;
   onLook(change: Partial<CalendarLook>): void;

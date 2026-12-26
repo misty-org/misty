@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { followProjectCheckouts, useProjectRepositoryStore } from "./project_repository_store";
 
 const legacy = "misty:project-repo-checkouts:v1";
-const project = { id: "p", space_id: "team" };
+const team = { id: "p", space_id: "team" };
 const me = { account: "me", profile: "work", spaceId: "team" };
 const read = useProjectRepositoryStore.getState;
 const verify = vi.fn<(account: string, path: string) => Promise<boolean>>();
@@ -39,15 +39,15 @@ it("remembers the same folder across modes without exposing it to another Space,
 });
 it("recovers a legacy checkout only after this account's existing access is confirmed", async () => {
   localStorage.setItem(legacy, JSON.stringify({ p: "/work/p", q: "/other" }));
-  read().restore("team", [{ ...project, space_id: "elsewhere" }]);
+  read().restore("team", [{ ...team, space_id: "elsewhere" }]);
   expect(verify).not.toHaveBeenCalled();
-  read().restore("team", [project]);
+  read().restore("team", [team]);
   expect(read().byProjectId).toEqual({});
   await vi.waitFor(() => expect(read().byProjectId).toEqual({ p: "/work/p" }));
   expect(verify).toHaveBeenCalledExactlyOnceWith("me", "/work/p");
   expect(JSON.parse(localStorage.getItem(legacy)!)).toEqual({ q: "/other" });
   read().clearCheckout("p");
-  read().restore("team", [project]);
+  read().restore("team", [team]);
   expect(verify).toHaveBeenCalledTimes(1);
 });
 it("ignores late verification after an account switch without discarding the legacy record", async () => {
@@ -57,7 +57,7 @@ it("ignores late verification after an account switch without discarding the leg
     resolve = done;
   });
   verify.mockReturnValueOnce(check);
-  read().restore("team", [project]);
+  read().restore("team", [team]);
   owner = { ...me, account: "other" };
   binding.sync();
   resolve(true);
@@ -68,7 +68,7 @@ it("ignores late verification after an account switch without discarding the leg
 it("does not grant access, prompt, or drop a link when the host is unavailable", async () => {
   localStorage.setItem(legacy, JSON.stringify({ p: "/private" }));
   verify.mockRejectedValueOnce(new Error("host offline"));
-  read().restore("team", [project]);
+  read().restore("team", [team]);
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(read().byProjectId).toEqual({});
   expect(localStorage.getItem(legacy)).toContain("/private");
@@ -103,18 +103,18 @@ it("keeps an unverified legacy path for its owner without relinking it after an 
   read().clearCheckout("p");
   binding.stop();
   binding = followProjectCheckouts(() => owner, verify);
-  read().restore("team", [project]);
+  read().restore("team", [team]);
   expect(verify).not.toHaveBeenCalled();
   expect(read().byProjectId).toEqual({});
   owner = { ...me, account: "owner" };
   binding.sync();
-  read().restore("team", [project]);
+  read().restore("team", [team]);
   await vi.waitFor(() => expect(read().byProjectId.p).toBe("/private"));
 });
 
 it("discards invalid paths before host verification and preserves Windows folders", () => {
   localStorage.setItem(legacy, JSON.stringify({ p: "/project/../private" }));
-  read().restore("team", [project]);
+  read().restore("team", [team]);
   expect(verify).not.toHaveBeenCalled();
   read().setCheckout("p", "not-a-path");
   read().setCheckout("q", "C:\\workdir");

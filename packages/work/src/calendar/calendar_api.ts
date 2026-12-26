@@ -40,6 +40,8 @@ export interface CalendarAvailabilityResponse {
 }
 
 export interface CreateCalendarEventInput {
+  /** The item's id, made here so it can be shown and changed before the server answers. */
+  id?: string;
   kind: CalendarItemKind;
   title: string;
   start_at?: string | null;

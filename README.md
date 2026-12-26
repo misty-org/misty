@@ -35,7 +35,7 @@ Your group talks through a trip, an event or a launch in a Space. Your agent tur
 
 - **Spaces.** Channels, DMs, calls and shared work for people and their agents.
 - **Library.** Docs, Sheets, Slides, Canvas and Whiteboard, edited live with teammates and agents.
-- **Tasks and Calendar.** Plan work together, hand a task to your agent, and see your Bots' work beside your own.
+- **Tasks and calendar in one place.** Plan work together, hand a task to your agent, and give it time in your private calendar beside your Bots' work.
 - **Work.** Run Claude Code, Codex, Grok, Antigravity or Gemini CLI side by side, on this computer, a paired one or over SSH. Open the files they change, then keep or undo each edit. Agents ask before they look outside their folder.
 - **Browser.** Your own tabs, profiles and Chrome extensions beside a chat, next to the pages its agents open. Watch what they do and take over when you want to. macOS only for now.
 - **Bots.** Agents with their own thread, schedule and memory. Each job runs on a computer you pick.

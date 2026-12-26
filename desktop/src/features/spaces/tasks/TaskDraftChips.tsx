@@ -1,23 +1,13 @@
 import type { ReactElement, ReactNode } from "react";
-import { Button, SidewaysScroll, TagDots, useTouch } from "@misty/ui";
+import { Button, TagDots } from "@misty/ui";
 import { Tag } from "lucide-react";
 import { TaskLabelPicker } from "./TaskPickers";
 import { fieldWords } from "@misty/work/tasks/task_fields";
 import { fieldIcons, TaskFieldValue } from "./TaskFieldValue";
-import type { ProjectField, TaskLabel } from "@misty/work/tasks/task_types";
-
-export function ChipRows({ children }: { children: ReactNode }) {
-  return <div className="flex min-w-0 flex-col gap-2">{children}</div>;
-}
+import type { TeamField, TaskLabel } from "@misty/work/tasks/task_types";
 
 export function ChipRow({ children }: { children: ReactNode }) {
-  const touch = useTouch();
-  if (touch) return <div className="flex min-w-0 flex-wrap gap-2">{children}</div>;
-  return (
-    <SidewaysScroll fade className="gap-2">
-      {children}
-    </SidewaysScroll>
-  );
+  return <div className="flex min-w-0 flex-wrap gap-2">{children}</div>;
 }
 
 export function LabelsChip({
@@ -67,7 +57,7 @@ export function FieldChip({
   value,
   onChange,
 }: {
-  field: ProjectField;
+  field: TeamField;
   value: string;
   onChange(value: string): void;
 }): ReactElement {

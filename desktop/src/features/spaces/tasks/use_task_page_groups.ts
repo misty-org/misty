@@ -1,190 +1,173 @@
 import { useEffect } from "react";
-import { addDays, dayString, type ScheduledTask } from "@misty/ui";
-import { type BoardColumn } from "./TaskBoardView";
+import type { ScheduledTask } from "@misty/ui";
 import { assigneeName } from "./TaskFace";
-import { type TaskListGroup } from "./TaskList";
-import { spanWords, taskSpan } from "@misty/work/tasks/task_moves";
-import { defaultColumns, type SpaceTask, type TaskStatus } from "@misty/work/tasks/task_types";
+import { viewListsFinished, type TaskGrouping } from "@misty/work/tasks/task_display";
 import {
   columnGroups,
-  columnKey,
-  dueGroups,
-  projectGroups,
-  taskColumnKey,
+  statusGroup,
+  taskGroups,
+  valueGroups,
+  type GroupingFrom,
+  type TaskGroup,
 } from "@misty/work/tasks/task_groups";
+import { spanWords, taskSpan } from "@misty/work/tasks/task_moves";
+import { filterCount } from "@misty/work/tasks/task_view";
+import type { SpaceTask } from "@misty/work/tasks/task_types";
 import type { TasksPageState } from "./use_tasks_page_state";
 
+export interface ShownGroup extends TaskGroup {
+  /** What it is folded under. */
+  foldKey: string;
+  count?: number;
+  /** Not read yet, so what is in it isn't known. */
+  unread: boolean;
+  /** There are older ones to read. */
+  more: boolean;
+}
+
+/** How the open list can be grouped: a cycle needs a team that plans in them, a milestone a project. */
+export const groupingFits = (groupBy: TaskGrouping, s: TasksPageState) =>
+  groupBy === "team"
+    ? !s.team
+    : groupBy === "project"
+      ? !s.list.project
+      : groupBy === "milestone"
+        ? Boolean(s.list.project?.milestones.length)
+        : groupBy === "cycle"
+          ? !s.list.cycle && Boolean(s.placeCycles.length)
+          : true;
+const groupingHere = (groupBy: TaskGrouping, s: TasksPageState) =>
+  groupingFits(groupBy, s) ? groupBy : "status";
+
 export function useTaskPageGroups(s: TasksPageState) {
-  const {
-    data,
-    people,
-    scope,
-    setCreating,
-    projects,
-    project,
-    scopeId,
-    closedPage,
-    archivedList,
-    layout,
-    openTasks,
-    closedTasks,
-    archivedTasks,
-    allKnown,
-    startTask,
-    startColumn,
-    archiveAll,
-    display,
-  } = s;
-  const setup = project ? data.setups.find((item) => item.project_id === project.id) : undefined;
-  const columnList = setup?.columns ?? defaultColumns;
-  const keyOf = (task: SpaceTask) => taskColumnKey(task, setup);
-  const boardOpen = openTasks.filter((task) => task.status !== "backlog");
-  const boardDone = closedTasks?.filter((task) => task.status === "done") ?? [];
-  const boardColumns: BoardColumn[] = columnGroups([...boardOpen, ...boardDone], setup).map(
-    ({ key, title, kind, tasks }) => ({
-      id: key,
-      title,
-      kind,
-      tasks,
-      count:
-        kind === "done" && project && columnList.filter((item) => item.kind === "done").length === 1
-          ? project.done_count
-          : tasks.length,
-    }),
-  );
-  const listGroups: TaskListGroup[] = [
-    ...boardColumns
-      .filter((column) => column.kind !== "done")
-      .map((column) => ({
-        key: column.id,
-        status: column.kind,
-        title: column.title,
-        tasks: column.tasks,
-        onAdd: () => startColumn(column),
-      })),
-    ...boardColumns
-      .filter((column) => column.kind === "done")
-      .map((column) => ({
-        key: column.id === "kind:done" ? "closed" : column.id,
-        status: "done" as TaskStatus,
-        title: column.title,
-        tasks: column.tasks,
-        loaded: Boolean(closedTasks),
-        onOpenGroup: () => void data.loadClosed(scopeId).catch(() => undefined),
-        onArchiveDone: column.tasks.length ? () => archiveAll(column.tasks) : undefined,
-        more: closedPage?.next
-          ? { onMore: () => void data.loadClosed(scopeId, true).catch(() => undefined) }
-          : undefined,
-      })),
-    {
-      key: "canceled",
-      status: "canceled" as TaskStatus,
-      title: "Canceled",
-      tasks: closedTasks?.filter((task) => task.status === "canceled") ?? [],
-      loaded: Boolean(closedTasks),
-      onOpenGroup: () => void data.loadClosed(scopeId).catch(() => undefined),
-    },
-    {
-      key: "backlog",
-      status: "backlog" as TaskStatus,
-      title: "Backlog",
-      tasks: openTasks.filter((task) => task.status === "backlog"),
-      onAdd: scope.kind === "project" ? () => startTask("backlog") : undefined,
-    },
-    ...(scope.kind === "project"
-      ? [
-          {
-            key: "archived",
-            status: "canceled" as TaskStatus,
-            title: "Archived",
-            tasks: archivedTasks ?? [],
-            loaded: Boolean(archivedList),
-            onOpenGroup: () => void data.loadArchived(scopeId).catch(() => undefined),
-          },
-        ]
-      : []),
-  ];
-  const today = dayString(new Date());
-  const weekEnd = dayString(addDays(new Date(), 7));
-  const groupedBy = layout === "list" ? display.groupBy : "status";
-  if (groupedBy === "due") {
-    const open = openTasks.filter((task) => task.status !== "backlog");
-    listGroups.splice(
-      0,
-      listGroups.length,
-      ...dueGroups(open).map((group) => ({ ...group, status: "todo" as TaskStatus, plain: true })),
-    );
-  } else if (groupedBy === "project") {
-    const open = openTasks.filter((task) => task.status !== "backlog");
-    listGroups.splice(
-      0,
-      listGroups.length,
-      ...projectGroups(open, projects).map(({ projectId, ...group }) => ({
-        ...group,
-        status: "todo" as TaskStatus,
-        plain: true,
-        onAdd: () => setCreating({ projectId, status: "todo" }),
-      })),
-    );
-  }
-  const ordered: SpaceTask[] =
-    layout === "board"
-      ? boardColumns.flatMap((column) => column.tasks)
-      : listGroups
-          .filter((group) => !display.folded.includes(group.key))
-          .flatMap((group) => group.tasks);
-
-  const scheduled: ScheduledTask[] = [...openTasks, ...(closedTasks ?? [])].flatMap((task) => {
-    const span = taskSpan(task);
-    if (!span) return [];
-    const kids = allKnown.filter((child) => child.parent_task_id === task.id);
-    return [
-      {
-        id: task.id,
-        taskKey: task.key,
-        title: task.title,
-        status: task.status,
-        start: span.from,
-        end: span.to,
-        children: display.includeSubtasks
-          ? undefined
-          : kids.map((child) => `${child.key} ${child.title}`),
-        detail: [spanWords(span), assigneeName(task, people)].filter(Boolean).join(", "),
-      },
-    ];
-  });
-
-  const loadClosed = data.loadClosed;
-  const needsClosed =
-    layout === "board" ||
-    layout === "calendar" ||
-    layout === "timeline" ||
-    listGroups.some(
-      (group) =>
-        (group.status === "done" || group.status === "canceled") &&
-        group.key !== "archived" &&
-        !display.folded.includes(group.key),
-    );
-  useEffect(() => {
-    if (needsClosed && !closedPage) void loadClosed(scopeId).catch(() => undefined);
-  }, [needsClosed, scopeId, closedPage, loadClosed]);
-  return {
+  const { data, people, teams, team, setup, view, layout, display, filter, scope } = s;
+  const { openTasks, closedTasks, archivedTasks, closed, sources, allKnown } = s;
+  const narrowed = Boolean(filterCount(filter) || filter.query.trim());
+  const listsFinished = viewListsFinished(view.id);
+  const from: GroupingFrom = {
+    teams: team ? [team] : teams,
+    labels: data.labels,
+    projects: s.placeProjects,
+    cycles: team ? s.placeCycles : s.work.cycles,
+    members: people.everyone.members,
+    me: s.me,
     setup,
-    columnList,
-    columnKey,
-    keyOf,
-    boardOpen,
-    boardDone,
-    boardColumns,
-    listGroups,
-    today,
-    weekEnd,
-    groupedBy,
-    ordered,
-    scheduled,
-    loadClosed,
-    needsClosed,
   };
+  // The backlog has no columns of its own, and a board of one column says nothing.
+  const asked = groupingHere(display.groupBy, s);
+  const groupBy: TaskGrouping =
+    layout !== "board"
+      ? asked
+      : asked === "none"
+        ? "status"
+        : view.id === "backlog" && asked === "status"
+          ? "priority"
+          : asked;
+
+  const finishedShown = display.showFinished && listsFinished ? (closedTasks ?? []) : [];
+  const shownAs = (group: TaskGroup): ShownGroup => {
+    const finished = group.read === "finished" || group.kind === "done";
+    const unread = group.read === "archived" ? !archivedTasks : finished && !closed;
+    const onlyDone =
+      group.kind === "done" &&
+      setup?.columns.filter((column) => column.kind === "done").length === 1;
+    return {
+      ...group,
+      foldKey: group.kind === "done" ? "closed" : group.key,
+      unread,
+      more: finished && Boolean(closed?.more),
+      count: unread
+        ? undefined
+        : onlyDone && team && !narrowed && scope.kind === "team"
+          ? Math.max(team.done_count, group.tasks.length)
+          : group.tasks.length,
+    };
+  };
+
+  const listGroups = (): TaskGroup[] => {
+    if (groupBy !== "status")
+      return valueGroups([...openTasks, ...finishedShown], groupBy, from).filter(
+        (group) => group.tasks.length || display.showEmpty || groupBy === "none",
+      );
+    return taskGroups(
+      [...openTasks, ...(closedTasks ?? []), ...(archivedTasks ?? [])],
+      "status",
+      from,
+    ).filter((group) => {
+      if (view.id === "backlog") return group.key === "backlog";
+      if (view.id === "active" && group.key === "backlog") return false;
+      if (group.read) return listsFinished && (shownAs(group).unread || group.tasks.length > 0);
+      return group.tasks.length > 0 || display.showEmpty;
+    });
+  };
+  const boardGroups = (): TaskGroup[] => {
+    if (groupBy !== "status")
+      return valueGroups([...openTasks, ...finishedShown], groupBy, from).filter(
+        // An empty column is still a place to drop a task, where one can be put there that way.
+        (group) => group.tasks.length || display.showEmpty || group.change || group.teamId,
+      );
+    return [
+      ...(view.id === "active" ? [] : [statusGroup(openTasks, "backlog")]),
+      ...columnGroups([...openTasks, ...(closedTasks ?? [])], setup),
+    ];
+  };
+  const groups = (layout === "board" ? boardGroups() : listGroups()).map(shownAs);
+  const isFolded = (group: ShownGroup) =>
+    layout !== "board" && groupBy !== "none" && display.folded.includes(group.foldKey);
+  const ordered: SpaceTask[] = groups.flatMap((group) => (isFolded(group) ? [] : group.tasks));
+
+  const scheduled: ScheduledTask[] =
+    layout !== "timeline"
+      ? []
+      : [...openTasks, ...(listsFinished ? (closedTasks ?? []) : [])].flatMap((task) => {
+          const span = taskSpan(task);
+          if (!span) return [];
+          const kids = allKnown.filter((child) => child.parent_task_id === task.id);
+          return [
+            {
+              id: task.id,
+              taskKey: task.key,
+              title: task.title,
+              status: task.status,
+              start: span.from,
+              end: span.to,
+              children: display.includeSubtasks
+                ? undefined
+                : kids.map((child) => `${child.key} ${child.title}`),
+              detail: [spanWords(span), assigneeName(task, people.everyone)]
+                .filter(Boolean)
+                .join(", "),
+            },
+          ];
+        });
+
+  const { loadClosed, loadArchived } = data;
+  const unfolded = (read: "finished" | "archived") =>
+    layout === "list" && groups.some((group) => group.read === read && !isFolded(group));
+  // With no open work left, whether there is anything at all is in what is finished.
+  const bare =
+    layout === "list" &&
+    groupBy === "status" &&
+    listsFinished &&
+    data.tasksReady &&
+    !openTasks.length;
+  const needsClosed =
+    !closed &&
+    ((listsFinished && (layout === "timeline" || display.showFinished)) ||
+      (layout === "board" && groupBy === "status") ||
+      bare ||
+      unfolded("finished"));
+  const needsArchived = !archivedTasks && (bare || unfolded("archived"));
+  useEffect(() => {
+    if (needsClosed) void loadClosed(sources).catch(() => undefined);
+    // Reading once is enough. What changes later is placed as it is told.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [needsClosed, sources]);
+  useEffect(() => {
+    if (needsArchived) void loadArchived(sources).catch(() => undefined);
+  }, [needsArchived, sources, loadArchived]);
+
+  return { groupBy, groups, isFolded, ordered, scheduled, narrowed };
 }
 
 export type TaskPageGroups = ReturnType<typeof useTaskPageGroups>;

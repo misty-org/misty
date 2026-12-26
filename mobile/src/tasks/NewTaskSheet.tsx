@@ -1,4 +1,5 @@
 import { changedDraft, draftedTask, templatedDraft, type TaskDraft } from "@misty/work/tasks/task_draft";
+import { filterTeam, filterSeed, viewSeed } from "@misty/work/tasks/task_display";
 import type { TaskChange } from "@misty/work/tasks/task_types";
 import { ActionSheet, BottomSheet, Button, ButtonPair, EmptyState, Icon, Notice, PaneLoading, PropertyChip, RowGroup, SwitchRow, Text, useThemeColor } from "@misty/ui-native";
 import { useNavigation } from "@react-navigation/native";
@@ -7,7 +8,8 @@ import { useRef, useState } from "react";
 import { TextInput, View, type TextInputInstance } from "react-native";
 import { useDoing } from "@/model/asked";
 import { me } from "@/model/chat_store";
-import { isActive, useSetup, useTasks } from "@/model/task_store";
+import { useSpaces } from "@/model/space_store";
+import { isActive, useSetup, useTasks, useTaskView } from "@/model/task_store";
 import type { PagesNavigation } from "@/shell/pages";
 import { TaskChips } from "./TaskChips";
 import { WritingField } from "./detail/Rewriter";
@@ -15,12 +17,15 @@ import { TaskFieldSheet, type TaskField } from "./TaskFieldSheet";
 import { useWriting } from "./writing/use_writing";
 import { PeopleToMention, WritingBar } from "./writing/WritingBar";
 
-/** Writes a new task. It starts where the list is: in the open project, or on the person's own list. */
+/** Writes a new task. It starts where the list is: in the open team, and as the open view and its filter hold it. */
 export function NewTaskSheet({ open, start: from, onClose }: { open: boolean; /** What it starts with, such as the column it was added under. */ start?: Partial<TaskDraft>; onClose: () => void }) {
   const navigation = useNavigation<PagesNavigation>();
-  const all = useTasks((state) => state.projects);
-  const scope = useTasks((state) => state.scope);
-  const projects = all.filter(isActive);
+  const all = useTasks((state) => state.teams);
+  const { scope, view, filter } = useTaskView();
+  const labels = useTasks((state) => state.labels);
+  const records = useSpaces((state) => state.records);
+  const teams = all.filter(isActive);
+  const projects = useTasks((state) => state.projects);
   const { ready: read, problem: unread, load } = useTasks();
   const [field, setField] = useState<TaskField>();
   const [templating, setTemplating] = useState(false);
@@ -29,14 +34,19 @@ export function NewTaskSheet({ open, start: from, onClose }: { open: boolean; /*
   /** The description is being written, so its tools are over the keyboard. */
   const [writing, setWriting] = useState(false);
   const { doing, problem, run } = useDoing();
-  const here = projects.find((project) => project.id === scope)?.id;
-  const blank = (projectId: string): TaskDraft => ({ project_id: projectId, title: "", description: "", status: "todo", priority: "none", assignee_user_id: scope === "mine" ? me : undefined, label_ids: [], fields: {} });
-  const [draft, setDraft] = useState(() => blank(here ?? projects[0]?.id ?? ""));
-  const setup = useSetup(draft.project_id);
+  const here = teams.find((team) => team.id === (scope === "all" ? filterTeam(filter) : scope))?.id;
+  const seedIn = (teamId: string) => {
+    const spaceId = teams.find((team) => team.id === teamId)?.space_id ?? "";
+    const isMember = (id: string) => Boolean(records?.[spaceId]?.members.some((member) => member.user_id === id));
+    return { ...viewSeed(view.id, me), ...filterSeed(filter, spaceId, labels, isMember) } as Partial<TaskDraft>;
+  };
+  const blank = (teamId: string): TaskDraft => ({ team_id: teamId, title: "", description: "", status: "todo", priority: "none", label_ids: [], fields: {}, ...seedIn(teamId) });
+  const [draft, setDraft] = useState(() => blank(here ?? teams[0]?.id ?? ""));
+  const setup = useSetup(draft.team_id);
   const templates = setup?.templates ?? [];
   const template = templates.find((item) => item.id === templateId);
-  const start = (projectId: string) => {
-    setDraft(blank(projectId));
+  const start = (teamId: string) => {
+    setDraft(blank(teamId));
     setTemplateId(undefined);
   };
   const [wasOpen, setWasOpen] = useState(open);
@@ -44,12 +54,12 @@ export function NewTaskSheet({ open, start: from, onClose }: { open: boolean; /*
     setWasOpen(open);
     // What was typed before it was closed is still there. An empty one starts again from the list.
     if (open) {
-      const projectId = from?.project_id ?? here ?? (draft.project_id || projects[0]?.id || "");
+      const teamId = from?.team_id ?? here ?? (draft.team_id || teams[0]?.id || "");
       const words = { title: draft.title, description: draft.description };
       const written = Boolean(words.title.trim() || words.description.trim());
-      if (!written) start(projectId);
+      if (!written) start(teamId);
       // Added somewhere else, so what was typed goes there.
-      if (from) setDraft({ ...(written && projectId === draft.project_id ? draft : { ...blank(projectId), ...(written ? words : {}) }), ...from });
+      if (from) setDraft({ ...(written && teamId === draft.team_id ? draft : { ...blank(teamId), ...(written ? words : {}) }), ...from });
       setWriting(false);
     }
   }
@@ -59,20 +69,29 @@ export function NewTaskSheet({ open, start: from, onClose }: { open: boolean; /*
 
   const change = (next: TaskChange) => setDraft((now) => changedDraft(now, next, setup));
   const words = useWriting(draft.description, (value) => change({ description: value }), description);
-  const project = projects.find((item) => item.id === draft.project_id);
+  const team = teams.find((item) => item.id === draft.team_id);
   const moveTo = (id: string) => {
-    const left = projects.find((item) => item.id === id)?.space_id !== project?.space_id;
+    const left = teams.find((item) => item.id === id)?.space_id !== team?.space_id;
     setTemplateId(undefined);
-    // Columns and fields are a project's own, and people and labels a Space's, so those don't come along.
-    setDraft((now) => ({ ...now, project_id: id, column_id: undefined, fields: {}, ...(left ? { label_ids: [], assignee_user_id: now.assignee_user_id === me ? me : undefined } : {}) }));
+    // Columns, fields, cycles and sizes are a team's own, and people and labels a Space's, so those don't come along.
+    setDraft((now) => ({
+      ...now,
+      team_id: id,
+      column_id: undefined,
+      cycle_id: undefined,
+      estimate: undefined,
+      fields: {},
+      ...(projects.some((project) => project.id === now.project_id && project.team_ids.includes(id)) ? {} : { project_id: undefined, milestone_id: undefined }),
+      ...(left ? { label_ids: [], assignee_user_id: now.assignee_user_id === me ? me : undefined } : {}),
+    }));
   };
-  const ready = Boolean(draft.title.trim() && project);
+  const ready = Boolean(draft.title.trim() && team);
   const create = () => {
-    if (!ready || !project || doing) return;
-    void run("create", () => useTasks.getState().create(project.space_id, draftedTask(draft, setup))).then((worked) => {
+    if (!ready || !team || doing) return;
+    void run("create", () => useTasks.getState().create(team.space_id, draftedTask(draft, setup))).then((worked) => {
       if (!worked) return;
       if (another) return setDraft((now) => ({ ...now, title: template?.title ?? "", description: template?.description ?? "" }));
-      start(project.id);
+      start(team.id);
       onClose();
     });
   };
@@ -84,9 +103,9 @@ export function NewTaskSheet({ open, start: from, onClose }: { open: boolean; /*
       label="New task"
       footer={
         <>
-          {writing && project ? (
+          {writing && team ? (
             <View className="border-t-[0.5px] border-charcoal-border pt-1">
-              <PeopleToMention writing={words} spaceId={project.space_id} />
+              <PeopleToMention writing={words} spaceId={team.space_id} />
               <WritingBar writing={words} />
             </View>
           ) : null}
@@ -97,7 +116,7 @@ export function NewTaskSheet({ open, start: from, onClose }: { open: boolean; /*
         </>
       }
     >
-      {projects.length ? (
+      {teams.length ? (
         <>
           <TextInput
             autoFocus
@@ -124,20 +143,20 @@ export function NewTaskSheet({ open, start: from, onClose }: { open: boolean; /*
           {problem ? <Notice tone="error" message={problem} className="mx-3 mt-3" /> : null}
         </>
       ) : !read ? (
-        <View className="h-40"><PaneLoading label="Reading your projects" problem={unread} onRetry={() => void load()} /></View>
+        <View className="h-40"><PaneLoading label="Reading your teams" problem={unread} onRetry={() => void load()} /></View>
       ) : (
         <View>
           <EmptyState
-            title="No projects yet"
+            title="No teams yet"
             action={{
-              label: "New project",
+              label: "New team",
               onPress: () => {
                 onClose();
-                navigation.navigate("NewProject");
+                navigation.navigate("NewTeam");
               },
             }}
           />
-          <Text tone="muted" className="px-6 text-center">A task belongs to a project.</Text>
+          <Text tone="muted" className="px-6 text-center">A task belongs to a team.</Text>
         </View>
       )}
       <TaskFieldSheet field={field} task={draft} onChange={change} onMove={moveTo} onClose={() => setField(undefined)} />

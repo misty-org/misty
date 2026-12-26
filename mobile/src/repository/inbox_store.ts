@@ -2,7 +2,7 @@
 // sign-in it has there.
 import { appendTrackerPage, type TrackerResult } from "@misty/work/git/tracker_pages";
 import { askApp } from "@misty/work/host/app_requests";
-import { trackerProvider } from "@misty/work/tasks/project_source";
+import { trackerProvider } from "@misty/work/tasks/team_source";
 import { readTrackerViews, type TrackerState, type TrackerView } from "@misty/ui/review";
 import { useEffect } from "react";
 import { create } from "zustand";

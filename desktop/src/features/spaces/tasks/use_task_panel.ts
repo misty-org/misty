@@ -11,21 +11,28 @@ import type {
 } from "@misty/work/tasks/task_types";
 import type { TaskViewProps } from "./TaskPanel";
 
+/** The last tasks that were opened, so that going back to one shows it at once. */
+const opened = new Map<string, TaskDetail>();
+const openedLimit = 60;
+
 export function useTaskDetail(spaceId: string, taskId: string) {
-  const [detail, setDetail] = useState<TaskDetail | null>(null);
+  const [detail, setDetail] = useState<TaskDetail | null>(() => opened.get(taskId) ?? null);
   const [failed, setFailed] = useState(false);
   const load = useCallback(() => {
     setFailed(false);
     tasksAPI.task(spaceId, taskId).then(
-      (next) => setDetail(next),
+      (next) => {
+        opened.delete(taskId);
+        opened.set(taskId, next);
+        const [oldest] = opened.keys();
+        if (opened.size > openedLimit && oldest) opened.delete(oldest);
+        setDetail(next);
+      },
       () => setFailed(true),
     );
   }, [spaceId, taskId]);
-  useEffect(() => {
-    setDetail(null);
-    load();
-  }, [load]);
-  useTaskEvents(spaceId, (event) => {
+  useEffect(load, [load]);
+  useTaskEvents([spaceId], (event) => {
     const about = String(event.payload.task_id ?? "");
     const changed = event.payload.task as SpaceTask | undefined;
     if (about === taskId || changed?.parent_task_id === taskId) load();
@@ -52,25 +59,28 @@ export function useTaskKeys(
     const root = event.currentTarget;
     const click = (field: string) =>
       root.querySelector<HTMLElement>(`[data-task-field="${field}"]`)?.click();
-    const change = (next: TaskChange) =>
-      void props.onUpdate(current, next).catch((error: unknown) =>
-        notify({
-          message: error instanceof Error ? error.message : "That change didn't save.",
-          tone: "error",
-        }),
-      );
+    const change = (next: TaskChange) => void props.onUpdate(current, next).catch(() => undefined);
     switch (action) {
       case "status":
       case "priority":
       case "assignee":
       case "labels":
       case "due":
+      case "team":
       case "project":
+      case "cycle":
+      case "estimate":
         click(action);
         break;
       case "assign_me":
         change({ assignee_user_id: props.me });
         notify({ message: "Assigned to you" });
+        break;
+      case "follow":
+        props.onFollow(!props.followed);
+        notify({
+          message: props.followed ? "You won't hear about it" : "You'll hear about it",
+        });
         break;
       case "clear_due":
         change({ due_on: "" });
@@ -91,6 +101,7 @@ export function useTaskKeys(
       case "blocked_by":
       case "blocks":
       case "related":
+      case "duplicate":
         setPicker(action);
         break;
       case "set_parent":

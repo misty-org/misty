@@ -22,7 +22,7 @@ import type { TrustedDeviceRecord } from "@misty/work/devices/device_trust_types
 import { DOMAIN_BOT_CARD, botCardSignPayload } from "@misty/work/devices/signed_records";
 import { apiRequest } from "@/api/client/request";
 import { useHostsStore } from "@/features/account";
-import { useSpacesStore } from "@/features/spaces";
+import { useSpacesStore, useTeamListResource } from "@/features/spaces";
 import { createBotId, type StoredBotRecord, type UpsertBotInput } from "@/features/sessions";
 import {
   checkBiometricAvailability,
@@ -34,6 +34,8 @@ import { requestOpenRoute } from "@/shared/lib/open_route";
 import { useCurrentDeviceId } from "./bot_registry";
 import {
   fallbackTrustedDevices,
+  cardFolders,
+  cardTeams,
   isBypassRisky,
   isRaisingBotPowers,
   parseCsvList,
@@ -77,7 +79,9 @@ export function BotEditorDialog({
   const [dailyMinutes, setDailyMinutes] = useState("60");
   const [dailyDollars, setDailyDollars] = useState("");
   const [sitesInput, setSitesInput] = useState("");
-  const [projectsInput, setProjectsInput] = useState("");
+  const [foldersInput, setFoldersInput] = useState("");
+  const [teamIds, setTeamIds] = useState<string[]>([]);
+  const teams = useTeamListResource(usualSpaceId).data;
   const [openWebEnabled, setOpenWebEnabled] = useState(false);
   const [commandLineEnabled, setCommandLineEnabled] = useState(false);
 
@@ -105,7 +109,9 @@ export function BotEditorDialog({
         : "",
     );
     setSitesInput(existing?.card?.sites?.map((site) => site.label || site.origin).join(", ") ?? "");
-    setProjectsInput(existing?.card?.allowed_projects?.join(", ") ?? "");
+    const reach = existing?.card?.allowed_projects ?? [];
+    setFoldersInput(cardFolders(reach).join(", "));
+    setTeamIds(cardTeams(reach));
     setOpenWebEnabled(Boolean(existing?.card?.open_web_enabled));
     setCommandLineEnabled(Boolean(existing?.card?.command_line_enabled));
 
@@ -179,7 +185,7 @@ export function BotEditorDialog({
       model: model.trim(),
       usual_space_id: usualSpaceId || null,
       allowed_spaces: usualSpaceId ? [usualSpaceId] : [],
-      allowed_projects: parseCsvList(projectsInput),
+      allowed_projects: [...cardFolders(parseCsvList(foldersInput)), ...teamIds],
       sites: parseSiteOrigins(sitesInput),
       open_web_enabled: openWebEnabled,
       command_line_enabled: commandLineEnabled,
@@ -202,13 +208,19 @@ export function BotEditorDialog({
     model,
     openWebEnabled,
     permissionMode,
-    projectsInput,
+    foldersInput,
     provider,
     selectedDeviceId,
     sitesInput,
+    teamIds,
     usualSpaceId,
   ]);
 
+  const typedFolders = parseCsvList(foldersInput);
+  const foldersError =
+    cardFolders(typedFolders).length < typedFolders.length
+      ? "Type a folder's whole path, such as /Users/you/code/shop."
+      : undefined;
   const raisingPowers = useMemo(
     () => isRaisingBotPowers(existing?.card ?? null, draftCard),
     [existing?.card, draftCard],
@@ -227,6 +239,7 @@ export function BotEditorDialog({
         card: draftCard,
         defaultDeviceName: selectedDeviceName,
         usualSpaceName: selectedSpaceName,
+        teams,
         cardVersion: nextVersion,
         signerDeviceName:
           effectiveTrusted.find((d) => d.device_id === currentDeviceId)?.name || "This computer",
@@ -242,6 +255,7 @@ export function BotEditorDialog({
       nextVersion,
       selectedDeviceName,
       selectedSpaceName,
+      teams,
     ],
   );
 
@@ -262,7 +276,7 @@ export function BotEditorDialog({
   }
 
   async function handleConfirmCard() {
-    if (blockedOnPlatform) return;
+    if (blockedOnPlatform || foldersError) return;
     setBusy(true);
     setFormError(null);
     try {
@@ -377,7 +391,10 @@ export function BotEditorDialog({
               onProviderChange={setProvider}
               usualSpaceId={usualSpaceId}
               spaceOptions={spaceSelectOptions}
-              onUsualSpaceChange={setUsualSpaceId}
+              onUsualSpaceChange={(id) => {
+                setUsualSpaceId(id);
+                if (id !== usualSpaceId) setTeamIds([]);
+              }}
               defaultDeviceId={defaultDeviceId}
               deviceOptions={deviceSelectOptions}
               onDefaultDeviceChange={setDefaultDeviceId}
@@ -403,8 +420,12 @@ export function BotEditorDialog({
               onDailyDollarsChange={setDailyDollars}
               sitesInput={sitesInput}
               onSitesInputChange={setSitesInput}
-              projectsInput={projectsInput}
-              onProjectsInputChange={setProjectsInput}
+              foldersInput={foldersInput}
+              foldersError={foldersError}
+              onFoldersInputChange={setFoldersInput}
+              teams={teams ?? []}
+              teamIds={teamIds}
+              onTeamIdsChange={setTeamIds}
               openWebEnabled={openWebEnabled}
               onOpenWebChange={setOpenWebEnabled}
               commandLineEnabled={commandLineEnabled}

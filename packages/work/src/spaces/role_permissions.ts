@@ -63,9 +63,9 @@ export const permissionGroups: PermissionGroup[] = [
     ],
   },
   {
-    title: "Projects and artifacts",
+    title: "Teams and artifacts",
     permissions: [
-      { permission: "projects.create", label: "Make Projects" },
+      { permission: "teams.create", label: "Make teams" },
       { permission: "tasks.manage", label: "Manage others' tasks" },
       { permission: "artifacts.write", label: "Save artifacts" },
       { permission: "artifacts.manage", label: "Manage artifacts" },

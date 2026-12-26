@@ -105,8 +105,7 @@ export function workspaceSurfaceFromRoute(pathname: string): OpenWorkspaceSurfac
   return null;
 }
 
-export type DesktopPage =
-  "workbench" | "skills" | "agent-tasks" | "calendar" | "memory" | "hub" | "mobile";
+export type DesktopPage = "workbench" | "skills" | "agent-tasks" | "memory" | "hub" | "mobile";
 const TOP_LEVEL_DESKTOP_PAGES: Record<string, DesktopPage> = {
   "/work": "workbench",
   "/workbench": "workbench",
@@ -117,7 +116,8 @@ const TOP_LEVEL_DESKTOP_PAGES: Record<string, DesktopPage> = {
   "/files": "workbench",
   "/tasks": "agent-tasks",
   "/agent-tasks": "agent-tasks",
-  "/calendar": "calendar",
+  // The calendar is a view of Tasks.
+  "/calendar": "agent-tasks",
   "/memory": "memory",
   "/hub": "hub",
   "/activity": "workbench",
@@ -143,7 +143,6 @@ const spaceToolTitles: Record<SpaceWorkspaceTool, string> = {
   workbench: "Work",
   skills: "Skills",
   "agent-tasks": "Tasks",
-  calendar: "Calendar",
   memory: "Memory",
   mobile: "Mobile",
   hub: "Hub",

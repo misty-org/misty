@@ -1,9 +1,10 @@
 import { groupingNames, isScheduled, layoutNames, shownFacts, sortFields, sortFrom, weekStarts, type TaskGrouping, type TaskLayout } from "@misty/work/tasks/task_display";
-import type { ProjectField } from "@misty/work/tasks/task_types";
+import type { TeamField } from "@misty/work/tasks/task_types";
 import { BottomSheet, Button, ButtonPair, ChoiceGroup, PropertyChip, RowGroup, SectionHeading, SwitchRow } from "@misty/ui-native";
 import { View } from "react-native";
 import { useTasks, useTaskView } from "@/model/task_store";
 import { layOut } from "./PageSheets";
+import { usePlanning } from "./use_planning";
 
 const optionsOf = <Value extends string>(names: Record<Value, string>) => (Object.keys(names) as Value[]).map((value) => ({ value, label: names[value] }));
 const layouts = optionsOf<TaskLayout>(layoutNames);
@@ -11,8 +12,9 @@ const groupings = optionsOf<TaskGrouping>(groupingNames);
 const flipped = <Value,>(all: readonly Value[], value: Value) => (all.includes(value) ? all.filter((item) => item !== value) : [...all, value]);
 
 /** How the open view looks. The tasks change behind it as things are picked. */
-export function ViewSheet({ open, fields, onClose }: { open: boolean; fields: readonly ProjectField[]; onClose: () => void }) {
+export function ViewSheet({ open, fields, onClose }: { open: boolean; fields: readonly TeamField[]; onClose: () => void }) {
   const { display } = useTaskView();
+  const { uses } = usePlanning();
   const { changeDisplay: change, resetDisplay } = useTasks.getState();
   const { layout, sort, hidden, hiddenFields } = display;
   const scheduled = isScheduled(layout);
@@ -44,7 +46,7 @@ export function ViewSheet({ open, fields, onClose }: { open: boolean; fields: re
         {layout === "list" ? (
           <View>
             <SectionHeading title="Group by" />
-            <View className="px-3"><ChoiceGroup label="Group by" value={display.groupBy} options={groupings} onChange={(groupBy) => change({ groupBy })} /></View>
+            <View className="px-3"><ChoiceGroup label="Group by" value={display.groupBy} options={groupings.filter(({ value }) => uses(value))} onChange={(groupBy) => change({ groupBy })} /></View>
           </View>
         ) : null}
         {scheduled ? (
@@ -65,7 +67,7 @@ export function ViewSheet({ open, fields, onClose }: { open: boolean; fields: re
             <View>
               <SectionHeading title="Sort by" />
               <View className="flex-row flex-wrap gap-1.5 px-4 pt-1">
-                {sortFields.map(({ value, label }) => <PropertyChip key={value} label="Sort by" value={label} selected={value === sort.field} onPress={() => change({ sort: value === sort.field ? sort : sortFrom(value) })} />)}
+                {sortFields.filter(({ value }) => uses(value)).map(({ value, label }) => <PropertyChip key={value} label="Sort by" value={label} selected={value === sort.field} onPress={() => change({ sort: value === sort.field ? sort : sortFrom(value) })} />)}
               </View>
               {sort.field === "manual" ? null : (
                 <View className="px-3 pt-2">
@@ -76,7 +78,7 @@ export function ViewSheet({ open, fields, onClose }: { open: boolean; fields: re
             <View>
               <SectionHeading title={layout === "board" ? "Show on cards" : "Show on rows"} />
               <View className="flex-row flex-wrap gap-1.5 px-4 pt-1">
-                {shownFacts.map(({ value, label }) => chip(value, label, !hidden.includes(value), () => change({ hidden: flipped(hidden, value) })))}
+                {shownFacts.filter(({ value }) => uses(value)).map(({ value, label }) => chip(value, label, !hidden.includes(value), () => change({ hidden: flipped(hidden, value) })))}
                 {fields.map(({ id, name }) => chip(id, name, !hiddenFields.includes(id), () => change({ hiddenFields: flipped(hiddenFields, id) })))}
               </View>
             </View>

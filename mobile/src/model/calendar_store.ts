@@ -5,7 +5,6 @@ import {
   type UpdateCalendarSettingsInput,
 } from "@misty/work/calendar/calendar_api";
 import type {
-  CalendarAssignedTask,
   CalendarChangeRecord,
   CalendarEventRecord,
   CalendarSettingsRecord,
@@ -68,8 +67,6 @@ type CalendarState = {
   suggestions: CalendarChangeRecord[];
   recentChanges: CalendarChangeRecord[];
   shortfalls: CalendarShortfall[];
-  /** Tasks assigned to me in my Spaces, due this week. They are changed in their Space. */
-  assignedTasks: CalendarAssignedTask[];
   pagesById: Record<string, OwnerPageRecord>;
   loaded: boolean;
   problem?: string;
@@ -120,7 +117,6 @@ export const useCalendar = create<CalendarState>()(
       suggestions: [],
       recentChanges: [],
       shortfalls: [],
-      assignedTasks: [],
       pagesById: {},
       loaded: false,
       problem: undefined,
@@ -174,7 +170,6 @@ export const useCalendar = create<CalendarState>()(
             suggestions: range.suggestions.filter((item) => item.state === "suggested"),
             recentChanges: changes.filter((item) => item.state === "applied" || item.state === "accepted"),
             shortfalls: range.shortfalls,
-            assignedTasks: range.assigned_tasks,
             pagesById: nextPages,
             loaded: true,
             problem: undefined,
@@ -292,7 +287,6 @@ export const useCalendar = create<CalendarState>()(
         suggestions,
         recentChanges,
         shortfalls,
-        assignedTasks,
         pagesById,
       }) => ({
         weekStart,
@@ -301,7 +295,6 @@ export const useCalendar = create<CalendarState>()(
         suggestions,
         recentChanges,
         shortfalls,
-        assignedTasks,
         pagesById,
       }),
       version: 1,

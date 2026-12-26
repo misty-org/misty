@@ -1,4 +1,4 @@
-import { addView, layOutView, layoutNames, renameView, type TaskLayout } from "@misty/work/tasks/task_display";
+import { addView, isBuiltInView, layOutView, layoutNames, renameView, type TaskLayout } from "@misty/work/tasks/task_display";
 import { ActionSheet, afterSheet, ConfirmSheet, Field } from "@misty/ui-native";
 import { CalendarDays, ChartGantt, CopyPlus, Kanban, List, Pencil, Trash2, type LucideIcon } from "lucide-react-native";
 import { useState } from "react";
@@ -6,7 +6,7 @@ import { useTasks, useTaskView } from "@/model/task_store";
 
 export const layoutIcons: Record<TaskLayout, LucideIcon> = { list: List, board: Kanban, calendar: CalendarDays, timeline: ChartGantt };
 
-/** What can be done with a saved view. */
+/** What can be done with a view. The ones every list has keep their names and stay. */
 export function ViewMenu({ viewId, onClose }: { /** Nothing is open while it is undefined. */ viewId?: string; onClose: () => void }) {
   const { views } = useTaskView();
   const [about, setAbout] = useState(viewId);
@@ -16,6 +16,7 @@ export function ViewMenu({ viewId, onClose }: { /** Nothing is open while it is 
   const [name, setName] = useState("");
   const { changeViews, copyView, dropView } = useTasks.getState();
   if (!view) return null;
+  const own = !isBuiltInView(view.id);
   return (
     <>
       <ActionSheet
@@ -23,16 +24,20 @@ export function ViewMenu({ viewId, onClose }: { /** Nothing is open while it is 
         onClose={onClose}
         label={view.name}
         rows={[
-          {
-            label: "Rename",
-            icon: Pencil,
-            onPress: () => {
-              setName(view.name);
-              afterSheet(() => setDoing("rename"));
-            },
-          },
+          ...(own
+            ? [
+                {
+                  label: "Rename",
+                  icon: Pencil,
+                  onPress: () => {
+                    setName(view.name);
+                    afterSheet(() => setDoing("rename"));
+                  },
+                },
+              ]
+            : []),
           { label: "Duplicate", icon: CopyPlus, onPress: () => copyView(view.id) },
-          ...(views.length > 1 ? [{ label: "Delete", icon: Trash2, danger: true, onPress: () => afterSheet(() => setDoing("delete")) }] : []),
+          ...(own ? [{ label: "Delete", icon: Trash2, danger: true, onPress: () => afterSheet(() => setDoing("delete")) }] : []),
         ]}
       />
       <ConfirmSheet open={doing === "rename"} onClose={() => setDoing(undefined)} title="Rename view" confirm="Rename" disabled={!name.trim()} onConfirm={() => changeViews((now) => renameView(now, view.id, name))}>

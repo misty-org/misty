@@ -17,13 +17,13 @@ const labelTone = 3;
 
 const steps: Step[] = [
   {
-    title: "Welcome to Projects",
+    title: "Welcome to Teams",
     status: "done",
     priority: "none",
     start: -5,
     due: -5,
     description: [
-      "This Project is where your team's work with agents lives: its tasks, its agents, their memory and the artifacts everyone shares.",
+      "This Team is where your team's work with agents lives: its tasks, its agents, their memory and the artifacts everyone shares.",
       "These tasks walk you through it. Tick each one off as you go, or delete them all once you know your way around.",
     ].join("\n\n"),
   },
@@ -39,7 +39,7 @@ const steps: Step[] = [
     ],
     description: [
       "An agent is yours to make: a name, instructions and a face, running on one engine (Claude Code, Codex, Grok or Antigravity).",
-      "1. In the sidebar, press **+** next to Agents.\n2. Pick this Project, and an engine, or install one if you don't have it yet.\n3. Tell it what it's for in a sentence or two.",
+      "1. In the sidebar, press **+** next to Agents.\n2. Pick this Team, and an engine, or install one if you don't have it yet.\n3. Tell it what it's for in a sentence or two.",
     ].join("\n\n"),
   },
   {
@@ -64,8 +64,8 @@ const steps: Step[] = [
     start: 1,
     due: 3,
     description: [
-      "What an agent makes stays on this device until you add it to the Project's artifacts, where everyone in the Project sees it and every upload is a new version you can go back to.",
-      '1. Ask your agent for something to keep, like "make a logo for this project".\n2. Add it to artifacts, or ask the agent to.\n3. Find it under Artifacts, with every version.',
+      "What an agent makes stays on this device until you add it to the Team's artifacts, where everyone in the Team sees it and every upload is a new version you can go back to.",
+      '1. Ask your agent for something to keep, like "make a logo for this team".\n2. Add it to artifacts, or ask the agent to.\n3. Find it under Artifacts, with every version.',
     ].join("\n\n"),
   },
   {
@@ -84,7 +84,7 @@ const steps: Step[] = [
     status: "backlog",
     priority: "none",
     description: [
-      "Your agents keep notes in this Project as they work: what you prefer, what they learned. You can read and change every one.",
+      "Your agents keep notes in this Team as they work: what you prefer, what they learned. You can read and change every one.",
       "1. Open a chat with your agent.\n2. Open **Activity** and choose **Memory**.",
     ].join("\n\n"),
   },
@@ -99,7 +99,7 @@ const steps: Step[] = [
     title: "Sort your tasks with labels",
     status: "backlog",
     priority: "none",
-    description: `Labels group tasks across statuses. These tasks wear **${labelName}**; make your own from Labels in this Project's menu.`,
+    description: `Labels group tasks across statuses. These tasks wear **${labelName}**; make your own from Labels in this Team's menu.`,
   },
 ];
 
@@ -121,11 +121,11 @@ async function labelIn(
   return fresh ?? tasksAPI.createLabel(spaceId, labelName, labelTone);
 }
 
-/** Fills a first project with tasks that show the way around. */
+/** Fills a first team with tasks that show the way around. */
 export async function createGettingStarted(
   tasksAPI: TasksAPI,
   spaceId: string,
-  projectId: string,
+  teamId: string,
   options: { labels?: TaskLabel[]; assignee?: string } = {},
 ): Promise<SpaceTask[]> {
   const label = await labelIn(tasksAPI, spaceId, options.labels ?? []);
@@ -135,7 +135,7 @@ export async function createGettingStarted(
   const made: SpaceTask[] = [];
   for (const step of steps) {
     const task = await tasksAPI.createTask(spaceId, {
-      project_id: projectId,
+      team_id: teamId,
       title: step.title,
       description: step.description,
       status: step.status,
@@ -148,7 +148,7 @@ export async function createGettingStarted(
     made.push(task);
     for (const [title, done] of step.subtasks ?? []) {
       await tasksAPI.createTask(spaceId, {
-        project_id: projectId,
+        team_id: teamId,
         title,
         status: done ? "done" : "todo",
         parent_task_id: task.id,

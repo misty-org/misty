@@ -25,7 +25,7 @@ export function CalendarDetailsBar({
           <SearchField
             ref={searchBox}
             aria-label="Search the calendar"
-            placeholder="Search events"
+            placeholder="Search tasks and events"
             containerClassName="flex-1"
             value={query}
             onChange={(event) => onQuery(event.target.value)}

@@ -21,7 +21,7 @@ export function LabelChoices({ spaceId, picked, onChange }: { spaceId: string; p
     );
   return (
     <>
-      {labels.length ? null : <Text tone="muted" className="px-4 py-2">Labels sort tasks across every project in this Space.</Text>}
+      {labels.length ? null : <Text tone="muted" className="px-4 py-2">Labels sort tasks across every team in this Space.</Text>}
       {labels.map((label) => {
         const on = picked.includes(label.id);
         return (

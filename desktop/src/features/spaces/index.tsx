@@ -81,13 +81,12 @@ export { conversationName, directPeer } from "./chat/sidebar/conversation_groups
 export { channelAudience } from "@misty/work/spaces/channel_audience";
 export { conversationPath, spaceChatPath } from "./chat/chat_route";
 export { spaceTasksPath } from "./tasks/tasks_route";
-export { useProjectListResource } from "./tasks/use_tasks";
+export { useTeamListResource } from "./tasks/use_tasks";
 export {
   followProjectCheckouts,
   useProjectRepositoryStore,
 } from "./tasks/project_repository_store";
-export type { SpaceProject } from "@misty/work/tasks/task_types";
-export { projectArtifacts, type ProjectPartProps } from "./tasks/project_ports";
+export type { SpaceTeam } from "@misty/work/tasks/task_types";
 export { remoteBotsPort, teamRequest } from "./chat/chat_agent_ports";
 export { beginTeamRequest } from "./chat/mention_runs";
 export { WorkbenchRequest } from "./chat/WorkbenchRequest";
@@ -124,6 +123,6 @@ export { SpaceInvitations } from "./components/SpaceInvitations";
 export { projectRepositoryPort } from "./tasks/project_ports";
 export { SourceControlSection } from "./tasks/SourceControlSection";
 export { isPrivateAudience } from "@misty/work/spaces/channel_audience";
-export { GlobalWorkbenchTasksPage } from "./tasks/TaskLists";
+export { UnifiedTasksPage } from "./tasks/UnifiedTasksPage";
 export { issueTemplateSource } from "./tasks/issue_templates";
 export { promptForDevice } from "./tasks/source_instructions";

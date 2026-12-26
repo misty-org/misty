@@ -2,22 +2,29 @@ import {
   SearchablePicker,
   TaskChip,
   TaskStatusMark,
+  dayString,
   type TaskControls,
   type TaskFacts,
 } from "@misty/ui";
+import { Diamond, Triangle } from "lucide-react";
+import { CycleIcon, ProjectMark } from "./ToneIcon";
 import { TaskFace, type TaskPeople } from "./TaskFace";
 import { assigneeChange, assigneeValue } from "./TaskMenus";
-import { assigneeOptions, priorityOptions } from "./TaskProperties";
+import { assigneeOptions, priorityOptions, statusChoiceOptions } from "./TaskProperties";
 import { TaskDatePicker, TaskLabelPicker } from "./TaskPickers";
-import { dueState, dueWords, fullDay } from "@misty/work/tasks/task_dates";
-import type { TaskShown } from "@misty/work/tasks/task_display";
+import { statusChoiceChange, statusChoiceValue } from "@misty/work/tasks/task_columns";
+import { cycleName } from "@misty/work/tasks/cycles";
+import { estimateName } from "@misty/work/tasks/estimates";
+import type { SpaceProject, TeamCycle } from "@misty/work/tasks/project_types";
+import { dueState, dueWords, fullDay, plainDay } from "@misty/work/tasks/task_dates";
+import type { TaskAdded, TaskShown } from "@misty/work/tasks/task_display";
 import { checklistOf } from "@misty/work/tasks/task_view";
 import { fieldWords } from "@misty/work/tasks/task_fields";
 import { recurrenceWords } from "@misty/work/tasks/recurrence";
 import {
   taskIsOpen,
-  type ProjectField,
-  type ProjectSetup,
+  type TeamField,
+  type TeamSetup,
   type SpaceTask,
   type TaskChange,
   type TaskLabel,
@@ -28,14 +35,26 @@ export function shortDue(due?: string, closed = false) {
   return due ? dueWords(due, closed) : undefined;
 }
 
+/** What a row's marks can be changed to. Each Space has its own people and labels. */
 export interface TaskChipContext {
-  spaceId: string;
-  people: TaskPeople;
-  labels: TaskLabel[];
-  setups?: ProjectSetup[];
+  peopleOf(task: SpaceTask): TaskPeople;
+  labelsOf(task: SpaceTask): TaskLabel[];
+  setupOf(task: SpaceTask): TeamSetup | undefined;
+  projects: readonly SpaceProject[];
+  cycles: readonly TeamCycle[];
   onChange(task: SpaceTask, change: TaskChange): void;
   onLabelMade(): void;
 }
+
+const momentWords: Record<TaskAdded, string> = { created: "Created", updated: "Updated" };
+
+/** When a task was made or last changed, for the rows that show it. */
+export const taskMoments = (task: SpaceTask, added: readonly TaskAdded[]) =>
+  added.map((fact) => {
+    const day = dayString(new Date(fact === "created" ? task.created_at : task.updated_at));
+    const name = momentWords[fact];
+    return { name, value: plainDay(day), label: `${name} ${fullDay(day)}` };
+  });
 
 function taskControls(
   task: SpaceTask,
@@ -43,7 +62,19 @@ function taskControls(
   skipEmptyPriority = false,
 ): TaskControls {
   const change = (next: TaskChange) => context.onChange(task, next);
+  const setup = context.setupOf(task);
   return {
+    status: (mark) => (
+      <SearchablePicker
+        label="Status"
+        value={statusChoiceValue(task, setup)}
+        options={statusChoiceOptions(setup)}
+        searchLabel="Change status…"
+        emptyLabel="No status matches"
+        onPick={(value) => change(statusChoiceChange(value))}
+        trigger={<TaskChip label={`Status of ${task.key}`}>{mark}</TaskChip>}
+      />
+    ),
     ...(skipEmptyPriority && task.priority === "none"
       ? {}
       : {
@@ -63,10 +94,7 @@ function taskControls(
       <SearchablePicker
         label="Assignee"
         value={assigneeValue(task)}
-        options={assigneeOptions(
-          context.people,
-          context.setups?.find((setup) => setup.project_id === task.project_id),
-        )}
+        options={assigneeOptions(context.peopleOf(task))}
         searchLabel="Assign to…"
         emptyLabel="Nobody matches"
         onPick={(value) => change(assigneeChange(value))}
@@ -85,8 +113,8 @@ function taskControls(
     ),
     labels: (dots) => (
       <TaskLabelPicker
-        spaceId={context.spaceId}
-        labels={context.labels}
+        spaceId={task.space_id}
+        labels={context.labelsOf(task)}
         picked={task.label_ids}
         onCreated={context.onLabelMade}
         onToggle={(id, on) =>
@@ -100,6 +128,32 @@ function taskControls(
   };
 }
 
+/** What a task is planned in and how big it is, apart from what a list is about. */
+export function taskPlaces(
+  task: SpaceTask,
+  { projects, cycles, setupOf }: Pick<TaskChipContext, "projects" | "cycles" | "setupOf">,
+  leaves: (fact: TaskShown) => boolean,
+) {
+  const project = projects.find((item) => item.id === task.project_id);
+  const milestone = project?.milestones.find((item) => item.id === task.milestone_id);
+  const cycle = cycles.find((item) => item.id === task.cycle_id);
+  const scale = setupOf(task)?.estimates;
+  return [
+    ...(project && !leaves("project")
+      ? [{ name: project.name, mark: <ProjectMark project={project} /> }]
+      : []),
+    ...(cycle && !leaves("cycle")
+      ? [{ name: cycleName(cycle), mark: <CycleIcon aria-hidden="true" /> }]
+      : []),
+    ...(scale && task.estimate && !leaves("estimate")
+      ? [{ name: estimateName(task.estimate, scale), mark: <Triangle aria-hidden="true" /> }]
+      : []),
+    ...(milestone && !leaves("milestone")
+      ? [{ name: milestone.name, mark: <Diamond aria-hidden="true" /> }]
+      : []),
+  ];
+}
+
 export function taskFacts(
   task: SpaceTask,
   people: TaskPeople,
@@ -107,7 +161,7 @@ export function taskFacts(
   options: {
     hidden?: TaskShown[];
     hiddenFields?: string[];
-    fields?: ProjectField[];
+    fields?: TeamField[];
     chips?: TaskChipContext;
     checked?: boolean;
     subtasksOf?(task: SpaceTask): SpaceTask[];
@@ -148,17 +202,19 @@ export function taskFacts(
     dueLabel: task.due_on ? `Due ${fullDay(task.due_on)}` : undefined,
     checked: options.checked,
     repeats: task.recurrence ? recurrenceWords(task.recurrence) : undefined,
-    fields: (options.fields ?? [])
-      .filter((field) => !options.hiddenFields?.includes(field.id))
-      .map((field) => {
-        const value = task.fields[field.id];
-        if (!value || (field.kind === "checkbox" && value !== "true")) return null;
-        return {
-          name: field.name,
-          value: field.kind === "checkbox" ? "" : fieldWords(field, value),
-        };
-      })
-      .filter((field): field is { name: string; value: string } => Boolean(field)),
+    fields: [
+      ...(options.fields ?? [])
+        .filter((field) => !options.hiddenFields?.includes(field.id))
+        .map((field) => {
+          const value = task.fields[field.id];
+          if (!value || (field.kind === "checkbox" && value !== "true")) return null;
+          return {
+            name: field.name,
+            value: field.kind === "checkbox" ? "" : fieldWords(field, value),
+          };
+        })
+        .filter((field): field is { name: string; value: string } => Boolean(field)),
+    ],
     controls: options.chips
       ? taskControls(task, options.chips, options.skipEmptyPriority)
       : undefined,

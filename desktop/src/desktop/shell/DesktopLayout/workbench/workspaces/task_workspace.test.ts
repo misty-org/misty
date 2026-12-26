@@ -6,7 +6,7 @@ import { slugifyForWorkspaceName } from "@misty/work/workspaces/workspace_name";
 vi.mock("@/desktop/shell/DesktopLayout/shell_modes", () => ({ localPagePath: () => "" }));
 const task = {
   id: "abc",
-  projectId: "alpha",
+  teamId: "alpha",
   key: "AL-1",
   title: "AL-1: Closing the Café’s / dashboard",
 };
@@ -79,7 +79,7 @@ it("prefills local worktree setup from an issue or an exact reviewed pull reques
   try {
     const start = repositoryWorkspaceActions("scope", catalog);
     const source = {
-      projectId: "project",
+      teamId: "project",
       checkout: "/approved",
       number: 31,
       title: "Café / Intro",

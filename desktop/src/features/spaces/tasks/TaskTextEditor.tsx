@@ -159,6 +159,7 @@ export function TaskTextEditor({
     [spaceId, live, extraExtensions],
   );
   const handlers = useRef({ onChange, onSubmit, onEscape, onFiles });
+  const written = useRef("");
   useEffect(() => {
     handlers.current = { onChange, onSubmit, onEscape, onFiles };
   });
@@ -310,7 +311,11 @@ export function TaskTextEditor({
       },
       onUpdate: ({ editor: updated }) => {
         setEmpty(updated.isEmpty);
-        handlers.current.onChange?.(updated.getMarkdown());
+        // The editor also updates itself, as when it adds a last line to write on.
+        const next = updated.getMarkdown();
+        if (next === written.current) return;
+        written.current = next;
+        handlers.current.onChange?.(next);
       },
       onSelectionUpdate: ({ editor: updated }) => {
         const { from, empty: collapsed } = updated.state.selection;
@@ -345,6 +350,7 @@ export function TaskTextEditor({
   });
   useEffect(() => {
     editorRef.current = editor;
+    written.current = editor?.getMarkdown() ?? "";
     editorListener.current?.(editor);
     return () => editorListener.current?.(null);
   }, [editor]);
@@ -360,6 +366,7 @@ export function TaskTextEditor({
       setMarkdown: (next) => {
         if (!editor || editor.getMarkdown() === next) return;
         editor.commands.setContent(next, { contentType: "markdown", emitUpdate: false });
+        written.current = editor.getMarkdown();
         setEmpty(!next.trim());
       },
       uploadFiles: (files) => {

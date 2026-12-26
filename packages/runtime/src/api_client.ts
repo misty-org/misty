@@ -1,25 +1,27 @@
 import { MistyError } from "./errors.js";
 import { createOwnerClients } from "./api_client_owner.js";
+import { createProjectsClient } from "./api_client_projects.js";
 import type {
   ArtifactsClient,
   DirectSpaceClients,
   MessageTextSpan,
-  ProjectsClient,
   ServerApiOptions,
   SpaceArtifact,
   SpaceArtifactVersion,
   SpaceChannel,
   SpaceMember,
   SpaceMessage,
-  SpaceProject,
-  SpaceProjectSetup,
   SpaceRole,
   SpacesClient,
   SpaceTask,
   SpaceTaskLabel,
   SpaceTaskSearchHit,
+  SpaceTeam,
+  SpaceTeamSetup,
+  TeamsClient,
 } from "./api_client_types.js";
 
+export type * from "./api_client_projects.js";
 export type * from "./api_client_types.js";
 
 const GENERAL_CHANNEL_ID = "general";
@@ -306,69 +308,71 @@ export function createDirectSpaceClients(options: ServerApiOptions): DirectSpace
     usage: () => requestJson<Record<string, unknown>>(`${spacePath}/library/usage`),
   };
 
-  const projects: ProjectsClient = {
+  const teams: TeamsClient = {
     async list() {
-      return unwrapArray<SpaceProject>(await requestJson(`${spacePath}/projects`), "projects");
+      return unwrapArray<SpaceTeam>(await requestJson(`${spacePath}/teams`), "teams");
     },
-    async get(projectId) {
-      const project = (await projects.list()).find((item) => item.id === projectId);
-      if (!project) throw new MistyError("not_found", "Project not found.");
-      return project;
+    async get(teamId) {
+      const team = (await teams.list()).find((item) => item.id === teamId);
+      if (!team) throw new MistyError("not_found", "Team not found.");
+      return team;
     },
     create: (input) =>
-      sendJson<SpaceProject>(`${spacePath}/projects`, "POST", {
+      sendJson<SpaceTeam>(`${spacePath}/teams`, "POST", {
         name: input.name,
         ...(input.key === undefined ? {} : { key: input.key }),
         ...(input.description === undefined ? {} : { description: input.description }),
       }),
-    update: (projectId, input) =>
-      sendJson<SpaceProject>(`${spacePath}/projects/${encodeURIComponent(projectId)}`, "PATCH", {
+    update: (teamId, input) =>
+      sendJson<SpaceTeam>(`${spacePath}/teams/${encodeURIComponent(teamId)}`, "PATCH", {
         ...(input.name === undefined ? {} : { name: input.name }),
         ...(input.key === undefined ? {} : { key: input.key }),
         ...(input.description === undefined ? {} : { description: input.description }),
         ...(input.archived === undefined ? {} : { archived: input.archived }),
         ...(input.revision === undefined ? {} : { revision: input.revision }),
       }),
-    async listMembers(projectId) {
+    async listMembers(teamId) {
       return unwrapArray(
-        await requestJson(`${spacePath}/projects/${encodeURIComponent(projectId)}/members`),
+        await requestJson(`${spacePath}/teams/${encodeURIComponent(teamId)}/members`),
         "members",
       );
     },
-    addMember: (projectId, userId, role) =>
-      sendJson(`${spacePath}/projects/${encodeURIComponent(projectId)}/members`, "POST", {
+    addMember: (teamId, userId, role) =>
+      sendJson(`${spacePath}/teams/${encodeURIComponent(teamId)}/members`, "POST", {
         user_id: userId,
         ...(role ? { role } : {}),
       }),
-    updateMember: (projectId, userId, role) =>
+    updateMember: (teamId, userId, role) =>
       sendJson(
-        `${spacePath}/projects/${encodeURIComponent(projectId)}/members/${encodeURIComponent(userId)}`,
+        `${spacePath}/teams/${encodeURIComponent(teamId)}/members/${encodeURIComponent(userId)}`,
         "PATCH",
         { role },
       ),
-    removeMember: (projectId, userId) =>
+    removeMember: (teamId, userId) =>
       requestJson<void>(
-        `${spacePath}/projects/${encodeURIComponent(projectId)}/members/${encodeURIComponent(userId)}`,
+        `${spacePath}/teams/${encodeURIComponent(teamId)}/members/${encodeURIComponent(userId)}`,
         { method: "DELETE" },
       ),
-    async getSetup(projectId) {
-      const setups = unwrapArray<SpaceProjectSetup>(
-        await requestJson(`${spacePath}/project-setups`),
+    async getSetup(teamId) {
+      const setups = unwrapArray<SpaceTeamSetup>(
+        await requestJson(`${spacePath}/team-setups`),
         "setups",
       );
-      const found = setups.find((setup) => setup.project_id === projectId);
-      if (!found) throw new MistyError("not_found", `Project setup for "${projectId}" not found.`);
+      const found = setups.find((setup) => setup.team_id === teamId);
+      if (!found) throw new MistyError("not_found", `Team setup for "${teamId}" not found.`);
       return found;
     },
-    updateSetup: (projectId, setup) =>
-      sendJson<SpaceProjectSetup>(
-        `${spacePath}/projects/${encodeURIComponent(projectId)}/setup`,
+    updateSetup: (teamId, setup) =>
+      sendJson<SpaceTeamSetup>(
+        `${spacePath}/teams/${encodeURIComponent(teamId)}/setup`,
         "PATCH",
         setup,
       ),
     async listTasks(filter) {
       const qs = queryString({
+        team: filter?.teamId,
         project: filter?.projectId,
+        cycle: filter?.cycleId,
         scope: filter?.scope && filter.scope !== "open" ? filter.scope : undefined,
         before: filter?.before ?? filter?.cursor,
         limit: filter?.limit,
@@ -390,8 +394,10 @@ export function createDirectSpaceClients(options: ServerApiOptions): DirectSpace
         await requestJson(`${spacePath}/tasks/search${qs}`),
         "hits",
       );
-      if (filter?.projectId) {
-        hits = hits.filter((hit) => hit.project_id === filter.projectId);
+      if (filter?.teamId) {
+        // A hit names its team only by the letters of its key.
+        const { key } = await teams.get(filter.teamId);
+        hits = hits.filter((hit) => hit.task.key.slice(0, hit.task.key.lastIndexOf("-")) === key);
       }
       if (filter?.limit !== undefined && filter.limit > 0) {
         hits = hits.slice(0, filter.limit);
@@ -401,15 +407,15 @@ export function createDirectSpaceClients(options: ServerApiOptions): DirectSpace
     getTask: (taskId) =>
       requestJson<Record<string, unknown>>(`${spacePath}/tasks/${encodeURIComponent(taskId)}`),
     createTask(input) {
-      const projectId = input.projectId?.trim();
-      if (!projectId) {
-        return Promise.reject(new MistyError("invalid", "Creating a task requires projectId."));
+      const teamId = input.teamId?.trim();
+      if (!teamId) {
+        return Promise.reject(new MistyError("invalid", "Creating a task requires teamId."));
       }
       return sendJson<SpaceTask>(
         `${spacePath}/tasks`,
         "POST",
         {
-          project_id: projectId,
+          team_id: teamId,
           title: input.title,
           ...(input.description === undefined ? {} : { description: input.description }),
           ...(input.status === undefined ? {} : { status: input.status }),
@@ -418,6 +424,10 @@ export function createDirectSpaceClients(options: ServerApiOptions): DirectSpace
           ...(input.dueOn === undefined ? {} : { due_on: input.dueOn }),
           ...(input.columnId === undefined ? {} : { column_id: input.columnId }),
           ...(input.parentTaskId === undefined ? {} : { parent_task_id: input.parentTaskId }),
+          ...(input.projectId === undefined ? {} : { project_id: input.projectId }),
+          ...(input.milestoneId === undefined ? {} : { milestone_id: input.milestoneId }),
+          ...(input.cycleId === undefined ? {} : { cycle_id: input.cycleId }),
+          ...(input.estimate === undefined ? {} : { estimate: input.estimate }),
         },
         input.requestId ? { "Idempotency-Key": input.requestId } : undefined,
       );
@@ -428,16 +438,21 @@ export function createDirectSpaceClients(options: ServerApiOptions): DirectSpace
         ...(input.description === undefined ? {} : { description: input.description }),
         ...(input.status === undefined ? {} : { status: input.status }),
         ...(input.priority === undefined ? {} : { priority: input.priority }),
-        ...(input.assigneeUserId === undefined ? {} : { assignee_user_id: input.assigneeUserId }),
-        ...(input.dueOn === undefined ? {} : { due_on: input.dueOn }),
-        ...(input.columnId === undefined ? {} : { column_id: input.columnId }),
+        // The server clears these with a blank and skips a null.
+        ...(input.assigneeUserId === undefined ? {} : { assignee_user_id: input.assigneeUserId ?? "" }),
+        ...(input.dueOn === undefined ? {} : { due_on: input.dueOn ?? "" }),
+        ...(input.columnId === undefined ? {} : { column_id: input.columnId ?? "" }),
+        ...(input.projectId === undefined ? {} : { project_id: input.projectId ?? "" }),
+        ...(input.milestoneId === undefined ? {} : { milestone_id: input.milestoneId ?? "" }),
+        ...(input.cycleId === undefined ? {} : { cycle_id: input.cycleId ?? "" }),
+        ...(input.estimate === undefined ? {} : { estimate: input.estimate }),
         ...(input.archived === undefined ? {} : { archived: input.archived }),
         ...(input.revision === undefined ? {} : { revision: input.revision }),
       }),
     moveTask: (taskId, input) => {
-      if (input.projectId) {
+      if (input.teamId) {
         return sendJson<SpaceTask>(`${spacePath}/tasks/${encodeURIComponent(taskId)}/move`, "POST", {
-          project_id: input.projectId,
+          team_id: input.teamId,
           ...(input.status === undefined ? {} : { status: input.status }),
         });
       }
@@ -681,9 +696,11 @@ export function createDirectSpaceClients(options: ServerApiOptions): DirectSpace
   };
 
   const owner = createOwnerClients({ requestJson, sendJson, unwrapArray });
+  const projects = createProjectsClient({ spacePath, requestJson, sendJson, unwrapArray });
 
   return {
     artifacts,
+    teams,
     projects,
     spaces,
     ...owner,

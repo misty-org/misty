@@ -468,14 +468,14 @@ it("opens the exact review picked in the inbox and rejects a different repositor
     { ...request(2), url: url.replace("example", "other") },
   ]);
   open();
-  await screen.findByText(/no longer in the project list/);
+  await screen.findByText(/no longer in the team list/);
   expect(screen.queryByRole("button", { name: /Merge #/ })).toBeNull();
 });
 
 it("opens a paged selection on the exact repository and number", async () => {
   const remote = "https://github.com/example/fixture";
   const target = {
-    projectId: "project",
+    projectId: "team",
     url: remote + "/pull/70",
     number: 70,
     filter: "open" as const,

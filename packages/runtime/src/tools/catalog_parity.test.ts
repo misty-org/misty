@@ -19,7 +19,7 @@ describe("actions_generated.json catalog parity", () => {
       "canvas",
       "spaces",
       "library",
-      "projects",
+      "teams",
       "memory",
       "calendar",
       "pages",
@@ -60,8 +60,9 @@ describe("actions_generated.json catalog parity", () => {
       ["library", "delete"],
       ["library", "version_delete"],
       ["library", "set_visibility"],
-      ["projects", "delete"],
-      ["projects", "task_delete"],
+      ["teams", "delete"],
+      ["teams", "task_delete"],
+      ["teams", "project_delete"],
       ["memory", "delete"],
       ["bots", "update_permissions"],
     ] as const;
@@ -80,8 +81,8 @@ describe("actions_generated.json catalog parity", () => {
     const ctx: MistyToolContext = { spaceId: "sp_1", agent: { id: "ag_1", name: "Bot" } };
 
     const unknownOnTool = await router.call(
-      "projects",
-      { action: "task_create", spaceId: "sp_1", projectId: "p1", title: "Hi", assigneeId: "old_field" },
+      "teams",
+      { action: "task_create", spaceId: "sp_1", teamId: "team_1", title: "Hi", assigneeId: "old_field" },
       ctx,
     );
     expect(unknownOnTool.isError).toBe(true);
@@ -110,7 +111,7 @@ describe("actions_generated.json catalog parity", () => {
       app: {
         openArtifact: () => ({}),
         openChannel: () => ({}),
-        openProject: () => ({}),
+        openTeam: () => ({}),
         listTabs: () => [],
         focusTab: () => ({}),
         closeTab: () => ({}),
@@ -127,7 +128,7 @@ describe("actions_generated.json catalog parity", () => {
 
     const goodPage = await router.call("app", { action: "navigate", page: "calendar" }, ctx);
     expect(goodPage.isError).toBeUndefined();
-    expect(navigate).toHaveBeenCalledWith("/calendar", true);
+    expect(navigate).toHaveBeenCalledWith("/tasks?view=calendar", true);
 
     const badSetting = await router.call(
       "app",

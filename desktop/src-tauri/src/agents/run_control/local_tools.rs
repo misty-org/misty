@@ -87,6 +87,8 @@ pub(super) const READ_ONLY: &[&str] = &[
     "search.all",
     "thread.list",
     "thread.read",
+    "team.list",
+    "team.get",
     "project.list",
     "project.get",
     "label.list",

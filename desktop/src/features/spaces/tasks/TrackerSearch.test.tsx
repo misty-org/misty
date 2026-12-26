@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { TrackerPage } from "@misty/ui";
 import { WorkbenchTrackerInbox } from "./WorkbenchTrackerInbox";
 import { followProjectCheckouts, useProjectRepositoryStore } from "./project_repository_store";
-import type { SpaceProject } from "@misty/work/tasks/task_types";
+import type { SpaceTeam } from "@misty/work/tasks/task_types";
 
 const trackerList = vi.hoisted(() => vi.fn());
 vi.mock("@/features/agents/project_repository", () => ({ repositoryForgeAPI: { trackerList } }));
@@ -65,21 +65,21 @@ const show = (
   source: "issues" | "prs" = "prs",
   host: "github.com" | "gitlab.com" = "github.com",
 ) => {
-  const project = {
+  const team = {
     id: "one",
     name: "One",
     space_id: "team",
     repository_url: "https://" + host + "/org/one",
-  } as SpaceProject;
+  } as SpaceTeam;
   const select = vi.fn();
   render(
     <StrictMode>
       <WorkbenchTrackerInbox
         spaceId="team"
-        projects={[project]}
+        teams={[team]}
         source={source}
         refresh={0}
-        onProject={vi.fn()}
+        onTeam={vi.fn()}
         onPick={select}
       />
     </StrictMode>,

@@ -1,3 +1,5 @@
+import { cycleName } from "@misty/work/tasks/cycles";
+import { estimateName } from "@misty/work/tasks/estimates";
 import { statusChoiceName } from "@misty/work/tasks/task_columns";
 import { dueState, dueWords, plainDay } from "@misty/work/tasks/task_dates";
 import type { TaskDraft } from "@misty/work/tasks/task_draft";
@@ -8,16 +10,23 @@ import { Icon, PriorityMark, PropertyChip, TagDots, taskPriorityName, TaskStatus
 import { CalendarDays, CalendarRange, Repeat, SlidersHorizontal, Tag } from "lucide-react-native";
 import { View } from "react-native";
 import { useChats } from "@/model/chat_store";
-import { useProject, useSetup } from "@/model/task_store";
+import { useProject, useSetup, useTasks, useTeam } from "@/model/task_store";
 import { ProjectMark } from "./ProjectMark";
 import { TaskFace } from "./TaskFace";
-import type { TaskField } from "./TaskFieldSheet";
+import { fieldIcons, type TaskField } from "./TaskFieldSheet";
 import { useTagsOf } from "./TaskItem";
+import { TeamMark } from "./TeamMark";
 
 /** What is set on a task, each opening its own choices. */
 export function TaskChips({ task, onOpen }: { task: Omit<TaskDraft, "title" | "description">; onOpen: (field: TaskField) => void }) {
+  const team = useTeam(task.team_id);
+  const setup = useSetup(task.team_id);
   const project = useProject(task.project_id);
-  const setup = useSetup(task.project_id);
+  const cycle = useTasks((state) => state.cycles.find((item) => item.id === task.cycle_id));
+  // What the team doesn't use isn't offered, but a task that has it shows it.
+  const mayHaveProject = useTasks((state) => state.projects.some((item) => !item.archived_at && item.team_ids.includes(task.team_id)));
+  const mayHaveCycle = useTasks((state) => state.cycles.some((item) => item.team_id === task.team_id && !item.completed_at));
+  const sized = task.estimate !== undefined;
   const assignee = useChats((state) => state.people.find((person) => person.id === task.assignee_user_id));
   const labels = useTagsOf(task.label_ids);
   const due = dueState(task.due_on, !taskIsOpen(task));
@@ -74,7 +83,22 @@ export function TaskChips({ task, onOpen }: { task: Omit<TaskDraft, "title" | "d
           />
         );
       })}
-      <PropertyChip label="Project" value={project?.name ?? "Project"} empty={!project} mark={<ProjectMark id={project?.id} size="detail" />} onPress={() => onOpen("project")} />
+      {project || mayHaveProject ? (
+        <PropertyChip label="Project" value={project?.name ?? "Project"} empty={!project} mark={<ProjectMark id={project?.id} size="detail" />} onPress={() => onOpen("project")} />
+      ) : null}
+      {cycle || mayHaveCycle ? (
+        <PropertyChip label="Cycle" value={cycle ? cycleName(cycle) : "Cycle"} empty={!cycle} mark={<Icon icon={fieldIcons.cycle} size="detail" color="cream-muted" />} onPress={() => onOpen("cycle")} />
+      ) : null}
+      {sized || setup?.estimates ? (
+        <PropertyChip
+          label="Estimate"
+          value={sized ? estimateName(task.estimate!, setup?.estimates) : "Estimate"}
+          empty={!sized}
+          mark={<Icon icon={fieldIcons.estimate} size="detail" color="cream-muted" />}
+          onPress={() => onOpen("estimate")}
+        />
+      ) : null}
+      <PropertyChip label="Team" value={team?.name ?? "Team"} empty={!team} mark={<TeamMark id={team?.id} size="detail" />} onPress={() => onOpen("team")} />
     </View>
   );
 }

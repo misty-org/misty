@@ -53,6 +53,12 @@ export function parseCsvList(raw: string): string[] {
   return out;
 }
 
+/** A card's one signed list holds the folders a Bot may code in, and the ids of the teams it is kept to. */
+const isFolder = (entry: string) => /[/\\]/.test(entry) || entry.startsWith("ssh:");
+export const cardFolders = (entries: readonly string[]) => entries.filter(isFolder);
+export const cardTeams = (entries: readonly string[]) =>
+  entries.filter((entry) => !isFolder(entry));
+
 /**
  * Returns true when transitioning from `before` to `next` increases a Bot's powers
  * (which requires biometric user-present signing on supported devices).
@@ -71,6 +77,10 @@ export function isRaisingBotPowers(before: BotCardSpec | null, next: BotCardSpec
 
   const prevProjects = new Set(before.allowed_projects);
   if (next.allowed_projects.some((id) => !prevProjects.has(id))) return true;
+
+  // A card without teams on it leaves a Bot every team of its Space.
+  if (cardTeams(before.allowed_projects).length && !cardTeams(next.allowed_projects).length)
+    return true;
 
   const prevHosts = new Set(before.allowed_network_hosts);
   if (next.allowed_network_hosts.some((host) => !prevHosts.has(host))) return true;

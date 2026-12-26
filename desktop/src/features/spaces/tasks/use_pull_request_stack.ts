@@ -28,7 +28,7 @@ export function usePullRequestStack({
   checkout,
   webUrl,
   spaceId,
-  projectId,
+  teamId,
   filter,
   loading,
   failedList,
@@ -44,7 +44,7 @@ export function usePullRequestStack({
   checkout: string;
   webUrl: string | null;
   spaceId?: string;
-  projectId?: string;
+  teamId?: string;
   filter: PrStateFilter;
   loading: boolean;
   failedList: boolean;
@@ -139,7 +139,7 @@ export function usePullRequestStack({
         if (!live() || busy || !stack?.layers.includes(layer)) return;
         pickItem({
           number: layer.number,
-          projectId: projectId ?? "",
+          projectId: teamId ?? "",
           url: target.remote + "/pull/" + layer.number,
           tracker: { account: target.account, remote: target.remote },
           filter: filter === "all" || filter === layer.state ? filter : "all",

@@ -1,93 +1,43 @@
 import { Archive, Plus } from "lucide-react";
-import { Button, SectionHeading, TaskGroupCard, TaskRow, TaskStatusMark } from "@misty/ui";
-import { taskFacts, type TaskChipContext } from "./TaskFacts";
-import type { TaskPeople } from "./TaskFace";
-import type { TaskShown } from "@misty/work/tasks/task_display";
-import type { ProjectField, SpaceTask, TaskLabel, TaskStatus } from "@misty/work/tasks/task_types";
+import { Button, SectionHeading, TaskGroupCard, TaskRow } from "@misty/ui";
+import { groupMark } from "./TaskIcons";
+import { GroupNewTask, placesOf, rowOf, type TaskViewProps } from "./TaskRows";
+import type { ShownGroup } from "./use_task_page_groups";
+import type { SpaceTask } from "@misty/work/tasks/task_types";
 
-export const plainPress = { metaKey: false, ctrlKey: false, shiftKey: false };
+export function TaskList(props: TaskViewProps) {
+  const { s, g, a, menu } = props;
+  const { data, people, display, updateDisplay, openId, focusId } = s;
+  const childrenOf = (parentId: string) =>
+    s.allKnown.filter((task) => task.parent_task_id === parentId);
+  // The room for the arrow is kept only where a task has something to unfold.
+  const folds = g.ordered.some((task) => task.subtask_count > 0);
 
-export interface TaskListGroup {
-  key: string;
-  status: TaskStatus;
-  title: string;
-  tasks: SpaceTask[];
-  onAdd?(): void;
-  onArchiveDone?(): void;
-  more?: { onMore(): void };
-  onOpenGroup?(): void;
-  plain?: boolean;
-  loaded?: boolean;
-}
-
-export function TaskList({
-  groups,
-  all,
-  people,
-  labels,
-  selectedId,
-  pickedIds,
-  focusedId,
-  folded,
-  expanded,
-  hidden,
-  hiddenFields,
-  fieldsOf,
-  chips,
-  onFold,
-  onExpand,
-  onPress,
-  menu,
-}: {
-  groups: TaskListGroup[];
-  all: SpaceTask[];
-  people: TaskPeople;
-  labels: TaskLabel[];
-  selectedId: string | null;
-  pickedIds: string[];
-  focusedId: string | null;
-  folded: string[];
-  expanded: string[];
-  hidden: TaskShown[];
-  hiddenFields: string[];
-  fieldsOf(task: SpaceTask): ProjectField[];
-  chips: TaskChipContext;
-  onFold(key: string, open: boolean): void;
-  onExpand(taskId: string, open: boolean): void;
-  onPress(task: SpaceTask, event: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean }): void;
-  menu(task: SpaceTask): React.ReactNode;
-}) {
-  const childrenOf = (parentId: string) => all.filter((task) => task.parent_task_id === parentId);
-  const row = (task: SpaceTask, depth: number, path: string, byStatus = false): React.ReactNode => {
+  const row = (task: SpaceTask, depth: number, path: string): React.ReactNode => {
     const kids = task.subtask_count ? childrenOf(task.id) : [];
-    const open = expanded.includes(task.id);
+    const open = kids.length > 0 && display.expanded.includes(task.id);
     return (
       <div key={`${path}${task.id}`} className="flex flex-col">
         <TaskRow
-          {...taskFacts(task, people, labels, {
-            hidden,
-            hiddenFields,
-            fields: fieldsOf(task),
-            chips,
-            checked: pickedIds.includes(task.id),
-            subtasksOf: (parent) => childrenOf(parent.id),
-            onOpenTask: (taskId) => {
-              const child = all.find((item) => item.id === taskId);
-              if (child) onPress(child, plainPress);
-            },
-          })}
-          status={task.status}
-          hideStatus={byStatus && depth === 0}
+          {...rowOf(props, task)}
           depth={depth}
-          foldGutter
-          alignEnd
+          foldGutter={folds}
           fold={
             kids.length && depth < 6
-              ? { open, onToggle: () => onExpand(task.id, !open) }
+              ? {
+                  open,
+                  onToggle: () =>
+                    updateDisplay({
+                      expanded: open
+                        ? display.expanded.filter((id) => id !== task.id)
+                        : [...display.expanded, task.id],
+                    }),
+                }
               : undefined
           }
-          selected={task.id === selectedId || task.id === focusedId}
-          onOpen={(event) => onPress(task, event ?? plainPress)}
+          selected={task.id === openId || task.id === focusId}
+          onCheck={(event) => a.check(task, event)}
+          {...placesOf(props, task)}
           menu={() => menu(task)}
           data-task-id={depth ? undefined : task.id}
         />
@@ -95,47 +45,60 @@ export function TaskList({
       </div>
     );
   };
+
+  const setFolded = (group: ShownGroup, folded: boolean) =>
+    updateDisplay({
+      folded: folded
+        ? [...display.folded, group.foldKey]
+        : display.folded.filter((key) => key !== group.foldKey),
+    });
+  const actionOf = (group: ShownGroup) => {
+    const old = group.kind === "done" ? group.tasks.filter((task) => task.can_manage) : [];
+    if (old.length)
+      return { label: "Archive these", icon: Archive, onSelect: () => void a.archive(old) };
+    if (!a.presetOf(group)) return undefined;
+    return {
+      label: "New task",
+      icon: Plus,
+      onSelect: () => {
+        if (g.isFolded(group)) setFolded(group, false);
+        s.setAddingTo(group.key);
+      },
+    };
+  };
+
   return (
-    <div className="flex w-full min-w-0 flex-col gap-5 px-4 pt-4 pb-5">
-      {groups.map((group) => {
-        const known = group.loaded !== false;
-        if (known && !group.tasks.length) return null;
-        const open = !folded.includes(group.key);
+    <div className="flex w-full min-w-0 flex-col gap-1 px-2 pt-1 pb-16">
+      {g.groups.map((group) => {
+        const open = !g.isFolded(group);
         return (
           <TaskGroupCard
             key={group.key}
             open={open}
             data-task-group={group.key}
             header={
-              <SectionHeading
-                kind="label"
-                title={group.title}
-                mark={group.plain ? undefined : <TaskStatusMark status={group.status} bare />}
-                count={known ? group.tasks.length : undefined}
-                as="h3"
-                open={open}
-                onOpenChange={(next) => {
-                  onFold(group.key, next);
-                  if (next) group.onOpenGroup?.();
-                }}
-                action={
-                  group.onArchiveDone
-                    ? {
-                        label: "Archive all completed",
-                        icon: Archive,
-                        onSelect: group.onArchiveDone,
-                      }
-                    : group.onAdd
-                      ? { label: "New task", icon: Plus, onSelect: group.onAdd }
-                      : undefined
-                }
-              />
+              g.groupBy === "none" ? undefined : (
+                <SectionHeading
+                  as="h3"
+                  title={group.title}
+                  mark={groupMark(group, people.everyone, data.setups, s.placeProjects)}
+                  count={group.count}
+                  open={open}
+                  onOpenChange={(next) => setFolded(group, !next)}
+                  action={actionOf(group)}
+                />
+              )
             }
           >
-            {open ? group.tasks.map((task) => row(task, 0, "", !group.plain)) : null}
-            {open && group.more ? (
+            {group.tasks.map((task) => row(task, 0, ""))}
+            {s.addingTo === group.key ? <GroupNewTask s={s} a={a} group={group} /> : null}
+            {group.more ? (
               <div className="px-2 py-1">
-                <Button variant="quiet" size="sm" onClick={group.more.onMore}>
+                <Button
+                  variant="quiet"
+                  size="sm"
+                  onClick={() => void data.loadClosed(s.sources, true).catch(() => undefined)}
+                >
                   Show more
                 </Button>
               </div>

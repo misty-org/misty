@@ -22,7 +22,7 @@ import {
   terminalAPI,
   useSidePanel,
 } from "@/features/agents";
-import { useProjectListResource, useProjectRepositoryStore, type Space } from "@/features/spaces";
+import { useTeamListResource, useProjectRepositoryStore, type Space } from "@/features/spaces";
 import { openSettings } from "@/features/settings";
 import { useNavigationOwner } from "@/desktop/shell/DesktopLayout/shell_modes";
 import { useWorkspaceFolder, useVerifiedFolder, readWorkspaceFolder } from "./workspace_folder";
@@ -88,7 +88,7 @@ export function WorkspaceBody({
   space?: Space;
 }) {
   const spaceId = space?.id ?? "";
-  const project = (useProjectListResource(spaceId).data ?? []).find(
+  const project = (useTeamListResource(spaceId).data ?? []).find(
     (item) =>
       !!space && item.space_id === space.id && item.id === entry.projectId && !item.archived_at,
   );

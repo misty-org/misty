@@ -1,119 +1,81 @@
 import { Archive, Plus } from "lucide-react";
-import { Button, TaskBoard, TaskBoardColumn, TaskCard } from "@misty/ui";
-import { taskFacts, type TaskChipContext } from "./TaskFacts";
-import type { TaskPeople } from "./TaskFace";
-import { plainPress } from "./TaskList";
-import type { TaskShown } from "@misty/work/tasks/task_display";
-import type { ProjectField, SpaceTask, TaskLabel, TaskStatus } from "@misty/work/tasks/task_types";
+import { Button, SectionHeading, TaskBoard, TaskBoardColumn, TaskCard } from "@misty/ui";
+import { groupMark } from "./TaskIcons";
+import { GroupNewTask, placesOf, rowOf, type TaskViewProps } from "./TaskRows";
+import type { ShownGroup } from "./use_task_page_groups";
+import { sortedBy } from "@misty/work/tasks/task_display";
 
-export interface BoardColumn {
-  id: string;
-  title: string;
-  kind: TaskStatus;
-  tasks: SpaceTask[];
-  count: number;
-}
-
-export function TaskBoardView({
-  label,
-  columns,
-  all,
-  sortedBy,
-  onOpenTask,
-  people,
-  labels,
-  selectedId,
-  pickedIds,
-  hidden,
-  hiddenFields,
-  fieldsOf,
-  chips,
-  movable,
-  onPress,
-  onCreate,
-  onMove,
-  onArchiveDone,
-  menu,
-}: {
-  label: string;
-  columns: BoardColumn[];
-  all: SpaceTask[];
-  sortedBy?: string;
-  onOpenTask(taskId: string): void;
-  people: TaskPeople;
-  labels: TaskLabel[];
-  selectedId: string | null;
-  pickedIds: string[];
-  hidden: TaskShown[];
-  hiddenFields: string[];
-  fieldsOf(task: SpaceTask): ProjectField[];
-  chips: TaskChipContext;
-  movable: boolean;
-  onPress(task: SpaceTask, event: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean }): void;
-  onCreate(column: BoardColumn): void;
-  onMove(taskId: string, columnId: string, beforeId: string | null): void;
-  onArchiveDone?(tasks: SpaceTask[]): void;
-  menu(task: SpaceTask): React.ReactNode;
-}) {
+export function TaskBoardView(props: TaskViewProps) {
+  const { s, g, a, menu } = props;
+  const isShown = (group: ShownGroup) =>
+    s.display.showEmpty || group.tasks.length > 0 || group.unread || s.addingTo === group.key;
+  const shown = g.groups.filter(isShown);
+  const empty = g.groups.filter((group) => !isShown(group));
+  const footerOf = (group: ShownGroup) => {
+    if (s.addingTo === group.key) return <GroupNewTask s={s} a={a} group={group} />;
+    if (group.more)
+      return (
+        <Button
+          variant="quiet"
+          size="sm"
+          onClick={() => void s.data.loadClosed(s.sources, true).catch(() => undefined)}
+        >
+          Show more
+        </Button>
+      );
+    if (!a.presetOf(group)) return undefined;
+    return (
+      <Button variant="quiet" size="sm" icon={Plus} onClick={() => s.setAddingTo(group.key)}>
+        New task
+      </Button>
+    );
+  };
+  const headOf = (group: ShownGroup) => {
+    const old = group.kind === "done" ? group.tasks.filter((task) => task.can_manage) : [];
+    return {
+      id: group.key,
+      status: group.kind,
+      mark: group.kind
+        ? undefined
+        : groupMark(group, s.people.everyone, s.data.setups, s.placeProjects),
+      title: group.title,
+      count: group.count,
+      onAdd: a.presetOf(group) ? () => s.setAddingTo(group.key) : undefined,
+      action: old.length
+        ? { label: "Archive these", icon: Archive, onSelect: () => void a.archive(old) }
+        : undefined,
+    };
+  };
   return (
     <TaskBoard
-      label={label}
-      className="min-h-0 flex-1 px-4 pt-4 pb-4"
-      onMove={movable ? (cardId, column, before) => onMove(cardId, column, before) : undefined}
-      sortedBy={sortedBy}
+      label={s.team?.name ?? "Tasks"}
+      className="min-h-0 flex-1 px-2 pb-4"
+      onMove={a.move}
+      sortedBy={sortedBy(s.display.sort)}
     >
-      {columns.map((column) => {
-        const cards = column.tasks;
-        const final = column.kind === "done";
-        return (
-          <TaskBoardColumn
-            key={column.id}
-            id={column.id}
-            status={column.kind}
-            title={column.title}
-            count={column.count}
-            onAdd={final ? undefined : () => onCreate(column)}
-            action={
-              final && onArchiveDone && cards.length
-                ? {
-                    label: "Archive all completed",
-                    icon: Archive,
-                    onSelect: () => onArchiveDone(cards),
-                  }
-                : undefined
-            }
-            addLabel="Add task"
-            footer={
-              final ? undefined : (
-                <Button variant="quiet" size="sm" icon={Plus} onClick={() => onCreate(column)}>
-                  Add task
-                </Button>
-              )
-            }
-          >
-            {cards.map((task) => (
-              <TaskCard
-                key={task.id}
-                id={task.id}
-                {...taskFacts(task, people, labels, {
-                  hidden,
-                  hiddenFields,
-                  fields: fieldsOf(task),
-                  chips,
-                  checked: pickedIds.includes(task.id),
-                  subtasksOf: (parent) => all.filter((item) => item.parent_task_id === parent.id),
-                  onOpenTask,
-                  skipEmptyPriority: true,
-                })}
-                status={task.status}
-                selected={task.id === selectedId}
-                onOpen={(event) => onPress(task, event ?? plainPress)}
-                menu={() => menu(task)}
-              />
-            ))}
-          </TaskBoardColumn>
-        );
-      })}
+      {shown.map((group) => (
+        <TaskBoardColumn key={group.key} {...headOf(group)} footer={footerOf(group)}>
+          {group.tasks.map((task) => (
+            <TaskCard
+              key={task.id}
+              id={task.id}
+              {...rowOf(props, task)}
+              showStatus
+              {...placesOf(props, task)}
+              selected={task.id === (s.openId ?? s.focusId)}
+              menu={() => menu(task)}
+            />
+          ))}
+        </TaskBoardColumn>
+      ))}
+      {empty.length ? (
+        <div role="group" aria-label="Empty columns" className="flex min-w-0 flex-col gap-2">
+          <SectionHeading title="Empty columns" as="h3" />
+          {empty.map((group) => (
+            <TaskBoardColumn key={group.key} folded {...headOf(group)} />
+          ))}
+        </div>
+      ) : null}
     </TaskBoard>
   );
 }

@@ -22,6 +22,8 @@ export type CalendarRecurrence = {
   interval?: number;
   by_weekday?: number[];
   until?: string | null;
+  /** Days (YYYY-MM-DD in the calendar's time zone) whose repeat was removed or became its own item. */
+  skip?: string[];
 };
 
 export type CalendarEventRecord = {
@@ -82,7 +84,7 @@ export type CalendarShortfall = {
 export type CalendarAssignedTask = {
   task_id: string;
   space_id: string;
-  project_id: string;
+  team_id: string;
   title: string;
   status: string;
   priority: string;

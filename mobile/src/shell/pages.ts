@@ -9,7 +9,7 @@ import type { ReviewedPull } from "@/repository/review_store";
 /** The pages pushed over the app's tabs, and what each needs. */
 export type Pages = {
   /** `tab` is one to open on, such as from a notification. */
-  Home: { tab?: "work" | "calendar" | "chats" | "tasks" | "library" } | undefined;
+  Home: { tab?: "work" | "chats" | "tasks" | "library"; /** Opens the calendar among the views of Tasks. */ calendar?: boolean } | undefined;
   Conversation: { id: string };
   /** How a Bot is set up and what it does. Its thread is a conversation. */
   Bot: { id: string };
@@ -25,8 +25,6 @@ export type Pages = {
   /** Groups of the person's own Bots. */
   BotGroups: undefined;
   BotGroup: { id: string };
-  /** Private Misty Calendar week & day plan. */
-  Calendar: undefined;
   /** What a conversation's agent did and used. */
   Overview: { id: string };
   /** What a conversation's helpers do beside the agent itself. */
@@ -94,16 +92,16 @@ export type Pages = {
   ChannelAccess: { spaceId: string; id: string };
   /** Its Space is needed for a task that isn't on a list this phone read. */
   Task: { id: string; spaceId: string };
-  /** The projects of every Space, with the ones put away. */
-  Projects: undefined;
-  NewProject: undefined;
-  /** How a project is set up. */
-  Project: { id: string };
-  ProjectPeople: { id: string };
-  ProjectWorkflow: { id: string };
+  /** The teams of every Space, with the ones put away. */
+  Teams: undefined;
+  NewTeam: undefined;
+  /** How a team is set up. */
+  Team: { id: string };
+  TeamPeople: { id: string };
+  TeamWorkflow: { id: string };
   /** Without `fieldId`, a new one. */
-  ProjectField: { id: string; fieldId?: string };
-  ProjectTemplate: { id: string; templateId?: string };
+  TeamField: { id: string; fieldId?: string };
+  TeamTemplate: { id: string; templateId?: string };
   /** A Space's labels. */
   Labels: { spaceId: string };
   /** `version` is an older one to look at. */

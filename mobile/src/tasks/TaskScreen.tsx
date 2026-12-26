@@ -18,7 +18,7 @@ import {
   keyboardDismissMode,
 } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { Ban, ChevronDown, ChevronUp, CornerDownRight, CornerLeftUp, Ellipsis, Link2, ListTree, OctagonX, Play, Plus, Type, Waypoints } from "lucide-react-native";
+import { Ban, ChevronDown, ChevronUp, CopyCheck, CornerDownRight, CornerLeftUp, Ellipsis, Link2, ListTree, OctagonX, Play, Plus, Type, Waypoints } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, View, type ScrollViewInstance, type TextInputInstance } from "react-native";
 import { PersonSheet } from "@/chats/PersonSheet";
@@ -26,7 +26,7 @@ import { DraftFiles, useFilePicks } from "@/shell/DraftFiles";
 import { useDoing } from "@/model/asked";
 import { reasonOf } from "@/model/reason";
 import { useChats } from "@/model/chat_store";
-import { changeTask, useProject, useTaskDetail, useTasks } from "@/model/task_store";
+import { changeTask, useTeam, useTaskDetail, useTasks } from "@/model/task_store";
 import { useBack } from "@/shell/back";
 import { MessageBox } from "@/shell/MessageBox";
 import type { Pages } from "@/shell/pages";
@@ -74,7 +74,7 @@ export function TaskScreen({ route, navigation }: Props) {
 }
 
 function Opened({ task, detail, unread, onRetry, navigation }: { task: SpaceTask; unread?: string; onRetry: () => void; navigation: Props["navigation"] } & Pick<ReturnType<typeof useTaskDetail>, "detail">) {
-  const project = useProject(task.project_id);
+  const team = useTeam(task.team_id);
   const known = useTasks((state) => state.tasks);
   const { problem: refused, dismiss, act, setDraft } = useTasks();
   const text = useTasks((state) => state.drafts[task.id] ?? "");
@@ -130,15 +130,15 @@ function Opened({ task, detail, unread, onRetry, navigation }: { task: SpaceTask
     });
   };
   useBack(Boolean(rewriting), save);
-  const relate = (kind: TaskRelationKind) => ({ label: relationTitles[kind], icon: kind === "blocked_by" ? Ban : kind === "blocks" ? OctagonX : Waypoints, onPress: () => afterSheet(() => setAdding(kind)) });
+  const relate = (kind: TaskRelationKind) => ({ label: relationTitles[kind], icon: kind === "blocked_by" ? Ban : kind === "blocks" ? OctagonX : kind === "duplicate" ? CopyCheck : Waypoints, onPress: () => afterSheet(() => setAdding(kind)) });
   const wrong = problem ?? picks.problem ?? refused;
-  const picking = adding === "parent" ? "Make it a subtask of" : adding === "blocks" || adding === "blocked_by" || adding === "related" ? relationTitles[adding] : undefined;
+  const picking = adding === "parent" ? "Make it a subtask of" : adding && adding in relationTitles ? relationTitles[adding as TaskRelationKind] : undefined;
 
   return (
     <>
       <PageHeader
         title={task.key}
-        line={project?.name}
+        line={team?.name}
         onBack={navigation.goBack}
         actions={
           rewriting ? undefined : (
@@ -253,7 +253,7 @@ function Opened({ task, detail, unread, onRetry, navigation }: { task: SpaceTask
           )}
         </ScrollView>
       </KeyboardPage>
-      <TaskActions task={task} step={step} fields={["project"]} onEdit={() => rewrite("description")} onStep={setStep} onOpen={open} onGone={navigation.goBack} />
+      <TaskActions task={task} step={step} fields={["team"]} onEdit={() => rewrite("description")} onStep={setStep} onOpen={open} onGone={navigation.goBack} />
       <ActionSheet
         open={adding === "menu"}
         onClose={() => setAdding(undefined)}
@@ -265,6 +265,7 @@ function Opened({ task, detail, unread, onRetry, navigation }: { task: SpaceTask
           relate("blocked_by"),
           relate("blocks"),
           relate("related"),
+          relate("duplicate"),
           task.parent_task_id
             ? { label: "Make it a task of its own", icon: CornerLeftUp, onPress: () => changeTask(task.id, { parent_task_id: "" }) }
             : { label: "Make it a subtask", icon: CornerDownRight, onPress: () => afterSheet(() => setAdding("parent")) },
@@ -282,7 +283,7 @@ function Opened({ task, detail, unread, onRetry, navigation }: { task: SpaceTask
       />
       <AddLinkSheet task={task} open={adding === "link"} onClose={() => setAdding(undefined)} />
       <PersonSheet personId={personId} onClose={() => setPersonId(undefined)} />
-      <NewConversationSheet open={running} prompt={taskPrompt(task, project)} onClose={() => setRunning(false)} onStarted={(id) => navigation.navigate("Conversation", { id })} />
+      <NewConversationSheet open={running} prompt={taskPrompt(task, team)} onClose={() => setRunning(false)} onStarted={(id) => navigation.navigate("Conversation", { id })} />
     </>
   );
 }

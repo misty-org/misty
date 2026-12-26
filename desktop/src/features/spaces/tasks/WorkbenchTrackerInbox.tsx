@@ -10,7 +10,7 @@ import {
   type TrackerScan,
 } from "@misty/ui";
 import { openSystemExternalLink } from "@/shared/platform/open_external_link";
-import { trackerProvider } from "@misty/work/tasks/project_source";
+import { trackerProvider } from "@misty/work/tasks/team_source";
 import { useAgentAccountId } from "@/features/agents";
 import { repositoryForgeAPI } from "@/features/agents/project_repository";
 import { useProjectRepositoryStore } from "./project_repository_store";
@@ -20,19 +20,19 @@ import {
   type LocalTrackerTarget as TrackerTarget,
 } from "@misty/work/git/tracker_pages";
 import { useTrackerViews } from "./use_tracker_views";
-import type { SpaceProject } from "@misty/work/tasks/task_types";
+import type { SpaceTeam } from "@misty/work/tasks/task_types";
 
 interface InboxProps {
   spaceId: string;
   source: "issues" | "prs";
-  projects: readonly SpaceProject[];
+  teams: readonly SpaceTeam[];
   refresh: number;
-  onProject(id: string): void;
-  // A provider-only view is opened explicitly from a project's setup screen.
+  onTeam(id: string): void;
+  // A provider-only view is opened explicitly from a team's setup screen.
   providerOnly?: boolean;
   initialFilter?: TrackerState;
   onPick?(target: TrackerTarget): void;
-  renderDetail?(project: SpaceProject, item: TrackerTarget): ReactNode;
+  renderDetail?(team: SpaceTeam, item: TrackerTarget): ReactNode;
 }
 
 export function WorkbenchTrackerInbox(props: InboxProps) {
@@ -41,21 +41,21 @@ export function WorkbenchTrackerInbox(props: InboxProps) {
   const paths = useProjectRepositoryStore((s) => s.byProjectId);
   const { spaceId, source } = props;
   const owns = useProjectRepositoryStore((s) => s.owns(account, spaceId));
-  const projects = props.projects.filter((p) => p.space_id === spaceId && !p.archived_at);
-  const links = projects.map((p) => [
+  const teams = props.teams.filter((p) => p.space_id === spaceId && !p.archived_at);
+  const links = teams.map((p) => [
     p.id,
     p.repository_url,
     Object.hasOwn(paths, p.id) ? paths[p.id] : null,
   ]);
   if (!owns && account) return <Text>Open this Space to view its repositories.</Text>;
-  if (!account) return <Text>Sign in to view project repositories.</Text>;
+  if (!account) return <Text>Sign in to view team repositories.</Text>;
   return (
     <ScopedInbox
       key={JSON.stringify([account, generation, spaceId, source, links, props.providerOnly])}
       {...props}
       account={account}
       generation={generation}
-      projects={projects}
+      teams={teams}
       paths={paths}
     />
   );
@@ -64,16 +64,16 @@ export function WorkbenchTrackerInbox(props: InboxProps) {
 type Action = { type: "retry" | "more" } | { type: "provider"; id: string };
 type Snapshot = { request: string; results: Map<string, TrackerResult>; pending: number };
 // Keep search terms and filter choices local. Follow only the provider's
-// opaque state cursor for up to 200 more rows per project on each search.
+// opaque state cursor for up to 200 more rows per team on each search.
 const searchPages = 4;
 function ScopedInbox({
   account,
   generation,
   source,
-  projects,
+  teams,
   refresh,
   paths,
-  onProject,
+  onTeam,
   providerOnly,
   initialFilter,
   onPick,
@@ -86,7 +86,7 @@ function ScopedInbox({
   const savedViews = useTrackerViews(source, generation);
   const [state, setState] = useState<TrackerState>(initialFilter ?? "open");
   const [external, setExternal] = useState<ReadonlySet<string>>(
-    () => new Set(providerOnly ? projects.map((p) => p.id) : []),
+    () => new Set(providerOnly ? teams.map((p) => p.id) : []),
   );
   const [action, setAction] = useState<Action>({ type: "retry" });
   const [scan, setScan] = useState<TrackerScan>({ key: "", hiddenProjects: [], active: false });
@@ -94,7 +94,7 @@ function ScopedInbox({
   const [detail, setDetail] = useState<TrackerTarget | null>(null);
   // This mounted instance is bound to one set of links, independent of renames.
   const [targets] = useState(() =>
-    projects.map(({ id, repository_url }) => ({
+    teams.map(({ id, repository_url }) => ({
       id,
       remote: repository_url || null,
       folder: Object.hasOwn(paths, id) ? paths[id] : null,
@@ -172,7 +172,7 @@ function ScopedInbox({
                 message: external.has(id)
                   ? "Check the provider CLI and sign-in."
                   : typeof error === "string" && error.startsWith("Open this provider")
-                    ? "Open this provider in its individual project."
+                    ? "Open this provider in its individual team."
                     : "Check the linked checkout and provider sign-in.",
               };
             }
@@ -209,22 +209,22 @@ function ScopedInbox({
   }, [account, baseline, external, generation, request, action, source, state, targets, scan]);
   const loaded: TrackerProject[] = [];
   const problems: TrackerProblem[] = [];
-  for (const project of projects) {
-    const result = snapshot.request === request ? snapshot.results.get(project.id) : undefined;
+  for (const team of teams) {
+    const result = snapshot.request === request ? snapshot.results.get(team.id) : undefined;
     if (!result) continue;
-    const info = { projectId: project.id, project: project.name };
+    const info = { projectId: team.id, project: team.name };
     if (result.message)
       problems.push({
         ...info,
         message: result.message,
         provider:
-          external.has(project.id) || result.page
+          external.has(team.id) || result.page
             ? undefined
-            : (trackerProvider(project.repository_url) ?? undefined),
+            : (trackerProvider(team.repository_url) ?? undefined),
       });
     if (result.page) loaded.push({ ...info, ...result.page });
   }
-  const current = detail && projects.find((p) => p.id === detail.projectId);
+  const current = detail && teams.find((p) => p.id === detail.projectId);
   return (
     <>
       <div className={current ? "hidden" : "flex min-h-0 min-w-0 flex-1 flex-col"}>
@@ -233,7 +233,7 @@ function ScopedInbox({
           savedViews={savedViews}
           filter={state}
           projects={loaded}
-          projectOptions={projects.map((p) => ({ projectId: p.id, project: p.name }))}
+          projectOptions={teams.map((p) => ({ projectId: p.id, project: p.name }))}
           onScan={setScan}
           problems={problems}
           pending={snapshot.request === request ? snapshot.pending : targets.length}
@@ -259,7 +259,7 @@ function ScopedInbox({
               else setDetail(selection);
             }
           }}
-          onProject={onProject}
+          onProject={onTeam}
           onRetry={() => setAction({ type: "retry" })}
           onLoadMore={() => setAction({ type: "more" })}
           onRefresh={() => setRevision((v) => v + 1)}

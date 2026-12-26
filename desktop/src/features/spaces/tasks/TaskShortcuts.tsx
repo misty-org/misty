@@ -16,9 +16,10 @@ import {
   SearchField,
   Separator,
   Text,
-  projectIcons,
+  MenuIconSlot,
+  OverflowFadeText,
 } from "@misty/ui";
-import type { ProjectSetup, SpaceProject } from "@misty/work/tasks/task_types";
+import type { PlaceChoice } from "./TaskCommandPlaces";
 
 type Shortcut = { label: string; keys: string[] };
 
@@ -26,23 +27,37 @@ const shortcutGroups: { title: string; items: Shortcut[] }[] = [
   {
     title: "General",
     items: [
-      { label: "Search tasks", keys: ["/", "⌘F"] },
-      { label: "Keyboard shortcuts", keys: ["?", "⌘/"] },
+      { label: "Find anything", keys: ["/"] },
+      { label: "Search the list", keys: ["⌘F"] },
+      { label: "Everything you can do", keys: ["."] },
+      { label: "Undo", keys: ["⌘Z"] },
       { label: "Display options", keys: ["⇧V"] },
+      { label: "Breakdown", keys: ["⌘I"] },
+      { label: "Keyboard shortcuts", keys: ["?", "⌘/"] },
     ],
   },
   {
     title: "Go to",
     items: [
-      { label: "Home", keys: ["G then H"] },
+      { label: "Inbox", keys: ["G then I"] },
       { label: "My tasks", keys: ["G then M"] },
+      { label: "Reviews", keys: ["G then R"] },
+      { label: "Calendar", keys: ["G then D"] },
+      { label: "Home", keys: ["G then H"] },
+      { label: "Projects", keys: ["G then P"] },
+      { label: "Views", keys: ["G then V"] },
       { label: "Labels", keys: ["G then L"] },
-      { label: "Project preferences", keys: ["G then S"] },
-      { label: "Tasks", keys: ["G then A"] },
-      { label: "Backlog", keys: ["G then B"] },
-      { label: "Project 1 to 9", keys: ["⌃⇧1–9"] },
-      { label: "Open a task", keys: ["O then I"] },
+      { label: "The team's active tasks", keys: ["G then A"] },
+      { label: "The team's backlog", keys: ["G then B"] },
+      { label: "All of the team's tasks", keys: ["G then E"] },
+      { label: "Triage", keys: ["G then T"] },
+      { label: "Current cycle", keys: ["G then C"] },
+      { label: "Team settings", keys: ["G then S"] },
+      { label: "Team 1 to 9", keys: ["⌃⇧1–9"] },
+      { label: "Find a task", keys: ["O then I"] },
+      { label: "Open a team", keys: ["O then T"] },
       { label: "Open a project", keys: ["O then P"] },
+      { label: "Open a view", keys: ["O then V"] },
     ],
   },
   {
@@ -50,6 +65,28 @@ const shortcutGroups: { title: string; items: Shortcut[] }[] = [
     items: [
       { label: "New task", keys: ["C"] },
       { label: "New project", keys: ["N then P"] },
+      { label: "New team", keys: ["N then T"] },
+    ],
+  },
+  {
+    title: "Inbox",
+    items: [
+      { label: "Next", keys: ["J", "↓"] },
+      { label: "Previous", keys: ["K", "↑"] },
+      { label: "Read or unread", keys: ["U"] },
+      { label: "Mark all as read", keys: ["⌥U"] },
+      { label: "Snooze", keys: ["H"] },
+      { label: "Delete", keys: ["⌫"] },
+      { label: "Delete what's read", keys: ["⇧⌫"] },
+    ],
+  },
+  {
+    title: "Triage",
+    items: [
+      { label: "Accept", keys: ["1"] },
+      { label: "Decline", keys: ["2"] },
+      { label: "Mark as a duplicate", keys: ["3"] },
+      { label: "Remind me later", keys: ["H"] },
     ],
   },
   {
@@ -60,6 +97,7 @@ const shortcutGroups: { title: string; items: Shortcut[] }[] = [
       { label: "Board", keys: ["V then B"] },
       { label: "Calendar", keys: ["V then C"] },
       { label: "Timeline", keys: ["V then G"] },
+      { label: "Show or hide the sidebar", keys: ["["] },
     ],
   },
   {
@@ -71,7 +109,8 @@ const shortcutGroups: { title: string; items: Shortcut[] }[] = [
       { label: "Column or subtasks to the right", keys: ["→"] },
       { label: "Peek", keys: ["Space"] },
       { label: "Open", keys: ["↩"] },
-      { label: "Pick", keys: ["X"] },
+      { label: "Pick", keys: ["X", "⌘ click"] },
+      { label: "Pick everything up to here", keys: ["⇧ click"] },
       { label: "Pick the whole group", keys: ["⌘⌥A"] },
       { label: "Pick all", keys: ["⌘A"] },
       { label: "Move up", keys: ["⌥↑"] },
@@ -94,11 +133,16 @@ const shortcutGroups: { title: string; items: Shortcut[] }[] = [
       { label: "Labels", keys: ["L"] },
       { label: "Due date", keys: ["⇧D"] },
       { label: "Clear due date", keys: ["⌘⇧D"] },
+      { label: "Project", keys: ["⇧P"] },
+      { label: "Cycle", keys: ["⇧C"] },
+      { label: "Estimate", keys: ["E"] },
+      { label: "Remind me", keys: ["⇧H"] },
+      { label: "Subscribe or unsubscribe", keys: ["⇧S"] },
       { label: "Rename", keys: ["⇧R"] },
       { label: "Edit description", keys: ["⌃⇧I"] },
       { label: "Comment", keys: ["⌃M"] },
       { label: "Add a link", keys: ["⌃L"] },
-      { label: "Move to another project", keys: ["⌘⇧M"] },
+      { label: "Move to another team", keys: ["⌘⇧M"] },
       { label: "New subtask", keys: ["⌘⇧O"] },
       { label: "Set parent", keys: ["⌘⇧P"] },
       { label: "Open parent", keys: ["⌘⇧↑"] },
@@ -143,7 +187,7 @@ export function TaskShortcutsDialog({ onClose }: { onClose(): void }) {
         <DialogHeader>
           <DialogTitle>Keyboard shortcuts</DialogTitle>
         </DialogHeader>
-        <DialogBody className="flex flex-col gap-4">
+        <DialogBody className="grid min-w-0 content-start gap-4">
           <SearchField
             aria-label="Search shortcuts"
             placeholder="Search shortcuts"
@@ -180,45 +224,38 @@ export function TaskShortcutsDialog({ onClose }: { onClose(): void }) {
   );
 }
 
-export function ProjectJumpDialog({
-  projects,
-  setups,
-  onPick,
+/** Goes to one of many things by typing its name. */
+export function JumpDialog({
+  title,
+  choices,
   onClose,
 }: {
-  projects: SpaceProject[];
-  setups: ProjectSetup[];
-  onPick(projectId: string): void;
+  title: string;
+  choices: readonly PlaceChoice[];
   onClose(): void;
 }) {
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
       <DialogContent placement="top" aria-describedby={undefined}>
-        <DialogTitle className="sr-only">Open a project</DialogTitle>
+        <DialogTitle className="sr-only">{title}</DialogTitle>
         <CommandPalette loop>
-          <CommandPaletteInput placeholder="Open a project…" autoFocus className="px-5 pt-5 pb-4" />
+          <CommandPaletteInput placeholder={`${title}…`} autoFocus className="px-5 pt-5 pb-4" />
           <Separator />
-          <CommandPaletteList className="px-2 pt-1.5 pb-2">
-            {projects.map((project) => {
-              const icon = setups.find((setup) => setup.project_id === project.id)?.icon;
-              const Glyph = icon ? projectIcons[icon] : undefined;
-              return (
-                <CommandPaletteItem
-                  key={project.id}
-                  value={`${project.name} ${project.key}`}
-                  onSelect={() => {
-                    onClose();
-                    onPick(project.id);
-                  }}
-                >
-                  {Glyph ? <Glyph aria-hidden /> : null}
-                  <Text size="control">{project.name}</Text>
-                  <Text size="meta" tone="muted">
-                    {project.key}
-                  </Text>
-                </CommandPaletteItem>
-              );
-            })}
+          <CommandPaletteList className="max-h-96 px-2 pt-1.5 pb-2">
+            {choices.map(({ id, label, icon, keywords, onPick }) => (
+              <CommandPaletteItem
+                key={id}
+                value={id}
+                keywords={[label, ...(keywords ?? [])]}
+                onSelect={() => {
+                  onClose();
+                  onPick();
+                }}
+              >
+                <MenuIconSlot icon={icon} />
+                <OverflowFadeText className="flex-1">{label}</OverflowFadeText>
+              </CommandPaletteItem>
+            ))}
           </CommandPaletteList>
         </CommandPalette>
       </DialogContent>

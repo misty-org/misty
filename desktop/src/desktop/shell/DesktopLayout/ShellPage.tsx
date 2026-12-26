@@ -42,9 +42,6 @@ const BotThreadView = lazy(() =>
 const WorkspaceHome = lazy(() =>
   import("./workbench/workspaces/WorkspaceHome").then((m) => ({ default: m.WorkspaceHome })),
 );
-const CalendarPage = lazy(() =>
-  import("@/features/calendar").then((calendar) => ({ default: calendar.CalendarPage })),
-);
 const MemoryPage = lazy(() =>
   import("@/features/memory").then((memory) => ({ default: memory.MemoryPage })),
 );
@@ -57,7 +54,6 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
   const globalPages = new Set<DesktopPage>([
     "workbench",
     "agent-tasks",
-    "calendar",
     "memory",
     "skills",
     "hub",
@@ -96,7 +92,6 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
           : (local?.name ?? "Work"),
       skills: "Skills",
       "agent-tasks": "Tasks",
-      calendar: "Calendar",
       memory: "Memory",
       hub: "Hub",
       mobile: "Mobile",
@@ -104,9 +99,10 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
   );
   if (!shown && !keptPages.has(page)) return null;
   const tabPath = tab.route.split(/[?#]/)[0];
-  // Work also answers for the pages it replaced, so a saved tab from before still opens.
+  // Work and Tasks also answer for the pages they replaced, so a saved tab from before still opens.
   const validPath =
     tabPath === globalPagePath(page) ||
+    (page === "agent-tasks" && tabPath === "/calendar") ||
     (page === "workbench" &&
       /\/(?:workbench|terminal|activity|browser|editor|files)$/.test(tabPath ?? ""));
   if (!account || (id && !space && tabPath !== globalPagePath(page)) || !validPath) {
@@ -115,9 +111,7 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
   return (
     <Surface tone="page" className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <Suspense fallback={null}>
-        {page === "calendar" ? (
-          <CalendarPage />
-        ) : page === "memory" ? (
+        {page === "memory" ? (
           <MemoryPage />
         ) : page === "mobile" ? (
           <MobileSettingsRedirect />
@@ -130,8 +124,6 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
         ) : page === "agent-tasks" ? (
           <ShellTasksHost
             key={scope}
-            scope={scope}
-            catalog={catalog}
             onExternalIssues={
               taskWorkspaces && account
                 ? () => requestWorkspace.run(scope, { kind: "trackers" })
@@ -156,14 +148,7 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
   );
 }
 
-const keptPages = new Set<DesktopPage>([
-  "workbench",
-  "calendar",
-  "memory",
-  "agent-tasks",
-  "hub",
-  "skills",
-]);
+const keptPages = new Set<DesktopPage>(["workbench", "memory", "agent-tasks", "hub", "skills"]);
 
 function Workbench({ space, scope }: { space?: Space; scope: string }) {
   const navigate = useNavigate();
@@ -178,7 +163,7 @@ function Workbench({ space, scope }: { space?: Space; scope: string }) {
     icon: FolderOpen,
     onClick: () => navigate(globalPagePath("agent-tasks")),
   };
-  const mayCreate = space && spaceCan(space, "projects.create");
+  const mayCreate = space && spaceCan(space, "teams.create");
   const create = {
     label: "Create workspace",
     icon: GitBranchPlus,
@@ -215,7 +200,7 @@ function Workbench({ space, scope }: { space?: Space; scope: string }) {
                     label: "Add board",
                     icon: FolderPlus,
                     onClick: () =>
-                      navigate(spaceTasksPath(space.id, new URLSearchParams({ newProject: "1" }))),
+                      navigate(spaceTasksPath(space.id, new URLSearchParams({ newTeam: "1" }))),
                   }
                 : openTasks,
               create,

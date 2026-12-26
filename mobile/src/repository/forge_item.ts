@@ -1,4 +1,4 @@
-import { trackerProvider } from "@misty/work/tasks/project_source";
+import { trackerProvider } from "@misty/work/tasks/team_source";
 
 /** An issue or a pull request, as its computer is asked about it. An issue has no revision. */
 export type ForgeItem = { kind: "issue" | "pull"; number: number; url: string; headSha: string | null; state: string };

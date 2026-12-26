@@ -156,6 +156,7 @@ fn accept_edits_asks_for_everything_else() {
         "thread.post",
         "thread.create",
         "task.comment",
+        "project.add_update",
         "space.manage",
         "agent.configure",
         "folder.send",
@@ -598,7 +599,8 @@ fn misty_domain_actions_enforce_per_action_safety_tiers() {
         ("library", "delete"),
         ("memory", "delete"),
         ("files", "delete"),
-        ("projects", "task_delete"),
+        ("teams", "task_delete"),
+        ("teams", "project_delete"),
     ] {
         assert!(
             matches!(

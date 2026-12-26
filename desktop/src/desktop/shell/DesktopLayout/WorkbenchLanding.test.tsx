@@ -32,8 +32,7 @@ vi.mock("@/features/spaces", async () => ({
   useWindowSpace: () => (owner.space ? { id: owner.space } : undefined),
   useSpacesStore: (select: (s: { spaces: { id: string }[] }) => unknown) =>
     select({ spaces: owner.space ? [{ id: owner.space }] : [] }),
-  spaceCan: (_space: unknown, permission: string) =>
-    permission === "projects.create" && owner.create,
+  spaceCan: (_space: unknown, permission: string) => permission === "teams.create" && owner.create,
 }));
 vi.mock("@/features/shortcuts", () => ({
   useShortcutLabel: (id: string) =>
@@ -112,7 +111,7 @@ it("renders the landing without a logo or title, per-key shortcuts, and board cr
     "Y",
   ]);
   fireEvent.click(screen.getByRole("button", { name: "Add board" }));
-  expect(screen.getByText("/spaces/sample/tasks?newProject=1")).toBeTruthy();
+  expect(screen.getByText("/spaces/sample/tasks?newTeam=1")).toBeTruthy();
 });
 
 it("opens global Tasks when board creation is unavailable and omits retired Hub", () => {

@@ -8,7 +8,7 @@ import type {
   DiffSource,
   RepositoryRequests,
 } from "@misty/work/git/repository_requests";
-import { repoWebUrl } from "@misty/work/tasks/project_source";
+import { repoWebUrl } from "@misty/work/tasks/team_source";
 import { spaceWindow } from "@/features/app-windows";
 import { issueTemplateSource, promptForDevice } from "@/features/spaces";
 import { bothSidesChanged, committedBeforePushFailed } from "@misty/work/git/working_tree";

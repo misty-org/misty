@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useSpaceProjects } from "@/features/spaces/tasks/use_tasks";
+import { useSpaceTeams } from "@/features/spaces/tasks/use_tasks";
 import { artifactKind, artifactKindNames, formatArtifactBytes } from "./artifact_kinds";
 import { spaceArtifactsPath } from "./artifacts_route";
 import type { Artifact } from "./artifact_types";
@@ -26,10 +26,10 @@ export function useSearchableArtifacts(spaceId: string): {
   loading: boolean;
 } {
   const { artifacts, loaded, error } = useSpaceArtifacts(spaceId);
-  const projects = useSpaceProjects(spaceId);
+  const teams = useSpaceTeams(spaceId);
   const found = useMemo(() => {
     if (!spaceId) return [];
-    const names = new Map(projects.map((project) => [project.id, project.name]));
+    const names = new Map(teams.map((team) => [team.id, team.name]));
     return artifacts.map((artifact) => ({
       artifact,
       kind: artifactKindNames[artifactKind(artifact)],
@@ -37,6 +37,6 @@ export function useSearchableArtifacts(spaceId: string): {
       size: formatArtifactBytes(artifact.size),
       ...artifactOpenRoute(spaceId, artifact),
     }));
-  }, [spaceId, artifacts, projects]);
+  }, [spaceId, artifacts, teams]);
   return { artifacts: found, loading: Boolean(spaceId) && !loaded && !error };
 }

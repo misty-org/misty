@@ -93,6 +93,15 @@
 .misty-tiptap-prosemirror ol {
   padding-left: calc(var(--spacing) * 6);
 }
+.misty-tiptap-prosemirror ul {
+  list-style: disc;
+}
+.misty-tiptap-prosemirror ol {
+  list-style: decimal;
+}
+.misty-tiptap-prosemirror li::marker {
+  color: var(--color-cream-muted);
+}
 .misty-tiptap-prosemirror ul[data-type="taskList"] {
   list-style: none;
   padding-left: 0;

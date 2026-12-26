@@ -61,9 +61,9 @@ const rolePermissionRows: { permission: PermissionKey; label: string; descriptio
     description: "Delete and pin others’ messages",
   },
   {
-    permission: "projects.create",
-    label: "Create projects",
-    description: "Start new projects in this Space",
+    permission: "teams.create",
+    label: "Create teams",
+    description: "Start new teams in this Space",
   },
 ];
 

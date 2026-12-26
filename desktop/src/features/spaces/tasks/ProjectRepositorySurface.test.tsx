@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ProjectRepositorySurface } from "./ProjectRepositorySurface";
-import type { SpaceProject } from "@misty/work/tasks/task_types";
+import type { SpaceTeam } from "@misty/work/tasks/task_types";
 
 const open = vi.hoisted(() => vi.fn());
 vi.mock("./project_ports", () => ({ projectRepositoryPort: { maybe: () => undefined } }));
@@ -14,10 +14,10 @@ afterEach(() => {
 
 function show(url: string, surface: "issues" | "commits" | "diffs" | "prs" = "prs") {
   const settings = vi.fn();
-  const project = { id: "p", name: "Project", repository_url: url } as SpaceProject;
+  const team = { id: "p", name: "Team", repository_url: url } as SpaceTeam;
   render(
     <ProjectRepositorySurface
-      project={project}
+      team={team}
       spaceId="space"
       surface={surface}
       onOpenSettings={settings}
@@ -50,7 +50,7 @@ it.each(["", "file:///etc/temp", "https://guest:secret@github.com/me/repo", "jav
     const settings = show(url);
     expect(screen.queryByRole("button", { name: "Open in browser" })).toBeNull();
     expect(screen.queryByText(/secret/)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Project settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Team settings" }));
     expect(settings).toHaveBeenCalledOnce();
     expect(open).not.toHaveBeenCalled();
   },

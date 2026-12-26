@@ -78,7 +78,7 @@ export function ItemForm({ open, day, event, onClose }: { open: boolean; /** The
       const at = (clock: string) => wallTimeToIso(form.day, clock, timezone);
       const times = dueItem ? { due_at: at(form.due) } : { start_at: at(form.start), end_at: at(form.end) };
       // A finer rule made elsewhere stays, unless how often it repeats is changed here.
-      const recurrence = form.repeats === (event?.recurrence.freq ?? "none") ? event?.recurrence : form.repeats === "none" ? {} : { freq: form.repeats, interval: 1 };
+      const recurrence = form.repeats === (event?.recurrence.freq ?? "none") ? event?.recurrence : form.repeats === "none" ? {} : { freq: form.repeats, interval: 1, ...(event?.recurrence.skip ? { skip: event.recurrence.skip } : {}) };
       const said = {
         title: form.title.trim(),
         ...times,

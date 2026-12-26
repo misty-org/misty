@@ -23,11 +23,11 @@ import { checkoutChanged, useCheckoutUpdates } from "@/shared/lib/checkout_updat
 import { openExternalLink } from "@/shared/platform/open_external_link";
 import { useProjectRepositoryStore } from "./project_repository_store";
 import { publicationSource, type PublicationOwner } from "./repository_publish";
-import type { SpaceProject } from "@misty/work/tasks/task_types";
+import type { SpaceTeam } from "@misty/work/tasks/task_types";
 
 type Props = Pick<PublicationOwner, "account" | "spaceId" | "folder"> & {
   branch: string;
-  project?: SpaceProject;
+  team?: SpaceTeam;
   toolbar: WorkingTreeToolbarProps;
 };
 
@@ -46,14 +46,13 @@ function ownsSpace(
 }
 
 export function PublishToolbar(props: Props) {
-  const { account, spaceId, folder, project, toolbar } = props;
+  const { account, spaceId, folder, team, toolbar } = props;
   const profile = useProfileWindowStore((state) => state.profile.id);
   const windowId = useProfileWindowStore((state) => state.windowId);
   const mine = useSpacesStore((state) => ownsSpace(state, account, spaceId));
   const linked = useProjectRepositoryStore(
     (state) =>
-      !project ||
-      (state.owns(account, spaceId, profile) && state.byProjectId[project.id] === folder),
+      !team || (state.owns(account, spaceId, profile) && state.byProjectId[team.id] === folder),
   );
   const generation = useProjectRepositoryStore((state) => state.generation);
   const session = readAPISessionGeneration();
@@ -70,10 +69,10 @@ export function PublishToolbar(props: Props) {
       !isAPISignedOut() &&
       session === readAPISessionGeneration() &&
       ownsSpace(useSpacesStore.getState(), account, spaceId) &&
-      (!project ||
+      (!team ||
         (links.generation === generation &&
           links.owns(account, spaceId, profile) &&
-          links.byProjectId[project.id] === folder))
+          links.byProjectId[team.id] === folder))
     );
   };
   if (!mine || !linked || !current()) return <WorkingTreeToolbar {...toolbar} />;

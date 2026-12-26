@@ -1,4 +1,5 @@
 import {
+  choicePicked,
   conditionFrom,
   conditionKinds,
   conditionWords,
@@ -9,37 +10,45 @@ import {
   operatorOf,
   operatorsFor,
   resetFilters,
+  setChoice,
   setOperator,
   subjectFilter,
   subjectName,
   type FilterOption,
 } from "@misty/work/tasks/task_filters";
-import type { ProjectField, SpaceTask } from "@misty/work/tasks/task_types";
-import { fieldSubject, filterCount, setSubject, toggleValue, type DateCondition, type FilterSubject, type SubjectFilter } from "@misty/work/tasks/task_view";
+import type { TeamField, SpaceTask } from "@misty/work/tasks/task_types";
+import { fieldSubject, filterCount, setSubject, type DateCondition, type FilterSubject, type SubjectFilter } from "@misty/work/tasks/task_view";
 import { BottomSheet, Button, ButtonPair, ChoiceGroup, dayLabel, dayString, GroupRow, Icon, MonthGrid, OptionRow, PriorityMark, RowGroup, TaskStatusMark, type DayString } from "@misty/ui-native";
-import { CalendarDays, CalendarRange, CircleDot, CircleUserRound, SignalHigh, SlidersHorizontal, Tag, type LucideIcon } from "lucide-react-native";
+import { CalendarClock, CalendarDays, CalendarPlus, Flag, SlidersHorizontal, UserRoundPen, type LucideIcon } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 import { me, useChats } from "@/model/chat_store";
-import { useTasks, useTaskView } from "@/model/task_store";
+import { isActive, useTasks, useTaskView } from "@/model/task_store";
+import { ProjectMark } from "../ProjectMark";
 import { TaskFace } from "../TaskFace";
+import { fieldIcons } from "../TaskFieldSheet";
+import { TeamMark } from "../TeamMark";
 import { ToneMark } from "../ToneMark";
+import { usePlanning } from "./use_planning";
 
-const icons: Record<string, LucideIcon> = { status: CircleDot, assignee: CircleUserRound, priority: SignalHigh, labels: Tag, start: CalendarRange, due: CalendarDays };
+const icons: Record<string, LucideIcon> = { ...fieldIcons, milestone: Flag, creator: UserRoundPen, created: CalendarPlus, updated: CalendarClock };
 
-function markOf({ status, priority, labelTone, userId }: FilterOption) {
+function markOf({ status, priority, labelTone, userId, teamId, projectId }: FilterOption) {
   if (status) return <TaskStatusMark status={status} bare />;
   if (priority) return <PriorityMark priority={priority} bare />;
   if (labelTone !== undefined) return <ToneMark tone={labelTone} />;
   if (userId !== undefined) return <TaskFace personId={userId || undefined} size="sm" />;
+  if (teamId) return <TeamMark id={teamId} />;
+  if (projectId) return <ProjectMark id={projectId} />;
   return undefined;
 }
 
 /** What the open view leaves out: every fact of a task, then the choices of one, then the days for a date. */
-export function FilterSheet({ open, tasks, fields, onClose }: { open: boolean; /** What the choices are counted among. */ tasks: readonly SpaceTask[]; fields: readonly ProjectField[]; onClose: () => void }) {
+export function FilterSheet({ open, tasks, fields, onClose }: { open: boolean; /** What the choices are counted among. */ tasks: readonly SpaceTask[]; fields: readonly TeamField[]; onClose: () => void }) {
   const { filter, scope } = useTaskView();
-  const { projects, labels: every, setFilter } = useTasks();
+  const { teams, labels: every, setFilter } = useTasks();
   const { people, spaces } = useChats();
+  const { projects, cycles, estimates, uses } = usePlanning();
   const [subject, setSubjectShown] = useState<FilterSubject>();
   /** The days being picked, in place of the choices. */
   const [days, setDays] = useState<Days>();
@@ -51,19 +60,19 @@ export function FilterSheet({ open, tasks, fields, onClose }: { open: boolean; /
       setDays(undefined);
     }
   }
-  const spaceId = projects.find((project) => project.id === scope)?.space_id;
+  const spaceId = teams.find((team) => team.id === scope)?.space_id;
   const inside = new Set(spaces.filter((space) => !spaceId || space.id === spaceId).flatMap((space) => space.memberIds));
   const members = people.filter((person) => inside.has(person.id) && !person.ownerId).map(({ id, name }) => ({ user_id: id, name }));
   const labels = every.filter((label) => !spaceId || label.space_id === spaceId);
-  const from = { members, labels, me, fields };
+  const from = { members, labels, me, fields, projects, cycles, estimates, teams: teams.filter((team) => isActive(team) && (scope === "all" || team.id === scope)) };
   const current = subject && subjectFilter(filter, subject);
   const words = (item: SubjectFilter) => {
     if (!item.values.length && !item.condition) return undefined;
-    const picked = [...filterOptions(item.subject, from).filter((option) => item.values.includes(option.value)).map((option) => option.label), ...(item.condition ? [conditionWords(item.condition)] : [])];
+    const picked = [...filterOptions(item.subject, from).filter((option) => choicePicked(item, option.value)).map((option) => option.label), ...(item.condition ? [conditionWords(item.condition)] : [])];
     const operator = operatorsFor(item, fields).find((option) => option.value === operatorOf(item, fields))?.label ?? "is";
     return picked.length === 1 ? `${operator} ${picked[0]}` : `${operator} ${picked.length}`;
   };
-  const subjects = [...filterSubjects.filter((item) => item !== "labels" || labels.length), ...fields.map((field) => fieldSubject(field.id))];
+  const subjects = [...filterSubjects.filter((item) => (item === "labels" ? labels.length : item === "team" ? scope === "all" : uses(item))), ...fields.map((field) => fieldSubject(field.id))];
 
   return (
     <BottomSheet
@@ -104,7 +113,7 @@ export function FilterSheet({ open, tasks, fields, onClose }: { open: boolean; /
             </View>
           ) : null}
           {filterOptions(current.subject, from).map((option) => {
-            const on = current.values.includes(option.value);
+            const on = choicePicked(current, option.value);
             const count = filterOptionCount(current.subject, option.value, tasks);
             return (
               <OptionRow
@@ -114,7 +123,7 @@ export function FilterSheet({ open, tasks, fields, onClose }: { open: boolean; /
                 detail={count === undefined ? undefined : String(count)}
                 mark={markOf(option)}
                 selected={on}
-                onPress={() => setFilter(setSubject(filter, { ...current, values: toggleValue(current.values, option.value, !on) }))}
+                onPress={() => setFilter(setChoice(filter, current.subject, option.value, !on))}
               />
             );
           })}

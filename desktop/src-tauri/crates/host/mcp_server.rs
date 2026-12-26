@@ -39,6 +39,8 @@ use crate::remote_control::RemoteControl;
 )]
 #[path = "mcp_dispatch.rs"]
 mod dispatch;
+#[path = "mcp_teams.rs"]
+mod teams;
 
 pub const WINDOW_CLOSED_MESSAGE: &str = "Misty isn't open on this computer. Nothing was done.";
 /// < 5 min in-call wait before telling the Bot to skip and carry on.
@@ -531,6 +533,15 @@ impl HostMcpServer {
                     .unwrap_or(false)
             };
 
+        let involved_teams = if domain == "teams" {
+            match self.lookup_involved_teams(&config, arguments).await {
+                Ok(teams) => teams,
+                Err(why) => return tool_error(&why),
+            }
+        } else {
+            None
+        };
+
         // 2. Evaluate unified guardrail gate BEFORE any execution.
         let gate_input = GateInput {
             caller: config.caller,
@@ -542,6 +553,7 @@ impl HostMcpServer {
             card: &config.card,
             target_bot_card: target_bot.as_ref().map(|b| &b.scope),
             target_is_public_memory,
+            involved_teams: involved_teams.as_deref(),
             automation_has_script: arguments
                 .get("scriptText")
                 .and_then(Value::as_str)
@@ -1765,8 +1777,8 @@ mod tests {
         let t1 = server
             .call_tool(
                 "host_tok_b8",
-                "projects_task_create",
-                &json!({"spaceId": "sp_1", "projectId": "p_1", "title": "Ship fix", "requestId": "req_idem_1"}),
+                "teams_task_create",
+                &json!({"spaceId": "sp_1", "teamId": "team_1", "title": "Ship fix", "requestId": "req_idem_1"}),
                 false,
             )
             .await;
@@ -1774,8 +1786,8 @@ mod tests {
         let t2 = server
             .call_tool(
                 "host_tok_b8",
-                "projects_task_create",
-                &json!({"spaceId": "sp_1", "projectId": "p_1", "title": "Ship fix", "requestId": "req_idem_1"}),
+                "teams_task_create",
+                &json!({"spaceId": "sp_1", "teamId": "team_1", "title": "Ship fix", "requestId": "req_idem_1"}),
                 false,
             )
             .await;

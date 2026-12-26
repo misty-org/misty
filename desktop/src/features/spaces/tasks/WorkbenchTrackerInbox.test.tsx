@@ -1,39 +1,45 @@
-import { StrictMode } from "react";
+import { StrictMode, useState } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { TrackerPage, TrackerTarget } from "@misty/ui";
-import { WorkbenchTasksPage } from "./WorkbenchTasksPage";
+import type { TrackerPage } from "@misty/ui";
+import type { SpaceTeam } from "@misty/work/tasks/task_types";
+import { WorkbenchTrackerInbox } from "./WorkbenchTrackerInbox";
 import { followProjectCheckouts, useProjectRepositoryStore } from "./project_repository_store";
 
 const api = vi.hoisted(() => ({ trackerList: vi.fn(), retry: vi.fn(), external: vi.fn() }));
 vi.mock("@/shared/platform/open_external_link", () => ({ openSystemExternalLink: api.external }));
 vi.mock("@/features/agents/project_repository", () => ({ repositoryForgeAPI: api }));
 vi.mock("@/features/agents", () => ({ useAgentAccountId: () => "person" }));
-vi.mock("@/features/spaces/roles/use_space_roles", () => ({ useSpaceCan: () => false }));
-vi.mock("./ProjectRepositoryViews", () => ({
-  ProjectRepositoryViews: ({
-    initialItem,
-    project,
-  }: {
-    initialItem?: TrackerTarget;
-    project: { id: string };
-  }) => <div>{project.id + " " + (initialItem?.url ?? "setup")}</div>,
-}));
-vi.mock("./use_tasks", () => ({
-  useTasksData: () => ({
-    projectsReady: true,
-    tasksReady: true,
-    tasks: [],
-    retry: api.retry,
-    projects: ["alpha", "beta", "missing", "elsewhere", "archived"].map((id) => ({
-      id,
-      space_id: id === "elsewhere" ? "other" : "team",
-      archived_at: id === "archived" ? "yesterday" : null,
-      name: id,
-      repository_url: "https://github.com/org/" + id,
-    })),
-  }),
-}));
+
+const teams = ["alpha", "beta", "missing", "elsewhere", "archived"].map((id) => ({
+  id,
+  space_id: id === "elsewhere" ? "other" : "team",
+  archived_at: id === "archived" ? "yesterday" : null,
+  name: id,
+  repository_url: "https://github.com/org/" + id,
+})) as unknown as SpaceTeam[];
+
+function Lists() {
+  const [source, setSource] = useState<"issues" | "prs" | null>(null);
+  const [team, setTeam] = useState<string | null>(null);
+  return (
+    <>
+      <button onClick={() => setSource("issues")}>Issues</button>
+      <button onClick={() => setSource("prs")}>Pull requests</button>
+      {team ? <div>{team + " setup"}</div> : null}
+      {source && !team ? (
+        <WorkbenchTrackerInbox
+          spaceId="team"
+          teams={teams}
+          source={source}
+          refresh={0}
+          onTeam={setTeam}
+          renderDetail={(shown, item) => <div>{shown.id + " " + item.url}</div>}
+        />
+      ) : null}
+    </>
+  );
+}
 const page = (name: string): TrackerPage => ({
   repository: "github.com/org/" + name,
   viewer: "me",
@@ -76,13 +82,13 @@ afterEach(() => {
 const open = () => {
   render(
     <StrictMode>
-      <WorkbenchTasksPage spaceId="team" />
+      <Lists />
     </StrictMode>,
   );
   expect(api.trackerList).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText("Pull requests"));
 };
-it("opens the selected repository for duplicate numbers, retains search on return and reads only linked projects", async () => {
+it("opens the selected repository for duplicate numbers, retains search on return and reads only linked teams", async () => {
   open();
   await screen.findByText("alpha change");
   expect(api.trackerList).toHaveBeenCalledTimes(2);
@@ -98,7 +104,7 @@ it("opens the selected repository for duplicate numbers, retains search on retur
   expect(screen.queryByText("alpha change")).toBeNull();
   fireEvent.keyDown(search, { key: "Enter" });
   expect(screen.getByText("beta https://github.com/org/beta/pull/4")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "All projects" }));
+  fireEvent.click(screen.getByRole("button", { name: "All teams" }));
   expect(screen.getByDisplayValue("beta #4")).toBeTruthy();
   expect(api.trackerList).toHaveBeenCalledTimes(2);
   fireEvent.click(screen.getByRole("button", { name: "missing" }));
@@ -110,7 +116,7 @@ it("preserves successes on a provider failure and retries without exposing provi
   await screen.findByText("beta change");
   expect(screen.getByText(/Check the linked checkout/)).toBeTruthy();
   expect(screen.queryByText(/private provider/)).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Retry projects" }));
+  fireEvent.click(screen.getByRole("button", { name: "Retry teams" }));
   await screen.findByText("alpha change");
   expect(api.trackerList).toHaveBeenCalledTimes(3);
   fireEvent.click(screen.getByText("Merged"));
@@ -242,7 +248,7 @@ it("loads only outstanding cursors, deduplicates moved rows and refreshes from t
   expect(screen.queryByRole("button", { name: "Load more pull requests" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "alpha #2, alpha older, open" }));
   expect(screen.getByText("alpha https://github.com/org/alpha/pull/2")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "All projects" }));
+  fireEvent.click(screen.getByRole("button", { name: "All teams" }));
   fireEvent.click(screen.getByRole("button", { name: "Refresh pull requests" }));
   await screen.findByText("alpha change");
   expect(api.trackerList.mock.calls.slice(3).map((args) => args.length)).toEqual([5, 5]);
@@ -266,7 +272,7 @@ it("keeps loaded pages on failure and retries the failed cursor without advancin
   expect(screen.getByText("alpha change")).toBeTruthy();
   expect(screen.getAllByRole("button", { name: "Read from GitHub" })).toHaveLength(1);
   api.trackerList.mockResolvedValueOnce(continuation("alpha"));
-  fireEvent.click(screen.getByRole("button", { name: "Retry projects" }));
+  fireEvent.click(screen.getByRole("button", { name: "Retry teams" }));
   await screen.findByText("alpha older");
   expect(api.trackerList.mock.calls.map((args) => args[5])).toEqual([
     undefined,
@@ -311,8 +317,8 @@ it("rejects a page after the CLI account changes and never mixes it with cached 
   expect(screen.getByText("beta change")).toBeTruthy();
 });
 
-it("loads older items in an explicitly opted-in provider without granting a local project", async () => {
-  render(<WorkbenchTasksPage spaceId="team" />);
+it("loads older items in an explicitly opted-in provider without granting a local team", async () => {
+  render(<Lists />);
   fireEvent.click(screen.getByText("Issues"));
   await screen.findByText("beta change");
   api.trackerList.mockResolvedValueOnce({ ...page("missing"), next: "gh_B" });

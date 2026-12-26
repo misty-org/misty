@@ -264,7 +264,7 @@ it("preserves the filter and unsent message across workspace history and graph n
   expect(api.commitAndPush).not.toHaveBeenCalled();
 });
 
-it("opens pull requests and issues in Tasks when linked to a project", async () => {
+it("opens pull requests and issues in Tasks when linked to a team", async () => {
   const opened: string[] = [];
   const onOpen = (event: Event) => {
     const detail = (event as CustomEvent<{ route: string }>).detail;
@@ -284,6 +284,9 @@ it("opens pull requests and issues in Tasks when linked to a project", async () 
           description: "",
           position: 0,
           role: "admin",
+          private: false,
+          is_default: false,
+          member_count: 1,
           task_count: 0,
           done_count: 0,
           can_manage: true,
@@ -307,8 +310,8 @@ it("opens pull requests and issues in Tasks when linked to a project", async () 
     expect(api.pullRequests).not.toHaveBeenCalled();
     expect(api.issues).not.toHaveBeenCalled();
     expect(opened).toEqual([
-      "/spaces/team/tasks?project=proj-1&surface=prs",
-      "/spaces/team/tasks?project=proj-1&surface=issues",
+      "/spaces/team/tasks?team=proj-1&surface=prs",
+      "/spaces/team/tasks?team=proj-1&surface=issues",
     ]);
   } finally {
     window.removeEventListener("misty:open-route", onOpen);

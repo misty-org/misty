@@ -1,9 +1,9 @@
-import { shareableRemote } from "@misty/work/tasks/project_source";
+import { shareableRemote } from "@misty/work/tasks/team_source";
 import { repoWebUrl, shortRepoName } from "./project_repository_store";
 
 export type ReviewRemote = { webUrl: string; repoLabel: string; defaultBranch: string };
 
-// A workspace may have no linked Project, or may be a fork. Resolve its
+// A workspace may have no linked Team, or may be a fork. Resolve its
 // own origin on demand and never display raw CLI errors or credential URLs.
 export function reviewRemote(raw: string, defaultBranch: string): ReviewRemote | null {
   if (!shareableRemote(raw)) return null;

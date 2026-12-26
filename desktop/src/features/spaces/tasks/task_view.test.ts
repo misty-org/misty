@@ -13,7 +13,7 @@ function task(fields: Partial<SpaceTask>): SpaceTask {
   return {
     id: fields.key ?? "t",
     space_id: "s",
-    project_id: "p",
+    team_id: "p",
     number: 1,
     key: "WEB-1",
     title: "A task",

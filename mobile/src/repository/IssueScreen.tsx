@@ -35,19 +35,19 @@ export function IssueScreen({ route, navigation }: NativeStackScreenProps<Pages,
   if (asked.answer && asked.answer !== last) setLast(asked.answer);
   const issue = asked.answer ?? last;
   const [sheet, setSheet] = useState<Sheet>();
-  const projects = useTasks((state) => state.projects).filter(isActive);
+  const teams = useTasks((state) => state.teams).filter(isActive);
   const { problem, run } = useDoing();
   const close = () => setSheet(undefined);
   const next = (to: Sheet) => afterSheet(() => setSheet(to));
   const provider = issue && providerOf(issue);
   const open = issue && isOpen(issue);
   const item: ForgeItem | undefined = issue && { kind: "issue", number, url: issue.url, headSha: null, state: issue.state };
-  const makeTask = (projectId: string) => {
-    const project = projects.find((each) => each.id === projectId);
-    if (!issue || !project) return;
+  const makeTask = (teamId: string) => {
+    const team = teams.find((each) => each.id === teamId);
+    if (!issue || !team) return;
     void run("task", async () => {
-      const made = await useTasks.getState().create(project.space_id, { project_id: project.id, ...issueTask(issue) });
-      navigation.navigate("Task", { id: made.id, spaceId: project.space_id });
+      const made = await useTasks.getState().create(team.space_id, { team_id: team.id, ...issueTask(issue) });
+      navigation.navigate("Task", { id: made.id, spaceId: team.space_id });
     });
   };
   return (
@@ -73,7 +73,7 @@ export function IssueScreen({ route, navigation }: NativeStackScreenProps<Pages,
             rows={[
               { label: "Start a conversation", icon: MessageSquarePlus, onPress: () => next("conversation") },
               { label: "New worktree for it", icon: FolderGit2, onPress: () => navigation.navigate("NewWorktree", { workspaceId, branch: sourceBranch(sourceName({ key: `issue-${number}`, title: issue.title })) }) },
-              ...(projects.length ? [{ label: "Make a task from it", icon: ListPlus, onPress: () => next("task") }] : []),
+              ...(teams.length ? [{ label: "Make a task from it", icon: ListPlus, onPress: () => next("task") }] : []),
               ...(provider ? [{ label: "Edit title and description", icon: Pencil, onPress: () => next("edit") }] : []),
               ...(issue.url
                 ? [
@@ -87,7 +87,7 @@ export function IssueScreen({ route, navigation }: NativeStackScreenProps<Pages,
           <EditItemSheet open={sheet === "edit"} item={item} workspaceId={workspaceId} onClose={close} />
           <IssueStateSheet open={sheet === "state"} item={item} workspaceId={workspaceId} onClose={close} onMoved={(to) => filter !== "all" && navigation.setParams({ filter: to })} />
           <ItemFieldSheet field={sheet === "labels" || sheet === "assignees" ? sheet : undefined} item={item} workspaceId={workspaceId} onClose={close} />
-          <ActionSheet open={sheet === "task"} onClose={close} label="Make a task in" rows={projects.map((project) => ({ label: project.name, detail: project.key, onPress: () => makeTask(project.id) }))} />
+          <ActionSheet open={sheet === "task"} onClose={close} label="Make a task in" rows={teams.map((team) => ({ label: team.name, detail: team.key, onPress: () => makeTask(team.id) }))} />
           <NewConversationSheet open={sheet === "conversation"} prompt={issuePrompt(issue)} workspaceId={workspaceId} onClose={close} onStarted={(id) => navigation.navigate("Conversation", { id })} />
         </>
       ) : null}

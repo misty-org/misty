@@ -3,7 +3,6 @@ import { useIsFocused, useNavigation } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import {
   Brain,
-  Calendar,
   Library,
   List,
   MessagesSquare,
@@ -13,7 +12,6 @@ import {
 } from "lucide-react-native";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { View } from "react-native";
-import { CalendarScreen } from "@/calendar/CalendarScreen";
 import { ChatsScreen } from "@/chats/ChatsScreen";
 import { PersonAvatar } from "@/chats/PersonAvatar";
 import { NewMessageSheet } from "@/chats/NewMessageSheet";
@@ -24,6 +22,7 @@ import { useBots } from "@/model/bot_store";
 import { unreadIn, useChats } from "@/model/chat_store";
 import { useNotices } from "@/model/notice_store";
 import { useStore } from "@/model/store";
+import { openCalendarView } from "@/model/task_store";
 import { stateOf } from "@/model/turn_reading";
 import { SearchSheet } from "@/search/SearchSheet";
 import { useBack } from "@/shell/back";
@@ -40,12 +39,10 @@ const Work = memo(WorkScreen);
 const Chats = memo(ChatsScreen);
 const Tasks = memo(TasksScreen);
 const Files = memo(LibraryScreen);
-const Plan = memo(CalendarScreen);
 
 /** What the button beside the tabs makes in each. */
 const news: Record<Tab, string> = {
   work: "New conversation",
-  calendar: "Add to calendar",
   chats: "New message",
   tasks: "New task",
   library: "Add to the library",
@@ -75,10 +72,10 @@ export function HomeLists({ params }: { /** What Home was last opened with. */ p
     if (asked.current === params) return;
     asked.current = params;
     if (params?.tab) openTab(params.tab);
+    if (params?.calendar) openCalendarView();
   }, [params]);
   const [sheet, setSheet] = useState<"search" | "new">();
   const [returns, setReturns] = useState(0);
-  const [calendarNewTrigger, setCalendarNewTrigger] = useState(0);
   const focused = useIsFocused();
   const navigation = useNavigation<PagesNavigation>();
   const account = useMe();
@@ -98,7 +95,6 @@ export function HomeLists({ params }: { /** What Home was last opened with. */ p
   );
   const tabs: TabItem<Tab>[] = [
     { value: "work", label: "Work", icon: PanelsTopLeft, count: threads + asking },
-    { value: "calendar", label: "Calendar", icon: Calendar },
     { value: "chats", label: "Chats", icon: MessagesSquare, count: unread },
     { value: "tasks", label: "Tasks", icon: List },
     { value: "library", label: "Library", icon: Library },
@@ -132,7 +128,6 @@ export function HomeLists({ params }: { /** What Home was last opened with. */ p
       />
       <View className="flex-1">
         <Pane shown={tab === "work"}><Work returns={returns} onNew={make} /></Pane>
-        <Pane shown={tab === "calendar"}><Plan newTrigger={calendarNewTrigger} /></Pane>
         <Pane shown={tab === "chats"}><Chats returns={returns} onNew={make} /></Pane>
         <Pane shown={tab === "tasks"}><Tasks shown={tab === "tasks"} returns={returns} onNew={make} /></Pane>
         <Pane shown={tab === "library"}><Files returns={returns} onNew={make} /></Pane>
@@ -145,13 +140,7 @@ export function HomeLists({ params }: { /** What Home was last opened with. */ p
         action={{
           label: news[tab],
           icon: Plus,
-          onPress: () => {
-            if (tab === "calendar") {
-              setCalendarNewTrigger((n) => n + 1);
-            } else {
-              setSheet("new");
-            }
-          },
+          onPress: make,
         }}
       />
       <SearchSheet open={sheet === "search"} onClose={close} />

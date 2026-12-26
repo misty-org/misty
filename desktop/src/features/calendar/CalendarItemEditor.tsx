@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   AlignLeft,
   ArrowRight,
@@ -11,6 +11,7 @@ import {
   ExternalLink,
   FileText,
   Link2,
+  ListTodo,
   MoveRight,
   Timer,
   Trash2,
@@ -45,6 +46,7 @@ import {
 } from "@misty/ui";
 import type { CalendarEventRecord, CalendarItemKind } from "@misty/work/calendar/calendar_types";
 import { calendarKinds, kindOf } from "./calendar_kinds";
+import type { SplitScope } from "./calendar_repeats";
 import {
   minutesLong,
   repeatChoiceOf,
@@ -59,21 +61,47 @@ const draftKinds: ReadonlyArray<{ value: CalendarItemKind; label: string }> = [
   { value: "due_item", label: "Due item" },
 ];
 
-/** Text that is saved once it is left, and put back by Escape. */
-function useTyped(value: string, onSave: (next: string) => void) {
+/** How long typing pauses before what was typed is saved, in milliseconds. */
+export const SAVE_AFTER = 600;
+
+/**
+ * Text that saves itself: once typing pauses, when it is left, and when the item closes. `live`
+ * passes on every letter, for a new item that is drawn while it is written.
+ */
+function useTyped(value: string, onSave: (next: string) => void, live: boolean) {
   const [typed, setTyped] = useState<string | null>(null);
+  const unsaved = useRef<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const latest = useRef({ value, onSave });
+  latest.current = { value, onSave };
+  const [save] = useState(() => () => {
+    clearTimeout(timer.current);
+    const next = unsaved.current;
+    unsaved.current = null;
+    if (next !== null && next !== latest.current.value) latest.current.onSave(next);
+  });
+  useEffect(() => save, [save]);
   return {
     value: typed ?? value,
-    onChange: (event: { target: { value: string } }) => setTyped(event.target.value),
+    onChange: (event: { target: { value: string } }) => {
+      const next = event.target.value;
+      setTyped(next);
+      if (live) {
+        onSave(next);
+        return;
+      }
+      unsaved.current = next;
+      clearTimeout(timer.current);
+      timer.current = setTimeout(save, SAVE_AFTER);
+    },
     onBlur: () => {
-      if (typed !== null && typed !== value) onSave(typed);
+      save();
       setTyped(null);
     },
-    revert: () => setTyped(null),
   };
 }
 
-function DateButton(props: {
+export function DateButton(props: {
   label: string;
   value: DayString;
   min?: DayString;
@@ -108,10 +136,12 @@ function DateButton(props: {
   );
 }
 
-/** What kind of item is open, chosen for a new one, with what can be done to a saved one. */
+/** What kind of item is open, chosen while it is new, with what can be done to a saved one. */
 export function CalendarItemHeader(props: {
   fields: CalendarItemFields;
   record: CalendarEventRecord | null;
+  /** Still open from when it was made, saved by now or not. */
+  isNew: boolean;
   onChange: (patch: Partial<CalendarItemFields>) => void;
   onToggleComplete: (completed: boolean) => void;
   onDuplicate: () => void;
@@ -119,28 +149,31 @@ export function CalendarItemHeader(props: {
 }) {
   const { fields, record } = props;
   const name = draftKinds.find((item) => item.value === fields.kind)?.label ?? "Event";
-  if (!record) {
-    return (
-      <DropdownMenu>
-        <MenuTrigger label="Kind of item" value={name} />
-        <DropdownMenuContent align="start" width="sm">
-          <MenuRadioGroup
-            value={fields.kind}
-            onValueChange={(value) => props.onChange({ kind: value as CalendarItemKind })}
-          >
-            {draftKinds.map((item) => (
-              <MenuRadioItem key={item.value} value={item.value} label={item.label} />
-            ))}
-          </MenuRadioGroup>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    );
-  }
+  const kindMenu = (
+    <DropdownMenu>
+      <MenuTrigger label="Kind of item" value={name} />
+      <DropdownMenuContent align="start" width="sm">
+        <MenuRadioGroup
+          value={fields.kind}
+          onValueChange={(value) => props.onChange({ kind: value as CalendarItemKind })}
+        >
+          {draftKinds.map((item) => (
+            <MenuRadioItem key={item.value} value={item.value} label={item.label} />
+          ))}
+        </MenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+  if (!record) return kindMenu;
   return (
     <>
-      <Text size="control" weight="medium" className="min-w-0 flex-1 pl-1">
-        {name}
-      </Text>
+      {props.isNew ? (
+        <div className="min-w-0 flex-1">{kindMenu}</div>
+      ) : (
+        <Text size="control" weight="medium" className="min-w-0 flex-1 pl-1">
+          {name}
+        </Text>
+      )}
       <DropdownMenu>
         <MenuTrigger iconOnly label="Item actions" icon={Ellipsis} />
         <DropdownMenuContent align="end" width="sm">
@@ -162,36 +195,47 @@ export function CalendarItemHeader(props: {
 
 /**
  * A calendar item written where it stands, a new one or a saved one: its title, when it is, what
- * goes with it and which calendar it is on, each edited in place with no form around it.
+ * goes with it and which calendar it is on, each edited in place with no form around it. There is
+ * nothing to press to save it.
  */
 export function CalendarItemEditor(props: {
   fields: CalendarItemFields;
-  /** The saved item, or null for a new one, which has Cancel and Save. */
+  /** The saved item, or null for a new one that has no title yet. */
   record: CalendarEventRecord | null;
-  saving: boolean;
+  isNew: boolean;
   reminderMinutes: number;
   pageTitle?: string;
+  /** The task this time is for. */
+  task?: string;
+  onOpenTask: () => void;
+  /** What the repeat that is open can be taken out as. Empty when it isn't on the calendar. */
+  splits: readonly SplitScope[];
+  onSplit: (scope: SplitScope) => void;
   onChange: (patch: Partial<CalendarItemFields>) => void;
   onToggleComplete: (completed: boolean) => void;
   onOpenPage: () => void;
   onOpenLink: (url: string) => void;
   onOpenSettings: () => void;
-  onCancel: () => void;
-  onSave: () => void;
+  /** Enter in a new item's title: it is written, so it closes. */
+  onDone: () => void;
 }) {
   const { fields, record, onChange } = props;
-  const title = useTyped(fields.title, (next) => {
-    if (next.trim()) onChange({ title: next });
-  });
-  const link = useTyped(fields.link, (next) => onChange({ link: next }));
-  const note = useTyped(fields.note, (next) => onChange({ note: next }));
+  const title = useTyped(
+    fields.title,
+    (next) => {
+      // A saved item keeps its title until there is another.
+      if (!record || next.trim()) onChange({ title: next });
+    },
+    !record,
+  );
+  const link = useTyped(fields.link, (next) => onChange({ link: next }), !record);
+  const note = useTyped(fields.note, (next) => onChange({ note: next }), !record);
   const due = fields.kind === "due_item";
   const kind = calendarKinds[kindOf(fields.kind, record?.created_by_kind === "bot")];
   const repeats = Boolean(fields.recurrence.freq);
-  const revertOnEscape = (revert: () => void) => (event: React.KeyboardEvent) => {
-    if (event.key !== "Escape") return;
-    event.stopPropagation();
-    revert();
+  /** Escape leaves a field, with what was typed in it kept. */
+  const leaveOnEscape = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (event.key === "Escape") event.currentTarget.blur();
   };
   const dates: ReactNode = (
     <>
@@ -232,18 +276,17 @@ export function CalendarItemEditor(props: {
             placeholder={due ? "What is due" : "Title"}
             autoFocus={!record}
             value={title.value}
-            onChange={(event) => {
-              title.onChange(event);
-              // A new item draws its title on the calendar while it is typed.
-              if (!record) onChange({ title: event.target.value });
-            }}
+            onChange={title.onChange}
             onBlur={title.onBlur}
             onKeyDown={(event) => {
               if (event.key === "Enter") {
                 event.preventDefault();
-                if (record) event.currentTarget.blur();
-                else if (fields.title.trim()) props.onSave();
-              } else if (record) revertOnEscape(title.revert)(event);
+                event.currentTarget.blur();
+                if (props.isNew && title.value.trim()) props.onDone();
+              } else if (event.key === "Escape") {
+                event.currentTarget.blur();
+                if (props.isNew) props.onDone();
+              }
             }}
           />
         </div>
@@ -313,9 +356,26 @@ export function CalendarItemEditor(props: {
         </InspectorRow>
         {record && repeats ? (
           <InspectorRow>
-            <Text size="caption" tone="muted" className="px-1.5">
-              Changes apply to every repeat.
-            </Text>
+            {props.splits.length ? (
+              <DropdownMenu>
+                <MenuTrigger size="sm" label="Changes apply to" value="Changes every repeat" />
+                <DropdownMenuContent align="start" width="md">
+                  {props.splits.map((scope) => (
+                    <MenuItem
+                      key={scope}
+                      label={
+                        scope === "one" ? "Change only this one" : "Change this and later ones"
+                      }
+                      onSelect={() => props.onSplit(scope)}
+                    />
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : (
+              <Text size="caption" tone="muted" className="px-1.5">
+                Changes apply to every repeat.
+              </Text>
+            )}
           </InspectorRow>
         ) : null}
       </InspectorSection>
@@ -347,7 +407,7 @@ export function CalendarItemEditor(props: {
               onBlur={link.onBlur}
               onKeyDown={(event) => {
                 if (event.key === "Enter") event.currentTarget.blur();
-                else revertOnEscape(link.revert)(event);
+                else leaveOnEscape(event);
               }}
             />
             {/^https?:\/\//i.test(fields.link) ? (
@@ -359,6 +419,13 @@ export function CalendarItemEditor(props: {
             ) : null}
           </div>
         </InspectorRow>
+        {props.task ? (
+          <InspectorRow icon={ListTodo}>
+            <Button variant="quiet" size="sm" onClick={props.onOpenTask}>
+              {props.task}
+            </Button>
+          </InspectorRow>
+        ) : null}
         {record?.attached_page_id ? (
           <InspectorRow icon={FileText}>
             <Button variant="quiet" size="sm" onClick={props.onOpenPage}>
@@ -375,7 +442,7 @@ export function CalendarItemEditor(props: {
             value={note.value}
             onChange={note.onChange}
             onBlur={note.onBlur}
-            onKeyDown={revertOnEscape(note.revert)}
+            onKeyDown={leaveOnEscape}
           />
         </InspectorRow>
       </InspectorSection>
@@ -410,21 +477,6 @@ export function CalendarItemEditor(props: {
           </InspectorRow>
         )}
       </InspectorSection>
-
-      {record ? null : (
-        <div className="flex items-center justify-end gap-1 px-3 py-2">
-          <Button variant="quiet" disabled={props.saving} onClick={props.onCancel}>
-            Cancel
-          </Button>
-          <Button
-            variant="primary"
-            disabled={props.saving || !fields.title.trim()}
-            onClick={props.onSave}
-          >
-            Save
-          </Button>
-        </div>
-      )}
     </div>
   );
 }

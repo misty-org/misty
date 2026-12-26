@@ -19,7 +19,7 @@ import {
 } from "@misty/ui";
 import { TaskDatePicker } from "./TaskPickers";
 import { offeredOptions, picks, toggledPick, typedValue } from "@misty/work/tasks/task_fields";
-import type { FieldKind, ProjectField } from "@misty/work/tasks/task_types";
+import type { FieldKind, TeamField } from "@misty/work/tasks/task_types";
 
 export const fieldIcons: Record<FieldKind, typeof Type> = {
   text: Type,
@@ -36,7 +36,7 @@ function TextFieldEditor({
   onChange,
   trigger,
 }: {
-  field: ProjectField;
+  field: TeamField;
   value: string;
   onChange(value: string): void;
   trigger: React.ReactElement;
@@ -94,7 +94,7 @@ function MultiFieldEditor({
   onChange,
   trigger,
 }: {
-  field: ProjectField;
+  field: TeamField;
   value: string;
   onChange(value: string): void;
   trigger: React.ReactElement;
@@ -140,7 +140,7 @@ export function TaskFieldValue({
   onChange,
   trigger,
 }: {
-  field: ProjectField;
+  field: TeamField;
   value: string | undefined;
   onChange(value: string): void;
   trigger: React.ReactElement;

@@ -1,23 +1,24 @@
 import { addDays, dayDate, dayString } from "@misty/ui/tasks";
-import { statusChoiceChange } from "./task_columns";
 import { plainDay } from "./task_dates";
 import type { SpaceTask, TaskChange } from "./task_types";
 import { manualSort, sortTasks } from "./task_view";
 
-/** A task put in a column, before another one there or at its end. */
-export function columnMove(
+/**
+ * A task put before another one of the tasks it lands among, or at their end. Each team keeps an
+ * order of its own, so it goes after the nearest one there that is in its team.
+ */
+export function landing(
   task: SpaceTask,
-  columnKey: string,
-  inColumn: readonly SpaceTask[],
+  among: readonly SpaceTask[],
   beforeId: string | null,
-): TaskChange {
+): Pick<TaskChange, "after"> {
   const others = sortTasks(
-    inColumn.filter((item) => item.id !== task.id),
+    among.filter((item) => item.id !== task.id),
     manualSort,
   );
   const found = beforeId ? others.findIndex((item) => item.id === beforeId) : -1;
-  const at = found < 0 ? others.length : found;
-  return { ...statusChoiceChange(columnKey), after: others[at - 1]?.id ?? "" };
+  const above = others.slice(0, found < 0 ? others.length : found);
+  return { after: above.findLast((item) => item.team_id === task.team_id)?.id ?? "" };
 }
 
 export type Nudge = "up" | "down" | "top" | "bottom";
@@ -28,7 +29,9 @@ export function nudge(
   listed: readonly SpaceTask[],
   to: Nudge,
 ): TaskChange | undefined {
-  const siblings = listed.filter((item) => item.parent_task_id === task.parent_task_id);
+  const siblings = listed.filter(
+    (item) => item.parent_task_id === task.parent_task_id && item.team_id === task.team_id,
+  );
   const at = siblings.findIndex((item) => item.id === task.id);
   if (at < 0) return undefined;
   const rest = siblings.filter((item) => item.id !== task.id);
@@ -40,6 +43,46 @@ export function nudge(
   }[to];
   if (place === at) return undefined;
   return { after: rest[place - 1]?.id ?? "" };
+}
+
+/** What puts a task back to how it was before a change. */
+export function undoing(
+  task: SpaceTask,
+  change: TaskChange,
+  known: readonly SpaceTask[],
+): TaskChange {
+  const back: TaskChange = {};
+  if (change.status !== undefined || change.column_id !== undefined) {
+    const inColumn = task.column_id && !["triage", "backlog", "canceled"].includes(task.status);
+    Object.assign(back, inColumn ? { column_id: task.column_id } : { status: task.status });
+  }
+  if (change.priority !== undefined) back.priority = task.priority;
+  if (change.title !== undefined) back.title = task.title;
+  if (change.description !== undefined) back.description = task.description;
+  if (change.label_ids !== undefined) back.label_ids = task.label_ids;
+  if (change.due_on !== undefined) back.due_on = task.due_on ?? "";
+  if (change.start_on !== undefined) back.start_on = task.start_on ?? "";
+  if (change.assignee_user_id !== undefined) back.assignee_user_id = task.assignee_user_id ?? "";
+  if (change.parent_task_id !== undefined) back.parent_task_id = task.parent_task_id ?? "";
+  if (change.project_id !== undefined) back.project_id = task.project_id ?? "";
+  if (change.project_id !== undefined || change.milestone_id !== undefined)
+    back.milestone_id = task.milestone_id ?? "";
+  if (change.cycle_id !== undefined) back.cycle_id = task.cycle_id ?? "";
+  if (change.estimate !== undefined) back.estimate = task.estimate ?? null;
+  if (change.recurrence !== undefined) back.recurrence = task.recurrence ?? null;
+  if (change.archived !== undefined) back.archived = Boolean(task.archived_at);
+  if (change.fields)
+    back.fields = Object.fromEntries(
+      Object.keys(change.fields).map((id) => [id, task.fields[id] ?? ""]),
+    );
+  if (change.after !== undefined) {
+    const own = sortTasks(
+      known.filter((item) => item.team_id === task.team_id),
+      manualSort,
+    );
+    back.after = own[own.findIndex((item) => item.id === task.id) - 1]?.id ?? "";
+  }
+  return back;
 }
 
 /** Every date a task has, so many days on. */

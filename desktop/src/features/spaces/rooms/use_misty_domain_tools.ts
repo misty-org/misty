@@ -240,10 +240,8 @@ export function createAppControlHost(): AppControlHost {
     openArtifact: (spaceId, artifactId, kind = "docs") =>
       openRoute(roomPath(spaceId, kind, artifactId)),
     openChannel: (spaceId, channelId) => openRoute(spaceChatConversationPath(spaceId, channelId)),
-    openProject: (spaceId, projectId) =>
-      openRoute(
-        `/spaces/${encodeURIComponent(spaceId)}/tasks?project=${encodeURIComponent(projectId)}`,
-      ),
+    openTeam: (spaceId, teamId) =>
+      openRoute(`/spaces/${encodeURIComponent(spaceId)}/tasks?team=${encodeURIComponent(teamId)}`),
     navigate: (route, newTab = true) => openRoute(route, newTab),
     listTabs: () => {
       const layout = useWorkspaceStore.getState().layout;

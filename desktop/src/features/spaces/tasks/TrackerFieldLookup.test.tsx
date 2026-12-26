@@ -230,7 +230,7 @@ it("drops stale results and mismatched pages, including after account or Space c
   expect(api.changeTrackerField).not.toHaveBeenCalled();
 });
 
-it("fails closed on wrong project, provider, kind, state, head, identity and malformed candidates", async () => {
+it("fails closed on wrong team, provider, kind, state, head, identity and malformed candidates", async () => {
   const lookup = (selected = issue) =>
     trackerFieldLookup("issue", selected, props.checkout, webUrl, "work", false);
   for (const invalid of [

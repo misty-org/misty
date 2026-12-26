@@ -1,8 +1,11 @@
-import { useEffect, useRef, useState } from "react";
-import { Button, Surface, Text, Textarea } from "@misty/ui";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Button, Text, Textarea } from "@misty/ui";
 import type { UploadedTaskFile } from "@misty/work/tasks/task_writing";
 import { TaskTextEditor, type TaskEditorHandle } from "./TaskTextEditor";
 import type { KnownTask } from "./task_editor_extensions";
+
+/** How long typing rests before it is saved. */
+const saveDelay = 700;
 
 export function TaskTitleField({
   title,
@@ -16,38 +19,57 @@ export function TaskTitleField({
   ref?: React.Ref<HTMLTextAreaElement>;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
-  const shown = draft ?? title;
-  const commit = () => {
-    if (draft === null) return;
-    const next = draft.replace(/\s+/g, " ").trim();
-    if (!next || next === title) {
-      setDraft(null);
-      return;
-    }
-    void onSave(next).then(
-      () => setDraft(null),
-      () => setDraft(next),
+  const typed = useRef<string | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+  const latest = useRef({ title, onSave });
+  useEffect(() => {
+    latest.current = { title, onSave };
+  });
+  const type = (next: string | null) => {
+    typed.current = next;
+    setDraft(next);
+  };
+  const store = useCallback(async () => {
+    window.clearTimeout(timer.current);
+    const next = typed.current?.replace(/\s+/g, " ").trim();
+    if (next && next !== latest.current.title) await latest.current.onSave(next);
+  }, []);
+  const leave = () => {
+    const words = typed.current;
+    if (words === null) return;
+    void store().then(
+      () => {
+        if (typed.current === words) type(null);
+      },
+      () => undefined,
     );
   };
+  // Closing the task leaves the field without blurring it.
+  useEffect(() => () => void store().catch(() => undefined), [store]);
   return (
     <Textarea
       ref={ref}
       variant="title"
       rows={1}
-      value={shown}
+      value={draft ?? title}
       readOnly={!editable}
       maxLength={240}
       aria-label="Title"
       data-task-field="title"
-      onChange={(event) => setDraft(event.target.value.replace(/\n/g, ""))}
-      onBlur={commit}
+      onChange={(event) => {
+        type(event.target.value.replace(/\n/g, ""));
+        window.clearTimeout(timer.current);
+        timer.current = window.setTimeout(() => void store().catch(() => undefined), saveDelay);
+      }}
+      onBlur={leave}
       onKeyDown={(event) => {
         if (event.key === "Enter") {
           event.preventDefault();
           event.currentTarget.blur();
         } else if (event.key === "Escape") {
           event.preventDefault();
-          setDraft(null);
+          window.clearTimeout(timer.current);
+          type(null);
           event.currentTarget.blur();
         }
       }}
@@ -55,14 +77,11 @@ export function TaskTitleField({
   );
 }
 
-const saveDelay = 700;
-
 export function TaskDescription({
   spaceId,
   taskId,
   description,
   editable,
-  delay = saveDelay,
   onSave,
   onFiles,
   knownTasks,
@@ -72,10 +91,9 @@ export function TaskDescription({
   taskId: string;
   description: string;
   editable: boolean;
-  /** How long typing rests before it is handed to `onSave`. */
-  delay?: number;
   onSave(description: string): Promise<unknown>;
-  onFiles(files: File[]): Promise<UploadedTaskFile[]>;
+  /** Left out where there is nowhere to put files. */
+  onFiles?(files: File[]): Promise<UploadedTaskFile[]>;
   knownTasks(): Map<string, KnownTask>;
   onOpenTask(task: KnownTask): void;
 }) {
@@ -111,7 +129,9 @@ export function TaskDescription({
   });
 
   useEffect(() => {
-    if (pending.current === null && !saving.current && description !== lastSaved.current) {
+    // What comes back can differ in the space around it, which is no reason to redraw the text.
+    const changed = description.trim() !== lastSaved.current.trim();
+    if (pending.current === null && !saving.current && changed) {
       lastSaved.current = description;
       editor.current?.setMarkdown(description);
     }
@@ -127,12 +147,7 @@ export function TaskDescription({
 
   return (
     <div className="flex flex-col gap-1" data-task-field="description">
-      <Surface
-        tone="none"
-        edge={editable ? "hairline" : "none"}
-        radius="lg"
-        className={editable ? "min-h-20 px-3 py-2" : undefined}
-      >
+      <div className={editable ? "min-h-14" : undefined}>
         <TaskTextEditor
           ref={editor}
           key={taskId}
@@ -148,10 +163,10 @@ export function TaskDescription({
           onChange={(markdown) => {
             pending.current = markdown;
             window.clearTimeout(timer.current);
-            timer.current = window.setTimeout(() => void flush.current(), delay);
+            timer.current = window.setTimeout(() => void flush.current(), saveDelay);
           }}
         />
-      </Surface>
+      </div>
       {failed ? (
         <div className="flex items-center gap-2">
           <Text size="meta" tone="danger">

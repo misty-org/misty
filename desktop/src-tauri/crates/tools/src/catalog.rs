@@ -181,26 +181,32 @@ const CATALOG: &[ActionSpec] = {
         spec("spaces", "mark_read", "Mark a channel read for owner", Write, Public, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &["spaceId", "channelId", "seq"], &["spaceId", "channelId"], true),
         spec("spaces", "delete", "Delete a Space (permanently prohibited for agents)", Destructive, Public, Host, UndoKind::None, SpaceMembers, Never, &["spaceId"], &["spaceId"], false),
 
-        // --- PROJECTS & TASKS ---
-        spec("projects", "list", "List projects in a Space", Read, Private, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &["spaceId"], &["spaceId"], true),
-        spec("projects", "get", "Get project details", Read, Private, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &["spaceId", "projectId"], &["spaceId", "projectId"], true),
-        spec("projects", "create", "Create a project in a Space", Write, Public, Host, ReverseAction, SpaceMembers, FixedLimit::None, &["spaceId", "name", "key", "description"], &["spaceId", "name"], false),
-        spec("projects", "update", "Update or archive a project", Write, Public, Host, ReverseAction, SpaceMembers, FixedLimit::None, &["spaceId", "projectId", "name", "archived"], &["spaceId", "projectId"], false),
-        spec("projects", "setup_get", "Get project columns, labels, and fields", Read, Private, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &["spaceId", "projectId"], &["spaceId", "projectId"], true),
-        spec("projects", "setup_update", "Update project workflow setup", Write, Public, Host, ReverseAction, SpaceMembers, FixedLimit::None, &["spaceId", "projectId", "columns", "fields"], &["spaceId", "projectId"], false),
-        spec("projects", "task_list", "List tasks in a Space or project", Read, Outside, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &["spaceId", "projectId", "status", "assigneeUserId", "cursor", "limit"], &["spaceId"], true),
-        spec("projects", "task_get", "Get full task details", Read, Outside, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &["spaceId", "taskId"], &["spaceId", "taskId"], true),
-        spec("projects", "task_search", "Search tasks in a Space", Read, Outside, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &["spaceId", "query", "projectId", "limit"], &["spaceId", "query"], true),
-        spec("projects", "task_create", "Create a task in a project", Write, Public, Host, Trash, SpaceMembers, FixedLimit::None, &["spaceId", "projectId", "title", "description", "status", "priority", "assigneeUserId", "dueOn", "columnId", "parentTaskId", "requestId"], &["spaceId", "projectId", "title"], true),
-        spec("projects", "task_update", "Update a task (status, due date, priority, assignee, title, description)", Write, Public, Host, ReverseAction, SpaceMembers, FixedLimit::None, &["spaceId", "taskId", "revision", "title", "description", "status", "priority", "assigneeUserId", "dueOn", "columnId", "archived"], &["spaceId", "taskId"], true),
-        spec("projects", "task_move", "Reorder or move a task column", Write, Public, Host, ReverseAction, SpaceMembers, FixedLimit::None, &["spaceId", "taskId", "columnId", "rank"], &["spaceId", "taskId"], true),
-        spec("projects", "task_duplicate", "Duplicate a task", Write, Public, Host, Trash, SpaceMembers, FixedLimit::None, &["spaceId", "taskId"], &["spaceId", "taskId"], true),
-        spec("projects", "task_comment_add", "Post a comment on a task (speaking for owner; always asks)", Admin, Public, Host, ReverseAction, SpaceMembers, AlwaysAsk, &["spaceId", "taskId", "body", "requestId"], &["spaceId", "taskId", "body"], false),
-        spec("projects", "task_link_add", "Attach a URL link to a task", Write, Public, Host, ReverseAction, SpaceMembers, FixedLimit::None, &["spaceId", "taskId", "url", "title"], &["spaceId", "taskId", "url"], true),
-        spec("projects", "task_relation_add", "Link two tasks", Write, Public, Host, ReverseAction, SpaceMembers, FixedLimit::None, &["spaceId", "taskId", "relatedTaskId", "kind"], &["spaceId", "taskId", "relatedTaskId", "kind"], true),
-        spec("projects", "label_manage", "Create or update a task label (delete requires Destructive check)", Write, Public, Host, ReverseAction, SpaceMembers, FixedLimit::None, &["spaceId", "projectId", "op", "labelId", "name", "tone"], &["spaceId", "op"], false),
-        spec("projects", "task_delete", "Permanently delete a task (prohibited; archive instead)", Destructive, Public, Host, UndoKind::None, SpaceMembers, Never, &["spaceId", "taskId"], &["spaceId", "taskId"], false),
-        spec("projects", "delete", "Permanently delete a project (prohibited; archive instead)", Destructive, Public, Host, UndoKind::None, SpaceMembers, Never, &["spaceId", "projectId"], &["spaceId", "projectId"], false),
+        // --- TEAMS, THEIR TASKS AND THE PROJECTS THEY SHARE ---
+        spec("teams", "list", "List teams in a Space", Read, Private, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &["spaceId"], &["spaceId"], true),
+        spec("teams", "get", "Get team details", Read, Private, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &["spaceId", "teamId"], &["spaceId", "teamId"], true),
+        spec("teams", "create", "Create a team in a Space", Write, Public, Host, ReverseAction, SpaceMembers, FixedLimit::None, &["spaceId", "name", "key", "description"], &["spaceId", "name"], false),
+        spec("teams", "update", "Update or archive a team", Write, Public, Host, ReverseAction, SpaceMembers, FixedLimit::None, &["spaceId", "teamId", "name", "archived"], &["spaceId", "teamId"], false),
+        spec("teams", "setup_get", "Get a team's columns, fields and settings", Read, Private, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &["spaceId", "teamId"], &["spaceId", "teamId"], true),
+        spec("teams", "setup_update", "Update a team's columns and fields", Write, Public, Host, ReverseAction, SpaceMembers, FixedLimit::None, &["spaceId", "teamId", "columns", "fields"], &["spaceId", "teamId"], false),
+        spec("teams", "task_list", "List tasks in a Space, or in one team, project or cycle", Read, Outside, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &["spaceId", "teamId", "projectId", "cycleId", "status", "assigneeUserId", "cursor", "limit"], &["spaceId"], true),
+        spec("teams", "task_get", "Get full task details", Read, Outside, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &["spaceId", "taskId"], &["spaceId", "taskId"], true),
+        spec("teams", "task_search", "Search tasks in a Space", Read, Outside, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &["spaceId", "query", "teamId", "limit"], &["spaceId", "query"], true),
+        spec("teams", "task_create", "Create a task in a team. Status is triage, backlog, todo, in_progress, in_review, done or canceled", Write, Public, Host, Trash, SpaceMembers, FixedLimit::None, &["spaceId", "teamId", "title", "description", "status", "priority", "assigneeUserId", "dueOn", "columnId", "parentTaskId", "projectId", "milestoneId", "cycleId", "estimate", "requestId"], &["spaceId", "teamId", "title"], true),
+        spec("teams", "task_update", "Update a task (status, due date, priority, assignee, title, description, project, milestone, cycle, estimate)", Write, Public, Host, ReverseAction, SpaceMembers, FixedLimit::None, &["spaceId", "taskId", "revision", "title", "description", "status", "priority", "assigneeUserId", "dueOn", "columnId", "projectId", "milestoneId", "cycleId", "estimate", "archived"], &["spaceId", "taskId"], true),
+        spec("teams", "task_move", "Reorder or move a task column", Write, Public, Host, ReverseAction, SpaceMembers, FixedLimit::None, &["spaceId", "taskId", "columnId", "rank"], &["spaceId", "taskId"], true),
+        spec("teams", "task_duplicate", "Duplicate a task", Write, Public, Host, Trash, SpaceMembers, FixedLimit::None, &["spaceId", "taskId"], &["spaceId", "taskId"], true),
+        spec("teams", "task_comment_add", "Post a comment on a task (speaking for owner; always asks)", Admin, Public, Host, ReverseAction, SpaceMembers, AlwaysAsk, &["spaceId", "taskId", "body", "requestId"], &["spaceId", "taskId", "body"], false),
+        spec("teams", "task_link_add", "Attach a URL link to a task", Write, Public, Host, ReverseAction, SpaceMembers, FixedLimit::None, &["spaceId", "taskId", "url", "title"], &["spaceId", "taskId", "url"], true),
+        spec("teams", "task_relation_add", "Link two tasks. Kind is blocks, blocked_by, related, duplicate or duplicated_by", Write, Public, Host, ReverseAction, SpaceMembers, FixedLimit::None, &["spaceId", "taskId", "relatedTaskId", "kind"], &["spaceId", "taskId", "relatedTaskId", "kind"], true),
+        spec("teams", "label_manage", "Create or update a task label (delete requires Destructive check)", Write, Public, Host, ReverseAction, SpaceMembers, FixedLimit::None, &["spaceId", "teamId", "op", "labelId", "name", "tone"], &["spaceId", "op"], false),
+        spec("teams", "task_delete", "Permanently delete a task (prohibited; archive instead)", Destructive, Public, Host, UndoKind::None, SpaceMembers, Never, &["spaceId", "taskId"], &["spaceId", "taskId"], false),
+        spec("teams", "delete", "Permanently delete a team (prohibited; archive instead)", Destructive, Public, Host, UndoKind::None, SpaceMembers, Never, &["spaceId", "teamId"], &["spaceId", "teamId"], false),
+        spec("teams", "project_list", "List projects in a Space. A project is a piece of work with an end that one or more teams share", Read, Outside, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &["spaceId"], &["spaceId"], true),
+        spec("teams", "project_get", "Read a project with its description, milestones, updates and resources", Read, Outside, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &["spaceId", "projectId"], &["spaceId", "projectId"], true),
+        spec("teams", "project_create", "Create a project for one or more teams. Status is backlog, planned, in_progress, completed or canceled", Write, Public, Host, ReverseAction, SpaceMembers, FixedLimit::None, &["spaceId", "name", "teamIds", "summary", "description", "status", "priority", "leadUserId", "startOn", "targetOn"], &["spaceId", "name", "teamIds"], false),
+        spec("teams", "project_update", "Change or archive a project (name, summary, description, status, priority, lead, teams, dates)", Write, Public, Host, ReverseAction, SpaceMembers, FixedLimit::None, &["spaceId", "projectId", "revision", "name", "teamIds", "summary", "description", "status", "priority", "leadUserId", "startOn", "targetOn", "archived"], &["spaceId", "projectId"], false),
+        spec("teams", "project_update_add", "Post an update on how a project is going (speaking for owner; always asks). Health is on_track, at_risk or off_track", Admin, Public, Host, ReverseAction, SpaceMembers, AlwaysAsk, &["spaceId", "projectId", "health", "body"], &["spaceId", "projectId", "health", "body"], false),
+        spec("teams", "project_delete", "Permanently delete a project (prohibited; archive instead)", Destructive, Public, Host, UndoKind::None, SpaceMembers, Never, &["spaceId", "projectId"], &["spaceId", "projectId"], false),
 
         // --- LIBRARY ---
         spec("library", "list", "List files in a Space Library", Read, Outside, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &["spaceId", "cursor", "limit"], &["spaceId"], true),
@@ -348,7 +354,8 @@ pub fn lookup(domain: &str, action: &str) -> Option<&'static ActionSpec> {
 /// Returns an accurate JSON Schema definition for a catalog argument field name.
 pub fn field_json_schema(field: &str) -> Value {
     match field {
-        "argv" | "notChecked" | "scriptTools" | "networkHosts" | "spaceIds" | "kinds" => {
+        "argv" | "notChecked" | "scriptTools" | "networkHosts" | "spaceIds" | "teamIds"
+        | "kinds" => {
             serde_json::json!({ "type": "array", "items": { "type": "string" } })
         }
         "tasks" => serde_json::json!({
@@ -371,7 +378,7 @@ pub fn field_json_schema(field: &str) -> Value {
         }
         "expectedVersion" | "version" | "revision" | "limit" | "minMinutes" | "timeoutSecs"
         | "timeoutMs" | "deltaY" | "page" | "slideIndex" | "number" | "line" | "seq"
-        | "timeLimitSeconds" | "tone" | "baseVersion" => {
+        | "timeLimitSeconds" | "tone" | "baseVersion" | "estimate" => {
             serde_json::json!({ "type": "integer" })
         }
         "includeTeammates" | "includeTrash" | "includeSuggestions" | "archived" | "pinned"

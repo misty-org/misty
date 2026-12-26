@@ -1,5 +1,5 @@
-import type { KeyboardEvent } from "react";
 import type { DayString } from "@misty/ui";
+import type { KeyPress } from "@/shared/hooks/use_unfocused_keys";
 import { stepFrom, type CalendarLook } from "./calendar_view";
 
 function typingIn(target: EventTarget | null) {
@@ -10,7 +10,7 @@ function typingIn(target: EventTarget | null) {
   );
 }
 
-/** The calendar's keys: arrows and T move, D, W and M change the view, C adds and / searches. */
+/** The calendar's keys: arrows and T move, D, W and M change the view, C adds, / and ⌘F search. */
 export function calendarKeys({
   go,
   look,
@@ -29,11 +29,15 @@ export function calendarKeys({
   /** Closes what is open. Left out when nothing is, so Escape is free for the page around it. */
   onClose?: () => void;
 }) {
-  return (event: KeyboardEvent) => {
-    // An open menu or dialog has keys of its own, and React passes them up to here.
-    if (!event.currentTarget.contains(event.target as Node)) return;
+  return (event: KeyPress) => {
     if (event.defaultPrevented || typingIn(event.target)) return;
-    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.altKey) return;
+    if (event.metaKey || event.ctrlKey) {
+      if (event.shiftKey || event.key.toLowerCase() !== "f") return;
+      event.preventDefault();
+      onSearch();
+      return;
+    }
     const actions: Record<string, (() => void) | undefined> = {
       Escape: onClose,
       ArrowLeft: () => go(stepFrom(look, day, -1)),

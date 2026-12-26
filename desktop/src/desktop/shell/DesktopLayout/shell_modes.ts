@@ -28,7 +28,7 @@ export function useNavigationOwner() {
   return { account, profile: profile.id, windowId };
 }
 
-const defaultPins = ["work", "tasks", "calendar", "memory", "hub", "chats", "library"];
+const defaultPins = ["work", "tasks", "memory", "hub", "chats", "library"];
 const pinSetting = (scope: string) =>
   createDeviceSettingMap<string[]>({
     scope,
@@ -38,29 +38,19 @@ const pinSetting = (scope: string) =>
         : undefined,
   });
 const railPins = pinSetting("shell.rail-pins.v7");
-const pinsBeforeCalendarAndMemory = pinSetting("shell.rail-pins.v6");
+const pinsBeforeMemory = pinSetting("shell.rail-pins.v6");
 
-function withCalendarAndMemory(saved: readonly string[]): string[] {
-  const without = saved.filter((id) => id !== "calendar" && id !== "memory");
-  const tasksIndex = without.indexOf("tasks");
-  if (tasksIndex >= 0) {
-    return [
-      ...without.slice(0, tasksIndex + 1),
-      "calendar",
-      "memory",
-      ...without.slice(tasksIndex + 1),
-    ];
-  }
-  return [...without, "calendar", "memory"];
+function withMemory(saved: readonly string[]): string[] {
+  const without = saved.filter((id) => id !== "memory");
+  const after = without.indexOf("tasks") + 1 || without.length;
+  return [...without.slice(0, after), "memory", ...without.slice(after)];
 }
 
 export function useRailPins(owner: string) {
   const current = railPins.useEntry(owner);
-  const beforeCalendarAndMemory = pinsBeforeCalendarAndMemory.useEntry(owner);
+  const beforeMemory = pinsBeforeMemory.useEntry(owner);
   return {
-    pinned:
-      current ??
-      (beforeCalendarAndMemory ? withCalendarAndMemory(beforeCalendarAndMemory) : defaultPins),
+    pinned: current ?? (beforeMemory ? withMemory(beforeMemory) : defaultPins),
     setPinned: (next: string[]) => railPins.set(owner, next),
   };
 }
@@ -92,7 +82,6 @@ export function dedicatedMode(route: string): ShellMode | null {
     page === "workbench" ||
     page === "skills" ||
     page === "agent-tasks" ||
-    page === "calendar" ||
     page === "memory" ||
     page === "hub" ||
     page === "mobile"

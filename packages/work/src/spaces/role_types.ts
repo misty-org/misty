@@ -43,7 +43,7 @@ export type SpacePermission =
   | "artifacts.write"
   | "artifacts.manage"
   | "tasks.manage"
-  | "projects.create"
+  | "teams.create"
   | "space.leave"
   | "space.transfer"
   | "space.delete";

@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { deferred } from "@/tests/deferred";
 import { apiSessionInvalidEvent } from "@/api/client/session";
 import { ProjectDiffsView } from "./ProjectDiffsView";
-import type { SpaceProject } from "@misty/work/tasks/task_types";
+import type { SpaceTeam } from "@misty/work/tasks/task_types";
 
 const api = vi.hoisted(() => ({
   account: "local",
@@ -51,7 +51,7 @@ vi.mock("./project_repository_store", async (load) => {
   const getState = () => ({
     generation: 1,
     owns: () => true,
-    byProjectId: { project: api.folder },
+    byProjectId: { team: api.folder },
   });
   return {
     ...(await load<object>()),
@@ -76,9 +76,9 @@ const owner = {
   spaceId: "personal-key",
   folder: "/approved/work",
 };
-const view = (project = false, folder = owner.folder) => (
+const view = (team = false, folder = owner.folder) => (
   <ProjectDiffsView
-    workspaceReview={!project}
+    workspaceReview={!team}
     checkout={folder}
     workspaceAccount={owner.account}
     spaceId={owner.spaceId}
@@ -86,13 +86,13 @@ const view = (project = false, folder = owner.folder) => (
     webUrl={null}
     repoLabel="work"
     trackerProject={
-      project
+      team
         ? ({
-            id: "project",
+            id: "team",
             space_id: owner.spaceId,
             owner_user_id: owner.account,
             revision: 1,
-          } as SpaceProject)
+          } as SpaceTeam)
         : undefined
     }
   />
@@ -117,14 +117,14 @@ const button = (name: string) => screen.findByRole("button", { name });
 const click = async (name: string) => fireEvent.click(await button(name));
 const enter = async (label: string, value: string) =>
   fireEvent.change(await screen.findByLabelText(label), { target: { value } });
-const start = async (project = false) => {
-  const surface = render(view(project));
+const start = async (team = false) => {
+  const surface = render(view(team));
   await click("Publish repository");
   expect(api.host).not.toHaveBeenCalled();
   return surface;
 };
-const review = async (project = false) => {
-  const surface = await start(project);
+const review = async (team = false) => {
+  const surface = await start(team);
   await click("Check account");
   await enter("Repository name", "demo");
   await click("Review");
@@ -193,7 +193,7 @@ it("publishes only after reviewing the exact signed-in namespace, checkout, bran
   await waitFor(() => expect(api.status).toHaveBeenCalledTimes(2));
 });
 
-it("supports an empty GitLab project with SSH and requires fresh public consent after editing", async () => {
+it("supports an empty GitLab team with SSH and requires fresh public consent after editing", async () => {
   const expected = { ...host, provider: "gitlab", host: "gitlab.com", head: null };
   api.host.mockResolvedValue(expected);
   api.publish.mockResolvedValue({

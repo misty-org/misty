@@ -16,7 +16,6 @@ import { GroupsScreen } from "./bots/GroupsScreen";
 import { JobFileScreen } from "./bots/JobFileScreen";
 import { JobScreen } from "./bots/JobScreen";
 import { PartScreen } from "./bots/PartScreen";
-import { CalendarScreen } from "./calendar/CalendarScreen";
 import { CallHost } from "./calls/CallHost";
 import { CallScreen } from "./calls/CallScreen";
 import { AttachmentScreen } from "./chats/AttachmentScreen";
@@ -50,14 +49,6 @@ import { SetupScreen } from "./onboarding/SetupScreen";
 import { SignInScreen } from "./onboarding/SignInScreen";
 import { StoppedScreen } from "./onboarding/StoppedScreen";
 import { WelcomeScreen } from "./onboarding/WelcomeScreen";
-import { LabelsScreen } from "./projects/LabelsScreen";
-import { NewProjectScreen } from "./projects/NewProjectScreen";
-import { ProjectFieldScreen } from "./projects/ProjectFieldScreen";
-import { ProjectPeopleScreen } from "./projects/ProjectPeopleScreen";
-import { ProjectScreen } from "./projects/ProjectScreen";
-import { ProjectTemplateScreen } from "./projects/ProjectTemplateScreen";
-import { ProjectWorkflowScreen } from "./projects/ProjectWorkflowScreen";
-import { ProjectsScreen } from "./projects/ProjectsScreen";
 import { ChangesScreen } from "./repository/ChangesScreen";
 import { CheckScreen } from "./repository/CheckScreen";
 import { CommitScreen, CommitsScreen } from "./repository/CommitsScreen";
@@ -111,6 +102,14 @@ import { SpaceRoleScreen } from "./spaces/SpaceRoleScreen";
 import { SpaceRolesScreen } from "./spaces/SpaceRolesScreen";
 import { SpaceScreen } from "./spaces/SpaceScreen";
 import { TaskScreen } from "./tasks/TaskScreen";
+import { LabelsScreen } from "./teams/LabelsScreen";
+import { NewTeamScreen } from "./teams/NewTeamScreen";
+import { TeamFieldScreen } from "./teams/TeamFieldScreen";
+import { TeamPeopleScreen } from "./teams/TeamPeopleScreen";
+import { TeamScreen } from "./teams/TeamScreen";
+import { TeamTemplateScreen } from "./teams/TeamTemplateScreen";
+import { TeamWorkflowScreen } from "./teams/TeamWorkflowScreen";
+import { TeamsScreen } from "./teams/TeamsScreen";
 import { TerminalScreen } from "./terminal/TerminalScreen";
 import { UsageScreen } from "./usage/UsageScreen";
 import { ArchivedScreen } from "./work/ArchivedScreen";
@@ -128,10 +127,6 @@ import { WorkspacesScreen } from "./workspaces/WorkspacesScreen";
 
 const Stack = createNativeStackNavigator<Pages>();
 const pages = createNavigationContainerRef<Pages>();
-
-function StandaloneCalendarScreen() {
-  return <CalendarScreen standalone />;
-}
 
 /** Which pages exist depends on the account: getting in, setting up, or the app itself. */
 export function App() {
@@ -236,7 +231,6 @@ export function App() {
                     <Stack.Screen name="BotJobFile" component={JobFileScreen} />
                     <Stack.Screen name="BotGroups" component={GroupsScreen} />
                     <Stack.Screen name="BotGroup" component={GroupScreen} />
-                    <Stack.Screen name="Calendar" component={StandaloneCalendarScreen} />
                     <Stack.Screen name="Overview" component={OverviewScreen} />
                     <Stack.Screen name="BackgroundTasks" component={BackgroundTasksScreen} />
                     <Stack.Screen name="Workspaces" component={WorkspacesScreen} />
@@ -270,13 +264,13 @@ export function App() {
                     <Stack.Screen name="ChatMembers" component={ChatMembersScreen} />
                     <Stack.Screen name="ChatMessages" component={ChatMessagesScreen} />
                     <Stack.Screen name="Task" component={TaskScreen} />
-                    <Stack.Screen name="Projects" component={ProjectsScreen} />
-                    <Stack.Screen name="NewProject" component={NewProjectScreen} />
-                    <Stack.Screen name="Project" component={ProjectScreen} />
-                    <Stack.Screen name="ProjectPeople" component={ProjectPeopleScreen} />
-                    <Stack.Screen name="ProjectWorkflow" component={ProjectWorkflowScreen} />
-                    <Stack.Screen name="ProjectField" component={ProjectFieldScreen} />
-                    <Stack.Screen name="ProjectTemplate" component={ProjectTemplateScreen} />
+                    <Stack.Screen name="Teams" component={TeamsScreen} />
+                    <Stack.Screen name="NewTeam" component={NewTeamScreen} />
+                    <Stack.Screen name="Team" component={TeamScreen} />
+                    <Stack.Screen name="TeamPeople" component={TeamPeopleScreen} />
+                    <Stack.Screen name="TeamWorkflow" component={TeamWorkflowScreen} />
+                    <Stack.Screen name="TeamField" component={TeamFieldScreen} />
+                    <Stack.Screen name="TeamTemplate" component={TeamTemplateScreen} />
                     <Stack.Screen name="Labels" component={LabelsScreen} />
                     <Stack.Screen name="File" component={FileScreen} />
                     <Stack.Screen name="FileDetails" component={FileDetailsScreen} />

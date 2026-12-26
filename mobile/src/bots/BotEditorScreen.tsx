@@ -1,5 +1,5 @@
 import type { BotPermissionMode, BotSiteConfig } from "@misty/work/bots/bot_card_types";
-import { isBypassRisky, parseCsvList, parseSiteOrigins } from "@misty/work/bots/bot_card_words";
+import { cardFolders, cardTeams, isBypassRisky, parseCsvList, parseSiteOrigins } from "@misty/work/bots/bot_card_words";
 import { BOT_PROVIDERS, providerName } from "@misty/work/bots/provider_status";
 import { listReachableDevices } from "@misty/work/devices/device_picker";
 import {
@@ -27,7 +27,7 @@ import {
   Text,
 } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { Bot, Globe, Monitor, Shield, Trash2, Users } from "lucide-react-native";
+import { Bot, Globe, ListTodo, Monitor, Shield, Trash2, Users } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { useDoing } from "@/model/asked";
@@ -39,6 +39,7 @@ import {
 } from "@/model/bot_store";
 import { useChats } from "@/model/chat_store";
 import { useDeviceTrust } from "@/model/device_trust_store";
+import { useTasks } from "@/model/task_store";
 import type { Pages } from "@/shell/pages";
 import { phoneWord } from "@/shell/this_phone";
 import { bypassWarning, cardDisplay } from "./card_display";
@@ -86,6 +87,7 @@ function summarizeConversationDraft(brief: string): {
 export function BotEditorScreen({ route, navigation }: NativeStackScreenProps<Pages, "BotEditor">) {
   const existing = useBots((state) => state.bots.find((item) => item.id === route.params?.id));
   const spaces = useChats((state) => state.spaces);
+  const teams = useTasks((state) => state.teams);
   const trustedDevices = useDeviceTrust((state) => state.devices);
 
   const [step, setStep] = useState<"describe" | "edit" | "confirm">(existing ? "edit" : "describe");
@@ -133,8 +135,9 @@ export function BotEditorScreen({ route, navigation }: NativeStackScreenProps<Pa
   const [dailyUsdText, setDailyUsdText] = useState(
     draft.daily_usd_limit_cents > 0 ? String(draft.daily_usd_limit_cents / 100) : "",
   );
-  const [projectsText, setProjectsText] = useState(() => draft.card.allowed_projects.join(", "));
-  const [sheet, setSheet] = useState<"device" | "space" | "agent" | "delete">();
+  const [foldersText, setFoldersText] = useState(() => cardFolders(draft.card.allowed_projects).join(", "));
+  const [teamIds, setTeamIds] = useState(() => cardTeams(draft.card.allowed_projects));
+  const [sheet, setSheet] = useState<"device" | "space" | "teams" | "agent" | "delete">();
   const { doing, problem, setProblem, run } = useDoing();
 
   const reachableDevices = useMemo(
@@ -152,6 +155,17 @@ export function BotEditorScreen({ route, navigation }: NativeStackScreenProps<Pa
   const selectedSpaceName =
     spaces.find((s) => s.id === draft.usual_space_id)?.name ?? "None";
 
+  const spaceTeams = teams.filter((team) => team.space_id === draft.usual_space_id && !team.archived_at);
+  // One that is on the card but not in the Space any more stays there to be taken off.
+  const teamChoices = [
+    ...spaceTeams.map(({ id, name }) => ({ id, name })),
+    ...teamIds.filter((id) => !spaceTeams.some((team) => team.id === id)).map((id) => ({ id, name: id })),
+  ];
+  const pickSpace = (usual_space_id: string | null) => {
+    if (usual_space_id !== draft.usual_space_id) setTeamIds([]);
+    setDraft((now) => ({ ...now, usual_space_id }));
+  };
+
   const assembledDraft = useMemo<SaveSignedBotDraft>(() => {
     // A site that was there already keeps whether the Bot may click on it.
     const known = new Map(draft.card.sites.map((site) => [site.origin.toLowerCase(), site]));
@@ -166,7 +180,7 @@ export function BotEditorScreen({ route, navigation }: NativeStackScreenProps<Pa
       usual_space_id: draft.usual_space_id,
       allowed_spaces: draft.usual_space_id ? [draft.usual_space_id] : [],
       sites,
-      allowed_projects: parseCsvList(projectsText),
+      allowed_projects: [...cardFolders(parseCsvList(foldersText)), ...teamIds],
       permission_mode: draft.permission_mode,
       daily_minutes_limit: minutes,
       daily_usd_limit_cents: usdCents,
@@ -178,7 +192,7 @@ export function BotEditorScreen({ route, navigation }: NativeStackScreenProps<Pa
       daily_usd_limit_cents: usdCents,
       card,
     };
-  }, [dailyMinutesText, dailyUsdText, draft, projectsText, sitesText]);
+  }, [dailyMinutesText, dailyUsdText, draft, foldersText, sitesText, teamIds]);
   const risky = isBypassRisky(assembledDraft.card);
 
   const applyBrief = () => {
@@ -209,6 +223,8 @@ export function BotEditorScreen({ route, navigation }: NativeStackScreenProps<Pa
 
   const handleConfirmAndSign = () =>
     void run("sign", async () => {
+      const typed = parseCsvList(foldersText);
+      if (cardFolders(typed).length < typed.length) throw new Error("Type a folder's whole path, such as /Users/you/code/shop.");
       const saved = await useBots.getState().saveSignedCard(assembledDraft);
       if (existing) navigation.goBack();
       else navigation.replace("Conversation", { id: saved.thread_id });
@@ -285,7 +301,7 @@ export function BotEditorScreen({ route, navigation }: NativeStackScreenProps<Pa
             name={assembledDraft.name.trim() || "New Bot"}
             botSeed={assembledDraft.id}
             botVariant={assembledDraft.avatar || undefined}
-            {...cardDisplay(assembledDraft.card)}
+            {...cardDisplay(assembledDraft.card, teams)}
             defaultDevice={selectedDeviceName}
             usualSpace={selectedSpaceName}
             automationsSummary={
@@ -392,6 +408,14 @@ export function BotEditorScreen({ route, navigation }: NativeStackScreenProps<Pa
             value={selectedSpaceName}
             onPress={() => setSheet("space")}
           />
+          {teamChoices.length ? (
+            <GroupRow
+              icon={ListTodo}
+              label="Teams"
+              value={teamIds.length ? teamChoices.flatMap((team) => (teamIds.includes(team.id) ? team.name : [])).join(", ") : "Every team"}
+              onPress={() => setSheet("teams")}
+            />
+          ) : null}
           <GroupRow
             icon={Bot}
             label="Agent"
@@ -431,11 +455,12 @@ export function BotEditorScreen({ route, navigation }: NativeStackScreenProps<Pa
             onChangeText={setSitesText}
           />
           <Field
-            label="Projects (comma-separated)"
+            label="Folders it may code in (comma-separated)"
+            placeholder="/Users/you/code/shop"
             autoCapitalize="none"
             autoCorrect={false}
-            value={projectsText}
-            onChangeText={setProjectsText}
+            value={foldersText}
+            onChangeText={setFoldersText}
           />
           <Field
             multiline
@@ -529,15 +554,31 @@ export function BotEditorScreen({ route, navigation }: NativeStackScreenProps<Pa
           {
             label: "None",
             selected: draft.usual_space_id === null,
-            onPress: () => setDraft((now) => ({ ...now, usual_space_id: null })),
+            onPress: () => pickSpace(null),
           },
           ...spaces.map((space) => ({
             label: space.name,
             selected: draft.usual_space_id === space.id,
-            onPress: () => setDraft((now) => ({ ...now, usual_space_id: space.id })),
+            onPress: () => pickSpace(space.id),
           })),
         ]}
       />
+
+      <BottomSheet open={sheet === "teams"} onClose={() => setSheet(undefined)} title="Teams">
+        <Text size="meta" tone="muted" className="px-4 pb-2">
+          Pick none to let it work with every team of its Space.
+        </Text>
+        <View className="pb-3">
+          {teamChoices.map(({ id, name: label }) => (
+            <OptionRow
+              key={id}
+              label={label}
+              selected={teamIds.includes(id)}
+              onPress={() => setTeamIds((now) => (now.includes(id) ? now.filter((other) => other !== id) : [...now, id]))}
+            />
+          ))}
+        </View>
+      </BottomSheet>
 
       <BottomSheet open={sheet === "agent"} onClose={() => setSheet(undefined)} title="Agent">
         <SectionHeading title="Provider" />

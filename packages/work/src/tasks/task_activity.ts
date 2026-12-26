@@ -16,6 +16,8 @@ const relationWords: Record<string, string> = {
   blocks: "as blocking",
   blocked_by: "as blocked by",
   related: "as related to",
+  duplicate: "as a duplicate of",
+  duplicated_by: "as duplicated by",
 };
 
 /** What was done to a task, in the words that follow the person's name. */
@@ -81,6 +83,14 @@ export function said(
       return from
         ? `moved the start from ${plainDay(from)} to ${plainDay(to)}`
         : `set it to start ${plainDay(to)}`;
+    case "project":
+      return to ? `added it to ${to}` : "took it out of its project";
+    case "milestone":
+      return to ? `put it in the milestone ${to}` : "took it out of its milestone";
+    case "cycle":
+      return to ? `put it in ${to}` : "took it out of its cycle";
+    case "estimate":
+      return to ? `set the estimate to ${to}` : "took its estimate off";
     case "parent":
       return to ? "made it a subtask" : "made it a task of its own";
     case "relation": {
@@ -98,9 +108,9 @@ export function said(
       return data.added ? `attached ${names}` : `removed ${names}`;
     }
     case "moved":
-      return typeof data.to_project === "string"
-        ? `moved it to ${data.to_project} from ${String(data.from ?? "another project")}`
-        : "moved it from another project";
+      return typeof data.to_team === "string"
+        ? `moved it to ${data.to_team} from ${String(data.from ?? "another team")}`
+        : "moved it from another team";
     case "pr_linked":
       return `linked #${data.number}`;
     case "pr_merged":

@@ -11,12 +11,12 @@ import {
 import { useSpaceWindowStore } from "@/features/app-windows";
 import {
   spaceTasksPath,
-  useProjectListResource,
+  useTeamListResource,
   useProjectRepositoryStore,
   useSpaceCan,
   useSpacesStore,
   useWindowSpace,
-  type SpaceProject,
+  type SpaceTeam,
 } from "@/features/spaces";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { navigationKey, useNavigationOwner } from "./shell_modes";
@@ -32,7 +32,7 @@ type Owner = {
   scope: string;
   open: SettingsContentProps["onOpenResource"];
 };
-type Selected = Owner & { project: SpaceProject };
+type Selected = Owner & { project: SpaceTeam };
 type Checkout = { root: string; label: string; workspace?: string };
 
 function CheckedFolder({ checkout, owner }: { checkout: Checkout; owner: Selected }) {
@@ -78,7 +78,7 @@ function CheckedFolder({ checkout, owner }: { checkout: Checkout; owner: Selecte
               open?.(
                 spaceTasksPath(
                   spaceId,
-                  new URLSearchParams({ project: project.id, surface: "diffs" }),
+                  new URLSearchParams({ team: project.id, surface: "diffs" }),
                 ),
               )
             }
@@ -108,7 +108,7 @@ function Checkouts(owner: Selected) {
   const { items } = useWorkspaceCatalog(scope);
   const [selection, select] = useState<string>();
   const roots = new Map<string, Checkout>();
-  if (path) roots.set(path, { root: path, label: "Project checkout" });
+  if (path) roots.set(path, { root: path, label: "Team checkout" });
   for (const item of items) {
     if (item.archived || item.projectId !== project.id) continue;
     const root = workspaceFolders?.[item.id];
@@ -137,7 +137,7 @@ function Checkouts(owner: Selected) {
         ) : (
           <Row
             label="No linked checkout"
-            description="Link a repository in project settings or choose a checkout in Workbench."
+            description="Link a repository in team settings or choose a checkout in Workbench."
           >
             {null}
           </Row>
@@ -154,13 +154,13 @@ function ProjectDetail(owner: Selected) {
   const pinned = preferences.useEntry(scope)?.pinned.includes(id) ?? false;
   const manage = project.can_manage;
   return (
-    <Section title="Project details">
+    <Section title="Team details">
       <Row
         label={project.name}
         description={
           manage
             ? "Edit the name, icon, repository and member access."
-            : "View tasks and project details."
+            : "View tasks and team details."
         }
       >
         <Button
@@ -171,19 +171,19 @@ function ProjectDetail(owner: Selected) {
               spaceTasksPath(
                 spaceId,
                 new URLSearchParams({
-                  project: project.id,
+                  team: project.id,
                   surface: manage ? "settings" : "tasks",
                 }),
               ),
             )
           }
         >
-          {manage ? "Project settings" : "Open project"}
+          {manage ? "Team settings" : "Open team"}
         </Button>
       </Row>
       <Row
         label="Pin in Workbench"
-        description="Keep this project at the top of the sidebar in this window."
+        description="Keep this team at the top of the sidebar in this window."
       >
         <Switch
           aria-label="Pin in Workbench"
@@ -202,8 +202,8 @@ function ProjectDetail(owner: Selected) {
 
 function ScopedProjects(owner: Owner) {
   const { spaceId, open, scope } = owner;
-  const { data, reload, error } = useProjectListResource(spaceId);
-  const create = useSpaceCan(spaceId, "projects.create");
+  const { data, reload, error } = useTeamListResource(spaceId);
+  const create = useSpaceCan(spaceId, "teams.create");
   const pins = preferences.useEntry(scope)?.pinned ?? [];
   const [selection, select] = useState<string>();
   const projects = (data ?? [])
@@ -216,30 +216,30 @@ function ScopedProjects(owner: Owner) {
     (selection === undefined && projects.length === 1 ? projects[0] : undefined);
   if (error)
     return (
-      <Row label="Couldn’t load projects">
+      <Row label="Couldn’t load teams">
         <Button variant="secondary" onClick={() => void reload({ force: true })}>
           Retry
         </Button>
       </Row>
     );
-  if (!data) return <PaneLoading label="Loading projects" />;
+  if (!data) return <PaneLoading label="Loading teams" />;
   return (
     <>
       <Section
-        title="Project"
-        description="Choose a project in this Space to manage its settings and local actions."
+        title="Team"
+        description="Choose a team in this Space to manage its settings and local actions."
         action={{
-          label: "Refresh projects",
+          label: "Refresh teams",
           icon: RefreshCw,
           onSelect: () => void reload({ force: true }),
         }}
       >
         {projects.length ? (
-          <Row label="Project">
+          <Row label="Team">
             <OptionSelect
-              aria-label="Project"
+              aria-label="Team"
               options={[
-                { value: "", label: "Choose a project" },
+                { value: "", label: "Choose a team" },
                 ...projects.map((item) => ({
                   value: item.id,
                   label: item.name + " (" + item.key + ")",
@@ -250,18 +250,16 @@ function ScopedProjects(owner: Owner) {
             />
           </Row>
         ) : (
-          <Row label="No projects in this Space">{null}</Row>
+          <Row label="No teams in this Space">{null}</Row>
         )}
         {create && open && (
-          <Row label="New project">
+          <Row label="New team">
             <Button
               variant="secondary"
               icon={Plus}
-              onClick={() =>
-                open(spaceTasksPath(spaceId, new URLSearchParams({ newProject: "1" })))
-              }
+              onClick={() => open(spaceTasksPath(spaceId, new URLSearchParams({ newTeam: "1" })))}
             >
-              Add project
+              Add team
             </Button>
           </Row>
         )}
@@ -284,7 +282,7 @@ export function ProjectsSection({ onOpenResource }: SettingsContentProps) {
   );
   if (!account || !profile || !windowId || !id || !ready || space?.id !== id || !generation)
     return (
-      <Row label="Choose a Space" description="Open an available Space to manage its projects.">
+      <Row label="Choose a Space" description="Open an available Space to manage its teams.">
         {null}
       </Row>
     );

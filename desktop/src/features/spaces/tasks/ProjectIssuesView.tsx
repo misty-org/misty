@@ -1,5 +1,5 @@
 import { ProjectTrackerPicker } from "./ProjectTrackerPicker";
-import type { SpaceProject } from "@misty/work/tasks/task_types";
+import type { SpaceTeam } from "@misty/work/tasks/task_types";
 import {
   includeTrackerSelection,
   type LocalTrackerTarget as TrackerTarget,
@@ -21,8 +21,8 @@ interface IssueProps {
   spaceId?: string;
   checkout: string;
   initialItem?: TrackerTarget;
-  projectTable?: React.ReactNode;
-  trackerProject?: SpaceProject;
+  teamTable?: React.ReactNode;
+  trackerProject?: SpaceTeam;
   repoLabel: string;
   webUrl: string | null;
   onStartWorkspace?(issue: ForgeIssue): void;
@@ -45,7 +45,7 @@ function RepositoryIssues({
   checkout,
   initialItem,
   trackerProject,
-  projectTable,
+  teamTable,
   repoLabel,
   webUrl,
   onCreateTask,
@@ -87,7 +87,7 @@ function RepositoryIssues({
         );
         if (request.current !== token) return;
         if (!selected) {
-          setError("This item is no longer in the project list. Go back and refresh all projects.");
+          setError("This item is no longer in the team list. Go back and refresh all teams.");
           return;
         }
         list = selected;
@@ -207,10 +207,10 @@ function RepositoryIssues({
             load={load}
             onCreate={() => setCreatingIssue(true)}
           />
-          {projectTable}
+          {teamTable}
           {trackerProject && issues.length >= 50 && (
             <ProjectTrackerPicker
-              project={trackerProject}
+              team={trackerProject}
               source="issues"
               filter={stateFilter}
               disabled={loading}

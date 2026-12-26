@@ -1,35 +1,46 @@
-import { CalendarDays, ChartGantt, Kanban, List, SlidersHorizontal } from "lucide-react";
+import type { ReactNode } from "react";
+import {
+  ArrowDownWideNarrow,
+  ArrowUpNarrowWide,
+  CalendarDays,
+  ChartGantt,
+  Kanban,
+  List,
+  SlidersHorizontal,
+} from "lucide-react";
 import {
   Button,
   ChoiceGroup,
+  IconButton,
   OptionSelect,
   Popover,
   PopoverActions,
   PopoverBody,
   PopoverContent,
-  PopoverHeader,
   PopoverTrigger,
   RowGroupLabel,
   RowGroupStack,
   SettingsRow,
   Switch,
   TogglePills,
-  Tooltip,
 } from "@misty/ui";
 import {
+  addedFacts,
+  displayChanged,
   groupingNames,
   isScheduled,
   layoutNames,
   shownFacts,
   sortFields,
   sortFrom,
-  weekStarts,
+  type TaskAdded,
   type TaskDisplay,
   type TaskLayout,
   type TaskShown,
 } from "@misty/work/tasks/task_display";
 import type { TaskSortField } from "@misty/work/tasks/task_view";
-import type { ProjectField } from "@misty/work/tasks/task_types";
+import { groupingFits } from "./use_task_page_groups";
+import type { TasksPageState } from "./use_tasks_page_state";
 
 const layoutIcons: Record<TaskLayout, typeof List> = {
   list: List,
@@ -44,175 +55,172 @@ const layoutOptions = optionsOf(layoutNames).map((item) => ({
   icon: layoutIcons[item.value],
 }));
 
+const having = <Value,>(list: readonly Value[], value: Value, there: boolean) =>
+  there ? [...list, value] : list.filter((item) => item !== value);
+
+/** How the open list is laid out, grouped and ordered, and what its rows show. */
 export function TaskDisplayMenu({
-  display,
-  layout,
-  fields,
-  open,
-  onOpenChange,
-  onLayoutChange,
-  onChange,
-  onReset,
+  s,
+  finished,
 }: {
-  display: TaskDisplay;
-  layout: TaskLayout;
-  fields: ProjectField[];
-  open: boolean;
-  onOpenChange(open: boolean): void;
-  onLayoutChange?(layout: TaskLayout): void;
-  onChange(change: Partial<TaskDisplay>): void;
-  onReset(): void;
+  s: TasksPageState;
+  /** Finished tasks can be listed among the rest. */
+  finished: boolean;
 }) {
+  const { display, layout, updateDisplay: onChange, team, list, data } = s;
+  const fields = s.setup?.fields ?? [];
+  const setups = team ? data.setups.filter((item) => item.team_id === team.id) : data.setups;
+  /** A fact is offered only where a task here can have it. */
+  const has: Partial<Record<TaskShown, boolean>> = {
+    team: !team,
+    project: !list.project && s.placeProjects.length > 0,
+    milestone: s.placeProjects.some((project) => project.milestones.length),
+    cycle: !list.cycle && setups.some((item) => item.cycle_weeks),
+    estimate: setups.some((item) => item.estimates),
+  };
+  const fits = (fact: TaskShown) => has[fact] ?? true;
   const sort = display.sort;
   const setSort = (next: typeof sort) => onChange({ sort: next });
   const scheduled = isScheduled(layout);
-  const propertyOptions = [
-    ...shownFacts.map((item) => ({ value: `built:${item.value}`, label: item.label })),
-    ...fields.map((field) => ({ value: `field:${field.id}`, label: field.name })),
+  const board = layout === "board";
+  const facts = [...shownFacts, { value: "team" as const, label: "Team" }].filter(({ value }) =>
+    fits(value),
+  );
+  const properties = [
+    ...facts.map((item) => ({
+      value: `shown:${item.value}`,
+      label: item.label,
+      on: !display.hidden.includes(item.value),
+      set: (on: boolean) =>
+        onChange({ hidden: having<TaskShown>(display.hidden, item.value, !on) }),
+    })),
+    ...addedFacts.map((item) => ({
+      value: `added:${item.value}`,
+      label: item.label,
+      on: display.added.includes(item.value),
+      set: (on: boolean) => onChange({ added: having<TaskAdded>(display.added, item.value, on) }),
+    })),
+    ...fields.map((field) => ({
+      value: `field:${field.id}`,
+      label: field.name,
+      on: !display.hiddenFields.includes(field.id),
+      set: (on: boolean) => onChange({ hiddenFields: having(display.hiddenFields, field.id, !on) }),
+    })),
   ];
-  const selectedProperties = [
-    ...shownFacts
-      .filter((item) => !display.hidden.includes(item.value))
-      .map((item) => `built:${item.value}`),
-    ...fields
-      .filter((field) => !display.hiddenFields.includes(field.id))
-      .map((field) => `field:${field.id}`),
-  ];
+  const row = (label: string, control: ReactNode) => (
+    <SettingsRow compact label={label}>
+      {control}
+    </SettingsRow>
+  );
+  const toggle = (label: string, checked: boolean, set: (on: boolean) => void) =>
+    row(label, <Switch checked={checked} onCheckedChange={set} aria-label={label} />);
+  const changed = displayChanged(display, s.list.startDisplay);
   return (
-    <Popover open={open} onOpenChange={onOpenChange}>
-      <Tooltip content="View" shortcut="⇧V">
-        <PopoverTrigger asChild>
-          <Button variant="secondary" icon={SlidersHorizontal}>
-            View
-          </Button>
-        </PopoverTrigger>
-      </Tooltip>
-      <PopoverContent size="lg" align="end">
-        <PopoverHeader title="View" />
+    <Popover open={s.displayOpen} onOpenChange={s.setDisplayOpen}>
+      <PopoverTrigger asChild>
+        <IconButton label="Display" shortcut="⇧V" variant={changed ? "secondary" : undefined}>
+          <SlidersHorizontal />
+        </IconButton>
+      </PopoverTrigger>
+      <PopoverContent
+        aria-label="Display"
+        size="lg"
+        align="end"
+        onOpenAutoFocus={(event) => {
+          // On its first control the first Escape would only put away that control's tooltip.
+          event.preventDefault();
+          (event.currentTarget as HTMLElement).focus();
+        }}
+      >
         <PopoverBody>
           <RowGroupStack>
-            {onLayoutChange ? (
-              <section className="grid min-w-0 gap-1.5">
-                <RowGroupLabel title="Layout" />
-                <ChoiceGroup
-                  label="Layout"
-                  track="grid"
-                  value={layout}
-                  onChange={onLayoutChange}
-                  options={layoutOptions}
-                />
-              </section>
-            ) : null}
+            <ChoiceGroup
+              label="Layout"
+              track="grid"
+              value={layout}
+              onChange={(next) => {
+                s.setPicked([]);
+                s.setAddingTo(null);
+                onChange({ layout: next });
+              }}
+              options={layoutOptions}
+            />
             <div className="grid min-w-0 gap-1">
-              <SettingsRow compact label="Include subtasks">
-                <Switch
-                  checked={display.includeSubtasks}
-                  onCheckedChange={(includeSubtasks) => onChange({ includeSubtasks })}
-                  aria-label="Include subtasks"
-                />
-              </SettingsRow>
-              {layout !== "list" ? null : (
-                <SettingsRow compact label="Group by">
-                  <OptionSelect
-                    value={display.groupBy}
-                    onValueChange={(value) =>
-                      onChange({ groupBy: value as TaskDisplay["groupBy"] })
-                    }
-                    options={optionsOf(groupingNames)}
-                  />
-                </SettingsRow>
-              )}
               {scheduled ? null : (
                 <>
-                  <SettingsRow compact label="Sort by">
+                  {row(
+                    "Grouping",
                     <OptionSelect
-                      value={sort.field}
-                      options={sortFields}
-                      onValueChange={(field) => setSort(sortFrom(field as TaskSortField))}
-                    />
-                  </SettingsRow>
-                  <SettingsRow compact label="Order" disabled={sort.field === "manual"}>
-                    <ChoiceGroup
-                      label="Order"
-                      track="bare"
-                      size="sm"
-                      value={sort.descending ? "down" : "up"}
-                      disabled={sort.field === "manual"}
-                      onChange={(value) => setSort({ ...sort, descending: value === "down" })}
-                      options={[
-                        { value: "up", label: "Ascending" },
-                        { value: "down", label: "Descending" },
-                      ]}
-                    />
-                  </SettingsRow>
+                      aria-label="Grouping"
+                      value={board && display.groupBy === "none" ? "status" : display.groupBy}
+                      onValueChange={(value) =>
+                        onChange({ groupBy: value as TaskDisplay["groupBy"] })
+                      }
+                      options={optionsOf(groupingNames).filter(
+                        ({ value }) => groupingFits(value, s) && !(board && value === "none"),
+                      )}
+                    />,
+                  )}
+                  {row(
+                    "Ordering",
+                    <span className="flex shrink-0 items-center gap-1">
+                      {sort.field === "manual" ? null : (
+                        <IconButton
+                          label={sort.descending ? "Highest first" : "Lowest first"}
+                          onClick={() => setSort({ ...sort, descending: !sort.descending })}
+                        >
+                          {sort.descending ? <ArrowDownWideNarrow /> : <ArrowUpNarrowWide />}
+                        </IconButton>
+                      )}
+                      <OptionSelect
+                        aria-label="Ordering"
+                        value={sort.field}
+                        options={sortFields.filter(
+                          ({ value }) => value !== "estimate" || fits("estimate"),
+                        )}
+                        onValueChange={(field) => setSort(sortFrom(field as TaskSortField))}
+                      />
+                    </span>,
+                  )}
+                  {display.groupBy === "none" && !board
+                    ? null
+                    : toggle(
+                        board ? "Show empty columns" : "Show empty groups",
+                        display.showEmpty,
+                        (showEmpty) => onChange({ showEmpty }),
+                      )}
+                  {finished && display.groupBy !== "status"
+                    ? toggle("Show finished tasks", display.showFinished, (showFinished) =>
+                        onChange({ showFinished }),
+                      )
+                    : null}
                 </>
               )}
-              {scheduled ? (
-                <SettingsRow compact label="First day of the week">
-                  <OptionSelect
-                    value={String(display.weekStart)}
-                    options={weekStarts.map((item) => ({
-                      value: String(item.value),
-                      label: item.label,
-                    }))}
-                    onValueChange={(value) => onChange({ weekStart: Number(value) as 0 | 1 | 6 })}
-                  />
-                </SettingsRow>
-              ) : null}
-              {layout === "calendar" ? (
-                <>
-                  <SettingsRow compact label="Wrap task titles">
-                    <Switch
-                      checked={display.wrapTitles}
-                      onCheckedChange={(wrapTitles) => onChange({ wrapTitles })}
-                      aria-label="Wrap task titles"
-                    />
-                  </SettingsRow>
-                  <SettingsRow compact label="Show all tasks per day">
-                    <Switch
-                      checked={display.showAllPerDay}
-                      onCheckedChange={(showAllPerDay) => onChange({ showAllPerDay })}
-                      aria-label="Show all tasks per day"
-                    />
-                  </SettingsRow>
-                </>
-              ) : null}
+              {toggle("Show subtasks", display.includeSubtasks, (includeSubtasks) =>
+                onChange({ includeSubtasks }),
+              )}
             </div>
             {scheduled ? null : (
               <section className="grid min-w-0 gap-1.5">
-                <RowGroupLabel title={layout === "board" ? "Show on cards" : "Show on rows"} />
+                <RowGroupLabel title="Display properties" />
                 <TogglePills
                   bare
-                  label={layout === "board" ? "Show on cards" : "Show on rows"}
-                  options={propertyOptions}
-                  selected={selectedProperties}
-                  onToggle={(id, on) => {
-                    if (id.startsWith("built:")) {
-                      const key = id.slice(6) as TaskShown;
-                      onChange({
-                        hidden: on
-                          ? display.hidden.filter((value) => value !== key)
-                          : [...display.hidden, key],
-                      });
-                    } else {
-                      const fieldId = id.slice(6);
-                      onChange({
-                        hiddenFields: on
-                          ? display.hiddenFields.filter((value) => value !== fieldId)
-                          : [...display.hiddenFields, fieldId],
-                      });
-                    }
-                  }}
+                  label="Display properties"
+                  options={properties}
+                  selected={properties.filter((item) => item.on).map((item) => item.value)}
+                  onToggle={(id, on) => properties.find((item) => item.value === id)?.set(on)}
                 />
               </section>
             )}
           </RowGroupStack>
         </PopoverBody>
-        <PopoverActions>
-          <Button variant="quiet" size="sm" onClick={onReset}>
-            Reset
-          </Button>
-        </PopoverActions>
+        {changed ? (
+          <PopoverActions>
+            <Button variant="quiet" size="sm" onClick={s.resetDisplay}>
+              Reset
+            </Button>
+          </PopoverActions>
+        ) : null}
       </PopoverContent>
     </Popover>
   );

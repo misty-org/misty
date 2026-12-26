@@ -73,7 +73,7 @@ import { voicePath } from "@/shared/lib/voice_path";
 import { MobileWorkspaceTargetScreen, WorkScreen } from "@/mobile/screens/work/WorkScreen";
 import { MobileBotThreadScreen } from "@/mobile/screens/work/MobileBotThreadScreen";
 import { useMobileBotThreadsStore } from "@/mobile/screens/work/mobile_bot_thread";
-import { GlobalWorkbenchTasksPage } from "@/features/spaces";
+import { UnifiedTasksPage } from "@/features/spaces";
 import { PersonScreen } from "@/mobile/screens/people/PersonScreen";
 import { SearchScreen } from "@/mobile/screens/search/SearchScreen";
 import { SpaceScreen } from "@/mobile/screens/spaces/SpaceScreen";
@@ -177,7 +177,7 @@ function MobileTabs() {
     key: "tasks",
     render: () => (
       <StackPage className="flex min-h-0 flex-col pt-(--inset-top)">
-        <GlobalWorkbenchTasksPage active={tab === "tasks" && taskPages.length === 0} />
+        <UnifiedTasksPage context="all" />
       </StackPage>
     ),
   };

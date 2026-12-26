@@ -14,6 +14,8 @@ const MARKED: &[&str] = &[
     "files.search",
     "integration.execute",
     "message.search",
+    "project.get",
+    "project.list",
     "search.all",
     "task.get",
     "task.list",
@@ -45,6 +47,7 @@ mod tests {
         assert!(marked_object["untrusted_note"].is_string());
         let wrapped = marked("file.read", json!([1, 2]));
         assert_eq!(wrapped["result"], json!([1, 2]));
+        assert!(marked("project.get", json!({}))["untrusted_note"].is_string());
         assert_eq!(
             marked("shell.run", json!({ "stdout": "x" })),
             json!({ "stdout": "x" })

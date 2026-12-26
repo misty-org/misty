@@ -27,7 +27,7 @@ const OLD = { ...OPS, id: "p3", key: "OLD", name: "Old", archived_at: "2026-01-0
 function task(key: string, extra: Record<string, unknown> = {}) {
   return {
     id: `id-${key}`,
-    project_id: "p1",
+    team_id: "p1",
     key,
     title: `Title ${key}`,
     description: "",
@@ -42,18 +42,18 @@ function task(key: string, extra: Record<string, unknown> = {}) {
   };
 }
 
-const projects = { "GET /spaces/s1/projects": { projects: [WEB, OPS, OLD] } };
-const openWeb = (tasks: unknown[]) => ({ "GET /spaces/s1/tasks?project=p1": { tasks } });
+const teams = { "GET /spaces/s1/teams": { teams: [WEB, OPS, OLD] } };
+const openWeb = (tasks: unknown[]) => ({ "GET /spaces/s1/tasks?team=p1": { tasks } });
 
 beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("project.list", () => {
-  it("lists the Space's live projects with their open and done counts", async () => {
-    serve({ ...SPACES, ...projects });
-    await expect(call(tool("project.list"), {})).resolves.toEqual({
-      projects: [
+describe("team.list", () => {
+  it("lists the Space's live teams with their open and done counts", async () => {
+    serve({ ...SPACES, ...teams });
+    await expect(call(tool("team.list"), {})).resolves.toEqual({
+      teams: [
         { key: "WEB", name: "Website", open: 3, done: 2 },
         { key: "OPS", name: "Ops", open: 1, done: 0 },
       ],
@@ -65,7 +65,7 @@ describe("task.list", () => {
   it("lists open tasks, briefly, with who has them", async () => {
     serve({
       ...SPACES,
-      ...projects,
+      ...teams,
       "GET /spaces/s1/tasks?": {
         tasks: [
           task("WEB-1", {
@@ -73,7 +73,7 @@ describe("task.list", () => {
             subtask_count: 4,
             subtasks_done: 2,
           }),
-          task("OPS-1", { project_id: "p2", assignee_user_id: "u1" }),
+          task("OPS-1", { team_id: "p2", assignee_user_id: "u1" }),
         ],
       },
     });
@@ -82,19 +82,20 @@ describe("task.list", () => {
     expect(result.tasks).toEqual([
       expect.objectContaining({
         key: "WEB-1",
-        project: "WEB",
+        team: "WEB",
+        project: null,
         assignee: { user_id: "u-me" },
         subtasks: "2/4",
       }),
-      expect.objectContaining({ key: "OPS-1", project: "OPS", assignee: { user_id: "u1" } }),
+      expect.objectContaining({ key: "OPS-1", team: "OPS", assignee: { user_id: "u1" } }),
     ]);
   });
 
-  it("narrows to a project's closed tasks given to the person", async () => {
+  it("narrows to a team's closed tasks given to the person", async () => {
     const calls = serve({
       ...SPACES,
-      ...projects,
-      "GET /spaces/s1/tasks?project=p1&scope=closed": {
+      ...teams,
+      "GET /spaces/s1/tasks?team=p1&scope=closed": {
         tasks: [
           task("WEB-2", { status: "done", assignee_user_id: "u-me" }),
           task("WEB-3", { status: "done", assignee_user_id: "other" }),
@@ -103,18 +104,18 @@ describe("task.list", () => {
       },
     });
     const result = (await call(tool("task.list"), {
-      project: "website",
+      team: "website",
       status: "done",
       assignee: "me",
     })) as { tasks: { key: string }[] };
     expect(result.tasks.map((item) => item.key)).toEqual(["WEB-2"]);
-    expect(calls.at(-1)?.path).toBe("/spaces/s1/tasks?project=p1&scope=closed");
+    expect(calls.at(-1)?.path).toBe("/spaces/s1/tasks?team=p1&scope=closed");
   });
 
   it("finds the tasks nobody has", async () => {
     serve({
       ...SPACES,
-      ...projects,
+      ...teams,
       "GET /spaces/s1/tasks?": {
         tasks: [task("WEB-1"), task("WEB-2", { assignee_user_id: "u1" })],
       },
@@ -125,10 +126,10 @@ describe("task.list", () => {
     expect(result.tasks.map((item) => item.key)).toEqual(["WEB-1"]);
   });
 
-  it("refuses a project the Space doesn't have", async () => {
-    serve({ ...SPACES, ...projects });
-    await expect(call(tool("task.list"), { project: "NOPE" })).rejects.toSatisfy((error) =>
-      refusal(error).includes("no project with that key"),
+  it("refuses a team the Space doesn't have", async () => {
+    serve({ ...SPACES, ...teams });
+    await expect(call(tool("task.list"), { team: "NOPE" })).rejects.toSatisfy((error) =>
+      refusal(error).includes("no team with that key"),
     );
   });
 });
@@ -137,7 +138,7 @@ describe("task.get", () => {
   it("reads a task by its key with its board column, fields, relations and recent comments", async () => {
     serve({
       ...SPACES,
-      ...projects,
+      ...teams,
       ...openWeb([task("WEB-7")]),
       "GET /spaces/s1/tasks/id-WEB-7": {
         task: task("WEB-7", { description: "Do it", column_id: "col2", fields: { f1: "3" } }),
@@ -167,10 +168,10 @@ describe("task.get", () => {
         ],
         ancestors: [{ key: "WEB-1", title: "Epic" }],
       },
-      "GET /spaces/s1/project-setups": {
+      "GET /spaces/s1/team-setups": {
         setups: [
           {
-            project_id: "p1",
+            team_id: "p1",
             icon: "",
             columns: [
               { id: "col1", name: "Todo", kind: "todo" },
@@ -222,10 +223,10 @@ describe("task.get", () => {
   it("looks through closed tasks page by page for a finished one", async () => {
     serve({
       ...SPACES,
-      ...projects,
+      ...teams,
       ...openWeb([]),
-      "GET /spaces/s1/tasks?scope=closed&project=p1": { tasks: [task("WEB-1")], next: "n1" },
-      "GET /spaces/s1/tasks?scope=closed&project=p1&before=n1": {
+      "GET /spaces/s1/tasks?scope=closed&team=p1": { tasks: [task("WEB-1")], next: "n1" },
+      "GET /spaces/s1/tasks?scope=closed&team=p1&before=n1": {
         tasks: [task("WEB-2", { status: "done" })],
       },
       "GET /spaces/s1/tasks/id-WEB-2": {
@@ -234,7 +235,7 @@ describe("task.get", () => {
         comments: [],
         activity: [],
       },
-      "GET /spaces/s1/project-setups": { setups: [] },
+      "GET /spaces/s1/team-setups": { setups: [] },
     });
     const result = (await call(tool("task.get"), { task: "WEB-2" })) as {
       task: { status: string };
@@ -247,9 +248,9 @@ describe("task.get", () => {
   it("says there is no such task when the key isn't found or the id is refused", async () => {
     serve({
       ...SPACES,
-      ...projects,
+      ...teams,
       ...openWeb([]),
-      "GET /spaces/s1/tasks?scope=closed&project=p1": { tasks: [] },
+      "GET /spaces/s1/tasks?scope=closed&team=p1": { tasks: [] },
       "GET /spaces/s1/tasks/not-a-key": refusedWith(404),
     });
     await expect(call(tool("task.get"), { task: "WEB-99" })).rejects.toSatisfy((error) =>
@@ -265,14 +266,14 @@ describe("task.create", () => {
   it("files a task, making labels it doesn't find and taking it on with 'me'", async () => {
     const calls = serve({
       ...SPACES,
-      ...projects,
+      ...teams,
       "GET /spaces/s1/task-labels": { labels: [{ id: "l1", name: "Bug" }] },
       "POST /spaces/s1/task-labels": { id: "l2", name: "Docs" },
       "POST /spaces/s1/tasks": task("WEB-10", { title: "Fix login" }),
     });
     await expect(
       call(tool("task.create"), {
-        project: "WEB",
+        team: "WEB",
         title: "Fix login",
         priority: "high",
         due_on: "2026-12-05",
@@ -284,7 +285,7 @@ describe("task.create", () => {
     ).resolves.toEqual({ task: { key: "WEB-10", title: "Fix login", status: "todo" } });
     const body = calls.at(-1)!.body as Record<string, unknown>;
     expect(body).toMatchObject({
-      project_id: "p1",
+      team_id: "p1",
       title: "Fix login",
       priority: "high",
       due_on: "2026-12-05",
@@ -301,9 +302,9 @@ describe("task.create", () => {
   });
 
   it("refuses a due date that isn't a day, before writing anything", async () => {
-    const calls = serve({ ...SPACES, ...projects });
+    const calls = serve({ ...SPACES, ...teams });
     await expect(
-      call(tool("task.create"), { project: "WEB", title: "x", due_on: "Friday" }),
+      call(tool("task.create"), { team: "WEB", title: "x", due_on: "Friday" }),
     ).rejects.toBeTruthy();
     expect(calls.some((item) => item.method === "POST")).toBe(false);
   });
@@ -311,11 +312,11 @@ describe("task.create", () => {
   it("puts a task in a board column by its name and sets its fields", async () => {
     const calls = serve({
       ...SPACES,
-      ...projects,
-      "GET /spaces/s1/project-setups": {
+      ...teams,
+      "GET /spaces/s1/team-setups": {
         setups: [
           {
-            project_id: "p1",
+            team_id: "p1",
             icon: "",
             columns: [{ id: "c9", name: "Review", kind: "in_review" }],
             fields: [
@@ -345,7 +346,7 @@ describe("task.create", () => {
       "POST /spaces/s1/tasks": task("WEB-11"),
     });
     await call(tool("task.create"), {
-      project: "WEB",
+      team: "WEB",
       title: "x",
       column: "review",
       fields: { tags: "a", Urgent: true },
@@ -361,7 +362,7 @@ describe("task.update", () => {
   it("changes a task at the revision it was read at", async () => {
     const calls = serve({
       ...SPACES,
-      ...projects,
+      ...teams,
       ...openWeb([task("WEB-3")]),
       "PATCH /spaces/s1/tasks/id-WEB-3": task("WEB-3", { status: "in_review", priority: "low" }),
     });
@@ -376,14 +377,14 @@ describe("task.update", () => {
   });
 
   it("refuses a change with nothing in it", async () => {
-    serve({ ...SPACES, ...projects, ...openWeb([task("WEB-3")]) });
+    serve({ ...SPACES, ...teams, ...openWeb([task("WEB-3")]) });
     await expect(call(tool("task.update"), { task: "WEB-3" })).rejects.toBeTruthy();
   });
 
   it("says to read the task again when someone changed it at the same time", async () => {
     serve({
       ...SPACES,
-      ...projects,
+      ...teams,
       ...openWeb([task("WEB-3")]),
       "PATCH /spaces/s1/tasks/id-WEB-3": refusedWith(409),
     });
@@ -397,7 +398,7 @@ describe("task.comment", () => {
   it("comments on a task", async () => {
     const calls = serve({
       ...SPACES,
-      ...projects,
+      ...teams,
       ...openWeb([task("WEB-3")]),
       "POST /spaces/s1/tasks/id-WEB-3/comments": {},
     });
@@ -409,14 +410,14 @@ describe("task.comment", () => {
 });
 
 describe("the rest of a task's tools", () => {
-  it("describes a project's columns and visible field options", async () => {
+  it("describes a team's columns and visible field options", async () => {
     serve({
       ...SPACES,
-      ...projects,
-      "GET /spaces/s1/project-setups": {
+      ...teams,
+      "GET /spaces/s1/team-setups": {
         setups: [
           {
-            project_id: "p1",
+            team_id: "p1",
             icon: "",
             columns: [{ id: "c1", name: "Shipped", kind: "done" }],
             fields: [
@@ -434,8 +435,8 @@ describe("the rest of a task's tools", () => {
         ],
       },
     });
-    await expect(call(tool("project.get"), { project: "WEB" })).resolves.toEqual({
-      project: { key: "WEB", name: "Website" },
+    await expect(call(tool("team.get"), { team: "WEB" })).resolves.toEqual({
+      team: { key: "WEB", name: "Website" },
       columns: [{ name: "Shipped", state: "done" }],
       fields: [{ name: "Size", type: "select", options: ["S", "M"], required: true }],
     });
@@ -444,7 +445,7 @@ describe("the rest of a task's tools", () => {
   it("links two tasks, and unlinks them", async () => {
     const calls = serve({
       ...SPACES,
-      ...projects,
+      ...teams,
       ...openWeb([task("WEB-3"), task("WEB-4")]),
       "POST /spaces/s1/tasks/id-WEB-3/relations": {},
       "GET /spaces/s1/tasks/id-WEB-3": {
@@ -475,7 +476,7 @@ describe("the rest of a task's tools", () => {
   it("logs time, and says when a timer already runs", async () => {
     const calls = serve({
       ...SPACES,
-      ...projects,
+      ...teams,
       ...openWeb([task("WEB-3")]),
       "POST /spaces/s1/tasks/id-WEB-3/time": () => (calls.length > 4 ? refusedWith(409) : {}),
     });
@@ -489,17 +490,17 @@ describe("the rest of a task's tools", () => {
     );
   });
 
-  it("moves a task to another project and duplicates one", async () => {
+  it("moves a task to another team and duplicates one", async () => {
     serve({
       ...SPACES,
-      ...projects,
+      ...teams,
       ...openWeb([task("WEB-3")]),
       "POST /spaces/s1/tasks/id-WEB-3/move": task("OPS-2"),
       "POST /spaces/s1/tasks/id-WEB-3/duplicate": task("WEB-12", { title: "Copy" }),
       "GET /spaces/s1/task-labels": { labels: [{ id: "l1", name: "Bug" }] },
       "POST /spaces/s1/tasks/id-WEB-3/links": {},
     });
-    await expect(call(tool("task.move"), { task: "WEB-3", project: "OPS" })).resolves.toEqual({
+    await expect(call(tool("task.move"), { task: "WEB-3", team: "OPS" })).resolves.toEqual({
       moved: { from: "WEB-3", to: "OPS-2" },
     });
     await expect(call(tool("task.duplicate"), { task: "WEB-3" })).resolves.toEqual({

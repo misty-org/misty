@@ -1,5 +1,6 @@
 import { statusChoiceChange } from "@misty/work/tasks/task_columns";
 import type { TaskDraft } from "@misty/work/tasks/task_draft";
+import { viewListsFinished } from "@misty/work/tasks/task_display";
 import { taskGroups, type TaskGroup } from "@misty/work/tasks/task_groups";
 import { taskIsOpen, type SpaceTask } from "@misty/work/tasks/task_types";
 import { Button, PaneLoading, SwipeRow, TaskGroupHeading } from "@misty/ui-native";
@@ -7,9 +8,11 @@ import { Archive, Check, Ellipsis, Plus, RotateCcw } from "lucide-react-native";
 import { useMemo, useRef, useEffect, type ReactElement } from "react";
 import { FlatList, RefreshControl, type FlatListInstance } from "react-native";
 import { reasonOf } from "@/model/reason";
-import { changeTask, isActive, useTasks } from "@/model/task_store";
+import { me } from "@/model/chat_store";
+import { changeTask, isActive, useTaskPeople, useTasks } from "@/model/task_store";
 import { useOpened } from "@/shell/opened";
 import { TaskItem } from "../TaskItem";
+import { usePlanning } from "./use_planning";
 import { useWasRead, type TasksPage } from "./use_tasks_page";
 
 type Row =
@@ -20,15 +23,28 @@ type Row =
 const deepest = 6;
 
 /** The groups of the open view. Finished and archived tasks start folded, so `folded` keeps what was turned the other way. */
-export function useListGroups({ viewed, display, setup, scope }: TasksPage) {
+export function useListGroups({ viewed, display, setup, scope, view }: TasksPage) {
+  const teams = useTasks((state) => state.teams);
   const projects = useTasks((state) => state.projects);
+  const labels = useTasks((state) => state.labels);
+  const { cycles } = usePlanning();
+  const { members } = useTaskPeople();
   const read = useWasRead();
   const { groupBy, folded } = display;
   return useMemo(() => {
     const isOpen = (group: TaskGroup) => folded.includes(group.key) === Boolean(group.read);
     const waits = (group: TaskGroup) => Boolean(group.read) && !(group.read === "archived" ? read.archived : read.finished);
-    return { groups: taskGroups(viewed, groupBy, projects.filter(isActive), scope === setup?.project_id ? setup : undefined), isOpen, waits, more: read.more };
-  }, [folded, groupBy, projects, read.archived, read.finished, read.more, scope, setup, viewed]);
+    const groups = taskGroups(viewed, groupBy, {
+      teams: teams.filter((team) => isActive(team) && (scope === "all" || team.id === scope)),
+      labels: labels.filter((label) => scope === "all" || label.space_id === teams.find((team) => team.id === scope)?.space_id),
+      projects,
+      cycles,
+      members,
+      me,
+      setup,
+    });
+    return { groups: viewListsFinished(view.id) ? groups : groups.filter((group) => !group.read), isOpen, waits, more: read.more };
+  }, [cycles, folded, groupBy, labels, members, projects, read.archived, read.finished, read.more, scope, setup, teams, view.id, viewed]);
 }
 
 /** Tasks under headings that fold, with a task's subtasks under it once it is opened. */
@@ -54,7 +70,7 @@ export function ListPage({
   onArchiveAll: (tasks: readonly SpaceTask[]) => void;
   room: number;
 }) {
-  const { ready, problem, tasks: known, load, loadFinished, loadArchived, changeDisplay } = useTasks();
+  const { ready, problem, tasks: known, teams, projects, cycles, load, loadFinished, loadArchived, changeDisplay } = useTasks();
   const { display, scope, picked } = page;
   const opened = useOpened();
   const list = useRef<FlatListInstance>(null);
@@ -111,11 +127,21 @@ export function ListPage({
 
   /** What a new task under a heading starts with. */
   const startOf = (group: TaskGroup): Partial<TaskDraft> | undefined => {
-    if (group.read || group.key.startsWith("due:")) return undefined;
-    if (group.key.startsWith("project:")) return { project_id: group.key.slice(8) };
-    if (group.key === "backlog" && !page.project) return undefined;
-    const status = page.setup?.columns.find((column) => column.id === group.key)?.kind;
-    return { ...(status ? { status } : {}), ...pickStatus(group.key) };
+    // Triage holds what others ask of a team.
+    if (group.read || group.kind === "triage") return undefined;
+    if (group.teamId) return { team_id: group.teamId };
+    if (group.key === "none") return {};
+    if (group.kind) return { status: group.kind, ...pickStatus(group.key) };
+    const { priority, assignee_user_id, label_ids, due_on, project_id, milestone_id, cycle_id } = group.change?.({ space_id: page.team?.space_id ?? "", label_ids: [] }) ?? {};
+    if (priority) return { priority };
+    if (label_ids) return { label_ids };
+    if (assignee_user_id !== undefined) return { assignee_user_id: assignee_user_id || undefined };
+    if (due_on !== undefined) return { due_on: due_on || undefined };
+    if (project_id === undefined && milestone_id === undefined && cycle_id === undefined) return undefined;
+    const project = projects.find((item) => item.id === project_id || item.milestones.some((milestone) => milestone.id === milestone_id));
+    const cycle = cycles.find((item) => item.id === cycle_id);
+    const teamId = cycle?.team_id ?? (scope === "all" ? project?.team_ids.find((id) => teams.some((team) => team.id === id && isActive(team))) : undefined);
+    return { ...(teamId ? { team_id: teamId } : {}), project_id: project?.id, milestone_id: milestone_id || undefined, cycle_id: cycle?.id };
   };
   const actionOf = (group: TaskGroup) => {
     if (picked) return undefined;

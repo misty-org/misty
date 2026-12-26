@@ -5,6 +5,7 @@ use crate::catalog::{
     lookup, valid_desktop_pages, writable_setting_allowlist, ActionSafety, FixedLimit,
     ResultAudience,
 };
+use crate::team_limits::check_team_limits;
 
 pub const DEFAULT_PROTECTED_BRANCHES: &[&str] = &["main", "master"];
 
@@ -83,6 +84,9 @@ pub struct GateInput<'a> {
     pub card: &'a BotCardScope,
     pub target_bot_card: Option<&'a BotCardScope>,
     pub target_is_public_memory: bool,
+    /// The teams behind the tasks and the project the input names by id. Only the server knows them, so the host
+    /// looks them up first. None when it didn't.
+    pub involved_teams: Option<&'a [String]>,
     pub automation_has_script: bool,
     pub script_is_approved: bool,
 }
@@ -149,7 +153,7 @@ pub fn evaluate_call(input: &GateInput<'_>) -> GateDecision {
     }
 
     // Domain-specific hard limits that hold in EVERY mode including Bypass.
-    if let Some(decision) = check_domain_hard_limits(input) {
+    if let Some(decision) = check_domain_hard_limits(input).or_else(|| check_team_limits(input)) {
         return decision;
     }
 
@@ -425,7 +429,7 @@ fn is_covered_by_confirmed_card(input: &GateInput<'_>, card_covered: bool) -> bo
     if matches!(input.domain, "memory" | "pages" | "calendar") {
         return true;
     }
-    // Space/project writes covered by the confirmed card must target a Space listed on the card.
+    // Writes covered by the confirmed card must target a Space listed on the card. Its teams are checked before.
     if let Some(space_id) = input.params.get("spaceId").and_then(Value::as_str) {
         return input.card.allowed_spaces.iter().any(|s| s == space_id);
     }

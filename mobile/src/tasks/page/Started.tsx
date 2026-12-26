@@ -5,11 +5,11 @@ import { X } from "lucide-react-native";
 import { View } from "react-native";
 import { useTasks } from "@/model/task_store";
 
-/** The first steps of a project that was just made. Each opens the task that explains it. */
-export function Started({ projectId, onOpen }: { projectId: string; onOpen: (task: Pick<SpaceTask, "id" | "space_id">) => void }) {
-  const started = useTasks((state) => state.started[projectId]);
+/** The first steps of a team that was just made. Each opens the task that explains it. */
+export function Started({ teamId, onOpen }: { teamId: string; onOpen: (task: Pick<SpaceTask, "id" | "space_id">) => void }) {
+  const started = useTasks((state) => state.started[teamId]);
   const tasks = useTasks((state) => state.tasks);
-  const spaceId = useTasks((state) => state.projects.find((item) => item.id === projectId)?.space_id);
+  const spaceId = useTasks((state) => state.teams.find((item) => item.id === teamId)?.space_id);
   if (!started || started.hidden || !spaceId || started.tasks.length !== gettingStartedCards.length) return null;
   // One that isn't among the open tasks anymore was finished.
   const steps = gettingStartedCards.map(({ label }, index) => {
@@ -20,7 +20,7 @@ export function Started({ projectId, onOpen }: { projectId: string; onOpen: (tas
     <View className="pb-2">
       <SectionHeading
         title={`Get started, ${steps.filter((step) => step.status === "done").length} of ${steps.length}`}
-        end={<IconButton label="Hide the first steps" icon={X} onPress={() => useTasks.getState().hideStarted(projectId)} />}
+        end={<IconButton label="Hide the first steps" icon={X} onPress={() => useTasks.getState().hideStarted(teamId)} />}
       />
       {steps.map(({ id, label, status }) => <OptionRow key={id} label={label} mark={<TaskStatusMark status={status} bare />} onPress={() => onOpen({ id, space_id: spaceId })} />)}
     </View>

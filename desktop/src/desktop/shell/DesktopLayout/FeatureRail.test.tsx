@@ -33,7 +33,7 @@ vi.mock("./use_shell_navigation", () => ({
 }));
 
 const owner = JSON.stringify(["me", "personal"]);
-const beforeCalendar = "shell.rail-pins.v6";
+const beforeMemory = "shell.rail-pins.v6";
 const saved = "shell.rail-pins.v7";
 
 /** Starts Misty again with what the last launch saved, and shows its rail. */
@@ -75,31 +75,24 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("the rail's order", () => {
-  it("starts with every page, Calendar and Memory beside Tasks", async () => {
+  it("starts with every page, Memory beside Tasks", async () => {
     await launch();
-    expect(shown()).toEqual([
-      "work",
-      "tasks",
-      "calendar",
-      "memory",
-      "hub",
-      "chats",
-      "library",
-      "more",
-    ]);
+    expect(shown()).toEqual(["work", "tasks", "memory", "hub", "chats", "library", "more"]);
   });
 
-  it("keeps someone's own pins and adds Calendar and Memory once", async () => {
-    native.current.write(beforeCalendar, { [owner]: ["work", "tasks", "library"] });
+  it("keeps someone's own pins and adds Memory once", async () => {
+    native.current.write(beforeMemory, { [owner]: ["work", "tasks", "library"] });
     await launch();
-    expect(shown()).toEqual(["work", "tasks", "calendar", "memory", "library", "more"]);
+    expect(shown()).toEqual(["work", "tasks", "memory", "library", "more"]);
     await unpin("Memory");
     await launch();
-    expect(shown()).toEqual(["work", "tasks", "calendar", "library", "more"]);
+    expect(shown()).toEqual(["work", "tasks", "library", "more"]);
   });
 
   it("leaves out pinned pages that Misty no longer has", async () => {
-    native.current.write(saved, { [owner]: ["work", "editor", "library", "browser", "files"] });
+    native.current.write(saved, {
+      [owner]: ["work", "calendar", "library", "browser", "files"],
+    });
     await launch();
     expect(shown()).toEqual(["work", "library", "more"]);
   });

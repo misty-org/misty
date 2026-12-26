@@ -1,58 +1,50 @@
 import { SpaceSwitcher } from "./SpaceSwitcher";
-import { useNavigate } from "react-router-dom";
 import type { WorkbenchItem } from "@misty/ui";
+import { useSpacesStore } from "@/features/spaces";
 import { UnifiedTasksPage } from "@/features/spaces/space_screens";
 import { pageContextKey, updatePageSpaceContext, usePageSpaceContext } from "./page_space_context";
-import { globalPagePath, useNavigationOwner } from "./shell_modes";
-import type { WorkspaceCatalog } from "./workbench/workspaces/catalog";
+import { useNavigationOwner } from "./shell_modes";
 
 export function ShellTasksHost({
   onExternalIssues,
   workspaceFor,
   startRepositoryWorkspace,
 }: {
-  scope: string;
-  catalog: WorkspaceCatalog;
   onExternalIssues?(): void;
   startRepositoryWorkspace?: Parameters<typeof UnifiedTasksPage>[0]["startRepositoryWorkspace"];
   workspaceFor?(task: {
     id: string;
-    projectId: string;
+    teamId: string;
     key: string;
     title: string;
   }): WorkbenchItem["workspace"];
 }) {
-  const navigate = useNavigate();
   const { account, profile, windowId } = useNavigationOwner();
   const pageContext = usePageSpaceContext();
   const contextKey = account ? pageContextKey(account, profile, windowId) : "";
 
-  // Agent board has been removed. Legacy saved "agents" context transparently falls back to "all".
-  const effectiveContext =
-    pageContext.tasksContext === "agents" ? "all" : pageContext.tasksContext || "all";
-
+  // Tasks opens in the Space it was last in. Until it has one, that is the Space the chats are in.
+  const spaces = useSpacesStore((state) => state.spaces);
+  const held = (id: string | null) => spaces.find((space) => space.id === id)?.id;
+  const context =
+    held(pageContext.tasksContext) ?? held(pageContext.chatsSpaceId) ?? spaces[0]?.id ?? null;
   const selectContext = (next: string) => {
     if (contextKey) updatePageSpaceContext(contextKey, { tasksContext: next });
   };
 
   return (
     <UnifiedTasksPage
-      context={effectiveContext}
+      context={context}
+      onSpace={selectContext}
       spacePicker={
         <SpaceSwitcher
           isolated
-          value={effectiveContext}
+          value={context}
           onSelect={(id) => {
             if (id) selectContext(id);
           }}
-          alternative={{
-            label: "All Spaces & Issues/PRs",
-            selected: effectiveContext === "all",
-            onSelect: () => selectContext("all"),
-          }}
         />
       }
-      onOpenWork={() => navigate(globalPagePath("workbench"))}
       onExternalIssues={onExternalIssues}
       workspaceFor={workspaceFor}
       startRepositoryWorkspace={startRepositoryWorkspace}

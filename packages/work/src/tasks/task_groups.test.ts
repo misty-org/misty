@@ -1,14 +1,14 @@
 import { expect, it } from "vitest";
-import { movedColumn } from "./project_columns";
-import { typedProjectKey, typedRepository } from "./project_source";
+import { movedColumn } from "./team_columns";
+import { typedTeamKey, typedRepository } from "./team_source";
 import { dueGroups, taskGroups } from "./task_groups";
 import { placeTask } from "./task_lists";
 import type { SpaceTask } from "./task_types";
 
 const task = (id: string, more: Partial<SpaceTask> = {}) =>
-  ({ id, title: id, status: "todo", project_id: "p", revision: 1, ...more }) as SpaceTask;
+  ({ id, title: id, status: "todo", team_id: "p", revision: 1, ...more }) as SpaceTask;
 
-it("puts finished work and the backlog under the work that is left", () => {
+it("puts the backlog, then finished work, under the work that is left", () => {
   const groups = taskGroups(
     [
       task("a"),
@@ -26,8 +26,8 @@ it("puts finished work and the backlog under the work that is left", () => {
   expect(where).toMatchObject({ c: "backlog", d: "canceled", e: "archived" });
   const at = (id: string) =>
     groups.findIndex((group) => group.tasks.some((item) => item.id === id));
-  expect(at("a")).toBeLessThan(at("b"));
-  expect(at("b")).toBeLessThan(at("c"));
+  expect(at("a")).toBeLessThan(at("c"));
+  expect(at("c")).toBeLessThan(at("b"));
   expect(groups.filter((group) => group.read).map((group) => group.read)).toEqual([
     "finished",
     "finished",
@@ -82,5 +82,5 @@ it("reads a repository someone typed, and refuses one with a password in it", ()
     typedRepository("url", "https://ana:secret@git.example.com/shop.git").problem,
   ).toBeTruthy();
   expect(typedRepository("url", "git@git.example.com:team/shop.git").name).toBe("shop");
-  expect(typedProjectKey("st-o 1")).toBe("STO1");
+  expect(typedTeamKey("st-o 1")).toBe("STO1");
 });

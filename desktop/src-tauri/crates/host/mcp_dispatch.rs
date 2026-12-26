@@ -27,15 +27,15 @@ use crate::code_work::{
 };
 use crate::mcp_server::{DispatchContext, HostMcpRun, HostMcpServer};
 
-fn str_field<'a>(args: &'a Value, key: &str) -> &'a str {
+pub(super) fn str_field<'a>(args: &'a Value, key: &str) -> &'a str {
     args.get(key).and_then(Value::as_str).unwrap_or("").trim()
 }
 
-fn enc(raw: &str) -> String {
+pub(super) fn enc(raw: &str) -> String {
     url::form_urlencoded::byte_serialize(raw.as_bytes()).collect()
 }
 
-fn qs(pairs: &[(&str, &str)]) -> String {
+pub(super) fn qs(pairs: &[(&str, &str)]) -> String {
     let mut ser = url::form_urlencoded::Serializer::new(String::new());
     let mut any = false;
     for (k, v) in pairs {
@@ -462,104 +462,8 @@ impl HostMcpServer {
                 }
             }
 
-            // --- PROJECTS & TASKS ---
-            ("projects", "list") => {
-                let sp = enc(str_field(args, "spaceId"));
-                self.run_pass_json(
-                    config,
-                    Method::GET,
-                    &format!("{base}/spaces/{sp}/projects"),
-                    None,
-                )
-                .await
-            }
-            ("projects", "task_list") => {
-                let sp = enc(str_field(args, "spaceId"));
-                let q = qs(&[("project", str_field(args, "projectId"))]);
-                self.run_pass_json(
-                    config,
-                    Method::GET,
-                    &format!("{base}/spaces/{sp}/tasks{q}"),
-                    None,
-                )
-                .await
-            }
-            ("projects", "task_get") => {
-                let sp = enc(str_field(args, "spaceId"));
-                let tid = enc(str_field(args, "taskId"));
-                self.run_pass_json(
-                    config,
-                    Method::GET,
-                    &format!("{base}/spaces/{sp}/tasks/{tid}"),
-                    None,
-                )
-                .await
-            }
-            ("projects", "task_search") => {
-                let sp = enc(str_field(args, "spaceId"));
-                let q = qs(&[
-                    ("q", str_field(args, "query")),
-                    ("project", str_field(args, "projectId")),
-                ]);
-                self.run_pass_json(
-                    config,
-                    Method::GET,
-                    &format!("{base}/spaces/{sp}/tasks/search{q}"),
-                    None,
-                )
-                .await
-            }
-            ("projects", "task_create") => {
-                let sp = enc(str_field(args, "spaceId"));
-                self.run_pass_json(
-                    config,
-                    Method::POST,
-                    &format!("{base}/spaces/{sp}/tasks"),
-                    Some(json!({
-                        "project_id": str_field(args, "projectId"),
-                        "title": str_field(args, "title"),
-                        "description": args.get("description"),
-                        "status": args.get("status"),
-                        "priority": args.get("priority"),
-                        "assignee_user_id": args.get("assigneeUserId"),
-                        "due_on": args.get("dueOn"),
-                        "column_id": args.get("columnId"),
-                    })),
-                )
-                .await
-            }
-            ("projects", "task_update") => {
-                let sp = enc(str_field(args, "spaceId"));
-                let tid = enc(str_field(args, "taskId"));
-                self.run_pass_json(
-                    config,
-                    Method::PATCH,
-                    &format!("{base}/spaces/{sp}/tasks/{tid}"),
-                    Some(json!({
-                        "expected_revision": args["revision"].as_i64().unwrap_or(0),
-                        "title": args.get("title"),
-                        "description": args.get("description"),
-                        "status": args.get("status"),
-                        "priority": args.get("priority"),
-                        "assignee_user_id": args.get("assigneeUserId"),
-                        "due_on": args.get("dueOn"),
-                        "column_id": args.get("columnId"),
-                        "archived": args.get("archived"),
-                    })),
-                )
-                .await
-            }
-            ("projects", "task_comment_add") => {
-                let sp = enc(str_field(args, "spaceId"));
-                let tid = enc(str_field(args, "taskId"));
-                self.run_pass_json(
-                    config,
-                    Method::POST,
-                    &format!("{base}/spaces/{sp}/tasks/{tid}/comments"),
-                    Some(json!({ "body": str_field(args, "body") })),
-                )
-                .await
-            }
+            // --- TEAMS, TASKS & PROJECTS ---
+            ("teams", _) => self.dispatch_team_action(config, base, action, args).await,
 
             // --- LIBRARY ---
             ("library", "list") => {
@@ -848,7 +752,7 @@ impl HostMcpServer {
         }
     }
 
-    async fn run_pass_json(
+    pub(super) async fn run_pass_json(
         &self,
         config: &HostMcpRun,
         method: Method,

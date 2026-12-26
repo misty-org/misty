@@ -17,7 +17,7 @@ import {
   useSpaceWindowStore,
   type WorkspaceView,
 } from "@/features/app-windows";
-import { useProjectListResource } from "@/features/spaces";
+import { useTeamListResource } from "@/features/spaces";
 import { useShortcutHandler } from "@/features/shortcuts";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { globalScopeKey, useNavigationOwner } from "@/desktop/shell/DesktopLayout/shell_modes";
@@ -126,7 +126,7 @@ function WorkspaceCommandsInScope({
   const current = useWorkspaceStore((s) => workspaceRouteId(activeLayoutView(s.layout)?.route));
   const editing = intent?.kind === "edit" ? items.find((item) => item.id === intent.id) : undefined;
   const active = items.find((item) => item.id === current && !item.archived);
-  const available = useProjectListResource(spaceId ?? "").data;
+  const available = useTeamListResource(spaceId ?? "").data;
   const projects = useMemo(
     () => (available ?? []).filter((p) => p.space_id === spaceId && !p.archived_at),
     [available, spaceId],

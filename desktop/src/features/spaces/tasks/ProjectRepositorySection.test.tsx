@@ -4,7 +4,7 @@ import { ProjectRepositorySection } from "./ProjectRepositorySection";
 import { pickPaths } from "@/shared/lib/file_pick";
 import { followProjectCheckouts, useProjectRepositoryStore } from "./project_repository_store";
 import { saveProjectRepository } from "./use_tasks";
-import type { SpaceProject } from "@misty/work/tasks/task_types";
+import type { SpaceTeam } from "@misty/work/tasks/task_types";
 
 const api = vi.hoisted(() => ({
   clone: vi.fn(),
@@ -12,7 +12,7 @@ const api = vi.hoisted(() => ({
   runMistyJsonScript: vi.fn(),
 }));
 vi.mock("./project_ports", () => ({ projectRepositoryPort: { maybe: () => api } }));
-vi.mock("./NewProjectDialog", () => ({ LinkRepositoryDialog: () => null }));
+vi.mock("./NewTeamDialog", () => ({ LinkRepositoryDialog: () => null }));
 vi.mock("./use_tasks", () => ({ saveProjectRepository: vi.fn() }));
 vi.mock("@/shared/lib/file_pick", () => ({ pickPaths: vi.fn() }));
 
@@ -22,7 +22,7 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 it("never offers the old checkout's scripts while the next manifest loads", async () => {
-  const project = { id: "p", name: "Project" } as SpaceProject;
+  const team = { id: "p", name: "Team" } as SpaceTeam;
   let showScripts!: (config: { scripts: Record<string, string> }) => void;
   api.readMistyJson.mockResolvedValueOnce({ scripts: { setup: "old setup" } }).mockReturnValueOnce(
     new Promise((resolve) => {
@@ -30,7 +30,7 @@ it("never offers the old checkout's scripts while the next manifest loads", asyn
     }),
   );
   useProjectRepositoryStore.setState({ byProjectId: { p: "/old" } });
-  render(<ProjectRepositorySection spaceId="space" project={project} manage={false} />);
+  render(<ProjectRepositorySection spaceId="space" team={team} manage={false} />);
   await screen.findByRole("button", { name: "Run setup script" });
   act(() => useProjectRepositoryStore.setState({ byProjectId: { p: "/next" } }));
   expect(screen.queryByRole("button", { name: "Run setup script" })).toBeNull();
@@ -48,16 +48,16 @@ it("does not clone into a folder picked before switching profiles", async () => 
   let profile = "work";
   const owner = followProjectCheckouts(() => ({ account: "a", spaceId: "s", profile }), vi.fn());
   try {
-    const project = {
+    const team = {
       id: "p",
       repository_url: "https://github.com/example/project",
-    } as SpaceProject;
+    } as SpaceTeam;
     let resolveFolder!: (paths: string[]) => void;
     const folder = new Promise<string[]>((done) => {
       resolveFolder = done;
     });
     vi.mocked(pickPaths).mockReturnValueOnce(folder);
-    render(<ProjectRepositorySection spaceId="s" project={project} manage={false} />);
+    render(<ProjectRepositorySection spaceId="s" team={team} manage={false} />);
     fireEvent.click(screen.getByRole("button", { name: "Clone" }));
     expect(pickPaths).toHaveBeenCalledOnce();
     profile = "personal";
@@ -79,7 +79,7 @@ const linked = {
   space_id: "space",
   repository_url: "https://github.com/example/project",
   revision: 7,
-} as SpaceProject;
+} as SpaceTeam;
 it("asks before unlinking the shared repository, sends the reviewed revision and preserves replacement checkouts", async () => {
   let done!: () => void;
   vi.mocked(saveProjectRepository).mockReturnValueOnce(
@@ -89,9 +89,9 @@ it("asks before unlinking the shared repository, sends the reviewed revision and
   );
   api.readMistyJson.mockResolvedValue(null);
   useProjectRepositoryStore.setState({ byProjectId: { p: "/old" } });
-  render(<ProjectRepositorySection spaceId="space" project={linked} manage />);
+  render(<ProjectRepositorySection spaceId="space" team={linked} manage />);
   fireEvent.click(screen.getByRole("button", { name: "Unlink" }));
-  expect(screen.getByRole("alertdialog").textContent).toContain("Everyone in this project");
+  expect(screen.getByRole("alertdialog").textContent).toContain("Everyone in this team");
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   expect(saveProjectRepository).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Unlink" }));
@@ -104,16 +104,16 @@ it("asks before unlinking the shared repository, sends the reviewed revision and
 it("drops an obsolete unlink prompt and keeps the checkout after a revision conflict", async () => {
   api.readMistyJson.mockResolvedValue(null);
   useProjectRepositoryStore.setState({ byProjectId: { p: "/old" } });
-  const view = render(<ProjectRepositorySection spaceId="space" project={linked} manage />);
+  const view = render(<ProjectRepositorySection spaceId="space" team={linked} manage />);
   fireEvent.click(screen.getByRole("button", { name: "Unlink" }));
   view.rerender(
-    <ProjectRepositorySection spaceId="space" project={{ ...linked, revision: 8 }} manage />,
+    <ProjectRepositorySection spaceId="space" team={{ ...linked, revision: 8 }} manage />,
   );
   expect(screen.queryByRole("alertdialog")).toBeNull();
   expect(saveProjectRepository).not.toHaveBeenCalled();
   vi.mocked(saveProjectRepository).mockRejectedValueOnce(Error("conflict"));
   fireEvent.click(screen.getByRole("button", { name: "Unlink" }));
   fireEvent.click(screen.getByRole("button", { name: "Unlink" }));
-  expect((await screen.findByRole("alert")).textContent).toContain("Refresh the project");
+  expect((await screen.findByRole("alert")).textContent).toContain("Refresh the team");
   expect(useProjectRepositoryStore.getState().byProjectId.p).toBe("/old");
 });

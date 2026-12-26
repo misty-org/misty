@@ -110,6 +110,25 @@ describe("calendar week_layout", () => {
     ]);
   });
 
+  it("leaves out the days a repeat skips, as they are in the calendar's time zone", () => {
+    const standup = makeEvent({
+      start_at: "2026-01-06T03:00:00Z", // Mon 22:00 in New York
+      end_at: "2026-01-06T03:30:00Z",
+      recurrence: { freq: "daily", interval: 1, skip: ["2026-01-06"] },
+    });
+    const days = expandRecurrences(
+      [standup],
+      "2026-01-05T05:00:00Z",
+      "2026-01-09T05:00:00Z",
+      "America/New_York",
+    );
+    expect(days.map((day) => day.startAt)).toEqual([
+      "2026-01-06T03:00:00.000Z",
+      "2026-01-08T03:00:00.000Z",
+      "2026-01-09T03:00:00.000Z",
+    ]);
+  });
+
   it("builds a 7-day week grid with accurate overlap columns (touching vs transitive vs 3-way)", () => {
     // Mon 2026-12-21
     const events: CalendarEventRecord[] = [

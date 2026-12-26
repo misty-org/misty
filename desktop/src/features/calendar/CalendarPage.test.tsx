@@ -34,26 +34,17 @@ const mocks = vi.hoisted(() => ({
     restore: vi.fn(),
     addToLibrary: vi.fn(),
   },
-  listAssignedSpaceTasks: vi.fn(),
 }));
 
 vi.mock("./api/calendar_api", () => ({
   calendarAPI: mocks.calendarAPI,
   ownerPagesAPI: mocks.ownerPagesAPI,
-  listAssignedSpaceTasks: mocks.listAssignedSpaceTasks,
-}));
-vi.mock("@/features/account", () => ({
-  useAuth: () => ({ user: { id: "user-1", username: "alex" } }),
-}));
-vi.mock("@/features/spaces", () => ({
-  useSpacesStore: (selector: (state: { spaces: Array<{ id: string; name: string }> }) => unknown) =>
-    selector({
-      spaces: [{ id: "space-school", name: "CS 101" }],
-    }),
 }));
 
 import { CalendarPage } from "./CalendarPage";
 import { useCalendarStore } from "./calendar_store";
+import type { CalendarPageProps, CalendarTask } from "./calendar_tasks";
+import { planTask } from "./plan_task";
 
 const settings: CalendarSettingsRecord = {
   timezone: "UTC",
@@ -173,8 +164,42 @@ const ownerPage: OwnerPageRecord = {
   updated_at: "2026-12-20T09:00:00Z",
 };
 
+const review: CalendarTask = {
+  id: "task-9",
+  key: "CS-9",
+  title: "Review PR #42",
+  place: "CS 101",
+  due: "2026-12-23",
+  mine: true,
+};
+
+const sidebar = document.createElement("div");
+const renderCalendar = (props: Partial<CalendarPageProps> = {}) => {
+  document.body.append(sidebar);
+  const page = {
+    onOpenTask: vi.fn(),
+    onPlaceTask: vi.fn(async () => {}),
+    onPlanTask: vi.fn(),
+    onDone: vi.fn(),
+  };
+  render(
+    <TooltipProvider shortcutHints={false}>
+      <CalendarPage
+        tasks={[review]}
+        spaces={[{ id: "space-school", name: "CS 101" }]}
+        openTaskId={null}
+        sidebarSlot={sidebar}
+        {...page}
+        {...props}
+      />
+    </TooltipProvider>,
+  );
+  return page;
+};
+
 beforeEach(() => {
   vi.clearAllMocks();
+  localStorage.clear();
   useCalendarStore.getState().reset();
   useCalendarStore.getState().setWeekStart("2026-12-21");
 
@@ -187,18 +212,6 @@ beforeEach(() => {
   mocks.calendarAPI.listChanges.mockResolvedValue([appliedChange]);
   mocks.ownerPagesAPI.list.mockResolvedValue([ownerPage]);
   mocks.ownerPagesAPI.get.mockResolvedValue(ownerPage);
-  mocks.listAssignedSpaceTasks.mockResolvedValue([
-    {
-      id: "task-9",
-      key: "CS-9",
-      title: "Review PR #42",
-      spaceId: "space-school",
-      spaceName: "CS 101",
-      dueDate: "2026-12-23",
-      status: "in_progress",
-      priority: "high",
-    },
-  ]);
 });
 
 afterEach(() => {
@@ -206,7 +219,7 @@ afterEach(() => {
 });
 
 describe("CalendarPage", () => {
-  it("renders week grid, shortfalls, read-only assigned Space tasks, work sessions, suggestions, and Bot history Undo", async () => {
+  it("renders week grid, shortfalls, tasks that are due, work sessions, suggestions, and Bot history Undo", async () => {
     mocks.calendarAPI.updateEvent.mockResolvedValue({
       ...sessionEvent,
       done_at: "2026-12-21T11:30:00Z",
@@ -215,11 +228,7 @@ describe("CalendarPage", () => {
     mocks.calendarAPI.acceptSuggestion.mockResolvedValue({ ...suggestion, state: "accepted" });
     mocks.calendarAPI.undoChange.mockResolvedValue({ ...appliedChange, state: "undone" });
 
-    render(
-      <TooltipProvider shortcutHints={false}>
-        <CalendarPage />
-      </TooltipProvider>,
-    );
+    renderCalendar();
 
     expect(await screen.findByText("What won't fit")).toBeTruthy();
     expect(screen.getByText("Draft lab report")).toBeTruthy();
@@ -252,11 +261,7 @@ describe("CalendarPage", () => {
       space_id: "space-school",
     });
 
-    render(
-      <TooltipProvider shortcutHints={false}>
-        <CalendarPage />
-      </TooltipProvider>,
-    );
+    renderCalendar();
 
     const openPageBtn = await screen.findByRole("button", { name: "Open Lab report study guide" });
     fireEvent.click(openPageBtn);
@@ -276,17 +281,77 @@ describe("CalendarPage", () => {
     );
   });
 
-  it("edits and saves usable hours settings", async () => {
+  it("saves a new item by itself, with nothing to press", async () => {
+    mocks.calendarAPI.createEvent.mockImplementation(async (input: { id: string }) => ({
+      ...sessionEvent,
+      ...input,
+      revision: 1,
+    }));
+
+    renderCalendar();
+
+    await screen.findByText("Draft lab report");
+    fireEvent.click(screen.getByRole("button", { name: "New item" }));
+    const title = await screen.findByRole("textbox", { name: "Title" });
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+
+    fireEvent.change(title, { target: { value: "Call Ana" } });
+    await waitFor(() =>
+      expect(mocks.calendarAPI.createEvent).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Call Ana" }),
+      ),
+    );
+    expect(mocks.calendarAPI.createEvent).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("textbox", { name: "Title" })).toBe(title);
+  });
+
+  it("checks off one repeat and leaves the others", async () => {
+    const recurrence = { freq: "daily" as const, interval: 1 };
+    const repeating = { ...sessionEvent, recurrence };
+    mocks.calendarAPI.readRange.mockResolvedValue({
+      settings,
+      events: [repeating],
+      suggestions: [],
+      shortfalls: [],
+    });
+    mocks.calendarAPI.createEvent.mockImplementation(async (input: { id: string }) => ({
+      ...sessionEvent,
+      ...input,
+      revision: 1,
+    }));
+    mocks.calendarAPI.updateEvent.mockImplementation(async (id: string, input: object) => ({
+      ...repeating,
+      id,
+      ...input,
+    }));
+
+    renderCalendar();
+
+    const boxes = await screen.findAllByRole("checkbox", {
+      name: "Mark Draft lab report complete",
+    });
+    fireEvent.click(boxes[0]!);
+    await waitFor(() =>
+      expect(mocks.calendarAPI.createEvent).toHaveBeenCalledWith(
+        expect.objectContaining({ start_at: "2026-12-21T10:00:00.000Z", recurrence: {} }),
+      ),
+    );
+    await waitFor(() =>
+      expect(mocks.calendarAPI.updateEvent).toHaveBeenCalledWith("ev-session-1", {
+        recurrence: { ...recurrence, skip: ["2026-12-21"] },
+        revision: 2,
+      }),
+    );
+  });
+
+  it("saves usable hours settings as they change", async () => {
     mocks.calendarAPI.updateSettings.mockResolvedValue({
       ...settings,
       timezone: "America/Los_Angeles",
     });
 
-    render(
-      <TooltipProvider shortcutHints={false}>
-        <CalendarPage />
-      </TooltipProvider>,
-    );
+    renderCalendar();
 
     await screen.findByText("Draft lab report");
     fireEvent.click(screen.getByRole("button", { name: "Usable hours" }));
@@ -295,7 +360,7 @@ describe("CalendarPage", () => {
     fireEvent.change(within(dialog).getByLabelText("Timezone"), {
       target: { value: "America/Los_Angeles" },
     });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save settings" }));
+    fireEvent.blur(within(dialog).getByLabelText("Timezone"));
 
     await waitFor(() =>
       expect(mocks.calendarAPI.updateSettings).toHaveBeenCalledWith(
@@ -306,5 +371,95 @@ describe("CalendarPage", () => {
         }),
       ),
     );
+  });
+
+  it("opens a task where its page does, and lists the person's own that have no time yet", async () => {
+    const mine = {
+      ...review,
+      id: "task-10",
+      key: "CS-10",
+      title: "Read chapter 4",
+      due: undefined,
+    };
+    const theirs = { ...mine, id: "task-11", key: "CS-11", title: "Not mine", mine: false };
+    const page = renderCalendar({ tasks: [review, mine, theirs] });
+
+    fireEvent.click(await screen.findByText("CS-9 Review PR #42"));
+    expect(page.onOpenTask).toHaveBeenLastCalledWith("task-9");
+
+    expect(screen.getByText("Read chapter 4")).toBeTruthy();
+    expect(screen.queryByText("Not mine")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Plan time for CS-10/ }));
+    expect(page.onPlanTask).toHaveBeenCalledExactlyOnceWith("task-10");
+  });
+
+  it("draws other people's tasks only once they are asked for", async () => {
+    renderCalendar({ tasks: [{ ...review, mine: false }] });
+    await screen.findByText("Draft lab report");
+    expect(screen.queryByText("CS-9 Review PR #42")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Everyone's tasks" }));
+    expect(await screen.findByText("CS-9 Review PR #42")).toBeTruthy();
+  });
+
+  it("deletes an item and tells the page how to bring it back", async () => {
+    mocks.calendarAPI.trashEvent.mockResolvedValue({ ...sessionEvent, trashed_at: "now" });
+    mocks.calendarAPI.restoreEvent.mockResolvedValue(sessionEvent);
+    const page = renderCalendar();
+    fireEvent.click(await screen.findByText("Draft lab report"));
+    fireEvent.keyDown(await screen.findByRole("button", { name: "Item actions" }), {
+      key: "Enter",
+    });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    await waitFor(() =>
+      expect(page.onDone).toHaveBeenCalledWith("Deleted Draft lab report", expect.any(Function)),
+    );
+    await page.onDone.mock.calls[0]![1]();
+    expect(mocks.calendarAPI.restoreEvent).toHaveBeenCalledWith("ev-session-1");
+  });
+});
+
+describe("planTask", () => {
+  const now = Date.parse("2026-12-21T12:00:00Z");
+  const slot = (start: string, end: string, minutes: number) => ({
+    start_at: `2026-12-21T${start}:00Z`,
+    end_at: `2026-12-21T${end}:00Z`,
+    minutes,
+  });
+
+  it("puts a session for the task in the first free time, and takes it away again", async () => {
+    mocks.calendarAPI.availability.mockResolvedValue({
+      timezone: "UTC",
+      slots: [slot("12:15", "12:45", 30), slot("13:00", "15:00", 120)],
+    });
+    mocks.calendarAPI.createEvent.mockImplementation(async (input: { id?: string }) => ({
+      ...sessionEvent,
+      ...input,
+      id: input.id ?? "made",
+    }));
+    mocks.calendarAPI.trashEvent.mockResolvedValue(sessionEvent);
+    const { when, undo } = await planTask(
+      { id: "task-9", title: "Review PR #42", due_on: "2026-12-23" },
+      now,
+    );
+    expect(when).toMatch(/Dec 21|21 Dec/);
+    expect(mocks.calendarAPI.createEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: "work_session",
+        title: "Review PR #42",
+        linked_task_id: "task-9",
+        start_at: "2026-12-21T13:00:00.000Z",
+        end_at: "2026-12-21T14:00:00.000Z",
+      }),
+    );
+    await undo();
+    expect(mocks.calendarAPI.trashEvent).toHaveBeenCalledOnce();
+  });
+
+  it("says so when nothing is free", async () => {
+    mocks.calendarAPI.availability.mockResolvedValue({ timezone: "UTC", slots: [] });
+    await expect(planTask({ id: "task-9", title: "Review PR #42" }, now)).rejects.toThrow(
+      "There is no free time in the next two weeks.",
+    );
+    expect(mocks.calendarAPI.createEvent).not.toHaveBeenCalled();
   });
 });

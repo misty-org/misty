@@ -5,7 +5,7 @@ import { formatForgeError } from "@misty/work/git/forge_words";
 import { useUserStore } from "@/features/account/core";
 import { useProfileWindowStore } from "@/features/app-windows";
 import type { LocalTrackerTarget as TrackerTarget } from "@misty/work/git/tracker_pages";
-import { trackerProvider } from "@misty/work/tasks/project_source";
+import { trackerProvider } from "@misty/work/tasks/team_source";
 import { WorkbenchTrackerInbox } from "./WorkbenchTrackerInbox";
 import { ExternalLink, GitBranch } from "lucide-react";
 import { Button, ButtonStack, FramedBar, IconButton, RowGroup, Text, notify } from "@misty/ui";
@@ -17,7 +17,7 @@ import { tasksAPI } from "./tasks_api";
 import { ProjectDiffsView } from "./ProjectDiffsView";
 import { ProjectIssuesView } from "./ProjectIssuesView";
 import { ProjectPullRequestsView } from "./ProjectPullRequestsView";
-import { type SpaceProject } from "@misty/work/tasks/task_types";
+import { type SpaceTeam } from "@misty/work/tasks/task_types";
 import {
   shortRepoName,
   repoWebUrl,
@@ -28,7 +28,7 @@ import {
 export type ProjectRepoSurface = "diffs" | "issues" | "prs" | "commits";
 
 export type StartRepositoryWorkspace = (source: {
-  projectId: string;
+  teamId: string;
   checkout: string;
   type: "issue" | "pr";
   number: number;
@@ -37,13 +37,13 @@ export type StartRepositoryWorkspace = (source: {
 }) => void;
 
 export function ProjectRepositoryViews(props: Parameters<typeof ScopedProjectRepositoryViews>[0]) {
-  const key = useRepositoryKey(props.spaceId, props.project);
+  const key = useRepositoryKey(props.spaceId, props.team);
   return <ScopedProjectRepositoryViews key={key} {...props} />;
 }
 
 function ScopedProjectRepositoryViews({
   spaceId,
-  project,
+  team,
   surface,
   onOpenSettings,
   onTaskCreated,
@@ -51,46 +51,46 @@ function ScopedProjectRepositoryViews({
   initialItem,
 }: {
   spaceId: string;
-  project: SpaceProject;
+  team: SpaceTeam;
   surface: ProjectRepoSurface;
   onOpenSettings(): void;
   startRepositoryWorkspace?: StartRepositoryWorkspace;
   initialItem?: TrackerTarget;
   onTaskCreated?: (taskId: string) => void;
 }) {
-  const checkout = useProjectCheckout(project.id);
+  const checkout = useProjectCheckout(team.id);
   const account = useUserStore((state) => state.me?.id || state.accountId);
   const profile = useProfileWindowStore((state) => state.profile.id);
   const owns = useProjectRepositoryStore((state) => state.owns(account, spaceId, profile));
   const [reading, setReading] = useState<string | null>(null);
   const provider =
-    surface === "issues" || surface === "prs" ? trackerProvider(project.repository_url) : null;
-  const projectTable =
+    surface === "issues" || surface === "prs" ? trackerProvider(team.repository_url) : null;
+  const teamTable =
     provider === "GitHub" &&
     account &&
     owns &&
-    project.space_id === spaceId &&
-    !project.archived_at &&
-    project.repository_url ? (
+    team.space_id === spaceId &&
+    !team.archived_at &&
+    team.repository_url ? (
       <GithubProjectButton
-        key={JSON.stringify([account, profile, spaceId, project.id, project.repository_url])}
+        key={JSON.stringify([account, profile, spaceId, team.id, team.repository_url])}
         account={account}
         profile={profile}
         spaceId={spaceId}
-        remote={project.repository_url}
+        remote={team.repository_url}
       />
     ) : null;
-  const browseKey = JSON.stringify([surface, project.repository_url]);
+  const browseKey = JSON.stringify([surface, team.repository_url]);
   const {
     picking: busy,
     cloneRepo,
     locateFolder,
-  } = useCheckoutPicker(project, repositoryForgeAPI.clone);
+  } = useCheckoutPicker(team, repositoryForgeAPI.clone);
 
   const createTaskFromIssue = async (issue: ForgeIssue) => {
     try {
       const created = await tasksAPI.createTask(spaceId, {
-        project_id: project.id,
+        team_id: team.id,
         ...issueTask(issue),
       });
       notify({ message: `Created task ${created.key}.` });
@@ -103,11 +103,11 @@ function ScopedProjectRepositoryViews({
     }
   };
 
-  const webUrl = project.repository_url ? repoWebUrl(project.repository_url) : null;
-  const repoLabel = project.repository_url ? shortRepoName(project.repository_url) : "";
-  const branchLabel = project.repository_default_branch || "";
+  const webUrl = team.repository_url ? repoWebUrl(team.repository_url) : null;
+  const repoLabel = team.repository_url ? shortRepoName(team.repository_url) : "";
+  const branchLabel = team.repository_default_branch || "";
 
-  if (!project.repository_url && !checkout) {
+  if (!team.repository_url && !checkout) {
     return (
       <div className="flex min-h-0 flex-1 items-center justify-center p-6">
         <div className="@container w-full max-w-md">
@@ -118,7 +118,7 @@ function ScopedProjectRepositoryViews({
               </Text>
               <Text size="meta" tone="muted" wrap>
                 Link a Git repository to inspect diffs, pull requests, issues, and commit history
-                right inside this project.
+                right inside this team.
               </Text>
             </div>
             <div className="flex items-center gap-2">
@@ -150,17 +150,17 @@ function ScopedProjectRepositoryViews({
         </div>
         <WorkbenchTrackerInbox
           spaceId={spaceId}
-          projects={[project]}
+          teams={[team]}
           source={surface}
           refresh={0}
           providerOnly
-          onProject={() => setReading(null)}
+          onTeam={() => setReading(null)}
         />
       </>
     );
   }
 
-  if (!checkout && project.repository_url) {
+  if (!checkout && team.repository_url) {
     return (
       <section
         aria-label="Repository setup"
@@ -201,7 +201,7 @@ function ScopedProjectRepositoryViews({
                   {provider ? repoLabel : `Clone ${repoLabel}`}
                 </Text>
                 <Text size="meta" tone="muted" wrap>
-                  {project.repository_url}
+                  {team.repository_url}
                 </Text>
                 <Text size="meta" tone="muted" wrap className="pt-1">
                   {provider
@@ -216,7 +216,7 @@ function ScopedProjectRepositoryViews({
                   </Button>
                 </ButtonStack>
               )}
-              {projectTable}
+              {teamTable}
               <ButtonStack row>
                 <Button
                   variant={provider ? "secondary" : "primary"}
@@ -239,11 +239,11 @@ function ScopedProjectRepositoryViews({
   if (surface === "diffs" && checkout) {
     return (
       <ProjectDiffsView
-        trackerProject={project}
+        trackerProject={team}
         workspaceAccount={
-          owns && project.space_id === spaceId && !project.archived_at ? account : undefined
+          owns && team.space_id === spaceId && !team.archived_at ? account : undefined
         }
-        spaceId={project.space_id === spaceId && !project.archived_at ? spaceId : undefined}
+        spaceId={team.space_id === spaceId && !team.archived_at ? spaceId : undefined}
         checkout={checkout}
         repoLabel={repoLabel}
         defaultBranch={branchLabel}
@@ -254,25 +254,25 @@ function ScopedProjectRepositoryViews({
 
   const trackerProject =
     !initialItem &&
-    project.space_id === spaceId &&
-    !project.archived_at &&
-    (provider || !project.repository_url)
-      ? project
+    team.space_id === spaceId &&
+    !team.archived_at &&
+    (provider || !team.repository_url)
+      ? team
       : undefined;
 
   if (surface === "prs" && checkout) {
     return (
       <ProjectPullRequestsView
-        spaceId={project.space_id === spaceId && !project.archived_at ? spaceId : undefined}
+        spaceId={team.space_id === spaceId && !team.archived_at ? spaceId : undefined}
         initialItem={initialItem}
         trackerProject={trackerProject}
-        projectTable={projectTable}
+        teamTable={teamTable}
         key={checkout}
         onStartWorkspace={
-          startRepositoryWorkspace && project.space_id === spaceId && !project.archived_at
+          startRepositoryWorkspace && team.space_id === spaceId && !team.archived_at
             ? (pr) =>
                 startRepositoryWorkspace({
-                  projectId: project.id,
+                  teamId: team.id,
                   checkout,
                   type: "pr",
                   number: pr.number,
@@ -295,16 +295,16 @@ function ScopedProjectRepositoryViews({
         spaceId={spaceId}
         initialItem={initialItem}
         trackerProject={trackerProject}
-        projectTable={projectTable}
+        teamTable={teamTable}
         checkout={checkout}
         repoLabel={repoLabel}
         webUrl={webUrl}
-        key={JSON.stringify([spaceId, project.id, checkout])}
+        key={JSON.stringify([spaceId, team.id, checkout])}
         onStartWorkspace={
-          startRepositoryWorkspace && project.space_id === spaceId && !project.archived_at
+          startRepositoryWorkspace && team.space_id === spaceId && !team.archived_at
             ? (issue) =>
                 startRepositoryWorkspace({
-                  projectId: project.id,
+                  teamId: team.id,
                   checkout,
                   type: "issue",
                   number: issue.number,

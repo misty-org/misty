@@ -1,4 +1,14 @@
-import { Ban, FileText, Image, Link2, OctagonAlert, Paperclip, Plus, Trash2 } from "lucide-react";
+import {
+  Ban,
+  CopyCheck,
+  FileText,
+  Image,
+  Link2,
+  OctagonAlert,
+  Paperclip,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { useRef, useState } from "react";
 import {
   Button,
@@ -15,7 +25,6 @@ import {
   PopoverContent,
   PopoverTrigger,
   RingMeter,
-  RowGroup,
   SectionHeading,
   TaskRow,
   TaskStatusMark,
@@ -93,6 +102,7 @@ export function TaskSubtasks({
       <SectionHeading
         title="Subtasks"
         as="h3"
+        kind="label"
         mark={counted ? <RingMeter value={done / counted} high={1} /> : undefined}
         count={counted ? undefined : 0}
         action={
@@ -102,7 +112,7 @@ export function TaskSubtasks({
         }
       />
       {subtasks.length ? (
-        <RowGroup>
+        <div className="-mx-2 flex flex-col">
           <div ref={list} className="flex flex-col" onKeyDown={step}>
             {counted ? <span className="sr-only">{`${done} of ${counted} done`}</span> : null}
             {subtasks.map((task) => (
@@ -116,7 +126,7 @@ export function TaskSubtasks({
               />
             ))}
           </div>
-        </RowGroup>
+        </div>
       ) : null}
       {adding ? (
         <div className="flex items-center gap-2 px-2 pt-1">
@@ -163,6 +173,8 @@ const relationGroups: { kind: TaskRelationKind; title: string; icon: typeof Ban 
   { kind: "blocked_by", title: "Blocked by", icon: Ban },
   { kind: "blocks", title: "Blocks", icon: OctagonAlert },
   { kind: "related", title: "Related", icon: Link2 },
+  { kind: "duplicate", title: "Duplicate of", icon: CopyCheck },
+  { kind: "duplicated_by", title: "Duplicated by", icon: CopyCheck },
 ];
 
 export function RelationPicker({
@@ -218,7 +230,9 @@ export function RelationPicker({
                 size="sm"
                 value={kind}
                 onChange={(value) => onKind(value)}
-                options={relationGroups.map((group) => ({ value: group.kind, label: group.title }))}
+                options={relationGroups
+                  .filter((group) => group.kind !== "duplicated_by")
+                  .map((group) => ({ value: group.kind, label: group.title }))}
               />
             </div>
           ) : null}
@@ -239,6 +253,7 @@ export function TaskRelations({
   onPicker,
   onOpenTask,
   onSetParent,
+  onDuplicateOf,
   onChanged,
 }: {
   spaceId: string;
@@ -251,12 +266,18 @@ export function TaskRelations({
   onPicker(kind: TaskRelationKind | "parent" | null): void;
   onOpenTask(taskId: string): void;
   onSetParent(other: SpaceTask): void;
+  /** Closes this task as the same as another one. */
+  onDuplicateOf(other: SpaceTask): void;
   onChanged(): void;
 }) {
   const linked = new Set(relations.map((relation) => relation.task.id));
   const add = (other: SpaceTask) => {
     if (picker === "parent") {
       onSetParent(other);
+      return;
+    }
+    if (picker === "duplicate") {
+      onDuplicateOf(other);
       return;
     }
     void tasksAPI
@@ -271,7 +292,7 @@ export function TaskRelations({
     <section aria-label="Relations" className="flex flex-col" data-task-section="relations">
       <div className="flex items-center">
         <div className="min-w-0 flex-1">
-          <SectionHeading title="Relations" as="h3" count={relations.length} />
+          <SectionHeading title="Relations" as="h3" kind="label" count={relations.length} />
         </div>
         {editable ? (
           <RelationPicker
@@ -300,7 +321,7 @@ export function TaskRelations({
         return (
           <div key={group.kind} className="flex flex-col">
             <SectionHeading title={group.title} as="h3" kind="label" />
-            <RowGroup>
+            <div className="-mx-2 flex flex-col">
               {items.map((relation) => (
                 <TaskRow
                   key={relation.id}
@@ -323,7 +344,7 @@ export function TaskRelations({
                   }
                 />
               ))}
-            </RowGroup>
+            </div>
           </div>
         );
       })}
@@ -365,6 +386,7 @@ export function TaskFiles({
       <SectionHeading
         title="Files"
         as="h3"
+        kind="label"
         count={attachments.length}
         action={
           editable
@@ -380,7 +402,7 @@ export function TaskFiles({
         }
       />
       {attachments.length ? (
-        <RowGroup>
+        <div className="-mx-2 flex flex-col">
           {attachments.map((file) => (
             <ListRow
               key={file.id}
@@ -399,7 +421,7 @@ export function TaskFiles({
               }
             />
           ))}
-        </RowGroup>
+        </div>
       ) : null}
     </section>
   );

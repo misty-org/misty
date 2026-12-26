@@ -1,5 +1,5 @@
 import { brokenPullRequestChecks } from "@misty/ui/review";
-import { trackerProvider } from "../tasks/project_source";
+import { trackerProvider } from "../tasks/team_source";
 import type { ForgePullRequest } from "./repository_types";
 import { canGuide } from "./source_drafts";
 

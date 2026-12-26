@@ -12,7 +12,6 @@ export type CalendarLook = {
   weekends: boolean;
   /** Shade the hours no work is planned in. */
   shadeHours: boolean;
-  sidebar: boolean;
   panel: boolean;
   hidden: ReadonlyArray<CalendarKindId>;
 };
@@ -24,29 +23,27 @@ const defaults: CalendarLook = {
   count: 3,
   weekends: true,
   shadeHours: false,
-  sidebar: true,
   panel: true,
-  hidden: [],
+  hidden: ["others"],
 };
 
 const looks = createUiMemory<CalendarLook>({
-  scope: "calendar-look",
+  scope: "calendar-look.v2",
   limit: 1,
   normalize: (stored) => {
     if (!stored || typeof stored !== "object") return undefined;
     const from = stored as Partial<CalendarLook>;
-    const flag = (key: "weekends" | "shadeHours" | "sidebar" | "panel") =>
+    const flag = (key: "weekends" | "shadeHours" | "panel") =>
       typeof from[key] === "boolean" ? from[key] : defaults[key];
     return {
       view: ["day", "week", "month", "days"].includes(from.view ?? "") ? from.view! : "week",
       count: dayCounts.some((count) => count === from.count) ? from.count! : defaults.count,
       weekends: flag("weekends"),
       shadeHours: flag("shadeHours"),
-      sidebar: flag("sidebar"),
       panel: flag("panel"),
       hidden: Array.isArray(from.hidden)
         ? calendarKindIds.filter((id) => from.hidden!.includes(id))
-        : [],
+        : defaults.hidden,
     };
   },
 });

@@ -140,7 +140,7 @@ export function SpaceSectionView(props: {
         {section === "agents" || section === "hub" ? (
           <Navigate to="/work" replace />
         ) : section === "tasks" ? (
-          <Tasks spaceId={spaceId} space={space} initialSearch={props.taskSearch} />
+          <Tasks space={space} initialSearch={props.taskSearch} />
         ) : section === "artifacts" ? (
           <Artifacts spaceId={spaceId} />
         ) : section === "voice" ? (

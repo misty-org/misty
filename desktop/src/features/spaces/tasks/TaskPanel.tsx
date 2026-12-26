@@ -1,12 +1,13 @@
 import {
   ArrowLeft,
   ChevronDown,
-  ChevronRight,
   ChevronUp,
+  Hash,
+  Link2,
   Maximize2,
   MoreHorizontal,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   CopyButton,
   DropdownMenu,
@@ -14,39 +15,45 @@ import {
   FramedBar,
   FramedPage,
   IconButton,
-  InlineLink,
   MenuTrigger,
-  SearchablePicker,
   TaskStatusMark,
-  Button,
   PaneLoading,
+  PathLine,
   SidePanel,
   SidePanelHeader,
-  Text,
+  useTouch,
+  type PathLineSegment,
 } from "@misty/ui";
-import { SaveChangesBar } from "@/features/settings";
+import { teamIcon } from "./TeamPicker";
 import { type TaskPeople } from "./TaskFace";
 import { TaskProperties } from "./TaskProperties";
+import type { SpaceProject, TeamCycle } from "@misty/work/tasks/project_types";
 import type { KnownTask } from "./task_editor_extensions";
 import type {
-  ProjectSetup,
-  SpaceProject,
+  TeamSetup,
+  SpaceTeam,
   SpaceTask,
   TaskChange,
   TaskLabel,
   TaskRelationKind,
 } from "@misty/work/tasks/task_types";
 import { useTaskDetail, useTaskKeys } from "./use_task_panel";
-import { useTaskDraft } from "./use_task_draft";
 import { TaskWork } from "./TaskWork";
 
 export interface TaskViewProps {
   spaceId: string;
   task: SpaceTask;
-  projects: SpaceProject[];
-  setups: ProjectSetup[];
+  teams: SpaceTeam[];
+  setups: TeamSetup[];
   people: TaskPeople;
   labels: TaskLabel[];
+  projects: readonly SpaceProject[];
+  cycles: readonly TeamCycle[];
+  /** Whether the person hears about it. */
+  followed: boolean;
+  onFollow(followed: boolean): void;
+  onDuplicateOf(task: SpaceTask, other: SpaceTask): void;
+  onRemind(task: SpaceTask, until: Date, words: string): void;
   me: string;
   candidates: SpaceTask[];
   onUpdate(task: SpaceTask, change: TaskChange): Promise<SpaceTask>;
@@ -55,33 +62,13 @@ export interface TaskViewProps {
   onOpenTask(taskId: string): void;
   onOpenPage?(task: SpaceTask): void;
   onCreateSubtask(parent: SpaceTask, title: string): Promise<SpaceTask>;
-  onMove(task: SpaceTask, projectId: string): void;
+  onMove(task: SpaceTask, teamId: string): void;
   onDelete(task: SpaceTask): void;
   onCopy(text: string, what: string): void;
   linkOf(task: SpaceTask): string;
   taskKeys(): Map<string, KnownTask>;
   onLabelMade(): void;
   menu(task: SpaceTask): React.ReactNode;
-}
-
-function useTaskView(props: TaskViewProps, base: SpaceTask) {
-  const draft = useTaskDraft(base, props.onUpdate);
-  const view: TaskViewProps = {
-    ...props,
-    task: draft.shown,
-    onUpdate: (_task, change) => draft.stage(change),
-    onClose: draft.leave(props.onClose),
-    onStep: draft.leave(props.onStep),
-    onOpenTask: draft.leave(props.onOpenTask),
-    onOpenPage: props.onOpenPage ? draft.leave(props.onOpenPage) : undefined,
-  };
-  return { draft, view, current: draft.shown };
-}
-
-function TaskSaveBar({ draft }: { draft: ReturnType<typeof useTaskDraft> }) {
-  return draft.dirty ? (
-    <SaveChangesBar attention={draft.attention} onCancel={draft.discard} onSave={draft.save} />
-  ) : null;
 }
 
 function TaskMore({ props, current }: { props: TaskViewProps; current: SpaceTask }) {
@@ -93,14 +80,13 @@ function TaskMore({ props, current }: { props: TaskViewProps; current: SpaceTask
   );
 }
 
-export function TaskPanel(input: TaskViewProps) {
-  const { detail, failed, load } = useTaskDetail(input.spaceId, input.task.id);
+export function TaskPanel(props: TaskViewProps) {
+  const { detail, failed, load } = useTaskDetail(props.spaceId, props.task.id);
   const [picker, setPicker] = useState<TaskRelationKind | "parent" | null>(null);
   const [addingLink, setAddingLink] = useState(false);
   const [addingSubtask, setAddingSubtask] = useState(false);
   const title = useRef<HTMLTextAreaElement>(null);
-  const base = detail?.task.id === input.task.id ? { ...detail.task, ...input.task } : input.task;
-  const { draft, view: props, current } = useTaskView(input, base);
+  const current = detail ? { ...detail.task, ...props.task } : props.task;
   const onKeyDown = useTaskKeys(
     props,
     current,
@@ -154,7 +140,6 @@ export function TaskPanel(input: TaskViewProps) {
             />
           </div>
         )}
-        <TaskSaveBar draft={draft} />
       </div>
     </SidePanel>
   );
@@ -162,16 +147,36 @@ export function TaskPanel(input: TaskViewProps) {
 
 export function TaskPage({
   onBack,
-  ...input
-}: TaskViewProps & { onBack(): void; header?: React.ReactNode }) {
-  const { detail, failed, load } = useTaskDetail(input.spaceId, input.task.id);
+  onTeam,
+  from,
+  lead,
+  tools,
+  bare = false,
+  ...props
+}: TaskViewProps & {
+  onBack(): void;
+  onTeam(teamId: string): void;
+  /** The list it was opened from, by its name. */
+  from: string;
+  /** What stands before that name, as in the list's own header. */
+  lead?: React.ReactNode;
+  /** What else can be done with it where it is shown, such as putting it off in the inbox. */
+  tools?: React.ReactNode;
+  /** The list stands beside it, so its name and the way back to it are left out. */
+  bare?: boolean;
+}) {
+  const touch = useTouch();
+  const { detail, failed, load } = useTaskDetail(props.spaceId, props.task.id);
   const [picker, setPicker] = useState<TaskRelationKind | "parent" | null>(null);
   const [addingLink, setAddingLink] = useState(false);
   const [addingSubtask, setAddingSubtask] = useState(false);
   const title = useRef<HTMLTextAreaElement>(null);
-  const base = detail?.task.id === input.task.id ? { ...detail.task, ...input.task } : input.task;
-  const { draft, view: props, current } = useTaskView(input, base);
-  const back = draft.leave(onBack);
+  const main = useRef<HTMLElement>(null);
+  // Its keys work from the start, without a click into it first.
+  useEffect(() => {
+    if (!touch) main.current?.focus({ preventScroll: true });
+  }, [touch, props.task.id]);
+  const current = detail ? { ...detail.task, ...props.task } : props.task;
   const onKeyDown = useTaskKeys(
     props,
     current,
@@ -181,85 +186,109 @@ export function TaskPage({
     setAddingLink,
     setAddingSubtask,
   );
-  const project = props.projects.find((item) => item.id === current.project_id);
-  const siblings = props.candidates;
+  const team = props.teams.find((item) => item.id === current.team_id);
+  const trail: PathLineSegment[] = [
+    ...(touch || bare ? [] : [{ id: "from", label: from, onSelect: onBack }]),
+    ...(team && team.name !== from
+      ? [
+          {
+            id: "team",
+            icon: teamIcon(props.setups, team.id),
+            label: team.name,
+            onSelect: () => onTeam(team.id),
+          },
+        ]
+      : []),
+    ...(detail?.ancestors ?? []).map((ancestor) => ({
+      id: ancestor.id,
+      label: ancestor.key,
+      onSelect: () => props.onOpenTask(ancestor.id),
+    })),
+    {
+      id: "task",
+      label: `${current.key} ${current.title}`,
+      picker: {
+        label: "Go to task",
+        value: current.id,
+        options: props.candidates.map((item) => ({
+          value: item.id,
+          label: `${item.key} ${item.title}`,
+          icon: <TaskStatusMark status={item.status} bare />,
+          keywords: [item.key],
+        })),
+        searchLabel: "Go to task…",
+        emptyLabel: "No tasks match",
+        onPick: (taskId) => {
+          if (taskId !== current.id) props.onOpenTask(taskId);
+        },
+      },
+    },
+  ];
   return (
     <div className="contents" data-task-view onKeyDown={onKeyDown}>
       <FramedPage
         autoSaveId="task-page"
-        header={
+        toolbar={
           <FramedBar
             start={
-              <div className="flex min-w-0 items-center gap-1">
-                <IconButton label="Back to the list" shortcut="Esc" onClick={back}>
-                  <ArrowLeft />
-                </IconButton>
-                <Text size="control" tone="muted" className="shrink-0">
-                  {project?.name ?? "Project"}
-                </Text>
-                <Text size="meta" tone="muted" bare className="inline-flex shrink-0">
-                  <ChevronRight aria-hidden />
-                </Text>
-                {detail?.ancestors.map((ancestor) => (
-                  <span key={ancestor.id} className="inline-flex shrink-0 items-center gap-1">
-                    <InlineLink onClick={() => props.onOpenTask(ancestor.id)}>
-                      {ancestor.key}
-                    </InlineLink>
-                    <Text size="meta" tone="muted" bare className="inline-flex shrink-0">
-                      <ChevronRight aria-hidden />
-                    </Text>
-                  </span>
-                ))}
-                <SearchablePicker
-                  label="Task"
-                  value={current.id}
-                  options={siblings.map((item) => ({
-                    value: item.id,
-                    label: `${item.key} ${item.title}`,
-                    icon: <TaskStatusMark status={item.status} bare />,
-                    keywords: [item.key],
-                  }))}
-                  searchLabel="Go to task…"
-                  emptyLabel="No tasks match"
-                  onPick={(taskId) => {
-                    if (taskId !== current.id) props.onOpenTask(taskId);
-                  }}
-                  trigger={
-                    <Button variant="quiet" size="sm" aria-label="Go to task">
-                      {`${current.key} ${current.title}`}
-                    </Button>
-                  }
-                />
+              <div className="flex min-w-0 items-center gap-0.5">
+                {touch ? (
+                  <IconButton label="Back to the list" onClick={onBack}>
+                    <ArrowLeft />
+                  </IconButton>
+                ) : null}
+                {lead}
+                <PathLine label="Where this task is" segments={trail} className="pl-1" />
+                <TaskMore props={props} current={current} />
               </div>
             }
           >
-            <IconButton label="Previous task" shortcut="K" onClick={() => props.onStep(-1)}>
-              <ChevronUp />
-            </IconButton>
-            <IconButton label="Next task" shortcut="J" onClick={() => props.onStep(1)}>
-              <ChevronDown />
-            </IconButton>
-            <CopyButton label="Copy key" value={current.key} />
-            <TaskMore props={props} current={current} />
+            <div className="flex items-center gap-0.5">
+              {tools}
+              <IconButton label="Previous task" shortcut="K" onClick={() => props.onStep(-1)}>
+                <ChevronUp />
+              </IconButton>
+              <IconButton label="Next task" shortcut="J" onClick={() => props.onStep(1)}>
+                <ChevronDown />
+              </IconButton>
+            </div>
           </FramedBar>
         }
         end={{
           id: "task-properties",
           label: "Resize the properties",
           width: 300,
-          minWidth: 260,
+          minWidth: 220,
           maxWidth: 420,
           content: (
-            <div className="flex flex-col gap-2 px-3 py-4">
+            <div className="misty-scrollbar-stable flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pt-3 pr-4 pb-6 pl-2">
+              <div className="flex justify-end gap-1.5">
+                <IconButton
+                  label="Copy link"
+                  shortcut="⌘⇧,"
+                  onClick={() => props.onCopy(props.linkOf(current), "Link")}
+                >
+                  <Link2 />
+                </IconButton>
+                <IconButton
+                  label="Copy key"
+                  shortcut="⌘."
+                  onClick={() => props.onCopy(current.key, "Key")}
+                >
+                  <Hash />
+                </IconButton>
+              </div>
               <TaskProperties
                 spaceId={props.spaceId}
                 task={current}
-                projects={props.projects}
-                setup={props.setups.find((item) => item.project_id === current.project_id)}
+                teams={props.teams}
+                setups={props.setups}
                 people={props.people}
                 labels={props.labels}
-                onChange={(next) => void props.onUpdate(current, next)}
-                onMove={(projectId) => props.onMove(current, projectId)}
+                projects={props.projects}
+                cycles={props.cycles}
+                onChange={(next) => void props.onUpdate(current, next).catch(() => undefined)}
+                onMove={(teamId) => props.onMove(current, teamId)}
                 onLabelMade={props.onLabelMade}
               />
             </div>
@@ -268,8 +297,10 @@ export function TaskPage({
       >
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
           <main
+            ref={main}
+            tabIndex={-1}
             aria-label={`${current.key} ${current.title}`}
-            className="min-h-0 min-w-0 flex-1 overflow-y-auto"
+            className="min-h-0 min-w-0 flex-1 overflow-y-auto outline-none"
           >
             {!detail ? (
               <PaneLoading
@@ -278,7 +309,7 @@ export function TaskPage({
                 onRetry={load}
               />
             ) : (
-              <div className="mx-auto w-full max-w-180">
+              <div className="mx-auto w-full max-w-160">
                 <TaskWork
                   props={props}
                   detail={detail}
@@ -296,7 +327,6 @@ export function TaskPage({
               </div>
             )}
           </main>
-          <TaskSaveBar draft={draft} />
         </div>
       </FramedPage>
     </div>

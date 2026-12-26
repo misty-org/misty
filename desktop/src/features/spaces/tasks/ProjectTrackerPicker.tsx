@@ -9,19 +9,19 @@ import {
   type TrackerState,
 } from "@misty/ui";
 import { WorkbenchTrackerInbox } from "./WorkbenchTrackerInbox";
-import type { SpaceProject } from "@misty/work/tasks/task_types";
+import type { SpaceTeam } from "@misty/work/tasks/task_types";
 import type { LocalTrackerTarget } from "@misty/work/git/tracker_pages";
 
-// The normal project view keeps detailed records and comment drafts. The
+// The normal team view keeps detailed records and comment drafts. The
 // picker pages through summaries, then returns just the selected identity.
 export function ProjectTrackerPicker({
-  project,
+  team,
   source,
   filter,
   disabled,
   onPick,
 }: {
-  project: SpaceProject;
+  team: SpaceTeam;
   source: "issues" | "prs";
   filter: TrackerState;
   disabled: boolean;
@@ -37,19 +37,19 @@ export function ProjectTrackerPicker({
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent size="lg" layout="scroll" placement="top">
           <DialogHeader>
-            <DialogTitle>{label + " in " + project.name}</DialogTitle>
+            <DialogTitle>{label + " in " + team.name}</DialogTitle>
           </DialogHeader>
           <DialogBody>
             {open && (
               <WorkbenchTrackerInbox
-                spaceId={project.space_id}
+                spaceId={team.space_id}
                 source={source}
-                projects={[project]}
+                teams={[team]}
                 refresh={0}
                 initialFilter={filter}
-                onProject={() => setOpen(false)}
+                onTeam={() => setOpen(false)}
                 onPick={(target) => {
-                  if (target.projectId !== project.id) return;
+                  if (target.projectId !== team.id) return;
                   setOpen(false);
                   onPick(target);
                 }}

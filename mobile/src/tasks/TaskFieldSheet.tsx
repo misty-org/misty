@@ -1,25 +1,29 @@
+import { cycleDays, cycleName, cyclesInOrder } from "@misty/work/tasks/cycles";
+import { estimateChoices } from "@misty/work/tasks/estimates";
 import { statusChoiceChange, statusChoices, statusChoiceValue } from "@misty/work/tasks/task_columns";
 import type { TaskDraft } from "@misty/work/tasks/task_draft";
 import type { TaskChange } from "@misty/work/tasks/task_types";
 import { BottomSheet, Button, Icon, OptionRow, PriorityMark, taskPriorities, taskPriorityName, TaskStatusMark } from "@misty/ui-native";
-import { CalendarDays, CalendarRange, CircleDot, CircleUserRound, FolderKanban, Repeat, SignalHigh, Tag, type LucideIcon } from "lucide-react-native";
+import { Box, CalendarDays, CalendarRange, CircleDot, CircleUserRound, Diamond, FolderKanban, IterationCcw, Repeat, SignalHigh, Tag, type LucideIcon } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
+import { useShallow } from "zustand/react/shallow";
 import { useChats } from "@/model/chat_store";
-import { isActive, useProject, useSetup, useTasks } from "@/model/task_store";
+import { isActive, useTeam, useSetup, useTasks } from "@/model/task_store";
 import { DayChoices } from "./fields/DayChoices";
 import { FieldChoices } from "./fields/FieldChoices";
 import { LabelChoices } from "./fields/LabelChoices";
 import { RepeatChoices } from "./fields/RepeatChoices";
 import { ProjectMark } from "./ProjectMark";
 import { TaskFace } from "./TaskFace";
+import { TeamMark } from "./TeamMark";
 
-/** What can be set on a task. A project's own fields go by their ID. */
-export type TaskField = "status" | "priority" | "assignee" | "labels" | "start" | "due" | "repeat" | "project" | `field:${string}`;
+/** What can be set on a task. A team's own fields go by their ID. */
+export type TaskField = "status" | "priority" | "assignee" | "labels" | "start" | "due" | "repeat" | "project" | "cycle" | "estimate" | "team" | `field:${string}`;
 type PlainField = Exclude<TaskField, `field:${string}`>;
 
-export const fieldNames: Record<PlainField, string> = { status: "Status", priority: "Priority", assignee: "Assignee", labels: "Labels", start: "Start date", due: "Due date", repeat: "Repeat", project: "Project" };
-export const fieldIcons: Record<PlainField, LucideIcon> = { status: CircleDot, priority: SignalHigh, assignee: CircleUserRound, labels: Tag, start: CalendarRange, due: CalendarDays, repeat: Repeat, project: FolderKanban };
+export const fieldNames: Record<PlainField, string> = { status: "Status", priority: "Priority", assignee: "Assignee", labels: "Labels", start: "Start date", due: "Due date", repeat: "Repeat", project: "Project", cycle: "Cycle", estimate: "Estimate", team: "Team" };
+export const fieldIcons: Record<PlainField, LucideIcon> = { status: CircleDot, priority: SignalHigh, assignee: CircleUserRound, labels: Tag, start: CalendarRange, due: CalendarDays, repeat: Repeat, project: Box, cycle: IterationCcw, estimate: Diamond, team: FolderKanban };
 
 /** Changes one thing about a task, made or not. Nothing is open while `field` is undefined. */
 export function TaskFieldSheet({
@@ -38,7 +42,7 @@ export function TaskFieldSheet({
   /** It stands for several tasks that differ, so nothing is shown as picked. */
   mixed?: boolean;
   onChange: (change: TaskChange) => void;
-  onMove: (projectId: string) => void;
+  onMove: (teamId: string) => void;
   onClose: () => void;
 }) {
   // Keeps what it showed while it slides away, and starts afresh each time it opens.
@@ -48,10 +52,10 @@ export function TaskFieldSheet({
     setWasOpen(Boolean(field));
     if (field) setShown({ shown: field, opens: opens + 1 });
   }
-  const projects = useTasks((state) => state.projects);
+  const { teams, projects, cycles } = useTasks(useShallow(({ teams, projects, cycles }) => ({ teams, projects, cycles })));
   const { people, spaces } = useChats();
-  const spaceId = useProject(task.project_id)?.space_id ?? "";
-  const setup = useSetup(task.project_id);
+  const spaceId = useTeam(task.team_id)?.space_id ?? "";
+  const setup = useSetup(task.team_id);
   const own = setup?.fields.find((item) => `field:${item.id}` === shown);
   const pick = (change: TaskChange) => {
     onChange(change);
@@ -90,18 +94,45 @@ export function TaskFieldSheet({
       case "labels":
         return <LabelChoices spaceId={spaceId} picked={task.label_ids} onChange={(label_ids) => onChange({ label_ids })} />;
       case "project":
-        return projects
-          .filter((project) => isActive(project) && (!made || project.space_id === spaceId))
-          .map((project) => (
+        return (
+          <>
+            <OptionRow label="No project" mark={<Icon icon={fieldIcons.project} color="cream-muted" />} selected={!mixed && !task.project_id} onPress={() => pick({ project_id: "" })} />
+            {projects
+              .filter((project) => project.id === task.project_id || (!project.archived_at && project.team_ids.includes(task.team_id)))
+              .map(({ id, name }) => <OptionRow key={id} label={name} mark={<ProjectMark id={id} />} selected={!mixed && id === task.project_id} onPress={() => pick({ project_id: id })} />)}
+          </>
+        );
+      case "cycle": {
+        const { current, upcoming, past } = cyclesInOrder(cycles, task.team_id);
+        return (
+          <>
+            <OptionRow label="No cycle" selected={!mixed && !task.cycle_id} onPress={() => pick({ cycle_id: "" })} />
+            {[...(current ? [current] : []), ...upcoming, ...past.filter((cycle) => cycle.id === task.cycle_id)].map((cycle) => (
+              <OptionRow key={cycle.id} label={cycleName(cycle)} line={cycleDays(cycle)} detail={cycle === current ? "Now" : undefined} selected={!mixed && cycle.id === task.cycle_id} onPress={() => pick({ cycle_id: cycle.id })} />
+            ))}
+          </>
+        );
+      }
+      case "estimate":
+        return (
+          <>
+            <OptionRow label="No estimate" selected={!mixed && task.estimate === undefined} onPress={() => pick({ estimate: null })} />
+            {estimateChoices(setup?.estimates ?? "").map(({ value, label }) => <OptionRow key={value} label={label} selected={!mixed && value === task.estimate} onPress={() => pick({ estimate: value })} />)}
+          </>
+        );
+      case "team":
+        return teams
+          .filter((team) => isActive(team) && (!made || team.space_id === spaceId))
+          .map((team) => (
             <OptionRow
-              key={project.id}
-              label={project.name}
-              detail={made ? undefined : spaces.find((space) => space.id === project.space_id)?.name}
-              mark={<ProjectMark id={project.id} />}
-              selected={project.id === task.project_id}
+              key={team.id}
+              label={team.name}
+              detail={made ? undefined : spaces.find((space) => space.id === team.space_id)?.name}
+              mark={<TeamMark id={team.id} />}
+              selected={team.id === task.team_id}
               onPress={() => {
                 onClose();
-                if (project.id !== task.project_id) onMove(project.id);
+                if (team.id !== task.team_id) onMove(team.id);
               }}
             />
           ));

@@ -240,7 +240,7 @@ function enumerateDayKeysBetween(startMs: number, endMs: number, timezone: strin
 
 /**
  * Expands non-trashed events and recurring rules (`daily`, `weekly`, `monthly`) intersecting `[rangeStartIso, rangeEndIso)`.
- * Preserves local wall-clock time-of-day across DST shifts.
+ * Preserves local wall-clock time-of-day across DST shifts, and leaves out the days a rule skips.
  */
 export function expandRecurrences(
   events: readonly CalendarEventRecord[],
@@ -277,7 +277,7 @@ export function expandRecurrences(
       if (baseStartMs < rangeEndMs && baseEndMs > rangeStartMs) {
         occurrences.push({
           event,
-          occurrenceKey: `${event.id}:${event.start_at}`,
+          occurrenceKey: `${event.id}:${new Date(baseStartMs).toISOString()}`,
           startAt: new Date(baseStartMs).toISOString(),
           endAt: new Date(baseEndMs).toISOString(),
           startMs: baseStartMs,
@@ -300,10 +300,12 @@ export function expandRecurrences(
     if (baseStartMs >= effectiveEndMs) continue;
 
     const baseLocal = localPartsOf(baseStartMs, timezone);
+    const skipped = new Set(event.recurrence.skip);
     const emitIfInRange = (occStartMs: number, index: number) => {
       if (occStartMs < baseStartMs || occStartMs > untilMs) return;
       const occEndMs = occStartMs + durationMs;
       if (occStartMs < rangeEndMs && occEndMs > rangeStartMs) {
+        if (skipped.size && skipped.has(toDayKey(occStartMs, timezone))) return;
         const startAt = new Date(occStartMs).toISOString();
         occurrences.push({
           event,

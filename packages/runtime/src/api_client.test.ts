@@ -48,19 +48,21 @@ function createHarness(
 }
 
 describe("api_client M1 fixes against Go handlers", () => {
-  it("listTasks sends ?project= (not ?project_id=), wires cursor/limit, and returns real next_cursor", async () => {
+  it("listTasks sends ?team=, ?project= and ?cycle=, wires cursor/limit, and returns real next_cursor", async () => {
     const { clients, captured } = createHarness(() =>
       Response.json({
         tasks: [
-          { id: "t1", space_id: "team", project_id: "p1", title: "Alpha", status: "todo", assignee_user_id: "u1" },
-          { id: "t2", space_id: "team", project_id: "p1", title: "Beta", status: "done", assignee_user_id: "u2" },
+          { id: "t1", space_id: "team", team_id: "p1", title: "Alpha", status: "todo", assignee_user_id: "u1" },
+          { id: "t2", space_id: "team", team_id: "p1", title: "Beta", status: "done", assignee_user_id: "u2" },
         ],
         next: "cur_next_42",
       }),
     );
 
-    const page = await clients.projects.listTasks({
-      projectId: "p1",
+    const page = await clients.teams.listTasks({
+      teamId: "p1",
+      projectId: "project_1",
+      cycleId: "cycle_1",
       cursor: "cur_prev",
       limit: 25,
       status: "todo",
@@ -70,8 +72,9 @@ describe("api_client M1 fixes against Go handlers", () => {
     expect(captured).toHaveLength(1);
     const url = new URL(captured[0]!.url);
     expect(url.pathname).toBe("/proxy/v1/spaces/team/tasks");
-    expect(url.searchParams.get("project")).toBe("p1");
-    expect(url.searchParams.has("project_id")).toBe(false);
+    expect(url.searchParams.get("team")).toBe("p1");
+    expect(url.searchParams.get("project")).toBe("project_1");
+    expect(url.searchParams.get("cycle")).toBe("cycle_1");
     expect(url.searchParams.get("before")).toBe("cur_prev");
     expect(url.searchParams.get("limit")).toBe("25");
     expect(page.tasks).toHaveLength(1);
@@ -80,53 +83,68 @@ describe("api_client M1 fixes against Go handlers", () => {
   });
 
   it("searchTasks reads hits from response (not tasks) and throws if hits is absent", async () => {
-    const { clients } = createHarness(() =>
-      Response.json({
-        hits: [{ id: "t1", project_id: "p1", title: "Fix login" }],
-      }),
+    const web = { task: { id: "t1", key: "WEB-1", title: "Fix login" }, excerpt: "login", where: "title" };
+    const ops = { task: { id: "t2", key: "WEB2-1", title: "Login page" }, excerpt: "login", where: "title" };
+    const { clients } = createHarness((req) =>
+      req.url.endsWith("/teams")
+        ? Response.json({ teams: [{ id: "p1", key: "WEB" }, { id: "p2", key: "WEB2" }] })
+        : Response.json({ hits: [web, ops] }),
     );
-    const hits = await clients.projects.searchTasks("login");
-    expect(hits).toEqual([{ id: "t1", project_id: "p1", title: "Fix login" }]);
+    expect(await clients.teams.searchTasks("login")).toEqual([web, ops]);
+    expect(await clients.teams.searchTasks("login", { teamId: "p1" })).toEqual([web]);
+    await expect(clients.teams.searchTasks("login", { teamId: "p9" })).rejects.toMatchObject({
+      code: "not_found",
+    });
 
     const bad = createHarness(() => Response.json({ tasks: [{ id: "t1", title: "Wrong key" }] }));
-    await expect(bad.clients.projects.searchTasks("login")).rejects.toMatchObject({
+    await expect(bad.clients.teams.searchTasks("login")).rejects.toMatchObject({
       code: "internal",
     });
   });
 
-  it("createTask requires projectId and sends assignee_user_id and due_on; updateTask sends revision", async () => {
+  it("createTask requires teamId and sends assignee_user_id and due_on; updateTask sends revision", async () => {
     const { clients, captured } = createHarness(() =>
-      Response.json({ id: "t1", space_id: "team", project_id: "p1", title: "Ship" }),
+      Response.json({ id: "t1", space_id: "team", team_id: "p1", title: "Ship" }),
     );
 
     await expect(
-      clients.projects.createTask({ projectId: "  ", title: "Missing project" }),
+      clients.teams.createTask({ teamId: "  ", title: "Missing team" }),
     ).rejects.toMatchObject({ code: "invalid" });
     expect(captured).toHaveLength(0);
 
-    await clients.projects.createTask({
-      projectId: "p1",
+    await clients.teams.createTask({
+      teamId: "p1",
       title: "Ship M1",
       assigneeUserId: "u_9",
       dueOn: "2026-12-30",
       columnId: "col_1",
       parentTaskId: "t_parent",
+      projectId: "project_1",
+      milestoneId: "ms_1",
+      cycleId: "cycle_1",
+      estimate: 3,
       requestId: "req_123",
     });
     expect(captured[0]!.method).toBe("POST");
     expect(captured[0]!.headers.get("Idempotency-Key")).toBe("req_123");
     expect(captured[0]!.json).toEqual({
-      project_id: "p1",
+      team_id: "p1",
       title: "Ship M1",
       assignee_user_id: "u_9",
       due_on: "2026-12-30",
       column_id: "col_1",
       parent_task_id: "t_parent",
+      project_id: "project_1",
+      milestone_id: "ms_1",
+      cycle_id: "cycle_1",
+      estimate: 3,
     });
 
-    await clients.projects.updateTask("t1", {
+    await clients.teams.updateTask("t1", {
       title: "Shipped",
       assigneeUserId: null,
+      projectId: null,
+      estimate: null,
       dueOn: "2026-12-31",
       archived: true,
       revision: 7,
@@ -134,46 +152,71 @@ describe("api_client M1 fixes against Go handlers", () => {
     expect(captured[1]!.method).toBe("PATCH");
     expect(captured[1]!.json).toEqual({
       title: "Shipped",
-      assignee_user_id: null,
+      assignee_user_id: "",
+      project_id: "",
+      estimate: null,
       due_on: "2026-12-31",
       archived: true,
       revision: 7,
     });
   });
 
-  it("duplicateTask sends {} JSON body, addRelation sends task_id, updateProject sends archived, labels send numeric tone", async () => {
+  it("duplicateTask sends {} JSON body, addRelation sends task_id, the team update sends archived, labels send numeric tone", async () => {
     const { clients, captured } = createHarness(() => Response.json({ id: "ok" }));
 
-    await clients.projects.duplicateTask("t1");
+    await clients.teams.duplicateTask("t1");
     expect(captured[0]!.method).toBe("POST");
     expect(captured[0]!.bodyText).toBe("{}");
 
-    await clients.projects.addRelation("t1", { relatedTaskId: "t2", kind: "blocks" });
+    await clients.teams.addRelation("t1", { relatedTaskId: "t2", kind: "blocks" });
     expect(captured[1]!.json).toEqual({ task_id: "t2", kind: "blocks" });
 
-    await clients.projects.update("p1", { name: "Renamed", archived: true, revision: 3 });
+    await clients.teams.update("p1", { name: "Renamed", archived: true, revision: 3 });
     expect(captured[2]!.json).toEqual({ name: "Renamed", archived: true, revision: 3 });
 
-    await clients.projects.createLabel({ name: "Urgent", tone: 5 });
+    await clients.teams.createLabel({ name: "Urgent", tone: 5 });
     expect(captured[3]!.json).toEqual({ name: "Urgent", tone: 5 });
 
-    await clients.projects.updateLabel("l1", { tone: 2 });
+    await clients.teams.updateLabel("l1", { tone: 2 });
     expect(captured[4]!.json).toEqual({ tone: 2 });
   });
 
-  it("getSetup reads /project-setups and finds matching project", async () => {
+  it("getSetup reads /team-setups and finds the team", async () => {
     const { clients, captured } = createHarness(() =>
       Response.json({
         setups: [
-          { project_id: "p1", columns: [{ id: "c1", name: "Todo", kind: "todo" }], fields: [] },
+          { team_id: "p1", columns: [{ id: "c1", name: "Todo", kind: "todo" }], fields: [] },
         ],
       }),
     );
 
-    const setup = await clients.projects.getSetup("p1");
-    expect(captured[0]!.url).toBe("https://example.org/proxy/v1/spaces/team/project-setups");
-    expect(setup.project_id).toBe("p1");
-    await expect(clients.projects.getSetup("missing")).rejects.toMatchObject({ code: "not_found" });
+    const setup = await clients.teams.getSetup("p1");
+    expect(captured[0]!.url).toBe("https://example.org/proxy/v1/spaces/team/team-setups");
+    expect(setup.team_id).toBe("p1");
+    await expect(clients.teams.getSetup("missing")).rejects.toMatchObject({ code: "not_found" });
+  });
+
+  it("reads projects and writes only what changes in one", async () => {
+    const { clients, captured } = createHarness((req) =>
+      req.method === "GET" && req.url.endsWith("/projects")
+        ? Response.json({ projects: [{ id: "project_1", name: "Launch", team_ids: ["p1"] }] })
+        : Response.json({ id: "project_1" }),
+    );
+
+    expect((await clients.projects.list())[0]?.team_ids).toEqual(["p1"]);
+    await clients.projects.get("project/1");
+    await clients.projects.create({ name: "Launch", teamIds: ["p1", "p2"], targetOn: "2027-02-01" });
+    await clients.projects.update("project_1", { status: "completed", leadUserId: null, revision: 4 });
+    await clients.projects.addUpdate("project_1", { health: "at_risk", body: "Waiting on copy" });
+
+    const root = "https://example.org/proxy/v1/spaces/team/projects";
+    expect(captured.map(({ method, url, json }) => [method, url, json])).toEqual([
+      ["GET", root, undefined],
+      ["GET", `${root}/project%2F1`, undefined],
+      ["POST", root, { name: "Launch", team_ids: ["p1", "p2"], target_on: "2027-02-01" }],
+      ["PATCH", `${root}/project_1`, { status: "completed", lead_user_id: "", revision: 4 }],
+      ["POST", `${root}/project_1/updates`, { health: "at_risk", body: "Waiting on copy" }],
+    ]);
   });
 
   it("createChannel/updateChannel send { title }, createSpace/updateSpace send { name }, createInvitation sends email or username only", async () => {
@@ -328,6 +371,7 @@ describe("api_client M1 fixes against Go handlers", () => {
 
   it("throws explicitly when server returns unexpected shape instead of returning []", async () => {
     const { clients } = createHarness(() => Response.json({ unexpected: true }));
+    await expect(clients.teams.list()).rejects.toMatchObject({ code: "internal" });
     await expect(clients.projects.list()).rejects.toMatchObject({ code: "internal" });
     await expect(clients.artifacts.list()).rejects.toMatchObject({ code: "internal" });
     await expect(clients.memory.list()).rejects.toMatchObject({ code: "internal" });

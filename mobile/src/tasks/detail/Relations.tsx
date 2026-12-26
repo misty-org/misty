@@ -8,8 +8,8 @@ import { useChats } from "@/model/chat_store";
 import { useTasks } from "@/model/task_store";
 import { TaskFace } from "../TaskFace";
 
-export const relationTitles: Record<TaskRelationKind, string> = { blocked_by: "Blocked by", blocks: "Blocks", related: "Related" };
-const order: TaskRelationKind[] = ["blocked_by", "blocks", "related"];
+export const relationTitles: Record<TaskRelationKind, string> = { blocked_by: "Blocked by", blocks: "Blocks", related: "Related", duplicate: "Duplicate of", duplicated_by: "Duplicated by" };
+const order: TaskRelationKind[] = ["blocked_by", "blocks", "related", "duplicate", "duplicated_by"];
 
 /** The tasks this one waits for, holds up or goes with. */
 export function Relations({ detail: { task, relations }, onOpen }: { detail: TaskDetail; onOpen: (id: string) => void }) {

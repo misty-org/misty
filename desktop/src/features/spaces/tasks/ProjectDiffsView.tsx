@@ -40,7 +40,7 @@ import { WorkingTreePatches } from "./WorkingTreePatches";
 import { WorkingTreeConflict, type ReadConflictFile } from "./WorkingTreeConflict";
 import { ResolveWorkspaceConflict } from "./ResolveWorkspaceConflict";
 import { SourceDraftAction } from "./SourceDraftAction";
-import type { SpaceProject } from "@misty/work/tasks/task_types";
+import type { SpaceTeam } from "@misty/work/tasks/task_types";
 import { CheckoutToolbar } from "./CheckoutToolbar";
 import { spaceTasksPath } from "./tasks_route";
 
@@ -75,7 +75,7 @@ function CheckoutChanges({
   webUrl: string | null;
   spaceId?: string;
   workspaceReview?: boolean;
-  trackerProject?: SpaceProject;
+  trackerProject?: SpaceTeam;
   workspaceAccount?: string;
   readConflictFile?: ReadConflictFile;
   hasPendingEdits?(): boolean;
@@ -201,7 +201,7 @@ function CheckoutChanges({
     spaceId && trackerProject
       ? () =>
           requestOpenRoute(
-            spaceTasksPath(spaceId, new URLSearchParams({ project: trackerProject.id, surface })),
+            spaceTasksPath(spaceId, new URLSearchParams({ team: trackerProject.id, surface })),
             false,
           )
       : undefined;
@@ -250,7 +250,7 @@ function CheckoutChanges({
         checkout={checkout}
         account={workspaceAccount}
         spaceId={spaceId}
-        project={trackerProject}
+        team={trackerProject}
         status={status}
         workspaceReview={workspaceReview}
         loading={loading}

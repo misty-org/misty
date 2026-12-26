@@ -31,7 +31,7 @@ const ALL_DOMAINS: &[&str] = &[
     "whiteboard",
     "spaces",
     "library",
-    "projects",
+    "teams",
     "agents",
     "memory",
     "calendar",
@@ -130,7 +130,7 @@ pub fn action_safety_for_input(domain: &str, action: &str, input: &Value) -> Act
                 "channels" | "threads_list" | "members" | "invitations_list"
             )
             | ("library", "usage")
-            | ("projects", "members_list" | "task_feed" | "labels_list")
+            | ("teams", "members_list" | "task_feed" | "labels_list")
             | ("agents", "wait" | "task_status")
             | ("memory", "recall")
             | ("app", "tabs_list")
@@ -160,7 +160,7 @@ pub fn action_safety_for_input(domain: &str, action: &str, input: &Value) -> Act
                 "channel_delete" | "message_delete" | "member_remove" | "invite_revoke"
             )
             | ("library", "version_delete")
-            | ("projects", "task_comment_delete" | "task_link_delete")
+            | ("teams", "task_comment_delete" | "task_link_delete")
     );
     if is_destructive {
         return ActionSafety::Destructive;
@@ -177,7 +177,7 @@ pub fn action_safety_for_input(domain: &str, action: &str, input: &Value) -> Act
                 | "role_manage"
                 | "join_request_decide"
         ) | ("library", "set_visibility")
-            | ("projects", "member_manage")
+            | ("teams", "member_manage")
             | ("agents", "save" | "set_wake")
             | ("app", "status_set")
             | ("worktree", "settle")
@@ -282,14 +282,15 @@ const FALLBACK_DOMAINS: &[DomainMeta] = &[
         ],
     },
     DomainMeta {
-        name: "projects",
-        description: "Projects tracker for tasks, comments, labels, relations, links, members, and progress.",
+        name: "teams",
+        description: "Teams with their tasks, comments, labels, relations, links and members, and the projects teams share.",
         actions: &[
             "list", "get", "create", "update", "setup_get", "setup_update", "members_list",
             "member_manage", "task_list", "task_search", "task_get", "task_create", "task_update",
             "task_move", "task_duplicate", "task_feed", "task_comment_add", "task_comment_update",
             "task_comment_delete", "labels_list", "label_manage", "task_link_add",
-            "task_link_delete", "task_relation_add", "task_relate",
+            "task_link_delete", "task_relation_add", "task_relate", "project_list", "project_get",
+            "project_create", "project_update", "project_update_add",
         ],
     },
     DomainMeta {
@@ -329,7 +330,7 @@ const FALLBACK_DOMAINS: &[DomainMeta] = &[
         name: "app",
         description: "Control the Misty desktop app UI: open views, manage tabs/panes, safe preferences, and notifications.",
         actions: &[
-            "open_artifact", "open_channel", "open_project", "navigate", "tabs_list", "tab_focus",
+            "open_artifact", "open_channel", "open_team", "navigate", "tabs_list", "tab_focus",
             "tab_close", "pane_split", "pane_resize", "notify", "ui_state", "settings_get",
             "settings_update", "status_set",
         ],
@@ -834,8 +835,9 @@ mod tests {
             ("library", "delete"),
             ("memory", "delete"),
             ("files", "delete"),
-            ("projects", "task_delete"),
-            ("projects", "delete"),
+            ("teams", "task_delete"),
+            ("teams", "delete"),
+            ("teams", "project_delete"),
         ] {
             let tool = offered
                 .iter()

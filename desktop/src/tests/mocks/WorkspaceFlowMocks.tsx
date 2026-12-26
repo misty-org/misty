@@ -137,7 +137,7 @@ export const spacesMock = (openSpace: () => string | null | undefined) => ({
     const id = openSpace();
     return id ? { id } : undefined;
   },
-  useProjectListResource: () => ({
+  useTeamListResource: () => ({
     data: [
       { id: "secret-project", space_id: "foreign", name: "Confidential" },
       { id: "archived", space_id: "alpha", name: "Old", archived_at: "yesterday" },

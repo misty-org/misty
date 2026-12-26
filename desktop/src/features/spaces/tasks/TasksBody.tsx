@@ -1,245 +1,80 @@
-import {
-  EmptyState,
-  ErrorState,
-  GetStarted,
-  PaneLoading,
-  spaceIcons,
-  TaskCalendar,
-  TaskTimeline,
-} from "@misty/ui";
-import { useSpaceCan } from "@/features/spaces/roles/use_space_roles";
-import { ProjectStarters } from "./ProjectStarters";
+import { EmptyState, ErrorState, PaneLoading, TaskTimeline } from "@misty/ui";
 import { TaskBoardView } from "./TaskBoardView";
 import { TaskList } from "./TaskList";
-import { filterCount } from "@misty/work/tasks/task_view";
-import { type SpaceTask } from "@misty/work/tasks/task_types";
+import type { TaskViewProps } from "./TaskRows";
 import type { TasksPageState } from "./use_tasks_page_state";
-import type { TaskPageGroups } from "./use_task_page_groups";
-import type { TaskPageActions } from "./use_task_page_actions";
-import { sortedBy } from "@misty/work/tasks/task_display";
-import { shiftDates } from "@misty/work/tasks/task_moves";
-import { gettingStartedCards } from "@misty/work/tasks/getting_started";
-import { gettingStarted } from "./getting_started";
+import { noFilter } from "@misty/work/tasks/task_view";
 
-const cardIcons = [spaceIcons.agents, spaceIcons.chat, spaceIcons.artifacts, spaceIcons.projects];
+const nothingIn: Record<string, string> = {
+  mine: "Nothing on your plate",
+  subscribed: "You aren't subscribed to any tasks",
+  recent: "Tasks you open show up here",
+  triage: "Nothing to look at",
+  cycle: "No tasks in this cycle",
+  created: "You haven't made any tasks",
+  active: "No active tasks",
+  backlog: "The backlog is empty",
+  all: "No tasks yet",
+};
 
-function StartedRow({
-  projectId,
-  tasks,
-  compact,
-  onOpen,
-}: {
-  projectId: string;
-  tasks: SpaceTask[];
-  compact?: boolean;
-  onOpen(taskId: string): void;
-}) {
-  const started = gettingStarted.useEntry(projectId);
-  if (!started || started.hidden || started.tasks.length !== gettingStartedCards.length)
-    return null;
+function NoTasks({ s, title }: { s: TasksPageState; title: string }) {
   return (
-    <div className="px-4 pt-4">
-      <GetStarted
-        compact={compact}
-        steps={gettingStartedCards.map((card, index) => {
-          const id = started.tasks[index];
-          return {
-            id,
-            label: card.label,
-            icon: cardIcons[index],
-            status: tasks.find((task) => task.id === id)?.status ?? "done",
-            onSelect: () => onOpen(id),
-          };
-        })}
-        onHide={() =>
-          gettingStarted.set(projectId, (current) => current && { ...current, hidden: true })
-        }
-      />
-    </div>
+    <EmptyState
+      title={title}
+      action={s.mayAdd ? { label: "New task", onClick: () => s.startTask() } : undefined}
+    />
   );
 }
 
-export function TasksBody({
-  s,
-  g,
-  a,
-  menu,
-}: {
-  s: TasksPageState;
-  g: TaskPageGroups;
-  a: TaskPageActions;
-  menu(task: SpaceTask): React.ReactNode;
-}) {
-  const {
-    spaceId,
-    data,
-    people,
-    scope,
-    query,
-    filter,
-    openId,
-    focusId,
-    picked,
-    setMakingProject,
-    setGuided,
-    month,
-    setMonth,
-    timelineFrom,
-    setTimelineFrom,
-    projects,
-    project,
-    layout,
-    openTasks,
-    allKnown,
-    findTask,
-    startTask,
-    startColumn,
-    archiveAll,
-    updateDisplay,
-    display,
-  } = s;
-  const mayCreate = useSpaceCan(spaceId, "projects.create");
-  const { boardColumns, listGroups, ordered, scheduled } = g;
-  const { quietChange, open, openById, press, move, reschedule, fieldsOf, chips } = a;
-  if ((data.tasksError && !data.tasksReady) || (data.projectsError && !data.projectsReady))
+/** The open view's tasks, in its layout. */
+export function TasksBody(props: TaskViewProps) {
+  const { s, g, a } = props;
+  const { data, layout } = s;
+  if ((data.tasksError && !data.tasksReady) || (data.teamsError && !data.teamsReady))
     return (
       <ErrorState
         title="Tasks couldn't load"
         action={{ label: "Try again", onClick: data.retry }}
       />
     );
-  if (!data.tasksReady || !data.projectsReady) return <PaneLoading label="Loading tasks" />;
-  if (!projects.length)
+  if (!data.tasksReady || !data.teamsReady) return <PaneLoading label="Loading tasks" />;
+  if (!s.teams.length) return <NoTasks s={s} title="No tasks yet" />;
+  if (g.narrowed && !g.groups.some((group) => group.tasks.length)) {
+    const hidden = s.viewTasks.length;
     return (
-      <ProjectStarters
-        spaceId={spaceId}
-        title={mayCreate ? "Start your first project" : "No projects yet"}
-        onNewProject={
-          mayCreate
-            ? (withSteps) => {
-                setGuided(withSteps);
-                setMakingProject(true);
-              }
-            : undefined
+      <EmptyState
+        title="No tasks match the filters"
+        explain
+        line={
+          hidden ? `${hidden === 1 ? "1 task" : `${hidden} tasks`} hidden by filters` : undefined
         }
-      />
-    );
-  if (
-    layout === "list" &&
-    !listGroups.some((group) => group.loaded === false || group.tasks.length) &&
-    (query || filterCount(filter))
-  )
-    return <EmptyState title="No tasks match" />;
-  const started =
-    scope.kind === "project" ? (
-      <StartedRow
-        projectId={scope.id}
-        tasks={data.tasks}
-        compact={Boolean(openId)}
-        onOpen={openById}
-      />
-    ) : null;
-  if (layout === "board")
-    return (
-      <>
-        {started}
-        <TaskBoardView
-          label={project?.name ?? "Projects"}
-          columns={boardColumns}
-          all={allKnown}
-          onOpenTask={openById}
-          sortedBy={sortedBy(display.sort)}
-          people={people}
-          labels={data.labels}
-          selectedId={openId ?? focusId}
-          pickedIds={picked}
-          hidden={display.hidden}
-          hiddenFields={display.hiddenFields}
-          fieldsOf={fieldsOf}
-          chips={chips}
-          movable
-          onPress={press}
-          onCreate={startColumn}
-          onMove={move}
-          onArchiveDone={archiveAll}
-          menu={menu}
-        />
-      </>
-    );
-  if (layout === "calendar" || layout === "timeline") {
-    if (!scheduled.length && !filterCount(filter) && !query)
-      return <EmptyState title="No scheduled tasks" />;
-    const byId = (id: string) => findTask(id);
-    return layout === "calendar" ? (
-      <TaskCalendar
-        month={month}
-        onMonthChange={setMonth}
-        items={scheduled}
-        weekStart={display.weekStart}
-        lanes={display.showAllPerDay ? Infinity : 3}
-        wrap={display.wrapTitles}
-        onOpen={(id) => {
-          const task = byId(id);
-          if (task) open(task);
-        }}
-        onMove={(id, days) => {
-          const task = byId(id);
-          if (task) quietChange(task, shiftDates(task, days));
-        }}
-        onAddDay={(day) => startTask(undefined, undefined, undefined, day)}
-      />
-    ) : (
-      <TaskTimeline
-        from={timelineFrom}
-        onFromChange={setTimelineFrom}
-        items={scheduled}
-        onOpen={(id) => {
-          const task = byId(id);
-          if (task) open(task);
-        }}
-        onChange={(id, start, end) => {
-          const task = byId(id);
-          if (task) reschedule(task, start, end);
+        action={{
+          label: "Clear filters",
+          variant: "secondary",
+          onClick: () => {
+            s.setFilter(noFilter);
+            s.setSearching(false);
+          },
         }}
       />
     );
   }
-  if (!ordered.length && !openTasks.length && !filterCount(filter) && !query)
-    return <EmptyState title={scope.kind === "mine" ? "Nothing on your plate" : "No open tasks"} />;
-  return (
-    <>
-      {started}
-      <TaskList
-        groups={listGroups}
-        all={allKnown}
-        people={people}
-        labels={data.labels}
-        selectedId={openId}
-        pickedIds={picked}
-        focusedId={focusId}
-        folded={display.folded}
-        expanded={display.expanded}
-        hidden={display.hidden}
-        hiddenFields={display.hiddenFields}
-        fieldsOf={fieldsOf}
-        chips={chips}
-        onFold={(key, isOpen) =>
-          updateDisplay({
-            folded: isOpen
-              ? display.folded.filter((item) => item !== key)
-              : [...display.folded, key],
-          })
-        }
-        onExpand={(taskId, isOpen) =>
-          updateDisplay({
-            expanded: isOpen
-              ? [...display.expanded, taskId]
-              : display.expanded.filter((item) => item !== taskId),
-          })
-        }
-        onPress={press}
-        menu={menu}
+  if (layout === "board") return <TaskBoardView {...props} />;
+  if (layout === "timeline")
+    return g.scheduled.length ? (
+      <TaskTimeline
+        from={s.timelineFrom}
+        onFromChange={s.setTimelineFrom}
+        items={g.scheduled}
+        onOpen={(id) => a.openById(id)}
+        onChange={(id, start, end) => {
+          const task = s.findTask(id);
+          if (task) a.reschedule(task, start, end);
+        }}
       />
-    </>
-  );
+    ) : (
+      <EmptyState title="No tasks with dates" />
+    );
+  if (!g.groups.length) return <NoTasks s={s} title={nothingIn[s.view.id] ?? "No tasks here"} />;
+  return <TaskList {...props} />;
 }

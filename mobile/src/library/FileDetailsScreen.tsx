@@ -74,13 +74,13 @@ export function FileDetailsScreen() {
 function Details({ file }: { file: LibraryFile }) {
   const cover = useCover(file);
   const maker = useNamed(file.createdBy);
-  const project = useTasks((state) => (file.projectId ? state.projects.find((item) => item.id === file.projectId)?.name : undefined));
+  const team = useTasks((state) => (file.projectId ? state.teams.find((item) => item.id === file.projectId)?.name : undefined));
   const facts: [string, string][] = [
     ["Type", artifactTypeLabel({ name: file.name, mime: file.mime ?? "" })],
     ["Size", sizeText(latest(file).size)],
     ["Versions", String(versionCount(file))],
     ["Made by", maker ?? "Someone in this Space"],
-    ...(project ? [["Project", project] as [string, string]] : []),
+    ...(team ? [["Team", team] as [string, string]] : []),
     ["Updated", formatArtifactDate(new Date(changedAt(file)).toISOString())],
   ];
   return (

@@ -13,6 +13,7 @@ export type {
   ProjectsClient,
   ServerApiOptions,
   SpacesClient,
+  TeamsClient,
 } from "./api_client.js";
 export { MistyError } from "./errors.js";
 export { openOtRoom } from "./ot_room.js";

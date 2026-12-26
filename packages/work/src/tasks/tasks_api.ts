@@ -1,18 +1,21 @@
 import type { SpaceRequest } from "../spaces/space_request";
+import { createProjectsAPI } from "./projects_api";
 import type {
-  SpaceProject,
+  EstimateScale,
+  SpaceTeam,
   SpaceTask,
   TaskChange,
   TaskComment,
   TaskDetail,
-  ProjectField,
-  ProjectMember,
-  ProjectRole,
-  ProjectSetup,
+  TeamField,
+  TeamMember,
+  TeamRole,
+  TeamSetup,
   TaskFeedItem,
   TaskLabel,
   TaskRelationKind,
   TaskTemplate,
+  TaskWithin,
 } from "./task_types";
 
 const space = (spaceId: string) => `/spaces/${encodeURIComponent(spaceId)}`;
@@ -20,35 +23,30 @@ const task = (spaceId: string, taskId: string) =>
   `${space(spaceId)}/tasks/${encodeURIComponent(taskId)}`;
 const json = (method: string, body: unknown) => ({ method, body: JSON.stringify(body) });
 
-const projectPath = (spaceId: string, projectId: string) =>
-  `${space(spaceId)}/projects/${encodeURIComponent(projectId)}`;
+const teamPath = (spaceId: string, teamId: string) =>
+  `${space(spaceId)}/teams/${encodeURIComponent(teamId)}`;
 
-/** Everything about a Space's projects and tasks that its server is asked for. */
+/** Everything about a Space's teams and tasks that its server is asked for. */
 export const createTasksAPI = (spaceRequest: SpaceRequest) => ({
-  projectMembers: (spaceId: string, projectId: string) =>
-    spaceRequest<{ members: ProjectMember[] }>(`${projectPath(spaceId, projectId)}/members`),
-  addProjectMember: (
-    spaceId: string,
-    projectId: string,
-    userId: string,
-    role: ProjectRole = "member",
-  ) =>
-    spaceRequest<{ members: ProjectMember[] }>(
-      `${projectPath(spaceId, projectId)}/members`,
+  ...createProjectsAPI(spaceRequest),
+  teamMembers: (spaceId: string, teamId: string) =>
+    spaceRequest<{ members: TeamMember[] }>(`${teamPath(spaceId, teamId)}/members`),
+  addTeamMember: (spaceId: string, teamId: string, userId: string, role: TeamRole = "member") =>
+    spaceRequest<{ members: TeamMember[] }>(
+      `${teamPath(spaceId, teamId)}/members`,
       json("POST", { user_id: userId, role }),
     ),
-  setProjectMemberRole: (spaceId: string, projectId: string, userId: string, role: ProjectRole) =>
-    spaceRequest<{ members: ProjectMember[] }>(
-      `${projectPath(spaceId, projectId)}/members/${encodeURIComponent(userId)}`,
+  setTeamMemberRole: (spaceId: string, teamId: string, userId: string, role: TeamRole) =>
+    spaceRequest<{ members: TeamMember[] }>(
+      `${teamPath(spaceId, teamId)}/members/${encodeURIComponent(userId)}`,
       json("PATCH", { role }),
     ),
-  removeProjectMember: (spaceId: string, projectId: string, userId: string) =>
-    spaceRequest<void>(`${projectPath(spaceId, projectId)}/members/${encodeURIComponent(userId)}`, {
+  removeTeamMember: (spaceId: string, teamId: string, userId: string) =>
+    spaceRequest<void>(`${teamPath(spaceId, teamId)}/members/${encodeURIComponent(userId)}`, {
       method: "DELETE",
     }),
-  projects: (spaceId: string) =>
-    spaceRequest<{ projects: SpaceProject[] }>(`${space(spaceId)}/projects`),
-  createProject: (
+  teams: (spaceId: string) => spaceRequest<{ teams: SpaceTeam[] }>(`${space(spaceId)}/teams`),
+  createTeam: (
     spaceId: string,
     input: {
       name: string;
@@ -56,42 +54,42 @@ export const createTasksAPI = (spaceRequest: SpaceRequest) => ({
       description?: string;
       repository_url?: string;
       repository_default_branch?: string;
+      private?: boolean;
     },
-  ) => spaceRequest<SpaceProject>(`${space(spaceId)}/projects`, json("POST", input)),
-  updateProject: (
+  ) => spaceRequest<SpaceTeam>(`${space(spaceId)}/teams`, json("POST", input)),
+  updateTeam: (
     spaceId: string,
-    projectId: string,
+    teamId: string,
     input: {
       name?: string;
       key?: string;
       description?: string;
       repository_url?: string;
       repository_default_branch?: string;
+      private?: boolean;
       archived?: boolean;
       position?: number;
       revision?: number;
     },
   ) =>
-    spaceRequest<SpaceProject>(
-      `${space(spaceId)}/projects/${encodeURIComponent(projectId)}`,
+    spaceRequest<SpaceTeam>(
+      `${space(spaceId)}/teams/${encodeURIComponent(teamId)}`,
       json("PATCH", input),
     ),
-  reorderProjects: (spaceId: string, projectIds: string[]) =>
-    spaceRequest(`${space(spaceId)}/project-order`, json("PUT", { project_ids: projectIds })),
-  deleteProject: (spaceId: string, projectId: string) =>
-    spaceRequest(`${space(spaceId)}/projects/${encodeURIComponent(projectId)}`, {
+  reorderTeams: (spaceId: string, teamIds: string[]) =>
+    spaceRequest(`${space(spaceId)}/team-order`, json("PUT", { team_ids: teamIds })),
+  deleteTeam: (spaceId: string, teamId: string) =>
+    spaceRequest(`${space(spaceId)}/teams/${encodeURIComponent(teamId)}`, {
       method: "DELETE",
     }),
   openTasks: (spaceId: string) => spaceRequest<{ tasks: SpaceTask[] }>(`${space(spaceId)}/tasks`),
-  closedTasks: (spaceId: string, projectId: string, before?: string) => {
-    const query = new URLSearchParams({ scope: "closed" });
-    if (projectId) query.set("project", projectId);
+  closedTasks: (spaceId: string, within: TaskWithin = {}, before?: string) => {
+    const query = new URLSearchParams({ scope: "closed", ...within });
     if (before) query.set("before", before);
     return spaceRequest<{ tasks: SpaceTask[]; next?: string }>(`${space(spaceId)}/tasks?${query}`);
   },
-  archivedTasks: (spaceId: string, projectId: string) => {
-    const query = new URLSearchParams({ scope: "archived" });
-    if (projectId) query.set("project", projectId);
+  archivedTasks: (spaceId: string, within: TaskWithin = {}) => {
+    const query = new URLSearchParams({ scope: "archived", ...within });
     return spaceRequest<{ tasks: SpaceTask[] }>(`${space(spaceId)}/tasks?${query}`);
   },
   updateLabel: (spaceId: string, labelId: string, input: { name?: string; tone?: number }) =>
@@ -105,7 +103,7 @@ export const createTasksAPI = (spaceRequest: SpaceRequest) => ({
     }),
   task: (spaceId: string, taskId: string) =>
     spaceRequest<TaskDetail>(`${space(spaceId)}/tasks/${encodeURIComponent(taskId)}`),
-  createTask: (spaceId: string, input: TaskChange & { project_id: string; title: string }) =>
+  createTask: (spaceId: string, input: TaskChange & { team_id: string; title: string }) =>
     spaceRequest<SpaceTask>(`${space(spaceId)}/tasks`, json("POST", input)),
   updateTask: (spaceId: string, taskId: string, change: TaskChange) =>
     spaceRequest<SpaceTask>(
@@ -114,15 +112,25 @@ export const createTasksAPI = (spaceRequest: SpaceRequest) => ({
     ),
   deleteTask: (spaceId: string, taskId: string) =>
     spaceRequest(`${space(spaceId)}/tasks/${encodeURIComponent(taskId)}`, { method: "DELETE" }),
-  comment: (spaceId: string, taskId: string, body: string) =>
+  comment: (spaceId: string, taskId: string, body: string, parentId?: string) =>
     spaceRequest<TaskComment>(
       `${space(spaceId)}/tasks/${encodeURIComponent(taskId)}/comments`,
-      json("POST", { body }),
+      json("POST", { body, ...(parentId ? { parent_id: parentId } : {}) }),
     ),
   editComment: (spaceId: string, commentId: string, body: string) =>
     spaceRequest<TaskComment>(
       `${space(spaceId)}/task-comments/${encodeURIComponent(commentId)}`,
       json("PATCH", { body }),
+    ),
+  resolveComment: (spaceId: string, commentId: string, resolved: boolean) =>
+    spaceRequest<TaskComment>(
+      `${space(spaceId)}/task-comments/${encodeURIComponent(commentId)}`,
+      json("PATCH", { resolved }),
+    ),
+  react: (spaceId: string, commentId: string, emoji: string, on: boolean) =>
+    spaceRequest<TaskComment>(
+      `${space(spaceId)}/task-comments/${encodeURIComponent(commentId)}/reactions`,
+      json("PUT", { emoji, on }),
     ),
   deleteComment: (spaceId: string, commentId: string) =>
     spaceRequest(`${space(spaceId)}/task-comments/${encodeURIComponent(commentId)}`, {
@@ -156,10 +164,10 @@ export const createTasksAPI = (spaceRequest: SpaceRequest) => ({
       `${task(spaceId, taskId)}/attachments/${encodeURIComponent(attachmentId)}`,
       { method: "DELETE" },
     ),
-  move: (spaceId: string, taskId: string, projectId: string, status?: string) =>
+  move: (spaceId: string, taskId: string, teamId: string, status?: string) =>
     spaceRequest<SpaceTask>(
       `${task(spaceId, taskId)}/move`,
-      json("POST", { project_id: projectId, ...(status ? { status } : {}) }),
+      json("POST", { team_id: teamId, ...(status ? { status } : {}) }),
     ),
   duplicate: (spaceId: string, taskId: string, title?: string) =>
     spaceRequest<SpaceTask>(
@@ -167,20 +175,26 @@ export const createTasksAPI = (spaceRequest: SpaceRequest) => ({
       json("POST", title ? { title } : {}),
     ),
   setups: (spaceId: string) =>
-    spaceRequest<{ setups: ProjectSetup[] }>(`${space(spaceId)}/project-setups`),
+    spaceRequest<{ setups: TeamSetup[] }>(`${space(spaceId)}/team-setups`),
   updateSetup: (
     spaceId: string,
-    projectId: string,
+    teamId: string,
     input: {
       icon?: string;
+      tone?: number;
+      triage?: boolean;
+      estimates?: EstimateScale;
+      cycle_weeks?: number;
+      cycle_weekday?: number;
+      time_zone?: string;
       include_subtasks?: boolean;
       columns?: { id: string; name: string; kind: string }[];
-      fields?: Omit<ProjectField, "position">[];
+      fields?: Omit<TeamField, "position">[];
       templates?: Omit<TaskTemplate, "position">[];
     },
   ) =>
-    spaceRequest<ProjectSetup>(
-      `${space(spaceId)}/projects/${encodeURIComponent(projectId)}/setup`,
+    spaceRequest<TeamSetup>(
+      `${space(spaceId)}/teams/${encodeURIComponent(teamId)}/setup`,
       json("PATCH", input),
     ),
   feed: (spaceId: string, mine: boolean, mention?: string) => {

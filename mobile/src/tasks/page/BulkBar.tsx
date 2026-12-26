@@ -19,7 +19,7 @@ export function BulkBar({ tasks, onPickAll, onDone, bottom }: { tasks: readonly 
   const none = !first || Boolean(doing);
   const backlog = tasks.length > 0 && tasks.every((task) => task.status === "backlog");
   const oneSpace = tasks.every((task) => task.space_id === first?.space_id);
-  const oneProject = tasks.every((task) => task.project_id === first?.project_id);
+  const oneTeam = tasks.every((task) => task.team_id === first?.team_id);
   const inside = labels.filter((label) => label.space_id === first?.space_id);
   const close = () => setStep(undefined);
   const bulk = (change: TaskChange | ((task: SpaceTask) => TaskChange), to = tasks) =>
@@ -58,8 +58,8 @@ export function BulkBar({ tasks, onPickAll, onDone, bottom }: { tasks: readonly 
           made
           mixed
           field={field}
-          // A project's own columns are only offered when all of them are in it.
-          task={{ ...first, project_id: field === "status" && !oneProject ? "" : first.project_id, due_on: tasks.find((task) => task.due_on)?.due_on, start_on: undefined }}
+          // A team's own columns are only offered when all of them are in it.
+          task={{ ...first, team_id: field === "status" && !oneTeam ? "" : first.team_id, due_on: tasks.find((task) => task.due_on)?.due_on, start_on: undefined }}
           onChange={(change) => bulk(change)}
           onMove={() => undefined}
           onClose={close}

@@ -40,9 +40,9 @@ pub(super) use tools::{result_content, save_path, tool_error};
 
 const CATALOG: &str = include_str!("catalog.json");
 
-const SPACE_TOOLS: [&str; 10] = [
-    "space.", "project.", "task.", "file.", "files.", "thread.", "message.", "media.", "search.",
-    "item.",
+const SPACE_TOOLS: [&str; 11] = [
+    "space.", "team.", "project.", "task.", "file.", "files.", "thread.", "message.", "media.",
+    "search.", "item.",
 ];
 
 const BROWSER_TOOLS: [&str; 23] = [

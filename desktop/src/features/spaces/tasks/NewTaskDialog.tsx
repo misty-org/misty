@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -15,162 +15,193 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DropdownMenu,
-  DropdownMenuContent,
   FieldError,
-  Input,
-  LetterTile,
-  MenuRadioGroup,
-  MenuRadioItem,
-  MenuTrigger,
   PriorityMark,
-  Separator,
-  Surface,
+  SearchablePicker,
   Switch,
   TaskStatusMark,
   Text,
-  projectIcons,
+  Textarea,
   taskPriorityName,
-  taskStatusName,
 } from "@misty/ui";
-import { CalendarDays, CalendarRange, FolderKanban, LayoutTemplate, Repeat } from "lucide-react";
+import {
+  CalendarDays,
+  CalendarRange,
+  FolderKanban,
+  LayoutTemplate,
+  MoreHorizontal,
+  Repeat,
+} from "lucide-react";
 import { tasksAPI } from "./tasks_api";
 import { TaskDatePicker } from "./TaskPickers";
-import { recurrenceWords } from "@misty/work/tasks/recurrence";
 import { TaskRepeatPicker } from "./TaskRepeat";
 import { TaskTextEditor } from "./TaskTextEditor";
-import { ChipRow, ChipRows, FieldChip, LabelsChip } from "./TaskDraftChips";
-import { draftedTask } from "@misty/work/tasks/task_draft";
+import { ChipRow, FieldChip, LabelsChip } from "./TaskDraftChips";
+import { assigneeName, TaskPersonFace, type TaskPeople } from "./TaskFace";
+import { assigneeChange, assigneeValue } from "./TaskMenus";
+import { assigneeOptions, priorityOptions, statusChoiceOptions } from "./TaskProperties";
+import { PlanPickers } from "./TaskPlanProperties";
+import { teamIcon, teamOptions, type SpaceName } from "./TeamPicker";
+import { recurrenceWords } from "@misty/work/tasks/recurrence";
+import {
+  statusChoiceChange,
+  statusChoiceName,
+  statusChoiceValue,
+} from "@misty/work/tasks/task_columns";
+import {
+  changedDraft,
+  draftedTask,
+  templatedDraft,
+  type TaskDraft,
+} from "@misty/work/tasks/task_draft";
 import { orderedFields } from "@misty/work/tasks/task_fields";
 import { plainDay } from "@misty/work/tasks/task_dates";
-import { assigneeName, TaskPersonFace, type TaskPeople } from "./TaskFace";
-import { AssigneeMenuItems, PriorityMenuItems, StatusMenuItems, assigneeChange } from "./TaskMenus";
+import type { SpaceProject, TeamCycle } from "@misty/work/tasks/project_types";
 import type {
-  ProjectSetup,
-  SpaceProject,
+  TeamSetup,
+  SpaceTeam,
   SpaceTask,
+  TaskChange,
   TaskLabel,
   TaskPriority,
-  TaskRecurrence,
-  TaskStatus,
   TaskTemplate,
 } from "@misty/work/tasks/task_types";
 
 export interface NewTaskStart {
-  projectId: string;
-  status: TaskStatus;
+  /** Where it is made while there is no team yet. */
+  spaceId: string;
+  /** Empty when there is no team yet: making the task makes one. */
+  teamId: string;
+  preset: TaskChange;
   parent?: SpaceTask;
-  columnId?: string;
-  dueOn?: string;
 }
 
+/** What the team is called that the first task of a Space goes in. */
+const firstTeam = "Tasks";
+
+const emptyDraft = (teamId: string): TaskDraft => ({
+  team_id: teamId,
+  title: "",
+  description: "",
+  status: "todo",
+  priority: "none",
+  label_ids: [],
+  fields: {},
+});
+
 export function NewTaskDialog({
-  spaceId,
   start,
-  projects,
+  teams,
   setups,
-  people,
-  labels,
+  spaces,
+  peopleOf,
+  labels: everyLabel,
+  projects,
+  cycles,
   onLabelMade,
-  onClose: closeDialog,
-  onCreated,
+  onClose,
+  onMade,
 }: {
-  spaceId: string;
   start: NewTaskStart;
-  projects: SpaceProject[];
-  setups: ProjectSetup[];
-  people: TaskPeople;
+  teams: readonly SpaceTeam[];
+  setups: TeamSetup[];
+  spaces: readonly SpaceName[];
+  peopleOf(spaceId: string): TaskPeople;
   labels: TaskLabel[];
+  projects: readonly SpaceProject[];
+  cycles: readonly TeamCycle[];
   onLabelMade(): void;
   onClose(): void;
-  onCreated(task: SpaceTask): void;
+  onMade(task: SpaceTask): void;
 }) {
-  const lastMade = useRef<SpaceTask | null>(null);
-  const onClose = () => {
-    closeDialog();
-    const made = lastMade.current;
-    lastMade.current = null;
-    if (made) onCreated(made);
-  };
-  const [projectId, setProjectId] = useState(start.parent?.project_id ?? start.projectId);
+  const setupOf = (teamId: string) => setups.find((item) => item.team_id === teamId);
+  const [draft, setDraft] = useState(() =>
+    changedDraft(emptyDraft(start.teamId), start.preset, setupOf(start.teamId)),
+  );
   const [templateId, setTemplateId] = useState("");
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
   const [startingText, setStartingText] = useState("");
-  const [status, setStatus] = useState<TaskStatus>(start.status);
-  const [priority, setPriority] = useState<TaskPriority>("none");
-  const [assignee, setAssignee] = useState("");
-  const [labelIds, setLabelIds] = useState<string[]>([]);
-  const [startOn, setStartOn] = useState("");
-  const [dueOn, setDueOn] = useState(start.dueOn ?? "");
-  const [recurrence, setRecurrence] = useState<TaskRecurrence | undefined>();
-  const [fields, setFields] = useState<Record<string, string>>({});
   const [another, setAnother] = useState(false);
+  /** The less used facts, folded behind "More" until one of them is set. */
+  const [showsAll, setShowsAll] = useState(false);
   const [editorKey, setEditorKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [discarding, setDiscarding] = useState(false);
-  const project = projects.find((item) => item.id === projectId);
-  const setup = setups.find((item) => item.project_id === projectId);
+  const team = teams.find((item) => item.id === draft.team_id);
+  const spaceId = team?.space_id ?? start.spaceId;
+  const setup = setupOf(draft.team_id);
+  const people = peopleOf(spaceId);
+  const labels = everyLabel.filter((label) => label.space_id === spaceId);
   const templates = setup?.templates ?? [];
   const template = templates.find((item) => item.id === templateId);
-  const ProjectGlyph = setup?.icon ? projectIcons[setup.icon] : undefined;
-  const projectFields = orderedFields(setup?.fields);
+  const change = (next: TaskChange) => setDraft((now) => changedDraft(now, next, setup));
+  const typed = draft.title.trim();
   const dirty = Boolean(
-    (title.trim() && title.trim() !== template?.title) ||
-    (description.trim() && description.trim() !== startingText.trim()),
+    (typed && typed !== template?.title) ||
+    (draft.description.trim() && draft.description.trim() !== startingText.trim()),
   );
   const close = () => (dirty ? setDiscarding(true) : onClose());
-  const assigneePreview = assigneeChange(assignee);
 
+  const redraw = (description: string) => {
+    setStartingText(description);
+    setEditorKey((key) => key + 1);
+  };
   const applyTemplate = (next: TaskTemplate | undefined) => {
     setTemplateId(next?.id ?? "");
-    setTitle(next?.title ?? "");
-    setDescription(next?.description ?? "");
-    setStartingText(next?.description ?? "");
-    setPriority(next?.priority ?? "none");
-    setLabelIds(next?.label_ids ?? []);
-    setFields(next?.fields ?? {});
-    setEditorKey((key) => key + 1);
+    setDraft((now) => templatedDraft(now, next));
+    redraw(next?.description ?? "");
+  };
+  /** Keeps what the other team can have too: its own columns and fields stay behind. */
+  const pickTeam = (teamId: string) => {
+    const next = teams.find((item) => item.id === teamId);
+    if (!next || next.id === draft.team_id) return;
+    const names = new Set(
+      labels.filter((label) => draft.label_ids.includes(label.id)).map((label) => label.name),
+    );
+    const own = everyLabel.filter((label) => label.space_id === next.space_id);
+    const { members } = peopleOf(next.space_id);
+    const project = projects.find((item) => item.id === draft.project_id);
+    setTemplateId("");
+    setDraft((now) => ({
+      ...now,
+      team_id: next.id,
+      column_id: undefined,
+      cycle_id: undefined,
+      ...(project?.team_ids.includes(next.id)
+        ? {}
+        : { project_id: undefined, milestone_id: undefined }),
+      fields: {},
+      label_ids: own.filter((label) => names.has(label.name)).map((label) => label.id),
+      assignee_user_id: members.some((member) => member.user_id === now.assignee_user_id)
+        ? now.assignee_user_id
+        : undefined,
+    }));
   };
 
   const create = async () => {
-    if (!title.trim() || !projectId || busy) return;
+    if (!typed || busy) return;
     setBusy(true);
     setError("");
     try {
-      const made = await tasksAPI.createTask(
-        spaceId,
-        draftedTask(
-          {
-            project_id: projectId,
-            title,
-            description,
-            status,
-            column_id:
-              status === start.status && projectId === start.projectId ? start.columnId : undefined,
-            priority,
-            assignee_user_id: assigneePreview.assignee_user_id,
-            label_ids: labelIds,
-            start_on: startOn,
-            due_on: dueOn,
-            recurrence,
-            fields,
-          },
-          setup,
-          start.parent?.id,
-        ),
-      );
-      if (another) {
-        lastMade.current = made;
-        setTitle(template?.title ?? "");
-        setDescription(template?.description ?? "");
-        setEditorKey((key) => key + 1);
-      } else {
-        lastMade.current = null;
-        onClose();
-        onCreated(made);
+      let target = draft;
+      if (!target.team_id) {
+        const made = await tasksAPI.createTeam(spaceId, { name: firstTeam });
+        target = { ...draft, team_id: made.id };
+        // Trying again must not make a second team.
+        setDraft(target);
       }
+      const made = await tasksAPI.createTask(spaceId, draftedTask(target, setup, start.parent?.id));
+      onMade(made);
+      if (!another) {
+        onClose();
+        return;
+      }
+      setDraft({
+        ...target,
+        title: template?.title ?? "",
+        description: template?.description ?? "",
+      });
+      redraw(template?.description ?? "");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "The task couldn't be made. Try again.");
     } finally {
@@ -178,213 +209,229 @@ export function NewTaskDialog({
     }
   };
 
+  const status = statusChoiceValue(draft, setup);
+  const fields = orderedFields(setup?.fields);
   return (
     <>
       <Dialog open onOpenChange={(open) => (open ? undefined : close())}>
-        <DialogContent size="lg">
+        <DialogContent size="lg" placement="top">
           <DialogHeader>
-            <DialogTitle>
-              {start.parent ? `New subtask of ${start.parent.key}` : "New task"}
-            </DialogTitle>
+            <div className="flex min-w-0 items-center gap-2">
+              {start.parent || !teams.length ? null : (
+                <SearchablePicker
+                  label="Team"
+                  value={draft.team_id}
+                  options={teamOptions(teams, setups, spaces)}
+                  searchLabel="Search teams"
+                  emptyLabel="No teams match"
+                  onPick={pickTeam}
+                  trigger={
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      aria-label="Team"
+                      icon={team ? teamIcon(setups, team.id) : FolderKanban}
+                    >
+                      {team?.name ?? "Pick a team"}
+                    </Button>
+                  }
+                />
+              )}
+              <DialogTitle>
+                {start.parent ? `New subtask of ${start.parent.key}` : "New task"}
+              </DialogTitle>
+            </div>
           </DialogHeader>
           <DialogBody className="flex flex-col gap-3">
-            <div className="flex flex-col gap-1.5">
-              <Input
-                variant="bare"
-                autoFocus
-                value={title}
-                placeholder="Task title"
-                aria-label="Task title"
-                maxLength={240}
-                onChange={(event) => setTitle(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && !event.shiftKey) {
-                    event.preventDefault();
-                    void create();
-                  }
-                }}
+            <Textarea
+              variant="title"
+              rows={1}
+              autoFocus
+              value={draft.title}
+              placeholder="Task title"
+              aria-label="Task title"
+              maxLength={240}
+              onChange={(event) => change({ title: event.target.value.replace(/\n/g, "") })}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+                event.preventDefault();
+                if (!event.shiftKey) void create();
+              }}
+            />
+            <div className="min-h-16">
+              <TaskTextEditor
+                key={editorKey}
+                spaceId={spaceId}
+                markdown={startingText}
+                editable
+                size="task"
+                label="Description"
+                placeholder="Add description…"
+                onChange={(description) => change({ description })}
+                onSubmit={() => void create()}
               />
-              <Surface tone="none" edge="hairline" radius="lg" className="min-h-20 px-3 py-2">
-                <TaskTextEditor
-                  key={editorKey}
-                  spaceId={spaceId}
-                  markdown={startingText}
-                  editable
-                  size="task"
-                  label="Description"
-                  placeholder="Add description…"
-                  onChange={setDescription}
-                  onSubmit={() => void create()}
-                />
-              </Surface>
             </div>
-            <Separator />
-            <ChipRows>
-              <ChipRow>
-                {start.parent ? null : (
-                  <DropdownMenu key="project">
-                    <MenuTrigger
-                      size="sm"
-                      variant="secondary"
-                      chevron={false}
-                      label="Project"
-                      icon={
-                        ProjectGlyph ? (
-                          <ProjectGlyph aria-hidden />
-                        ) : project ? (
-                          <LetterTile name={project.name} size="glyph" />
-                        ) : (
-                          <FolderKanban aria-hidden />
-                        )
-                      }
-                      value={project?.name ?? "Select project"}
-                    />
-                    <DropdownMenuContent align="start">
-                      <MenuRadioGroup
-                        value={projectId}
-                        onValueChange={(next) => {
-                          setProjectId(next);
-                          if (template) applyTemplate(undefined);
-                          else setFields({});
-                        }}
-                      >
-                        {projects
-                          .filter((item) => !item.archived_at)
-                          .map((item) => (
-                            <MenuRadioItem key={item.id} value={item.id} label={item.name} />
-                          ))}
-                      </MenuRadioGroup>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                )}
-                {templates.length ? (
-                  <DropdownMenu key="template">
-                    <MenuTrigger
-                      size="sm"
-                      variant="secondary"
-                      chevron={false}
-                      label="Template"
-                      icon={<LayoutTemplate aria-hidden />}
-                      value={template?.name ?? "Template"}
-                    />
-                    <DropdownMenuContent align="start">
-                      <MenuRadioGroup
-                        value={templateId}
-                        onValueChange={(next) =>
-                          applyTemplate(templates.find((item) => item.id === next))
-                        }
-                      >
-                        <MenuRadioItem value="" label="No template" />
-                        {templates.map((item) => (
-                          <MenuRadioItem key={item.id} value={item.id} label={item.name} />
-                        ))}
-                      </MenuRadioGroup>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                ) : null}
-                <DropdownMenu key="status">
-                  <MenuTrigger
-                    size="sm"
+            <ChipRow>
+              <SearchablePicker
+                label="Status"
+                value={status}
+                options={statusChoiceOptions(setup)}
+                searchLabel="Pick a status…"
+                emptyLabel="No status matches"
+                onPick={(value) => change(statusChoiceChange(value))}
+                trigger={
+                  <Button
                     variant="secondary"
-                    chevron={false}
-                    label="Status"
-                    icon={<TaskStatusMark status={status} bare />}
-                    value={taskStatusName(status)}
-                  />
-                  <DropdownMenuContent align="start">
-                    <StatusMenuItems value={status} onPick={setStatus} />
-                  </DropdownMenuContent>
-                </DropdownMenu>
-                <DropdownMenu key="priority">
-                  <MenuTrigger
                     size="sm"
+                    aria-label="Status"
+                    icon={<TaskStatusMark status={draft.status} bare />}
+                  >
+                    {statusChoiceName(draft, setup)}
+                  </Button>
+                }
+              />
+              <SearchablePicker
+                label="Priority"
+                value={draft.priority}
+                options={priorityOptions()}
+                searchLabel="Pick a priority…"
+                emptyLabel="No priority matches"
+                onPick={(priority) => change({ priority: priority as TaskPriority })}
+                trigger={
+                  <Button
                     variant="secondary"
-                    chevron={false}
-                    label="Priority"
-                    icon={<PriorityMark priority={priority} bare />}
-                    value={priority === "none" ? "Priority" : taskPriorityName(priority)}
-                  />
-                  <DropdownMenuContent align="start">
-                    <PriorityMenuItems value={priority} onPick={setPriority} />
-                  </DropdownMenuContent>
-                </DropdownMenu>
-                <DropdownMenu key="assignee">
-                  <MenuTrigger
                     size="sm"
+                    aria-label="Priority"
+                    icon={<PriorityMark priority={draft.priority} bare />}
+                  >
+                    {draft.priority === "none" ? "Priority" : taskPriorityName(draft.priority)}
+                  </Button>
+                }
+              />
+              <SearchablePicker
+                label="Assignee"
+                value={assigneeValue(draft)}
+                options={assigneeOptions(people)}
+                searchLabel="Assign to…"
+                emptyLabel="Nobody matches"
+                onPick={(value) => change(assigneeChange(value))}
+                trigger={
+                  <Button
                     variant="secondary"
-                    chevron={false}
-                    label="Assignee"
+                    size="sm"
+                    aria-label="Assignee"
                     icon={
                       <TaskPersonFace
-                        userId={assigneePreview.assignee_user_id}
+                        userId={draft.assignee_user_id}
                         people={people}
                         size="glyph"
                       />
                     }
-                    value={assigneeName(assigneePreview, people) || "Assign"}
-                  />
-                  <DropdownMenuContent align="start">
-                    <AssigneeMenuItems value={assignee} people={people} onPick={setAssignee} />
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </ChipRow>
-              <ChipRow>
+                  >
+                    {assigneeName(draft, people) || "Assign"}
+                  </Button>
+                }
+              />
+              <LabelsChip
+                spaceId={spaceId}
+                labels={labels}
+                picked={draft.label_ids}
+                onChange={(label_ids) => change({ label_ids })}
+                onLabelMade={onLabelMade}
+              />
+              <PlanPickers
+                task={draft}
+                setup={setup}
+                projects={projects}
+                cycles={cycles}
+                onChange={change}
+                button={({ field, label, icon, empty, value }) => (
+                  <Button key={field} variant="secondary" size="sm" aria-label={label} icon={icon}>
+                    {empty ? label : value}
+                  </Button>
+                )}
+              />
+              <TaskDatePicker
+                label="Due date"
+                placeholder="Set due date…"
+                value={draft.due_on ?? ""}
+                min={draft.start_on}
+                onChange={(due_on) => change({ due_on })}
+                trigger={
+                  <Button variant="secondary" size="sm" icon={CalendarDays}>
+                    {draft.due_on ? `Due ${plainDay(draft.due_on)}` : "Due date"}
+                  </Button>
+                }
+              />
+              {showsAll || draft.start_on ? (
                 <TaskDatePicker
-                  key="start"
                   label="Start date"
                   placeholder="Set start date…"
-                  value={startOn}
-                  max={dueOn || undefined}
-                  onChange={setStartOn}
+                  value={draft.start_on ?? ""}
+                  max={draft.due_on}
+                  onChange={(start_on) => change({ start_on })}
                   trigger={
                     <Button variant="secondary" size="sm" icon={CalendarRange}>
-                      {startOn ? `Starts ${plainDay(startOn)}` : "Start date"}
+                      {draft.start_on ? `Starts ${plainDay(draft.start_on)}` : "Start date"}
                     </Button>
                   }
                 />
-                <TaskDatePicker
-                  key="due"
-                  label="Due date"
-                  placeholder="Set due date…"
-                  value={dueOn}
-                  min={startOn || undefined}
-                  onChange={setDueOn}
-                  trigger={
-                    <Button variant="secondary" size="sm" icon={CalendarDays}>
-                      {dueOn ? `Due ${plainDay(dueOn)}` : "Due date"}
-                    </Button>
-                  }
-                />
+              ) : null}
+              {showsAll || draft.recurrence ? (
                 <TaskRepeatPicker
-                  key="repeat"
-                  value={recurrence}
-                  onChange={(rule) => setRecurrence(rule ?? undefined)}
+                  value={draft.recurrence}
+                  onChange={(recurrence) => change({ recurrence })}
                   trigger={
                     <Button variant="secondary" size="sm" icon={Repeat}>
-                      {recurrence ? recurrenceWords(recurrence) : "Repeat"}
+                      {draft.recurrence ? recurrenceWords(draft.recurrence) : "Repeat"}
                     </Button>
                   }
                 />
-                <LabelsChip
-                  key="labels"
-                  spaceId={spaceId}
-                  labels={labels}
-                  picked={labelIds}
-                  onChange={setLabelIds}
-                  onLabelMade={onLabelMade}
-                />
-                {projectFields.map((field) => (
+              ) : null}
+              {fields
+                .filter((field) => showsAll || field.required || draft.fields[field.id])
+                .map((field) => (
                   <FieldChip
                     key={field.id}
                     field={field}
-                    value={fields[field.id] ?? ""}
-                    onChange={(next) =>
-                      setFields((previous) => ({ ...previous, [field.id]: next }))
-                    }
+                    value={draft.fields[field.id] ?? ""}
+                    onChange={(next) => change({ fields: { [field.id]: next } })}
                   />
                 ))}
-              </ChipRow>
-            </ChipRows>
+              {templates.length && (showsAll || template) ? (
+                <SearchablePicker
+                  label="Template"
+                  value={templateId}
+                  options={[
+                    { value: "", id: "no-template", label: "No template" },
+                    ...templates.map((item) => ({ value: item.id, label: item.name })),
+                  ]}
+                  searchLabel="Search templates"
+                  emptyLabel="No templates match"
+                  onPick={(id) => applyTemplate(templates.find((item) => item.id === id))}
+                  trigger={
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      aria-label="Template"
+                      icon={LayoutTemplate}
+                    >
+                      {template?.name ?? "Template"}
+                    </Button>
+                  }
+                />
+              ) : null}
+              {showsAll ? null : (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={MoreHorizontal}
+                  onClick={() => setShowsAll(true)}
+                >
+                  More
+                </Button>
+              )}
+            </ChipRow>
             <FieldError id="new-task-error" message={error || undefined} />
           </DialogBody>
           <DialogFooter
@@ -397,15 +444,8 @@ export function NewTaskDialog({
               </label>
             }
           >
-            <Button variant="quiet" onClick={close}>
-              Cancel
-            </Button>
-            <Button
-              variant="primary"
-              disabled={!title.trim() || !projectId || busy}
-              onClick={() => void create()}
-            >
-              Create
+            <Button variant="primary" disabled={!typed || busy} onClick={() => void create()}>
+              Create task
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -414,7 +454,7 @@ export function NewTaskDialog({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Discard task?</AlertDialogTitle>
-            <AlertDialogDescription>Your unsaved task details will be lost.</AlertDialogDescription>
+            <AlertDialogDescription>What you wrote goes away.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>

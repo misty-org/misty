@@ -1,7 +1,7 @@
 import { requestWorkspace, type WorkspaceCatalog } from "./catalog";
 import { sourceBranch, sourceName } from "@misty/work/workspaces/workspace_name";
 
-type TaskSource = { id: string; key: string; title: string; projectId: string };
+type TaskSource = { id: string; key: string; title: string; teamId: string };
 
 const namesOf = (catalog: WorkspaceCatalog) => catalog.items.map((item) => item.name);
 
@@ -15,19 +15,19 @@ export function taskWorkspaceActions(scope: string, catalog: WorkspaceCatalog) {
     }
   }
   return (task: TaskSource) => {
-    const id = existing.get(pair(task.projectId, task.id));
+    const id = existing.get(pair(task.teamId, task.id));
     return {
       attached: !!id,
       onClick: () =>
         requestWorkspace.run(
           scope,
           id
-            ? { kind: "resumeTask", id, projectId: task.projectId, taskId: task.id }
+            ? { kind: "resumeTask", id, projectId: task.teamId, taskId: task.id }
             : {
                 kind: "new",
                 suggestedName: sourceName(task, namesOf(catalog)),
                 taskId: task.id,
-                projectId: task.projectId,
+                projectId: task.teamId,
               },
         ),
     };
@@ -38,7 +38,7 @@ export function taskWorkspaceActions(scope: string, catalog: WorkspaceCatalog) {
 // Do not follow an upstream branch, fetch a fork, or switch the working tree.
 export function repositoryWorkspaceActions(scope: string, catalog: WorkspaceCatalog) {
   return (source: {
-    projectId: string;
+    teamId: string;
     checkout: string;
     type: "issue" | "pr";
     number: number;
@@ -46,7 +46,7 @@ export function repositoryWorkspaceActions(scope: string, catalog: WorkspaceCata
     headSha?: string;
   }) => {
     if (
-      !source.projectId ||
+      !source.teamId ||
       !source.checkout ||
       !Number.isSafeInteger(source.number) ||
       source.number < 1
@@ -65,7 +65,7 @@ export function repositoryWorkspaceActions(scope: string, catalog: WorkspaceCata
         : undefined;
     requestWorkspace.run(scope, {
       kind: "new",
-      projectId: source.projectId,
+      projectId: source.teamId,
       folder: source.checkout,
       isolated: true,
       suggestedName: name,

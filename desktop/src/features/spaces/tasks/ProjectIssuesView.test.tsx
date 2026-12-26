@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { followProjectCheckouts, useProjectRepositoryStore } from "./project_repository_store";
-import type { SpaceProject } from "@misty/work/tasks/task_types";
+import type { SpaceTeam } from "@misty/work/tasks/task_types";
 import { ProjectIssuesView } from "./ProjectIssuesView";
 
 const api = vi.hoisted(() => ({
@@ -170,7 +170,7 @@ it("previews a Markdown issue and deduplicates label names before explicit creat
   );
 });
 
-it("opens the exact closed issue selected across projects", async () => {
+it("opens the exact closed issue selected across teams", async () => {
   const url = "https://github.com/demo/fixture/issues/2";
   api.issues.mockResolvedValue([issue(1), { ...issue(2), url }]);
   render(
@@ -189,7 +189,7 @@ it("opens the exact closed issue selected across projects", async () => {
 it("loads an older issue from the verified local checkout and preserves it on refresh", async () => {
   const remote = "https://github.com/demo/fixture";
   const target = {
-    projectId: "project",
+    projectId: "team",
     url: remote + "/issues/61",
     number: 61,
     filter: "open" as const,
@@ -219,8 +219,8 @@ it("loads an older issue from the verified local checkout and preserves it on re
   expect(api.commentIssue).not.toHaveBeenCalled();
 });
 
-it("browses paged items from a full individual project list without losing a local draft", async () => {
-  const project: SpaceProject = {
+it("browses paged items from a full individual team list without losing a local draft", async () => {
+  const team: SpaceTeam = {
     id: "fixture",
     space_id: "space",
     name: "Demo",
@@ -230,6 +230,9 @@ it("browses paged items from a full individual project list without losing a loc
     position: 0,
     owner_user_id: "person",
     role: "admin",
+    private: false,
+    is_default: false,
+    member_count: 1,
     task_count: 0,
     done_count: 0,
     can_manage: true,
@@ -239,12 +242,12 @@ it("browses paged items from a full individual project list without losing a loc
   };
   const checkout = "/tmp/fixture";
   const binding = followProjectCheckouts(
-    () => ({ account: "person", profile: "work", spaceId: project.space_id }),
+    () => ({ account: "person", profile: "work", spaceId: team.space_id }),
     async () => true,
   );
   try {
-    useProjectRepositoryStore.getState().setCheckout(project.id, checkout);
-    const local = (n: number) => ({ ...issue(n), url: project.repository_url + "/issues/" + n });
+    useProjectRepositoryStore.getState().setCheckout(team.id, checkout);
+    const local = (n: number) => ({ ...issue(n), url: team.repository_url + "/issues/" + n });
     api.issues.mockResolvedValue(Array.from({ length: 50 }, (_, i) => local(100 - i)));
     const page = (n: number, next?: string) => ({
       repository: "github.com/demo/fixture",
@@ -268,8 +271,8 @@ it("browses paged items from a full individual project list without losing a loc
       <ProjectIssuesView
         checkout={checkout}
         repoLabel="demo"
-        webUrl={project.repository_url!}
-        trackerProject={project}
+        webUrl={team.repository_url!}
+        trackerProject={team}
       />,
     );
     await screen.findByText("Body 100");
@@ -283,7 +286,7 @@ it("browses paged items from a full individual project list without losing a loc
     expect(api.trackerList).toHaveBeenLastCalledWith(
       "person",
       checkout,
-      project.repository_url,
+      team.repository_url,
       "issues",
       "open",
       "cursor",

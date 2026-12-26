@@ -53,10 +53,10 @@ interface ProjectRepositoryState {
   viewScope: string | null;
   owns(account: string, spaceId: string, profile?: string): boolean;
   byProjectId: Links;
-  setCheckout(projectId: string, folder: string): void;
-  linkIfFree(projectId: string, folder: string): boolean;
-  clearCheckout(projectId: string): void;
-  restore(spaceId: string, projects: readonly { id: string; space_id: string }[]): void;
+  setCheckout(teamId: string, folder: string): void;
+  linkIfFree(teamId: string, folder: string): boolean;
+  clearCheckout(teamId: string): void;
+  restore(spaceId: string, teams: readonly { id: string; space_id: string }[]): void;
 }
 
 let nextGeneration = 0;
@@ -77,7 +77,7 @@ function forOwner(
     const store = useProjectRepositoryStore.getState();
     if (store.setCheckout !== save) return;
     if (!id || (path !== undefined && !absoluteFolder(path))) return;
-    // Read at write time in case another window updated a different project
+    // Read at write time in case another window updated a different team
     // before the browser delivered its storage event.
     const links = current();
     if (onlyIfFree && links[id] && links[id] !== path) return;
@@ -116,14 +116,14 @@ function forOwner(
     setCheckout: save,
     linkIfFree: (id, path) => !!key && write(id, path, false, true) === true,
     clearCheckout: (id) => save(id),
-    restore(spaceId, projects) {
+    restore(spaceId, teams) {
       if (!owner?.account || !key || !verify || owner.spaceId !== spaceId) return;
       if (useProjectRepositoryStore.getState().setCheckout !== save) return;
       const old = records(legacyKey);
       const known = current();
-      for (const project of projects) {
-        const id = project.id;
-        if (project.space_id !== spaceId || checking.has(id) || !Object.hasOwn(old, id)) continue;
+      for (const team of teams) {
+        const id = team.id;
+        if (team.space_id !== spaceId || checking.has(id) || !Object.hasOwn(old, id)) continue;
         if (Object.hasOwn(known, id)) continue;
         const path = old[id]!;
         checking.add(id);
@@ -173,12 +173,10 @@ export function followProjectCheckouts(readOwner: () => CheckoutOwner, verify: V
   };
 }
 
-export function useProjectCheckout(projectId: string | undefined): string | undefined {
+export function useProjectCheckout(teamId: string | undefined): string | undefined {
   return useProjectRepositoryStore((state) =>
-    projectId && Object.hasOwn(state.byProjectId, projectId)
-      ? state.byProjectId[projectId]
-      : undefined,
+    teamId && Object.hasOwn(state.byProjectId, teamId) ? state.byProjectId[teamId] : undefined,
   );
 }
 
-export { repoWebUrl, shortRepoName } from "@misty/work/tasks/project_source";
+export { repoWebUrl, shortRepoName } from "@misty/work/tasks/team_source";

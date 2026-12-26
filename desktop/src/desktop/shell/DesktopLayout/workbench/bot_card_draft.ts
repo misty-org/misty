@@ -1,9 +1,17 @@
 import type { BotCardData, BotSignatureStatus } from "@misty/ui";
 import type { BotCardSpec, SignedBotRecord } from "@misty/work/bots/bot_card_types";
-import { formatDollarsCents, formatWorkingTime } from "@misty/work/bots/bot_card_words";
+import {
+  cardFolders,
+  cardTeams,
+  formatDollarsCents,
+  formatWorkingTime,
+} from "@misty/work/bots/bot_card_words";
+import type { SpaceTeam } from "@misty/work/tasks/task_types";
 import type { DevicePlatform, TrustedDeviceRecord } from "@misty/work/devices/device_trust_types";
 
 export {
+  cardFolders,
+  cardTeams,
   formatDollarsCents,
   formatWorkingTime,
   isBypassRisky,
@@ -23,6 +31,9 @@ export interface DeviceRowLike {
   last_seen_at?: string;
 }
 
+const teamNames = (card: BotCardSpec, teams: readonly SpaceTeam[] = []) =>
+  cardTeams(card.allowed_projects).map((id) => teams.find((team) => team.id === id)?.name ?? id);
+
 export function toBotCardDisplayData(params: {
   name: string;
   botSeed?: string;
@@ -30,6 +41,7 @@ export function toBotCardDisplayData(params: {
   card: BotCardSpec;
   defaultDeviceName: string;
   usualSpaceName: string;
+  teams?: readonly SpaceTeam[];
   cardVersion: number;
   signerDeviceName?: string;
   signedAt?: string | null;
@@ -50,7 +62,8 @@ export function toBotCardDisplayData(params: {
     usualSpace: params.usualSpaceName || "None",
     siteScope,
     listedSites: card.sites.map((site) => site.label || site.origin),
-    projects: card.allowed_projects,
+    folders: cardFolders(card.allowed_projects),
+    teams: teamNames(card, params.teams),
     dailyLimit: {
       workingTime: formatWorkingTime(card.daily_minutes_limit),
       dollars: formatDollarsCents(card.daily_usd_limit_cents),
@@ -72,6 +85,7 @@ export function signedBotCardDisplay(
     defaultDeviceName: string;
     usualSpaceName: string;
     signerDeviceName: string;
+    teams?: readonly SpaceTeam[];
   },
 ): BotCardData {
   const status: BotSignatureStatus = bot.requires_reconfirm
@@ -86,6 +100,7 @@ export function signedBotCardDisplay(
     card: bot.card,
     defaultDeviceName: names.defaultDeviceName,
     usualSpaceName: names.usualSpaceName,
+    teams: names.teams,
     cardVersion: bot.card_version,
     signerDeviceName: names.signerDeviceName,
     signedAt: bot.signed_at,

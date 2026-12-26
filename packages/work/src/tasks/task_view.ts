@@ -1,11 +1,36 @@
 import { addDays, dayString, weekStartOf, type WeekStart } from "@misty/ui/tasks";
-import type { SpaceTask, TaskPriority } from "./task_types";
+import { labelChoiceIds } from "./task_labels";
+import { taskIsOpen, type SpaceTask, type TaskPriority, type TaskStatus } from "./task_types";
 
-export type TaskSortField = "manual" | "created" | "priority" | "due" | "title" | "number";
+export type TaskSortField =
+  | "manual"
+  | "status"
+  | "priority"
+  | "assignee"
+  | "due"
+  | "created"
+  | "updated"
+  | "estimate"
+  | "title"
+  | "number";
 export type TaskSort = { field: TaskSortField; descending: boolean };
 export const manualSort: TaskSort = { field: "manual", descending: false };
 
-export type BaseSubject = "status" | "assignee" | "priority" | "labels" | "start" | "due";
+export type BaseSubject =
+  | "status"
+  | "assignee"
+  | "priority"
+  | "labels"
+  | "team"
+  | "project"
+  | "milestone"
+  | "cycle"
+  | "estimate"
+  | "due"
+  | "start"
+  | "creator"
+  | "created"
+  | "updated";
 export type FilterSubject = BaseSubject | `field:${string}`;
 
 export const fieldSubject = (fieldId: string): FilterSubject => `field:${fieldId}`;
@@ -70,22 +95,41 @@ const priorityOrder: Record<TaskPriority, number> = {
   none: 4,
 };
 
-export function assigneeKey(task: Pick<SpaceTask, "assignee_user_id">) {
-  if (task.assignee_user_id) return `user:${task.assignee_user_id}`;
-  return "none";
-}
+const statusOrder: Record<TaskStatus, number> = {
+  triage: 0,
+  in_review: 1,
+  in_progress: 2,
+  todo: 3,
+  backlog: 4,
+  done: 5,
+  canceled: 6,
+};
+
+export const personKey = (userId: string | undefined) => (userId ? `user:${userId}` : "none");
+
+export const assigneeKey = (task: Pick<SpaceTask, "assignee_user_id">) =>
+  personKey(task.assignee_user_id);
+
+/** The name a size has in a filter or a group. */
+export const estimateKey = (task: Pick<SpaceTask, "estimate">) =>
+  task.estimate === undefined || task.estimate === null ? "none" : String(task.estimate);
 
 function week(offset: number, weekStart: WeekStart) {
   const first = addDays(weekStartOf(new Date(), weekStart), offset * 7);
   return { from: dayString(first), to: dayString(addDays(first, 6)) };
 }
 
+const weekOffsets: Record<string, number> = { last_week: -1, this_week: 0, next_week: 1 };
+
 function dateMatches(day: string | undefined, filter: SubjectFilter, weekStart: WeekStart) {
   const checks: boolean[] = [];
+  const now = dayString(new Date());
   for (const value of filter.values) {
     if (value === "none") checks.push(!day);
-    else if (value === "this_week" || value === "next_week") {
-      const span = week(value === "this_week" ? 0 : 1, weekStart);
+    else if (value === "today") checks.push(day === now);
+    else if (value === "overdue") checks.push(Boolean(day && day < now));
+    else if (value in weekOffsets) {
+      const span = week(weekOffsets[value]!, weekStart);
       checks.push(Boolean(day && day >= span.from && day <= span.to));
     }
   }
@@ -115,9 +159,33 @@ function subjectMatches(task: SpaceTask, filter: SubjectFilter, weekStart: WeekS
       hit = filter.values.includes(assigneeKey(task));
       break;
     case "labels":
-      hit = filter.all
-        ? filter.values.every((id) => task.label_ids.includes(id))
-        : filter.values.some((id) => task.label_ids.includes(id));
+      hit = filter.values[filter.all ? "every" : "some"]((value) =>
+        labelChoiceIds(value).some((id) => task.label_ids.includes(id)),
+      );
+      break;
+    case "team":
+      hit = filter.values.includes(task.team_id);
+      break;
+    case "project":
+      hit = filter.values.includes(task.project_id || "none");
+      break;
+    case "milestone":
+      hit = filter.values.includes(task.milestone_id || "none");
+      break;
+    case "cycle":
+      hit = filter.values.includes(task.cycle_id || "none");
+      break;
+    case "estimate":
+      hit = filter.values.includes(estimateKey(task));
+      break;
+    case "creator":
+      hit = filter.values.includes(personKey(task.created_by_user_id));
+      break;
+    case "created":
+      hit = dateMatches(dayString(new Date(task.created_at)), filter, weekStart);
+      break;
+    case "updated":
+      hit = dateMatches(dayString(new Date(task.updated_at)), filter, weekStart);
       break;
     case "start":
       if (filter.negated && !task.start_on) return true;
@@ -125,7 +193,14 @@ function subjectMatches(task: SpaceTask, filter: SubjectFilter, weekStart: WeekS
       break;
     case "due":
       if (filter.negated && !task.due_on) return true;
-      hit = dateMatches(task.due_on, filter, weekStart);
+      // Finished work can't be late.
+      hit = dateMatches(
+        task.due_on,
+        taskIsOpen(task)
+          ? filter
+          : { ...filter, values: filter.values.filter((value) => value !== "overdue") },
+        weekStart,
+      );
       break;
     default: {
       const fieldId = subjectField(filter.subject);
@@ -148,10 +223,6 @@ export function queryMatches(task: SpaceTask, raw: string) {
   );
 }
 
-/** Whether a task belongs to a list: the person's own, everyone's, or one project's by its ID. */
-export const taskInScope = (task: SpaceTask, scope: string, me: string) =>
-  scope === "all" || (scope === "mine" ? task.assignee_user_id === me : task.project_id === scope);
-
 export function filterTasks(tasks: SpaceTask[], filter: TaskFilter, weekStart: WeekStart = 1) {
   return tasks.filter(
     (task) =>
@@ -160,7 +231,12 @@ export function filterTasks(tasks: SpaceTask[], filter: TaskFilter, weekStart: W
   );
 }
 
-export function sortTasks(tasks: SpaceTask[], sort: TaskSort) {
+/** `nameOf` says who has a task, for a list sorted by assignee. */
+export function sortTasks(
+  tasks: SpaceTask[],
+  sort: TaskSort,
+  nameOf: (task: SpaceTask) => string = (task) => task.assignee_user_id ?? "",
+) {
   const list = [...tasks];
   const byRank = (a: SpaceTask, b: SpaceTask) => (a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : 0);
   const direction = sort.descending ? -1 : 1;
@@ -177,8 +253,26 @@ export function sortTasks(tasks: SpaceTask[], sort: TaskSort) {
         if (!b.due_on) return -1;
         return direction * a.due_on.localeCompare(b.due_on) || byRank(a, b);
       });
+    case "status":
+      return list.sort(
+        (a, b) => direction * (statusOrder[a.status] - statusOrder[b.status]) || byRank(a, b),
+      );
+    case "assignee":
+      return list.sort((a, b) => {
+        const [first, second] = [nameOf(a), nameOf(b)];
+        if (!first || !second) return first ? -1 : second ? 1 : byRank(a, b);
+        return direction * first.localeCompare(second) || byRank(a, b);
+      });
     case "created":
       return list.sort((a, b) => direction * a.created_at.localeCompare(b.created_at));
+    case "updated":
+      return list.sort((a, b) => direction * a.updated_at.localeCompare(b.updated_at));
+    case "estimate":
+      return list.sort((a, b) => {
+        if (a.estimate === undefined || b.estimate === undefined)
+          return a.estimate === b.estimate ? byRank(a, b) : a.estimate === undefined ? 1 : -1;
+        return direction * (a.estimate - b.estimate) || byRank(a, b);
+      });
     case "title":
       return list.sort((a, b) => direction * a.title.localeCompare(b.title));
     case "number":
@@ -204,10 +298,15 @@ export function toggleValue(values: string[], value: string, on: boolean) {
     : values.filter((item) => item !== value);
 }
 
+/** Puts what is narrowed to in its fact's place, or takes it away when nothing is picked. */
 export function setSubject(filter: TaskFilter, next: SubjectFilter): TaskFilter {
-  const rest = filter.subjects.filter((item) => item.subject !== next.subject);
+  const holds = Boolean(next.values.length || next.condition);
+  const known = filter.subjects.some((item) => item.subject === next.subject);
+  if (holds && !known) return { ...filter, subjects: [...filter.subjects, next] };
   return {
     ...filter,
-    subjects: next.values.length || next.condition ? [...rest, next] : rest,
+    subjects: filter.subjects.flatMap((item) =>
+      item.subject !== next.subject ? [item] : holds ? [next] : [],
+    ),
   };
 }

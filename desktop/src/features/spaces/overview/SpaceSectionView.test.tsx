@@ -24,7 +24,7 @@ vi.mock("@/features/spaces/list/use_spaces_store", () => ({
   }),
 }));
 vi.mock("@/features/spaces/tasks/TasksPage", () => ({
-  TasksPage: ({ spaceId }: { spaceId: string }) => <div>Projects in {spaceId}</div>,
+  TasksPage: ({ space }: { space: { id: string } }) => <div>Tasks in {space.id}</div>,
 }));
 vi.mock("@/features/spaces/artifacts/ArtifactsPage", () => ({
   ArtifactsPage: ({ spaceId }: { spaceId: string }) => <div>Artifacts in {spaceId}</div>,
@@ -54,7 +54,7 @@ it.each([
   ["settings", "Chat"],
   ["chat", "Chat"],
   ["social", "Chat"],
-  ["tasks", "Projects"],
+  ["tasks", "Tasks"],
   ["artifacts", "Artifacts"],
 ])("opens %s as %s directly without an installed app", async (section, label) => {
   render(

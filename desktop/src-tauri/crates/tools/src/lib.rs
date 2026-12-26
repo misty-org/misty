@@ -5,6 +5,7 @@
 
 pub mod catalog;
 pub mod gate;
+mod team_limits;
 
 #[cfg(test)]
 mod tests;
@@ -18,3 +19,4 @@ pub use gate::{
     evaluate_call, is_protected_default_branch, BotCardScope, CallerKind, GateDecision, GateInput,
     PermissionMode, TaintState, DEFAULT_PROTECTED_BRANCHES,
 };
+pub use team_limits::{names_an_id, PROJECT_ID_FIELD, TASK_ID_FIELDS};

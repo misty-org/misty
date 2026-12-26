@@ -80,7 +80,7 @@ fn is_bot_signed_in_browser_read(name: &str, input: &Value) -> bool {
 const PRIVATE_READ_DOMAINS: &[&str] = &[
     "spaces",
     "library",
-    "projects",
+    "teams",
     "memory",
     "docs",
     "sheets",
@@ -105,8 +105,8 @@ pub(crate) fn reads_private(name: &str, input: &Value) -> bool {
     match name {
         "folder.read" | "shell.run" | "file.read" | "file.search" | "files.read"
         | "message.search" | "thread.read" | "thread.list" | "search.all" | "artifacts.list"
-        | "artifacts.read" | "space.list" | "task.list" | "task.get" | "project.list"
-        | "project.get" => return true,
+        | "artifacts.read" | "space.list" | "task.list" | "task.get" | "team.list" | "team.get"
+        | "project.list" | "project.get" => return true,
         "integration.execute" => {
             let slug = input.get("tool_slug").and_then(Value::as_str).unwrap_or("");
             return crate::agents::connected_apps::policy::classify(slug, &[])
@@ -147,6 +147,8 @@ pub(crate) fn reads_from_outside(name: &str, input: &Value) -> bool {
             | "search.all"
             | "task.list"
             | "task.get"
+            | "project.list"
+            | "project.get"
             | "file.read"
             | "file.search"
             | "artifacts.read"
@@ -174,8 +176,15 @@ pub(crate) fn reads_from_outside(name: &str, input: &Value) -> bool {
                 "messages_read" | "thread_read" | "messages_search" | "search"
             ) | ("library", "list" | "get" | "read")
                 | (
-                    "projects",
-                    "list" | "get" | "task_list" | "task_get" | "task_search" | "task_feed"
+                    "teams",
+                    "list"
+                        | "get"
+                        | "task_list"
+                        | "task_get"
+                        | "task_search"
+                        | "task_feed"
+                        | "project_list"
+                        | "project_get"
                 )
                 | (
                     "docs" | "sheets" | "slides" | "canvas" | "whiteboard",
@@ -507,8 +516,16 @@ mod tests {
             "search.all",
             "shell.run",
             "recall",
+            "team.list",
+            "team.get",
+            "project.list",
+            "project.get",
         ] {
             assert!(reads_private(name, &json!({})), "{name}");
+        }
+        // People in the Space write what a project says.
+        for name in ["task.get", "project.list", "project.get"] {
+            assert!(reads_from_outside(name, &json!({})), "{name}");
         }
         // ALL reads in spaces, library, projects, memory, docs, sheets, slides, canvas,
         // calendar, pages, recall, and Bot signed-in browser reads are marked private.
@@ -516,7 +533,10 @@ mod tests {
             ("spaces", "list"),
             ("spaces", "messages_read"),
             ("library", "read"),
-            ("projects", "task_get"),
+            ("teams", "list"),
+            ("teams", "task_get"),
+            ("teams", "project_list"),
+            ("teams", "project_get"),
             ("memory", "read"),
             ("memory", "recall"),
             ("docs", "read"),
@@ -557,7 +577,10 @@ mod tests {
         for (domain, action) in [
             ("spaces", "messages_read"),
             ("library", "read"),
-            ("projects", "task_get"),
+            ("teams", "list"),
+            ("teams", "task_get"),
+            ("teams", "project_list"),
+            ("teams", "project_get"),
             ("docs", "read"),
             ("forge", "pr_get"),
         ] {

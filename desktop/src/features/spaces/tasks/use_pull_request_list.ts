@@ -54,7 +54,7 @@ export function usePullRequestList(
         if (request.current !== current) return;
         verify();
         if (!selected) {
-          setError("This item is no longer in the project list. Go back and refresh all projects.");
+          setError("This item is no longer in the team list. Go back and refresh all teams.");
           return;
         }
         list = selected;
