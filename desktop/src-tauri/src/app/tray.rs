@@ -220,7 +220,7 @@ pub fn handle_menu_event(app: &AppHandle<Wry>, id: &str) {
         OPEN => {
             let _ = show_main_window(app);
         }
-        RESTART => app.restart(),
+        RESTART => app.request_restart(),
         QUIT => app.exit(0),
         #[cfg(any(target_os = "macos", windows))]
         STOP_SCREEN => crate::buddy::buddy_stop(),

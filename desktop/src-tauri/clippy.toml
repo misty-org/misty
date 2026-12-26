@@ -50,6 +50,7 @@ disallowed-methods = [
   { path = "tokio::fs::read_dir", reason = "Use file_access::fs_async, which checks the path against what's granted" },
   { path = "tokio::fs::canonicalize", reason = "Use file_access::fs_async, which checks the path against what's granted" },
   { path = "tokio::fs::set_permissions", reason = "Use file_access::fs_async, which checks the path against what's granted" },
+  { path = "tauri::AppHandle::restart", allow-invalid = true, reason = "Use request_restart. On the main thread this one skips the exit events, so nothing is shut down" },
   # A database is a file too.
   { path = "rusqlite::Connection::open", reason = "Use file_access::fs::open_sqlite, which checks the path against what's granted" },
   { path = "rusqlite::Connection::open_with_flags", reason = "Use file_access::fs::open_sqlite_with_flags, which checks the path against what's granted" },

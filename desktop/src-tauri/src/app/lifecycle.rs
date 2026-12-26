@@ -171,7 +171,8 @@ pub fn app_relaunch(webview: tauri::Webview, app: AppHandle) -> Result<(), Strin
     if !crate::browser::app_windows::is_person_window(webview.label()) {
         return Err("Only the main workspace can restart Misty".into());
     }
-    app.restart()
+    app.request_restart();
+    Ok(())
 }
 
 #[tauri::command]

@@ -304,7 +304,8 @@ pub fn buddy_reset_permission(webview: Webview, kind: String) -> Result<(), Stri
 #[tauri::command]
 pub fn buddy_relaunch(app: AppHandle, webview: Webview) -> Result<(), String> {
     check_allowed_window(&webview)?;
-    app.restart()
+    app.request_restart();
+    Ok(())
 }
 
 /// Start a native macOS drag session carrying the running Misty `.app` bundle (or executable) as

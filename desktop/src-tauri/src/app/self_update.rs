@@ -212,5 +212,6 @@ pub fn app_self_update_install(webview: tauri::Webview, app: AppHandle) -> Resul
         *lock(&PENDING) = Some(pending);
         return Err(error);
     }
-    app.restart()
+    app.request_restart();
+    Ok(())
 }
