@@ -8,6 +8,8 @@
 
 #[cfg(target_os = "macos")]
 pub mod app;
+#[cfg(target_os = "macos")]
+mod app_copies;
 pub mod bot_click_lock;
 pub mod bot_network_lock;
 mod bot_network_rules;
@@ -426,6 +428,7 @@ impl CefBrowserManager {
         if !load_bundled_framework() {
             return Ok(false);
         }
+        crate::app_copies::remove_stale();
         crate::macos_app::ensure_cr_app_protocol();
         crate::chrome::watch_strays();
 

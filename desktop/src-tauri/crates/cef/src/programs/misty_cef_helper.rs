@@ -59,14 +59,23 @@ impl Parent {
     }
 }
 
+/// Chromium's clean-up of its copy of the app (see `app_copies`). It waits for Misty to be gone
+/// before it removes the copy and ends by itself, so it must not end with Misty.
+#[cfg(target_os = "macos")]
+fn outlives_misty(mut args: impl Iterator<Item = std::ffi::OsString>) -> bool {
+    args.any(|arg| arg == "--type=code-sign-clone-cleanup")
+}
+
 #[cfg(target_os = "macos")]
 fn main() {
-    let parent = Parent::watch();
+    let parent = (!outlives_misty(std::env::args_os())).then(Parent::watch);
     let code = {
         let args = cef::args::Args::new();
         let mut sandbox = cef::sandbox::Sandbox::new();
         sandbox.initialize(args.as_main_args());
-        parent.follow();
+        if let Some(parent) = parent {
+            parent.follow();
+        }
 
         let exe = std::env::current_exe().expect("the helper has no path");
         let loader = cef::library_loader::LibraryLoader::new(&exe, true);
@@ -88,4 +97,17 @@ fn main() {
 fn main() {
     eprintln!("This helper is only used on macOS.");
     std::process::exit(1);
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod tests {
+    use super::outlives_misty;
+
+    #[test]
+    fn only_the_clean_up_of_the_app_copy_outlives_misty() {
+        let args = |kind: &str| ["misty-desktop Helper".into(), kind.into()].into_iter();
+        assert!(outlives_misty(args("--type=code-sign-clone-cleanup")));
+        assert!(!outlives_misty(args("--type=renderer")));
+        assert!(!outlives_misty(args("--type=gpu-process")));
+    }
 }
