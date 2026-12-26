@@ -36,7 +36,7 @@ export function WorkspaceTabIcon({ view }: { view?: WorkspaceView }) {
     if (parts[2] === "docs") return <Glyph icon={spaceIcons.docs} />;
     if (parts[2] === "slides") return <Glyph icon={roomKinds.slides.icon} />;
     if (parts[2] === "sheets") return <Glyph icon={roomKinds.sheets.icon} />;
-    if (parts[2] === "canvas") return <Glyph icon={roomKinds.canvas.icon} />;
+    if (parts[2] === "page" || parts[2] === "canvas") return <Glyph icon={roomKinds.page.icon} />;
     if (parts[2] === "whiteboard") return <Glyph icon={roomKinds.whiteboard.icon} />;
     const tool = spaceWorkspaceToolFromRoute(view.route);
     if (tool === "agents") return <Glyph icon={spaceIcons.agents} />;

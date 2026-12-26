@@ -47,11 +47,12 @@ const json = (method: string, body: unknown): SpaceRequestInit => ({
   body: JSON.stringify(body),
 });
 
-async function list(request: Request, spaceId: string): Promise<Artifact[]> {
+async function list(request: Request, spaceId: string, trash: boolean): Promise<Artifact[]> {
   const found: Artifact[] = [];
   let cursor = "";
   for (let page = 0; page < MOST_PAGES; page += 1) {
     const query = new URLSearchParams({ limit: "200" });
+    if (trash) query.set("trash", "1");
     if (cursor) query.set("cursor", cursor);
     const answer = await request<{ artifacts?: Wire[]; next_cursor?: string }>(
       `${spacePath(spaceId)}?${query}`,
@@ -118,6 +119,7 @@ async function create(
   const wire = await request<Wire>(
     spacePath(space),
     json("POST", {
+      ...(JSON.parse(header("x-place") || "{}") as object),
       id: `art_${crypto.randomUUID()}`,
       name: header("x-name").trim(),
       mime: header("x-mime"),
@@ -161,11 +163,15 @@ export async function phoneArtifactCommand(
   args: unknown,
   headers: Record<string, string> = {},
 ): Promise<unknown> {
-  const values = args as Record<string, string> & { artifact: Wire; version: number | null };
+  const values = args as Record<string, string> & {
+    artifact: Wire;
+    version: number | null;
+    trash?: boolean;
+  };
   const header = (name: string) => decodeURIComponent(headers[name] ?? "");
   switch (command) {
     case "project_artifacts_list":
-      return list(request, values.spaceId);
+      return list(request, values.spaceId, values.trash === true);
     case "project_artifact_get":
       return opened(await request<Wire>(artifactPath(values.spaceId, values.artifactId)));
     case "project_artifact_open":

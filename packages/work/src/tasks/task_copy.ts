@@ -24,6 +24,18 @@ export function taskMarkdown(task: Pick<SpaceTask, "key" | "title" | "descriptio
   return body ? `# ${task.key} ${task.title}\n\n${body}` : `# ${task.key} ${task.title}`;
 }
 
+/** A name for the branch a task is worked on in, such as web-12-fix-the-header. */
+export function taskBranch(task: Pick<SpaceTask, "key" | "title">) {
+  const words = task.title
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, "-")
+    .slice(0, 48)
+    .replace(/^-+|-+$/g, "");
+  return [task.key.toLowerCase(), words].filter(Boolean).join("-");
+}
+
 /** A list of tasks as a checklist under its headings. */
 export const taskListMarkdown = (
   title: string,

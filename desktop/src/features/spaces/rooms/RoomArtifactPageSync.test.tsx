@@ -22,6 +22,7 @@ vi.mock("@/features/spaces/api/artifacts", () => ({
 
 vi.mock("@/features/spaces/artifacts/artifact_events", () => ({
   announceArtifact,
+  onArtifactChange: () => () => undefined,
 }));
 
 vi.mock("@/features/spaces/artifacts/artifact_handoff", () => ({

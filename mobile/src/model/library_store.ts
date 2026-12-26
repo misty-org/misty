@@ -7,7 +7,7 @@ import { reasonOf } from "./reason";
 import { currentUserId } from "./chat_store";
 import { sha256Hex } from "./crypto_hash";
 import { keptOnPhone } from "./kept";
-import type { FileVersion, LibraryDirection, LibraryFile, LibrarySort } from "./library_types";
+import type { FileVersion, LibraryFile, LibraryPlace } from "./library_types";
 import { server as ask, ServerError } from "./server";
 import { bytesOf, download, putBytes, type UploadTarget } from "./space_files";
 
@@ -29,6 +29,12 @@ type ServerArtifact = {
   updated_by?: string;
   created_at?: string;
   updated_at?: string;
+  notebook?: boolean;
+  notebook_id?: string;
+  icon?: string;
+  position?: number;
+  shared?: boolean;
+  open?: boolean;
 };
 
 type ServerArtifactVersion = {
@@ -74,6 +80,14 @@ const timeMs = (iso?: string) => {
   return Number.isFinite(parsed) ? parsed : Date.now();
 };
 
+const wirePlace = (place: LibraryPlace) => ({
+  ...(place.notebook ? { notebook: true } : {}),
+  ...(place.notebookId === undefined ? {} : { notebook_id: place.notebookId }),
+  ...(place.shared === undefined ? {} : { shared: place.shared }),
+  ...(place.icon === undefined ? {} : { icon: place.icon }),
+  ...(place.pageId === undefined ? {} : { page_id: place.pageId }),
+});
+
 const randomArtifactId = () => `art_${globalThis.crypto.randomUUID!()}`;
 
 function cacheDirectory(): Directory {
@@ -111,6 +125,13 @@ function mapServerArtifact(wire: ServerArtifact, previous?: LibraryFile, localSo
     name: wire.name,
     mime: wire.mime || previous?.mime,
     projectId: wire.project_id ?? previous?.projectId,
+    notebook: wire.notebook === true,
+    notebookId: wire.notebook_id || undefined,
+    icon: wire.icon || undefined,
+    position: wire.position,
+    createdAt: wire.created_at ? timeMs(wire.created_at) : previous?.createdAt,
+    shared: wire.shared === true,
+    open: wire.open === true,
     createdBy: wire.created_by || previous?.createdBy || updatedBy,
     updatedBy,
     updatedAt,
@@ -160,24 +181,32 @@ async function uploadArtifactBytes(
 type Store = {
   files: LibraryFile[];
   layout: "list" | "grid";
-  sort: LibrarySort;
-  direction: LibraryDirection;
+  /** The notebooks whose pages show in the list. */
+  unfolded: Record<string, boolean>;
   loadingSpaceId?: string;
   problem?: string;
   setLayout: (layout: "list" | "grid") => void;
-  setSort: (sort: LibrarySort, direction: LibraryDirection) => void;
+  unfold: (id: string, on: boolean) => void;
   /** Lists all artifacts for a Space from `GET /spaces/{spaceId}/artifacts`. */
   load: (spaceId: string) => Promise<void>;
   /** Loads full version history from `GET /spaces/{spaceId}/artifacts/{id}/versions`. */
   loadVersions: (id: string) => Promise<FileVersion[]>;
   /** Downloads content from `GET /spaces/{spaceId}/artifacts/{id}/content` and caches it locally. */
   downloadContent: (spaceId: string, id: string, version: number, name: string) => Promise<string>;
-  /** Uploads a local file and creates a Space artifact via `POST /spaces/{spaceId}/artifacts`. */
-  add: (spaceId: string, name: string, source: string, size: number) => Promise<string>;
+  /** Uploads a local file and creates a Space artifact via `POST /spaces/{spaceId}/artifacts`. It is private unless `place` says more. */
+  add: (spaceId: string, name: string, source: string, size: number, place?: LibraryPlace) => Promise<string>;
+  /** Moves it, or changes its emoji or who can see it. */
+  place: (id: string, change: LibraryPlace) => Promise<void>;
+  /** Moves it to Trash, a notebook with its pages. */
+  trash: (id: string) => Promise<void>;
+  loadTrash: (spaceId: string) => Promise<LibraryFile[]>;
+  putBack: (file: LibraryFile) => Promise<void>;
+  /** A file inside a page, which is in no list. */
+  attached: (spaceId: string, id: string) => Promise<LibraryFile>;
   /** Renames an artifact via `PATCH /spaces/{spaceId}/artifacts/{id}`. */
   rename: (id: string, name: string) => Promise<void>;
-  /** Deletes an artifact and all its versions via `DELETE /spaces/{spaceId}/artifacts/{id}`. */
-  remove: (id: string) => Promise<void>;
+  /** Deletes what is in Trash for good, with all its versions. */
+  remove: (file: Pick<LibraryFile, "id" | "spaceId">) => Promise<void>;
   /** Uploads a new version via `POST /spaces/{spaceId}/artifacts/{id}/versions`. `onSaved` hears of it before the list does. */
   save: (id: string, source: string, size: number, version: number, onSaved?: (version: number) => void) => Promise<LibraryFile>;
   /** Restores an older version via `POST /spaces/{spaceId}/artifacts/{id}/versions/{version}/restore`. */
@@ -202,13 +231,12 @@ export const useLibrary = create<Store>()(
       return {
         files: [],
         layout: "list",
-        sort: "updated",
-        direction: "asc",
+        unfolded: {},
         loadingSpaceId: undefined,
         problem: undefined,
 
         setLayout: (layout) => set({ layout }),
-        setSort: (sort, direction) => set({ sort, direction }),
+        unfold: (id, on) => set((state) => ({ unfolded: { ...state.unfolded, [id]: on } })),
 
         load: async (spaceId) => {
           if (!spaceId) return;
@@ -299,7 +327,7 @@ export const useLibrary = create<Store>()(
           return work;
         },
 
-        add: async (spaceId, name, source, _size) => {
+        add: async (spaceId, name, source, _size, place = { shared: false }) => {
           const trimmed = name.trim();
           const { uploadId } = await uploadArtifactBytes(spaceId, source);
           const created = await server<ServerArtifact>(spacePath(spaceId), {
@@ -310,10 +338,12 @@ export const useLibrary = create<Store>()(
               mime: typeOfName(trimmed),
               path: "",
               upload_id: uploadId,
+              ...wirePlace(place),
             }),
           });
           const file = mapServerArtifact({ ...created, space_id: created.space_id || spaceId }, undefined, source);
-          upsert(file);
+          // What is inside a page is in no list.
+          if (!place.pageId) upsert(file);
           return file.id;
         },
 
@@ -335,12 +365,42 @@ export const useLibrary = create<Store>()(
           }
         },
 
-        // Its row stays until the server took it, so a refusal can be said where it was asked.
-        remove: async (id) => {
+        place: async (id, change) => {
           const existing = find(id);
           if (!existing) return;
-          await server<void>(artifactPath(existing.spaceId, id), { method: "DELETE" });
-          set((state) => ({ files: state.files.filter((item) => item.id !== id), problem: undefined }));
+          const updated = await server<ServerArtifact>(artifactPath(existing.spaceId, id), {
+            method: "PATCH",
+            body: JSON.stringify(wirePlace(change)),
+          });
+          upsert(mapServerArtifact({ ...updated, space_id: updated.space_id || existing.spaceId }, find(id) ?? existing));
+          // The pages in a notebook open and close with it.
+          if (existing.notebook && change.shared !== undefined) await get().load(existing.spaceId);
+        },
+
+        trash: async (id) => {
+          const existing = find(id);
+          if (!existing) return;
+          await server<ServerArtifact>(artifactPath(existing.spaceId, id), { method: "PATCH", body: JSON.stringify({ trashed: true }) });
+          set((state) => ({ files: state.files.filter((item) => item.id !== id && item.notebookId !== id), problem: undefined }));
+        },
+
+        loadTrash: async (spaceId) => {
+          const answer = await server<{ artifacts?: ServerArtifact[] }>(`${spacePath(spaceId)}?trash=1&limit=200`);
+          return (answer.artifacts ?? []).map((wire) => mapServerArtifact({ ...wire, space_id: wire.space_id || spaceId }));
+        },
+
+        putBack: async (file) => {
+          await server<ServerArtifact>(artifactPath(file.spaceId, file.id), { method: "PATCH", body: JSON.stringify({ trashed: false }) });
+          await get().load(file.spaceId);
+        },
+
+        attached: async (spaceId, id) => {
+          const wire = await server<ServerArtifact>(artifactPath(spaceId, id));
+          return mapServerArtifact({ ...wire, space_id: wire.space_id || spaceId });
+        },
+
+        remove: async ({ spaceId, id }) => {
+          await server<void>(artifactPath(spaceId, id), { method: "DELETE" });
         },
 
         save: async (id, source, _size, requestedVersion, onSaved) => {
@@ -407,7 +467,7 @@ export const useLibrary = create<Store>()(
     {
       name: "library",
       storage: keptOnPhone(),
-      partialize: ({ files, layout, sort, direction }) => ({ files, layout, sort, direction }),
+      partialize: ({ files, layout, unfolded }) => ({ files, layout, unfolded }),
     },
   ),
 );

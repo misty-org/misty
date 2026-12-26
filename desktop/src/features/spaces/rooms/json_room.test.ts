@@ -33,7 +33,7 @@ it("is unsaved from an edit until the save lands, and says once when it can't sa
   const room = await openJsonRoom(
     "space",
     "file",
-    "canvas",
+    "page",
     { load: () => undefined, save: () => "{}" },
     { notice },
   );

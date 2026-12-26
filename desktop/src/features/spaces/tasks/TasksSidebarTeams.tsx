@@ -80,7 +80,15 @@ function leadsTo(s: TasksPageState, kind: TeamPlace, team: SpaceTeam) {
   return sameScope(s.scope, { kind, id: team.id });
 }
 
-function TeamRows({ s, team }: { s: TasksPageState; team: SpaceTeam }) {
+function TeamRows({
+  s,
+  team,
+  shortcut,
+}: {
+  s: TasksPageState;
+  team: SpaceTeam;
+  shortcut?: string;
+}) {
   const part = `team:${team.id}`;
   const open = sidebarParts.useOpen(part);
   const setup = s.data.setups.find((item) => item.team_id === team.id);
@@ -102,6 +110,7 @@ function TeamRows({ s, team }: { s: TasksPageState; team: SpaceTeam }) {
         label={team.name}
         bright={here}
         aria-expanded={open}
+        shortcut={shortcut}
         trailing={<FoldChevron open={open} />}
         menu={() => <TeamMenuItems s={s} team={team} />}
         data-reorder-handle=""
@@ -167,8 +176,13 @@ export function SidebarTeams({ s }: { s: TasksPageState }) {
         }
       >
         <div {...reorder} className="grid gap-0.5">
-          {ownTeams.map((item) => (
-            <TeamRows key={item.id} s={s} team={item} />
+          {ownTeams.map((item, at) => (
+            <TeamRows
+              key={item.id}
+              s={s}
+              team={item}
+              shortcut={at < 9 ? `⌃⇧${at + 1}` : undefined}
+            />
           ))}
         </div>
         {ownTeams.length || !data.teamsReady ? null : (

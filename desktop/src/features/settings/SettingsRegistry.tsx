@@ -2,6 +2,7 @@ import { browserAvailable } from "@/shared/platform/os";
 import {
   Activity,
   Bell,
+  Brain,
   Cpu,
   FileDiff,
   FolderGit2,
@@ -48,6 +49,7 @@ type SettingsArea =
   | "diagnostics"
   | "devices"
   | "agents"
+  | "memory"
   | "integrations";
 
 interface SettingsAreaInfo {
@@ -69,6 +71,7 @@ export const settingsAreas: Record<SettingsArea, SettingsAreaInfo> = {
   worktrees: { label: "Worktrees", icon: GitFork, group: "Workspace" },
   chat: { label: "Chat", icon: MessagesSquare, group: "Workspace" },
   agents: { label: "Agents", icon: spaceIcons.agents, group: "Tools" },
+  memory: { label: "Memory", icon: Brain, group: "Tools" },
   engines: { label: "Engines", icon: Cpu, group: "Tools" },
   integrations: { label: "Apps", icon: Plug, group: "Tools" },
   devices: { label: "Devices", icon: Smartphone, group: "Tools" },
@@ -93,6 +96,7 @@ export const settingsAreaOrder: readonly SettingsArea[] = [
   "worktrees",
   "chat",
   "agents",
+  "memory",
   "engines",
   "integrations",
   "devices",
@@ -185,6 +189,10 @@ const settingsBlocks: readonly SettingsBlock[] = [
   section("agents", "bot-controls", "Bot controls", {
     owner: "resource",
     builtIn: () => import("./sections/BotControlsSection"),
+  }),
+  section("memory", "memory", undefined, {
+    owner: "resource",
+    builtIn: () => import("./sections/MemorySection"),
   }),
   section("integrations", "connected-apps", "Connected apps", resource),
   section("integrations", "mcp-servers", "MCP servers", resource),

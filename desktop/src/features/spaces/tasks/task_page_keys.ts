@@ -3,13 +3,15 @@ import type { KeyPress } from "@/shared/hooks/use_unfocused_keys";
 import { sortedBy, type TaskLayout } from "@misty/work/tasks/task_display";
 import { resetFilters } from "@misty/work/tasks/task_filters";
 import { nudge, type Nudge } from "@misty/work/tasks/task_moves";
-import { currentCycle } from "@misty/work/tasks/cycles";
+import { currentCycle, cyclesInOrder } from "@misty/work/tasks/cycles";
+import { taskBranch, taskMarkdown } from "@misty/work/tasks/task_copy";
+import { taskPrompt } from "@misty/work/tasks/task_prompt";
 import type { SpaceTask } from "@misty/work/tasks/task_types";
-import { inboxActions } from "./inbox_actions";
+import { inboxKeys } from "./inbox_keys";
 import { startOfProject } from "./NewProjectDialog";
-import type { OwnPlace, SpacePlace } from "./task_scope";
+import { placeKeys } from "./task_scope";
 import { tasksSidebar } from "./tasks_sidebar";
-import type { CommandPage, TasksPageState } from "./use_tasks_page_state";
+import type { CommandPage, LinkPage, TasksPageState } from "./use_tasks_page_state";
 import type { TaskPageGroups } from "./use_task_page_groups";
 import type { TaskPageActions } from "./use_task_page_actions";
 
@@ -21,17 +23,6 @@ const layoutKeys: Record<string, TaskLayout> = {
   c: "calendar",
   g: "timeline",
 };
-/** Where G and then a key goes, whatever the page shows. */
-const placeKeys: Record<string, OwnPlace | SpacePlace> = {
-  i: "inbox",
-  m: "mine",
-  r: "reviews",
-  d: "calendar",
-  h: "home",
-  p: "projects",
-  v: "views",
-  l: "labels",
-};
 /** Where it goes in the team at hand: its lists, its triage and its cycles. */
 const listKeysOfTeam: Record<string, string> = { a: "active", b: "backlog", e: "all" };
 const commandKeys: Record<string, CommandPage> = {
@@ -40,6 +31,14 @@ const commandKeys: Record<string, CommandPage> = {
   a: "assignee",
   l: "labels",
   e: "estimate",
+};
+
+/** What M and then a key ties the task at hand to. */
+const linkKeys: Record<string, LinkPage> = {
+  b: "blocked_by",
+  x: "blocks",
+  r: "related",
+  m: "duplicate",
 };
 
 function typingIn(target: EventTarget | null) {
@@ -122,7 +121,10 @@ export function taskPageKeys(s: TasksPageState, g: TaskPageGroups, a: TaskPageAc
       if (place) s.go({ kind: place });
       else if (list) s.go(team ? { kind: "team", id: team.id } : { kind: "all" }, list);
       else if (second === "t" && team && setup?.triage) s.go({ kind: "triage", id: team.id });
-      else if (second === "c" && team && setup?.cycle_weeks) {
+      else if (second === "w" && team && setup?.cycle_weeks) {
+        const [next] = cyclesInOrder(s.work.cycles, team.id).upcoming;
+        s.go(next ? { kind: "cycle", id: next.id } : { kind: "cycles", id: team.id });
+      } else if (second === "c" && team && setup?.cycle_weeks) {
         const now = currentCycle(s.work.cycles, team.id);
         s.go(now ? { kind: "cycle", id: now.id } : { kind: "cycles", id: team.id });
       } else if (second === "s" && team) s.go({ kind: "settings", id: team.id });
@@ -134,6 +136,7 @@ export function taskPageKeys(s: TasksPageState, g: TaskPageGroups, a: TaskPageAc
       else if (second === "t") s.setJumping("team");
       else if (second === "p") s.setJumping("project");
       else if (second === "v") s.setJumping("view");
+      else if (second === "c" && s.work.cycles.length) s.setJumping("cycle");
       else return false;
       return true;
     }
@@ -142,6 +145,11 @@ export function taskPageKeys(s: TasksPageState, g: TaskPageGroups, a: TaskPageAc
       else if (second === "t" && s.maker) s.setMakingTeam(true);
       else return false;
       return true;
+    }
+    if (first === "m") {
+      const page = linkKeys[second];
+      if (page) command(page);
+      return Boolean(page);
     }
     if (first === "v") {
       if (s.listing && layoutKeys[second]) updateDisplay({ layout: layoutKeys[second] });
@@ -161,7 +169,9 @@ export function taskPageKeys(s: TasksPageState, g: TaskPageGroups, a: TaskPageAc
     }
     if (mod && key === "z" && !event.shiftKey && !event.altKey) return a.undo();
     if (mod || event.altKey) return false;
-    if (!event.shiftKey && ["g", "o", "n", "v"].includes(key)) {
+    // An open task has the same keys for what it is tied to.
+    const linking = s.listing && !openId && !s.pageTask && targets.length > 0;
+    if (!event.shiftKey && (["g", "o", "n", "v"].includes(key) || (key === "m" && linking))) {
       sequence.current = key;
       window.setTimeout(() => {
         if (sequence.current === key) sequence.current = null;
@@ -179,6 +189,20 @@ export function taskPageKeys(s: TasksPageState, g: TaskPageGroups, a: TaskPageAc
   const modKeys = (event: KeyEvent) => {
     const key = event.key.toLowerCase();
     if (event.altKey) {
+      if (event.code === "KeyC" && targets.length) {
+        a.copy(targets.map(taskMarkdown).join("\n\n"), "Markdown");
+        return true;
+      }
+      if (event.code === "KeyP" && targets.length) {
+        const prompts = targets.map((task) =>
+          taskPrompt(
+            task,
+            s.teams.find((team) => team.id === task.team_id),
+          ),
+        );
+        a.copy(prompts.join("\n\n---\n\n"), "Prompt");
+        return true;
+      }
       if (event.code !== "KeyA") return false;
       const group = focused ? groupOf(focused) : undefined;
       if (group)
@@ -190,6 +214,8 @@ export function taskPageKeys(s: TasksPageState, g: TaskPageGroups, a: TaskPageAc
     if (event.shiftKey) {
       if (event.code === "Comma") {
         if (focused) a.copy(a.taskLink(focused), "Link");
+      } else if (event.code === "Period") {
+        if (focused) a.copy(taskBranch(focused), "Branch name");
       } else if (key === "d") a.changeTargets(targets, () => ({ due_on: "" }));
       else if (key === "m") command("team");
       else return false;
@@ -221,6 +247,19 @@ export function taskPageKeys(s: TasksPageState, g: TaskPageGroups, a: TaskPageAc
       s.setFilter(resetFilters(s.filter));
       return true;
     }
+    if (!event.shiftKey && event.code === "KeyV") {
+      s.startView();
+      return true;
+    }
+    if (!event.shiftKey && event.code === "KeyF" && focused) {
+      s.work.toggleFavorite("task", focused.id);
+      return true;
+    }
+    if (!event.shiftKey && /^Digit[1-9]$/.test(event.code)) {
+      const tab = s.list.tabs[Number(event.code.slice(5)) - 1];
+      if (tab) s.list.openTab(tab.id);
+      return Boolean(tab);
+    }
     if (event.code === "KeyT") {
       const keys = [...new Set(groups.map((group) => group.foldKey))];
       const allFolded = keys.every((item) => display.folded.includes(item));
@@ -243,6 +282,8 @@ export function taskPageKeys(s: TasksPageState, g: TaskPageGroups, a: TaskPageAc
     else if (key === "v") s.setDisplayOpen(true);
     else if (key === "d") command("due");
     else if (key === "p") command("project");
+    else if (key === "m") command("milestone");
+    else if (key === "e") command("estimate");
     else if (key === "c") command("cycle");
     else if (key === "h") command("remind");
     else if (key === "s") {
@@ -330,50 +371,6 @@ export function taskPageKeys(s: TasksPageState, g: TaskPageGroups, a: TaskPageAc
     }
   };
 
-  const inboxKeys = (event: KeyEvent) => {
-    const inbox = inboxActions(s, a);
-    const { current } = inbox;
-    if (event.metaKey || event.ctrlKey) return false;
-    if (event.altKey) {
-      if (event.code !== "KeyU") return false;
-      inbox.readAll();
-      return true;
-    }
-    if (event.key === "Backspace") {
-      if (event.shiftKey) inbox.clear(false);
-      else if (current) inbox.remove(current);
-      return true;
-    }
-    if (event.shiftKey) {
-      const taskId = current?.task?.id;
-      if (event.key.toLowerCase() !== "s" || !taskId) return false;
-      void s.work.follow(taskId, !s.work.subscriptions.includes(taskId));
-      return true;
-    }
-    switch (event.key) {
-      case "j":
-      case "ArrowDown":
-        inbox.step(1);
-        return true;
-      case "k":
-      case "ArrowUp":
-        inbox.step(-1);
-        return true;
-      case "u":
-        if (current) inbox.toggleRead(current);
-        return true;
-      case "h":
-        if (current) s.setSnoozing(true);
-        return true;
-      case "Escape":
-        if (!current) return false;
-        inbox.pick(undefined);
-        return true;
-      default:
-        return false;
-    }
-  };
-
   const listKeys = (event: KeyEvent) => {
     const mod = event.metaKey || event.ctrlKey;
     if (event.ctrlKey && event.shiftKey && /^Digit[1-9]$/.test(event.code)) {
@@ -385,6 +382,16 @@ export function taskPageKeys(s: TasksPageState, g: TaskPageGroups, a: TaskPageAc
     if (event.altKey) return altKeys(event);
     if (event.shiftKey) return shiftKeys(event.key.toLowerCase());
     return plainKeys(event);
+  };
+
+  /** What narrows and arranges a list of projects. */
+  const projectsKeys = (event: KeyEvent) => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return false;
+    const key = event.key.toLowerCase();
+    if (key === "f" && !event.shiftKey) s.setFilterOpen(true);
+    else if (key === "v" && event.shiftKey) s.setDisplayOpen(true);
+    else return false;
+    return true;
   };
 
   const projectKeys = (event: KeyEvent) => {
@@ -425,15 +432,22 @@ export function taskPageKeys(s: TasksPageState, g: TaskPageGroups, a: TaskPageAc
       return;
     }
     if (typingIn(event.target)) return;
+    const listsProjects =
+      s.scope.kind === "projects" ||
+      s.scope.kind === "team_projects" ||
+      (s.scope.kind === "view" && s.list.view?.kind === "projects");
     const keysOfView =
       s.scope.kind === "inbox"
-        ? inboxKeys
-        : s.scope.kind === "project" && !s.listing
-          ? projectKeys
-          : layout === "calendar"
-            ? calendarKeys
-            : listKeys;
-    const here = s.scope.kind === "inbox" || s.scope.kind === "project" || s.listing;
+        ? inboxKeys(s, a)
+        : listsProjects
+          ? projectsKeys
+          : s.scope.kind === "project" && !s.listing
+            ? projectKeys
+            : layout === "calendar"
+              ? calendarKeys
+              : listKeys;
+    const here =
+      s.scope.kind === "inbox" || s.scope.kind === "project" || listsProjects || s.listing;
     if (pageKeys(event) || (!s.pageTask && here && keysOfView(event))) taken(event);
   };
   return {

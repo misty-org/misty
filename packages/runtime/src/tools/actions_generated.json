@@ -997,7 +997,8 @@
         "mime",
         "content",
         "contentBase64",
-        "baseVersion"
+        "baseVersion",
+        "notebookId"
       ],
       "audience": "space_members",
       "card_covered": false,
@@ -2702,6 +2703,29 @@
       "undo": "none"
     },
     {
+      "action": "create",
+      "allowed_fields": [
+        "spaceId",
+        "title",
+        "kind",
+        "notebookId",
+        "markdown"
+      ],
+      "audience": "space_members",
+      "card_covered": false,
+      "domain": "notebook",
+      "fixed_limit": "none",
+      "home": "window",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "title"
+      ],
+      "safety": "write",
+      "summary": "Make a page, or a notebook that holds pages. It is private to the owner unless it goes into a notebook, which it then follows",
+      "undo": "trash"
+    },
+    {
       "action": "read",
       "allowed_fields": [
         "spaceId",
@@ -2709,7 +2733,7 @@
       ],
       "audience": "owner_only",
       "card_covered": true,
-      "domain": "canvas",
+      "domain": "notebook",
       "fixed_limit": "none",
       "home": "window",
       "read_sensitivity": "outside",
@@ -2718,29 +2742,53 @@
         "artifactId"
       ],
       "safety": "read",
-      "summary": "Read a Misty Canvas whiteboard (NOT a school website)",
+      "summary": "Read a page or a notebook as Markdown, with the pages the notebook holds",
       "undo": "none"
     },
     {
-      "action": "edit",
+      "action": "write",
       "allowed_fields": [
         "spaceId",
         "artifactId",
-        "ops"
+        "markdown",
+        "find",
+        "all",
+        "mode"
       ],
       "audience": "space_members",
       "card_covered": false,
-      "domain": "canvas",
+      "domain": "notebook",
       "fixed_limit": "none",
       "home": "window",
       "read_sensitivity": "public",
       "required_fields": [
         "spaceId",
         "artifactId",
-        "ops"
+        "markdown"
       ],
       "safety": "write",
-      "summary": "Edit a Misty Canvas whiteboard (NOT a school website)",
+      "summary": "Write Markdown on a page while people watch: at its end, in place of `find`, or in place of everything with mode \"replace\"",
+      "undo": "reverse_action"
+    },
+    {
+      "action": "move",
+      "allowed_fields": [
+        "spaceId",
+        "artifactId",
+        "notebookId"
+      ],
+      "audience": "space_members",
+      "card_covered": false,
+      "domain": "notebook",
+      "fixed_limit": "none",
+      "home": "window",
+      "read_sensitivity": "public",
+      "required_fields": [
+        "spaceId",
+        "artifactId"
+      ],
+      "safety": "write",
+      "summary": "Move a page into a notebook, or out of its notebook without `notebookId`. It never becomes visible to more people",
       "undo": "reverse_action"
     },
     {

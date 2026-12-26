@@ -9,7 +9,7 @@ use engine::adapter::{RequestAnswer, TurnInput};
 use engine::approvals::{same_owner, Grant};
 use engine::gate::{Gate, GateAsk, GateVerdict};
 use engine::hosted::{self, Call, Driver, Hooks, HostedSpec};
-use engine::items::Attachment;
+use engine::items::{Attachment, ItemBody};
 use engine::output::{EngineOutput, TerminalOutcome};
 use engine::transport::{CommandSpec, ProcessControl, Spawned, Spawner};
 use engine::turn_runner::Waker;
@@ -231,6 +231,15 @@ impl Spawner for HostSpawner {
                 }),
             })
         })
+    }
+}
+
+/// For a call that uses no tools.
+struct RefuseEverything;
+
+impl Gate for RefuseEverything {
+    fn decide(&self, _ask: GateAsk) -> BoxFuture<'static, GateVerdict> {
+        Box::pin(async { GateVerdict::Deny("Nothing may be used here.".to_owned()) })
     }
 }
 
@@ -680,6 +689,81 @@ impl Engines {
             "an engine session opened"
         );
         Ok(Reply::Engine(serde_json::json!({ "seq": 0 }).to_string()))
+    }
+
+    /// Asks an agent CLI one thing and waits for its answer, with the tokens it took. This is no conversation: it has
+    /// no journal, notice or snapshot, no device can see it, and whatever it asks permission for is refused.
+    pub(crate) async fn ask_once(
+        &self,
+        spec: HostedSpec,
+        text: String,
+        longest: Duration,
+    ) -> Result<(String, u64), String> {
+        let turn = spec.thread.to_string();
+        let (heard, mut hears) = tokio::sync::mpsc::unbounded_channel();
+        let driver = {
+            let _entered = self.runtime.enter();
+            hosted::open(
+                &spec,
+                Hooks {
+                    spawner: Arc::new(HostSpawner {
+                        processes: self.processes.clone(),
+                        run_id: turn.clone(),
+                        account: String::new(),
+                        grants: vec![(spec.folder.clone(), true)],
+                        next: Arc::new(AtomicU64::new(1)),
+                        runtime: self.runtime.clone(),
+                    }),
+                    gate: Arc::new(RefuseEverything),
+                    frames: None,
+                    out: Arc::new(move |output| {
+                        let _ = heard.send(output);
+                    }),
+                    waker: None,
+                },
+            )
+        };
+        let input = TurnInput {
+            turn: engine::TurnId::from(turn.as_str()),
+            text,
+            attachments: Vec::new(),
+            sender: String::new(),
+            intent: engine::items::InputIntent::TurnStart,
+        };
+        let answered = tokio::time::timeout(longest, async {
+            driver.send(input, turn.clone()).await?;
+            let (mut answer, mut tokens) = (String::new(), 0);
+            while let Some(output) = hears.recv().await {
+                match output {
+                    EngineOutput::UsageUpdated(usage) => {
+                        tokens = tokens.max(usage.thread_total.unwrap_or(usage.total));
+                    }
+                    EngineOutput::ItemUpserted(item) => match item.body {
+                        ItemBody::AssistantMessage { text, .. } => answer = text,
+                        ItemBody::ApprovalRequest { .. } | ItemBody::InputRequest { .. } => {
+                            return Err("the agent stopped to ask something".to_owned());
+                        }
+                        _ => {}
+                    },
+                    EngineOutput::Terminal(end) => {
+                        return match end.outcome {
+                            TerminalOutcome::Completed => Ok((answer, tokens)),
+                            // Its words may quote what it read, and this ends up in a log.
+                            TerminalOutcome::Failed { failure } => {
+                                Err(format!("the agent failed ({:?})", failure.class))
+                            }
+                            _ => Err("the agent was stopped".to_owned()),
+                        };
+                    }
+                    _ => {}
+                }
+            }
+            Err("the agent closed before it answered".to_owned())
+        })
+        .await
+        .unwrap_or_else(|_| Err("the agent took too long".to_owned()));
+        driver.close().await;
+        answered
     }
 
     pub(crate) fn send(

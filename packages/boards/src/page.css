@@ -1,3 +1,6 @@
+@import "tailwindcss" source(".");
+@import "@misty/ui/styles.css";
+
 html,
 body,
 #root {
@@ -11,40 +14,19 @@ body,
   -webkit-tap-highlight-color: transparent;
 }
 
-/* The canvas in the app's own colors. The variables come with the file, so they follow the theme. */
+/* The page in the app's own colors. The variables come with the file, so they follow the theme. */
 :root:root[data-theme] {
-  --app: var(--app-background);
-  --page: var(--app-background);
-  --panel: var(--app-background);
-  --pop: var(--app-raised);
-  --sunk: var(--app-raised);
-  --line: var(--app-line);
-  --line-2: var(--app-line-strong);
-  --fg: var(--app-ink);
-  --fg-2: var(--app-ink-quiet);
-  --fg-3: var(--app-ink-quiet);
-  --hover: var(--app-hover);
-  --press: var(--app-press);
-}
-
-/* The app's own header names the file, says who changed it and goes back, so the page doesn't say it again. */
-.app.compact .top,
-.app.compact .dmeta {
-  display: none;
+  --misty-theme-bg: var(--app-background);
+  --misty-theme-card: var(--app-raised);
+  --misty-theme-border: var(--app-line);
+  --misty-theme-border-strong: var(--app-line-strong);
+  --misty-theme-text: var(--app-ink);
+  --misty-theme-text-muted: var(--app-ink-quiet);
 }
 
 /* A caret says where the person writes. An outline around the whole page doesn't. */
-.misty-canvas-root :is(.ProseMirror, [contenteditable="true"]):focus-visible {
+.n-root [contenteditable="true"]:focus-visible {
   outline: none;
-}
-
-/* Knowing which canvases link here takes the whole Space, which the phone doesn't hold. */
-.lk-endhost {
-  display: none;
-}
-
-:root[data-reading] .tblh {
-  visibility: hidden;
 }
 
 .whiteboard {

@@ -1,4 +1,11 @@
-import { OptionSelect, SettingsRow, SettingsSection, Switch } from "@misty/ui";
+import {
+  Button,
+  OptionSelect,
+  SearchablePicker,
+  SettingsRow,
+  SettingsSection,
+  Switch,
+} from "@misty/ui";
 import { estimateScales } from "@misty/work/tasks/estimates";
 import type { EstimateScale, TeamSetup } from "@misty/work/tasks/task_types";
 import type { tasksAPI } from "./tasks_api";
@@ -11,6 +18,12 @@ const cycleLengths = [
     label: index ? `${index + 1} weeks` : "1 week",
   })),
 ];
+const ownZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const zoneName = (zone: string) => zone.replaceAll("_", " ");
+const zones = [...new Set([ownZone, "UTC", ...Intl.supportedValuesOf("timeZone")])].map((zone) => ({
+  value: zone,
+  label: zoneName(zone),
+}));
 const dayName = new Intl.DateTimeFormat(undefined, { weekday: "long", timeZone: "UTC" });
 /** The days of the week from Sunday, which the 3rd of January 2021 was. */
 const weekdays = Array.from({ length: 7 }, (_, day) => ({
@@ -31,6 +44,7 @@ export function TeamPlanningSection({
   const change = (next: Parameters<typeof onChange>[0]) =>
     void onChange(next).catch(() => undefined);
   const cycles = setup?.cycle_weeks ?? 0;
+  const zone = setup?.time_zone || ownZone;
   return (
     <SettingsSection>
       <SettingsRow
@@ -44,6 +58,19 @@ export function TeamPlanningSection({
           onCheckedChange={(triage) => change({ triage })}
         />
       </SettingsRow>
+      {setup?.triage ? (
+        <SettingsRow
+          label="Require a priority"
+          description="A task needs a priority before it can be accepted."
+        >
+          <Switch
+            aria-label="Require a priority"
+            disabled={!manage}
+            checked={setup.triage_priority ?? false}
+            onCheckedChange={(triage_priority) => change({ triage_priority })}
+          />
+        </SettingsRow>
+      ) : null}
       <SettingsRow label="Estimates" description="How big a task is.">
         <OptionSelect
           aria-label="Estimates"
@@ -67,21 +94,60 @@ export function TeamPlanningSection({
           onValueChange={(weeks) =>
             change({
               cycle_weeks: Number(weeks),
-              time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+              time_zone: zone,
             })
           }
         />
       </SettingsRow>
       {cycles ? (
-        <SettingsRow label="Cycles start on">
-          <OptionSelect
-            aria-label="Cycles start on"
-            disabled={!manage}
-            value={String(setup?.cycle_weekday ?? 1)}
-            options={weekdays}
-            onValueChange={(day) => change({ cycle_weekday: Number(day) })}
-          />
-        </SettingsRow>
+        <>
+          <SettingsRow label="Cycles start on">
+            <OptionSelect
+              aria-label="Cycles start on"
+              disabled={!manage}
+              value={String(setup?.cycle_weekday ?? 1)}
+              options={weekdays}
+              onValueChange={(day) => change({ cycle_weekday: Number(day) })}
+            />
+          </SettingsRow>
+          <SettingsRow label="Time zone" description="When a cycle's first day begins.">
+            <SearchablePicker
+              label="Time zone"
+              value={zone}
+              options={zones}
+              searchLabel="Search time zones…"
+              emptyLabel="No time zones match"
+              onPick={(time_zone) => change({ time_zone })}
+              trigger={
+                <Button variant="secondary" disabled={!manage}>
+                  {zoneName(zone)}
+                </Button>
+              }
+            />
+          </SettingsRow>
+          <SettingsRow
+            label="Add started tasks"
+            description="A task started outside a cycle joins the current one."
+          >
+            <Switch
+              aria-label="Add started tasks"
+              disabled={!manage}
+              checked={setup?.cycle_started ?? true}
+              onCheckedChange={(cycle_started) => change({ cycle_started })}
+            />
+          </SettingsRow>
+          <SettingsRow
+            label="Add finished tasks"
+            description="A task finished outside a cycle joins the current one."
+          >
+            <Switch
+              aria-label="Add finished tasks"
+              disabled={!manage}
+              checked={setup?.cycle_done ?? true}
+              onCheckedChange={(cycle_done) => change({ cycle_done })}
+            />
+          </SettingsRow>
+        </>
       ) : null}
     </SettingsSection>
   );

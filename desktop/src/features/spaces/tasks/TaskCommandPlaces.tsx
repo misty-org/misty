@@ -63,6 +63,16 @@ export const viewPlaces = (s: TasksPageState): PlaceChoice[] =>
     onPick: () => s.go({ kind: "view", id: view.id }),
   }));
 
+/** Every team's cycles, or those of the team at hand. */
+export const cyclePlaces = (s: TasksPageState): PlaceChoice[] =>
+  (s.team ? s.placeCycles : s.work.cycles).map((cycle) => ({
+    id: `cycle-${cycle.id}`,
+    label: s.team
+      ? cycleName(cycle)
+      : `${s.teams.find((team) => team.id === cycle.team_id)?.name ?? "A team"}: ${cycleName(cycle)}`,
+    onPick: () => s.go({ kind: "cycle", id: cycle.id }),
+  }));
+
 /** Every task that is read, then the projects, the views and the teams, for the page's search. */
 export const everything = (s: TasksPageState, open: (id: string) => void): PlaceChoice[] => [
   ...s.allKnown
@@ -99,11 +109,7 @@ export function commandPlaces(s: TasksPageState): PlaceChoice[] {
               },
             ]
           : []),
-        ...s.placeCycles.map((cycle) => ({
-          id: `cycle-${cycle.id}`,
-          label: cycleName(cycle),
-          onPick: () => s.go({ kind: "cycle", id: cycle.id }),
-        })),
+        ...cyclePlaces(s),
         {
           id: "team-settings",
           label: "Team settings",

@@ -40,6 +40,7 @@ pub(crate) mod job;
 mod kept_out;
 pub(crate) mod live_runs;
 pub(crate) mod mcp;
+mod memory_tools;
 pub mod models;
 pub mod modes;
 pub(crate) mod native_domains;

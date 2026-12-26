@@ -1,5 +1,6 @@
 import { notify } from "@misty/ui";
-import { inboxShown, inboxSnoozed } from "@misty/work/tasks/inbox_words";
+import { inboxListed } from "@misty/work/tasks/inbox_look";
+import { inboxShown } from "@misty/work/tasks/inbox_words";
 import type { InboxItem } from "@misty/work/tasks/project_types";
 import { tasksAPI } from "./tasks_api";
 import type { TaskPageActions } from "./use_task_page_actions";
@@ -8,8 +9,16 @@ import type { TasksPageState } from "./use_tasks_page_state";
 /** What the inbox lists, and what can be done with one of it or with all of it. */
 export function inboxActions(s: TasksPageState, a: TaskPageActions) {
   const { work, place, inboxId, setInboxId, setFocusId, setFetched, findTask } = s;
-  const items = inboxShown(work.inbox);
-  const snoozed = inboxSnoozed(work.inbox);
+  const projectOf = (item: InboxItem) =>
+    item.project_id ?? findTask(item.task?.id ?? null)?.project_id;
+  const { items, snoozed } = inboxListed(
+    work.inbox,
+    s.inboxLook.look,
+    projectOf,
+    inboxId ? { id: inboxId, wasUnread: s.inboxWasUnread } : undefined,
+  );
+  /** Nothing is left out, so what is done to all of it is done to the whole inbox. */
+  const whole = items.length === inboxShown(work.inbox).length;
   const listed = [...items, ...snoozed];
   const current = listed.find((item) => item.id === inboxId);
   const pick = (item: InboxItem | undefined) => {
@@ -17,6 +26,7 @@ export function inboxActions(s: TasksPageState, a: TaskPageActions) {
     const taskId = item?.task?.id;
     setFocusId(taskId ?? null);
     if (!item) return;
+    if (item.id !== inboxId) s.setInboxWasUnread(!item.read_at);
     if (!item.read_at) void work.updateInbox(item, { read: true });
     if (taskId && !findTask(taskId))
       void tasksAPI.task(place, taskId).then(
@@ -53,6 +63,8 @@ export function inboxActions(s: TasksPageState, a: TaskPageActions) {
   return {
     items,
     snoozed,
+    projectOf,
+    whole,
     current,
     pick,
     step: (direction: -1 | 1) => {
@@ -67,20 +79,31 @@ export function inboxActions(s: TasksPageState, a: TaskPageActions) {
       leave(item);
       removeAll([item], "Deleted from your inbox", () => tasksAPI.deleteInboxItem(place, item.id));
     },
-    readAll: () =>
+    /** Marks what is listed as read. What a filter leaves out stays as it is. */
+    readAll: () => {
+      const unread = items.filter((item) => !item.read_at).map((item) => item.id);
+      if (!whole && !unread.length) return;
       void work.changeInbox(
         (known) =>
           known.map((item) =>
-            item.read_at ? item : { ...item, read_at: new Date().toISOString() },
+            item.read_at || !(whole || unread.includes(item.id))
+              ? item
+              : { ...item, read_at: new Date().toISOString() },
           ),
-        () => tasksAPI.readInbox(place),
-      ),
+        () =>
+          whole
+            ? tasksAPI.readInbox(place)
+            : Promise.all(unread.map((id) => tasksAPI.updateInboxItem(place, id, { read: true }))),
+      );
+    },
+    /** Deletes what is listed, or only what was read of it. */
     clear: (all: boolean) => {
+      const gone = items.filter((item) => all || item.read_at);
       if (all || current?.read_at) pick(undefined);
-      removeAll(
-        items.filter((item) => all || item.read_at),
-        all ? "Inbox cleared" : "Read items deleted",
-        () => tasksAPI.clearInbox(place, all),
+      removeAll(gone, all && whole ? "Inbox cleared" : `${gone.length} deleted`, () =>
+        whole
+          ? tasksAPI.clearInbox(place, all)
+          : Promise.all(gone.map((item) => tasksAPI.deleteInboxItem(place, item.id))),
       );
     },
   };

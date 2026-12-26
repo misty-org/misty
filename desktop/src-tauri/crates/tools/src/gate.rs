@@ -83,7 +83,6 @@ pub struct GateInput<'a> {
     pub taint: &'a TaintState,
     pub card: &'a BotCardScope,
     pub target_bot_card: Option<&'a BotCardScope>,
-    pub target_is_public_memory: bool,
     /// The teams behind the tasks and the project the input names by id. Only the server knows them, so the host
     /// looks them up first. None when it didn't.
     pub involved_teams: Option<&'a [String]>,
@@ -190,16 +189,6 @@ pub fn evaluate_call(input: &GateInput<'_>) -> GateDecision {
     {
         return GateDecision::Ask {
             reason: "Automation scripts require your approval on creation and after every change, even in bypass mode.".into(),
-        };
-    }
-
-    // Editing a public memory file always asks owner.
-    if input.domain == "memory"
-        && matches!(input.action, "write" | "move")
-        && input.target_is_public_memory
-    {
-        return GateDecision::Ask {
-            reason: "Editing or moving a public memory file asks for your approval.".into(),
         };
     }
 

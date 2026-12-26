@@ -10,6 +10,7 @@ export const chatToolInfo: Record<ChatTool, { name: string; icon: LucideIcon; co
   terminal: { name: "Terminal", icon: chatToolIcons.terminal, command: "chat.terminal" },
   simulator: { name: "Simulator", icon: Smartphone, command: "workspace.show_simulator" },
   tasks: { name: "Background tasks", icon: chatToolIcons.tasks, command: "chat.background_tasks" },
+  memory: { name: "Memory", icon: chatToolIcons.memory, command: "chat.memory" },
 };
 
 export const paneOrder: ChatPane[] = [
@@ -19,4 +20,5 @@ export const paneOrder: ChatPane[] = [
   "terminal",
   "simulator",
   "tasks",
+  "memory",
 ];

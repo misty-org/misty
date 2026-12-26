@@ -75,6 +75,8 @@ export function TasksBody(props: TaskViewProps) {
     ) : (
       <EmptyState title="No tasks with dates" />
     );
-  if (!g.groups.length) return <NoTasks s={s} title={nothingIn[s.view.id] ?? "No tasks here"} />;
+  // A list that isn't grouped is one group, which is there even while it is empty.
+  if (g.groups.every((group) => group.key === "none" && !group.tasks.length))
+    return <NoTasks s={s} title={nothingIn[s.view.id] ?? "No tasks here"} />;
   return <TaskList {...props} />;
 }

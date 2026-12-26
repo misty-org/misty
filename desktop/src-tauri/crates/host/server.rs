@@ -343,6 +343,7 @@ pub(crate) fn start_with(
             remote.runtime.spawn(async move {
                 r.sync_account_trust_now().await;
                 r.read_queue();
+                r.look_at_memory();
             });
         }));
     }

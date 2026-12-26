@@ -78,8 +78,10 @@ and can take it over; it is signed out of every site, on a store of its own that
 tab closes. Calling it again with a url you already opened returns that tab. When a page needs the person (a sign-in, a CAPTCHA, a confirmation), call \
 browser_request_user_action instead of asking in text.";
 
-const RECALL_INSTRUCTIONS: &str = "The recall tool searches your own memory: your notes and your \
-earlier chat with this person. Use it before saying you don't remember.";
+const RECALL_INSTRUCTIONS: &str = "The recall tool searches what Misty remembers for this person: \
+facts, past chats and jobs, how-tos, your notes and your earlier chat. Use it before saying you don't \
+remember. When they tell you something worth keeping (a decision, a date, how they like things done), or \
+ask you to remember it, save one short sentence with memory({ action: \"remember\", ... }).";
 const GATEWAY_INSTRUCTIONS: &str = "Call help() to list the Misty domains available to this run. \
 Call a domain with { action, ... }, or call help({ domain, action }) for its schema.";
 const SAVE_AS: &str = "saveAs";
@@ -206,51 +208,16 @@ async fn call_tool(app: &AppHandle, caller: &Caller, params: &Value) -> Value {
         let arguments = params["arguments"].clone();
         return crate::buddy::tools::call(app, &caller.run_id, name, arguments).await;
     }
-    if name == super::recall::RECALL {
-        let Some(body) = super::runs::request_of(&caller.run_id) else {
-            return tool_error("Recall needs your chat's run, and Misty can't find it.".into());
-        };
-        let text = |key: &str| body[key].as_str().unwrap_or("").to_string();
-        let query = params["arguments"]["query"]
-            .as_str()
-            .unwrap_or("")
-            .to_string();
-        if query.trim().is_empty() {
-            return tool_error("Say what to look for.".into());
-        }
-        let limit = params["arguments"]["limit"].as_u64().unwrap_or(8) as usize;
-        let (account, agent, engine) = (
-            text("account"),
-            text("agent_id"),
-            body["engine"]["id"].as_str().unwrap_or("").to_string(),
-        );
-        let folder = super::runs::folder_of(&caller.run_id);
-        let store = tauri::Manager::state::<crate::app::runtime::MistyRuntime>(app)
-            .environment
-            .store();
-        let found = tokio::task::spawn_blocking(move || {
-            super::recall::search(
-                &store,
-                &account,
-                &agent,
-                &engine,
-                folder.as_deref(),
-                &query,
-                limit,
-            )
-        })
-        .await
-        .unwrap_or_else(|error| Err(error.to_string()));
-        return match found {
-            Ok(text) => json!({ "content": [{ "type": "text", "text": text }] }),
-            Err(message) => tool_error(message),
-        };
-    }
     let wire = params["_meta"]["claudecode/toolUseId"]
         .as_str()
         .filter(|id| !id.is_empty());
     if let Some(wire) = wire {
         super::bridge::note_mcp_call(wire, &format!("mcp__misty__{name}"), &params["arguments"]);
+    }
+    if name == super::recall::RECALL {
+        let mut params = params.clone();
+        params["arguments"]["action"] = json!("recall");
+        return domains::dispatch(app, caller, "memory", &params, wire).await;
     }
     if super::domain_router::is_domain_tool(name) {
         return domains::dispatch(app, caller, name, params, wire).await;

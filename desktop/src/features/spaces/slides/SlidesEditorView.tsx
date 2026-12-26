@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FramedPage, PaneLoading, ToolSuspense, lazyTool, notify } from "@misty/ui";
+import { PaneLoading, ToolSuspense, lazyTool, notify } from "@misty/ui";
 import type { SlidesHost } from "@misty/ui/slides";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
 import { announceArtifact } from "@/features/spaces/artifacts/artifact_events";
@@ -173,14 +173,12 @@ export function SlidesEditorView({ artifact }: { artifact: Artifact }) {
 
   if (loaded.state !== "ready" || !host) {
     return (
-      <FramedPage>
-        <PaneLoading
-          label="Opening the presentation"
-          what="the presentation"
-          error={loaded.state === "failed" ? loaded.error : null}
-          onRetry={() => setRound((value) => value + 1)}
-        />
-      </FramedPage>
+      <PaneLoading
+        label="Opening the presentation"
+        what="the presentation"
+        error={loaded.state === "failed" ? loaded.error : null}
+        onRetry={() => setRound((value) => value + 1)}
+      />
     );
   }
   return (

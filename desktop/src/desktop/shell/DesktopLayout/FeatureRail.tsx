@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Blocks, FolderTree, List, MessagesSquare, PanelsTopLeft } from "lucide-react";
+import { Blocks, Brain, List, MessagesSquare, PanelsTopLeft } from "lucide-react";
 import { AppRail, MenuCheckItem, spaceIcons, type AppRailItem } from "@misty/ui";
 import { type WorkspaceView } from "@/features/app-windows";
 import { spaceArtifactsPath, useSpacesStore } from "@/features/spaces";
@@ -91,7 +91,7 @@ export function FeatureRail({
     {
       id: "memory",
       label: "Memory",
-      icon: <FolderTree />,
+      icon: <Brain />,
       active: section === "memory",
       onSelect: () => open(memoryPath),
     },

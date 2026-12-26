@@ -36,7 +36,7 @@ import {
   useLatestTurnLimits,
 } from "./chat_session";
 import { formatTokens, usageFacts } from "@misty/work/conversation/chat_usage";
-import { useChatDialog } from "./side_panel_store";
+import { useSidePanel } from "./side_panel_store";
 
 const MIN_SPIN_MS = 600;
 
@@ -121,7 +121,7 @@ export function SessionSection({
         <ActivityRow
           icon={Brain}
           label="Memory"
-          onOpen={() => useChatDialog.getState().show({ kind: "memory" })}
+          onOpen={() => useSidePanel.getState().open("memory")}
         />
       )}
       {usageFacts(usage).map((fact) => (

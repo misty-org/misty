@@ -16,7 +16,8 @@ import {
   type SpaceTask,
   type TaskChange,
 } from "@misty/work/tasks/task_types";
-import type { TasksPageState } from "./use_tasks_page_state";
+import { needsPriority } from "@misty/work/tasks/task_columns";
+import type { HeldChange, LinkPage, TasksPageState } from "./use_tasks_page_state";
 import { looks } from "./task_display";
 import type { ShownGroup, TaskPageGroups } from "./use_task_page_groups";
 
@@ -24,6 +25,14 @@ export type Press = { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean };
 
 /** How many changes ⌘Z can take back. */
 const undoLimit = 50;
+
+/** How one task is tied to another one, between their keys. */
+const linkWords: Record<LinkPage, string> = {
+  duplicate: "is a duplicate of",
+  blocked_by: "is blocked by",
+  blocks: "blocks",
+  related: "is related to",
+};
 
 const tasksWord = (count: number) => (count === 1 ? "1 task" : `${count} tasks`);
 const keysOf = (tasks: readonly SpaceTask[]) =>
@@ -77,20 +86,34 @@ export function useTaskPageActions(s: TasksPageState, g: TaskPageGroups) {
         throw error;
       },
     );
+  const setupOf = (task: SpaceTask) => data.setups.find((item) => item.team_id === task.team_id);
+  const waits = (task: SpaceTask, next: TaskChange) => needsPriority(task, next, setupOf(task));
+  /** Keeps changes back until the priority their team asks for is picked. */
+  const askPriority = (held: HeldChange[]) => {
+    s.setHeld(held);
+    s.setCommanding("priority");
+  };
   /** Changes some tasks, each in its own way, and can take all of it back at once. */
   const changeAll = async (
     tasks: readonly SpaceTask[],
     changeOf: (task: SpaceTask) => TaskChange | undefined,
   ) => {
-    const changes = tasks.flatMap((task) => {
+    const wanted = tasks.flatMap((task) => {
       const next = changeOf(task);
       return next ? [{ task, next, back: undoing(task, next, s.allKnown) }] : [];
     });
+    const held = wanted.filter(({ task, next }) => waits(task, next));
+    if (held.length) askPriority(held.map(({ task, next }) => ({ id: task.id, change: next })));
+    const changes = wanted.filter((item) => !held.includes(item));
     if (!changes.length) return undefined;
     const saved = await Promise.all(changes.map(({ task, next }) => save(task, next)));
     return undoable(() => Promise.all(changes.map(({ back }, at) => save(saved[at]!, back))));
   };
   const change = async (task: SpaceTask, next: TaskChange) => {
+    if (waits(task, next)) {
+      askPriority([{ id: task.id, change: next }]);
+      return task;
+    }
     const back = undoing(task, next, s.allKnown);
     const saved = await save(task, next);
     // The text has its own undo, in the editor.
@@ -344,20 +367,21 @@ export function useTaskPageActions(s: TasksPageState, g: TaskPageGroups) {
       () => notify({ message: `You'll be reminded ${words}` }),
       failed("The reminder couldn't be set."),
     );
-  /** Says a task is the same as another one, which closes it. */
-  const markDuplicate = (task: SpaceTask, other: SpaceTask) =>
-    void tasksAPI.addRelation(task.space_id, task.id, other.id, "duplicate").then(
+  /** Ties a task to another one. Being a duplicate closes it. */
+  const relate = (task: SpaceTask, other: SpaceTask, kind: LinkPage) =>
+    void tasksAPI.addRelation(task.space_id, task.id, other.id, kind).then(
       () =>
-        did(`${task.key} is a duplicate of ${other.key}`, async () => {
+        did(`${task.key} ${linkWords[kind]} ${other.key}`, async () => {
           const { relations } = await tasksAPI.task(task.space_id, task.id);
           const made = relations.find(
-            (item) => relationKind(item) === "duplicate" && item.task.id === other.id,
+            (item) => relationKind(item) === kind && item.task.id === other.id,
           );
           if (made) await tasksAPI.removeRelation(task.space_id, task.id, made.id);
-          await save(task, { status: task.status });
+          if (kind === "duplicate") await save(task, { status: task.status });
         }),
       failed("That couldn't be saved."),
     );
+  const markDuplicate = (task: SpaceTask, other: SpaceTask) => relate(task, other, "duplicate");
 
   /** Puts time for a task in the owner's calendar. */
   const plan = (task: SpaceTask) =>
@@ -386,12 +410,11 @@ export function useTaskPageActions(s: TasksPageState, g: TaskPageGroups) {
       () => undefined,
     );
 
-  const fieldsOf = (task: SpaceTask) =>
-    data.setups.find((item) => item.team_id === task.team_id)?.fields ?? [];
+  const fieldsOf = (task: SpaceTask) => setupOf(task)?.fields ?? [];
   const chips: TaskChipContext = {
     peopleOf: (task) => people.of(task.space_id),
     labelsOf: (task) => data.labels.filter((label) => label.space_id === task.space_id),
-    setupOf: (task) => data.setups.find((setup) => setup.team_id === task.team_id),
+    setupOf,
     projects: s.work.projects,
     cycles: s.work.cycles,
     onChange: quietChange,
@@ -425,6 +448,7 @@ export function useTaskPageActions(s: TasksPageState, g: TaskPageGroups) {
     plan,
     narrowTo,
     remind,
+    relate,
     markDuplicate,
     pickedTasks,
     focused,

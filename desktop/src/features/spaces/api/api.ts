@@ -147,6 +147,7 @@ export function spaceErrorMessage(code: string | undefined, fallback: string): s
     folder_direct_transfer_unavailable:
       "This server can't share folders yet: its file storage isn't set up for direct uploads.",
     folder_blobs_missing: "Some files didn't finish uploading. Try again.",
+    priority_required: "This team asks for a priority before a task leaves triage.",
     invalid_request: "Misty could not validate that request.",
     internal_error: "Misty could not load this Space right now. Try again in a moment.",
   };

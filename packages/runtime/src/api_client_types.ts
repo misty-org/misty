@@ -26,6 +26,11 @@ export interface SpaceArtifact {
   updated_by?: string;
   created_at?: string;
   updated_at?: string;
+  /** A notebook holds pages. */
+  notebook?: boolean;
+  notebook_id?: string;
+  /** Whether everyone in the Space can open it. */
+  open?: boolean;
 }
 
 export interface SpaceArtifactPage {
@@ -175,42 +180,13 @@ export interface SpaceRole {
 
 export type MemoryOrigin = "you" | "agent" | "website" | "teammate";
 
-export interface MemoryFileItem {
+export interface MemoryHit {
+  kind: "fact" | "event" | "how_to";
   id: string;
-  server_id?: string;
-  space_id: string | null;
-  owner_user_id: string;
-  owner_display_name?: string;
-  path: string;
-  content: string;
-  byte_size?: number;
-  is_public: boolean;
-  version: number;
-  last_writer_kind?: "user" | "bot";
-  last_writer_id?: string;
-  origin: MemoryOrigin;
-  source_detail?: string;
-  checked_version?: number;
-  checked_at?: string | null;
-  departed_at?: string | null;
-  move_deadline_at?: string | null;
-  trashed_at?: string | null;
-  created_at?: string;
-  updated_at?: string;
-}
-
-export interface MemoryFileSearchHit {
-  id: string;
-  space_id: string | null;
-  owner_user_id: string;
-  owner_display_name?: string;
-  path: string;
-  is_public: boolean;
-  origin: MemoryOrigin;
-  source_detail?: string;
-  snippet: string;
-  version: number;
-  updated_at?: string;
+  line: string;
+  when: string;
+  owner_name?: string;
+  needs_look?: boolean;
 }
 
 export interface ArtifactsClient {
@@ -222,6 +198,8 @@ export interface ArtifactsClient {
     mime?: string;
     path?: string;
     id?: string;
+    /** The notebook it goes into. Without one it is private to whoever makes it. */
+    notebookId?: string;
     bytes: Uint8Array;
   }): Promise<SpaceArtifact>;
   saveVersion(
@@ -369,38 +347,11 @@ export interface SpacesClient {
 }
 
 export interface MemoryClient {
-  list(options?: {
-    spaceId?: string;
-    prefix?: string;
-    includeTeammates?: boolean;
-    includeTrash?: boolean;
-  }): Promise<MemoryFileItem[]>;
-  get(fileId: string): Promise<MemoryFileItem>;
-  readByPath(input: { spaceId: string; path: string; ownerUserId?: string }): Promise<MemoryFileItem>;
-  search(input: {
-    query: string;
-    spaceId?: string;
-    includeTeammates?: boolean;
-    limit?: number;
-  }): Promise<MemoryFileSearchHit[]>;
-  write(input: {
-    spaceId: string;
-    path: string;
-    content: string;
-    expectedVersion?: number;
-    origin?: MemoryOrigin;
-    sourceDetail?: string;
-  }): Promise<MemoryFileItem>;
-  move(
-    fileId: string,
-    input: { targetSpaceId?: string; targetPath: string; expectedVersion: number },
-  ): Promise<MemoryFileItem>;
-  trash(fileId: string, expectedVersion: number): Promise<MemoryFileItem>;
-  restore(fileId: string): Promise<MemoryFileItem>;
-  requestPublic(
-    fileId: string,
-    input: { expectedVersion: number; reason?: string },
-  ): Promise<Record<string, unknown>>;
+  recall(query: string, limit?: number): Promise<MemoryHit[]>;
+  open(id: string): Promise<Record<string, unknown>>;
+  /** Keeps one fact for the owner alone. With a title the text is offered to them as a how-to. */
+  remember(input: { text: string; subjects?: string[]; replacesId?: string; title?: string }): Promise<unknown>;
+  forget(id: string): Promise<void>;
 }
 
 export interface CalendarClient {

@@ -1,56 +1,50 @@
-import { afterSheet, ActionSheet, BottomSheet, Button, Spinner, Text } from "@misty/ui-native";
-import { whiteboardText } from "@misty/work/files/whiteboard_file";
-import { FileText, Frame, NotebookText, PenLine, Presentation, Table2, Upload } from "lucide-react-native";
+import { afterSheet, ActionSheet, BottomSheet, Button, FileKindMark, Icon, Spinner, Text } from "@misty/ui-native";
+import { Upload } from "lucide-react-native";
 import { View } from "react-native";
 import { useDoing } from "@/model/asked";
 import { useChats } from "@/model/chat_store";
-import { useLibrary } from "@/model/library_store";
-import { OfficeFile, type OfficeKind } from "../../modules/office";
-import { keptFile } from "./contents";
-import { freeName, uploadFiles } from "./upload";
+import type { LibraryFile } from "@/model/library_types";
+import { titleOf } from "./kinds";
+import { makeFile } from "./new_file";
+import { uploadFiles } from "./upload";
 
-/** An empty canvas as its file holds it. */
-const canvasText = `${JSON.stringify({ format: "misty-canvas", version: 1, state: "" }, null, 2)}\n`;
+const pages = [
+  ["page", "Page"],
+  ["docs", "Doc"],
+  ["sheets", "Sheet"],
+  ["slides", "Slides"],
+  ["whiteboard", "Whiteboard"],
+] as const;
 
-/** Adds to the open Space's Library. */
-export function NewFileSheet({ open, onClose, onAdded }: { open: boolean; onClose: () => void; onAdded: (id: string) => void }) {
-  const spaceId = useChats((state) => state.spaceId);
-  const add = useLibrary((state) => state.add);
+/** Makes something new in the open Space's Library, or in one of its notebooks. */
+export function NewFileSheet({ open, notebook, onClose, onAdded }: { open: boolean; notebook?: LibraryFile; onClose: () => void; onAdded: (id: string) => void }) {
+  const openSpace = useChats((state) => state.spaceId);
+  const spaceId = notebook?.spaceId ?? openSpace;
   const { doing, problem, setProblem, run } = useDoing();
+  // In a notebook it is seen by whoever sees that. Otherwise only by who made it.
+  const place = notebook ? { notebookId: notebook.id } : undefined;
 
-  const makeOffice = async (kind: OfficeKind, title: string, format: string) => {
-    const name = freeName(spaceId, title, `.${format}`);
-    const made = await OfficeFile.open(kind);
-    const to = keptFile(name);
-    const { size } = await made.save(format, to.uri).finally(() => made.close());
-    onAdded(await add(spaceId, name, to.uri, size));
-  };
-  const makeText = async (title: string, extension: string, text: string) => {
-    const name = freeName(spaceId, title, extension);
-    const to = keptFile(name);
-    to.writeSync(text);
-    onAdded(await add(spaceId, name, to.uri, to.size));
-  };
   const upload = async () => {
-    const added = await uploadFiles(spaceId);
+    const added = await uploadFiles(spaceId, place);
     if (added.length === 1) onAdded(added[0]!);
   };
   // The phone's own file picker, and what is said meanwhile, can't rise while this sheet is leaving.
   const start = (what: string, work: () => Promise<void>) => () => afterSheet(() => run(what, work));
+  const row = (kind: (typeof pages)[number][0] | "notebook", label: string) => ({
+    label,
+    face: <FileKindMark bare kind={kind} />,
+    onPress: start(`Making the ${label.toLowerCase()}`, async () => onAdded(await makeFile(spaceId, kind, place))),
+  });
   return (
     <>
       <ActionSheet
         open={open}
         onClose={onClose}
-        label="Add to the library"
+        label={notebook ? `New in ${titleOf(notebook.name)}` : "New in the library"}
         rows={[
-          { label: "New document", icon: FileText, onPress: start("Making the document", () => makeOffice("docs", "Untitled document", "docx")) },
-          { label: "New sheet", icon: Table2, onPress: start("Making the sheet", () => makeOffice("sheets", "Untitled sheet", "xlsx")) },
-          { label: "New presentation", icon: Presentation, onPress: start("Making the presentation", () => makeOffice("slides", "Untitled presentation", "pptx")) },
-          { label: "New note", icon: NotebookText, onPress: start("Making the note", () => makeText("Untitled note", ".md", "\n")) },
-          { label: "New canvas", icon: Frame, onPress: start("Making the canvas", () => makeText("Untitled canvas", ".canvas", canvasText)) },
-          { label: "New whiteboard", icon: PenLine, onPress: start("Making the whiteboard", () => makeText("Untitled whiteboard", ".excalidraw", whiteboardText())) },
-          { label: "Upload files", icon: Upload, onPress: start("", upload) },
+          ...(notebook ? [] : [row("notebook", "Notebook")]),
+          ...pages.map(([kind, label]) => row(kind, label)),
+          { label: "Upload files", face: <Icon icon={Upload} size="detail" color="cream-muted" />, onPress: start("", upload) },
         ]}
       />
       <BottomSheet

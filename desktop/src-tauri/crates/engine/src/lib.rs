@@ -16,6 +16,7 @@ pub mod ids;
 pub mod item_store;
 pub mod items;
 pub mod jsonl;
+pub mod memory_brief;
 pub mod modes;
 pub mod output;
 pub mod redact;

@@ -380,6 +380,16 @@ async fn launch(
     let typed = body["prompt"].as_str().unwrap_or("");
     let prompt = with_attached_files(typed.to_string(), &files);
     let fresh = session.is_none();
+    // Memory goes in front of the first message as marked reference data, never into the instructions, and stays the
+    // same for the whole chat. An agent working for another one gets what it needs from that one.
+    let starts_with_memory =
+        fresh && facts.parent_run_id.is_empty() && !facts.is_bot && !typed.trim_start().starts_with('/');
+    let memory = if starts_with_memory {
+        super::memory_tools::start(app, &facts, typed).await
+    } else {
+        None
+    };
+    let prompt = memory.map_or(prompt.clone(), |memory| format!("{memory}\n\n{prompt}"));
     let system = system_text([
         agent_note(&body["agent"]),
         Some(work_note(

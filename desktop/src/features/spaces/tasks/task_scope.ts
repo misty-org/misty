@@ -21,6 +21,24 @@ export type ThingPlace = "cycle" | "project" | "view";
 export type TaskScope =
   { kind: OwnPlace | SpacePlace } | { kind: TeamPlace | ThingPlace; id: string };
 
+/** Where G and then a key goes, whatever the page shows. */
+export const placeKeys: Record<string, OwnPlace | SpacePlace> = {
+  i: "inbox",
+  m: "mine",
+  r: "reviews",
+  d: "calendar",
+  h: "home",
+  p: "projects",
+  v: "views",
+  u: "views",
+  l: "labels",
+};
+/** The keys that go to a place, as they read beside it. */
+export function placeShortcut(place: OwnPlace | SpacePlace): string | undefined {
+  const key = Object.keys(placeKeys).find((item) => placeKeys[item] === place);
+  return key && `G then ${key.toUpperCase()}`;
+}
+
 const teamPlaces: readonly string[] = [
   "team_home",
   "triage",

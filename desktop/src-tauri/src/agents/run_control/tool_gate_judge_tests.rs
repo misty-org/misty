@@ -352,7 +352,7 @@ async fn a_family_loop_stops_at_a_run_already_counted() {
 }
 
 #[test]
-fn memory_actions_obey_plan_mode_and_permanent_delete_is_prohibited() {
+fn memory_is_read_and_kept_without_asking_but_not_forgotten() {
     let (_directory, store) = store();
     let memory = |facts: &RunFacts, action: &str| {
         judge(
@@ -360,22 +360,23 @@ fn memory_actions_obey_plan_mode_and_permanent_delete_is_prohibited() {
             facts,
             &runs(),
             "app.misty.memory",
-            json!({ "action": action, "scope": "space", "id": "m" }),
+            json!({ "action": action, "text": "Likes tea", "id": "fact_1" }),
         )
     };
     let planning = facts(true, true, true);
-    for action in ["list", "read", " read "] {
+    for action in ["recall", "open", " open "] {
         runs_with(memory(&planning, action));
     }
-    for action in ["save", "update", "write", "trash"] {
+    for action in ["remember", "forget"] {
         assert_eq!(refused_code(memory(&planning, action)), "plan_mode");
     }
-    for action in ["delete", " delete ", "\u{feff}delete"] {
+    for action in ["write", "delete", "request_public"] {
         assert_eq!(
             refused_code(memory(&facts(true, true, false), action)),
-            "disallowed_action"
+            "unknown_action"
         );
     }
-    asked(memory(&asking(), "save"));
-    runs_with(memory(&auto(), "save"));
+    runs_with(memory(&asking(), "remember"));
+    asked(memory(&asking(), "forget"));
+    runs_with(memory(&auto(), "forget"));
 }

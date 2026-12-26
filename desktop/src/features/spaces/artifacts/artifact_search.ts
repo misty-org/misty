@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useSpaceTeams } from "@/features/spaces/tasks/use_tasks";
-import { artifactKind, artifactKindNames, formatArtifactBytes } from "./artifact_kinds";
-import { spaceArtifactsPath } from "./artifacts_route";
+import { libraryItemPath } from "@/features/spaces/rooms/room_kinds";
+import { artifactTypeLabel, formatArtifactBytes } from "./artifact_kinds";
 import type { Artifact } from "./artifact_types";
 import { useSpaceArtifacts } from "./use_space_artifacts";
 
@@ -12,13 +12,6 @@ export interface FoundArtifact {
   size: string;
   app: string;
   route: string;
-}
-
-export function artifactOpenRoute(
-  spaceId: string,
-  artifact: Pick<Artifact, "id">,
-): { route: string; app: string } {
-  return { route: spaceArtifactsPath(spaceId, artifact.id), app: "" };
 }
 
 export function useSearchableArtifacts(spaceId: string): {
@@ -32,10 +25,11 @@ export function useSearchableArtifacts(spaceId: string): {
     const names = new Map(teams.map((team) => [team.id, team.name]));
     return artifacts.map((artifact) => ({
       artifact,
-      kind: artifactKindNames[artifactKind(artifact)],
+      kind: artifact.notebook ? "Notebook" : artifactTypeLabel(artifact),
       project: names.get(artifact.project_id ?? "") ?? "",
       size: formatArtifactBytes(artifact.size),
-      ...artifactOpenRoute(spaceId, artifact),
+      app: "",
+      route: libraryItemPath(artifact),
     }));
   }, [spaceId, artifacts, teams]);
   return { artifacts: found, loading: Boolean(spaceId) && !loaded && !error };

@@ -445,7 +445,7 @@ mod tests {
         assert!(verify_reported_tools(&[], &cfg).is_ok());
         assert!(verify_reported_tools(
             &[
-                "mcp__misty__memory_read".into(),
+                "mcp__misty__memory_recall".into(),
                 "mcp__misty__calendar_read".into(),
             ],
             &cfg
@@ -453,7 +453,7 @@ mod tests {
         .is_ok());
         let err = verify_reported_tools(
             &[
-                "mcp__misty__memory_read".into(),
+                "mcp__misty__memory_recall".into(),
                 "Bash".into(),
                 "WebFetch".into(),
             ],

@@ -38,21 +38,6 @@ function viewsOfPage(layout: WorkspaceLayout, route: string): WorkspaceView[] {
     );
 }
 
-const libraryListPath = /^\/library\/?$|^\/spaces\/[^/]+\/artifacts\/?$/;
-
-function pathOf(route: string) {
-  return route.split(/[?#]/)[0] ?? "";
-}
-
-function viewsToReuse(layout: WorkspaceLayout, route: string): WorkspaceView[] {
-  const views = viewsOfPage(layout, route);
-  if (pageOfRoute(route) !== "library") return views;
-  const list = libraryListPath.test(pathOf(route));
-  return views.filter((view) =>
-    list ? libraryListPath.test(pathOf(view.route)) : pathOf(view.route) === pathOf(route),
-  );
-}
-
 export function workspaceOpenActions(
   set: StoreApi<WorkspaceStore>["setState"],
   get: () => WorkspaceStore,
@@ -115,7 +100,7 @@ export function workspaceOpenActions(
       // An empty pane beside another was opened to hold what is picked next.
       const fillsSplit = replacePane && dockLeaves(current.layout.root).length > 1;
       if (!request.forceNew && !fillsSplit) {
-        const [open] = viewsToReuse(current.layout, request.route);
+        const [open] = viewsOfPage(current.layout, request.route);
         if (open && request.background) return open;
         if (open) {
           get().focusView(open.id);

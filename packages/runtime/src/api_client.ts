@@ -262,6 +262,7 @@ export function createDirectSpaceClients(options: ServerApiOptions): DirectSpace
         mime: input.mime ?? "application/octet-stream",
         path: input.path ?? "",
         upload_id: uploadId,
+        ...(input.notebookId ? { notebook_id: input.notebookId } : {}),
       });
     },
     async saveVersion(artifactId, bytes, input) {

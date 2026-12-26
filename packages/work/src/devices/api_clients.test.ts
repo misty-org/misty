@@ -3,6 +3,7 @@ import { createBotAutomationsApi } from "../bots/bot_automations_api";
 import { createBotExchangesApi } from "../bots/bot_exchanges_api";
 import { createBotJobsApi } from "../bots/bot_jobs_api";
 import { createCalendarApi } from "../calendar/calendar_api";
+import { createMemoryApi } from "../memory/memory_api";
 import { createMemoryFilesApi } from "../memory/memory_files_api";
 import { createPagesApi } from "../pages/pages_api";
 import { createDeviceTrustApi } from "./device_trust_api";
@@ -50,37 +51,45 @@ describe("@misty/work M2-M14 API client factories", () => {
     ]);
   });
 
-  it("memory_files_api routes all unified memory file operations including check and bulk make-private", async () => {
+  it("memory_api and memory_files_api route what the Memory page does", async () => {
     const { calls, request } = makeRecorder();
-    const api = createMemoryFilesApi(request);
+    const memory = createMemoryApi(request);
+    const files = createMemoryFilesApi(request);
 
-    await api.list({ spaceId: "sp_1", includeTeammates: true });
-    await api.get("mf_1");
-    await api.versions("mf_1");
-    await api.search({ query: "plan", spaceId: "sp_1", limit: 10 });
-    await api.write({ space_id: "sp_1", path: "a.md", content: "hi" });
-    await api.move("mf_1", { target_path: "b.md", expected_version: 1 });
-    await api.check("mf_1", 1);
-    await api.setPublic("mf_1", { is_public: true, expected_version: 1 });
-    await api.makeFolderAllPrivate("sp_1", "shared/");
-    await api.trash("mf_1", 2);
-    await api.restore("mf_1");
-    await api.emptyTrash("sp_1");
+    expect((await memory.graph("sp_1")).facts).toEqual([]);
+    await memory.fact("fact_1");
+    await memory.updateFact("fact_1", { private: true });
+    await memory.forget("facts", "fact_1");
+    await memory.restore("events", "event_1");
+    await memory.recall("launch", "sp_1");
+    await memory.updateRefresh({ now: true });
+    await memory.answerOffer("offer_1", true, "sp_1");
+    await memory.setPlace("sp_1", "channel", "c_1", false);
+    await files.list({ onlyDeparted: true, includeTeammates: false });
+    await files.write({ space_id: "sp_1", path: "a.md", content: "hi" });
+    await files.setPublic("mf_1", { is_public: true, expected_version: 1 });
+    await files.move("mf_1", { target_path: "b.md", expected_version: 1 });
+    await files.trash("mf_1", 2);
+    await files.restore("mf_1");
 
     expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual([
-      "GET /me/memory-files?space_id=sp_1&include_teammates=true",
-      "GET /me/memory-files/mf_1",
-      "GET /me/memory-files/mf_1/versions",
-      "GET /me/memory-files/search?q=plan&space_id=sp_1&limit=10",
+      "GET /spaces/sp_1/memory-graph",
+      "GET /me/memory-facts/fact_1",
+      "PATCH /me/memory-facts/fact_1",
+      "DELETE /me/memory-facts/fact_1",
+      "POST /me/memory-events/event_1/restore",
+      "POST /me/memory-recall",
+      "PATCH /me/memory-refresh",
+      "POST /me/memory-offers/offer_1/answer",
+      "PUT /spaces/sp_1/permission-documents",
+      "GET /me/memory-files?include_teammates=false&only_departed=true",
       "PUT /me/memory-files",
-      "POST /me/memory-files/mf_1/move",
-      "POST /me/memory-files/mf_1/check",
       "PUT /me/memory-files/mf_1/public",
-      "POST /me/memory-files/make-private",
+      "POST /me/memory-files/mf_1/move",
       "POST /me/memory-files/mf_1/trash",
       "POST /me/memory-files/mf_1/restore",
-      "POST /me/memory-files/trash/empty",
     ]);
+    expect(calls[5]?.body).toEqual({ asked: "launch", limit: 20, space_ids: ["sp_1"] });
   });
 
   it("bot_jobs_api, bot_automations_api, bot_exchanges_api, calendar_api, and pages_api hit exact endpoints", async () => {

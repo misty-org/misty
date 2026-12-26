@@ -6,9 +6,11 @@ import { useEffect } from "react";
 import { Navigate } from "react-router-dom";
 import { useShallow } from "zustand/react/shallow";
 import { voiceChannelPage } from "@/features/spaces/calls_port";
-import { MobileArtifactViewer } from "@/features/spaces/artifacts/MobileArtifactViewer";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
-import { nativeEditorsPort } from "@/features/spaces/overview/section_ports";
+import {
+  nativeEditorsPort,
+  type NativeEditorsBundle,
+} from "@/features/spaces/overview/section_ports";
 
 async function loadChat() {
   const { SpaceChatEntry } = await import("@/features/spaces/chat/SpaceChatEntry");
@@ -20,11 +22,11 @@ async function loadTasks() {
   return { default: TasksPage };
 }
 const Tasks = lazyTool(loadTasks);
-async function loadArtifacts() {
+async function loadLibrary() {
   const { LibraryPage } = await import("@/features/spaces/library/LibraryPage");
   return { default: LibraryPage };
 }
-const Artifacts = lazyTool(loadArtifacts);
+const Library = lazyTool(loadLibrary);
 
 async function loadVoice() {
   return { default: voiceChannelPage.get() };
@@ -43,7 +45,7 @@ export async function preloadSpaceSection(section: string) {
       await loadTasks();
       break;
     case "artifacts":
-      await loadArtifacts();
+      await loadLibrary();
       break;
     case "voice":
       await loadVoice();
@@ -51,12 +53,23 @@ export async function preloadSpaceSection(section: string) {
     case "docs":
     case "slides":
     case "sheets":
-    case "canvas":
+    case "page":
     case "whiteboard":
+    case "file":
       await nativeEditorsPort.maybe()?.preload(section);
       break;
   }
 }
+
+/** The editor each address of the Library opens in. */
+const editorNames: Record<string, Exclude<keyof NativeEditorsBundle, "preload"> | undefined> = {
+  page: "Page",
+  docs: "Docs",
+  slides: "Slides",
+  sheets: "Sheets",
+  whiteboard: "Whiteboard",
+  file: "File",
+};
 
 const sectionTabTitles: Record<string, string> = {
   tasks: "Tasks",
@@ -120,12 +133,14 @@ export function SpaceSectionView(props: {
   }
 
   const editors = nativeEditorsPort.maybe();
-  const renderEditor = (kind: "Docs" | "Slides" | "Sheets" | "Canvas" | "Whiteboard") => {
-    const Editor = editors?.[kind];
-    if (Editor) {
-      return <Editor spaceId={spaceId} artifactId={itemId} workspaceTabId={props.workspaceTabId} />;
-    }
-    return <MobileArtifactViewer spaceId={spaceId} artifactId={itemId} />;
+  const editorName = editorNames[section];
+  const editor = (id: string) => {
+    const Editor = editorName && editors?.[editorName];
+    return Editor ? (
+      <Editor key={id} spaceId={spaceId} artifactId={id} workspaceTabId={props.workspaceTabId} />
+    ) : (
+      <EmptyState title="This page can’t open here" />
+    );
   };
 
   return (
@@ -142,19 +157,11 @@ export function SpaceSectionView(props: {
         ) : section === "tasks" ? (
           <Tasks space={space} initialSearch={props.taskSearch} />
         ) : section === "artifacts" ? (
-          <Artifacts spaceId={spaceId} />
+          <Library spaceId={spaceId} />
+        ) : editorName ? (
+          <Library spaceId={spaceId} itemId={itemId} editor={editor} />
         ) : section === "voice" ? (
           <Voice spaceId={spaceId} channelId={itemId} workspaceTabId={props.workspaceTabId} />
-        ) : section === "docs" ? (
-          renderEditor("Docs")
-        ) : section === "slides" ? (
-          renderEditor("Slides")
-        ) : section === "sheets" ? (
-          renderEditor("Sheets")
-        ) : section === "canvas" ? (
-          renderEditor("Canvas")
-        ) : section === "whiteboard" ? (
-          renderEditor("Whiteboard")
         ) : section === "home" ||
           section === "settings" ||
           section === "social" ||

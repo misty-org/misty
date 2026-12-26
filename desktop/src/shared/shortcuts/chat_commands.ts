@@ -88,4 +88,13 @@ export const chatCommands = [
     windows: null,
     allowInEditable: true,
   }),
+  command("chat.memory", "Memory", {
+    description: "Open what the agent wrote down for this workspace in the side panel.",
+    category: "Chat",
+    scope: "workspace",
+    aliases: ["notes", "brain", "instructions"],
+    mac: null,
+    windows: null,
+    allowInEditable: true,
+  }),
 ];

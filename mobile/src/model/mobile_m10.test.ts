@@ -311,8 +311,9 @@ describe("M10 authenticated mobile server, unified signing, streaming, library, 
     expect(closed).toEqual([]);
   });
 
-  test("memory setPublic(true) requires Face ID/passcode confirmation and pins expected_version", async () => {
+  test("sharing a how-to requires Face ID/passcode confirmation and pins expected_version", async () => {
     mocks.authenticateUserPresence.mockResolvedValueOnce(true);
+    mocks.request.mockResolvedValueOnce(ok({ id: "mem_1", version: 3 }));
     mocks.request.mockResolvedValueOnce(
       ok({
         id: "mem_1",
@@ -338,7 +339,7 @@ describe("M10 authenticated mobile server, unified signing, streaming, library, 
       }),
     );
 
-    const updated = await useMemory.getState().setPublic("mem_1", true, 3);
+    const updated = await useMemory.getState().shareHowTo("mem_1", true);
     expect(updated.is_public).toBe(true);
     expect(mocks.authenticateUserPresence).toHaveBeenCalledTimes(1);
     expect(mocks.request).toHaveBeenCalledWith(
@@ -710,9 +711,15 @@ describe("M10 authenticated mobile server, unified signing, streaming, library, 
     await useLibrary.getState().rename("art_new", "Release Notes.md");
     expect(useLibrary.getState().files.find((f) => f.id === "art_new")?.name).toBe("Release Notes.md");
 
-    // remove()
-    mocks.request.mockResolvedValueOnce(ok(null, 204));
-    await useLibrary.getState().remove("art_new");
+    // trash()
+    mocks.request.mockResolvedValueOnce(ok({ id: "art_new", space_id: "sp_1", name: "Release Notes.md", trashed_at: "2026-12-23T03:00:00Z" }));
+    await useLibrary.getState().trash("art_new");
+    expect(mocks.request).toHaveBeenLastCalledWith(
+      "https://api.misty.test/v1",
+      "/spaces/sp_1/artifacts/art_new",
+      expect.objectContaining({ method: "PATCH", body: JSON.stringify({ trashed: true }) }),
+      expect.anything(),
+    );
     expect(useLibrary.getState().files.find((f) => f.id === "art_new")).toBeUndefined();
   });
 

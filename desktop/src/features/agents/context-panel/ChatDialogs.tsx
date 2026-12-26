@@ -1,8 +1,6 @@
-import { useEffect } from "react";
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from "@misty/ui";
 import type { AgentProfile } from "@/shared/schemas";
 import { FileVersions } from "@/features/agents/grants/FileVersions";
-import { requestOpenRoute } from "@/shared/lib/open_route";
 import { useFilesStore } from "./files/files_store";
 import { nameOf } from "./ChatActivity";
 import { useChatDialog } from "./side_panel_store";
@@ -30,14 +28,7 @@ function VersionsDialog({ path }: { path: string }) {
 
 export function ChatDialogs({ agent: _agent }: { agent: AgentProfile }) {
   const open = useChatDialog((state) => state.open);
-  useEffect(() => {
-    if (open?.kind === "memory") {
-      requestOpenRoute("/memory");
-      close();
-    }
-  }, [open]);
-
-  if (!open || open.kind === "memory") return null;
+  if (!open) return null;
   switch (open.kind) {
     case "versions":
       return <VersionsDialog path={open.path} />;

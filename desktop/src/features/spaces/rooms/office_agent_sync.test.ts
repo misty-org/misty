@@ -18,8 +18,8 @@ describe("office_agent_sync", () => {
     expect(isOfficeMutatingAction("sheets", "set_cells")).toBe(true);
     expect(isOfficeMutatingAction("slides", "render_slide")).toBe(false);
     expect(isOfficeMutatingAction("slides", "shape_add")).toBe(true);
-    expect(isOfficeMutatingAction("canvas", "board_read")).toBe(false);
-    expect(isOfficeMutatingAction("canvas", "write")).toBe(true);
+    expect(isOfficeMutatingAction("notebook", "read")).toBe(false);
+    expect(isOfficeMutatingAction("notebook", "write")).toBe(true);
     expect(isOfficeMutatingAction("whiteboard", "list")).toBe(false);
     expect(isOfficeMutatingAction("whiteboard", "add_mermaid")).toBe(true);
   });

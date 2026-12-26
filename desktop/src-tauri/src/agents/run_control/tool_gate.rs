@@ -246,6 +246,22 @@ pub(crate) async fn note_result(
     run_taint::note_call(store, &runs, &call.name, &call.input);
 }
 
+fn store(app: &AppHandle) -> Store {
+    use tauri::Manager;
+    app.state::<crate::app::runtime::MistyRuntime>()
+        .environment
+        .store()
+}
+
+/// Marks a run that memory was read into. Other people's and websites' words count as read from outside.
+pub(crate) async fn note_memory(app: &AppHandle, facts: &RunFacts, from_others: bool) {
+    run_taint::note_memory(&store(app), &family(app, facts).await, from_others);
+}
+
+pub(crate) async fn read_from_outside(app: &AppHandle, facts: &RunFacts) -> bool {
+    run_taint::load(&store(app), &family(app, facts).await).is_from_outside()
+}
+
 pub(crate) async fn program_opens(
     app: &AppHandle,
     store: &Store,

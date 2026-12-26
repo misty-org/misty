@@ -374,41 +374,37 @@ describe("api_client M1 fixes against Go handlers", () => {
     await expect(clients.teams.list()).rejects.toMatchObject({ code: "internal" });
     await expect(clients.projects.list()).rejects.toMatchObject({ code: "internal" });
     await expect(clients.artifacts.list()).rejects.toMatchObject({ code: "internal" });
-    await expect(clients.memory.list()).rejects.toMatchObject({ code: "internal" });
+    await expect(clients.memory.recall("x")).rejects.toMatchObject({ code: "internal" });
   });
 });
 
 describe("api_client unified memory, calendar, pages, automations, and bots clients", () => {
-  it("routes unified memory to /v1/me/memory-files", async () => {
-    const { clients, captured } = createHarness((req) => {
-      if (req.url.includes("/memory-files/search")) return Response.json({ hits: [] });
-      if (req.url.includes("/memory-files") && req.method === "GET") return Response.json({ files: [] });
-      return Response.json({ id: "mf_1", path: "notes.md", content: "hi", version: 1, is_public: false, origin: "you", space_id: "team", owner_user_id: "u1" });
-    });
+  it("routes the four memory actions by what the ID names", async () => {
+    const { clients, captured } = createHarness((req) =>
+      req.url.includes("/memory-recall") ? Response.json({ hits: [] }) : Response.json({ id: "x", version: 3 }),
+    );
 
-    await clients.memory.list({ spaceId: "team", prefix: "docs/", includeTeammates: true });
-    await clients.memory.search({ query: "launch", spaceId: "team", limit: 10 });
-    await clients.memory.write({ spaceId: "team", path: "notes.md", content: "hi", expectedVersion: 1, origin: "agent" });
-    await clients.memory.move("mf_1", { targetSpaceId: "sp2", targetPath: "moved.md", expectedVersion: 1 });
-    await clients.memory.trash("mf_1", 2);
-    await clients.memory.restore("mf_1");
-    await clients.memory.requestPublic("mf_1", { expectedVersion: 2, reason: "Share plan" });
+    await clients.memory.recall("launch", 4);
+    await clients.memory.open("evt_1");
+    await clients.memory.remember({ text: "Acme launches on 12 January", subjects: ["Acme"], replacesId: "fact_1" });
+    await clients.memory.remember({ text: "Run them before a commit.", title: "Run tests first" });
+    await clients.memory.forget("fact_2");
+    await clients.memory.forget("mf_1");
+    await expect(async () => clients.memory.open("../me")).rejects.toMatchObject({ code: "not_found" });
 
-    expect(captured.map((r) => `${r.method} ${new URL(r.url).pathname}${new URL(r.url).search}`)).toEqual([
-      "GET /proxy/v1/me/memory-files?space_id=team&prefix=docs%2F&include_teammates=true",
-      "GET /proxy/v1/me/memory-files/search?q=launch&space_id=team&limit=10",
-      "PUT /proxy/v1/me/memory-files",
-      "POST /proxy/v1/me/memory-files/mf_1/move",
+    expect(captured.map((r) => `${r.method} ${new URL(r.url).pathname}`)).toEqual([
+      "POST /proxy/v1/me/memory-recall",
+      "GET /proxy/v1/me/memory-events/evt_1",
+      "POST /proxy/v1/me/memory-facts",
+      "POST /proxy/v1/me/memory-offers",
+      "DELETE /proxy/v1/me/memory-facts/fact_2",
+      "GET /proxy/v1/me/memory-files/mf_1",
       "POST /proxy/v1/me/memory-files/mf_1/trash",
-      "POST /proxy/v1/me/memory-files/mf_1/restore",
-      "POST /proxy/v1/me/memory-files/mf_1/request-public",
     ]);
     expect(captured[2]!.json).toEqual({
-      space_id: "team",
-      path: "notes.md",
-      content: "hi",
-      expected_version: 1,
-      origin: "agent",
+      statement: "Acme launches on 12 January",
+      about: [{ name: "Acme" }],
+      replaces_id: "fact_1",
     });
   });
 

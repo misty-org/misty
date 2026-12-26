@@ -1,19 +1,8 @@
 import { useCallback, useMemo, useRef, type ReactElement, type ReactNode } from "react";
-import {
-  Bike,
-  Clock,
-  Flag,
-  Gamepad2,
-  Heart,
-  Leaf,
-  Lightbulb,
-  Smile,
-  Utensils,
-  type LucideIcon,
-} from "lucide-react";
+import { Clock } from "lucide-react";
 import { EmojiPicker, type EmojiChoice, type EmojiSection } from "@misty/ui";
+import { emojiCategories } from "./emoji_categories";
 import {
-  emojiCategoryLabels,
   emojiName,
   findEmoji,
   rememberEmoji,
@@ -25,41 +14,7 @@ import {
   useSkinTone,
   withSkinTone,
   type ChatEmoji,
-  type EmojiData,
-  type EmojiCategoryKey,
 } from "./emoji_data";
-
-const categoryIcons: Record<EmojiCategoryKey, LucideIcon> = {
-  people: Smile,
-  nature: Leaf,
-  food: Utensils,
-  activity: Gamepad2,
-  travel: Bike,
-  objects: Lightbulb,
-  symbols: Heart,
-  flags: Flag,
-};
-
-// Hundreds of message actions can share the same catalog. Only recents
-// belong to an individual open picker.
-const categories = new WeakMap<EmojiData, Map<number, EmojiSection[]>>();
-function emojiCategories(data: EmojiData, tone: number) {
-  const catalog = categories.get(data) ?? new Map<number, EmojiSection[]>();
-  const known = catalog.get(tone);
-  if (known) return known;
-  const sections = (Object.keys(emojiCategoryLabels) as EmojiCategoryKey[]).map((key) => ({
-    id: key,
-    title: emojiCategoryLabels[key],
-    icon: categoryIcons[key],
-    emojis: (data[key] ?? []).map((emoji) => ({
-      emoji: withSkinTone(emoji, tone),
-      name: emojiName(emoji),
-    })),
-  }));
-  catalog.set(tone, sections);
-  categories.set(data, catalog);
-  return sections;
-}
 
 export function ChatEmojiPicker(props: {
   children?: ReactElement;

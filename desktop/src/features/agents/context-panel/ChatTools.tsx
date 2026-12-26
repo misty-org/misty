@@ -20,6 +20,7 @@ export function useToolShortcuts(): Record<ChatTool | "toolkit", string> {
     files: useShortcutLabel(chatToolInfo.files.command),
     terminal: useShortcutLabel(chatToolInfo.terminal.command),
     tasks: useShortcutLabel(chatToolInfo.tasks.command),
+    memory: useShortcutLabel(chatToolInfo.memory.command),
     simulator: useShortcutLabel(chatToolInfo.simulator.command),
   };
 }
@@ -39,6 +40,7 @@ export function useChatToolShortcuts(shown: RefObject<HTMLElement | null>, activ
   useShortcutHandler(chatToolInfo.files.command, pane("files"), visible);
   useShortcutHandler(chatToolInfo.terminal.command, pane("terminal"), visible);
   useShortcutHandler(chatToolInfo.tasks.command, pane("tasks"), visible);
+  useShortcutHandler(chatToolInfo.memory.command, pane("memory"), visible);
 }
 
 /**

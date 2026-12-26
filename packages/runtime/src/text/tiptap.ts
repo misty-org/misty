@@ -153,8 +153,55 @@ function inlineOnly(block: PMNode): boolean {
   return plain;
 }
 
+/** The words of a block that holds one line of text, however deep it sits: a paragraph itself, or the
+ *  line inside a page's row. `depth` is how many positions in its text starts. */
+function lineOf(block: PMNode): { line: PMNode; depth: number } | null {
+  let line = block;
+  let depth = 1;
+  while (!line.isTextblock) {
+    if (line.childCount !== 1) return null;
+    line = line.child(0);
+    depth += 1;
+  }
+  return inlineOnly(line) ? { line, depth } : null;
+}
+
+/** The same block without its words. */
+const emptied = (block: PMNode): PMNode =>
+  block.type.create(block.attrs, block.isTextblock ? null : emptied(block.child(0)), block.marks);
+
+const isBlank = (block: PMNode | null): boolean => {
+  const found = block && lineOf(block);
+  return Boolean(found && found.line.content.size === 0);
+};
+
+/** How far a run of blocks can be opened at one end to join the text beside it. */
+function openTo(block: PMNode, end: "firstChild" | "lastChild"): number {
+  let depth = 0;
+  for (let node: PMNode | null = block; node; node = node[end]) {
+    if (node.isAtom || node.isText) return 0;
+    depth += 1;
+    if (node.isTextblock) return depth;
+  }
+  return 0;
+}
+
 const pause = (ms: number) =>
   ms > 0 ? new Promise<void>((resolve) => setTimeout(resolve, ms)) : Promise.resolve();
+
+/** The block around an emptied line that these blocks can stand in for. */
+function emptyPlace(doc: PMNode, at: number, blocks: PMNode[]): { from: number; to: number } | null {
+  const $at = doc.resolve(at);
+  if (!$at.parent.isTextblock || $at.parent.content.size) return null;
+  for (let depth = $at.depth; depth > 0; depth -= 1) {
+    const parent = $at.node(depth - 1);
+    const index = $at.index(depth - 1);
+    if (parent.canReplace(index, index + 1, Fragment.fromArray(blocks)))
+      return { from: $at.before(depth), to: $at.after(depth) };
+    if (parent.childCount !== 1) return null;
+  }
+  return null;
+}
 
 export function typeIntoRichText(agent: AgentInRoom, options: RichTextTypistOptions): RichTextTypist {
   const { field, kit, user } = options;
@@ -264,23 +311,45 @@ export function typeIntoRichText(agent: AgentInRoom, options: RichTextTypistOpti
       const parsed = replacement ? richTextNode(replacement, kit) : null;
       const blocks: PMNode[] = [];
       parsed?.forEach((block) => blocks.push(block));
-      const single = blocks.length === 1 && inlineOnly(blocks[0]!) ? blocks[0]! : null;
+      const single = blocks.length === 1 ? lineOf(blocks[0]!)?.line : null;
+      const usual = single && lineOf(richTextNode("a", kit).child(0))?.line;
+      const plain = Boolean(single && usual && single.type === usual.type && single.hasMarkup(usual.type, usual.attrs));
       let changed = 0;
       for (const hit of anchored.reverse()) {
         const from = resolve(hit.from);
         const to = resolve(hit.to);
         if (from === null || to === null || to < from) continue;
+        // Where a whole line went, what comes brings its own kind: a heading, a list, a table.
+        let whole: { from: number; to: number } | null = null;
         change((tr) => {
           tr.delete(from, to);
+          if (blocks.length && !plain) whole = emptyPlace(tr.doc, from, blocks);
           return from;
         });
+        const place = whole as { from: number; to: number } | null;
         if (single) {
           const inline: PMNode[] = [];
           single.forEach((node) => inline.push(node));
-          await typeInline(inline, from, true);
+          let start = from;
+          if (place) {
+            change((tr) => {
+              tr.replaceWith(place.from, place.to, emptied(blocks[0]!));
+              start = place.from + lineOf(blocks[0]!)!.depth;
+              return start;
+            });
+          }
+          await typeInline(inline, start, plain);
         } else if (blocks.length) {
           change((tr) => {
-            const slice = new Slice(Fragment.fromArray(blocks), 1, 1);
+            if (place) {
+              tr.replaceWith(place.from, place.to, blocks);
+              return place.from + Fragment.fromArray(blocks).size;
+            }
+            const slice = new Slice(
+              Fragment.fromArray(blocks),
+              openTo(blocks[0]!, "firstChild"),
+              openTo(blocks[blocks.length - 1]!, "lastChild"),
+            );
             tr.replace(from, from, slice);
             return tr.mapping.map(from, 1);
           });
@@ -297,24 +366,22 @@ export function typeIntoRichText(agent: AgentInRoom, options: RichTextTypistOpti
       parsed.forEach((block) => blocks.push(block));
       for (const block of blocks) {
         const { doc } = current();
-        const first = doc.firstChild;
-        const blank = doc.childCount === 1 && first !== null && first.isTextblock && first.content.size === 0;
-        if (inlineOnly(block) && block.content.size > 0) {
-          const empty = block.type.create(block.attrs, null, block.marks);
-          let start = 0;
+        // An empty last line is where the writing goes on.
+        const end = doc.content.size;
+        const at = isBlank(doc.lastChild) ? end - doc.lastChild!.nodeSize : end;
+        const found = lineOf(block);
+        if (found && found.line.content.size > 0) {
+          const start = at + found.depth;
           change((tr) => {
-            if (blank) tr.replaceWith(0, tr.doc.content.size, empty);
-            else tr.insert(tr.doc.content.size, empty);
-            start = (blank ? 0 : doc.content.size) + 1;
+            tr.replaceWith(at, end, emptied(block));
             return start;
           });
           const inline: PMNode[] = [];
-          block.forEach((node) => inline.push(node));
+          found.line.forEach((node) => inline.push(node));
           await typeInline(inline, start, false);
         } else {
           change((tr) => {
-            if (blank) tr.replaceWith(0, tr.doc.content.size, block);
-            else tr.insert(tr.doc.content.size, block);
+            tr.replaceWith(at, end, block);
             return tr.doc.content.size;
           });
         }

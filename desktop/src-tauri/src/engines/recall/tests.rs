@@ -144,15 +144,15 @@ fn search_finds_this_agents_chat_with_typos_and_says_who_said_it() {
         "deployment for another agent",
     );
 
-    let found = search(&store, "acc", "agent-1", "none", None, "deploymnt", 0).unwrap();
+    let found = search(&store, "acc", "agent-1", "none", None, "deploymnt", 0).unwrap().unwrap();
     assert!(found.starts_with("[chat, you, 2026-11-02] Remember the deployment"));
     assert!(!found.contains("another agent"));
 
-    let mine = search(&store, "acc", "agent-1", "none", None, "staging keys", 0).unwrap();
+    let mine = search(&store, "acc", "agent-1", "none", None, "staging keys", 0).unwrap().unwrap();
     assert!(mine.contains("[chat, me, 2026-11-03]"));
 
     let nothing = search(&store, "acc", "agent-1", "none", None, "zz", 0).unwrap();
-    assert_eq!(nothing, "Nothing in your memory matches that.");
+    assert_eq!(nothing, None);
 }
 
 #[test]
@@ -185,14 +185,15 @@ fn notes_rank_above_chat_and_the_limit_is_kept() {
         "release checklist",
         3,
     )
+    .unwrap()
     .unwrap();
     let hits: Vec<&str> = found.split("\n\n").collect();
     assert_eq!(hits.len(), 3);
     assert!(hits[0].starts_with("[note: project instructions · project/AGENTS.md]"));
 
-    let many = search(&store, "acc", "a", "none", None, "release", 50).unwrap();
+    let many = search(&store, "acc", "a", "none", None, "release", 50).unwrap().unwrap();
     assert_eq!(many.split("\n\n").count(), 9);
-    let default = search(&store, "acc", "a", "none", None, "release", 0).unwrap();
+    let default = search(&store, "acc", "a", "none", None, "release", 0).unwrap().unwrap();
     assert_eq!(default.split("\n\n").count(), MAX_HITS);
 }
 
@@ -205,7 +206,7 @@ fn unreadable_memory_is_reported_after_the_hits() {
         &"x".repeat(MAX_NOTE_BYTES as usize + 1),
     );
     said(&store, "acc", "a", "user", "2026-11-01", "hello there");
-    let found = search(&store, "acc", "a", "claude", None, "hello", 0).unwrap();
+    let found = search(&store, "acc", "a", "claude", None, "hello", 0).unwrap().unwrap();
     assert_eq!(
         found,
         "[chat, you, 2026-11-01] hello there\n\nCouldn't read Claude Code's memory."
@@ -464,4 +465,36 @@ fn the_recall_tool_takes_a_query_and_reads_only() {
     assert_eq!(tool["name"], RECALL);
     assert_eq!(tool["inputSchema"]["required"], json!(["query"]));
     assert_eq!(tool["annotations"]["readOnlyHint"], true);
+}
+
+#[test]
+fn only_the_agents_own_notes_of_this_workspace_can_be_changed() {
+    let home = Home::new();
+    let folder = Path::new("/Users/ana/shop");
+    home.write(".claude/projects/-Users-ana-shop/memory/run-tests.md", "Run tests");
+    home.write(".claude/projects/-Users-ana-site/memory/run-tests.md", "Run tests");
+    home.write(".claude/projects/-Users-ana-site/memory/prices.md", "One file");
+    home.write(".claude/CLAUDE.md", "Everywhere");
+
+    let found = workspace::workspace_notes("claude", folder);
+    assert_eq!(found.notes.len(), 1);
+    let note = &found.notes[0];
+    assert!(note.saved && note.editable && note.elsewhere && note.at.is_some());
+    assert_eq!(note.path, "~/.claude/projects/-Users-ana-shop/memory/run-tests.md");
+
+    let write = |id: &str, was: Option<&str>| {
+        workspace::write_note("claude", folder, id, "Run them all", was)
+    };
+    assert!(write(&note.id, Some("something else")).is_err());
+    write(&note.id, Some("Run tests")).unwrap();
+    let other = note.id.replace("ana-shop", "ana-site");
+    let outside = note.id.replace("memory/run-tests.md", "memory/../../-Users-ana-site/memory/prices.md");
+    for id in [other.as_str(), outside.as_str(), "file:/etc/hosts", "codex:1"] {
+        assert!(write(id, Some("One file")).is_err());
+        assert!(workspace::delete_note("claude", folder, id).is_err());
+    }
+    workspace::delete_note("claude", folder, &note.id).unwrap();
+    assert!(workspace::workspace_notes("claude", folder).notes.is_empty());
+    write(&note.id, None).unwrap();
+    assert_eq!(workspace::workspace_notes("claude", folder).notes[0].content, "Run them all");
 }

@@ -1,14 +1,20 @@
 import type { ReactNode } from "react";
-import { Box, ListTodo, Plus } from "lucide-react";
+import { Plus, SlidersHorizontal } from "lucide-react";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
+  Button,
+  ChoiceGroup,
+  createUiMemory,
   EmptyState,
+  IconButton,
   ListRow,
-  MenuItem,
-  MenuTrigger,
+  OptionSelect,
   PaneLoading,
+  Popover,
+  PopoverBody,
+  PopoverContent,
+  PopoverTrigger,
   RowGroupSection,
+  SettingsRow,
   Tooltip,
 } from "@misty/ui";
 import { defaultProjectLook } from "@misty/work/tasks/project_lists";
@@ -21,15 +27,50 @@ import { ViewMark } from "@/features/spaces/tasks/ToneIcon";
 import { ViewMenuItems } from "@/features/spaces/tasks/ViewMenu";
 import { lookConfig } from "@/features/spaces/tasks/task_display";
 import type { TasksPageState } from "@/features/spaces/tasks/use_tasks_page_state";
-import { PlaceColumn, PlaceFrame } from "./PlaceFrame";
+import { PlaceBar, PlaceColumn, PlaceFrame } from "./PlaceFrame";
 
-const kindNames: Record<SavedView["kind"], string> = { tasks: "Tasks", projects: "Projects" };
+type ViewKind = SavedView["kind"];
+type ViewOrder = "own" | "name" | "created" | "updated";
+
+const orderNames: Record<ViewOrder, string> = {
+  own: "Manual",
+  name: "Name",
+  created: "Created",
+  updated: "Updated",
+};
+const isOrder = (value: unknown): value is ViewOrder =>
+  typeof value === "string" && Object.hasOwn(orderNames, value);
+
+/** Which views each place lists on this device, and in what order. */
+const kept = createUiMemory<{ kind: ViewKind; order: ViewOrder }>({
+  scope: "tasks-views-look",
+  normalize: (stored) => {
+    const { kind, order } = (stored ?? {}) as Record<string, unknown>;
+    return {
+      kind: kind === "projects" ? "projects" : "tasks",
+      order: isOrder(order) ? order : "own",
+    };
+  },
+});
+
+const orders: Record<Exclude<ViewOrder, "own">, (a: SavedView, b: SavedView) => number> = {
+  name: (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
+  created: (a, b) => b.created_at.localeCompare(a.created_at),
+  updated: (a, b) => b.updated_at.localeCompare(a.updated_at),
+};
 
 /** The saved views of the Space, or of one team: everyone's, then the person's own. */
 export function ViewsPage({ s, lead }: { s: TasksPageState; lead?: ReactNode }) {
   const { work, team, people } = s;
-  const views = team ? work.views.filter((view) => view.team_id === team.id) : work.views;
-  const start = (kind: SavedView["kind"]) =>
+  const key = `${s.place}:${team?.id ?? "all"}`;
+  const { kind, order } = kept.useEntry(key) ?? { kind: "tasks", order: "own" };
+  const change = (next: { kind?: ViewKind; order?: ViewOrder }) =>
+    kept.set(key, () => ({ kind, order, ...next }));
+  const own = work.views.filter(
+    (view) => view.kind === kind && (!team || view.team_id === team.id),
+  );
+  const views = order === "own" ? own : own.toSorted(orders[order]);
+  const start = () =>
     s.setMakingView({
       kind,
       name: "",
@@ -44,12 +85,12 @@ export function ViewsPage({ s, lead }: { s: TasksPageState; lead?: ReactNode }) 
       work.projects.find((item) => item.id === view.project_id) ??
       s.teams.find((item) => item.id === view.team_id) ??
       s.space;
-    return `${kindNames[view.kind]} in ${place.name}`;
+    return `In ${place.name}`;
   };
-  const section = (title: string, own: SavedView[]) =>
-    own.length ? (
+  const section = (title: string, listed: SavedView[]) =>
+    listed.length ? (
       <RowGroupSection title={title}>
-        {own.map((view) => (
+        {listed.map((view) => (
           <ListRow
             key={view.id}
             leading={<ViewMark view={view} />}
@@ -80,14 +121,47 @@ export function ViewsPage({ s, lead }: { s: TasksPageState; lead?: ReactNode }) 
       label="Views"
       toolbar={[
         <TasksHeader key="header" s={s} lead={lead}>
-          <DropdownMenu>
-            <MenuTrigger icon={Plus} label="New view" value="New view" />
-            <DropdownMenuContent align="end">
-              <MenuItem icon={ListTodo} label="Of tasks" onSelect={() => start("tasks")} />
-              <MenuItem icon={Box} label="Of projects" onSelect={() => start("projects")} />
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <Button variant="quiet" icon={Plus} onClick={start}>
+            New view
+          </Button>
         </TasksHeader>,
+        <PlaceBar
+          key="tools"
+          start={
+            <ChoiceGroup
+              label="Views of"
+              value={kind}
+              onChange={(next) => change({ kind: next })}
+              options={[
+                { value: "tasks", label: "Tasks" },
+                { value: "projects", label: "Projects" },
+              ]}
+            />
+          }
+        >
+          <Popover>
+            <PopoverTrigger asChild>
+              <IconButton label="Display" variant={order === "own" ? undefined : "secondary"}>
+                <SlidersHorizontal />
+              </IconButton>
+            </PopoverTrigger>
+            <PopoverContent aria-label="Display" align="end">
+              <PopoverBody>
+                <SettingsRow compact label="Ordering">
+                  <OptionSelect
+                    aria-label="Ordering"
+                    value={order}
+                    options={(Object.keys(orderNames) as ViewOrder[]).map((value) => ({
+                      value,
+                      label: orderNames[value],
+                    }))}
+                    onValueChange={(next) => change({ order: next as ViewOrder })}
+                  />
+                </SettingsRow>
+              </PopoverBody>
+            </PopoverContent>
+          </Popover>
+        </PlaceBar>,
       ]}
     >
       {!work.viewsReady ? (
@@ -105,10 +179,10 @@ export function ViewsPage({ s, lead }: { s: TasksPageState; lead?: ReactNode }) 
         </PlaceColumn>
       ) : (
         <EmptyState
-          title="No views yet"
+          title={kind === "tasks" ? "No views of tasks yet" : "No views of projects yet"}
           explain
           line="A view keeps a filter and a layout, so everyone opens the same list. Make one here, or from any list with a filter on it."
-          action={{ label: "New view", onClick: () => start("tasks") }}
+          action={{ label: "New view", onClick: start }}
         />
       )}
     </PlaceFrame>

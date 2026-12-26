@@ -7,7 +7,7 @@ export const kindOf = (name: string): FileKind => fileKind(name);
 export const kindName = (name: string) => (extensionOf(name) === "pdf" ? "PDF" : fileKindNames[kindOf(name)]);
 
 /** What a file's contents are shown with. */
-export type Shown = "docs" | "sheets" | "slides" | "pdf" | "image" | "video" | "webm" | "markdown" | "text" | "canvas" | "whiteboard" | "none";
+export type Shown = "docs" | "sheets" | "slides" | "pdf" | "image" | "video" | "webm" | "markdown" | "text" | "page" | "whiteboard" | "none";
 
 const opened: Record<string, Shown> = {
   docx: "docs",
@@ -22,7 +22,9 @@ const opened: Record<string, Shown> = {
 
 export function shownWith(name: string): Shown {
   const kind = kindOf(name);
-  if (kind === "canvas" || kind === "whiteboard") return kind;
+  // A notebook is a page that holds others.
+  if (kind === "page" || kind === "notebook") return "page";
+  if (kind === "whiteboard") return kind;
   return opened[extensionOf(name)] ?? (kind === "image" || kind === "video" ? kind : "none");
 }
 
@@ -33,22 +35,4 @@ export function renamed(name: string, title: string) {
   // An extension that the title shows can be changed on purpose, but not lost.
   const changed = !hidesExtension(name) && shownWith(next) !== "none";
   return changed || next.toLowerCase().endsWith(had.toLowerCase()) ? next : next + had;
-}
-
-/** The kinds Files can be narrowed to. */
-export const filters = [
-  { value: "docs", label: "Docs" },
-  { value: "sheets", label: "Sheets" },
-  { value: "slides", label: "Slides" },
-  { value: "boards", label: "Boards" },
-  { value: "media", label: "Media" },
-  { value: "file", label: "Other files" },
-] as const;
-type LibraryFilter = (typeof filters)[number]["value"];
-
-export function filterOf(name: string): LibraryFilter {
-  const kind = kindOf(name);
-  if (kind === "canvas" || kind === "whiteboard") return "boards";
-  if (kind === "image" || kind === "video") return "media";
-  return kind === "note" ? "file" : kind;
 }

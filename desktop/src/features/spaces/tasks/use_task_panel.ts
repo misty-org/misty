@@ -10,6 +10,8 @@ import type {
   TaskRelationKind,
 } from "@misty/work/tasks/task_types";
 import type { TaskViewProps } from "./TaskPanel";
+import { taskBranch, taskMarkdown } from "@misty/work/tasks/task_copy";
+import { taskPrompt } from "@misty/work/tasks/task_prompt";
 
 /** The last tasks that were opened, so that going back to one shows it at once. */
 const opened = new Map<string, TaskDetail>();
@@ -68,6 +70,7 @@ export function useTaskKeys(
       case "due":
       case "team":
       case "project":
+      case "milestone":
       case "cycle":
       case "estimate":
         click(action);
@@ -128,11 +131,18 @@ export function useTaskKeys(
         props.onCopy(current.title, "Title");
         break;
       case "copy_markdown":
+        props.onCopy(taskMarkdown(current), "Markdown");
+        break;
+      case "copy_branch":
+        props.onCopy(taskBranch(current), "Branch name");
+        break;
+      case "copy_prompt":
         props.onCopy(
-          current.description.trim()
-            ? `# ${current.key} ${current.title}\n\n${current.description.trim()}`
-            : `# ${current.key} ${current.title}`,
-          "Markdown",
+          taskPrompt(
+            current,
+            props.teams.find((team) => team.id === current.team_id),
+          ),
+          "Prompt",
         );
         break;
       case "delete":

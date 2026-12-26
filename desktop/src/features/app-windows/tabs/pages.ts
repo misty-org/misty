@@ -5,7 +5,7 @@ import {
 } from "@/features/app-windows/panes/layout_tabs";
 import { dockTreeViews } from "@/features/app-windows/panes/dock_tree";
 import { workspaceViewHasUnsavedChanges } from "@/features/app-windows/recovery/unsaved_changes";
-import { desktopPageFromRoute } from "./route_surface";
+import { desktopPageFromRoute, isLibraryPath } from "./route_surface";
 import type { WorkspaceLayout, WorkspaceTab } from "./workspace_views";
 
 export type MistyPage = "work" | "tasks" | "memory" | "hub" | "chats" | "library";
@@ -18,12 +18,7 @@ export function pageOfRoute(route: string): MistyPage {
   if (page === "hub" || page === "skills") return "hub";
   const query = new URLSearchParams(rawQuery);
   if (query.get("work") === "1" || query.has("thread")) return "work";
-  if (
-    path === "/library" ||
-    path.startsWith("/library/") ||
-    /^\/spaces\/[^/]+\/(?:artifacts|docs|slides|sheets|canvas|whiteboard)(?:\/|$)/.test(path)
-  )
-    return "library";
+  if (path === "/library" || path.startsWith("/library/") || isLibraryPath(path)) return "library";
   if (
     path === "/chats" ||
     path.startsWith("/chats/") ||
@@ -53,7 +48,7 @@ export function onePerPage(layout: WorkspaceLayout): WorkspaceLayout {
     const shown = active && !active.placeholder ? active : views[0];
     const page = shown && pageOfRoute(shown.route);
     const unsaved = views.some((view) => workspaceViewHasUnsavedChanges(view.id));
-    if (!page || (page !== "library" && taken.has(page) && !unsaved)) continue;
+    if (!page || (taken.has(page) && !unsaved)) continue;
     taken.add(page);
     kept.add(tab.id);
   }

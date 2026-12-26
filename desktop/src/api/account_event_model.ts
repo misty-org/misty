@@ -32,6 +32,8 @@ export function validEvent(value: unknown): value is AccountEvent {
       "bot_job",
       "bot_question",
       "queued_message",
+      "memory",
+      "memory_file",
       "security.new_sign_in",
       "security.session_revoked",
       "security.second_factor_changed",

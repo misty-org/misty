@@ -1,55 +1,63 @@
 import {
   BottomSheet,
   Button,
-  ButtonPair,
+  ChoiceGroup,
   EmptyState,
   Icon,
   IconButton,
+  NavRow,
   Notice,
   OptionRow,
   PageTitle,
-  PropertyChip,
   SearchField,
   SectionHeading,
   Spinner,
   useTabBarRoom,
   useWhenConnectionBack,
 } from "@misty/ui-native";
-import { fileKindNames, type FileKind } from "@misty/work/files/file_kinds";
-import { libraryMatches, librarySorts, libraryUpdatedFilters, sortArtifacts, updatedSince, type LibraryUpdatedFilter } from "@misty/work/files/library_list";
+import { libraryMatches } from "@misty/work/files/library_list";
 import { useNavigation } from "@react-navigation/native";
-import { FileArchive, LayoutGrid, List, ListFilter, UsersRound } from "lucide-react-native";
+import { FileArchive, LayoutGrid, List, Trash2, UsersRound } from "lucide-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FlatList, ScrollView, View, type FlatList as FlatListInstance } from "react-native";
+import { FlatList, View, type FlatList as FlatListInstance } from "react-native";
 import { useChats } from "@/model/chat_store";
-import { changedAt, latest, useLibrary } from "@/model/library_store";
+import { useLibrary } from "@/model/library_store";
 import type { LibraryFile } from "@/model/library_types";
-import { useTasks } from "@/model/task_store";
 import { useOpened } from "@/shell/opened";
 import type { PagesNavigation } from "@/shell/pages";
 import { FileRow, FileTile } from "./FileRow";
 import { FileSheets, type FileStep } from "./FileSheets";
-import { kindOf } from "./kinds";
 import { LibraryZipSheet } from "./LibraryZipSheet";
 import { useLibraryRights } from "./rights";
+import { shelfOf } from "./shelf";
+import { TrashSheet } from "./TrashSheet";
 
-const listed = (file: LibraryFile) => ({ file, name: file.name, mime: file.mime ?? "", size: latest(file).size, updated_at: new Date(changedAt(file)).toISOString() });
-const kindOrder = Object.keys(fileKindNames) as FileKind[];
+const seenBy = [
+  { value: "all", label: "All" },
+  { value: "private", label: "Private" },
+  { value: "shared", label: "Shared" },
+] as const;
+type Seen = (typeof seenBy)[number]["value"];
 
-/** The open Space's files: the ones that moved last as pictures, then all of them. */
+type Listed =
+  | { key: string; heading: string; count: number }
+  | { key: string; tiles: LibraryFile[] }
+  | { key: string; file: LibraryFile; inside?: boolean };
+
+/** Two beside each other. */
+const pairs = (files: LibraryFile[]): Listed[] =>
+  files.flatMap((file, at) => (at % 2 ? [] : [{ key: `tiles-${file.id}`, tiles: files.slice(at, at + 2) }]));
+
+/** The open Space's Library: its notebooks, and then the pages in none. */
 export function LibraryScreen({ returns, onNew }: { returns: number; onNew: () => void }) {
   const navigation = useNavigation<PagesNavigation>();
   const opened = useOpened();
-  const isOpen = (file: LibraryFile) => opened.is("File", { id: file.id });
   const { spaces, spaceId, openSpace } = useChats();
-  const { files, layout, sort, direction, problem, loadingSpaceId, setLayout, setSort, load } = useLibrary();
-  const teams = useTasks((state) => state.teams);
+  const { files, layout, unfolded, problem, loadingSpaceId, setLayout, unfold, load } = useLibrary();
   const { canWrite } = useLibraryRights(spaceId);
   const [query, setQuery] = useState("");
-  const [kinds, setKinds] = useState<FileKind[]>([]);
-  const [updated, setUpdated] = useState<LibraryUpdatedFilter>("all");
-  const [team, setTeam] = useState("all");
-  const [sheet, setSheet] = useState<"space" | "view" | "zip">();
+  const [seen, setSeen] = useState<Seen>("all");
+  const [sheet, setSheet] = useState<"space" | "zip" | "trash">();
   const [held, setHeld] = useState<{ id: string; step?: FileStep }>();
   const [trouble, setTrouble] = useState<string>();
   const list = useRef<FlatListInstance>(null);
@@ -64,58 +72,56 @@ export function LibraryScreen({ returns, onNew }: { returns: number; onNew: () =
     list.current?.scrollToOffset({ offset: 0 });
   }, [returns, spaceId]);
 
-  const clear = () => {
-    setKinds([]);
-    setUpdated("all");
-    setTeam("all");
-  };
-  // Another Space has other kinds and teams.
   const [inSpace, setInSpace] = useState(spaceId);
   if (inSpace !== spaceId) {
     setInSpace(spaceId);
-    clear();
+    setSeen("all");
     setQuery("");
     setTrouble(undefined);
   }
 
-  const here = useMemo(() => sortArtifacts(files.filter((file) => file.spaceId === spaceId).map(listed), "updated", "asc"), [files, spaceId]);
-  const kindsHere = kindOrder.filter((kind) => here.some(({ name }) => kindOf(name) === kind));
-  const teamsHere = [...new Set(here.flatMap(({ file }) => file.projectId ?? []))];
+  const here = useMemo(() => files.filter((file) => file.spaceId === spaceId), [files, spaceId]);
+  const shelf = useMemo(() => shelfOf(here), [here]);
   const needle = query.trim().toLocaleLowerCase();
-  const shown = useMemo(() => {
-    const since = updatedSince(updated, Date.now());
-    const kept = here.filter(
-      ({ file, ...item }) =>
-        (!kinds.length || kinds.includes(kindOf(item.name))) &&
-        (team === "all" || file.projectId === team) &&
-        (since === null || changedAt(file) >= since) &&
-        libraryMatches(item, needle),
-    );
-    return sortArtifacts(kept, sort, direction).map(({ file }) => file);
-  }, [direction, here, kinds, needle, sort, team, updated]);
-
-  const open = (file: LibraryFile) => navigation.navigate("File", { id: file.id });
-  const hold = (file: LibraryFile) => setHeld({ id: file.id, step: "menu" });
-  const heldFile = files.find((file) => file.id === held?.id);
   const grid = layout === "grid";
-  const filtered = kinds.length > 0 || updated !== "all" || team !== "all";
-  // With only a few files, a shelf of the last ones would say everything twice.
-  const shelf = !filtered && !needle && here.length > 5;
-  const picked = librarySorts.find((item) => item.value === sort) ?? librarySorts[0];
+  const rows = useMemo<Listed[]>(() => {
+    const fits = (file: LibraryFile) => seen === "all" || (seen === "shared") === (file.open === true);
+    const shown = (all: LibraryFile[]): Listed[] => (grid ? pairs(all) : all.map((file) => ({ key: file.id, file })));
+    if (needle) return shown([...shelf.notebooks, ...shelf.loose, ...shelf.notebooks.flatMap((book) => shelf.pagesIn(book.id))].filter((file) => fits(file) && libraryMatches({ name: file.name, mime: file.mime ?? "" }, needle)));
+    // A private page in a shared notebook is found through its notebook.
+    const books = shelf.notebooks.filter((book) => fits(book) || shelf.pagesIn(book.id).some(fits));
+    const loose = shelf.loose.filter(fits);
+    const inBooks = grid
+      ? pairs(books)
+      : books.flatMap((file): Listed[] => [
+          { key: file.id, file },
+          ...(unfolded[file.id] ? shelf.pagesIn(file.id).filter(fits).map((page) => ({ key: page.id, file: page, inside: true })) : []),
+        ]);
+    return [
+      ...(books.length ? [{ key: "notebooks", heading: "Notebooks", count: books.length }, ...inBooks] : []),
+      ...(loose.length ? [{ key: "pages", heading: "Pages", count: loose.length }, ...shown(loose)] : []),
+    ];
+  }, [grid, needle, seen, shelf, unfolded]);
+
+  const row = (file: LibraryFile) => ({
+    file,
+    pages: file.notebook ? shelf.pagesIn(file.id).length : undefined,
+    active: opened.is("File", { id: file.id }),
+    onPress: () => navigation.navigate("File", { id: file.id }),
+    onLongPress: () => setHeld({ id: file.id, step: "menu" }),
+  });
+  const heldFile = files.find((file) => file.id === held?.id);
   const close = () => setSheet(undefined);
   return (
     <>
       <FlatList
-        key={layout}
         ref={list}
-        data={shown}
-        numColumns={grid ? 2 : 1}
-        keyExtractor={(file) => file.id}
+        data={rows}
+        keyExtractor={(item) => item.key}
         className="flex-1"
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentContainerStyle={{ paddingBottom: room, flexGrow: 1 }}
-        columnWrapperClassName={grid ? "px-2.5" : undefined}
         ListHeaderComponent={
           <>
             <PageTitle
@@ -124,12 +130,18 @@ export function LibraryScreen({ returns, onNew }: { returns: number; onNew: () =
               actions={
                 <>
                   {here.length ? <IconButton label="Download files as ZIP" icon={FileArchive} onPress={() => setSheet("zip")} /> : null}
-                  <IconButton label={grid ? "Show as a list" : "Show as pictures"} icon={grid ? List : LayoutGrid} onPress={() => setLayout(grid ? "list" : "grid")} />
-                  <IconButton label="Sort and filter" icon={ListFilter} active={filtered || sort !== "updated" || direction !== "asc"} onPress={() => setSheet("view")} />
+                  <IconButton label={grid ? "Show as a list" : "Show as cards"} icon={grid ? List : LayoutGrid} onPress={() => setLayout(grid ? "list" : "grid")} />
                 </>
               }
             />
-            {here.length ? <SearchField label="Search the library" value={query} onChangeText={setQuery} className="mx-3 mt-1" /> : null}
+            {here.length ? (
+              <>
+                <SearchField label="Search the library" value={query} onChangeText={setQuery} className="mx-3 mt-1" />
+                <View className="mx-3 mt-2">
+                  <ChoiceGroup label="Who can see it" value={seen} options={seenBy} onChange={setSeen} />
+                </View>
+              </>
+            ) : null}
             {trouble ? <Notice tone="error" className="mx-3 mt-2" message={trouble} action={{ label: "Dismiss", onPress: () => setTrouble(undefined) }} /> : null}
             {problem ? (
               <Notice
@@ -139,35 +151,46 @@ export function LibraryScreen({ returns, onNew }: { returns: number; onNew: () =
                 action={spaceId ? { label: "Try again", onPress: () => void load(spaceId) } : undefined}
               />
             ) : null}
-            {shelf ? (
-              <>
-                <SectionHeading title="Recent" />
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="px-2.5 pt-0.5">
-                  {here.slice(0, 6).map(({ file }) => (
-                    <FileTile key={file.id} file={file} className="w-40" active={isOpen(file)} onPress={() => open(file)} onLongPress={() => hold(file)} />
-                  ))}
-                </ScrollView>
-              </>
-            ) : null}
-            {shown.length ? <SectionHeading title={spaces.find((space) => space.id === spaceId)?.name ?? "Files"} count={shown.length} /> : null}
           </>
         }
         ListEmptyComponent={
           here.length ? (
-            <EmptyState title="No items match" line="Try another search or filter." action={filtered ? { label: "Clear filters", onPress: clear } : undefined} />
+            needle ? (
+              <EmptyState title={`Nothing matches “${query.trim()}”`} />
+            ) : (
+              <EmptyState title={seen === "private" ? "Nothing here is only yours" : "Nothing is shared yet"} />
+            )
           ) : loadingSpaceId === spaceId ? (
             <View className="items-center pt-16"><Spinner label="Loading the library" /></View>
           ) : problem ? undefined : (
-            <EmptyState title="Nothing in your library yet" action={canWrite ? { label: "Add a file", onPress: onNew } : undefined} />
+            <EmptyState title="Nothing in your library yet" line="Start with a notebook, or with a single page." action={canWrite ? { label: "New", onPress: onNew } : undefined} />
           )
         }
-        renderItem={({ item }) =>
-          grid ? (
-            <FileTile file={item} className="w-1/2" active={isOpen(item)} onPress={() => open(item)} onLongPress={() => hold(item)} />
-          ) : (
-            <FileRow file={item} active={isOpen(item)} onPress={() => open(item)} onLongPress={() => hold(item)} />
+        ListFooterComponent={
+          needle ? undefined : (
+            <View className="pt-4">
+              <NavRow mark={<Icon icon={Trash2} color="cream-muted" />} label="Trash" onPress={() => setSheet("trash")} />
+            </View>
           )
         }
+        renderItem={({ item }) => {
+          if ("heading" in item) return <SectionHeading title={item.heading} count={item.count} />;
+          if ("tiles" in item)
+            return (
+              <View className="flex-row px-2.5">
+                {item.tiles.map((file) => <FileTile key={file.id} className="w-1/2" {...row(file)} />)}
+              </View>
+            );
+          const { file } = item;
+          return (
+            <FileRow
+              {...row(file)}
+              inside={item.inside}
+              unfolded={unfolded[file.id]}
+              onUnfold={file.notebook && !needle ? () => unfold(file.id, !unfolded[file.id]) : undefined}
+            />
+          );
+        }}
       />
       <BottomSheet
         open={sheet === "space"}
@@ -189,63 +212,9 @@ export function LibraryScreen({ returns, onNew }: { returns: number; onNew: () =
           />
         ))}
       </BottomSheet>
-      <BottomSheet
-        open={sheet === "view"}
-        onClose={close}
-        label="Sort and filter"
-        footer={
-          <ButtonPair className="px-3 pt-3">
-            <Button size="lg" variant="quiet" label="Clear filters" disabled={!filtered} onPress={clear} />
-            <Button size="lg" variant="primary" label="Done" onPress={close} />
-          </ButtonPair>
-        }
-      >
-        <Chips title="Sort by" value={sort} options={librarySorts} onPick={(value) => setSort(value, "asc")} />
-        <Chips
-          title="Order"
-          value={direction}
-          options={[{ value: "asc", label: picked.directions[0] }, { value: "desc", label: picked.directions[1] }]}
-          onPick={(value) => setSort(sort, value)}
-        />
-        <SectionHeading title="Type" />
-        <View className="flex-row flex-wrap gap-1.5 px-4 pb-2">
-          <PropertyChip label="Type" value="All types" selected={!kinds.length} onPress={() => setKinds([])} />
-          {kindsHere.map((kind) => (
-            <PropertyChip
-              key={kind}
-              label="Type"
-              value={fileKindNames[kind]}
-              selected={kinds.includes(kind)}
-              onPress={() => setKinds(kinds.includes(kind) ? kinds.filter((item) => item !== kind) : [...kinds, kind])}
-            />
-          ))}
-        </View>
-        <Chips title="Updated" value={updated} options={libraryUpdatedFilters} onPick={setUpdated} />
-        {teamsHere.length || team !== "all" ? (
-          <Chips
-            title="Team"
-            value={team}
-            options={[{ value: "all", label: "Every team" }, ...teamsHere.map((id) => ({ value: id, label: teams.find((item) => item.id === id)?.name ?? "A team" }))]}
-            onPick={setTeam}
-          />
-        ) : null}
-      </BottomSheet>
-      <LibraryZipSheet files={here.map(({ file }) => file)} open={sheet === "zip"} onClose={close} />
+      <LibraryZipSheet files={here} open={sheet === "zip"} onClose={close} />
+      <TrashSheet spaceId={spaceId} open={sheet === "trash"} onClose={close} />
       {heldFile ? <FileSheets file={heldFile} step={held?.step} onStep={(step) => setHeld({ id: heldFile.id, step })} onProblem={setTrouble} /> : null}
-    </>
-  );
-}
-
-/** One choice of a few, as chips under what they are about. */
-function Chips<Value extends string>({ title, value, options, onPick }: { title: string; value: Value; options: readonly { value: Value; label: string }[]; onPick: (value: Value) => void }) {
-  return (
-    <>
-      <SectionHeading title={title} />
-      <View className="flex-row flex-wrap gap-1.5 px-4 pb-2">
-        {options.map((option) => (
-          <PropertyChip key={option.value} label={title} value={option.label} selected={option.value === value} onPress={() => onPick(option.value)} />
-        ))}
-      </View>
     </>
   );
 }

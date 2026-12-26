@@ -747,7 +747,7 @@ printf '%s (%s)\n' "$TITLE" "$COUNT"
         ));
 
         let mut wrong_tools = signed_request(&owner, "echo ok", r#"["calendar.read"]"#, Some(5));
-        wrong_tools.tools_json = r#"["calendar.read","memory.write"]"#.into();
+        wrong_tools.tools_json = r#"["calendar.read","memory.remember"]"#.into();
         assert!(matches!(
             run_signed_script(&wrong_tools, Arc::new(FakePipe)).await,
             Err(ScriptError::HashMismatch { .. })
@@ -782,7 +782,7 @@ printf '%s (%s)\n' "$TITLE" "$COUNT"
         let owner = ProofKey::generate().unwrap();
         let unapproved = signed_request(
             &owner,
-            r#"misty memory.read '{"path":"about-me.md"}'"#,
+            r#"misty memory.open '{"id":"fact_1"}'"#,
             r#"["calendar.read"]"#,
             Some(5),
         );

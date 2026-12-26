@@ -26,7 +26,10 @@ export type TaskViewAction =
   | "copy_key"
   | "copy_link"
   | "copy_title"
+  | "copy_branch"
   | "copy_markdown"
+  | "copy_prompt"
+  | "milestone"
   | "delete"
   | "next"
   | "previous"
@@ -75,11 +78,13 @@ export function taskViewKey(
     if (lower === "p") return "set_parent";
     if (key === "'" || key === '"') return "copy_title";
     if (key === "," || key === "<") return "copy_link";
+    if (event.code === "Period") return "copy_branch";
     if (lower === "i" && event.ctrlKey) return "describe";
     if (lower === "l" && event.ctrlKey) return null;
     return null;
   }
   if (mod && event.altKey && event.code === "KeyC") return "copy_markdown";
+  if (mod && event.altKey && event.code === "KeyP") return "copy_prompt";
   if (mod && !event.altKey) {
     if (key === ".") return "copy_key";
     if (key === "Backspace") return "delete";
@@ -98,6 +103,8 @@ export function taskViewKey(
     if (lower === "d") return "due";
     if (lower === "p") return "project";
     if (lower === "c") return "cycle";
+    if (lower === "m") return "milestone";
+    if (lower === "e") return "estimate";
     if (lower === "s") return "follow";
     return null;
   }

@@ -37,6 +37,7 @@ describe("saving artifacts", () => {
       "x-path": "out%2Fplan.md",
       "x-name": "Q3%20plan.md",
       "x-mime": "text%2Fmarkdown",
+      "x-place": "",
     });
     expect(mocks.spaceRequest).not.toHaveBeenCalled();
   });

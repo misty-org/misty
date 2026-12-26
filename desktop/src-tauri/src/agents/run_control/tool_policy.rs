@@ -524,6 +524,10 @@ pub(crate) fn decide(facts: &RunFacts, taint: &Taint, name: &str, input: &Value)
                 );
             }
         }
+        // What an agent remembers is the person's alone and they can take it back, so it doesn't ask first.
+        if domain == "memory" && action == "remember" && !facts.planning {
+            return Decision::Run;
+        }
         match action_safety_for_input(domain, action, input) {
             ActionSafety::Read => return Decision::Run,
             ActionSafety::Write => {

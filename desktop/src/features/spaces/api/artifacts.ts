@@ -9,6 +9,7 @@ import type { SpaceRequestInit } from "./space_request_types";
 import type {
   Artifact,
   ArtifactBytes,
+  ArtifactPlace,
   ArtifactTags,
   ArtifactVersion,
 } from "@/features/spaces/artifacts/artifact_types";
@@ -22,6 +23,7 @@ const knownFailures: Record<string, string> = {
   ...libraryFailures,
   public_artifacts_not_configured: "Public publishing is not configured on this server.",
   unsupported_artifact_type: "Only HTML and Markdown artifacts can be published.",
+  in_trash: "That is in Trash. Restore it first.",
   publication_limit: "Revoke an existing public link before creating another.",
 };
 
@@ -72,6 +74,17 @@ const header = (value: string | undefined) => encodeURIComponent(value ?? "");
 
 const open = (artifact: unknown) => native<Artifact>("project_artifact_open", { artifact });
 
+const patch = (spaceId: string, id: string, change: ArtifactPlace | { trashed: boolean }) =>
+  request<unknown>(artifactPath(spaceId, id), {
+    method: "PATCH",
+    body: JSON.stringify(change),
+  })
+    .then(open)
+    .then((item) => {
+      seedArtifact(item);
+      return item;
+    });
+
 export const artifactsAPI = {
   list: (spaceId: string): Promise<Artifact[]> =>
     native<Artifact[]>("project_artifacts_list", {
@@ -80,6 +93,8 @@ export const artifactsAPI = {
       seedArtifacts(items);
       return items;
     }),
+  trash: (spaceId: string): Promise<Artifact[]> =>
+    native<Artifact[]>("project_artifacts_list", { spaceId, trash: true }),
   get: (spaceId: string, id: string) =>
     native<Artifact>("project_artifact_get", { spaceId, artifactId: id }).then((item) => {
       seedArtifact(item);
@@ -100,6 +115,7 @@ export const artifactsAPI = {
         "x-path": header(options.path),
         "x-name": header(name),
         "x-mime": header(mime),
+        "x-place": header(options.place && JSON.stringify(options.place)),
       },
     });
     seedArtifact(made, raw);
@@ -121,6 +137,10 @@ export const artifactsAPI = {
       seedArtifact(item);
       return item;
     }),
+  /** Moves it, or changes its icon or who can see it. */
+  place: (spaceId: string, id: string, change: ArtifactPlace) => patch(spaceId, id, change),
+  setTrashed: (spaceId: string, id: string, trashed: boolean) => patch(spaceId, id, { trashed }),
+  /** Deletes it for good. */
   remove: (spaceId: string, id: string) =>
     request<void>(artifactPath(spaceId, id), { method: "DELETE" }),
   versions: (spaceId: string, id: string) =>

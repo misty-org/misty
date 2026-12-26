@@ -55,6 +55,7 @@ export const settingsSections = [
   "agents-sandbox",
   "agents-buddy",
   "bot-controls",
+  "memory",
   "connected-apps",
   "mcp-servers",
 ] as const;

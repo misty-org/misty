@@ -79,6 +79,7 @@ function Details({ file }: { file: LibraryFile }) {
     ["Type", artifactTypeLabel({ name: file.name, mime: file.mime ?? "" })],
     ["Size", sizeText(latest(file).size)],
     ["Versions", String(versionCount(file))],
+    ["Who can see it", file.open ? "Everyone in the Space" : "Only you"],
     ["Made by", maker ?? "Someone in this Space"],
     ...(team ? [["Team", team] as [string, string]] : []),
     ["Updated", formatArtifactDate(new Date(changedAt(file)).toISOString())],

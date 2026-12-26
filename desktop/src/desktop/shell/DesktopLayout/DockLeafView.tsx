@@ -1,6 +1,5 @@
 import { DockDropPreview } from "./DockDropPreview";
-import { pageOfRoute, panePlacement } from "@/features/app-windows";
-import { LibraryTabs } from "./LibraryTabs";
+import { panePlacement } from "@/features/app-windows";
 import { keepsLayoutWhileHidden } from "./kept_tabs";
 import { allLayoutViews, dockWidgetRegistry } from "@/features/app-windows";
 import { usePointerDropTarget } from "@misty/ui";
@@ -77,8 +76,6 @@ export function DockLeafView(props: WorkspaceDockTreeProps & { pane: WorkspacePa
   };
   const activeTab = pane.views.find((tab) => tab.id === pane.activeViewId) ?? pane.views[0];
   const focused = props.workspaceActive !== false && pane.id === props.focusedPaneId;
-  const showLibraryTabs =
-    activeTab !== undefined && !activeTab.placeholder && pageOfRoute(activeTab.route) === "library";
   const mountedTabs = [...pane.views].sort((a, b) => a.id.localeCompare(b.id));
   usePointerDropTarget(sectionRef, {
     scope: "workspace-tabs",
@@ -196,8 +193,7 @@ export function DockLeafView(props: WorkspaceDockTreeProps & { pane: WorkspacePa
       ref={sectionRef}
       className={cn(
         "group/pane relative grid h-full min-h-0 min-w-0",
-        showLibraryTabs ? "grid-rows-[auto_minmax(0,1fr)]" : "grid-rows-[minmax(0,1fr)]",
-        "overflow-hidden focus:outline-none",
+        "grid-rows-[minmax(0,1fr)] overflow-hidden focus:outline-none",
         "data-[window-titlebar-fallback-active=true]:pt-[var(--shell-titlebar,calc(var(--spacing)*9.5))]",
       )}
       data-workspace-pane={pane.id}
@@ -240,9 +236,6 @@ export function DockLeafView(props: WorkspaceDockTreeProps & { pane: WorkspacePa
       >
         <Text tone="muted">{activeTab?.title || "New tab"}</Text>
       </Surface>
-      {showLibraryTabs && activeTab ? (
-        <LibraryTabs activeViewId={activeTab.id} onOpen={props.onOpen} onClose={props.onClose} />
-      ) : null}
       <div
         className="grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] overflow-x-auto overflow-y-hidden"
         data-pane-layer

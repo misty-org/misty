@@ -52,6 +52,7 @@ const BrowserPane = lazyTool(() => import("./panes/BrowserPane"));
 const FilesPane = lazyTool(() => import("./panes/FilesPane"));
 const TerminalPane = lazyTool(() => import("./panes/TerminalPane"));
 const TasksPane = lazyTool(() => import("./panes/TasksPane"));
+const MemoryPane = lazyTool(() => import("./panes/MemoryPane"));
 
 const TERMINAL_TAB = "terminal:";
 const noTerminalTabs: TerminalTab[] = [];
@@ -209,6 +210,8 @@ function OpenPane(props: {
         return <TerminalPane conversationId={props.conversationId} />;
       case "tasks":
         return <TasksPane key={props.tabId} conversationId={props.conversationId} />;
+      case "memory":
+        return <MemoryPane conversationId={props.conversationId} agent={props.agent} />;
       case "simulator":
         return null;
     }

@@ -56,7 +56,7 @@ import {
   serveSpaceTools,
   withdrawSpaceTools,
 } from "@/features/spaces/rooms/space_tool_server";
-import { runCanvasAction } from "@/features/spaces/canvas/canvas_actions";
+import { runNotebookAction } from "@/features/spaces/page/page_actions";
 import { runWhiteboardAction } from "@/features/spaces/whiteboard/whiteboard_tools";
 import { createDocsEditorHandler, createSlidesEditorHandler } from "./office_collab";
 import { createSheetsEditorHandler } from "./office_sheets_editor";
@@ -376,36 +376,6 @@ export function createAppControlHost(): AppControlHost {
   };
 }
 
-function createCanvasRouterHandler(runId: string): EditorHandler {
-  return async (action, input, ctx) => {
-    const targetSpaceId =
-      typeof input.spaceId === "string" && input.spaceId.trim()
-        ? input.spaceId.trim()
-        : ctx.spaceId;
-    if (action === "list") {
-      const all = await artifactsAPI.list(targetSpaceId);
-      return jsonResult(
-        paginate(
-          all.filter((a) => roomKinds.canvas.opens(a.name)),
-          input,
-        ),
-      );
-    }
-    if (action === "create") {
-      const raw = String(input.name ?? "Untitled.canvas").trim();
-      const name = raw.endsWith(".canvas") ? raw : `${raw}.canvas`;
-      const created = await artifactsAPI.create(
-        targetSpaceId,
-        name,
-        new Blob([roomKinds.canvas.starter], { type: roomKinds.canvas.mime }),
-      );
-      announceArtifact(created);
-      return jsonResult(created);
-    }
-    return runCanvasAction(targetSpaceId, runId, action, input);
-  };
-}
-
 function createWhiteboardRouterHandler(runId: string): EditorHandler {
   return async (action, input, ctx) => {
     if (action === "list") {
@@ -577,7 +547,13 @@ export function useMistyDomainTools(spaceId: string | undefined) {
             docs: docsHandler,
             sheets: sheetsHandler,
             slides: slidesHandler,
-            canvas: createCanvasRouterHandler(runId),
+            notebook: (name, given, ctx) =>
+              runNotebookAction(
+                String(given.spaceId ?? "").trim() || ctx.spaceId,
+                runId,
+                name,
+                given,
+              ),
             whiteboard: createWhiteboardRouterHandler(runId),
           },
         });

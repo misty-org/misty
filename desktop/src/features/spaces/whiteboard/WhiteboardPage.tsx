@@ -11,11 +11,11 @@ import type { BinaryFileData, ExcalidrawImperativeAPI } from "@excalidraw/excali
 import { bindExcalidraw, type ExcalidrawBinding } from "@misty/runtime/canvas";
 import type { Awareness } from "y-protocols/awareness";
 import type * as Y from "yjs";
-import { ErrorState, FramedPage, PaneLoading, Text } from "@misty/ui";
+import { ErrorState, PaneLoading, Text } from "@misty/ui";
 import { useAuth } from "@/features/account";
 import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
 import { OfficePresenceOverlay } from "@/features/spaces/rooms/OfficePresenceOverlay";
-import { RoomBar, roomTitle } from "@/features/spaces/rooms/RoomBar";
+import { RoomFrame, roomTitle } from "@/features/spaces/rooms/RoomBar";
 import type { JsonRoom } from "@/features/spaces/rooms/json_room";
 import { useRoomPresence } from "@/features/spaces/rooms/room_presence";
 import { useJsonRoom } from "@/features/spaces/rooms/use_json_room";
@@ -50,21 +50,15 @@ export function WhiteboardPage({
 }) {
   const opened = useJsonRoom(artifact, "whiteboard", whiteboardCodec);
   if (opened.state === "loading") {
-    return (
-      <FramedPage>
-        <PaneLoading label="Opening the whiteboard" what="the whiteboard" />
-      </FramedPage>
-    );
+    return <PaneLoading label="Opening the whiteboard" what="the whiteboard" />;
   }
   if (opened.state === "failed") {
     return (
-      <FramedPage>
-        <ErrorState
-          title={`${roomTitle(artifact.name)} couldn't open`}
-          line={opened.error}
-          action={{ label: "Try again", onClick: opened.retry }}
-        />
-      </FramedPage>
+      <ErrorState
+        title={`${roomTitle(artifact.name)} couldn't open`}
+        line={opened.error}
+        action={{ label: "Try again", onClick: opened.retry }}
+      />
     );
   }
   return (
@@ -155,15 +149,11 @@ function WhiteboardRoom({
   }, [api, doc, room]);
 
   return (
-    <FramedPage
-      header={
-        <RoomBar
-          spaceId={artifact.space_id}
-          name={artifact.name}
-          onRename={editable ? onRename : undefined}
-          people={people}
-        />
-      }
+    <RoomFrame
+      spaceId={artifact.space_id}
+      name={artifact.name}
+      onRename={editable ? onRename : undefined}
+      people={people}
     >
       <div className="relative size-full min-h-0 overflow-hidden">
         <Excalidraw
@@ -214,6 +204,6 @@ function WhiteboardRoom({
           </Text>
         </div>
       </div>
-    </FramedPage>
+    </RoomFrame>
   );
 }

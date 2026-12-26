@@ -62,12 +62,12 @@ describe("structured inputs for every domain action", () => {
   }
 });
 
-describe("canvas whiteboard drawing", () => {
+describe("slide edits", () => {
   const router = createMistyToolRouter();
   const artifactId = "art_board_1";
-  it("delivers multi-op structured canvas edits to the editor", async () => {
-    const canvas = vi.fn(() => textResult("ok"));
-    const context = { ...ctx, editors: { canvas } };
+  it("delivers multi-op structured edits to the editor", async () => {
+    const slides = vi.fn(() => textResult("ok"));
+    const context = { ...ctx, editors: { slides } };
     const ops = [
       { op: "add", type: "rectangle", x: 0, y: 0, width: 600, height: 400 },
       {
@@ -83,21 +83,21 @@ describe("canvas whiteboard drawing", () => {
       { op: "remove", ids: ["shape"] },
     ];
     const input = { action: "edit", spaceId: "test", artifactId, ops: JSON.stringify(ops) };
-    expect(await router.call("canvas", input, context)).toEqual(textResult("ok"));
-    expect(canvas).toHaveBeenLastCalledWith("edit", { ...input, ops }, context);
+    expect(await router.call("slides", input, context)).toEqual(textResult("ok"));
+    expect(slides).toHaveBeenLastCalledWith("edit", { ...input, ops }, context);
   });
 
   it.each(["[", "{}", "null", "true", "42", "[]", "[null]", "[1]", "[[]]", JSON.stringify("[{}]")])(
-    "rejects invalid ops %s before opening a canvas whiteboard",
+    "rejects invalid ops %s before opening the slides",
     async (ops) => {
-      const canvas = vi.fn(() => textResult("unexpected"));
+      const slides = vi.fn(() => textResult("unexpected"));
       const result = await router.call(
-        "canvas",
+        "slides",
         { action: "edit", spaceId: "test", artifactId, ops },
-        { ...ctx, editors: { canvas } },
+        { ...ctx, editors: { slides } },
       );
       expect(result.isError).toBe(true);
-      expect(canvas).not.toHaveBeenCalled();
+      expect(slides).not.toHaveBeenCalled();
     },
   );
 });

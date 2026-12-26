@@ -42,7 +42,7 @@ impl ServerError {
         )
     }
 
-    fn of_answer(status: u16, body: &[u8]) -> Self {
+    pub(crate) fn of_answer(status: u16, body: &[u8]) -> Self {
         let parsed: Option<Value> = serde_json::from_slice(body).ok();
         let code = parsed
             .as_ref()

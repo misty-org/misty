@@ -26,8 +26,8 @@ vi.mock("@/features/spaces/list/use_spaces_store", () => ({
 vi.mock("@/features/spaces/tasks/TasksPage", () => ({
   TasksPage: ({ space }: { space: { id: string } }) => <div>Tasks in {space.id}</div>,
 }));
-vi.mock("@/features/spaces/artifacts/ArtifactsPage", () => ({
-  ArtifactsPage: ({ spaceId }: { spaceId: string }) => <div>Artifacts in {spaceId}</div>,
+vi.mock("@/features/spaces/library/LibraryPage", () => ({
+  LibraryPage: ({ spaceId }: { spaceId: string }) => <div>Library in {spaceId}</div>,
 }));
 vi.mock("@/features/spaces/calls_port", () => ({
   voiceChannelPage: {
@@ -55,7 +55,7 @@ it.each([
   ["chat", "Chat"],
   ["social", "Chat"],
   ["tasks", "Tasks"],
-  ["artifacts", "Artifacts"],
+  ["artifacts", "Library"],
 ])("opens %s as %s directly without an installed app", async (section, label) => {
   render(
     <MemoryRouter

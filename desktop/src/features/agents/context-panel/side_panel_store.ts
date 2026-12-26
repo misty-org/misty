@@ -3,7 +3,7 @@ import { sideThreadOpenTarget } from "@/features/settings/chat_options";
 import { create } from "zustand";
 import { createDeviceSetting } from "@/shared/lib/device_setting";
 
-export const chatPanes = ["changes", "browser", "files", "terminal", "simulator", "tasks"] as const;
+export const chatPanes = ["changes", "browser", "files", "terminal", "simulator", "tasks", "memory"] as const;
 export type ChatPane = (typeof chatPanes)[number];
 export type ChatTool = ChatPane | "activity";
 
@@ -366,7 +366,7 @@ useSidePanel.subscribe((state, previous) => {
   }, 250);
 });
 
-export type ChatDialog = { kind: "memory" } | { kind: "versions"; path: string };
+export type ChatDialog = { kind: "versions"; path: string };
 
 export const useChatDialog = create<{
   open: ChatDialog | null;

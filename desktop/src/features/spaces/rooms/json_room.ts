@@ -59,9 +59,20 @@ export async function openJsonRoom(
     if (state.loaded) resolveReady();
   };
 
-  const stopConn = client.onConnection((connected) => set({ connected }));
+  // Whoever may only look is told so by the server each time the room opens.
+  const readRole = () => {
+    const role = (client.latest ?? client.admitted)?.role;
+    if (role && state.editable !== (role === "edit")) set({ editable: role === "edit" });
+  };
+  const stopConn = client.onConnection((connected) => {
+    readRole();
+    set({ connected });
+  });
   const stopProblem = client.onProblem((problem) => {
-    if (problem.code === "read_only") set({ editable: false });
+    if (problem.code === "read_only") {
+      if (!state.editable) return;
+      set({ editable: false });
+    }
     options.notice(problem.message);
   });
 
@@ -105,6 +116,7 @@ export async function openJsonRoom(
   void client.synced
     .then(async () => {
       if (closed || options.signal?.aborted) return;
+      readRole();
       const meta = client.doc.getMap<unknown>(FILE_META);
       if (meta.get("loaded") === undefined) {
         try {

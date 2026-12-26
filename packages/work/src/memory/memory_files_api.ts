@@ -1,24 +1,14 @@
 import type { ServerRequest } from "../conversation/conversations_api";
 import { wireMaybe, wireNumber, wireOf, wireText } from "../wire_fields";
-import type {
-  MemoryFileRecord,
-  MemoryFileVersionRecord,
-  MemoryOrigin,
-  MemorySearchHit,
-} from "./memory_file_types";
+import type { MemoryFileRecord, MemoryOrigin } from "./memory_file_types";
 
 export interface ListMemoryFilesParams {
   spaceId?: string;
   prefix?: string;
   includeTeammates?: boolean;
   includeTrash?: boolean;
-}
-
-export interface SearchMemoryFilesParams {
-  query: string;
-  spaceId?: string;
-  includeTeammates?: boolean;
-  limit?: number;
+  /** Only the person's own files from Spaces they left. */
+  onlyDeparted?: boolean;
 }
 
 export interface WriteMemoryFileInput {
@@ -66,21 +56,10 @@ export function memoryFileOf(value: unknown): MemoryFileRecord {
   };
 }
 
-function searchHitOf(value: unknown): MemorySearchHit {
-  const raw = wireOf(value);
-  const name = wireText(raw.owner_display_name) || wireText(raw.owner_name);
-  return {
-    ...(raw as MemorySearchHit),
-    space_id: wireMaybe(raw.space_id),
-    ...(name ? { owner_display_name: name } : {}),
-    source_detail: wireText(raw.source_detail),
-  };
-}
-
 /** Teammates' files are left out only when that is said outright. */
 const teammates = (include: boolean | undefined) => (include === false ? "false" : include);
 
-/** Typed HTTP client for unified Memory as Files (`/v1/me/memory-files`). */
+/** How-tos, which are kept as Markdown files. */
 export function createMemoryFilesApi(request: ServerRequest) {
   return {
     list: async (params?: ListMemoryFilesParams): Promise<MemoryFileRecord[]> => {
@@ -90,6 +69,7 @@ export function createMemoryFilesApi(request: ServerRequest) {
           prefix: params?.prefix,
           include_teammates: teammates(params?.includeTeammates),
           include_trashed: params?.includeTrash,
+          only_departed: params?.onlyDeparted,
         })}`,
       );
       return (res.files ?? []).map(memoryFileOf);
@@ -98,42 +78,11 @@ export function createMemoryFilesApi(request: ServerRequest) {
     get: async (fileId: string): Promise<MemoryFileRecord> =>
       memoryFileOf(await request<unknown>(filePath(fileId))),
 
-    versions: async (fileId: string): Promise<MemoryFileVersionRecord[]> => {
-      const res = await request<{ versions?: MemoryFileVersionRecord[] }>(
-        `${filePath(fileId)}/versions`,
-      );
-      return (res.versions ?? []).map((version) => ({
-        ...version,
-        source_detail: wireText(version.source_detail),
-      }));
-    },
-
-    search: async (params: SearchMemoryFilesParams): Promise<MemorySearchHit[]> => {
-      const res = await request<{ hits?: unknown[] }>(
-        `${basePath}/search${buildQuery({
-          q: params.query,
-          space_id: params.spaceId,
-          include_teammates: teammates(params.includeTeammates),
-          limit: params.limit,
-        })}`,
-      );
-      return (res.hits ?? []).map(searchHitOf);
-    },
-
     write: async (input: WriteMemoryFileInput): Promise<MemoryFileRecord> =>
       memoryFileOf(await request<unknown>(basePath, send("PUT", input))),
 
     move: async (fileId: string, input: MoveMemoryFileInput): Promise<MemoryFileRecord> =>
       memoryFileOf(await request<unknown>(`${filePath(fileId)}/move`, send("POST", input))),
-
-    /** Marks the current version as reviewed by the owner ("I checked this"). */
-    check: async (fileId: string, expectedVersion: number): Promise<MemoryFileRecord> =>
-      memoryFileOf(
-        await request<unknown>(
-          `${filePath(fileId)}/check`,
-          send("POST", { expected_version: expectedVersion }),
-        ),
-      ),
 
     /** Human-only toggle switching a file between private and public (version-pinned). */
     setPublic: async (
@@ -141,18 +90,6 @@ export function createMemoryFilesApi(request: ServerRequest) {
       input: { is_public: boolean; expected_version: number },
     ): Promise<MemoryFileRecord> =>
       memoryFileOf(await request<unknown>(`${filePath(fileId)}/public`, send("PUT", input))),
-
-    /** Bulk action making all owner files in a Space (or folder prefix) private. */
-    makeFolderAllPrivate: async (
-      spaceId: string,
-      prefix?: string,
-    ): Promise<{ updated: number }> => {
-      const res = await request<{ updated?: number; updated_count?: number }>(
-        `${basePath}/make-private`,
-        send("POST", { space_id: spaceId, ...(prefix ? { prefix } : {}) }),
-      );
-      return { updated: res.updated ?? res.updated_count ?? 0 };
-    },
 
     trash: async (fileId: string, expectedVersion: number): Promise<MemoryFileRecord> =>
       memoryFileOf(
@@ -169,14 +106,6 @@ export function createMemoryFilesApi(request: ServerRequest) {
           send("POST", { expected_version: expectedVersion }),
         ),
       ),
-
-    emptyTrash: async (spaceId?: string): Promise<{ deleted: number }> => {
-      const res = await request<{ deleted?: number; deleted_count?: number }>(
-        `${basePath}/trash/empty`,
-        send("POST", spaceId ? { space_id: spaceId } : {}),
-      );
-      return { deleted: res.deleted ?? res.deleted_count ?? 0 };
-    },
   };
 }
 

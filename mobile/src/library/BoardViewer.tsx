@@ -5,10 +5,11 @@ import type { RoomPerson } from "@misty/work/realtime/room_people";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { AppState, Linking, Platform, useColorScheme } from "react-native";
 import { me, useChats } from "@/model/chat_store";
+import { useLibrary } from "@/model/library_store";
 import { joinRoom, type RoomLink } from "@/model/room_socket";
 import { PackedPage, useAppColors, type PackedPageHandle } from "@/shell/PackedPage";
 import page from "../../assets/boards/boards.html";
-import type { Opening, RoomHeard, Told } from "../../../packages/boards/src/bridge";
+import type { Listed, NewKind, Opening, RoomHeard, Told } from "../../../packages/boards/src/bridge";
 import { useEditFrame } from "./edit/frame";
 import type { Keeper } from "./edit/keeper";
 
@@ -16,9 +17,17 @@ import type { Keeper } from "./edit/keeper";
 export type BoardPlace = {
   id: string;
   title: string;
-  /** The other canvases it can link to. */
-  canvases: () => Opening["canvases"];
+  /** Its emoji. */
+  icon?: string;
+  /** It holds pages, and shows them. */
+  notebook?: boolean;
+  /** What else is in the Library, for the pages it shows and links to. */
+  library: () => Listed[];
   rename?: (title: string) => void;
+  /** Gives it another emoji. */
+  mark?: (icon: string) => void;
+  /** Makes something new next to it. */
+  make?: (kind: NewKind) => Promise<string>;
   /** Opens a file it links to. */
   open?: (id: string) => void;
   /** Keeps a file that was dropped into it, from base64. */
@@ -50,7 +59,7 @@ const patience = 1500;
 /** A web page on iOS makes room for the keyboard itself. This goes around the whole page, because it measures from what holds it. */
 const Room = Platform.OS === "ios" ? Fragment : KeyboardPage;
 
-/** A canvas or a whiteboard, in the desktop's own editor on a page packed into the app. The page has no network and no other files. */
+/** A page or a whiteboard, in the desktop's own editor on a page packed into the app. The page has no network and no other files. */
 export function BoardViewer({ board, room, uri, kind, keep, onProblem }: { board: BoardPlace; room?: FileRoom; uri: string; kind: Opening["kind"]; keep?: Keeper; onProblem: (error: unknown) => void }) {
   const navigation = useNavigation();
   const dark = useColorScheme() !== "light";
@@ -120,7 +129,16 @@ export function BoardViewer({ board, room, uri, kind, keep, onProblem }: { board
   useEffect(() => {
     if (shown) run("look", dark, colors);
   }, [colors, dark, shown]);
-  useEditFrame(Boolean(keep && editing && kind === "canvas"), {
+  // The page shows titles, emojis and the pages of a notebook as they are now.
+  const files = useLibrary((state) => state.files);
+  const current = useRef(board);
+  useEffect(() => {
+    current.current = board;
+  });
+  useEffect(() => {
+    if (shown && kind === "page") run("library", current.current.library(), current.current.icon);
+  }, [files, kind, shown]);
+  useEditFrame(Boolean(keep && editing && kind === "page"), {
     ...history,
     undo: () => run("undo"),
     redo: () => run("redo"),
@@ -181,7 +199,9 @@ export function BoardViewer({ board, room, uri, kind, keep, onProblem }: { board
       colors,
       me: people.find((person) => person.id === me) ?? { id: me, name: "You", color: accent },
       people,
-      canvases: board.canvases(),
+      icon: board.icon,
+      notebook: board.notebook,
+      library: board.library(),
     };
     run("open", opening);
   };
@@ -216,6 +236,10 @@ export function BoardViewer({ board, room, uri, kind, keep, onProblem }: { board
         return void (told.on && setEditing(true));
       case "link":
         return void (opens.test(told.url) && Linking.openURL(told.url));
+      case "icon":
+        return board.mark?.(told.icon);
+      case "make":
+        return void Promise.resolve(board.make?.(told.kind) ?? null).catch(() => null).then((made) => run("answer", told.ask, made));
       case "file":
         return board.open?.(told.id);
       case "keep":

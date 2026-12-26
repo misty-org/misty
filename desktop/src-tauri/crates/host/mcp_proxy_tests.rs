@@ -26,7 +26,7 @@ fn a_tool_call_while_misty_is_closed_is_a_tool_error_that_says_so() {
     let response = answer_closed(&request(
         "POST",
         true,
-        json!({ "jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": { "name": "memory_read" } }),
+        json!({ "jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": { "name": "memory_recall" } }),
     ));
     let (status, body) = body_of(&response);
     assert_eq!(status, "HTTP/1.1 200 OK");

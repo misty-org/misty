@@ -87,18 +87,18 @@
   <g transform="translate(100 945)">
     <path d="M6 14h20v16H6zM10 14V8a6 6 0 0 1 12 0v6M16 21v3" fill="none" stroke="#ff9ab9" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
-  <text font-family="Arial, sans-serif" x="148" y="970" font-size="27" font-weight="700" fill="#ff9ab9" text-anchor="start">Private memory</text>
-  <text font-family="Arial, sans-serif" x="100" y="1011" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Transcripts, checkpoints and personal context</text>
+  <text font-family="Arial, sans-serif" x="148" y="970" font-size="27" font-weight="700" fill="#ff9ab9" text-anchor="start">Your memory</text>
+  <text font-family="Arial, sans-serif" x="100" y="1011" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Learned from your own chats and Bot jobs</text>
   <text font-family="Arial, sans-serif" x="100" y="1042" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Only the owner’s devices and Bots can read it</text>
   <path d="M757 998h282m-9 -8l9 8 -9 8" fill="none" stroke="#64e6c4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-  <text font-family="Arial, sans-serif" x="898" y="978" font-size="20" font-weight="700" fill="#64e6c4" text-anchor="middle">Review &amp; publish</text>
-  <text font-family="Arial, sans-serif" x="898" y="1032" font-size="19" font-weight="400" fill="#b9cbe2" text-anchor="middle">Selected content only</text>
+  <text font-family="Arial, sans-serif" x="898" y="978" font-size="20" font-weight="700" fill="#64e6c4" text-anchor="middle">Follows the source</text>
+  <text font-family="Arial, sans-serif" x="898" y="1032" font-size="19" font-weight="400" fill="#b9cbe2" text-anchor="middle">Private is never read</text>
   <rect x="1064" y="921" width="660" height="151" fill="#0c3439" stroke="#64e6c4" stroke-width="1.7" rx="18"/>
   <g transform="translate(1088 945)">
     <path d="M2 6l14 -4 14 4v21l-14 -4 -14 4zM16 3v20" fill="none" stroke="#64e6c4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
   <text font-family="Arial, sans-serif" x="1136" y="970" font-size="27" font-weight="700" fill="#64e6c4" text-anchor="start">Space memory</text>
-  <text font-family="Arial, sans-serif" x="1088" y="1011" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Decisions, provenance, revisions and shared conventions</text>
+  <text font-family="Arial, sans-serif" x="1088" y="1011" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Learned from channels, tasks and pages everyone can open</text>
   <text font-family="Arial, sans-serif" x="1088" y="1042" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Server checks membership on every read and delivery</text>
   <path d="M390 1102v62m-8 -8l8 8 8 -8M390 1102l-8 8m8 -8l8 8" fill="none" stroke="#7cd6ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
   <path d="M1410 1102v62m-8 -8l8 8 8 -8M1410 1102l-8 8m8 -8l8 8" fill="none" stroke="#ffc581" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
@@ -173,11 +173,11 @@
   <g transform="translate(950 1820)">
     <path d="M2 6l14 -4 14 4v21l-14 -4 -14 4zM16 3v20" fill="none" stroke="#ffc581" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
-  <text font-family="Arial, sans-serif" x="998" y="1845" font-size="27" font-weight="700" fill="#ffc581" text-anchor="start">Reviewed memory</text>
-  <text font-family="Arial, sans-serif" x="950" y="1886" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Sam publishes a decision</text>
-  <text font-family="Arial, sans-serif" x="950" y="1917" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">to the team’s Space. The</text>
-  <text font-family="Arial, sans-serif" x="950" y="1948" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">original conversation stays</text>
-  <text font-family="Arial, sans-serif" x="950" y="1979" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">private to its owner.</text>
+  <text font-family="Arial, sans-serif" x="998" y="1845" font-size="27" font-weight="700" fill="#ffc581" text-anchor="start">Shared memory</text>
+  <text font-family="Arial, sans-serif" x="950" y="1886" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">Sam says a decision in an</text>
+  <text font-family="Arial, sans-serif" x="950" y="1917" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">open channel. It becomes a</text>
+  <text font-family="Arial, sans-serif" x="950" y="1948" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">fact everyone’s agents can</text>
+  <text font-family="Arial, sans-serif" x="950" y="1979" font-size="21" font-weight="400" fill="#f4f8ff" text-anchor="start">find, with Sam’s name.</text>
   <path d="M1315 1908h39m-9 -8l9 8 -9 8" fill="none" stroke="#64e6c4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
   <rect x="1361" y="1796" width="383" height="226" fill="#39233a" stroke="#ff9ab9" stroke-width="1.7" rx="18"/>
   <g transform="translate(1385 1820)">

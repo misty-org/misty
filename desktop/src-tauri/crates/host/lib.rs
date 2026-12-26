@@ -75,7 +75,7 @@ mod handoff_flow;
 mod journal;
 mod mcp_proxy;
 pub mod mcp_server;
-pub mod memory_index;
+mod memory_brief;
 mod notify;
 mod outbox;
 #[allow(

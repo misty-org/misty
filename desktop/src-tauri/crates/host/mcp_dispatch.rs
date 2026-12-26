@@ -92,166 +92,46 @@ impl HostMcpServer {
         let base = base.trim_end_matches('/');
 
         match (domain, action) {
-            // --- MEMORY AS FILES ---
-            ("memory", "list") => {
-                let q = qs(&[
-                    ("space_id", str_field(args, "spaceId")),
-                    ("prefix", str_field(args, "prefix")),
-                    (
-                        "include_teammates",
-                        if args["includeTeammates"].as_bool() == Some(true) {
-                            "true"
-                        } else {
-                            ""
-                        },
-                    ),
-                    (
-                        "include_trashed",
-                        if args["includeTrash"].as_bool() == Some(true) {
-                            "true"
-                        } else {
-                            ""
-                        },
-                    ),
-                ]);
+            // --- MEMORY ---
+            ("memory", "recall") => {
+                let body = json!({ "asked": str_field(args, "query"), "limit": args["limit"].as_i64().unwrap_or(0) });
                 self.run_pass_json(
                     config,
-                    Method::GET,
-                    &format!("{base}/me/memory-files{q}"),
-                    None,
+                    Method::POST,
+                    &format!("{base}/me/memory-recall"),
+                    Some(body),
                 )
                 .await
             }
-            ("memory", "read") => {
-                let file_id = str_field(args, "fileId");
-                if !file_id.is_empty() {
+            ("memory", "open") => {
+                let place = engine::memory_brief::place(str_field(args, "id"))?;
+                self.run_pass_json(config, Method::GET, &format!("{base}{place}"), None)
+                    .await
+            }
+            ("memory", "remember") => {
+                let (path, body) = engine::memory_brief::kept(args, "", ctx.taint.from_outside)?;
+                self.run_pass_json(config, Method::POST, &format!("{base}{path}"), Some(body))
+                    .await
+            }
+            ("memory", "forget") => {
+                let id = str_field(args, "id");
+                let place = engine::memory_brief::place(id)?;
+                if id.starts_with("evt_") {
+                    return Err("Only the owner can take a past chat or job out of memory.".into());
+                }
+                if !id.starts_with("mf_") {
                     return self
-                        .run_pass_json(
-                            config,
-                            Method::GET,
-                            &format!("{base}/me/memory-files/{}", enc(file_id)),
-                            None,
-                        )
+                        .run_pass_json(config, Method::DELETE, &format!("{base}{place}"), None)
                         .await;
                 }
-                let path = str_field(args, "path");
-                let q = qs(&[
-                    ("space_id", str_field(args, "spaceId")),
-                    ("prefix", path),
-                    ("include_teammates", "true"),
-                ]);
-                let listed = self
-                    .run_pass_json(
-                        config,
-                        Method::GET,
-                        &format!("{base}/me/memory-files{q}"),
-                        None,
-                    )
+                let file = self
+                    .run_pass_json(config, Method::GET, &format!("{base}{place}"), None)
                     .await?;
-                let found_id = listed["files"]
-                    .as_array()
-                    .and_then(|arr| arr.iter().find(|f| f["path"].as_str() == Some(path)))
-                    .and_then(|f| f["id"].as_str())
-                    .map(str::to_owned);
-                match found_id {
-                    Some(id) => {
-                        self.run_pass_json(
-                            config,
-                            Method::GET,
-                            &format!("{base}/me/memory-files/{}", enc(&id)),
-                            None,
-                        )
-                        .await
-                    }
-                    None => Ok(listed),
-                }
-            }
-            ("memory", "search") => {
-                let limit_str = args["limit"]
-                    .as_i64()
-                    .map(|n| n.to_string())
-                    .unwrap_or_default();
-                let q = qs(&[
-                    ("q", str_field(args, "query")),
-                    ("space_id", str_field(args, "spaceId")),
-                    (
-                        "include_teammates",
-                        if args["includeTeammates"].as_bool() == Some(true) {
-                            "true"
-                        } else {
-                            ""
-                        },
-                    ),
-                    ("limit", &limit_str),
-                ]);
-                self.run_pass_json(
-                    config,
-                    Method::GET,
-                    &format!("{base}/me/memory-files/search{q}"),
-                    None,
-                )
-                .await
-            }
-            ("memory", "write") => {
-                self.run_pass_json(
-                    config,
-                    Method::PUT,
-                    &format!("{base}/me/memory-files"),
-                    Some(json!({
-                        "space_id": str_field(args, "spaceId"),
-                        "path": str_field(args, "path"),
-                        "content": args["content"].as_str().unwrap_or(""),
-                        "expected_version": args["expectedVersion"].as_i64().unwrap_or(0),
-                        "origin": str_field(args, "origin"),
-                        "source_detail": str_field(args, "sourceDetail"),
-                    })),
-                )
-                .await
-            }
-            ("memory", "move") => {
-                let id = str_field(args, "fileId");
                 self.run_pass_json(
                     config,
                     Method::POST,
-                    &format!("{base}/me/memory-files/{}/move", enc(id)),
-                    Some(json!({
-                        "target_space_id": str_field(args, "targetSpaceId"),
-                        "target_path": str_field(args, "targetPath"),
-                        "expected_version": args["expectedVersion"].as_i64().unwrap_or(0),
-                    })),
-                )
-                .await
-            }
-            ("memory", "trash") => {
-                let id = str_field(args, "fileId");
-                self.run_pass_json(
-                    config,
-                    Method::POST,
-                    &format!("{base}/me/memory-files/{}/trash", enc(id)),
-                    Some(json!({ "expected_version": args["expectedVersion"].as_i64().unwrap_or(0) })),
-                )
-                .await
-            }
-            ("memory", "restore") => {
-                let id = str_field(args, "fileId");
-                self.run_pass_json(
-                    config,
-                    Method::POST,
-                    &format!("{base}/me/memory-files/{}/restore", enc(id)),
-                    Some(json!({})),
-                )
-                .await
-            }
-            ("memory", "request_public") => {
-                let id = str_field(args, "fileId");
-                self.run_pass_json(
-                    config,
-                    Method::POST,
-                    &format!("{base}/me/memory-files/{}/request-public", enc(id)),
-                    Some(json!({
-                        "expected_version": args["expectedVersion"].as_i64().unwrap_or(0),
-                        "reason": str_field(args, "reason"),
-                    })),
+                    &format!("{base}{place}/trash"),
+                    Some(json!({ "expected_version": file["version"] })),
                 )
                 .await
             }

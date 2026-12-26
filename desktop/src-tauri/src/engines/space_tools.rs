@@ -3,7 +3,7 @@
 //! Splits window-only tools (`app`, `theme`, `preview`) — which always bind
 //! strictly to the run's own `toolsWindowLabel` / `windowLabel` — from account/Space
 //! tools (`spaces`, `library`, `projects`, `memory`, `docs`, `sheets`, `slides`,
-//! `canvas`, `whiteboard`, `calendar`, `pages`, `bots`, `automations`, `help`), which
+//! `notebook`, `whiteboard`, `calendar`, `pages`, `bots`, `automations`, `help`), which
 //! route by explicit `spaceId` across any active window of the same account.
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};

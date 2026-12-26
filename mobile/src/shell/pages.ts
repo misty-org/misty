@@ -113,8 +113,8 @@ export type Pages = {
   Notifications: undefined;
   /** What the owner's agents remember. */
   Memory: undefined;
-  /** Left out for a new memory file. */
-  MemoryEditor: { id?: string; spaceId?: string; prefix?: string } | undefined;
+  /** One memory in full. */
+  MemoryItem: { id: string };
   /** A computer's skills and MCP servers. */
   Extensions: { computerId?: string } | undefined;
   Extension: { computerId: string; id: string };

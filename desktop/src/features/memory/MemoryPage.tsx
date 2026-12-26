@@ -1,484 +1,302 @@
-import { useEffect, useMemo, useState } from "react";
-import { Lock, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Pause, Play, RefreshCw } from "lucide-react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
-  ActionBar,
-  Badge,
-  Button,
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DropdownMenu,
+  DropdownMenuContent,
   EmptyState,
   ErrorState,
-  Field,
-  FieldError,
   FramedBar,
   FramedPage,
-  Input,
-  ListRow,
-  MemoryTree,
-  MenuItem,
+  IconButton,
+  MemoryGraph,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuTrigger,
+  notify,
+  OverflowFadeText,
   PaneLoading,
   SearchField,
-  SplitHandle,
-  SplitPane,
-  SplitPanes,
+  Slider,
   Text,
-  Textarea,
-  notify,
-  type MemoryTreeNode as UiMemoryTreeNode,
+  useNow,
+  type MemoryPart,
 } from "@misty/ui";
-import { buildMemoryTree, type MemorySpaceSummary } from "@misty/work/memory/memory_tree";
-import { useAuth } from "@/features/account";
-import { useSpacesStore } from "@/features/spaces";
+import { agoText } from "@misty/work/files/file_kinds";
+import { brainBegan, brainOf, isRefreshing } from "@misty/work/memory/memory_brain";
+import type { MemoryGraphData, MemoryRefresh } from "@misty/work/memory/memory_types";
+import { useSpacesStore, useWindowSpace } from "@/features/spaces";
 import { errorText } from "@/shared/lib/format";
-import { MemoryFileInspector } from "./MemoryFileInspector";
-import { DepartedFilesBanner, MemoryTrashSection } from "./MemoryTrashSection";
-import { useMemoryStore } from "./memory_store";
-import {
-  extractFileIdFromNodeId,
-  extractFolderPrefix,
-  toUiMemoryTreeNode,
-} from "./memory_tree_adapter";
+import { MemoryPanel } from "./MemoryPanel";
+import { memoryAPI } from "./memory_api";
+import { useMemory } from "./memory_store";
+import { useMemoryNews } from "./use_memory_news";
 
-export function MemoryPage({ initialSpaceId }: { initialSpaceId?: string } = {}) {
-  const { user } = useAuth();
-  const currentUserId = user?.id ?? "";
-  const storeSpaces = useSpacesStore((state) => state.spaces);
+const DAY = 86_400_000;
+const PATIENCE_MS = 120_000;
+const GROW_MS = 6000;
+const FRAME_MS = 50;
 
-  const activeSpaceId = useMemoryStore((state) => state.activeSpaceId);
-  const files = useMemoryStore((state) => state.files);
-  const selectedFileId = useMemoryStore((state) => state.selectedFileId);
-  const highlightedNodeId = useMemoryStore((state) => state.highlightedNodeId);
-  const zoomedNodeId = useMemoryStore((state) => state.zoomedNodeId);
-  const versionsByFileId = useMemoryStore((state) => state.versionsByFileId);
-  const versionsLoadingId = useMemoryStore((state) => state.versionsLoadingId);
-  const searchQuery = useMemoryStore((state) => state.searchQuery);
-  const searchHits = useMemoryStore((state) => state.searchHits);
-  const searching = useMemoryStore((state) => state.searching);
-  const loading = useMemoryStore((state) => state.loading);
-  const mutating = useMemoryStore((state) => state.mutating);
-  const error = useMemoryStore((state) => state.error);
+const dayText = (at: number) =>
+  new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 
-  const load = useMemoryStore((state) => state.load);
-  const setActiveSpace = useMemoryStore((state) => state.setActiveSpace);
-  const setZoomedNode = useMemoryStore((state) => state.setZoomedNode);
-  const selectFile = useMemoryStore((state) => state.selectFile);
-  const search = useMemoryStore((state) => state.search);
-  const jumpToSearchHit = useMemoryStore((state) => state.jumpToSearchHit);
-  const saveFile = useMemoryStore((state) => state.saveFile);
-  const moveFile = useMemoryStore((state) => state.moveFile);
-  const checkFile = useMemoryStore((state) => state.checkFile);
-  const setPublic = useMemoryStore((state) => state.setPublic);
-  const makeFolderAllPrivate = useMemoryStore((state) => state.makeFolderAllPrivate);
-  const trashFile = useMemoryStore((state) => state.trashFile);
-  const restoreFile = useMemoryStore((state) => state.restoreFile);
-  const emptyTrash = useMemoryStore((state) => state.emptyTrash);
-  const undoToVersion = useMemoryStore((state) => state.undoToVersion);
+/** Asked for, and not so long ago that its computer must be asleep. */
+const isBusy = (refresh: MemoryRefresh, now: number) =>
+  isRefreshing(refresh) && now - Date.parse(refresh.asked_at ?? "") < PATIENCE_MS;
 
-  const [newFileOpen, setNewFileOpen] = useState(false);
-  const [newPath, setNewPath] = useState("");
-  const [newContent, setNewContent] = useState("");
-  const [createError, setCreateError] = useState("");
+function refreshText(refresh: MemoryRefresh, now: number): string {
+  if (isRefreshing(refresh))
+    return isBusy(refresh, now) ? "Refreshing…" : "Waiting for your computer";
+  if (!refresh.last_at) return refresh.every_minutes ? "Not refreshed yet" : "Refresh is off";
+  if (refresh.last_state === "failed") return "Couldn't refresh";
+  return `Refreshed ${agoText(Date.parse(refresh.last_at), now).toLowerCase()}`;
+}
 
-  const firstSpaceId = storeSpaces[0]?.id ?? "";
+function RefreshNow({ refresh }: { refresh: MemoryRefresh }) {
+  const now = useNow();
+  const ask = () =>
+    memoryAPI
+      .updateRefresh({ now: true })
+      .then(() => useMemory.getState().load())
+      .catch((reason: unknown) => notify({ message: errorText(reason), tone: "error" }));
+  return (
+    <>
+      <Text size="meta" tone="muted" aria-live="polite">
+        {refreshText(refresh, now)}
+      </Text>
+      <IconButton label="Refresh now" disabled={isBusy(refresh, now)} onClick={() => void ask()}>
+        <RefreshCw />
+      </IconButton>
+    </>
+  );
+}
 
+/** Goes back to any day since the first memory, or plays the brain growing up to now. */
+function TimeBar({
+  began,
+  now,
+  at,
+  onChange,
+}: {
+  began: number;
+  now: number;
+  at: number | null;
+  onChange: (at: number | null) => void;
+}) {
+  const [playing, setPlaying] = useState(false);
+  const days = Math.max(1, Math.ceil((now - began) / DAY));
+  const day = at === null ? days : Math.max(0, days - Math.ceil((now - at) / DAY));
   useEffect(() => {
-    void load(initialSpaceId || firstSpaceId || undefined);
-  }, [load, initialSpaceId, firstSpaceId]);
-
-  const spaceSummaries = useMemo<MemorySpaceSummary[]>(() => {
-    const map = new Map<string, MemorySpaceSummary>();
-    for (const space of storeSpaces) {
-      map.set(space.id, { id: space.id, name: space.name });
-    }
-    for (const file of files) {
-      if (file.space_id && !map.has(file.space_id)) {
-        map.set(file.space_id, { id: file.space_id, name: file.space_id });
-      }
-    }
-    return [...map.values()];
-  }, [storeSpaces, files]);
-
-  const workTrees = useMemo(
-    () => buildMemoryTree(spaceSummaries, files, currentUserId),
-    [spaceSummaries, files, currentUserId],
+    if (!playing) return;
+    const start =
+      performance.now() - (((at ?? began) - began) / Math.max(1, now - began)) * GROW_MS;
+    const timer = setInterval(() => {
+      const share = (performance.now() - start) / GROW_MS;
+      if (share >= 1) setPlaying(false);
+      onChange(share >= 1 ? null : began + share * (now - began));
+    }, FRAME_MS);
+    return () => clearInterval(timer);
+    // The clock and the date it moves must not start it over.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playing, began]);
+  const text = at === null ? "Today" : dayText(at);
+  return (
+    <div className="flex items-center gap-2 pr-3.5 pl-2 pb-2">
+      <IconButton
+        label={playing ? "Pause" : "Watch it grow"}
+        onClick={() => {
+          if (!playing && at === null) onChange(began);
+          setPlaying(!playing);
+        }}
+      >
+        {playing ? <Pause /> : <Play />}
+      </IconButton>
+      <Slider
+        aria-label="Date"
+        aria-valuetext={text}
+        min={0}
+        max={days}
+        value={[day]}
+        onValueChange={([next]) => {
+          setPlaying(false);
+          onChange(next === undefined || next >= days ? null : now - (days - next) * DAY);
+        }}
+      />
+      <Text size="meta" tone="muted" className="w-14 text-right">
+        {text}
+      </Text>
+    </div>
   );
+}
 
-  const uiRoots = useMemo(() => workTrees.map(toUiMemoryTreeNode), [workTrees]);
-
-  const resolvedSpaceId = activeSpaceId || workTrees[0]?.path || "";
-  const activeUiRoot =
-    uiRoots.find((root) => root.id === `space:${resolvedSpaceId}`) ?? uiRoots[0] ?? null;
-
-  const switcherSpaces = useMemo(
-    () =>
-      workTrees.map((node) => ({
-        id: node.path,
-        name: node.name,
-      })),
-    [workTrees],
-  );
-
-  const selectedFile = useMemo(
-    () => files.find((file) => file.id === selectedFileId && file.trashed_at === null) ?? null,
-    [files, selectedFileId],
-  );
-
-  const trashedFiles = useMemo(
-    () => files.filter((file) => file.trashed_at !== null && file.owner_user_id === currentUserId),
-    [files, currentUserId],
-  );
-
-  const departedFiles = useMemo(
-    () =>
-      files.filter(
-        (file) =>
-          file.trashed_at === null &&
-          file.owner_user_id === currentUserId &&
-          (file.departed_at !== null || file.space_id === null),
-      ),
-    [files, currentUserId],
-  );
-
-  const selectedSpace = storeSpaces.find((space) => space.id === selectedFile?.space_id);
-  const selectedSpaceName =
-    selectedSpace?.name ||
-    spaceSummaries.find((space) => space.id === selectedFile?.space_id)?.name ||
-    "this Space";
-
-  const createNewFile = async () => {
-    const targetSpace =
-      resolvedSpaceId && resolvedSpaceId !== "departed"
-        ? resolvedSpaceId
-        : (spaceSummaries[0]?.id ?? "");
-    const cleanPath = newPath.trim().replace(/^\/+/, "");
-    if (!targetSpace) {
-      setCreateError("Join or create a Space before adding memory files.");
-      return;
-    }
-    if (!cleanPath) {
-      setCreateError("Give the memory file a path, such as notes/setup.md.");
-      return;
-    }
-    setCreateError("");
-    try {
-      const created = await saveFile({
-        space_id: targetSpace,
-        path: cleanPath.endsWith(".md") ? cleanPath : `${cleanPath}.md`,
-        content: newContent,
-        origin: "you",
-      });
-      setNewPath("");
-      setNewContent("");
-      setNewFileOpen(false);
-      selectFile(created.id);
-    } catch (reason) {
-      setCreateError(errorText(reason));
-    }
+function BrainView({
+  toolbar,
+  data,
+  spaceName,
+  query,
+  onQuery,
+}: {
+  toolbar: ReactNode;
+  data: MemoryGraphData;
+  spaceName: string;
+  query: string;
+  onQuery: (query: string) => void;
+}) {
+  const now = useNow();
+  const brain = useMemo(() => brainOf(data), [data]);
+  const began = useMemo(() => brainBegan(brain, now), [brain, now]);
+  const [part, setPart] = useState<MemoryPart | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [pointed, setPointed] = useState<string | null>(null);
+  const [at, setAt] = useState<number | null>(null);
+  const moment = at ?? Number.POSITIVE_INFINITY;
+  const labels = useMemo(() => new Map(brain.nodes.map((node) => [node.id, node.label])), [brain]);
+  const count = brain.nodes.filter(
+    (node) =>
+      !node.subject &&
+      node.part !== "now" &&
+      node.at <= moment &&
+      (node.until ?? Infinity) > moment,
+  ).length;
+  const caption =
+    (pointed && labels.get(pointed)) ||
+    (brain.nodes.length === 0
+      ? "Nothing yet. It fills itself as you and your agents work."
+      : `${count} ${count === 1 ? "memory" : "memories"}${at === null ? "" : ` on ${dayText(at)}`}`);
+  const open = (id: string | null) => {
+    setOpenId(id);
+    if (id) onQuery("");
   };
-
-  const renderNodeMenu = (node: UiMemoryTreeNode) => {
-    const folderTarget = extractFolderPrefix(node.id);
-    if (folderTarget && folderTarget.spaceId !== "departed") {
-      return (
-        <MenuItem
-          icon={Lock}
-          label="Make all private"
-          onSelect={() => {
-            void makeFolderAllPrivate(folderTarget.spaceId, folderTarget.prefix)
-              .then((count) =>
-                notify({
-                  message:
-                    count === 0
-                      ? "All files in this folder are already private."
-                      : `Switched ${count} file${count === 1 ? "" : "s"} to private.`,
-                }),
-              )
-              .catch((reason: unknown) => notify({ message: errorText(reason), tone: "error" }));
-          }}
-        />
-      );
-    }
-    const fileId = extractFileIdFromNodeId(node.id);
-    if (fileId && !node.readOnly) {
-      const targetFile = files.find((item) => item.id === fileId);
-      if (targetFile) {
-        return (
-          <MenuItem
-            icon={Trash2}
-            label="Move to Trash"
-            danger
-            onSelect={() => {
-              void trashFile(targetFile.id, targetFile.version).catch((reason: unknown) =>
-                notify({ message: errorText(reason), tone: "error" }),
-              );
-            }}
+  const zoom = (next: MemoryPart | null) => {
+    setPart(next);
+    open(null);
+    onQuery("");
+  };
+  return (
+    <FramedPage
+      toolbar={toolbar}
+      autoSaveId="memory"
+      workMinWidth={320}
+      end={{
+        id: "memory-list",
+        label: "Resize the memory list",
+        width: 300,
+        minWidth: 240,
+        maxWidth: 520,
+        content: (
+          <MemoryPanel
+            data={data}
+            brain={brain}
+            spaceName={spaceName}
+            at={moment}
+            part={part}
+            openId={openId}
+            query={query}
+            onPart={zoom}
+            onOpen={open}
           />
-        );
-      }
-    }
-    return null;
-  };
+        ),
+      }}
+    >
+      <div className="flex min-h-0 flex-1 flex-col">
+        <Text as="div" size="meta" tone="muted" className="min-w-0 px-3.5 pt-2.5">
+          <OverflowFadeText>{caption}</OverflowFadeText>
+        </Text>
+        <MemoryGraph
+          nodes={brain.nodes}
+          links={brain.links}
+          at={moment}
+          part={part}
+          onPartChange={zoom}
+          selectedId={openId}
+          onSelect={open}
+          onPointAt={setPointed}
+          className="min-h-0 flex-1"
+        />
+        {brain.nodes.length ? <TimeBar began={began} now={now} at={at} onChange={setAt} /> : null}
+      </div>
+    </FramedPage>
+  );
+}
 
+/** What agents remember in a Space, as a brain that fills itself. */
+export function MemoryPage() {
+  const spaces = useSpacesStore((state) => state.spaces);
+  const windowSpace = useWindowSpace();
+  const [chosen, setChosen] = useState("");
+  const [query, setQuery] = useState("");
+  const { data, problem, spaceId, open, load } = useMemory();
+  const space = spaces.find((item) => item.id === chosen) ?? windowSpace ?? spaces[0];
+  const id = space?.id ?? "";
+  useMemoryNews();
+  useEffect(() => {
+    if (id) void open(id);
+  }, [id, open]);
+  const shown = spaceId === id ? data : null;
   const toolbar = (
     <FramedBar
       start={
-        <Text size="page" weight="semibold" tone="bright">
-          Memory
-        </Text>
+        <>
+          <Text as="h1" size="page" weight="semibold" tone="bright">
+            Memory
+          </Text>
+          {space ? (
+            <DropdownMenu>
+              <MenuTrigger label="Space" value={space.name} />
+              <DropdownMenuContent align="start">
+                <MenuRadioGroup
+                  value={id}
+                  onValueChange={(next) => {
+                    setChosen(next);
+                    setQuery("");
+                  }}
+                >
+                  {spaces.map((item) => (
+                    <MenuRadioItem key={item.id} value={item.id} label={item.name} />
+                  ))}
+                </MenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
+        </>
       }
     >
-      <ActionBar
-        label="Memory actions"
-        width="content"
-        items={[
-          {
-            id: "refresh",
-            label: "Refresh memory",
-            icon: RefreshCw,
-            priority: 1,
-            onSelect: () => void load(resolvedSpaceId),
-          },
-          {
-            id: "new-file",
-            label: "New file",
-            icon: Plus,
-            priority: 2,
-            variant: "primary",
-            disabled: spaceSummaries.length === 0,
-            onSelect: () => {
-              setCreateError("");
-              setNewFileOpen(true);
-            },
-          },
-        ]}
-      />
+      {shown ? <RefreshNow refresh={shown.refresh} /> : null}
+      {shown ? (
+        <SearchField
+          aria-label="Search memory"
+          placeholder="Search"
+          containerClassName="w-44"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+      ) : null}
     </FramedBar>
   );
-
+  if (shown) {
+    return (
+      <BrainView
+        key={id}
+        toolbar={toolbar}
+        data={shown}
+        spaceName={space?.name ?? ""}
+        query={query}
+        onQuery={setQuery}
+      />
+    );
+  }
   return (
     <FramedPage toolbar={toolbar}>
-      <div className="flex h-full min-h-0 flex-1 overflow-hidden">
-        <SplitPanes
-          direction="horizontal"
-          autoSaveId="misty-memory-split"
-          className="h-full min-h-0 overflow-hidden"
-        >
-          <SplitPane defaultSize={34} minSize={24} maxSize={52} className="h-full min-h-0">
-            <div className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto p-3 misty-scrollbar-stable">
-              <SearchField
-                wide
-                aria-label="Search memory files"
-                placeholder="Search memory"
-                value={searchQuery}
-                onChange={(event) => void search(event.target.value)}
-                onClear={() => void search("")}
-              />
-
-              {searchQuery.trim() ? (
-                searching ? (
-                  <PaneLoading label="Memory search" inline />
-                ) : searchHits.length === 0 ? (
-                  <EmptyState inline title="No matching memory files" />
-                ) : (
-                  <div className="grid gap-1" data-slot="memory-server-search-hits">
-                    {searchHits.map((hit) => (
-                      <ListRow
-                        key={hit.id}
-                        label={hit.path}
-                        description={hit.snippet || hit.source_detail}
-                        trailing={
-                          <Badge
-                            tone={hit.is_public ? "green" : undefined}
-                            variant={hit.is_public ? undefined : "outline"}
-                          >
-                            {hit.is_public ? "Public" : "Private"}
-                          </Badge>
-                        }
-                        onOpen={() => jumpToSearchHit(hit)}
-                      />
-                    ))}
-                  </div>
-                )
-              ) : (
-                <>
-                  <DepartedFilesBanner
-                    files={departedFiles}
-                    spaces={spaceSummaries}
-                    mutating={mutating}
-                    onMove={async (file, targetSpaceId) => {
-                      await moveFile(file.id, {
-                        target_space_id: targetSpaceId,
-                        target_path: file.path,
-                        expected_version: file.version,
-                      });
-                    }}
-                    onTrash={async (file) => {
-                      await trashFile(file.id, file.version);
-                    }}
-                  />
-
-                  {error ? (
-                    <ErrorState
-                      inline
-                      title="Memory couldn't load"
-                      line={error}
-                      action={{ label: "Try again", onClick: () => void load(resolvedSpaceId) }}
-                    />
-                  ) : loading && files.length === 0 ? (
-                    <PaneLoading label="Memory" inline />
-                  ) : activeUiRoot ? (
-                    <MemoryTree
-                      root={activeUiRoot}
-                      spaces={switcherSpaces}
-                      activeSpaceId={resolvedSpaceId}
-                      onSpaceChange={setActiveSpace}
-                      zoomedNodeId={zoomedNodeId}
-                      onZoomChange={setZoomedNode}
-                      selectedId={selectedFileId ? `file:${selectedFileId}` : null}
-                      highlightedId={highlightedNodeId}
-                      renderNodeMenu={renderNodeMenu}
-                      onSelect={(node) => {
-                        const fileId = extractFileIdFromNodeId(node.id);
-                        if (fileId) selectFile(fileId);
-                      }}
-                      className="min-h-48 flex-1"
-                    />
-                  ) : (
-                    <EmptyState
-                      inline
-                      title="No memory files yet"
-                      line="Create a private Markdown note in a Space to get started."
-                      action={
-                        spaceSummaries.length > 0
-                          ? { label: "New file", onClick: () => setNewFileOpen(true) }
-                          : undefined
-                      }
-                    />
-                  )}
-
-                  <MemoryTrashSection
-                    trashedFiles={trashedFiles}
-                    mutating={mutating}
-                    onRestore={async (file) => {
-                      await restoreFile(file.id, file.version);
-                    }}
-                    onEmptyTrash={async () => {
-                      await emptyTrash();
-                    }}
-                  />
-                </>
-              )}
-            </div>
-          </SplitPane>
-
-          <SplitHandle direction="horizontal" label="Resize memory sidebar" seam />
-
-          <SplitPane defaultSize={66} minSize={40} className="h-full min-h-0 overflow-hidden">
-            {selectedFile ? (
-              <MemoryFileInspector
-                file={selectedFile}
-                spaceName={selectedSpaceName}
-                spaces={spaceSummaries}
-                isOwner={selectedFile.owner_user_id === currentUserId}
-                isSpaceOwner={selectedSpace?.role === "owner"}
-                versions={versionsByFileId[selectedFile.id] ?? []}
-                versionsLoading={versionsLoadingId === selectedFile.id}
-                mutating={mutating}
-                onSaveContent={async (file, content) => {
-                  if (!file.space_id) return;
-                  await saveFile({
-                    space_id: file.space_id,
-                    path: file.path,
-                    content,
-                    expected_version: file.version,
-                    origin: "you",
-                  });
-                }}
-                onCheckFile={async (file) => {
-                  await checkFile(file.id, file.version);
-                }}
-                onSetPublic={async (file, nextPublic) => {
-                  await setPublic(file.id, nextPublic, file.version);
-                }}
-                onMoveFile={async (file, targetSpaceId) => {
-                  await moveFile(file.id, {
-                    target_space_id: targetSpaceId,
-                    target_path: file.path,
-                    expected_version: file.version,
-                  });
-                }}
-                onTrashFile={async (file) => {
-                  await trashFile(file.id, file.version);
-                }}
-                onUndoToVersion={async (file, version) => {
-                  await undoToVersion(file, version);
-                }}
-              />
-            ) : (
-              <EmptyState
-                title="Select a memory file"
-                line="Your files stay private by default until you share them with a Space."
-                action={
-                  spaceSummaries.length > 0
-                    ? { label: "New file", onClick: () => setNewFileOpen(true) }
-                    : undefined
-                }
-              />
-            )}
-          </SplitPane>
-        </SplitPanes>
-      </div>
-
-      <Dialog open={newFileOpen} onOpenChange={(open) => !mutating && setNewFileOpen(open)}>
-        <DialogContent size="md">
-          <DialogHeader>
-            <DialogTitle>New memory file</DialogTitle>
-          </DialogHeader>
-          <DialogBody className="grid gap-4">
-            <Text as="p" size="meta" tone="muted" wrap className="m-0">
-              New memory files start private to you. You can organize them in nested folders like
-              notes/setup.md.
-            </Text>
-            <Field label="File path">
-              <Input
-                value={newPath}
-                placeholder="notes/setup.md"
-                disabled={mutating}
-                onChange={(event) => {
-                  setNewPath(event.target.value);
-                  setCreateError("");
-                }}
-              />
-            </Field>
-            <Field label="Markdown content">
-              <Textarea
-                value={newContent}
-                placeholder="What should be remembered"
-                disabled={mutating}
-                onChange={(event) => setNewContent(event.target.value)}
-                className="min-h-36 resize-none"
-              />
-            </Field>
-            <FieldError message={createError} />
-          </DialogBody>
-          <DialogFooter>
-            <Button variant="quiet" disabled={mutating} onClick={() => setNewFileOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              variant="primary"
-              disabled={mutating || !newPath.trim()}
-              onClick={() => void createNewFile()}
-            >
-              Create
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {problem ? (
+        <ErrorState
+          title="Memory couldn't load"
+          line={problem}
+          action={{ label: "Try again", icon: RefreshCw, onClick: () => void load() }}
+        />
+      ) : space ? (
+        <PaneLoading label="Memory" />
+      ) : (
+        <EmptyState title="Join or create a Space to start remembering" />
+      )}
     </FramedPage>
   );
 }

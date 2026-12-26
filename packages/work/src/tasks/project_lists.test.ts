@@ -34,6 +34,12 @@ it("leaves finished projects out until they are asked for", () => {
   ).toEqual(["shipped"]);
 });
 
+it("narrows projects to those someone is a member of", () => {
+  const all = [project("both", { member_ids: ["sam", "ana"] }), project("alone")];
+  const look = { ...defaultProjectLook, ...readProjectLook({ only: { member: ["ana"] } }) };
+  expect(ids(projectsShown(all, look))).toEqual(["both"]);
+});
+
 it("puts projects without a date after every one that has one", () => {
   const all = [project("never"), project("soon", { target_on: "2027-01-05" })];
   expect(ids(sortProjects(all, { field: "target", descending: false }))).toEqual(["soon", "never"]);

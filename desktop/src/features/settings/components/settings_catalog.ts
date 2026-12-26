@@ -505,6 +505,20 @@ export const settingsCatalog: readonly SettingsCatalogEntry[] = [
     ],
   },
   {
+    key: "memory.refresh",
+    label: "Memory refresh",
+    page: "memory",
+    focus: "Refresh",
+    keywords: ["memory", "brain", "remember", "every hour", "tokens", "model"],
+  },
+  {
+    key: "memory.pages",
+    label: "What agents can remember",
+    page: "memory",
+    focus: "What agents can remember",
+    keywords: ["memory", "brain", "permissions", "private", "channels", "teams", "notebooks"],
+  },
+  {
     key: "agents.bot_controls",
     label: "Bot controls",
     page: "bot-controls",

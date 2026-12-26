@@ -95,13 +95,8 @@ export function revealPage(route: string, onOpen: Open) {
   const store = useWorkspaceStore.getState();
   if (store.side !== spaceWindow().key) return;
   const page = pageOfRoute(route);
-  const inRoom = (view: WorkspaceView) =>
-    page === "library" &&
-    /^\/spaces\/[^/]+\/(?:docs|slides|sheets|canvas|whiteboard)\//.test(
-      view.route.split(/[?#]/)[0] ?? "",
-    );
   const open = allLayoutViews(store.layout)
-    .filter((view) => !view.placeholder && pageOfRoute(view.route) === page && !inRoom(view))
+    .filter((view) => !view.placeholder && pageOfRoute(view.route) === page)
     .sort((a, b) => b.lastFocusedAt - a.lastFocusedAt)[0];
   if (open) onOpen(open);
   else revealDestination(route, onOpen);

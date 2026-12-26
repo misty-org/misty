@@ -53,6 +53,7 @@ const subjects: readonly { subject: ProjectSubject; label: string }[] = [
   { subject: "priority", label: "Priority" },
   { subject: "health", label: "Health" },
   { subject: "lead", label: "Lead" },
+  { subject: "member", label: "Members" },
   { subject: "team", label: "Team" },
 ];
 
@@ -81,6 +82,9 @@ export function ProjectTools({ s, state }: { s: TasksPageState; state: ProjectLo
       ) : null}
       <CollectionFilterMenu
         label="Filter"
+        shortcut="F"
+        open={s.filterOpen}
+        onOpenChange={s.setFilterOpen}
         active={narrowed}
         onReset={() => change({ only: {} })}
         groups={subjects
@@ -121,7 +125,7 @@ export function ProjectTools({ s, state }: { s: TasksPageState; state: ProjectLo
             <RowGroupStack>
               <ChoiceGroup
                 label="Layout"
-                track="grid"
+                fill
                 value={look.layout}
                 onChange={(layout) => change({ layout })}
                 options={optionsOf(projectLayoutNames).map((item) => ({

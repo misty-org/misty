@@ -1,12 +1,206 @@
-import { Text, useTouch } from "@misty/ui";
-import { ArtifactsPage } from "@/features/spaces/artifacts/ArtifactsPage";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { EmptyState, FramedBar, FramedPage, PaneLoading, Text, useTouch } from "@misty/ui";
+import { ArtifactDetails } from "@/features/spaces/artifacts/ArtifactDetails";
+import { getPendingArtifact } from "@/features/spaces/artifacts/artifact_handoff";
+import { libraryTarget, spaceArtifactsPath } from "@/features/spaces/artifacts/artifacts_route";
+import { useArtifactNames } from "@/features/spaces/artifacts/use_artifact_names";
+import { libraryItemPath } from "@/features/spaces/rooms/room_kinds";
+import { LibraryHome, LibraryHomeBar, useHomeView } from "./LibraryHome";
+import { LibraryItemBar } from "./LibraryItemBar";
+import {
+  LibraryChromeProvider,
+  LibraryProvider,
+  useChromeState,
+  useLibrary,
+} from "./LibraryProvider";
+import { LibrarySidebar, type LibraryPlace } from "./LibrarySidebar";
+import { LibraryTrash } from "./LibraryTrash";
+import { warmLibraryAll } from "./library_warmup";
 
-export function LibraryPage({ spaceId }: { spaceId: string }) {
+interface LibraryPageProps {
+  spaceId: string;
+  /** The open notebook, page or file; without one, the Library's home. */
+  itemId?: string;
+  /** The editor for it, given the id it was opened under. */
+  editor?(id: string): ReactNode;
+}
+
+/** Something just made opens under a stand-in id, and keeps it so its editor stays put. */
+function useOpenId(itemId: string) {
+  const pending = getPendingArtifact(itemId);
+  const [, settled] = useState(0);
+  const [madeHere, setMadeHere] = useState<{ pending: string; id: string } | null>(null);
+  useEffect(() => {
+    if (!pending) return;
+    let current = true;
+    void pending.promise.then(
+      (made) => {
+        if (!current) return;
+        setMadeHere({ pending: itemId, id: made.id });
+        settled((round) => round + 1);
+      },
+      () => undefined,
+    );
+    return () => {
+      current = false;
+    };
+  }, [itemId, pending]);
+  if (pending) return { id: pending.resolved?.id ?? itemId, editorId: itemId, making: pending };
+  if (madeHere?.id === itemId) return { id: itemId, editorId: madeHere.pending, making: null };
+  return { id: itemId, editorId: itemId, making: null };
+}
+
+function LibraryView({ itemId = "", editor }: Omit<LibraryPageProps, "spaceId">) {
+  const { spaceId, shelf, loaded, manages, openHome } = useLibrary();
   const touch = useTouch();
-  const lead = touch ? undefined : (
-    <Text size="page" weight="semibold">
-      Library
-    </Text>
+  const navigate = useNavigate();
+  const params = new URLSearchParams(useLocation().search);
+  const target = libraryTarget(params);
+  const home = useHomeView();
+  const { id, editorId, making } = useOpenId(itemId);
+  const item = shelf.find(id) ?? (making ? (making.resolved ?? making.placeholder) : undefined);
+  const { chrome, setBar, setSide } = useChromeState(id);
+  const names = useArtifactNames(spaceId);
+
+  useEffect(() => warmLibraryAll(), []);
+
+  // Links from chats and search name a file; it opens where it belongs.
+  const linked = !itemId && target.id ? shelf.find(target.id) : undefined;
+  const linkedVersion = target.version;
+  useEffect(() => {
+    if (!linked) return;
+    const version = linkedVersion ? `?version=${linkedVersion}` : "";
+    navigate(`${libraryItemPath(linked)}${version}`, { replace: true });
+  }, [linked, linkedVersion, navigate]);
+
+  useEffect(() => {
+    if (making?.resolved) navigate(libraryItemPath(making.resolved), { replace: true });
+  }, [making?.resolved, navigate]);
+
+  const pinned = Number(params.get("version")) || undefined;
+  const { setPanel } = chrome;
+  useEffect(() => {
+    if (pinned && id) setPanel("details");
+    // Only when a link asks for it, not each time the panel changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pinned, id]);
+
+  // What is open went to Trash, or its maker made it private: go up to its notebook or home.
+  const last = useRef(item);
+  useEffect(() => {
+    if (item) {
+      last.current = item;
+      return;
+    }
+    const was = last.current;
+    if (!itemId || !loaded || !was || was.id !== id) return;
+    const book = shelf.find(was.notebook_id);
+    last.current = undefined;
+    navigate(book ? libraryItemPath(book) : spaceArtifactsPath(spaceId), { replace: true });
+  }, [item, itemId, id, loaded, shelf, navigate, spaceId]);
+
+  const place: LibraryPlace = itemId
+    ? { at: "item", id }
+    : params.get("trash")
+      ? { at: "trash" }
+      : { at: "home" };
+
+  const body = itemId ? (
+    item ? (
+      <LibraryChromeProvider value={chrome}>{editor?.(editorId)}</LibraryChromeProvider>
+    ) : !loaded ? (
+      <PaneLoading label="Opening the page" />
+    ) : (
+      <EmptyState
+        title="You can't open this"
+        line="It may be private, in Trash, or deleted."
+        action={{ label: "Go to the library", onClick: openHome }}
+      />
+    )
+  ) : place.at === "trash" ? (
+    <LibraryTrash />
+  ) : (
+    <LibraryHome home={home} />
   );
-  return <ArtifactsPage spaceId={spaceId} lead={lead} />;
+  if (touch && itemId) return editor?.(editorId);
+
+  const panel = item && chrome.panel;
+  return (
+    <FramedPage
+      autoSaveId="library"
+      start={
+        touch
+          ? undefined
+          : {
+              id: "tree",
+              label: "Resize the library sidebar",
+              width: 264,
+              minWidth: 210,
+              maxWidth: 420,
+              keep: true,
+              header: (
+                <FramedBar
+                  start={
+                    <Text size="page" weight="semibold" tone="bright">
+                      Library
+                    </Text>
+                  }
+                />
+              ),
+              headerLine: false,
+              content: <LibrarySidebar place={place} />,
+            }
+      }
+      end={
+        panel
+          ? {
+              id: "panel",
+              label: "Resize the side panel",
+              width: 340,
+              minWidth: 280,
+              narrow: "cover",
+              content:
+                panel === "details" ? (
+                  <ArtifactDetails
+                    key={item.id}
+                    artifact={item}
+                    version={pinned}
+                    names={names}
+                    manages={manages(item)}
+                    onClose={() => chrome.setPanel(null)}
+                  />
+                ) : (
+                  <div ref={setSide} className="h-full min-h-0" />
+                ),
+            }
+          : null
+      }
+      header={
+        item && itemId ? (
+          <LibraryItemBar key={item.id} item={item} chrome={chrome} toolsRef={setBar} />
+        ) : place.at === "trash" ? (
+          <FramedBar
+            start={
+              <Text size="page" weight="semibold" tone="bright">
+                Trash
+              </Text>
+            }
+          />
+        ) : (
+          <LibraryHomeBar home={home} />
+        )
+      }
+    >
+      {body}
+    </FramedPage>
+  );
+}
+
+export function LibraryPage({ spaceId, itemId, editor }: LibraryPageProps) {
+  return (
+    <LibraryProvider key={spaceId} spaceId={spaceId}>
+      <LibraryView itemId={itemId} editor={editor} />
+    </LibraryProvider>
+  );
 }

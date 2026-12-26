@@ -30,7 +30,6 @@ fn judge_team_tool(
         taint: &TaintState::default(),
         card,
         target_bot_card: None,
-        target_is_public_memory: false,
         involved_teams: involved,
         automation_has_script: false,
         script_is_approved: false,

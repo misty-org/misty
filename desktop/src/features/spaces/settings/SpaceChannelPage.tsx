@@ -29,6 +29,7 @@ import {
   withoutEntry,
   type Who,
 } from "@misty/work/spaces/channel_access";
+import { RememberSwitch } from "@/features/memory/RememberSwitch";
 import type { SpaceRolesState } from "./RolesPage";
 
 export function SpaceChannelPage(props: {
@@ -188,6 +189,7 @@ export function SpaceChannelPage(props: {
               ))}
             </SettingsSection>
           ))}
+          <RememberSwitch spaceId={channel.space_id} kind="channel" placeId={channel.id} />
         </RowGroupStack>
       ) : null}
     </>

@@ -4,8 +4,7 @@ import type {
   BotsClient,
   CalendarClient,
   MemoryClient,
-  MemoryFileItem,
-  MemoryFileSearchHit,
+  MemoryHit,
   PagesClient,
 } from "./api_client_types.js";
 
@@ -25,6 +24,13 @@ function queryString(params: Record<string, string | number | boolean | undefine
   return encoded ? `?${encoded}` : "";
 }
 
+/** The start of a memory's ID says what it is. */
+function memoryPath(id: string): string {
+  const list = { fact: "memory-facts", evt: "memory-events", mf: "memory-files" }[id.split("_")[0] ?? ""];
+  if (!list) throw new MistyError("not_found", "Give an ID that memory recall returned.");
+  return `/v1/me/${list}/${encodeURIComponent(id)}`;
+}
+
 export function createOwnerClients(http: HttpTransportHelpers): {
   memory: MemoryClient;
   calendar: CalendarClient;
@@ -33,80 +39,26 @@ export function createOwnerClients(http: HttpTransportHelpers): {
   bots: BotsClient;
 } {
   const memory: MemoryClient = {
-    async list(options) {
-      const qs = queryString({
-        space_id: options?.spaceId,
-        prefix: options?.prefix,
-        include_teammates: options?.includeTeammates,
-        include_trashed: options?.includeTrash,
-      });
-      return http.unwrapArray<MemoryFileItem>(
-        await http.requestJson(`/v1/me/memory-files${qs}`),
-        "files",
-      );
-    },
-    get: (fileId) =>
-      http.requestJson<MemoryFileItem>(`/v1/me/memory-files/${encodeURIComponent(fileId)}`),
-    async readByPath(input) {
-      const files = await memory.list({
-        spaceId: input.spaceId,
-        prefix: input.path,
-        includeTeammates: true,
-      });
-      const match = files.find(
-        (file) =>
-          file.path === input.path &&
-          (input.ownerUserId === undefined || file.owner_user_id === input.ownerUserId),
-      );
-      if (!match) {
-        throw new MistyError("not_found", `Memory file "${input.path}" was not found.`);
-      }
-      return memory.get(match.id);
-    },
-    async search(input) {
-      const qs = queryString({
-        q: input.query,
-        space_id: input.spaceId,
-        include_teammates: input.includeTeammates,
-        limit: input.limit,
-      });
-      return http.unwrapArray<MemoryFileSearchHit>(
-        await http.requestJson(`/v1/me/memory-files/search${qs}`),
+    recall: async (query, limit) =>
+      http.unwrapArray<MemoryHit>(
+        await http.sendJson("/v1/me/memory-recall", "POST", { asked: query, ...(limit ? { limit } : {}) }),
         "hits",
-      );
-    },
-    write: (input) =>
-      http.sendJson<MemoryFileItem>("/v1/me/memory-files", "PUT", {
-        space_id: input.spaceId,
-        path: input.path,
-        content: input.content,
-        ...(input.expectedVersion === undefined ? {} : { expected_version: input.expectedVersion }),
-        ...(input.origin === undefined ? {} : { origin: input.origin }),
-        ...(input.sourceDetail === undefined ? {} : { source_detail: input.sourceDetail }),
-      }),
-    move: (fileId, input) =>
-      http.sendJson<MemoryFileItem>(`/v1/me/memory-files/${encodeURIComponent(fileId)}/move`, "POST", {
-        ...(input.targetSpaceId === undefined ? {} : { target_space_id: input.targetSpaceId }),
-        target_path: input.targetPath,
-        expected_version: input.expectedVersion,
-      }),
-    trash: (fileId, expectedVersion) =>
-      http.sendJson<MemoryFileItem>(`/v1/me/memory-files/${encodeURIComponent(fileId)}/trash`, "POST", {
-        expected_version: expectedVersion,
-      }),
-    restore: (fileId) =>
-      http.sendJson<MemoryFileItem>(`/v1/me/memory-files/${encodeURIComponent(fileId)}/restore`, "POST", {
-        expected_version: 0,
-      }),
-    requestPublic: (fileId, input) =>
-      http.sendJson<Record<string, unknown>>(
-        `/v1/me/memory-files/${encodeURIComponent(fileId)}/request-public`,
-        "POST",
-        {
-          expected_version: input.expectedVersion,
-          ...(input.reason === undefined ? {} : { reason: input.reason }),
-        },
       ),
+    open: (id) => http.requestJson<Record<string, unknown>>(memoryPath(id)),
+    remember: (input) =>
+      input.title
+        ? http.sendJson("/v1/me/memory-offers", "POST", { title: input.title, content: input.text })
+        : http.sendJson("/v1/me/memory-facts", "POST", {
+            statement: input.text,
+            about: (input.subjects ?? []).map((name) => ({ name })),
+            ...(input.replacesId ? { replaces_id: input.replacesId } : {}),
+          }),
+    async forget(id) {
+      const path = memoryPath(id);
+      if (!id.startsWith("mf_")) return void (await http.requestJson(path, { method: "DELETE" }));
+      const file = await http.requestJson<{ version: number }>(path);
+      await http.sendJson(`${path}/trash`, "POST", { expected_version: file.version });
+    },
   };
 
   const calendar: CalendarClient = {

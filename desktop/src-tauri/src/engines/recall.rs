@@ -12,6 +12,7 @@ use storage::store::Store;
 mod notes;
 #[cfg(test)]
 mod tests;
+pub(crate) mod workspace;
 use notes::*;
 
 pub(super) const RECALL: &str = "recall";
@@ -42,12 +43,12 @@ pub(crate) struct MemoryNotes {
 pub(super) fn tool() -> Value {
     json!({
         "name": RECALL,
-        "description": "Search your own memory: your saved notes and everything said in your chat with the person. Typos and partial words still match. Use it when the person refers to something from before that you don't have in front of you.",
+        "description": "Search everything remembered: facts, past chats and jobs, how-tos, your own notes and what was said in your chats with the person. Returns short lines; memory({ action: \"open\", id }) reads one in full. Use it when the person refers to something from before that you don't have in front of you.",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "query": { "type": "string", "minLength": 1, "maxLength": 200, "description": "What to look for." },
-                "limit": { "type": "integer", "minimum": 1, "maximum": 20, "description": "How many results, 8 by default." },
+                "limit": { "type": "integer", "minimum": 1, "maximum": 8, "description": "How many results, 8 by default." },
             },
             "required": ["query"],
         },
@@ -169,7 +170,7 @@ pub(super) fn search(
     folder: Option<&Path>,
     query: &str,
     limit: usize,
-) -> Result<String, String> {
+) -> Result<Option<String>, String> {
     if account.is_empty() || agent_id.is_empty() {
         return Err("Recall needs an agent chat.".into());
     }
@@ -199,20 +200,13 @@ pub(super) fn search(
         boost(b, *y).cmp(&boost(a, *x))
     });
     let limit = if limit == 0 { MAX_HITS } else { limit.min(20) };
-    let mut result = if hits.is_empty() {
-        "Nothing in your memory matches that.".into()
-    } else {
-        hits.into_iter()
-            .take(limit)
-            .map(|(chunk, _)| format!("[{}] {}", chunk.source, chunk.text))
-            .collect::<Vec<_>>()
-            .join("\n\n")
-    };
+    let mut result: Vec<String> = hits
+        .into_iter()
+        .take(limit)
+        .map(|(chunk, _)| format!("[{}] {}", chunk.source, chunk.text))
+        .collect();
     if !errors.is_empty() {
-        if result != "Nothing in your memory matches that." {
-            result.push_str("\n\n");
-        }
-        result.push_str(&errors.join("\n"));
+        result.push(errors.join("\n"));
     }
-    Ok(result)
+    Ok((!result.is_empty()).then(|| result.join("\n\n")))
 }

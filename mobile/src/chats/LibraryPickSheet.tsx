@@ -3,9 +3,9 @@ import { useState } from "react";
 import { kindOf, sizeText, titleOf } from "@/library/kinds";
 import { latest, useLibrary } from "@/model/library_store";
 
-/** Picks files of the Space's Library for a message to point to. */
+/** Picks files of the Space's Library for a message to point to. Private ones can't be sent to others. */
 export function LibraryPickSheet({ spaceId, open, picked, most, onClose, onPick }: { spaceId: string; open: boolean; picked: readonly string[]; most: number; onClose: () => void; onPick: (ids: string[]) => void }) {
-  const files = useLibrary((state) => state.files).filter((file) => file.spaceId === spaceId);
+  const files = useLibrary((state) => state.files).filter((file) => file.spaceId === spaceId && file.open);
   const [query, setQuery] = useState("");
   const asked = query.trim().toLowerCase();
   const shown = files.filter((file) => file.name.toLowerCase().includes(asked)).sort((a, b) => latest(b).at - latest(a).at);
@@ -18,7 +18,7 @@ export function LibraryPickSheet({ spaceId, open, picked, most, onClose, onPick 
           <OptionRow
             key={file.id}
             many
-            mark={<FileKindMark bare kind={kindOf(file.name)} />}
+            mark={<FileKindMark bare kind={kindOf(file.name)} emoji={file.icon} />}
             label={titleOf(file.name)}
             line={sizeText(latest(file).size)}
             selected={has}
@@ -27,7 +27,7 @@ export function LibraryPickSheet({ spaceId, open, picked, most, onClose, onPick 
           />
         );
       })}
-      {shown.length ? null : <EmptyState title={files.length ? `Nothing matches “${query.trim()}”` : "This Space’s library is empty"} />}
+      {shown.length ? null : <EmptyState title={files.length ? `Nothing matches “${query.trim()}”` : "Nothing in this Space’s library is shared yet"} />}
     </BottomSheet>
   );
 }

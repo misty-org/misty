@@ -15,7 +15,6 @@ use serde_json::{json, Value};
 use storage::store::Store;
 
 use crate::bot_card::VerifiedBotCard;
-use crate::memory_index::MemoryStartIndex;
 
 /// Hard wall-clock cap on a single multi-turn Bot job (2 hours).
 pub const MAX_JOB_DURATION: Duration = Duration::from_secs(2 * 60 * 60);
@@ -343,13 +342,13 @@ pub fn detect_proof_mismatch(done_prose: &str, facts: &[RecordedFact]) -> Option
 
 /// Builds a fresh per-job prompt seed containing:
 /// 1. Signed Bot card summary
-/// 2. Short memory index (marked reference data; omitted for open-web research Bots)
+/// 2. A few lines of the owner's memory (marked reference data; omitted for open-web research Bots)
 /// 3. User's recent messages
 /// 4. Last few job reports
 /// 5. Explicit reference to `bots.job_history` lookup tool
 pub fn build_fresh_job_seed(
     card: &VerifiedBotCard,
-    memory_index: Option<&MemoryStartIndex>,
+    memory: Option<&str>,
     recent_user_messages: &[String],
     recent_reports: &[String],
     current_prompt: &str,
@@ -372,8 +371,8 @@ pub fn build_fresh_job_seed(
             card.scope.allowed_projects.join(", ")
         },
     ));
-    if let Some(index) = memory_index {
-        sections.push(index.reference_block.clone());
+    if let Some(memory) = memory {
+        sections.push(memory.to_owned());
     }
     if !recent_reports.is_empty() {
         let mut block = String::from(

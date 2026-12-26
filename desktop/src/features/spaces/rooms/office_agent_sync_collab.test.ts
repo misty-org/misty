@@ -15,10 +15,10 @@ import {
   type OfficeEditEvent,
 } from "./office_agent_sync";
 
-const ROUTED_EDITOR_DOMAINS = ["docs", "slides", "canvas", "sheets"] as const;
+const ROUTED_EDITOR_DOMAINS = ["docs", "slides", "notebook", "sheets"] as const;
 
 describe("shared rooms: per-owner attribution, revoked handler errors & host folder grant boundary", () => {
-  it("runs concurrent independent agent operations across docs, slides, canvas, and sheets with per-owner attribution", async () => {
+  it("runs concurrent independent agent operations across docs, slides, notebook, and sheets with per-owner attribution", async () => {
     const router = createMistyToolRouter();
     const recordedCalls: Array<{
       domain: EditorDomainName;
@@ -51,7 +51,7 @@ describe("shared rooms: per-owner attribution, revoked handler errors & host fol
     const editors: Record<EditorDomainName, EditorHandler> = {
       docs: makeEditor("docs"),
       slides: makeEditor("slides"),
-      canvas: makeEditor("canvas"),
+      notebook: makeEditor("notebook"),
       whiteboard: makeEditor("whiteboard"),
       sheets: makeEditor("sheets"),
     };
@@ -117,21 +117,21 @@ describe("shared rooms: per-owner attribution, revoked handler errors & host fol
           samCtx,
         ),
         router.call(
-          "canvas",
+          "notebook",
           {
             action: "edit",
             spaceId: "space-release",
-            artifactId: "art-canvas-1",
+            artifactId: "art-notebook-1",
             ops: [{ op: "write", markdown: "# Alex" }],
           },
           alexCtx,
         ),
         router.call(
-          "canvas",
+          "notebook",
           {
             action: "edit",
             spaceId: "space-release",
-            artifactId: "art-canvas-1",
+            artifactId: "art-notebook-1",
             ops: [{ op: "board_add", shapes: [{ type: "card" }] }],
           },
           samCtx,
@@ -228,7 +228,7 @@ describe("shared rooms: per-owner attribution, revoked handler errors & host fol
         artifactId: "art-2",
         ops: [{ op: "slide_add" }],
       },
-      canvas: {
+      notebook: {
         action: "edit",
         spaceId: "space-release",
         artifactId: "art-3",
@@ -292,7 +292,7 @@ describe("shared rooms: per-owner attribution, revoked handler errors & host fol
       editors: {
         docs: spyEditor,
         slides: spyEditor,
-        canvas: spyEditor,
+        notebook: spyEditor,
         whiteboard: spyEditor,
         sheets: spyEditor,
       },

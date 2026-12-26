@@ -14,8 +14,19 @@ export type ProjectGrouping = "none" | "status" | "health" | "lead" | "priority"
 export type ProjectSortField =
   "manual" | "name" | "status" | "priority" | "target" | "progress" | "created" | "updated";
 export type ProjectShown =
-  "priority" | "milestone" | "health" | "lead" | "target" | "tasks" | "team" | "summary";
-export type ProjectSubject = "status" | "health" | "lead" | "priority" | "team";
+  | "priority"
+  | "milestone"
+  | "health"
+  | "lead"
+  | "members"
+  | "start"
+  | "target"
+  | "tasks"
+  | "team"
+  | "summary"
+  | "created"
+  | "updated";
+export type ProjectSubject = "status" | "health" | "lead" | "member" | "priority" | "team";
 
 /** How a list of projects looks and what it leaves out, as a saved view holds it. */
 export interface ProjectLook {
@@ -33,7 +44,7 @@ export const defaultProjectLook: ProjectLook = {
   layout: "list",
   groupBy: "status",
   sort: { field: "manual", descending: false },
-  hidden: ["team", "summary"],
+  hidden: ["team", "summary", "members", "start", "created", "updated"],
   closed: false,
   only: {},
 };
@@ -66,11 +77,23 @@ export const projectShownNames: Record<ProjectShown, string> = {
   milestone: "Milestone",
   health: "Health",
   lead: "Lead",
+  members: "Members",
+  start: "Start date",
   target: "Target date",
   tasks: "Tasks",
   team: "Team",
   summary: "Summary",
+  created: "Created",
+  updated: "Updated",
 };
+const subjects: readonly string[] = [
+  "status",
+  "health",
+  "lead",
+  "member",
+  "priority",
+  "team",
+] satisfies ProjectSubject[];
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -100,7 +123,7 @@ export function readProjectLook(stored: unknown): Partial<ProjectLook> {
   if (isRecord(only))
     look.only = Object.fromEntries(
       Object.entries(only)
-        .filter(([subject]) => ["status", "health", "lead", "priority", "team"].includes(subject))
+        .filter(([subject]) => subjects.includes(subject))
         .map(([subject, values]) => [subject, words(values)]),
     );
   return look;
@@ -117,6 +140,8 @@ export function projectValues(project: SpaceProject, subject: ProjectSubject): s
       return [project.health ?? "none"];
     case "lead":
       return [project.lead_user_id ?? "none"];
+    case "member":
+      return project.member_ids;
     case "team":
       return project.team_ids;
   }
@@ -192,6 +217,8 @@ export function projectChoices(
         ...from.members.map(({ user_id, name }) => ({ value: user_id, label: name })),
         { value: "none", label: "No lead" },
       ];
+    case "member":
+      return from.members.map(({ user_id, name }) => ({ value: user_id, label: name }));
     case "team":
       return from.teams.map(({ id, name }) => ({ value: id, label: name }));
   }

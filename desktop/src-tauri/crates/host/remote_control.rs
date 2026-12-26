@@ -25,6 +25,8 @@ use crate::terminals::Terminals;
 
 #[path = "app_requests.rs"]
 mod app_requests;
+#[path = "memory_refresh.rs"]
+mod memory_refresh;
 #[path = "paired_stream.rs"]
 mod paired_stream;
 #[path = "paired_terminal.rs"]
@@ -100,6 +102,7 @@ pub(crate) struct RemoteControl {
     streams: Mutex<HashMap<String, ActiveStream>>,
     paired_budget: Mutex<paired_stream::Budget>,
     queue: queued::Queue,
+    memory: memory_refresh::MemoryRefresh,
     told_abilities: Mutex<Option<Value>>,
     app_requests: app_requests::AppRequests,
     project_starts: tokio::sync::Mutex<()>,
@@ -215,6 +218,7 @@ impl RemoteControl {
             paired_budget: Mutex::default(),
             told_abilities: Mutex::new(None),
             queue: queued::Queue::new(dir),
+            memory: memory_refresh::MemoryRefresh::default(),
             app_requests: app_requests::AppRequests::default(),
             project_starts: tokio::sync::Mutex::new(()),
             project_sessions: Mutex::default(),
@@ -227,6 +231,7 @@ impl RemoteControl {
         control.mcp_server.attach_control(Arc::downgrade(&control));
         control.prune_audit();
         control.spawn_automation_poller();
+        control.keep_memory_fresh();
         control
     }
 
@@ -1086,6 +1091,7 @@ impl RemoteControl {
             }
             Some("host.queue") => {
                 self.read_queue();
+                self.look_at_memory();
                 return;
             }
             Some("host.request") => {}

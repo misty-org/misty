@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { EmptyState, FramedPage, PaneLoading } from "@misty/ui";
+import { EmptyState, PaneLoading } from "@misty/ui";
 import { useWorkspaceViewTitleSafe } from "@/shared/lib/workspace_title_port";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import { announceArtifact } from "@/features/spaces/artifacts/artifact_events";
+import { announceArtifact, onArtifactChange } from "@/features/spaces/artifacts/artifact_events";
 import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
 import { getPendingArtifact, peekArtifact } from "@/features/spaces/artifacts/artifact_handoff";
 import { subscribeOfficeEditEvents } from "@/features/spaces/rooms/office_agent_sync";
@@ -106,23 +106,31 @@ export function DocsPage(props: { spaceId: string; artifactId: string; workspace
     [spaceId, artifactId],
   );
 
+  // Renamed, moved or shared while it is open.
+  useEffect(
+    () =>
+      onArtifactChange((change) => {
+        if (change.kind !== "changed" || change.spaceId !== spaceId) return;
+        setOpened((now) =>
+          now.state === "ready" && now.artifact.id === change.artifact.id
+            ? { state: "ready", artifact: change.artifact }
+            : now,
+        );
+      }),
+    [spaceId],
+  );
+
   if (opened.state !== "ready")
     return (
-      <FramedPage>
-        <PaneLoading
-          label="Opening the document"
-          what="the document"
-          error={opened.state === "failed" ? opened.error : null}
-          onRetry={() => setRound((value) => value + 1)}
-        />
-      </FramedPage>
+      <PaneLoading
+        label="Opening the document"
+        what="the document"
+        error={opened.state === "failed" ? opened.error : null}
+        onRetry={() => setRound((value) => value + 1)}
+      />
     );
   const { artifact } = opened;
   if (!opensInDocs(artifact))
-    return (
-      <FramedPage>
-        <EmptyState title="Docs opens Word (.docx), OpenDocument (.odt) and RTF files" />
-      </FramedPage>
-    );
+    return <EmptyState title="Docs opens Word (.docx), OpenDocument (.odt) and RTF files" />;
   return <DocsEditorView key={artifactId} artifact={artifact} />;
 }

@@ -56,6 +56,7 @@ import {
   useSettingsDraft,
   useSettingsDraftsHost,
 } from "@/features/spaces/components/SettingsDrafts";
+import { RememberSwitch } from "@/features/memory/RememberSwitch";
 import { DesktopSettingsFrame } from "@/features/settings";
 
 type TeamPage = "general" | "people" | "planning" | "workflow" | "labels";
@@ -267,6 +268,12 @@ export function TeamSettings({
                     />
                   </SettingsRow>
                 </SettingsSection>
+                <RememberSwitch
+                  key={String(team.private)}
+                  spaceId={spaceId}
+                  kind="team"
+                  placeId={team.id}
+                />
                 <ProjectRepositorySection spaceId={spaceId} team={team} manage={manage} />
                 {manage ? (
                   <SettingsSection title="Danger zone">

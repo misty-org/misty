@@ -24,16 +24,6 @@ pub(crate) fn canvas_export_docx(
 }
 
 #[tauri::command]
-pub(crate) fn canvas_export_file(
-    webview: tauri::Webview,
-    state: Vec<u8>,
-) -> Result<Vec<u8>, String> {
-    person_window(&webview)?;
-    let doc = super::canvas_server::doc::from_state(&state)?;
-    misty_canvas_model::canvas_file::write_canvas_file(&doc).map_err(|err| err.to_string())
-}
-
-#[tauri::command]
 pub(crate) fn canvas_export_markdown(
     webview: tauri::Webview,
     doc_json: Value,

@@ -183,9 +183,12 @@ export const createTasksAPI = (spaceRequest: SpaceRequest) => ({
       icon?: string;
       tone?: number;
       triage?: boolean;
+      triage_priority?: boolean;
       estimates?: EstimateScale;
       cycle_weeks?: number;
       cycle_weekday?: number;
+      cycle_started?: boolean;
+      cycle_done?: boolean;
       time_zone?: string;
       include_subtasks?: boolean;
       columns?: { id: string; name: string; kind: string }[];

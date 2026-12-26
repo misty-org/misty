@@ -23,6 +23,7 @@ import {
   type ProjectFactsOf,
   type ProjectField,
 } from "./places/ProjectFacts";
+import { DraftMilestones } from "./places/MilestoneFields";
 import { inTeam } from "./task_scope";
 import { tasksAPI } from "./tasks_api";
 import type { TasksPageState } from "./use_tasks_page_state";
@@ -80,7 +81,9 @@ export function NewProjectDialog({ s, start }: { s: TasksPageState; start: NewPr
       setBusy(false);
     }
   };
-  const written = Boolean(draft.name?.trim() || draft.description?.trim());
+  const written = Boolean(
+    draft.name?.trim() || draft.description?.trim() || draft.milestones?.length,
+  );
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : close())}>
       <DialogContent
@@ -164,6 +167,10 @@ export function NewProjectDialog({ s, start }: { s: TasksPageState; start: NewPr
               onSubmit={() => void create()}
             />
           </div>
+          <DraftMilestones
+            milestones={draft.milestones ?? []}
+            onChange={(milestones) => change({ milestones })}
+          />
           <FieldError id="new-project-error" message={error || undefined} />
         </DialogBody>
         <DialogFooter>

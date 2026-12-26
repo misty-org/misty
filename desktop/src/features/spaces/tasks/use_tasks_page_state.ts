@@ -15,6 +15,7 @@ import { filterSeed, filterTeam } from "@misty/work/tasks/task_display";
 import { filterName, type FilterFrom } from "@misty/work/tasks/task_filters";
 import { filterTasks, sortTasks } from "@misty/work/tasks/task_view";
 import { chooseTab, overviewTab, useOldViews, useTaskList } from "./use_task_list";
+import { useInboxLook } from "./use_inbox_look";
 import { useSpaceWork } from "./use_space_work";
 import { useTasksData, type TaskSource } from "./use_tasks";
 import type { SpaceTask, TaskChange } from "@misty/work/tasks/task_types";
@@ -32,10 +33,19 @@ export type CommandPage =
   | "due"
   | "team"
   | "project"
+  | "milestone"
   | "cycle"
   | "estimate"
   | "remind"
-  | "duplicate";
+  | LinkPage;
+/** The ones that tie a task to another one. */
+export type LinkPage = "duplicate" | "blocked_by" | "blocks" | "related";
+
+/** A change that waits for a priority, which the task's team asks for before it leaves triage. */
+export interface HeldChange {
+  id: string;
+  change: TaskChange;
+}
 
 export function useTasksPageState({
   space,
@@ -88,17 +98,22 @@ export function useTasksPageState({
   const [makingView, setMakingView] = useState<NewViewStart | null>(null);
   const [wanted, setWanted] = useState<TasksSurface>("prs");
   const [commanding, setCommanding] = useState<CommandPage | null>(null);
+  const [held, setHeld] = useState<HeldChange[]>([]);
   const [working, setWorking] = useState<SpaceTask | null>(null);
   const [filterOpen, setFilterOpen] = useState(false);
   const [displayOpen, setDisplayOpen] = useState(false);
   const [breakdown, setBreakdown] = useState(false);
   const [details, setDetails] = useState(true);
   const [inboxId, setInboxId] = useState<string | null>(null);
+  const [inboxWasUnread, setInboxWasUnread] = useState(false);
+  const inboxLook = useInboxLook(place);
   const [snoozing, setSnoozing] = useState(false);
   const [searching, setSearching] = useState(false);
   const [finding, setFinding] = useState(false);
   const [showingKeys, setShowingKeys] = useState(false);
-  const [jumping, setJumping] = useState<"team" | "project" | "view" | "place" | null>(null);
+  const [jumping, setJumping] = useState<"team" | "project" | "view" | "cycle" | "place" | null>(
+    null,
+  );
   const [timelineFrom, setTimelineFrom] = useState(() => dayString(addDays(new Date(), -14)));
   const sequence = useRef<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -297,6 +312,8 @@ export function useTasksPageState({
     setMakingView,
     commanding,
     setCommanding,
+    held,
+    setHeld,
     working,
     setWorking,
     filterOpen,
@@ -311,6 +328,10 @@ export function useTasksPageState({
     /** What is picked in the inbox. */
     inboxId,
     setInboxId,
+    /** Whether it was unread until it was picked. */
+    inboxWasUnread,
+    setInboxWasUnread,
+    inboxLook,
     snoozing,
     setSnoozing,
     searching,

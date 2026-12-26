@@ -26,9 +26,8 @@ pub const DELEGATE_EXPIRY_SECS: u64 = 24 * 60 * 60;
 
 /// Strict read-only tool allowlist available during a `bots.ask` beside-the-queue turn.
 pub const ASK_READ_ONLY_TOOLS: &[&str] = &[
-    "memory.list",
-    "memory.read",
-    "memory.search",
+    "memory.recall",
+    "memory.open",
     "calendar.read",
     "calendar.availability",
     "teams.list",
@@ -259,7 +258,6 @@ impl BotExchangeCoordinator {
             taint: &req.from_taint,
             card: &req.from_card,
             target_bot_card: Some(&req.to_card),
-            target_is_public_memory: false,
             involved_teams: None,
             automation_has_script: false,
             script_is_approved: false,

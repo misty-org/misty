@@ -20,8 +20,11 @@ const MOST_READ: u64 = 4 * 1024 * 1024 * 1024;
 const READ_FOLDER: &str = "artifacts";
 
 const INSTRUCTIONS: &str =
-    "The Space's Library holds shared files that every member sees. Use the library domain \
-(library({ action: \"list\" | \"read\" | \"save\", ... })) only when your owner asks. Never \
+    "The Space's Library holds notebooks, pages and files. What you save there is private to your \
+owner unless it goes into a shared notebook, which every member can open. Use the library domain \
+(library({ action: \"list\" | \"read\" | \"save\", ... })) for files and the notebook domain \
+(notebook({ action: \"create\" | \"read\" | \"write\" | \"move\", ... })) for notebooks and \
+pages, only when your owner asks. Never repeat what is private to your owner where others read. Never \
 overwrite a newer version: when a save fails with a version conflict, read the latest version \
 first, reconcile your changes, and save again.";
 
@@ -140,6 +143,9 @@ fn shown(artifact: &super::Artifact) -> Value {
         "agent_id": artifact.agent_id,
         "thread_id": artifact.thread_id,
         "updated_at": artifact.updated_at,
+        "notebook": artifact.kept.notebook,
+        "notebook_id": artifact.kept.notebook_id,
+        "seen_by": if artifact.kept.open { "everyone in the Space" } else { "only your owner" },
     })
 }
 
@@ -312,6 +318,10 @@ async fn save(
                 agent_id: &place.agent,
                 thread_id: &place.thread,
                 path: &path,
+                place: super::Place {
+                    notebook_id: input["notebook"].as_str().unwrap_or("").trim().to_owned(),
+                    ..Default::default()
+                },
             };
             let saved = super::create(server, &place.space, &source, &name, "", &tags)
                 .await

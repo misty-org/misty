@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use serde_json::Value;
 
-use super::{Artifact, Filter, Source, Tags, Wire};
+use super::{Artifact, Filter, Place, Source, Tags, Wire};
 
 const MOST_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 
@@ -63,6 +63,7 @@ pub async fn project_artifacts_list(
     space_id: String,
     agent_id: Option<String>,
     thread_id: Option<String>,
+    trash: Option<bool>,
 ) -> Result<Vec<Artifact>, String> {
     person_window(&webview)?;
     checked(&[&space_id])?;
@@ -73,6 +74,7 @@ pub async fn project_artifacts_list(
     let filter = Filter {
         agent_id: agent_id.as_deref(),
         thread_id: thread_id.as_deref(),
+        trash: trash == Some(true),
     };
     Ok(super::list(&server, &space_id, &filter).await?)
 }
@@ -126,7 +128,16 @@ pub async fn project_artifact_create(
     let path = header(&request, "x-path");
     let name = header(&request, "x-name");
     let mime = header(&request, "x-mime");
+    let place = header(&request, "x-place");
+    let place: Place = if place.is_empty() {
+        Place::default()
+    } else {
+        serde_json::from_str(&place).map_err(|_| "That artifact can't be saved.".to_string())?
+    };
     checked(&[&space])?;
+    if !place.notebook_id.is_empty() {
+        checked(&[&place.notebook_id])?;
+    }
     if path.len() > 4096 || path.chars().any(char::is_control) || mime.len() > 255 {
         return Err("That artifact can't be saved.".into());
     }
@@ -135,6 +146,7 @@ pub async fn project_artifact_create(
         agent_id: "",
         thread_id: "",
         path: &path,
+        place,
     };
     super::create(
         &server,

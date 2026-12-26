@@ -13,14 +13,18 @@ const validSections = new Set([
   "agents",
   "artifacts",
   "voice",
+  "page",
   "docs",
   "slides",
   "sheets",
-  "canvas",
   "whiteboard",
+  "file",
   "members",
   "settings",
 ]);
+// A page by its old name, in links people kept.
+const movedSections: Record<string, string> = { canvas: "page" };
+const itemSections = new Set(["voice", "page", "docs", "slides", "sheets", "whiteboard", "file"]);
 interface SpaceRoute {
   activeSpaceId: string;
   section: string;
@@ -31,19 +35,12 @@ export function useSpaceRoute(): SpaceRoute {
   const location = useLocation();
   const routeParts = location.pathname.split("/").filter(Boolean);
   const defaultSection = "tasks";
-  const routeSection = routeParts[2] ?? defaultSection;
+  const asked = routeParts[2] ?? defaultSection;
+  const routeSection = movedSections[asked] ?? asked;
   return {
     activeSpaceId: routeParts[0] === "spaces" ? decodeRouteSegment(routeParts[1] ?? "") : "",
     section: validSections.has(routeSection) ? routeSection : defaultSection,
-    itemId:
-      routeSection === "voice" ||
-      routeSection === "docs" ||
-      routeSection === "slides" ||
-      routeSection === "sheets" ||
-      routeSection === "canvas" ||
-      routeSection === "whiteboard"
-        ? decodeRouteSegment(routeParts[3] ?? "")
-        : "",
+    itemId: itemSections.has(routeSection) ? decodeRouteSegment(routeParts[3] ?? "") : "",
   };
 }
 

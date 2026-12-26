@@ -39,7 +39,12 @@ impl Project {
 
 #[test]
 fn the_domains_without_a_window_are_served_here() {
-    for tool in ["app.misty.worktree", "app.misty.device", "app.misty.forge"] {
+    for tool in [
+        "app.misty.worktree",
+        "app.misty.device",
+        "app.misty.forge",
+        "app.misty.memory",
+    ] {
         assert!(served(tool).is_some(), "{tool}");
     }
     for tool in ["app.misty.docs", "worktree", "files.list"] {

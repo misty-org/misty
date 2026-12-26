@@ -1,7 +1,7 @@
 import { FILE_META, openRoomClient, type Transport, type TransportEvents } from "@misty/runtime";
 import { roomPeople, sameRoomPeople, type RoomPerson } from "@misty/work/realtime/room_people";
 import type * as Y from "yjs";
-import { loadCanvas } from "@/features/spaces/canvas/canvas_codec";
+import { loadPage } from "@/features/spaces/page/page_codec";
 import { loadWhiteboard } from "@/features/spaces/whiteboard/whiteboard_codec";
 import { tell, type Opening, type RoomHeard } from "./bridge";
 
@@ -85,7 +85,7 @@ export async function joinBoard(opening: Opening): Promise<LiveBoard | null> {
   const meta = room.doc.getMap<unknown>(FILE_META);
   if (meta.get("loaded") === undefined) {
     // The first one in brings the file. Everyone after them gets it from the room.
-    const load: (doc: Y.Doc, text: string) => void = opening.kind === "canvas" ? loadCanvas : loadWhiteboard;
+    const load: (doc: Y.Doc, text: string) => void = opening.kind === "page" ? loadPage : loadWhiteboard;
     room.doc.transact(() => {
       load(room.doc, opening.text);
       meta.set("loaded", 1);

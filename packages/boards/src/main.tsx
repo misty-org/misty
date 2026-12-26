@@ -3,9 +3,9 @@ import "./page.css";
 import { Component, StrictMode, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { answer, tell, type Board, type Opening } from "./bridge";
-import { CanvasBoard } from "./CanvasBoard";
 import { followKeyboard } from "./keyboard";
 import { hearRoom, joinBoard } from "./live";
+import { PageBoard } from "./PageBoard";
 import { WhiteboardBoard } from "./WhiteboardBoard";
 
 const page = document.documentElement;
@@ -40,7 +40,7 @@ window.misty = {
     look(opening.dark, opening.colors);
     // It joins before anything is drawn, so what others changed is in it from the start.
     const live = opening.live ? await joinBoard(opening) : null;
-    const Shown = opening.kind === "canvas" ? CanvasBoard : WhiteboardBoard;
+    const Shown = opening.kind === "page" ? PageBoard : WhiteboardBoard;
     createRoot(document.getElementById("root")!).render(
       <StrictMode>
         <Guard>
@@ -50,6 +50,7 @@ window.misty = {
     );
   },
   look,
+  library: (library, icon) => board.now?.library?.(library, icon),
   answer,
   room: hearRoom,
   undo: () => board.now?.undo?.(),
@@ -90,5 +91,5 @@ document.addEventListener(
   true,
 );
 
-followKeyboard(document.getElementById("root")!, ".mbar");
+followKeyboard(document.getElementById("root")!, ".n-touch");
 tell({ type: "ready" });

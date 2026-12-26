@@ -7,6 +7,7 @@ import { TeamSettings } from "./TeamSettings";
 import { TaskCommandMenu } from "./TaskCommandMenu";
 import {
   commandPlaces,
+  cyclePlaces,
   everything,
   projectPlaces,
   teamPlaces,
@@ -26,6 +27,7 @@ const jumps = {
   team: { title: "Open a team", of: teamPlaces },
   project: { title: "Open a project", of: projectPlaces },
   view: { title: "Open a view", of: viewPlaces },
+  cycle: { title: "Open a cycle", of: cyclePlaces },
   place: { title: "Go to", of: commandPlaces },
 };
 
@@ -153,7 +155,10 @@ export function TasksDialogs({
           onRun={canRun ? s.setWorking : undefined}
           onPlan={a.plan}
           workspaceFor={workspaceOf}
-          onClose={() => s.setCommanding(null)}
+          onClose={() => {
+            s.setCommanding(null);
+            s.setHeld([]);
+          }}
         />
       ) : null}
       {s.showingKeys ? <TaskShortcutsDialog onClose={() => s.setShowingKeys(false)} /> : null}

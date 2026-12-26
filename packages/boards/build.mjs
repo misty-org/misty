@@ -1,5 +1,6 @@
-// Packs the Canvas and Whiteboard editors for the phone app:
+// Packs the page and whiteboard editors for the phone app:
 //   npm run boards      in misty/mobile
+import tailwindcss from "@tailwindcss/vite";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,4 +21,4 @@ const packedFonts = {
   },
 };
 
-await pack(here, "boards/boards.html", [packedFonts]);
+await pack(here, "boards/boards.html", [packedFonts, tailwindcss()]);

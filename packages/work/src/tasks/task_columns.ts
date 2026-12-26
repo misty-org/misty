@@ -2,6 +2,7 @@ import { taskStatusName, type TaskStatus } from "@misty/ui/tasks";
 import {
   defaultColumns,
   taskColumn,
+  type SpaceTask,
   type TeamSetup,
   type TaskChange,
   type TaskPlace,
@@ -25,6 +26,20 @@ export function statusChoices(setup: TeamSetup | undefined): StatusChoice[] {
     })),
     { value: "canceled", label: "Canceled", kind: "canceled" },
   ];
+}
+
+/** Whether a change takes a task out of triage without the priority its team asks for first. */
+export function needsPriority(
+  task: TaskPlace & Pick<SpaceTask, "priority">,
+  change: TaskChange,
+  setup: TeamSetup | undefined,
+): boolean {
+  if (!setup?.triage || !setup.triage_priority || task.status !== "triage") return false;
+  if ((change.priority ?? task.priority) !== "none") return false;
+  const to =
+    change.status ??
+    setup.columns.find((column) => column.id && column.id === change.column_id)?.kind;
+  return Boolean(to) && to !== "triage" && to !== "done" && to !== "canceled";
 }
 
 /** The statuses that aren't a column of a team. */

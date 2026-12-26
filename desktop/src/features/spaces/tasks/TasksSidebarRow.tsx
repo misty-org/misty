@@ -7,6 +7,7 @@ import {
   NavRowLabel,
   RowActions,
   RowTools,
+  Tooltip,
   type MenuIcon,
 } from "@misty/ui";
 import { chatSectionClass, sidebarMarkSlotClass } from "@/features/spaces/sidebar";
@@ -21,6 +22,7 @@ export function PlaceRow({
   countLabel = "",
   bright,
   inset,
+  shortcut,
   menu,
   trailing,
   onClick,
@@ -36,6 +38,8 @@ export function PlaceRow({
   bright?: boolean;
   /** Under the team it belongs to. */
   inset?: boolean;
+  /** The keys that go there, for its tooltip. */
+  shortcut?: string;
   menu?(): ReactNode;
   trailing?: ReactNode;
   onClick(): void;
@@ -46,21 +50,23 @@ export function PlaceRow({
   const { "aria-expanded": expanded, ...item } = reorder;
   return (
     <div {...item} className={inset ? "group/row pl-4" : "group/row"}>
-      <NavRow
-        current={current}
-        aria-expanded={expanded}
-        onClick={onClick}
-        className="gap-(--ui-row-gap)"
-      >
-        <span className={sidebarMarkSlotClass}>
-          <MenuIconSlot icon={icon} />
-        </span>
-        <NavRowLabel bright={current || bright} className="min-w-0 flex-1">
-          {label}
-        </NavRowLabel>
-        {trailing}
-        <CountMark count={count} label={`${count} ${countLabel}`} />
-      </NavRow>
+      <Tooltip content={shortcut ? `Go to ${label}` : ""} shortcut={shortcut} side="right">
+        <NavRow
+          current={current}
+          aria-expanded={expanded}
+          onClick={onClick}
+          className="gap-(--ui-row-gap)"
+        >
+          <span className={sidebarMarkSlotClass}>
+            <MenuIconSlot icon={icon} />
+          </span>
+          <NavRowLabel bright={current || bright} className="min-w-0 flex-1">
+            {label}
+          </NavRowLabel>
+          {trailing}
+          <CountMark count={count} label={`${count} ${countLabel}`} />
+        </NavRow>
+      </Tooltip>
       {menu ? (
         <RowTools reveal="cover" ground="chrome">
           <RowActions label={`${label} actions`}>{menu}</RowActions>

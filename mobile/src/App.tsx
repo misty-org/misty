@@ -28,7 +28,7 @@ import { ExtensionScreen } from "./extensions/ExtensionScreen";
 import { ExtensionsScreen } from "./extensions/ExtensionsScreen";
 import { FileDetailsScreen } from "./library/FileDetailsScreen";
 import { FileScreen } from "./library/FileScreen";
-import { MemoryEditorScreen } from "./memory/MemoryEditorScreen";
+import { MemoryItemScreen } from "./memory/MemoryItemScreen";
 import { MemoryScreen } from "./memory/MemoryScreen";
 import { useAccount } from "./model/account_store";
 import { useDiffLook } from "./model/diff_look";
@@ -283,7 +283,7 @@ export function App() {
                     <Stack.Screen name="ChannelEditor" component={ChannelEditorScreen} />
                     <Stack.Screen name="ChannelAccess" component={ChannelAccessScreen} />
                     <Stack.Screen name="Memory" component={MemoryScreen} />
-                    <Stack.Screen name="MemoryEditor" component={MemoryEditorScreen} />
+                    <Stack.Screen name="MemoryItem" component={MemoryItemScreen} />
                     <Stack.Screen name="Extensions" component={ExtensionsScreen} />
                     <Stack.Screen name="Extension" component={ExtensionScreen} />
                     <Stack.Screen name="ExtensionRepos" component={ExtensionReposScreen} />

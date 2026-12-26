@@ -16,7 +16,7 @@ describe("actions_generated.json catalog parity", () => {
       "docs",
       "sheets",
       "slides",
-      "canvas",
+      "notebook",
       "spaces",
       "library",
       "teams",
@@ -93,12 +93,12 @@ describe("actions_generated.json catalog parity", () => {
     expect(unknownOnHelp.content[0]?.text).toContain('unknown field "bogus"');
   });
 
-  it("clearly states canvas is Misty Canvas whiteboard and NOT a school website", () => {
-    const router = createMistyToolRouter();
-    const canvasTool = router.tools().find((t) => t.name === "canvas");
-    expect(canvasTool).toBeDefined();
-    expect(canvasTool?.description).toContain("Misty Canvas whiteboard");
-    expect(canvasTool?.description).toContain("NOT a school website");
+  it("says what a notebook is and that new pages are private", () => {
+    const notebook = createMistyToolRouter()
+      .tools()
+      .find((tool) => tool.name === "notebook");
+    expect(notebook?.description).toContain("Notebooks and pages of a Space's Library");
+    expect(notebook?.description).toContain("private to your owner");
   });
 
   it("enforces valid desktop pages on app.navigate and writable allowlist on app.settings_update", async () => {

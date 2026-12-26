@@ -13,6 +13,7 @@ import {
   CopyPlus,
   Diamond,
   FileText,
+  GitBranch,
   Hash,
   Link2,
   Play,
@@ -51,7 +52,7 @@ import {
 } from "@misty/work/tasks/task_columns";
 import type { SpaceProject, TeamCycle } from "@misty/work/tasks/project_types";
 import { laterChoices } from "@misty/work/tasks/inbox_words";
-import { taskLink, taskMarkdown } from "@misty/work/tasks/task_copy";
+import { taskBranch, taskLink, taskMarkdown } from "@misty/work/tasks/task_copy";
 import { dueChoices } from "@misty/work/tasks/task_moves";
 import { taskPrompt } from "@misty/work/tasks/task_prompt";
 import type {
@@ -427,6 +428,12 @@ export function TaskMenuItems({
           onSelect={() => onCopy(task.title, "Title")}
         />
         <MenuItem
+          icon={GitBranch}
+          label="Branch name"
+          shortcut="⌘⇧."
+          onSelect={() => onCopy(taskBranch(task), "Branch name")}
+        />
+        <MenuItem
           icon={FileText}
           label="Markdown"
           shortcut="⌘⌥C"
@@ -435,6 +442,7 @@ export function TaskMenuItems({
         <MenuItem
           icon={Bot}
           label="Prompt for an agent"
+          shortcut="⌘⌥P"
           onSelect={() => onCopy(taskPrompt(task, team), "Prompt")}
         />
       </MenuSubmenu>

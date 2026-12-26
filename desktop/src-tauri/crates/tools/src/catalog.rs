@@ -73,7 +73,7 @@ impl ActionSpec {
         format!("{}.{}", self.domain, self.action)
     }
 
-    /// Computes input-dependent effective safety (e.g. `op: "delete"`, `saveName`, `is_public: true`).
+    /// Computes input-dependent effective safety (e.g. `op: "delete"`, `saveName`).
     pub fn effective_safety(&self, input: &Value) -> ActionSafety {
         if let Some(obj) = input.as_object() {
             if obj.get("op").and_then(Value::as_str) == Some("delete") {
@@ -86,11 +86,6 @@ impl ActionSpec {
                     .is_some_and(|s| !s.trim().is_empty())
             {
                 return ActionSafety::Write;
-            }
-            if self.domain == "memory"
-                && obj.get("is_public").and_then(Value::as_bool) == Some(true)
-            {
-                return ActionSafety::Admin;
             }
         }
         self.safety
@@ -212,22 +207,17 @@ const CATALOG: &[ActionSpec] = {
         spec("library", "list", "List files in a Space Library", Read, Outside, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &["spaceId", "cursor", "limit"], &["spaceId"], true),
         spec("library", "get", "Get Library file metadata", Read, Outside, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &["spaceId", "artifactId"], &["spaceId", "artifactId"], true),
         spec("library", "read", "Read Library file contents", Read, Outside, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &["spaceId", "artifactId", "version"], &["spaceId", "artifactId"], true),
-        spec("library", "save", "Upload or save a new version of a Library file", Write, Public, Host, EarlierVersion, SpaceMembers, FixedLimit::None, &["spaceId", "artifactId", "name", "mime", "content", "contentBase64", "baseVersion"], &["spaceId", "name"], false),
+        spec("library", "save", "Upload or save a new version of a Library file", Write, Public, Host, EarlierVersion, SpaceMembers, FixedLimit::None, &["spaceId", "artifactId", "name", "mime", "content", "contentBase64", "baseVersion", "notebookId"], &["spaceId", "name"], false),
         spec("library", "rename", "Rename a Library file", Write, Public, Host, ReverseAction, SpaceMembers, FixedLimit::None, &["spaceId", "artifactId", "name"], &["spaceId", "artifactId", "name"], false),
         spec("library", "versions_list", "List saved versions of a Library file", Read, Private, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &["spaceId", "artifactId"], &["spaceId", "artifactId"], true),
         spec("library", "version_restore", "Restore an earlier version of a Library file", Write, Public, Host, EarlierVersion, SpaceMembers, FixedLimit::None, &["spaceId", "artifactId", "version"], &["spaceId", "artifactId", "version"], false),
         spec("library", "delete", "Permanently delete a Library file (prohibited)", Destructive, Public, Host, UndoKind::None, SpaceMembers, Never, &["spaceId", "artifactId"], &["spaceId", "artifactId"], false),
 
         // --- MEMORY AS FILES (M3) ---
-        spec("memory", "list", "List owner's memory files and teammates' public files across Spaces", Read, Private, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &["spaceId", "prefix", "includeTeammates", "includeTrash"], &[], true),
-        spec("memory", "read", "Read a memory file (owner's private/public or teammate's public file)", Read, Private, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &["fileId", "spaceId", "path", "ownerUserId"], &[], true),
-        spec("memory", "search", "Search memory files across accessible Spaces (returns paths and snippets)", Read, Private, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &["query", "spaceId", "includeTeammates", "limit"], &["query"], true),
-        spec("memory", "write", "Create or update an owner's memory file (private by default; editing public asks)", Write, Public, Host, EarlierVersion, OwnerOnly, FixedLimit::None, &["spaceId", "path", "content", "expectedVersion", "origin", "sourceDetail"], &["spaceId", "path", "content"], true),
-        spec("memory", "move", "Move or rename an owner's memory file (arrives private if changing Space)", Write, Public, Host, ReverseAction, OwnerOnly, FixedLimit::None, &["fileId", "targetSpaceId", "targetPath", "expectedVersion"], &["fileId", "targetPath", "expectedVersion"], true),
-        spec("memory", "trash", "Move an owner's memory file to Trash (30-day retention)", Write, Public, Host, Trash, OwnerOnly, FixedLimit::None, &["fileId", "expectedVersion"], &["fileId", "expectedVersion"], true),
-        spec("memory", "restore", "Restore a memory file from Trash (always restores as private)", Write, Public, Host, ReverseAction, OwnerOnly, FixedLimit::None, &["fileId"], &["fileId"], true),
-        spec("memory", "request_public", "Ask owner to switch a memory file to public (human tap only; version-pinned)", Admin, Public, Host, ReverseAction, SpaceMembers, AlwaysAsk, &["fileId", "expectedVersion", "reason"], &["fileId", "expectedVersion"], false),
-        spec("memory", "delete", "Permanently erase a memory file (prohibited for agents)", Destructive, Public, Host, UndoKind::None, OwnerOnly, Never, &["fileId"], &["fileId"], false),
+        spec("memory", "recall", "Search everything remembered: facts, past chats and jobs, and how-tos. Returns one line each with an ID", Read, Private, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &["query", "limit"], &["query"], true),
+        spec("memory", "open", "Read one memory in full by the ID recall gave: a fact with its sources, a past chat, or a how-to", Read, Private, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &["id"], &["id"], true),
+        spec("memory", "remember", "Keep one short fact for the owner alone. `subjects` names who or what it is about (\"you\" for the owner). `replacesId` is the fact it makes out of date. With `title`, `text` is offered to the owner as a how-to instead", Write, Public, Host, ReverseAction, OwnerOnly, FixedLimit::None, &["text", "subjects", "replacesId", "title"], &["text"], true),
+        spec("memory", "forget", "Forget one of the owner's memories by its ID (kept 30 days)", Write, Public, Host, Trash, OwnerOnly, FixedLimit::None, &["id"], &["id"], true),
 
         // --- CALENDAR (M7) ---
         spec("calendar", "read", "Read owner's private calendar events, due items, work sessions, usable hours and shortfalls", Read, Private, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &["from", "to", "includeSuggestions"], &["from", "to"], true),
@@ -321,8 +311,10 @@ const CATALOG: &[ActionSpec] = {
         spec("slides", "read", "Read slides including shape text, table cells and chart data", Read, Outside, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &["spaceId", "artifactId"], &["spaceId", "artifactId"], true),
         spec("slides", "edit", "Apply typed slide edits (EMU coordinates: 914400/inch)", Write, Public, Host, EarlierVersion, SpaceMembers, FixedLimit::None, &["spaceId", "artifactId", "baseVersion", "ops"], &["spaceId", "artifactId", "ops"], false),
         spec("slides", "render", "Render a slide as an image block", Read, Outside, Host, UndoKind::None, OwnerOnly, FixedLimit::None, &["spaceId", "artifactId", "slideIndex"], &["spaceId", "artifactId"], true),
-        spec("canvas", "read", "Read a Misty Canvas whiteboard (NOT a school website)", Read, Outside, Window, UndoKind::None, OwnerOnly, FixedLimit::None, &["spaceId", "artifactId"], &["spaceId", "artifactId"], true),
-        spec("canvas", "edit", "Edit a Misty Canvas whiteboard (NOT a school website)", Write, Public, Window, ReverseAction, SpaceMembers, FixedLimit::None, &["spaceId", "artifactId", "ops"], &["spaceId", "artifactId", "ops"], false),
+        spec("notebook", "create", "Make a page, or a notebook that holds pages. It is private to the owner unless it goes into a notebook, which it then follows", Write, Public, Window, Trash, SpaceMembers, FixedLimit::None, &["spaceId", "title", "kind", "notebookId", "markdown"], &["spaceId", "title"], false),
+        spec("notebook", "read", "Read a page or a notebook as Markdown, with the pages the notebook holds", Read, Outside, Window, UndoKind::None, OwnerOnly, FixedLimit::None, &["spaceId", "artifactId"], &["spaceId", "artifactId"], true),
+        spec("notebook", "write", "Write Markdown on a page while people watch: at its end, in place of `find`, or in place of everything with mode \"replace\"", Write, Public, Window, ReverseAction, SpaceMembers, FixedLimit::None, &["spaceId", "artifactId", "markdown", "find", "all", "mode"], &["spaceId", "artifactId", "markdown"], false),
+        spec("notebook", "move", "Move a page into a notebook, or out of its notebook without `notebookId`. It never becomes visible to more people", Write, Public, Window, ReverseAction, SpaceMembers, FixedLimit::None, &["spaceId", "artifactId", "notebookId"], &["spaceId", "artifactId"], false),
 
         // --- WINDOW / APP / COMPUTERS / WORKSPACES / CHATS / TERMINALS / BUDDY ---
         spec("app", "ui_state", "Read open tabs and pane tree IDs", Read, Private, Window, UndoKind::None, OwnerOnly, FixedLimit::None, &[], &[], true),
@@ -355,7 +347,7 @@ pub fn lookup(domain: &str, action: &str) -> Option<&'static ActionSpec> {
 pub fn field_json_schema(field: &str) -> Value {
     match field {
         "argv" | "notChecked" | "scriptTools" | "networkHosts" | "spaceIds" | "teamIds"
-        | "kinds" => {
+        | "kinds" | "subjects" => {
             serde_json::json!({ "type": "array", "items": { "type": "string" } })
         }
         "tasks" => serde_json::json!({

@@ -1,4 +1,4 @@
-export const OFFICE_AGENT_DOMAINS = ["docs", "sheets", "slides", "canvas", "whiteboard"] as const;
+export const OFFICE_AGENT_DOMAINS = ["docs", "sheets", "slides", "notebook", "whiteboard"] as const;
 
 export type OfficeAgentDomain = (typeof OFFICE_AGENT_DOMAINS)[number];
 
@@ -17,7 +17,7 @@ const READ_ONLY_ACTIONS: Readonly<Record<OfficeAgentDomain, ReadonlySet<string>>
   docs: new Set(["list", "read", "find", "export", "render", "render_page"]),
   sheets: new Set(["list", "read", "find", "export", "column_stats"]),
   slides: new Set(["list", "read", "find_text", "export", "render", "render_slide"]),
-  canvas: new Set(["list", "read", "board_read"]),
+  notebook: new Set(["read"]),
   whiteboard: new Set(["list", "read"]),
 };
 

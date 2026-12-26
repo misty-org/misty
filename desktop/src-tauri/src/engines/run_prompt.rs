@@ -1,37 +1,57 @@
 use std::path::PathBuf;
 
 use engine::attached_files::file_name;
+use engine::history_seed::{
+    earlier_lines, DEFAULT_HISTORY_SEED_CHARS, EARLIER_LINES_CHARS, SEED_TURNS,
+};
+use engine::redact::clip;
 use serde_json::Value;
 
-const HISTORY_SEED_LIMIT: usize = 60_000;
+const HISTORY_SEED_LIMIT: usize = DEFAULT_HISTORY_SEED_CHARS - EARLIER_LINES_CHARS - 400;
 
+/// The last turns in full and a line for each one before them, so going on elsewhere stays cheap.
 pub(super) fn history_note(history: &Value) -> Option<String> {
-    let turns = history.as_array().filter(|turns| !turns.is_empty())?;
+    let turns: Vec<(&str, &str)> = history
+        .as_array()?
+        .iter()
+        .map(|turn| {
+            (
+                turn["prompt"].as_str().unwrap_or("").trim(),
+                turn["reply"].as_str().unwrap_or("").trim(),
+            )
+        })
+        .filter(|(asked, _)| !asked.is_empty())
+        .collect();
     let mut kept: Vec<String> = Vec::new();
-    let mut size = 0;
-    for turn in turns.iter().rev() {
-        let asked = turn["prompt"].as_str().unwrap_or("").trim();
-        if asked.is_empty() {
-            continue;
-        }
-        let reply = turn["reply"].as_str().unwrap_or("").trim();
+    let mut left = HISTORY_SEED_LIMIT;
+    for (asked, reply) in turns.iter().rev().take(SEED_TURNS) {
         let text = if reply.is_empty() {
             format!("The person: {asked}")
         } else {
             format!("The person: {asked}\n\nYou: {reply}")
         };
-        size += text.len();
-        if size > HISTORY_SEED_LIMIT && !kept.is_empty() {
+        let size = text.chars().count();
+        if size > left && !kept.is_empty() {
             break;
         }
-        kept.push(text);
+        kept.push(clip(&text, left));
+        left = left.saturating_sub(size);
     }
     if kept.is_empty() {
         return None;
     }
+    let earlier = earlier_lines(
+        turns[..turns.len() - kept.len()].iter().map(|(asked, _)| *asked),
+        EARLIER_LINES_CHARS,
+    );
+    let earlier = if earlier.is_empty() {
+        earlier
+    } else {
+        format!("What the person asked before that, in short:\n{earlier}\n")
+    };
     kept.reverse();
     Some(format!(
-        "# Earlier in this chat\nThis chat continues an earlier conversation with the person. Here it is, oldest first:\n\n{}",
+        "# Earlier in this chat\nThis chat continues an earlier conversation with the person. Here it is, oldest first:\n\n{earlier}{}",
         kept.join("\n\n")
     ))
 }
@@ -253,6 +273,17 @@ mod tests {
         let seeded = history_note(&history).unwrap();
         assert!(seeded.contains("The person: Newest"));
         assert!(!seeded.contains(&old));
+    }
+
+    #[test]
+    fn a_long_chat_goes_on_elsewhere_for_little() {
+        let history: Vec<Value> = (0..300)
+            .map(|at| json!({ "prompt": format!("Question {at} {}", "word ".repeat(400)), "reply": "answer ".repeat(900) }))
+            .collect();
+        let seeded = history_note(&Value::Array(history)).unwrap();
+        assert!(seeded.chars().count() <= DEFAULT_HISTORY_SEED_CHARS);
+        assert!(seeded.contains("in short:\n- Question"));
+        assert!(seeded.contains("The person: Question 299"));
     }
 
     #[test]

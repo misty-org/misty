@@ -35,7 +35,7 @@ import { SidebarFavorites } from "./TasksFavorites";
 import { PlaceRow, PlaceSection } from "./TasksSidebarRow";
 import { SidebarTeams } from "./TasksSidebarTeams";
 import { optionalPlaces, sidebarPlaces, tasksSidebar } from "./tasks_sidebar";
-import type { OwnPlace, SpacePlace } from "./task_scope";
+import { placeShortcut, type OwnPlace, type SpacePlace } from "./task_scope";
 import type { TaskPageActions } from "./use_task_page_actions";
 import type { TasksPageState } from "./use_tasks_page_state";
 
@@ -126,6 +126,7 @@ function SpacePlaces({ s }: { s: TasksPageState }) {
             key={place}
             icon={placeIcons[place]}
             label={placeNames[place]}
+            shortcut={placeShortcut(place)}
             current={leads(place)}
             onClick={() => s.go({ kind: place })}
           />
@@ -195,6 +196,7 @@ export function TasksSidebar({
               key={kind}
               icon={Icon}
               label={placeNames[kind]}
+              shortcut={placeShortcut(kind)}
               current={s.scope.kind === kind}
               count={kind === "inbox" ? unread : 0}
               countLabel="unread"

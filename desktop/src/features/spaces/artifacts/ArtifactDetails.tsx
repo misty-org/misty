@@ -2,15 +2,12 @@ import { useEffect, useState } from "react";
 import { Download, Eye, RotateCcw, Trash2 } from "lucide-react";
 import {
   ActivityItem,
-  ArtifactHtmlPreview,
-  CodeText,
   LibraryVisualPreview,
   ListRow,
   MenuItem,
   MenuSeparator,
   notify,
   PaneLoading,
-  PlaceholderIcon,
   PropertyList,
   PullTab,
   PullTabBar,
@@ -27,15 +24,14 @@ import {
   artifactKind,
   htmlArtifact,
   artifactVisualKind,
-  artifactKindIcons,
   artifactTypeLabel,
   formatArtifactBytes,
   formatArtifactDate,
   formatArtifactRelativeDate,
-  type ArtifactKind,
 } from "./artifact_kinds";
 import type { Artifact, ArtifactVersion } from "./artifact_types";
-import { useArtifactContent, useArtifactThumbs } from "./use_artifact_content";
+import { ArtifactContentPreview } from "./ArtifactContentPreview";
+import { useArtifactThumbs } from "./use_artifact_content";
 import { TaskPersonFace, useTaskPeople } from "@/features/spaces/tasks/TaskFace";
 
 export interface ArtifactNames {
@@ -45,9 +41,6 @@ export interface ArtifactNames {
 
 const failureText = (cause: unknown, fallback: string) =>
   cause instanceof Error && cause.message ? cause.message : fallback;
-
-const previewKinds = new Set<ArtifactKind>(["image", "video", "audio", "text", "data", "sheet"]);
-const textKinds = new Set<ArtifactKind>(["text", "data", "sheet"]);
 
 function ArtifactPreview({
   artifact,
@@ -95,68 +88,6 @@ function ArtifactPreview({
       version={version}
     />
   );
-}
-
-function ArtifactContentPreview(props: { artifact: Artifact; version: number }) {
-  const { artifact, version } = props;
-  const kind = artifactKind(artifact);
-  const asText = textKinds.has(kind);
-  const html = htmlArtifact(artifact);
-  const content = useArtifactContent(
-    artifact.space_id,
-    artifact.id,
-    version,
-    html ? "html" : asText,
-  );
-  if (!previewKinds.has(kind))
-    return (
-      <div className="grid h-40 place-items-center">
-        <PlaceholderIcon icon={artifactKindIcons[kind]} />
-      </div>
-    );
-  if (content.state !== "ready")
-    return (
-      <div className="grid h-40 place-items-center">
-        <PaneLoading
-          inline
-          label="Loading the preview"
-          what="the preview"
-          error={content.state === "failed" ? content.error : null}
-          onRetry={content.retry}
-        />
-      </div>
-    );
-  if (kind === "image")
-    return (
-      <img
-        src={content.url}
-        alt={artifact.name}
-        className="max-h-80 w-full object-contain"
-        draggable={false}
-      />
-    );
-  if (kind === "video") return <video src={content.url} controls className="max-h-80 w-full" />;
-  if (kind === "audio") return <audio src={content.url} controls className="w-full" />;
-  if (html && content.text === undefined)
-    return (
-      <Text tone="muted" wrap>
-        Download this file to read it. HTML previews support files up to 1 MB.
-      </Text>
-    );
-  if (content.text === undefined)
-    return (
-      <div className="grid h-40 place-items-center">
-        <PlaceholderIcon icon={artifactKindIcons[kind]} />
-      </div>
-    );
-  if (html) return <ArtifactHtmlPreview name={artifact.name} text={content.text} />;
-  if (kind === "text")
-    return (
-      <Text size="meta" wrap className="max-h-80 overflow-y-auto whitespace-pre-wrap">
-        {content.text}
-      </Text>
-    );
-  return <CodeText className="max-h-80 overflow-y-auto">{content.text}</CodeText>;
 }
 
 function useArtifactVersions(artifact: Artifact) {

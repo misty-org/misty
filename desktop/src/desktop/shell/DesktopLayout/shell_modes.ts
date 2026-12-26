@@ -1,6 +1,7 @@
 import { createDeviceSettingMap } from "@/shared/lib/device_setting_map";
 import {
   desktopPageFromRoute,
+  isLibraryPath,
   useProfileWindowStore,
   type DesktopPage,
 } from "@/features/app-windows";
@@ -72,8 +73,7 @@ export function globalPagePath(page: DesktopPage) {
 }
 
 export function isLibraryRoute(route: string): boolean {
-  const path = route.split(/[?#]/)[0]!;
-  return /^\/spaces\/[^/]+\/(?:artifacts|docs|slides|sheets|canvas|whiteboard)(?:\/|$)/.test(path);
+  return isLibraryPath(route.split(/[?#]/)[0]!);
 }
 
 export function dedicatedMode(route: string): ShellMode | null {
@@ -93,9 +93,8 @@ export function dedicatedMode(route: string): ShellMode | null {
   if (
     path === "/chats" ||
     path.startsWith("/chats/") ||
-    /^\/spaces\/[^/]+\/(?:social|chat|voice|artifacts|docs|slides|sheets|canvas|whiteboard)(?:\/|$)/.test(
-      path,
-    )
+    isLibraryPath(path) ||
+    /^\/spaces\/[^/]+\/(?:social|chat|voice)(?:\/|$)/.test(path)
   )
     return "humans";
   if (/^\/spaces\/[^/]+\/(?:hub|agents|ai|tasks)(?:\/|$)/.test(path)) return "workbench";

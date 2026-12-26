@@ -52,37 +52,6 @@ export function workspaceSurfaceFromRoute(pathname: string): OpenWorkspaceSurfac
         `${spaceId}:voice:${channelId}`,
       );
     }
-    if (
-      parts[2] === "docs" ||
-      parts[2] === "slides" ||
-      parts[2] === "sheets" ||
-      parts[2] === "canvas" ||
-      parts[2] === "whiteboard"
-    ) {
-      const kind = parts[2];
-      let artifactId = "";
-      try {
-        artifactId = decodeURIComponent(parts[3] ?? "");
-      } catch {
-        return null;
-      }
-      if (!spaceId || !artifactId) return null;
-      return request(
-        "space",
-        `space:${spaceId}:${kind}:${artifactId}`,
-        kind === "docs"
-          ? "Document"
-          : kind === "slides"
-            ? "Presentation"
-            : kind === "canvas"
-              ? "Canvas"
-              : kind === "whiteboard"
-                ? "Whiteboard"
-                : "Sheet",
-        pathname,
-        `${spaceId}:${kind}:${artifactId}`,
-      );
-    }
     const tool = spaceToolFromSection(parts[2]);
     return request(
       "space",
@@ -137,6 +106,24 @@ export function desktopPageFromRoute(route: string): DesktopPage | null {
   return page === "terminal" || page === "activity" ? "workbench" : (page as DesktopPage);
 }
 
+/** The Library and what opens in it: one page of Misty, whatever is open. `canvas` is a page by its
+ *  old name, for the links people kept. */
+export const librarySections: ReadonlySet<string> = new Set([
+  "artifacts",
+  "page",
+  "docs",
+  "slides",
+  "sheets",
+  "whiteboard",
+  "file",
+  "canvas",
+]);
+
+export const isLibraryPath = (path: string) => {
+  const [root, space, section] = path.split("/").filter(Boolean);
+  return root === "spaces" && !!space && librarySections.has(section ?? "");
+};
+
 type SpaceWorkspaceTool = "social" | "tasks" | "artifacts" | "agents" | "space" | DesktopPage;
 
 const spaceToolTitles: Record<SpaceWorkspaceTool, string> = {
@@ -189,6 +176,6 @@ function spaceToolFromSection(section: string | undefined): SpaceWorkspaceTool {
   if (section === "chat" || section === "social") return "social";
   if (section === "agents") return "agents";
   if (section === "tasks") return "tasks";
-  if (section === "artifacts") return "artifacts";
+  if (section && librarySections.has(section)) return "artifacts";
   return "space";
 }

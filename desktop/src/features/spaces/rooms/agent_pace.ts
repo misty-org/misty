@@ -10,7 +10,7 @@ export interface ActiveAgentWork {
   tone: AvatarTone;
   detail: string;
   target?: {
-    kind: "docs" | "sheets" | "slides" | "canvas" | "whiteboard";
+    kind: "docs" | "sheets" | "slides" | "page" | "whiteboard";
     cell?: string;
     slide?: number;
     caret?: { page: number; x: number; y: number; h: number } | null;
@@ -135,7 +135,7 @@ export interface TextChunk {
 }
 
 /**
- * Splits text into natural word/phrase chunks for human-like streaming in Docs/Canvas.
+ * Splits text into natural word/phrase chunks for human-like streaming in docs and pages.
  * Dynamically scales chunk size so total animation stays under `maxTotalMs` (default 2.4s).
  */
 export function paceTextChunks(text: string, maxTotalMs = 2400): TextChunk[] {

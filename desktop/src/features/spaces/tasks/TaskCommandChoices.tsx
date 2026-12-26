@@ -13,7 +13,7 @@ import {
 import { teamOptions } from "./TeamPicker";
 import type { TaskPageActions } from "./use_task_page_actions";
 import type { CommandPage, TasksPageState } from "./use_tasks_page_state";
-import { cycleOptions, estimateOptions, projectOptions } from "./WorkOptions";
+import { cycleOptions, estimateOptions, milestoneOptions, projectOptions } from "./WorkOptions";
 
 export interface CommandChoice {
   id: string;
@@ -50,14 +50,14 @@ export function commandChoices({
   const from = (
     options: readonly SearchablePickerOption[],
     picked: (task: SpaceTask) => string | undefined,
-    changeOf: (value: string) => TaskChange,
+    changeOf: (value: string, task: SpaceTask) => TaskChange,
   ): CommandChoice[] =>
     options.map(({ value, id, label, icon }) => ({
       id: id ?? value,
       label,
       icon,
       checked: tasks.every((task) => (picked(task) ?? "") === value),
-      onPick: () => change(() => changeOf(value)),
+      onPick: () => change((task) => changeOf(value, task)),
     }));
   switch (page) {
     case "status":
@@ -73,12 +73,18 @@ export function commandChoices({
             (task) => task.status,
             (status) => ({ status: status as SpaceTask["status"] }),
           );
-    case "priority":
+    case "priority": {
+      // What waits for a priority goes on with the one that is picked.
+      const { held } = s;
       return from(
-        priorityOptions(),
+        priorityOptions().filter(({ value }) => !held.length || value !== "none"),
         (task) => task.priority,
-        (priority) => ({ priority: priority as TaskPriority }),
+        (priority, task) => ({
+          ...held.find((item) => item.id === task.id)?.change,
+          priority: priority as TaskPriority,
+        }),
       );
+    }
     case "assignee":
       return from(assigneeOptions(s.people.of(s.place)), assigneeValue, assigneeChange).map(
         (choice) => ({ ...choice, id: choice.id || "no-one" }),
@@ -89,6 +95,15 @@ export function commandChoices({
         (task) => task.project_id,
         (project_id) => ({ project_id }),
       );
+    case "milestone": {
+      const projectId = same(tasks.map((task) => task.project_id));
+      const project = projects.find((item) => item.id === projectId);
+      return from(
+        milestoneOptions(project),
+        (task) => task.milestone_id,
+        (milestone_id) => ({ milestone_id }),
+      );
+    }
     case "cycle":
       return teamId
         ? from(
@@ -139,13 +154,16 @@ export function commandChoices({
         },
       }));
     case "duplicate":
+    case "blocked_by":
+    case "blocks":
+    case "related":
       return s.allKnown
         .filter((task) => !tasks.includes(task) && !task.archived_at)
         .map((task) => ({
           id: task.id,
           label: `${task.key} ${task.title}`,
           icon: <TaskStatusMark status={task.status} bare />,
-          onPick: () => tasks.forEach((item) => a.markDuplicate(item, task)),
+          onPick: () => tasks.forEach((item) => a.relate(item, task, page)),
         }));
     default:
       return [];

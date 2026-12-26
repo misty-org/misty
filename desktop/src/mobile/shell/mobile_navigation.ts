@@ -10,8 +10,9 @@ export type MobileSpaceSection =
   | "docs"
   | "sheets"
   | "slides"
-  | "canvas"
-  | "whiteboard";
+  | "page"
+  | "whiteboard"
+  | "file";
 
 export type MobilePlace =
   | { kind: "work" }
@@ -123,8 +124,9 @@ const VALID_SECTIONS = new Set<string>([
   "docs",
   "sheets",
   "slides",
-  "canvas",
+  "page",
   "whiteboard",
+  "file",
 ]);
 
 function nonEmptyParam(value: string | null): string | undefined {
@@ -178,7 +180,8 @@ export function routeToMobilePlace(rawRoute: string): MobilePlace | null {
     }
     if (parts[0] !== "spaces" || !parts[1]) return null;
     const spaceId = parts[1];
-    const section = parts[2] ?? "home";
+    // Links people kept still call a page a canvas.
+    const section = parts[2] === "canvas" ? "page" : (parts[2] ?? "home");
     const itemId = parts[3];
     if (section === "home" || section === "chat" || section === "social") {
       const conversationId = url.searchParams.get("conversation") ?? "";

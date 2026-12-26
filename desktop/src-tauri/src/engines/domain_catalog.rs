@@ -9,13 +9,12 @@ use serde_json::{json, Value};
 
 fn native(domain: &str, action: &str) -> bool {
     match domain {
-        "files" | "worktree" | "device" | "forge" => true,
+        "files" | "worktree" | "device" | "forge" | "memory" => true,
         "orchestration" => super::orchestration_schema(action).is_some(),
         "agents" => matches!(
             action,
             "delegate" | "delegate_task" | "task_status" | "task_stop" | "wait"
         ),
-        "memory" => action == "recall",
         _ => false,
     }
 }
@@ -363,7 +362,7 @@ mod tests {
             },
             vec![
                 json!({"name":"help"}),
-                live("memory", &["read", "save"]),
+                live("pages", &["read", "save"]),
                 live("docs", &["read", "insert"]),
             ],
             |_, _| true,
@@ -381,7 +380,7 @@ mod tests {
         );
         assert_eq!(names.len(), 2);
         assert!(catalog
-            .window_help(&json!({"domain":"memory","action":"read"}))
+            .window_help(&json!({"domain":"pages","action":"read"}))
             .is_none());
         assert!(catalog
             .help(&json!({"domain":"memory","action":"recall"}))
@@ -389,7 +388,7 @@ mod tests {
         for args in [
             json!({"domain":"worktree"}),
             json!({"domain":"docs","action":"insert"}),
-            json!({"domain":"memory","action":"save"}),
+            json!({"domain":"memory","action":"recall"}),
         ] {
             assert_eq!(catalog.window_help(&args).unwrap()["isError"], true);
         }
@@ -406,7 +405,6 @@ mod tests {
             live("docs", &["read", "insert"]),
             live("agents", &["run_status", "list"]),
             live("spaces", &["messages_read", "message_send"]),
-            live("memory", &["list", "save"]),
             live("preview", &["list", "open"]),
             live("theme", &[]),
         ];
@@ -428,7 +426,7 @@ mod tests {
         assert_eq!(available("preview"), ["list"]);
         assert!(!available("agents").contains(&"run_status"));
         assert!(available("agents").contains(&"wait"));
-        assert_eq!(available("memory"), ["recall", "list"]);
+        assert_eq!(available("memory"), ["recall", "open"]);
         assert!(!catalog.tools.iter().any(|tool| tool["name"] == "theme"));
         for (domain, action) in [
             ("docs", "insert"),

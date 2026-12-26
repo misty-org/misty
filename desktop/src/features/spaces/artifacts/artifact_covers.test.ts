@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import * as Y from "yjs";
 import { roomKinds } from "@/features/spaces/rooms/room_kinds";
-import { saveCanvas, startCanvas } from "@/features/spaces/canvas/canvas_codec";
+import { newPage } from "@misty/ui/page/engine";
+import { savePage } from "@/features/spaces/page/page_codec";
 import { coverKind, drawCover } from "./artifact_covers";
 
 afterEach(() => vi.restoreAllMocks());
@@ -40,19 +40,16 @@ describe("Library covers", () => {
     );
     expect(ctx.fillRect).toHaveBeenCalled();
   });
-  it("uses the filename for an empty canvas and saved text for populated canvases", async () => {
+  it("uses the filename for an empty page and its words for a written one", async () => {
     const ctx = drawing();
-    const file = { name: "Project.canvas" };
-    await drawCover("canvas", file, new Blob([roomKinds.canvas.starter]));
+    const file = { name: "Project.page" };
+    await drawCover("page", file, new Blob([roomKinds.page.starter]));
     expect(ctx.fillText.mock.calls.map(([text]) => text)).toEqual(["Project"]);
     ctx.fillText.mockClear();
-    const doc = new Y.Doc();
-    startCanvas(doc);
-    doc.getMap("meta").set("title", "Roadmap");
-    const paragraph = new Y.XmlElement("paragraph");
-    doc.getXmlFragment("content").push([paragraph]);
-    paragraph.push([new Y.XmlText("Next steps")]);
-    await drawCover("canvas", file, new Blob([saveCanvas(doc)]));
+    const doc = newPage("Roadmap", [
+      { type: "row", content: [{ type: "line", content: [{ type: "text", text: "Next steps" }] }] },
+    ]);
+    await drawCover("page", file, new Blob([savePage(doc)]));
     doc.destroy();
     expect(ctx.fillText.mock.calls.map(([text]) => text)).toEqual(["Roadmap", "Next steps"]);
   });

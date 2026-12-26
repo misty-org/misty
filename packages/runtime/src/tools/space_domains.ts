@@ -359,7 +359,7 @@ export function createSpaceDomains(): DomainSpec<MistyToolContext>[] {
             artifact: meta,
             binary: true,
             totalBytes: bytes.byteLength,
-            note: "Binary artifact; use the matching editor domain (docs/sheets/slides/canvas) or export.",
+            note: "Binary artifact; use the matching editor domain (docs/sheets/slides/notebook) or export.",
           });
         },
         "(spaceId, artifactId, version?)",
@@ -375,6 +375,7 @@ export function createSpaceDomains(): DomainSpec<MistyToolContext>[] {
           content: { type: "string" },
           contentBase64: { type: "string" },
           baseVersion: { type: "number" },
+          notebookId: { type: "string" },
         },
         async (input, ctx) => {
           const clients = requireClients(ctx, str(input, "spaceId"));
@@ -394,11 +395,12 @@ export function createSpaceDomains(): DomainSpec<MistyToolContext>[] {
             : await clients.artifacts.create({
                 name: str(input, "name"),
                 mime: optStr(input, "mime"),
+                notebookId: optStr(input, "notebookId"),
                 bytes,
               });
           return jsonResult(saved);
         },
-        "(spaceId, name, content|contentBase64)",
+        "(spaceId, name, content|contentBase64, notebookId?)",
       ),
       catalogAction(
         "library",

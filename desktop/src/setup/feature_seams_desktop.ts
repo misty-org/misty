@@ -18,13 +18,7 @@ import { MistyMarkdown } from "@/features/agents";
 import { repositoryForgeAPI, skillsAndProjectAPI } from "@/features/agents/project_repository";
 import { signOutSheetPort } from "@/features/account/account_seams";
 import { lazyTool } from "@misty/ui";
-import {
-  canvasExportPort,
-  canvasLinksIndexerPort,
-  canvasNativeRoutesPort,
-  type CanvasExportFormat,
-  type CanvasIndexEntry,
-} from "@/features/spaces/canvas_setup";
+import { pageExportPort, pageNativeRoutesPort } from "@/features/spaces/page_setup";
 import { engineConfigHost } from "@/features/engine-config/host";
 import {
   dockLeaves,
@@ -131,19 +125,12 @@ screenAudioPort.provide(async (room, onStopped) => {
   const { shareScreenAudio } = await import("@/features/voice/calls/screen_audio");
   return shareScreenAudio(room, onStopped);
 });
-canvasLinksIndexerPort.provide((state) => invoke<CanvasIndexEntry>("canvas_links_index", state));
-canvasNativeRoutesPort.provide(async () => {
-  const [{ handleImport }, { handleHistory }, { handleLinks }] = await Promise.all([
-    import("@/features/spaces/canvas/canvas_api_import"),
-    import("@/features/spaces/canvas/canvas_api_history"),
-    import("@/features/spaces/canvas/canvas_api_links"),
-  ]);
-  return [handleImport, handleHistory, handleLinks];
-});
-canvasExportPort.provide(async (format, doc, title) => {
-  const { exportCanvasAs } = await import("@/features/spaces/canvas/canvas_export");
-  await exportCanvasAs(format as CanvasExportFormat, doc, title);
-});
+pageNativeRoutesPort.provide(async () => [
+  (await import("@/features/spaces/page/page_api_import")).handleImport,
+]);
+pageExportPort.provide(async (...args) =>
+  (await import("@/features/spaces/page/page_export")).exportPageAs(...args),
+);
 blankOfficeFilesPort.provide({
   createBlankDocxBytes: () =>
     import("@/features/spaces/docs/docs_native").then((m) => m.createBlankDocxBytes()),

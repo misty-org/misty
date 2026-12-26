@@ -122,8 +122,8 @@ export function warmLibraryAll(): void {
   scheduledAll = true;
   void preloadSpaceSection("artifacts").catch(() => undefined);
   // Stagger: Sheets (7.4 MB) & Slides (17 MB in Worker) first, then Docs (39 MB streaming),
-  // then Canvas & Whiteboard chunks.
-  const order: readonly RoomKind[] = ["sheets", "slides", "docs", "canvas", "whiteboard"];
+  // then Page & Whiteboard chunks.
+  const order: readonly RoomKind[] = ["sheets", "slides", "docs", "page", "whiteboard"];
   let index = 0;
   const next = () => {
     if (index >= order.length) return;

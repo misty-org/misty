@@ -1,7 +1,7 @@
 //! Shared conversation history seeder for cross-computer ordinary chats (Milestone 12).
 //!
-//! Seeds a fresh engine session on another computer with ~60,000 characters of the
-//! newest saved server turns, redacting hidden thinking, huge outputs, and secrets,
+//! Seeds a fresh engine session on another computer with the last six saved server turns and one
+//! line for each earlier one, in at most 16,000 characters, redacting hidden thinking, huge outputs, and secrets,
 //! inheriting `private` taint, carrying `parent_turn_id` and `device_id` metadata,
 //! and offering an older-turn lookup helper that imports taint labels when opened.
 
@@ -9,7 +9,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::redact::{clip, redact_secrets};
 
-pub const DEFAULT_HISTORY_SEED_CHARS: usize = 60_000;
+pub const DEFAULT_HISTORY_SEED_CHARS: usize = 16_000;
+/// How many turns are repeated in full. The ones before them become one line each.
+pub const SEED_TURNS: usize = 6;
+/// The part of the seed that lines about earlier turns may take.
+pub const EARLIER_LINES_CHARS: usize = 2_400;
 pub const MAX_SINGLE_OUTPUT_CHARS: usize = 1_200;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -125,6 +129,26 @@ fn render_turn(turn: &SavedTurn) -> String {
     out
 }
 
+/// One line for each of the newest of `asked` that fit in `room` characters, oldest first. A long chat costs little
+/// this way, and the agent still knows what was talked about.
+pub fn earlier_lines<'a>(asked: impl DoubleEndedIterator<Item = &'a str>, room: usize) -> String {
+    let mut lines = Vec::new();
+    let mut used = 0;
+    for text in asked.rev() {
+        let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        let line = format!("- {}\n", sanitize_and_clip(&flat, 140));
+        used += line.chars().count();
+        if used > room {
+            break;
+        }
+        if !flat.is_empty() {
+            lines.push(line);
+        }
+    }
+    lines.reverse();
+    lines.concat()
+}
+
 /// Builds a seeded history block from chronologically ordered `turns` (oldest -> newest),
 /// fitting as many of the newest turns as possible within `max_chars`.
 pub fn build_history_seed(turns: &[SavedTurn], max_chars: usize) -> HistorySeed {
@@ -150,11 +174,16 @@ pub fn build_history_seed(turns: &[SavedTurn], max_chars: usize) -> HistorySeed 
                   Older turns can be inspected via the older-turn lookup tool.\n\n";
     let footer = "[END CONVERSATION HISTORY]\n";
     let overhead = header.chars().count() + footer.chars().count() + 128;
-    let budget = cap.saturating_sub(overhead);
+    let earlier_room = if turns.len() > 1 {
+        EARLIER_LINES_CHARS.min(cap / 6)
+    } else {
+        0
+    };
+    let budget = cap.saturating_sub(overhead + earlier_room);
 
     let mut chosen: Vec<(usize, String)> = Vec::new();
     let mut used = 0usize;
-    for (idx, turn) in turns.iter().enumerate().rev() {
+    for (idx, turn) in turns.iter().enumerate().rev().take(SEED_TURNS) {
         let rendered = render_turn(turn);
         let len = rendered.chars().count();
         if used + len > budget && !chosen.is_empty() {
@@ -177,7 +206,11 @@ pub fn build_history_seed(turns: &[SavedTurn], max_chars: usize) -> HistorySeed 
     let mut body = String::from(header);
     if older_turns_available > 0 {
         body.push_str(&format!(
-            "({older_turns_available} earlier turn(s) omitted; use older-turn lookup to inspect them.)\n\n"
+            "({older_turns_available} earlier turn(s) in short; use older-turn lookup to inspect them.)\n{}\n",
+            earlier_lines(
+                turns[..older_turns_available].iter().map(|turn| turn.prompt.as_str()),
+                earlier_room,
+            )
         ));
     }
     for (idx, text) in chosen {
@@ -327,12 +360,32 @@ mod tests {
         assert!(seed.older_turns_available > 0);
         assert!(!seed.included_turn_ids.contains(&"turn_0".to_owned()));
         assert!(seed.included_turn_ids.contains(&"turn_9".to_owned()));
+        assert!(seed.context_text.chars().count() <= 2_000);
 
         let looked = lookup_older_turn(&turns, "turn_0").unwrap();
         assert!(looked.taint_private);
         assert!(looked.taint_outside);
         assert_eq!(looked.taint_sources, vec!["external:page"]);
         assert!(!looked.text.contains("SECRET CHAIN OF THOUGHT"));
+    }
+
+    #[test]
+    fn a_long_chat_is_handed_over_small() {
+        let turns: Vec<SavedTurn> = (0..200)
+            .map(|i| {
+                let prompt = format!("Question {i} {}", "word ".repeat(900));
+                sample_turn(&format!("t{i}"), "", "dev_a", &prompt, &"answer ".repeat(2_000))
+            })
+            .collect();
+        let seed = build_history_seed(&turns, 0);
+        assert!(seed.context_text.chars().count() <= DEFAULT_HISTORY_SEED_CHARS);
+        let short: Vec<SavedTurn> = (0..40)
+            .map(|i| sample_turn(&format!("t{i}"), "", "dev_a", &format!("Question {i}"), "Yes."))
+            .collect();
+        let seed = build_history_seed(&short, 0);
+        assert_eq!(seed.included_turn_ids.len(), SEED_TURNS);
+        assert!(seed.context_text.contains("- Question 33\n"));
+        assert!(seed.context_text.contains("- Question 0\n"));
     }
 
     #[test]

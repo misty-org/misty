@@ -2,7 +2,7 @@ import { extensionOf } from "@misty/work/files/file_kinds";
 import { File } from "expo-file-system";
 import { reasonOf } from "@/model/reason";
 import { latest, useLibrary } from "@/model/library_store";
-import type { LibraryFile } from "@/model/library_types";
+import type { LibraryFile, LibraryPlace } from "@/model/library_types";
 import { keptFile } from "./contents";
 
 /** "Untitled sheet.xlsx", then "Untitled sheet 2.xlsx". */
@@ -14,7 +14,7 @@ export function freeName(spaceId: string, name: string, extension: string) {
 }
 
 /** Adds files the person picks to a Space's Library. One that fails doesn't stop the others. */
-export async function uploadFiles(spaceId: string): Promise<string[]> {
+export async function uploadFiles(spaceId: string, place?: LibraryPlace): Promise<string[]> {
   const picked = await File.pickFileAsync({ multipleFiles: true });
   if (picked.canceled) return [];
   const added: string[] = [];
@@ -24,7 +24,7 @@ export async function uploadFiles(spaceId: string): Promise<string[]> {
       const to = keptFile(from.name);
       await from.copy(to);
       const [, name = from.name, extension = ""] = /^(.*?)(\.[^.]+)?$/.exec(from.name) ?? [];
-      added.push(await useLibrary.getState().add(spaceId, freeName(spaceId, name, extension), to.uri, to.size));
+      added.push(await useLibrary.getState().add(spaceId, freeName(spaceId, name, extension), to.uri, to.size, place));
     } catch (reason) {
       failed.push(`${from.name} couldn’t upload. ${reasonOf(reason)}`);
     }

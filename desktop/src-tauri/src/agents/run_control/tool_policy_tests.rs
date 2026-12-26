@@ -597,7 +597,6 @@ fn misty_domain_actions_enforce_per_action_safety_tiers() {
     for (domain, action) in [
         ("spaces", "delete"),
         ("library", "delete"),
-        ("memory", "delete"),
         ("files", "delete"),
         ("teams", "task_delete"),
         ("teams", "project_delete"),

@@ -82,6 +82,53 @@ pub async fn engine_catalog<R: tauri::Runtime>(
     .await
 }
 
+/// What the agent wrote down for this workspace, and the project's own instruction files.
+#[tauri::command]
+pub async fn engine_workspace_notes<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
+    engine: String,
+    folder: String,
+) -> Result<super::recall::workspace::WorkspaceNotes, String> {
+    person_window(&webview)?;
+    blocking(move || {
+        let folder = crate::config::support::ensure_allowed(&folder)?;
+        Ok(super::recall::workspace::workspace_notes(&engine, &folder))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn engine_workspace_note_write<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
+    engine: String,
+    folder: String,
+    id: String,
+    content: String,
+    was: Option<String>,
+) -> Result<(), String> {
+    person_window(&webview)?;
+    blocking(move || {
+        let folder = crate::config::support::ensure_allowed(&folder)?;
+        super::recall::workspace::write_note(&engine, &folder, &id, &content, was.as_deref())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn engine_workspace_note_delete<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
+    engine: String,
+    folder: String,
+    id: String,
+) -> Result<(), String> {
+    person_window(&webview)?;
+    blocking(move || {
+        let folder = crate::config::support::ensure_allowed(&folder)?;
+        super::recall::workspace::delete_note(&engine, &folder, &id)
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn engine_answer_question<R: tauri::Runtime>(
     webview: tauri::Webview<R>,

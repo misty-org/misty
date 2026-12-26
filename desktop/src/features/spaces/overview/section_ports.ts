@@ -8,11 +8,13 @@ export interface NativeEditorProps {
 }
 
 export interface NativeEditorsBundle {
+  Page: ComponentType<NativeEditorProps>;
   Docs: ComponentType<NativeEditorProps>;
   Slides: ComponentType<NativeEditorProps>;
   Sheets: ComponentType<NativeEditorProps>;
-  Canvas: ComponentType<NativeEditorProps>;
   Whiteboard: ComponentType<NativeEditorProps>;
+  /** Anything Misty shows but doesn't edit: a picture, a PDF, a video. */
+  File: ComponentType<NativeEditorProps>;
   preload(section: string): Promise<void>;
 }
 

@@ -12,7 +12,7 @@ beforeEach(() => {
 });
 
 describe("opening routes in the workspace", () => {
-  it("keeps one view for each page and each Library document", () => {
+  it("keeps one view for each page, and the Library gives way to what opens in it", () => {
     const workspace = () => useWorkspaceStore.getState();
     const onOpen = vi.fn();
     for (const route of [
@@ -30,7 +30,6 @@ describe("opening routes in the workspace", () => {
         .map((view) => view.route)
         .sort(),
     ).toEqual([
-      "/spaces/s1/artifacts",
       "/spaces/s1/chat?conversation=c1",
       "/spaces/s1/docs/one",
       "/spaces/s1/tasks",

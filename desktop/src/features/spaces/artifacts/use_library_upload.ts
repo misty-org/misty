@@ -4,13 +4,20 @@ import { notify } from "@misty/ui";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
 import { announceArtifact } from "./artifact_events";
 import type { Artifact } from "./artifact_types";
-import { failureText } from "./use_new_library_document";
+import type { NewPlace } from "@/features/spaces/library/library_new";
+
+const failureText = (cause: unknown, fallback: string) =>
+  cause instanceof Error && cause.message
+    ? cause.message
+    : typeof cause === "string" && cause
+      ? cause
+      : fallback;
 
 const extension = (name: string) => name.match(/\.[^.]+$/)?.[0].toLowerCase() ?? "";
 
-export function useLibraryUpload(spaceId: string, onSaved: (id: string) => void) {
+export function useLibraryUpload(spaceId: string, onSaved: (saved: Artifact) => void) {
   const [busy, setBusy] = useState(false);
-  const pick = async (artifact?: Artifact) => {
+  const pick = async (artifact?: Artifact, place: NewPlace = {}) => {
     if (busy) return;
     setBusy(true);
     try {
@@ -27,9 +34,13 @@ export function useLibraryUpload(spaceId: string, onSaved: (id: string) => void)
         try {
           const saved = artifact
             ? await artifactsAPI.saveVersion(spaceId, artifact.id, file)
-            : await artifactsAPI.create(spaceId, file.name, file);
+            : await artifactsAPI.create(spaceId, file.name, file, {
+                place: place.notebookId
+                  ? { notebook_id: place.notebookId }
+                  : { shared: place.shared === true },
+              });
           announceArtifact(saved);
-          onSaved(saved.id);
+          if (files.length === 1) onSaved(saved);
         } catch (cause) {
           notify({ message: failureText(cause, `${file.name} couldn’t upload.`), tone: "error" });
         }

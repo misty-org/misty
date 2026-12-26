@@ -199,10 +199,15 @@ export interface TeamSetup {
   tone: number;
   /** New tasks from people outside the team wait here to be looked at. */
   triage: boolean;
+  /** A task needs a priority before it leaves triage. */
+  triage_priority?: boolean;
   estimates: EstimateScale;
   /** How long a cycle is. 0 when the team doesn't use them. */
   cycle_weeks: number;
   cycle_weekday: number;
+  /** Tasks that are started, or finished, outside a cycle join the current one. */
+  cycle_started?: boolean;
+  cycle_done?: boolean;
   time_zone: string;
   include_subtasks: boolean;
   columns: TeamColumn[];

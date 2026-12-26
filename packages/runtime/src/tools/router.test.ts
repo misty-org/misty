@@ -12,7 +12,7 @@ describe("Misty domain router", () => {
       "docs",
       "sheets",
       "slides",
-      "canvas",
+      "notebook",
       "spaces",
       "library",
       "teams",
@@ -62,7 +62,8 @@ describe("Misty domain router", () => {
     expect(router.safetyOf("spaces", "info")).toBe("read");
     expect(router.safetyOf("spaces", "message_edit")).toBe("admin");
     expect(router.safetyOf("docs", "edit")).toBe("write");
-    expect(router.safetyOf("memory", "request_public")).toBe("admin");
+    expect(router.safetyOf("memory", "recall")).toBe("read");
+    expect(router.safetyOf("memory", "remember")).toBe("write");
     expect(router.safetyOf("pages", "add_to_library")).toBe("admin");
     expect(router.safetyOf("theme", "get")).toBe("read");
     expect(router.safetyOf("preview", "list")).toBe("read");

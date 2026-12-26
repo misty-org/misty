@@ -6,7 +6,13 @@ export const spaceArtifactEvent = "misty:space-artifact-event";
 
 export type ArtifactChange =
   | { kind: "changed"; spaceId: string; artifact: Artifact }
-  | { kind: "deleted"; spaceId: string; id: string };
+  | {
+      kind: "deleted";
+      spaceId: string;
+      id: string;
+      /** Set when it only went to Trash. */
+      trashed?: Artifact;
+    };
 
 export function dispatchArtifactEvent(event: SpaceEvent) {
   const wire = event.type === "artifact.changed" ? event.payload.artifact : undefined;
@@ -28,9 +34,14 @@ export function dispatchArtifactEvent(event: SpaceEvent) {
 function changeOf(event: SpaceEvent): ArtifactChange | null {
   if (event.type === "artifact.changed") {
     const artifact = event.payload.artifact as Artifact | undefined;
-    return artifact?.id ? { kind: "changed", spaceId: event.space_id, artifact } : null;
+    // What is inside a page is news to nobody but that page.
+    if (!artifact?.id || artifact.page_id) return null;
+    return artifact.trashed_at
+      ? { kind: "deleted", spaceId: event.space_id, id: artifact.id, trashed: artifact }
+      : { kind: "changed", spaceId: event.space_id, artifact };
   }
-  if (event.type === "artifact.deleted") {
+  // Hidden is said to everyone but its owner: it is private now.
+  if (event.type === "artifact.deleted" || event.type === "artifact.hidden") {
     const id = event.payload.id;
     return typeof id === "string" && id ? { kind: "deleted", spaceId: event.space_id, id } : null;
   }

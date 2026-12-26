@@ -50,6 +50,10 @@ const columns: readonly { fact: ProjectShown; name: string; width: string }[] = 
   { fact: "health", name: "Health", width: "w-24 @max-[40rem]/projects:hidden" },
   { fact: "priority", name: "Priority", width: "w-16 @max-[34rem]/projects:hidden" },
   { fact: "lead", name: "Lead", width: "w-10" },
+  { fact: "members", name: "Members", width: "w-20 @max-[44rem]/projects:hidden" },
+  { fact: "created", name: "Created", width: "w-20 @max-[60rem]/projects:hidden" },
+  { fact: "updated", name: "Updated", width: "w-20 @max-[60rem]/projects:hidden" },
+  { fact: "start", name: "Start", width: "w-24 @max-[48rem]/projects:hidden" },
   { fact: "target", name: "Target", width: "w-24 @max-[30rem]/projects:hidden" },
   { fact: "tasks", name: "Tasks", width: "w-16" },
 ];
@@ -63,6 +67,12 @@ const nextMilestone = (project: SpaceProject) => {
     project.milestones.at(-1)
   );
 };
+
+const when = (at: string) => (
+  <Text size="meta" tone="muted">
+    {plainDay(dayString(new Date(at)))}
+  </Text>
+);
 
 export function ProjectRow({
   s,
@@ -128,6 +138,44 @@ export function ProjectRow({
         button={({ label }) => (
           <TaskChip label={label}>
             <TaskPersonFace userId={project.lead_user_id} people={from.people} />
+          </TaskChip>
+        )}
+      />
+    ),
+    members: (
+      <ProjectFactPicker
+        field="members"
+        project={project}
+        from={from}
+        onChange={change}
+        button={({ label }) => (
+          <TaskChip label={label}>
+            {project.member_ids.length ? (
+              project.member_ids
+                .slice(0, 3)
+                .map((id) => <TaskPersonFace key={id} userId={id} people={from.people} />)
+            ) : (
+              <Text size="meta" tone="muted">
+                –
+              </Text>
+            )}
+          </TaskChip>
+        )}
+      />
+    ),
+    created: when(project.created_at),
+    updated: when(project.updated_at),
+    start: (
+      <ProjectFactPicker
+        field="start"
+        project={project}
+        from={from}
+        onChange={change}
+        button={({ label }) => (
+          <TaskChip label={label}>
+            <Text size="meta" tone="muted">
+              {project.start_on ? plainDay(project.start_on) : "–"}
+            </Text>
           </TaskChip>
         )}
       />

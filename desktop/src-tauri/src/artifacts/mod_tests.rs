@@ -201,6 +201,7 @@ fn tags(path: &str) -> Tags<'_> {
         agent_id: "scout",
         thread_id: "th_1",
         path,
+        place: Default::default(),
     }
 }
 
@@ -449,6 +450,7 @@ async fn listing_follows_every_page_and_opens_each_description() {
     let filter = Filter {
         agent_id: Some("scout"),
         thread_id: Some(""),
+        trash: false,
     };
     let mut names: Vec<String> = list(&server, "sp", &filter)
         .await

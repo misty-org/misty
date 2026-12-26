@@ -92,9 +92,9 @@ export function FileContents({
       return <PdfViewer uri={open.uri} name={`pdf-${pictures}`} onProblem={fail} />;
     case "image":
       return <ImageViewer uri={open.uri} name={titleOf(name)} />;
-    case "canvas":
+    case "page":
     case "whiteboard":
-      return <BoardViewer board={board ?? { id: name, title: titleOf(name), canvases: () => [] }} room={room} uri={open.uri} kind={shown} keep={keep} onProblem={fail} />;
+      return <BoardViewer board={board ?? { id: name, title: titleOf(name), library: () => [] }} room={room} uri={open.uri} kind={shown} keep={keep} onProblem={fail} />;
     case "video":
       return <VideoViewer uri={open.uri} />;
     case "webm":

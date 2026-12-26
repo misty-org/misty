@@ -39,7 +39,7 @@ Your group talks through a trip, an event or a launch in a Space. Your agent tur
 - **Work.** Run Claude Code, Codex, Grok, Antigravity or Gemini CLI side by side, on this computer, a paired one or over SSH. Open the files they change, then keep or undo each edit. Agents ask before they look outside their folder.
 - **Browser.** Your own tabs, profiles and Chrome extensions beside a chat, next to the pages its agents open. Watch what they do and take over when you want to. macOS only for now.
 - **Bots.** Agents with their own thread, schedule and memory. Each job runs on a computer you pick.
-- **Memory.** Notes your agents can use, private until you share them with a Space.
+- **Memory.** A brain that fills itself from your work: what is happening now, what happened, what is known and how things are done. What a whole Space can open is shared with it. The rest is only yours.
 - **Hub.** Skills and MCP servers for your agents.
 - **Mobile.** Follow work, start it and answer approvals from your phone.
 

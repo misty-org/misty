@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { EmptyState, FramedPage, PaneLoading } from "@misty/ui";
+import { EmptyState, PaneLoading } from "@misty/ui";
 import { useWorkspaceViewTitle } from "@/features/app-windows";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import { announceArtifact } from "@/features/spaces/artifacts/artifact_events";
+import { announceArtifact, onArtifactChange } from "@/features/spaces/artifacts/artifact_events";
 import {
   getPendingArtifact,
   isPendingArtifactId,
@@ -120,29 +120,40 @@ export function RoomArtifactPage(props: {
 
   useEffect(
     () =>
-      subscribeOfficeEditEvents({ spaceId, domain: kind, artifactId }, () => {
-        setRound((value) => value + 1);
-      }),
+      subscribeOfficeEditEvents(
+        { spaceId, domain: kind === "page" ? "notebook" : kind, artifactId },
+        () => {
+          setRound((value) => value + 1);
+        },
+      ),
     [spaceId, kind, artifactId],
+  );
+
+  // Renamed, moved or shared while it is open.
+  useEffect(
+    () =>
+      onArtifactChange((change) => {
+        if (change.kind !== "changed" || change.spaceId !== spaceId) return;
+        setOpened((now) =>
+          now.state === "ready" && now.artifact.id === change.artifact.id
+            ? { state: "ready", artifact: change.artifact }
+            : now,
+        );
+      }),
+    [spaceId],
   );
 
   if (opened.state !== "ready")
     return (
-      <FramedPage>
-        <PaneLoading
-          label={`Opening the ${info.noun}`}
-          what={`the ${info.noun}`}
-          error={opened.state === "failed" ? opened.error : null}
-          onRetry={() => setRound((value) => value + 1)}
-        />
-      </FramedPage>
+      <PaneLoading
+        label={`Opening the ${info.noun}`}
+        what={`the ${info.noun}`}
+        error={opened.state === "failed" ? opened.error : null}
+        onRetry={() => setRound((value) => value + 1)}
+      />
     );
   if (!info.opens(opened.artifact.name))
-    return (
-      <FramedPage>
-        <EmptyState title={`${info.name} can't open this file`} />
-      </FramedPage>
-    );
+    return <EmptyState title={`${info.name} can't open this file`} />;
   return render(opened.artifact, async (name) => {
     const target = isPendingArtifactId(opened.artifact.id)
       ? await getPendingArtifact(opened.artifact.id)?.promise

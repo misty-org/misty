@@ -17,6 +17,7 @@ import {
   StateMark,
   useTouch,
 } from "@misty/ui";
+import { inboxNarrowed } from "@misty/work/tasks/inbox_look";
 import { inboxLine, inboxTitle, inboxUnread } from "@misty/work/tasks/inbox_words";
 import type { InboxItem } from "@misty/work/tasks/project_types";
 import { who } from "@misty/work/tasks/task_activity";
@@ -28,6 +29,7 @@ import { TasksHeader } from "@/features/spaces/tasks/TasksHeader";
 import { inboxActions, type InboxActions } from "@/features/spaces/tasks/inbox_actions";
 import type { TaskPageActions } from "@/features/spaces/tasks/use_task_page_actions";
 import type { TasksPageState } from "@/features/spaces/tasks/use_tasks_page_state";
+import { InboxTools } from "./InboxTools";
 import { ProjectGlance } from "./ProjectGlance";
 
 function ItemMenu({ s, inbox, item }: { s: TasksPageState; inbox: InboxActions; item: InboxItem }) {
@@ -107,7 +109,15 @@ export function InboxPage({
       ) : (
         <PaneLoading label="Loading the inbox" />
       );
-    if (!items.length && !snoozed.length) return <EmptyState title="You're all caught up" />;
+    if (!items.length && !snoozed.length)
+      return inboxNarrowed(s.inboxLook.look) ? (
+        <EmptyState
+          title="Nothing matches"
+          action={{ label: "Clear filters", onClick: () => s.inboxLook.change({ only: {} }) }}
+        />
+      ) : (
+        <EmptyState title="You're all caught up" />
+      );
     return (
       <div className="grid min-h-0 flex-1 content-start gap-0.5 overflow-y-auto px-2 pb-6">
         {items.map(row)}
@@ -129,7 +139,8 @@ export function InboxPage({
           <MenuItem
             icon={CheckCheck}
             label="Mark all as read"
-            disabled={!inboxUnread(work.inbox)}
+            shortcut="⌥U"
+            disabled={!inboxUnread(inbox.whole ? work.inbox : items)}
             onSelect={inbox.readAll}
           />
           <MenuSeparator />
@@ -142,13 +153,15 @@ export function InboxPage({
           />
           <MenuItem
             icon={Trash2}
-            label="Delete everything"
+            label={inbox.whole ? "Delete everything" : "Delete everything listed"}
             disabled={!items.length}
             onSelect={() => inbox.clear(true)}
           />
         </>
       }
-    />
+    >
+      <InboxTools s={s} projectOf={inbox.projectOf} />
+    </TasksHeader>
   );
   const tools = current ? (
     <>

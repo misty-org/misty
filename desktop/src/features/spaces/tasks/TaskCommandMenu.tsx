@@ -3,6 +3,7 @@ import {
   Archive,
   ArchiveRestore,
   ArrowRightLeft,
+  Ban,
   Bell,
   BellOff,
   Bot,
@@ -13,12 +14,15 @@ import {
   ChartNoAxesColumn,
   CopyCheck,
   CopyPlus,
+  Diamond,
   FileText,
   FolderPlus,
+  GitBranch,
   Hash,
   Keyboard,
   Link2,
   ListFilter,
+  OctagonAlert,
   Play,
   Plus,
   RefreshCw,
@@ -58,7 +62,7 @@ import { commandPlaces } from "./TaskCommandPlaces";
 import type { CommandPage, TasksPageState } from "./use_tasks_page_state";
 import type { TaskPageActions } from "./use_task_page_actions";
 import { startOfProject } from "./NewProjectDialog";
-import { taskLink, taskMarkdown } from "@misty/work/tasks/task_copy";
+import { taskBranch, taskLink, taskMarkdown } from "@misty/work/tasks/task_copy";
 import { taskPrompt } from "@misty/work/tasks/task_prompt";
 import type { SpaceTask, TaskChange } from "@misty/work/tasks/task_types";
 
@@ -79,10 +83,14 @@ const searchWords: Record<Exclude<CommandPage, "due">, string> = {
   labels: "Change labels…",
   team: "Move to team…",
   project: "Add to project…",
+  milestone: "Set milestone…",
   cycle: "Add to cycle…",
   estimate: "Set estimate…",
   remind: "Remind me…",
   duplicate: "Mark as a duplicate of…",
+  blocked_by: "Mark as blocked by…",
+  blocks: "Mark as blocking…",
+  related: "Relate to…",
 };
 
 const same = <Value,>(values: Value[]) =>
@@ -129,7 +137,7 @@ export function TaskCommandMenu({
   workspaceFor?(task: SpaceTask): { attached: boolean; onClick(): void } | undefined;
   onClose(): void;
 }) {
-  const [ids] = useState(() => a.targets.map((task) => task.id));
+  const [ids] = useState(() => (s.held.length ? s.held : a.targets).map((item) => item.id));
   const [page, setPage] = useState(start);
   const [query, setQuery] = useState("");
   const tasks = ids.flatMap((id) => s.findTask(id) ?? []);
@@ -183,11 +191,19 @@ export function TaskCommandMenu({
         ...(has("labels") ? [listRow("labels", "Change labels…", Tag)] : []),
         listRow("due", "Set due date…", CalendarDays),
         ...(has("project") ? [listRow("project", "Add to project…", Box)] : []),
+        ...(has("milestone") ? [listRow("milestone", "Set milestone…", Diamond)] : []),
         ...(has("cycle") ? [listRow("cycle", "Add to cycle…", RefreshCw)] : []),
         ...(has("estimate") ? [listRow("estimate", "Set estimate…", Triangle)] : []),
         ...(has("team") ? [listRow("team", "Move to team…", ArrowRightLeft)] : []),
         listRow("remind", "Remind me…", AlarmClock, ["snooze", "later"]),
-        ...(has("duplicate") ? [listRow("duplicate", "Mark as a duplicate of…", CopyCheck)] : []),
+        ...(has("duplicate")
+          ? [
+              listRow("blocked_by", "Mark as blocked by…", Ban, ["blocker"]),
+              listRow("blocks", "Mark as blocking…", OctagonAlert, ["blocker"]),
+              listRow("related", "Relate to…", Link2),
+              listRow("duplicate", "Mark as a duplicate of…", CopyCheck),
+            ]
+          : []),
       ]
     : [];
   const workspace = only && workspaceFor?.(only);
@@ -247,6 +263,17 @@ export function TaskCommandMenu({
               a.copy(
                 tasks.map((task) => task.title).join("\n"),
                 tasks.length > 1 ? "Titles" : "Title",
+              ),
+            ),
+          },
+          {
+            id: "copy-branch",
+            label: tasks.length > 1 ? "Copy branch names" : "Copy branch name",
+            icon: GitBranch,
+            onSelect: close(() =>
+              a.copy(
+                tasks.map(taskBranch).join("\n"),
+                tasks.length > 1 ? "Branch names" : "Branch name",
               ),
             ),
           },
@@ -385,7 +412,7 @@ export function TaskCommandMenu({
               autoFocus
               value={query}
               onValueChange={setQuery}
-              placeholder={searchWords[page]}
+              placeholder={s.held.length ? "Pick a priority first…" : searchWords[page]}
               className="px-5 pt-3 pb-4"
               onKeyDown={(event) => {
                 if (event.key !== "Backspace" || query || page === "root" || start !== "root")

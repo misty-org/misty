@@ -44,12 +44,22 @@ function follow(spaceId: string, entry: Entry) {
     if (change.kind === "deleted") {
       set(spaceId, {
         ...current,
-        artifacts: current.artifacts.filter((artifact) => artifact.id !== change.id),
+        // Its pages went with it.
+        artifacts: current.artifacts.filter(
+          (artifact) => artifact.id !== change.id && artifact.notebook_id !== change.id,
+        ),
       });
       return;
     }
+    const isBack =
+      change.artifact.notebook &&
+      current.loaded &&
+      !current.artifacts.some((artifact) => artifact.id === change.artifact.id);
     const others = current.artifacts.filter((artifact) => artifact.id !== change.artifact.id);
     set(spaceId, { ...current, artifacts: [change.artifact, ...others].sort(newestFirst) });
+    // Out of Trash, or shared just now: its pages came with it.
+    if (isBack && change.artifact.created_at !== change.artifact.updated_at)
+      void loadSpaceArtifacts(spaceId, true);
   });
 }
 

@@ -5,8 +5,9 @@ import { artifactTypeLabel } from "@misty/work/files/library_list";
 import { chatLink, libraryLink } from "@misty/work/spaces/space_links";
 import { taskLink } from "@misty/work/tasks/task_copy";
 import { taskPriorityName, taskStatusName } from "@misty/ui/tasks";
+import { brainOf } from "@misty/work/memory/memory_brain";
 import { excerpt, fieldScore, matchScore } from "@misty/work/search/search_rank";
-import { Mark } from "@misty/ui-native";
+import { Mark, memoryPart } from "@misty/ui-native";
 import { Bot, Brain, Calendar, Folder, FolderKanban, FolderPlus, GitPullRequest, Hash, PanelsTopLeft, Settings, ShieldAlert, Users } from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
 import { BotFace } from "@/bots/BotRow";
@@ -37,7 +38,7 @@ const places = [
   { page: "NewTeam", label: "New team", icon: FolderKanban, keywords: "tasks" },
   { page: "BotEditor", label: "New Bot", icon: Bot, keywords: "agent" },
   { page: "BotGroups", label: "Bot groups", icon: Users, keywords: "agents together" },
-  { page: "MemoryEditor", label: "New memory", icon: Brain, keywords: "remember" },
+  { page: "Memory", label: "Memory", icon: Brain, keywords: "brain remember facts how-tos past" },
 ] as const;
 
 type Installed = { computerId: string; item: ListedExtension };
@@ -72,15 +73,15 @@ export function useLocalHits(open: boolean, words: string): PhoneHit[] {
   const bots = useBots((state) => state.bots);
   const { tasks, teams } = useTasks();
   const files = useLibrary((state) => state.files);
-  const { files: memoryFiles, load: loadMemory } = useMemory();
+  const memory = useMemory((state) => state.data);
   const uses = useSearchUses((state) => state.uses);
   const installed = useInstalled(open);
   useEffect(() => {
     if (!open) return;
-    void loadMemory();
+    void useMemory.getState().open(useMemory.getState().spaceId || spaceId);
     if (!useTasks.getState().ready) void useTasks.getState().load();
     if (!useWorkspaceList.getState().loaded) void useWorkspaceList.getState().load();
-  }, [loadMemory, open]);
+  }, [open, spaceId]);
 
   return useMemo(() => {
     if (!open) return [];
@@ -220,20 +221,17 @@ export function useLocalHits(open: boolean, words: string): PhoneHit[] {
         team,
       );
     }
-    for (const file of memoryFiles)
-      add(
-        {
-          id: `memory:${file.id}`,
+    for (const node of memory ? brainOf(memory).nodes : [])
+      if (!node.subject && node.part !== "now" && node.until === undefined)
+        add({
+          id: `memory:${node.id}`,
           kind: "settings",
           group: "Memory",
-          title: file.path.split("/").pop() || file.path,
-          detail: file.space_id ? spaceName(file.space_id) : "Moved Space",
+          title: node.label,
+          detail: [memoryPart(node.part).name, spaceName(memory?.space_id ?? "")].filter(Boolean).join(" · "),
           mark: glyph(Brain),
-          open: go((navigation) => navigation.navigate("MemoryEditor", { id: file.id })),
-        },
-        file.content,
-        file.path,
-      );
+          open: go((navigation) => navigation.navigate("MemoryItem", { id: node.id })),
+        });
     for (const { item, computerId } of installed)
       add(
         {
@@ -270,5 +268,5 @@ export function useLocalHits(open: boolean, words: string): PhoneHit[] {
       );
     }
     return hits;
-  }, [bots, chats, computers, conversations, files, installed, memoryFiles, open, people, spaceId, spaces, tasks, teams, uses, words, workspaces]);
+  }, [bots, chats, computers, conversations, files, installed, memory, open, people, spaceId, spaces, tasks, teams, uses, words, workspaces]);
 }

@@ -497,8 +497,7 @@ impl HostMcpServer {
             return tool_error(WINDOW_CLOSED_MESSAGE);
         }
 
-        // B8: Fetch real target Bot verified card for `bots.delegate` (so Rule C fires!)
-        // and real `is_public` memory state for `memory.write` / `memory.move` BEFORE gate evaluation!
+        // B8: Fetch the real target Bot's verified card for `bots.delegate` before the gate looks (so Rule C fires!).
         let target_bot = if domain == "bots" && action == "delegate" {
             let to_bot_id = arguments
                 .get("toBotId")
@@ -516,22 +515,6 @@ impl HostMcpServer {
         } else {
             None
         };
-
-        let target_is_public_memory =
-            if domain == "memory" && matches!(action.as_str(), "write" | "move") {
-                match self
-                    .lookup_memory_is_public(&config, &action, arguments)
-                    .await
-                {
-                    Ok(is_pub) => is_pub,
-                    Err(why) => return tool_error(&why),
-                }
-            } else {
-                arguments
-                    .get("is_public")
-                    .and_then(Value::as_bool)
-                    .unwrap_or(false)
-            };
 
         let involved_teams = if domain == "teams" {
             match self.lookup_involved_teams(&config, arguments).await {
@@ -552,7 +535,6 @@ impl HostMcpServer {
             taint: &taint,
             card: &config.card,
             target_bot_card: target_bot.as_ref().map(|b| &b.scope),
-            target_is_public_memory,
             involved_teams: involved_teams.as_deref(),
             automation_has_script: arguments
                 .get("scriptText")
@@ -704,6 +686,14 @@ impl HostMcpServer {
         match exec_result {
             Ok(data) => {
                 self.propagate_taint(run_token, &config, spec.read_sensitivity, &spec.full_name());
+                if domain == "memory" && engine::memory_brief::from_others(&data) {
+                    self.propagate_taint(
+                        run_token,
+                        &config,
+                        ReadSensitivity::Outside,
+                        &spec.full_name(),
+                    );
+                }
                 // An agent reads the project's files as well as whatever it met outside.
                 if domain == "helpers" {
                     self.propagate_taint(
@@ -964,130 +954,6 @@ impl HostMcpServer {
         }
     }
 
-    /// Looks up the real current `is_public` state of a memory file BEFORE `evaluate_call`
-    /// runs for `memory.write` / `memory.move`, failing closed on server/network errors.
-    async fn lookup_memory_is_public(
-        &self,
-        config: &HostMcpRun,
-        action: &str,
-        arguments: &Value,
-    ) -> Result<bool, String> {
-        if arguments.get("is_public").and_then(Value::as_bool) == Some(true) {
-            return Ok(true);
-        }
-        let Some(base) = config.api_base.as_deref().filter(|b| !b.is_empty()) else {
-            return Ok(false);
-        };
-        if !config.run_pass_token.starts_with("mrp_") {
-            return Err(
-                "Missing capability-limited run pass to check memory file visibility.".into(),
-            );
-        }
-        let base = base.trim_end_matches('/');
-        let file_id = arguments
-            .get("fileId")
-            .and_then(Value::as_str)
-            .unwrap_or("")
-            .trim();
-        if !file_id.is_empty() {
-            let enc_id: String = url::form_urlencoded::byte_serialize(file_id.as_bytes()).collect();
-            let url = format!("{base}/me/memory-files/{enc_id}");
-            let resp = self
-                .http
-                .get(&url)
-                .header(
-                    reqwest::header::AUTHORIZATION,
-                    format!("Bearer {}", config.run_pass_token),
-                )
-                .send()
-                .await
-                .map_err(|e| {
-                    format!(
-                        "Could not check memory file visibility: {}",
-                        e.without_url()
-                    )
-                })?;
-            if resp.status().as_u16() == 404 {
-                return Ok(false);
-            }
-            if !resp.status().is_success() {
-                return Err(format!(
-                    "Could not verify whether memory file '{file_id}' is public ({}).",
-                    resp.status()
-                ));
-            }
-            let body: Value = resp
-                .json()
-                .await
-                .map_err(|e| format!("Could not decode memory file metadata: {e}"))?;
-            let is_pub = body["is_public"]
-                .as_bool()
-                .or_else(|| body["file"]["is_public"].as_bool())
-                .unwrap_or(false);
-            return Ok(is_pub);
-        }
-        if action == "write" {
-            let space_id = arguments
-                .get("spaceId")
-                .and_then(Value::as_str)
-                .unwrap_or("")
-                .trim();
-            let path = arguments
-                .get("path")
-                .and_then(Value::as_str)
-                .unwrap_or("")
-                .trim();
-            if space_id.is_empty() || path.is_empty() {
-                return Ok(false);
-            }
-            let query = {
-                let mut ser = url::form_urlencoded::Serializer::new(String::new());
-                ser.append_pair("space_id", space_id);
-                ser.append_pair("prefix", path);
-                ser.append_pair("include_teammates", "false");
-                ser.finish()
-            };
-            let url = format!("{base}/me/memory-files?{query}");
-            let resp = self
-                .http
-                .get(&url)
-                .header(
-                    reqwest::header::AUTHORIZATION,
-                    format!("Bearer {}", config.run_pass_token),
-                )
-                .send()
-                .await
-                .map_err(|e| {
-                    format!(
-                        "Could not check memory file visibility: {}",
-                        e.without_url()
-                    )
-                })?;
-            if resp.status().as_u16() == 404 {
-                return Ok(false);
-            }
-            if !resp.status().is_success() {
-                return Err(format!(
-                    "Could not verify whether memory file '{path}' is public ({}).",
-                    resp.status()
-                ));
-            }
-            let body: Value = resp
-                .json()
-                .await
-                .map_err(|e| format!("Could not decode memory file list: {e}"))?;
-            let is_pub = body["files"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .find(|f| f["path"].as_str() == Some(path))
-                .and_then(|f| f["is_public"].as_bool())
-                .unwrap_or(false);
-            return Ok(is_pub);
-        }
-        Ok(false)
-    }
-
     /// Executes an approved tool locally (code_work/files/office) or against real Misty server REST
     /// routes authenticated STRICTLY with the job's run pass (`mrp_<token>`).
     async fn execute_action(
@@ -1274,10 +1140,13 @@ mod tests {
             .await
             .unwrap();
         let tools = listed["result"]["tools"].as_array().unwrap();
-        let mem_list = tools.iter().find(|t| t["name"] == "memory_list").unwrap();
+        let remember = tools
+            .iter()
+            .find(|t| t["name"] == "memory_remember")
+            .unwrap();
         assert_eq!(
-            mem_list["inputSchema"]["properties"]["includeTeammates"]["type"],
-            "boolean"
+            remember["inputSchema"]["properties"]["subjects"]["type"],
+            "array"
         );
         let cmd_run = tools.iter().find(|t| t["name"] == "command_run").unwrap();
         assert_eq!(
@@ -1327,8 +1196,8 @@ mod tests {
         let read = server
             .call_tool(
                 "host_tok_1",
-                "memory_read",
-                &json!({"path": "notes.md"}),
+                "memory_open",
+                &json!({"id": "mf_1"}),
                 false,
             )
             .await;
@@ -1452,7 +1321,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn b8_taint_escalation_public_memory_gate_office_worker_browser_routing_and_dedup() {
+    async fn b8_taint_escalation_office_worker_browser_routing_and_dedup() {
         use misty_office::docs;
         use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -1589,16 +1458,6 @@ mod tests {
 
                     let (status, body) = if method == "GET" && path == "/me/bots/bot_coder" {
                         ("200 OK", target_clone)
-                    } else if method == "GET" && path.starts_with("/me/memory-files/mf_pub") {
-                        (
-                            "200 OK",
-                            json!({"id": "mf_pub", "path": "shared.md", "is_public": true}),
-                        )
-                    } else if method == "GET" && path.starts_with("/me/memory-files?") {
-                        (
-                            "200 OK",
-                            json!({"files": [{"id": "mf_pub", "path": "shared.md", "is_public": true}]}),
-                        )
                     } else if method == "POST" && path == "/me/bots/questions" {
                         hits_q.fetch_add(1, Ordering::SeqCst);
                         ("200 OK", json!({"id": "q_esc", "state": "pending"}))
@@ -1758,22 +1617,7 @@ mod tests {
         assert_eq!(canceled.len(), 1);
         assert_eq!(canceled[0].child_bot_id, "bot_coder");
 
-        // 3. B8 Public memory edit gate: memory_write to a public file triggers approval EVEN IN BYPASS!
-        let before_q2 = question_hits.load(Ordering::SeqCst);
-        let pub_write = server
-            .call_tool(
-                "host_tok_b8",
-                "memory_write",
-                &json!({"spaceId": "sp_1", "path": "shared.md", "content": "updated"}),
-                false,
-            )
-            .await;
-        assert!(
-            question_hits.load(Ordering::SeqCst) > before_q2,
-            "public memory edit must trigger Ask! {pub_write}"
-        );
-
-        // 4. M5 Idempotent `requestId` dedup via `mark_journal_call_once`!
+        // 3. M5 Idempotent `requestId` dedup via `mark_journal_call_once`!
         let t1 = server
             .call_tool(
                 "host_tok_b8",
@@ -1798,7 +1642,7 @@ mod tests {
             .contains("deduplicated"));
         assert_eq!(task_create_hits.load(Ordering::SeqCst), 1);
 
-        // 5. M14 HeadlessOfficeWorker: docs_read and docs_edit upload new version via run pass!
+        // 4. M14 HeadlessOfficeWorker: docs_read and docs_edit upload new version via run pass!
         let dread = server
             .call_tool(
                 "host_tok_b8",

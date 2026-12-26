@@ -18,7 +18,6 @@ pub(crate) struct Taint {
 }
 
 impl Taint {
-    #[allow(dead_code)]
     pub(crate) fn is_from_outside(&self) -> bool {
         self.page_read
     }
@@ -85,7 +84,7 @@ const PRIVATE_READ_DOMAINS: &[&str] = &[
     "docs",
     "sheets",
     "slides",
-    "canvas",
+    "notebook",
     "whiteboard",
     "calendar",
     "pages",
@@ -161,14 +160,6 @@ pub(crate) fn reads_from_outside(name: &str, input: &Value) -> bool {
                 return true;
             }
         }
-        if domain == "memory"
-            && (input["includeTeammates"].as_bool() == Some(true)
-                || input["ownerUserId"]
-                    .as_str()
-                    .is_some_and(|s| !s.trim().is_empty()))
-        {
-            return true;
-        }
         if matches!(
             (domain, action),
             (
@@ -187,8 +178,8 @@ pub(crate) fn reads_from_outside(name: &str, input: &Value) -> bool {
                         | "project_get"
                 )
                 | (
-                    "docs" | "sheets" | "slides" | "canvas" | "whiteboard",
-                    "read" | "find" | "find_text" | "board_read"
+                    "docs" | "sheets" | "slides" | "notebook" | "whiteboard",
+                    "read" | "find" | "find_text"
                 )
                 | ("forge", "issue_list" | "issue_get" | "pr_list" | "pr_get")
                 | ("browser", _)
@@ -396,6 +387,14 @@ pub(crate) fn note_call(store: &Store, family: &[String], name: &str, input: &Va
     }
 }
 
+pub(crate) fn note_memory(store: &Store, family: &[String], from_others: bool) {
+    let _ = mark(store, family, PRIVATE);
+    if from_others {
+        let _ = mark(store, family, PAGE);
+        let _ = mark(store, family, FROM_OUTSIDE);
+    }
+}
+
 pub(crate) fn approve_host(store: &Store, family: &[String], raw: &str) {
     let host = url::Url::parse(raw.trim()).ok().as_ref().and_then(host_of);
     if let Some(host) = host {
@@ -527,7 +526,7 @@ mod tests {
         for name in ["task.get", "project.list", "project.get"] {
             assert!(reads_from_outside(name, &json!({})), "{name}");
         }
-        // ALL reads in spaces, library, projects, memory, docs, sheets, slides, canvas,
+        // ALL reads in spaces, library, projects, memory, docs, sheets, slides, notebook,
         // calendar, pages, recall, and Bot signed-in browser reads are marked private.
         for (domain, action) in [
             ("spaces", "list"),
@@ -537,12 +536,12 @@ mod tests {
             ("teams", "task_get"),
             ("teams", "project_list"),
             ("teams", "project_get"),
-            ("memory", "read"),
+            ("memory", "open"),
             ("memory", "recall"),
             ("docs", "read"),
             ("sheets", "read"),
             ("slides", "read"),
-            ("canvas", "read"),
+            ("notebook", "read"),
             ("calendar", "read"),
             ("pages", "get"),
         ] {
@@ -590,10 +589,6 @@ mod tests {
                 "{domain}.{action} must be from_outside"
             );
         }
-        assert!(reads_from_outside(
-            "app.misty.memory",
-            &json!({ "action": "read", "includeTeammates": true })
-        ));
     }
 
     #[test]

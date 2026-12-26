@@ -121,6 +121,7 @@ async fn made(
         agent_id: "scout",
         thread_id: thread,
         path,
+        place: Default::default(),
     };
     create(
         server,

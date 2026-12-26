@@ -27,7 +27,7 @@ const ALL_DOMAINS: &[&str] = &[
     "docs",
     "sheets",
     "slides",
-    "canvas",
+    "notebook",
     "whiteboard",
     "spaces",
     "library",
@@ -97,7 +97,7 @@ pub fn action_safety(domain: &str, action: &str) -> ActionSafety {
 }
 
 /// Classify `(domain, action, input)` including input-dependent effective safety
-/// (e.g. `op: "delete"`, `export` with `saveName`, `memory` with `is_public: true`).
+/// (e.g. `op: "delete"`, `export` with `saveName`).
 pub fn action_safety_for_input(domain: &str, action: &str, input: &Value) -> ActionSafety {
     if domain == "help" {
         return ActionSafety::Read;
@@ -124,7 +124,6 @@ pub fn action_safety_for_input(domain: &str, action: &str, input: &Value) -> Act
         ) | ("docs", "render_page")
             | ("sheets", "column_stats")
             | ("slides", "find_text" | "render_slide")
-            | ("canvas", "board_read")
             | (
                 "spaces",
                 "channels" | "threads_list" | "members" | "invitations_list"
@@ -132,7 +131,6 @@ pub fn action_safety_for_input(domain: &str, action: &str, input: &Value) -> Act
             | ("library", "usage")
             | ("teams", "members_list" | "task_feed" | "labels_list")
             | ("agents", "wait" | "task_status")
-            | ("memory", "recall")
             | ("app", "tabs_list")
             | (
                 "files",
@@ -154,7 +152,6 @@ pub fn action_safety_for_input(domain: &str, action: &str, input: &Value) -> Act
                 "delete_rows" | "delete_cols" | "sheet_delete" | "table_delete" | "chart_delete"
             )
             | ("slides", "slide_delete" | "shape_delete")
-            | ("canvas", "board_remove")
             | (
                 "spaces",
                 "channel_delete" | "message_delete" | "member_remove" | "invite_revoke"
@@ -245,12 +242,9 @@ const FALLBACK_DOMAINS: &[DomainMeta] = &[
         ],
     },
     DomainMeta {
-        name: "canvas",
-        description: "Live collaborative Misty Canvas (.canvas) block pages and embedded boards (not a school website).",
-        actions: &[
-            "list", "create", "read", "edit", "write", "board_read", "board_add", "board_update",
-            "board_remove", "undo", "redo",
-        ],
+        name: "notebook",
+        description: "Notebooks and pages of a Space's Library, written live in Markdown: headings, lists, to-dos, tables, code, quotes and links.",
+        actions: &["create", "read", "write", "move"],
     },
     DomainMeta {
         name: "whiteboard",
@@ -300,11 +294,8 @@ const FALLBACK_DOMAINS: &[DomainMeta] = &[
     },
     DomainMeta {
         name: "memory",
-        description: "Search past chats and read or update owner memory files (private by default).",
-        actions: &[
-            "recall", "list", "read", "search", "write", "move", "trash", "restore",
-            "request_public", "save", "update",
-        ],
+        description: "What Misty remembers for the person: search it, read one memory, keep a fact, or forget one.",
+        actions: &["recall", "open", "remember", "forget"],
     },
     DomainMeta {
         name: "calendar",
@@ -720,7 +711,8 @@ fn rust_action_schema(domain: &str, action: &str) -> Option<Value> {
         _ => misty_tools::lookup(domain, action).map(|spec| {
             let mut props = serde_json::Map::new();
             for field in spec.allowed_fields {
-                props.insert((*field).to_owned(), json!({}));
+                let hint = if domain == "memory" { misty_tools::field_json_schema(field) } else { json!({}) };
+                props.insert((*field).to_owned(), hint);
             }
             json!({
                 "description": spec.summary,
@@ -868,10 +860,6 @@ mod tests {
         assert_eq!(
             action_safety_for_input("docs", "export", &json!({ "saveName": "out.pdf" })),
             ActionSafety::Write
-        );
-        assert_eq!(
-            action_safety_for_input("memory", "write", &json!({ "is_public": true })),
-            ActionSafety::Admin
         );
     }
 }

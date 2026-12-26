@@ -49,156 +49,43 @@ function catalogAction(
 export function createOwnerDomains(): DomainSpec<MistyToolContext>[] {
   const memory: DomainSpec<MistyToolContext> = {
     name: "memory",
-    description:
-      "Unified Memory as Files across Spaces: owner's files (private by default) and teammates' public files.",
+    description: "What Misty remembers for the owner: search it, read one memory, keep a fact, or forget one.",
     actions: [
       catalogAction(
         "memory",
-        "list",
-        {
-          spaceId: { type: "string" },
-          prefix: { type: "string" },
-          includeTeammates: { type: "boolean" },
-          includeTrash: { type: "boolean" },
-        },
+        "recall",
+        { query: { type: "string" }, limit: { type: "number" } },
         async (input, ctx) =>
-          jsonResult(
-            await requireClients(ctx).memory.list({
-              spaceId: optStr(input, "spaceId"),
-              prefix: optStr(input, "prefix"),
-              includeTeammates: optBool(input, "includeTeammates"),
-              includeTrash: optBool(input, "includeTrash"),
-            }),
-          ),
-      ),
-      catalogAction(
-        "memory",
-        "read",
-        {
-          fileId: { type: "string" },
-          spaceId: { type: "string" },
-          path: { type: "string" },
-          ownerUserId: { type: "string" },
-        },
-        async (input, ctx) => {
-          const fileId = optStr(input, "fileId");
-          if (fileId) return jsonResult(await requireClients(ctx).memory.get(fileId));
-          const spaceId = optStr(input, "spaceId");
-          const path = optStr(input, "path");
-          if (!spaceId || !path) {
-            return textResult("Provide fileId, or both spaceId and path.", true);
-          }
-          return jsonResult(
-            await requireClients(ctx).memory.readByPath({
-              spaceId,
-              path,
-              ownerUserId: optStr(input, "ownerUserId"),
-            }),
-          );
-        },
-        "(fileId | spaceId, path)",
-      ),
-      catalogAction(
-        "memory",
-        "search",
-        {
-          query: { type: "string" },
-          spaceId: { type: "string" },
-          includeTeammates: { type: "boolean" },
-          limit: { type: "number" },
-        },
-        async (input, ctx) =>
-          jsonResult(
-            await requireClients(ctx).memory.search({
-              query: str(input, "query"),
-              spaceId: optStr(input, "spaceId"),
-              includeTeammates: optBool(input, "includeTeammates"),
-              limit: optNum(input, "limit"),
-            }),
-          ),
+          jsonResult(await requireClients(ctx).memory.recall(str(input, "query"), optNum(input, "limit"))),
         "(query)",
       ),
+      catalogAction("memory", "open", { id: { type: "string" } }, async (input, ctx) =>
+        jsonResult(await requireClients(ctx).memory.open(str(input, "id"))),
+      ),
       catalogAction(
         "memory",
-        "write",
+        "remember",
         {
-          spaceId: { type: "string" },
-          path: { type: "string" },
-          content: { type: "string" },
-          expectedVersion: { type: "number" },
-          origin: ORIGIN_SCHEMA,
-          sourceDetail: { type: "string" },
+          text: { type: "string" },
+          subjects: { type: "array", items: { type: "string" } },
+          replacesId: { type: "string" },
+          title: { type: "string" },
         },
         async (input, ctx) =>
           jsonResult(
-            await requireClients(ctx).memory.write({
-              spaceId: str(input, "spaceId"),
-              path: str(input, "path"),
-              content: typeof input.content === "string" ? input.content : "",
-              expectedVersion: optNum(input, "expectedVersion"),
-              origin: optStr(input, "origin") as MemoryOrigin | undefined,
-              sourceDetail: optStr(input, "sourceDetail"),
+            await requireClients(ctx).memory.remember({
+              text: str(input, "text"),
+              subjects: Array.isArray(input.subjects) ? input.subjects.map(String) : [],
+              replacesId: optStr(input, "replacesId"),
+              title: optStr(input, "title"),
             }),
           ),
-        "(spaceId, path, content)",
+        "(text)",
       ),
-      catalogAction(
-        "memory",
-        "move",
-        {
-          fileId: { type: "string" },
-          targetSpaceId: { type: "string" },
-          targetPath: { type: "string" },
-          expectedVersion: { type: "number" },
-        },
-        async (input, ctx) =>
-          jsonResult(
-            await requireClients(ctx).memory.move(str(input, "fileId"), {
-              targetSpaceId: optStr(input, "targetSpaceId"),
-              targetPath: str(input, "targetPath"),
-              expectedVersion: Number(input.expectedVersion),
-            }),
-          ),
-      ),
-      catalogAction(
-        "memory",
-        "trash",
-        {
-          fileId: { type: "string" },
-          expectedVersion: { type: "number" },
-        },
-        async (input, ctx) =>
-          jsonResult(
-            await requireClients(ctx).memory.trash(
-              str(input, "fileId"),
-              Number(input.expectedVersion),
-            ),
-          ),
-      ),
-      catalogAction(
-        "memory",
-        "restore",
-        {
-          fileId: { type: "string" },
-        },
-        async (input, ctx) => jsonResult(await requireClients(ctx).memory.restore(str(input, "fileId"))),
-      ),
-      catalogAction(
-        "memory",
-        "request_public",
-        {
-          fileId: { type: "string" },
-          expectedVersion: { type: "number" },
-          reason: { type: "string" },
-        },
-        async (input, ctx) =>
-          jsonResult(
-            await requireClients(ctx).memory.requestPublic(str(input, "fileId"), {
-              expectedVersion: Number(input.expectedVersion),
-              reason: optStr(input, "reason"),
-            }),
-          ),
-      ),
+      catalogAction("memory", "forget", { id: { type: "string" } }, async (input, ctx) => {
+        await requireClients(ctx).memory.forget(str(input, "id"));
+        return textResult("Forgotten. The owner can bring it back for 30 days.");
+      }),
     ],
   };
 

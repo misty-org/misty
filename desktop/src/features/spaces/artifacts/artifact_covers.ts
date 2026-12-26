@@ -9,7 +9,7 @@ export type CoverKind =
   | "slides"
   | "sheets"
   | "whiteboard"
-  | "canvas"
+  | "page"
   | "note"
   | "pdf";
 
@@ -29,7 +29,7 @@ const LIMITS: Record<CoverKind, number> = {
   slides: 40_000_000,
   sheets: 25_000_000,
   whiteboard: 15_000_000,
-  canvas: 10_000_000,
+  page: 10_000_000,
   note: 2_000_000,
   pdf: 40_000_000,
 };
@@ -48,6 +48,8 @@ function pickKind(artifact: Pick<Artifact, "mime" | "name">): CoverKind | null {
   const kind = artifactVisualKind(artifact);
   if (extensionOf(artifact.name) === "pdf" || artifact.mime.toLowerCase() === "application/pdf")
     return "pdf";
+  // A notebook's card shows the pages in it.
+  if (kind === "notebook") return null;
   if (kind !== "file") return kind;
   const fileKind = artifactKind(artifact);
   switch (fileKind) {
@@ -399,9 +401,9 @@ export async function drawCover(
       return pdfCover(blob);
     case "whiteboard":
       return whiteboardCover(blob);
-    case "canvas":
+    case "page":
       return textCover(
-        (await import("./canvas_cover_text")).canvasPage(artifact.name, await blob.text()),
+        (await import("./page_cover_text")).pageCover(artifact.name, await blob.text()),
       );
     case "note":
       return textCover(notePage(artifact.name, await blob.text()));

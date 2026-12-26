@@ -114,6 +114,8 @@ export function projectChoiceIcon(
           size="glyph"
         />
       );
+    case "member":
+      return <TaskPersonFace userId={value} people={people} size="glyph" />;
     case "team":
       return <TeamMark setups={setups} teamId={value} />;
   }

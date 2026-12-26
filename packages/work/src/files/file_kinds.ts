@@ -1,6 +1,15 @@
 /** What a file is drawn as wherever Misty lists files. */
 export type FileKind =
-  "docs" | "canvas" | "whiteboard" | "sheets" | "slides" | "video" | "image" | "note" | "file";
+  | "notebook"
+  | "page"
+  | "docs"
+  | "whiteboard"
+  | "sheets"
+  | "slides"
+  | "video"
+  | "image"
+  | "note"
+  | "file";
 
 /** A name's extension in lower case, or "" for a name without one, such as ".hidden". */
 export function extensionOf(name: string): string {
@@ -13,7 +22,9 @@ const written: Record<string, FileKind> = {
   doc: "docs",
   odt: "docs",
   rtf: "docs",
-  canvas: "canvas",
+  notebook: "notebook",
+  page: "page",
+  canvas: "page",
   excalidraw: "whiteboard",
   board: "whiteboard",
   whiteboard: "whiteboard",
@@ -69,7 +80,8 @@ export function fileKind(name: string, type = typeOfName(name)): FileKind {
 
 export const fileKindNames: Record<FileKind, string> = {
   docs: "Doc",
-  canvas: "Canvas",
+  notebook: "Notebook",
+  page: "Page",
   whiteboard: "Whiteboard",
   sheets: "Sheet",
   slides: "Slides",
@@ -80,7 +92,7 @@ export const fileKindNames: Record<FileKind, string> = {
 };
 
 const titled =
-  /\.(docx|doc|odt|rtf|canvas|excalidraw|board|whiteboard|xlsx|xlsm|ods|pptx|ppsx|potx|md|markdown)$/i;
+  /\.(docx|doc|odt|rtf|notebook|page|canvas|excalidraw|board|whiteboard|xlsx|xlsm|ods|pptx|ppsx|potx|md|markdown)$/i;
 
 /** Text that can be read as a page. */
 export const isMarkdownFile = (name: string) => /\.(?:md|markdown|mdx)$/i.test(name);

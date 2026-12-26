@@ -1,4 +1,5 @@
-//! The domains Misty serves itself, with no window: worktrees, local devices and the code host. The
+//! The domains Misty serves itself, with no window: worktrees, local devices, the code host
+//! and memory. The
 //! run's gate has let a call through before it gets here (`run_control/local_tools.rs`), as with
 //! every other tool. A folder a call names is one the run works in, or one the person lets the
 //! agent use; they are asked about any other.
@@ -23,7 +24,7 @@ const WORKTREE: &str = "app.misty.worktree";
 /// The domain of a tool that is served here.
 pub(crate) fn served(tool: &str) -> Option<&str> {
     tool.strip_prefix("app.misty.")
-        .filter(|domain| matches!(*domain, "worktree" | "device" | "forge"))
+        .filter(|domain| matches!(*domain, "worktree" | "device" | "forge" | "memory"))
 }
 
 fn run_cli_in(folder: &Path, program: &str, args: &[String]) -> Result<String, String> {
@@ -178,6 +179,9 @@ pub(crate) async fn call(
     let domain = served(tool)
         .ok_or_else(|| format!("There is no tool named {tool}."))?
         .to_owned();
+    if domain == "memory" {
+        return super::memory_tools::call(app, facts, &args).await;
+    }
     let action = action_of(&args).to_owned();
     let folder = super::runs::folder_of(&facts.run_id)
         .ok_or_else(|| format!("{domain}.{action} requires a working folder for this run."))?;

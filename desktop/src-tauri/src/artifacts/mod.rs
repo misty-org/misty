@@ -42,6 +42,45 @@ pub(crate) struct Artifact {
     pub updated_by: String,
     pub created_at: String,
     pub updated_at: String,
+    #[serde(flatten)]
+    pub kept: Kept,
+}
+
+/// Where something is in the Library, and who can see it.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct Kept {
+    pub notebook: bool,
+    pub notebook_id: String,
+    /// The page a file was put inside. It is as private as that page.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub page_id: String,
+    pub icon: String,
+    pub position: f64,
+    /// Its own switch. In a notebook, "on" means it follows the notebook.
+    pub shared: bool,
+    /// Everyone in the Space can open it.
+    pub open: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub trashed_at: Option<String>,
+}
+
+/// Where something new goes. Left out, it is loose and private.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(crate) struct Place {
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub notebook: bool,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub notebook_id: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub page_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shared: Option<bool>,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub icon: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub position: Option<f64>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -75,12 +114,16 @@ pub(crate) struct Wire {
     pub created_at: String,
     #[serde(default)]
     pub updated_at: String,
+    #[serde(flatten)]
+    pub kept: Kept,
 }
 
 #[derive(Default)]
 pub(crate) struct Filter<'a> {
     pub agent_id: Option<&'a str>,
     pub thread_id: Option<&'a str>,
+    /// What is in Trash instead of what isn't.
+    pub trash: bool,
 }
 
 #[derive(Deserialize)]
@@ -97,6 +140,7 @@ pub(crate) struct Tags<'a> {
     #[allow(dead_code)]
     pub thread_id: &'a str,
     pub path: &'a str,
+    pub place: Place,
 }
 
 #[derive(Clone)]
@@ -140,7 +184,7 @@ pub(crate) fn mime_of(name: &str) -> &'static str {
         Some("md") => "text/markdown",
         Some("txt") => "text/plain",
         Some("csv") => "text/csv",
-        Some("json") => "application/json",
+        Some("json" | "page" | "notebook" | "canvas") => "application/json",
         Some("html" | "htm") => "text/html",
         Some("xml") => "application/xml",
         Some("zip") => "application/zip",
@@ -195,6 +239,7 @@ pub(crate) fn open_wire(wire: Wire) -> Result<Artifact, String> {
         updated_by: wire.updated_by,
         created_at: wire.created_at,
         updated_at: wire.updated_at,
+        kept: wire.kept,
     })
 }
 
@@ -289,6 +334,9 @@ async fn list_wires(
                 if let Some(value) = value.filter(|value| !value.is_empty()) {
                     query.append_pair(key, value);
                 }
+            }
+            if filter.trash {
+                query.append_pair("trash", "1");
             }
             if let Some(cursor) = &cursor {
                 query.append_pair("cursor", cursor);
@@ -418,13 +466,12 @@ pub(crate) async fn create(
     };
     let file = staged(source).await?;
     let upload_id = upload(server, space, file.path()).await?;
-    let body = json!({
-        "id": id,
-        "name": name,
-        "mime": mime,
-        "path": tags.path,
-        "upload_id": upload_id,
-    });
+    let mut body = json!(tags.place);
+    body["id"] = json!(id);
+    body["name"] = json!(name);
+    body["mime"] = json!(mime);
+    body["path"] = json!(tags.path);
+    body["upload_id"] = json!(upload_id);
     let wire: Wire = server
         .json(Method::POST, &space_path(space, ""), Some(body))
         .await?;

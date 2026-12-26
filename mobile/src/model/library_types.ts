@@ -1,5 +1,3 @@
-import type { ArtifactSortDirection, ArtifactSortOrder } from "@misty/work/files/library_list";
-
 export type FileVersion = {
   version: number;
   size: number;
@@ -10,7 +8,7 @@ export type FileVersion = {
   source?: string;
 };
 
-/** A file in a Space's Library. Everyone in the Space can open and change it. */
+/** A notebook, a page or another file in a Space's Library. Only what this person may open is here. */
 export type LibraryFile = {
   id: string;
   spaceId: string;
@@ -18,6 +16,17 @@ export type LibraryFile = {
   name: string;
   mime?: string;
   projectId?: string;
+  /** It holds pages. */
+  notebook?: boolean;
+  notebookId?: string;
+  /** Its emoji. */
+  icon?: string;
+  position?: number;
+  createdAt?: number;
+  /** Its own switch. In a notebook, on means that it follows the notebook. */
+  shared?: boolean;
+  /** Everyone in the Space can open it. */
+  open?: boolean;
   createdBy: string;
   /** Who changed it last, and when. A new name or a restored version counts too. */
   updatedBy?: string;
@@ -31,5 +40,13 @@ export type LibraryFile = {
   versions: FileVersion[];
 };
 
-export type LibrarySort = ArtifactSortOrder;
-export type LibraryDirection = ArtifactSortDirection;
+/** A change of where something is, or of who can see it. */
+export type LibraryPlace = {
+  notebook?: boolean;
+  /** "" takes it out of its notebook. */
+  notebookId?: string;
+  shared?: boolean;
+  icon?: string;
+  /** The page it is put inside, which keeps it out of the lists. */
+  pageId?: string;
+};

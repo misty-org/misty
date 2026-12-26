@@ -1,7 +1,7 @@
 //! Route a unified Misty domain to its native tool or the window that serves it.
 //! Both paths use the same LocalToolHost for permission checks and audit logs.
 use super::*;
-use crate::engines::{domain_router, recall};
+use crate::engines::domain_router;
 
 pub(super) async fn dispatch(
     app: &AppHandle,
@@ -27,7 +27,7 @@ pub(super) async fn dispatch(
         .map(str::to_string)
         .unwrap_or_else(|| format!("mcp_{}", uuid::Uuid::new_v4().simple()));
 
-    // Rust-native domains: files, memory recall, orchestration, and hybrid agents actions
+    // Rust-native domains: files, orchestration, and hybrid agents actions
     if name == "files" {
         if action.is_empty() {
             return tool_error("Missing required field \"action\" for files.".into());
@@ -44,10 +44,6 @@ pub(super) async fn dispatch(
             strip_action(&args),
         )
         .await;
-    }
-    if name == "memory" && action == "recall" {
-        let inner = json!({ "name": recall::RECALL, "arguments": strip_action(&args), "_meta": params["_meta"] });
-        return Box::pin(call_tool(app, caller, &inner)).await;
     }
     if name == "orchestration" {
         use crate::engines::runs::{is_live, request_of};
@@ -136,7 +132,7 @@ pub(super) async fn dispatch(
         return run(app, caller, call_id, internal, args).await;
     }
 
-    // Domains the window serves (docs, sheets, slides, canvas, whiteboard, spaces, library, projects, app, help)
+    // Domains the window serves (docs, sheets, slides, notebook, whiteboard, spaces, library, projects, app, help)
     let input = match domain_router::hydrate_local_upload(&caller.run_id, name, args) {
         Ok(hydrated) => hydrated,
         Err(message) => return tool_error(message),
@@ -279,18 +275,20 @@ mod tests {
     }
 
     #[test]
-    fn recall_is_answered_here_and_saved_memory_by_the_app() {
+    fn memory_is_answered_here() {
         let help = |action: &str, planning: bool| {
             domain_router::Catalog::fixture(planning)
                 .help(&json!({"domain":"memory","action":action}))
         };
-        assert!(help("recall", true).unwrap()["isError"].is_null());
-        for action in ["list", "read", "write", "trash"] {
-            assert!(help(action, false).is_none(), "{action}");
+        for action in ["recall", "open"] {
+            assert!(help(action, true).unwrap()["isError"].is_null(), "{action}");
         }
-        for action in ["write", "trash"] {
+        for action in ["remember", "forget"] {
+            assert!(help(action, false).unwrap()["isError"].is_null(), "{action}");
             assert_eq!(help(action, true).unwrap()["isError"], true, "{action}");
         }
-        assert_eq!(help("delete", false).unwrap()["isError"], true);
+        for action in ["list", "read", "write", "delete"] {
+            assert_eq!(help(action, false).unwrap()["isError"], true, "{action}");
+        }
     }
 }

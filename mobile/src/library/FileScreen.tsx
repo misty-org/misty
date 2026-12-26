@@ -89,7 +89,7 @@ function FilePage({ file }: { file: LibraryFile }) {
       <PageHeader
         title={titleOf(file.name)}
         line={`${old ? `Version ${shown.version}, ` : ""}${saver}, ${agoText(shown.at)}`}
-        leading={<FileKindMark bare kind={kindOf(file.name)} />}
+        leading={<FileKindMark bare kind={kindOf(file.name)} emoji={file.icon} />}
         onBack={navigation.goBack}
         actions={
           <>
@@ -169,7 +169,7 @@ export function VersionContents({
   };
   const keeper = useKeeper(file.id, first.name, saved, onUnsaved);
   const board = useMemo<FileRoom | undefined>(
-    () => (joined && (shown === "canvas" || shown === "whiteboard") ? { spaceId: file.spaceId, fileId: file.id, ...joined } : undefined),
+    () => (joined && (shown === "page" || shown === "whiteboard") ? { spaceId: file.spaceId, fileId: file.id, ...joined } : undefined),
     [file.id, file.spaceId, joined, shown],
   );
   return (

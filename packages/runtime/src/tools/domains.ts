@@ -27,7 +27,7 @@ import { createSpaceDomains } from "./space_domains.js";
 
 export { createNativeDomains, NATIVE_DOMAIN_NAMES, type NativeDomainHandler, type NativeDomainName };
 
-export type EditorDomainName = "docs" | "sheets" | "slides" | "canvas" | "whiteboard";
+export type EditorDomainName = "docs" | "sheets" | "slides" | "notebook" | "whiteboard";
 
 export interface EditorHandler {
   (action: string, input: Record<string, unknown>, ctx: MistyToolContext): Promise<ToolResult> | ToolResult;
@@ -41,7 +41,11 @@ export interface DraftMessageOptions {
 }
 
 export interface AppControlHost {
-  openArtifact(spaceId: string, artifactId: string, kind?: EditorDomainName): Promise<unknown> | unknown;
+  openArtifact(
+    spaceId: string,
+    artifactId: string,
+    kind?: Exclude<EditorDomainName, "notebook"> | "page",
+  ): Promise<unknown> | unknown;
   openChannel(spaceId: string, channelId: string): Promise<unknown> | unknown;
   openTeam(spaceId: string, teamId: string): Promise<unknown> | unknown;
   navigate?(route: string, newTab?: boolean): Promise<unknown> | unknown;
@@ -250,26 +254,42 @@ export function createMistyDomains(): DomainSpec<MistyToolContext>[] {
     ],
   };
 
-  const canvas: DomainSpec<MistyToolContext> = {
-    name: "canvas",
+  const page = { spaceId: { type: "string" }, artifactId: { type: "string" } };
+  const notebook: DomainSpec<MistyToolContext> = {
+    name: "notebook",
     description:
-      "Misty Canvas whiteboard (NOT a school website): read and edit collaborative Misty whiteboard documents.",
+      "Notebooks and pages of a Space's Library, like a wiki. A notebook holds pages, docs, sheets, slides and whiteboards. Pages are read and written in Markdown: headings, lists, to-dos, tables, code, quotes and links. What you make is private to your owner unless it goes into a notebook.",
     actions: [
       editorAction(
-        "canvas",
-        "read",
-        { spaceId: { type: "string" }, artifactId: { type: "string" } },
-        "(spaceId, artifactId)",
-      ),
-      editorAction(
-        "canvas",
-        "edit",
+        "notebook",
+        "create",
         {
           spaceId: { type: "string" },
-          artifactId: { type: "string" },
-          ops: { type: "array", minItems: 1, items: { type: "object" } },
+          title: { type: "string" },
+          kind: { type: "string", enum: ["page", "notebook"] },
+          notebookId: { type: "string" },
+          markdown: { type: "string" },
         },
-        "(spaceId, artifactId, ops)",
+        "(spaceId, title, kind?, notebookId?, markdown?)",
+      ),
+      editorAction("notebook", "read", page, "(spaceId, artifactId)"),
+      editorAction(
+        "notebook",
+        "write",
+        {
+          ...page,
+          markdown: { type: "string" },
+          find: { type: "string" },
+          all: { type: "boolean" },
+          mode: { type: "string", enum: ["append", "replace"] },
+        },
+        "(spaceId, artifactId, markdown, find?, all?, mode?)",
+      ),
+      editorAction(
+        "notebook",
+        "move",
+        { ...page, notebookId: { type: "string" } },
+        "(spaceId, artifactId, notebookId?)",
       ),
     ],
   };
@@ -353,7 +373,7 @@ export function createMistyDomains(): DomainSpec<MistyToolContext>[] {
     docs,
     sheets,
     slides,
-    canvas,
+    notebook,
     ...createSpaceDomains(),
     ...createOwnerDomains(),
     app,

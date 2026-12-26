@@ -1,8 +1,12 @@
+import type { FileKind } from "@misty/work/files/file_kinds";
 import type { RoomPerson } from "@misty/work/realtime/room_people";
+
+/** What can be made from inside a page. */
+export type NewKind = "page" | "docs" | "sheets" | "slides" | "whiteboard";
 
 /** What the app opens the page with. */
 export interface Opening {
-  kind: "canvas" | "whiteboard";
+  kind: "page" | "whiteboard";
   text: string;
   id: string;
   name: string;
@@ -14,15 +18,23 @@ export interface Opening {
   colors: Record<string, string>;
   me: Person;
   people: Person[];
-  /** The other canvases a person can link to from this one. */
-  canvases: Linked[];
+  /** The page's emoji. */
+  icon?: string;
+  /** Whether it is a notebook, which shows the pages in it. */
+  notebook?: boolean;
+  library: Listed[];
 }
 
-export interface Linked {
+/** Something in the Space's Library that this person can open. */
+export interface Listed {
   id: string;
-  name: string;
-  /** When it last changed. */
-  at: string;
+  title: string;
+  kind: FileKind;
+  icon?: string;
+  /** The notebook it is in. */
+  notebookId?: string;
+  /** In a notebook that others see, only this person sees it. */
+  onlyYou?: boolean;
 }
 
 export interface Person {
@@ -51,6 +63,8 @@ export type Told =
   | { type: "writing"; on: boolean }
   | { type: "link"; url: string }
   | { type: "file"; id: string }
+  | { type: "icon"; icon: string }
+  | { type: "make"; ask: number; kind: NewKind }
   | { type: "keep"; ask: number; name: string; data: string }
   | { type: "asset"; ask: number; id: string }
   /** It is in its live room now, or it isn't, and whether this person may change it there. */
@@ -73,6 +87,8 @@ export type RoomHeard =
 
 /** What the app can do to the open board. */
 export interface Board {
+  /** The Library changed. */
+  library?(library: Listed[], icon?: string): void;
   undo?(): void;
   redo?(): void;
   /** Sends a change that is still waiting. */
@@ -85,6 +101,7 @@ declare global {
     misty: {
       open(opening: Opening): void | Promise<void>;
       look(dark: boolean, colors: Record<string, string>): void;
+      library(library: Listed[], icon?: string): void;
       answer(ask: number, value: unknown): void;
       room(room: number, heard: RoomHeard): void;
       undo(): void;
@@ -125,6 +142,9 @@ export async function keepFile(file: File): Promise<Saved> {
   if (!saved) throw new Error("This file couldn't be added.");
   return saved;
 }
+
+/** Makes something new next to this page and answers with its ID. */
+export const makeNew = (kind: NewKind) => ask<string | null>((id) => ({ type: "make", ask: id, kind }));
 
 /** A Library file's contents as a data address, or nothing when it isn't on this phone. */
 export const readAsset = (id: string) => ask<string | null>((at) => ({ type: "asset", ask: at, id }));

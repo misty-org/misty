@@ -194,7 +194,7 @@ pub(super) fn parse_saved_turns(session_id: &str, raw: &Value) -> Vec<SavedTurn>
 
 impl RemoteControl {
     /// Starts a Bot's turn:
-    /// 1. Loads short memory start index strictly as marked reference data (NEVER system prompt),
+    /// 1. Loads a few lines of memory strictly as marked reference data (NEVER system prompt),
     ///    skipping private memory for open-web research Bots and surfacing explicit errors on failure.
     /// 2. Creates an isolated per-job scratch folder `bots/<bot_id>/<job_id>` when no explicit
     ///    authorized folder was passed (removes `"first open folder"` fallback!).
@@ -244,40 +244,29 @@ impl RemoteControl {
             .map(|c| c.scope.allowed_spaces.clone())
             .unwrap_or_default();
         let fresh_session = self.engines.session_info(params.session.trim()).is_none();
-        let mut fetched_memory_index: Option<crate::memory_index::MemoryStartIndex> = None;
+        let mut memory: Option<String> = None;
         if fresh_session && self.realtime.status().connected && !is_open_web {
-            let owner_id = self.realtime.status().account.unwrap_or_default();
-            match tokio::time::timeout(
-                MEMORY_WAIT,
-                crate::memory_index::fetch_start_index(
-                    &self.realtime,
-                    &owner_id,
-                    &allowed_spaces,
-                    false,
-                ),
-            )
-            .await
-            {
-                Ok(Ok(Some(index))) => {
-                    initial_taint.private |= index.taint_private;
-                    fetched_memory_index = Some(index);
-                }
-                Ok(Ok(None)) => {}
-                Ok(Err(err)) => {
-                    // Explicit error surfaced if memory fails to load when connected!
-                    return Err(("memory_load_failed", err.to_string()));
-                }
+            let spaces = params
+                .verified_card
+                .is_some()
+                .then_some(allowed_spaces.as_slice());
+            let fetched = crate::memory_brief::fetch(&self.realtime, &job_id, &params.prompt, spaces);
+            memory = match tokio::time::timeout(MEMORY_WAIT, fetched).await {
+                Ok(Ok(text)) => text,
+                // Explicit error surfaced if memory fails to load when connected!
+                Ok(Err(why)) => return Err(("memory_load_failed", why)),
                 Err(_) => {
                     return Err((
                         "memory_load_failed",
                         "Timed out loading Misty memory for this Bot run.".into(),
                     ));
                 }
-            }
+            };
+            initial_taint.private |= memory.is_some();
         }
 
         // M5: Build fresh per-job seed via `build_fresh_job_seed` when starting a Bot job
-        // with a verified card (seeding Bot card summary + memory index + recent reports + request).
+        // with a verified card (seeding Bot card summary + memory + recent reports + request).
         if let Some(card) = params.verified_card.as_ref() {
             let mut recent_reports = Vec::new();
             let mut recent_messages = Vec::new();
@@ -327,7 +316,7 @@ impl RemoteControl {
             }
             let seeded = build_fresh_job_seed(
                 card,
-                fetched_memory_index.as_ref(),
+                memory.as_deref(),
                 &recent_messages,
                 &recent_reports,
                 &params.prompt,
@@ -338,8 +327,8 @@ impl RemoteControl {
             } else {
                 params.prompt_prefix = Some(seeded);
             }
-        } else if let Some(index) = fetched_memory_index {
-            params.prompt_prefix = Some(format!("{}\n\n", index.reference_block));
+        } else if let Some(memory) = memory {
+            params.prompt_prefix = Some(format!("{memory}\n\n"));
         }
 
         // Sweep expired (> 14-day) Bot scratch folders and create isolated per-job scratch folder
@@ -723,8 +712,9 @@ impl RemoteControl {
         })
     }
 
-    /// M12: Seeds a fresh cross-computer non-Bot chat/project session with recent saved server
-    /// turns via `engine::history_seed::build_history_seed`.
+    /// M12: Seeds a fresh cross-computer non-Bot chat/project session with a few lines of the owner's memory and
+    /// recent saved server turns via `engine::history_seed::build_history_seed`. The chat starts without either
+    /// when the server can't be reached.
     pub(super) async fn seed_chat_history_if_needed(&self, params: &mut RemoteTurnStartParams) {
         if params.verified_card.is_some() {
             return;
@@ -737,22 +727,29 @@ impl RemoteControl {
             return;
         }
         let encoded: String = url::form_urlencoded::byte_serialize(session.as_bytes()).collect();
-        let Ok(Ok(raw)) = tokio::time::timeout(
-            SEED_FETCH_WAIT,
-            self.realtime
-                .get(&format!("/me/agent-sessions/{encoded}/turns")),
-        )
-        .await
-        else {
-            return;
-        };
-        let saved_turns = parse_saved_turns(session, &raw);
-        if saved_turns.is_empty() {
-            return;
+        let turns = format!("/me/agent-sessions/{encoded}/turns");
+        let (memory, saved) = tokio::join!(
+            tokio::time::timeout(
+                SEED_FETCH_WAIT,
+                crate::memory_brief::fetch(&self.realtime, session, &params.prompt, None),
+            ),
+            tokio::time::timeout(SEED_FETCH_WAIT, self.realtime.get(&turns)),
+        );
+        let mut seeds = Vec::new();
+        if let Ok(Ok(Some(memory))) = memory {
+            seeds.push(memory);
         }
-        let seed = build_history_seed(&saved_turns, DEFAULT_HISTORY_SEED_CHARS);
-        if !seed.context_text.is_empty() {
-            params.prompt_prefix = Some(format!("{}\n\n", seed.context_text));
+        if let Ok(Ok(raw)) = saved {
+            let seed = build_history_seed(
+                &parse_saved_turns(session, &raw),
+                DEFAULT_HISTORY_SEED_CHARS,
+            );
+            if !seed.context_text.is_empty() {
+                seeds.push(seed.context_text);
+            }
+        }
+        if !seeds.is_empty() {
+            params.prompt_prefix = Some(format!("{}\n\n", seeds.join("\n\n")));
         }
     }
 

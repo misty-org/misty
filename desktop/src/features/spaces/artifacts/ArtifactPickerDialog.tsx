@@ -50,8 +50,11 @@ export function ArtifactPickerDialog({
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
   const needle = query.trim().toLocaleLowerCase();
+  // A chat can only point at what everyone in it can open.
   const fits = artifacts.filter(
     (artifact) =>
+      artifact.open === true &&
+      !artifact.notebook &&
       acceptsFile(accept, artifact.mime, artifact.name) &&
       (!needle || artifact.name.toLocaleLowerCase().includes(needle)),
   );
