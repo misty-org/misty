@@ -1,7 +1,7 @@
 // No arbitrary revision expressions, refspecs, force switches, remote fetches or worktree paths
 // cross the IPC boundary.
 use super::write_guard::CheckoutWrite;
-use ::project::{
+use misty_core::project::{
     git::{with_trusted_programs, Repo},
     git_client::git_branch_create,
     git_ops::{git_branches, git_switch_branch},

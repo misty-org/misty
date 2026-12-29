@@ -69,8 +69,9 @@ export function ConfirmThisDevice() {
         <DialogHeader>
           <DialogTitle>Confirm this computer</DialogTitle>
           <DialogDescription>
-            Misty now asks for this code on a device where you&apos;re signed in already. There
-            it&apos;s in Settings, under Security.
+            Misty now asks for this code on a device where you&apos;re signed in already. On a
+            computer it&apos;s in Hub, under Devices. On a phone it&apos;s in Settings, under
+            Security.
           </DialogDescription>
         </DialogHeader>
         <DialogBody className="grid gap-4">

@@ -18,7 +18,7 @@ pub(super) struct Programs {
 
 pub(super) const PROGRAMS_SCOPE: &str = "grant:open-in-programs";
 
-pub(super) fn read_programs(store: &storage::store::Store) -> Result<Programs, String> {
+pub(super) fn read_programs(store: &misty_core::storage::store::Store) -> Result<Programs, String> {
     use rusqlite::OptionalExtension;
     let connection = store.connect().map_err(|error| error.to_string())?;
     let row: Option<String> = connection

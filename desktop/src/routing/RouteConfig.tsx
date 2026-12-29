@@ -14,6 +14,10 @@ const SetupPage = lazyPart(() =>
   import("@/features/onboarding/setup-page/SetupPage").then((module) => module.SetupPage),
 );
 
+const ServerSetupPage = lazyPart(() =>
+  import("@/features/server-setup/ServerSetupPage").then((module) => module.ServerSetupPage),
+);
+
 const UpdatePage = lazyPart(() =>
   import("@/features/updater/UpdatePage").then((module) => module.UpdatePage),
 );
@@ -52,10 +56,12 @@ export const router = createBrowserRouter([
                 path: "agents",
                 element: null,
               },
+              { path: "build/*", element: null },
               { path: "work/*", element: null },
               { path: "editor/*", element: null },
               { path: "terminal/*", element: null },
               { path: "tasks/*", element: null },
+              { path: "bots/*", element: null },
               { path: "calendar/*", element: null },
               { path: "memory/*", element: null },
               { path: "hub/*", element: null },
@@ -88,6 +94,10 @@ export const router = createBrowserRouter([
               {
                 path: "register",
                 element: <RegisterPage />,
+              },
+              {
+                path: "server-setup",
+                element: <ServerSetupPage />,
               },
               {
                 path: "update",

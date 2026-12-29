@@ -25,11 +25,14 @@ beforeEach(() => invoke.mockReset());
 afterEach(cleanup);
 
 describe("an approval card in the turn", () => {
-  it("offers Allow once first, then Allow for this thread, Always and Deny", async () => {
+  it("offers Deny on the left, then Allow for this thread, Always and Allow once on the right", async () => {
     invoke.mockResolvedValue(undefined);
     render(<TurnApprovalCard runId="run1" item={item} />);
-    const names = screen.getAllByRole("button").map((button) => button.textContent);
-    expect(names).toEqual(["Allow once", "Allow for this thread", "Always", "Deny"]);
+    const names = screen
+      .getAllByRole("button")
+      .map((button) => button.textContent)
+      .filter(Boolean);
+    expect(names).toEqual(["Deny", "Allow for this thread", "Always", "Allow once"]);
     fireEvent.click(screen.getByRole("button", { name: "Allow for this thread" }));
     await waitFor(() =>
       expect(invoke).toHaveBeenCalledWith("engine_answer_approval", {
@@ -76,8 +79,10 @@ describe("an approval card in the turn", () => {
         <TurnApprovalCard runId="run1" item={item} />
       </TurnAnswersContext.Provider>,
     );
-    expect(screen.queryByRole("button")).toBeNull();
-    expect(screen.getByText("Bash: python3 -c 'print(6*7)'")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Allow once" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Deny" })).toBeNull();
+    expect(screen.getByText("Bash")).toBeTruthy();
+    expect(screen.getByText(/python3/)).toBeTruthy();
     expect(invoke).not.toHaveBeenCalled();
   });
 });

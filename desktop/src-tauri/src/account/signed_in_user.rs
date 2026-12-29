@@ -1,9 +1,10 @@
 use crate::app::runtime::MistyRuntime;
-use ::files::paths;
+use misty_core::files::paths;
 use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
 
 #[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct NativeSystemInfo {
     current_user: Option<CurrentUser>,
 }
@@ -21,9 +22,9 @@ struct StoredSession {
 
 static SESSION_LOCK: Mutex<()> = Mutex::new(());
 
-fn session_store() -> Result<storage::store::Store, String> {
+fn session_store() -> Result<misty_core::storage::store::Store, String> {
     paths::misty_home_dir()
-        .map(|home| storage::store::Store::in_home(&home))
+        .map(|home| misty_core::storage::store::Store::in_home(&home))
         .ok_or_else(|| "Could not resolve Misty data directory".to_string())
 }
 

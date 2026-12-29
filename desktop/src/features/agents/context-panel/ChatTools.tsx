@@ -9,9 +9,9 @@ import { useBrowserLog } from "@/features/agents/browser-log/browser_log_store";
 import { useOpenHelper } from "@/features/agents/conversations/view/open_helper";
 import { usePanelShortcuts } from "./use_panel_shortcuts";
 import { chatToolInfo } from "./chat_tools";
-import { useSidePanel, type ChatPane, type ChatTool } from "./side_panel_store";
+import { openMemory, useSidePanel, type ChatPane, type ChatTool } from "./side_panel_store";
 
-export function useToolShortcuts(): Record<ChatTool | "toolkit", string> {
+export function useToolShortcuts(): Record<Exclude<ChatTool, "memory"> | "toolkit", string> {
   return {
     toolkit: useShortcutLabel("rightPanel.toggle"),
     activity: useShortcutLabel(chatToolInfo.activity.command),
@@ -20,7 +20,6 @@ export function useToolShortcuts(): Record<ChatTool | "toolkit", string> {
     files: useShortcutLabel(chatToolInfo.files.command),
     terminal: useShortcutLabel(chatToolInfo.terminal.command),
     tasks: useShortcutLabel(chatToolInfo.tasks.command),
-    memory: useShortcutLabel(chatToolInfo.memory.command),
     simulator: useShortcutLabel(chatToolInfo.simulator.command),
   };
 }
@@ -40,7 +39,7 @@ export function useChatToolShortcuts(shown: RefObject<HTMLElement | null>, activ
   useShortcutHandler(chatToolInfo.files.command, pane("files"), visible);
   useShortcutHandler(chatToolInfo.terminal.command, pane("terminal"), visible);
   useShortcutHandler(chatToolInfo.tasks.command, pane("tasks"), visible);
-  useShortcutHandler(chatToolInfo.memory.command, pane("memory"), visible);
+  useShortcutHandler(chatToolInfo.memory.command, openMemory, visible);
 }
 
 /**

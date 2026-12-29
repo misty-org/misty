@@ -1,6 +1,6 @@
 //! Commands for unmerged files. The project crate does the work, for the owner's other computers too.
 
-use ::project::git_conflicts::{inspect, resolve, Conflict, Resolution, DIRTY, INVALID};
+use misty_core::project::git_conflicts::{inspect, resolve, Conflict, Resolution, DIRTY, INVALID};
 
 use crate::project::{files::workspace_save, workspace_folder};
 

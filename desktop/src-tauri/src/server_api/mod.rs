@@ -32,7 +32,7 @@ pub(crate) fn init(app: &AppHandle) {
     }
 }
 
-pub(crate) fn store() -> Option<storage::store::Store> {
+pub(crate) fn store() -> Option<misty_core::storage::store::Store> {
     let app = APP.get()?;
     Some(
         app.state::<crate::app::runtime::MistyRuntime>()

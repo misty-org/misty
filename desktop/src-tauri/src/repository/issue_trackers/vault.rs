@@ -6,7 +6,7 @@ use std::sync::Mutex;
 use zeroize::Zeroizing;
 
 #[cfg(not(test))]
-use storage::keychain;
+use misty_core::storage::keychain;
 
 #[cfg(test)]
 mod keychain {

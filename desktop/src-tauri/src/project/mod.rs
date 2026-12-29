@@ -8,6 +8,8 @@ pub mod maintenance_cleanup;
 pub mod misty_json;
 pub mod open_app;
 pub mod reveal;
+pub mod server_wizard;
+pub mod shared_workspace;
 pub mod ssh_bridge;
 pub mod ssh_requests;
 pub mod ssh_setup;
@@ -33,24 +35,36 @@ pub(crate) async fn linked_path<R: tauri::Runtime>(
     path: &str,
 ) -> Result<PathBuf, String> {
     let asked = PathBuf::from(path);
-    if !asked.is_absolute() {
+    if !asked.is_absolute()
+        || asked
+            .components()
+            .any(|part| matches!(part, std::path::Component::ParentDir))
+    {
         return Err("That path isn't in a linked folder.".into());
     }
     let db = app.state::<MistyRuntime>().environment.store();
     let account = account.to_string();
     tokio::task::spawn_blocking(move || {
-        let real = match ::files::fs::canonicalize(&asked) {
+        let real = match misty_core::files::fs::canonicalize(&asked) {
             Ok(real) => real,
             Err(_) => {
-                let parent = asked
-                    .parent()
-                    .ok_or("That path isn't in a linked folder.")?;
-                let name = asked
-                    .file_name()
-                    .ok_or("That path isn't in a linked folder.")?;
-                ::files::fs::canonicalize(parent)
-                    .map_err(|_| "That path isn't in a linked folder.".to_string())?
-                    .join(name)
+                let mut cursor = asked.as_path();
+                let mut tail = Vec::new();
+                let base = loop {
+                    let name = cursor
+                        .file_name()
+                        .ok_or("That path isn't in a linked folder.")?;
+                    tail.push(name.to_os_string());
+                    cursor = cursor
+                        .parent()
+                        .ok_or("That path isn't in a linked folder.")?;
+                    if let Ok(found) = misty_core::files::fs::canonicalize(cursor) {
+                        break found;
+                    }
+                };
+                tail.into_iter()
+                    .rev()
+                    .fold(base, |acc, part| acc.join(part))
             }
         };
         if crate::engines::store::is_linked(&db, &account, &real)? {
@@ -97,9 +111,9 @@ pub(crate) async fn workspace_folder<R: tauri::Runtime>(
     let asked = PathBuf::from(requested);
     let id = account.to_string();
     let path = tokio::task::spawn_blocking(move || -> Result<PathBuf, String> {
-        let path = ::files::fs::canonicalize(&asked).map_err(|_| INVALID)?;
+        let path = misty_core::files::fs::canonicalize(&asked).map_err(|_| INVALID)?;
         let db = db.connect().map_err(|_| INVALID)?;
-        if !::files::fs::is_dir(&path)
+        if !misty_core::files::fs::is_dir(&path)
             || workspace_spelling(&asked) != workspace_spelling(&path)
             || !crate::engines::store::in_linked_project(&db, &id, &path)?
         {

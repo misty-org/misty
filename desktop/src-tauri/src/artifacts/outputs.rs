@@ -1,5 +1,5 @@
 use rusqlite::{params, OptionalExtension};
-use storage::store::Store;
+use misty_core::storage::store::Store;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Link {
@@ -112,7 +112,7 @@ fn walk(dir: &std::path::Path, depth: usize, found: &mut Vec<std::path::PathBuf>
     if depth > 6 || found.len() >= MOST_OUTPUTS {
         return;
     }
-    let Ok(entries) = ::files::fs::read_dir(dir) else {
+    let Ok(entries) = misty_core::files::fs::read_dir(dir) else {
         return;
     };
     let mut entries: Vec<_> = entries.flatten().map(|entry| entry.path()).collect();
@@ -125,9 +125,9 @@ fn walk(dir: &std::path::Path, depth: usize, found: &mut Vec<std::path::PathBuf>
         if hidden {
             continue;
         }
-        if ::files::fs::is_dir(&path) {
+        if misty_core::files::fs::is_dir(&path) {
             walk(&path, depth + 1, found);
-        } else if ::files::fs::is_file(&path) {
+        } else if misty_core::files::fs::is_file(&path) {
             found.push(path);
         }
         if found.len() >= MOST_OUTPUTS {
@@ -146,7 +146,7 @@ pub(crate) fn listed(db: &Store, account: &str, chat: &str) -> Vec<OutputView> {
     found
         .into_iter()
         .filter_map(|file| {
-            let metadata = ::files::fs::metadata(&file).ok()?;
+            let metadata = misty_core::files::fs::metadata(&file).ok()?;
             let path = file
                 .strip_prefix(&outputs)
                 .ok()?

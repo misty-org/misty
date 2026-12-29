@@ -28,8 +28,6 @@ function readInitialMode(): AgentPaceMode {
   }
 }
 
-const fastListeners = new Set<() => void>();
-
 interface AgentPaceState {
   mode: AgentPaceMode;
   activeByArtifact: Record<string, ActiveAgentWork[]>;
@@ -57,9 +55,6 @@ export const useAgentPaceStore = create<AgentPaceState>((set, get) => ({
       // ignore storage errors
     }
     set({ mode });
-    if (mode === "fast") {
-      for (const wake of fastListeners) wake();
-    }
   },
   toggleMode() {
     get().setMode(get().mode === "human" ? "fast" : "human");
@@ -104,59 +99,6 @@ export const useAgentPaceStore = create<AgentPaceState>((set, get) => ({
     });
   },
 }));
-
-export function isFastForward(): boolean {
-  return useAgentPaceStore.getState().mode === "fast";
-}
-
-/**
- * Sleeps for `ms` in human-pace mode, or resolves immediately if Fast Forward is on.
- * If the user toggles Fast Forward while sleeping, resolves immediately mid-flight.
- */
-export function paceWait(ms: number): Promise<void> {
-  if (ms <= 0 || isFastForward()) return Promise.resolve();
-  return new Promise((resolve) => {
-    let settled = false;
-    const finish = () => {
-      if (settled) return;
-      settled = true;
-      window.clearTimeout(timer);
-      fastListeners.delete(finish);
-      resolve();
-    };
-    const timer = window.setTimeout(finish, ms);
-    fastListeners.add(finish);
-  });
-}
-
-export interface TextChunk {
-  text: string;
-  pauseMs: number;
-}
-
-/**
- * Splits text into natural word/phrase chunks for human-like streaming in docs and pages.
- * Dynamically scales chunk size so total animation stays under `maxTotalMs` (default 2.4s).
- */
-export function paceTextChunks(text: string, maxTotalMs = 2400): TextChunk[] {
-  if (!text) return [];
-  if (isFastForward()) return [{ text, pauseMs: 0 }];
-  // Split preserving whitespace so concatenation reproduces `text` verbatim.
-  const tokens = text.match(/\S+\s*|\s+/g) ?? [text];
-  const baseStepMs = 55;
-  const maxSteps = Math.max(1, Math.floor(maxTotalMs / baseStepMs));
-  const groupSize = Math.max(1, Math.ceil(tokens.length / maxSteps));
-  const chunks: TextChunk[] = [];
-  for (let i = 0; i < tokens.length; i += groupSize) {
-    const piece = tokens.slice(i, i + groupSize).join("");
-    const endsSentence = /[.!?\n]\s*$/.test(piece);
-    const endsClause = /[,;:]\s*$/.test(piece);
-    const jitter = ((i * 17) % 19) - 9; // deterministic subtle variation (-9..+9ms)
-    const pauseMs = Math.max(20, (endsSentence ? 120 : endsClause ? 80 : baseStepMs) + jitter);
-    chunks.push({ text: piece, pauseMs });
-  }
-  return chunks;
-}
 
 /**
  * Extracts an artifact ID from a workspace tab route (e.g. `/spaces/:s/docs/:id`, `/sheets/:id`, `/slides/:id`, `/canvas/:id`, `/whiteboard/:id`).

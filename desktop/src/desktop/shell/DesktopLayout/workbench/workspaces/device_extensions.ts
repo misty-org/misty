@@ -1,9 +1,5 @@
 import type { ExtensionItem } from "@misty/work/extensions/extension_items";
-import type {
-  ExtensionRequests,
-  ListedExtension,
-  ListedExtensionRepo,
-} from "@misty/work/extensions/extension_requests";
+import type { ExtensionRequests, ListedExtension } from "@misty/work/extensions/extension_requests";
 import { Refused } from "@misty/work/host/refused";
 import { directAppsAPI, listenDirectApps } from "@/features/agents";
 import { mcpAPI } from "@/features/engine-config/mcp";
@@ -25,7 +21,9 @@ import {
   changedBinding,
   extensionsChanged,
   findRepoUpdates,
+  listedRepo,
   readLocalSkills,
+  scannedRepo,
   signOutOfApp,
 } from "@/desktop/shell/DesktopLayout/hub/hub_sources";
 import { openExternalLink } from "@/shared/platform/open_external_link";
@@ -124,13 +122,6 @@ async function listed(hub: Hub, item: Hub["items"][number]): Promise<ListedExten
   };
 }
 
-const listedRepo = (repo: AddedExtensionRepo): ListedExtensionRepo => ({
-  url: repo.repoUrl,
-  name: `${repo.owner}/${repo.repo}`,
-  commit: repo.commitSha,
-  extensions: repo.extensions.length,
-});
-
 const refuseBlocked = (repo: AddedExtensionRepo) => {
   if (repo.security.verdict === "blocked")
     throw new Refused("Misty blocked this repository. Look at what it found on that computer.");
@@ -193,19 +184,8 @@ export const extensionAnswers: {
     extensionsChanged.run();
     return {};
   },
-  "extensions.repo.scan": async (_owner, { url }) => {
-    const repo = await fetchAndScanGitHubRepo(url.trim());
-    return {
-      ...listedRepo(repo),
-      formats: repo.detectedFormats,
-      verdict: repo.security.verdict,
-      findings: repo.security.findings.slice(0, 100).map(({ message, path, severity }) => ({
-        message,
-        path,
-        critical: severity === "critical",
-      })),
-    };
-  },
+  "extensions.repo.scan": async (_owner, { url }) =>
+    scannedRepo(await fetchAndScanGitHubRepo(url.trim())),
   "extensions.repo.save": async (_owner, { url, commit }) => {
     const repo = await fetchAndScanGitHubRepo(url);
     if (repo.commitSha !== commit)

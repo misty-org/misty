@@ -1,10 +1,12 @@
 // Tauri runs the hook for both build and bundle. A bare bundle command
 // bypasses the usual launcher and may see empty cargo-check placeholders.
 import { createHash } from "node:crypto";
-import { lstatSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildAgentsProgram, workerCommand } from "./agents_program.ts";
+import { stageWindowsCefRuntime } from "./windows_cef.ts";
 
 const workers = fileURLToPath(new URL("../desktop/src-tauri/target/workers/", import.meta.url));
 
@@ -47,6 +49,24 @@ export function beforeBundle(env: NodeJS.ProcessEnv, folder = workers, build = b
   const actual = workerDigest(target, release, folder);
   if (expected && expected !== actual)
     throw new Error("Desktop workers changed during the build. Rebuild the matching pair.");
+  if (target.endsWith("-pc-windows-msvc")) {
+    const tauriTarget = join(folder, "..");
+    const profileDir = release ? "release" : "debug";
+    const dllCandidates = [
+      join(tauriTarget, target, profileDir, "misty_lib.dll"),
+      join(tauriTarget, profileDir, "misty_lib.dll"),
+    ];
+    const dllPath = dllCandidates.find((candidate) => existsSync(candidate));
+    const cefDir = env.CEF_PATH || join(homedir(), ".local", "share", "cef");
+    if (dllPath && existsSync(join(cefDir, "bootstrap.exe"))) {
+      stageWindowsCefRuntime({
+        cefDir,
+        dllPath,
+        targetDir: join(tauriTarget, "windows-cef-stage"),
+        exeName: "misty-desktop-bootstrap.exe",
+      });
+    }
+  }
 }
 
 if (import.meta.main) {

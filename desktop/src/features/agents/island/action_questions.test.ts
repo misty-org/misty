@@ -1,14 +1,17 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, renderHook } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   invoke: vi.fn(async () => undefined),
   remember: vi.fn(async () => undefined),
   attention: vi.fn(async () => undefined),
   tell: vi.fn(),
+  request: vi.fn(async (): Promise<unknown> => ({ items: [] })),
   listeners: new Map<string, (event: { payload: unknown }) => void>(),
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
+vi.mock("@/api/client/request", () => ({ apiRequest: mocks.request }));
 vi.mock("@tauri-apps/api/window", () => ({
   UserAttentionType: { Critical: 1 },
   getCurrentWindow: () => ({
@@ -35,6 +38,7 @@ const {
   answerActionQuestion,
   listenForActionQuestions,
   useActionQuestions,
+  useFloatingQuestions,
 } = await import("./action_questions");
 type Question = Parameters<typeof actionQuestionText>[0];
 
@@ -52,10 +56,18 @@ const question = (over: Partial<Question> = {}): Question => ({
 });
 
 beforeEach(() => {
-  useActionQuestions.setState({ items: [] });
+  useActionQuestions.setState({ items: [], openChat: "", openBotChat: "" });
   mocks.invoke.mockClear();
   mocks.remember.mockClear();
 });
+afterEach(() => void vi.useRealTimers());
+
+const shown = () => renderHook(() => useFloatingQuestions()).result.current.map((q) => q.id);
+const kept = (id: string, over: Record<string, unknown> = {}) =>
+  question({
+    id,
+    question: { id, bot_id: "", state: "pending", session_id: "", ...over } as never,
+  });
 
 describe("action questions", () => {
   it("collects questions from native, replacing a repeat and dropping closed ones", () => {
@@ -73,6 +85,56 @@ describe("action questions", () => {
     expect(mocks.attention).toHaveBeenCalled();
     mocks.listeners.get("misty://agent-action-confirm-closed")!({ payload: { id: "q1" } });
     expect(useActionQuestions.getState().items.map((item) => item.id)).toEqual(["q2"]);
+  });
+
+  it("leaves a signed question to the chat it came from while that chat is on screen", () => {
+    listenForActionQuestions();
+    mocks.listeners.get("misty://agent-action-confirm")!({
+      payload: question({ conversationId: "chat1", question: { id: "q1", bot_id: "" } as never }),
+    });
+    mocks.listeners.get("misty://agent-action-confirm")!({ payload: question({ id: "q2" }) });
+    expect(useActionQuestions.getState().items[0]?.question?.state).toBe("pending");
+    expect(shown()).toEqual(["q1", "q2"]);
+    useActionQuestions.setState({ openChat: "chat1" });
+    expect(shown()).toEqual(["q2"]);
+  });
+
+  it("leaves a Bot's question to the Bot's conversation while that is on screen", () => {
+    useActionQuestions.setState({
+      items: [kept("q1", { bot_id: "b1", session_id: "chat1" }), kept("q2", { bot_id: "b2" })],
+      openChat: "chat1",
+    });
+    expect(shown()).toEqual(["q1", "q2"]);
+    useActionQuestions.setState({ openBotChat: "chat1" });
+    expect(shown()).toEqual(["q2"]);
+  });
+
+  it("takes a question away when its time is up", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime("2026-12-26T10:00:00Z");
+    useActionQuestions.setState({
+      items: [kept("q1", { expires_at: "2026-12-26T10:00:10Z" }), question({ id: "q2" })],
+    });
+    const { result } = renderHook(() => useFloatingQuestions());
+    expect(result.current.map((q) => q.id)).toEqual(["q1", "q2"]);
+    act(() => void vi.advanceTimersByTime(11_000));
+    expect(result.current.map((q) => q.id)).toEqual(["q2"]);
+  });
+
+  it("drops what closed while the background program was away", async () => {
+    listenForActionQuestions();
+    const back = mocks.listeners.get("misty://host-connected")!;
+    back({ payload: {} });
+    expect(mocks.request).not.toHaveBeenCalled();
+    useActionQuestions.setState({ items: [kept("q1"), kept("q2"), question({ id: "q3" })] });
+    mocks.request.mockResolvedValueOnce({ items: [{ id: "w1", question: { id: "q2" } }] });
+    back({ payload: {} });
+    await vi.waitFor(() => expect(shown()).toEqual(["q2", "q3"]));
+    // Offline, nobody knows, so nothing goes.
+    mocks.request.mockRejectedValueOnce(new Error("offline"));
+    back({ payload: {} });
+    await Promise.resolve();
+    expect(shown()).toEqual(["q2", "q3"]);
   });
 
   it("remembers the site when allowed always, then answers native", async () => {

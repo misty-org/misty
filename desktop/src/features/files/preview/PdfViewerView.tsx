@@ -110,7 +110,7 @@ export default function PdfViewerView({
       {compact ? null : (
         <Surface
           tone="page"
-          className="flex h-(--ui-header) flex-none items-center justify-between gap-3 border-b px-3"
+          className="flex h-(--ui-header) flex-none items-center justify-between gap-3 border-b px-(--ui-header-inset)"
         >
           <Text full size="control" weight="medium" tone="default">
             {name}

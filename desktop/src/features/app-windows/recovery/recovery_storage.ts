@@ -128,8 +128,8 @@ export async function openWorkspaceRecovery(
   accountId: string,
   changed?: (status: RecoverySaveStatus) => void,
 ) {
-  const { session_id: sessionId, pending = [] } = await invoke<{
-    session_id: string;
+  const { sessionId, pending = [] } = await invoke<{
+    sessionId: string;
     pending?: string[];
   }>("browser_recovery_open", {
     apiBase,

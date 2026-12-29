@@ -197,6 +197,18 @@ const uiSubjects: Record<string, string> = {
   "browser.wait.for": "a page",
 };
 
+/** What a Bot does on its own computer. What it types there is never said. */
+const screenWords: Record<string, [Verb, string]> = {
+  look: [["Looking at", "Looked at"], "its screen"],
+  windows: [["Looking at", "Looked at"], "its windows"],
+  click: [["Clicking on", "Clicked on"], "its screen"],
+  type: [["Typing on", "Typed on"], "its screen"],
+  key: [["Pressing", "Pressed"], "a key"],
+  scroll: [["Scrolling", "Scrolled"], "its screen"],
+  drag: [["Dragging on", "Dragged on"], "its screen"],
+  open: [["Opening", "Opened"], "an app"],
+};
+
 const uiSubject = (words: string[]) => {
   const key = words.join(".");
   return Object.hasOwn(uiSubjects, key) ? uiSubjects[key]! : "";
@@ -414,6 +426,15 @@ export function toolParts(name: string, running: boolean, args?: unknown): ToolW
   if (/^agent[._]tool[._](use|load)$/.test(whole))
     return { verb: running ? "Getting" : "Got", subject: "more tools" };
   if (/^log[._]work[._]checklist$/.test(whole)) return { verb: say(update), subject: "checklist" };
+  const step = /^(?:misty[._])?screen[._]([a-z]+)$/.exec(whole)?.[1] ?? "";
+  if (Object.hasOwn(screenWords, step)) {
+    const onScreen = screenWords[step]!;
+    const { app, address } = fieldsOf(args);
+    const opened = plainAddress(typeof address === "string" ? address : "") || app;
+    return typeof opened === "string" && opened
+      ? { verb: say(onScreen[0]), subject: opened, named: true }
+      : { verb: say(onScreen[0]), subject: onScreen[1] };
+  }
   const parts = whole
     .replace(/^misty[._]/, "")
     .split(/[._]/)
@@ -461,7 +482,7 @@ const kindWords: Array<[ToolKind, RegExp]> = [
   ["command", /^command[._]|terminal|[._]run$|^run[._]/],
   ["tasks", /checklist|[._]plan$|^plan[._]|^projects[._]task_(?!list|get|search|delete)/],
   ["agent", /subagent|sub_agent|delegate/],
-  ["browser", /browser|[._](click|type|navigate|screenshot)$/],
+  ["browser", /browser|(^|[._])screen[._]|[._](click|type|navigate|screenshot)$/],
   ["web", /web[._]?(search|fetch)|[._]fetch$|^fetch[._]/],
   ["delete", /(^|[._])(delete|remove|trash)($|[._])/],
   ["edit", /(^|[._])(create|add|save|write|update|edit|rename|move)($|[._])/],

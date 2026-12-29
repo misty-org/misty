@@ -27,11 +27,11 @@ export type PhoneHit = FoundHit & {
 export const searchKinds = [
   { kind: "all", label: "All", empty: "Nothing opened from here yet" },
   { kind: "workspaces", label: "Work", empty: "No conversations yet" },
-  { kind: "chats", label: "Chats", empty: "Search channels, groups, people and Bots" },
+  { kind: "chats", label: "Social", empty: "Search channels, groups, people and Bots" },
   { kind: "messages", label: "Messages", empty: "Search messages in every Space" },
   { kind: "space", label: "Tasks and Library", empty: "No tasks or files yet" },
   { kind: "files", label: "Files", empty: "Search the Library and your workspaces" },
-  { kind: "settings", label: "Settings", empty: "Search settings, memory and skills" },
+  { kind: "settings", label: "Settings", empty: "Search settings and skills" },
 ] as const;
 
 export type PhoneSearchKind = (typeof searchKinds)[number]["kind"];

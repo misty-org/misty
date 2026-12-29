@@ -17,34 +17,34 @@ describe("useBotsStore", () => {
     const bot = await useBotsStore.getState().upsertBot({
       account: "acc_1",
       name: "Release Assistant",
-      default_device_id: null,
-      usual_space_id: "space_eng",
-      permission_mode: "ask",
-      daily_minutes_limit: 90,
-      daily_usd_limit_cents: 1500,
-      card_version: 1,
+      defaultDeviceId: null,
+      usualSpaceId: "space_eng",
+      permissionMode: "ask",
+      dailyMinutesLimit: 90,
+      dailyUsdLimitCents: 1500,
+      cardVersion: 1,
       card: defaultBotCard({
         job: "Prepare release notes",
         provider: "claude",
-        usual_space_id: "space_eng",
-        default_device_id: null,
+        usualSpaceId: "space_eng",
+        defaultDeviceId: null,
       }),
-      card_signature: "sig_v1",
-      signed_by_device_id: "dev_mac",
+      cardSignature: "sig_v1",
+      signedByDeviceId: "dev_mac",
       provider: "claude",
       model: "",
       instructions: "Prepare release notes",
     });
 
     expect(bot.botId).toMatch(/^bot_/);
-    expect(bot.default_device_id).toBeNull();
-    expect(bot.usual_space_id).toBe("space_eng");
-    expect(bot.permission_mode).toBe("ask");
-    expect(bot.daily_minutes_limit).toBe(90);
-    expect(bot.daily_usd_limit_cents).toBe(1500);
-    expect(bot.card_version).toBe(1);
-    expect(bot.card_signature).toBe("sig_v1");
-    expect(bot.signed_by_device_id).toBe("dev_mac");
+    expect(bot.defaultDeviceId).toBeNull();
+    expect(bot.usualSpaceId).toBe("space_eng");
+    expect(bot.permissionMode).toBe("ask");
+    expect(bot.dailyMinutesLimit).toBe(90);
+    expect(bot.dailyUsdLimitCents).toBe(1500);
+    expect(bot.cardVersion).toBe(1);
+    expect(bot.cardSignature).toBe("sig_v1");
+    expect(bot.signedByDeviceId).toBe("dev_mac");
     expect(useBotsStore.getState().signedById[bot.botId]?.card_signature).toBe("sig_v1");
   });
 
@@ -55,8 +55,8 @@ describe("useBotsStore", () => {
       deviceId: "dev_mac_studio",
       deviceName: "Mac Studio",
       locationOverride: "/srv/work",
-      usual_space_id: "space_1",
-      permission_mode: "approved_ahead",
+      usualSpaceId: "space_1",
+      permissionMode: "approved_ahead",
       provider: "claude",
       model: "claude-opus-4-6",
       instructions: "Keep answers short.",

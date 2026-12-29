@@ -57,7 +57,7 @@ pub(super) struct ServeSimSession {
 }
 
 fn install_dir() -> Option<PathBuf> {
-    ::files::paths::misty_shared_dir("tools").map(|dir| dir.join("serve-sim"))
+    misty_core::files::paths::misty_shared_dir("tools").map(|dir| dir.join("serve-sim"))
 }
 
 pub(super) fn resolve() -> Option<Executable> {
@@ -159,7 +159,7 @@ pub(super) fn parse_detached_session(
 
 fn ensure_open_shim() -> Option<PathBuf> {
     use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
-    let dir = ::files::paths::misty_shared_dir("tools")?.join("serve-sim-bin");
+    let dir = misty_core::files::paths::misty_shared_dir("tools")?.join("serve-sim-bin");
     if !dir.exists() {
         let _ = std::fs::DirBuilder::new()
             .recursive(true)

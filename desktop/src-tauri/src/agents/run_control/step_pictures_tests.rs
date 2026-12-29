@@ -36,7 +36,7 @@ impl Fixture {
         self.app.handle().clone()
     }
 
-    pub(crate) fn store(&self) -> storage::store::Store {
+    pub(crate) fn store(&self) -> misty_core::storage::store::Store {
         store_of(self.app.handle()).unwrap()
     }
 
@@ -64,7 +64,7 @@ impl Fixture {
     }
 }
 
-fn picture_of(store: &storage::store::Store, root: &str, call: &str) -> String {
+fn picture_of(store: &misty_core::storage::store::Store, root: &str, call: &str) -> String {
     store
         .connect()
         .unwrap()

@@ -1,15 +1,15 @@
 // Git for checkouts Misty makes and looks after. The project crate runs it.
 use std::path::Path;
 
-pub(crate) use ::project::git::{Run, CLONE, NO_GIT};
+pub(crate) use misty_core::project::git::{Run, CLONE, NO_GIT};
 
 #[derive(Clone, Debug)]
-pub(crate) struct Git(::project::git::Git);
+pub(crate) struct Git(misty_core::project::git::Git);
 
 impl Git {
     pub(crate) fn find() -> Option<Self> {
         let path = crate::engines::resolve::cli_search_path();
-        ::project::git::Git::find_in(path).ok().map(Self)
+        misty_core::project::git::Git::find_in(path).ok().map(Self)
     }
 
     #[cfg(test)]

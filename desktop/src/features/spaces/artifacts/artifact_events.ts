@@ -1,5 +1,6 @@
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
 import type { SpaceEvent } from "@/features/spaces/api/dto/entities";
+import { refreshHandoff } from "./artifact_handoff";
 import type { Artifact } from "./artifact_types";
 
 export const spaceArtifactEvent = "misty:space-artifact-event";
@@ -21,12 +22,14 @@ export function dispatchArtifactEvent(event: SpaceEvent) {
     return;
   }
   void artifactsAPI.open(wire).then(
-    (artifact) =>
+    (artifact) => {
+      refreshHandoff(artifact);
       window.dispatchEvent(
         new CustomEvent(spaceArtifactEvent, {
           detail: { ...event, payload: { ...event.payload, artifact } },
         }),
-      ),
+      );
+    },
     () => undefined,
   );
 }
@@ -52,6 +55,23 @@ export function onArtifactChange(listener: (change: ArtifactChange) => void): ()
   const handle = (event: Event) => {
     const change = changeOf((event as CustomEvent<SpaceEvent>).detail);
     if (change) listener(change);
+  };
+  window.addEventListener(spaceArtifactEvent, handle);
+  return () => window.removeEventListener(spaceArtifactEvent, handle);
+}
+
+/** Every version of one file as the server says it was saved, and whether an agent saved it. */
+export function onVersionSaved(
+  spaceId: string,
+  id: string,
+  listener: (version: number, byAgent: boolean) => void,
+): () => void {
+  const handle = (raw: Event) => {
+    const event = (raw as CustomEvent<SpaceEvent>).detail;
+    // What this window announced itself (id 0) doesn't say who saved the version.
+    if (!event.id || event.type !== "artifact.changed" || event.space_id !== spaceId) return;
+    const artifact = event.payload.artifact as Artifact | undefined;
+    if (artifact?.id === id) listener(artifact.current_version, event.payload.by_agent === true);
   };
   window.addEventListener(spaceArtifactEvent, handle);
   return () => window.removeEventListener(spaceArtifactEvent, handle);

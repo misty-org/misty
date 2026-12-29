@@ -1,8 +1,7 @@
 use crate::app::shell_plugins;
-use tauri::{Builder, Wry};
+use tauri::{Builder, DynRuntime};
 
-pub fn register(builder: Builder<Wry>) -> Builder<Wry> {
-    #[cfg(desktop)]
+pub fn register(builder: Builder<DynRuntime>) -> Builder<DynRuntime> {
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
         // Never steal focus or surface the main window when launched quietly for a Bot browser.
         if crate::app::lifecycle::has_hidden_bot_browser_arg(&args) {
@@ -21,11 +20,9 @@ pub fn register(builder: Builder<Wry>) -> Builder<Wry> {
         }
     }));
 
-    #[cfg(target_os = "macos")]
     let builder = builder
         .on_web_content_process_terminate(crate::browser::pages::process_ended::page_process_ended);
 
-    #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
 
     let builder = builder
@@ -62,7 +59,6 @@ pub fn register(builder: Builder<Wry>) -> Builder<Wry> {
         tauri_plugin_notification::init(),
     ));
 
-    #[cfg(desktop)]
     let builder = builder.on_menu_event(|app, event| {
         let id = event.id().as_ref();
         #[cfg(target_os = "macos")]
@@ -83,9 +79,8 @@ pub fn register(builder: Builder<Wry>) -> Builder<Wry> {
         if let tauri::WindowEvent::ScaleFactorChanged { .. } = event {
             crate::app::windows::window_icon::apply(window);
         }
-        #[cfg(desktop)]
         crate::browser::app_windows::window_event(window, event);
-        #[cfg(all(desktop, not(target_os = "macos")))]
+        #[cfg(not(target_os = "macos"))]
         {
             if !crate::browser::app_windows::is_app_window(window.label()) {
                 return;

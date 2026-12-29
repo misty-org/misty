@@ -1,0 +1,26 @@
+import { Field } from "@misty/ui-native";
+import { useEffect, useRef, useState } from "react";
+
+/** A field that saves itself when it is left, also when that is by leaving its page. */
+export function SavingField({ label, value, multiline, limit, onSave }: { label: string; value: string; multiline?: boolean; limit?: number; onSave: (value: string) => void }) {
+  const [draft, setDraft] = useState<string>();
+  const typed = useRef<string>(undefined);
+  const write = (text: string | undefined) => {
+    typed.current = text;
+    setDraft(text);
+  };
+  const leave = () => {
+    const next = typed.current?.trim();
+    write(undefined);
+    // Several lines can be emptied, and one line is a name that something has to have.
+    if (next !== undefined && next !== value.trim() && (next || multiline)) onSave(next);
+  };
+  const left = useRef(leave);
+  useEffect(() => {
+    left.current = leave;
+  });
+  useEffect(() => () => left.current(), []);
+  return (
+    <Field label={label} value={draft ?? value} multiline={multiline} maxLength={limit} returnKeyType={multiline ? "default" : "done"} className={multiline ? "max-h-52" : undefined} onChangeText={write} onBlur={leave} />
+  );
+}

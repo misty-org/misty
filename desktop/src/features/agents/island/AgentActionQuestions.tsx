@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { Fragment, useState, type ReactNode } from "react";
+import type { BotApprovalQuestion } from "@misty/work/bots/bot_job_types";
 import { Button } from "@misty/ui";
 import { ErrorNotice } from "@/features/agents/conversations/ErrorNotice";
 import {
@@ -6,13 +7,18 @@ import {
   actionQuestionRemembers,
   actionQuestionText,
   answerActionQuestion,
-  useActionQuestions,
+  closeActionQuestion,
+  useFloatingQuestions,
 } from "./action_questions";
+import { OwnerQuestion } from "./OwnerQuestion";
 import { liveAgentName } from "@/shared/lib/live_agents_port";
 import { StatusRow, StatusTable } from "@/features/agents/progress/StatusTable";
 
-export function AgentActionQuestions() {
-  const questions = useActionQuestions((state) => state.items);
+/** Shows what a Bot asks. Its card and its sign-ins are the Bot's, so the app's Bots answer it. */
+export type AskOfBot = (question: BotApprovalQuestion) => ReactNode;
+
+export function AgentActionQuestions({ ofBot }: { ofBot: AskOfBot }) {
+  const questions = useFloatingQuestions();
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   if (!questions.length) return null;
@@ -33,6 +39,17 @@ export function AgentActionQuestions() {
     <div className="grid gap-1" role="group" aria-label="Agent needs your OK">
       {questions.map((question) => {
         const name = liveAgentName(question.agentId) || "Your agent";
+        if (question.question?.bot_id)
+          return <Fragment key={question.id}>{ofBot(question.question)}</Fragment>;
+        if (question.question)
+          return (
+            <OwnerQuestion
+              key={question.id}
+              question={question.question}
+              name={name}
+              onAnswered={() => closeActionQuestion(question.id)}
+            />
+          );
         const closed = busy === question.id;
         return (
           <StatusTable

@@ -36,12 +36,6 @@ export function ViewSheet({ open, fields, onClose }: { open: boolean; fields: re
         <View className="px-3"><ChoiceGroup label="Layout" value={layout} options={layouts} onChange={layOut} /></View>
         <RowGroup>
           <SwitchRow label="Include subtasks" on={display.includeSubtasks} onChange={(includeSubtasks) => change({ includeSubtasks })} />
-          {layout === "calendar" ? (
-            <>
-              <SwitchRow label="Wrap task titles" on={display.wrapTitles} onChange={(wrapTitles) => change({ wrapTitles })} />
-              <SwitchRow label="Show all tasks per day" on={display.showAllPerDay} onChange={(showAllPerDay) => change({ showAllPerDay })} />
-            </>
-          ) : null}
         </RowGroup>
         {layout === "list" ? (
           <View>

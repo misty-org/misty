@@ -403,7 +403,7 @@ impl Server {
                 if answer.body.len() as u64 > most {
                     Err(too_big())
                 } else {
-                    ::files::fs::write(&partial, &answer.body)
+                    misty_core::files::fs::write(&partial, &answer.body)
                         .map(|()| answer.body.len() as u64)
                         .map_err(io_error)
                 }
@@ -411,14 +411,14 @@ impl Server {
         };
         match written {
             Ok(size) => {
-                ::files::fs::rename(&partial, to).map_err(|error| {
-                    let _ = ::files::fs::remove_file(&partial);
+                misty_core::files::fs::rename(&partial, to).map_err(|error| {
+                    let _ = misty_core::files::fs::remove_file(&partial);
                     io_error(error)
                 })?;
                 Ok(size)
             }
             Err(error) => {
-                let _ = ::files::fs::remove_file(&partial);
+                let _ = misty_core::files::fs::remove_file(&partial);
                 Err(error)
             }
         }
@@ -443,7 +443,7 @@ async fn write_stream(
     to: &Path,
     most: u64,
 ) -> Result<u64, ServerError> {
-    let mut file = ::files::fs::File::create(to).map_err(io_error)?;
+    let mut file = misty_core::files::fs::File::create(to).map_err(io_error)?;
     let mut stream = response.bytes_stream();
     let mut total = 0u64;
     while let Some(chunk) = stream.next().await {
@@ -465,7 +465,7 @@ fn file_stream(
 ) -> impl futures_util::Stream<Item = Result<Vec<u8>, std::io::Error>> + Send + 'static {
     let (send, receive) = tokio::sync::mpsc::channel::<Result<Vec<u8>, std::io::Error>>(4);
     std::thread::spawn(move || {
-        let opened = ::files::fs::File::open(&path).and_then(|mut file| {
+        let opened = misty_core::files::fs::File::open(&path).and_then(|mut file| {
             file.seek(SeekFrom::Start(offset))?;
             Ok(file)
         });

@@ -12,7 +12,7 @@ fn a_panic_is_written_to_the_crash_log_and_an_old_large_log_is_set_aside() {
         vec![b'x'; KEEP_BYTES as usize + 1],
     )
     .unwrap();
-    ::files::allow_engine_config_folder(home.path());
+    misty_core::files::allow_engine_config_folder(home.path());
     install(home.path());
     assert_eq!(
         std::fs::metadata(folder.join("crash.1.log")).unwrap().len(),

@@ -1,7 +1,3 @@
-import {
-  TeamRequestActions,
-  type TeamComposerContext,
-} from "@/features/spaces/chat/composer/TeamRequestActions";
 import { lazy, Suspense, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { File, Paperclip, Plus, Reply, Smile, X } from "lucide-react";
 import {
@@ -19,7 +15,7 @@ import {
   MessageComposerSend,
   RoleDot,
   SuggestionItem,
-  SuggestionList,
+  SuggestionPopup,
   Text,
   spaceIcons,
 } from "@misty/ui";
@@ -50,7 +46,6 @@ const groupTitles: Record<ChatComposerSuggestion["kind"], string> = {
 
 export function SpaceChatComposer(props: {
   spaceId: string;
-  team?: TeamComposerContext;
   canWrite: boolean;
   canUpload?: boolean;
   isConversation: boolean;
@@ -182,9 +177,11 @@ export function SpaceChatComposer(props: {
   const hasAttachments = draft.pendingAttachments.length > 0 || draft.selectedArtifacts.length > 0;
   let lastKind = "";
   const popup = listed ? (
-    <SuggestionList
+    <SuggestionPopup
       aria-label="Suggestions"
-      className="absolute -right-3 bottom-full -left-3 z-[var(--stack-overlay)] mb-4 max-h-70 overflow-y-auto"
+      followSelection
+      sideOffset={18}
+      anchorClassName="-inset-x-3"
     >
       {suggestions.suggestions.map((suggestion, index) => {
         const heading = suggestion.kind !== lastKind ? groupTitles[suggestion.kind] : "";
@@ -216,12 +213,11 @@ export function SpaceChatComposer(props: {
           </div>
         );
       })}
-    </SuggestionList>
+    </SuggestionPopup>
   ) : null;
   return (
     <ComposerDock aria-label="Message composer">
       <TypingLine label={props.typing.label || undefined} />
-      <TeamRequestActions context={props.team} text={draft.text} />
       <form
         ref={form}
         onSubmit={(event) => {

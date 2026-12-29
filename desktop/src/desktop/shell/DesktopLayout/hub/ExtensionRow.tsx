@@ -1,5 +1,5 @@
-import { Folder, ScrollText, Server } from "lucide-react";
-import { Button, ListRow, Mark, Text, hasMark } from "@misty/ui";
+import { CircleArrowUp, Download, Folder, Plug, ScrollText, Server } from "lucide-react";
+import { Button, ListRow, Mark, StateMark, Text, hasMark } from "@misty/ui";
 import { extensionFacts, type UnifiedExtensionItem } from "./extension_items";
 
 const kindIcon = { builtin: Folder, skill: ScrollText, mcp: Server };
@@ -7,10 +7,13 @@ const kindIcon = { builtin: Folder, skill: ScrollText, mcp: Server };
 export function ExtensionRow({
   item,
   busy,
+  readOnly,
   onOpen,
 }: {
   item: UnifiedExtensionItem;
   busy: boolean;
+  /** The computer it is on can't be asked now. */
+  readOnly?: boolean;
   onOpen: () => void;
 }) {
   return (
@@ -18,16 +21,33 @@ export function ExtensionRow({
       label={item.name}
       leading={item.mark && hasMark(item.mark) ? <Mark of={item.mark} /> : kindIcon[item.kind]}
       description={extensionFacts(item)}
-      trailing={<ExtensionRowEnd item={item} busy={busy} />}
+      trailing={<ExtensionRowEnd item={item} busy={busy} readOnly={readOnly} />}
       onOpen={onOpen}
     />
   );
 }
 
-function ExtensionRowEnd({ item, busy }: { item: UnifiedExtensionItem; busy: boolean }) {
-  if (item.hasUpdate && item.onUpdate) {
+function ExtensionRowEnd({
+  item,
+  busy,
+  readOnly,
+}: {
+  item: UnifiedExtensionItem;
+  busy: boolean;
+  readOnly?: boolean;
+}) {
+  if (item.signIn?.waiting) {
+    return <StateMark kind="waiting" label="Finish signing in on that computer" />;
+  }
+  if (item.hasUpdate && item.onUpdate && !readOnly) {
     return (
-      <Button size="sm" variant="secondary" disabled={busy} onClick={() => void item.onUpdate?.()}>
+      <Button
+        size="sm"
+        variant="secondary"
+        icon={CircleArrowUp}
+        disabled={busy}
+        onClick={() => void item.onUpdate?.()}
+      >
         Update
       </Button>
     );
@@ -39,11 +59,13 @@ function ExtensionRowEnd({ item, busy }: { item: UnifiedExtensionItem; busy: boo
       </Text>
     );
   }
+  if (readOnly) return null;
   const blocked = item.securityVerdict === "blocked";
   return (
     <Button
       size="sm"
       variant={blocked ? "quiet" : "secondary"}
+      icon={blocked ? undefined : item.url ? Plug : Download}
       disabled={busy || blocked}
       onClick={() => void item.onPrimaryAction?.()}
     >

@@ -533,12 +533,11 @@ pub fn export(session_id: String, format: String) -> Result<Vec<u8>, String> {
         return wasm_err(session.doc.export_docx());
     }
     let format_id = match lower.as_str() {
-        "pdf" => "pdf",
-        "odt" => "odt",
-        "rtf" => "rtf",
-        "html" | "htm" => "html",
-        "md" | "markdown" => "markdown",
-        "txt" | "text" => "txt",
+        "pdf" => "application.pdf",
+        "odt" => "org.oasis.opendocument.text",
+        "html" | "htm" => "text.html",
+        "md" | "markdown" => "text.markdown",
+        "txt" | "text" => "text.plain",
         other => return Err(format!("Unsupported export format: {other}")),
     };
     let artifact = wasm_err(session.doc.export_as(format_id, "semantic"))?;
@@ -566,6 +565,23 @@ mod tests {
 
         let bytes = export(sid.clone(), "docx".into()).expect("export docx");
         assert!(bytes.starts_with(b"PK"), "docx should be a zip archive");
+        for (format, start) in [
+            ("pdf", "%PDF-"),
+            ("odt", "PK"),
+            ("html", ""),
+            ("md", "Hello Misty Docs"),
+            ("txt", "Hello Misty Docs"),
+        ] {
+            let bytes =
+                export(sid.clone(), format.into()).unwrap_or_else(|why| panic!("{format}: {why}"));
+            assert!(
+                bytes.starts_with(start.as_bytes()),
+                "{format} is something else"
+            );
+            if format == "html" {
+                assert!(String::from_utf8_lossy(&bytes).contains("Hello Misty Docs"));
+            }
+        }
 
         close(sid).expect("close");
     }

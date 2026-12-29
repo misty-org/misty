@@ -5,7 +5,10 @@ use std::{
     time::Duration,
 };
 
-use ::files::Access;
+use misty_core::files::{
+    agent_files::{wants, Want},
+    Access,
+};
 use serde_json::Value;
 
 use super::{for_folder, AWAY};
@@ -22,98 +25,10 @@ const FOLDERS_MOST: usize = 5;
 /// (`MISTY_TOOL_TIMEOUT_MS`), and a question must not stay open after that.
 const CALL_WAIT: Duration = Duration::from_secs(270);
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct Want {
-    path: PathBuf,
-    access: Access,
-    /// The call takes a folder with everything in it.
-    whole: bool,
-}
-
-fn text(input: &Value, key: &str) -> Option<PathBuf> {
-    let text = input[key].as_str()?.trim();
-    (!text.is_empty()).then(|| PathBuf::from(text))
-}
-
-fn texts(input: &Value, key: &str) -> Vec<PathBuf> {
-    input[key]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|path| path.as_str().map(str::trim))
-        .filter(|path| !path.is_empty())
-        .map(PathBuf::from)
-        .collect()
-}
-
-/// The paths a call names, and those it makes beside them. A call that doesn't say them says so
-/// itself when it runs, and touches nothing.
-fn wants(name: &str, input: &Value) -> Vec<Want> {
-    let want = |path: PathBuf, access: Access, whole: bool| Want {
-        path,
-        access,
-        whole,
-    };
-    let path = text(input, "path");
-    let beside = |path: &Path, name: &str| path.parent().map(|folder| folder.join(name));
-    let all = |access: Access, whole: bool| {
-        texts(input, "paths")
-            .into_iter()
-            .map(move |path| want(path, access, whole))
-    };
-    let to = text(input, "to").map(|to| want(to, Access::Write, false));
-    match name {
-        "files.search" | "files.search_content" => text(input, "folder")
-            .map(|folder| want(folder, Access::Read, false))
-            .into_iter()
-            .collect(),
-        "files.write" | "files.restore" | "files.create_folder" => path
-            .map(|path| want(path, Access::Write, false))
-            .into_iter()
-            .collect(),
-        "files.rename" => {
-            let renamed = path
-                .as_deref()
-                .zip(input["name"].as_str())
-                .filter(|(_, name)| !name.contains(['/', '\\', '\0']))
-                .and_then(|(path, name)| beside(path, name.trim()));
-            path.map(|path| want(path, Access::Write, true))
-                .into_iter()
-                .chain(renamed.map(|path| want(path, Access::Write, false)))
-                .collect()
-        }
-        "files.move" => all(Access::Write, true).chain(to).collect(),
-        "files.copy" => all(Access::Read, true).chain(to).collect(),
-        "files.trash" | "files.delete" => all(Access::Write, true).collect(),
-        "files.tag" => all(Access::Write, false).collect(),
-        "files.zip" => {
-            let made = texts(input, "paths")
-                .first()
-                .and_then(|first| beside(first, "Archive.zip"))
-                .map(|made| want(made, Access::Write, false));
-            all(Access::Read, true).chain(to.or(made)).collect()
-        }
-        "files.extract" => {
-            let made = path
-                .as_deref()
-                .and_then(|archive| beside(archive, "Archive"))
-                .map(|made| want(made, Access::Write, false));
-            path.map(|path| want(path, Access::Read, false))
-                .into_iter()
-                .chain(to.or(made))
-                .collect()
-        }
-        _ => path
-            .map(|path| want(path, Access::Read, false))
-            .into_iter()
-            .collect(),
-    }
-}
-
 /// The folder a path is about: itself when it is one, or else the nearest one it is in.
 fn folder_of(real: &Path) -> Result<PathBuf, String> {
     for place in real.ancestors() {
-        match ::files::disk::agent_finds_folder(place) {
+        match misty_core::files::disk::agent_finds_folder(place) {
             Ok(Some(true)) => return Ok(place.to_path_buf()),
             Ok(_) => {}
             Err(error) => return Err(crate::files::failed(place, error)),
@@ -130,14 +45,14 @@ pub(crate) fn may_be_asked(folder: &Path) -> Result<(), String> {
             shown(folder)
         ))
     };
-    if let Err(error) = ::files::disk::check_agent(folder, Access::Read) {
+    if let Err(error) = misty_core::files::disk::check_agent(folder, Access::Read) {
         return never(&error.to_string());
     }
-    if ::files::disk::is_drive_root(folder) {
+    if misty_core::files::disk::is_drive_root(folder) {
         return never("Name a folder, not a whole disk.");
     }
-    let real = |path: PathBuf| ::files::resolve_real_path(&path).unwrap_or(path);
-    let misty: Vec<PathBuf> = ::files::paths::misty_root_dir()
+    let real = |path: PathBuf| misty_core::files::resolve_real_path(&path).unwrap_or(path);
+    let misty: Vec<PathBuf> = misty_core::files::paths::misty_root_dir()
         .map(real)
         .into_iter()
         .collect();
@@ -177,7 +92,11 @@ fn needed(reach: &Reach, wants: &[Want]) -> Result<Vec<(PathBuf, Access)>, (Path
     for want in wants {
         let refused = |error: String| (want.path.clone(), error);
         let path = checked(&want.path, want.access).map_err(refused)?;
-        let real = authorize::resolve(&path).map_err(refused)?;
+        let asked = Want {
+            path: path.clone(),
+            ..want.clone()
+        };
+        let real = authorize::real_of(&asked).map_err(refused)?;
         authorize::instructions_stay(&path, &real, want.access).map_err(refused)?;
         if want.whole {
             if let Some(folder) = reach.closed_within(&real, want.access).map_err(refused)? {
@@ -274,18 +193,10 @@ pub(crate) async fn ready_in_run(
     if let Some(real) = known {
         return Ok(real);
     }
-    let want = Want {
-        path: path.to_path_buf(),
-        access,
-        whole: true,
-    };
-    ready_for(caller, vec![want]).await?;
+    ready_for(caller, vec![Want::all_of(path, access)]).await?;
     let (by, asked) = (caller.clone(), path.to_path_buf());
     crate::files::blocking(move || {
-        authorize::within(by, || {
-            let admitted = crate::files::agent_paths::admit_path(&asked, access)?;
-            authorize::resolve(&admitted)
-        })
+        authorize::within(by, || crate::files::agent_paths::admit_path(&asked, access))
     })
     .await
 }
@@ -301,7 +212,7 @@ fn in_own_folder(
         return Ok(None);
     }
     let within = real.strip_prefix(&own).unwrap_or(&real);
-    if ::files::secrets::closed_to_agents(within) {
+    if misty_core::files::secrets::closed_to_agents(within) {
         return Err("Agents can't open secrets or keys. Nothing was done.".into());
     }
     authorize::instructions_stay(path, &real, access)?;
@@ -321,7 +232,7 @@ pub(crate) fn still_allowed(caller: &AgentCaller, name: &str, input: &Value) -> 
     for want in wants(name, input) {
         if want.access == Access::Read {
             let path = checked(&want.path, want.access)?;
-            authorize::decide(caller, &path, want.access)
+            authorize::decide(caller, &Want::one(&path, want.access))
                 .map_err(|reason| refused(caller, &path, reason))?;
         }
     }

@@ -271,6 +271,6 @@ fn host_command_follows_tool_list_changes_and_trusts_mistys_own_tools() {
     );
     assert_eq!(
         misty.get("tool_timeout_sec"),
-        Some(&toml::Value::Integer(300))
+        Some(&toml::Value::Integer(600))
     );
 }

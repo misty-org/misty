@@ -48,7 +48,6 @@ export const overviewTab = "overview";
 const startingLooks: Record<string, TaskLook["display"]> = {
   triage: { groupBy: "none", sort: { field: "created", descending: true } },
   recent: { groupBy: "none", sort: { field: "updated", descending: true } },
-  calendar: { layout: "calendar" },
 };
 
 /** The tasks the person opened or changed here last, the newest first. */
@@ -93,8 +92,6 @@ function planOf(
   switch (scope.kind) {
     case "mine":
       return { ...one("mine", "Assigned"), memory: "all", tabs: ownTabs };
-    case "calendar":
-      return one("calendar", "Calendar", "all");
     case "team":
       return {
         memory: scope.id,
@@ -192,7 +189,7 @@ export function useTaskList({
     [saved, tab.id],
   );
   const look = useTaskLook(key, start);
-  const layout: TaskLayout = tab.id === "calendar" ? "calendar" : look.display.layout;
+  const layout: TaskLayout = look.display.layout;
 
   /** The look as a view would keep it, over what the view had. */
   const { display: ownDisplay, filter } = look;

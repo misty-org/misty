@@ -30,6 +30,7 @@
     "action-voice",
     "action-workspace",
     "action-agent-extras",
-    "action-extensions"
+    "action-extensions",
+    "action-server-wizard"
   ]
 }

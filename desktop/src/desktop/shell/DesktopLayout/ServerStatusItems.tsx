@@ -1,8 +1,8 @@
-import { Server } from "lucide-react";
 import { currentAPIBase, isMistyCloud, useServerChoice } from "@/api/deployment/server_choice";
 import { useProxyStatus } from "@/features/engine-config/network";
 import { useSpacesConnection } from "@/features/spaces";
 import { openSettings } from "@/features/settings";
+import { openHubSection } from "@/shared/lib/hub_route";
 import { Button, OverflowFadeText, StateMark } from "@misty/ui";
 
 function useServerName(): string {
@@ -17,31 +17,6 @@ function useServerName(): string {
   }
 }
 
-export function ServerStatus() {
-  const name = useServerName();
-  const connection = useSpacesConnection((state) => state.state);
-  if (!name) return null;
-  const mark =
-    connection === "connected"
-      ? "online"
-      : connection === "reconnecting"
-        ? "waiting"
-        : connection === "connecting"
-          ? "working"
-          : null;
-  return (
-    <Button
-      variant="quiet"
-      icon={mark ? <StateMark kind={mark} label={markLabel[mark]} /> : Server}
-      onClick={() => openSettings("server")}
-    >
-      {connection === "reconnecting" ? `Reconnecting to ${name}` : name}
-    </Button>
-  );
-}
-
-const markLabel = { online: "Connected", waiting: "Reconnecting", working: "Connecting" } as const;
-
 export function ConnectionProblem() {
   const name = useServerName();
   const connection = useSpacesConnection((state) => state.state);
@@ -50,7 +25,7 @@ export function ConnectionProblem() {
     <Button
       variant="quiet"
       icon={<StateMark kind="waiting" label="Reconnecting" />}
-      onClick={() => openSettings("server")}
+      onClick={() => openHubSection("server")}
     >
       {`Can't reach ${name}`}
     </Button>

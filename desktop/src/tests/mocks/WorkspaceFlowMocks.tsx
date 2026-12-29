@@ -42,16 +42,13 @@ export const agentsMock = () => ({
   useAgentAccountId: () => host.account,
   useEnginesList: () => ({ data: host.engines, loading: false, error: null }),
   listTerminalAgents: host.extras,
-  openWorkspaceAgent: host.linked,
   openScratchTerminal: host.open,
   openTerminalFolder: host.pick,
   openLinkedTerminal: host.linked,
   terminalAPI: { write: host.write },
-  useTerminalChat: () => ({ actions: { showingChat: false }, view: null }),
-  TerminalView: ({ id, cwd, projection }: { id: string; cwd: string; projection?: ReactNode }) => (
+  TerminalView: ({ id, cwd }: { id: string; cwd: string }) => (
     <div data-testid="terminal-view">
       {id}:{cwd}
-      {projection}
     </div>
   ),
   useTerminalLive: () => ({}),
@@ -82,6 +79,9 @@ export const agentsMock = () => ({
     tasks: { name: "Background tasks", icon: () => null, command: "" },
     plugins: { name: "Plugin Panels", icon: () => null, command: "" },
   },
+  useOpenQuestions: () => [],
+  useActionQuestions: { setState: () => undefined },
+  OwnerQuestion: () => null,
   AgentAvatar: () => null,
   AgentWorkspaceFrame: ({
     header,

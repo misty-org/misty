@@ -86,7 +86,7 @@ fn folder_root(agent_id: &str, folder: &Path) -> Result<PathBuf, String> {
     }
     let root = crate::agents::canonical(folder)
         .map_err(|_| "That folder isn't there any more.".to_owned())?;
-    if !::files::fs::is_dir(&root) {
+    if !misty_core::files::fs::is_dir(&root) {
         return Err("Only a folder can be given to an agent.".into());
     }
     let home = dirs::home_dir().and_then(|home| crate::agents::canonical(home).ok());
@@ -125,11 +125,11 @@ pub(crate) fn create(
     label: &str,
 ) -> Result<Grant, String> {
     let root = folder_root(agent_id, folder)?;
-    crate::files::agent_paths::admit_path(&root, ::files::Access::Read)?;
+    crate::files::agent_paths::admit_path(&root, misty_core::files::Access::Read)?;
     let access = if caps.writes() {
-        ::files::Access::Write
+        misty_core::files::Access::Write
     } else {
-        ::files::Access::Read
+        misty_core::files::Access::Read
     };
     let (kept, lowered) = db::with(app, |connection| {
         let lowered = !caps.writes()
@@ -145,7 +145,7 @@ pub(crate) fn create(
     if lowered {
         taken_back(agent_id, &root);
     }
-    ::files::allow_shared_folder(&kept.root, ::files::Access::Write);
+    misty_core::files::allow_shared_folder(&kept.root, misty_core::files::Access::Write);
     Ok(kept)
 }
 
@@ -252,7 +252,7 @@ pub(crate) fn listed_on(
 
 pub(crate) fn open_granted_folders(app: &tauri::AppHandle) {
     for grant in listed(app, None, false).unwrap_or_default() {
-        ::files::allow_shared_folder(&grant.root, ::files::Access::Write);
+        misty_core::files::allow_shared_folder(&grant.root, misty_core::files::Access::Write);
     }
 }
 
@@ -260,7 +260,7 @@ pub(crate) fn live_for(app: &tauri::AppHandle, agent_id: &str) -> Result<Vec<Gra
     listed(app, Some(agent_id), false)
 }
 
-pub(crate) fn live_in(store: &storage::store::Store, agent_id: &str) -> Result<Vec<Grant>, String> {
+pub(crate) fn live_in(store: &misty_core::storage::store::Store, agent_id: &str) -> Result<Vec<Grant>, String> {
     let connection = store.connect().map_err(sql)?;
     listed_on(&connection, Some(agent_id), false)
 }

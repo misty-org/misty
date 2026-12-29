@@ -1,31 +1,28 @@
 import { useSyncExternalStore } from "react";
 import type { EngineRunFile } from "@/features/agents";
 import { createDeviceSettingMap } from "@/shared/lib/device_setting_map";
+import { isOwnTerminal } from "@/features/sessions/types";
 
-export type SessionViewMode = "chat" | "terminal";
-
-/** The running session a workspace shows in place of its own page. */
+/** The chat a workspace shows in place of its own page. */
 export interface WorkspaceSession {
-  kind: "agent" | "terminal";
   title: string;
   provider?: string;
   target: string;
-  mode: SessionViewMode;
 }
 
 type SessionByWorkspace = Record<string, WorkspaceSession>;
 
 /** A saved session as it was written, or nothing when it is not one. */
 export function readSavedSession(value: unknown): WorkspaceSession | undefined {
-  const session = value as Partial<WorkspaceSession> | null;
+  const session = value as (Partial<WorkspaceSession> & { mode?: string }) | null;
   if (!session || typeof session.target !== "string" || !session.target) return undefined;
-  if (session.kind !== "agent" && session.kind !== "terminal") return undefined;
+  // Older versions could also save a terminal, or an agent in the person's own terminal as a chat that
+  // was always empty.
+  if (session.mode === "terminal" || isOwnTerminal(session.target)) return undefined;
   return {
-    kind: session.kind,
     title: typeof session.title === "string" ? session.title.slice(0, 120) : "",
     ...(typeof session.provider === "string" ? { provider: session.provider } : {}),
     target: session.target,
-    mode: session.mode === "chat" ? "chat" : "terminal",
   };
 }
 

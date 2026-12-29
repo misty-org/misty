@@ -315,6 +315,8 @@ describe("SignInPage", () => {
 
     const buttons = Array.from(container.querySelectorAll("button")).map((b) => b.textContent);
     expect(buttons).not.toContain("Forgot your password?");
+    expect(container.textContent).toContain("On misty.example.org.");
+    expect(buttons).toContain("Change server");
   });
 
   it("asks for a fresh sign-in when a saved account's session expired", async () => {

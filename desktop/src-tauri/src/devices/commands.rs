@@ -1,4 +1,3 @@
-#[cfg(desktop)]
 pub mod jobs;
 
 use crate::app::runtime::MistyRuntime;

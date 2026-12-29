@@ -1,6 +1,8 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { ListedExtension } from "@misty/work/extensions/extension_requests";
+import type { UnifiedDevice } from "@/features/account";
 import type { AddedExtensionRepo, ExtensionHubState } from "@/features/extensions/github_repos";
 
 const hub = vi.hoisted(() => ({
@@ -8,6 +10,12 @@ const hub = vi.hoisted(() => ({
   scan: vi.fn(),
   saveRepo: vi.fn(async () => {}),
   saveInstall: vi.fn(async () => {}),
+  ask: vi.fn(),
+  devices: { computers: [], picked: undefined, pick: () => {} } as {
+    computers: UnifiedDevice[];
+    picked?: UnifiedDevice;
+    pick(id: string): void;
+  },
 }));
 
 vi.mock("@/features/extensions/github_repos", () => ({
@@ -20,6 +28,20 @@ vi.mock("@/features/extensions/github_repos", () => ({
 vi.mock("@/features/sessions/desktop_persistence", () => ({
   desktopBotsPersistence: { list: vi.fn(async () => []) },
 }));
+
+vi.mock("@misty/work/host/app_requests", async (original) => ({
+  ...(await original<object>()),
+  askApp: hub.ask,
+}));
+vi.mock("./hub/hub_device", async (original) => ({
+  ...(await original<object>()),
+  useHubDevices: () => hub.devices,
+}));
+vi.mock("./hub/HubAgents", () => ({ HubAgents: ({ at }: { at?: string }) => <p>Agents {at}</p> }));
+vi.mock("./hub/HubDevices", () => ({
+  HubDevices: ({ at }: { at?: string }) => <p>Devices {at}</p>,
+}));
+vi.mock("./hub/HubServer", () => ({ HubServer: () => <p>The server</p> }));
 
 import { HubPage } from "./HubPage";
 
@@ -57,7 +79,49 @@ function open(state: Partial<ExtensionHubState>, tab: string) {
   );
 }
 
-beforeEach(() => vi.clearAllMocks());
+const studio: UnifiedDevice = {
+  id: "studio",
+  name: "Studio",
+  platform: "macos",
+  isCurrent: false,
+  isComputer: true,
+  online: true,
+  hostOnline: true,
+  remoteControl: true,
+  isMain: false,
+  confirmedAt: "2026-12-01T00:00:00Z",
+  revokedAt: null,
+};
+const listed: ListedExtension = {
+  id: "handle-1",
+  name: "Lint",
+  kind: "skill",
+  source: "acme/tools",
+  description: "Lints a change",
+  installed: true,
+  removable: true,
+  enabledEngines: ["claude"],
+  enabledBots: [],
+};
+
+function At() {
+  const { pathname, search } = useLocation();
+  return <output data-testid="at">{pathname + search}</output>;
+}
+function openAt(route: string) {
+  hub.load.mockResolvedValue({ repos: [], installedIds: [], bindings: {} });
+  render(
+    <MemoryRouter initialEntries={[route]}>
+      <HubPage scope="personal" route={route} />
+      <At />
+    </MemoryRouter>,
+  );
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  hub.devices = { computers: [], pick: vi.fn() };
+});
 afterEach(cleanup);
 
 it("installs an extension from its row without opening its details", async () => {
@@ -109,4 +173,43 @@ it("won't add a repo the scan blocks", async () => {
 
   await within(dialog).findByText("Ships a binary");
   expect(within(dialog).queryByRole("button", { name: /^Add/ })).toBeNull();
+});
+
+it("opens each part at its own address", () => {
+  openAt("/hub?part=devices&at=mobile-pairing");
+  expect(screen.getByText("Devices mobile-pairing")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Device/ })).toBeNull();
+  fireEvent.click(screen.getByRole("radio", { name: "Agents" }));
+  expect(screen.getByTestId("at").textContent).toBe("/hub?part=agents");
+});
+
+it("shows another computer's extensions and changes them there", async () => {
+  hub.devices = { computers: [studio], picked: studio, pick: vi.fn() };
+  hub.ask.mockImplementation(async (_id: string, op: string) =>
+    op === "extensions.list" ? { items: [listed], bots: [], repos: [] } : {},
+  );
+  openAt("/hub?part=extensions");
+  fireEvent.click(await screen.findByRole("button", { name: "Lint" }));
+  const dialog = await screen.findByRole("dialog");
+  fireEvent.click(within(dialog).getByRole("switch", { name: "Enable Lint for Codex" }));
+  await waitFor(() =>
+    expect(hub.ask).toHaveBeenCalledWith("studio", "extensions.change", {
+      id: "handle-1",
+      change: { engine: "codex", on: true },
+    }),
+  );
+  expect(hub.saveInstall).not.toHaveBeenCalled();
+});
+
+it("only shows what an offline computer had, and says why", async () => {
+  const away = { ...studio, id: "away", hostOnline: false };
+  hub.devices = { computers: [away], picked: away, pick: vi.fn() };
+  openAt("/hub?part=extensions");
+  expect(
+    await screen.findByText("Studio is offline. This is what it had when it was last online."),
+  ).toBeTruthy();
+  expect(
+    (screen.getByRole("button", { name: "Add GitHub repo" }) as HTMLButtonElement).disabled,
+  ).toBe(true);
+  expect(hub.ask).not.toHaveBeenCalled();
 });

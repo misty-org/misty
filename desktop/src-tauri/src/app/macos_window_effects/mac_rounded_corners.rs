@@ -1,16 +1,11 @@
-#![allow(unexpected_cfgs)]
-#![allow(deprecated)]
-
+#[cfg(target_os = "macos")]
+use tauri::Manager;
 use tauri::{AppHandle, Runtime, Webview};
 
 #[cfg(target_os = "macos")]
-use cocoa::{
-    appkit::{NSWindow, NSWindowCollectionBehavior, NSWindowTitleVisibility},
-    base::{id, nil},
-};
-
+use objc2::runtime::AnyObject;
 #[cfg(target_os = "macos")]
-use objc::{msg_send, sel, sel_impl};
+use objc2_app_kit::{NSWindow, NSWindowCollectionBehavior, NSWindowTitleVisibility};
 
 #[cfg(target_os = "macos")]
 use super::mac_traffic_lights::{
@@ -35,20 +30,22 @@ pub fn enable_modern_window_style<R: Runtime>(
     {
         let _ = (radius, offset_x, offset_y);
         window.set_auto_resize(false).map_err(|e| e.to_string())?;
+        let ns_window = window.window().ns_window().map_err(|e| e.to_string())? as usize;
 
         window
-            .with_webview(move |webview| {
-                #[cfg(target_os = "macos")]
-                unsafe {
-                    let ns_window = webview.ns_window() as id;
-                    configure_main_renderer_resize(webview.inner() as id);
-                    apply_modern_window_style(ns_window);
-                    position_traffic_lights(
-                        ns_window,
-                        offset_x.unwrap_or(-4.0),
-                        offset_y.unwrap_or(0.0),
-                    );
+            .run_on_main_thread(move || unsafe {
+                let Some(win) = (ns_window as *const NSWindow).as_ref() else {
+                    return;
+                };
+                if let Some(content_view) = win.contentView() {
+                    configure_main_renderer_resize(&content_view);
                 }
+                apply_modern_window_style(win);
+                position_traffic_lights(
+                    ns_window as *mut AnyObject,
+                    offset_x.unwrap_or(-4.0),
+                    offset_y.unwrap_or(0.0),
+                );
             })
             .map_err(|e| e.to_string())?;
 
@@ -67,23 +64,20 @@ pub fn enable_modern_window_style<R: Runtime>(
 }
 
 #[cfg(target_os = "macos")]
-unsafe fn apply_modern_window_style(ns_window: id) {
-    ns_window.setTitlebarAppearsTransparent_(cocoa::base::YES);
-    ns_window.setTitleVisibility_(NSWindowTitleVisibility::NSWindowTitleHidden);
-    ns_window.setMovable_(cocoa::base::YES);
-    ns_window.setHasShadow_(cocoa::base::YES);
+unsafe fn apply_modern_window_style(ns_window: &NSWindow) {
+    ns_window.setTitlebarAppearsTransparent(true);
+    ns_window.setTitleVisibility(NSWindowTitleVisibility::Hidden);
+    ns_window.setMovable(true);
+    ns_window.setHasShadow(true);
     let mut collection_behavior = ns_window.collectionBehavior();
-    collection_behavior
-        .remove(NSWindowCollectionBehavior::NSWindowCollectionBehaviorFullScreenAuxiliary);
-    collection_behavior
-        .insert(NSWindowCollectionBehavior::NSWindowCollectionBehaviorFullScreenPrimary);
-    ns_window.setCollectionBehavior_(collection_behavior);
+    collection_behavior.remove(NSWindowCollectionBehavior::FullScreenAuxiliary);
+    collection_behavior.insert(NSWindowCollectionBehavior::FullScreenPrimary);
+    ns_window.setCollectionBehavior(collection_behavior);
 }
 
 #[cfg(target_os = "macos")]
-unsafe fn configure_main_renderer_resize(webview: id) {
-    use objc2_app_kit::{NSAutoresizingMaskOptions, NSView};
-    let view: &NSView = &*webview.cast();
+unsafe fn configure_main_renderer_resize(view: &objc2_app_kit::NSView) {
+    use objc2_app_kit::NSAutoresizingMaskOptions;
     configure_continuous_live_resize(view);
     if let Some(window) = view.window() {
         window.setPreservesContentDuringLiveResize(false);
@@ -154,19 +148,26 @@ pub async fn reveal_main_window<R: Runtime>(webview: tauri::Webview<R>) -> Resul
         webview
             .set_auto_resize(false)
             .map_err(|error| error.to_string())?;
+        let ns_window = webview
+            .window()
+            .ns_window()
+            .map_err(|error| error.to_string())? as usize;
         let (send, receive) = tokio::sync::oneshot::channel();
         let revealed = label.clone();
         webview
-            .with_webview(move |webview| unsafe {
+            .run_on_main_thread(move || unsafe {
                 let mut held = false;
                 if !window_revealed(&label) {
-                    let ns_window = webview.ns_window() as id;
-                    configure_main_renderer_resize(webview.inner() as id);
-                    apply_modern_window_style(ns_window);
-                    held = hold_traffic_lights(ns_window);
-                    let _: () = msg_send![ns_window, displayIfNeeded];
-                    mark_ready(&label);
-                    ns_window.makeKeyAndOrderFront_(nil);
+                    if let Some(win) = (ns_window as *const NSWindow).as_ref() {
+                        if let Some(content_view) = win.contentView() {
+                            configure_main_renderer_resize(&content_view);
+                        }
+                        apply_modern_window_style(win);
+                        held = hold_traffic_lights(ns_window as *mut AnyObject);
+                        win.displayIfNeeded();
+                        mark_ready(&label);
+                        win.makeKeyAndOrderFront(None);
+                    }
                 }
                 let _ = send.send(held);
             })

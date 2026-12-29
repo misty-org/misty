@@ -56,7 +56,7 @@ import {
   useSettingsDraft,
   useSettingsDraftsHost,
 } from "@/features/spaces/components/SettingsDrafts";
-import { RememberSwitch } from "@/features/memory/RememberSwitch";
+import { PlaceRules } from "@/features/permissions";
 import { DesktopSettingsFrame } from "@/features/settings";
 
 type TeamPage = "general" | "people" | "planning" | "workflow" | "labels";
@@ -268,7 +268,7 @@ export function TeamSettings({
                     />
                   </SettingsRow>
                 </SettingsSection>
-                <RememberSwitch
+                <PlaceRules
                   key={String(team.private)}
                   spaceId={spaceId}
                   kind="team"

@@ -27,6 +27,8 @@ unicode-script = "0.5"
 roxmltree = "0.21"
 flate2 = "1"
 percent-encoding = "2"
+# Reading Markdown into a page's rows. Already in Cargo.lock through misty-docs-io.
+pulldown-cmark = { version = "0.13.5", default-features = false }
 # BSDK-01 (ADR-058, Proposed): JSON Schema `pattern` (linear-time engine) and manifest SemVer.
 # regex's own dependencies (regex-automata, regex-syntax, aho-corasick, memchr) and semver
 # are already in Cargo.lock; regex itself is the one new crate (MIT OR Apache-2.0).

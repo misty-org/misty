@@ -13,7 +13,7 @@ export function ConfirmPhoneScreen({ navigation }: NativeStackScreenProps<Pages,
     <StepPage
       icon={<Icon icon={ShieldCheck} size={36} color="cream-bright" />}
       title={`Confirm this ${phoneWord}`}
-      line="Misty now asks for this code on a device where you're signed in already. There it's in Settings, under Security."
+      line="Misty now asks for this code on a device where you're signed in already. There it's in Hub, under Devices."
       actions={
         <>
           <Button size="lg" variant="quiet" label="I don't have my other devices" onPress={() => navigation.navigate("Recovery")} />

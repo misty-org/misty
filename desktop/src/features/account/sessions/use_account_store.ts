@@ -11,6 +11,7 @@ import type {
   LoginResponse,
   SetupKeyResponse,
 } from "@/features/account/api/account_types";
+import type { OwnerCodeAccount } from "@misty/work/account/server_info";
 import { ConfirmEmailSent } from "./confirm_email_sent";
 import { rememberPasswordReset } from "./password_reset";
 import { passwordProblem } from "./password_rules";
@@ -44,6 +45,15 @@ async function persistLogin(data: LoginResponse, operation: string): Promise<Acc
 
 export async function accountSignIn(email: string, password: string): Promise<AccountAuthUser> {
   return persistLogin(await accountAPI.signIn(email, password), "Sign-in");
+}
+
+/** Makes the account that owns a new server and signs it in, with the one-time owner code. */
+export async function accountClaimWithOwnerCode(
+  account: OwnerCodeAccount,
+): Promise<AccountAuthUser> {
+  const problem = passwordProblem(account.password);
+  if (problem) throw new Error(problem);
+  return persistLogin(await accountAPI.claimWithOwnerCode(account), "Owner code");
 }
 
 export async function accountCompleteDeviceSignIn(): Promise<AccountAuthUser> {

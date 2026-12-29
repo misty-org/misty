@@ -3,7 +3,7 @@ import { askApp } from "@misty/work/host/app_requests";
 import type { ComputerRequests, ComputerSettingId } from "@misty/work/host/computer_requests";
 import { hostStopTurn, hostTransport } from "@misty/work/host/host_requests";
 import type { HostEngineSession, HostRunsResult } from "@misty/work/host/host_types";
-import { ActionSheet, ConfirmSheet, EmptyState, Field, GroupRow, Mark, Notice, PaneLoading, RowGroup, SectionHeading, SwitchRow, type ActionRow } from "@misty/ui-native";
+import { AgentLogo, ActionSheet, ConfirmSheet, EmptyState, Field, GroupRow, Icon, Notice, PaneLoading, RowGroup, SectionHeading, SwitchRow, type ActionRow } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { FolderLock, History, Monitor, Square, Unplug } from "lucide-react-native";
 import { useCallback, useState, type ReactNode } from "react";
@@ -14,6 +14,7 @@ import { useAccount } from "@/model/account_store";
 import { useStore } from "@/model/store";
 import type { Pages } from "@/shell/pages";
 import { phoneWord } from "@/shell/this_phone";
+import { ComputerAgents } from "./ComputerAgents";
 import { conversationOf, mergeMethods, readCap, writingStyles } from "./computer_words";
 import { SettingsPage } from "./SettingsPage";
 import { useAsked } from "./use_asked";
@@ -46,7 +47,7 @@ export function ComputerScreen({ route, navigation }: NativeStackScreenProps<Pag
       {computer.online ? (
         <>
           <Working id={id} />
-          <Agents id={id} />
+          <Part title="Agents"><ComputerAgents id={id} online /></Part>
           <Settings id={id} />
           <RowGroup>
             <GroupRow label="Approvals and folders" icon={FolderLock} onPress={() => navigation.navigate("ComputerPermissions", { id })} />
@@ -91,7 +92,8 @@ function Working({ id }: { id: string }) {
               label={titleOf(item)}
               lines={1}
               line={item.folder?.split(/[\\/]/).findLast(Boolean)}
-              icon={Square}
+              face={<AgentLogo agent={item.engine} />}
+              end={<Icon icon={Square} size="detail" color="cream-muted" />}
               value={item.waiting.length ? "Needs you" : engineName(item.engine)}
               onPress={() => {
                 setStopping(item);
@@ -113,32 +115,6 @@ function Working({ id }: { id: string }) {
           await reload();
         }}
       />
-    </Part>
-  );
-}
-
-/** Its agent apps. People sign in to each one on that computer. */
-function Agents({ id }: { id: string }) {
-  const ask = useCallback(() => askApp(id, "computer.agents", {}), [id]);
-  const { value, problem, reload } = useAsked(ask);
-  return (
-    <Part title="Agents">
-      {!value ? (
-        <PaneLoading label="Checking its agents" problem={problem} onRetry={() => void reload()} />
-      ) : (
-        <RowGroup note="Install and sign in to agents on that computer.">
-          {value.agents.map((agent) => (
-            <GroupRow
-              key={agent.id}
-              label={engineName(agent.id)}
-              face={<Mark of={`engine:${agent.id}`} />}
-              line={agent.installed ? agent.version : undefined}
-              tone={agent.signedIn ? "done" : "muted"}
-              value={!agent.installed ? "Not found" : agent.signedIn === undefined ? "Installed" : agent.signedIn ? "Signed in" : "Signed out"}
-            />
-          ))}
-        </RowGroup>
-      )}
     </Part>
   );
 }
@@ -167,10 +143,10 @@ function Settings({ id }: { id: string }) {
   };
   const changed = (setting: ComputerSettingId, to: string | boolean | number): Answer => ({ ...value, settings: { ...settings, [setting]: to } });
   const change: Change = (setting, to) => void attempt(() => save(changed(setting, to), { id: setting, value: to }));
-  const pick = (label: string, setting: ComputerSettingId, choices: readonly (readonly [value: string | number, label: string])[]) => {
+  const pick = (label: string, setting: ComputerSettingId, choices: readonly (readonly [value: string | number, label: string, face?: ReactNode])[]) => {
     setPicking({
       label,
-      rows: choices.map(([to, name]) => ({ label: name, selected: settings[setting] === to, onPress: () => change(setting, to) })),
+      rows: choices.map(([to, name, face]) => ({ label: name, face, selected: settings[setting] === to, onPress: () => change(setting, to) })),
     });
     setOpen(true);
   };
@@ -206,9 +182,10 @@ function Settings({ id }: { id: string }) {
           <GroupRow
             acts
             label="Default agent"
+            face={engine ? <AgentLogo agent={engine.id} name={engine.name} /> : undefined}
             value={engine?.name ?? "None ready"}
             disabled={!engines.length}
-            onPress={() => pick("Default agent", "agents.default_engine", engines.map((item) => [item.id, item.name] as const))}
+            onPress={() => pick("Default agent", "agents.default_engine", engines.map((item) => [item.id, item.name, <AgentLogo key={item.id} agent={item.id} name={item.name} />] as const))}
           />
           <SwitchRow
             label="Send again once a usage limit resets"

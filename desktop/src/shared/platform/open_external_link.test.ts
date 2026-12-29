@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@tauri-apps/plugin-opener", () => ({
   openUrl: mocks.openUrl,
-  revealItemInDir: mocks.reveal,
+  revealItemsInDir: mocks.reveal,
 }));
 
 import {

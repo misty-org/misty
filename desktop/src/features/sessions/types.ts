@@ -42,25 +42,17 @@ export interface RawLiveTerminalSession {
   agent?: string | null;
   state?: string | null;
   title?: string | null;
-  customLabel?: string | null;
-  folder?: string | null;
-  sessionId?: string | null;
-  deviceId?: string | null;
-  deviceName?: string | null;
 }
 
+/** Whether an agent works in a terminal, rather than only a shell. */
+export const runsAgent = ({ agent }: { agent?: string | null }) => Boolean(agent?.trim());
+
 /**
- * Strictly distinguishes real agent sessions from ordinary shell terminals.
- * Ordinary shells (`mode-terminal-shell-*`, scratch terminals without an agent)
- * are NEVER included in `SessionRegistry`, `Work` sidebar `Agents`, or `AgentBoardPopup`.
+ * A terminal the person opened, so an agent in it is one they started there and never has a chat. An
+ * older Misty kept a terminal behind a chat, with `agent-` in its ID, and that one can still have one.
  */
-export function isAgentRuntimeSession(raw: RawLiveTerminalSession): boolean {
-  if (raw.sessionId && raw.sessionId.startsWith("sess_")) return true;
-  if (raw.agent && raw.agent.trim().length > 0) return true;
-  if (raw.id.startsWith("mode-terminal-agent-")) return true;
-  if (raw.id.startsWith("bridge-agent-") || raw.id.startsWith("paired-agent-")) return true;
-  return false;
-}
+export const isOwnTerminal = (id: string) =>
+  id.startsWith("mode-terminal-") && !id.startsWith("mode-terminal-agent-");
 
 /**
  * Single authoritative 3-bucket status classifier shared by:

@@ -128,6 +128,9 @@ vi.mock("@/features/agents", async () => {
     await import("@/features/agents/context-panel/terminal/terminal_live");
   return {
     WorkspaceToolsContext,
+    useOpenQuestions: () => [],
+    useActionQuestions: { setState: () => undefined },
+    OwnerQuestion: () => null,
     AgentAvatar: () => null,
     AgentWorkspaceFrame: ({ children }: { children: React.ReactNode }) => {
       const tools = useContext(WorkspaceToolsContext);
@@ -140,11 +143,7 @@ vi.mock("@/features/agents", async () => {
     },
     DraftDictation: () => null,
     MistyComposer: () => <div data-testid="misty-composer" />,
-    TerminalView: ({ id, projection }: { id: string; projection?: React.ReactNode }) => (
-      <div data-testid={`terminal-${id}`} data-has-projection={String(projection !== null)}>
-        terminal:{id}
-      </div>
-    ),
+    TerminalView: ({ id }: { id: string }) => <div data-testid={`terminal-${id}`} />,
     chatToolInfo: { activity: { name: "Overview", icon: () => null } },
     controlResourceSession: vi.fn(),
     modeTerminalFolder: () => undefined,
@@ -170,7 +169,6 @@ vi.mock("@/features/agents", async () => {
         }),
       },
     ),
-    useTerminalChat: () => ({ view: undefined }),
     useTerminalLive,
   };
 });
@@ -185,36 +183,24 @@ afterEach(() => {
   leaveWorkspaceSession(scope, entry.id);
 });
 
-it("keeps every agent's terminal mounted, and shows one only in a tab that is that terminal", () => {
-  const show = (target: string, title: string, mode: "chat" | "terminal") =>
-    showWorkspaceSession(scope, entry.id, { kind: "agent", title, target, mode });
+it("shows an agent as its chat, never as a terminal", () => {
+  showWorkspaceSession(scope, entry.id, {
+    title: "Claude Code",
+    target: "sess_11111111-1111-4111-8111-111111111111",
+  });
   const page = () => (
     <MemoryRouter>
       <WorkspaceBody entry={entry} entries={[entry]} scope={scope} />
     </MemoryRouter>
   );
-  show(agentA, "Claude Code", "chat");
   const { rerender } = render(page());
-  const first = screen.getByTestId(`terminal-${agentA}`);
-  const second = screen.getByTestId(`terminal-${agentB}`);
-  expect(first.dataset.hasProjection).toBe("false");
   expect(screen.getByTestId("misty-composer")).toBeTruthy();
-  expect(first.closest("[hidden]")).not.toBeNull();
-  expect(second.closest("[hidden]")).not.toBeNull();
+  expect(screen.queryByTestId(/^terminal-/)).toBeNull();
+  expect(screen.queryByRole("tab", { name: "Codex" })).toBeNull();
 
-  // The Toolkit's Terminal is the workspace's own shells, never an agent's.
+  // The Toolkit's Terminal has the workspace's own shells, and mounts no agent's by itself.
   panel.open = true;
   rerender(page());
-  expect(screen.getByRole("complementary").contains(first)).toBe(false);
-
-  show(agentB, "Codex", "terminal");
-  rerender(page());
-  expect(screen.getByTestId(`terminal-${agentB}`)).toBe(second);
-  expect(second.closest("[hidden]")).toBeNull();
-  expect(first.closest("[hidden]")).not.toBeNull();
-
-  show(agentA, "Claude Code", "chat");
-  rerender(page());
-  expect(screen.getByTestId(`terminal-${agentA}`)).toBe(first);
-  expect(second.closest("[hidden]")).not.toBeNull();
+  expect(screen.getByRole("complementary")).toBeTruthy();
+  expect(screen.queryByTestId(/^terminal-/)).toBeNull();
 });

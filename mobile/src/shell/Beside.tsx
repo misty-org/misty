@@ -48,7 +48,7 @@ export function PagesBeside({ state, navigation, children }: { state: State; nav
   const beside = wide && home?.name === "Home";
   const first = beside ? firstOf(state) : undefined;
   const covered = state.routes[state.index]?.name === whole;
-  // A board and a calendar of tasks need more than a column, so they have the window until a task is opened.
+  // A board and a timeline of tasks need more than a column, so they have the window until a task is opened.
   const layout = useTaskView().display.layout;
   const fills = useHomeTab(({ tab }) => tab === "tasks") && layout !== "list";
   const column = width >= 1100 ? 360 : 320;
@@ -64,7 +64,7 @@ export function PagesBeside({ state, navigation, children }: { state: State; nav
           >
             <Pane width={alone ? width : column}>
               <NavigationContext.Provider value={list as unknown as ComponentProps<typeof NavigationContext.Provider>["value"]}>
-                <HomeLists params={home.params} />
+                <HomeLists />
               </NavigationContext.Provider>
             </Pane>
           </View>

@@ -1,0 +1,41 @@
+import { afterEach, expect, it, vi } from "vitest";
+import {
+  hubRoute,
+  hubSectionRoute,
+  isHubSection,
+  movedSettingsRoute,
+  openHubSection,
+} from "./hub_route";
+import { openRouteEvent } from "./open_route";
+
+const seen = vi.fn();
+const listen = (event: Event) => seen((event as CustomEvent).detail.route);
+afterEach(() => {
+  window.removeEventListener(openRouteEvent, listen);
+  seen.mockClear();
+});
+
+it("gives each part an address, and each section that left Settings its place in one", () => {
+  expect(hubRoute("devices")).toBe("/hub?part=devices");
+  expect(hubRoute("extensions", { tab: "all" })).toBe("/hub?part=extensions&tab=all");
+  expect(hubSectionRoute("engines-clis")).toBe("/hub?part=agents&at=engines-clis");
+  expect(hubSectionRoute("mobile-pairing")).toBe("/hub?part=devices&at=mobile-pairing");
+  expect(isHubSection("mcp-servers")).toBe(true);
+  expect(isHubSection("shortcuts")).toBe(false);
+  expect(isHubSection("toString")).toBe(false);
+});
+
+it("knows the old address of what moved", () => {
+  expect(movedSettingsRoute("/settings/server?x=1")).toBe("/hub?part=server&at=server");
+  expect(movedSettingsRoute("/settings/connected-apps")).toBe(
+    "/hub?part=extensions&at=connected-apps",
+  );
+  expect(movedSettingsRoute("/settings/general")).toBeUndefined();
+  expect(movedSettingsRoute("/hub/server")).toBeUndefined();
+});
+
+it("opens a section in the window", () => {
+  window.addEventListener(openRouteEvent, listen);
+  openHubSection("server");
+  expect(seen).toHaveBeenCalledExactlyOnceWith("/hub?part=server&at=server");
+});

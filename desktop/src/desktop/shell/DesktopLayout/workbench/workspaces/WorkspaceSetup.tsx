@@ -162,6 +162,10 @@ export function WorkspaceSetup({
       onSave(draft, path, launch.start.value);
       return;
     }
+    if (!isolated && !checking && folder?.path === path) {
+      onSave(draft, path, launch.start.value);
+      return;
+    }
     setBusy(true);
     setError("");
     try {

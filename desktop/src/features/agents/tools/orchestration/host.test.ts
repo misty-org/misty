@@ -260,7 +260,7 @@ it("holds abandoned work until confirmed exit and fences a second parent", async
   const run = await startRun();
   const id = await task("Review");
   const dispatch = idOf(await act("dispatch", { task: id }), "dispatch");
-  expect(fixture.start.mock.calls[0][0].prompt).toContain("orchestration tool");
+  expect(fixture.start.mock.calls[0][0].prompt).toContain("orchestration_check");
   expect(fixture.start.mock.calls[0][0].prompt).not.toContain("no one to ask");
   await remember("next");
   await expect(act("worker-abandon", { dispatch }, "next")).rejects.toThrow("owned");

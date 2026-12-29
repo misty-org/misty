@@ -12,7 +12,7 @@ fn desk() -> Desk {
         .prefix("misty-access-")
         .tempdir()
         .unwrap();
-    let data = storage::store::Store::at(dir.path().join("misty.db"))
+    let data = misty_core::storage::store::Store::at(dir.path().join("misty.db"))
         .connect()
         .unwrap();
     Desk { dir, data }
@@ -20,7 +20,7 @@ fn desk() -> Desk {
 
 impl Desk {
     fn folder(&self, name: &str) -> PathBuf {
-        let folder = ::files::resolve_real_path(self.dir.path())
+        let folder = misty_core::files::resolve_real_path(self.dir.path())
             .unwrap()
             .join(name);
         std::fs::create_dir_all(&folder).unwrap();

@@ -6,21 +6,11 @@ const NOTE: &str =
 const MARKED: &[&str] = &[
     "agent.orchestration",
     "artifacts.list",
-    "file.read",
-    "file.search",
     "files.list",
     "files.places",
     "files.read",
     "files.search",
     "integration.execute",
-    "message.search",
-    "project.get",
-    "project.list",
-    "search.all",
-    "task.get",
-    "task.list",
-    "thread.list",
-    "thread.read",
 ];
 
 pub(super) fn marked(name: &str, result: Value) -> Value {
@@ -29,7 +19,13 @@ pub(super) fn marked(name: &str, result: Value) -> Value {
     }
     match result {
         Value::Object(mut fields) => {
-            fields.insert("untrusted_note".to_owned(), json!(NOTE));
+            // Agents see only the blocks of a finished tool result.
+            match fields.get_mut("content").and_then(Value::as_array_mut) {
+                Some(blocks) => blocks.push(json!({ "type": "text", "text": NOTE })),
+                None => {
+                    fields.insert("untrusted_note".to_owned(), json!(NOTE));
+                }
+            }
             Value::Object(fields)
         }
         other => json!({ "result": other, "untrusted_note": NOTE }),
@@ -45,9 +41,14 @@ mod tests {
         let marked_object = marked("integration.execute", json!({ "data": 1 }));
         assert_eq!(marked_object["data"], 1);
         assert!(marked_object["untrusted_note"].is_string());
-        let wrapped = marked("file.read", json!([1, 2]));
+        let wrapped = marked("files.read", json!([1, 2]));
         assert_eq!(wrapped["result"], json!([1, 2]));
-        assert!(marked("project.get", json!({}))["untrusted_note"].is_string());
+        let answered = marked(
+            "app.misty.teams",
+            json!({ "content": [{ "type": "text", "text": "Fix the sign-in" }] }),
+        );
+        assert_eq!(answered["content"][0]["text"], "Fix the sign-in");
+        assert_eq!(answered["content"][1]["text"], NOTE);
         assert_eq!(
             marked("shell.run", json!({ "stdout": "x" })),
             json!({ "stdout": "x" })

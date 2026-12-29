@@ -16,11 +16,14 @@ vi.mock("@/features/app-windows", () => ({
     return windows.stop;
   },
   spaceWindow: () => windows.current,
+  useSpaceWindowStore: (select: (state: { identity: typeof windows.current }) => unknown) =>
+    select({ identity: windows.current }),
   switchSpaceWindow: windows.switchSpaceWindow,
 }));
 
 describe("keeping the window's Space in step with the Space list", () => {
   beforeEach(() => {
+    localStorage.clear();
     windows.current = { spaceId: "s1" };
     windows.startProfileWindow.mockClear();
     windows.stop.mockClear();
@@ -48,27 +51,27 @@ describe("keeping the window's Space in step with the Space list", () => {
     expect(windows.switchSpaceWindow).not.toHaveBeenCalled();
   });
 
-  it("returns Home after losing access to the current Space", () => {
+  it("moves to another Space after losing access to the current Space", () => {
     useSpacesStore.setState({ spaces: [{ id: "s2" }] as never, snapshotReady: true });
     render(<SpaceWindowBridge />);
-    expect(windows.switchSpaceWindow).toHaveBeenCalledWith(null);
+    expect(windows.switchSpaceWindow).toHaveBeenCalledWith("s2");
   });
 
-  it("keeps Home selected when Spaces load", () => {
+  it("opens the first Space when the window had none", () => {
     windows.current = { spaceId: null };
     useSpacesStore.setState({ spaces: [{ id: "s2" }] as never, snapshotReady: true });
     render(<SpaceWindowBridge />);
-    expect(windows.switchSpaceWindow).not.toHaveBeenCalled();
+    expect(windows.switchSpaceWindow).toHaveBeenCalledWith("s2");
   });
 
-  it("keeps Home selected across multiple shared Spaces", () => {
+  it("picks the first available Space across multiple shared Spaces", () => {
     windows.current = { spaceId: null };
     useSpacesStore.setState({
       spaces: [{ id: "s1" }, { id: "s2" }] as never,
       snapshotReady: true,
     });
     render(<SpaceWindowBridge />);
-    expect(windows.switchSpaceWindow).not.toHaveBeenCalled();
+    expect(windows.switchSpaceWindow).toHaveBeenCalledWith("s1");
   });
 
   it("leaves a window with no Space when the account has none", () => {

@@ -88,6 +88,20 @@ export function withRun(
   };
 }
 
+/** Shows a message that was just sent, until the server has its turn. */
+export function withSentRun(
+  thread: BotThreadState,
+  run: StructuredRunDescriptor,
+  requestId: string,
+): BotThreadState {
+  if (thread.runs.some((entry) => entry.run.id === run.id)) return thread;
+  return {
+    ...thread,
+    runs: [...thread.runs, { ...newRun(run, requestId), saved: true }],
+    activeRunId: run.id,
+  };
+}
+
 export function withEvent(
   thread: BotThreadState,
   runId: string,

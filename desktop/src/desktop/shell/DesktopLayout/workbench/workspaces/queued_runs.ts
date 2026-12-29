@@ -1,5 +1,4 @@
 import { Refused } from "@misty/work/host/refused";
-import { listConversations } from "@misty/work/conversation/conversations_api";
 import {
   listQueuedMessages,
   queuedMessageTopic,
@@ -14,21 +13,14 @@ import {
   useCollaborationStore,
   useComposerChoices,
 } from "@/features/agents/composer_controls";
-import { serverSession, useSessionRegistry, type AgentSession } from "@/features/sessions";
+import { useSessionRegistry } from "@/features/sessions";
 import { invoke } from "@/native/invoke";
-import { openWorkspace } from "./open_workspace";
-import { runKey, runPrompt, type RunnableSession } from "./run_prompt";
+import { runKey, runPrompt } from "./run_prompt";
+import { detailsOf, runnable, sessionOf, working, type Owner } from "./runnable_sessions";
 import { loadSavedTurns, settleOpenTurns, trackConversation } from "./session_saving";
-import { workspaceAgentId } from "./workspace_agent_profile";
 import { useWorkspaceStructuredSessionStore } from "./workspace_structured_session_store";
 
 const lookAgainMs = 30_000;
-
-interface Owner {
-  account: string;
-  deviceId: string;
-  scope: string;
-}
 
 /** A message whose signature this computer checked. `mode` is never freer than the computer allows. */
 interface TakenMessage {
@@ -38,41 +30,8 @@ interface TakenMessage {
   files: { name: string; mime_type: string; data_url: string }[];
 }
 
-const sessionOf = (id: string) => useWorkspaceStructuredSessionStore.getState().sessions[id];
-const working = (id: string) => Boolean(sessionOf(id)?.activeRunId);
-
 const finish = (id: string, refusal?: string) =>
   invoke<void>("host_queued_finish", { id, refusal: refusal ?? null });
-
-/** The conversation as this computer knows it. Ordinary chats can continue on any of the owner's computers. */
-async function registrySession({ account }: Owner, id: string): Promise<AgentSession> {
-  const known = useSessionRegistry.getState().sessionsById[id];
-  if (known) return known;
-  const row = (await listConversations(apiRequest)).find((item) => item.id === id);
-  if (!row) throw new Refused("This conversation is no longer available.");
-  return useSessionRegistry
-    .getState()
-    .upsertSession({ ...serverSession(account, row), activeDeviceId: "local" });
-}
-
-async function runnable(owner: Owner, id: string): Promise<RunnableSession> {
-  const { account, scope } = owner;
-  const session = await registrySession(owner, id);
-  const { workspaceId } = session;
-  // A server that can't be reached now isn't a refusal, so the message waits for it.
-  const { name, folder } = await openWorkspace(scope, account, workspaceId);
-  return {
-    conversationId: id,
-    workspaceId,
-    title: name,
-    folder,
-    spaceId: session.linkedSpaceId || undefined,
-    account,
-    agentId: workspaceAgentId(workspaceId),
-    engine: session.provider,
-    registrySessionId: id,
-  };
-}
 
 /** What the message chose stays chosen in the conversation, as if it was picked in the composer. */
 async function choose(account: string, id: string, { args, mode }: TakenMessage) {
@@ -105,13 +64,7 @@ async function run(owner: Owner, message: QueuedMessage): Promise<"waits" | void
     const runId = await engineRunId(runKey(session.workspaceId, taken.turn));
     // It started before, and Misty closed before it could say so.
     if (sessionOf(sessionId)?.runs.some((turn) => turn.run.id === runId)) return await finish(id);
-    trackConversation(account, {
-      id: sessionId,
-      workspaceId: session.workspaceId,
-      engineId: session.engine,
-      title: useSessionRegistry.getState().sessionsById[sessionId]?.agentName ?? session.title,
-      folder: session.folder,
-    });
+    trackConversation(account, detailsOf(session));
     await choose(account, sessionId, taken);
     if (working(sessionId)) return "waits";
     await new Promise<void>((started) => {

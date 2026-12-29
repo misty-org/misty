@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use project::run_snapshots::{self as snapshots, begin_record, finish_record};
+use misty_core::project::run_snapshots::{self as snapshots, begin_record, finish_record};
 use serde_json::Value;
 use tauri::{AppHandle, Manager, Runtime};
 
@@ -46,8 +46,8 @@ async fn folder_of<R: Runtime>(app: &AppHandle<R>, body: &Value) -> Option<PathB
         if let Some(ws) = requested_ws {
             let asked = PathBuf::from(&ws);
             if asked.is_absolute() && !account.is_empty() {
-                if let Ok(canonical) = ::files::fs::canonicalize(&asked) {
-                    if ::files::fs::is_dir(&canonical) {
+                if let Ok(canonical) = misty_core::files::fs::canonicalize(&asked) {
+                    if misty_core::files::fs::is_dir(&canonical) {
                         if let Ok(conn) = db.connect() {
                             if crate::engines::store::in_linked_project(&conn, &account, &canonical)
                                 .unwrap_or(false)
@@ -68,7 +68,7 @@ async fn folder_of<R: Runtime>(app: &AppHandle<R>, body: &Value) -> Option<PathB
     .await
     .ok()
     .flatten()?;
-    ::files::fs::is_dir(&folder).then_some(folder)
+    misty_core::files::fs::is_dir(&folder).then_some(folder)
 }
 
 pub(super) async fn before_run<R: Runtime>(app: &AppHandle<R>, run_id: &str, body: &Value) {

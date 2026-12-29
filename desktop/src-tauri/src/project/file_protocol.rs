@@ -2,7 +2,7 @@ use std::borrow::Cow;
 
 use tauri::{
     http::{header, Request, Response, StatusCode},
-    UriSchemeContext, UriSchemeResponder, Wry,
+    Runtime, UriSchemeContext, UriSchemeResponder,
 };
 
 use super::files::{image_mime, is_image};
@@ -13,8 +13,8 @@ pub const SCHEME: &str = "misty-file";
 
 const IMAGE_CSP: &str = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
 
-pub fn handle(
-    context: UriSchemeContext<'_, Wry>,
+pub fn handle<R: Runtime>(
+    context: UriSchemeContext<'_, R>,
     request: Request<Vec<u8>>,
     responder: UriSchemeResponder,
 ) {
@@ -63,10 +63,10 @@ async fn serve<R: tauri::Runtime>(
     }
     let mime = image_mime(&file);
     let body = tokio::task::spawn_blocking(move || {
-        if !::files::fs::is_file(&file) {
+        if !misty_core::files::fs::is_file(&file) {
             return Err(StatusCode::NOT_FOUND);
         }
-        ::files::fs::read(&file).map_err(|error| match error.kind() {
+        misty_core::files::fs::read(&file).map_err(|error| match error.kind() {
             std::io::ErrorKind::NotFound => StatusCode::NOT_FOUND,
             _ => StatusCode::FORBIDDEN,
         })

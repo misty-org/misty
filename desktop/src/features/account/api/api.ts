@@ -8,6 +8,7 @@ import {
 import { resolveAPIBase } from "@/api/deployment/api";
 import { desktopOs } from "@/shared/platform/desktop_os";
 import { addRequestCorrelation } from "@/shared/platform/request_correlation";
+import type { OwnerCodeAccount, ServerCapabilities } from "@misty/work/account/server_info";
 import { readAvatarDecoration, type AvatarDecoration } from "@/shared/lib/avatar_decoration";
 import { useUserStore } from "@/features/account/sessions/use_user_store";
 import type {
@@ -28,7 +29,10 @@ import {
 export { AccountAPIError, isAccountUnauthorizedError, SecondFactorRequired } from "./responses";
 type AccountMethod = "GET" | "POST" | "PUT" | "DELETE";
 export const accountAPI = {
-  googleAvailable: () => requestJson<{ enabled: boolean }>("GET", "/auth/google"),
+  serverCapabilities,
+  googleAvailable: async () => ({
+    enabled: (await serverCapabilities()).google_sign_in !== false,
+  }),
   beginGoogle: (reauthenticate = false, signal?: AbortSignal) =>
     requestJson<{ url: string; flow_token: string; expires_in: number }>(
       "POST",
@@ -60,6 +64,9 @@ export const accountAPI = {
     }),
   register: (body: unknown) =>
     requestJson<LoginResponse | { status: "confirm_email" }>("POST", "/register", body),
+  /** Makes the account that owns a server nobody owns yet, with the code the server gave once. */
+  claimWithOwnerCode: (account: OwnerCodeAccount) =>
+    requestJson<LoginResponse>("POST", "/auth/owner-code", account),
   answerSecondFactor: (challenge: string, code: string) =>
     requestJson<LoginResponse>("POST", "/auth/second-factor", { challenge, code }),
   startSecondFactor: (password?: string) =>
@@ -148,6 +155,9 @@ export const accountAPI = {
   },
   resolveBase: resolveAPIBase,
 };
+function serverCapabilities(): Promise<ServerCapabilities> {
+  return requestJson<ServerCapabilities>("GET", "/server/capabilities");
+}
 async function requestJson<T>(
   method: AccountMethod,
   path: string,
@@ -255,7 +265,9 @@ function shouldAttachAuthToken(path: string): boolean {
     "/setup-keys/redeem",
     "/auth/google",
     "/auth/google/complete",
+    "/auth/owner-code",
     "/auth/second-factor",
+    "/server/capabilities",
     "/logout",
   ].includes(path);
 }

@@ -60,8 +60,15 @@ it.each([null, { mode: "none" as const }])(
   },
 );
 
+it("offers a server of your own after Misty’s", () => {
+  renderAt();
+  fireEvent.click(screen.getByRole("button", { name: "Use my own server" }));
+  expect(screen.getByTestId("where").textContent).toBe("/server-setup");
+});
+
 it("keeps Sign in and Create account when adding an account", () => {
   renderAt({ addingAccount: true });
+  expect(screen.queryByRole("button", { name: "Use my own server" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Get started" })).toBeNull();
   expect(screen.getByRole("button", { name: "Create account" })).toBeTruthy();
 });

@@ -119,7 +119,7 @@ export async function buildRunBody(
       mode.id !== "supervised"
     )
       throw new Error(
-        "Gemini CLI requires supervised mode. Check the installed version in Settings.",
+        "Gemini CLI requires supervised mode. Check the installed version in Hub › Agents.",
       );
     // A model/effort left by a previous engine must never escape in the
     // top-level invocation or override the CLI’s existing local session.
@@ -137,6 +137,7 @@ export async function buildRunBody(
     ...(!input.delegatedFrom && input.workspaceFolder
       ? { workspace_folder: input.workspaceFolder }
       : {}),
+    ...(!input.delegatedFrom && input.page ? { on_page: input.page } : {}),
     ...(target?.worktree ? { worker_worktree: target.worktree } : {}),
     ...(target?.repo !== undefined ? { worker_repo: target.repo } : {}),
     ...(target?.baseBranch !== undefined ? { worker_base_branch: target.baseBranch } : {}),

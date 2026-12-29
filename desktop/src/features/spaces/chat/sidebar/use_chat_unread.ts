@@ -1,20 +1,44 @@
-import { useSpaceConversationList, useSpaceEveryoneUnread } from "@/features/spaces";
-import { noticesMuted, useMessageNotices } from "@/shared/lib/message_notices";
+import {
+  useSpaceConversationList,
+  useSpaceEveryoneUnread,
+  useSpacesConversations,
+  type SpaceConversation,
+} from "@/features/spaces";
+import {
+  noticesMuted,
+  useMessageNotices,
+  type MessageNoticePrefs,
+} from "@/shared/lib/message_notices";
+
+function unreadIn(
+  notices: MessageNoticePrefs,
+  spaceId: string,
+  conversations: readonly SpaceConversation[],
+  everyone: number,
+) {
+  return conversations.reduce(
+    (total, c) =>
+      c.readable === false || c.kind === "voice" || noticesMuted(notices, spaceId, c.id)
+        ? total
+        : total + Math.max(0, c.unread_count ?? 0),
+    noticesMuted(notices, spaceId, "") ? 0 : everyone,
+  );
+}
+
 export function useChatUnread(activeSpaceId: string, valid = true) {
   const { data } = useSpaceConversationList(activeSpaceId);
-  const general = useSpaceEveryoneUnread(activeSpaceId);
+  const everyone = useSpaceEveryoneUnread(activeSpaceId);
   const notices = useMessageNotices((state) => state.value);
-  if (!valid) return 0;
-  if (activeSpaceId) {
-    const generalUnread = noticesMuted(notices, activeSpaceId, "") ? 0 : general;
-    const channelUnread = (data ?? []).reduce(
-      (total, c) =>
-        c.readable === false || c.kind === "voice" || noticesMuted(notices, activeSpaceId, c.id)
-          ? total
-          : total + Math.max(0, c.unread_count ?? 0),
-      generalUnread,
-    );
-    return channelUnread;
-  }
-  return 0;
+  return valid && activeSpaceId ? unreadIn(notices, activeSpaceId, data ?? [], everyone) : 0;
+}
+
+/** What is unread in each of these Spaces. */
+export function useSpacesUnread(spaceIds: readonly string[]): Map<string, number> {
+  const notices = useMessageNotices((state) => state.value);
+  return new Map(
+    useSpacesConversations(spaceIds).map(({ spaceId, conversations, everyoneUnread }) => [
+      spaceId,
+      unreadIn(notices, spaceId, conversations, everyoneUnread),
+    ]),
+  );
 }

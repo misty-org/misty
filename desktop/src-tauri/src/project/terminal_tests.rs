@@ -57,6 +57,8 @@ async fn a_terminal_opens_only_in_a_linked_folder_of_a_profile_window() {
             None,
             None,
             None,
+            None,
+            None,
         )
     };
     let folder = fixture.folder.to_string_lossy().into_owned();
@@ -69,6 +71,8 @@ async fn a_terminal_opens_only_in_a_linked_folder_of_a_profile_window() {
             folder.clone(),
             80,
             24,
+            None,
+            None,
             Some(true),
             Some(true),
             None,
@@ -146,11 +150,16 @@ async fn a_terminal_opens_only_in_a_linked_folder_of_a_profile_window() {
             .unwrap_err(),
         GONE
     );
-    assert!(
-        project_terminal_resize(fixture.webview("window-31"), "t-none".into(), 100, 40)
-            .await
-            .is_ok()
-    );
+    assert!(project_terminal_resize(
+        fixture.webview("window-31"),
+        "t-none".into(),
+        100,
+        40,
+        None,
+        None
+    )
+    .await
+    .is_ok());
     close_window("window-32");
     assert!(!tracked().contains_key("t-taken"));
     let info = project_terminal_host_info(fixture.webview("window-31")).unwrap();
@@ -221,6 +230,8 @@ async fn mode_tabs_only_recover_in_their_original_window_and_space() {
             24,
             None,
             None,
+            None,
+            None,
             Some(scope.clone()),
         )
         .await
@@ -267,6 +278,8 @@ async fn mode_tabs_only_recover_in_their_original_window_and_space() {
             fixture.folder.to_string_lossy().into_owned(),
             80,
             24,
+            None,
+            None,
             Some(true),
             Some(true),
             Some(other),
@@ -386,7 +399,7 @@ async fn cold_restart_adoption_requires_matching_account_global_scope_and_folder
     note_window(window, ACCOUNT);
 
     let mine_id = "mode-terminal-adopted-mine";
-    let mk = |id: &str, account: Option<&str>, folder: PathBuf| protocol::TerminalInfo {
+    let mk = |id: &str, account: Option<&str>, folder: PathBuf| misty_core::protocol::TerminalInfo {
         id: id.into(),
         account: account.map(str::to_owned),
         window: "prev-window".into(),
@@ -397,10 +410,9 @@ async fn cold_restart_adoption_requires_matching_account_global_scope_and_folder
         title: Some("zsh".into()),
         resume_command: None,
         agent: None,
-        state: protocol::AgentState::Idle,
+        state: misty_core::protocol::AgentState::Idle,
         custom_label: None,
         cwd: None,
-        session_id: None,
     };
 
     record_adoptable(
@@ -440,6 +452,8 @@ async fn cold_restart_adoption_requires_matching_account_global_scope_and_folder
         wrong_folder,
         80,
         24,
+        None,
+        None,
         Some(true),
         Some(true),
         Some(global_scope.clone()),

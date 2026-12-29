@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import {
   ArrowDownWideNarrow,
   ArrowUpNarrowWide,
-  CalendarDays,
   ChartGantt,
   Kanban,
   List,
@@ -45,7 +44,6 @@ import type { TasksPageState } from "./use_tasks_page_state";
 const layoutIcons: Record<TaskLayout, typeof List> = {
   list: List,
   board: Kanban,
-  calendar: CalendarDays,
   timeline: ChartGantt,
 };
 const optionsOf = <Value extends string>(names: Record<Value, string>) =>

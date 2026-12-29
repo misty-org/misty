@@ -1,11 +1,10 @@
 mod workspace;
 
-#[cfg(desktop)]
 pub mod commands;
 
 use std::{path::Path, path::PathBuf, sync::Arc, time::Duration};
 
-use protocol::{ClientMessage, HostError, Reply};
+use misty_core::protocol::{ClientMessage, HostError, Reply};
 use serde::Serialize;
 use tokio::sync::watch;
 

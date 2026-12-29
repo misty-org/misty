@@ -2,10 +2,7 @@ import { Activity, Check, FileCode2, Laptop, Star, Trash2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button, MenuItem, PaneLoading, Text, notify } from "@misty/ui";
 import { DesktopSettingsRow as Row } from "@/features/settings";
-import { RemoteAccessRows } from "./RemoteAccessRows";
 import { DeviceEnvironmentDialog } from "./DeviceEnvironmentDialog";
-import { DeviceTrustSection } from "./DeviceTrustSection";
-import { AccountRecoverySection } from "./AccountRecoverySection";
 import { RemoveDeviceDialog, type RemovableDeviceTarget } from "./RemoveDeviceDialog";
 import type { AccountDeviceRow } from "@/features/account/api/account_types";
 import {
@@ -32,10 +29,8 @@ export function LiveHostDialog({
 
 export function ComputersSection({
   check,
-  listOnly = false,
 }: {
   check?(row: AccountDeviceRow): ReactNode;
-  listOnly?: boolean;
 } = {}) {
   const loaded = useHostsStore((state) => state.loaded);
   const failed = useHostsStore((state) => !!state.error);
@@ -72,21 +67,6 @@ export function ComputersSection({
   }, [inspecting, live]);
   return (
     <>
-      {!listOnly && <RemoteAccessRows />}
-      {!listOnly ? (
-        <Row
-          label="This computer’s environment"
-          description="Edit ~/.misty/environment.toml and inspect installed agent CLIs."
-        >
-          <Button
-            variant="secondary"
-            icon={FileCode2}
-            onClick={() => setConfiguringEnv({ id: "local", name: "This computer" })}
-          >
-            Configure
-          </Button>
-        </Row>
-      ) : null}
       {failed ? (
         <Row label="Couldn’t refresh computers">
           <Button variant="secondary" onClick={() => void load()}>
@@ -95,7 +75,7 @@ export function ComputersSection({
         </Row>
       ) : !loaded ? (
         <PaneLoading label="Reading computers" inline />
-      ) : !computers.length && listOnly ? (
+      ) : !computers.length ? (
         <Row
           label="No connected computers"
           description="Sign in to Misty on another supported computer to see it here."
@@ -182,12 +162,6 @@ export function ComputersSection({
             </Row>
           );
         })}
-      {!listOnly ? (
-        <>
-          <DeviceTrustSection />
-          <AccountRecoverySection />
-        </>
-      ) : null}
       <LiveHostDialog
         key={live?.id ?? ""}
         hostId={live?.id ?? null}

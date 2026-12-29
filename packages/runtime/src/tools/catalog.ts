@@ -1,35 +1,63 @@
 import rawCatalog from "./actions_generated.json" with { type: "json" };
 import type { ActionSafety, DomainSpec } from "./router.js";
+import { WINDOW_ACTIONS, type WindowAction } from "./window_actions_generated.js";
+
+export { WINDOW_ACTIONS, type WindowAction };
 
 export type ReadSensitivity = "public" | "private" | "outside";
 export type ActionHome = "host" | "window" | "browser";
+export type ActionCallers = "both" | "chat_only" | "bot_only";
+export type ActionExecution =
+  | "host_server"
+  | "host_local"
+  | "host_browser"
+  | "window"
+  | "desktop_app"
+  | "disallowed";
 export type UndoKind = "none" | "reverse_action" | "earlier_version" | "trash";
 export type ResultAudience = "owner_only" | "space_members" | "external";
 export type FixedLimit = "none" | "always_ask" | "never_for_bots" | "never";
 
+export interface CatalogPermissionSpec {
+  page: string;
+  rule: string;
+}
+
 export interface CatalogActionSpec {
+  id: string;
   domain: string;
   action: string;
+  title: string;
   summary: string;
   safety: ActionSafety;
+  idempotent: boolean;
   read_sensitivity: ReadSensitivity;
   home: ActionHome;
+  callers: ActionCallers;
+  execution: ActionExecution;
   undo: UndoKind;
   audience: ResultAudience;
   fixed_limit: FixedLimit;
   allowed_fields: readonly string[];
   required_fields: readonly string[];
   card_covered: boolean;
+  ask_read_only: boolean;
+  permission: CatalogPermissionSpec | null;
+  starts_more: boolean;
+  private_rule: boolean;
+  input_schema: Record<string, unknown>;
+  output_schema: Record<string, unknown>;
 }
 
 export interface ActionCatalogDocument {
   version: number;
   valid_desktop_pages: readonly string[];
   writable_setting_allowlist: readonly string[];
+  window_actions: readonly WindowAction[];
   actions: readonly CatalogActionSpec[];
 }
 
-export const ACTION_CATALOG = rawCatalog as ActionCatalogDocument;
+export const ACTION_CATALOG = rawCatalog as unknown as ActionCatalogDocument;
 
 export const VALID_DESKTOP_PAGES: ReadonlySet<string> = new Set(ACTION_CATALOG.valid_desktop_pages);
 
@@ -92,7 +120,7 @@ export function isPermanentlyDisallowed(domain: string, action: string): boolean
 }
 
 /**
- * Validates that every registered domain and action matches `actions_generated.json` verbatim:
+ * Validates that every registered window domain and action matches `actions_generated.json` verbatim:
  * zero permanently disallowed actions, matching safety tiers, exact field sets, and strict schemas.
  */
 export function validateDomainsAgainstCatalog<TCtx>(domains: readonly DomainSpec<TCtx>[]): void {

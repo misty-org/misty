@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { useLocation, useNavigate } from "react-router-dom";
 import { apiSessionInvalidEvent, readAPISessionGeneration } from "@/api/client/session";
 import { routes } from "@/shell";
-import { useSetupStore } from "@/features/account";
+import { useAuth, useSetupStore } from "@/features/account";
 import {
   agentAccountId,
   EnginesStep,
@@ -19,7 +19,7 @@ import {
 } from "@/features/app-windows";
 import type { EngineId } from "@/features/engine-config/channels";
 import { useSpacesStore } from "@/features/spaces";
-import { Button, PaneLoading, StepPage } from "@misty/ui";
+import { Button, InlineLink, PaneLoading, StepPage } from "@misty/ui";
 import { SpaceStep } from "./SpaceStep";
 
 const setupOwner = () =>
@@ -82,8 +82,13 @@ type Step = "space" | "agents" | "phone";
 function OnboardingView({ asksSpace, reset }: { asksSpace: boolean; reset(): void }) {
   const navigate = useNavigate();
   const location = useLocation();
+  const { accounts, logout } = useAuth();
   const from = (location.state as { from?: string } | null)?.from;
-  const [steps] = useState<Step[]>(asksSpace ? ["space", "agents", "phone"] : ["agents", "phone"]);
+  // Someone who lost their last Space has the rest set up already.
+  const [spaceOnly] = useState(() => asksSpace && useSetupStore.getState().welcomed);
+  const [steps] = useState<Step[]>(
+    spaceOnly ? ["space"] : asksSpace ? ["space", "agents", "phone"] : ["agents", "phone"],
+  );
   const [step, setStep] = useState<Step>(steps[0]!);
 
   const [ready, setReady] = useState<EngineId[]>([]);
@@ -120,9 +125,30 @@ function OnboardingView({ asksSpace, reset }: { asksSpace: boolean; reset(): voi
   };
 
   const page = { label: "Setup steps", steps: steps.length, current: steps.indexOf(step) };
+  const signOutFoot = (
+    <>
+      {accounts.length > 1 ? (
+        <>
+          <InlineLink onClick={() => navigate(routes.signIn, { state: { addingAccount: true } })}>
+            Switch account
+          </InlineLink>
+          {" or "}
+        </>
+      ) : null}
+      <InlineLink onClick={() => void logout()}>Sign out</InlineLink>
+    </>
+  );
 
   if (step === "space")
-    return <SpaceStep page={page} current={current} onDone={() => setStep("agents")} />;
+    return (
+      <SpaceStep
+        page={page}
+        current={current}
+        onDone={() =>
+          spaceOnly ? navigate(from ?? routes.agents, { replace: true }) : setStep("agents")
+        }
+      />
+    );
   if (step === "agents")
     return (
       <StepPage
@@ -131,6 +157,7 @@ function OnboardingView({ asksSpace, reset }: { asksSpace: boolean; reset(): voi
         wide
         title="Set up your agents"
         line="They run on this computer with your own accounts. Get at least one ready to go on."
+        foot={signOutFoot}
         actions={
           <Button
             variant="primary"

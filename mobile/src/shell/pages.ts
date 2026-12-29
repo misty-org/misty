@@ -1,3 +1,4 @@
+import type { RulePage } from "@misty/work/permissions/page_rules";
 import type { IssueStateFilter } from "@misty/work/git/issue_list";
 import type { DiffSource, PullRequestFilter } from "@misty/work/git/repository_requests";
 import type { StartedOnIssue } from "@misty/work/git/tracker_requests";
@@ -8,13 +9,13 @@ import type { ReviewedPull } from "@/repository/review_store";
 
 /** The pages pushed over the app's tabs, and what each needs. */
 export type Pages = {
-  /** `tab` is one to open on, such as from a notification. */
-  Home: { tab?: "work" | "chats" | "tasks" | "library"; /** Opens the calendar among the views of Tasks. */ calendar?: boolean } | undefined;
+  /** The open Space's pages and the person's Bots, as tabs. */
+  Home: undefined;
   Conversation: { id: string };
-  /** How a Bot is set up and what it does. Its thread is a conversation. */
+  /** How a Bot is set up and what it does. */
   Bot: { id: string };
-  /** Left out for a new Bot. */
-  BotEditor: { id: string } | undefined;
+  NewBot: undefined;
+  /** Everything one Bot was talked to about. Each is a conversation. */
   /** One side of a Bot. */
   BotPart: { id: string; part: "sites" | "automations" | "exchanges" | "audit" };
   BotAutomation: { botId: string; id: string };
@@ -29,7 +30,11 @@ export type Pages = {
   Overview: { id: string };
   /** What a conversation's helpers do beside the agent itself. */
   BackgroundTasks: { id: string };
-  /** The workspaces of every computer. */
+  /** A workspace several people of a Space work in. */
+  SharedWorkspace: { spaceId: string; id: string };
+  /** Without `id`, a new chat. */
+  SharedChat: { spaceId: string; workspaceId: string; id?: string };
+  /** The open Space's workspaces, on every computer. */
   Workspaces: undefined;
   /** `problem` is what went wrong while it was made. */
   Workspace: { id: string; problem?: string };
@@ -63,7 +68,7 @@ export type Pages = {
   /** The issues of a workspace's repository, where it is kept. */
   Issues: { workspaceId: string };
   Issue: { workspaceId: string; number: number; filter: IssueStateFilter; url?: string };
-  /** The pull requests and issues of every repository on the owner's computers. */
+  /** The pull requests and issues of the open Space's repositories. */
   Inbox: undefined;
   /** Linear and Jira issues, through a computer's sign-in to them. */
   Trackers: { computerId: string; /** The issue that was just saved, to show it. */ saved?: { tracker: ExternalTrackerProvider; key: string; at: number } };
@@ -92,7 +97,7 @@ export type Pages = {
   ChannelAccess: { spaceId: string; id: string };
   /** Its Space is needed for a task that isn't on a list this phone read. */
   Task: { id: string; spaceId: string };
-  /** The teams of every Space, with the ones put away. */
+  /** The open Space's teams, with the ones put away. */
   Teams: undefined;
   NewTeam: undefined;
   /** How a team is set up. */
@@ -108,13 +113,19 @@ export type Pages = {
   File: { id: string; version?: number };
   /** What a Library file is, and who changed it. */
   FileDetails: { id: string; tab?: "details" | "activity" };
+  /** The person's own, with the tasks that are due in every Space. */
+  Calendar: undefined;
+  /** What the person's agents run on and with. */
+  Hub: undefined;
+  /** Which agents each computer has. */
+  HubAgents: undefined;
+  /** How the owner's own server is doing. */
+  ServerStatus: undefined;
+  /** What agents may do on a page. */
+  AgentRules: { page: RulePage };
   Settings: undefined;
   /** What may reach the lock screen. */
   Notifications: undefined;
-  /** What the owner's agents remember. */
-  Memory: undefined;
-  /** One memory in full. */
-  MemoryItem: { id: string };
   /** A computer's skills and MCP servers. */
   Extensions: { computerId?: string } | undefined;
   Extension: { computerId: string; id: string };
@@ -168,6 +179,8 @@ export type Pages = {
   Server: undefined;
   /** What a new account still needs. */
   Setup: undefined;
+  /** Makes or joins a Space, for someone who is in none. */
+  FirstSpace: undefined;
   /** Covers the app while nothing in it can be used. */
   Stopped: undefined;
 };

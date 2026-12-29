@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use ::files::fs;
+use misty_core::files::fs;
 use base64::Engine as _;
 use serde::Serialize;
 use tauri::Webview;

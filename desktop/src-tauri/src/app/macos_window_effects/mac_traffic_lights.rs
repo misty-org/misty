@@ -1,24 +1,26 @@
-#![allow(unexpected_cfgs)]
-#![allow(deprecated)]
-
+#[cfg(target_os = "macos")]
+use tauri::Manager;
 use tauri::{AppHandle, Runtime, Webview};
 
 #[cfg(target_os = "macos")]
-use cocoa::{
-    appkit::{NSWindow, NSWindowStyleMask},
-    base::id,
-};
-
+use objc2::runtime::{AnyObject, Bool};
 #[cfg(target_os = "macos")]
-use objc::{class, msg_send, sel, sel_impl};
+use objc2::{class, msg_send};
+#[cfg(target_os = "macos")]
+use objc2_app_kit::{NSWindow, NSWindowStyleMask};
+#[cfg(target_os = "macos")]
+use objc2_foundation::{NSRect, NSString};
 
 #[cfg(target_os = "macos")]
 use std::ffi::c_void;
 
 #[cfg(target_os = "macos")]
+type ObjCId = *mut AnyObject;
+
+#[cfg(target_os = "macos")]
 unsafe extern "C" {
-    fn objc_setAssociatedObject(object: id, key: *const c_void, value: id, policy: usize);
-    fn objc_getAssociatedObject(object: id, key: *const c_void) -> id;
+    fn objc_setAssociatedObject(object: ObjCId, key: *const c_void, value: ObjCId, policy: usize);
+    fn objc_getAssociatedObject(object: ObjCId, key: *const c_void) -> ObjCId;
 }
 
 #[cfg(target_os = "macos")]
@@ -59,10 +61,10 @@ pub fn set_traffic_lights_visible<R: Runtime>(
         let distance = distance.unwrap_or(0.0);
         let rise = rise.unwrap_or(0.0);
         let seconds = duration_ms.unwrap_or(0.0) / 1000.0;
+        let ns_window = window.window().ns_window().map_err(|e| e.to_string())? as usize;
         window
-            .with_webview(move |webview| unsafe {
-                use cocoa::foundation::{NSRect, NSString};
-                let ns_window = webview.ns_window() as id;
+            .run_on_main_thread(move || unsafe {
+                let ns_window = ns_window as ObjCId;
                 if away_offset(ns_window).is_none() == visible {
                     return;
                 }
@@ -78,46 +80,54 @@ pub fn set_traffic_lights_visible<R: Runtime>(
                 } else {
                     "easeInEaseOut"
                 };
-                let mut moves: Vec<(id, f64, f64)> = Vec::with_capacity(3);
+                let mut moves: Vec<(ObjCId, f64, f64)> = Vec::with_capacity(3);
                 for kind in 0..3_i64 {
-                    let button: id = msg_send![ns_window, standardWindowButton: kind];
+                    let button: ObjCId = msg_send![ns_window, standardWindowButton: kind];
                     if button.is_null() {
                         continue;
                     }
                     if placed.is_some() {
-                        let _: () = msg_send![button, setHidden: cocoa::base::NO];
+                        let _: () = msg_send![button, setHidden: Bool::NO];
                     }
                     if constraints.is_null() {
                         continue;
                     }
-                    let _: () = msg_send![button, setWantsLayer: cocoa::base::YES];
+                    let _: () = msg_send![button, setWantsLayer: Bool::YES];
                     let (shown_x, shown_y) = in_flight(button);
-                    let leading: id = msg_send![constraints, objectAtIndex: (kind as usize) * 4];
+                    let leading: ObjCId =
+                        msg_send![constraints, objectAtIndex: (kind as usize) * 4];
                     let rest = rest_x + TRAFFIC_LIGHT_SPACING * kind as f64;
                     let target_x = if visible { rest } else { rest - distance };
                     let from_x: f64 = msg_send![leading, constant];
                     let _: () = msg_send![leading, setConstant: target_x];
-                    let top: id = msg_send![constraints, objectAtIndex: (kind as usize) * 4 + 1];
+                    let top: ObjCId =
+                        msg_send![constraints, objectAtIndex: (kind as usize) * 4 + 1];
                     let frame: NSRect = msg_send![button, frame];
                     let rest = rest_y - frame.size.height / 2.0;
                     let target_y = if visible { rest } else { rest - rise };
                     let from_y: f64 = msg_send![top, constant];
                     let _: () = msg_send![top, setConstant: target_y];
-                    let holder: id = msg_send![button, superview];
-                    let flipped: bool = !holder.is_null() && msg_send![holder, isFlipped];
+                    let holder: ObjCId = msg_send![button, superview];
+                    let flipped = if holder.is_null() {
+                        false
+                    } else {
+                        let flag: Bool = msg_send![holder, isFlipped];
+                        flag.as_bool()
+                    };
                     let drop = from_y - target_y;
                     let delta_y = if flipped { drop } else { -drop };
                     moves.push((button, from_x + shown_x - target_x, delta_y + shown_y));
                 }
-                let content_view: id = msg_send![ns_window, contentView];
+                let content_view: ObjCId = msg_send![ns_window, contentView];
                 if !content_view.is_null() {
-                    let root: id = msg_send![content_view, superview];
+                    let root: ObjCId = msg_send![content_view, superview];
                     if !root.is_null() {
                         let _: () = msg_send![root, layoutSubtreeIfNeeded];
                     }
                 }
-                let curve = NSString::alloc(cocoa::base::nil).init_str(curve);
-                let timing: id = msg_send![class!(CAMediaTimingFunction), functionWithName: curve];
+                let curve = NSString::from_str(curve);
+                let timing: ObjCId =
+                    msg_send![class!(CAMediaTimingFunction), functionWithName: &*curve];
                 for (button, delta_x, delta_y) in moves {
                     slide_layer(button, delta_x, delta_y, seconds, timing);
                 }
@@ -139,19 +149,18 @@ const SLIDE_KEYS: [&str; 2] = ["misty-lights-x", "misty-lights-y"];
 const SLIDE_PATHS: [&str; 2] = ["transform.translation.x", "transform.translation.y"];
 
 #[cfg(target_os = "macos")]
-unsafe fn in_flight(button: id) -> (f64, f64) {
-    use cocoa::foundation::NSString;
-    let layer: id = msg_send![button, layer];
+unsafe fn in_flight(button: ObjCId) -> (f64, f64) {
+    let layer: ObjCId = msg_send![button, layer];
     if layer.is_null() {
         return (0.0, 0.0);
     }
-    let presentation: id = msg_send![layer, presentationLayer];
+    let presentation: ObjCId = msg_send![layer, presentationLayer];
     if presentation.is_null() {
         return (0.0, 0.0);
     }
     let read = |path: &str| -> f64 {
-        let path = NSString::alloc(cocoa::base::nil).init_str(path);
-        let value: id = msg_send![presentation, valueForKeyPath: path];
+        let path = NSString::from_str(path);
+        let value: ObjCId = msg_send![presentation, valueForKeyPath: &*path];
         if value.is_null() {
             0.0
         } else {
@@ -162,110 +171,110 @@ unsafe fn in_flight(button: id) -> (f64, f64) {
 }
 
 #[cfg(target_os = "macos")]
-unsafe fn slide_layer(button: id, delta_x: f64, delta_y: f64, seconds: f64, timing: id) {
-    use cocoa::foundation::NSString;
-    let layer: id = msg_send![button, layer];
+unsafe fn slide_layer(button: ObjCId, delta_x: f64, delta_y: f64, seconds: f64, timing: ObjCId) {
+    let layer: ObjCId = msg_send![button, layer];
     if layer.is_null() {
         return;
     }
     for (index, delta) in [delta_x, delta_y].into_iter().enumerate() {
-        let key = NSString::alloc(cocoa::base::nil).init_str(SLIDE_KEYS[index]);
-        let _: () = msg_send![layer, removeAnimationForKey: key];
+        let key = NSString::from_str(SLIDE_KEYS[index]);
+        let _: () = msg_send![layer, removeAnimationForKey: &*key];
         if seconds <= 0.0 || delta.abs() < 0.5 {
             continue;
         }
-        let path = NSString::alloc(cocoa::base::nil).init_str(SLIDE_PATHS[index]);
-        let animation: id = msg_send![class!(CABasicAnimation), animationWithKeyPath: path];
-        let from: id = msg_send![class!(NSNumber), numberWithDouble: delta];
-        let to: id = msg_send![class!(NSNumber), numberWithDouble: 0.0_f64];
+        let path = NSString::from_str(SLIDE_PATHS[index]);
+        let animation: ObjCId = msg_send![class!(CABasicAnimation), animationWithKeyPath: &*path];
+        let from: ObjCId = msg_send![class!(NSNumber), numberWithDouble: delta];
+        let to: ObjCId = msg_send![class!(NSNumber), numberWithDouble: 0.0_f64];
         let _: () = msg_send![animation, setFromValue: from];
         let _: () = msg_send![animation, setToValue: to];
-        let _: () = msg_send![animation, setAdditive: cocoa::base::YES];
+        let _: () = msg_send![animation, setAdditive: Bool::YES];
         let _: () = msg_send![animation, setDuration: seconds];
         let _: () = msg_send![animation, setTimingFunction: timing];
-        let _: () = msg_send![layer, addAnimation: animation forKey: key];
+        let _: () = msg_send![layer, addAnimation: animation, forKey: &*key];
     }
 }
 
 #[cfg(target_os = "macos")]
-unsafe fn stored_pair(stored: id) -> (f64, f64) {
-    let x: id = msg_send![stored, objectAtIndex: 0_usize];
-    let y: id = msg_send![stored, objectAtIndex: 1_usize];
+unsafe fn stored_pair(stored: ObjCId) -> (f64, f64) {
+    let x: ObjCId = msg_send![stored, objectAtIndex: 0_usize];
+    let y: ObjCId = msg_send![stored, objectAtIndex: 1_usize];
     (msg_send![x, doubleValue], msg_send![y, doubleValue])
 }
 
 #[cfg(target_os = "macos")]
-unsafe fn pair_to_store(x: f64, y: f64) -> id {
-    let values: [id; 2] = [
+unsafe fn pair_to_store(x: f64, y: f64) -> ObjCId {
+    let values: [ObjCId; 2] = [
         msg_send![class!(NSNumber), numberWithDouble: x],
         msg_send![class!(NSNumber), numberWithDouble: y],
     ];
-    msg_send![class!(NSArray), arrayWithObjects: values.as_ptr() count: 2_usize]
+    msg_send![class!(NSArray), arrayWithObjects: values.as_ptr(), count: 2_usize]
 }
 
 #[cfg(target_os = "macos")]
-unsafe fn away_offset(ns_window: id) -> Option<(f64, f64)> {
+unsafe fn away_offset(ns_window: ObjCId) -> Option<(f64, f64)> {
     let key = &TRAFFIC_LIGHT_AWAY_ASSOCIATION_KEY as *const u8 as *const c_void;
     let stored = objc_getAssociatedObject(ns_window, key);
     (!stored.is_null()).then(|| stored_pair(stored))
 }
 
 #[cfg(target_os = "macos")]
-unsafe fn remember_away(ns_window: id, offset: Option<(f64, f64)>) {
+unsafe fn remember_away(ns_window: ObjCId, offset: Option<(f64, f64)>) {
     let key = &TRAFFIC_LIGHT_AWAY_ASSOCIATION_KEY as *const u8 as *const c_void;
     let stored = match offset {
         Some((x, y)) => pair_to_store(x, y),
-        None => cocoa::base::nil,
+        None => std::ptr::null_mut(),
     };
     objc_setAssociatedObject(ns_window, key, stored, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 #[cfg(target_os = "macos")]
-unsafe fn placement(ns_window: id) -> Option<(f64, f64)> {
+unsafe fn placement(ns_window: ObjCId) -> Option<(f64, f64)> {
     let key = &TRAFFIC_LIGHT_PLACEMENT_ASSOCIATION_KEY as *const u8 as *const c_void;
     let stored = objc_getAssociatedObject(ns_window, key);
     (!stored.is_null()).then(|| stored_pair(stored))
 }
 
 #[cfg(target_os = "macos")]
-unsafe fn remember_placement(ns_window: id, offset_x: f64, offset_y: f64) {
+unsafe fn remember_placement(ns_window: ObjCId, offset_x: f64, offset_y: f64) {
     let key = &TRAFFIC_LIGHT_PLACEMENT_ASSOCIATION_KEY as *const u8 as *const c_void;
     let stored = pair_to_store(offset_x, offset_y);
     objc_setAssociatedObject(ns_window, key, stored, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 #[cfg(target_os = "macos")]
-unsafe fn hide_buttons(ns_window: id) {
+unsafe fn hide_buttons(ns_window: ObjCId) {
     for kind in 0..3_i64 {
-        let button: id = msg_send![ns_window, standardWindowButton: kind];
+        let button: ObjCId = msg_send![ns_window, standardWindowButton: kind];
         if !button.is_null() {
-            let _: () = msg_send![button, setHidden: cocoa::base::YES];
+            let _: () = msg_send![button, setHidden: Bool::YES];
         }
     }
 }
 
 #[cfg(target_os = "macos")]
-unsafe fn show_buttons(ns_window: id) {
+unsafe fn show_buttons(ns_window: ObjCId) {
     for kind in 0..3_i64 {
-        let button: id = msg_send![ns_window, standardWindowButton: kind];
+        let button: ObjCId = msg_send![ns_window, standardWindowButton: kind];
         if !button.is_null() {
-            let _: () = msg_send![button, setHidden: cocoa::base::NO];
+            let _: () = msg_send![button, setHidden: Bool::NO];
         }
     }
 }
 
 #[cfg(target_os = "macos")]
-pub unsafe fn hold_traffic_lights(ns_window: id) -> bool {
+pub unsafe fn hold_traffic_lights(ns_window: ObjCId) -> bool {
     hold_buttons(ns_window)
 }
 
 #[cfg(target_os = "macos")]
+#[cfg_attr(test, allow(dead_code))]
 pub unsafe fn hold_traffic_lights_of(ns_window: *mut c_void) -> bool {
-    hold_buttons(ns_window as id)
+    hold_buttons(ns_window as ObjCId)
 }
 
 #[cfg(target_os = "macos")]
-unsafe fn hold_buttons(ns_window: id) -> bool {
+unsafe fn hold_buttons(ns_window: ObjCId) -> bool {
     if placement(ns_window).is_some() {
         return false;
     }
@@ -277,35 +286,40 @@ unsafe fn hold_buttons(ns_window: id) -> bool {
 pub fn release_traffic_lights_later<R: Runtime>(webview: Webview<R>) {
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(PLACEMENT_WAIT).await;
-        let _ = webview.with_webview(|webview| unsafe {
-            let ns_window = webview.ns_window() as id;
-            if placement(ns_window).is_none() {
-                position_traffic_lights(ns_window, -1.0, 0.0);
-            }
-        });
+        if let Ok(ns_window) = webview.window().ns_window() {
+            let ns_window = ns_window as usize;
+            let _ = webview.run_on_main_thread(move || unsafe {
+                let ns_window = ns_window as ObjCId;
+                if placement(ns_window).is_none() {
+                    position_traffic_lights(ns_window, -1.0, 0.0);
+                }
+            });
+        }
     });
 }
 
 #[cfg(target_os = "macos")]
 pub fn install() {
-    unsafe fn observe(name: &str, block: id) {
-        use cocoa::foundation::NSString;
-        let center: id = msg_send![class!(NSNotificationCenter), defaultCenter];
-        let name = NSString::alloc(cocoa::base::nil).init_str(name);
-        let _: id = msg_send![center,
-            addObserverForName: name
-            object: cocoa::base::nil
-            queue: cocoa::base::nil
-            usingBlock: block];
+    unsafe fn observe(name: &str, block: *const c_void) {
+        let center: ObjCId = msg_send![class!(NSNotificationCenter), defaultCenter];
+        let name = NSString::from_str(name);
+        let nil: ObjCId = std::ptr::null_mut();
+        let _: ObjCId = msg_send![
+            center,
+            addObserverForName: &*name,
+            object: nil,
+            queue: nil,
+            usingBlock: block
+        ];
     }
     let leaving = block2::RcBlock::new(|notification: *mut c_void| unsafe {
-        let window: id = msg_send![notification as id, object];
+        let window: ObjCId = msg_send![notification as ObjCId, object];
         if !window.is_null() && placement(window).is_some() {
             hide_buttons(window);
         }
     });
     let left = block2::RcBlock::new(|notification: *mut c_void| unsafe {
-        let window: id = msg_send![notification as id, object];
+        let window: ObjCId = msg_send![notification as ObjCId, object];
         if window.is_null() {
             return;
         }
@@ -314,7 +328,7 @@ pub fn install() {
         }
     });
     let stayed = block2::RcBlock::new(|notification: *mut c_void| unsafe {
-        let window: id = msg_send![notification as id, object];
+        let window: ObjCId = msg_send![notification as ObjCId, object];
         if !window.is_null() && placement(window).is_some() {
             show_buttons(window);
         }
@@ -322,37 +336,40 @@ pub fn install() {
     unsafe {
         observe(
             "NSWindowWillExitFullScreenNotification",
-            &*leaving as *const _ as id,
+            &*leaving as *const _ as *const c_void,
         );
         observe(
             "NSWindowDidExitFullScreenNotification",
-            &*left as *const _ as id,
+            &*left as *const _ as *const c_void,
         );
         observe(
             "NSWindowDidFailToExitFullScreenNotification",
-            &*stayed as *const _ as id,
+            &*stayed as *const _ as *const c_void,
         );
     }
     std::mem::forget((leaving, left, stayed));
 }
 
 #[cfg(target_os = "macos")]
-pub unsafe fn position_traffic_lights(ns_window: id, offset_x: f64, offset_y: f64) {
+pub unsafe fn position_traffic_lights(ns_window: ObjCId, offset_x: f64, offset_y: f64) {
     remember_placement(ns_window, offset_x, offset_y);
-    let style_mask = ns_window.styleMask();
-    if style_mask.contains(NSWindowStyleMask::NSFullScreenWindowMask) {
+    let Some(win) = (ns_window as *const NSWindow).as_ref() else {
+        return;
+    };
+    let style_mask = win.styleMask();
+    if style_mask.contains(NSWindowStyleMask::FullScreen) {
         return;
     }
 
-    let close_button: id = msg_send![ns_window, standardWindowButton: 0];
-    let miniaturize_button: id = msg_send![ns_window, standardWindowButton: 1];
-    let zoom_button: id = msg_send![ns_window, standardWindowButton: 2];
+    let close_button: ObjCId = msg_send![ns_window, standardWindowButton: 0_i64];
+    let miniaturize_button: ObjCId = msg_send![ns_window, standardWindowButton: 1_i64];
+    let zoom_button: ObjCId = msg_send![ns_window, standardWindowButton: 2_i64];
 
     if close_button.is_null() {
         return;
     }
 
-    let content_view = ns_window.contentView();
+    let content_view: ObjCId = msg_send![ns_window, contentView];
     if content_view.is_null() {
         return;
     }
@@ -362,9 +379,9 @@ pub unsafe fn position_traffic_lights(ns_window: id, offset_x: f64, offset_y: f6
         let _: () = msg_send![class!(NSLayoutConstraint), deactivateConstraints: previous];
     }
     let (away_x, away_y) = away_offset(ns_window).unwrap_or((0.0, 0.0));
-    let leading: id = msg_send![content_view, leadingAnchor];
-    let top: id = msg_send![content_view, topAnchor];
-    let mut constraints: Vec<id> = Vec::with_capacity(12);
+    let leading: ObjCId = msg_send![content_view, leadingAnchor];
+    let top: ObjCId = msg_send![content_view, topAnchor];
+    let mut constraints: Vec<ObjCId> = Vec::with_capacity(12);
     for (index, button) in [close_button, miniaturize_button, zoom_button]
         .iter()
         .enumerate()
@@ -373,24 +390,30 @@ pub unsafe fn position_traffic_lights(ns_window: id, offset_x: f64, offset_y: f6
             continue;
         }
         let button = *button;
-        let frame: cocoa::foundation::NSRect = msg_send![button, frame];
-        let _: () =
-            msg_send![button, setTranslatesAutoresizingMaskIntoConstraints: cocoa::base::NO];
-        let button_leading: id = msg_send![button, leadingAnchor];
-        let button_top: id = msg_send![button, topAnchor];
-        let width: id = msg_send![button, widthAnchor];
-        let height: id = msg_send![button, heightAnchor];
-        constraints.push(msg_send![button_leading,
-            constraintEqualToAnchor: leading
-            constant: TRAFFIC_LIGHT_DEFAULT_X + offset_x + TRAFFIC_LIGHT_SPACING * index as f64 - away_x]);
-        constraints.push(msg_send![button_top,
-            constraintEqualToAnchor: top
-            constant: TRAFFIC_LIGHT_DEFAULT_Y + offset_y - frame.size.height / 2.0 - away_y]);
+        let frame: NSRect = msg_send![button, frame];
+        let _: () = msg_send![button, setTranslatesAutoresizingMaskIntoConstraints: Bool::NO];
+        let button_leading: ObjCId = msg_send![button, leadingAnchor];
+        let button_top: ObjCId = msg_send![button, topAnchor];
+        let width: ObjCId = msg_send![button, widthAnchor];
+        let height: ObjCId = msg_send![button, heightAnchor];
+        constraints.push(msg_send![
+            button_leading,
+            constraintEqualToAnchor: leading,
+            constant: TRAFFIC_LIGHT_DEFAULT_X + offset_x + TRAFFIC_LIGHT_SPACING * index as f64 - away_x
+        ]);
+        constraints.push(msg_send![
+            button_top,
+            constraintEqualToAnchor: top,
+            constant: TRAFFIC_LIGHT_DEFAULT_Y + offset_y - frame.size.height / 2.0 - away_y
+        ]);
         constraints.push(msg_send![width, constraintEqualToConstant: frame.size.width]);
         constraints.push(msg_send![height, constraintEqualToConstant: frame.size.height]);
     }
-    let constraints: id = msg_send![class!(NSArray),
-        arrayWithObjects: constraints.as_ptr() count: constraints.len()];
+    let constraints: ObjCId = msg_send![
+        class!(NSArray),
+        arrayWithObjects: constraints.as_ptr(),
+        count: constraints.len()
+    ];
     let _: () = msg_send![class!(NSLayoutConstraint), activateConstraints: constraints];
     objc_setAssociatedObject(
         ns_window,
@@ -398,7 +421,7 @@ pub unsafe fn position_traffic_lights(ns_window: id, offset_x: f64, offset_y: f6
         constraints,
         OBJC_ASSOCIATION_RETAIN_NONATOMIC,
     );
-    let root: id = msg_send![content_view, superview];
+    let root: ObjCId = msg_send![content_view, superview];
     if !root.is_null() {
         let _: () = msg_send![root, layoutSubtreeIfNeeded];
     }

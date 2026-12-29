@@ -1,7 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
 import { checkBrowserOverlayTransparency } from "./browser_overlay_guard";
 import { notifyBrowserSettled } from "./browser_switch_handoff";
-import { browserWebviewSuspensions } from "./browser_runtime_sets";
+import {
+  browserWebviewSuspensions,
+  desiredVisibleRuntimeIds,
+  visibleRuntimeIds,
+} from "./browser_runtime_sets";
 
 let browserOverlayQueue = Promise.resolve();
 let browserPointerGestureActive = false;
@@ -57,7 +61,15 @@ function scheduleBrowserOverlayResume(): void {
   });
 }
 
+function hasActiveNativeBrowserPages(): boolean {
+  if (visibleRuntimeIds.size > 0 || desiredVisibleRuntimeIds.size > 0) return true;
+  if (typeof document === "undefined") return false;
+  return document.documentElement.hasAttribute("data-browser-page-presented");
+}
+
 function setBrowserOverlayActive(active: boolean): void {
+  if (active && !browserOverlayActive && !hasActiveNativeBrowserPages()) return;
+  if (!active && !browserOverlayActive) return;
   browserOverlayActive = active;
   if (active && typeof document !== "undefined") {
     document.documentElement.toggleAttribute("data-browser-overlay-active", true);

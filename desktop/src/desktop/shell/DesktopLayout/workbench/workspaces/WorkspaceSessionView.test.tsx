@@ -39,6 +39,9 @@ vi.mock("@/features/agents", async () => {
   const { useTerminalLive: realUseTerminalLive } =
     await import("@/features/agents/context-panel/terminal/terminal_live");
   return {
+    useOpenQuestions: () => [],
+    useActionQuestions: { setState: () => undefined },
+    OwnerQuestion: () => null,
     AgentAvatar: () => null,
     AgentWorkspaceFrame: ({
       header,
@@ -70,7 +73,6 @@ vi.mock("@/features/agents", async () => {
         getState: () => ({ toggleActivity: vi.fn(), togglePanel: vi.fn() }),
       },
     ),
-    useTerminalChat: () => ({ view: <div>Legacy terminal projection</div> }),
     useTerminalLive: realUseTerminalLive,
     watchTurnItems: vi.fn(),
   };
@@ -89,22 +91,19 @@ vi.mock("@/features/sessions", async (original) => ({
 
 const sessionId = "mode-terminal-agent-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 
-function renderSession(kind: "agent" | "terminal" = "agent") {
+function renderSession(provider = "claude") {
   return render(
     <WorkspaceSessionView
       tabs={<div>Tabs</div>}
-      terminal={null}
       scope="scope"
       account="usr_alex"
       workspaceId="ws-1"
       name="misty-org"
       overview={<div>Checkout overview</div>}
       session={{
-        kind,
-        title: kind === "agent" ? "Claude Code" : "zsh",
+        title: "Claude Code",
         target: sessionId,
-        provider: kind === "agent" ? "claude" : undefined,
-        mode: kind === "agent" ? "chat" : "terminal",
+        provider,
       }}
     />,
   );
@@ -177,12 +176,10 @@ describe("WorkspaceSessionView structured sessions", () => {
       fireEvent.click(screen.getByRole("button", { name: "Send message" }));
     });
     await waitFor(() => expect(mocks.runOnEngine).toHaveBeenCalledOnce());
-    const typing = await screen.findByText(/ is typing…$/);
-    expect(typing.closest('[data-slot="typing-line"]')?.getAttribute("role")).toBe("status");
+    expect(screen.queryByText(/ is typing…$/)).toBeNull();
     const first = mocks.runOnEngine.mock.calls[0]![0];
     expect(first.conversationId).toMatch(/^[a-zA-Z0-9_-]{1,128}$/);
     expect(first.agent.engine).toBe("claude");
-    expect(screen.queryByText("Legacy terminal projection")).toBeNull();
     expect((screen.getByLabelText("Message") as HTMLTextAreaElement).value).toBe("");
 
     // Enqueue 3 follow-up prompts while active run is streaming
@@ -234,7 +231,6 @@ describe("WorkspaceSessionView structured sessions", () => {
       finishFirst({ runId: "run_q_1", text: "First done" });
     });
     await waitFor(() => expect(mocks.runOnEngine).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(screen.queryByText(/ is typing…$/)).toBeNull());
     expect(mocks.runOnEngine).toHaveBeenLastCalledWith(
       expect.objectContaining({ prompt: "Follow-up A", conversationId: first.conversationId }),
     );
@@ -259,10 +255,10 @@ describe("WorkspaceSessionView structured sessions", () => {
     expect(await screen.findByText("Recovered")).toBeTruthy();
   });
 
-  it("keeps legacy shell sessions out of the conversation pane", () => {
-    renderSession("terminal");
+  it("says so when a saved session's agent is one Misty can't chat with", () => {
+    renderSession("amp");
     expect(screen.queryByTestId("terminal-view")).toBeNull();
-    expect(screen.getByText(/Toolkit → Terminal/)).toBeTruthy();
+    expect(screen.getByText(/Misty can’t chat with/)).toBeTruthy();
     expect(document.querySelector('[data-slot="workspace-agent-chat-stream"]')).toBeNull();
     expect(screen.queryByLabelText("Message")).toBeNull();
   });
@@ -275,18 +271,15 @@ describe("WorkspaceSessionView structured sessions", () => {
     render(
       <WorkspaceSessionView
         tabs={<div>Tabs</div>}
-        terminal={null}
         scope="scope"
         account="usr_alex"
         workspaceId="ws-orbit-a"
         name="Orbit"
         folder="/tmp/lab/orbit-a"
         session={{
-          kind: "agent",
           title: "Claude Code",
           target: "legacy:runtime:with:colons",
           provider: "claude",
-          mode: "chat",
         }}
       />,
     );
@@ -338,17 +331,14 @@ describe("WorkspaceSessionView structured sessions", () => {
       render(
         <WorkspaceSessionView
           tabs={null}
-          terminal={null}
           scope="scope"
           account="usr_alex"
           workspaceId="ws-1"
           name="misty-org"
           session={{
-            kind: "agent",
             title: "Fix it",
             target: other,
             provider: "claude",
-            mode: "chat",
           }}
         />,
       );

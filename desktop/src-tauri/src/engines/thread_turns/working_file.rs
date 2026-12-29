@@ -5,7 +5,7 @@ use crate::engines::{chat_folder, store};
 use crate::project::files::{read_file_blocking, FileContent};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
-use storage::store::Store;
+use misty_core::storage::store::Store;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -24,10 +24,10 @@ pub(super) struct WorkingFile {
 }
 
 fn exact_file(root: &Path, path: &Path) -> bool {
-    if !root.is_absolute() || !path.starts_with(root) || !::files::fs::is_file(path) {
+    if !root.is_absolute() || !path.starts_with(root) || !misty_core::files::fs::is_file(path) {
         return false;
     }
-    let Ok(real) = ::files::fs::canonicalize(path) else {
+    let Ok(real) = misty_core::files::fs::canonicalize(path) else {
         return false;
     };
     #[cfg(windows)]

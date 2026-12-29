@@ -3,6 +3,7 @@ import type * as Y from "yjs";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
 import { announceArtifact } from "@/features/spaces/artifacts/artifact_events";
 import { roomTransport } from "@/features/spaces/rooms/room_transport";
+import { followAgentVersions, mergeSaved } from "./agent_versions";
 
 export interface JsonRoomState {
   editable: boolean;
@@ -19,15 +20,24 @@ export interface JsonRoom {
   close(): void;
 }
 
+/** How a kind of file is read into a live document and written out of it. */
+export interface JsonCodec {
+  load(doc: Y.Doc, text: string): void;
+  save(doc: Y.Doc): string;
+  /** The document a file holds, for a kind that keeps it whole. Two of those merge. */
+  state?: (text: string) => Uint8Array;
+}
+
 const SAVE_QUIET_MS = 2500;
+const AGENT_ORIGIN = "agent-version";
 const decoder = new TextDecoder();
 
 export async function openJsonRoom(
   spaceId: string,
   fileId: string,
   _appId: string,
-  codec: { load(doc: Y.Doc, text: string): void; save(doc: Y.Doc): string },
-  options: { signal?: AbortSignal; notice(message: string): void },
+  codec: JsonCodec,
+  options: { signal?: AbortSignal; version: number; notice(message: string): void },
 ): Promise<JsonRoom> {
   const transport = await roomTransport();
   const client = openRoomClient({
@@ -41,6 +51,10 @@ export async function openJsonRoom(
   let saveTimer = 0;
   let edits = 0;
   let saveFailed = false;
+  let saved = 0;
+  let sending = false;
+  /** What was saved while nobody had the file open is read once, as it opens. */
+  let sinceLast: Promise<void> | undefined;
   let state: JsonRoomState = {
     editable: true,
     loaded: false,
@@ -87,28 +101,52 @@ export async function openJsonRoom(
     edits += 1;
     if (!state.unsaved) set({ unsaved: true });
     window.clearTimeout(saveTimer);
-    saveTimer = window.setTimeout(() => {
-      if (closed || !state.editable) return;
-      const saving = edits;
-      try {
-        const text = codec.save(client.doc);
-        const blob = new Blob([text], { type: "application/json" });
-        void artifactsAPI
-          .saveVersion(spaceId, fileId, blob)
-          .then((saved) => {
-            saveFailed = false;
-            announceArtifact(saved);
-            if (!closed && saving === edits) set({ unsaved: false });
-          })
-          .catch(reportFailedSave);
-      } catch {
-        reportFailedSave();
-      }
-    }, SAVE_QUIET_MS);
+    saveTimer = window.setTimeout(() => void save().catch(reportFailedSave), SAVE_QUIET_MS);
   };
 
+  const save = async () => {
+    // Saving before an agent's version is taken in would save over it.
+    await sinceLast;
+    await agents?.caughtUp();
+    if (closed || !state.editable || !state.unsaved) return;
+    const saving = edits;
+    const blob = new Blob([codec.save(client.doc)], { type: "application/json" });
+    sending = true;
+    const made = await artifactsAPI.saveVersion(spaceId, fileId, blob).finally(() => {
+      sending = false;
+    });
+    saved = made.current_version;
+    saveFailed = false;
+    announceArtifact(made);
+    if (!closed && saving === edits) set({ unsaved: false });
+  };
+
+  const { state: stateOf } = codec;
+  // Whoever may only look keeps it to themselves: the room takes nothing from them.
+  const merge = (saved: Uint8Array) =>
+    mergeSaved(client.doc, saved, state.editable ? AGENT_ORIGIN : client.origin);
+
+  const agents = stateOf
+    ? followAgentVersions({
+        spaceId,
+        fileId,
+        from: options.version,
+        take: async (bytes, version) => {
+          await ready;
+          if (closed) return;
+          const more = merge(stateOf(decoder.decode(bytes)));
+          // A save that is newer, or on its way, went out without the agent's words.
+          if (more || sending || version < saved) return scheduleSave();
+          // The file has all of it already, saved by the agent.
+          window.clearTimeout(saveTimer);
+          if (state.unsaved) set({ unsaved: false });
+        },
+        failed: () => options.notice("What an agent just changed here couldn't be loaded."),
+      })
+    : null;
+
   const onUpdate = (_update: Uint8Array, origin: unknown) => {
-    if (origin === "remote" || origin === "init-load") return;
+    if (origin === "remote" || origin === "init-load" || origin === AGENT_ORIGIN) return;
     scheduleSave();
   };
   client.doc.on("update", onUpdate);
@@ -118,6 +156,13 @@ export async function openJsonRoom(
       if (closed || options.signal?.aborted) return;
       readRole();
       const meta = client.doc.getMap<unknown>(FILE_META);
+      if (meta.get("loaded") !== undefined && stateOf)
+        sinceLast = artifactsAPI
+          .bytes(spaceId, fileId)
+          .then((bytes) => {
+            if (!closed) merge(stateOf(decoder.decode(bytes)));
+          })
+          .catch(() => undefined);
       if (meta.get("loaded") === undefined) {
         try {
           const blob = await artifactsAPI.content(spaceId, fileId);
@@ -163,6 +208,7 @@ export async function openJsonRoom(
       if (closed) return;
       closed = true;
       window.clearTimeout(saveTimer);
+      agents?.stop();
       client.doc.off("update", onUpdate);
       stopConn();
       stopProblem();

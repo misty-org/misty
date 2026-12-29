@@ -43,7 +43,7 @@ vi.mock("@/features/spaces", () => ({
   useSpacesConnection: (select: (state: unknown) => unknown) =>
     select({ state: mocks.connected ? "connected" : "off" }),
 }));
-vi.mock("@/features/settings", () => ({ openSettings: mocks.open }));
+vi.mock("@/shared/lib/hub_route", () => ({ openHubSection: mocks.open }));
 
 const device = (id: string, extra = {}) => ({
   id,
@@ -145,11 +145,11 @@ describe("Computers", () => {
     act(() => useHostsStore.getState().applyPresence("Studio", true, true));
     expect(screen.queryByText("Inspect Studio")).toBeNull();
   });
-  it("opens the real device management settings section without starting a session", async () => {
+  it("opens the devices in the Hub without starting a session", async () => {
     show();
     fireEvent.click(await screen.findByRole("button", { name: "Computers, 1 connected" }));
     fireEvent.click(screen.getByText("Manage computers"));
-    expect(mocks.open).toHaveBeenCalledWith("sessions");
+    expect(mocks.open).toHaveBeenCalledWith("connections");
     expect(mocks.invoke).not.toHaveBeenCalled();
   });
   it("does not fetch devices for a signed-out user", () => {

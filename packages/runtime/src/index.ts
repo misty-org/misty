@@ -1,6 +1,4 @@
 /** What the app uses to work in a Space: live rooms, room transports and the tools agents call. */
-export { joinAsAgent } from "./agents.js";
-export type { AgentInRoom } from "./agents.js";
 export { createDirectSpaceClients } from "./api_client.js";
 export type {
   ArtifactsClient,
@@ -25,23 +23,28 @@ export {
   ACTION_CATALOG,
   PERMANENTLY_DISALLOWED_ACTIONS,
   VALID_DESKTOP_PAGES,
+  WINDOW_ACTIONS,
   WRITABLE_SETTING_ALLOWLIST,
   getCatalogAction,
   isPermanentlyDisallowed,
+  requireCatalogAction,
   validateDomainsAgainstCatalog,
 } from "./tools/catalog.js";
-export type { ActionCatalogDocument, CatalogActionSpec } from "./tools/catalog.js";
-export { createMistyToolRouter } from "./tools/domains.js";
+export type {
+  ActionCatalogDocument,
+  CatalogActionSpec,
+  WindowAction,
+} from "./tools/catalog.js";
+export { WINDOW_ACTION_HANDLERS, createMistyToolRouter } from "./tools/domains.js";
 export type {
   AppControlHost,
-  DraftMessageOptions,
-  EditorDomainName,
-  EditorHandler,
   MistyToolContext,
   NativeDomainHandler,
   NativeDomainName,
+  WindowActionHandler,
 } from "./tools/domains.js";
-export { jsonResult, paginate, textResult } from "./tools/router.js";
+export { jsonResult, textResult } from "./tools/router.js";
+export type { DomainRouter } from "./tools/router.js";
 export { decodeToolInput } from "./tools/structured_input.js";
 export { CLOSE_CODES } from "./transport.js";
 export type {

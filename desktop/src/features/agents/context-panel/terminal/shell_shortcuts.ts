@@ -4,27 +4,22 @@ import { QuickCommandsContext } from "./quick_commands";
 import { useContext, useLayoutEffect, useRef, type RefObject } from "react";
 import { claimShortcuts, shortcutBindingMatches } from "@/features/shortcuts";
 import { terminalCommands } from "@/shared/shortcuts/terminal_commands";
-import { canFocusPane, hiddenPanel } from "./terminal_dom";
+import { hiddenPanel } from "./terminal_dom";
 import { scrollTerminalKey, terminalCycleKey } from "./mode_keys";
 import type { TerminalPaneActions } from "./TerminalContextMenu";
 
 interface Controls {
-  projected: boolean;
   quick?: () => void;
   paneActions?: TerminalPaneActions;
   close(): void;
   find?: () => void;
 }
 
-function actionFor(e: KeyboardEvent, { projected, paneActions, quick }: Controls) {
+function actionFor(e: KeyboardEvent, { quick }: Controls) {
   if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.getModifierState("AltGraph"))
     return;
   if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key !== "Insert" && !/^F\d+$/.test(e.key)) return;
   for (const { id } of terminalCommands) {
-    if (projected && id !== "terminal.toggleNativeChat" && id !== "terminal.copySessionId")
-      continue;
-    // Leave Misty's global Open Chat available without a matching saved session.
-    if (id === "terminal.toggleNativeChat" && !paneActions?.toggleNativeChat) continue;
     if (id === "tab.openQuickCommandsMenu" && !quick) continue;
     if (shortcutBindingMatches(id, e)) return id;
   }
@@ -85,15 +80,8 @@ function dispatch(
     case "terminal.setTitle":
       pane?.rename?.();
       break;
-    case "terminal.toggleNativeChat":
-      pane?.toggleNativeChat?.();
-      break;
     case "terminal.clearPaneTitle":
       pane?.clearTitle?.();
-      break;
-    case "terminal.copySessionId":
-      if (pane?.copySessionId) pane.copySessionId();
-      else notify({ tone: "error", message: "No verified agent session to copy." });
       break;
     case "terminal.closePane":
       close();
@@ -118,26 +106,21 @@ export function useShellShortcuts(
   useLayoutEffect(() => {
     latest.current = { ...controls, quick };
   });
-  const { projected } = controls;
   useLayoutEffect(() => {
     const host = hostRef.current;
-    const surface = projected
-      ? host?.parentElement?.querySelector<HTMLElement>('[data-slot="terminal-chat"]')
-      : host;
-    if (!enabled || !surface || !host) return;
+    if (!enabled || !host) return;
     const owner = () =>
-      surface.isConnected && !surface.closest(hiddenPanel) && !surface.closest("[data-tab-kept]");
-    const claim = claimShortcuts(surface, (event) => {
+      host.isConnected && !host.closest(hiddenPanel) && !host.closest("[data-tab-kept]");
+    const claim = claimShortcuts(host, (event) => {
       if (!owner()) return false;
       if (
-        !projected &&
-        (scrollTerminalKey(event) ||
-          terminalCycleKey(event) ||
-          (event.ctrlKey &&
-            !event.altKey &&
-            !event.metaKey &&
-            !event.shiftKey &&
-            /^[a-z]$/i.test(event.key)))
+        scrollTerminalKey(event) ||
+        terminalCycleKey(event) ||
+        (event.ctrlKey &&
+          !event.altKey &&
+          !event.metaKey &&
+          !event.shiftKey &&
+          /^[a-z]$/i.test(event.key))
       )
         return true;
       return !!actionFor(event, latest.current);
@@ -178,25 +161,19 @@ export function useShellShortcuts(
         action,
         term,
         latest.current,
-        () =>
-          terminal.current === term &&
-          !latest.current.projected &&
-          owner() &&
-          host.contains(document.activeElement),
+        () => terminal.current === term && owner() && host.contains(document.activeElement),
       );
     };
-    surface.addEventListener("keydown", down, true);
-    surface.addEventListener("keypress", release, true);
-    surface.addEventListener("keyup", release, true);
-    surface.addEventListener("focusout", reset, true);
-    if (projected && canFocusPane(surface))
-      surface.querySelector("button")?.focus({ preventScroll: true });
+    host.addEventListener("keydown", down, true);
+    host.addEventListener("keypress", release, true);
+    host.addEventListener("keyup", release, true);
+    host.addEventListener("focusout", reset, true);
     return () => {
       claim();
-      surface.removeEventListener("keydown", down, true);
-      surface.removeEventListener("keypress", release, true);
-      surface.removeEventListener("keyup", release, true);
-      surface.removeEventListener("focusout", reset, true);
+      host.removeEventListener("keydown", down, true);
+      host.removeEventListener("keypress", release, true);
+      host.removeEventListener("keyup", release, true);
+      host.removeEventListener("focusout", reset, true);
     };
-  }, [hostRef, terminal, enabled, projected]);
+  }, [hostRef, terminal, enabled]);
 }

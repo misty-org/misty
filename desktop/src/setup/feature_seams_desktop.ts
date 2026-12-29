@@ -49,7 +49,6 @@ import {
 } from "@/desktop/shell/DesktopLayout/workbench/workspaces/work_draft";
 import { useAttentionCounts } from "@/desktop/shell/DesktopLayout/attention";
 import { useFocusedRoute } from "@/desktop/shell/DesktopLayout/SpaceNavigator";
-import { remoteBotPath, useRemoteBots } from "@/desktop/shell/DesktopLayout/workbench/bot_registry";
 import { shortcutScope } from "@/features/shortcuts";
 import type { ShortcutScope } from "@/shared/shortcuts/shortcut_types";
 import { allBrowsingData, clearBrowsingData, personStore } from "@/features/browser";
@@ -58,9 +57,6 @@ import {
   projectRepositoryPort,
   followProjectCheckouts,
   blankOfficeFilesPort,
-  beginTeamRequest,
-  remoteBotsPort,
-  teamRequest,
   useSpacesStore,
   useWindowSpace,
 } from "@/features/spaces";
@@ -138,11 +134,6 @@ blankOfficeFilesPort.provide({
     import("@/features/spaces/sheets/sheets_native").then((m) => m.createBlankXlsxBytes()),
   createBlankPptxBytes: () =>
     import("@/features/spaces/slides/slides_native").then((m) => m.createBlankPptxBytes()),
-});
-teamRequest.provide(beginTeamRequest);
-remoteBotsPort.provide({
-  useBots: useRemoteBots,
-  routeFor: (botId) => remoteBotPath(botId),
 });
 
 accountResets.listen(clearRequestTraces);

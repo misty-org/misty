@@ -3,27 +3,27 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
-use protocol::SessionPaths;
+use misty_core::protocol::SessionPaths;
 
 #[cfg(windows)]
 use super::APP_VERSION;
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 pub(super) fn start(paths: &SessionPaths, program: &Path) -> std::io::Result<()> {
-    protocol::login_item::install(paths, program)?;
-    protocol::login_item::start(paths)
+    misty_core::protocol::login_item::install(paths, program)?;
+    misty_core::protocol::login_item::start(paths)
 }
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 pub(super) fn restart_platform(paths: &SessionPaths, program: &Path) -> std::io::Result<()> {
-    protocol::login_item::restart(paths, program)
+    misty_core::protocol::login_item::restart(paths, program)
 }
 
 #[cfg(windows)]
 pub(super) fn start(paths: &SessionPaths, program: &Path) -> std::io::Result<()> {
-    let program = protocol::login_item::versioned_copy(program, APP_VERSION)?;
-    protocol::login_item::install(paths, &program)?;
-    protocol::login_item::start_program(paths, &program)
+    let program = misty_core::protocol::login_item::versioned_copy(program, APP_VERSION)?;
+    misty_core::protocol::login_item::install(paths, &program)?;
+    misty_core::protocol::login_item::start_program(paths, &program)
 }
 
 #[cfg(windows)]

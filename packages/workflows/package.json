@@ -1,0 +1,19 @@
+{
+  "name": "@misty/workflows",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The workflows of the Automations page: their blocks, how references are read, and the engine that runs them.",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "sideEffects": ["./src/runtime/*.ts"],
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run src"
+  }
+}

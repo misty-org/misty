@@ -22,8 +22,9 @@ it("opens on the person's own tasks, and lists the Space's places and their team
   const names = sidebar()
     .getAllByRole("button")
     .map((button) => button.textContent);
-  for (const place of ["Inbox", "My tasks", "Calendar", "Home", "Projects", "Views", "More"])
+  for (const place of ["Inbox", "My tasks", "Home", "Projects", "Views", "More"])
     expect(names).toContain(place);
+  expect(names).not.toContain("Calendar");
   expect(names).toContain("Website");
   expect(names).toContain("Mobile");
   // One the person isn't in stands under Teams, not here.
@@ -108,17 +109,6 @@ it("reads the inbox with the keyboard, and takes a delete back with ⌘Z", async
   expect(server.restoreInbox).toHaveBeenCalledWith("studio", ["news-1"]);
 });
 
-it("follows a link to the calendar once, and shows the tasks on it", async () => {
-  open("/calendar");
-  const calendar = await screen.findByRole("list", { name: "Calendar" });
-  expect(within(calendar).getByText(/WEB-1 2026-12-28 mine/)).toBeTruthy();
-  expect(within(calendar).getByText(/WEB-2 no day theirs/)).toBeTruthy();
-  expect(screen.getByLabelText("Address").textContent).toBe("/tasks");
-  goTo("My tasks");
-  expect(await screen.findByText("Fix the header")).toBeTruthy();
-  expect(screen.queryByRole("list", { name: "Calendar" })).toBeNull();
-});
-
 it("follows a link into a team or a project", async () => {
   open("/tasks?team=app");
   expect(await screen.findByText("Swipe back")).toBeTruthy();
@@ -126,28 +116,6 @@ it("follows a link into a team or a project", async () => {
   open("/tasks?project=pricing");
   expect(await screen.findByRole("radio", { name: "Tasks" })).toBeTruthy();
   expect(screen.getAllByText("One plan pricing").length).toBeGreaterThan(0);
-});
-
-it("moves a task's day on the calendar and takes it back with ⌘Z", async () => {
-  open("/tasks?view=calendar");
-  fireEvent.click(await screen.findByRole("button", { name: "Move WEB-1" }));
-  await waitFor(() =>
-    expect(server.updateTask).toHaveBeenLastCalledWith("studio", "web-1", { due_on: "2027-01-02" }),
-  );
-  expect(await screen.findByText(/WEB-1 2027-01-02/)).toBeTruthy();
-  fireEvent.keyDown(screen.getByRole("list", { name: "Calendar" }), { key: "z", metaKey: true });
-  await waitFor(() =>
-    expect(server.updateTask).toHaveBeenLastCalledWith("studio", "web-1", { due_on: "2026-12-28" }),
-  );
-});
-
-it("plans time for a task without leaving its list", async () => {
-  server.planTask.mockResolvedValue({ when: "Mon, Dec 28, 9 AM", undo: vi.fn() });
-  open("/tasks?view=calendar");
-  fireEvent.click(await screen.findByRole("button", { name: "Plan WEB-2" }));
-  await waitFor(() =>
-    expect(server.planTask).toHaveBeenCalledWith(expect.objectContaining({ id: "web-2" })),
-  );
 });
 
 it("starts a task from C, and puts it where the page shows it", async () => {

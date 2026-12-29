@@ -1,7 +1,7 @@
 use super::*;
-use engine::adapter::TurnInput;
-use engine::items::InputIntent;
-use engine::{EngineKind, ThreadId, TurnId};
+use misty_agents::engine::adapter::TurnInput;
+use misty_agents::engine::items::InputIntent;
+use misty_agents::engine::{EngineKind, ThreadId, TurnId};
 
 fn ask(kind: RequestKind, input: Value, plan_approved: bool) -> GateAsk {
     GateAsk {
@@ -106,10 +106,10 @@ fn a_plan_changes_nothing_until_it_is_approved() {
 
 #[test]
 fn a_recorded_codex_turn_projects_its_patch_and_command_as_tool_rows() {
-    use engine::codex::translate::{Effect, State};
-    use engine::output::EngineOutput;
+    use misty_agents::engine::codex::translate::{Effect, State};
+    use misty_agents::engine::output::EngineOutput;
     let fixture =
-        include_str!("../../crates/engine/testdata/codex/edit_passes_command_asks.ndjson");
+        include_str!("../../crates/misty-agents/testdata/codex/edit_passes_command_asks.ndjson");
     let mut state = State::new(ThreadId::from("thread"), None, false);
     let mut projector = crate::engines::item_projection::Projector::default();
     let mut payloads = Vec::new();

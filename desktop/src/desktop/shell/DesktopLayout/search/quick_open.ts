@@ -6,7 +6,7 @@ import { workspaceStatus } from "@misty/ui";
 import type { WorkspaceView } from "@/features/app-windows";
 import { fieldScore } from "@/features/search";
 import {
-  useWorkspaceCatalog,
+  useSpaceWorkspaces,
   workspacePath,
 } from "@/desktop/shell/DesktopLayout/workbench/workspaces/catalog";
 import { icon } from "./SearchIcons";
@@ -50,7 +50,7 @@ export function useQuickOpenRows(
   openIn: (route: string, place: OpenIn) => void,
 ) {
   const source = scoped(input);
-  const { items } = useWorkspaceCatalog(source?.scope);
+  const { items } = useSpaceWorkspaces(source?.scope);
   const live = useRef<{ source: typeof source; items: typeof items } | undefined>(undefined);
   useLayoutEffect(() => {
     live.current = { source, items };

@@ -1,51 +1,13 @@
-import { beforeEach, describe, expect, it } from "vitest";
-import {
-  defaultPageContext,
-  getPageSpaceContext,
-  pageContextKey,
-  pageSpaceContext,
-  updatePageSpaceContext,
-} from "./page_space_context";
+import { expect, it } from "vitest";
+import { normalizeSocialView } from "./page_space_context";
 
-describe("page_space_context", () => {
-  const key = pageContextKey("acct-1", "personal", "win-1");
+it("reads what each page kept before a window had one Space", () => {
+  expect(normalizeSocialView({ chatsSpaceId: "a", chatsView: "dms" })).toBe("dms");
+  expect(normalizeSocialView({ chatsSpaceId: "a" })).toBeUndefined();
+});
 
-  beforeEach(() => {
-    pageSpaceContext.set(key, defaultPageContext);
-  });
-
-  it("defaults to channels view and all tasks", () => {
-    expect(getPageSpaceContext(key)).toEqual({
-      chatsSpaceId: null,
-      chatsView: "channels",
-      librarySpaceId: null,
-      tasksContext: "all",
-    });
-  });
-
-  it("updates chats, chatsView, library, and tasks independently", () => {
-    updatePageSpaceContext(key, { chatsSpaceId: "space-a", chatsView: "dms" });
-    expect(getPageSpaceContext(key)).toEqual({
-      chatsSpaceId: "space-a",
-      chatsView: "dms",
-      librarySpaceId: null,
-      tasksContext: "all",
-    });
-
-    updatePageSpaceContext(key, { librarySpaceId: "space-b" });
-    expect(getPageSpaceContext(key)).toEqual({
-      chatsSpaceId: "space-a",
-      chatsView: "dms",
-      librarySpaceId: "space-b",
-      tasksContext: "all",
-    });
-
-    updatePageSpaceContext(key, { tasksContext: "agents" });
-    expect(getPageSpaceContext(key)).toEqual({
-      chatsSpaceId: "space-a",
-      chatsView: "dms",
-      librarySpaceId: "space-b",
-      tasksContext: "agents",
-    });
-  });
+it("reads its own value and nothing else", () => {
+  expect(normalizeSocialView("channels")).toBe("channels");
+  expect(normalizeSocialView("everything")).toBeUndefined();
+  expect(normalizeSocialView(null)).toBeUndefined();
 });

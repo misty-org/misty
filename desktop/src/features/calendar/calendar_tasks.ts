@@ -22,8 +22,12 @@ export interface CalendarPageProps {
   /** The page's own rows, over the calendar. */
   toolbar?: ReactNode[];
   toolbarLine?: boolean;
+  /** The place in the page's sidebar header for the search box. */
+  sidebarHeaderSlot?: HTMLElement | null;
   /** The place in the page's sidebar for the month, the calendars and what is still to plan. */
   sidebarSlot?: HTMLElement | null;
+  /** Opens the page's sidebar when it is hidden (for example when pressing `/` to search). */
+  onShowSidebar?: () => void;
   /** What the page shows at the end, such as the open task, in place of the calendar's details. */
   end?: FramedPageColumn | null;
   tasks: readonly CalendarTask[];

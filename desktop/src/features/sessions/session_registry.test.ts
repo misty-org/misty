@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { classifySessionStatus, isAgentRuntimeSession, useSessionRegistry } from "./index";
+import { classifySessionStatus, runsAgent, useSessionRegistry } from "./index";
 
 describe("SessionRegistry", () => {
   beforeEach(() => {
@@ -17,47 +17,45 @@ describe("SessionRegistry", () => {
     expect(classifySessionStatus(undefined)).toBe("idle");
   });
 
-  it("excludes ordinary shell terminals while adopting local, SSH, and paired agent sessions without duplicates", () => {
+  it("holds chats only, and shows what the terminal behind an older one is doing", () => {
     const reg = useSessionRegistry.getState();
-    reg.reconcileLiveTerminals("local-1", "misty", "main", [
-      { id: "mode-terminal-shell-1", agent: null, state: "idle", title: "zsh" },
-      { id: "mode-terminal-agent-1", agent: "Claude", state: "working", title: "Refactoring" },
-      {
-        id: "bridge-agent-2",
-        agent: "Codex",
-        state: "blocked",
-        title: "Approve edit",
-        deviceId: "ssh:studio",
-        deviceName: "Mac Studio",
-      },
-      {
-        id: "paired:dev2:agent-3:/work/misty",
-        agent: "Gemini",
-        state: "idle",
-        deviceId: "device:dev2",
-        deviceName: "Mac Mini",
-      },
-    ]);
+    const chat = {
+      account: "acc_1",
+      workspaceId: "local-1",
+      workspaceName: "misty",
+      checkoutId: "main",
+      activeDeviceId: "local",
+      agentName: "Refactoring",
+      provider: "claude",
+      model: "",
+      status: "idle",
+      statusDetail: "",
+    } as const;
+    reg.upsertSession({ ...chat, sessionId: "sess_pty_mode-terminal-agent-1" });
+    reg.upsertSession({ ...chat, sessionId: "sess_pty_mode-terminal-3" });
+    const live = (state: string) =>
+      reg.reconcileLiveTerminals([
+        { id: "mode-terminal-agent-1", agent: "claude", state },
+        // No chat is held with these. The last one is the person's own terminal, whatever was saved.
+        { id: "mode-terminal-agent-2", agent: "codex", state },
+        { id: "mode-terminal-3", agent: "claude", state },
+      ]);
+    live("working");
+    live("blocked");
+    live("blocked");
 
-    // Re-running reconciliation must NOT duplicate sessions
-    reg.reconcileLiveTerminals("local-1", "misty", "main", [
-      { id: "mode-terminal-agent-1", agent: "Claude", state: "idle", title: "Done" },
-    ]);
+    expect(useSessionRegistry.getState().listAgentSessions()).toHaveLength(2);
+    const older = useSessionRegistry.getState().findByRuntimeId("mode-terminal-agent-1");
+    expect(older).toMatchObject({ agentName: "Refactoring", status: "needs_you" });
+    expect(older?.bindings.map((b) => b.ptyId)).toEqual(["mode-terminal-agent-1"]);
+    expect(useSessionRegistry.getState().findByRuntimeId("mode-terminal-agent-2")).toBeUndefined();
+    const own = useSessionRegistry.getState().sessionsById["sess_pty_mode-terminal-3"];
+    expect(own).toMatchObject({ status: "idle", bindings: [] });
+  });
 
-    const list = useSessionRegistry.getState().listAgentSessions();
-    expect(list).toHaveLength(3);
-    expect(list.some((s) => s.bindings.some((b) => b.ptyId === "mode-terminal-shell-1"))).toBe(
-      false,
-    );
-    expect(isAgentRuntimeSession({ id: "mode-terminal-shell-1", agent: null })).toBe(false);
-
-    const claude = useSessionRegistry.getState().findByRuntimeId("mode-terminal-agent-1");
-    expect(claude?.status).toBe("idle");
-
-    const codex = useSessionRegistry.getState().findByRuntimeId("bridge-agent-2");
-    expect(codex?.status).toBe("needs_you");
-    expect(codex?.activeDeviceId).toBe("ssh:studio");
-    expect(codex?.bindings[0]?.kind).toBe("terminal_pty");
+  it("tells a terminal an agent works in from a shell", () => {
+    expect(runsAgent({ agent: "claude" })).toBe(true);
+    for (const agent of [null, undefined, "", " "]) expect(runsAgent({ agent })).toBe(false);
   });
 
   it("preserves logical sessionId and bumps ownerLeaseEpoch when switching devices", () => {

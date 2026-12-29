@@ -8,16 +8,31 @@ import { workspaceViewHasUnsavedChanges } from "@/features/app-windows/recovery/
 import { desktopPageFromRoute, isLibraryPath } from "./route_surface";
 import type { WorkspaceLayout, WorkspaceTab } from "./workspace_views";
 
-export type MistyPage = "work" | "tasks" | "memory" | "hub" | "chats" | "library";
+export type MistyPage =
+  | "work"
+  | "bots"
+  | "automations"
+  | "tasks"
+  | "chats"
+  | "library"
+  | "calendar"
+  | "hub"
+  | "browser"
+  | "files";
 
 export function pageOfRoute(route: string): MistyPage {
   const [path = "", rawQuery = ""] = route.split("#")[0]!.split("?");
   const page = desktopPageFromRoute(path);
-  if (page === "memory") return page;
+  if (
+    page === "bots" ||
+    page === "automations" ||
+    page === "calendar" ||
+    page === "browser" ||
+    page === "files"
+  )
+    return page;
   if (page === "agent-tasks" || /^\/spaces\/[^/]+\/tasks(?:\/|$)/.test(path)) return "tasks";
   if (page === "hub" || page === "skills") return "hub";
-  const query = new URLSearchParams(rawQuery);
-  if (query.get("work") === "1" || query.has("thread")) return "work";
   if (path === "/library" || path.startsWith("/library/") || isLibraryPath(path)) return "library";
   if (
     path === "/chats" ||
@@ -25,6 +40,8 @@ export function pageOfRoute(route: string): MistyPage {
     /^\/spaces\/[^/]+\/(?:social|chat|voice)(?:\/|$)/.test(path)
   )
     return "chats";
+  const query = new URLSearchParams(rawQuery);
+  if (query.get("work") === "1" || query.has("thread")) return "work";
   return "work";
 }
 

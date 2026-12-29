@@ -7,7 +7,7 @@ use serde::Serialize;
 use tauri::{
     menu::{IsMenuItem, Menu, MenuItem, PredefinedMenuItem},
     tray::{TrayIcon, TrayIconBuilder},
-    AppHandle, Emitter, Manager, Runtime, Wry,
+    AppHandle, DynRuntime, Emitter, Manager, Runtime,
 };
 
 const TRAY_ID: &str = "misty";
@@ -37,7 +37,7 @@ struct TrayMenuState {
     update: Option<String>,
 }
 
-static APP: OnceLock<AppHandle<Wry>> = OnceLock::new();
+static APP: OnceLock<AppHandle<DynRuntime>> = OnceLock::new();
 
 #[path = "tray_glyphs.rs"]
 mod glyphs;
@@ -48,16 +48,16 @@ pub(crate) use windows::show_main_window;
 use windows::to_main_window;
 
 struct BuiltMenu {
-    menu: Menu<Wry>,
+    menu: Menu<DynRuntime>,
     glyphs: Vec<Option<Glyph>>,
 }
 
 pub struct MistyTrayState {
-    _tray_icon: TrayIcon<Wry>,
+    _tray_icon: TrayIcon<DynRuntime>,
     menu: Mutex<TrayMenuState>,
 }
 
-pub fn setup(app: &tauri::App<Wry>) -> Result<(), String> {
+pub fn setup(app: &tauri::App<DynRuntime>) -> Result<(), String> {
     let handle = app.handle();
     let built = build_menu(handle, &TrayMenuState::default())?;
     let builder = TrayIconBuilder::with_id(TRAY_ID)
@@ -65,9 +65,7 @@ pub fn setup(app: &tauri::App<Wry>) -> Result<(), String> {
         .menu(&built.menu)
         .show_menu_on_left_click(cfg!(not(windows)));
     #[cfg(target_os = "macos")]
-    let builder = builder
-        .icon(super::tray_mark::image())
-        .icon_as_template(true);
+    let builder = builder.icon_templated(super::tray_mark::image());
     #[cfg(not(target_os = "macos"))]
     let builder = builder.icon(
         tauri::image::Image::from_bytes(TRAY_ICON)
@@ -98,11 +96,11 @@ pub fn setup(app: &tauri::App<Wry>) -> Result<(), String> {
     Ok(())
 }
 
-fn build_menu(app: &AppHandle<Wry>, state: &TrayMenuState) -> Result<BuiltMenu, String> {
+fn build_menu(app: &AppHandle<DynRuntime>, state: &TrayMenuState) -> Result<BuiltMenu, String> {
     let error = |error: tauri::Error| format!("Could not build the menu bar menu: {error}");
     let menu = Menu::new(app).map_err(error)?;
     let mut glyphs: Vec<Option<Glyph>> = Vec::new();
-    let mut add = |item: &dyn IsMenuItem<Wry>, glyph: Option<Glyph>| -> Result<(), String> {
+    let mut add = |item: &dyn IsMenuItem<DynRuntime>, glyph: Option<Glyph>| -> Result<(), String> {
         menu.append(item).map_err(error)?;
         glyphs.push(glyph);
         Ok(())
@@ -157,7 +155,7 @@ fn build_menu(app: &AppHandle<Wry>, state: &TrayMenuState) -> Result<BuiltMenu, 
     Ok(BuiltMenu { menu, glyphs })
 }
 
-pub(crate) fn refresh(app: &AppHandle<Wry>) {
+pub(crate) fn refresh(app: &AppHandle<DynRuntime>) {
     let Some(tray_state) = app.try_state::<MistyTrayState>() else {
         return;
     };
@@ -174,7 +172,7 @@ pub(crate) fn refresh(app: &AppHandle<Wry>) {
     set_glyphs(app, built.glyphs);
 }
 
-pub(crate) fn show_count(app: &AppHandle<Wry>, text: Option<&str>) {
+pub(crate) fn show_count(app: &AppHandle<DynRuntime>, text: Option<&str>) {
     let Some(tray) = app.tray_by_id(TRAY_ID) else {
         return;
     };
@@ -202,7 +200,7 @@ pub(crate) fn changed() {
     }
 }
 
-fn update(app: &AppHandle<Wry>, change: impl FnOnce(&mut TrayMenuState) -> bool) {
+fn update(app: &AppHandle<DynRuntime>, change: impl FnOnce(&mut TrayMenuState) -> bool) {
     let Some(tray_state) = app.try_state::<MistyTrayState>() else {
         return;
     };
@@ -215,7 +213,7 @@ fn update(app: &AppHandle<Wry>, change: impl FnOnce(&mut TrayMenuState) -> bool)
     }
 }
 
-pub fn handle_menu_event(app: &AppHandle<Wry>, id: &str) {
+pub fn handle_menu_event(app: &AppHandle<DynRuntime>, id: &str) {
     match id {
         OPEN => {
             let _ = show_main_window(app);
@@ -237,7 +235,7 @@ pub fn handle_menu_event(app: &AppHandle<Wry>, id: &str) {
 #[tauri::command]
 pub fn tray_update(
     webview: tauri::Webview,
-    app: AppHandle<Wry>,
+    app: AppHandle<DynRuntime>,
     version: String,
 ) -> Result<(), String> {
     if !crate::browser::app_windows::is_person_window(webview.label()) {
@@ -256,7 +254,7 @@ pub fn tray_update(
 #[tauri::command]
 pub fn app_set_tray_hidden(
     webview: tauri::Webview,
-    app: AppHandle<Wry>,
+    app: AppHandle<DynRuntime>,
     hidden: bool,
 ) -> Result<(), String> {
     if !crate::browser::app_windows::is_person_window(webview.label()) {

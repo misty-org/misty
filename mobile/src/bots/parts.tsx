@@ -1,5 +1,5 @@
-import { IconButton, SectionHeading, Text } from "@misty/ui-native";
-import { Plus } from "lucide-react-native";
+import { Icon, IconButton, SectionHeading, Text } from "@misty/ui-native";
+import { Plus, type LucideIcon } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { View } from "react-native";
 
@@ -10,5 +10,21 @@ export const Section = ({ title, count, add, children }: { title: string; count?
   <View className="gap-1">
     <SectionHeading title={title} count={count} end={add ? <IconButton icon={Plus} {...add} /> : undefined} />
     {children}
+  </View>
+);
+
+/** Something a job left behind, in its chat: what it is, and what can be done about it. */
+export const Left = ({ icon, face, title, line, end, actions, children }: { icon?: LucideIcon; face?: ReactNode; title: string; line?: string; end?: ReactNode; actions?: ReactNode; children?: ReactNode }) => (
+  <View className="mx-3 gap-3 rounded-xl bg-row-hover p-3.5">
+    <View className="flex-row items-start gap-3">
+      {face ?? (icon ? <View className="h-[22px] justify-center"><Icon icon={icon} color="cream-muted" /></View> : null)}
+      <View className="min-w-0 flex-1">
+        <Text tone="bright" weight="medium">{title}</Text>
+        {line ? <Text size="meta" tone="muted">{line}</Text> : null}
+      </View>
+      {end}
+    </View>
+    {children}
+    {actions ? <View className="flex-row flex-wrap justify-end gap-2">{actions}</View> : null}
   </View>
 );

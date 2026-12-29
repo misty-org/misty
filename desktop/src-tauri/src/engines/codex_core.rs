@@ -3,11 +3,11 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use engine::adapter::{RuntimePolicy, Selection};
-use engine::approvals::RequestKind;
-use engine::gate::{GateAsk, GateVerdict};
-use engine::hosted::HostedSpec;
-use engine::items::Attachment;
+use misty_agents::engine::adapter::{RuntimePolicy, Selection};
+use misty_agents::engine::approvals::RequestKind;
+use misty_agents::engine::gate::{GateAsk, GateVerdict};
+use misty_agents::engine::hosted::HostedSpec;
+use misty_agents::engine::items::Attachment;
 use serde_json::{json, Value};
 
 use super::gate_policy;

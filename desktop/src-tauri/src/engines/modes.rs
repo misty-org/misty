@@ -54,8 +54,8 @@ pub(crate) const MISTY_MODES: &[EngineMode] = &[
     mode("plan", "Plan", ModeKind::Plans, "plan"),
 ];
 
-fn misty_mode(kind: ModeKind) -> engine::modes::MistyMode {
-    use engine::modes::MistyMode;
+fn misty_mode(kind: ModeKind) -> misty_agents::engine::modes::MistyMode {
+    use misty_agents::engine::modes::MistyMode;
     match kind {
         ModeKind::Asks => MistyMode::Supervised,
         ModeKind::Edits => MistyMode::AcceptEdits,
@@ -66,11 +66,11 @@ fn misty_mode(kind: ModeKind) -> engine::modes::MistyMode {
 }
 
 pub(crate) fn enforced(engine_id: &str, modes: &[EngineMode], sandboxed: bool) -> Vec<EngineMode> {
-    let Some(kind) = engine::EngineKind::from_id(engine_id) else {
+    let Some(kind) = misty_agents::engine::EngineKind::from_id(engine_id) else {
         return modes.to_vec();
     };
-    let caps = engine::capabilities::Capabilities::for_engine(kind);
-    let support = engine::modes::support(kind, &caps, sandboxed, &[]);
+    let caps = misty_agents::engine::capabilities::Capabilities::for_engine(kind);
+    let support = misty_agents::engine::modes::support(kind, &caps, sandboxed, &[]);
     modes
         .iter()
         .copied()
@@ -143,13 +143,15 @@ pub struct NamedMode {
     pub kind: ModeKind,
 }
 
-/// The name a person sees. Hermes runs commands it finds harmless without asking, so it isn't
-/// called supervised.
+/// The name a person sees. An agent that does some things without asking isn't called supervised.
 fn label(engine_id: &str, kind: ModeKind) -> String {
-    let asks_first =
-        engine::EngineKind::from_id(engine_id).is_none_or(engine::EngineKind::asks_first);
+    let asks_about = match misty_agents::engine::EngineKind::from_id(engine_id) {
+        Some(misty_agents::engine::EngineKind::HERMES) => Some("Ask before edits"),
+        Some(misty_agents::engine::EngineKind::MINIMAX_CODE) => Some("Ask before commands"),
+        _ => None,
+    };
     match kind {
-        ModeKind::Asks if !asks_first => "Ask before edits".to_owned(),
+        ModeKind::Asks if asks_about.is_some() => asks_about.unwrap_or_default().to_owned(),
         _ => misty_mode(kind).label().to_owned(),
     }
 }

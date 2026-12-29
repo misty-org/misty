@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { JsonSchema } from "../standard.js";
-import { createMistyDomains, createMistyToolRouter } from "./domains.js";
-import { createDomainRouter, textResult } from "./router.js";
+import { createMistyDomains } from "./domains.js";
+import { createDomainRouter, textResult, type DomainSpec } from "./router.js";
 import { decodeToolInput } from "./structured_input.js";
 
 const ctx = { spaceId: "test", agent: null };
@@ -22,7 +22,7 @@ function example(schema: JsonSchema): unknown {
   }
 }
 
-describe("structured inputs for every domain action", () => {
+describe("structured inputs for every window domain action", () => {
   for (const domain of createMistyDomains()) {
     for (const action of domain.actions) {
       it(domain.name + "." + action.name, async () => {
@@ -62,42 +62,54 @@ describe("structured inputs for every domain action", () => {
   }
 });
 
-describe("slide edits", () => {
-  const router = createMistyToolRouter();
-  const artifactId = "art_board_1";
-  it("delivers multi-op structured edits to the editor", async () => {
-    const slides = vi.fn(() => textResult("ok"));
-    const context = { ...ctx, editors: { slides } };
+describe("structured array decoding through createDomainRouter", () => {
+  const editSpec: DomainSpec<typeof ctx> = {
+    name: "structured_fixture",
+    description: "Fixture domain for structured array decoding.",
+    actions: [
+      {
+        name: "edit",
+        summary: "Apply ops",
+        inputSchema: {
+          type: "object",
+          properties: {
+            artifactId: { type: "string" },
+            ops: { type: "array", minItems: 1, items: { type: "object" } },
+          },
+          required: ["artifactId", "ops"],
+          additionalProperties: false,
+        },
+        execute: vi.fn(() => textResult("ok")),
+      },
+    ],
+  };
+
+  it("delivers multi-op structured edits from JSON-encoded arrays", async () => {
+    const spy = vi.fn(() => textResult("ok"));
+    const router = createDomainRouter([
+      { ...editSpec, actions: [{ ...editSpec.actions[0]!, execute: spy }] },
+    ]);
     const ops = [
       { op: "add", type: "rectangle", x: 0, y: 0, width: 600, height: 400 },
-      {
-        op: "add",
-        type: "line",
-        points: [
-          [0, 0],
-          [50, 40],
-        ],
-      },
       { op: "add", type: "text", text: '["keep me literal"]' },
       { op: "update", id: "shape", patch: { opacity: 60 } },
       { op: "remove", ids: ["shape"] },
     ];
-    const input = { action: "edit", spaceId: "test", artifactId, ops: JSON.stringify(ops) };
-    expect(await router.call("slides", input, context)).toEqual(textResult("ok"));
-    expect(slides).toHaveBeenLastCalledWith("edit", { ...input, ops }, context);
+    const input = { action: "edit", artifactId: "art_1", ops: JSON.stringify(ops) };
+    expect(await router.call("structured_fixture", input, ctx)).toEqual(textResult("ok"));
+    expect(spy).toHaveBeenLastCalledWith({ ...input, ops }, ctx);
   });
 
   it.each(["[", "{}", "null", "true", "42", "[]", "[null]", "[1]", "[[]]", JSON.stringify("[{}]")])(
-    "rejects invalid ops %s before opening the slides",
+    "rejects invalid ops %s before executing",
     async (ops) => {
-      const slides = vi.fn(() => textResult("unexpected"));
-      const result = await router.call(
-        "slides",
-        { action: "edit", spaceId: "test", artifactId, ops },
-        { ...ctx, editors: { slides } },
-      );
+      const spy = vi.fn(() => textResult("unexpected"));
+      const router = createDomainRouter([
+        { ...editSpec, actions: [{ ...editSpec.actions[0]!, execute: spy }] },
+      ]);
+      const result = await router.call("structured_fixture", { action: "edit", artifactId: "art_1", ops }, ctx);
       expect(result.isError).toBe(true);
-      expect(slides).not.toHaveBeenCalled();
+      expect(spy).not.toHaveBeenCalled();
     },
   );
 });

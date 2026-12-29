@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { Navigation, PanelLeft } from "lucide-react";
 import { EmptyState, FramedPage, IconButton, useTouch } from "@misty/ui";
 import type { Space } from "@/features/spaces/api/dto/core";
@@ -20,7 +20,6 @@ import { useTasksPageState } from "./use_tasks_page_state";
 export interface TasksPageProps {
   /** The Space whose tasks these are. */
   space: Space;
-  spacePicker?: ReactNode;
   initialSearch?: string;
   onExternalIssues?(): void;
   startRepositoryWorkspace?: StartRepositoryWorkspace;
@@ -32,7 +31,6 @@ const missing = (error: unknown) => (error as { status?: number } | null)?.statu
 /** A Space's tasks: its places and its teams beside the one that is open. */
 export function TasksPage({
   space,
-  spacePicker,
   initialSearch,
   onExternalIssues,
   startRepositoryWorkspace,
@@ -47,25 +45,18 @@ export function TasksPage({
   const touch = useTouch();
   const folded = tasksSidebar.useFolded();
   const [linking, setLinking] = useState<SpaceTeam | null>(null);
-  const [calendarSlot, setCalendarSlot] = useState<HTMLDivElement | null>(null);
   const views = taskViews(s, a, workspaceFor);
   const hasRepositories = Boolean(projectRepositoryPort.maybe());
 
-  // The sidebar is away, so the bar on top says which Space this is and brings it back.
+  // The sidebar is away, so the bar on top brings it back.
   const lead = touch ? (
-    <>
-      <IconButton label="Go to" onClick={() => s.setJumping("place")}>
-        <Navigation />
-      </IconButton>
-      {spacePicker}
-    </>
+    <IconButton label="Go to" onClick={() => s.setJumping("place")}>
+      <Navigation />
+    </IconButton>
   ) : folded ? (
-    <>
-      <IconButton label="Show sidebar" shortcut="[" onClick={tasksSidebar.toggle}>
-        <PanelLeft />
-      </IconButton>
-      {spacePicker ? <div className="flex min-w-0">{spacePicker}</div> : null}
-    </>
+    <IconButton label="Show sidebar" shortcut="[" onClick={tasksSidebar.toggle}>
+      <PanelLeft />
+    </IconButton>
   ) : null;
 
   // What is hovered is what the keys act on, until J or K picks another.
@@ -101,7 +92,6 @@ export function TasksPage({
           views={views}
           lead={lead}
           touch={touch}
-          calendarSlot={calendarSlot}
           onExternalIssues={onExternalIssues}
           startRepositoryWorkspace={startRepositoryWorkspace}
           onLink={setLinking}
@@ -125,13 +115,12 @@ export function TasksPage({
             keep: true,
             collapsed: folded,
             headerLine: false,
-            header: <TasksSidebarBar s={s} spacePicker={spacePicker} />,
+            header: <TasksSidebarBar s={s} />,
             content: (
               <TasksSidebar
                 s={s}
                 a={a}
                 reviews={hasRepositories && s.teams.some((team) => team.repository_url)}
-                calendarSlot={setCalendarSlot}
               />
             ),
           }}

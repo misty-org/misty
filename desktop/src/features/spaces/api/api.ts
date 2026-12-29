@@ -119,7 +119,7 @@ export function spaceErrorMessage(code: string | undefined, fallback: string): s
     storage_limit_reached: accountLimitMessages.storage_limit_reached!,
     account_suspended: accountLimitMessages.account_suspended!,
     account_closing: accountLimitMessages.account_closing!,
-    model_key_needed: "Pick a default engine in Settings › Agents.",
+    model_key_needed: "Pick a default engine in Hub › Agents.",
     library_uploads_disabled: "Uploads to Files are temporarily unavailable.",
     upload_verification_failed: "Misty could not verify the uploaded file.",
     dangerous_file_type: "This file type cannot be stored safely.",
@@ -134,7 +134,7 @@ export function spaceErrorMessage(code: string | undefined, fallback: string): s
     remote_control_off:
       "Remote control is off on the selected device. Choose another device or run it here.",
     agent_model_unavailable:
-      "The engine's model is unavailable. Pick another default engine in Settings › Agents.",
+      "The engine's model is unavailable. Pick another default engine in Hub › Agents.",
     provider_not_configured:
       "This provider’s sign-in is not available on the current Misty server.",
     invite_expired: "That invitation has expired.",

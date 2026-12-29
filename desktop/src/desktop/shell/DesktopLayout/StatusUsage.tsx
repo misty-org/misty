@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  AgentLogo,
   MenuCheckItem,
   glyphSize,
-  Mark,
   StatusBarUsageArea,
   type UsageDisplay,
   type UsageProvider,
@@ -25,6 +25,7 @@ import {
 import { useShortcutHandler } from "@/features/shortcuts";
 import { openSettings } from "@/features/settings";
 import { createDeviceSettingMap } from "@/shared/lib/device_setting_map";
+import { openHubSection } from "@/shared/lib/hub_route";
 import { lazyPart } from "@/shared/lib/LazyPart";
 import { useNavigationOwner } from "./shell_modes";
 
@@ -60,7 +61,7 @@ function providerRow(
 ): UsageProvider {
   return {
     ...providerUsage(id, snapshot),
-    icon: <Mark of={`engine:${id}`} size={glyphSize.compact} />,
+    icon: <AgentLogo agent={id} size={glyphSize.compact} />,
     check:
       snapshot && canCheck(id)
         ? { explanation: checkExplanation(id), onConfirm: () => onCheck(id) }
@@ -222,7 +223,7 @@ function LocalUsage({ owner }: { owner: string }) {
         busy={busy}
         error={error}
         onRefresh={() => void load(true)}
-        onManage={() => openSettings("engines-clis")}
+        onManage={() => openHubSection("engines-clis")}
       />
       {dashboard && (
         <RunUsageDashboard
@@ -262,7 +263,7 @@ export function UsageVisibilityOptions() {
       {providerIds.map((id) => (
         <MenuCheckItem
           key={id}
-          icon={<Mark of={`engine:${id}`} size={glyphSize.compact} />}
+          icon={<AgentLogo agent={id} size={glyphSize.compact} />}
           label={providerNames[id] + " usage"}
           checked={!hidden.includes(id)}
           onCheckedChange={(on) =>

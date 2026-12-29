@@ -8,7 +8,7 @@ use misty_cef::CefBrowserManager;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, Webview};
+use tauri::{AppHandle, Emitter, Manager, Webview};
 
 const SCRIPT: &str = include_str!("extension_page.js");
 /// Chrome's own limits for a popup.
@@ -67,7 +67,6 @@ pub struct OpenExtensionRequest {
     options: bool,
     bounds: Option<TabBounds>,
     /// The button that was clicked. Chrome's popup opens beside it.
-    #[cfg(target_os = "macos")]
     #[serde(default)]
     button: Option<TabBounds>,
 }
@@ -98,7 +97,6 @@ pub async fn browser_extension_open(
     if !chromium.extensions.is_running(&extension) {
         return Err("Restart Misty to use this extension.".to_owned());
     }
-    #[cfg(target_os = "macos")]
     if !request.options {
         if let Some(key) = chromium.extensions.action_key(&extension.id) {
             let page = request
@@ -177,7 +175,6 @@ pub async fn browser_extension_open(
 }
 
 /// Runs the extension's action on a page. Answers whether its popup came up, if it has one.
-#[cfg(target_os = "macos")]
 async fn press(
     app: &AppHandle,
     page: String,

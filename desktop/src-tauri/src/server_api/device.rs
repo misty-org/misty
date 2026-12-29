@@ -3,7 +3,7 @@ use rusqlite::{params, OptionalExtension};
 const DEVICE_SCOPE: &str = "drive:device";
 const MAX_NAME: usize = 64;
 
-fn read(store: &storage::store::Store, scope: &str) -> Option<serde_json::Value> {
+fn read(store: &misty_core::storage::store::Store, scope: &str) -> Option<serde_json::Value> {
     let connection = store.connect().ok()?;
     let text: Option<String> = connection
         .query_row(
@@ -23,7 +23,7 @@ fn is_device_id(text: &str) -> bool {
 }
 
 fn write(
-    store: &storage::store::Store,
+    store: &misty_core::storage::store::Store,
     scope: &str,
     value: &serde_json::Value,
 ) -> Result<(), String> {
@@ -40,7 +40,7 @@ fn write(
         .map_err(|_| "Misty couldn't save its settings.".to_string())
 }
 
-pub(crate) fn device_id(store: &storage::store::Store) -> Result<String, String> {
+pub(crate) fn device_id(store: &misty_core::storage::store::Store) -> Result<String, String> {
     if let Some(id) = read(store, DEVICE_SCOPE)
         .and_then(|value| value.as_str().map(str::to_owned))
         .filter(|id| is_device_id(id))
@@ -50,7 +50,7 @@ pub(crate) fn device_id(store: &storage::store::Store) -> Result<String, String>
     rotate_device_id(store)
 }
 
-pub(crate) fn rotate_device_id(store: &storage::store::Store) -> Result<String, String> {
+pub(crate) fn rotate_device_id(store: &misty_core::storage::store::Store) -> Result<String, String> {
     let id = format!("dev_{}", uuid::Uuid::new_v4().hyphenated());
     write(store, DEVICE_SCOPE, &serde_json::Value::String(id.clone()))?;
     Ok(id)

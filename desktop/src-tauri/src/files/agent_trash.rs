@@ -1,17 +1,12 @@
 use std::path::{Path, PathBuf};
 
-use ::files::disk::fs_disk;
+use misty_core::files::disk::fs_disk;
 use tauri::{AppHandle, Manager};
 
 use super::display_name;
 
 #[path = "agent_trash_moves.rs"]
 mod moves;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Landed {
-    SystemTrash,
-}
 
 fn connect(app: &AppHandle) -> Result<rusqlite::Connection, String> {
     app.state::<crate::app::runtime::MistyRuntime>()
@@ -21,9 +16,9 @@ fn connect(app: &AppHandle) -> Result<rusqlite::Connection, String> {
         .map_err(|error| error.to_string())
 }
 
-pub fn move_to_trash_for_agent(app: &AppHandle, path: &Path) -> Result<Landed, String> {
+pub fn move_to_trash_for_agent(app: &AppHandle, path: &Path) -> Result<(), String> {
     super::trash::attach(app);
-    super::trash::trash_path(path).map(|_| Landed::SystemTrash)
+    super::trash::trash_path(path).map(drop)
 }
 
 fn to_system_trash(app: &AppHandle, original: &Path, holding: &Path) -> Result<(), String> {

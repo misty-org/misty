@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use crate::agents::AgentService;
 use crate::settings::shortcuts::ShortcutService;
 use crate::settings::SettingsService;
-use storage::environment::AppEnvironmentService;
+use misty_core::storage::environment::AppEnvironmentService;
 
 pub struct MistyRuntime {
     pub agent_chats: crate::agents::chats::AgentChatsService,

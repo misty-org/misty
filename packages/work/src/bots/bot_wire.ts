@@ -56,6 +56,7 @@ export function signedBotOf(value: unknown): SignedBotRecord {
     ...numbers(raw, "daily_minutes_limit", "daily_usd_limit_cents", "card_version", "revision"),
     permission_mode: raw.permission_mode ?? "ask",
     requires_reconfirm: raw.requires_reconfirm === true,
+    is_lead: raw.is_lead === true,
     card: botCardOf(raw.card_json ?? raw.card, raw),
   } as SignedBotRecord;
 }
@@ -105,7 +106,10 @@ export function botQuestionOf(value: unknown): BotApprovalQuestion {
   const raw = wireOf(value);
   return {
     ...raw,
-    ...texts(raw, "action", "summary", "audience", "answered_by_device_id"),
+    ...texts(raw, "action", "summary", "audience", "answered_by_device_id", "bot_id", "job_id"),
+    ...texts(raw, "run_id", "session_id", "page", "rule", "space_id"),
+    from: wireList(raw.from_json, raw.from),
+    kind: raw.kind === "sign_in" ? "sign_in" : "approval",
     ...maybes(raw, "answered_at"),
     ...numbers(raw, "target_version"),
     details: wireOf(raw.details_json ?? raw.details),

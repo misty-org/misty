@@ -1,9 +1,6 @@
 import { aiSurfaceAPI } from "@/features/agents/runs/invocations/api";
 import { readRunFollow } from "@/features/agents/runs/invocations/invocation_subscription";
-import {
-  followLocalRunEvents,
-  publishLocalRunEvent,
-} from "@/features/agents/runs/local-run/local_run_events";
+import { publishLocalRunEvent } from "@/features/agents/runs/local-run/local_run_events";
 import type {
   AgentSubagent,
   AiInvocationDeviceContext,
@@ -12,7 +9,7 @@ import type {
 import type { AiInvocationRequest } from "@/features/agents/runs/invocations/invocation_request";
 import { invoke } from "@/native/invoke";
 import { buildDeviceJob, deviceJobMs, settleDeviceJob } from "./device_job";
-import { LocalToolRejected, type LocalToolHandler, type LocalToolRequest } from "./host";
+import { LocalToolRejected, type LocalToolRequest } from "./host";
 import { loadRunEntry, openedTabs, recordedRuns, type RunEntry } from "./run_contexts";
 import { workerRoot } from "./nested_worker_depth";
 import {
@@ -24,16 +21,13 @@ import { NESTED_WORKER_MAX_DEPTH_DEFAULT } from "@/features/agents/runs/local-ru
 import { notebookKey } from "./run-state/notebook";
 import type { Child, Task } from "./delegation_tools";
 import {
-  checkMs,
   delegationHash,
   delegationKey,
   childrenOf,
   clip,
   delegatedPrompt,
   finished,
-  holdMs,
   invalid,
-  maxAnswer,
   parseTasks,
   saveChildren,
   summaryLength,
@@ -68,9 +62,7 @@ async function spawnTabs(
   const outcome = await settleDeviceJob(job, request.signal);
   const tabs = outcome.ok ? openedTabs(outcome.output.tabs, scope.deviceId, labels.length) : null;
   if (!tabs)
-    throw invalid(
-      "Misty could not open browser tabs for the sub-agents. Call agent_delegate with browser false to run them without one.",
-    );
+    throw invalid("Misty could not open browser tabs for the sub-agents. Start them without one.");
   return tabs;
 }
 
@@ -110,10 +102,6 @@ async function startChild(
   return created.invocationId;
 }
 
-async function refresh(child: Child): Promise<Child> {
-  return readWorker(child).catch(() => child);
-}
-
 async function readWorker(child: Child): Promise<Child> {
   if (finished(child.state)) return child;
   const follow = await readRunFollow(child.runId);
@@ -126,45 +114,6 @@ async function readWorker(child: Child): Promise<Child> {
     state: follow.state,
     answer: said[said.length - 1] ?? child.answer,
     error: failed?.type === "invocation.failed" ? failed.error : child.error,
-  };
-}
-
-function resultOf(children: Child[], running: number) {
-  const subagents = children.map((child) => {
-    const item: Record<string, unknown> = {
-      task: child.taskIndex + 1,
-      taskId: child.runId,
-      ...(child.engine ? { engine: child.engine } : {}),
-      ...(child.model ? { model: child.model } : {}),
-      ...(child.effort ? { effort: child.effort } : {}),
-      goal: child.goal,
-      state: child.state,
-    };
-    const answer = child.answer.trim();
-    if (answer) {
-      let parsed: unknown;
-      if (child.outputSchema) {
-        const start = answer.indexOf("{");
-        const end = answer.lastIndexOf("}");
-        try {
-          if (start >= 0 && end > start) parsed = JSON.parse(answer.slice(start, end + 1));
-        } catch {
-          parsed = undefined;
-        }
-      }
-      if (parsed !== undefined) item.output = parsed;
-      else item.answer = clip(answer, maxAnswer);
-    }
-    if (child.state === "failed" && child.error) item.error = child.error;
-    return item;
-  });
-  return {
-    subagents,
-    still_running: running,
-    contentTrust: "untrusted-subagent-output",
-    ...(running > 0
-      ? { next: "Some sub-agents are still working. Do other work or call agent_wait." }
-      : {}),
   };
 }
 
@@ -188,45 +137,6 @@ function publishChildren(parent: string, children: Child[]) {
   });
 }
 
-async function awaitChildren(request: LocalToolRequest, entry: RunEntry, callId: string) {
-  const deadline = Date.now() + holdMs;
-  let last = "";
-  for (;;) {
-    const updates = await Promise.all((await childrenOf(entry.account, entry.runId)).map(refresh));
-    const all = await saveChildren(entry.account, entry.runId, updates);
-    const signature = all.map((child) => `${child.runId}:${child.state}`).join(",");
-    if (signature !== last) {
-      last = signature;
-      publishChildren(entry.runId, all);
-    }
-    const children = callId ? all.filter((child) => child.callId === callId) : all;
-    const running = children.filter((child) => !finished(child.state)).length;
-    if (!running || Date.now() > deadline || request.signal.aborted)
-      return resultOf(children, running);
-    await waitForChange(children, request.signal);
-  }
-}
-
-function waitForChange(children: Child[], signal: AbortSignal) {
-  return new Promise<void>((done) => {
-    const stops: (() => void)[] = [];
-    const finish = () => {
-      clearTimeout(timer);
-      signal.removeEventListener("abort", finish);
-      stops.forEach((stop) => stop());
-      done();
-    };
-    const timer = setTimeout(finish, checkMs);
-    signal.addEventListener("abort", finish, { once: true });
-    for (const child of children)
-      stops.push(
-        followLocalRunEvents(child.runId, (event) => {
-          if (event.type.startsWith("invocation.")) finish();
-        }),
-      );
-  });
-}
-
 async function entryOf(request: LocalToolRequest): Promise<RunEntry> {
   const entry = await loadRunEntry(request.runId);
   if (!entry)
@@ -240,7 +150,7 @@ async function entryOf(request: LocalToolRequest): Promise<RunEntry> {
 const launches = new Map<string, Promise<void>>();
 const pending = new Set<{ account: string; parent: string; stop: AbortController }>();
 
-// Serialize just one tool call's launches, never its wait or unrelated calls.
+// Serialize just one tool call's launches, never unrelated calls.
 // The stable child idempotency key remains the native replay boundary.
 async function withLaunchLock(key: string, launch: () => Promise<void>) {
   if (typeof navigator !== "undefined" && navigator.locks)
@@ -381,8 +291,7 @@ async function startBatch(
   }
 }
 
-// worker-start returns once the assignment is durable. The original agent.delegate path
-// continues to wait for this exact batch.
+// Returns once the assignment is durable, and doesn't wait for the worker.
 export async function launchDelegation(request: LocalToolRequest, coordinated = false) {
   const entry = await entryOf(request);
   // Older hosts cannot attest to the per-launch approval. Never accept
@@ -455,28 +364,6 @@ export async function launchDelegation(request: LocalToolRequest, coordinated = 
   }
   return { entry, callId };
 }
-
-const delegate: LocalToolHandler = async (request) => {
-  const { entry, callId } = await launchDelegation(request);
-  return awaitChildren(request, entry, callId);
-};
-
-const wait: LocalToolHandler = async (request) => {
-  const entry = await entryOf(request);
-  const known = await childrenOf(entry.account, entry.runId);
-  const { taskId } = request.input;
-  if (taskId !== undefined) {
-    const child = known.find((item) => item.runId === taskId);
-    if (!child || typeof taskId !== "string" || !taskId.trim())
-      throw invalid("No such sub-agent belongs to this task.");
-    const all = await saveChildren(entry.account, entry.runId, [await refresh(child)]);
-    const selected = all.find((item) => item.runId === taskId)!;
-    publishChildren(entry.runId, all);
-    return resultOf([selected], finished(selected.state) ? 0 : 1);
-  }
-  if (!known.length) throw invalid("this task has no sub-agents; start them with agent_delegate");
-  return awaitChildren(request, entry, "");
-};
 
 // Refresh the dispatch after confirmation. A stop request that returned successfully does not
 // prove the worker actually stopped.
@@ -570,22 +457,6 @@ export async function delegatedWorker(
       result.state === "canceled" ? "stopped" : finished(result.state) ? "settled" : "running",
   };
 }
-
-const stopTask: LocalToolHandler = async ({ input, runId, signal }) => {
-  if (Object.keys(input).length !== 1 || typeof input.taskId !== "string" || !input.taskId.trim())
-    throw invalid("Provide one delegated taskId.");
-  const { taskId, state, outcome } = await delegatedWorker(runId, input.taskId, {
-    stop: true,
-    signal,
-  });
-  return { taskId, state, outcome: outcome === "running" ? "unconfirmed" : outcome };
-};
-
-export const delegationTools: Record<string, LocalToolHandler> = {
-  "agent.delegate": delegate,
-  "agent.wait": wait,
-  "agent.stop": stopTask,
-};
 
 // An explicit Stop (or failed parent) cancels the full tree. A successful
 // coordinator turn can return while its separately dispatched workers finish.

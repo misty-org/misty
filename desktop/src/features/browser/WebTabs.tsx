@@ -49,7 +49,7 @@ export function moveWebTab(id: string, order: readonly string[], group?: string 
   return true;
 }
 
-function TabIcon({ tab, loading }: { tab: WebTab; loading?: boolean }) {
+export function TabIcon({ tab, loading }: { tab: WebTab; loading?: boolean }) {
   if (loading) return <Spinner size="sm" label={false} />;
   return tab.private ? <HatGlasses aria-hidden /> : <SiteMark url={tab.url} icon={tab.icon} />;
 }

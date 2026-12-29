@@ -6,10 +6,10 @@
 
 pub(crate) mod acp_core;
 mod acp_session;
+pub(crate) mod agent_host;
 pub mod agy;
 mod bridge;
 pub mod catalog;
-pub(crate) mod domain_router;
 pub mod extension_repos;
 pub use crate::config::engine_channels as channels;
 pub mod chat_folder;
@@ -39,14 +39,14 @@ mod item_projection;
 pub(crate) mod job;
 mod kept_out;
 pub(crate) mod live_runs;
-pub(crate) mod mcp;
-mod memory_tools;
+pub(crate) mod memory_tools;
 pub mod models;
 pub mod modes;
 pub(crate) mod native_domains;
+mod on_page;
+pub(crate) mod own_turns;
 pub mod plan_review;
 mod reader;
-pub(crate) mod recall;
 mod registry;
 pub mod resolve;
 mod run_prompt;
@@ -213,11 +213,11 @@ pub trait Engine: Send + Sync {
         PlanApproval::Legacy
     }
 }
-pub struct AcpEngine(pub engine::AcpFlavor);
+pub struct AcpEngine(pub misty_agents::engine::AcpFlavor);
 
 impl Engine for AcpEngine {
     fn id(&self) -> &'static str {
-        engine::EngineKind::Acp(self.0).id()
+        misty_agents::engine::EngineKind::Acp(self.0).id()
     }
 
     fn drives_own_transport(&self) -> bool {
@@ -242,7 +242,8 @@ impl Engine for AcpEngine {
         true
     }
     fn supports_mcp(&self) -> bool {
-        self.0 != engine::AcpFlavor::Pi
+        // Ante takes no tools from the app that runs it.
+        !matches!(self.0, misty_agents::engine::AcpFlavor::Pi | misty_agents::engine::AcpFlavor::Ante)
     }
     fn supports_web_search(&self) -> bool {
         true
@@ -272,7 +273,7 @@ pub fn engine_by_id(id: &str) -> Option<Box<dyn Engine>> {
         "grok" => Some(Box::new(grok::GrokEngine)),
         "gemini" => Some(Box::new(gemini::GeminiEngine)),
         other => match live_runs::kind_of(other)? {
-            engine::EngineKind::Acp(flavor) => Some(Box::new(AcpEngine(flavor))),
+            misty_agents::engine::EngineKind::Acp(flavor) => Some(Box::new(AcpEngine(flavor))),
             _ => None,
         },
     }
@@ -356,8 +357,8 @@ fn codex_bin_from_home(
         .then(|| resolve::resolve_launchable_cli_binary(&candidate.to_string_lossy()))
 }
 pub(crate) fn cli_binary_name(engine_id: &str) -> &str {
-    engine::EngineKind::from_id(engine_id)
-        .map(engine::EngineKind::binary_name)
+    misty_agents::engine::EngineKind::from_id(engine_id)
+        .map(misty_agents::engine::EngineKind::binary_name)
         .unwrap_or(engine_id)
 }
 #[allow(
@@ -509,7 +510,7 @@ pub fn engine_name(id: &str) -> &'static str {
         "muse" => "Muse",
         "fx" => "fx",
         other => {
-            engine::EngineKind::from_id(other).map_or("Engine", engine::EngineKind::display_name)
+            misty_agents::engine::EngineKind::from_id(other).map_or("Engine", misty_agents::engine::EngineKind::display_name)
         }
     }
 }
@@ -581,7 +582,7 @@ pub async fn models(engine: &str) -> Vec<EngineModel> {
 
 static INSTALL_ERROR: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 
-pub(crate) fn adopt_hosted(info: &protocol::EngineInfo) {
+pub(crate) fn adopt_hosted(info: &misty_core::protocol::EngineInfo) {
     let Some(body) = hosted::body_of(info) else {
         return;
     };
@@ -608,7 +609,8 @@ pub(crate) fn adopt_hosted(info: &protocol::EngineInfo) {
         bridge::redirect(&info.run_id, &chat_run);
     }
     bridge::open(&chat_run, true);
-    live_runs::adopt(info, &chat_run, &conversation, &folder);
+    agent_host::begin(&chat_run);
+    live_runs::adopt(info, &chat_run, &conversation, &folder, false);
 }
 
 pub(crate) fn not_ready() -> String {

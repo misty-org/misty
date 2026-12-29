@@ -1,9 +1,15 @@
 #![cfg_attr(test, allow(dead_code))]
 
 pub(crate) mod adopt;
+mod app_calls;
+pub(crate) mod bot_computer;
+pub(crate) mod chat_turns;
 pub(crate) mod commands;
+pub(crate) mod git_commands;
+pub(crate) mod journal;
 pub(crate) mod process;
 mod start;
+pub(crate) mod workflows;
 
 use std::collections::HashMap;
 #[cfg(unix)]
@@ -11,9 +17,9 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::Duration;
 
-use protocol::endpoint::Connect;
-use protocol::hub::{Hub, Notice};
-use protocol::{
+use misty_core::protocol::endpoint::Connect;
+use misty_core::protocol::hub::{Hub, Notice};
+use misty_core::protocol::{
     ClientKind, ClientMessage, HostClient, HostError, HostEvent, HostSessionRequest, Reply,
     RunNote, SessionPaths, StopRuns,
 };
@@ -483,25 +489,16 @@ fn notice(notice: Notice<'_>) {
         Notice::Event(HostEvent::AppRequest { id, .. }) => {
             emit("misty://host-request", serde_json::json!({ "id": id }));
         }
+        Notice::Event(HostEvent::AppCall { id, ask }) => {
+            in_background(app_calls::answer(id.clone(), ask.clone()));
+        }
+        Notice::Event(HostEvent::AgentNotice { notice }) => {
+            crate::engines::agent_host::noticed(notice);
+        }
+        Notice::Event(HostEvent::Workflows { event }) => {
+            emit("misty://workflows", serde_json::json!(event));
+        }
         _ => {}
-    }
-}
-
-async fn announce_mcp(hub: &Arc<Hub>) {
-    let Some(app) = crate::engines::runs::app() else {
-        return;
-    };
-    let Some(own) = crate::engines::mcp::own_port(&app).await else {
-        return;
-    };
-    match hub
-        .request(ClientMessage::McpPort {
-            upstream: Some(own),
-        })
-        .await
-    {
-        Ok(Reply::McpPort(proxy)) => crate::engines::mcp::use_proxy(Some(proxy)),
-        _ => crate::engines::mcp::use_proxy(None),
     }
 }
 
@@ -520,11 +517,11 @@ async fn after_connect() {
             account.clone(),
         ));
     }
-    adopt::adopt_tokens(&hub).await;
-    announce_mcp(&hub).await;
     adopt::after_connect(&hub, &account).await;
     adopt::adopt_engines(&hub, &account).await;
+    adopt::note_found(&account);
     adopt::adopt_terminals(&hub, &account).await;
+    crate::engines::agent_host::register_all().await;
 }
 
 pub(crate) fn try_hand_off_later() {
@@ -613,26 +610,31 @@ async fn join_account_later(hub: Arc<Hub>, api_base: url::Url, account: String) 
         tokio::time::sleep(std::time::Duration::from_secs(wait)).await;
         let still = signed().is_some_and(|(base, id)| base == api_base && id == account)
             && current().is_ok_and(|now| Arc::ptr_eq(&now, &hub));
-        if !still || join_account(&hub, &api_base, &account).await.is_ok() {
+        if !still {
+            return;
+        }
+        if join_account(&hub, &api_base, &account).await.is_ok() {
+            crate::engines::agent_host::register_all().await;
             return;
         }
     }
 }
 
 /// The host counts a Bot's card or a removed device only when a key it knows signed it, and it can't read
-/// the app's own store.
+/// the app's own store. It signs what Bots ask each other with the background key, so it gets that one.
 async fn tell_own_keys(hub: &Arc<Hub>, api_base: &url::Url, account: &str) -> Result<(), String> {
     let account = account.to_owned();
     let keys = tokio::task::spawn_blocking(move || {
         let device_id = crate::devices::agent_control_commands::account_device_id()?;
-        crate::devices::agent_control_commands::device_keys_summary(&account, &device_id)
+        crate::devices::agent_control_commands::keys_for_host(&account, &device_id)
     })
     .await
     .map_err(|error| error.to_string())??;
+    let (keys, background_key) = keys;
     hub.request(ClientMessage::RemoteControlOwnKeys {
         device_id: keys.device_id.clone(),
         user_present_jkt: keys.user_present_jkt,
-        background_jkt: keys.background_jkt,
+        background_key,
     })
     .await
     .map_err(failed)?;
@@ -692,14 +694,14 @@ async fn provide_session(hub: &Arc<Hub>, api_base: &url::Url, account: &str) -> 
 }
 
 pub(crate) fn channel() -> String {
-    match ::files::paths::profile() {
-        ::files::paths::Profile::Release { .. } => protocol::paths::channel(true, ""),
-        ::files::paths::Profile::Dev(kind) => protocol::paths::channel(false, kind),
+    match misty_core::files::paths::profile() {
+        misty_core::files::paths::Profile::Release { .. } => misty_core::protocol::paths::channel(true, ""),
+        misty_core::files::paths::Profile::Dev(kind) => misty_core::protocol::paths::channel(false, kind),
     }
 }
 
 pub(crate) fn session_paths(origin: &str, account_id: &str) -> Result<SessionPaths, String> {
-    let session = protocol::paths::session_name(origin, account_id);
+    let session = misty_core::protocol::paths::session_name(origin, account_id);
     SessionPaths::locate(&channel(), &session)
 }
 
@@ -767,7 +769,7 @@ async fn signed_out(hub: Arc<Hub>, paths: SessionPaths) {
         );
     }
     crate::project::terminal::host_gone();
-    if let Err(error) = protocol::login_item::uninstall(&paths) {
+    if let Err(error) = misty_core::protocol::login_item::uninstall(&paths) {
         eprintln!("Misty couldn't remove its agents host from login: {error}");
     }
 }
@@ -805,7 +807,7 @@ async fn connect_or_start(paths: &SessionPaths) -> Result<HostClient, HostError>
         // A running launch agent ignores kickstart. Ask the old host to
         // transfer its work even when the app version hasn't changed.
         #[cfg(unix)]
-        Err(error @ HostError::Incompatible(_)) if protocol::PROTOCOL_VERSION > 1 => {
+        Err(error @ HostError::Incompatible(_)) if misty_core::protocol::PROTOCOL_VERSION > 1 => {
             let program = crate::app::workers::program().map_err(HostError::Failed)?;
             let ready = socket_appears(&paths.client_socket);
             match HostClient::handoff_legacy(paths, APP_VERSION, &program).await {

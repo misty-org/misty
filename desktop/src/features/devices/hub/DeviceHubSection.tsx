@@ -20,7 +20,6 @@ import {
   useProfileWindowStore,
 } from "@/features/app-windows";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { isMobileApp } from "@/shared/platform/mobile";
 import {
   simulatorsAPI,
   type SimulatorDevice,
@@ -96,7 +95,7 @@ function DeviceController({ simulator }: { simulator?: SimulatorContext }) {
   };
   const owner = useRef("");
   const unavailable =
-    !hasTauriInternals() || isMobileApp()
+    !hasTauriInternals()
       ? "Open the Misty desktop app to discover simulators and connected devices."
       : undefined;
   useLayoutEffect(() => {

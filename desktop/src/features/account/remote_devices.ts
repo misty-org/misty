@@ -1,6 +1,8 @@
+export { useCurrentDeviceId } from "./devices/current_device";
 export {
   computerDevicesOf,
   installRemoteControlRealtime,
+  signHostRequest,
   useHostsStore,
 } from "./devices/remote_control";
 export type {
@@ -41,3 +43,4 @@ export {
   toUnifiedDevice,
 } from "./devices/device_compatibility";
 export { LiveHostPanel, useLiveHost } from "./devices/LiveHost";
+export { answerQuestion } from "./devices/answer_question";

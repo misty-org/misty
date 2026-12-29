@@ -1,10 +1,11 @@
 import { isPrivateAudience } from "@/features/spaces";
-import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import {
   activeLayoutView,
   allLayoutPanes,
   allLayoutViews,
   pageOfRoute,
+  spaceOfRoute,
   spaceWindow,
   useSpaceWindowStore,
   useWorkspaceStore,
@@ -12,43 +13,20 @@ import {
   type MistyPage,
   type WorkspaceView,
 } from "@/features/app-windows";
-import {
-  spaceChatPath,
-  useSpaceConversationList,
-  useSpacesStore,
-  useWindowSpace,
-} from "@/features/spaces";
+import { spaceChatPath, useSpaceConversationList, useWindowSpace } from "@/features/spaces";
 import { useShortcutHandler } from "@/features/shortcuts";
 import {
   dedicatedMode,
   globalPagePath,
   globalScopeKey,
-  isLibraryRoute,
-  lastSocialSection,
-  socialSectionKey,
   useNavigationOwner,
   type ShellMode,
 } from "./shell_modes";
-import {
-  pageContextKey,
-  updatePageSpaceContext,
-  usePageSpaceContext,
-  type ChatsViewMode,
-} from "./page_space_context";
+import { setSocialView, useSocialView, type ChatsViewMode } from "./page_space_context";
 
 export type RailSection = MistyPage;
 
 type Open = (tab: WorkspaceView) => void;
-
-function spaceIdFromRoute(route: string): string | null {
-  const match = /^\/spaces\/([^/]+)(?:\/|$)/.exec(route.split(/[?#]/)[0] ?? "");
-  if (!match) return null;
-  try {
-    return decodeURIComponent(match[1]!);
-  } catch {
-    return null;
-  }
-}
 
 export function surfaceDestination(
   target: ShellMode,
@@ -116,46 +94,23 @@ export function useShellNavigation(onOpen: Open) {
   }, [scope]);
 
   const route = useWorkspaceStore((s) => activeLayoutView(s.layout)?.route ?? "");
-  const pageContext = usePageSpaceContext();
-  const contextKey = account ? pageContextKey(account, profile, windowId) : "";
-  const defaultSpaceId = useSpacesStore((s) => s.spaces[0]?.id ?? null);
-  const routeSpaceId = spaceIdFromRoute(route);
+  const social = useSocialView(id);
+  const routeSpaceId = spaceOfRoute(route);
   const convId = new URLSearchParams(route.split("?")[1]?.split("#")[0] ?? "").get("conversation");
-  const conversations = useSpaceConversationList(routeSpaceId ?? id ?? "").data;
+  const conversations = useSpaceConversationList(id ?? "").data;
   const direct = conversations?.some((c) => c.id === convId && isPrivateAudience(c)) ?? false;
   const mode: ShellMode = dedicatedMode(route) ?? "workbench";
   const path = route.split(/[?#]/)[0] ?? "";
   const section: RailSection = pageOfRoute(route);
   const fallback = globalPagePath("workbench");
+  const messages = path === "/chats" || path.startsWith("/chats/");
 
-  const lastSyncedRoute = useRef("");
+  // Social opens again at the kind of conversation that was open in this Space.
   useEffect(() => {
-    if (!contextKey || !route || route === lastSyncedRoute.current) return;
-    if (convId && !conversations) return;
-    lastSyncedRoute.current = route;
-    if (section === "chats") {
-      if (path === "/chats" || path.startsWith("/chats/")) {
-        updatePageSpaceContext(contextKey, { chatsView: "dms" });
-      } else if (routeSpaceId) {
-        updatePageSpaceContext(contextKey, {
-          chatsSpaceId: routeSpaceId,
-          chatsView: direct ? "dms" : "channels",
-        });
-      }
-    } else if (section === "library" && routeSpaceId) {
-      updatePageSpaceContext(contextKey, { librarySpaceId: routeSpaceId });
-    }
-  }, [contextKey, conversations, convId, direct, path, route, routeSpaceId, section]);
-
-  useEffect(() => {
-    if (!account) return;
-    const socialKey = socialSectionKey(account, profile, routeSpaceId ?? id);
-    if (isLibraryRoute(route)) {
-      lastSocialSection.set(socialKey, "library");
-    } else if (mode === "humans") {
-      lastSocialSection.set(socialKey, "chats");
-    }
-  }, [account, profile, id, mode, route, routeSpaceId]);
+    if (section !== "chats" || (convId && !conversations)) return;
+    if (messages) setSocialView(social.key, "dms");
+    else if (routeSpaceId === id) setSocialView(social.key, direct ? "dms" : "channels");
+  }, [conversations, convId, direct, id, messages, routeSpaceId, section, social.key]);
 
   const openSurface = useCallback(
     (next: ShellMode) => {
@@ -168,11 +123,7 @@ export function useShellNavigation(onOpen: Open) {
         (id && space?.id !== id)
       )
         return;
-      const chatSpace = pageContext.chatsSpaceId ?? defaultSpaceId;
-      const destination =
-        next === "humans"
-          ? surfaceDestination("humans", chatSpace, pageContext.chatsView)
-          : surfaceDestination(next, id);
+      const destination = surfaceDestination(next, id, social.view);
       if (next === "humans") {
         const spaceHome = destination.split("/").slice(0, 3).join("/");
         const chats = allLayoutViews(state.layout).some(
@@ -185,20 +136,15 @@ export function useShellNavigation(onOpen: Open) {
         else revealDestination(destination, onOpen);
       } else revealPage(destination, onOpen);
     },
-    [defaultSpaceId, id, onOpen, pageContext.chatsSpaceId, pageContext.chatsView, scope, space],
+    [id, onOpen, scope, social.view, space],
   );
 
   const setChatsView = useCallback(
     (next: ChatsViewMode) => {
-      if (contextKey) updatePageSpaceContext(contextKey, { chatsView: next });
-      const chatSpace = pageContext.chatsSpaceId ?? defaultSpaceId;
-      revealDestination(
-        next === "dms" ? "/chats" : chatSpace ? spaceChatPath(chatSpace) : "/chats",
-        onOpen,
-        true,
-      );
+      setSocialView(social.key, next);
+      revealDestination(surfaceDestination("humans", id, next), onOpen, true);
     },
-    [contextKey, defaultSpaceId, onOpen, pageContext.chatsSpaceId],
+    [id, onOpen, social.key],
   );
 
   useShortcutHandler("app.previous_mode", () => {
@@ -214,17 +160,18 @@ export function useShellNavigation(onOpen: Open) {
     openSurface(mode === "humans" ? "workbench" : "humans");
   });
 
-  const chatsView: ChatsViewMode =
-    path === "/chats" || path.startsWith("/chats/") ? "dms" : pageContext.chatsView;
+  const chatsView: ChatsViewMode = messages ? "dms" : social.view;
 
-  return {
-    mode,
-    section,
-    chatsView,
-    setChatsView,
-    pageContext,
-    openSurface,
-    fallback,
-    scope,
-  };
+  return useMemo(
+    () => ({
+      mode,
+      section,
+      chatsView,
+      setChatsView,
+      openSurface,
+      fallback,
+      scope,
+    }),
+    [chatsView, fallback, mode, openSurface, scope, section, setChatsView],
+  );
 }

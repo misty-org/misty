@@ -3,10 +3,9 @@ import { MistyMarkdown } from "@/features/agents/runs/markdown/MistyMarkdown";
 import { MistyMessageAttachments } from "@/features/agents/conversations/composer/MistyMessageAttachments";
 import type { GlobalAiMessage } from "@misty/work/conversation/conversation_types";
 import { LinkPreviews } from "@/features/files";
-import { ChannelMessage, Text, isOutgoingConversationMessage } from "@misty/ui";
+import { AgentTurn, Text, isOutgoingConversationMessage } from "@misty/ui";
 import type { AgentProfile } from "@/shared/schemas";
-import { AgentAvatar } from "@/features/agents/personal/AgentPicture";
-import { messageStamp, PersonFace, useYou, YouFace } from "./AgentChatFaces";
+import { messageStamp, PersonFace, useYou } from "./AgentChatFaces";
 import { AgentAnsweredQuestions } from "@/features/agents/plans/AgentAnsweredQuestions";
 import { AgentMessageChecklist } from "@/features/agents/plans/AgentChecklist";
 import { AgentProgress, runningOutput } from "@/features/agents/progress/AgentProgress";
@@ -28,7 +27,7 @@ import { CollapsibleText, EarlierReply } from "./AgentTranscriptParts";
 import { visibleConversationContent } from "@misty/work/conversation/conversation_turns";
 import { currentFailureWords, splitFailure } from "@misty/work/conversation/failure_summary";
 import { splitReplyQuote } from "@misty/work/conversation/reply_quote";
-import { replyOpened } from "./agent_typing";
+import { WentOnMessage } from "./WentOnMessage";
 import { TurnItemsBody, useTurnItemsView } from "@/features/agents/turns/TurnItemsBody";
 import { useTurnView } from "@/features/agents/turns/turn_items_store";
 import { answerOf } from "@misty/work/turns/turn_items";
@@ -46,6 +45,7 @@ type AgentMessageProps = {
   onRetry: (prompt: string) => void;
   onEdit?: (text: string) => void;
   onReply?: (quote: string, mine: boolean) => void;
+  onNewThread?: (quote: string) => void;
 };
 
 export const AgentMessage = memo(AgentMessageView, (previous, next) => {
@@ -130,9 +130,11 @@ function AgentMessageView(props: AgentMessageProps) {
   const status = turnPhrase({
     progress: activity,
     engine: view,
-    writing: Boolean(content),
+    writing: Boolean(content.trim()),
     folder,
   });
+  const parsedCreatedAt = Date.parse(message.createdAt);
+  const startedAt = Number.isFinite(parsedCreatedAt) ? parsedCreatedAt : undefined;
   if (
     !itemized &&
     !content &&
@@ -144,23 +146,12 @@ function AgentMessageView(props: AgentMessageProps) {
   )
     return null;
   if (message.role === "user") {
+    if (message.source === "by_itself") return <WentOnMessage message={message} />;
     if (continuationEvent(content, message.source)) return null;
     const reply = splitReplyQuote(content);
     return <YouMessage {...props} content={content} reply={reply} />;
   }
-  const ready =
-    !live ||
-    helpers.length > 0 ||
-    Boolean(
-      props.steps?.some(
-        (step) => step.progress?.length || visibleConversationContent(step.content, step.role),
-      ) ||
-      (itemized
-        ? body.segments.length || body.cards.length || body.thinking
-        : content || thinking.trim()) ||
-      replyOpened(message, view),
-    );
-  const stamp = messageStamp(message.createdAt);
+  const stamp = messageStamp(message.createdAt, undefined, true);
   const checklist = (
     <AgentMessageChecklist
       conversationId={props.conversationId}
@@ -173,24 +164,19 @@ function AgentMessageView(props: AgentMessageProps) {
       conversationId={props.conversationId}
       engine={props.agent?.engine}
       message={message}
-      text={content}
+      text={content || itemAnswer}
       working={props.working}
-      retryPrompt={props.retryPrompt}
       onRetry={props.onRetry}
       onReply={props.onReply}
+      onNewThread={props.onNewThread}
+      retryPrompt={props.retryPrompt}
       live={live}
       render={(bar, active) => (
-        <ChannelMessage
-          ready={ready}
-          outgoing={isOutgoingConversationMessage(
-            { role: "agent", userId: message.author?.id ?? null },
-            null,
-          )}
+        <AgentTurn
           className="agent-message-assistant"
           data-parent-run={message.invocationId}
           data-state={message.state ?? "completed"}
           data-message-id={message.id}
-          avatar={<AgentAvatar agent={props.agent} compact />}
           name={props.agent?.name || "Misty"}
           time={stamp.time}
           timeFull={live ? stamp.full : replyDetails(message, stamp.full)}
@@ -199,7 +185,7 @@ function AgentMessageView(props: AgentMessageProps) {
           active={active}
         >
           <ProjectFolder value={folder}>
-            <div className="min-w-0 max-w-209">
+            <div className="flex min-w-0 flex-col gap-3">
               {props.steps?.map((step) => (
                 <EarlierReply key={step.id} message={step} />
               ))}
@@ -209,6 +195,7 @@ function AgentMessageView(props: AgentMessageProps) {
                   runId={message.invocationId}
                   view={body}
                   live={live}
+                  startedAt={startedAt}
                   engine={view}
                   tokens={message.usage?.output}
                   helpers={helperRows}
@@ -247,9 +234,11 @@ function AgentMessageView(props: AgentMessageProps) {
                 </>
               )}
               {content && !itemized ? (
-                <Text bare as="div" tone="default" className="mt-3 first:mt-0">
+                <Text bare as="div" tone="default">
                   <div data-assistant-citation-source="reply">
-                    <MistyMarkdown size="body">{content}</MistyMarkdown>
+                    <MistyMarkdown size="body" streaming={live}>
+                      {content}
+                    </MistyMarkdown>
                   </div>
                   {!live && !ended && <LinkPreviews text={content} />}
                 </Text>
@@ -262,7 +251,7 @@ function AgentMessageView(props: AgentMessageProps) {
                   kind={status.waiting ? "question" : status.kind}
                   waiting={status.waiting}
                   retrying={Boolean(view?.retry)}
-                  since={status.since}
+                  since={status.since ?? startedAt}
                   tokens={message.usage?.output}
                   output={runningOutput(activity)}
                 />
@@ -291,7 +280,7 @@ function AgentMessageView(props: AgentMessageProps) {
               ) : null}
             </div>
           </ProjectFolder>
-        </ChannelMessage>
+        </AgentTurn>
       )}
     />
   );
@@ -309,7 +298,7 @@ function YouMessage(
     { role: "human", userId: authorUserId },
     viewerUserId,
   );
-  const stamp = messageStamp(message.createdAt);
+  const stamp = messageStamp(message.createdAt, undefined, true);
   return (
     <AgentMessageFrame
       conversationId={props.conversationId}
@@ -323,12 +312,14 @@ function YouMessage(
       onRetry={props.onRetry}
       onEdit={someoneElse ? undefined : props.onEdit}
       onReply={props.onReply}
+      onNewThread={props.onNewThread}
       render={(bar, active) => (
-        <ChannelMessage
+        <AgentTurn
+          variant="prompt"
           className="agent-message-user"
           outgoing={outgoing}
           data-message-id={message.id}
-          avatar={someoneElse ? <PersonFace person={someoneElse} /> : <YouFace you={you} />}
+          avatar={someoneElse ? <PersonFace person={someoneElse} /> : undefined}
           name={someoneElse ? someoneElse.name : you.name}
           time={stamp.time}
           timeFull={stamp.full}
@@ -336,7 +327,7 @@ function YouMessage(
           tools={bar}
           active={active}
         >
-          <Text bare as="div" size="body" tone="default" className="max-w-[72ch]">
+          <Text bare as="div" size="body" tone="default">
             <MistyMessageAttachments attachments={message.attachments} />
             {reply.quote ? (
               <blockquote className="m-0 mb-2 border-l-2 pl-2.5">
@@ -353,7 +344,7 @@ function YouMessage(
             ) : null}
             <CollapsibleText text={reply.body} />
           </Text>
-        </ChannelMessage>
+        </AgentTurn>
       )}
     />
   );

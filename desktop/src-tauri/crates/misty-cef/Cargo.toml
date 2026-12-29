@@ -1,0 +1,79 @@
+[package]
+name = "misty-cef"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+description = "Misty embedded Chromium (CEF) runtime, Tauri CEF runtime integration, extensions, network guard, and scoped CDP proxy"
+build = "build.rs"
+links = "tauri_runtime_cef"
+publish = false
+
+[features]
+default = []
+devtools = [
+    "tauri-runtime/devtools",
+    "tauri/devtools",
+]
+unstable = ["tauri/unstable"]
+
+[[bin]]
+name = "misty-cef-helper"
+path = "src/programs/misty_cef_helper.rs"
+
+[dependencies]
+base64 = "0.22"
+cef = { version = "=158.1.1", default-features = false, features = ["build-util", "resources", "linux-x11"] }
+cef-dll-sys = { version = "=158.1.1", default-features = false }
+chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }
+dioxus-debug-cell = "0.1"
+dirs = "6.0.0"
+futures-util = "0.3"
+http = "1"
+ipnet = "2"
+log = "0.4.21"
+misty-core = { path = "../misty-core", default-features = false }
+raw-window-handle = "0.6"
+reqwest = { version = "0.13.4", default-features = false, features = ["rustls-no-provider", "stream"] }
+ring = "0.17"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tauri = { version = "3.0.0-alpha.7", default-features = false, features = ["gtk4"] }
+tauri-macros = "~3.0.0-alpha.5"
+tauri-runtime = "~3.0.0-alpha.6"
+tauri-utils = { version = "~3.0.0-alpha.5", features = ["html-manipulation"] }
+tokio = { version = "1", features = ["macros", "net", "rt", "rt-multi-thread", "sync", "time"] }
+tokio-tungstenite = "0.29"
+url = "2"
+uuid = { version = "1", features = ["v4"] }
+winit = { version = "=0.31.0-beta.5", default-features = false }
+zip = { version = "4", default-features = false, features = ["deflate"] }
+
+[target.'cfg(any(target_os = "linux", target_os = "dragonfly", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd"))'.dependencies]
+dlopen2 = { version = "0.8", features = ["derive"] }
+gtk = { package = "gtk4", version = "0.11.4" }
+libc = "0.2"
+winit-gtk4 = "0.1"
+x11-dl = "2.21"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2"
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSBezierPath", "NSColor", "NSControl", "NSDockTile", "NSEvent", "NSImage", "NSImageView", "NSProgressIndicator", "NSResponder", "NSRunningApplication", "NSScreen", "NSView", "NSWindow", "block2", "objc2-core-graphics", "objc2-quartz-core"] }
+objc2-application-services = { version = "0.3", default-features = false, features = ["HIServices", "Processes"] }
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["CFRunLoop", "std"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSBundle", "NSDate", "NSGeometry", "NSLocale", "NSNotification", "NSObject", "NSRunLoop", "NSString", "NSThread", "NSTimer", "NSURL", "NSValue"] }
+objc2-quartz-core = { version = "0.3", default-features = false, features = ["CALayer", "objc2-core-graphics"] }
+
+[target.'cfg(windows)'.dependencies]
+softbuffer = { version = "0.4", default-features = false }
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_System_Com", "Win32_System_LibraryLoader", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints.clippy]
+assigning_clones = "warn"
+collapsible_if = "allow"
+or_fun_call = "warn"
+redundant_clone = "warn"

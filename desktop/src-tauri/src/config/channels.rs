@@ -17,7 +17,7 @@ pub const LOCAL_PROVIDER_ID: &str = "__local_settings_json__";
 pub const LEGACY_LOCAL_CONFIG_TOML_ID: &str = "__local_config_toml__";
 pub const DISABLED_PROVIDER_ID: &str = "__disabled__";
 
-pub const ENGINES: [&str; 27] = [
+pub const ENGINES: [&str; 34] = [
     "claude",
     "codex",
     "grok",
@@ -45,6 +45,13 @@ pub const ENGINES: [&str; 27] = [
     "dsh",
     "qoder-cn",
     "opencode2",
+    "crush",
+    "minimax-code",
+    "ante",
+    "autohand",
+    "command-code",
+    "mistral-vibe",
+    "qoder",
 ];
 
 const STORE_KEY: &str = "channels";

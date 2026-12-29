@@ -28,12 +28,8 @@ import type { Computer, Conversation, Workspace } from "./types";
 export type Message = Omit<MessageRequest, "session"> & {
   /** Optional explicit computer override (e.g. chosen inline from the reachable-only device picker). */
   deviceId?: string;
-  /** Optional Bot execution metadata when sending to a Bot thread. */
-  bot?: {
-    provider: string;
-    instructions?: string;
-    location?: string | null;
-  };
+  /** A Bot reads it at once instead of after its job. */
+  interrupt?: boolean;
 };
 
 export function blankConversation(
@@ -170,6 +166,8 @@ export const useStore = create<Store>()(
                 const prev = known.get(row.id);
                 return {
                   ...row,
+                  // A Bot works on the computer its record names, also when its last turn ran on another.
+                  ...(prev && isBotThread(prev) ? { device_id: prev.device_id } : {}),
                   engine_id: (row.engine_id || "claude") as EngineId,
                   turns: prev?.turns ?? [],
                   queued: bySession.get(row.id) ?? prev?.queued ?? [],
@@ -264,41 +262,37 @@ export const useStore = create<Store>()(
           await get().load(id);
         },
 
-        send: async (id, { deviceId, bot, text, attachments, model, effort, approval_policy }) => {
+        send: async (id, { deviceId, interrupt, text, attachments, model, effort, approval_policy }) => {
           const conversation = find(id);
           if (!conversation) throw new Error("This conversation is no longer available.");
-          const targetDeviceId = (deviceId ?? conversation.device_id ?? "").trim();
-          if (!targetDeviceId) {
-            throw new Error("Choose a reachable computer before sending.");
-          }
-          const isBot = Boolean(parseBotWorkspaceId(conversation.workspace_id));
-          if (targetDeviceId !== conversation.device_id) {
-            change(id, () => ({ device_id: targetDeviceId }));
-          }
-          const baseArgs: MessageRequest = {
-            session: id,
-            text,
-            ...(model ? { model } : {}),
-            ...(effort ? { effort } : {}),
-            ...(approval_policy ? { approval_policy } : {}),
-            ...(attachments && attachments.length > 0 ? { attachments } : {}),
-          };
-          if (isBot) {
+          const botId = parseBotWorkspaceId(conversation.workspace_id);
+          const files = attachments?.length ? { attachments } : {};
+          if (botId) {
+            if (!conversation.device_id) throw new Error("This Bot has no computer. Choose one in its settings.");
             await sendMessage({
-              computerId: targetDeviceId,
+              computerId: conversation.device_id,
               op: "bot.message",
-              args: {
-                ...baseArgs,
-                provider: bot?.provider || conversation.engine_id || "claude",
-                ...(bot?.instructions ? { instructions: bot.instructions } : {}),
-                ...(bot?.location ? { location: bot.location } : {}),
-              },
+              args: { session: id, bot_id: botId, text, ...files, ...(interrupt ? { interrupt_now: true } : {}) },
             });
           } else {
+            const targetDeviceId = (deviceId ?? conversation.device_id ?? "").trim();
+            if (!targetDeviceId) {
+              throw new Error("Choose a reachable computer before sending.");
+            }
+            if (targetDeviceId !== conversation.device_id) {
+              change(id, () => ({ device_id: targetDeviceId }));
+            }
             await sendMessage({
               computerId: targetDeviceId,
               op: "conversation.message",
-              args: baseArgs,
+              args: {
+                session: id,
+                text,
+                ...(model ? { model } : {}),
+                ...(effort ? { effort } : {}),
+                ...(approval_policy ? { approval_policy } : {}),
+                ...files,
+              },
             });
           }
           await refreshQueued(id).catch(() => undefined);
@@ -323,10 +317,7 @@ export const useStore = create<Store>()(
             body: JSON.stringify({}),
           });
           const args = { session: id, text: message.text, attachments: message.attachments };
-          const sendTo = (computerId: string) =>
-            message.op === "bot.message"
-              ? sendMessage({ computerId, op: "bot.message", args: { ...args, provider: conversation.engine_id || "claude" } })
-              : sendMessage({ computerId, op: "conversation.message", args });
+          const sendTo = (computerId: string) => sendMessage({ computerId, op: "conversation.message", args });
           try {
             await sendTo(trimmedTarget);
           } catch (reason) {
@@ -449,7 +440,7 @@ export const useStore = create<Store>()(
 /** The mode as a message names it. */
 export const policyOf = (mode: string) => mode.replaceAll("-", "_") as ApprovalPolicyMode;
 
-/** A Bot's thread is a conversation that no workspace holds. */
+/** A conversation with a Bot is one that no workspace holds. */
 export const isBotThread = (conversation: Conversation) => Boolean(parseBotWorkspaceId(conversation.workspace_id));
 
 /** The workspace a conversation runs in and the computer that holds it. */

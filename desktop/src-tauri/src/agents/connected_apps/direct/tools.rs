@@ -1,13 +1,10 @@
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use serde_json::{json, Value};
+use serde_json::Value;
 
-use super::super::execute::{approve_and_run, ExecuteCall, Executed};
-use super::super::tools::{rejected, ActiveAccount, Failure};
-use super::super::types::{SearchResult, SearchSchema, SearchTask, ToolInfo, ToolToolkit};
-use super::super::AccountStore as Store;
+use super::super::tools::{rejected, Failure};
 use super::client::{self, CallError};
 use super::oauth;
 use super::store::{self, Connection};
@@ -15,16 +12,11 @@ use super::store::{self, Connection};
 pub const SLUG_PREFIX: &str = "MCP_";
 const TOOLS_KEPT: Duration = Duration::from_secs(10 * 60);
 const REFRESH_EARLY: i64 = 60;
-const RESULT_LIMIT: usize = 48 << 10;
-const PRIMARY: usize = 6;
 
 #[derive(Clone, Debug)]
 pub struct DirectTool {
     pub slug: String,
     pub name: String,
-    pub title: String,
-    pub description: String,
-    pub input_schema: Value,
     pub read_only: bool,
     pub destructive: bool,
     pub ui: Option<String>,
@@ -60,13 +52,6 @@ pub fn tool_of(app: &str, tool: &Value) -> Option<DirectTool> {
     let hint = |key: &str| tool["annotations"][key].as_bool() == Some(true);
     Some(DirectTool {
         slug: slug_of(app, &name),
-        title: tool["title"]
-            .as_str()
-            .or_else(|| tool["annotations"]["title"].as_str())
-            .unwrap_or(&name)
-            .to_owned(),
-        description: tool["description"].as_str().unwrap_or_default().to_owned(),
-        input_schema: tool["inputSchema"].clone(),
         read_only: hint("readOnlyHint"),
         destructive: hint("destructiveHint"),
         ui: super::views::resource_of(tool),
@@ -215,142 +200,6 @@ pub fn forget_tools(connection_id: &str) {
         .remove(connection_id);
 }
 
-pub fn active(connections: &[Connection]) -> Vec<ActiveAccount> {
-    connections
-        .iter()
-        .map(|item| ActiveAccount {
-            app: item.app.clone(),
-            account: item.id.clone(),
-            alias: item.name.clone(),
-            status: "active".to_owned(),
-        })
-        .collect()
-}
-
-fn words(text: &str) -> Vec<String> {
-    text.to_lowercase()
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|word| word.len() > 2)
-        .map(str::to_owned)
-        .collect()
-}
-
-fn score(query: &[String], connection: &Connection, tool: &DirectTool) -> usize {
-    let name = format!("{} {} {}", tool.name, tool.title, connection.app).to_lowercase();
-    let description = tool.description.to_lowercase();
-    query
-        .iter()
-        .map(|word| {
-            if name.contains(word.as_str()) {
-                3
-            } else if description.contains(word.as_str()) {
-                1
-            } else {
-                0
-            }
-        })
-        .sum()
-}
-
-pub async fn search_into(
-    account: &str,
-    queries: &[String],
-    found: &mut SearchResult,
-    allowed: Option<&HashSet<String>>,
-) -> Vec<ActiveAccount> {
-    let Ok(raw_list) = connections(account).await else {
-        return Vec::new();
-    };
-    let list: Vec<Connection> = match allowed {
-        Some(set) => raw_list
-            .into_iter()
-            .filter(|connection| set.contains(&connection.id))
-            .collect(),
-        None => raw_list,
-    };
-    let mut every = Vec::new();
-    for connection in &list {
-        if let Ok(tools) = tools_of(account, connection).await {
-            every.extend(
-                tools
-                    .into_iter()
-                    .filter(|tool| tool.for_model)
-                    .map(|tool| (connection.clone(), tool)),
-            );
-        }
-    }
-    for query in queries {
-        let wanted = words(query);
-        let mut ranked: Vec<(usize, &(Connection, DirectTool))> = every
-            .iter()
-            .map(|pair| (score(&wanted, &pair.0, &pair.1), pair))
-            .filter(|(score, _)| *score > 0)
-            .collect();
-        ranked.sort_by(|a, b| b.0.cmp(&a.0));
-        if ranked.is_empty() {
-            continue;
-        }
-        let slugs: Vec<String> = ranked
-            .iter()
-            .map(|(_, (_, tool))| tool.slug.clone())
-            .collect();
-        let mut apps: Vec<String> = ranked
-            .iter()
-            .map(|(_, (item, _))| item.app.clone())
-            .collect();
-        apps.dedup();
-        for (_, (connection, tool)) in ranked.iter().take(PRIMARY * 2) {
-            found.tool_schemas.insert(
-                tool.slug.clone(),
-                SearchSchema {
-                    toolkit: connection.app.clone(),
-                    description: super::super::text::truncate(&tool.description, 600),
-                    input_schema: Some(tool.input_schema.clone()),
-                    has_full_schema: true,
-                },
-            );
-        }
-        found.results.push(SearchTask {
-            use_case: query.clone(),
-            execution_guidance: "These tools reach the user's app directly, signed in as them. \
-                Run one with integration_execute and its exact slug."
-                .to_owned(),
-            primary_tool_slugs: slugs.iter().take(PRIMARY).cloned().collect(),
-            related_tool_slugs: slugs.iter().skip(PRIMARY).take(PRIMARY).cloned().collect(),
-            toolkits: apps,
-            ..SearchTask::default()
-        });
-    }
-    found.success = found.success || !found.results.is_empty();
-    active(&list)
-}
-
-pub async fn schemas(account: &str, slugs: &[String]) -> BTreeMap<String, Value> {
-    let mut out = BTreeMap::new();
-    let Ok(list) = connections(account).await else {
-        return out;
-    };
-    for connection in &list {
-        let Ok(tools) = tools_of(account, connection).await else {
-            continue;
-        };
-        for tool in tools
-            .into_iter()
-            .filter(|tool| tool.for_model && slugs.contains(&tool.slug))
-        {
-            out.insert(
-                tool.slug.clone(),
-                json!({
-                    "toolkit": connection.app,
-                    "description": tool.description,
-                    "input_schema": tool.input_schema,
-                }),
-            );
-        }
-    }
-    out
-}
-
 pub(super) async fn resolve(
     account: &str,
     slug: &str,
@@ -385,7 +234,7 @@ pub(super) async fn resolve(
     match matches.len() {
         0 => Err(rejected(
             "invalid_request",
-            format!("Unknown app tool {slug}. Use integration_search to find exact slugs."),
+            format!("Unknown app tool {slug}."),
         )),
         1 => Ok(matches.remove(0)),
         _ => Err(rejected(
@@ -400,103 +249,6 @@ pub(super) async fn resolve(
             ),
         )),
     }
-}
-
-fn shaped(slug: &str, result: &Value) -> Result<Value, Failure> {
-    let text: Vec<String> = result["content"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|part| part["text"].as_str().map(str::to_owned))
-        .collect();
-    if result["isError"].as_bool() == Some(true) {
-        let message = text.join("\n");
-        return Err(rejected(
-            "apps_rejected",
-            if message.trim().is_empty() {
-                "The app reported that this failed.".to_owned()
-            } else {
-                super::super::text::truncate(&message, 600)
-            },
-        ));
-    }
-    let data = match result.get("structuredContent") {
-        Some(structured) if !structured.is_null() => structured.clone(),
-        _ => json!(text.join("\n")),
-    };
-    let serialized = data.to_string();
-    Ok(if serialized.len() <= RESULT_LIMIT {
-        json!({ "tool": slug, "data": data })
-    } else {
-        json!({
-            "tool": slug,
-            "data_preview": super::super::text::truncate(&serialized, RESULT_LIMIT),
-            "note": "The result is larger than Misty passes to the model. Narrow the request.",
-        })
-    })
-}
-
-pub async fn execute(
-    account: &str,
-    store: &Store,
-    call: ExecuteCall,
-    allowed: Option<&HashSet<String>>,
-) -> Result<Executed, Failure> {
-    let (connection, tool) = resolve(account, &call.tool_slug, &call.account).await?;
-    if let Some(set) = allowed {
-        if !set.contains(&connection.id) {
-            return Err(rejected(
-                "apps_disabled",
-                format!(
-                    "{} is disabled for this engine or bot in Hub.",
-                    connection.name
-                ),
-            ));
-        }
-    }
-    let mut tags = Vec::new();
-    if tool.read_only {
-        tags.push("readOnlyHint".to_owned());
-    }
-    if tool.destructive {
-        tags.push("destructiveHint".to_owned());
-    }
-    let info = ToolInfo {
-        slug: format!("{}_{}", upper(&connection.app), upper(&tool.name)),
-        name: tool.title.clone(),
-        tags,
-        toolkit: ToolToolkit {
-            slug: connection.app.clone(),
-            name: connection.name.clone(),
-        },
-    };
-    let http = http()?;
-    let (connection_ref, tool_ref, http_ref) = (&connection, &tool, &http);
-    let arguments = call.arguments.clone();
-    let arguments_ref = &arguments;
-    let slug = call.tool_slug.clone();
-    let slug_ref = &slug;
-    approve_and_run(
-        store,
-        &call,
-        &info,
-        &connection.id,
-        move |_write| async move {
-            let result = with_token(account, connection_ref, |token| {
-                let url = connection_ref.url.clone();
-                let name = tool_ref.name.clone();
-                async move { client::call(http_ref, &url, &token, &name, arguments_ref).await }
-            })
-            .await?;
-            if tool_ref.ui.is_some() {
-                super::views::remember(&connection_ref.id, &tool_ref.name, arguments_ref, &result);
-            }
-            Ok(Executed::Done {
-                result: shaped(slug_ref, &result)?,
-            })
-        },
-    )
-    .await
 }
 
 #[cfg(test)]

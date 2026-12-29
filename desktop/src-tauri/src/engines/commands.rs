@@ -47,9 +47,9 @@ pub async fn engine_models<R: tauri::Runtime>(
     Ok(super::models(&engine).await)
 }
 
-pub fn allow_linked_folders(db: &storage::store::Store) {
+pub fn allow_linked_folders(db: &misty_core::storage::store::Store) {
     for folder in store::all_folders(db).unwrap_or_default() {
-        ::files::allow_linked_folder(&folder);
+        misty_core::files::allow_linked_folder(&folder);
     }
 }
 
@@ -88,11 +88,11 @@ pub async fn engine_workspace_notes<R: tauri::Runtime>(
     webview: tauri::Webview<R>,
     engine: String,
     folder: String,
-) -> Result<super::recall::workspace::WorkspaceNotes, String> {
+) -> Result<misty_agents::recall::workspace::WorkspaceNotes, String> {
     person_window(&webview)?;
     blocking(move || {
         let folder = crate::config::support::ensure_allowed(&folder)?;
-        Ok(super::recall::workspace::workspace_notes(&engine, &folder))
+        Ok(misty_agents::recall::workspace::workspace_notes(&engine, &folder))
     })
     .await
 }
@@ -109,7 +109,14 @@ pub async fn engine_workspace_note_write<R: tauri::Runtime>(
     person_window(&webview)?;
     blocking(move || {
         let folder = crate::config::support::ensure_allowed(&folder)?;
-        super::recall::workspace::write_note(&engine, &folder, &id, &content, was.as_deref())
+        misty_agents::recall::workspace::write_note(
+            &engine,
+            &folder,
+            &id,
+            &content,
+            was.as_deref(),
+            crate::config::support::atomic_write,
+        )
     })
     .await
 }
@@ -124,7 +131,7 @@ pub async fn engine_workspace_note_delete<R: tauri::Runtime>(
     person_window(&webview)?;
     blocking(move || {
         let folder = crate::config::support::ensure_allowed(&folder)?;
-        super::recall::workspace::delete_note(&engine, &folder, &id)
+        misty_agents::recall::workspace::delete_note(&engine, &folder, &id)
     })
     .await
 }

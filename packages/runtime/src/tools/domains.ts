@@ -1,19 +1,12 @@
 import type { DirectSpaceClients } from "../api_client.js";
 import type { ToolResult } from "../standard.js";
 import {
-  ACTION_CATALOG,
   requireCatalogAction,
   VALID_DESKTOP_PAGES,
   validateDomainsAgainstCatalog,
   WRITABLE_SETTING_ALLOWLIST,
+  type WindowAction,
 } from "./catalog.js";
-import {
-  createNativeDomains,
-  NATIVE_DOMAIN_NAMES,
-  type NativeDomainHandler,
-  type NativeDomainName,
-} from "./native_domains.js";
-import { createOwnerDomains } from "./owner_domains.js";
 import {
   createDomainRouter,
   jsonResult,
@@ -23,28 +16,22 @@ import {
   type DomainRouter,
   type DomainSpec,
 } from "./router.js";
-import { createSpaceDomains } from "./space_domains.js";
 
-export { createNativeDomains, NATIVE_DOMAIN_NAMES, type NativeDomainHandler, type NativeDomainName };
+export const NATIVE_DOMAIN_NAMES = ["build", "preview", "theme"] as const;
 
-export type EditorDomainName = "docs" | "sheets" | "slides" | "notebook" | "whiteboard";
+export type NativeDomainName = (typeof NATIVE_DOMAIN_NAMES)[number];
 
-export interface EditorHandler {
-  (action: string, input: Record<string, unknown>, ctx: MistyToolContext): Promise<ToolResult> | ToolResult;
-}
-
-export interface DraftMessageOptions {
-  spaceId: string;
-  replyToMessageId?: string;
-  threadRootId?: string;
-  mentionId?: string;
-}
+export type NativeDomainHandler = (
+  action: string,
+  input: Record<string, unknown>,
+  ctx: MistyToolContext,
+) => Promise<ToolResult> | ToolResult;
 
 export interface AppControlHost {
   openArtifact(
     spaceId: string,
     artifactId: string,
-    kind?: Exclude<EditorDomainName, "notebook"> | "page",
+    kind?: "docs" | "sheets" | "slides" | "whiteboard" | "page",
   ): Promise<unknown> | unknown;
   openChannel(spaceId: string, channelId: string): Promise<unknown> | unknown;
   openTeam(spaceId: string, teamId: string): Promise<unknown> | unknown;
@@ -61,72 +48,31 @@ export interface AppControlHost {
   setStatus?(status: { text?: string; emoji?: string; presence?: string }): Promise<unknown> | unknown;
 }
 
+export type WindowActionHandler = (
+  input: Record<string, unknown>,
+  ctx: MistyToolContext,
+) => Promise<ToolResult> | ToolResult;
+
 export interface MistyToolContext extends BaseToolContext {
-  /** Host-only. Stage a private suggestion for a human to review and send in Team. */
-  draftMessage?: (channelId: string, text: string, options?: DraftMessageOptions) => Promise<void>;
   clients?: DirectSpaceClients;
-  editors?: Partial<Record<EditorDomainName, EditorHandler>>;
   native?: Partial<Record<NativeDomainName, NativeDomainHandler>>;
   app?: AppControlHost;
-  readLocalFile?: (path: string) => Promise<Uint8Array>;
+  windowHandlers?: Record<WindowAction, WindowActionHandler>;
 }
 
 const str = (input: Record<string, unknown>, key: string): string => String(input[key] ?? "").trim();
 const optStr = (input: Record<string, unknown>, key: string): string | undefined =>
   typeof input[key] === "string" && input[key].trim() ? input[key].trim() : undefined;
 
-function catalogAction(
-  domain: string,
-  name: string,
-  properties: Record<string, unknown>,
-  execute: (input: Record<string, unknown>, ctx: MistyToolContext) => Promise<ToolResult> | ToolResult,
-  signature?: string,
-): DomainAction<MistyToolContext> {
-  const spec = requireCatalogAction(domain, name);
-  return {
-    name,
-    summary: spec.summary,
-    ...(signature ? { signature } : {}),
-    ...(spec.safety === "read" ? { readOnly: true } : {}),
-    safety: spec.safety,
-    inputSchema: {
-      type: "object",
-      properties,
-      required: [...spec.required_fields],
-      additionalProperties: false,
-    },
-    execute,
-  };
-}
-
-function editorAction(
-  domain: Exclude<EditorDomainName, "whiteboard">,
-  name: string,
-  properties: Record<string, unknown>,
-  signature?: string,
-): DomainAction<MistyToolContext> {
-  return catalogAction(
-    domain,
-    name,
-    properties,
-    async (input, ctx) => {
-      const handler = ctx.editors?.[domain];
-      if (!handler) {
-        return textResult(`The ${domain} live editor handler is not connected in this session.`, true);
-      }
-      return handler(name, input, ctx);
-    },
-    signature,
-  );
-}
-
 function desktopRouteForPage(page: string, spaceId: string): string {
   const sp = encodeURIComponent(spaceId);
   switch (page) {
+    case "work":
+      return "/build";
     case "tasks":
       return `/spaces/${sp}/tasks`;
-    case "calendar":
-      return "/tasks?view=calendar";
+    case "social":
+      return `/spaces/${sp}/chat`;
     case "library":
       return `/spaces/${sp}/artifacts`;
     default:
@@ -134,252 +80,147 @@ function desktopRouteForPage(page: string, spaceId: string): string {
   }
 }
 
+async function invokeNative(
+  domain: NativeDomainName,
+  action: string,
+  input: Record<string, unknown>,
+  ctx: MistyToolContext,
+): Promise<ToolResult> {
+  const handler = ctx.native?.[domain];
+  if (!handler) {
+    return textResult(`The ${domain} host handler is not connected in this session.`, true);
+  }
+  return handler(action, input, ctx);
+}
+
+/**
+ * Exhaustive map of every window-owned action (`app.*`, `theme.*`, `preview.*`).
+ * Typed against the generated `WindowAction` union so missing any handler fails `tsc`.
+ */
+export const WINDOW_ACTION_HANDLERS: Record<WindowAction, WindowActionHandler> = {
+  "app.ui_state": async (_input, ctx) => {
+    if (!ctx.app) return textResult("App UI control is not connected in this session.", true);
+    return jsonResult(await ctx.app.uiState());
+  },
+  "app.navigate": async (input, ctx) => {
+    if (!ctx.app?.navigate) {
+      return textResult("App navigation is not connected in this session.", true);
+    }
+    const rawPage = str(input, "page").toLowerCase();
+    const page = rawPage === "work" ? "build" : rawPage;
+    if (!VALID_DESKTOP_PAGES.has(page)) {
+      return textResult(
+        `Unknown desktop page "${rawPage}". Valid pages: ${[...VALID_DESKTOP_PAGES].join(", ")}.`,
+        true,
+      );
+    }
+    if ((page === "tasks" || page === "social" || page === "library") && !ctx.spaceId) {
+      return textResult(
+        `Cannot open "${page}": no Space is active in this window. Switch to a Space first.`,
+        true,
+      );
+    }
+    return jsonResult(
+      await ctx.app.navigate(desktopRouteForPage(page, ctx.spaceId), input.newTab !== false),
+    );
+  },
+  "app.settings_get": async (input, ctx) => {
+    if (!ctx.app?.getSettings) {
+      return textResult("App settings reader is not connected in this session.", true);
+    }
+    return jsonResult(await ctx.app.getSettings(optStr(input, "key")));
+  },
+  "app.settings_update": async (input, ctx) => {
+    if (!ctx.app?.updateSettings) {
+      return textResult("App settings writer is not connected in this session.", true);
+    }
+    const key = str(input, "key");
+    if (!WRITABLE_SETTING_ALLOWLIST.has(key)) {
+      return textResult(`Setting "${key}" cannot be modified by agents.`, true);
+    }
+    return jsonResult(await ctx.app.updateSettings({ [key]: input.value }));
+  },
+  "app.notify": async (input, ctx) => {
+    if (!ctx.app) return textResult("App UI control is not connected in this session.", true);
+    const title = str(input, "title");
+    const body = optStr(input, "body");
+    return jsonResult(await ctx.app.notify(body ? `${title}: ${body}` : title, "info"));
+  },
+  "theme.get": (input, ctx) => invokeNative("theme", "get", input, ctx),
+  "theme.set": (input, ctx) => invokeNative("theme", "set", input, ctx),
+  "preview.list": (input, ctx) => invokeNative("preview", "list", input, ctx),
+  "preview.open": (input, ctx) => invokeNative("preview", "open", input, ctx),
+  "build.list_folders": (input, ctx) => invokeNative("build", "list_folders", input, ctx),
+  "build.add_folder": (input, ctx) => invokeNative("build", "add_folder", input, ctx),
+  "build.list_threads": (input, ctx) => invokeNative("build", "list_threads", input, ctx),
+  "build.create_thread": (input, ctx) => invokeNative("build", "create_thread", input, ctx),
+  "build.open_thread": (input, ctx) => invokeNative("build", "open_thread", input, ctx),
+};
+
+/** One window action as an agent sees it. The catalog says what it takes, so the two can't differ. */
+function windowAction(fullName: WindowAction, signature?: string): DomainAction<MistyToolContext> {
+  const [domain, name] = fullName.split(".") as [string, string];
+  const spec = requireCatalogAction(domain, name);
+  return {
+    name,
+    summary: spec.summary,
+    ...(signature ? { signature } : {}),
+    ...(spec.safety === "read" ? { readOnly: true } : {}),
+    safety: spec.safety,
+    inputSchema: spec.input_schema,
+    execute(input, ctx) {
+      const override = ctx.windowHandlers?.[fullName];
+      if (override) return override(input, ctx);
+      return WINDOW_ACTION_HANDLERS[fullName](input, ctx);
+    },
+  };
+}
+
+/**
+ * Builds the window-hosted domains (`app`, `preview`, `theme`).
+ * All Space, Library, Tasks, Memory, Calendar, Pages, Bots, Automations, and headless
+ * Docs/Sheets/Slides/Notebook actions run on the background host.
+ */
 export function createMistyDomains(): DomainSpec<MistyToolContext>[] {
-  const docs: DomainSpec<MistyToolContext> = {
-    name: "docs",
-    description: "Live collaborative Misty Docs (.docx/.odt/.rtf) editor.",
-    actions: [
-      editorAction(
-        "docs",
-        "read",
-        { spaceId: { type: "string" }, artifactId: { type: "string" } },
-        "(spaceId, artifactId)",
-      ),
-      editorAction(
-        "docs",
-        "find",
-        {
-          spaceId: { type: "string" },
-          artifactId: { type: "string" },
-          query: { type: "string" },
-          matchCase: { type: "boolean" },
-        },
-        "(spaceId, artifactId, query)",
-      ),
-      editorAction(
-        "docs",
-        "edit",
-        {
-          spaceId: { type: "string" },
-          artifactId: { type: "string" },
-          baseVersion: { type: "number" },
-          ops: { type: "array", minItems: 1, items: { type: "object" } },
-        },
-        "(spaceId, artifactId, ops)",
-      ),
-      editorAction(
-        "docs",
-        "render",
-        {
-          spaceId: { type: "string" },
-          artifactId: { type: "string" },
-          page: { type: "number" },
-        },
-        "(spaceId, artifactId, page?)",
-      ),
-      editorAction(
-        "docs",
-        "export",
-        {
-          spaceId: { type: "string" },
-          artifactId: { type: "string" },
-          format: { type: "string" },
-          saveName: { type: "string" },
-        },
-        "(spaceId, artifactId, format?)",
-      ),
-    ],
-  };
-
-  const sheets: DomainSpec<MistyToolContext> = {
-    name: "sheets",
-    description: "Live collaborative Misty Sheets (.xlsx/.ods/.csv) spreadsheet editor.",
-    actions: [
-      editorAction(
-        "sheets",
-        "read",
-        {
-          spaceId: { type: "string" },
-          artifactId: { type: "string" },
-          sheet: { type: "string" },
-          range: { type: "string" },
-        },
-        "(spaceId, artifactId, sheet?, range?)",
-      ),
-      editorAction(
-        "sheets",
-        "edit",
-        {
-          spaceId: { type: "string" },
-          artifactId: { type: "string" },
-          baseVersion: { type: "number" },
-          ops: { type: "array", minItems: 1, items: { type: "object" } },
-        },
-        "(spaceId, artifactId, ops)",
-      ),
-    ],
-  };
-
-  const slides: DomainSpec<MistyToolContext> = {
-    name: "slides",
-    description: "Live collaborative Misty Slides (.pptx) presentation editor.",
-    actions: [
-      editorAction(
-        "slides",
-        "read",
-        { spaceId: { type: "string" }, artifactId: { type: "string" } },
-        "(spaceId, artifactId)",
-      ),
-      editorAction(
-        "slides",
-        "edit",
-        {
-          spaceId: { type: "string" },
-          artifactId: { type: "string" },
-          baseVersion: { type: "number" },
-          ops: { type: "array", minItems: 1, items: { type: "object" } },
-        },
-        "(spaceId, artifactId, ops)",
-      ),
-      editorAction(
-        "slides",
-        "render",
-        {
-          spaceId: { type: "string" },
-          artifactId: { type: "string" },
-          slideIndex: { type: "number" },
-        },
-        "(spaceId, artifactId, slideIndex?)",
-      ),
-    ],
-  };
-
-  const page = { spaceId: { type: "string" }, artifactId: { type: "string" } };
-  const notebook: DomainSpec<MistyToolContext> = {
-    name: "notebook",
-    description:
-      "Notebooks and pages of a Space's Library, like a wiki. A notebook holds pages, docs, sheets, slides and whiteboards. Pages are read and written in Markdown: headings, lists, to-dos, tables, code, quotes and links. What you make is private to your owner unless it goes into a notebook.",
-    actions: [
-      editorAction(
-        "notebook",
-        "create",
-        {
-          spaceId: { type: "string" },
-          title: { type: "string" },
-          kind: { type: "string", enum: ["page", "notebook"] },
-          notebookId: { type: "string" },
-          markdown: { type: "string" },
-        },
-        "(spaceId, title, kind?, notebookId?, markdown?)",
-      ),
-      editorAction("notebook", "read", page, "(spaceId, artifactId)"),
-      editorAction(
-        "notebook",
-        "write",
-        {
-          ...page,
-          markdown: { type: "string" },
-          find: { type: "string" },
-          all: { type: "boolean" },
-          mode: { type: "string", enum: ["append", "replace"] },
-        },
-        "(spaceId, artifactId, markdown, find?, all?, mode?)",
-      ),
-      editorAction(
-        "notebook",
-        "move",
-        { ...page, notebookId: { type: "string" } },
-        "(spaceId, artifactId, notebookId?)",
-      ),
-    ],
-  };
-
   const app: DomainSpec<MistyToolContext> = {
     name: "app",
     description:
       "Control the Misty desktop app UI: read UI state, open valid desktop pages, manage allowlisted preferences, and notify.",
     actions: [
-      catalogAction("app", "ui_state", {}, async (_input, ctx) => {
-        if (!ctx.app) return textResult("App UI control is not connected in this session.", true);
-        return jsonResult(await ctx.app.uiState());
-      }),
-      catalogAction(
-        "app",
-        "navigate",
-        {
-          page: { type: "string", enum: [...ACTION_CATALOG.valid_desktop_pages] },
-          newTab: { type: "boolean" },
-        },
-        async (input, ctx) => {
-          if (!ctx.app?.navigate) {
-            return textResult("App navigation is not connected in this session.", true);
-          }
-          const page = str(input, "page");
-          if (!VALID_DESKTOP_PAGES.has(page)) {
-            return textResult(`Unknown desktop page "${page}".`, true);
-          }
-          return jsonResult(
-            await ctx.app.navigate(desktopRouteForPage(page, ctx.spaceId), input.newTab !== false),
-          );
-        },
-        "(page, newTab?)",
-      ),
-      catalogAction(
-        "app",
-        "settings_get",
-        { key: { type: "string" } },
-        async (input, ctx) => {
-          if (!ctx.app?.getSettings) {
-            return textResult("App settings reader is not connected in this session.", true);
-          }
-          return jsonResult(await ctx.app.getSettings(optStr(input, "key")));
-        },
-      ),
-      catalogAction(
-        "app",
-        "settings_update",
-        {
-          key: { type: "string", enum: [...ACTION_CATALOG.writable_setting_allowlist] },
-          value: { type: ["string", "number", "boolean"] },
-        },
-        async (input, ctx) => {
-          if (!ctx.app?.updateSettings) {
-            return textResult("App settings writer is not connected in this session.", true);
-          }
-          const key = str(input, "key");
-          if (!WRITABLE_SETTING_ALLOWLIST.has(key)) {
-            return textResult(`Setting "${key}" cannot be modified by agents.`, true);
-          }
-          return jsonResult(await ctx.app.updateSettings({ [key]: input.value }));
-        },
-        "(key, value)",
-      ),
-      catalogAction(
-        "app",
-        "notify",
-        { title: { type: "string" }, body: { type: "string" } },
-        async (input, ctx) => {
-          if (!ctx.app) return textResult("App UI control is not connected in this session.", true);
-          const title = str(input, "title");
-          const body = optStr(input, "body");
-          return jsonResult(await ctx.app.notify(body ? `${title}: ${body}` : title, "info"));
-        },
-        "(title, body?)",
-      ),
+      windowAction("app.ui_state"),
+      windowAction("app.navigate", "(page, newTab?)"),
+      windowAction("app.settings_get", "(key?)"),
+      windowAction("app.settings_update", "(key, value)"),
+      windowAction("app.notify", "(title, body?)"),
     ],
   };
 
-  const domains: DomainSpec<MistyToolContext>[] = [
-    docs,
-    sheets,
-    slides,
-    notebook,
-    ...createSpaceDomains(),
-    ...createOwnerDomains(),
-    app,
-    ...createNativeDomains(),
-  ];
+  const preview: DomainSpec<MistyToolContext> = {
+    name: "preview",
+    description: "Inspect workspace preview URLs and open a URL in the workspace preview pane.",
+    actions: [windowAction("preview.list"), windowAction("preview.open", "(url)")],
+  };
 
+  const theme: DomainSpec<MistyToolContext> = {
+    name: "theme",
+    description: "Inspect and switch the Misty desktop appearance theme.",
+    actions: [windowAction("theme.get"), windowAction("theme.set", "(theme)")],
+  };
+
+  const build: DomainSpec<MistyToolContext> = {
+    name: "build",
+    description:
+      "Manage personal Build folders and threads on this computer: list folders, add a linked folder, list threads, create a thread, and open it.",
+    actions: [
+      windowAction("build.list_folders"),
+      windowAction("build.add_folder", "(path, name?)"),
+      windowAction("build.list_threads", "(folderId?, includeArchived?)"),
+      windowAction("build.create_thread", "(folderId?, path?, title?, mode?, engine?, open?)"),
+      windowAction("build.open_thread", "(threadId, newTab?)"),
+    ],
+  };
+
+  const domains: DomainSpec<MistyToolContext>[] = [app, build, preview, theme];
   validateDomainsAgainstCatalog(domains);
   return domains;
 }

@@ -121,7 +121,7 @@ export function SiteInfo({ tab }: { tab?: WebTab }) {
       />
       <PopoverContent align="start" aria-label="Site information">
         <div className="flex flex-col gap-2">
-          <Text size="control" weight="medium" className="break-all">
+          <Text size="control" weight="medium" wrap>
             {origin}
           </Text>
           {web ? (

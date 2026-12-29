@@ -8,6 +8,7 @@ import { View } from "react-native";
 import { useDoing } from "@/model/asked";
 import { useChats } from "@/model/chat_store";
 import { spaceApi, useSpaces } from "@/model/space_store";
+import { goHome } from "@/shell/go_home";
 import type { PagesNavigation } from "@/shell/pages";
 import { asksForSecondFactor, joinWaits, needsSecondFactor } from "./second_factor";
 
@@ -42,6 +43,7 @@ export function NewSpaceSheet({ open, invite = "", onClose }: { open: boolean; /
   const enter = (id: string) => {
     useChats.getState().openSpace(id);
     onClose();
+    goHome(navigation);
   };
   const create = () =>
     void run("create", async () => {

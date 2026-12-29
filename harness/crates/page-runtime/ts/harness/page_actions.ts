@@ -154,7 +154,7 @@
   const fill = (el, text) => {
     const view = el.ownerDocument.defaultView;
     const doc = el.ownerDocument;
-    if (P.secret(el)) return fail(`This is a ${P.secret(el)} field. Ask the person to enter it with browser_request_user_action.`, { errorCode: "browser_secret_field" });
+    if (P.secret(el)) return fail(`This is a ${P.secret(el)} field. Ask the person to enter it themselves.`, { errorCode: "browser_secret_field" });
     if (el.readOnly || el.disabled) return fail(`${P.describe(el)} is read-only.`);
     if (el.tagName === "SELECT") return select(el, [text]);
     let target = el;
@@ -209,7 +209,7 @@
         const filled = fill(el, values[0]);
         return filled.ok ? { ...filled, selected: [values[0]] } : filled;
       }
-      return fail(`${P.describe(el)} is not a native list. Use browser_skill pickers.choose, or click it and then the option.`);
+      return fail(`${P.describe(el)} is not a native list. Click it and then the option.`);
     }
     if (!el.multiple && values.length !== 1) return fail("Choose exactly one option for this list.");
     const options: HTMLOptionElement[] = Array.from(el.options);

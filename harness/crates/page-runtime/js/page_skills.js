@@ -122,7 +122,7 @@
             const gridEl = document.querySelector('[role=grid],[role=treegrid],table[contenteditable]');
             return !!gridEl && visible(gridEl) && gridEl.querySelectorAll('[role=gridcell],td').length >= 4;
         },
-        instructions: "Spreadsheet grid: write many cells in one call with browser_skill grid.paste {cell: \"A1\", rows: [[...],[...]]} (or tsv), read cells with grid.read, and jump with grid.goto {cell}. Paste fills rows down and columns right from the cell. Check the result with grid.read before saving.",
+        instructions: "Spreadsheet grid: write many cells in one call with grid.paste {cell: \"A1\", rows: [[...],[...]]} (or tsv), read cells with grid.read, and jump with grid.goto {cell}. Paste fills rows down and columns right from the cell. Check the result with grid.read before saving.",
         actions: {
             goto: (args) => {
                 const cell = parseCell(args.cell);
@@ -193,7 +193,7 @@
         // Google Docs has its own skill: its canvas ignores pasted content.
         detect: () => !(host === "docs.google.com" && path.startsWith("/document")) &&
             editables().some((el) => visible(el) && shownHeight(el) > 60),
-        instructions: "Rich-text editor: write formatted text in one call with browser_skill editor.insert {ref, markdown} (headings with #, lists with - or 1., **bold**, links). It keeps the formatting, unlike typing. Use at: \"end\" (default), \"start\" or \"replace\". Read the editor with editor.read {ref}.",
+        instructions: "Rich-text editor: write formatted text in one call with editor.insert {ref, markdown} (headings with #, lists with - or 1., **bold**, links). It keeps the formatting, unlike typing. Use at: \"end\" (default), \"start\" or \"replace\". Read the editor with editor.read {ref}.",
         actions: {
             insert: (args) => {
                 const resolved = args.ref ? P.resolve(args.documentId, args.ref) : { ok: true, el: skills.editorTarget() };
@@ -250,7 +250,7 @@
         id: "forms",
         detect: () => Array.from(document.querySelectorAll('input:not([type=hidden]):not([type=search]):not([type=submit]):not([type=button]),textarea,select,[role=radio],[role=checkbox]'))
             .filter(visible).length >= 3,
-        instructions: "Forms and surveys: answer by question in one call with browser_skill forms.answer {answers: [{question, value}]}, where value is text, a choice's label, or a list of labels for checkboxes. It fills text and picks choices by their labels, then returns the steps it ran. It never submits.",
+        instructions: "Forms and surveys: answer by question in one call with forms.answer {answers: [{question, value}]}, where value is text, a choice's label, or a list of labels for checkboxes. It fills text and picks choices by their labels, then returns the steps it ran. It never submits.",
         actions: {
             answer: (args) => {
                 const answers = Array.isArray(args.answers) ? args.answers.slice(0, 50) : [];
@@ -316,7 +316,7 @@
     const pickers = {
         id: "pickers",
         detect: () => !!document.querySelector('[role=combobox],input[list],[aria-autocomplete],input[type=date],[role=grid][aria-label*=calendar i],[class*=datepicker i],[class*=calendar i] button'),
-        instructions: "Autocompletes and date pickers: browser_skill pickers.choose {ref, text} types into a combobox and picks the option whose label matches; pickers.date {ref, date: \"2026-11-14\"} sets a date field or clicks the day in an open calendar.",
+        instructions: "Autocompletes and date pickers: pickers.choose {ref, text} types into a combobox and picks the option whose label matches; pickers.date {ref, date: \"2026-11-14\"} sets a date field or clicks the day in an open calendar.",
         actions: {
             choose: (args) => {
                 const resolved = P.resolve(args.documentId, args.ref);
@@ -428,7 +428,7 @@
     const docs = {
         id: "google-docs",
         detect: () => host === "docs.google.com" && path.startsWith("/document"),
-        instructions: "Google Docs draws text on a canvas, so the snapshot shows no document text. Read the saved document with browser_skill google-docs.read. Write with google-docs.write {markdown, at}: at is \"end\" (default), \"start\" or \"replace\"; # headings, - bullets, 1. numbered items and **bold** keep their formatting. Docs saves a few seconds after writing.",
+        instructions: "Google Docs draws text on a canvas, so the snapshot shows no document text. Read the saved document with google-docs.read. Write with google-docs.write {markdown, at}: at is \"end\" (default), \"start\" or \"replace\"; # headings, - bullets, 1. numbered items and **bold** keep their formatting. Docs saves a few seconds after writing.",
         actions: {
             read: () => {
                 const id = fileId("document");

@@ -8,16 +8,12 @@ async function reachable(platform: string) {
   const { registerSettingsSections, settingsPage } =
     await import("@/features/settings/SettingsRegistry");
   const { useSidePanel } = await import("@/features/agents/context-panel/side_panel_store");
-  const { offeredTools } = await import("@/features/agents/tools");
   registerSettingsSections(["general", "browser"], async () => ({}));
   useSidePanel.getState().toggle("browser");
-  const tools = Object.keys(offeredTools());
   return {
     shortcut: shortcutCommandsById.has("chat.browser"),
     settings: settingsPage("browser")?.id,
     panes: useSidePanel.getState().panes,
-    browserTools: tools.some((name) => name.startsWith("browser.") || name === "screen.open"),
-    otherTools: tools.includes("shell.run"),
   };
 }
 
@@ -30,8 +26,6 @@ describe("where the Browser can be reached", () => {
       shortcut: true,
       settings: "browser",
       panes: ["browser"],
-      browserTools: true,
-      otherTools: true,
     });
   });
 
@@ -40,8 +34,6 @@ describe("where the Browser can be reached", () => {
       shortcut: false,
       settings: undefined,
       panes: [],
-      browserTools: false,
-      otherTools: true,
     });
   });
 });

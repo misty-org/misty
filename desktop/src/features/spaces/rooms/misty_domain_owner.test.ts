@@ -46,7 +46,7 @@ vi.mock("@/features/spaces/list/use_spaces_store", () => ({
 
 const entry = { runId: "r", account: "a", windowLabel: "w", spaceId: "s" };
 const check = (signal = new AbortController().signal, lifetime = new AbortController().signal) =>
-  checkDomainOwner("r", "s", signal, lifetime);
+  checkDomainOwner("r", signal, lifetime);
 
 beforeEach(() => {
   Object.assign(host, {
@@ -65,7 +65,6 @@ beforeEach(() => {
 
 it.each([
   { account: "b" },
-  { spaceId: "other" },
   { runId: "other" },
   { windowLabel: "other" },
   { windowLabel: "", toolsWindowLabel: "other" },
@@ -74,15 +73,20 @@ it.each([
   await expect(check()).rejects.toMatchObject({ code: "app_unavailable" });
 });
 
+it("allows Space switching for personal window tools", async () => {
+  host.entry.mockResolvedValue({ ...entry, spaceId: "other" });
+  const current = await check();
+  host.space = "third";
+  host.joined = false;
+  expect(current).not.toThrow();
+});
+
 it.each([
   { account: "b" },
-  { space: "other" },
   { profile: "other" },
   { windowId: "two" },
   { generation: 2 },
   { switching: true },
-  { reference: true },
-  { joined: false },
 ])("rechecks the owner after awaiting tool setup %o", async (change) => {
   const current = await check();
   expect(current).not.toThrow();

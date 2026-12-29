@@ -20,6 +20,9 @@ export function detectProofMismatch(job: BotJobRecord): string | null {
   return null;
 }
 
+/** Said when the check at the end of a job couldn't be made. */
+export const UNCHECKED_LINE = "Misty couldn't compare this answer with what it recorded.";
+
 export function formatDurationSeconds(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds <= 0) return "0s";
   if (seconds < 60) return `${Math.round(seconds)}s`;
@@ -27,6 +30,17 @@ export function formatDurationSeconds(seconds: number): string {
   const secs = Math.round(seconds % 60);
   return secs > 0 ? `${mins}m ${secs}s` : `${mins}m`;
 }
+
+const factWords: Partial<Record<BotRecordedFact["kind"], string>> = {
+  page_open: "Opened",
+  task_write: "Task",
+  calendar_write: "Calendar",
+  git_diff: "Change",
+  bot_proposal: "New Bot",
+  bot_changed: "Changed",
+  sign_in: "Sign-in",
+  action: "Done",
+};
 
 /** How a recorded fact went, in a word or two. */
 export function factBadge(fact: BotRecordedFact): {
@@ -44,7 +58,8 @@ export function factBadge(fact: BotRecordedFact): {
       return { label: "Passed", tone: "green" };
     }
   }
+  if (fact.kind === "unanswered") return { label: "May have happened", tone: "amber" };
   if (fact.kind === "refused") return { label: "Refused", tone: "amber" };
   if (fact.kind === "skipped") return { label: "Skipped" };
-  return { label: fact.kind.replace(/_/g, " ") };
+  return { label: factWords[fact.kind] ?? fact.kind.replace(/_/g, " ") };
 }

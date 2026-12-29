@@ -3,6 +3,7 @@ import type { AgentProfile } from "@/shared/schemas";
 import { FileVersions } from "@/features/agents/grants/FileVersions";
 import { useFilesStore } from "./files/files_store";
 import { nameOf } from "./ChatActivity";
+import { MemoryDialog } from "./MemoryDialog";
 import { useChatDialog } from "./side_panel_store";
 
 const close = () => useChatDialog.getState().close();
@@ -26,11 +27,13 @@ function VersionsDialog({ path }: { path: string }) {
   );
 }
 
-export function ChatDialogs({ agent: _agent }: { agent: AgentProfile }) {
+export function ChatDialogs(props: { conversationId: string; agent: AgentProfile }) {
   const open = useChatDialog((state) => state.open);
   if (!open) return null;
   switch (open.kind) {
     case "versions":
       return <VersionsDialog path={open.path} />;
+    case "memory":
+      return <MemoryDialog {...props} onClose={close} />;
   }
 }

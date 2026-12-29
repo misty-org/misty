@@ -9,7 +9,6 @@ use std::{
 use zeroize::{Zeroize, Zeroizing};
 
 mod commands;
-#[cfg(desktop)]
 pub(crate) mod host_session;
 pub(crate) mod proof;
 mod refresh;
@@ -107,7 +106,7 @@ pub(super) fn renderer_headers(headers: &HeaderMap) -> Vec<(String, String)> {
         .iter()
         .filter(|(name, _)| {
             *name != reqwest::header::SET_COOKIE
-                && !name.as_str().eq_ignore_ascii_case(session::NONCE_HEADER)
+                && !name.as_str().eq_ignore_ascii_case(misty_core::auth::NONCE_HEADER)
                 && *name != ACCESS_TOKEN_HEADER
                 && *name != REFRESH_TOKEN_HEADER
                 && *name != SESSION_ENDED_HEADER
@@ -154,7 +153,7 @@ impl AccountClient {
     }
     pub(crate) fn access_header(&self) -> Option<String> {
         self.access()
-            .map(|access| format!("{} {}", session::SCHEME, access.as_str()))
+            .map(|access| format!("{} {}", misty_core::auth::SCHEME, access.as_str()))
     }
     fn access(&self) -> Option<Zeroizing<String>> {
         let tokens = self.tokens.lock().ok()?;
@@ -187,7 +186,7 @@ impl AccountClient {
         };
         let nonce = self.nonce.lock().ok().and_then(|nonce| nonce.clone());
         let mut builder = builder.header(
-            session::HEADER,
+            misty_core::auth::HEADER,
             proof::proof(
                 url,
                 method,
@@ -198,7 +197,7 @@ impl AccountClient {
         if let Some(credential) = credential {
             builder = builder.header(
                 AUTHORIZATION,
-                authorization(&format!("{} {}", session::SCHEME, credential.as_str()))?,
+                authorization(&format!("{} {}", misty_core::auth::SCHEME, credential.as_str()))?,
             );
         }
         Ok(builder)
@@ -233,7 +232,7 @@ impl AccountClient {
     #[cfg(test)]
     pub(super) fn refresh_header(&self, url: &url::Url) -> Option<String> {
         self.refresh_token(url)
-            .map(|refresh| format!("{} {}", session::SCHEME, refresh.as_str()))
+            .map(|refresh| format!("{} {}", misty_core::auth::SCHEME, refresh.as_str()))
     }
     fn snapshot(&self, url: &url::Url) -> Result<Option<SavedSession>, String> {
         let tokens = self
@@ -302,7 +301,7 @@ impl AccountClient {
                 serde_json::to_string(&saved).map_err(|_| "Could not encode account session")?,
             );
             credential_io(|| {
-                storage::keychain::account::store(&key(url, &saved.account_id), &encoded)
+                misty_core::storage::keychain::account::store(&key(url, &saved.account_id), &encoded)
             })?;
             *self
                 .account_id
@@ -315,7 +314,7 @@ impl AccountClient {
             .lock()
             .map_err(|_| "Account session unavailable")?;
         if let Some(saved_account) = account_id.as_deref() {
-            credential_io(|| storage::keychain::account::delete(&key(url, saved_account)))?;
+            credential_io(|| misty_core::storage::keychain::account::delete(&key(url, saved_account)))?;
             *account_id = None;
         }
         Ok(None)
@@ -413,7 +412,7 @@ pub(super) fn activate(url: &url::Url, client: Arc<AccountClient>) -> Result<(),
 }
 pub(super) fn set_account(url: &url::Url, account: Option<&str>) {
     crate::server_api::account_changed(url, account);
-    #[cfg(all(desktop, not(test)))]
+    #[cfg(not(test))]
     crate::host::account_changed(url, account);
     crate::browser::app_windows::set_scope(&crate::browser::profiles::account_scope(url, account));
 }

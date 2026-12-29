@@ -17,12 +17,12 @@ pub fn downloads_granted(app: &AppHandle) -> bool {
 pub fn restore_downloads_grant(app: &AppHandle) {
     if downloads_granted(app) {
         if let Some(folder) = downloads_folder() {
-            ::files::allow_downloads_folder(&folder);
+            misty_core::files::allow_downloads_folder(&folder);
         }
     }
 }
 
 pub fn revoke_downloads_folder(app: &AppHandle) {
     store::write(app, SCOPE, false);
-    ::files::revoke_downloads_folder();
+    misty_core::files::revoke_downloads_folder();
 }

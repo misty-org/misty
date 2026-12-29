@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
-use tauri::{AppHandle, Webview};
+use tauri::{AppHandle, Manager, Webview};
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]

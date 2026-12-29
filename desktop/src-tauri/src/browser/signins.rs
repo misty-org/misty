@@ -253,6 +253,11 @@ pub(crate) async fn tool(
             site: &site,
             agent_id: &request.agent_id,
             task_id: request.input["__mistyTaskId"].as_str().unwrap_or(""),
+            conversation_id: request
+                .policy
+                .call
+                .as_ref()
+                .map_or("", |call| call.facts.conversation_id.as_str()),
         };
         match confirm::ask_tool(app, question).await {
             confirm::Answer::Allowed => {

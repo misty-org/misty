@@ -235,7 +235,7 @@ pub(super) fn read_toml_source(
     let mut disabled = string_array(&document, "disabled_mcp_servers")?;
     if source.id == "grok_project" {
         let user_path = grok_home().join("config.toml");
-        if ::files::fs::is_file(&user_path) {
+        if misty_core::files::fs::is_file(&user_path) {
             if let Ok(user_raw) = read_text(&user_path) {
                 if let Ok(user_document) = user_raw.parse::<DocumentMut>() {
                     if let Ok(names) = string_array(&user_document, "disabled_mcp_servers") {

@@ -8,7 +8,7 @@ command -v docker >/dev/null || { echo "Install Docker first." >&2; exit 1; }
 root="$(cd "$(dirname "$0")/.." && pwd)"
 workspace="$(cd "$root/.." && pwd)"
 name="misty-linux-computer-$$"
-[ "${1:-}" = keep ] || "$root/tasks/linux_agents.sh" build --locked -p agents
+[ "${1:-}" = keep ] || "$root/tasks/linux_agents.sh" build --locked -p misty-agents
 
 trap 'docker rm --force "$name" >/dev/null 2>&1 || true' EXIT
 # The server takes plain HTTP only at localhost, so that name leads from the container to this computer.

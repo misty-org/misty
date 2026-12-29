@@ -58,7 +58,7 @@ export function cargoArgs(target: string, release: boolean, explicitTarget: bool
     "--manifest-path",
     join(tauri, "Cargo.toml"),
     "-p",
-    "agents",
+    "misty-agents",
     "--bin",
     "misty-agents",
   ];

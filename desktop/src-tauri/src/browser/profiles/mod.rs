@@ -1,9 +1,9 @@
-use ::files::fs;
+use misty_core::files::fs;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use sha2::{Digest, Sha256};
-use storage::tabs::{document::ViewRecord, local::LocalStore, sealed};
+use misty_core::storage::tabs::{document::ViewRecord, local::LocalStore, sealed};
 use tokio::sync::{RwLock, RwLockReadGuard};
 
 use crate::browser::app_windows;
@@ -37,7 +37,7 @@ fn account_identity(scope: &str) -> String {
 }
 
 pub(crate) fn account_dir(scope: &str) -> Result<PathBuf, String> {
-    let directory = ::files::paths::misty_home_dir()
+    let directory = misty_core::files::paths::misty_home_dir()
         .ok_or("Local application storage is unavailable")?
         .join("sync")
         .join(account_identity(scope));
@@ -79,7 +79,7 @@ pub(crate) fn local_store() -> Result<Arc<Mutex<LocalStore>>, String> {
     let open_records =
         || LocalStore::open(&path, || sealed::records_key(&account_identity(&scope)));
     let records = match open_records() {
-        Err(storage::tabs::Error::Unlock) => {
+        Err(misty_core::storage::tabs::Error::Unlock) => {
             set_aside(&path)?;
             open_records()
         }

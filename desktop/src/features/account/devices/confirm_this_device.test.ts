@@ -22,11 +22,11 @@ vi.mock("@/api/client/device_headers", () => ({
 vi.mock("@/shared/lib/agent_control_port", () => ({
   agentControlPort: mocks.port,
   readLocalDeviceKeys: async () => ({
-    device_id: "dev_new",
-    user_present_jkt: "present",
-    user_present_jwk: {},
-    background_jkt: "background",
-    background_jwk: {},
+    deviceId: "dev_new",
+    userPresentJkt: "present",
+    userPresentJwk: {},
+    backgroundJkt: "background",
+    backgroundJwk: {},
   }),
 }));
 

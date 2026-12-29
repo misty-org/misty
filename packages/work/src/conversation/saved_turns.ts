@@ -104,6 +104,9 @@ export function withSavedTurns<T extends ConversationTurn>(
   return [...byId.values()].sort((a, b) => turnStartedAt(a) - turnStartedAt(b));
 }
 
+/** What a turn's last event says when its computer stopped before the agent finished. */
+export const interruptedReason = "interrupted";
+
 /** Ends a turn whose computer stopped before the agent finished. */
 export function interruptedTurn(turn: ConversationTurn, at: string): ConversationTurn {
   if (turnIsOver(turn.status)) return turn;
@@ -118,7 +121,7 @@ export function interruptedTurn(turn: ConversationTurn, at: string): Conversatio
         seq: turn.nextSeq,
         kind: "canceled",
         timestamp: at,
-        payload: { reason: "interrupted" },
+        payload: { reason: interruptedReason },
       },
     ],
   };

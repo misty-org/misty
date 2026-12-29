@@ -8,17 +8,18 @@ use tauri::AppHandle;
 
 use super::{
     local_tools::{LocalToolCall, LocalToolOutcome},
+    page_check::{self, Checked},
     run_taint,
     tool_policy::{decide, prepared_input, Decision, RunFacts},
     tool_question::{page_refs, question_text, Controls},
 };
 use crate::browser::agent_pages::action_confirm as confirm;
 use crate::engines::native_domains;
-use storage::store::Store;
+use misty_core::protocol::agent_runs::AgentReads;
+use misty_core::storage::store::Store;
 
-// The root counts as depth zero. Include that root in taint, approval and budget checks for a
-// level-four worker.
-const MAX_FAMILY: usize = 1 + 4;
+/// Agents start each other two levels deep at most. The run at the top counts in every check of taint and budget.
+const MAX_FAMILY: usize = 1 + 2;
 
 #[derive(Clone, Debug)]
 pub(crate) struct ActiveCall {
@@ -30,6 +31,10 @@ fn active() -> &'static Mutex<HashMap<String, ActiveCall>> {
     static ACTIVE: OnceLock<Mutex<HashMap<String, ActiveCall>>> = OnceLock::new();
     ACTIVE.get_or_init(Default::default)
 }
+
+/// One click on a chat's page. The person is asked about everything it would change for others, also when the page
+/// names none of the usual kinds.
+pub(crate) const PAGE_CLICK: &str = "browser.click";
 
 pub(crate) fn begin_active(id: &str, facts: &RunFacts, tool: &str) {
     active()
@@ -99,7 +104,7 @@ where
     runs
 }
 
-fn rejected(code: &str, message: String) -> LocalToolOutcome {
+pub(super) fn rejected(code: &str, message: String) -> LocalToolOutcome {
     LocalToolOutcome::Rejected {
         code: code.to_owned(),
         message,
@@ -178,6 +183,7 @@ async fn ask(
             site: &site,
             agent_id: &facts.agent_id,
             task_id: &facts.task_id,
+            conversation_id: &facts.conversation_id,
         },
     )
     .await;
@@ -196,11 +202,46 @@ async fn ask(
     None
 }
 
+/// Whether the owner still has to be asked about a call that the rules here ask about. The documents alone decide about
+/// other pages than Work, and a call the owner said yes to is asked about again only when it would lose work that isn't
+/// saved, which nobody but this computer sees.
+fn still_asks(allowed: bool, approved: bool, own_work: bool, unsaved: bool) -> bool {
+    let decided_there = allowed && !own_work;
+    let agreed = approved && !unsaved;
+    !decided_there && !agreed
+}
+
+/// Whether a call may run. `host_checked` when `HostMcpServer` already evaluated permissions for
+/// this call (skipping a redundant round-trip back into `AgentRunCheck`), and `owner_agreed` when
+/// the owner already signed yes to exactly this call. What may never happen is still refused, and
+/// `misty_core::files::agent_ask` still prompts for any ungranted outside folder.
 pub(crate) async fn admit(
     app: &AppHandle,
     store: &Store,
     facts: &RunFacts,
     call: &LocalToolCall,
+    owner_agreed: bool,
+) -> Admission {
+    admit_with_host_check(app, store, facts, call, owner_agreed, false).await
+}
+
+pub(crate) async fn admit_from_host(
+    app: &AppHandle,
+    store: &Store,
+    facts: &RunFacts,
+    call: &LocalToolCall,
+    owner_agreed: bool,
+) -> Admission {
+    admit_with_host_check(app, store, facts, call, owner_agreed, true).await
+}
+
+async fn admit_with_host_check(
+    app: &AppHandle,
+    store: &Store,
+    facts: &RunFacts,
+    call: &LocalToolCall,
+    owner_agreed: bool,
+    host_checked: bool,
 ) -> Admission {
     if let Some(message) = super::take_over::refusal(&call.run_id, &call.name) {
         return Admission::Done(rejected("taken_over", message.to_owned()));
@@ -217,11 +258,48 @@ pub(crate) async fn admit(
     }
     let runs = family(app, facts).await;
     let input = prepared_input(&call.name, &call.input);
-    match judge(store, facts, &runs, &call.name, input) {
+    let judged = match judge(store, facts, &runs, &call.name, input.clone()) {
+        Judged::Refused(outcome) => return Admission::Done(outcome),
+        judged => judged,
+    };
+    let why = match &judged {
+        Judged::Ask(_, why, _) => why.as_str(),
+        _ => "",
+    };
+    let folder = crate::engines::runs::folder_of(&call.run_id).unwrap_or_default();
+    let step = page_check::step_of(&call.name, &input, &folder.to_string_lossy(), why);
+    let read_outside = run_taint::load(store, &runs).read_outside();
+    let checked = if owner_agreed || host_checked {
+        Checked::Allowed {
+            approved: owner_agreed,
+            reads: AgentReads::default(),
+        }
+    } else {
+        page_check::check(facts, &call.call_id, step.as_ref(), read_outside).await
+    };
+    let (allowed, approved) = match checked {
+        Checked::Here => (false, false),
+        Checked::Refused(outcome, reads) => {
+            run_taint::absorb(store, &runs, &reads);
+            return Admission::Done(outcome);
+        }
+        Checked::Allowed { approved, reads } => {
+            run_taint::absorb(store, &runs, &reads);
+            (true, approved)
+        }
+    };
+    let own_work = step.is_none_or(|step| step.page == misty_agents::tools::Page::MyWork);
+    match judged {
         Judged::Run(input) => Admission::Run(input),
         Judged::Refused(outcome) => Admission::Done(outcome),
         Judged::Ask(kind, why, mut input) => {
             let removal = native_domains::removal_of(&call.run_id, &call.name, &input).await;
+            let unsaved = removal
+                .as_ref()
+                .is_some_and(|removal| removal.unsaved.is_some());
+            if !still_asks(allowed, approved, own_work, unsaved) {
+                return Admission::Run(input);
+            }
             let why = removal
                 .as_ref()
                 .map_or(why, |removal| removal.question.clone());
@@ -243,7 +321,8 @@ pub(crate) async fn note_result(
     call: &LocalToolCall,
 ) {
     let runs = family(app, facts).await;
-    run_taint::note_call(store, &runs, &call.name, &call.input);
+    let site = crate::browser::scope_site(app, call.input["scopeId"].as_str().unwrap_or(""));
+    run_taint::note_call(store, &runs, &call.name, &call.input, &site);
 }
 
 fn store(app: &AppHandle) -> Store {
@@ -253,13 +332,14 @@ fn store(app: &AppHandle) -> Store {
         .store()
 }
 
-/// Marks a run that memory was read into. Other people's and websites' words count as read from outside.
-pub(crate) async fn note_memory(app: &AppHandle, facts: &RunFacts, from_others: bool) {
-    run_taint::note_memory(&store(app), &family(app, facts).await, from_others);
+/// Marks a run that memory was read into.
+pub(crate) async fn note_memory(app: &AppHandle, facts: &RunFacts) {
+    run_taint::note_memory(&store(app), &family(app, facts).await);
 }
 
-pub(crate) async fn read_from_outside(app: &AppHandle, facts: &RunFacts) -> bool {
-    run_taint::load(&store(app), &family(app, facts).await).is_from_outside()
+/// Marks a run that was told what the page the person has open shows. `site` is empty for Misty's own pages.
+pub(crate) async fn note_on_page(app: &AppHandle, facts: &RunFacts, site: &str) {
+    run_taint::note_on_page(&store(app), &family(app, facts).await, site);
 }
 
 pub(crate) async fn program_opens(
@@ -313,8 +393,6 @@ pub async fn agent_program_opens(
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct AgentSettings {
-    pub(crate) loaded: bool,
-    pub(crate) app_actions_ask: bool,
     pub(crate) confirm_kinds: Option<Vec<String>>,
 }
 
@@ -335,8 +413,6 @@ pub(crate) fn agent_settings(store: &Store) -> AgentSettings {
     };
     let settings = &document["settings"];
     AgentSettings {
-        loaded: true,
-        app_actions_ask: settings["app_actions_ask"].as_bool().unwrap_or(false),
         confirm_kinds: settings["agent_confirm_kinds"].as_array().map(|kinds| {
             kinds
                 .iter()
@@ -414,8 +490,12 @@ pub(crate) fn page_policy(store: &Store, policy_call: Option<&str>) -> crate::br
             Vec::new()
         },
     });
+    let ask_rest = call
+        .as_ref()
+        .is_some_and(|call| call.tool == PAGE_CLICK && !call.facts.bypass);
     crate::browser::PagePolicy {
         call,
+        ask_rest,
         confirm_kinds: settings.confirm_kinds,
         grant_set,
     }
@@ -453,7 +533,7 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let store = Store::at(directory.path().join("misty.db"));
         let unset = agent_settings(&store);
-        assert!(!unset.loaded && !unset.app_actions_ask && unset.confirm_kinds.is_none());
+        assert!(unset.confirm_kinds.is_none());
         store
             .connect()
             .unwrap()
@@ -463,8 +543,6 @@ mod tests {
             )
             .unwrap();
         let read = agent_settings(&store);
-        assert!(read.loaded);
-        assert!(read.app_actions_ask);
         assert!(read.confirm_kinds.is_none());
     }
 

@@ -199,7 +199,7 @@ export function BuddyButton() {
         </span>
 
         <PopoverContent side="bottom" align="end" kind="flush" size="xl">
-          <div className="shrink-0 px-3.5 py-2.5">
+          <div className="shrink-0 p-(--ui-popup-inset)">
             <PopoverHeader
               title={
                 <span className="inline-flex items-center gap-2">
@@ -217,7 +217,7 @@ export function BuddyButton() {
           </div>
           <Separator />
 
-          <div className="misty-scrollbar-floating flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto px-3.5 py-3">
+          <div className="misty-scrollbar-floating flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto p-(--ui-popup-inset)">
             {/* Primary controls */}
             <div className="flex items-center gap-2">
               <Button
@@ -308,7 +308,7 @@ export function BuddyButton() {
           </div>
 
           <Separator />
-          <div className="flex shrink-0 items-center justify-between gap-2 px-3.5 py-2">
+          <div className="flex shrink-0 items-center justify-between gap-2 p-(--ui-popup-inset)">
             <Button
               size="sm"
               variant="quiet"

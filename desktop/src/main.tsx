@@ -25,9 +25,7 @@ function startDesktop() {
     );
 }
 
-if (import.meta.env.MISTY_MOBILE) {
-  void import("./mobile/Mobile");
-} else if (view === "cursor") {
+if (view === "cursor") {
   void import("./overlay/Overlay");
 } else if (view === "buddy") {
   void import("./overlay/BuddyWindow");

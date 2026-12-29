@@ -27,6 +27,7 @@ export function SettingsWorkspace(props: SettingsWorkspaceProps) {
   );
 }
 export { blockIfUnsaved, useDevicePreferences } from "./device-preferences/store";
+export { SettingsPageScope } from "./device-preferences/SettingScope";
 export { resolveSetting } from "./device-preferences/setting_resolution";
 export {
   openSettings,
@@ -55,4 +56,3 @@ export { registerSettingsSections } from "./SettingsRegistry";
 export type { SettingsContentProps } from "./settings_types";
 export { searchSettings } from "./components/SettingsSearchResults";
 export { SaveChangesBar } from "./components/SettingsSaveBar";
-export { installMobilePushSync } from "./mobile_push";

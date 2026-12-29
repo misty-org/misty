@@ -1,4 +1,4 @@
-import { listReachableDevices, type DevicePickerRequirements } from "@misty/work/devices/device_picker";
+import { listReachableDevices } from "@misty/work/devices/device_picker";
 import { BottomSheet, OptionRow, Text } from "@misty/ui-native";
 import { useMemo } from "react";
 import { View } from "react-native";
@@ -11,7 +11,6 @@ export function DeviceSheet({
   title,
   note,
   selectedDeviceId,
-  requirements,
   onSelect,
 }: {
   open: boolean;
@@ -20,11 +19,10 @@ export function DeviceSheet({
   /** What picking one does. */
   note?: string;
   selectedDeviceId?: string | null;
-  requirements?: DevicePickerRequirements;
   onSelect: (deviceId: string) => void;
 }) {
   const devices = useDeviceTrust((state) => state.devices);
-  const reachable = useMemo(() => listReachableDevices(devices, requirements), [devices, requirements]);
+  const reachable = useMemo(() => listReachableDevices(devices), [devices]);
   return (
     <BottomSheet open={open} onClose={onClose} title={title}>
       <View className="pb-3">

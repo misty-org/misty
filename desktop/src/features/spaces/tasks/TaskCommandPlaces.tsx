@@ -1,6 +1,5 @@
 import {
   Box,
-  CalendarDays,
   CircleUserRound,
   GitPullRequest,
   House,
@@ -30,7 +29,6 @@ const placeIcons: Record<OwnPlace | SpacePlace, MenuIcon> = {
   inbox: Inbox,
   mine: CircleUserRound,
   reviews: GitPullRequest,
-  calendar: CalendarDays,
   home: House,
   projects: Box,
   views: Layers,

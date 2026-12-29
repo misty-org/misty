@@ -1,6 +1,4 @@
-import { useEffect, useState } from "react";
 import { spaceNoticeChoices } from "@misty/work/spaces/message_notices";
-import { Button, notify, useTouch } from "@misty/ui";
 import {
   DesktopSettingsRow as Row,
   DesktopSettingsSection,
@@ -8,26 +6,12 @@ import {
 import { ChoiceControl, SwitchControl } from "@/features/settings/SettingsControls";
 import { useDoNotDisturb } from "@/shared/lib/do_not_disturb";
 import { useMessageNotices } from "@/shared/lib/message_notices";
-import {
-  getPushCapability,
-  requestPushPermission,
-  type PushCapability,
-} from "@/features/settings/mobile_push";
 import { dueReminderChoices } from "@misty/work/notices/phone_notices";
 import { useTaskNotices, type DueReminder } from "@/shared/lib/task_notices";
 import { PreferenceRow } from "./PreferenceRow";
 import { SoundPreviews } from "./SoundPreviews";
 
 export function NotificationsSection() {
-  const touch = useTouch();
-  const [pushCap, setPushCap] = useState<PushCapability>("not-asked");
-  const [askingPush, setAskingPush] = useState(false);
-  useEffect(() => {
-    if (!touch) return;
-    void getPushCapability()
-      .then(setPushCap)
-      .catch(() => undefined);
-  }, [touch]);
   const tasks = useTaskNotices((state) => state.value);
   const changeTasks = (next: Partial<typeof tasks>) =>
     useTaskNotices.getState().set((current) => ({ ...current, ...next }));
@@ -36,57 +20,12 @@ export function NotificationsSection() {
     useMessageNotices.getState().set((current) => ({ ...current, ...next }));
   const dnd = useDoNotDisturb((state) => state.value);
 
-  const pushDescription =
-    pushCap === "ready"
-      ? "Push notifications are enabled and synced with your mute filters."
-      : pushCap === "denied"
-        ? "Notifications are disabled in system settings for Misty."
-        : pushCap === "needs-distributor"
-          ? "Install a UnifiedPush distributor (such as ntfy) to receive push alerts."
-          : "Allow push notifications so mentions and agent approvals reach this device.";
-
   return (
     <>
-      {touch ? (
-        <DesktopSettingsSection title="Push delivery" section="notifications-push">
-          <Row label="Mobile push alerts" description={pushDescription}>
-            {pushCap === "ready" ? (
-              <Button variant="secondary" disabled>
-                Enabled
-              </Button>
-            ) : (
-              <Button
-                variant="primary"
-                disabled={askingPush}
-                onClick={() => {
-                  setAskingPush(true);
-                  void requestPushPermission()
-                    .then((next) => {
-                      setPushCap(next);
-                      notify({
-                        message:
-                          next === "ready"
-                            ? "Push notifications enabled"
-                            : "Notification permission was not granted",
-                      });
-                    })
-                    .finally(() => setAskingPush(false));
-                }}
-              >
-                Enable
-              </Button>
-            )}
-          </Row>
-        </DesktopSettingsSection>
-      ) : null}
       <DesktopSettingsSection title="Focus" section="notifications-focus">
         <Row
           label="Do not disturb"
-          description={
-            touch
-              ? "Silence message, task, and agent notifications on this device."
-              : "Silence message, task, and agent notifications on this device."
-          }
+          description="Silence message, task, and agent notifications on this device."
         >
           <SwitchControl
             checked={dnd}

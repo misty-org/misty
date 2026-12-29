@@ -1,8 +1,8 @@
-import { createContext, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { inwardSide, OverlaySideProvider } from "@misty/ui";
+import { RailAccountContext } from "./rail_account_context";
 
-// The same account island works in the scrollable rail and Team's expanded bar.
-export const RailAccountContext = createContext(false);
+export { RailAccountContext };
 
 export function RailAccount({ children, side }: { children: ReactNode; side: "left" | "right" }) {
   return (

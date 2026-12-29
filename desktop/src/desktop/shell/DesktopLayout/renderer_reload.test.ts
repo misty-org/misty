@@ -33,7 +33,6 @@ vi.mock("@/api/client/session", () => ({
   isAPISessionTransitioning: () => false,
   readAPISessionGeneration: () => state.generation,
 }));
-vi.mock("@/shared/platform/mobile", () => ({ isMobileApp: () => false }));
 vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
 vi.mock("@/shared/lib/confirm_action", () => ({ confirmAction: state.confirm }));
 beforeEach(() => {

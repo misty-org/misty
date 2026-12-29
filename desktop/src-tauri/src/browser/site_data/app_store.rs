@@ -4,14 +4,14 @@ const STORE_FILE: &str = "app-store";
 
 fn store_identifier(home: &std::path::Path) -> Option<[u8; 16]> {
     let path = home.join(STORE_FILE);
-    if let Ok(text) = ::files::fs::read_to_string(&path) {
+    if let Ok(text) = misty_core::files::fs::read_to_string(&path) {
         if let Ok(id) = uuid::Uuid::parse_str(text.trim()) {
             return Some(*id.as_bytes());
         }
     }
     let id = uuid::Uuid::new_v4();
-    ::files::fs::create_dir_all(home).ok()?;
-    ::files::fs::write(&path, id.hyphenated().to_string()).ok()?;
+    misty_core::files::fs::create_dir_all(home).ok()?;
+    misty_core::files::fs::write(&path, id.hyphenated().to_string()).ok()?;
     Some(*id.as_bytes())
 }
 
@@ -28,13 +28,13 @@ impl<R: Runtime, M: Manager<R>> OwnStore for WebviewWindowBuilder<'_, R, M> {
 fn own_store<'a, R: Runtime, M: Manager<R>>(
     builder: WebviewWindowBuilder<'a, R, M>,
 ) -> WebviewWindowBuilder<'a, R, M> {
-    let Some(home) = ::files::paths::misty_home_dir() else {
+    let Some(home) = misty_core::files::paths::misty_home_dir() else {
         return builder;
     };
     #[cfg(target_os = "macos")]
     {
         match store_identifier(&home) {
-            Some(id) => builder.data_store_identifier(id),
+            Some(id) => builder.profile_identifier(id),
             None => builder,
         }
     }
@@ -42,7 +42,7 @@ fn own_store<'a, R: Runtime, M: Manager<R>>(
     {
         let _ = store_identifier;
         let folder = home.join("app-webview");
-        let _ = ::files::fs::create_dir_all(&folder);
+        let _ = misty_core::files::fs::create_dir_all(&folder);
         builder.data_directory(folder)
     }
 }

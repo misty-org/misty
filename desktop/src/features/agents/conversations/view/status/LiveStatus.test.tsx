@@ -13,7 +13,6 @@ const env = vi.hoisted(() => ({
 }));
 
 vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
-vi.mock("@/shared/platform/mobile", () => ({ isMobileApp: () => false }));
 vi.mock("@/features/settings", () => ({
   openSettings: (page: string) => env.opened.push(page),
 }));

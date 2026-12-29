@@ -1,4 +1,5 @@
 import {
+  AgentLogo,
   Badge,
   Button,
   Dialog,
@@ -37,6 +38,7 @@ export function ExtensionDetailDialog({
   item,
   bots,
   busy,
+  readOnly,
   onClose,
   onToggleEngine,
   onToggleBot,
@@ -44,11 +46,15 @@ export function ExtensionDetailDialog({
   item: UnifiedExtensionItem;
   bots: readonly BotOption[];
   busy?: boolean;
+  /** The computer it is on can't be asked now, so it is only shown. */
+  readOnly?: boolean;
   onClose: () => void;
   onToggleEngine?: (engineId: string, enabled: boolean) => void;
   onToggleBot?: (botId: string, enabled: boolean) => void;
 }) {
   const showMark = Boolean(item.mark && hasMark(item.mark));
+  const canInstall = !readOnly && !item.installed && item.onPrimaryAction;
+  const canUpdate = !readOnly && item.hasUpdate && item.onUpdate;
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -66,15 +72,27 @@ export function ExtensionDetailDialog({
             </Text>
           ) : null}
 
+          {item.signIn ? (
+            <Text size="meta" tone={item.signIn.problem ? "danger" : "muted"} wrap>
+              {item.signIn.problem ?? "Finish signing in, in the browser on that computer."}
+            </Text>
+          ) : null}
+
           <PropertyList layout="info" label={`About ${item.name}`} items={details(item)} />
 
           {item.installed && onToggleEngine ? (
             <SettingsSection title="Enabled for engines">
               {OFFERED_ENGINES.map((engine) => (
-                <SettingsRow key={engine} label={ENGINE_NAMES[engine]} compact>
+                <SettingsRow
+                  key={engine}
+                  leading={<AgentLogo agent={engine} />}
+                  label={ENGINE_NAMES[engine]}
+                  compact
+                >
                   <Switch
                     aria-label={`Enable ${item.name} for ${ENGINE_NAMES[engine]}`}
                     checked={item.enabledEngines.includes(engine)}
+                    disabled={readOnly}
                     onCheckedChange={(next) => onToggleEngine(engine, next)}
                   />
                 </SettingsRow>
@@ -89,6 +107,7 @@ export function ExtensionDetailDialog({
                   <Switch
                     aria-label={`Enable ${item.name} for ${bot.name}`}
                     checked={item.enabledBots.includes(bot.id)}
+                    disabled={readOnly}
                     onCheckedChange={(next) => onToggleBot(bot.id, next)}
                   />
                 </SettingsRow>
@@ -98,7 +117,7 @@ export function ExtensionDetailDialog({
         </DialogBody>
         <DialogFooter
           start={
-            item.installed && item.onUninstall && !item.builtin ? (
+            item.installed && item.onUninstall && !item.builtin && !readOnly ? (
               <Button
                 variant="danger"
                 disabled={busy}
@@ -112,12 +131,12 @@ export function ExtensionDetailDialog({
             ) : null
           }
         >
-          {(!item.installed && item.onPrimaryAction) || (item.hasUpdate && item.onUpdate) ? (
+          {canInstall || canUpdate ? (
             <Button variant="quiet" onClick={onClose}>
               Close
             </Button>
           ) : null}
-          {!item.installed && item.onPrimaryAction ? (
+          {canInstall ? (
             <Button
               variant="primary"
               disabled={busy || item.securityVerdict === "blocked"}
@@ -128,7 +147,7 @@ export function ExtensionDetailDialog({
             >
               {item.url ? "Connect" : "Install"}
             </Button>
-          ) : item.hasUpdate && item.onUpdate ? (
+          ) : canUpdate ? (
             <Button
               variant="primary"
               disabled={busy}

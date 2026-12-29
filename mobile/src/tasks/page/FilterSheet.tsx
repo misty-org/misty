@@ -23,7 +23,7 @@ import { CalendarClock, CalendarDays, CalendarPlus, Flag, SlidersHorizontal, Use
 import { useState } from "react";
 import { View } from "react-native";
 import { me, useChats } from "@/model/chat_store";
-import { isActive, useTasks, useTaskView } from "@/model/task_store";
+import { isWholeSpace, teamsOf, useTasks, useTaskView } from "@/model/task_store";
 import { ProjectMark } from "../ProjectMark";
 import { TaskFace } from "../TaskFace";
 import { fieldIcons } from "../TaskFieldSheet";
@@ -47,7 +47,7 @@ function markOf({ status, priority, labelTone, userId, teamId, projectId }: Filt
 export function FilterSheet({ open, tasks, fields, onClose }: { open: boolean; /** What the choices are counted among. */ tasks: readonly SpaceTask[]; fields: readonly TeamField[]; onClose: () => void }) {
   const { filter, scope } = useTaskView();
   const { teams, labels: every, setFilter } = useTasks();
-  const { people, spaces } = useChats();
+  const { people, spaces, spaceId } = useChats();
   const { projects, cycles, estimates, uses } = usePlanning();
   const [subject, setSubjectShown] = useState<FilterSubject>();
   /** The days being picked, in place of the choices. */
@@ -60,11 +60,10 @@ export function FilterSheet({ open, tasks, fields, onClose }: { open: boolean; /
       setDays(undefined);
     }
   }
-  const spaceId = teams.find((team) => team.id === scope)?.space_id;
-  const inside = new Set(spaces.filter((space) => !spaceId || space.id === spaceId).flatMap((space) => space.memberIds));
-  const members = people.filter((person) => inside.has(person.id) && !person.ownerId).map(({ id, name }) => ({ user_id: id, name }));
-  const labels = every.filter((label) => !spaceId || label.space_id === spaceId);
-  const from = { members, labels, me, fields, projects, cycles, estimates, teams: teams.filter((team) => isActive(team) && (scope === "all" || team.id === scope)) };
+  const inside = spaces.find((space) => space.id === spaceId)?.memberIds ?? [];
+  const members = people.filter((person) => inside.includes(person.id) && !person.ownerId).map(({ id, name }) => ({ user_id: id, name }));
+  const labels = every.filter((label) => label.space_id === spaceId);
+  const from = { members, labels, me, fields, projects, cycles, estimates, teams: teamsOf(scope, teams) };
   const current = subject && subjectFilter(filter, subject);
   const words = (item: SubjectFilter) => {
     if (!item.values.length && !item.condition) return undefined;
@@ -72,7 +71,7 @@ export function FilterSheet({ open, tasks, fields, onClose }: { open: boolean; /
     const operator = operatorsFor(item, fields).find((option) => option.value === operatorOf(item, fields))?.label ?? "is";
     return picked.length === 1 ? `${operator} ${picked[0]}` : `${operator} ${picked.length}`;
   };
-  const subjects = [...filterSubjects.filter((item) => (item === "labels" ? labels.length : item === "team" ? scope === "all" : uses(item))), ...fields.map((field) => fieldSubject(field.id))];
+  const subjects = [...filterSubjects.filter((item) => (item === "labels" ? labels.length : item === "team" ? isWholeSpace(scope) : uses(item))), ...fields.map((field) => fieldSubject(field.id))];
 
   return (
     <BottomSheet

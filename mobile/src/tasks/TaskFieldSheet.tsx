@@ -29,7 +29,6 @@ export const fieldIcons: Record<PlainField, LucideIcon> = { status: CircleDot, p
 export function TaskFieldSheet({
   field,
   task,
-  made,
   mixed,
   onChange,
   onMove,
@@ -37,8 +36,6 @@ export function TaskFieldSheet({
 }: {
   field?: TaskField;
   task: Omit<TaskDraft, "title" | "description">;
-  /** The task exists, so it stays in its Space, where its people and labels are. */
-  made?: boolean;
   /** It stands for several tasks that differ, so nothing is shown as picked. */
   mixed?: boolean;
   onChange: (change: TaskChange) => void;
@@ -122,12 +119,12 @@ export function TaskFieldSheet({
         );
       case "team":
         return teams
-          .filter((team) => isActive(team) && (!made || team.space_id === spaceId))
+          // A task stays in its Space, where its people and labels are.
+          .filter((team) => isActive(team) && team.space_id === spaceId)
           .map((team) => (
             <OptionRow
               key={team.id}
               label={team.name}
-              detail={made ? undefined : spaces.find((space) => space.id === team.space_id)?.name}
               mark={<TeamMark id={team.id} />}
               selected={team.id === task.team_id}
               onPress={() => {

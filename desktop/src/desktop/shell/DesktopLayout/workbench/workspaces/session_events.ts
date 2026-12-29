@@ -189,7 +189,7 @@ export function handleInvocationEvent(
         runId,
         "completed",
         { model: event.model },
-        { status: "completed", clearActive: true },
+        { status: "completed", clearActive: true, at: event.endedAtMs },
       );
       syncRegistryStatus(registrySessionId, "idle", "");
       break;
@@ -201,7 +201,7 @@ export function handleInvocationEvent(
         runId,
         "failed",
         { error: event.error },
-        { status: "failed", clearActive: true, error: event.error },
+        { status: "failed", clearActive: true, error: event.error, at: event.endedAtMs },
       );
       syncRegistryStatus(registrySessionId, "needs_you", event.error);
       break;
@@ -213,7 +213,7 @@ export function handleInvocationEvent(
         runId,
         "canceled",
         {},
-        { status: "canceled", clearActive: true },
+        { status: "canceled", clearActive: true, at: event.endedAtMs },
       );
       syncRegistryStatus(registrySessionId, "idle", "");
       break;

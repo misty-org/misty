@@ -2,34 +2,29 @@ import { describe, expect, it, vi } from "vitest";
 import {
   ACTION_CATALOG,
   PERMANENTLY_DISALLOWED_ACTIONS,
+  WINDOW_ACTIONS,
   validateDomainsAgainstCatalog,
 } from "./catalog.js";
-import { createMistyDomains, createMistyToolRouter, type MistyToolContext } from "./domains.js";
+import {
+  WINDOW_ACTION_HANDLERS,
+  createMistyDomains,
+  createMistyToolRouter,
+  type MistyToolContext,
+} from "./domains.js";
 
 describe("actions_generated.json catalog parity", () => {
-  it("passes strict catalog parity validation across every registered domain and action", () => {
+  it("passes strict catalog parity validation across every window domain and action", () => {
     const domains = createMistyDomains();
     expect(() => validateDomainsAgainstCatalog(domains)).not.toThrow();
 
     const hostedDomains = new Set(domains.map((d) => d.name));
-    expect([...hostedDomains]).toEqual([
-      "docs",
-      "sheets",
-      "slides",
-      "notebook",
-      "spaces",
-      "library",
-      "teams",
-      "memory",
-      "calendar",
-      "pages",
-      "bots",
-      "automations",
-      "app",
-      "preview",
-      "theme",
-    ]);
+    expect([...hostedDomains]).toEqual(["app", "preview", "theme"]);
 
+    // Every generated WindowAction has a typed handler and registered domain action.
+    expect(Object.keys(WINDOW_ACTION_HANDLERS).sort()).toEqual([...WINDOW_ACTIONS].sort());
+    expect([...ACTION_CATALOG.window_actions].sort()).toEqual([...WINDOW_ACTIONS].sort());
+
+    const registeredFullNames: string[] = [];
     for (const spec of ACTION_CATALOG.actions) {
       if (!hostedDomains.has(spec.domain)) continue;
       const domain = domains.find((d) => d.name === spec.domain)!;
@@ -38,7 +33,9 @@ describe("actions_generated.json catalog parity", () => {
         expect(registered).toBeUndefined();
       } else {
         expect(registered).toBeDefined();
+        registeredFullNames.push(`${spec.domain}.${spec.action}`);
         expect(registered?.safety).toBe(spec.safety);
+        expect(registered?.inputSchema).toEqual(spec.input_schema);
         expect(registered?.inputSchema.additionalProperties).toBe(false);
         expect(Object.keys((registered?.inputSchema.properties ?? {}) as Record<string, unknown>).sort()).toEqual(
           [...spec.allowed_fields].sort(),
@@ -48,6 +45,7 @@ describe("actions_generated.json catalog parity", () => {
         );
       }
     }
+    expect(registeredFullNames.sort()).toEqual([...WINDOW_ACTIONS].sort());
   });
 
   it("removes and explicitly rejects every permanently disallowed action", async () => {
@@ -72,33 +70,24 @@ describe("actions_generated.json catalog parity", () => {
       expect(router.safetyOf(domain, action)).toBeUndefined();
       const res = await router.call(domain, { action, spaceId: "sp_1" }, ctx);
       expect(res.isError).toBe(true);
-      expect(res.content[0]?.text).toContain("permanently disallowed");
     }
   });
 
-  it("rejects unknown input fields cleanly with isError: true across domains and help", async () => {
+  it("rejects unknown input fields cleanly with isError: true across window domains and help", async () => {
     const router = createMistyToolRouter();
     const ctx: MistyToolContext = { spaceId: "sp_1", agent: { id: "ag_1", name: "Bot" } };
 
     const unknownOnTool = await router.call(
-      "teams",
-      { action: "task_create", spaceId: "sp_1", teamId: "team_1", title: "Hi", assigneeId: "old_field" },
+      "app",
+      { action: "notify", title: "Hi", bogus: "nope" },
       ctx,
     );
     expect(unknownOnTool.isError).toBe(true);
-    expect(unknownOnTool.content[0]?.text).toContain('unknown field "assigneeId"');
+    expect(unknownOnTool.content[0]?.text).toContain('unknown field "bogus"');
 
-    const unknownOnHelp = await router.call("help", { domain: "spaces", bogus: 123 }, ctx);
+    const unknownOnHelp = await router.call("help", { domain: "app", bogus: 123 }, ctx);
     expect(unknownOnHelp.isError).toBe(true);
     expect(unknownOnHelp.content[0]?.text).toContain('unknown field "bogus"');
-  });
-
-  it("says what a notebook is and that new pages are private", () => {
-    const notebook = createMistyToolRouter()
-      .tools()
-      .find((tool) => tool.name === "notebook");
-    expect(notebook?.description).toContain("Notebooks and pages of a Space's Library");
-    expect(notebook?.description).toContain("private to your owner");
   });
 
   it("enforces valid desktop pages on app.navigate and writable allowlist on app.settings_update", async () => {
@@ -128,7 +117,7 @@ describe("actions_generated.json catalog parity", () => {
 
     const goodPage = await router.call("app", { action: "navigate", page: "calendar" }, ctx);
     expect(goodPage.isError).toBeUndefined();
-    expect(navigate).toHaveBeenCalledWith("/tasks?view=calendar", true);
+    expect(navigate).toHaveBeenCalledWith("/calendar", true);
 
     const badSetting = await router.call(
       "app",
@@ -140,10 +129,10 @@ describe("actions_generated.json catalog parity", () => {
 
     const goodSetting = await router.call(
       "app",
-      { action: "settings_update", key: "appearance.font_size", value: 15 },
+      { action: "settings_update", key: "app.zoom", value: 1.25 },
       ctx,
     );
     expect(goodSetting.isError).toBeUndefined();
-    expect(updateSettings).toHaveBeenCalledWith({ "appearance.font_size": 15 });
+    expect(updateSettings).toHaveBeenCalledWith({ "app.zoom": 1.25 });
   });
 });

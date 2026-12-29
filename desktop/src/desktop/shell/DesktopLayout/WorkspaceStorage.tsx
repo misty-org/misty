@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { WorkspaceStoragePanel, type WorkspaceStorageRow } from "@misty/ui";
 import { invoke } from "@/native/invoke";
 import { hostOf } from "@misty/work/project/remote_folder";
-import { useWorkspaceCatalog } from "./workbench/workspaces/catalog";
+import { useSpaceWorkspaces } from "./workbench/workspaces/catalog";
 import { useWorkspaceFolders } from "./workbench/workspaces/workspace_folder";
 
 type Entry = { id: string; name: string; archived?: boolean; folder: string };
@@ -17,7 +17,7 @@ export function WorkspaceStorage({
   onOpen(id: string): void;
   empty?: ReactNode;
 }) {
-  const { items } = useWorkspaceCatalog(scope);
+  const { items } = useSpaceWorkspaces(scope);
   const folders = useWorkspaceFolders(scope);
   if (!folders || !scope) return empty;
   const entries: Entry[] = items.flatMap(({ id, name, archived }) => {

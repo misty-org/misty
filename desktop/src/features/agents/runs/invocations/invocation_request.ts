@@ -1,3 +1,4 @@
+import type { OpenPage } from "@misty/work/runs/open_page";
 import type { DelegationTarget } from "@/features/agents/runs/local-run/delegation_target";
 import type {
   AiArtifactKind,
@@ -15,6 +16,8 @@ export interface AiInvocationRequest {
   engineId?: string;
   images?: { mimeType: string; dataUrl: string }[];
   files?: { name: string; mimeType: string; dataUrl: string }[];
+  /** The page of Misty the person has open beside the chat. */
+  page?: OpenPage;
   spaceId?: string;
   profile?: string;
   historyTurns?: { invocation_id?: string; prompt: string; reply?: string; created_at: string }[];

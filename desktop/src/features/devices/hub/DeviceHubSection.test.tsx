@@ -31,7 +31,6 @@ vi.mock("@/features/app-windows", () => ({
   },
   useProfileWindowStore: { subscribe: () => () => {} },
 }));
-vi.mock("@/shared/platform/mobile", () => ({ isMobileApp: () => false }));
 vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => host.available }));
 
 const sim: SimulatorDevice = {

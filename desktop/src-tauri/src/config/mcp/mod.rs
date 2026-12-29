@@ -11,7 +11,7 @@
 // serialized, checked against a version (a content hash) for conflicts, and replaced atomically. A
 // file that fails to parse is never written or reset. - Lists and details redact URL query
 // credentials, auth headers and environment values. - Misty's own server (`misty`, injected by
-// `engines/mcp.rs`) is never listed as editable and never written.
+// the background program) is never listed as editable and never written.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -339,10 +339,10 @@ pub async fn engine_mcp_reveal(
             return Err(McpError::invalid("That file isn't one this page lists."));
         }
         let path = std::path::PathBuf::from(wanted);
-        if ::files::fs::is_file(&path) {
+        if misty_core::files::fs::is_file(&path) {
             return Ok((path, true));
         }
-        match path.parent().filter(|parent| ::files::fs::is_dir(parent)) {
+        match path.parent().filter(|parent| misty_core::files::fs::is_dir(parent)) {
             Some(parent) => Ok((parent.to_path_buf(), false)),
             None => Err(McpError::not_found(
                 "Neither the file nor its folder exists yet.",

@@ -12,18 +12,20 @@ import { useSessionRegistry, createLogicalSessionId } from "./session_registry";
 export { botWorkspaceId, parseBotWorkspaceId, type BotRecord };
 
 export interface StoredBotRecord extends BotRecord {
-  default_device_id: string | null;
-  usual_space_id: string | null;
-  permission_mode: BotPermissionMode;
-  daily_minutes_limit: number;
-  daily_usd_limit_cents: number;
-  card_version: number;
+  defaultDeviceId: string | null;
+  usualSpaceId: string | null;
+  permissionMode: BotPermissionMode;
+  dailyMinutesLimit: number;
+  dailyUsdLimitCents: number;
+  cardVersion: number;
   card: BotCardSpec;
-  card_signature: string;
-  signed_by_device_id: string;
-  signed_at: string | null;
-  requires_reconfirm: boolean;
-  disabled_at: string | null;
+  cardSignature: string;
+  signedByDeviceId: string;
+  signedAt: string | null;
+  requiresReconfirm: boolean;
+  disabledAt: string | null;
+  /** The Bot that shares a big job out to the others. */
+  isLead: boolean;
   revision: number;
 }
 
@@ -35,18 +37,18 @@ export type UpsertBotInput = Omit<
   sessionId?: string;
   deviceId?: string | null;
   deviceName?: string;
-  default_device_id?: string | null;
-  usual_space_id?: string | null;
-  permission_mode?: BotPermissionMode;
-  daily_minutes_limit?: number;
-  daily_usd_limit_cents?: number;
-  card_version?: number;
+  defaultDeviceId?: string | null;
+  usualSpaceId?: string | null;
+  permissionMode?: BotPermissionMode;
+  dailyMinutesLimit?: number;
+  dailyUsdLimitCents?: number;
+  cardVersion?: number;
   card?: BotCardSpec;
-  card_signature?: string;
-  signed_by_device_id?: string;
-  signed_at?: string | null;
-  requires_reconfirm?: boolean;
-  disabled_at?: string | null;
+  cardSignature?: string;
+  signedByDeviceId?: string;
+  signedAt?: string | null;
+  requiresReconfirm?: boolean;
+  disabledAt?: string | null;
   revision?: number;
 };
 
@@ -62,29 +64,28 @@ export function defaultBotCard(input: {
   job?: string;
   provider?: string;
   model?: string;
-  usual_space_id?: string | null;
-  default_device_id?: string | null;
-  permission_mode?: BotPermissionMode;
-  daily_minutes_limit?: number;
-  daily_usd_limit_cents?: number;
+  usualSpaceId?: string | null;
+  defaultDeviceId?: string | null;
+  permissionMode?: BotPermissionMode;
+  dailyMinutesLimit?: number;
+  dailyUsdLimitCents?: number;
 }): BotCardSpec {
-  const spaceId = input.usual_space_id ?? null;
   return {
     job: input.job?.trim() ?? "",
     provider: input.provider?.trim().toLowerCase() || "claude",
     model: input.model?.trim() ?? "",
-    usual_space_id: spaceId,
-    allowed_spaces: spaceId ? [spaceId] : [],
+    usual_space_id: input.usualSpaceId ?? null,
+    allowed_spaces: [],
     allowed_projects: [],
     sites: [],
     open_web_enabled: false,
     command_line_enabled: false,
     allowed_network_hosts: [],
     approved_actions: [],
-    permission_mode: input.permission_mode ?? "ask",
-    daily_minutes_limit: input.daily_minutes_limit ?? 60,
-    daily_usd_limit_cents: input.daily_usd_limit_cents ?? 0,
-    default_device_id: input.default_device_id ?? null,
+    permission_mode: input.permissionMode ?? "ask",
+    daily_minutes_limit: input.dailyMinutesLimit ?? 60,
+    daily_usd_limit_cents: input.dailyUsdLimitCents ?? 0,
+    default_device_id: input.defaultDeviceId ?? null,
     automations_summary: [],
   };
 }
@@ -99,21 +100,22 @@ export function toSignedBotRecord(bot: StoredBotRecord): SignedBotRecord {
     name: bot.name,
     avatar: bot.avatar ?? "",
     thread_id: bot.sessionId,
+    is_lead: bot.isLead,
     provider: bot.provider,
     model: bot.model,
     instructions: bot.instructions,
-    default_device_id: bot.default_device_id,
-    usual_space_id: bot.usual_space_id,
-    permission_mode: bot.permission_mode,
-    daily_minutes_limit: bot.daily_minutes_limit,
-    daily_usd_limit_cents: bot.daily_usd_limit_cents,
-    card_version: bot.card_version,
+    default_device_id: bot.defaultDeviceId,
+    usual_space_id: bot.usualSpaceId,
+    permission_mode: bot.permissionMode,
+    daily_minutes_limit: bot.dailyMinutesLimit,
+    daily_usd_limit_cents: bot.dailyUsdLimitCents,
+    card_version: bot.cardVersion,
     card: bot.card,
-    card_signature: bot.card_signature,
-    signed_by_device_id: bot.signed_by_device_id,
-    signed_at: bot.signed_at,
-    requires_reconfirm: bot.requires_reconfirm,
-    disabled_at: bot.disabled_at,
+    card_signature: bot.cardSignature,
+    signed_by_device_id: bot.signedByDeviceId,
+    signed_at: bot.signedAt,
+    requires_reconfirm: bot.requiresReconfirm,
+    disabled_at: bot.disabledAt,
     revision: bot.revision,
     archived_at: bot.archived ? updatedIso : null,
     created_at: createdIso,
@@ -127,11 +129,11 @@ function hydrateStoredBot(
   previous?: StoredBotRecord,
 ): StoredBotRecord {
   const defaultDeviceId =
-    signed?.default_device_id ?? record.deviceId ?? previous?.default_device_id ?? null;
-  const usualSpaceId = signed?.usual_space_id ?? previous?.usual_space_id ?? null;
-  const permissionMode = signed?.permission_mode ?? previous?.permission_mode ?? "ask";
-  const dailyMinutes = signed?.daily_minutes_limit ?? previous?.daily_minutes_limit ?? 60;
-  const dailyUsd = signed?.daily_usd_limit_cents ?? previous?.daily_usd_limit_cents ?? 0;
+    signed?.default_device_id ?? record.deviceId ?? previous?.defaultDeviceId ?? null;
+  const usualSpaceId = signed?.usual_space_id ?? previous?.usualSpaceId ?? null;
+  const permissionMode = signed?.permission_mode ?? previous?.permissionMode ?? "ask";
+  const dailyMinutes = signed?.daily_minutes_limit ?? previous?.dailyMinutesLimit ?? 60;
+  const dailyUsd = signed?.daily_usd_limit_cents ?? previous?.dailyUsdLimitCents ?? 0;
   const card =
     signed?.card ??
     previous?.card ??
@@ -139,27 +141,28 @@ function hydrateStoredBot(
       job: record.instructions,
       provider: record.provider,
       model: record.model,
-      usual_space_id: usualSpaceId,
-      default_device_id: defaultDeviceId,
-      permission_mode: permissionMode,
-      daily_minutes_limit: dailyMinutes,
-      daily_usd_limit_cents: dailyUsd,
+      usualSpaceId,
+      defaultDeviceId,
+      permissionMode,
+      dailyMinutesLimit: dailyMinutes,
+      dailyUsdLimitCents: dailyUsd,
     });
   return {
     ...record,
     deviceId: defaultDeviceId,
-    default_device_id: defaultDeviceId,
-    usual_space_id: usualSpaceId,
-    permission_mode: permissionMode,
-    daily_minutes_limit: dailyMinutes,
-    daily_usd_limit_cents: dailyUsd,
-    card_version: signed?.card_version ?? previous?.card_version ?? 1,
+    defaultDeviceId,
+    usualSpaceId,
+    permissionMode,
+    dailyMinutesLimit: dailyMinutes,
+    dailyUsdLimitCents: dailyUsd,
+    cardVersion: signed?.card_version ?? previous?.cardVersion ?? 1,
     card,
-    card_signature: signed?.card_signature ?? previous?.card_signature ?? "",
-    signed_by_device_id: signed?.signed_by_device_id ?? previous?.signed_by_device_id ?? "",
-    signed_at: signed?.signed_at ?? previous?.signed_at ?? null,
-    requires_reconfirm: signed?.requires_reconfirm ?? previous?.requires_reconfirm ?? false,
-    disabled_at: signed?.disabled_at ?? previous?.disabled_at ?? null,
+    cardSignature: signed?.card_signature ?? previous?.cardSignature ?? "",
+    signedByDeviceId: signed?.signed_by_device_id ?? previous?.signedByDeviceId ?? "",
+    signedAt: signed?.signed_at ?? previous?.signedAt ?? null,
+    requiresReconfirm: signed?.requires_reconfirm ?? previous?.requiresReconfirm ?? false,
+    disabledAt: signed?.disabled_at ?? previous?.disabledAt ?? null,
+    isLead: signed?.is_lead ?? previous?.isLead ?? false,
     revision: signed?.revision ?? previous?.revision ?? 0,
   };
 }
@@ -312,20 +315,20 @@ export const useBotsStore = create<BotsStoreState>((set, get) => {
       const now = Date.now();
       const existing = input.botId ? get().botsById[input.botId] : undefined;
       const rawDevice =
-        input.default_device_id !== undefined
-          ? input.default_device_id
+        input.defaultDeviceId !== undefined
+          ? input.defaultDeviceId
           : input.deviceId !== undefined
             ? input.deviceId
-            : (existing?.default_device_id ?? null);
+            : (existing?.defaultDeviceId ?? null);
       const defaultDeviceId = rawDevice?.trim() || null;
       const usualSpaceId =
-        input.usual_space_id !== undefined
-          ? input.usual_space_id
-          : (existing?.usual_space_id ?? null);
+        input.usualSpaceId !== undefined
+          ? input.usualSpaceId
+          : (existing?.usualSpaceId ?? null);
       const permissionMode: BotPermissionMode =
-        input.permission_mode ?? existing?.permission_mode ?? "ask";
-      const dailyMinutes = input.daily_minutes_limit ?? existing?.daily_minutes_limit ?? 60;
-      const dailyUsd = input.daily_usd_limit_cents ?? existing?.daily_usd_limit_cents ?? 0;
+        input.permissionMode ?? existing?.permissionMode ?? "ask";
+      const dailyMinutes = input.dailyMinutesLimit ?? existing?.dailyMinutesLimit ?? 60;
+      const dailyUsd = input.dailyUsdLimitCents ?? existing?.dailyUsdLimitCents ?? 0;
       const provider = input.provider.trim().toLowerCase() || "claude";
       const model = input.model?.trim() || "";
       const instructions = input.instructions?.trim() || "";
@@ -347,11 +350,11 @@ export const useBotsStore = create<BotsStoreState>((set, get) => {
               job: instructions,
               provider,
               model,
-              usual_space_id: usualSpaceId,
-              default_device_id: defaultDeviceId,
-              permission_mode: permissionMode,
-              daily_minutes_limit: dailyMinutes,
-              daily_usd_limit_cents: dailyUsd,
+              usualSpaceId,
+              defaultDeviceId,
+              permissionMode,
+              dailyMinutesLimit: dailyMinutes,
+              dailyUsdLimitCents: dailyUsd,
             }));
 
       const record: StoredBotRecord = {
@@ -371,30 +374,31 @@ export const useBotsStore = create<BotsStoreState>((set, get) => {
         archived: false,
         createdAt: existing?.createdAt ?? now,
         updatedAt: now,
-        default_device_id: defaultDeviceId,
-        usual_space_id: usualSpaceId,
-        permission_mode: permissionMode,
-        daily_minutes_limit: dailyMinutes,
-        daily_usd_limit_cents: dailyUsd,
-        card_version: input.card_version ?? existing?.card_version ?? 1,
+        defaultDeviceId,
+        usualSpaceId,
+        permissionMode,
+        dailyMinutesLimit: dailyMinutes,
+        dailyUsdLimitCents: dailyUsd,
+        cardVersion: input.cardVersion ?? existing?.cardVersion ?? 1,
         card,
-        card_signature: input.card_signature ?? existing?.card_signature ?? "",
-        signed_by_device_id: input.signed_by_device_id ?? existing?.signed_by_device_id ?? "",
-        signed_at: input.signed_at ?? existing?.signed_at ?? null,
-        requires_reconfirm: input.requires_reconfirm ?? existing?.requires_reconfirm ?? false,
-        disabled_at: input.disabled_at ?? existing?.disabled_at ?? null,
+        cardSignature: input.cardSignature ?? existing?.cardSignature ?? "",
+        signedByDeviceId: input.signedByDeviceId ?? existing?.signedByDeviceId ?? "",
+        signedAt: input.signedAt ?? existing?.signedAt ?? null,
+        requiresReconfirm: input.requiresReconfirm ?? existing?.requiresReconfirm ?? false,
+        disabledAt: input.disabledAt ?? existing?.disabledAt ?? null,
+        isLead: existing?.isLead ?? false,
         revision: input.revision ?? existing?.revision ?? 0,
       };
 
       const signedPayload: SignedBotCardPayload = {
-        usual_space_id: record.usual_space_id,
-        permission_mode: record.permission_mode,
-        daily_minutes_limit: record.daily_minutes_limit,
-        daily_usd_limit_cents: record.daily_usd_limit_cents,
+        usual_space_id: record.usualSpaceId,
+        permission_mode: record.permissionMode,
+        daily_minutes_limit: record.dailyMinutesLimit,
+        daily_usd_limit_cents: record.dailyUsdLimitCents,
         card: record.card,
-        card_version: record.card_version,
-        card_signature: record.card_signature || undefined,
-        signed_by_device_id: record.signed_by_device_id || undefined,
+        card_version: record.cardVersion,
+        card_signature: record.cardSignature || undefined,
+        signed_by_device_id: record.signedByDeviceId || undefined,
       };
 
       const persistence = botsPersistencePort.maybe();

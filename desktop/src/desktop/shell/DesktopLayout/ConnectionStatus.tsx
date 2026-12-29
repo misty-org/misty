@@ -34,7 +34,7 @@ import {
   thisComputerDeviceId,
   useAwakeStatus,
 } from "@/features/agents";
-import { openSettings } from "@/features/settings";
+import { openHubSection } from "@/shared/lib/hub_route";
 import { useSpacesConnection } from "@/features/spaces";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 
@@ -235,7 +235,7 @@ function ComputerMenu({ onCloseInspector }: { onCloseInspector?: () => void }) {
           onClick={() => {
             setOpen(false);
             onCloseInspector?.();
-            openSettings("sessions");
+            openHubSection("connections");
           }}
         >
           Manage computers

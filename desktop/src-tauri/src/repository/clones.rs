@@ -2,7 +2,7 @@ use std::path::{Component, Path, PathBuf};
 
 use rusqlite::{params, OptionalExtension};
 use serde::Serialize;
-use storage::store::Store;
+use misty_core::storage::store::Store;
 
 use super::git::{Git, CLONE, NO_GIT};
 use super::remote;
@@ -166,7 +166,7 @@ pub(crate) fn inspect(
 }
 
 pub(crate) fn allow(checked: &Checked) {
-    ::files::allow_repository_clone(&checked.root, &checked.common);
+    misty_core::files::allow_repository_clone(&checked.root, &checked.common);
 }
 
 pub(crate) fn lookup(

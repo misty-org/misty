@@ -6,6 +6,7 @@ import { defaultChatId } from "@/model/chat_types";
 import { useLibrary } from "@/model/library_store";
 import { useOpenedLink } from "@/model/opened_link";
 import { NewSpaceSheet } from "@/spaces/NewSpaceSheet";
+import { goHome } from "./go_home";
 import type { PagesNavigation } from "./pages";
 
 /** While someone sets up, only the page a computer's code is typed on is there. Any other link waits for the app. */
@@ -32,13 +33,15 @@ export function OpenedLinks() {
     const link = readMistyLink(url);
     if (!link) return;
     if (link.kind === "approve") return navigation.navigate("ApproveSignIn");
-    if (link.kind === "task") return navigation.navigate("Task", { id: link.id, spaceId: link.spaceId });
     if (link.kind === "invite") {
-      navigation.popTo("Home", { tab: "chats" });
+      goHome(navigation);
       setInvite(link.link);
       setInviting(true);
       return;
     }
+    // It leads into its own Space, so that one opens first.
+    useChats.getState().openSpace(link.spaceId);
+    if (link.kind === "task") return navigation.navigate("Task", { id: link.id, spaceId: link.spaceId });
     if (link.kind === "file") {
       const open = () => navigation.navigate("File", { id: link.id });
       // The page takes a file it can't find for a deleted one, so its Space is read first.
@@ -46,8 +49,7 @@ export function OpenedLinks() {
       else void useLibrary.getState().load(link.spaceId).then(open, open);
       return;
     }
-    useChats.getState().openSpace(link.spaceId);
-    if (link.kind === "space") return navigation.popTo("Home", { tab: "chats" });
+    if (link.kind === "space") return goHome(navigation, "social");
     if (link.threadId) return navigation.navigate("Thread", { id: link.threadId, spaceId: link.spaceId, messageId: link.messageId });
     navigation.navigate("Chat", { id: link.conversationId || defaultChatId(link.spaceId), messageId: link.messageId });
   }, [navigation, url]);

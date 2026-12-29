@@ -1,53 +1,128 @@
 use super::*;
 
+fn tools() -> Vec<&'static misty_agents::tools::ActionSpec> {
+    misty_agents::tools::catalog()
+        .iter()
+        .filter(|spec| spec.domain == "computer")
+        .collect()
+}
+
 #[test]
 fn every_tool_says_whether_it_only_reads() {
-    let tools = offered();
-    let reads: Vec<&str> = tools
-        .iter()
-        .filter(|tool| tool["annotations"]["readOnlyHint"] == true)
-        .filter_map(|tool| tool["name"].as_str())
+    let reads: Vec<&str> = tools()
+        .into_iter()
+        .filter(|spec| spec.read_only())
+        .map(|spec| spec.action)
         .collect();
     assert_eq!(
         reads,
         [
-            "computer_screenshot",
-            "computer_list_displays",
-            "computer_get_app_state",
-            "computer_wait",
-            "computer_annotate",
-            "computer_clear_annotations",
-            "computer_show_diagram",
-            "computer_show_image",
-            "computer_show_3d",
-            "computer_dismiss_card",
-            "computer_say",
+            "screenshot",
+            "list_displays",
+            "get_app_state",
+            "wait",
+            "annotate",
+            "clear_annotations",
+            "show_diagram",
+            "show_image",
+            "show_3d",
+            "dismiss_card",
+            "say",
         ]
     );
-    assert!(tools
-        .iter()
-        .all(|tool| tool["inputSchema"]["additionalProperties"] == false
-            && tool["annotations"]["openWorldHint"] == false));
+    assert!(tools()
+        .into_iter()
+        .all(|spec| misty_agents::tools::input_schema(spec)["additionalProperties"] == false));
 }
 
 #[test]
 fn a_point_is_required_only_where_one_must_be_given() {
-    assert_eq!(point_schema(false)["required"], json!(["x", "y"]));
-    assert_eq!(point_schema(true)["required"], json!([]));
+    let schema =
+        |action| misty_agents::tools::input_schema(misty_agents::tools::lookup("computer", action).unwrap());
+    assert_eq!(schema("mouse_move")["required"], json!(["x", "y"]));
+    assert_eq!(schema("left_click")["required"], json!([]));
     assert_eq!(
-        point_schema(true)["properties"]["display_id"]["type"],
+        schema("left_click")["properties"]["display_id"]["type"],
         "integer"
     );
 }
 
 #[test]
-fn only_wire_names_misty_offers_are_mapped() {
-    assert_eq!(
-        misty_name("computer_left_click").as_deref(),
-        Some("computer.left_click")
-    );
-    assert!(misty_name("left_click").is_none());
-    assert!(misty_name("computer_").is_none());
+fn only_names_misty_offers_are_run() {
+    assert!(is_tool("computer.left_click"));
+    assert!(!is_tool("left_click"));
+    assert!(!is_tool("computer."));
+}
+
+/// A value a field's schema allows.
+fn sample(field: &Value) -> Value {
+    if let Some(first) = field["enum"].get(0) {
+        return first.clone();
+    }
+    match field["type"].as_str() {
+        Some("integer") => json!(1),
+        Some("number") => json!(1.5),
+        Some("boolean") => json!(true),
+        Some("object") => json!({}),
+        Some("array") => json!([]),
+        _ => json!("x"),
+    }
+}
+
+#[test]
+fn every_tool_reads_what_its_schema_asks_for() {
+    // Nobody waits, so a tool that takes its input stops before it does anything.
+    let gone = Wanted::new();
+    drop(Waiting(gone.clone()));
+    let stopped = gone.check().unwrap_err();
+    for spec in tools() {
+        let schema = misty_agents::tools::input_schema(spec);
+        let mut whole = serde_json::Map::new();
+        for (name, field) in schema["properties"].as_object().unwrap() {
+            whole.insert(name.clone(), sample(field));
+        }
+        let name = spec.full_name();
+        assert_eq!(
+            run(&name, &Value::Object(whole.clone()), &gone).unwrap_err(),
+            stopped,
+            "{name}"
+        );
+        for field in spec.required_fields {
+            let mut without = whole.clone();
+            without.remove(*field);
+            let missing = needs(&name, &Value::Object(without)).unwrap_err();
+            assert!(missing.contains(field), "{name}.{field}: {missing}");
+        }
+        assert_eq!(needs(&name, &Value::Object(whole)), Ok(()), "{name}");
+    }
+}
+
+#[test]
+fn a_sequence_reads_every_step_its_schema_names() {
+    let schema = misty_agents::tools::input_schema(misty_agents::tools::lookup("computer", "sequence").unwrap());
+    let step = &schema["properties"]["actions"]["items"]["properties"];
+    for kind in step["type"]["enum"].as_array().unwrap() {
+        let mut whole: serde_json::Map<String, Value> = step
+            .as_object()
+            .unwrap()
+            .iter()
+            .map(|(name, field)| (name.clone(), sample(field)))
+            .collect();
+        whole.insert("type".into(), kind.clone());
+        let read = serde_json::from_value::<SequenceAction>(Value::Object(whole));
+        assert!(read.is_ok(), "{kind}: {read:?}");
+    }
+}
+
+#[test]
+fn a_call_nobody_waits_for_stops_where_it_is() {
+    let wanted = Wanted::new();
+    let waiting = Waiting(wanted.clone());
+    assert_eq!(wanted.check(), Ok(()));
+    drop(waiting);
+    let steps = json!({ "actions": [{ "type": "wait", "ms": 0 }], "screenshot_after": false });
+    assert!(run("computer.sequence", &steps, &wanted).is_err());
+    assert!(run("computer.left_click", &json!({ "x": 1, "y": 1 }), &wanted).is_err());
 }
 
 #[test]
@@ -74,27 +149,28 @@ fn inputs_are_read_as_numbers_and_display_ids() {
 #[test]
 fn a_call_missing_what_it_needs_does_nothing() {
     assert_eq!(
-        run("computer.mouse_move", &json!({ "y": 1 })).unwrap_err(),
+        run("computer.mouse_move", &json!({ "y": 1 }), &Wanted::new()).unwrap_err(),
         "x is missing."
     );
     assert_eq!(
         run(
             "computer.drag",
-            &json!({ "from_x": 1, "from_y": 1, "to_x": 2 })
+            &json!({ "from_x": 1, "from_y": 1, "to_x": 2 }),
+            &Wanted::new()
         )
         .unwrap_err(),
         "to_y is missing."
     );
     assert_eq!(
-        run("computer.type_text", &json!({})).unwrap_err(),
+        run("computer.type_text", &json!({}), &Wanted::new()).unwrap_err(),
         "text is missing."
     );
     assert_eq!(
-        run("computer.press_key", &json!({ "key": 5 })).unwrap_err(),
+        run("computer.press_key", &json!({ "key": 5 }), &Wanted::new()).unwrap_err(),
         "key is missing."
     );
     assert_eq!(
-        run("computer.explode", &json!({})).unwrap_err(),
+        run("computer.explode", &json!({}), &Wanted::new()).unwrap_err(),
         "There is no tool named computer.explode."
     );
 }

@@ -67,7 +67,7 @@ export function AgentProgress({
     <ThinkingStep text={thinking.text} answering={thinking.answering} />
   ) : null;
   return (
-    <div className="grid grid-cols-1 gap-2 py-1">
+    <div className="flex min-w-0 flex-col gap-2.5">
       {firstRun < 0 && thinking ? (
         <EngineThinking text={thinking.text} answering={thinking.answering} />
       ) : null}

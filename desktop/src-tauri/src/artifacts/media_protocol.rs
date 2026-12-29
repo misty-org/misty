@@ -2,7 +2,7 @@ use std::borrow::Cow;
 
 use tauri::{
     http::{header, Request, Response, StatusCode},
-    UriSchemeContext, UriSchemeResponder, Wry,
+    Runtime, UriSchemeContext, UriSchemeResponder,
 };
 
 use crate::app::trusted_windows::asset_protocol::{app_origin, single_range};
@@ -75,8 +75,8 @@ fn status(code: StatusCode, origin: &str) -> Served {
         .expect("static response")
 }
 
-pub fn handle(
-    context: UriSchemeContext<'_, Wry>,
+pub fn handle<R: Runtime>(
+    context: UriSchemeContext<'_, R>,
     request: Request<Vec<u8>>,
     responder: UriSchemeResponder,
 ) {

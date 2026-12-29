@@ -4,7 +4,7 @@ use crate::{
     engines::store,
     project::{person_window, workspace_folder, workspace_spelling},
 };
-use ::files::{
+use misty_core::files::{
     disk::{checked::CheckedDir, place::rename_new},
     Access,
 };

@@ -31,11 +31,8 @@ pub(crate) fn app_origin<R: Runtime>(app: &tauri::AppHandle<R>) -> String {
             return dev.origin().ascii_serialization();
         }
     }
-    if cfg!(windows) {
-        "http://tauri.localhost".to_owned()
-    } else {
-        "tauri://localhost".to_owned()
-    }
+    // tauri-runtime-cef always serves the bundled app at http://tauri.localhost across all OSes.
+    "http://tauri.localhost".to_owned()
 }
 
 fn status(code: StatusCode, origin: &str) -> Response<Cow<'static, [u8]>> {
@@ -87,7 +84,7 @@ async fn serve(
     if !scope.is_allowed(&path) {
         return Err(StatusCode::FORBIDDEN);
     }
-    let mut file = ::files::fs_async::open_for_asset_protocol(&path)
+    let mut file = misty_core::files::fs_async::open_for_asset_protocol(&path)
         .await
         .map_err(|error| match error.kind() {
             std::io::ErrorKind::NotFound => StatusCode::NOT_FOUND,

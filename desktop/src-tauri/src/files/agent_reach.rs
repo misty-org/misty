@@ -1,4 +1,4 @@
-//! What an agent may do at a path: its own chat folder, the folders the person gave it, the ones
+//! What an agent may do at a path: its own chat's folder, the one its run works in, the folders the person gave it, the ones
 //! they closed to it, and the ones they let one run use. The answer nearest to the item counts.
 use std::{
     cell::OnceCell,
@@ -6,8 +6,8 @@ use std::{
     sync::{Mutex, PoisonError},
 };
 
-use ::files::{
-    disk::{settle, walk, CheckedDir, ItemKind},
+use misty_core::files::{
+    disk::{settle, walk, ItemKind},
     Access,
 };
 use rusqlite::Connection;
@@ -64,7 +64,8 @@ pub(crate) enum Standing {
 }
 
 pub(crate) struct Reach {
-    chat: Option<PathBuf>,
+    /// The folder of the agent's own chat, and the one its run works in.
+    own: Vec<PathBuf>,
     grants: Vec<Grant>,
     refusals: Vec<Refusal>,
     once: Vec<(PathBuf, Access)>,
@@ -93,10 +94,10 @@ impl Reach {
         connection: &Connection,
         agent: &str,
         run: &str,
-        chat: Option<PathBuf>,
+        own: impl IntoIterator<Item = PathBuf>,
     ) -> Result<Self, String> {
         Ok(Self {
-            chat,
+            own: own.into_iter().collect(),
             grants: file_grants::live_on(connection, agent)?,
             refusals: agent_access::refusals(connection, agent)?,
             once: once()
@@ -110,8 +111,8 @@ impl Reach {
 
     /// `path` is a real path, with every link followed.
     pub(crate) fn standing(&self, path: &Path, access: Access) -> Standing {
-        let chat = self
-            .chat
+        let own = self
+            .own
             .iter()
             .filter(|folder| inside(path, folder))
             .map(|folder| (depth(folder), None));
@@ -127,10 +128,7 @@ impl Reach {
             .filter(|(root, _)| inside(path, root))
             .filter(|(_, held)| access == Access::Read || *held == Access::Write)
             .map(|(root, _)| (depth(root), None));
-        let open = chat
-            .chain(given)
-            .chain(once)
-            .max_by_key(|(depth, _)| *depth);
+        let open = own.chain(given).chain(once).max_by_key(|(depth, _)| *depth);
         let closed = self.nearest_closed(path, access);
         match (open, closed) {
             (Some((open, _)), Some((refusal, folder))) if depth(&folder) >= open => {
@@ -184,7 +182,7 @@ impl Reach {
     ) -> Result<Option<PathBuf>, String> {
         let mut moved = Vec::new();
         for refusal in self.refusals.iter().filter(|held| held.closes(access)) {
-            let gone = matches!(::files::disk::agent_finds_folder(&refusal.root), Ok(None));
+            let gone = matches!(misty_core::files::disk::agent_finds_folder(&refusal.root), Ok(None));
             if refusal.root != path && inside(&refusal.root, path) && !gone {
                 return Ok(Some(refusal.root.clone()));
             }
@@ -194,7 +192,7 @@ impl Reach {
                 }
             }
         }
-        if moved.is_empty() || ::files::disk::agent_finds_folder(path).ok().flatten() != Some(true)
+        if moved.is_empty() || misty_core::files::disk::agent_finds_folder(path).ok().flatten() != Some(true)
         {
             return Ok(None);
         }
@@ -214,7 +212,7 @@ impl Reach {
                 walk::WalkFlow::Continue
             })
         };
-        ::files::disk::without_agent_shut(|| {
+        misty_core::files::disk::without_agent_shut(|| {
             walk::walk(path, Access::Read, walk::WalkFor::Agent, &mut look)
         })
         .map_err(|error| super::failed(path, error))?;
@@ -226,33 +224,6 @@ smaller folder. Nothing was done.",
             ));
         }
         Ok(found)
-    }
-
-    pub(crate) fn closed_folders(&self) -> ClosedFolders {
-        ClosedFolders(
-            self.refusals
-                .iter()
-                .filter(|refusal| refusal.closes(Access::Read))
-                .cloned()
-                .collect(),
-        )
-    }
-}
-
-/// The folders a search or a listing goes past.
-#[derive(Default)]
-pub(crate) struct ClosedFolders(Vec<Refusal>);
-
-impl ClosedFolders {
-    pub(crate) fn hold(&self, dir: &CheckedDir, name: &std::ffi::OsStr) -> bool {
-        if self.0.is_empty() {
-            return false;
-        }
-        let path = dir.path().join(name);
-        let identity = settle::identity_at(dir, name).ok().flatten();
-        self.0.iter().any(|refusal| {
-            refusal.root == path || (identity.is_some() && refusal.identity == identity)
-        })
     }
 }
 

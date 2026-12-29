@@ -60,7 +60,7 @@ export function failureLine(step: ProgressStep): string {
 
 export interface StepView {
   kind: ToolKind;
-  /** What it did, such as "Edited". */
+  /** What it did, such as "Edited", or didn't: "Failed editing". */
   verb: string;
   /** What the agent said the step is for. */
   said: string;
@@ -68,7 +68,7 @@ export interface StepView {
   /** The target's whole path, when it is a file. */
   path?: string;
   lines: EditLineStat | null;
-  /** How it ended, such as "Failed" or how long it took. */
+  /** How it ended, such as how long it took or how often it was tried. */
   end: string;
   failed: boolean;
   running: boolean;
@@ -80,14 +80,18 @@ export function stepView(step: ProgressStep, folder?: string): StepView {
   const failed = step.state === "failed";
   const args = stepArgs(step);
   const subject = stepSubject(step);
+  const said = stepSaid(step);
+  const { verb } = toolParts(step.name, running || failed, args);
+  const tried = step.attempts > 1 ? ` ${step.attempts}×` : "";
   return {
     kind: toolKind(step.name, args),
-    verb: toolParts(step.name, running, args).verb,
-    said: stepSaid(step),
+    verb: failed ? `Failed ${verb.charAt(0).toLowerCase()}${verb.slice(1)}` : verb,
+    said,
     target: subject.path ? shortPath(subject.text, folder) : subject.text,
     path: subject.path ? subject.text : undefined,
     lines: step.args === undefined ? null : countEditLines(step.args),
-    end: failed ? (step.attempts > 1 ? `Failed ${step.attempts}×` : "Failed") : stepMeta(step),
+    // The verb already says it failed, except where the agent's own words stand in its place.
+    end: !failed ? stepMeta(step) : said ? `Failed${tried}` : tried && `Tried${tried}`,
     failed,
     running,
   };

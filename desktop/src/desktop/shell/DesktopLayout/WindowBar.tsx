@@ -1,5 +1,11 @@
 import { useEffect, type ReactNode } from "react";
-import { activeLayoutView, useWorkspaceStore, type WorkspaceView } from "@/features/app-windows";
+import {
+  activeLayoutView,
+  useWorkspaceStore,
+  type MistyPage,
+  type WorkspaceView,
+} from "@/features/app-windows";
+import { BrowserTravel } from "@/features/browser";
 import {
   Button,
   OverflowFadeText,
@@ -17,6 +23,7 @@ import { useSignedInEngines } from "@/features/agents";
 import { useBotsStore } from "@/features/sessions";
 import { useSearchDialog } from "./search/search_store";
 import { SidebarButton } from "./BottomBarButtons";
+import { PageAgentsButton } from "./page-agents/PageAgentsButton";
 import { SidebarNav } from "./SidebarNav";
 import { StatusAttention } from "./StatusAttention";
 import {
@@ -84,16 +91,16 @@ export function WindowBar(props: {
   side?: "left" | "right";
   captionSlot?: boolean;
   tray?: ReactNode;
+  section?: MistyPage;
   onOpen(view: WorkspaceView): void;
 }) {
-  const layout = useWorkspaceStore((state) => state.layout);
+  const activeRoute = useWorkspaceStore((state) => activeLayoutView(state.layout)?.route ?? "");
   const space = useWindowSpace();
   const me = useUserStore((state) => state.me);
   const meId = useUserStore((state) => state.me?.id ?? state.accountId ?? "");
   const meName = me?.username ?? "";
   const presence = useSpacesStore((state) => (space ? state.presenceBySpace[space.id] : undefined));
   const members = useSpacesStore((state) => (space ? state.membersBySpace[space.id] : undefined));
-  const activeRoute = activeLayoutView(layout)?.route ?? "";
 
   useEffect(() => {
     if (space && (presence?.length ?? 0) > 0 && !members) {
@@ -127,7 +134,7 @@ export function WindowBar(props: {
       clearsLights={side === "left" && platform() === "macos"}
       sidebarButton={!props.railOnly && <SidebarButton side={side} />}
       walkers={walkers}
-      history={<SidebarNav />}
+      history={props.section === "browser" ? <BrowserTravel /> : <SidebarNav />}
       searchShortcut={searchShortcut}
       onSearch={() => useSearchDialog.getState().setOpen(true)}
     >
@@ -239,6 +246,9 @@ export function WindowBar(props: {
               </div>
             </PopoverContent>
           </Popover>
+        ) : null}
+        {props.section === "browser" || props.section === "files" ? (
+          <PageAgentsButton page={props.section} />
         ) : null}
         <StatusAttention popoverSide="bottom" />
         {props.tray}

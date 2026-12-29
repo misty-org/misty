@@ -11,7 +11,6 @@ import { currentProfile, currentWindowId, spaceWindow } from "@/features/app-win
 import { useShortcutHandler, useShortcutLabel } from "@/features/shortcuts";
 import { agentAccountId } from "@/features/agents/personal/agent_account";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { isMobileApp } from "@/shared/platform/mobile";
 import { invoke } from "@/native/invoke";
 
 // Keep the fixed host preset identifiers. No custom programs, user paths,
@@ -92,7 +91,7 @@ export function useFavoriteEditor({
     };
   }, [scope, account, space]);
   function begin() {
-    if (!scope || active.current || !current() || !hasTauriInternals() || isMobileApp())
+    if (!scope || active.current || !current() || !hasTauriInternals())
       return false;
     const generation = readAPISessionGeneration();
     const profile = currentProfile().id;

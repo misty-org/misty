@@ -8,7 +8,6 @@ import { TaskFilterBar } from "./TaskFilterBar";
 import type { TaskFilterProps } from "./TaskFilterMenu";
 import { TaskSelection } from "./TaskSelection";
 import { TasksBody } from "./TasksBody";
-import { TasksCalendar } from "./TasksCalendar";
 import { TasksHeader } from "./TasksHeader";
 import { TaskViewBar, TaskViewTools } from "./TaskViewBar";
 import { TeamMenuItems } from "./TasksSidebarTeams";
@@ -86,7 +85,6 @@ export function TaskListPage({
   menu,
   filtering,
   onSearch,
-  calendarSlot,
   end,
   touch,
 }: {
@@ -97,8 +95,6 @@ export function TaskListPage({
   menu(task: SpaceTask): ReactNode;
   filtering: TaskFilterProps;
   onSearch(words?: string): void;
-  /** The place in the sidebar for the calendar's month and lists. */
-  calendarSlot: HTMLElement | null;
   end: FramedPageColumn | null;
   touch: boolean;
 }) {
@@ -140,17 +136,6 @@ export function TaskListPage({
     },
     [where, scrolled],
   );
-  if (s.layout === "calendar")
-    return (
-      <TasksCalendar
-        s={s}
-        a={a}
-        toolbar={toolbar}
-        toolbarLine={!toolbar[1]}
-        sidebarSlot={touch ? null : calendarSlot}
-        end={end}
-      />
-    );
   return (
     <FramedPage autoSaveId="tasks" toolbar={toolbar} toolbarLine={!toolbar[1]} end={end}>
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">

@@ -1,7 +1,5 @@
-import type { ReactNode, Ref } from "react";
 import {
   Box,
-  CalendarDays,
   CircleUserRound,
   Ellipsis,
   GitPullRequest,
@@ -28,7 +26,10 @@ import {
   MenuSubmenu,
   NavRow,
   NavRowLabel,
+  OverflowFadeText,
+  Text,
 } from "@misty/ui";
+import { spaceNavigationName } from "@/features/spaces";
 import { chatSectionClass, sidebarMarkSlotClass } from "@/features/spaces/sidebar";
 import { inboxUnread } from "@misty/work/tasks/inbox_words";
 import { SidebarFavorites } from "./TasksFavorites";
@@ -43,13 +44,11 @@ const ownPlaces: readonly { kind: OwnPlace; Icon: LucideIcon }[] = [
   { kind: "inbox", Icon: Inbox },
   { kind: "mine", Icon: CircleUserRound },
   { kind: "reviews", Icon: GitPullRequest },
-  { kind: "calendar", Icon: CalendarDays },
 ];
 export const placeNames: Record<OwnPlace | SpacePlace, string> = {
   inbox: "Inbox",
   mine: "My tasks",
   reviews: "Reviews",
-  calendar: "Calendar",
   home: "Home",
   projects: "Projects",
   views: "Views",
@@ -137,19 +136,17 @@ function SpacePlaces({ s }: { s: TasksPageState }) {
 }
 
 /** The top of the page's sidebar: the Space, a search and a new task. */
-export function TasksSidebarBar({
-  s,
-  spacePicker,
-}: {
-  s: TasksPageState;
-  spacePicker?: ReactNode;
-}) {
+export function TasksSidebarBar({ s }: { s: TasksPageState }) {
   return (
     <FramedBar
       aria-label="Current Space"
       size="main"
       className="px-2"
-      start={<div className="flex min-w-0">{spacePicker}</div>}
+      start={
+        <Text weight="semibold" size="control" className="min-w-0 pl-(--ui-icon-inset)">
+          <OverflowFadeText>{spaceNavigationName(s.space)}</OverflowFadeText>
+        </Text>
+      }
     >
       <div className="flex items-center">
         <IconButton label="Search" shortcut="/" onClick={() => s.setFinding(true)}>
@@ -173,14 +170,11 @@ export function TasksSidebar({
   s,
   a,
   reviews,
-  calendarSlot,
 }: {
   s: TasksPageState;
   a: TaskPageActions;
   /** Whether there are repositories whose pull requests can be listed. */
   reviews: boolean;
-  /** Where the calendar puts its month and its lists while it is open. */
-  calendarSlot: Ref<HTMLDivElement>;
 }) {
   const unread = inboxUnread(s.work.inbox);
   return (
@@ -205,7 +199,6 @@ export function TasksSidebar({
             />
           ))}
       </div>
-      <div ref={calendarSlot} className="empty:hidden" />
       <SidebarFavorites s={s} a={a} />
       <SpacePlaces s={s} />
       <SidebarTeams s={s} />

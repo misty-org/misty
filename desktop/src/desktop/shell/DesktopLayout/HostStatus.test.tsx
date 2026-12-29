@@ -30,6 +30,7 @@ vi.mock("./workbench/workspaces/workspace_folder", () => ({
 }));
 vi.mock("./workbench/workspaces/catalog", () => ({
   useWorkspaceCatalog: () => ({ items: [] }),
+  useSpaceWorkspaces: () => ({ items: [] }),
   requestWorkspace: { run: vi.fn() },
 }));
 vi.mock("@/native/invoke", () => ({ invoke: host.invoke }));

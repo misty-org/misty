@@ -1,48 +1,37 @@
-import { type ReactNode } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { MessagesSquare } from "lucide-react";
 import type { TabSide } from "@/shell/docking_layout";
-import { useSpacesStore } from "@/features/spaces";
+import { useWindowSpace } from "@/features/spaces";
 import type { WorkspaceView } from "@/features/app-windows";
 import { cn, EmptyState, inwardSide, OverlaySideProvider, PaneFrame, Surface } from "@misty/ui";
-import { useSpaceMentionCounting } from "./attention";
 import { DirectMessagesSidebar } from "./DirectMessagesSidebar";
 import { SpaceNavigator } from "./SpaceNavigator";
-import { SpaceSwitcher } from "./SpaceSwitcher";
+import { BotsSidebar } from "./bots/BotsSidebar";
+import { WorkflowsSidebar } from "./workflows/WorkflowsSidebar";
 import { ModeSidebarHeader, WorkbenchViews } from "./ModeSidebar";
 import type { ChatsViewMode } from "./page_space_context";
-import type { ShellMode } from "./shell_modes";
+import { useNavigationOwner, type ShellMode } from "./shell_modes";
+import type { RailSection } from "./use_shell_navigation";
+
+const BrowserSidebar = lazy(() =>
+  import("@/features/browser/place").then((place) => ({ default: place.BrowserSidebar })),
+);
 
 export function WorkspaceSidebar(props: {
   position?: TabSide;
   hasRail?: boolean;
-  spaceSwitcher?: ReactNode;
   chatsView?: ChatsViewMode;
   chatsToggle?: ReactNode;
   footer?: ReactNode;
   mode: ShellMode;
-  contextSpaceId?: string | null;
-  onSelectContextSpace?(spaceId: string | null): void;
+  section?: RailSection;
   onOpen(view: WorkspaceView): void;
 }) {
   const position = props.position ?? "left";
   const left = position === "left";
-  const spaces = useSpacesStore((s) => s.spaces);
-  const chosenSpace = props.contextSpaceId
-    ? spaces.find((item) => item.id === props.contextSpaceId)
-    : undefined;
-  const activeSpace = chosenSpace ?? spaces[0];
-  useSpaceMentionCounting();
+  const space = useWindowSpace();
+  const { account } = useNavigationOwner();
   const workbench = props.mode === "workbench";
-  const railSide = position === "right" ? "right" : "left";
-  const headerSwitcher = props.onSelectContextSpace ? (
-    <SpaceSwitcher
-      side={railSide}
-      value={activeSpace?.id ?? null}
-      onSelect={props.onSelectContextSpace}
-    />
-  ) : (
-    props.spaceSwitcher
-  );
   return (
     <OverlaySideProvider value={inwardSide[position]}>
       <header
@@ -65,19 +54,23 @@ export function WorkspaceSidebar(props: {
               left ? "border-r" : "border-l",
             )}
           >
-            {workbench ? (
+            {props.section === "browser" ? (
+              <Suspense fallback={null}>
+                <BrowserSidebar />
+              </Suspense>
+            ) : props.section === "bots" ? (
+              <BotsSidebar key={account} account={account} onOpen={props.onOpen} />
+            ) : props.section === "automations" ? (
+              <WorkflowsSidebar key={account} onOpen={props.onOpen} />
+            ) : workbench ? (
               <WorkbenchViews onOpen={props.onOpen} />
             ) : (
               <>
-                <ModeSidebarHeader
-                  spaceSwitcher={headerSwitcher}
-                  spaceId={activeSpace?.id ?? null}
-                  trailing={props.chatsToggle}
-                />
+                <ModeSidebarHeader spaceId={space?.id ?? null} trailing={props.chatsToggle} />
                 {props.chatsView === "dms" ? (
-                  <DirectMessagesSidebar spaceId={activeSpace?.id ?? null} onOpen={props.onOpen} />
-                ) : activeSpace ? (
-                  <SpaceNavigator mode="humans" spaceId={activeSpace.id} onOpen={props.onOpen} />
+                  <DirectMessagesSidebar spaceId={space?.id ?? null} onOpen={props.onOpen} />
+                ) : space ? (
+                  <SpaceNavigator mode="humans" spaceId={space.id} onOpen={props.onOpen} />
                 ) : (
                   <EmptyState icon={MessagesSquare} title="No Spaces yet" />
                 )}

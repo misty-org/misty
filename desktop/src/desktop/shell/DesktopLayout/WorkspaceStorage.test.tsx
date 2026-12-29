@@ -7,16 +7,20 @@ const host = vi.hoisted(() => ({
   folders: {} as Record<string, string>,
 }));
 vi.mock("@/native/invoke", () => ({ invoke: host.invoke }));
-vi.mock("./workbench/workspaces/catalog", () => ({
-  useWorkspaceCatalog: () => ({
+vi.mock("./workbench/workspaces/catalog", () => {
+  const catalog = () => ({
     items: [
       { id: "a", name: "Alpha" },
       { id: "b", name: "Beta" },
       { id: "c", name: "Archive", archived: true },
       { id: "x", name: "Scratch" },
     ],
-  }),
-}));
+  });
+  return {
+    useWorkspaceCatalog: catalog,
+    useSpaceWorkspaces: catalog,
+  };
+});
 vi.mock("./workbench/workspaces/workspace_folder", () => ({
   useWorkspaceFolders: () => host.folders,
 }));

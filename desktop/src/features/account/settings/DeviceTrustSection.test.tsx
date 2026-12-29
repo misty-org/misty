@@ -83,23 +83,23 @@ beforeEach(() => {
   mocks.native.checkBiometricAvailability.mockResolvedValue({
     available: true,
     platform: "macos",
-    can_raise_bot_powers: true,
+    canRaiseBotPowers: true,
     reason: "",
   });
   mocks.native.signDeviceRecordWithBiometrics.mockResolvedValue({
     signature: "sig.biometric.v1",
-    signer_device_id: "dev_mac",
-    signer_jkt: "jkt_mac",
-    issued_at: 1700000000,
+    signerDeviceId: "dev_mac",
+    signerJkt: "jkt_mac",
+    issuedAt: 1700000000,
   });
   mocks.native.recordLocalDeviceRevocation.mockResolvedValue(undefined);
-  mocks.native.stopAllBotsLocal.mockResolvedValue({ stopped_runs: 2 });
+  mocks.native.stopAllBotsLocal.mockResolvedValue({ stoppedRuns: 2 });
   mocks.native.readLocalDeviceKeys.mockResolvedValue({
-    device_id: "dev_new",
-    user_present_jkt: "jkt_up",
-    user_present_jwk: { kty: "EC" },
-    background_jkt: "jkt_bg",
-    background_jwk: { kty: "EC" },
+    deviceId: "dev_new",
+    userPresentJkt: "jkt_up",
+    userPresentJwk: { kty: "EC" },
+    backgroundJkt: "jkt_bg",
+    backgroundJwk: { kty: "EC" },
   });
   mocks.trustAPI.getCurrentConfirmation.mockResolvedValue({ confirmed: true });
   mocks.trustAPI.listConfirmations.mockResolvedValue([]);

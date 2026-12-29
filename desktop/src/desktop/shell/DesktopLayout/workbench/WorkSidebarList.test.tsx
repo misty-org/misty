@@ -45,7 +45,7 @@ it("folds a repo on the right without opening it", () => {
   expect(screen.getByText("main")).toBeTruthy();
 });
 
-it("renders Workspaces, Activity, Bots by default and lets users reorder sections", () => {
+it("renders Workspaces, Activity, Bots in fixed order without move buttons", () => {
   const { container } = render(
     <TooltipProvider>
       <WorkSidebarList
@@ -67,13 +67,7 @@ it("renders Workspaces, Activity, Bots by default and lets users reorder section
     );
 
   expect(sectionIds()).toEqual(["workspaces", "activity", "bots"]);
-  fireEvent.click(screen.getByRole("button", { name: "Move Bots up" }));
-  expect(sectionIds()).toEqual(["workspaces", "bots", "activity"]);
-  expect(JSON.parse(window.localStorage.getItem("misty.work.sidebar-order.v1") || "[]")).toEqual([
-    "workspaces",
-    "bots",
-    "activity",
-  ]);
+  expect(screen.queryByRole("button", { name: /^Move .* (up|down)$/ })).toBeNull();
 });
 
 it("groups live workspace agents and active bots once while leaving shell sessions out", () => {
@@ -118,7 +112,7 @@ it("groups live workspace agents and active bots once while leaving shell sessio
   expect(count).toBe(2);
   render(
     <TooltipProvider>
-      <WorkspaceAgentGroups scope="mine" onOpen={vi.fn()} groups={groups} />
+      <WorkspaceAgentGroups scope="mine" cards={new Map()} onOpen={vi.fn()} groups={groups} />
     </TooltipProvider>,
   );
   expect(screen.getAllByText("Review")).toHaveLength(1);

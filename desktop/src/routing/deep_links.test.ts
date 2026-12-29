@@ -10,6 +10,7 @@ import { useSignInSheetStore } from "@/features/account/sign-in-sheet/sign_in_sh
 import { takeSetupLink, useSetupLinkStore } from "@/features/account/setup/setup_link_store";
 import { useDeviceApprovalStore } from "@/features/account/devices/device_approval_store";
 import { openSettingsEvent, type OpenSettingsDetail } from "@/features/settings";
+import { openRouteEvent, type OpenRouteDetail } from "@/shared/lib/open_route";
 
 describe("Misty deep links", () => {
   it("opens Maintenance for legacy Storage links without performing maintenance", () => {
@@ -22,8 +23,6 @@ describe("Misty deep links", () => {
         "maintenance",
         "diagnostics",
         "projects",
-        "connections",
-        "access",
       ]) {
         routeForMistyDeepLink(
           "misty://settings/" + target,
@@ -36,11 +35,40 @@ describe("Misty deep links", () => {
         { section: "maintenance" },
         { section: "diagnostics" },
         { section: "projects" },
-        { section: "connections" },
-        { section: "access" },
       ]);
     } finally {
       window.removeEventListener(openSettingsEvent, opened);
+    }
+  });
+
+  it("opens what moved out of Settings in the Hub, from links people kept", () => {
+    const opened: (string | undefined)[] = [];
+    const listen = (event: Event) =>
+      opened.push((event as CustomEvent<OpenRouteDetail>).detail.route);
+    window.addEventListener(openRouteEvent, listen);
+    try {
+      for (const target of [
+        "connections",
+        "mobile-pairing",
+        "engines-clis",
+        "connected-apps",
+        "server?x=1",
+      ])
+        expect(
+          routeForMistyDeepLink(
+            "misty://settings/" + target,
+            isDeepLinkRouteAllowed,
+            resolveAuthDeepLinkRoute,
+          ),
+        ).toBeNull();
+      expect(opened).toEqual([
+        "/hub?part=devices&at=connections",
+        "/hub?part=devices&at=mobile-pairing",
+        "/hub?part=agents&at=engines-clis",
+        "/hub?part=extensions&at=connected-apps",
+      ]);
+    } finally {
+      window.removeEventListener(openRouteEvent, listen);
     }
   });
 
@@ -129,6 +157,28 @@ describe("Misty deep links", () => {
     ).toBeNull();
     expect(useDeviceApprovalStore.getState()).toMatchObject({ open: true, code: "WDJB-MJHT" });
     useDeviceApprovalStore.setState({ open: false });
+  });
+
+  it("allows top-level Misty page deep links", () => {
+    for (const page of [
+      "/work",
+      "/tasks",
+      "/chats",
+      "/library",
+      "/bots",
+      "/automations",
+      "/calendar",
+      "/hub",
+    ]) {
+      expect(isDeepLinkRouteAllowed(page)).toBe(true);
+      expect(
+        routeForMistyDeepLink(
+          `misty://open${page}`,
+          isDeepLinkRouteAllowed,
+          resolveAuthDeepLinkRoute,
+        ),
+      ).toBe(page);
+    }
   });
 
   it("never opens Files from a link outside Misty", () => {

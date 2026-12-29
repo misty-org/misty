@@ -190,15 +190,21 @@ pub(crate) fn capture_frame(display_id: Option<u32>) -> Result<CapturedFrame, St
         .map_err(|e| format!("capture display: {e}"))?;
     let (fw, fh) = frame_dims(&info);
     let rgb = downsample_rgba_to_rgb(raw.as_raw(), raw.width(), raw.height(), fw, fh);
-    let mut buf = Cursor::new(Vec::with_capacity(64 * 1024));
-    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut buf, 75)
-        .encode(&rgb, fw, fh, image::ExtendedColorType::Rgb8)
-        .map_err(|e| format!("encode screenshot: {e}"))?;
+    let mut jpeg_b64 = String::new();
+    // A busy screen can make a picture too large to send, so it is then kept a little coarser.
+    for quality in [75, 50, 25] {
+        let mut buf = Cursor::new(Vec::with_capacity(64 * 1024));
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut buf, quality)
+            .encode(&rgb, fw, fh, image::ExtendedColorType::Rgb8)
+            .map_err(|e| format!("encode screenshot: {e}"))?;
+        jpeg_b64 =
+            base64::Engine::encode(&base64::engine::general_purpose::STANDARD, buf.into_inner());
+        if jpeg_b64.len() <= crate::browser::bot_pages::MOST_PICTURE {
+            break;
+        }
+    }
     Ok(CapturedFrame {
-        jpeg_b64: base64::Engine::encode(
-            &base64::engine::general_purpose::STANDARD,
-            buf.into_inner(),
-        ),
+        jpeg_b64,
         width: fw,
         height: fh,
         display: info,

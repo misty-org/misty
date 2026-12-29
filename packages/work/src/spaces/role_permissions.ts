@@ -28,6 +28,11 @@ export const permissionGroups: PermissionGroup[] = [
         line: "Only roles below their own highest role.",
       },
       { permission: "channels.manage", label: "Manage channels" },
+      {
+        permission: "agent_rules.manage",
+        label: "Set what agents can do",
+        line: "The rules for everyone's agents, page by page.",
+      },
     ],
   },
   {

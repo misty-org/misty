@@ -4,6 +4,7 @@ import { useAgentAccountId } from "@/features/agents/personal/agent_account";
 import { endAllHostedSessions } from "@/features/agents/runs/hosted-sessions/hosted_sessions";
 import { startLocalToolHost } from "@/features/agents/tools/host";
 import { startLocalRunWork } from "@/features/agents/tools";
+import { followChatPages } from "@/features/agents/tabs/chat_pages";
 import { watchLocalExecutionForKeepAwake } from "./keep_awake";
 import { useLocalExecution } from "@/features/agents/runs/local-execution/local_execution_state";
 import { isHostWindow, onHostWindow } from "@/features/app-windows";
@@ -45,5 +46,7 @@ export function AgentJobWorker() {
     if (!hasTauriInternals() || !host) return;
     return startLocalToolHost();
   }, [host]);
+  // A chat's pages lie in the window that shows the chat, whichever one that is.
+  useEffect(() => followChatPages(), []);
   return null;
 }

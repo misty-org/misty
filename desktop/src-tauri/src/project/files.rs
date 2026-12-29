@@ -23,15 +23,15 @@ use tauri::Manager;
 
 use super::{linked_path, person_window};
 
-use ::project::copy::{paste, FileOpResult};
-pub(crate) use ::project::file_ops::move_to_trash;
-pub(crate) use ::project::files::{is_image, MAX_READ_BYTES};
-pub use ::project::files::{ProjectDirEntry as DirEntry, ProjectFileContent as FileContent};
+use misty_core::project::copy::{paste, FileOpResult};
+pub(crate) use misty_core::project::file_ops::move_to_trash;
+pub(crate) use misty_core::project::files::{is_image, MAX_READ_BYTES};
+pub use misty_core::project::files::{ProjectDirEntry as DirEntry, ProjectFileContent as FileContent};
 
-/// The project crate asks the file gate about every path, as `::files::fs` does.
+/// The project crate asks the file gate about every path, as `misty_core::files::fs` does.
 pub(crate) fn guard_projects() {
-    use ::files::{check, check_link, Access};
-    use ::project::disk::{set_gate, Use};
+    use misty_core::files::{check, check_link, Access};
+    use misty_core::project::disk::{set_gate, Use};
     set_gate(|path, what| match what {
         Use::Read => check(path, Access::Read),
         Use::Write => check(path, Access::Write),
@@ -88,7 +88,7 @@ pub(crate) fn list_dir_blocking(
     dir: &Path,
     ignore_root: Option<&Path>,
 ) -> Result<Vec<DirEntry>, String> {
-    ::project::files::list_folder(dir, ignore_root, false)
+    misty_core::project::files::list_folder(dir, ignore_root, false)
 }
 
 #[tauri::command]
@@ -107,7 +107,7 @@ pub async fn project_list_dir<R: tauri::Runtime>(
         Some(root) => Some(linked_path(&app, &account, &root).await?),
         None => None,
     };
-    blocking(move || ::project::files::list_folder(&dir, root.as_deref(), workspace)).await
+    blocking(move || misty_core::project::files::list_folder(&dir, root.as_deref(), workspace)).await
 }
 
 pub(crate) fn image_mime(path: &Path) -> &'static str {
@@ -136,11 +136,11 @@ pub(crate) fn read_file_blocking(file: &Path) -> Result<FileContent, String> {
 
 fn read_version(file: &Path, workspace: bool) -> Result<FileContent, String> {
     // Taken before the text, so a change in between makes the first page request fail.
-    let range = ::files::fs::metadata(file)
+    let range = misty_core::files::fs::metadata(file)
         .ok()
         .filter(|_| workspace)
         .and_then(|meta| workspace_range::revision(file, &meta));
-    let mut content = ::project::files::read_path(file, workspace)?;
+    let mut content = misty_core::project::files::read_path(file, workspace)?;
     if content.truncated {
         content.range_revision = range;
     }
@@ -177,14 +177,14 @@ fn read_bytes_blocking(file: &Path) -> Result<Vec<u8>, String> {
         .file_name()
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_else(|| "That file".to_owned());
-    let meta = ::files::fs::metadata(file).map_err(|_| format!("Misty couldn't open {name}."))?;
+    let meta = misty_core::files::fs::metadata(file).map_err(|_| format!("Misty couldn't open {name}."))?;
     if meta.is_dir() {
         return Err(format!("{name} is a folder."));
     }
     if meta.len() > MAX_BYTES {
         return Err(format!("{name} is larger than 100 MB."));
     }
-    ::files::fs::read(file).map_err(|_| format!("Misty couldn't read {name}."))
+    misty_core::files::fs::read(file).map_err(|_| format!("Misty couldn't read {name}."))
 }
 
 #[tauri::command]
@@ -236,7 +236,7 @@ pub async fn project_write_file<R: tauri::Runtime>(
         if let Some(previous) = expected {
             return workspace_save::save_existing_text(&file, &previous, &content);
         }
-        ::files::fs::write(&file, content)
+        misty_core::files::fs::write(&file, content)
             .map_err(|error| format!("Couldn't save {}: {error}", file.display()))
     })
     .await
@@ -252,7 +252,7 @@ pub async fn project_create_file<R: tauri::Runtime>(
     person_window(&webview)?;
     let file = linked_path(&app, &account, &path).await?;
     blocking(move || {
-        ::files::fs::OpenOptions::new()
+        misty_core::files::fs::OpenOptions::new()
             .write(true)
             .create_new(true)
             .open(&file)

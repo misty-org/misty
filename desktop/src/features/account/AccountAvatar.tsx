@@ -11,7 +11,7 @@ import { useShallow } from "zustand/react/shallow";
 import { emailName, initialsForProfile } from "./account_menu_text";
 
 export function useAccountFace(portraitSlot?: number | null) {
-  const currentUser = useNativeSessionStore((state) => state.status?.current_user ?? null);
+  const currentUser = useNativeSessionStore((state) => state.status?.currentUser ?? null);
   const { user } = useAuth();
   const me = useUserStore(
     useShallow((state) => ({

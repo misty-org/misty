@@ -108,7 +108,10 @@ function LineStatus({ focus }: { focus: FocusedLine }) {
       <PopoverContent
         side="top"
         align="end"
-        style={{ width: "min(90vw,44rem)", maxHeight: "65vh", overflow: "auto" }}
+        style={{
+          width: "44rem",
+          maxHeight: "min(65vh, var(--radix-popover-content-available-height))",
+        }}
       >
         <Text weight="semibold" wrap>
           {info.summary}
@@ -120,7 +123,7 @@ function LineStatus({ focus }: { focus: FocusedLine }) {
           </Suspense>
         )}
         {problem && (
-          <Text size="meta" tone="muted">
+          <Text size="meta" tone="muted" wrap>
             {problem}
           </Text>
         )}

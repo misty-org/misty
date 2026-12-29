@@ -68,6 +68,7 @@ pub async fn browser_webview_create(
         }
         return preview::create(caller, app, request).await;
     }
+    let chat_profile = crate::browser::chat_pages::profile_to_wake(&request.scope_id, &request.id)?;
     let page_store = crate::browser::profiles::page_store(&profile).await?;
     let store_id = resolve_requested_store_id(
         request.store_id.as_deref(),
@@ -113,6 +114,8 @@ pub async fn browser_webview_create(
     let agent = is_agent_page(&request.id);
     let cef_profile_id = if let Some(id) = &request.private_tabs {
         format!("{}{id}", misty_cef::profile::PRIVATE_TABS)
+    } else if let Some(profile) = &chat_profile {
+        profile.clone()
     } else if agent {
         crate::browser::signins::agents_profile(request.person_store.as_deref())
     } else {
@@ -122,7 +125,7 @@ pub async fn browser_webview_create(
             .filter(|s| !s.trim().is_empty())
             .unwrap_or_else(|| "default".to_owned())
     };
-    if agent {
+    if agent && chat_profile.is_none() {
         let url = external_url(&request.url)?;
         crate::browser::signins::prepare(&app, request.person_store.as_deref(), &url).await;
     }
@@ -151,7 +154,9 @@ pub async fn browser_webview_create(
                 .to_owned(),
         );
     }
-    if crate::browser::cef_bridge::window_start(&owner) != started {
+    let taken = chat_profile.is_some()
+        && !crate::browser::chat_pages::woken(&request.scope_id, &request.id);
+    if taken || crate::browser::cef_bridge::window_start(&owner) != started {
         close_browser_webview(
             app.clone(),
             app.state::<BrowserSessionState>(),
@@ -159,7 +164,11 @@ pub async fn browser_webview_create(
                 id: request.id.clone(),
             },
         )?;
-        return Err("Misty reloaded while this page was opening.".into());
+        return Err(if taken {
+            "This page is closed, or open already.".into()
+        } else {
+            "Misty reloaded while this page was opening.".into()
+        });
     }
     let _ = app.emit_to(
         &owner,

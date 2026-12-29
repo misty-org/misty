@@ -68,19 +68,19 @@ pub(super) fn read(path: &Path, request: DatasetRange) -> Result<Vec<u8>, String
         }
         Ok(())
     };
-    if ::files::fs::canonicalize(path).ok().as_deref() != Some(path) {
+    if misty_core::files::fs::canonicalize(path).ok().as_deref() != Some(path) {
         return Err(UNAVAILABLE.into());
     }
-    verify(::files::fs::symlink_metadata(path))?;
+    verify(misty_core::files::fs::symlink_metadata(path))?;
     let mut bytes = vec![0; length as usize];
     if length > 0 {
-        let mut file = ::files::fs::File::open(path).map_err(|_| UNAVAILABLE)?;
+        let mut file = misty_core::files::fs::File::open(path).map_err(|_| UNAVAILABLE)?;
         verify(file.metadata())?;
         file.seek(SeekFrom::Start(offset))
             .map_err(|_| UNAVAILABLE)?;
         file.read_exact(&mut bytes).map_err(|_| UNAVAILABLE)?;
         verify(file.metadata())?;
-        verify(::files::fs::symlink_metadata(path))?;
+        verify(misty_core::files::fs::symlink_metadata(path))?;
     }
     Ok(bytes)
 }

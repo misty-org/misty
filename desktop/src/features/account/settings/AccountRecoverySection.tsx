@@ -100,13 +100,13 @@ export function AccountRecoverySection({
       const keys = await readLocalDeviceKeys(accountId);
       const created = await api.startRecovery({
         backup_code: backupCode.trim(),
-        device_id: keys.device_id,
+        device_id: keys.deviceId,
         name: deviceName.trim() || "This computer",
         platform: recoveryPlatform(),
-        user_present_jkt: keys.user_present_jkt,
-        user_present_jwk: keys.user_present_jwk,
-        background_jkt: keys.background_jkt,
-        background_jwk: keys.background_jwk,
+        user_present_jkt: keys.userPresentJkt,
+        user_present_jwk: keys.userPresentJwk,
+        background_jkt: keys.backgroundJkt,
+        background_jwk: keys.backgroundJwk,
       });
       setRequests((prev) => [created, ...prev.filter((item) => item.id !== created.id)]);
       setBackupCode("");

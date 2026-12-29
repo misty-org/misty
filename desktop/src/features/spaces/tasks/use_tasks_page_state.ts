@@ -128,8 +128,7 @@ export function useTasksPageState({
   const location = searchForEntry === undefined ? route : { ...route, search: searchForEntry };
   const consumeDestination = useCallback(() => {
     if (initialSearch !== undefined) setSearchForEntry("");
-    else
-      void navigate(route.pathname === "/calendar" ? "/tasks" : route.pathname, { replace: true });
+    else void navigate(route.pathname, { replace: true });
   }, [initialSearch, navigate, route.pathname]);
 
   const { team: withinTeam, project: withinProject, cycle: withinCycle } = list.within;

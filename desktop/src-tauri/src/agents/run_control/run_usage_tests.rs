@@ -9,7 +9,7 @@ fn begin(db: &Connection, run: &str, account: &str, profile: &str, space: &str, 
 #[test]
 fn counts_calls_once_and_excludes_compaction_and_context_sizes() {
     let mut db = Connection::open_in_memory().unwrap();
-    storage::store::migrate(&mut db).unwrap();
+    misty_core::storage::store::migrate(&mut db).unwrap();
     begin(&db, "run", "me", "p", "a", 1);
     for event in [
         json!({"type":"usage.updated","window":1000,"used":800}),

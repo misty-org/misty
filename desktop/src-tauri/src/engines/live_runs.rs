@@ -7,18 +7,18 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 use std::sync::{Arc, LazyLock, Mutex, OnceLock, Weak};
 
-use engine::adapter::{
+use misty_agents::engine::adapter::{
     NativeSession, PlanDecision, RequestAnswer, RuntimePolicy, Selection, TurnInput,
 };
-use engine::approvals::ApprovalDecision;
-use engine::engine::AcpFlavor;
-use engine::gate::{Gate, GateAsk, GateVerdict};
-use engine::hosted::{Call, HostedSpec};
-use engine::items::{Attachment, InputIntent, ItemBody, ItemStatus, PlanReviewState};
-use engine::modes::MistyMode;
-use engine::output::{EngineOutput, TerminalOutcome};
-use engine::turn_runner::SendOutcome;
-use engine::{EngineKind, RequestId, ThreadId, TurnId};
+use misty_agents::engine::approvals::ApprovalDecision;
+use misty_agents::engine::engine::AcpFlavor;
+use misty_agents::engine::gate::{Gate, GateAsk, GateVerdict};
+use misty_agents::engine::hosted::{Call, HostedSpec};
+use misty_agents::engine::items::{Attachment, InputIntent, ItemBody, ItemStatus, PlanReviewState};
+use misty_agents::engine::modes::MistyMode;
+use misty_agents::engine::output::{EngineOutput, TerminalOutcome};
+use misty_agents::engine::turn_runner::SendOutcome;
+use misty_agents::engine::{EngineKind, RequestId, ThreadId, TurnId};
 use futures_util::future::BoxFuture;
 use serde_json::{json, Value};
 
@@ -48,6 +48,9 @@ struct Live {
     folder: String,
     roots: Vec<PathBuf>,
     fingerprint: String,
+    /// The background program started this one for a turn of its own. It closes after it, because the chat goes on in
+    /// a process the app starts.
+    once: bool,
     hosted: Arc<super::hosted::Hosted>,
     inner: Mutex<Inner>,
 }
@@ -172,7 +175,12 @@ impl Live {
                         bridge::cancel(&chat);
                     }
                 }
-                self.reap_when_idle(idle);
+                let wait = if self.once {
+                    std::time::Duration::ZERO
+                } else {
+                    super::registry::WARM_IDLE
+                };
+                self.reap_when_idle(idle, wait);
             } else {
                 inner.closing = true;
                 drop(inner);
@@ -188,9 +196,9 @@ impl Live {
 
     #[allow(unused_variables)]
     fn note_waiting(&self, before: usize, after: usize) {
-        #[cfg(all(desktop, not(test)))]
+        #[cfg(not(test))]
         if (before == 0) != (after == 0) {
-            crate::host::note_run(&self.engine_run, protocol::RunNote::Waiting(after > 0));
+            crate::host::note_run(&self.engine_run, misty_core::protocol::RunNote::Waiting(after > 0));
         }
     }
 
@@ -296,10 +304,19 @@ impl Live {
         self.kind == EngineKind::Codex && !inner.plans.is_empty()
     }
 
-    fn reap_when_idle(self: &Arc<Self>, idle: u64) {
+    /// Whether the running process can take this turn too.
+    fn can_take(&self, launch: &Launch, fingerprint: &str) -> bool {
+        self.fingerprint == fingerprint
+            && self.hosted.open_turn().is_none()
+            && !self.holds_codex_plan(&held(&self.inner))
+            // Claude Code takes a turn's cost limit only when it starts.
+            && !(launch.kind == EngineKind::Claude && launch.runner.caps.turn_cost_usd.is_some())
+    }
+
+    fn reap_when_idle(self: &Arc<Self>, idle: u64, wait: std::time::Duration) {
         let live = Arc::downgrade(self);
         tokio::spawn(async move {
-            tokio::time::sleep(super::registry::WARM_IDLE).await;
+            tokio::time::sleep(wait).await;
             let Some(live) = live.upgrade() else {
                 return;
             };
@@ -427,6 +444,8 @@ pub(crate) struct Launch {
     pub(crate) account: String,
     pub(crate) conversation: String,
     pub(crate) folder: String,
+    /// Where the agent keeps its own notes for the project.
+    pub(crate) notes: Option<PathBuf>,
     pub(crate) session: Option<String>,
     pub(crate) prompt: String,
     pub(crate) images: Vec<String>,
@@ -464,7 +483,8 @@ async fn prepare(launch: &Launch) -> Result<Prepared, String> {
         None if gemini => None,
         None => super::models::usable::model_for_run(engine).await,
     };
-    let folders = super::folder_answers::for_launch(&launch.run_id, &launch.folder)?;
+    let folders =
+        super::folder_answers::for_launch(&launch.run_id, &launch.folder, launch.notes.as_deref())?;
     let full_access = mode_of(&launch.permission) == MistyMode::FullAccess;
     if let Some(refusal) =
         super::folder_answers::cannot_start(launch.kind, full_access, &launch.folder, &folders)
@@ -525,6 +545,30 @@ async fn prepare(launch: &Launch) -> Result<Prepared, String> {
     Ok(prepared)
 }
 
+/// What a running process was started with. A turn that needs anything else gets a new process,
+/// which picks up the conversation. The MCP servers carry a token, so only their hash is in here.
+fn fingerprint(launch: &Launch, prepared: &Prepared) -> String {
+    let servers = prepared.req.mcp_servers.as_ref().map(Value::to_string);
+    json!({
+        "bin": prepared.bin,
+        "folder": launch.folder,
+        "permission": launch.permission,
+        "model": prepared.req.model,
+        "effort": prepared.req.effort,
+        "profile": launch.profile_id,
+        "tier": prepared.req.service_tier,
+        "dirs": prepared.req.additional_dirs,
+        "closed": prepared.req.closed_folders.iter().map(|(root, access)| {
+            json!([root, *access == misty_core::files::Access::Read])
+        }).collect::<Vec<_>>(),
+        "mcp": servers.map(|servers| blake3::hash(servers.as_bytes()).to_hex().to_string()),
+        "identity": prepared.identity,
+        "key": launch.key,
+        "caps": launch.runner.caps,
+    })
+    .to_string()
+}
+
 pub(crate) async fn launch(launch: Launch) -> Result<(), String> {
     let mut prepared = prepare(&launch).await?;
     let key = if launch.conversation.is_empty() {
@@ -537,23 +581,7 @@ pub(crate) async fn launch(launch: Launch) -> Result<(), String> {
             launch.conversation
         )
     };
-    let fingerprint = json!({
-        "bin": prepared.bin,
-        "folder": launch.folder,
-        "permission": launch.permission,
-        "model": prepared.req.model,
-        "effort": prepared.req.effort,
-        "profile": launch.profile_id,
-        "tier": prepared.req.service_tier,
-        "dirs": prepared.req.additional_dirs,
-        "closed": prepared.req.closed_folders.iter().map(|(root, access)| {
-            json!([root, *access == ::files::Access::Read])
-        }).collect::<Vec<_>>(),
-        "identity": prepared.identity,
-        "key": launch.key,
-        "caps": launch.runner.caps,
-    })
-    .to_string();
+    let fingerprint = fingerprint(&launch, &prepared);
     let input = TurnInput {
         turn: TurnId::from(launch.run_id.as_str()),
         text: prepared.req.prompt.clone(),
@@ -568,15 +596,7 @@ pub(crate) async fn launch(launch: Launch) -> Result<(), String> {
     });
     let kept = held(&LIVE).get(&key).cloned();
     let reused = match kept {
-        Some(live)
-            if live.fingerprint == fingerprint
-                && live.hosted.open_turn().is_none()
-                && !live.holds_codex_plan(&held(&live.inner))
-                && !(launch.kind == EngineKind::Claude
-                    && launch.runner.caps.turn_cost_usd.is_some()) =>
-        {
-            Some(live)
-        }
+        Some(live) if live.can_take(&launch, &fingerprint) => Some(live),
         Some(live) => {
             close(live);
             None
@@ -657,16 +677,8 @@ fn hooks(
     }
 }
 
-async fn open_live(
-    launch: &Launch,
-    key: &str,
-    fingerprint: String,
-    prepared: Prepared,
-) -> Result<Arc<Live>, String> {
-    let slot: Arc<OnceLock<Weak<Live>>> = Arc::new(OnceLock::new());
-    let folder = PathBuf::from(&launch.folder);
-    let mut roots = vec![folder.clone()];
-    roots.extend(prepared.extra_dirs.iter().cloned());
+/// How the host starts the engine's process.
+fn hosted_spec(launch: &Launch, prepared: &Prepared) -> HostedSpec {
     let thread = if launch.conversation.is_empty() {
         launch.run_id.clone()
     } else {
@@ -675,7 +687,7 @@ async fn open_live(
     let mut spec = HostedSpec {
         engine: launch.kind,
         thread: ThreadId::from(thread.as_str()),
-        folder: folder.clone(),
+        folder: PathBuf::from(&launch.folder),
         extra_dirs: prepared.extra_dirs.clone(),
         binary: prepared.bin.clone(),
         env: super::hosted::run_env(&prepared.env, super::resolve::cli_search_path()),
@@ -709,10 +721,24 @@ async fn open_live(
         interrupt_timeout_ms: None,
     };
     match launch.kind {
-        EngineKind::Claude => claude_core::tune(&mut spec, launch),
-        EngineKind::Codex => codex_core::tune(&mut spec, launch, &prepared),
-        EngineKind::Acp(_) => acp_core::tune(&mut spec, launch, &prepared),
+        EngineKind::Claude => claude_core::tune(&mut spec, launch, prepared),
+        EngineKind::Codex => codex_core::tune(&mut spec, launch, prepared),
+        EngineKind::Acp(_) => acp_core::tune(&mut spec, launch, prepared),
     }
+    spec
+}
+
+async fn open_live(
+    launch: &Launch,
+    key: &str,
+    fingerprint: String,
+    prepared: Prepared,
+) -> Result<Arc<Live>, String> {
+    let slot: Arc<OnceLock<Weak<Live>>> = Arc::new(OnceLock::new());
+    let folder = PathBuf::from(&launch.folder);
+    let mut roots = vec![folder.clone()];
+    roots.extend(prepared.extra_dirs.iter().cloned());
+    let spec = hosted_spec(launch, &prepared);
     support::mcp::register_run(&launch.run_id, &launch.folder);
     let opened = super::hosted::open(
         super::hosted::Open {
@@ -741,6 +767,7 @@ async fn open_live(
         folder: launch.folder.clone(),
         roots,
         fingerprint,
+        once: false,
         hosted,
         inner: Mutex::new(Inner {
             chat_run: Some(launch.run_id.clone()),
@@ -759,7 +786,13 @@ async fn open_live(
     Ok(live)
 }
 
-pub(crate) fn adopt(info: &protocol::EngineInfo, chat_run: &str, conversation: &str, folder: &str) {
+pub(crate) fn adopt(
+    info: &misty_core::protocol::EngineInfo,
+    chat_run: &str,
+    conversation: &str,
+    folder: &str,
+    once: bool,
+) {
     let Some(kind) = kind_of(&info.engine) else {
         return;
     };
@@ -782,6 +815,7 @@ pub(crate) fn adopt(info: &protocol::EngineInfo, chat_run: &str, conversation: &
         folder: folder.to_owned(),
         roots: writable_roots(chat_run, Some(PathBuf::from(folder))),
         fingerprint: String::new(),
+        once,
         hosted: Arc::clone(&hosted),
         inner: Mutex::new(Inner {
             chat_run: Some(chat_run.to_owned()),

@@ -1,8 +1,10 @@
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
+use std::time::Duration;
 
-use protocol::hub::Hub;
-use protocol::{ClientMessage, EngineInfo, Reply, RunInfo, RunNote, RunState, TerminalInfo};
+use misty_core::protocol::hub::Hub;
+use misty_core::protocol::{ClientMessage, EngineInfo, Reply, RunInfo, RunNote, RunState, TerminalInfo};
 use serde_json::Value;
+use tokio::sync::watch;
 
 pub(crate) const RESUME_PROMPT: &str =
     "Misty restarted while you were working. Continue where you left off.";
@@ -90,15 +92,6 @@ pub(crate) fn plan(runs: &[RunInfo], account: &str) -> Vec<Step> {
         .collect()
 }
 
-pub(crate) async fn adopt_tokens(hub: &Arc<Hub>) {
-    let Ok(Reply::McpTokens(tokens)) = hub.request(ClientMessage::McpTokens).await else {
-        return;
-    };
-    for (token, run) in tokens {
-        crate::engines::mcp::adopt_token(&token, &run);
-    }
-}
-
 #[derive(Debug, PartialEq)]
 pub(crate) enum Keep {
     Follow,
@@ -143,6 +136,7 @@ pub(crate) async fn adopt_engines(hub: &Arc<Hub>, account: &str) {
         match keep(&info, account, crate::engines::hosted::known(&info.session)) {
             Keep::Leave => {}
             Keep::Close => {
+                crate::engines::own_turns::show_ended(&info).await;
                 let _ = hub
                     .request(ClientMessage::EngineClose {
                         session: info.session.clone(),
@@ -152,6 +146,22 @@ pub(crate) async fn adopt_engines(hub: &Arc<Hub>, account: &str) {
             Keep::Follow => crate::engines::adopt_hosted(&info),
         }
     }
+}
+
+/// The account whose agents were found again since the app connected to the background program.
+static FOUND: LazyLock<watch::Sender<String>> = LazyLock::new(|| watch::Sender::new(String::new()));
+
+pub(crate) fn note_found(account: &str) {
+    FOUND.send_replace(account.to_owned());
+}
+
+/// Waits until the agents that kept working while the app was closed are known again. Before that, a turn that still
+/// runs looks like one that was cut off.
+pub(crate) async fn wait_found(account: impl Fn() -> Option<String>, wait: Duration) -> bool {
+    let mut found = FOUND.subscribe();
+    let known = found.wait_for(|found| account().as_ref() == Some(found));
+    let known = tokio::time::timeout(wait, known).await;
+    known.is_ok_and(|known| known.is_ok())
 }
 
 pub(crate) async fn after_connect(hub: &Arc<Hub>, account: &str) {
@@ -239,10 +249,9 @@ mod tests {
             title: Some("zsh".into()),
             resume_command: None,
             agent: None,
-            state: protocol::AgentState::Unknown,
+            state: misty_core::protocol::AgentState::Unknown,
             custom_label: None,
             cwd: None,
-            session_id: None,
         };
         let list = vec![
             mk("t-mine", Some("acct"), true),
@@ -255,6 +264,19 @@ mod tests {
         assert_eq!(adopted.len(), 1);
         assert_eq!(adopted[0].id, "t-mine");
         assert!(adoptable_terminals(&list, "").is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_window_waits_until_the_agents_of_its_own_account_were_found_again() {
+        let me = || Some("me".to_owned());
+        assert!(!wait_found(me, Duration::from_millis(20)).await);
+        let waits = tokio::spawn(wait_found(me, Duration::from_secs(5)));
+        note_found("someone-else");
+        assert!(!wait_found(me, Duration::from_millis(20)).await);
+        note_found("me");
+        assert!(waits.await.unwrap());
+        assert!(wait_found(me, Duration::ZERO).await);
+        assert!(!wait_found(|| None, Duration::ZERO).await);
     }
 
     #[test]

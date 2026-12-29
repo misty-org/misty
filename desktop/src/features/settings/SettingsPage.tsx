@@ -2,6 +2,7 @@ import { useAppStore } from "@/shell";
 import { Button, ErrorState, PaneLoading, RowGroupStack, SearchField } from "@misty/ui";
 import { memo, Suspense, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { hubSectionRoute, isHubSection } from "@/shared/lib/hub_route";
 import { useShallow } from "zustand/react/shallow";
 import {
   DesktopSettingsFrame,
@@ -108,8 +109,13 @@ export const SettingsWorkspace = memo(function SettingsWorkspace(props: Settings
     store.setActiveSection(id, focus);
     setQuery("");
   };
-  const openResult = (result: SettingsSearchResult) => select(result.page, result.focus);
   const { onClose } = props;
+  const openResult = (result: SettingsSearchResult) => {
+    if (!isHubSection(result.page)) return select(result.page, result.focus);
+    if (blockIfUnsaved()) return;
+    onClose?.();
+    navigate(hubSectionRoute(result.page));
+  };
   const settingsDocument = settings?.document;
   const working = store.working || !preferences.ready;
   const {

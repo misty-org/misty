@@ -3,6 +3,8 @@ use serde_json::json;
 use super::*;
 
 const CHANGES: &[&str] = &[
+    "files.write",
+    "files.edit",
     "files.create_folder",
     "files.rename",
     "files.move",
@@ -69,7 +71,6 @@ fn any_other_delete_like_tool_is_refused_in_every_mode() {
             );
         }
     }
-    assert!(!deletes("item.delete"));
     assert!(!deletes("browser.fill_form"));
     assert!(!deletes("app.notes.delete_note"));
     assert!(deletes("files.delete"));

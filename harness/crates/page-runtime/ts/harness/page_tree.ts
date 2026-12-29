@@ -413,7 +413,7 @@
       if (popup?.empty) popup = null;
     } catch { popup = null; }
     const cover = popup
-      ? `- note: A popup covers this page ("${popup.name}"). Close it first: ${popup.close ? `click ref=${P.register(popup.close)}` : "press Escape (browser_steps key Escape)"}.\n`
+      ? `- note: A popup covers this page ("${popup.name}"). Close it first: ${popup.close ? `click ref=${P.register(popup.close)}` : "it has no close button, so click what lets you past it, or ask the person"}.\n`
       : "";
     // An error page reads like any other, and a run that guessed an address took one as the
     // site's answer ("We Can't Find That Page", Odysseys, October 20): say what it is.

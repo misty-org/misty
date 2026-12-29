@@ -32,16 +32,16 @@ vi.mock("./device_job", () => ({
   deviceJobMs: 1000,
 }));
 
-import { delegatedPrompt, delegationTools } from "./delegation_tools";
+import { delegatedPrompt, launchDelegation } from "./delegation_tools";
 import { LocalToolRejected } from "./host";
-import { noteRunOwner, rememberRun } from "./run_contexts";
+import { rememberRun } from "./run_contexts";
 import type { AiInvocationRequest } from "@/features/agents/runs/invocations/invocation_request";
 
-const call = (name: string, input: Record<string, unknown>, callId = "call") =>
-  delegationTools[name]!({
+const start = (input: Record<string, unknown>, callId = "call") =>
+  launchDelegation({
     runId: "parent",
     callId,
-    name,
+    name: "agent.orchestration",
     input,
     signal: new AbortController().signal,
   });
@@ -67,29 +67,24 @@ it("gives a sub-agent everything it knows, and no way to ask anyone", () => {
   expect(prompt).toContain("there is no one to ask");
   expect(prompt).toContain("Goal: Find it");
   expect(prompt).toContain("Context:\nFacts");
-  expect(prompt).toContain("End with agent_finish: a concise answer");
+  expect(prompt).toContain("End with a concise answer");
 });
 
 it("refuses tasks it can't start", async () => {
-  await expect(call("agent.delegate", { tasks: [] })).rejects.toBeInstanceOf(LocalToolRejected);
+  await expect(start({ tasks: [] })).rejects.toBeInstanceOf(LocalToolRejected);
   await expect(
-    call("agent.delegate", { tasks: [{ goal: "a" }, { goal: "b" }, { goal: "c" }, { goal: "d" }] }),
+    start({ tasks: [{ goal: "a" }, { goal: "b" }, { goal: "c" }, { goal: "d" }] }),
   ).rejects.toThrow("give 1–3 tasks");
-  await expect(
-    call("agent.delegate", { tasks: [{ goal: "a", output_schema: { type: "array" } }] }),
-  ).rejects.toThrow("type object");
-  await expect(call("agent.wait", {})).rejects.toThrow("no sub-agents");
+  await expect(start({ tasks: [{ goal: "a", output_schema: { type: "array" } }] })).rejects.toThrow(
+    "type object",
+  );
 });
 
-it("starts children under the parent, shows them, and returns their answers", async () => {
-  run.follow.mockImplementation(async () => ({
-    state: "completed",
-    events: [{ type: "assistant.message", text: '{"capital":"Paris"}' }],
-  }));
-  const result = (await call("agent.delegate", {
+it("starts children under the parent and shows them", async () => {
+  await start({
     tasks: [{ goal: "France", output_schema: { type: "object" } }, { goal: "Japan" }],
     browser: false,
-  })) as { subagents: Record<string, unknown>[]; still_running: number };
+  });
   expect(run.created).toHaveLength(2);
   expect(run.created[0]).toMatchObject({
     trigger: "delegated",
@@ -101,26 +96,29 @@ it("starts children under the parent, shows them, and returns their answers", as
     idempotencyKey: "delegate:parent:call:0",
     deviceContexts: [],
   });
-  expect(result.still_running).toBe(0);
-  expect(result.subagents[0]).toMatchObject({
-    task: 1,
-    state: "completed",
-    output: { capital: "Paris" },
+  expect(run.published[run.published.length - 1]).toMatchObject({
+    type: "delegation.updated",
+    delegation: {
+      children: [
+        { taskId: "child-1", goal: "France", state: "running" },
+        { taskId: "child-2", goal: "Japan", state: "running" },
+      ],
+    },
   });
-  expect(result.subagents[1]).toMatchObject({ task: 2, answer: '{"capital":"Paris"}' });
-  expect(run.published[run.published.length - 1]).toMatchObject({ type: "delegation.updated" });
 });
 
-it("a retried call waits for the children it already started", async () => {
-  run.follow.mockResolvedValue({ state: "completed", events: [] });
-  await call("agent.delegate", { tasks: [{ goal: "One" }], browser: false });
-  await call("agent.delegate", { tasks: [{ goal: "One" }], browser: false });
+it("a retried call doesn't start its children again", async () => {
+  await start({ tasks: [{ goal: "One" }], browser: false });
+  await start({ tasks: [{ goal: "One" }], browser: false });
   expect(run.created).toHaveLength(1);
 });
 
 it("a legacy sub-agent without native approval can't start its own", async () => {
-  await noteRunOwner("parent", { account: "me", conversationId: "", parentRunId: "root" });
-  await expect(call("agent.delegate", { tasks: [{ goal: "a" }], browser: false })).rejects.toThrow(
+  await rememberRun("parent", "chat", { agentId: "agent" } as AiInvocationRequest, [], {
+    account: "me",
+    parentRunId: "root",
+  });
+  await expect(start({ tasks: [{ goal: "a" }], browser: false })).rejects.toThrow(
     "Sub-agents can't",
   );
 });
@@ -136,7 +134,7 @@ it("validates engine and model identifiers before launching any tasks", async ()
     { model: "not a model" },
   ]) {
     await expect(
-      call("agent.delegate", { tasks: [{ goal: "first" }, { goal: "second", ...choice }] }),
+      start({ tasks: [{ goal: "first" }, { goal: "second", ...choice }] }),
     ).rejects.toBeInstanceOf(LocalToolRejected);
   }
   expect(run.created).toHaveLength(0);
@@ -178,14 +176,15 @@ it("deduplicates concurrent retries while separate calls remain independent", as
   run.follow.mockResolvedValue({ state: "completed", events: [] });
   const batch = { tasks: [{ goal: "same" }], browser: false };
   await Promise.all([
-    call("agent.delegate", batch),
-    call("agent.delegate", batch),
-    call("agent.delegate", { tasks: [{ goal: "separate" }], browser: false }, "other"),
+    start(batch),
+    start(batch),
+    start({ tasks: [{ goal: "separate" }], browser: false }, "other"),
   ]);
   expect(run.created.map((row) => row.idempotencyKey).sort()).toEqual([
     "delegate:parent:call:0",
     "delegate:parent:other:0",
   ]);
-  const result = (await call("agent.wait", {})) as { subagents: { goal: string }[] };
-  expect(result.subagents.map((row) => row.goal).sort()).toEqual(["same", "separate"]);
+  const { childrenOf } = await import("./delegation_tools");
+  const goals = (await childrenOf("me", "parent")).map((row) => row.goal);
+  expect(goals.sort()).toEqual(["same", "separate"]);
 });

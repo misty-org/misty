@@ -17,7 +17,7 @@ pub(super) fn file_hash(bytes: &[u8]) -> String {
 }
 
 fn read_bytes(path: &Path) -> Result<Vec<u8>, McpError> {
-    ::files::fs::read(path).map_err(|error| McpError::from_io(error, path))
+    misty_core::files::fs::read(path).map_err(|error| McpError::from_io(error, path))
 }
 
 pub(super) fn read_text(path: &Path) -> Result<String, McpError> {
@@ -29,7 +29,7 @@ pub(super) fn read_text(path: &Path) -> Result<String, McpError> {
 pub(super) fn claude_user_config_path() -> PathBuf {
     if let Some(dir) = std::env::var_os("CLAUDE_CONFIG_DIR").filter(|value| !value.is_empty()) {
         let candidate = PathBuf::from(dir).join(".claude.json");
-        if ::files::fs::is_file(&candidate) {
+        if misty_core::files::fs::is_file(&candidate) {
             return candidate;
         }
     }
@@ -56,7 +56,7 @@ pub(super) fn engine_source_infos(
 ) -> Vec<super::McpSourceInfo> {
     let info = |source: &str, path: PathBuf| super::McpSourceInfo {
         source: source.to_string(),
-        exists: ::files::fs::is_file(&path),
+        exists: misty_core::files::fs::is_file(&path),
         path: path.to_string_lossy().into_owned(),
     };
     match engine {
@@ -158,7 +158,7 @@ pub(super) fn read_config_entries(workspace: Option<&str>) -> McpConfigSection {
     };
 
     let claude_user_path = claude_user_config_path();
-    if ::files::fs::is_file(&claude_user_path) {
+    if misty_core::files::fs::is_file(&claude_user_path) {
         match read_claude_json(&claude_user_path, SOURCE_CLAUDE_USER, workspace) {
             Ok(mut entries) => section.entries.append(&mut entries),
             Err(error) => section.errors.push(McpSourceError {
@@ -172,7 +172,7 @@ pub(super) fn read_config_entries(workspace: Option<&str>) -> McpConfigSection {
     if let Some(workspace) = workspace {
         let workspace_path = PathBuf::from(workspace);
         let project_path = claude_project_config_path(&workspace_path);
-        if ::files::fs::is_file(&project_path) {
+        if misty_core::files::fs::is_file(&project_path) {
             match read_claude_project(&workspace_path) {
                 Ok(mut entries) => section.entries.append(&mut entries),
                 Err(error) => section.errors.push(McpSourceError {
@@ -185,7 +185,7 @@ pub(super) fn read_config_entries(workspace: Option<&str>) -> McpConfigSection {
     }
 
     let codex_user_path = codex_user_config_path();
-    if ::files::fs::is_file(&codex_user_path) {
+    if misty_core::files::fs::is_file(&codex_user_path) {
         match read_codex_toml(&codex_user_path, SOURCE_CODEX_USER) {
             Ok(mut entries) => section.entries.append(&mut entries),
             Err(error) => section.errors.push(McpSourceError {
@@ -198,7 +198,7 @@ pub(super) fn read_config_entries(workspace: Option<&str>) -> McpConfigSection {
 
     if let Some(workspace) = workspace {
         let project_path = codex_project_config_path(Path::new(workspace));
-        if ::files::fs::is_file(&project_path) {
+        if misty_core::files::fs::is_file(&project_path) {
             match read_codex_toml(&project_path, SOURCE_CODEX_PROJECT) {
                 Ok(mut entries) => section.entries.append(&mut entries),
                 Err(error) => section.errors.push(McpSourceError {
@@ -701,7 +701,7 @@ fn reread_entry(
 }
 
 fn read_approval_lists(path: &Path) -> Result<Vec<Value>, McpError> {
-    if !::files::fs::is_file(path) {
+    if !misty_core::files::fs::is_file(path) {
         return Ok(vec![Value::Null, Value::Null, Value::Bool(false)]);
     }
     let raw = read_text(path)?;
@@ -846,7 +846,7 @@ fn workspace_key(projects: &Map<String, Value>, workspace: &str) -> Option<Strin
             .cloned()
     };
     find(workspace).or_else(|| {
-        let canonical = ::files::fs::canonicalize(workspace).ok()?;
+        let canonical = misty_core::files::fs::canonicalize(workspace).ok()?;
         find(&canonical.to_string_lossy())
     })
 }
@@ -896,7 +896,7 @@ fn set_claude_project_enabled(
         )));
     }
 
-    let mut settings: Value = if ::files::fs::is_file(settings_path) {
+    let mut settings: Value = if misty_core::files::fs::is_file(settings_path) {
         let settings_raw = read_text(settings_path)?;
         parse_json(&settings_raw, &settings_path.to_string_lossy())?
     } else {
@@ -942,7 +942,7 @@ fn set_claude_project_enabled(
     write_list(object, "disabledMcpjsonServers", disabled_list);
 
     if let Some(parent) = settings_path.parent() {
-        ::files::fs::create_dir_all(parent).map_err(|error| McpError::from_io(error, parent))?;
+        misty_core::files::fs::create_dir_all(parent).map_err(|error| McpError::from_io(error, parent))?;
     }
     let mut text = serde_json::to_string_pretty(&settings)
         .map_err(|error| McpError::internal(error.to_string()))?;

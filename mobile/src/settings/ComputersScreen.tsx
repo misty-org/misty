@@ -1,7 +1,10 @@
-import { ActionSheet, EmptyState, GroupRow, IconButton, Notice, PaneLoading, RowGroup } from "@misty/ui-native";
+import type { TrustedDeviceRecord } from "@misty/work/devices/device_trust_types";
+import { ActionSheet, EmptyState, GroupRow, IconButton, Notice, PaneLoading, RowGroup, SectionHeading } from "@misty/ui-native";
+import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { Monitor, Plus, Settings2, Star, Trash2 } from "lucide-react-native";
-import { useState } from "react";
+import { Clock, Monitor, Plus, Settings2, ShieldAlert, Smartphone, Star, Trash2 } from "lucide-react-native";
+import { useCallback, useState } from "react";
+import { View } from "react-native";
 import { ProofSheet } from "@/account/Proof";
 import { useAttempt, useLoad } from "@/account/use_attempt";
 import { agoText } from "@/account/words";
@@ -9,18 +12,32 @@ import { client, useAccount } from "@/model/account_store";
 import type { AccountComputer } from "@/model/account_types";
 import { useBots } from "@/model/bot_store";
 import { useDeviceTrust } from "@/model/device_trust_store";
+import { useExtensionCache } from "@/model/extension_cache";
+import { pendingDevices } from "@/model/pending_devices";
 import { useStore } from "@/model/store";
 import type { Pages } from "@/shell/pages";
+import { phoneName, phoneWord } from "@/shell/this_phone";
 import { SettingsPage } from "./SettingsPage";
 
-/** The computers whose work shows up on this phone. */
+const COMPUTER_PLATFORMS = new Set(["macos", "windows", "linux"]);
+
+/** Every computer and account device on this account, including trust controls and 24-hour recovery. */
 export function ComputersScreen({ navigation }: NativeStackScreenProps<Pages, "Computers">) {
   const { computers, loadComputers } = useAccount();
+  const { devices, confirmations, currentDeviceId, currentConfirmation, load: loadTrust } = useDeviceTrust();
   const { problem, retry } = useLoad(loadComputers);
   const { problem: refused, attempt } = useAttempt();
   const [picked, setPicked] = useState<AccountComputer>();
+  const [revokeDeviceTarget, setRevokeDeviceTarget] = useState<TrustedDeviceRecord | null>(null);
   const [sheet, setSheet] = useState<"menu" | "remove">();
   const [affectedNote, setAffectedNote] = useState<string>();
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadTrust();
+    }, [loadTrust]),
+  );
+
   const close = () => setSheet(undefined);
   const makeMain = (id: string) =>
     attempt(async () => {
@@ -28,8 +45,19 @@ export function ComputersScreen({ navigation }: NativeStackScreenProps<Pages, "C
       await loadComputers();
     });
   const connect = () => navigation.navigate("ConnectComputer");
+
+  const activeDevices = devices.filter((device) => !device.revoked_at);
+  const otherAccountDevices = activeDevices.filter((device) => !COMPUTER_PLATFORMS.has(device.platform));
+  const pending = pendingDevices(confirmations);
+  const trustValue =
+    currentConfirmation && !currentConfirmation.confirmed
+      ? "Needs confirmation"
+      : pending.length > 0
+        ? `${pending.length} pending`
+        : "Trusted";
+
   return (
-    <SettingsPage title="Computers" onBack={navigation.goBack} actions={<IconButton label="Connect a computer" icon={Plus} onPress={connect} />}>
+    <SettingsPage title="Devices" onBack={navigation.goBack} actions={<IconButton label="Connect a computer" icon={Plus} onPress={connect} />}>
       {refused ? <Notice tone="error" className="mx-3" message={refused} /> : null}
       {affectedNote ? (
         <Notice
@@ -38,29 +66,101 @@ export function ComputersScreen({ navigation }: NativeStackScreenProps<Pages, "C
           action={{ label: "OK", onPress: () => setAffectedNote(undefined) }}
         />
       ) : null}
-      {!computers ? (
-        <PaneLoading label="Loading your computers" problem={problem} onRetry={retry} />
-      ) : computers.length ? (
-        <RowGroup note="Work sent to a computer that is offline waits there until it is back.">
-          {computers.map((item) => (
+      {currentConfirmation && !currentConfirmation.confirmed ? (
+        <Notice
+          className="mx-3"
+          message={
+            currentConfirmation.shortCode
+              ? `This ${phoneWord} isn’t confirmed yet. Code: ${currentConfirmation.shortCode}`
+              : `This ${phoneWord} needs confirmation from a trusted device.`
+          }
+          action={{ label: "Confirm", onPress: () => navigation.navigate("DeviceTrust") }}
+        />
+      ) : null}
+      {pending.length > 0 ? (
+        <RowGroup note="A new device can’t see your account until you confirm it.">
+          {pending.map((item) => (
             <GroupRow
               key={item.id}
-              acts
-              label={item.name}
-              line={item.main ? "Main computer" : undefined}
-              icon={Monitor}
-              tone={item.online ? "done" : "muted"}
-              value={item.online ? "Online" : `Last seen ${agoText(item.lastSeenAt)}`}
-              onPress={() => {
-                setPicked(item);
-                setSheet("menu");
-              }}
+              icon={item.target_platform === "ios" || item.target_platform === "android" ? Smartphone : Monitor}
+              label={item.target_name || "New device"}
+              line="Waits to be confirmed"
+              value="Confirm"
+              onPress={() => navigation.navigate("ConfirmDevice")}
             />
           ))}
         </RowGroup>
-      ) : (
-        <EmptyState title="No computers yet" action={{ label: "Connect a computer", onPress: connect }} />
-      )}
+      ) : null}
+
+      <View className="gap-1">
+        <SectionHeading title="Computers" />
+        {!computers ? (
+          <PaneLoading label="Loading your computers" problem={problem} onRetry={retry} />
+        ) : computers.length ? (
+          <RowGroup note="Work sent to a computer that is offline waits there until it is back.">
+            {computers.map((item) => (
+              <GroupRow
+                key={item.id}
+                acts
+                label={item.name}
+                line={item.main ? "Main computer" : undefined}
+                icon={Monitor}
+                tone={item.online ? "done" : "muted"}
+                value={item.online ? "Online" : `Last seen ${agoText(item.lastSeenAt)}`}
+                onPress={() => {
+                  setPicked(item);
+                  setSheet("menu");
+                }}
+              />
+            ))}
+          </RowGroup>
+        ) : (
+          <EmptyState title="No computers yet" action={{ label: "Connect a computer", onPress: connect }} />
+        )}
+      </View>
+
+      <View className="gap-1">
+        <SectionHeading title="Account devices" count={activeDevices.length || undefined} />
+        <RowGroup>
+          {otherAccountDevices.map((device) => {
+            const isThis = device.device_id === currentDeviceId;
+            return (
+              <GroupRow
+                key={device.device_id}
+                icon={Smartphone}
+                label={device.name || (isThis ? phoneName : device.device_id)}
+                line={
+                  isThis
+                    ? `This ${phoneWord} · ${device.confirmed_at ? "Trusted" : "Pending"}`
+                    : `${device.platform} · ${device.confirmed_at ? "Trusted" : "Pending"}`
+                }
+                tone={isThis && device.confirmed_at ? "done" : "muted"}
+                value={isThis ? undefined : "Revoke"}
+                danger={!isThis}
+                acts={!isThis}
+                onPress={
+                  isThis
+                    ? () => navigation.navigate("DeviceTrust")
+                    : () => setRevokeDeviceTarget(device)
+                }
+              />
+            );
+          })}
+          <GroupRow
+            icon={ShieldAlert}
+            label="Device trust & Bot safety"
+            value={trustValue}
+            onPress={() => navigation.navigate("DeviceTrust")}
+          />
+          <GroupRow
+            icon={Clock}
+            label="24-hour device recovery"
+            line="Recover access if you lose your last trusted device"
+            onPress={() => navigation.navigate("Recovery")}
+          />
+        </RowGroup>
+      </View>
+
       <ActionSheet
         open={sheet === "menu"}
         onClose={close}
@@ -87,12 +187,33 @@ export function ComputersScreen({ navigation }: NativeStackScreenProps<Pages, "C
           if (!picked) return;
           const { affectedBotIds } = await useDeviceTrust.getState().revokeDevice(picked.id, proof);
           useStore.getState().removeComputer(picked.id);
+          useExtensionCache.getState().forgetComputer(picked.id);
           await Promise.allSettled([loadComputers(), useBots.getState().load()]);
           if (affectedBotIds.length > 0) {
             setAffectedNote(
               `${picked.name} was removed. ${affectedBotIds.length} ${affectedBotIds.length === 1 ? "Bot needs" : "Bots need"} to be re-signed before running again.`,
             );
           }
+        }}
+      />
+      <ProofSheet
+        danger
+        open={Boolean(revokeDeviceTarget)}
+        onClose={() => setRevokeDeviceTarget(null)}
+        title={`Revoke ${revokeDeviceTarget?.name || "this device"}?`}
+        body="Confirm it’s you to revoke this device’s trust key and sign it out. Any Bots signed by it will require re-signing."
+        confirm="Revoke device"
+        onProven={async (proof) => {
+          if (!revokeDeviceTarget) return;
+          const target = revokeDeviceTarget;
+          const { affectedBotIds } = await useDeviceTrust.getState().revokeDevice(target.device_id, proof);
+          setRevokeDeviceTarget(null);
+          await Promise.allSettled([loadComputers(), useBots.getState().load()]);
+          setAffectedNote(
+            affectedBotIds.length > 0
+              ? `${target.name || "Device"} was revoked. Re-sign ${affectedBotIds.length} affected ${affectedBotIds.length === 1 ? "Bot" : "Bots"} from a trusted device.`
+              : `${target.name || "Device"} was revoked and removed from your account.`,
+          );
         }}
       />
     </SettingsPage>

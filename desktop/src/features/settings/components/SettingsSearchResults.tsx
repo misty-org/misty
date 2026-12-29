@@ -1,4 +1,6 @@
 import { browserAvailable } from "@/shared/platform/os";
+import { isHubSection, type HubSection } from "@/shared/lib/hub_route";
+import { hubCatalog } from "./hub_catalog";
 import { settingsCatalog } from "./settings_catalog";
 import { Pressable, Surface, Text } from "@misty/ui";
 import { settingSearchEntries } from "@/features/settings/device-preferences/registry";
@@ -15,9 +17,16 @@ import type { SettingsSection } from "@/features/settings/settings_types";
 export interface SettingsSearchResult {
   key: string;
   label: string;
-  page: SettingsSection;
+  page: SettingsSection | HubSection;
   focus: string;
 }
+
+/** Where a result opens, by the name a person knows it by. */
+const placeOf = (page: SettingsSearchResult["page"]) => {
+  if (isHubSection(page)) return "Hub";
+  const entry = settingsPage(page);
+  return entry ? settingsPageTitle(entry) : "";
+};
 
 export function searchSettings(query: string): SettingsSearchResult[] {
   const needle = query.trim().toLowerCase();
@@ -48,7 +57,10 @@ export function searchSettings(query: string): SettingsSearchResult[] {
         ? [{ key: `page:${entry.id}`, label: settingsAreas[area].label, page: entry.id, focus: "" }]
         : [];
     });
-  return [...pages, ...rows, ...catalog];
+  const inHub = hubCatalog
+    .filter((item) => `${item.label} ${item.keywords.join(" ")}`.toLowerCase().includes(needle))
+    .map(({ key, label, section }) => ({ key, label, page: section, focus: "" }));
+  return [...pages, ...rows, ...catalog, ...inHub];
 }
 
 function Highlighted({ text, query }: { text: string; query: string }) {
@@ -79,7 +91,7 @@ export function SettingsSearchResults(props: {
       className="misty-scrollbar grid min-h-0 flex-1 content-start gap-1 overflow-y-auto px-3 [scrollbar-gutter:stable]"
     >
       {props.results.map((result) => {
-        const page = settingsPage(result.page)!;
+        const place = placeOf(result.page);
         return (
           <Pressable
             key={result.key}
@@ -90,9 +102,9 @@ export function SettingsSearchResults(props: {
             <Text size="control" tone="default" full={result.label}>
               <Highlighted text={result.label} query={props.query} />
             </Text>
-            {result.focus || result.label !== settingsPageTitle(page) ? (
+            {result.focus || result.label !== place ? (
               <Text size="meta" tone="muted">
-                {settingsPageTitle(page)}
+                {place}
               </Text>
             ) : null}
           </Pressable>

@@ -28,7 +28,7 @@ use tasks::{record_background_tasks, record_task_update};
 
 use sandbox::{extra_dirs, folder_sandbox_runs, folder_sandbox_settings, keep_out};
 
-pub(super) const MISTY_TOOL_TIMEOUT_MS: u64 = 300_000;
+pub(super) const MISTY_TOOL_TIMEOUT_MS: u64 = 600_000;
 
 const CLAUDE_MODES: &[super::modes::EngineMode] = {
     use super::modes::{mode, ModeKind::*};
@@ -132,32 +132,18 @@ impl Engine for ClaudeEngine {
             cmd.arg("--settings");
             cmd.arg(settings.to_string());
         }
-        let mut mcp_servers = req
-            .mcp_servers
-            .as_ref()
-            .and_then(Value::as_object)
-            .cloned()
-            .unwrap_or_default();
-        if let Some(misty) = mcp_servers.get_mut("misty").and_then(Value::as_object_mut) {
-            misty
-                .entry("timeout")
-                .or_insert(serde_json::json!(MISTY_TOOL_TIMEOUT_MS));
-        }
         let mut cleanup_files = Vec::new();
-        if !mcp_servers.is_empty() {
-            let config = serde_json::json!({ "mcpServers": mcp_servers });
+        let servers = mcp_servers(req);
+        if !servers.is_empty() {
+            // They carry a token, and every program can read another one's arguments.
+            let path = stage_private_json(
+                &crate::engines::support::paths::app_home().join("claude-staging"),
+                "mcp",
+                &serde_json::json!({ "mcpServers": servers }),
+            )?;
             cmd.arg("--mcp-config");
-            if mcp_servers.keys().any(|name| name != "misty") {
-                let path = stage_private_json(
-                    &crate::engines::support::paths::app_home().join("claude-staging"),
-                    "mcp",
-                    &config,
-                )?;
-                cmd.arg(&path);
-                cleanup_files.push(path);
-            } else {
-                cmd.arg(config.to_string());
-            }
+            cmd.arg(&path);
+            cleanup_files.push(path);
         }
         if !preapproved.is_empty() {
             cmd.arg("--allowedTools");
@@ -209,10 +195,26 @@ impl Engine for ClaudeEngine {
     }
 }
 
+/// The run's MCP servers, with enough time for a person to answer what Misty's tools ask.
+pub(super) fn mcp_servers(req: &SendRequest) -> serde_json::Map<String, Value> {
+    let mut servers = req
+        .mcp_servers
+        .as_ref()
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default();
+    if let Some(misty) = servers.get_mut("misty").and_then(Value::as_object_mut) {
+        misty
+            .entry("timeout")
+            .or_insert(serde_json::json!(MISTY_TOOL_TIMEOUT_MS));
+    }
+    servers
+}
+
 fn stage_private_json(
     directory: &std::path::Path,
     prefix: &str,
-    value: &serde_json::Value,
+    value: &Value,
 ) -> Result<std::path::PathBuf, String> {
     stage_private_json_with_writer(directory, prefix, value, |file, content| {
         use std::io::Write;
@@ -223,8 +225,8 @@ fn stage_private_json(
 fn stage_private_json_with_writer(
     directory: &std::path::Path,
     prefix: &str,
-    value: &serde_json::Value,
-    write: impl FnOnce(&mut ::files::fs::File, &[u8]) -> std::io::Result<()>,
+    value: &Value,
+    write: impl FnOnce(&mut misty_core::files::fs::File, &[u8]) -> std::io::Result<()>,
 ) -> Result<std::path::PathBuf, String> {
     let content = serde_json::to_vec(value)
         .map_err(|_| format!("Cannot serialize Claude Code {prefix} settings"))?;
@@ -252,12 +254,12 @@ fn stage_private_bytes(
     directory: &std::path::Path,
     name: &str,
     content: &[u8],
-    write: impl FnOnce(&mut ::files::fs::File, &[u8]) -> std::io::Result<()>,
+    write: impl FnOnce(&mut misty_core::files::fs::File, &[u8]) -> std::io::Result<()>,
 ) -> Result<std::path::PathBuf, String> {
-    ::files::fs::create_dir_all(directory)
+    misty_core::files::fs::create_dir_all(directory)
         .map_err(|e| format!("create Claude Code staging directory: {e}"))?;
     let path = directory.join(name);
-    let mut options = ::files::fs::OpenOptions::new();
+    let mut options = misty_core::files::fs::OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
     {
@@ -268,7 +270,7 @@ fn stage_private_bytes(
         .map_err(|e| format!("create private Claude Code settings: {e}"))?;
     if let Err(error) = write(&mut file, content) {
         drop(file);
-        let _ = ::files::fs::remove_file(&path);
+        let _ = misty_core::files::fs::remove_file(&path);
         return Err(format!("write private Claude Code settings: {error}"));
     }
     Ok(path)
@@ -328,11 +330,11 @@ mod tests {
             .expect("the system text is appended");
         let file = std::path::PathBuf::from(&args[at + 1]);
         assert_eq!(
-            ::files::fs::read(&file).unwrap(),
+            misty_core::files::fs::read(&file).unwrap(),
             b"# Who you are\nYou are Juno."
         );
         assert!(built.cleanup_files.contains(&file));
-        let _ = ::files::fs::remove_file(&file);
+        let _ = misty_core::files::fs::remove_file(&file);
 
         let plain = engine
             .build_command(&SendRequest::for_test("/tmp", "hi"), "claude")

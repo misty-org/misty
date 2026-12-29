@@ -1,7 +1,9 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { inviteToken, useSpacesStore } from "@/features/spaces";
-import { Button, Field, Input, StepPage, type StepPageProps } from "@misty/ui";
+import { useAuth } from "@/features/account";
+import { inviteToken, SpaceInvitations, useSpacesStore } from "@/features/spaces";
+import { routes } from "@/shell";
+import { Button, Field, InlineLink, Input, StepPage, type StepPageProps } from "@misty/ui";
 
 /** Makes the person's first Space, or takes them to someone else's. */
 export function SpaceStep({
@@ -15,6 +17,7 @@ export function SpaceStep({
   onDone(): void;
 }) {
   const navigate = useNavigate();
+  const { accounts, logout } = useAuth();
   const createSpace = useSpacesStore((state) => state.createSpace);
   const [joining, setJoining] = useState(false);
   const [name, setName] = useState("");
@@ -22,6 +25,15 @@ export function SpaceStep({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
+  // An invitation answered here gives them their first Space.
+  const joined = useSpacesStore((state) => state.spaces.length > 0);
+  const done = useRef(onDone);
+  useEffect(() => {
+    done.current = onDone;
+  });
+  useEffect(() => {
+    if (joined && !lock.current) done.current();
+  }, [joined]);
 
   const swap = (next: boolean) => {
     setError("");
@@ -53,6 +65,20 @@ export function SpaceStep({
     }
   };
 
+  const foot = (
+    <>
+      {accounts.length > 1 ? (
+        <>
+          <InlineLink onClick={() => navigate(routes.signIn, { state: { addingAccount: true } })}>
+            Switch account
+          </InlineLink>
+          {" or "}
+        </>
+      ) : null}
+      <InlineLink onClick={() => void logout()}>Sign out</InlineLink>
+    </>
+  );
+
   if (joining)
     return (
       <StepPage
@@ -61,6 +87,7 @@ export function SpaceStep({
         onBack={() => swap(false)}
         title="Join a Space"
         line="Paste the invite link someone sent you."
+        foot={foot}
         actions={
           <Button variant="primary" size="lg" disabled={!link.trim()} onClick={join}>
             Continue
@@ -89,6 +116,7 @@ export function SpaceStep({
       key="create"
       title="Create your Space"
       line="A Space holds the chats, tasks and files you share. It can be just for you."
+      foot={foot}
       actions={
         <>
           <Button size="lg" disabled={busy} onClick={() => swap(true)}>
@@ -120,6 +148,7 @@ export function SpaceStep({
           }}
         />
       </Field>
+      <SpaceInvitations />
     </StepPage>
   );
 }

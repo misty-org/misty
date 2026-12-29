@@ -12,34 +12,42 @@ import {
   useTabBarRoom,
 } from "@misty/ui-native";
 import { useNavigation } from "@react-navigation/native";
-import { Archive, Ellipsis, Folder, GitPullRequest, ListFilter, Plus, Square } from "lucide-react-native";
-import { useEffect, useRef, useState } from "react";
+import { Archive, Ellipsis, Folder, GitPullRequest, ListFilter, Plus, Square, Users } from "lucide-react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, View, type ScrollViewInstance } from "react-native";
 import { usePassing } from "@/notices/passing";
 import { useOpened } from "@/shell/opened";
 import type { PagesNavigation } from "@/shell/pages";
-import { BotRow } from "@/bots/BotRow";
-import { useBots } from "@/model/bot_store";
+import { useChats } from "@/model/chat_store";
 import { useDeviceTrust } from "@/model/device_trust_store";
-import { useWorkspaceList } from "@/model/workspace_store";
+import { useShared } from "@/model/shared_store";
+import { useIsHere, useWorkspaceList, useWorkspaces } from "@/model/workspace_store";
 import { isBotThread, useStore } from "@/model/store";
 import { stateOf } from "@/model/turn_reading";
 import type { Conversation } from "@/model/types";
+import { AgentRulesButton } from "@/permissions/AgentRulesButton";
+import { SharedFaces } from "@/shared/SharedFaces";
 import { phoneWord } from "@/shell/this_phone";
+import { withoutSpace, useMoveWorkspacesPrompt } from "@/workspaces/move_workspaces";
+import { MoveWorkspacesSheet } from "@/workspaces/MoveWorkspacesSheet";
 import { ConversationMenu, type ConversationStep } from "./ConversationMenu";
 import { ConversationRow } from "./ConversationRow";
 
-/** Work from every computer in one list, what needs the person first. */
+/** The open Space's work from every computer in one list, what needs the person first. */
 export function WorkScreen({ returns, onNew }: { returns: number; onNew: () => void }) {
   const navigation = useNavigation<PagesNavigation>();
   const opened = useOpened();
-  const { conversations, computers, workspaces, archived, stop } = useStore();
-  const { bots, loaded, problem: unread, load } = useBots();
+  const { conversations, computers, archived, loaded, problem: unread, loadAll, stop } = useStore();
+  const workspaces = useWorkspaces();
+  const isHere = useIsHere();
   const currentConfirmation = useDeviceTrust((state) => state.currentConfirmation);
   const pendingDeviceConfirmations = useDeviceTrust(
     (state) => state.confirmations.filter((item) => item.state === "pending").length,
   );
-  const { problem: unlisted, load: loadWorkspaces } = useWorkspaceList();
+  const { items: syncedWorkspaces, problem: unlisted, load: loadWorkspaces } = useWorkspaceList();
+  const moveAsked = useMoveWorkspacesPrompt((state) => state.asked);
+  const spacesCount = useChats((state) => state.spaces.length);
+  const unspacedCount = useMemo(() => withoutSpace(syncedWorkspaces).length, [syncedWorkspaces]);
   const [computerId, setComputerId] = useState<string>();
   const [picked, setPicked] = useState<Conversation>();
   const [step, setStep] = useState<ConversationStep>();
@@ -50,12 +58,19 @@ export function WorkScreen({ returns, onNew }: { returns: number; onNew: () => v
   const confirmNotice = usePassing((state) => state.waiting.some((item) => item.id === "confirm-device"));
   const open = (id: string) => navigation.navigate("Conversation", { id });
 
+  const spaceId = useChats((state) => state.spaceId);
+  const shared = useShared((state) => state.bySpace[spaceId]);
+  const { load: loadShared } = useShared.getState();
+  useEffect(() => {
+    if (spaceId) void loadShared(spaceId);
+  }, [loadShared, spaceId]);
   useEffect(() => {
     if (returns) scroller.current?.scrollTo({ y: 0 });
   }, [returns]);
 
-  const shown = conversations.filter((item) => !isBotThread(item) && (!computerId || item.device_id === computerId));
-  const shownBots = bots.filter((item) => !computerId || item.default_device_id === computerId);
+  // One person's computer says nothing about a workspace of several.
+  const together = computerId ? [] : (shared ?? []).filter((item) => !item.archived_at);
+  const shown = conversations.filter((item) => !isBotThread(item) && isHere(item) && (!computerId || item.device_id === computerId));
   const shownWorkspaces = workspaces.filter((item) => !computerId || item.computerId === computerId);
   const now: [string, Conversation[]][] = [
     ["Needs you", shown.filter((item) => stateOf(item) === "waiting")],
@@ -94,7 +109,10 @@ export function WorkScreen({ returns, onNew }: { returns: number; onNew: () => v
         <PageTitle
           title="Work"
           actions={
-            <IconButton label="Filter by computer" icon={ListFilter} active={Boolean(computerId)} onPress={() => setFiltering(true)} />
+            <>
+              <AgentRulesButton page="my_work" />
+              <IconButton label="Filter by computer" icon={ListFilter} active={Boolean(computerId)} onPress={() => setFiltering(true)} />
+            </>
           }
         />
         {currentConfirmation && !currentConfirmation.confirmed ? (
@@ -114,14 +132,32 @@ export function WorkScreen({ returns, onNew }: { returns: number; onNew: () => v
             className="mx-4 my-2"
           />
         ) : null}
+        {unspacedCount > 0 && moveAsked && spacesCount > 0 ? (
+          <Notice
+            message={`${unspacedCount} ${unspacedCount === 1 ? "workspace isn’t" : "workspaces aren’t"} in a Space yet.`}
+            action={{ label: "Move", onPress: () => useMoveWorkspacesPrompt.getState().reopen() }}
+            className="mx-4 my-2"
+          />
+        ) : null}
         {problem ? <Notice tone="error" message={problem} action={{ label: "Dismiss", onPress: () => setProblem(undefined) }} className="mx-4 my-2" /> : null}
+        {unread ? <Notice tone="error" message={unread} action={{ label: "Try again", onPress: () => void loadAll() }} className="mx-4 my-2" /> : null}
         {list(now)}
-        <View>
-          <SectionHeading title="Bots" />
-          {unread ? <Notice tone="error" message={unread} action={{ label: "Try again", onPress: () => void load() }} className="mx-4 my-2" /> : null}
-          {shownBots.map((bot) => <BotRow key={bot.id} bot={bot} active={opened.is("Conversation", { id: bot.thread_id })} onPress={() => open(bot.thread_id)} />)}
-          <NavRow mark={<Icon icon={Plus} color="cream-muted" />} label="New Bot" active={opened.is("BotEditor")} onPress={() => navigation.navigate("BotEditor")} />
-        </View>
+        {together.length ? (
+          <View>
+            <SectionHeading title="Shared" />
+            {together.map((item) => (
+              <NavRow
+                key={item.id}
+                mark={<Icon icon={Users} color="cream-muted" />}
+                label={item.name}
+                hint={item.state === "stopped" ? "Stopped" : undefined}
+                end={item.state === "stopped" ? <Text size="meta" tone="waiting">Stopped</Text> : <SharedFaces workspace={item} />}
+                active={opened.is("SharedWorkspace", { id: item.id })}
+                onPress={() => navigation.navigate("SharedWorkspace", { spaceId, id: item.id })}
+              />
+            ))}
+          </View>
+        ) : null}
         <View>
           <SectionHeading title="Workspaces" end={<IconButton label="Add a workspace" icon={Plus} onPress={() => navigation.navigate("AddWorkspace", { computerId })} />} />
           {unlisted ? <Notice tone="error" message={unlisted} action={{ label: "Try again", onPress: () => void loadWorkspaces() }} className="mx-4 my-2" /> : null}
@@ -139,8 +175,8 @@ export function WorkScreen({ returns, onNew }: { returns: number; onNew: () => v
           {computers.length ? <NavRow mark={<Icon icon={GitPullRequest} color="cream-muted" />} label="Pull requests and issues" active={opened.is("Inbox")} onPress={() => navigation.navigate("Inbox")} /> : null}
         </View>
         {list(before)}
-        {archived.length ? <NavRow mark={<Icon icon={Archive} color="cream-muted" />} label="Archived conversations" active={opened.is("Archived")} onPress={() => navigation.navigate("Archived")} /> : null}
-        {shown.length || bots.length || !loaded ? null : (
+        {archived.some(isHere) ? <NavRow mark={<Icon icon={Archive} color="cream-muted" />} label="Archived conversations" active={opened.is("Archived")} onPress={() => navigation.navigate("Archived")} /> : null}
+        {shown.length || together.length || !loaded ? null : (
           <EmptyState title="No work here yet" action={{ label: "New conversation", onPress: onNew }} />
         )}
       </ScrollView>
@@ -159,6 +195,7 @@ export function WorkScreen({ returns, onNew }: { returns: number; onNew: () => v
           })),
         ]}
       />
+      <MoveWorkspacesSheet />
     </>
   );
 }

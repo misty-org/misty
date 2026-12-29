@@ -5,7 +5,15 @@ import { QueueOrderMenu } from "./QueueOrderMenu";
 import type { OpenedQueueEntry } from "./queued_deadline";
 import type { PersonalQueuedPrompt } from "./workspace_structured_session_store";
 
-function toQueueEntry(item: PersonalQueuedPrompt, conversationId: string): OpenedQueueEntry {
+/** What the list shows of a waiting message, whether it waits in this window or on the server. */
+export type QueuedPrompt = Pick<
+  PersonalQueuedPrompt,
+  "id" | "text" | "ownerUserId" | "createdAt"
+> & {
+  files?: readonly { name: string }[];
+};
+
+function toQueueEntry(item: QueuedPrompt, conversationId: string): OpenedQueueEntry {
   return {
     text: item.text,
     failed: false,
@@ -20,23 +28,26 @@ function toQueueEntry(item: PersonalQueuedPrompt, conversationId: string): Opene
 }
 
 /**
- * Strictly personal (single-owner) prompt queue displayed above MistyComposer
- * while a workspace structured run is active. Supports reorder, edit, cancel, and steer.
+ * The owner's messages that wait above the composer while an agent or a Bot works: each can be
+ * steered into the work or taken back, and, where the queue is kept in this window, moved and edited.
  */
 export function WorkspacePromptQueue({
   conversationId,
   queue,
   canSteer,
+  steersFiles = false,
   onReorder,
   onEdit,
   onCancel,
   onSteer,
 }: {
   conversationId: string;
-  queue: readonly PersonalQueuedPrompt[];
+  queue: readonly QueuedPrompt[];
   canSteer: boolean;
-  onReorder(itemId: string, targetIndex: number): void;
-  onEdit(itemId: string, text: string): void;
+  /** Whether work under way can take files too. An agent takes words only; a Bot takes both. */
+  steersFiles?: boolean;
+  onReorder?(itemId: string, targetIndex: number): void;
+  onEdit?(itemId: string, text: string): void;
   onCancel(itemId: string): void;
   onSteer(text: string, itemId: string): Promise<boolean>;
 }) {
@@ -51,7 +62,7 @@ export function WorkspacePromptQueue({
 
   if (!queue.length) return null;
 
-  async function handleSteer(item: PersonalQueuedPrompt) {
+  async function handleSteer(item: QueuedPrompt) {
     setSteeringId(item.id);
     try {
       const ok = await onSteer(item.text, item.id);
@@ -89,7 +100,7 @@ export function WorkspacePromptQueue({
                     <IconButton
                       label="Save queued prompt"
                       onClick={() => {
-                        if (editingText.trim()) onEdit(item.id, editingText);
+                        if (editingText.trim()) onEdit?.(item.id, editingText);
                         setEditingId(null);
                       }}
                     >
@@ -101,8 +112,7 @@ export function WorkspacePromptQueue({
                   </>
                 ) : (
                   <>
-                    {/* A run under way takes words only. */}
-                    {canSteer && !item.files ? (
+                    {canSteer && (steersFiles || !item.files) ? (
                       <Button
                         size="sm"
                         variant="quiet"
@@ -113,25 +123,29 @@ export function WorkspacePromptQueue({
                         Steer
                       </Button>
                     ) : null}
-                    <QueueOrderMenu
-                      entries={adapted}
-                      index={index}
-                      disabled={busy}
-                      onMove={(destination) => {
-                        const targetIndex = queue.findIndex((q) => q.id === destination.row.id);
-                        if (targetIndex >= 0) onReorder(item.id, targetIndex);
-                      }}
-                    />
-                    <IconButton
-                      label="Edit queued prompt"
-                      disabled={busy}
-                      onClick={() => {
-                        setEditingId(item.id);
-                        setEditingText(item.text);
-                      }}
-                    >
-                      <Pencil />
-                    </IconButton>
+                    {onReorder ? (
+                      <QueueOrderMenu
+                        entries={adapted}
+                        index={index}
+                        disabled={busy}
+                        onMove={(destination) => {
+                          const targetIndex = queue.findIndex((q) => q.id === destination.row.id);
+                          if (targetIndex >= 0) onReorder(item.id, targetIndex);
+                        }}
+                      />
+                    ) : null}
+                    {onEdit ? (
+                      <IconButton
+                        label="Edit queued prompt"
+                        disabled={busy}
+                        onClick={() => {
+                          setEditingId(item.id);
+                          setEditingText(item.text);
+                        }}
+                      >
+                        <Pencil />
+                      </IconButton>
+                    ) : null}
                     <IconButton
                       label="Cancel queued prompt"
                       disabled={busy}
@@ -151,7 +165,7 @@ export function WorkspacePromptQueue({
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && editingText.trim()) {
                       e.preventDefault();
-                      onEdit(item.id, editingText);
+                      onEdit?.(item.id, editingText);
                       setEditingId(null);
                     } else if (e.key === "Escape") {
                       e.preventDefault();

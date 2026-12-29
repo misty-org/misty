@@ -11,6 +11,7 @@ import {
   deviceConfirmSignPayload,
   deviceRevokeSignPayload,
 } from "@misty/work/devices/signed_records";
+import { startingBotCard } from "@misty/work/bots/bot_card_words";
 import { callAPI } from "@misty/work/calls/call_api";
 import { File, Paths } from "expo-file-system";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -20,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   hostProof: vi.fn(),
   pollEvents: vi.fn(),
   authenticateUserPresence: vi.fn(),
+  signRecord: vi.fn(),
   signRecordWithPresence: vi.fn(),
   deviceIdentity: vi.fn(),
   deviceKeys: vi.fn(),
@@ -52,6 +54,7 @@ vi.mock("../../modules/session", () => ({
   hostProof: mocks.hostProof,
   pollEvents: mocks.pollEvents,
   authenticateUserPresence: mocks.authenticateUserPresence,
+  signRecord: mocks.signRecord,
   signRecordWithPresence: mocks.signRecordWithPresence,
   deviceIdentity: mocks.deviceIdentity,
   deviceKeys: mocks.deviceKeys,
@@ -80,13 +83,12 @@ vi.mock("./kept", () => ({
   keptOnPhone: () => undefined,
 }));
 
-import { emptyBotCardSpec, useBots } from "./bot_store";
+import { useBots } from "./bot_store";
 import { useCalendar } from "./calendar_store";
 import { useVoicePresence, watchVoicePresence } from "./call_store";
 import { sha256Hex, sha256HexSync } from "./crypto_hash";
 import { useDeviceTrust } from "./device_trust_store";
 import { useLibrary } from "./library_store";
-import { useMemory } from "./memory_store";
 import { phoneHostTransport, startLive, useLive } from "./live";
 import { server, ServerError } from "./server";
 
@@ -145,6 +147,7 @@ describe("M10 authenticated mobile server, unified signing, streaming, library, 
     mocks.request.mockReset();
     mocks.hostProof.mockReset();
     mocks.authenticateUserPresence.mockReset();
+    mocks.signRecord.mockReset();
     mocks.signRecordWithPresence.mockReset();
     mocks.deviceIdentity.mockReset();
     mocks.deviceKeys.mockReset();
@@ -199,7 +202,7 @@ describe("M10 authenticated mobile server, unified signing, streaming, library, 
       retryAfter: null,
       ended: false,
     });
-    await expect(server("/me/memory-files")).rejects.toMatchObject({
+    await expect(server("/me/bots")).rejects.toMatchObject({
       status: 409,
       code: "version_conflict",
       message: "Changed on another device",
@@ -311,50 +314,9 @@ describe("M10 authenticated mobile server, unified signing, streaming, library, 
     expect(closed).toEqual([]);
   });
 
-  test("sharing a how-to requires Face ID/passcode confirmation and pins expected_version", async () => {
-    mocks.authenticateUserPresence.mockResolvedValueOnce(true);
-    mocks.request.mockResolvedValueOnce(ok({ id: "mem_1", version: 3 }));
-    mocks.request.mockResolvedValueOnce(
-      ok({
-        id: "mem_1",
-        server_id: "srv_1",
-        space_id: "sp_1",
-        owner_user_id: "user_1",
-        path: "notes/guide.md",
-        content: "# Guide",
-        byte_size: 7,
-        is_public: true,
-        version: 4,
-        last_writer_kind: "user",
-        last_writer_id: "user_1",
-        origin: "you",
-        source_detail: "",
-        checked_version: 4,
-        checked_at: null,
-        departed_at: null,
-        move_deadline_at: null,
-        trashed_at: null,
-        created_at: "2026-12-23T00:00:00Z",
-        updated_at: "2026-12-23T00:00:00Z",
-      }),
-    );
-
-    const updated = await useMemory.getState().shareHowTo("mem_1", true);
-    expect(updated.is_public).toBe(true);
-    expect(mocks.authenticateUserPresence).toHaveBeenCalledTimes(1);
-    expect(mocks.request).toHaveBeenCalledWith(
-      "https://api.misty.test/v1",
-      "/me/memory-files/mem_1/public",
-      expect.objectContaining({
-        method: "PUT",
-        body: { is_public: true, expected_version: 3 },
-      }),
-    );
-  });
-
-  test("B1/B3/B4: bot saveSignedCard, restoreCardVersion, approveAutomationScript, and answerQuestion use canonical signed_records payloads", async () => {
-    const card = emptyBotCardSpec({ job: "Watch release calendar", permission_mode: "ask" });
-    mocks.signRecordWithPresence.mockResolvedValueOnce({
+  test("B1/B3/B4: bot createBot, changeBot, restoreCardVersion, approveAutomationScript, and answerQuestion use canonical signed_records payloads", async () => {
+    const card = { ...startingBotCard, job: "Watch release calendar", provider: "claude" };
+    mocks.signRecord.mockResolvedValueOnce({
       signature: "card.v1.sig",
       signerDeviceId: "dev_phone_1",
       signerJkt: "jkt_1",
@@ -367,6 +329,7 @@ describe("M10 authenticated mobile server, unified signing, streaming, library, 
       name: "Release Watcher",
       avatar: "",
       thread_id: "sess_1",
+      is_lead: false,
       provider: "claude",
       model: "",
       instructions: "Watch release calendar",
@@ -374,7 +337,7 @@ describe("M10 authenticated mobile server, unified signing, streaming, library, 
       usual_space_id: null,
       permission_mode: "ask" as const,
       daily_minutes_limit: 60,
-      daily_usd_limit_cents: 500,
+      daily_usd_limit_cents: 0,
       card_version: 1,
       card,
       card_signature: "card.v1.sig",
@@ -387,36 +350,43 @@ describe("M10 authenticated mobile server, unified signing, streaming, library, 
       created_at: "2026-12-23T00:00:00Z",
       updated_at: "2026-12-23T00:00:00Z",
     };
-    mocks.request
-      .mockResolvedValueOnce(ok({ bots: [] }))
-      .mockResolvedValueOnce(ok(serverBot));
+    mocks.request.mockResolvedValueOnce(ok(serverBot));
 
-    const saved = await useBots.getState().saveSignedCard({
-      id: "bot_1",
-      thread_id: "sess_1",
-      name: "Release Watcher",
-      avatar: "",
-      provider: "claude",
-      model: "",
-      instructions: "Watch release calendar",
-      default_device_id: null,
-      usual_space_id: null,
-      permission_mode: "ask",
-      daily_minutes_limit: 60,
-      daily_usd_limit_cents: 500,
-      card,
-    });
+    // A new Bot that only talks is signed without asking the person.
+    const saved = await useBots.getState().createBot({ name: " Release Watcher ", card });
     expect(saved.card_version).toBe(1);
+    const sent = (mocks.request.mock.calls.at(-1)![2] as { body: Record<string, unknown> }).body;
+    expect(sent).toMatchObject({ name: "Release Watcher", card_version: 1, expected_revision: 0, thread_id: expect.stringMatching(/^bconv_/) });
+    expect(mocks.signRecord).toHaveBeenCalledWith("https://api.misty.test/v1", DOMAIN_BOT_CARD, botCardSignPayload(String(sent.id), 1, card), 1);
+    expect(mocks.signRecordWithPresence).not.toHaveBeenCalled();
+
+    // More power asks for it.
+    const stronger = { ...card, open_web_enabled: true };
+    mocks.signRecordWithPresence.mockResolvedValueOnce({ signature: "card.v2.sig", signerDeviceId: "dev_phone_1", signerJkt: "jkt_1", issuedAt: 1_790_000_001 });
+    mocks.request.mockResolvedValueOnce(ok(serverBot));
+    await useBots.getState().changeBot(serverBot, { card: { open_web_enabled: true } });
     expect(mocks.signRecordWithPresence).toHaveBeenCalledWith(
       "https://api.misty.test/v1",
       DOMAIN_BOT_CARD,
-      botCardSignPayload("bot_1", 1, card),
-      1,
+      botCardSignPayload("bot_1", 2, stronger),
+      2,
       expect.stringContaining("Release Watcher"),
     );
 
+    expect((mocks.request.mock.calls.at(-1)![2] as { body: object }).body).not.toHaveProperty("requires_reconfirm");
+
+    // So does starting a Bot again that was stopped with all others, and that takes the mark away.
+    const stopped = { ...serverBot, requires_reconfirm: true };
+    useBots.setState({ bots: [stopped] });
+    mocks.signRecordWithPresence.mockResolvedValueOnce({ signature: "card.v2.sig", signerDeviceId: "dev_phone_1", signerJkt: "jkt_1", issuedAt: 1_790_000_001 });
+    mocks.request.mockResolvedValueOnce(ok(serverBot));
+    await useBots.getState().changeBot(stopped, {});
+    expect(mocks.signRecordWithPresence).toHaveBeenCalledTimes(2);
+    expect((mocks.request.mock.calls.at(-1)![2] as { body: object }).body).toMatchObject({ requires_reconfirm: false, disabled: false });
+    useBots.setState({ bots: [] });
+
     // restoreCardVersion signs botCardSignPayload(bot.id, nextVersion, target.card)
-    mocks.signRecordWithPresence.mockResolvedValueOnce({
+    mocks.signRecord.mockResolvedValueOnce({
       signature: "card.v2.sig",
       signerDeviceId: "dev_phone_1",
       signerJkt: "jkt_1",
@@ -432,12 +402,11 @@ describe("M10 authenticated mobile server, unified signing, streaming, library, 
       signed_by_device_id: "dev_phone_1",
       created_at: "2026-12-23T00:00:00Z",
     });
-    expect(mocks.signRecordWithPresence).toHaveBeenCalledWith(
+    expect(mocks.signRecord).toHaveBeenCalledWith(
       "https://api.misty.test/v1",
       DOMAIN_BOT_CARD,
       botCardSignPayload("bot_1", 2, card),
       2,
-      expect.stringContaining("Restore Release Watcher"),
     );
 
     // approveAutomationScript signs automationScriptSignPayload(sha)
@@ -717,8 +686,7 @@ describe("M10 authenticated mobile server, unified signing, streaming, library, 
     expect(mocks.request).toHaveBeenLastCalledWith(
       "https://api.misty.test/v1",
       "/spaces/sp_1/artifacts/art_new",
-      expect.objectContaining({ method: "PATCH", body: JSON.stringify({ trashed: true }) }),
-      expect.anything(),
+      expect.objectContaining({ method: "PATCH", body: { trashed: true } }),
     );
     expect(useLibrary.getState().files.find((f) => f.id === "art_new")).toBeUndefined();
   });

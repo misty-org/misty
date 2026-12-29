@@ -129,10 +129,10 @@ fn stage(
     settings.insert("apiKeyHelper".into(), Value::String(String::new()));
     let content =
         serde_json::to_vec(&settings).map_err(|_| "Cannot serialize Claude channel settings")?;
-    ::files::fs::create_dir_all(directory)
+    misty_core::files::fs::create_dir_all(directory)
         .map_err(|e| format!("create Claude staging directory: {e}"))?;
     let path = directory.join(format!("channel-{}.json", uuid::Uuid::new_v4()));
-    let mut options = ::files::fs::OpenOptions::new();
+    let mut options = misty_core::files::fs::OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
     {

@@ -24,6 +24,7 @@ pub struct Connection {
 }
 
 #[derive(Clone, Debug, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
 pub struct ConnectionView {
     pub id: String,
     pub app: String,

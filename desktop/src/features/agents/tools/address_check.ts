@@ -1,5 +1,5 @@
 import { invoke } from "@/native/invoke";
-import { invalidRequest } from "./device_failures";
+import { LocalToolRejected } from "./host";
 
 const localSuffixes = [
   ".local",
@@ -30,7 +30,8 @@ export async function addressWithoutHost(raw: string) {
   if (!host) return;
   const missing = await invoke<boolean>("agent_host_missing", { host }).catch(() => false);
   if (missing) {
-    throw invalidRequest(
+    throw new LocalToolRejected(
+      "invalid_request",
       `${host} does not exist, so the address is wrong and nothing was opened. Find the site's ` +
         `real address by searching for its name, then open that. If the site itself is gone (renamed, ` +
         `merged into another, shut down), do not retry other spellings of the same address: search ` +

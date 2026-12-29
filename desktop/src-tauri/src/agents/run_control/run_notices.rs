@@ -116,6 +116,25 @@ fn show(app: &AppHandle, _label: String, title: String, body: String, _route: St
     let _ = app.notification().builder().title(title).body(body).show();
 }
 
+fn valid_run_notice_route(route: &str) -> bool {
+    if route.is_empty() || route.len() > 2048 || route.chars().any(char::is_control) {
+        return false;
+    }
+    let Some(rest) = route
+        .strip_prefix("/work?")
+        .or_else(|| route.strip_prefix("/bots?"))
+        .or_else(|| route.strip_prefix("/spaces/"))
+        .or_else(|| route.strip_prefix("/agents?"))
+    else {
+        return false;
+    };
+    if rest.is_empty() {
+        return false;
+    }
+    let path = route.split(['?', '#']).next().unwrap_or("");
+    !path.contains("//") && !path.split('/').any(|segment| segment == "..")
+}
+
 fn run_notice_due<R: Runtime>(
     app: &AppHandle<R>,
     webview: &Webview<R>,
@@ -127,7 +146,7 @@ fn run_notice_due<R: Runtime>(
     if !matches!(kind, "finished" | "failed" | "needs-you") {
         return Err("That isn't something a notice says.".into());
     }
-    if !route.starts_with("/agents?") {
+    if !valid_run_notice_route(route) {
         return Err("A notice opens a chat.".into());
     }
     let key = format!("{run_id}:{kind}");
@@ -148,7 +167,7 @@ fn message_notice_due<R: Runtime>(
     if !crate::browser::app_windows::is_person_window(webview.label()) {
         return Err("Only the main workspace can send notices".into());
     }
-    if !route.starts_with("/spaces/") {
+    if !route.starts_with("/spaces/") && !route.starts_with("/bots?") {
         return Err("A notice opens a chat.".into());
     }
     let key = format!("{message_id}:message");
@@ -227,5 +246,42 @@ mod tests {
     fn long_text_is_clipped() {
         assert_eq!(clip("  Chat  ", 10), "Chat");
         assert_eq!(clip("abcdef", 4), "abc…");
+    }
+
+    #[test]
+    fn run_notice_routes_allow_live_agent_pages_and_reject_arbitrary_routes() {
+        for valid in [
+            "/work?workspace=local-123",
+            "/bots?bot=bot-1",
+            "/bots?bot=bot-1&chat=chat-2",
+            "/spaces/space-1/channels/chan-1",
+            "/spaces/space-1/tasks/t-1?view=detail",
+            "/agents?agent=a-1",
+        ] {
+            assert!(valid_run_notice_route(valid), "expected valid: {valid}");
+        }
+        for invalid in [
+            "",
+            "/work",
+            "/work?",
+            "/bots",
+            "/bots?",
+            "/spaces",
+            "/spaces/",
+            "/agents",
+            "/agents?",
+            "/settings",
+            "/hub",
+            "https://example.com/work?workspace=1",
+            "//evil.example/work?workspace=1",
+            "/spaces/../settings",
+            "/spaces/space-1//channels",
+            "/work?workspace=1\n/settings",
+        ] {
+            assert!(
+                !valid_run_notice_route(invalid),
+                "expected invalid: {invalid}"
+            );
+        }
     }
 }

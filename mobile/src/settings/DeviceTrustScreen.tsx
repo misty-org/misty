@@ -32,6 +32,7 @@ import { useDoing } from "@/model/asked";
 import { client, useAccount } from "@/model/account_store";
 import { useBots } from "@/model/bot_store";
 import { useDeviceTrust } from "@/model/device_trust_store";
+import { useExtensionCache } from "@/model/extension_cache";
 import { pendingDevices } from "@/model/pending_devices";
 import { currentApiBase } from "@/model/server";
 import { useStore } from "@/model/store";
@@ -187,7 +188,7 @@ export function DeviceTrustScreen({ navigation }: NativeStackScreenProps<Pages, 
           note={
             botControls?.stop_all_bots_at
               ? `Last stopped all Bots on ${new Date(botControls.stop_all_bots_at).toLocaleString()}.`
-              : "Immediately stops every running Bot on all your online computers and requires re-signing before they resume."
+              : "Stops every Bot on all your computers at once. Each waits until you confirm it again."
           }
         >
           <GroupRow
@@ -230,12 +231,6 @@ export function DeviceTrustScreen({ navigation }: NativeStackScreenProps<Pages, 
             />
           ))}
           <GroupRow
-            icon={Smartphone}
-            label="Manage computers"
-            value={`${activeDevices.length} active`}
-            onPress={() => navigation.navigate("Computers")}
-          />
-          <GroupRow
             icon={Clock}
             label="24-hour device recovery"
             line="Recover access if you lose your last trusted device"
@@ -257,12 +252,12 @@ export function DeviceTrustScreen({ navigation }: NativeStackScreenProps<Pages, 
         open={confirmStopAll}
         onClose={() => setConfirmStopAll(false)}
         title="Stop all Bots now?"
-        body="Every active Bot job across all of your computers will stop, and Bots will require re-signing before running again."
+        body="Every Bot on all your computers stops. Each waits until you confirm it again."
         confirm="Stop all Bots"
         danger
         onConfirm={async () => {
           await stopAllBots();
-          setStatusNote("All Bots were stopped. Re-sign any Bot card before running it again.");
+          setStatusNote("All Bots are stopped. Open a Bot to confirm it again.");
         }}
       />
 
@@ -280,6 +275,7 @@ export function DeviceTrustScreen({ navigation }: NativeStackScreenProps<Pages, 
           const target = revokeTarget;
           const { affectedBotIds } = await revokeDevice(target.device_id, proof);
           useStore.getState().removeComputer(target.device_id);
+          useExtensionCache.getState().forgetComputer(target.device_id);
           setRevokeTarget(null);
           await Promise.allSettled([useBots.getState().load()]);
           setStatusNote(

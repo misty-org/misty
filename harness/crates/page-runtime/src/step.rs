@@ -340,7 +340,7 @@ async fn run_step_checked<H: PageHost>(
                     }
                     None => {
                         json!({"ok": false, "attempted": true, "errorCode": "browser_text_not_kept",
-                        "error": "The editor did not keep the text. Type it with browser_steps type (real keystrokes), in parts if it is long."})
+                        "error": "The editor did not keep the text. Type it with a type step (real keystrokes), in parts if it is long."})
                     }
                 };
             }

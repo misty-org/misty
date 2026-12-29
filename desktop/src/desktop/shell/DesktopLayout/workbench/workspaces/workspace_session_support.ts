@@ -17,25 +17,14 @@ export function localPlatformInfo(): {
   return { platform: devicePlatform("linux"), label: "Linux" };
 }
 
-/** Whether a session speaks in structured turns, or only lives in its terminal. */
+/** Whether Misty can hold this chat. An older Misty had agents it could only show in a terminal. */
 export function supportsStructuredSession(
   session: WorkspaceSession,
   registrySession: AgentSession | undefined,
   paired: ReturnType<typeof parsePairedTarget>,
 ): boolean {
-  if (session.kind !== "agent") return false;
   if (paired) return false;
   const provider = registrySession?.provider || session.provider;
   if (provider && !hasChat(provider)) return false;
-  if (session.target.startsWith("bridge-")) return false;
-  if (
-    session.mode === "terminal" &&
-    registrySession &&
-    registrySession.bindings.length > 0 &&
-    registrySession.bindings.every((b) => b.kind === "terminal_pty") &&
-    !registrySession.provider
-  ) {
-    return false;
-  }
-  return true;
+  return !session.target.startsWith("bridge-");
 }

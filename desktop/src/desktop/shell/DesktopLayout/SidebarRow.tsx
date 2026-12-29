@@ -35,7 +35,7 @@ export const SidebarRow = forwardRef<
       ref={ref}
       current={current}
       onClick={onOpen}
-      className={cn("gap-2.5 font-medium", className)}
+      className={cn("font-medium", className)}
       {...props}
     >
       {icon ? <span className={sidebarMarkSlotClass}>{icon}</span> : null}

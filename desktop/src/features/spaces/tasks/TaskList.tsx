@@ -68,7 +68,7 @@ export function TaskList(props: TaskViewProps) {
   };
 
   return (
-    <div className="flex w-full min-w-0 flex-col gap-1 px-2 pt-1 pb-16">
+    <div className="flex w-full min-w-0 flex-col gap-1 px-(--ui-page-inset) pt-2 pb-16">
       {g.groups.map((group) => {
         const open = !g.isFolded(group);
         return (

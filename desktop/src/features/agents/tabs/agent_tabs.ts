@@ -13,7 +13,7 @@ import {
 import { followAgentPages } from "@/features/agents/agent-browser/agent_page_events";
 import { pictureAgentTab } from "./agent_tab_pictures";
 import { livePagesAllowed, pressureLevel, resetMemoryPressure } from "./agent_tab_pressure";
-import { agentPageBounds, restoredAgentTabs, type AgentTab } from "./agent_tab_records";
+import { agentPageBounds, isChatPage, restoredAgentTabs, type AgentTab } from "./agent_tab_records";
 
 export { agentPageBounds };
 
@@ -92,6 +92,9 @@ const agentTabOfView = (viewId: string) =>
 export const agentTabsForTask = (taskId: string) =>
   [...tabs.values()].filter((tab) => tab.taskId === taskId);
 
+export const agentTabsForRun = (runId: string) =>
+  [...tabs.values()].filter((tab) => tab.runId === runId);
+
 export function noteAgentTabJob(scopeId: string, runId: string, busy: boolean) {
   const tab = tabs.get(scopeId);
   if (!tab) return;
@@ -146,12 +149,13 @@ async function openAgentTab(scopeId: string, host?: HTMLElement | null): Promise
         scopeId,
         url: tab.url && tab.url !== "about:blank" ? tab.url : "https://www.google.com/",
         originSpaceId: "",
-        personStore: personStore() || undefined,
+        personStore: isChatPage(scopeId) ? undefined : personStore() || undefined,
         agentRunId: finished ? undefined : tab.runId,
         ...(shown ?? agentPageBounds()),
       },
     });
-    if (!finished) await invoke("agent_workspace_bind_scope", { taskId: tab.taskId, scopeId });
+    if (!finished && !isChatPage(scopeId))
+      await invoke("agent_workspace_bind_scope", { taskId: tab.taskId, scopeId });
     if (!shown) await invoke("browser_webview_hide", { request: { id } });
   } catch {
     await invoke("browser_webview_close", { request: { id } }).catch(() => undefined);
@@ -210,7 +214,21 @@ export async function sleepTaskTabs(taskId: string) {
 
 export async function closeAgentTab(scopeId: string) {
   if (shownScope === scopeId) shownScope = undefined;
-  await sleepAgentTab(scopeId, true);
+  // The browser keeps a chat's page while it sleeps, so it is told that this one is gone.
+  if (isChatPage(scopeId))
+    await serial(scopeId, () =>
+      invoke("browser_webview_close", {
+        request: { id: tabs.get(scopeId)?.viewId || scopeId },
+      }).catch(() => undefined),
+    );
+  else await sleepAgentTab(scopeId, true);
+  forgetAgentTab(scopeId);
+}
+
+/** Takes a tab that is closed out of the strip. */
+export function forgetAgentTab(scopeId: string) {
+  const view = tabs.get(scopeId)?.viewId;
+  if (view) setBrowserRuntimeKeepLive(view, false);
   tabs.delete(scopeId);
   kept.delete(scopeId);
   removeBrowserTab(scopeId);

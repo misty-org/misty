@@ -28,5 +28,5 @@ pub fn setup(app: &tauri::AppHandle) {
 #[cfg(test)]
 #[ctor::ctor]
 fn isolate_tests() {
-    ::files::paths::isolate_for_tests();
+    misty_core::files::paths::isolate_for_tests();
 }

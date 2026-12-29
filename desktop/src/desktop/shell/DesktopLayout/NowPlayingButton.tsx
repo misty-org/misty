@@ -67,11 +67,11 @@ export function NowPlayingButton(props: { onOpen(view: WorkspaceView): void }) {
             ))}
           </div>
         ) : (
-          <div className="flex flex-col gap-0.5 px-1 py-1.5 text-center">
+          <div className="flex flex-col gap-0.5 text-center">
             <Text size="meta" weight="medium" tone="bright">
               Nothing playing
             </Text>
-            <Text size="caption" tone="muted">
+            <Text size="caption" tone="muted" wrap>
               Audio from Browser tabs will appear here.
             </Text>
           </div>

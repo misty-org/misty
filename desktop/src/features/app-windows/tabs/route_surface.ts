@@ -22,10 +22,26 @@ export function workspaceSurfaceFromRoute(pathname: string): OpenWorkspaceSurfac
     return null;
   const local = desktopPageFromRoute(path);
   if (local && !path.startsWith("/spaces/")) {
+    if (local === "workbench") {
+      const rawQuery = pathname.split("?")[1]?.split("#")[0] ?? "";
+      const threadId = new URLSearchParams(rawQuery).get("thread");
+      if (threadId) {
+        return request(
+          "work",
+          "app:workbench",
+          spaceToolTitles[local],
+          pathname,
+          `build:thread:${threadId}`,
+          "multiple",
+        );
+      }
+    }
     return request("work", `app:${local}`, spaceToolTitles[local], pathname, local, "single");
   }
   if (path === "/chats" || path.startsWith("/chats/"))
-    return request("chats", "tool:chats", "Chats", pathname, "chats", "single");
+    return request("chats", "tool:chats", "Social", pathname, "chats", "single");
+  if (path === "/library" || path.startsWith("/library/"))
+    return request("chats", "app:library", "Library", pathname, "library", "single");
   if (path === "/scheduled")
     return request("agents", "tool:agents", "Agents", "/agents", "agents", "single");
   if (path === "/spaces" || path.startsWith("/spaces/")) {
@@ -74,23 +90,34 @@ export function workspaceSurfaceFromRoute(pathname: string): OpenWorkspaceSurfac
   return null;
 }
 
-export type DesktopPage = "workbench" | "skills" | "agent-tasks" | "memory" | "hub" | "mobile";
+export type DesktopPage =
+  | "workbench"
+  | "bots"
+  | "automations"
+  | "skills"
+  | "agent-tasks"
+  | "calendar"
+  | "hub"
+  | "browser"
+  | "files"
+  | "mobile";
 const TOP_LEVEL_DESKTOP_PAGES: Record<string, DesktopPage> = {
+  "/build": "workbench",
   "/work": "workbench",
   "/workbench": "workbench",
-  // Retired pages. A saved tab or an old link lands on Work.
+  // Retired pages. A saved tab or an old link lands on Build.
   "/terminal": "workbench",
-  "/browser": "workbench",
   "/editor": "workbench",
-  "/files": "workbench",
+  "/memory": "workbench",
   "/tasks": "agent-tasks",
   "/agent-tasks": "agent-tasks",
-  // The calendar is a view of Tasks.
-  "/calendar": "agent-tasks",
-  "/memory": "memory",
+  "/bots": "bots",
+  "/automations": "automations",
+  "/calendar": "calendar",
   "/hub": "hub",
+  "/browser": "browser",
+  "/files": "files",
   "/activity": "workbench",
-  "/automations": "workbench",
   "/skills": "skills",
   "/mobile": "mobile",
 };
@@ -127,16 +154,20 @@ export const isLibraryPath = (path: string) => {
 type SpaceWorkspaceTool = "social" | "tasks" | "artifacts" | "agents" | "space" | DesktopPage;
 
 const spaceToolTitles: Record<SpaceWorkspaceTool, string> = {
-  workbench: "Work",
+  workbench: "Build",
+  bots: "Bots",
+  automations: "Automations",
   skills: "Skills",
   "agent-tasks": "Tasks",
-  memory: "Memory",
+  calendar: "Calendar",
   mobile: "Mobile",
   hub: "Hub",
+  browser: "Browser",
+  files: "Files",
   agents: "Agents",
   tasks: "Tasks",
   artifacts: "Library",
-  social: "Chat",
+  social: "Social",
   space: "Space",
 };
 

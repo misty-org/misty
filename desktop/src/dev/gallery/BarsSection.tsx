@@ -1,6 +1,5 @@
 import {
   ActionBar,
-  FloatingPanel,
   IconButton,
   MenuItem,
   MenuRadioGroup,
@@ -8,7 +7,6 @@ import {
   PageHeader,
   PathLine,
   SearchField,
-  Text,
   type ActionBarItem,
 } from "@misty/ui";
 import {
@@ -28,7 +26,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useState } from "react";
-import { GalleryRow, GallerySection, GalleryStage, GalleryWidths } from "./GalleryLayout";
+import { GallerySection, GalleryWidths } from "./GalleryLayout";
 
 const models = [
   { id: "deep", name: "Claude with extended thinking, large context" },
@@ -119,7 +117,6 @@ const pathSegments = [
 
 export function BarsSection() {
   const composerItems = useComposerItems();
-  const [panelOpen, setPanelOpen] = useState(true);
   const send = (
     <IconButton label="Send" shortcut="↵" variant="primary">
       <ArrowUp />
@@ -151,32 +148,6 @@ export function BarsSection() {
           />
         )}
       </GalleryWidths>
-      <GalleryRow label="FloatingPanel">
-        <GalleryStage className="h-72 w-full max-w-2xl">
-          {panelOpen ? (
-            <FloatingPanel
-              title="Agents in the room"
-              anchor="top-left"
-              onClose={() => setPanelOpen(false)}
-            >
-              <div className="grid gap-2 p-3">
-                <Text size="body">Three agents are working.</Text>
-              </div>
-            </FloatingPanel>
-          ) : (
-            <div className="absolute top-3 left-3">
-              <IconButton label="Show panel" variant="overlay" onClick={() => setPanelOpen(true)}>
-                <Plus />
-              </IconButton>
-            </div>
-          )}
-          <FloatingPanel anchor="bottom-right" width="sm">
-            <div className="p-3">
-              <Text size="meta">A panel without a header</Text>
-            </div>
-          </FloatingPanel>
-        </GalleryStage>
-      </GalleryRow>
     </GallerySection>
   );
 }

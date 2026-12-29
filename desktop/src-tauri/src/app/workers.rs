@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
-use protocol::worker::{ChannelReader, ChannelWriter, Link, Priority, Service};
+use misty_core::protocol::worker::{ChannelReader, ChannelWriter, Link, Priority, Service};
 
 #[cfg(windows)]
 const SUFFIX: &str = ".exe";
@@ -171,7 +171,7 @@ pub(crate) async fn read_document(input: Vec<u8>) -> Result<Vec<u8>, String> {
         Service::ReadDocument,
         Priority::Normal,
         input,
-        documents::MAX_RESPONSE_BYTES,
+        misty_agents::documents::MAX_RESPONSE_BYTES,
         std::time::Duration::from_secs(120),
     )
     .await
@@ -211,9 +211,9 @@ mod platform {
 
     pub(super) fn start(program: &Path) -> Result<(Process, ChildStdin, ChildStdout), String> {
         use std::os::unix::process::CommandExt;
-        let mut command = Command::new(::files::sandbox::macos::SANDBOX_EXEC);
+        let mut command = Command::new(misty_core::files::sandbox::macos::SANDBOX_EXEC);
         command
-            .args(::files::sandbox::macos::arguments(
+            .args(misty_core::files::sandbox::macos::arguments(
                 PROFILE,
                 &[("TOOL", program)],
             ))
@@ -229,7 +229,7 @@ mod platform {
         // SAFETY: only setrlimit runs between fork and exec.
         unsafe {
             command.pre_exec(|| {
-                ::files::sandbox::macos::set_limits(&[
+                misty_core::files::sandbox::macos::set_limits(&[
                     (libc::RLIMIT_FSIZE, 0),
                     (libc::RLIMIT_NOFILE, 256),
                     (libc::RLIMIT_CORE, 0),
@@ -256,14 +256,14 @@ mod platform {
     use std::path::Path;
     use std::time::Duration;
 
-    use ::files::sandbox::{
+    use misty_core::files::sandbox::{
         environment_block, pipe, spawn, system_variables, Access, Container, Job, JobLimits, Launch,
     };
 
     const CONTAINER: &str = "Misty.Worker";
 
     pub(super) struct Process {
-        _process: ::files::sandbox::Process,
+        _process: misty_core::files::sandbox::Process,
         job: Job,
         _folder: tempfile::TempDir,
     }
@@ -296,7 +296,7 @@ mod platform {
         let (output, child_output) =
             pipe().map_err(|_| "Misty's worker didn't start.".to_owned())?;
         let errors =
-            ::files::fs::null_device().map_err(|_| "Misty's worker didn't start.".to_owned())?;
+            misty_core::files::fs::null_device().map_err(|_| "Misty's worker didn't start.".to_owned())?;
         let job = Job::new(&JobLimits {
             process_memory: 32 * 1024 * 1024 * 1024,
             process_cpu: Duration::from_secs(10 * 365 * 24 * 60 * 60),

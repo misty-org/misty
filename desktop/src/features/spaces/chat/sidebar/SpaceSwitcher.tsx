@@ -28,7 +28,6 @@ import {
   inwardSide,
   MenuCheckItem,
   MenuItem,
-  MenuTrigger,
   ProfileCardBanner,
   ProfileCardGroup,
   ProfileCardHeader,
@@ -76,34 +75,47 @@ function SpaceEditorHost({
   );
 }
 
+/** The Space's picture as a folder: a click opens or folds it, and a right-click opens the Space's menu. */
+export interface SpaceFolder {
+  open: boolean;
+  onToggle(): void;
+  /** The page in front belongs to the Space while its folder hides it. */
+  active: boolean;
+  /** What waits on the pages the folder hides. */
+  count: number;
+}
+
 export function SpaceSwitcher({
-  compact = false,
   side = "left",
   value,
   onSelect,
-  isolated = false,
   counts,
+  folder,
 }: {
-  compact?: boolean;
   side?: "left" | "right";
   value?: string | null;
   onSelect: (spaceId: string | null) => void;
-  isolated?: boolean;
   counts: { total: number; bySpace: Map<string, SpaceAttentionMark> };
+  folder?: SpaceFolder;
 }) {
-  const [localOpen, setLocalOpen] = useState(false);
-  const storeOpen = useSpaceSwitcher((state) => state.open);
-  const setStoreOpen = useSpaceSwitcher((state) => state.setOpen);
-  const open = isolated ? localOpen : storeOpen;
-  const setOpen = isolated ? setLocalOpen : setStoreOpen;
+  const open = useSpaceSwitcher((state) => state.open);
+  const setOpen = useSpaceSwitcher((state) => state.setOpen);
   const spaces = useSpacesStore((state) => state.spaces);
   const invitationsCount = useSpacesStore((state) => state.invitations.length);
   const currentId = value ?? spaces[0]?.id ?? null;
   const space = spaces.find((item) => item.id === currentId) ?? spaces[0];
   const name = space ? spaceNavigationName(space) : "Spaces";
-  const label = `Switch Space, ${name}`;
-  const activity = counts.total > 0;
-  useShortcutHandler("app.switch_space", () => setOpen(!open), !isolated);
+  // Without a Space there is nothing to fold, so the picture opens the menu that makes one.
+  const fold = space ? folder : undefined;
+  const label = fold ? name : `Switch Space, ${name}`;
+  const waiting = [
+    fold?.count ? `${fold.count} unread` : "",
+    counts.total > 0 ? `${counts.total} new in other Spaces` : "",
+  ].filter(Boolean);
+  const description = [fold ? (fold.open ? "Open" : "Folded") : "", ...waiting]
+    .filter(Boolean)
+    .join(", ");
+  useShortcutHandler("app.switch_space", () => setOpen(!open));
 
   // An invitation can switch the window without selecting a picker row.
   const previousId = useRef(currentId);
@@ -122,42 +134,48 @@ export function SpaceSwitcher({
     controls?: { onDialog: (dialog: SpaceDialog) => void; onEditPicture?: () => void },
   ) => (
     <DropdownMenu open={open} onOpenChange={setOpen}>
-      {compact ? (
-        <DropdownMenuTrigger asChild>
-          <IconButton
-            label={label}
-            tooltipSide={inwardSide[side]}
-            data-misty-window-drag-block="true"
-            aria-description={activity ? "Space activity" : undefined}
-            className="relative"
-          >
-            {space ? <SpaceAvatar space={space} className="size-5" /> : <Layers />}
-            {activity && <IndicatorDot className="top-1 right-1" />}
-          </IconButton>
-        </DropdownMenuTrigger>
-      ) : (
-        <MenuTrigger
-          heading
+      <DropdownMenuTrigger
+        asChild
+        {...(fold && {
+          onPointerDown: (event) => event.preventDefault(),
+          onClick: fold.onToggle,
+          onKeyDown: (event) => {
+            const menu = event.key === "ContextMenu" || (event.shiftKey && event.key === "F10");
+            if (!menu && event.key !== "Enter" && event.key !== " ") return;
+            event.preventDefault();
+            if (menu) setOpen(true);
+            else if (!event.repeat) fold.onToggle();
+          },
+          onContextMenu: (event) => {
+            event.preventDefault();
+            setOpen(true);
+          },
+        })}
+      >
+        <IconButton
           label={label}
+          hint={fold ? `${name}. Right-click to switch Space` : undefined}
+          aria-current={fold?.active ? "page" : undefined}
+          tooltipSide={inwardSide[side]}
           data-misty-window-drag-block="true"
-          value={
-            <>
-              {name}
-              {activity && (
-                <StateMark
-                  kind="unread"
-                  label="Space activity"
-                  className="inline-grid align-middle"
-                />
-              )}
-            </>
-          }
-        />
-      )}
+          aria-description={description || undefined}
+          className="relative"
+        >
+          {space ? (
+            <SpaceAvatar
+              space={space}
+              className={fold ? "size-full rounded-[inherit]" : "size-6 rounded-md"}
+            />
+          ) : (
+            <Layers />
+          )}
+          <IndicatorDot count={counts.total + (fold?.count ?? 0)} className="top-0.5 right-0.5" />
+        </IconButton>
+      </DropdownMenuTrigger>
       <DropdownMenuContent
         kind="card"
-        side={compact ? inwardSide[side] : "bottom"}
-        align={compact || side === "left" ? "start" : "end"}
+        side={inwardSide[side]}
+        align="start"
         aria-label="Switch Space"
         className="max-w-[calc(100vw-var(--spacing)*4)]"
       >

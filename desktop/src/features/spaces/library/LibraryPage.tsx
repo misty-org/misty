@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { FileSearch } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { EmptyState, FramedBar, FramedPage, PaneLoading, Text, useTouch } from "@misty/ui";
+import { EmptyState, FramedBar, FramedPage, PaneLoading, SidePanel, Text, useTouch } from "@misty/ui";
 import { ArtifactDetails } from "@/features/spaces/artifacts/ArtifactDetails";
 import { getPendingArtifact } from "@/features/spaces/artifacts/artifact_handoff";
 import { libraryTarget, spaceArtifactsPath } from "@/features/spaces/artifacts/artifacts_route";
@@ -126,6 +127,8 @@ function LibraryView({ itemId = "", editor }: Omit<LibraryPageProps, "spaceId">)
   if (touch && itemId) return editor?.(editorId);
 
   const panel = item && chrome.panel;
+  const pickedHomeItem = place.at === "home" ? shelf.find(home.picked) : undefined;
+  const showHomeDetails = place.at === "home" && home.detailsShown && !touch;
   return (
     <FramedPage
       autoSaveId="library"
@@ -139,16 +142,6 @@ function LibraryView({ itemId = "", editor }: Omit<LibraryPageProps, "spaceId">)
               minWidth: 210,
               maxWidth: 420,
               keep: true,
-              header: (
-                <FramedBar
-                  start={
-                    <Text size="page" weight="semibold" tone="bright">
-                      Library
-                    </Text>
-                  }
-                />
-              ),
-              headerLine: false,
               content: <LibrarySidebar place={place} />,
             }
       }
@@ -174,7 +167,32 @@ function LibraryView({ itemId = "", editor }: Omit<LibraryPageProps, "spaceId">)
                   <div ref={setSide} className="h-full min-h-0" />
                 ),
             }
-          : null
+          : showHomeDetails
+            ? {
+                id: "details",
+                label: "Resize library details",
+                width: 360,
+                minWidth: 280,
+                narrow: pickedHomeItem ? "cover" : "hide",
+                content: pickedHomeItem ? (
+                  <ArtifactDetails
+                    key={pickedHomeItem.id}
+                    artifact={pickedHomeItem}
+                    names={names}
+                    manages={manages(pickedHomeItem)}
+                    onClose={() => home.setDetailsShown(false)}
+                  />
+                ) : (
+                  <SidePanel
+                    label="Library details"
+                    name="Details"
+                    onClose={() => home.setDetailsShown(false)}
+                  >
+                    <EmptyState icon={FileSearch} line="Select an item" />
+                  </SidePanel>
+                ),
+              }
+            : null
       }
       header={
         item && itemId ? (

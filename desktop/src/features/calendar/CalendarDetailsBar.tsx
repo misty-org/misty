@@ -1,10 +1,11 @@
 import type { ReactNode, Ref } from "react";
 import { PanelRight, X } from "lucide-react";
-import { FramedBar, IconButton, SearchField } from "@misty/ui";
+import { FramedBar, IconButton, SearchField, Text } from "@misty/ui";
 
-/** The bar over the details: the open item's own header, or the search while nothing is open. */
+/** The bar over the details: the open item's own header, a fallback search on touch/collapsed views, or a quiet label. */
 export function CalendarDetailsBar({
   open,
+  showSearch = false,
   searchBox,
   query,
   onQuery,
@@ -12,6 +13,7 @@ export function CalendarDetailsBar({
   onHide,
 }: {
   open?: ReactNode;
+  showSearch?: boolean;
   searchBox: Ref<HTMLInputElement>;
   query: string;
   onQuery(query: string): void;
@@ -21,17 +23,22 @@ export function CalendarDetailsBar({
   return (
     <FramedBar
       start={
-        open ?? (
+        open ??
+        (showSearch ? (
           <SearchField
             ref={searchBox}
             aria-label="Search the calendar"
-            placeholder="Search tasks and events"
+            placeholder="Search or jump to date"
             containerClassName="flex-1"
             value={query}
             onChange={(event) => onQuery(event.target.value)}
             onClear={() => onQuery("")}
           />
-        )
+        ) : (
+          <Text size="control" weight="medium" tone="muted" className="pl-1">
+            Overview
+          </Text>
+        ))
       }
     >
       {open ? (

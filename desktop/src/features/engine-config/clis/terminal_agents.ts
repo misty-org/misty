@@ -1,4 +1,4 @@
-/** Agents people run in a terminal: how each one signs in with its own CLI, and where its docs are. */
+/** The other agents Misty can chat with: how each one signs in with its own CLI, and where its docs are. */
 export interface TerminalAgentHelp {
   id: string;
   name: string;
@@ -34,7 +34,6 @@ export const TERMINAL_AGENT_HELP: readonly TerminalAgentHelp[] = [
   },
   { id: "kiro", name: "Kiro", signIn: "kiro-cli login", docs: "https://kiro.dev/docs/cli/" },
   { id: "fx", name: "fx", signIn: "fx login", docs: "https://fx.sh" },
-  { id: "amp", name: "Amp", docs: "https://ampcode.com/docs" },
   {
     id: "qwen-code",
     name: "Qwen Code",
@@ -104,13 +103,46 @@ export const TERMINAL_AGENT_HELP: readonly TerminalAgentHelp[] = [
     signIn: "qoderclicn, then /login",
     docs: "https://qoder.com.cn",
   },
-  { id: "crush", name: "Crush", docs: "https://github.com/charmbracelet/crush" },
-  { id: "aider", name: "Aider", docs: "https://aider.chat/docs/install.html" },
-  { id: "rovo", name: "Rovo Dev", docs: "https://www.atlassian.com/software/rovo-dev" },
+  {
+    id: "qoder",
+    name: "Qoder CLI",
+    signIn: "qodercli login",
+    docs: "https://docs.qoder.com/cli/installation",
+  },
   {
     id: "mistral-vibe",
     name: "Mistral Vibe",
+    signIn: "vibe-acp --setup",
     docs: "https://github.com/mistralai/mistral-vibe",
   },
-  { id: "openclaw", name: "OpenClaw", docs: "https://docs.openclaw.ai" },
+  {
+    id: "command-code",
+    name: "Command Code",
+    signIn: "command-code login",
+    docs: "https://commandcode.ai/docs/quickstart",
+  },
+  {
+    id: "autohand",
+    name: "Autohand Code",
+    signIn: "autohand --login",
+    docs: "https://github.com/autohandai/code-cli",
+  },
+  {
+    id: "ante",
+    name: "Ante",
+    signIn: "ante-acp --login",
+    docs: "https://github.com/AntigmaLabs/ante/tree/main/ante-acp",
+  },
+  {
+    id: "minimax-code",
+    name: "MiniMax Code",
+    signIn: "mcode login",
+    docs: "https://github.com/MiniMax-AI/minimax-code",
+  },
+  {
+    id: "crush",
+    name: "Crush",
+    signIn: "crush login",
+    docs: "https://github.com/charmbracelet/crush",
+  },
 ];

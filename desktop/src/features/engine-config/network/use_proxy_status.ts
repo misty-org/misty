@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { isMobileApp } from "@/shared/platform/mobile";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { proxyAPI, type ProxyStatus } from "./api";
 
@@ -12,7 +11,7 @@ let inflight: Promise<void> | null = null;
 let generation = 0;
 let windowListening = false;
 
-const isDesktopNative = () => hasTauriInternals() && !isMobileApp();
+const isDesktopNative = () => hasTauriInternals();
 
 function emit() {
   for (const listener of listeners) listener();

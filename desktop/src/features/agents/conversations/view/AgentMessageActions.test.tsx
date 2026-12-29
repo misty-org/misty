@@ -74,7 +74,7 @@ describe("AgentMessageFrame", () => {
       onEdit,
       resendable: true,
     });
-    fireEvent.click(screen.getByRole("button", { name: "Edit message" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit and send again" }));
     expect(onEdit).toHaveBeenCalledWith("hi");
     openMenu();
     await pick("Reply");
@@ -84,12 +84,31 @@ describe("AgentMessageFrame", () => {
     expect(onRetry).toHaveBeenCalledWith("hi");
   });
 
-  it("tries a failed turn again", async () => {
-    const { onRetry } = view({
-      message: reply({ state: "failed", retryable: true }),
-      retryPrompt: "do it",
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  it("leaves trying again to the failure's own button", () => {
+    view({ message: reply({ state: "failed", retryable: true }) });
+    expect(screen.getByRole("button", { name: "Copy text" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("has no ⋯ when its buttons are every tool", () => {
+    view();
+    expect(screen.queryByRole("button", { name: "More" })).toBeNull();
+  });
+
+  it("offers a reply to answer, take to a new thread, ask again and scroll to its start", async () => {
+    const onReply = vi.fn();
+    const onNewThread = vi.fn();
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    const { onRetry } = view({ onReply, onNewThread, retryPrompt: "do it" });
+    fireEvent.click(screen.getByRole("button", { name: "Reply" }));
+    expect(onReply).toHaveBeenCalledWith("**Done** with `code`", false);
+    fireEvent.click(screen.getByRole("button", { name: "New thread from this" }));
+    expect(onNewThread).toHaveBeenCalledWith("**Done** with `code`");
+    fireEvent.click(screen.getByRole("button", { name: "Scroll to its start" }));
+    expect(scroll).toHaveBeenCalled();
+    openMenu();
+    await pick("Ask again");
     expect(onRetry).toHaveBeenCalledWith("do it");
   });
 

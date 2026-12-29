@@ -68,12 +68,13 @@ type Store = {
   threads: Record<string, SpaceThread[]>;
   /** Why something didn't work, by chat or thread. */
   problems: Record<string, string>;
-  /** The Space Chats shows. */
+  /** The open Space. Everything but the person's own pages shows what is in it. */
   spaceId: string;
   /** What is typed but not sent, by chat or thread. */
   drafts: Record<string, string>;
   /** Who is writing, by chat. */
   typing: Record<string, string[]>;
+  /** Switches the whole app to a Space the person is in. */
   openSpace: (id: string) => void;
   /** Reads the newest messages again. */
   loadMessages: (chatId: string) => Promise<void>;
@@ -197,7 +198,9 @@ export const useChats = create<Store>()(
         drafts: {},
         typing: {},
 
-        openSpace: (spaceId) => set({ spaceId }),
+        openSpace: (spaceId) => {
+          if (spaceId !== get().spaceId && get().spaces.some((space) => space.id === spaceId)) set({ spaceId });
+        },
 
         loadMessages: async (chatId) => {
           const chat = chatOf(chatId);
@@ -524,6 +527,10 @@ useAccount.subscribe((state, before) => {
   told.clear();
   useChats.setState({ spaces: [], people: [], chats: [], rows: {}, history: {}, single: {}, pins: {}, threads: {}, problems: {}, spaceId: "", drafts: {}, typing: {} });
 });
+
+export const currentSpaceId = () => useChats.getState().spaceId;
+/** The open Space, as the lists have it. */
+export const useCurrentSpace = () => useChats((state) => state.spaces.find((space) => space.id === state.spaceId));
 
 export const isDirect = (chat: Chat) => chat.kind === "direct" || chat.kind === "group";
 export const unreadIn = (chats: Chat[], mutedSpaces: readonly string[] = []) =>

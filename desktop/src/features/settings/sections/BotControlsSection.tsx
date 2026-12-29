@@ -68,15 +68,15 @@ export function BotControlsSection() {
     try {
       const accountId = readAPIAccountId();
       const [localResult, serverResult] = await Promise.all([
-        accountId ? stopAllBotsLocal(accountId) : Promise.resolve({ stopped_runs: 0 }),
+        accountId ? stopAllBotsLocal(accountId) : Promise.resolve({ stoppedRuns: 0 }),
         botControlsAPI.stopAllBots(),
       ]);
       setControls(serverResult);
       notify({
         message:
-          localResult.stopped_runs > 0
-            ? `Stopped ${localResult.stopped_runs} local Bot run${localResult.stopped_runs === 1 ? "" : "s"} and paused all Bots across devices.`
-            : "All Bots stopped across your devices.",
+          localResult.stoppedRuns > 0
+            ? `Stopped ${localResult.stoppedRuns} Bot job${localResult.stoppedRuns === 1 ? "" : "s"} on this computer. Every Bot waits until you confirm it again.`
+            : "All Bots are stopped. Each waits until you confirm it again.",
       });
     } catch (reason) {
       const msg = errorText(reason);
@@ -135,7 +135,7 @@ export function BotControlsSection() {
         description={
           controls?.bots_require_reconfirm
             ? "All Bots are paused until you re-confirm them."
-            : "Immediately stop every running Bot locally and across all your devices."
+            : "Stops every Bot on all your computers at once. Each waits until you confirm it again."
         }
       >
         {controls?.bots_require_reconfirm ? (

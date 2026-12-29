@@ -84,13 +84,9 @@ impl RunFacts {
     }
 }
 
-const EDIT_TOOLS: &[&str] = &[
-    "file.create",
-    "file.promote_attachment",
-    "file.update",
-    "file.upload",
-    "media.fetch",
-];
+const PLAN_MODE: &str = "Plan mode is read-only. Put this action in the plan as a step instead.";
+/// How much of a long text a question or a check carries.
+pub(super) const MOST_CHECKED: usize = 4_000;
 
 const ASK_MODE_STOPS: &[&str] = &[
     "agent.configure",
@@ -101,13 +97,10 @@ const ASK_MODE_STOPS: &[&str] = &[
     "browser.skill",
     "browser.steps",
     "browser.upload",
-    "file.create",
-    "file.promote_attachment",
-    "file.update",
-    "file.upload",
     "files.copy",
     "files.create_folder",
     "files.delete",
+    "files.edit",
     "files.extract",
     "files.move",
     "files.rename",
@@ -117,16 +110,7 @@ const ASK_MODE_STOPS: &[&str] = &[
     "files.write",
     "files.zip",
     "folder.send",
-    "item.delete",
-    "item.rename",
-    "media.fetch",
-    "message.send",
-    "project.add_update",
     "shell.run",
-    "space.manage",
-    "task.comment",
-    "thread.create",
-    "thread.post",
 ];
 
 const PLAN_REFUSES: &[&str] = &[
@@ -141,6 +125,7 @@ const PLAN_REFUSES: &[&str] = &[
     "files.copy",
     "files.create_folder",
     "files.delete",
+    "files.edit",
     "files.extract",
     "files.move",
     "files.rename",
@@ -150,27 +135,13 @@ const PLAN_REFUSES: &[&str] = &[
     "files.write",
     "files.zip",
     "folder.send",
-    "media.fetch",
-    "project.add_update",
-    "project.create",
-    "project.update",
     "screen.open",
     "shell.run",
-    "task.add_link",
-    "task.comment",
-    "task.create",
-    "task.duplicate",
-    "task.move",
-    "task.relate",
-    "task.time",
-    "task.update",
 ];
 
 const DELETE_WORDS: &[&str] = &[
     "delete", "remove", "purge", "unlink", "rm", "rmdir", "erase", "destroy", "wipe", "shred",
 ];
-
-const DELETES_NO_FILE: &[&str] = &["item.delete"];
 
 const MEMORY_READS: &[&str] = &["artifacts.list", "artifacts.read"];
 
@@ -178,7 +149,6 @@ const MEMORY_WRITES: &[&str] = &["artifacts.save", "artifacts.open"];
 
 pub(crate) fn deletes(name: &str) -> bool {
     !name.starts_with("app.")
-        && !DELETES_NO_FILE.contains(&name)
         && name.split(['.', '_', '-']).any(|word| {
             DELETE_WORDS
                 .iter()
@@ -268,7 +238,7 @@ fn ask(why: &str) -> Decision {
     }
 }
 
-fn text<'a>(input: &'a Value, name: &str) -> &'a str {
+pub(super) fn text<'a>(input: &'a Value, name: &str) -> &'a str {
     input.get(name).and_then(Value::as_str).unwrap_or("")
 }
 
@@ -300,17 +270,168 @@ fn private_address_refusal(facts: &RunFacts, url: &str) -> Option<Decision> {
     })
 }
 
+/// The window trims action names before lookup. Use the same action for routing,
+/// per-skill checks and approval decisions, including a Unicode BOM.
+pub(crate) fn action_of(input: &Value) -> &str {
+    input["action"]
+        .as_str()
+        .unwrap_or("")
+        .trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}')
+}
+
+fn is_known_action(domain: &str, action: &str) -> bool {
+    domain == "help" || misty_agents::tools::lookup(domain, action).is_some()
+}
+
+pub(crate) fn action_safety_for_input(
+    domain: &str,
+    action: &str,
+    input: &Value,
+) -> misty_agents::tools::ActionSafety {
+    if domain == "help" {
+        return misty_agents::tools::ActionSafety::Read;
+    }
+    misty_agents::tools::lookup(domain, action).map_or(misty_agents::tools::ActionSafety::Write, |spec| {
+        spec.effective_safety(input)
+    })
+}
+
 pub(crate) fn orchestration_offered(facts: &RunFacts, action: &str) -> bool {
-    let Some(schema) = crate::engines::domain_router::orchestration_schema(action) else {
+    let Some(schema) = misty_agents::tools::orchestration::action(action) else {
         return false;
     };
     (facts.parent_run_id.is_empty() || schema["worker"] == true)
         && (!facts.planning || schema["read"] == true)
 }
 
+/// What is refused before anyone is asked: a tool that isn't there, one Misty never allows, and a change in plan mode.
+pub(crate) fn refused_first(
+    facts: &RunFacts,
+    domain: &str,
+    action: &str,
+    input: &Value,
+) -> Option<(&'static str, String)> {
+    if !is_known_action(domain, action) {
+        return Some((
+            "unknown_action",
+            format!("Unknown action '{domain}.{action}' is refused by Misty."),
+        ));
+    }
+    if let Some(spec) = misty_agents::tools::lookup(domain, action)
+        .filter(|spec| spec.fixed_limit == misty_agents::tools::FixedLimit::Never)
+    {
+        return Some((
+            "not_allowed",
+            format!("{} is permanently disallowed by Misty.", spec.full_name()),
+        ));
+    }
+    (facts.planning
+        && action_safety_for_input(domain, action, input) != misty_agents::tools::ActionSafety::Read)
+        .then(|| ("plan_mode", PLAN_MODE.to_owned()))
+}
+
+/// A tool's input as the shared catalog has it: only its own fields, with secrets out and long text cut, and the
+/// run's folder for the project, which the app's tools leave out.
+pub(super) fn gate_params(spec: &misty_agents::tools::ActionSpec, input: &Value, folder: &str) -> Value {
+    let mut params = serde_json::Map::new();
+    for field in spec.allowed_fields {
+        let value: Value = match input.get(*field) {
+            Some(Value::String(text)) => {
+                misty_agents::engine::redact::clip(&misty_agents::engine::redact::redact_secrets(text), MOST_CHECKED).into()
+            }
+            Some(value) => value.clone(),
+            None if *field == misty_agents::tools::PROJECT_ID_FIELD => folder.into(),
+            None if spec.required_fields.contains(field) => "".into(),
+            None => continue,
+        };
+        params.insert((*field).to_owned(), value);
+    }
+    Value::Object(params)
+}
+
+/// A tool of Misty's domains that the app carries out itself, decided by the rules the background program and a Bot's
+/// jobs use too. The permissions documents aren't here, so what only they could allow is asked about.
+fn decide_in_app(facts: &RunFacts, taint: &Taint, domain: &str, input: &Value) -> Decision {
+    use misty_agents::tools::{
+        ActionSafety, BotCardScope, CallerKind, GateDecision, GateInput, PermissionMode,
+    };
+    let action = action_of(input);
+    if let Some((code, message)) = refused_first(facts, domain, action, input) {
+        return Decision::Refuse { code, message };
+    }
+    let safety = action_safety_for_input(domain, action, input);
+    let kind = if safety == ActionSafety::Destructive {
+        "delete"
+    } else {
+        "action"
+    };
+    let confirm = |why: String| Decision::Ask { kind, why };
+    let Some(spec) = misty_agents::tools::lookup(domain, action) else {
+        return match safety {
+            ActionSafety::Read => Decision::Run,
+            ActionSafety::Write if facts.accepts_edits => Decision::Run,
+            ActionSafety::Admin if facts.bypass => Decision::Run,
+            _ => confirm(format!("Allow {domain}.{action}?")),
+        };
+    };
+    let folder = crate::engines::runs::folder_of(&facts.run_id).unwrap_or_default();
+    let mut params = gate_params(spec, input, &folder.to_string_lossy());
+    // The app's own tools say what a call lacks. Here it is only decided whether the call may run.
+    for field in spec.required_fields {
+        if params[*field] == "" {
+            params[*field] = "?".into();
+        }
+    }
+    let card = BotCardScope {
+        approved_actions: (facts.accepts_edits && safety == ActionSafety::Write)
+            .then(|| domain.to_owned())
+            .into_iter()
+            .collect(),
+        ..BotCardScope::default()
+    };
+    let decision = misty_agents::tools::evaluate_call(&GateInput {
+        caller: if facts.is_bot {
+            CallerKind::Bot
+        } else {
+            CallerKind::OrdinaryChat
+        },
+        mode: if facts.bypass {
+            PermissionMode::Bypass
+        } else if facts.accepts_edits {
+            PermissionMode::ApprovedAhead
+        } else {
+            PermissionMode::Ask
+        },
+        domain,
+        action,
+        params: &params,
+        taint: &taint.to_misty_taint(),
+        card: &card,
+        target_bot_card: None,
+        involved_teams: None,
+        automation_has_script: false,
+        script_is_approved: false,
+        document: None,
+        tab_url: None,
+    });
+    match decision {
+        GateDecision::Allow if safety == ActionSafety::Destructive => {
+            confirm(format!("Confirm {domain}.{action}. It can't be undone."))
+        }
+        GateDecision::Allow => Decision::Run,
+        GateDecision::Ask { reason, .. } => confirm(reason),
+        GateDecision::Deny { reason }
+        | GateDecision::ReadFirst { reason, .. }
+        | GateDecision::LimitReached { reason } => Decision::Refuse {
+            code: "not_allowed",
+            message: reason,
+        },
+    }
+}
+
 pub(crate) fn decide(facts: &RunFacts, taint: &Taint, name: &str, input: &Value) -> Decision {
     if name == "agent.orchestration" {
-        let action = crate::engines::domain_router::action_of(input);
+        let action = action_of(input);
         if !orchestration_offered(facts, action) {
             return Decision::Refuse {
                 code: "orchestration_not_allowed",
@@ -398,6 +519,9 @@ pub(crate) fn decide(facts: &RunFacts, taint: &Taint, name: &str, input: &Value)
         }
         return ask("Allow this worker to start local helpers for the listed tasks?");
     }
+    if name == "agent.delegate" && taint.page_read {
+        return ask("This run read text from outside, which may be what asks for more agents.");
+    }
     if name == "agent.stop" {
         if facts.planning || !facts.parent_run_id.is_empty() {
             return Decision::Refuse {
@@ -408,173 +532,7 @@ pub(crate) fn decide(facts: &RunFacts, taint: &Taint, name: &str, input: &Value)
         return ask("Stop this run's delegated task?");
     }
     if let Some(domain) = name.strip_prefix("app.misty.") {
-        use crate::engines::domain_router::{
-            action_of, action_safety_for_input, is_known_action, ActionSafety,
-        };
-        let action = action_of(input);
-        if !is_known_action(domain, action) {
-            return Decision::Refuse {
-                code: "unknown_action",
-                message: format!("Unknown action '{domain}.{action}' is refused by Misty."),
-            };
-        }
-        if let Some(spec) = misty_tools::lookup(domain, action) {
-            // Hardcoded un-bypassable Fixed Limits checked BEFORE every mode.
-            match spec.fixed_limit {
-                misty_tools::FixedLimit::Never => {
-                    return Decision::Refuse {
-                        code: "disallowed_action",
-                        message: format!(
-                            "{} is permanently disallowed by Misty.",
-                            spec.full_name()
-                        ),
-                    };
-                }
-                misty_tools::FixedLimit::NeverForBots if facts.is_bot => {
-                    return Decision::Refuse {
-                        code: "bot_disallowed",
-                        message: format!(
-                            "{} is disallowed for Bots in every mode.",
-                            spec.full_name()
-                        ),
-                    };
-                }
-                _ => {}
-            }
-            if domain == "app" && action == "navigate" {
-                if let Some(page) = input.get("page").and_then(Value::as_str) {
-                    if !misty_tools::valid_desktop_pages().contains(&page) {
-                        return Decision::Refuse {
-                            code: "invalid_page",
-                            message: format!("Unknown desktop page '{page}'."),
-                        };
-                    }
-                }
-            }
-            if domain == "app" && action == "settings_update" {
-                if let Some(key) = input.get("key").and_then(Value::as_str) {
-                    if !misty_tools::writable_setting_allowlist().contains(&key) {
-                        return Decision::Refuse {
-                            code: "protected_setting",
-                            message: format!("Setting '{key}' cannot be modified by agents."),
-                        };
-                    }
-                }
-            }
-            if domain == "worktree"
-                && action == "remove"
-                && facts.is_bot
-                && input.get("force").and_then(Value::as_bool) == Some(true)
-            {
-                return Decision::Refuse {
-                    code: "bot_disallowed",
-                    message: "Bots cannot force-remove git worktrees.".to_owned(),
-                };
-            }
-            if domain == "forge" && action == "branch_push" && facts.is_bot {
-                let branch = input
-                    .get("branch")
-                    .and_then(Value::as_str)
-                    .unwrap_or("")
-                    .trim();
-                if misty_tools::is_protected_default_branch(branch) {
-                    return Decision::Refuse {
-                        code: "bot_disallowed",
-                        message: format!("Bots can never push to protected branch '{branch}'."),
-                    };
-                }
-            }
-            if spec.fixed_limit == misty_tools::FixedLimit::AlwaysAsk {
-                if facts.planning {
-                    return Decision::Refuse {
-                        code: "plan_mode",
-                        message:
-                            "Plan mode is read-only. Put this action in the plan as a step instead."
-                                .to_owned(),
-                    };
-                }
-                return ask(&format!(
-                    "{} always requires your approval, even in bypass mode.",
-                    spec.full_name()
-                ));
-            }
-            if taint.private_read
-                && matches!(
-                    spec.audience,
-                    misty_tools::ResultAudience::SpaceMembers
-                        | misty_tools::ResultAudience::External
-                )
-                && spec.effective_safety(input) != misty_tools::ActionSafety::Read
-            {
-                if facts.planning {
-                    return Decision::Refuse {
-                        code: "plan_mode",
-                        message:
-                            "Plan mode is read-only. Put this action in the plan as a step instead."
-                                .to_owned(),
-                    };
-                }
-                return ask(
-                    "This run read private information and wants to share content with others.",
-                );
-            }
-            if domain == "browser" && action == "search" && taint.private_read {
-                return ask(
-                    "This run read private data; sending a web search requires your approval.",
-                );
-            }
-        }
-        // What an agent remembers is the person's alone and they can take it back, so it doesn't ask first.
-        if domain == "memory" && action == "remember" && !facts.planning {
-            return Decision::Run;
-        }
-        match action_safety_for_input(domain, action, input) {
-            ActionSafety::Read => return Decision::Run,
-            ActionSafety::Write => {
-                if facts.planning {
-                    return Decision::Refuse {
-                        code: "plan_mode",
-                        message:
-                            "Plan mode is read-only. Put this action in the plan as a step instead."
-                                .to_owned(),
-                    };
-                }
-                return if facts.accepts_edits {
-                    Decision::Run
-                } else {
-                    ask(&format!("Allow {domain}.{action}?"))
-                };
-            }
-            ActionSafety::Admin => {
-                if facts.planning {
-                    return Decision::Refuse {
-                        code: "plan_mode",
-                        message:
-                            "Plan mode is read-only. Put this action in the plan as a step instead."
-                                .to_owned(),
-                    };
-                }
-                return if facts.bypass {
-                    Decision::Run
-                } else {
-                    ask(&format!("Allow {domain}.{action}?"))
-                };
-            }
-            ActionSafety::Destructive => {
-                if facts.planning {
-                    return Decision::Refuse {
-                        code: "plan_mode",
-                        message:
-                            "Plan mode is read-only. Put this action in the plan as a step instead."
-                                .to_owned(),
-                    };
-                }
-                return Decision::Ask {
-                    kind: "delete",
-                    why: format!("Confirm destructive action {domain}.{action}."),
-                };
-            }
-        }
+        return decide_in_app(facts, taint, domain, input);
     }
     if MEMORY_READS.contains(&name) {
         return Decision::Run;
@@ -605,8 +563,7 @@ pub(crate) fn decide(facts: &RunFacts, taint: &Taint, name: &str, input: &Value)
     if facts.planning && COMPUTER_ACTS.contains(&name) {
         return Decision::Refuse {
             code: "plan_mode",
-            message: "Plan mode is read-only. Put this action in the plan as a step instead."
-                .to_owned(),
+            message: PLAN_MODE.to_owned(),
         };
     }
     if COMPUTER_ACTS.contains(&name) {
@@ -619,8 +576,7 @@ pub(crate) fn decide(facts: &RunFacts, taint: &Taint, name: &str, input: &Value)
     if facts.planning && PLAN_REFUSES.contains(&name) {
         return Decision::Refuse {
             code: "plan_mode",
-            message: "Plan mode is read-only. Put this action in the plan as a step instead."
-                .to_owned(),
+            message: PLAN_MODE.to_owned(),
         };
     }
     let url = text(input, "url");
@@ -666,9 +622,7 @@ pub(crate) fn decide(facts: &RunFacts, taint: &Taint, name: &str, input: &Value)
         return Decision::Run;
     }
     let opens_page = name == "browser.navigate" || name == "screen.open";
-    if (facts.accepts_edits && (EDIT_TOOLS.contains(&name) || opens_page))
-        || (facts.engine && opens_page)
-    {
+    if opens_page && (facts.accepts_edits || facts.engine) {
         return Decision::Run;
     }
     if ASK_MODE_STOPS.contains(&name) || (name == "screen.open" && !url.is_empty()) {

@@ -268,7 +268,7 @@ function TeamSourceDialog(props: CreateTeamProps | LinkRepositoryProps) {
           {step === "sources" ? (
             <ProjectSourcePicker
               initialQuery={query}
-              linking={linking}
+              purpose={linking ? "link" : "team"}
               allowLocal={!touch && Boolean(projectRepositoryPort.maybe())}
               onSelect={openSource}
             />

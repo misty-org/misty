@@ -11,6 +11,8 @@ export type BotSiteConfig = {
 
 export type BotCardSpec = {
   job: string;
+  /** How the Bot talks, in the owner's words. */
+  manner?: string;
   provider: string;
   model: string;
   usual_space_id: string | null;
@@ -27,6 +29,8 @@ export type BotCardSpec = {
   daily_usd_limit_cents: number;
   default_device_id: string | null;
   automations_summary: string[];
+  /** Commands and apps run in a small computer of the Bot's own. Left out when off. */
+  own_computer?: boolean;
 };
 
 export type SignedBotRecord = {
@@ -36,6 +40,8 @@ export type SignedBotRecord = {
   name: string;
   avatar: string;
   thread_id: string;
+  /** The Bot that shares a big job out to the others. One per owner. */
+  is_lead: boolean;
   provider: string;
   model: string;
   instructions: string;

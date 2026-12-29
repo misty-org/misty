@@ -1,8 +1,11 @@
+import { forgetBotChanges } from "@/bots/bot_change_reads";
 import { forgetInbox } from "@/repository/inbox_store";
 import { forgetReviews } from "@/repository/review_store";
+import { useHomeTab } from "@/shell/home_tab";
 import { forgetReads } from "@/workspaces/project_reads";
+import { useMoveWorkspacesPrompt } from "@/workspaces/move_workspaces";
 import { forgetFolders } from "@/workspaces/projects";
-import { forgetAccountFolder, setKeeping } from "./account_folder";
+import { accountFile, forgetAccountFolder, setKeeping } from "./account_folder";
 import { useAccount } from "./account_store";
 import { useAgents } from "./agent_store";
 import { useBots } from "./bot_store";
@@ -11,12 +14,14 @@ import { useChats } from "./chat_store";
 import { useDeviceTrust } from "./device_trust_store";
 import { useDraftFiles } from "./draft_files";
 import { useEmojiUse } from "./emoji_store";
+import { useExtensionCache } from "./extension_cache";
 import { useLibrary } from "./library_store";
 import { forgetLinkPreviews } from "./link_previews";
-import { useMemory } from "./memory_store";
 import { useNotices } from "./notice_store";
+import { usePermissions } from "./permission_store";
 import { dropPictures } from "./phone_storage";
 import { useSearchUses } from "./search_store";
+import { useShared } from "./shared_store";
 import { forgetSpaceFiles } from "./space_files";
 import { useSpaces } from "./space_store";
 import { useStore } from "./store";
@@ -36,16 +41,21 @@ function forgetAccount() {
   clear(useStore);
   clear(useBots);
   clear(useCalendar);
-  clear(useMemory);
   clear(useDeviceTrust);
   clear(useAgents);
   clear(useNotices);
+  clear(usePermissions);
+  clear(useShared);
   clear(useSearchUses);
   clear(useEmojiUse);
+  clear(useExtensionCache);
   clear(useWorkspaceList);
+  clear(useMoveWorkspacesPrompt);
+  clear(useHomeTab);
   clear(useThreads);
   clear(useDraftFiles);
   forgetReads();
+  forgetBotChanges();
   forgetFolders();
   forgetReviews();
   forgetInbox();
@@ -53,6 +63,13 @@ function forgetAccount() {
   forgetLinkPreviews();
   void dropPictures();
 }
+
+/** What the Memory page kept here before it was removed. */
+function dropOldMemory() {
+  const file = accountFile("memory-files");
+  if (file.exists) file.delete();
+}
+if (useAccount.getState().account) dropOldMemory();
 
 useAccount.subscribe((state, before) => {
   if (state.account?.id === before.account?.id) return;
@@ -62,5 +79,8 @@ useAccount.subscribe((state, before) => {
     forgetAccount();
     forgetAccountFolder(before.account.id);
   }
-  if (state.account) setKeeping(true);
+  if (state.account) {
+    setKeeping(true);
+    dropOldMemory();
+  }
 });

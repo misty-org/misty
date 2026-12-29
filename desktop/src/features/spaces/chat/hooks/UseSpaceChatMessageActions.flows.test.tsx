@@ -162,17 +162,21 @@ describe("sending in the Space's chat", () => {
     );
   });
 
-  it("shows a failed message in the store when sending can't start", async () => {
-    useSpacesStore.setState({ messagesBySpace: {} });
-    const beforeSend = vi.fn(async () => {
-      throw new Error("No engine");
-    });
-    const { hook } = setup({ conversationId: "", beforeSend } as never);
+  it("starts what follows a message only once the server has it", async () => {
+    const afterSend = vi.fn();
+    const storeSendMessage = vi.fn(async () => message("sent", { sender_user_id: "me" }));
+    const { hook } = setup({ conversationId: "", afterSend, storeSendMessage } as never);
     await act(async () => {
       await hook.result.current.submit(form);
     });
-    expect(useSpacesStore.getState().error).toBe("No engine");
-    expect(useSpacesStore.getState().messagesBySpace.s?.[0].local_delivery_state).toBe("failed");
+    expect(afterSend).toHaveBeenCalledWith(expect.objectContaining({ id: "sent" }));
+
+    afterSend.mockClear();
+    storeSendMessage.mockRejectedValue(new Error("offline"));
+    await act(async () => {
+      await hook.result.current.submit(form);
+    });
+    expect(afterSend).not.toHaveBeenCalled();
   });
 
   it("leaves a store failure to the store", async () => {

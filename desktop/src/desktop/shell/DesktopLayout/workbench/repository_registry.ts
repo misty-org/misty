@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { accountGlobalKey, createDeviceSettingMap } from "@/shared/lib/device_setting_map";
+import { spaceWindow } from "@/features/app-windows";
 import { folderOn, hostOf, parseRemoteFolder } from "@misty/work/project/remote_folder";
 
 export interface LocalRepositoryEntry {
@@ -14,6 +15,8 @@ export interface LocalRepositoryEntry {
   hidden?: boolean;
   folded?: boolean;
   addedAt: number;
+  /** The Spaces whose Work lists it. One from before that has none, and shows in each. */
+  spaceIds?: string[];
 }
 
 const empty: LocalRepositoryEntry[] = [];
@@ -65,6 +68,9 @@ export function normalizeRepositoryList(raw: unknown): LocalRepositoryEntry[] | 
         typeof entry.addedAt === "number" && Number.isFinite(entry.addedAt) && entry.addedAt > 0
           ? entry.addedAt
           : 0,
+      ...(Array.isArray(entry.spaceIds) && entry.spaceIds.length
+        ? { spaceIds: entry.spaceIds.filter((id) => typeof id === "string" && id).slice(0, 50) }
+        : {}),
     });
   }
   return out;
@@ -125,9 +131,12 @@ export function addLocalRepository(
     path: string;
     name?: string;
     isGit?: boolean;
+    /** The Space it is added to. Left out, the window's. */
+    spaceId?: string | null;
   },
 ): LocalRepositoryEntry | undefined {
   const path = normalizeRepositoryPath(input.path);
+  const spaceId = input.spaceId === undefined ? spaceWindow().spaceId : input.spaceId;
   if (!path) return undefined;
   let result: LocalRepositoryEntry | undefined;
   storage.set(scope, (prev = empty) => {
@@ -138,6 +147,10 @@ export function addLocalRepository(
         name: input.name?.trim() || existing.name,
         isGit: input.isGit ?? existing.isGit,
         hidden: false,
+        // One without Spaces shows in each already.
+        ...(spaceId && existing.spaceIds
+          ? { spaceIds: [...new Set([...existing.spaceIds, spaceId])] }
+          : {}),
       };
       return prev.map((item) => (item.id === existing.id ? result! : item));
     }
@@ -148,6 +161,7 @@ export function addLocalRepository(
       isGit: input.isGit ?? true,
       executionHostId: hostOf(path),
       addedAt: Date.now(),
+      ...(spaceId ? { spaceIds: [spaceId] } : {}),
     };
     return [...prev, result];
   });
@@ -157,7 +171,9 @@ export function addLocalRepository(
 export function updateLocalRepository(
   scope: string,
   id: string,
-  patch: Partial<Pick<LocalRepositoryEntry, "name" | "isGit" | "pinned" | "hidden" | "folded">>,
+  patch: Partial<
+    Pick<LocalRepositoryEntry, "name" | "isGit" | "pinned" | "hidden" | "folded" | "spaceIds">
+  >,
 ) {
   storage.set(scope, (prev = empty) =>
     prev.map((item) =>

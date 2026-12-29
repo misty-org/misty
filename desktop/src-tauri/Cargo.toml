@@ -1,5 +1,5 @@
 [package]
-name = "misty"
+name = "misty-desktop"
 version = "0.1.0-beta.1"
 description = "Misty native application shell"
 authors = ["Misty Contributors"]
@@ -12,24 +12,14 @@ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("cargo-cli
 
 # One workspace for Misty and its misty-agents program: one Cargo.lock, one target/ and one feature
 # resolution, so a dependency they share compiles once. `cargo build` builds the app; misty-agents is a
-# package of its own (crates/agents), so the app never links the agents host or needs Zig for it:
+# package of its own (crates/misty-agents), so the app never links the agents host or needs Zig for it:
 # `cargo build -p misty-agents` (npm run tauri does it) builds the worker, shell and host beside it.
 [workspace]
 resolver = "2"
 members = [
-    "crates/documents",
-    "crates/files",
-    "crates/project",
-    "crates/protocol",
-    "crates/storage",
-    "crates/host",
-    "crates/engine",
-    "crates/agents",
-    "crates/session",
-    "crates/link-preview",
-    "crates/thread-folder",
-    "crates/cef",
-    "crates/tools",
+    "crates/misty-core",
+    "crates/misty-cef",
+    "crates/misty-agents",
 ]
 
 [lib]
@@ -42,7 +32,7 @@ name = "misty-desktop"
 path = "src/main.rs"
 
 [build-dependencies]
-tauri-build = { version = "2", features = [] }
+tauri-build = { version = "3.0.0-alpha.5", features = [] }
 
 [dependencies]
 base64 = "0.22"
@@ -52,41 +42,26 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 uuid = { version = "1", features = ["v4"] }
 psl = "2"
 url = "2"
-# The device's proof of possession for its Misty session (DPoP, RFC 9449): an ES256 key in the OS keychain.
-session = { path = "crates/session" }
-tauri-plugin-deep-link = "2"
+# Misty's consolidated internal crates:
+misty-core = { path = "crates/misty-core", features = ["full", "sources", "tauri"] }
+misty-agents = { path = "crates/misty-agents", default-features = false }
+tauri-plugin-deep-link = "3.0.0-alpha.3"
 percent-encoding = "2"
-tauri = { version = "2", features = ["protocol-asset", "macos-private-api"] }
-tauri-plugin-auth-session = "0.2.2"
-tokio = { version = "1", features = ["macros", "sync"] }
-reqwest = { version = "0.13.4", default-features = false, features = ["cookies", "json", "rustls-no-provider", "stream"] }
-
-[target.'cfg(not(any(target_os = "ios", target_os = "android")))'.dependencies]
+tauri = { version = "3.0.0-alpha.7", features = ["protocol-asset", "tray-icon", "image-png", "unstable", "gtk4"] }
+raw-window-handle = "0.6"
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt", "rt-multi-thread", "sync", "time"] }
+reqwest = { version = "0.13.4", default-features = false, features = ["cookies", "json", "query", "rustls-no-provider", "socks", "stream"] }
 aes-gcm = "0.10"
-# Fuzzy scoring for an agent's recall (pure Rust, the matcher Helix uses).
-nucleo-matcher = "0.3"
 regex = "1"
 # A small local HTTP server: routing, state/path extractors and raw responses.
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
-# Misty's own MCP server for the engines: the official Rust MCP SDK over Streamable HTTP (Apache-2.0).
-rmcp = { version = "3.12", default-features = false, features = ["server", "transport-streamable-http-server"] }
 arboard = "3.6.1"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 dirs = "6.0.0"
 hex = "0.4"
-storage = { path = "crates/storage" }
-documents = { path = "crates/documents" }
-protocol = { path = "crates/protocol" }
-shell = { path = "crates/shell" }
 # The in-page agent runtime, from the browser harness in harness/.
-misty_page_runtime = { path = "../../harness/crates/page-runtime" }
-misty-cef = { path = "crates/cef" }
-files = { path = "crates/files", features = ["tauri"] }
-project = { path = "crates/project" }
-link-preview = { path = "crates/link-preview" }
-thread-folder = { path = "crates/thread-folder" }
-engine = { path = "crates/engine" }
-misty-tools = { path = "crates/tools" }
+misty-page-runtime = { path = "../../harness/crates/page-runtime" }
+misty-cef = { path = "crates/misty-cef", features = ["devtools", "unstable"] }
 misty-canvas-model = { path = "../../packages/canvas/crates/misty-canvas-model" }
 yrs = { version = "0.28", features = ["sync"] }
 misty-office = { path = "../../packages/office" }
@@ -97,23 +72,16 @@ sha2 = "0.10"
 blake3 = "1"
 bytes = "1"
 tempfile = "3"
-tauri = { version = "2", features = ["protocol-asset", "macos-private-api", "tray-icon", "image-png", "unstable"] }
-tauri-plugin-dialog = "2"
-tauri-plugin-opener = "2"
-tauri-plugin-single-instance = { version = "2.4.3", features = ["deep-link"] }
-tauri-plugin-updater = "2.10.1"
+tauri-plugin-dialog = { version = "3.0.0-alpha.4", default-features = false, features = ["xdg-portal"] }
+tauri-plugin-opener = "3.0.0-alpha.3"
+tauri-plugin-single-instance = { version = "3.0.0-alpha.3", features = ["deep-link"] }
+tauri-plugin-updater = "3.0.0-alpha.3"
 thiserror = "2"
-tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt", "rt-multi-thread", "sync", "time"] }
-reqwest = { version = "0.13.4", default-features = false, features = ["json", "query", "rustls-no-provider", "socks", "stream"] }
 rusqlite = { version = "0.32", features = ["bundled"] }
-# The terminal panel beside a chat runs the person's shell on a real pseudo-terminal.
-misty-pty = { path = "crates/pty" }
 # The panels beside a chat: libgit2 for reading a folder's Git state and writing its index
-# (MIT/Apache-2.0 bindings; libgit2 is GPL-2.0 with the linking exception), ripgrep's walker for
-# .gitignore-aware search (MIT/Unlicense) and the OS trash (MIT). Fetching and pushing run the git
-# program. libgit2's HTTPS would link OpenSSL, which most Macs don't have.
+# (MIT/Apache-2.0 bindings; libgit2 is GPL-2.0 with the linking exception) and the OS trash (MIT).
+# Fetching and pushing run the git program. libgit2's HTTPS would link OpenSSL, which most Macs don't have.
 git2 = { version = "0.20", default-features = false, features = ["vendored-libgit2"] }
-ignore = "0.4"
 trash = "5"
 zeroize = "1"
 image = { version = "0.25.10", default-features = false, features = ["hdr", "png", "pnm", "jpeg", "webp"] }
@@ -127,78 +95,71 @@ toml = "1"
 toml_edit = "0.25"
 sysinfo = "0.36.1"
 which = "7"
+tar = "0.4"
+# Gzipped tar archives in Files (MIT/Apache-2.0).
+flate2 = "1"
 zip = { version = "4", default-features = false, features = ["deflate"] }
 # Following Antigravity's subagent folders as they change (CC0-1.0).
 notify = { version = "6", default-features = false, features = ["macos_fsevent"] }
+# Files, the file manager (src/files). TypeScript types for its operations made at test time (MIT),
+# a names-only, typo-tolerant search index of the home folder (MIT), dragging files out to other
+# apps (MIT/Apache-2.0), one resumable stream of file events, and thumbnails from the system.
+ts-rs = { version = "10", features = ["no-serde-warnings"] }
+tantivy = { version = "0.26.2", default-features = false, features = ["mmap", "lz4-compression", "columnar-zstd-compression"] }
 
 [target.'cfg(any(target_os = "macos", windows))'.dependencies]
-# Confined helpers: Seatbelt on macOS, an AppContainer and Job object on Windows.
-files = { path = "crates/files" }
 # A call's shared screen audio: the system's or one app's sound while a screen is shared.
 # Screen capture for Buddy and captures.
 xcap = "0.9"
 # Buddy: mouse and keyboard input for an outside engine's screen control (MIT).
 enigo = "0.6"
+# Dragging files out of Files into other apps (GTK3-only on Linux, incompatible with GTK4).
+drag = "2.1.1"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # System notices that open their chat when clicked.
 notify-rust = "4"
-# Reloads a window whose page crashed.
-webkit2gtk = "2.0"
+# Which apps open a file, from the desktop's own list (MIT).
+gio = "0.18"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-core-audio-types = { version = "0.3.2", default-features = false, features = ["std", "objc2", "CoreAudioBaseTypes"] }
 objc2-core-audio = { version = "0.3.2", default-features = false, features = ["std", "objc2", "block2", "dispatch2", "objc2-core-audio-types", "objc2-foundation", "AudioHardware"] }
 objc2-avf-audio = { version = "0.3.2", default-features = false, features = ["std", "block2", "objc2-core-audio-types", "AVAudioBuffer", "AVAudioConverter", "AVAudioEngine", "AVAudioFormat", "AVAudioIONode", "AVAudioNode", "AVAudioTime", "AVAudioTypes"] }
-objc2-av-foundation = { version = "0.3.2", default-features = false, features = ["std", "block2", "AVCaptureDevice", "AVMediaFormat"] }
-libc = "0.2"
+objc2-av-foundation = { version = "0.3.2", default-features = false, features = ["std", "block2", "AVCaptureDevice", "AVMediaFormat", "objc2-core-media", "objc2-core-graphics"] }
 # System notices that open their chat when clicked (agents/run_control/run_notices.rs).
 mac-notification-sys = "0.6.15"
 block2 = "0.6.2"
-cocoa = "0.26"
 core-graphics = "0.24"
 core-foundation = "0.10"
-objc = "0.2.7"
 objc2 = "0.6.4"
 dispatch2 = "0.3.1"
-objc2-app-kit = { version = "0.3.2", default-features = false, features = ["NSAccessibility", "NSAnimation", "NSAnimationContext", "NSAppearance", "NSApplication", "NSBezierPath", "NSBitmapImageRep", "NSButton", "NSButtonCell", "NSCell", "NSColor", "NSControl", "NSDragging", "NSDraggingItem", "NSDraggingSession", "NSEvent", "NSFont", "NSFontDescriptor", "NSGraphics", "NSGraphicsContext", "NSImage", "NSImageRep", "NSLayoutConstraint", "NSMenu", "NSMenuItem", "NSPanel", "NSParagraphStyle", "NSPasteboard", "NSPasteboardItem", "NSPopover", "NSResponder", "NSRunningApplication", "NSScreen", "NSScrollView", "NSText", "NSTextField", "NSTextFieldCell", "NSTextInputClient", "NSTrackingArea", "NSView", "NSWindow", "NSWindowController", "NSWorkspace", "block2", "libc", "objc2-core-foundation", "objc2-core-graphics", "objc2-core-image", "std"] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["NSAccessibility", "NSAnimation", "NSAnimationContext", "NSAppearance", "NSApplication", "NSBezierPath", "NSBitmapImageRep", "NSButton", "NSButtonCell", "NSCell", "NSColor", "NSControl", "NSDragging", "NSDraggingItem", "NSDraggingSession", "NSEvent", "NSFont", "NSFontDescriptor", "NSGraphics", "NSGraphicsContext", "NSImage", "NSImageRep", "NSLayoutConstraint", "NSMenu", "NSMenuItem", "NSPanel", "NSParagraphStyle", "NSPasteboard", "NSPasteboardItem", "NSPopover", "NSResponder", "NSRunningApplication", "NSScreen", "NSScrollView", "NSSharingService", "NSText", "NSTextField", "NSTextFieldCell", "NSTextInputClient", "NSTrackingArea", "NSView", "NSWindow", "NSWindowController", "NSWorkspace", "block2", "libc", "objc2-core-foundation", "objc2-core-graphics", "objc2-core-image", "std"] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSData", "NSBundle", "NSDictionary", "NSError", "NSObject", "NSProcessInfo", "NSUserDefaults", "NSUUID", "NSString", "NSURL", "NSURLResponse", "NSHTTPCookie", "NSDate", "NSSet", "NSJSONSerialization", "NSNotification", "NSNull", "NSFileHandle", "NSFileManager", "NSPathUtilities", "NSRegularExpression", "NSLocale", "NSCharacterSet", "NSRange", "NSValue", "NSOrderedSet", "NSTask", "NSURLRequest", "NSThread", "NSRunLoop", "NSGeometry", "NSEnumerator", "NSTimer", "NSOperation", "block2", "NSObjCRuntime"] }
-objc2-web-kit = { version = "0.3.2", default-features = false, features = ["WKSecurityOrigin", "WKSnapshotConfiguration", "WKFindConfiguration", "WKFindResult", "objc2-core-foundation", "WKContentWorld", "WKFrameInfo", "WKScriptMessage", "WKScriptMessageHandler", "objc2-app-kit", "WKWebView", "WKWebViewConfiguration", "WKUserContentController", "WKUserScript", "WKNavigationResponse", "WKNavigationDelegate", "WKHTTPCookieStore", "WKWebsiteDataStore", "block2", "WKNavigationAction", "WKNavigation", "WKWebsiteDataRecord", "WKDownload", "WKUIDelegate", "WKWindowFeatures", "WKError"] }
 # Agent pointer, mist, desktop control and capture (src/agents/*/macos).
 objc2-quartz-core = "0.3.2"
 objc2-core-graphics = "0.3.2"
-objc2-core-foundation = { version = "0.3.2", features = ["CFDictionary", "std"] }
+objc2-core-foundation = { version = "0.3.2", features = ["CFDictionary", "std", "CFBase", "CFData", "CFError", "CFNumber", "CFString"] }
+objc2-security = { version = "0.3.2", default-features = false, features = ["std", "SecAccessControl", "SecBase", "SecItem", "SecKey"] }
 objc2-application-services = "0.3.2"
+objc2-core-services = { version = "0.3.2", default-features = false, features = ["std", "FSEvents", "dispatch2"] }
+objc2-core-media = "0.3.2"
+objc2-image-io = "0.3.2"
+objc2-quick-look-thumbnailing = "0.3.2"
 
 [target.'cfg(windows)'.dependencies]
 wasapi = "0.24"
 # Run notices on Windows; macOS uses mac-notification-sys and Linux notify-rust.
-tauri-plugin-notification = "2.3.3"
+tauri-plugin-notification = "3.0.0-alpha.3"
 image = { version = "0.25.10", default-features = false, features = ["bmp", "gif", "jpeg", "tga", "webp"] }
 # The engine layer reads the live User/Machine PATH from the registry (MIT).
 winreg = "0.55"
 # Plain paths, not \\?\ ones, when comparing folders.
 dunce = "1"
 # Confined helpers and agent commands (AppContainer and Job objects).
-webview2-com = "0.39"
-windows = { version = "0.62", features = ["Foundation", "Foundation_Collections", "Storage", "Storage_Streams", "Graphics", "Graphics_Capture", "Graphics_DirectX", "Graphics_DirectX_Direct3D11", "Win32_Foundation", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Gdi", "Win32_Media_MediaFoundation", "Win32_Security", "Win32_Security_Cryptography", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Console", "Win32_System_Com_StructuredStorage", "Win32_System_JobObjects", "Win32_System_Ole", "Win32_System_Threading", "Win32_System_Variant", "Win32_System_WinRT", "Win32_System_WinRT_Direct3D11", "Win32_System_WinRT_Graphics_Capture", "Win32_UI_Accessibility", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
-windows-sys = { version = "0.59", features = ["Wdk_Storage_FileSystem", "Win32_Devices_DeviceAndDriverInstallation", "Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_NetworkManagement_WNet", "Win32_Security", "Win32_Security_Isolation", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Console", "Win32_System_Diagnostics_Debug", "Win32_System_Diagnostics_ToolHelp", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_JobObjects", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Power", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_SystemServices", "Win32_System_Threading", "Win32_System_WindowsProgramming", "Win32_UI_Accessibility", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
-
-[target.'cfg(any(target_os = "ios", target_os = "macos"))'.dependencies]
-objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFBase", "CFData", "CFDictionary", "CFError", "CFNumber", "CFString"] }
-objc2-security = { version = "0.3.2", default-features = false, features = ["std", "SecAccessControl", "SecBase", "SecItem", "SecKey"] }
-
-[target.'cfg(target_os = "ios")'.dependencies]
-objc2 = "0.6.5"
-block2 = "0.6.2"
-objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "objc2", "CFCGTypes"] }
-objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "block2", "NSData", "NSDictionary", "NSError", "NSFileManager", "NSGeometry", "NSNotification", "NSObject", "NSOperation", "NSString", "NSURL", "NSValue"] }
-objc2-ui-kit = { version = "0.3.2", default-features = false, features = ["std", "block2", "objc2-core-foundation", "UIAccessibility", "UIApplication", "UIContentSizeCategory", "UIDevice", "UIFeedbackGenerator", "UIFont", "UIFontMetrics", "UIGeometry", "UIGestureRecognizer", "UIImpactFeedbackGenerator", "UIInterface", "UINotificationFeedbackGenerator", "UIPinchGestureRecognizer", "UIResponder", "UIScrollView", "UISelectionFeedbackGenerator", "UITraitCollection", "UIView", "UIViewController", "UIWindow", "objc2-user-notifications"] }
-objc2-user-notifications = { version = "0.3.2", default-features = false, features = ["std", "bitflags", "block2", "UNError", "UNNotification", "UNNotificationContent", "UNNotificationRequest", "UNNotificationResponse", "UNNotificationSettings", "UNNotificationSound", "UNNotificationTrigger", "UNUserNotificationCenter"] }
-
-[target.'cfg(target_os = "android")'.dependencies]
-jni = "0.21.1"
-ndk-context = "0.1.1"
+windows = { version = "0.62", features = ["ApplicationModel_DataTransfer", "Foundation", "Foundation_Collections", "Storage", "Storage_Streams", "Graphics", "Graphics_Capture", "Graphics_DirectX", "Graphics_DirectX_Direct3D11", "Win32_Foundation", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Gdi", "Win32_Media_MediaFoundation", "Win32_Security", "Win32_Security_Cryptography", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Console", "Win32_System_Com_StructuredStorage", "Win32_System_JobObjects", "Win32_System_Ole", "Win32_System_Threading", "Win32_System_Variant", "Win32_System_WinRT", "Win32_System_WinRT_Direct3D11", "Win32_System_WinRT_Graphics_Capture", "Win32_UI_Accessibility", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.59", features = ["Wdk_Storage_FileSystem", "Win32_Devices_DeviceAndDriverInstallation", "Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_NetworkManagement_WNet", "Win32_Security", "Win32_Security_Isolation", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Console", "Win32_System_DataExchange", "Win32_System_Diagnostics_Debug", "Win32_System_Diagnostics_ToolHelp", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_JobObjects", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Power", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_SystemServices", "Win32_System_Threading", "Win32_System_WindowsProgramming", "Win32_UI_Accessibility", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows-collections = "0.3"
 
 [features]
 custom-protocol = ["tauri/custom-protocol"]
@@ -217,6 +178,9 @@ debug = false
 # Unoptimized, decoding one retina screenshot takes about 2s instead of 25ms.
 # The image codecs build optimized in dev too; they are built once and never
 # stepped into.
+# Workflows run in this JavaScript engine, which is written in C.
+[profile.dev.package.rquickjs-sys]
+opt-level = 3
 [profile.dev.package.image]
 opt-level = 3
 [profile.dev.package.png]
@@ -417,8 +381,8 @@ opt-level = 3
 ctor = "0.8"
 p256 = { version = "0.13", default-features = false, features = ["ecdsa", "std"] }
 # The engine layer's tests drive commands on Tauri's mock runtime and pause tokio's clock.
-tauri = { version = "2", features = ["test"] }
+tauri = { version = "3.0.0-alpha.7", features = ["test"] }
 tokio = { version = "1", features = ["test-util"] }
-files = { path = "crates/files", features = ["test-fixtures"] }
+misty-core = { path = "crates/misty-core", features = ["full", "sources", "tauri", "test-fixtures"] }
 # Build fixtures/reference decoders without shipping these codecs in the macOS host.
 image = { version = "0.25.10", default-features = false, features = ["bmp", "gif", "jpeg", "tga", "webp"] }

@@ -2,7 +2,7 @@
 //! The existing checked walker handles path policy, disappearing directories and no-follow
 //! traversal.
 use super::{lock, person_window, ModeOwner};
-use files::disk::{placeholder_flags, walk::walk, ItemKind, WalkFlow, WalkFor};
+use misty_core::files::disk::{placeholder_flags, walk::walk, ItemKind, WalkFlow, WalkFor};
 use serde::Serialize;
 use std::{
     collections::{HashMap, HashSet},
@@ -110,7 +110,7 @@ fn measure(
     if cancelled.load(Ordering::Relaxed) || !still_owner() {
         return Err(STOPPED.into());
     }
-    walk(root, files::Access::Read, WalkFor::Person, &mut |step| {
+    walk(root, misty_core::files::Access::Read, WalkFor::Person, &mut |step| {
         if cancelled.load(Ordering::Relaxed) || (visited % 1024 == 0 && !still_owner()) {
             cancelled.store(true, Ordering::Relaxed);
             return Ok(WalkFlow::Stop);
@@ -198,8 +198,8 @@ mod tests {
     #[test]
     fn measurement_never_returns_late_or_silently_incomplete_results() {
         let dir = tempfile::tempdir().unwrap();
-        let root = files::fs::canonicalize(dir.path()).unwrap();
-        files::fs::write(root.join("private-file-name"), "123").unwrap();
+        let root = misty_core::files::fs::canonicalize(dir.path()).unwrap();
+        misty_core::files::fs::write(root.join("private-file-name"), "123").unwrap();
         let cancel = AtomicBool::new(false);
         let size = measure(&root, &cancel, || true, 10).unwrap();
         assert_eq!((size.files, size.bytes, size.partial), (1, 3, false));
@@ -216,11 +216,11 @@ mod tests {
     #[test]
     fn no_symlink_traversal_or_hard_link_double_counting() {
         let dir = tempfile::tempdir().unwrap();
-        let root = files::fs::canonicalize(dir.path()).unwrap();
-        files::fs::write(root.join("a"), "data").unwrap();
+        let root = misty_core::files::fs::canonicalize(dir.path()).unwrap();
+        misty_core::files::fs::write(root.join("a"), "data").unwrap();
         std::fs::hard_link(root.join("a"), root.join("b")).unwrap();
         let other = tempfile::tempdir().unwrap();
-        files::fs::write(other.path().join("outside"), "outside").unwrap();
+        misty_core::files::fs::write(other.path().join("outside"), "outside").unwrap();
         std::os::unix::fs::symlink(other.path(), root.join("link")).unwrap();
         std::os::unix::fs::symlink(&root, root.join("loop")).unwrap();
         let size = measure(&root, &AtomicBool::new(false), || true, 100).unwrap();

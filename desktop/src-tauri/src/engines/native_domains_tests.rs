@@ -39,15 +39,15 @@ impl Project {
 
 #[test]
 fn the_domains_without_a_window_are_served_here() {
-    for tool in [
-        "app.misty.worktree",
-        "app.misty.device",
-        "app.misty.forge",
-        "app.misty.memory",
-    ] {
+    for tool in ["app.misty.worktree", "app.misty.device", "app.misty.forge"] {
         assert!(served(tool).is_some(), "{tool}");
     }
-    for tool in ["app.misty.docs", "worktree", "files.list"] {
+    for tool in [
+        "app.misty.docs",
+        "app.misty.memory",
+        "worktree",
+        "files.list",
+    ] {
         assert!(served(tool).is_none(), "{tool}");
     }
 }
@@ -97,7 +97,7 @@ fn bots_cannot_merge_prs_or_push_protected_branches() {
         true,
     )
     .is_err());
-    let primary = misty_tools::DEFAULT_PROTECTED_BRANCHES[0];
+    let primary = misty_agents::tools::DEFAULT_PROTECTED_BRANCHES[0];
     let primary_upper = primary.to_ascii_uppercase();
     for branch in [primary, primary_upper.as_str(), "master", "Master"] {
         let err = run(

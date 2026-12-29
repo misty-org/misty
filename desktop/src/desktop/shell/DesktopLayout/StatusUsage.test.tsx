@@ -24,6 +24,7 @@ vi.mock("@/features/settings", () => ({
   openSettings: world.settings,
   useSettingsStore: { getState: () => ({ shortcuts: null }) },
 }));
+vi.mock("@/shared/lib/hub_route", () => ({ openHubSection: world.settings }));
 vi.mock("@/shared/shortcuts/bindings", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   detectShortcutPlatform: () => "macos" as const,
@@ -58,9 +59,10 @@ afterEach(cleanup);
 
 it("uses a fresh snapshot on mount and asks Codex for live limits on refresh", async () => {
   render(<StatusUsage />);
-  const trigger = await screen.findByRole("button", { name: "Usage, Codex 24% used" });
+  const codex = await screen.findByRole("button", { name: "Codex, 24% used" });
   expect(world.read).toHaveBeenCalledWith("engine_cached_usage_limits");
-  fireEvent.click(trigger);
+  fireEvent.click(codex);
+  fireEvent.click(await screen.findByRole("button", { name: "All agents" }));
   expect(await screen.findByText("Waiting for a local Claude Code usage report.")).toBeTruthy();
   expect(screen.getByText("5-hour 24%")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Refresh usage" }));
@@ -78,8 +80,8 @@ it("does not fall back to starting a CLI on older builds or echo native errors",
   world.read.mockRejectedValue(new Error("unsupported command: private diagnostic text"));
   world.profile = "old-build";
   render(<StatusUsage />);
-  const trigger = await screen.findByRole("button", { name: /Could not read local usage/ });
-  fireEvent.click(trigger);
+  const alertTrigger = await screen.findByRole("button", { name: /Could not read local usage/ });
+  fireEvent.click(alertTrigger);
   expect(await screen.findByRole("alert")).toBeTruthy();
   expect(document.body.textContent).not.toContain("private diagnostic");
   expect(world.read.mock.calls).toEqual([["engine_cached_usage_limits"]]);
@@ -88,22 +90,23 @@ it("does not fall back to starting a CLI on older builds or echo native errors",
 it("persists visibility and display preferences separately for each profile", async () => {
   world.profile = "owner-a";
   const { rerender } = render(<StatusUsage />);
-  const trigger = await screen.findByRole("button", { name: "Usage, Codex 24% used" });
+  const trigger = await screen.findByRole("button", { name: "Codex, 24% used" });
   fireEvent.click(trigger);
   fireEvent.click(await screen.findByRole("radio", { name: "Remaining" }));
   await waitFor(() => expect(JSON.stringify(world.persisted)).toContain("remaining"));
   fireEvent.click(screen.getByRole("switch", { name: /Show Codex/ }));
   await waitFor(() => expect(JSON.stringify(world.persisted)).toContain("codex"));
-  expect(trigger.getAttribute("aria-label")).toBe("Usage");
+  expect(screen.queryByRole("button", { name: /^Codex,/ })).toBeNull();
   world.profile = "owner-b";
   rerender(<StatusUsage />);
-  expect(await screen.findByRole("button", { name: "Usage, Codex 24% used" })).toBeTruthy();
+  expect(await screen.findByRole("button", { name: "Codex, 24% used" })).toBeTruthy();
   world.profile = "owner-a";
   rerender(<StatusUsage />);
-  fireEvent.click(screen.getByRole("button", { name: "Usage" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Claude Code, no usage data" }));
   expect(
     (await screen.findByRole("radio", { name: "Remaining" })).getAttribute("aria-checked"),
   ).toBe("true");
+  fireEvent.click(screen.getByRole("button", { name: "All agents" }));
   expect(screen.getByRole("switch", { name: /Show Codex/ }).getAttribute("aria-checked")).toBe(
     "false",
   );
@@ -118,10 +121,8 @@ it.each([
     world.profile = "checks-" + id;
     world.read.mockResolvedValue({ providers: [{ id, status: "noData", windows: [] }] });
     render(<StatusUsage />);
-    fireEvent.click(await screen.findByRole("button", { name: "Usage" }));
-    const provider = await screen.findByRole("button", { name: label });
-    fireEvent.click(provider);
-    const check = screen.getByRole("button", { name: "Check with " + label });
+    fireEvent.click(await screen.findByRole("button", { name: `${label}, no usage data` }));
+    const check = await screen.findByRole("button", { name: "Check with " + label });
     fireEvent.click(check);
     expect(screen.getByText(new RegExp(command))).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
@@ -144,9 +145,8 @@ it("discards a pending CLI confirmation after changing profiles", async () => {
   world.profile = "confirm-first";
   world.read.mockResolvedValue({ providers: [{ id: "grok", status: "noData", windows: [] }] });
   const { rerender } = render(<StatusUsage />);
-  fireEvent.click(await screen.findByRole("button", { name: "Usage" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Grok" }));
-  fireEvent.click(screen.getByRole("button", { name: "Check with Grok" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Grok, no usage data" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Check with Grok" }));
   expect(screen.getByRole("button", { name: "Check usage" })).toBeTruthy();
   world.profile = "confirm-next";
   rerender(<StatusUsage />);
@@ -159,7 +159,7 @@ it("discards a pending CLI confirmation after changing profiles", async () => {
 it("opens the dashboard from the roster, reads only the requested local history and clears it on Space changes", async () => {
   world.profile = "history";
   const { rerender, unmount } = render(<StatusUsage />);
-  fireEvent.click(await screen.findByRole("button", { name: "Usage, Codex 24% used" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Codex, 24% used" }));
   fireEvent.click(await screen.findByRole("button", { name: "Usage dashboard" }));
   expect(await screen.findByRole("dialog", { name: "Usage dashboard" })).toBeTruthy();
   expect(world.suspend).toHaveBeenCalledWith(true, "usage-dashboard");
@@ -206,7 +206,7 @@ it("opens the dashboard from the roster, reads only the requested local history 
 it("opens, changes history and closes by keyboard without starting a CLI", async () => {
   world.profile = "shortcut-profile";
   render(<StatusUsage />);
-  const trigger = await screen.findByRole("button", { name: "Usage, Codex 24% used" });
+  const trigger = await screen.findByRole("button", { name: "Codex, 24% used" });
   const dispatch = (event: KeyboardEvent) => dispatchShortcutEvent(event);
   window.addEventListener("keydown", dispatch, true);
   try {
@@ -242,14 +242,14 @@ it("opens, changes history and closes by keyboard without starting a CLI", async
   }
 });
 
-it("keeps all four enabled provider marks and refresh available without cached readings", async () => {
+it("keeps all four separated provider chips and refresh available without cached readings", async () => {
   world.profile = "no-reports";
   world.read.mockResolvedValue({ providers: [] });
   render(<StatusUsage />);
-  const trigger = await screen.findByRole("button", { name: "Usage" });
-  expect(trigger.querySelectorAll("[data-provider] [data-mark]")).toHaveLength(4);
-  expect(trigger.textContent).toContain("Used");
-  expect(trigger.textContent?.match(/--/g)).toHaveLength(4);
+  const group = await screen.findByRole("group", { name: "Agent usage" });
+  expect(group.querySelectorAll("[data-usage-chip]")).toHaveLength(4);
+  expect(group.querySelectorAll("[data-usage-chip] [data-mark]")).toHaveLength(4);
+  expect(group.textContent?.match(/--/g)).toHaveLength(4);
   fireEvent.click(screen.getByRole("button", { name: "Refresh local usage" }));
   await waitFor(() => expect(world.read).toHaveBeenCalledTimes(2));
 });
@@ -267,8 +267,8 @@ it("shows the reported Codex credit balance alongside the limiting percentage", 
     ],
   });
   render(<StatusUsage />);
-  const trigger = await screen.findByRole("button", { name: /Codex 100% used/ });
-  expect(trigger.textContent).toContain("240 credits");
+  const codex = await screen.findByRole("button", { name: /Codex, 100% used/ });
+  expect(codex.textContent).toContain("240 credits");
 });
 
 it("fills an empty Codex cache from the account RPC without dropping other providers", async () => {
@@ -298,9 +298,10 @@ it("fills an empty Codex cache from the account RPC without dropping other provi
       ],
     });
   render(<StatusUsage />);
-  const trigger = await screen.findByRole("button", {
-    name: /Codex 71% used · 240 credits, Claude Code 8% used/,
+  const codex = await screen.findByRole("button", {
+    name: "Codex, 71% used, 240 credits",
   });
+  expect(screen.getByRole("button", { name: "Claude Code, 8% used" })).toBeTruthy();
   expect(world.read.mock.calls).toEqual([
     ["engine_cached_usage_limits"],
     ["engine_usage_limits", { providers: ["codex"], refresh: false }],
@@ -308,7 +309,7 @@ it("fills an empty Codex cache from the account RPC without dropping other provi
   fireEvent.focus(window);
   await waitFor(() => expect(world.read).toHaveBeenCalledTimes(3));
   expect(world.read).toHaveBeenLastCalledWith("engine_cached_usage_limits");
-  expect(trigger.textContent).toContain("240 credits");
+  expect(codex.textContent).toContain("240 credits");
 });
 
 it("keeps a signed-out Codex result over a stale cached balance on refocus", async () => {
@@ -331,18 +332,18 @@ it("keeps a signed-out Codex result over a stale cached balance on refocus", asy
       providers: [{ id: "codex", status: "signedOut", windows: [] }],
     });
   render(<StatusUsage />);
-  const trigger = await screen.findByRole("button", { name: "Usage, Codex" });
+  const codex = await screen.findByRole("button", { name: "Codex, unavailable" });
   fireEvent.focus(window);
   await waitFor(() => expect(world.read).toHaveBeenCalledTimes(3));
-  expect(trigger.textContent).not.toContain("100 credits");
-  fireEvent.click(trigger);
+  expect(codex.textContent).not.toContain("100 credits");
+  fireEvent.click(codex);
   expect(await screen.findByText("Sign in to the CLI to see usage.")).toBeTruthy();
 });
 
 it("skips the live Codex read when the provider is hidden", async () => {
   world.profile = "hide-codex";
   render(<StatusUsage />);
-  fireEvent.click(await screen.findByRole("button", { name: "Usage, Codex 24% used" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Codex, 24% used" }));
   fireEvent.click(await screen.findByRole("switch", { name: /Show Codex/ }));
   fireEvent.click(screen.getByRole("button", { name: "Refresh usage" }));
   await waitFor(() => expect(world.read).toHaveBeenCalledTimes(3));
@@ -379,12 +380,13 @@ it("fetches empty Claude and Codex together on mount and links Network settings 
       ],
     });
   render(<StatusUsage />);
-  const trigger = await screen.findByRole("button", { name: /Codex 15% used/ });
+  const claude = await screen.findByRole("button", { name: "Claude Code, unavailable" });
+  expect(screen.getByRole("button", { name: "Codex, 15% used" })).toBeTruthy();
   expect(world.read.mock.calls).toEqual([
     ["engine_cached_usage_limits"],
     ["engine_usage_limits", { providers: ["claude", "codex"], refresh: false }],
   ]);
-  fireEvent.click(trigger);
+  fireEvent.click(claude);
   expect(
     await screen.findByText(
       "Could not reach proxy http://127.0.0.1:7890. Check Settings → Network.",
@@ -402,8 +404,8 @@ it("does not echo rejected native errors from live usage reads", async () => {
     })
     .mockRejectedValueOnce(new Error("secret native stack trace"));
   render(<StatusUsage />);
-  const trigger = await screen.findByRole("button", { name: /Claude Code/ });
-  fireEvent.click(trigger);
+  const claude = await screen.findByRole("button", { name: "Claude Code, unavailable" });
+  fireEvent.click(claude);
   expect(await screen.findByText("The CLI could not report usage.")).toBeTruthy();
   expect(document.body.textContent).not.toContain("secret native stack trace");
 });

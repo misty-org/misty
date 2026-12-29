@@ -1,4 +1,5 @@
 import { useAuth } from "@/features/account";
+import { useWorkspaceViewShown } from "@/features/app-windows";
 import { useWorkspaceViewTitleSafe } from "@/shared/lib/workspace_title_port";
 import { withMobileAttachment } from "@/shared/platform/MobileSurface";
 import { EmptyState, ErrorState, PaneLoading, ToolSuspense, lazyTool } from "@misty/ui";
@@ -86,6 +87,7 @@ export function SpaceSectionView(props: {
   const { spaceId, itemId = "" } = props;
   const section = props.section || "tasks";
   const { user, transitioning } = useAuth();
+  const shown = useWorkspaceViewShown();
   const { spaces, snapshotReady, loading, error, load, loadSpace } = useSpacesStore(
     useShallow((state) => ({
       spaces: state.spaces,
@@ -153,7 +155,9 @@ export function SpaceSectionView(props: {
     >
       <ToolSuspense label="Loading page" what="the page">
         {section === "agents" || section === "hub" ? (
-          <Navigate to="/work" replace />
+          shown ? (
+            <Navigate to="/work" replace />
+          ) : null
         ) : section === "tasks" ? (
           <Tasks space={space} initialSearch={props.taskSearch} />
         ) : section === "artifacts" ? (

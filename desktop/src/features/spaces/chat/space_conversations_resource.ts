@@ -7,6 +7,7 @@ import {
   refreshSpaceResource,
   setSpaceResource,
   useSpaceResource,
+  useSpaceResources,
 } from "@/features/spaces/api/space_resource";
 import { coalescedReload, coalescedReloadPending } from "@misty/work/realtime/coalesced_reload";
 
@@ -51,6 +52,17 @@ export function updateSpaceChannelCategories(
 
 export function useSpaceEveryoneUnread(spaceId: string): number {
   return useEveryoneUnread((state) => state.counts[everyoneKey(spaceId)] ?? 0);
+}
+
+/** The conversations of several Spaces, with what is unread for everyone in each. */
+export function useSpacesConversations(spaceIds: readonly string[]) {
+  const { entries } = useSpaceResources(spaceIds.map(path), (at) => load(spaceIds[at]!));
+  const everyone = useEveryoneUnread((state) => state.counts);
+  return spaceIds.map((spaceId, at) => ({
+    spaceId,
+    conversations: entries[at]?.data ?? [],
+    everyoneUnread: everyone[everyoneKey(spaceId)] ?? 0,
+  }));
 }
 
 const reloadKey = (spaceId: string) => `conversations:${spaceId}`;

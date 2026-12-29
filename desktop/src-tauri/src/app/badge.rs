@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock, PoisonError};
 
-use tauri::{AppHandle, Manager, Webview, Wry};
+use tauri::{AppHandle, DynRuntime, Manager, Webview};
 
 const MOST: u32 = 100_000;
 
@@ -22,7 +22,7 @@ pub(crate) fn badge_text(count: u32) -> Option<String> {
 }
 
 #[tauri::command]
-pub fn app_set_badge(webview: Webview, app: AppHandle<Wry>, count: u32) -> Result<(), String> {
+pub fn app_set_badge(webview: Webview, app: AppHandle<DynRuntime>, count: u32) -> Result<(), String> {
     let label = webview.label().to_string();
     if !crate::browser::app_windows::is_person_window(&label) {
         return Err("Only Misty's own windows can change the app's icon.".into());
@@ -44,7 +44,7 @@ fn total_after(open: impl Fn(&str) -> bool, label: String, count: u32) -> u32 {
     counts.values().copied().max().unwrap_or(0)
 }
 
-fn show(app: &AppHandle<Wry>, total: u32) {
+fn show(app: &AppHandle<DynRuntime>, total: u32) {
     let text = badge_text(total);
     super::tray::show_count(app, text.as_deref());
     #[cfg(target_os = "macos")]

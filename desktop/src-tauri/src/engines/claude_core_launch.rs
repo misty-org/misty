@@ -2,8 +2,8 @@ use serde_json::Value;
 
 use super::{
     extra_dirs, extract_absolute_path, folder_sandbox_settings, keep_out,
-    looks_like_permission_denial, record_background_tasks, record_task_update, stage_private_json,
-    stage_private_text, SendRequest, MISTY_TOOL_TIMEOUT_MS,
+    looks_like_permission_denial, record_background_tasks, record_task_update, stage_private_text,
+    SendRequest,
 };
 
 pub(crate) struct CoreLaunch {
@@ -13,6 +13,7 @@ pub(crate) struct CoreLaunch {
     pub(crate) cleanup: Vec<std::path::PathBuf>,
 }
 
+/// The MCP servers are not in here: they carry a token, and `engine` hands them over in a file.
 pub(crate) fn core_launch(req: &SendRequest, launch: &str) -> Result<CoreLaunch, String> {
     let mut args: Vec<std::ffi::OsString> = Vec::new();
     let mut cleanup = Vec::new();
@@ -25,42 +26,14 @@ pub(crate) fn core_launch(req: &SendRequest, launch: &str) -> Result<CoreLaunch,
     keep_out(&mut settings, req)?;
     args.push("--settings".into());
     args.push(settings.to_string().into());
-    let mut mcp_servers = req
-        .mcp_servers
-        .as_ref()
-        .and_then(Value::as_object)
-        .cloned()
-        .unwrap_or_default();
-    if let Some(misty) = mcp_servers.get_mut("misty").and_then(Value::as_object_mut) {
-        misty
-            .entry("timeout")
-            .or_insert(serde_json::json!(MISTY_TOOL_TIMEOUT_MS));
-    }
     let staging = crate::engines::support::paths::app_home().join("claude-staging");
-    if !mcp_servers.is_empty() {
-        let config = serde_json::json!({ "mcpServers": mcp_servers });
-        args.push("--mcp-config".into());
-        if mcp_servers.keys().any(|name| name != "misty") {
-            let path = stage_private_json(&staging, "mcp", &config)?;
-            args.push(path.clone().into());
-            cleanup.push(path);
-        } else {
-            args.push(config.to_string().into());
-        }
-    }
     if launch == "auto" {
         args.push("--allowedTools".into());
         args.push("WebSearch".into());
         args.push("WebFetch".into());
     }
     if let Some(system) = req.system.as_deref() {
-        let path = match stage_private_text(&staging, "system", system) {
-            Ok(path) => path,
-            Err(error) => {
-                crate::engines::cleanup_staged_files(&cleanup);
-                return Err(error);
-            }
-        };
+        let path = stage_private_text(&staging, "system", system)?;
         args.push("--append-system-prompt-file".into());
         args.push(path.clone().into());
         cleanup.push(path);

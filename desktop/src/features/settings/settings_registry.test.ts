@@ -1,5 +1,6 @@
 import "@/setup/settings_sections";
 import { describe, expect, it } from "vitest";
+import { hubSections, isHubSection, type HubSection } from "@/shared/lib/hub_route";
 import { settingDefinitions } from "./device-preferences/registry";
 import {
   settingsAreaEntry,
@@ -34,15 +35,65 @@ describe("settings routing", () => {
     for (const keyword of ["source control", "conventional commits", "review guides", "squash"])
       expect(searchSettings(keyword).some((item) => item.page === "source-control")).toBe(true);
   });
-  it("opens the local Device hub from Devices and simulator search", () => {
-    expect(settingsAreaEntry("devices")?.id).toBe("device-hub");
-    for (const keyword of ["simulator", "emulator", "adb", "xcode"])
-      expect(searchSettings(keyword).some((item) => item.page === "device-hub")).toBe(true);
+  it("finds what moved to the Hub, and keeps none of it here", () => {
+    const moved: Record<string, HubSection> = {
+      simulator: "device-hub",
+      xcode: "device-hub",
+      "pair phone": "mobile-pairing",
+      "terminal readiness": "connections",
+      "remove device": "connections",
+      "remote access": "access",
+      "api key": "engines-channels",
+      "installed engines": "engines-clis",
+      "default engine": "models",
+      "mcp servers": "mcp-servers",
+      "connected apps": "connected-apps",
+      "misty server": "server",
+    };
+    for (const [words, section] of Object.entries(moved))
+      expect(
+        searchSettings(words).filter((item) => item.page === section),
+        words,
+      ).toHaveLength(1);
+    for (const section of Object.keys(hubSections))
+      expect(settingsPage(section as SettingsSection), section).toBeUndefined();
   });
   it("finds what agents may do in folders under Agents", () => {
     expect(settingsPage("agents-lending")?.area).toBe("agents");
     for (const words of ["agent access", "folder grants"])
       expect(searchSettings(words).some((item) => item.page === "agents-lending")).toBe(true);
+  });
+
+  it("finds each storage provider, access, versions and backups under Files", () => {
+    expect(settingsAreaEntry("files")?.id).toBe("files-access");
+    const pages: Record<string, SettingsSection> = {
+      "google drive": "files-google-drive",
+      onedrive: "files-onedrive",
+      dropbox: "files-dropbox",
+      s3: "files-s3",
+      webdav: "files-webdav",
+      sftp: "files-sftp",
+      "full disk access": "files-access",
+      "earlier versions": "files-versions",
+      "file versions": "files-versions",
+      "back up": "files-backups",
+    };
+    for (const [words, page] of Object.entries(pages)) {
+      expect(settingsPage(page)?.area, page).toBe("files");
+      expect(
+        searchSettings(words).some((item) => item.page === page),
+        words,
+      ).toBe(true);
+    }
+  });
+  it("keeps the versions limit in one place, under Files", () => {
+    for (const words of ["file versions", "storage limit"]) {
+      const pages = searchSettings(words).map((item) => item.page);
+      expect(pages.filter((page) => page.endsWith("-versions"))).toEqual(["files-versions"]);
+    }
+    expect(settingsSections.filter((section) => section.endsWith("-versions"))).toEqual([
+      "files-versions",
+    ]);
   });
   it("resolves every section id to a block that exists", () => {
     for (const section of settingsSections) expect(settingsPage(section), section).toBeDefined();
@@ -53,7 +104,6 @@ describe("settings routing", () => {
       "update notice": ["updates", "general"],
       "menu bar": ["menu-bar", "general"],
       "reduce motion": ["accessibility", "appearance"],
-      "default engine": ["models", "engines"],
     };
     for (const [link, [section, area]] of Object.entries(links))
       expect(settingsPage(section)?.area, link).toBe(area);
@@ -61,7 +111,7 @@ describe("settings routing", () => {
 
   it("shows every searchable preference on a page that exists", () => {
     for (const definition of settingDefinitions) {
-      if (preferencesWithoutRows.has(definition.id)) continue;
+      if (preferencesWithoutRows.has(definition.id) || isHubSection(definition.page)) continue;
       expect(settingsPage(definition.page as SettingsSection), definition.id).toBeDefined();
     }
   });

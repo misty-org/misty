@@ -1,10 +1,7 @@
-use serde_json::{json, Value};
-
 use super::AccountStore as Store;
 use super::{
-    api::ToolInfo,
     policy,
-    requests::{self, Draft},
+    requests::{self, now_ms, Remember, Request},
 };
 
 const SEND: &str = "GMAIL_SEND_EMAIL";
@@ -12,26 +9,38 @@ const SEND: &str = "GMAIL_SEND_EMAIL";
 pub(super) fn store() -> (tempfile::TempDir, Store) {
     let directory = tempfile::tempdir().unwrap();
     let store = Store::new(
-        storage::store::Store::at(directory.path().join("misty.db")),
+        misty_core::storage::store::Store::at(directory.path().join("misty.db")),
         "a",
     );
     (directory, store)
 }
 
+/// A request that waits for the person's answer.
+pub(super) fn asked(store: &Store, run_id: &str, kind: &str, grant: Option<Remember>) -> Request {
+    let now = now_ms();
+    let request = Request {
+        id: format!("localapprq_{}", uuid::Uuid::new_v4()),
+        run_id: run_id.to_owned(),
+        kind: kind.to_owned(),
+        subject: SEND.to_owned(),
+        arguments_hash: "h".to_owned(),
+        title: "Send email".to_owned(),
+        summary: "To Ana".to_owned(),
+        state: "pending".to_owned(),
+        expires_at: now + 15 * 60 * 1000,
+        created_at: now,
+        decided_at: None,
+        permission_mode: "auto".to_owned(),
+        grant,
+    };
+    requests::save(store.account(), &store.connect().unwrap(), &request).unwrap();
+    request
+}
+
 #[test]
 fn expired_cards_read_as_expired_and_cant_be_answered() {
     let (_directory, store) = store();
-    let draft = Draft {
-        run_id: "r".to_owned(),
-        kind: "approve",
-        subject: SEND.to_owned(),
-        arguments_hash: "h".to_owned(),
-        title: "t".to_owned(),
-        summary: "s".to_owned(),
-        permission_mode: "ask".to_owned(),
-        grant: None,
-    };
-    let mut request = requests::open(&store, draft).unwrap();
+    let mut request = asked(&store, "r", "approve", None);
     request.expires_at = 1;
     let connection = store.connect().unwrap();
     connection
@@ -112,114 +121,6 @@ fn classifies_tools_like_the_server() {
 }
 
 #[test]
-fn a_payment_is_remembered_only_with_a_cap_it_stays_under() {
-    let info = ToolInfo {
-        slug: "STRIPE_CREATE_PAYMENT_INTENT".to_owned(),
-        name: "Create payment".to_owned(),
-        tags: vec![],
-        toolkit: super::api::ToolToolkit {
-            slug: "stripe".to_owned(),
-            name: "Stripe".to_owned(),
-        },
-    };
-    let need = policy::grant_need(
-        &info,
-        &json!({ "amount": 1250, "currency": "usd" }),
-        "ca_1",
-        policy::Kind::Write,
-    );
-    assert_eq!(need.action, policy::ACTION_PAYMENT);
-    assert_eq!(need.scope_id, "stripe");
-    assert_eq!(need.label, "pay through Stripe up to 12.50 USD");
-    assert!(need.rememberable());
-    let cap = |amount: i64, currency: &str| policy::Amount {
-        max_amount_minor: amount,
-        currency: currency.to_owned(),
-    };
-    assert!(need.covered_by(Some(&cap(1250, "USD"))));
-    assert!(!need.covered_by(Some(&cap(1000, "usd"))));
-    assert!(!need.covered_by(Some(&cap(9000, "eur"))));
-    assert!(!need.covered_by(None));
-    let unknown = policy::grant_need(
-        &info,
-        &json!({ "amount": "soon" }),
-        "ca_1",
-        policy::Kind::Write,
-    );
-    assert!(!unknown.rememberable());
-    assert_eq!(
-        policy::decide("auto", &unknown, false),
-        policy::Decision::Pause
-    );
-}
-
-#[test]
-fn an_approval_is_bound_to_exact_content_whatever_the_key_order() {
-    let one = policy::arguments_hash(SEND, &json!({ "a": 1, "b": { "c": 2, "d": 3 } }), "ca_1");
-    assert_eq!(
-        one,
-        policy::arguments_hash(SEND, &json!({ "b": { "d": 3, "c": 2 }, "a": 1 }), "ca_1")
-    );
-    assert_ne!(
-        one,
-        policy::arguments_hash(SEND, &json!({ "a": 1, "b": { "c": 2, "d": 4 } }), "ca_1")
-    );
-    assert_ne!(
-        one,
-        policy::arguments_hash(SEND, &json!({ "a": 1, "b": { "c": 2, "d": 3 } }), "ca_2")
-    );
-    assert_ne!(
-        one,
-        policy::arguments_hash(
-            "GMAIL_REPLY",
-            &json!({ "a": 1, "b": { "c": 2, "d": 3 } }),
-            "ca_1"
-        )
-    );
-}
-
-#[test]
-fn the_card_names_what_is_being_approved() {
-    let info = ToolInfo {
-        slug: SEND.to_owned(),
-        name: "Send email".to_owned(),
-        tags: vec![],
-        toolkit: super::api::ToolToolkit {
-            slug: "gmail".to_owned(),
-            name: "Gmail".to_owned(),
-        },
-    };
-    let (title, summary) =
-        policy::action_summary(&info, &json!({ "to": "a@example.com", "count": 2 }), "ca_1")
-            .unwrap();
-    assert_eq!(title, "Send email in Gmail");
-    assert_eq!(summary, "count: 2\nto: a@example.com\naccount: ca_1");
-}
-
-#[test]
-fn a_card_shows_everything_or_refuses() {
-    let info = ToolInfo {
-        slug: SEND.to_owned(),
-        name: "Send email".to_owned(),
-        tags: vec![],
-        toolkit: super::api::ToolToolkit {
-            slug: "gmail".to_owned(),
-            name: "Gmail".to_owned(),
-        },
-    };
-    let body = "z".repeat(1_000);
-    let mut many = serde_json::Map::new();
-    for index in 0..30 {
-        many.insert(format!("field{index}"), json!(body));
-    }
-    let (_, summary) = policy::action_summary(&info, &Value::Object(many), "").unwrap();
-    assert!(summary.contains("field29") && summary.contains(&body));
-    let too_long =
-        json!({ "body": "z".repeat(crate::agents::run_control::tool_question::MAX_SHOWN + 1) });
-    assert!(policy::action_summary(&info, &too_long, "").is_none());
-}
-
-#[test]
 fn making_a_message_email_or_comment_is_a_send() {
     for slug in [
         "SLACK_CREATE_MESSAGE",
@@ -258,19 +159,9 @@ fn making_a_message_email_or_comment_is_a_send() {
 #[test]
 fn one_accounts_requests_and_approvals_are_not_anothers() {
     let directory = tempfile::tempdir().unwrap();
-    let base = storage::store::Store::at(directory.path().join("misty.db"));
+    let base = misty_core::storage::store::Store::at(directory.path().join("misty.db"));
     let (first, second) = (Store::new(base.clone(), "a"), Store::new(base.clone(), "b"));
-    let draft = Draft {
-        run_id: "r".to_owned(),
-        kind: "approve",
-        subject: SEND.to_owned(),
-        arguments_hash: "h".to_owned(),
-        title: "t".to_owned(),
-        summary: "s".to_owned(),
-        permission_mode: "ask".to_owned(),
-        grant: None,
-    };
-    let request = requests::open(&first, draft).unwrap();
+    let request = asked(&first, "r", "approve", None);
     assert!(requests::get(&first, &request.id).unwrap().is_some());
     assert!(requests::get(&second, &request.id).unwrap().is_none());
     assert_eq!(

@@ -18,6 +18,8 @@ import { bindWorkspaceFolder, useWorkspaceFolder } from "./workspace_folder";
 import { WorkspaceCommands } from "./WorkspaceCommands";
 import { WorkspaceHome } from "./WorkspaceHome";
 import { requestWorkspace, updateLocalWorkspace, workspacePath, workspaceRouteId } from "./catalog";
+import { registerNewChat } from "./new_chat";
+import { rememberSession, sessionKey } from "./workspace_sessions";
 import { currentWorkspaceSession } from "./workspace_session_view";
 
 const { host, agentsMock, spacesMock, shortcutsMock } = await vi.hoisted(
@@ -47,23 +49,28 @@ vi.mock("@/features/shortcuts", () => shortcutsMock());
 
 setUpWorkspaceFlow();
 
-/** Opens a new tab from the New chat menu, as an agent's chat or as its own CLI. */
-async function newTab(name: string, as: "Chat" | "TUI" = "Chat") {
+/** Opens a new tab from the New chat menu. */
+async function newTab(name: string) {
   fireEvent.keyDown(button("New chat"), { key: "Enter" });
-  fireEvent.keyDown(await screen.findByRole("menuitem", { name: as }), { key: "ArrowRight" });
   fireEvent.click(await screen.findByRole("menuitem", { name }));
 }
 
-it("switches workspace chat tabs without dropping the draft or starting another PTY", async () => {
+/** A chat the workspace already has. */
+function saveChat(workspaceId: string, agentName: string) {
+  const chat = registerNewChat({
+    account: host.account,
+    workspaceId,
+    agentName,
+    engine: "codex",
+  });
+  rememberSession(sessionKey(scope(), workspaceId), chat);
+}
+
+it("switches workspace chat tabs without dropping the draft or starting a terminal", async () => {
   host.engines = [{ id: "codex", name: "Codex", installed: true }];
   const id = start("Workspace tabs");
   bindWorkspaceFolder(scope(), id, "/trees/preview");
-  const live = { id: "mode-terminal-agent-review", label: "Code review", agent: "codex" };
-  sessionStorage.setItem(
-    "misty.workspace.shells.v1." + JSON.stringify([scope(), id]),
-    JSON.stringify([live.id]),
-  );
-  host.list.mockResolvedValue([live]);
+  saveChat(id, "Code review");
   render(
     <MemoryRouter>
       <WorkspaceHome id={id} scope={scope()} />
@@ -73,7 +80,7 @@ it("switches workspace chat tabs without dropping the draft or starting another 
   fireEvent.change(screen.getByLabelText("Workspace prompt"), { target: { value: "Keep this" } });
   expect(screen.queryByRole("button", { name: "Workspace actions" })).toBeNull();
   fireEvent.click(tab);
-  expect((await screen.findByTestId("terminal-view")).textContent).toContain(live.id);
+  expect(screen.queryByTestId("terminal-view")).toBeNull();
   await newTab("Codex");
   expect((screen.getByLabelText("Workspace prompt") as HTMLTextAreaElement).value).toBe("");
   fireEvent.change(screen.getByLabelText("Workspace prompt"), { target: { value: "Second" } });
@@ -197,7 +204,7 @@ it("creates the isolated branch only on explicit submit and opens the worktree i
   ]);
   expect(result.current).toEqual(["/trees/preview", undefined]);
   expect(host.invoke.mock.calls.map((c) => c[0])).not.toContain("host_worktree_remove");
-  fireEvent.click(button("Restore workspace"));
+  fireEvent.click(button("Restore"));
   expect(await screen.findByLabelText("Workspace prompt")).toBeTruthy();
 });
 
@@ -285,7 +292,6 @@ it("blocks launch with no installed engines and preserves submitted prompts when
   await waitFor(() =>
     expect(currentWorkspaceSession(scope(), id)).toMatchObject({
       provider: "claude",
-      mode: "chat",
     }),
   );
   fireEvent.click(draftTab("Claude Code"));
@@ -313,56 +319,43 @@ it("presets the composer for each engine without launching or overwriting anothe
   for (const name of ["Claude Code", "Codex"]) {
     await newTab(name);
     expect(screen.queryByText("Blank chat")).toBeNull();
-    expect(screen.getByPlaceholderText("Message " + name + " in Engines…")).toBeTruthy();
+    expect(draftTab(name).getAttribute("aria-selected")).toBe("true");
     expect(screen.queryByTestId("terminal-view")).toBeNull();
   }
   closeLast("Codex");
-  expect(screen.getByPlaceholderText("Message Claude Code in Engines…")).toBeTruthy();
+  expect(draftTab("Claude Code").getAttribute("aria-selected")).toBe("true");
   closeLast("Claude Code");
   expect((screen.getByLabelText("Workspace prompt") as HTMLTextAreaElement).value).toBe("Unsent");
   closeLast("Claude Code");
   expect(screen.queryByRole("tab")).toBeNull();
   await newTab("Claude Code");
-  expect(screen.getByPlaceholderText("Message Claude Code in Engines…")).toBeTruthy();
+  expect(draftTab("Claude Code").getAttribute("aria-selected")).toBe("true");
   expect(host.linked).not.toHaveBeenCalled();
   expect(host.write).not.toHaveBeenCalled();
 });
 
-it("starts an agent's own CLI only from the TUI list", async () => {
-  const id = start("Terminal tab");
+it("opens an agent left running in a terminal in the Toolkit, never as a tab", async () => {
+  const id = start("Left running");
   bindWorkspaceFolder(scope(), id, "/project");
-  host.engines = [{ id: "codex", name: "Codex", installed: true }];
-  host.linked.mockResolvedValueOnce("mode-terminal-agent-1");
+  const live = { id: "mode-terminal-agent-review", label: "Review", agent: "codex" };
+  rememberSession(sessionKey(scope(), id), live.id);
+  host.list.mockResolvedValue([live]);
   render(
     <MemoryRouter>
       <WorkspaceHome id={id} scope={scope()} />
     </MemoryRouter>,
   );
-  await screen.findByLabelText("Workspace prompt");
-  await newTab("Codex", "TUI");
-  await waitFor(() =>
-    expect(host.linked).toHaveBeenCalledExactlyOnceWith(
-      scope(),
-      "/project",
-      "codex",
-      expect.any(Function),
-    ),
-  );
-  expect(currentWorkspaceSession(scope(), id)).toMatchObject({
-    target: "mode-terminal-agent-1",
-    mode: "terminal",
-  });
+  fireEvent.click(await screen.findByText("Resume"));
+  await waitFor(() => expect(host.openPane).toHaveBeenCalledWith("terminal"));
+  expect(host.control).toHaveBeenCalledWith(scope(), live, "reveal", expect.any(Function));
+  expect(screen.queryByRole("tab")).toBeNull();
+  expect(currentWorkspaceSession(scope(), id)).toBeUndefined();
 });
 
 it("closes a running tab without ending the agent and reopens it from Overview", async () => {
   const id = start("Close tabs");
   bindWorkspaceFolder(scope(), id, "/project");
-  const live = { id: "mode-terminal-agent-review", label: "Review", agent: "codex" };
-  sessionStorage.setItem(
-    "misty.workspace.shells.v1." + JSON.stringify([scope(), id]),
-    JSON.stringify([live.id]),
-  );
-  host.list.mockResolvedValue([live]);
+  saveChat(id, "Review");
   render(
     <MemoryRouter>
       <WorkspaceHome id={id} scope={scope()} />

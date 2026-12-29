@@ -13,7 +13,6 @@ use url::Url;
 
 pub(crate) mod extension_pages;
 pub(crate) mod signins;
-#[cfg(desktop)]
 pub(crate) mod site_data_commands;
 pub(crate) use agent_pages::page::AgentPage;
 pub(crate) use agent_pages::page_agent::{page_controls, scope_site};
@@ -94,26 +93,21 @@ use pages::bounds::{logical_bounds, PARKED_POSITION};
 
 pub(crate) mod agent_downloads;
 pub mod agent_pages;
-#[cfg(desktop)]
 pub mod app_windows;
-#[cfg(desktop)]
 pub mod bot_browser;
-#[cfg(desktop)]
+pub(crate) mod bot_pages;
 pub mod cef_bridge;
-#[cfg(desktop)]
 pub mod cef_commands;
+pub(crate) mod chat_pages;
 pub mod input;
 pub mod link_previews;
 pub mod page_media;
 pub mod pages;
-#[cfg(desktop)]
 pub mod profiles;
-#[cfg(desktop)]
 pub mod search_suggest;
 pub mod site_data;
 pub mod site_icons;
 #[cfg(test)]
 #[allow(clippy::disallowed_methods, clippy::disallowed_types)]
 mod tests;
-#[cfg(desktop)]
 pub mod web_history;

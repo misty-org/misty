@@ -1,14 +1,14 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, LazyLock, Mutex};
 
-use engine::adapter::{RequestAnswer, TurnInput};
-use engine::approvals::Grant;
-use engine::gate::{GateAsk, SharedGate};
-use engine::hosted::{Call, FrameSink, HostedSpec};
-use engine::output::EngineOutput;
-use engine::turn_runner::{SendOutcome, StopOutcome, Wake, Waker};
-use engine::{OutputSink, RequestId, TurnId};
-use protocol::{ClientMessage, EngineInfo, HostError, HostEvent, Reply, RunNote};
+use misty_agents::engine::adapter::{RequestAnswer, TurnInput};
+use misty_agents::engine::approvals::Grant;
+use misty_agents::engine::gate::{GateAsk, SharedGate};
+use misty_agents::engine::hosted::{Call, FrameSink, HostedSpec};
+use misty_agents::engine::output::EngineOutput;
+use misty_agents::engine::turn_runner::{SendOutcome, StopOutcome, Wake, Waker};
+use misty_agents::engine::{OutputSink, RequestId, TurnId};
+use misty_core::protocol::{ClientMessage, EngineInfo, HostError, HostEvent, Reply};
 use serde_json::Value;
 
 pub(crate) struct Hooks {
@@ -48,7 +48,7 @@ fn held<T>(lock: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-fn hub() -> Result<Arc<protocol::hub::Hub>, String> {
+fn hub() -> Result<Arc<misty_core::protocol::hub::Hub>, String> {
     crate::host::current()
 }
 
@@ -66,7 +66,7 @@ pub(crate) fn live_key_of(host_key: &str) -> &str {
         .map_or(host_key, |(live, _)| live)
 }
 
-pub(crate) use engine::run_env::run_env;
+pub(crate) use misty_agents::engine::run_env::run_env;
 
 fn parse<T: serde::de::DeserializeOwned>(reply: Result<Reply, HostError>) -> Result<T, String> {
     match reply.map_err(failed)? {
@@ -100,7 +100,7 @@ impl Hosted {
         skills: Vec<(String, String)>,
     ) -> Result<SendOutcome, String> {
         let turn = input.turn.clone();
-        let run_id = if input.intent == engine::items::InputIntent::TurnStart {
+        let run_id = if input.intent == misty_agents::engine::items::InputIntent::TurnStart {
             client_message_id.to_owned()
         } else {
             String::new()
@@ -310,16 +310,11 @@ pub(crate) async fn open(open: Open, hooks: Hooks) -> Result<Arc<Hosted>, String
         forget(&key);
         return Err(failed(error));
     }
-    let mut notes = open
+    let notes = open
         .body
         .as_ref()
         .map(crate::host::process::notes_of)
         .unwrap_or_default();
-    notes.extend(
-        super::mcp::tokens_of(&open.run_id)
-            .into_iter()
-            .map(RunNote::McpToken),
-    );
     for note in notes {
         let _ = hub
             .request(ClientMessage::RunNote {
@@ -386,7 +381,7 @@ fn answer_gate(hosted: Arc<Hosted>, ask: u64, raw: String) {
     tauri::async_runtime::spawn(async move {
         let verdict = match serde_json::from_str::<GateAsk>(&raw) {
             Ok(ask) => hosted.hooks.gate.decide(ask).await,
-            Err(_) => engine::gate::GateVerdict::Ask,
+            Err(_) => misty_agents::engine::gate::GateVerdict::Ask,
         };
         let Ok(verdict) = serde_json::to_string(&verdict) else {
             return;

@@ -25,30 +25,41 @@ fn native_parent_handle(window: &Window) -> Result<misty_cef::NativeWindowHandle
     Ok(content_view.cast())
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
+fn native_parent_handle(window: &Window) -> Result<misty_cef::NativeWindowHandle, String> {
+    let hwnd = window.hwnd().map_err(|e| e.to_string())?;
+    if hwnd.0.is_null() {
+        return Err("Tauri window has no HWND handle.".to_owned());
+    }
+    Ok(misty_cef::cef::sys::HWND(hwnd.0.cast()))
+}
+
+#[cfg(target_os = "linux")]
+fn native_parent_handle(window: &Window) -> Result<misty_cef::NativeWindowHandle, String> {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    let handle = window.window_handle().map_err(|e| e.to_string())?;
+    match handle.as_raw() {
+        RawWindowHandle::Xlib(xlib) if xlib.window != 0 => Ok(xlib.window),
+        RawWindowHandle::Xcb(xcb) => Ok(xcb.window.get() as misty_cef::NativeWindowHandle),
+        other => Err(format!(
+            "Unsupported Linux window handle for CEF (expected X11): {other:?}"
+        )),
+    }
+}
+
+#[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
 fn native_parent_handle(_window: &Window) -> Result<misty_cef::NativeWindowHandle, String> {
     Err(misty_cef::UNAVAILABLE.to_owned())
 }
 
-/// Start Chromium. Call once, on the main thread, before the app's event loop runs.
-/// Chromium counts each time that loop is entered and left, so starting it from inside
-/// the loop leaves the count one short and Chromium ends the whole app.
-pub fn start(app: &AppHandle) {
-    let profiles_root = ::files::paths::misty_home_dir().map_or_else(
-        || std::env::temp_dir().join("profiles"),
-        |home| storage::browser_profiles::open(&home),
-    );
-    let manager = Arc::new(CefBrowserManager::new(profiles_root));
-    CefBrowserManager::install_global(manager.clone());
+/// Attach Misty's `CefBrowserManager` to the process-wide CEF runtime owned by
+/// `tauri-runtime-cef`. Must be called once during Tauri `setup`, after CEF is initialized.
+pub fn attach(app: &AppHandle, manager: Arc<CefBrowserManager>) {
     misty_cef::live::set_media_script(misty_page_runtime::browser::PAGE_MEDIA);
     crate::browser::cef_commands::attach_tauri_event_sink(app.clone(), &manager);
     attach_shortcuts(app.clone(), &manager);
-    match manager.initialize_cef() {
-        // Gives Chromium time on the main thread, about 60 times a second.
-        #[cfg(target_os = "macos")]
-        Ok(true) => misty_cef::macos_app::start_pump_timer(),
-        Ok(_) => {}
-        Err(error) => eprintln!("Web pages are unavailable: {error}"),
+    if let Err(error) = manager.attach_to_runtime() {
+        eprintln!("Web pages are unavailable: {error}");
     }
     let services = manager.clone();
     tauri::async_runtime::spawn(async move {
@@ -121,7 +132,6 @@ pub fn close_window(app: &AppHandle, window: &str) {
         for id in &ids {
             let _ = misty_cef::live::close_on_ui_thread(id);
         }
-        #[cfg(target_os = "macos")]
         misty_cef::chrome::close_small_windows_on_ui_thread(&ids);
     });
 }
@@ -133,12 +143,21 @@ pub async fn create_tab(
     window: Window,
     spec: TabCreateSpec,
 ) -> Result<bool, String> {
+    create_tab_saving(app, window, spec, downloads_dir()).await
+}
+
+/// The same, with a folder of its own for what the page downloads.
+pub async fn create_tab_saving(
+    app: &AppHandle,
+    window: Window,
+    spec: TabCreateSpec,
+    downloads_dir: PathBuf,
+) -> Result<bool, String> {
     let manager = app
         .try_state::<Arc<CefBrowserManager>>()
         .ok_or_else(|| "CEF browser manager is not registered.".to_owned())?
         .inner()
         .clone();
-    let downloads_dir = downloads_dir();
 
     if let Ok(mut owners) = OWNERS.lock() {
         owners
@@ -173,7 +192,6 @@ pub async fn reconcile_tab(
     bounds: TabBounds,
     corners: [f64; 4],
 ) -> Result<bool, String> {
-    #[cfg(target_os = "macos")]
     if crate::browser::renderer(window).native == 0 {
         let _ = crate::browser::remember_main_macos_webview(app, window);
     }
@@ -181,13 +199,8 @@ pub async fn reconcile_tab(
     let (tx, rx) = tokio::sync::oneshot::channel();
     app.run_on_main_thread(move || {
         let ok = misty_cef::live::reconcile_bounds_on_ui_thread(&tab_id, bounds, true);
-        #[cfg(target_os = "macos")]
-        {
-            misty_cef::live::round_corners_on_ui_thread(&tab_id, corners);
-            misty_cef::live::stack_on_ui_thread(renderer.native, renderer.overlay);
-        }
-        #[cfg(not(target_os = "macos"))]
-        let _ = (renderer, corners);
+        misty_cef::live::round_corners_on_ui_thread(&tab_id, corners);
+        misty_cef::live::stack_on_ui_thread(renderer.native, renderer.overlay);
         let _ = tx.send(ok);
     })
     .map_err(|e| e.to_string())?;
@@ -197,12 +210,9 @@ pub async fn reconcile_tab(
 
 pub fn hide_tab(app: &AppHandle, tab_id: String, replaced: bool) {
     let _ = app.run_on_main_thread(move || {
-        #[cfg(target_os = "macos")]
         if replaced && misty_cef::chrome::leave_soon_on_ui_thread(&tab_id) {
             return;
         }
-        #[cfg(not(target_os = "macos"))]
-        let _ = replaced;
         let _ = misty_cef::live::hide_on_ui_thread(&tab_id);
     });
 }
@@ -278,7 +288,6 @@ pub fn close_tab(app: &AppHandle, tab_id: String) {
 }
 
 /// Keep pages under Misty's menus and dialogs while one is open over them.
-#[cfg(target_os = "macos")]
 pub async fn set_overlay(app: &AppHandle, window: &str) -> Result<(), String> {
     let renderer = crate::browser::renderer(window);
     let (tx, rx) = tokio::sync::oneshot::channel();

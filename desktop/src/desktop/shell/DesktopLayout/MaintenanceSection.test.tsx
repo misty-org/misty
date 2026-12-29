@@ -41,6 +41,7 @@ vi.mock("@/features/updater/DesktopUpdaterSettings", () => ({
 }));
 vi.mock("./workbench/workspaces/catalog", () => ({
   useWorkspaceCatalog: () => ({ items: [{ id: "w1", name: "Sample" }] }),
+  useSpaceWorkspaces: () => ({ items: [{ id: "w1", name: "Sample" }] }),
   workspacePath: (space: string, id: string) => "/spaces/" + space + "/workbench?workspace=" + id,
 }));
 vi.mock("./workbench/workspaces/workspace_folder", () => ({
@@ -107,8 +108,8 @@ it("reuses app update and startup preferences, and keeps provider review and dia
     fireEvent.click(button("View engines"));
     fireEvent.click(button("Diagnostics"));
     fireEvent.click(button("Review storage"));
+    expect(host.open).toHaveBeenCalledExactlyOnceWith("/hub?part=agents&at=engines-clis");
     expect(requested.mock.calls.map(([event]) => event.detail.section)).toEqual([
-      "engines-clis",
       "diagnostics",
       "website-data",
     ]);

@@ -27,7 +27,7 @@ export function ProjectGlance({
       toolbar={
         <FramedBar
           start={
-            <span className="flex min-w-0 items-center gap-2 pl-2">
+            <span className="flex min-w-0 items-center gap-2">
               <ProjectMark project={project} />
               <Text size="control" weight="medium" tone="bright">
                 {project.name}

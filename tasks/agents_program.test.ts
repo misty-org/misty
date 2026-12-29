@@ -88,7 +88,7 @@ test("misty-agents is its own package, so the app never needs Zig", () => {
   const args = cargoArgs("aarch64-apple-darwin", true, true);
   assert.deepEqual(args.slice(-7), [
     "-p",
-    "agents",
+    "misty-agents",
     "--bin",
     "misty-agents",
     "--release",

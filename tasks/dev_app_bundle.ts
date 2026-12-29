@@ -5,6 +5,7 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
+  readFileSync,
   readdirSync,
   renameSync,
   rmSync,
@@ -87,8 +88,17 @@ export function prepareDevelopmentBundle(binary: string, workers?: string) {
     const frameworksDir = join(contents, "Frameworks");
     mkdirSync(frameworksDir, { recursive: true });
     const cefFrameworkDst = join(frameworksDir, "Chromium Embedded Framework.framework");
-    if (!existsSync(cefFrameworkDst)) {
+    const stampSrc = join(cefDir, ".misty-cef-sha256");
+    // Keep the stamp outside the signed .app bundle; codesign rejects non-code files inside Contents/Frameworks/.
+    const staleFrameworksStamp = join(frameworksDir, ".misty-cef-sha256");
+    if (existsSync(staleFrameworksStamp)) rmSync(staleFrameworksStamp, { force: true });
+    const stampDst = join(apps, ".misty-cef-sha256");
+    const wantedStamp = existsSync(stampSrc) ? readFileSync(stampSrc, "utf8").trim() : "";
+    const currentStamp = existsSync(stampDst) ? readFileSync(stampDst, "utf8").trim() : "";
+    if (!existsSync(cefFrameworkDst) || (wantedStamp && wantedStamp !== currentStamp)) {
+      rmSync(cefFrameworkDst, { recursive: true, force: true });
       execFileSync("/bin/cp", ["-cR", cefFrameworkSrc, cefFrameworkDst], { stdio: "pipe" });
+      if (wantedStamp) writeFileSync(stampDst, `${wantedStamp}\n`);
     }
     // Chromium finds its helpers by the program's name, not the app's. With any
     // other name its sandbox can't start and it ends the whole app.

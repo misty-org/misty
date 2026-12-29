@@ -79,7 +79,7 @@ pub fn official_config_read(engine: &str) -> Result<Vec<OfficialConfigFile>, Str
     targets(engine)
         .iter()
         .map(|t| {
-            let content = match ::files::fs::read_to_string(&t.path) {
+            let content = match misty_core::files::fs::read_to_string(&t.path) {
                 Ok(content) => Ok(content),
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
                 Err(e) => Err(format!("read {}: {e}", t.path.display())),
@@ -88,7 +88,7 @@ pub fn official_config_read(engine: &str) -> Result<Vec<OfficialConfigFile>, Str
                 path: t.path.display().to_string(),
                 format: file_format(&t.path),
                 content,
-                exists: ::files::fs::exists(&t.path),
+                exists: misty_core::files::fs::exists(&t.path),
             })
         })
         .collect()
@@ -156,7 +156,7 @@ fn validate_official(target: &Target, content: &str) -> Result<(), String> {
 }
 
 fn write_official(engine: &str, target: &Target, content: &str) -> Result<(), String> {
-    if let Ok(previous) = ::files::fs::read_to_string(&target.path) {
+    if let Ok(previous) = misty_core::files::fs::read_to_string(&target.path) {
         support::atomic_write(&backup_path(engine, target), &previous)?;
     }
     support::atomic_write(&target.path, content)

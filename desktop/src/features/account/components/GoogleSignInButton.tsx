@@ -1,3 +1,4 @@
+import { isMistyCloud, useServerChoice } from "@/api/deployment/server_choice";
 import { accountAPI, SecondFactorRequired } from "@/features/account/api/api";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { Button, ButtonStack, Field, Input, Mark, Separator, Text, useNotice } from "@misty/ui";
@@ -5,7 +6,6 @@ import { openSystemExternalLink } from "@/shared/platform/open_external_link";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/features/account/AuthContext";
 import { deliverGoogleSignInCode } from "@/features/account/google/google_sign_in_code";
-import { hasWebAuthSession, openWebAuthSession } from "@/features/account/google/web_auth_session";
 import {
   accountGoogleSignIn,
   accountGoogleReauthenticate,
@@ -27,7 +27,11 @@ export default function GoogleSignInButton({
   reauthenticate?: (token: string) => Promise<void>;
 }) {
   const { authenticateAccount } = useAuth();
-  const [available, setAvailable] = useState(true);
+  const serverUrl = useServerChoice((state) =>
+    state.choice?.mode === "server" ? state.choice.url : "",
+  );
+  const cloud = useServerChoice((state) => !state.loaded || isMistyCloud(state.choice));
+  const [available, setAvailable] = useState(cloud);
   const [pending, setPending] = useState(false);
   const [awaitingCode, setAwaitingCode] = useState(false);
   const [code, setCode] = useState("");
@@ -35,17 +39,20 @@ export default function GoogleSignInButton({
   const controller = useRef<AbortController | null>(null);
   useEffect(() => {
     let mounted = true;
+    setAvailable(cloud);
     void accountAPI
       .googleAvailable()
       .then((result) => {
-        if (mounted) setAvailable(result.enabled);
+        if (mounted) setAvailable(result.enabled === true);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (mounted && !cloud) setAvailable(false);
+      });
     return () => {
       mounted = false;
       controller.current?.abort();
     };
-  }, []);
+  }, [cloud, serverUrl]);
 
   function submitCode() {
     setCodeError(
@@ -69,11 +76,7 @@ export default function GoogleSignInButton({
     try {
       const launch = async (url: string) => {
         if (popup) popup.location.replace(url);
-        else if (hasWebAuthSession()) {
-          const returned = await openWebAuthSession(url);
-          if (returned === null) operation.abort();
-          else deliverGoogleSignInCode(returned);
-        } else await openSystemExternalLink(url);
+        else await openSystemExternalLink(url);
       };
       const awaiting = () => setAwaitingCode(true);
       if (reauthenticate)

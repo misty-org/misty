@@ -13,7 +13,6 @@ import type * as SettingsStoreModule from "./preferences/use_settings_store";
 import SettingsWorkspace from "./SettingsPage";
 import { preloadSettingsSections, settingsAreaEntry, settingsAreaOrder } from "./SettingsRegistry";
 const PAGES: SettingsSection[] = settingsAreaOrder.map((area) => settingsAreaEntry(area)!.id);
-const fromEngines = new Set<SettingsSection>(["engines-channels"]);
 const mocks = vi.hoisted(() => {
   const settingsState = {
     activeSection: "general" as SettingsSection,
@@ -124,7 +123,7 @@ describe("SettingsWorkspace", () => {
   it.each(PAGES)("renders the %s page with content", async (section) => {
     await render(section);
     const main = container.querySelector("main")!;
-    if (!fromEngines.has(section)) expect(main.textContent!.length).toBeGreaterThan(20);
+    expect(main.textContent!.length).toBeGreaterThan(20);
     expect(main.querySelector(`[data-settings-page="${section}"]`)).not.toBeNull();
     expect(main.textContent).not.toMatch(/coming soon|in progress|Loading…/i);
   });

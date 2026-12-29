@@ -48,9 +48,10 @@ pub struct ResponseHead {
     url: String,
 }
 
-const LOGIN_PATHS: [&str; 6] = [
+const LOGIN_PATHS: [&str; 7] = [
     "/login",
     "/register",
+    "/auth/owner-code",
     "/auth/google/complete",
     "/auth/confirm-email/sign-in",
     "/auth/second-factor",
@@ -436,6 +437,15 @@ mod tests {
             "https://a.test/api/v1"
         );
         assert_eq!(base("https://a.test/login"), "https://a.test/");
+        assert_eq!(
+            base("https://a.test/v1/auth/owner-code"),
+            "https://a.test/v1"
+        );
+        // Someone already signed in uses this one, so it keeps their session.
+        assert_eq!(
+            base("https://a.test/v1/me/owner-code"),
+            "https://a.test/v1/me/owner-code"
+        );
     }
 
     use super::renderer_may_set;

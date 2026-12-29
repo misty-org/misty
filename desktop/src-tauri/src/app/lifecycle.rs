@@ -44,7 +44,7 @@ struct Going {
     unsure: bool,
 }
 
-#[cfg(all(desktop, not(test)))]
+#[cfg(not(test))]
 fn going() -> Going {
     let going = crate::host::going();
     Going {
@@ -54,7 +54,7 @@ fn going() -> Going {
     }
 }
 
-#[cfg(not(all(desktop, not(test))))]
+#[cfg(test)]
 fn going() -> Going {
     Going::default()
 }
@@ -121,15 +121,15 @@ pub fn run_event(app: &AppHandle, event: RunEvent) {
         }
     }
     if matches!(event, RunEvent::Exit) {
-        #[cfg(desktop)]
         if let Some(cef) = misty_cef::CefBrowserManager::global() {
             cef.shutdown();
         }
         crate::project::terminal::leave_all();
         crate::app::workers::shutdown();
+        crate::background::shutdown();
         if QUIT_CONFIRMED.load(Ordering::SeqCst) {
             tauri::async_runtime::block_on(crate::engines::shutdown());
-            #[cfg(all(desktop, not(test)))]
+            #[cfg(not(test))]
             tauri::async_runtime::block_on(crate::host::stop_hosts());
         } else {
             tauri::async_runtime::block_on(crate::engines::leave_running());

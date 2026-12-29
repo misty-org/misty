@@ -1,5 +1,5 @@
-// The pull requests and issues of every repository on the owner's computers. Each computer reads its own, with the
-// sign-in it has there.
+// The pull requests and issues of the open Space's repositories, on every computer of the owner. Each computer reads its
+// own, with the sign-in it has there.
 import { appendTrackerPage, type TrackerResult } from "@misty/work/git/tracker_pages";
 import { askApp } from "@misty/work/host/app_requests";
 import { trackerProvider } from "@misty/work/tasks/team_source";
@@ -8,6 +8,7 @@ import { useEffect } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { findFolder, projectAt } from "@/workspaces/projects";
+import { useChats } from "@/model/chat_store";
 import { reasonOf } from "@/model/reason";
 import { keptOnPhone } from "@/model/kept";
 import { useStore } from "@/model/store";
@@ -29,16 +30,16 @@ type Listing = {
 const nothing: Listing = { projects: [], results: {}, pending: 0, unread: [] };
 const useListings = create<Record<string, Listing>>(() => ({}));
 const latest = new Map<string, symbol>();
-const keyOf = (source: InboxSource, state: TrackerState) => `${source} ${state}`;
+const keyOf = (space: string, source: InboxSource, state: TrackerState) => `${space} ${source} ${state}`;
 
-/** The repositories of every computer that is awake, one workspace for each. */
-async function findProjects() {
+/** A Space's repositories on every computer that is awake, one workspace for each. */
+async function findProjects(space: string) {
   const computers = useStore.getState().computers.filter((computer) => computer.online);
   const unread: Listing["unread"] = [];
   const found = await Promise.all(
     computers.map(async ({ id, name }) => {
       try {
-        const { repositories } = await askApp(id, "workspaces.list", {});
+        const { repositories } = await askApp(id, "workspaces.list", { space });
         return repositories.flatMap((repository): InboxProject[] => {
           const workspace = repository.git ? (repository.workspace ?? repository.checkouts.find((checkout) => checkout.workspace)?.workspace) : undefined;
           return workspace ? [{ id: workspace, name: repository.name, computer: name }] : [];
@@ -67,8 +68,8 @@ async function readPage({ id }: InboxProject, source: InboxSource, state: Tracke
 }
 
 /** Reads `all` again, only what is `missing` or failed, or `more` of each repository, up to so many pages. */
-async function readInbox(source: InboxSource, state: TrackerState, what: "all" | "missing" | "more", without: readonly string[] = [], pages = 1) {
-  const key = keyOf(source, state);
+async function readInbox(space: string, source: InboxSource, state: TrackerState, what: "all" | "missing" | "more", without: readonly string[] = [], pages = 1) {
+  const key = keyOf(space, source, state);
   const mine = Symbol();
   latest.set(key, mine);
   const current = () => latest.get(key) === mine;
@@ -77,7 +78,7 @@ async function readInbox(source: InboxSource, state: TrackerState, what: "all" |
   let { projects } = listing();
   put({ pending: Math.max(1, projects.length) });
   if (what !== "more" || !projects.length) {
-    const found = await findProjects();
+    const found = await findProjects(space);
     if (!current()) return;
     projects = found.projects;
     put(found);
@@ -106,25 +107,27 @@ async function readInbox(source: InboxSource, state: TrackerState, what: "all" |
 
 /** What each repository has, read when the page opens and again when a computer comes back. */
 export function useInbox(source: InboxSource, state: TrackerState) {
-  const listing = useListings((all) => all[keyOf(source, state)]) ?? nothing;
+  const space = useChats((all) => all.spaceId);
+  const listing = useListings((all) => all[keyOf(space, source, state)]) ?? nothing;
   const online = useStore((all) => all.computers.filter((computer) => computer.online).map((computer) => computer.id).sort().join(" "));
-  useEffect(() => void readInbox(source, state, "missing"), [online, source, state]);
+  useEffect(() => void readInbox(space, source, state, "missing"), [online, source, space, state]);
   return {
     ...listing,
-    refresh: () => readInbox(source, state, "all"),
-    retry: () => readInbox(source, state, "missing"),
-    more: (without: readonly string[]) => readInbox(source, state, "more", without),
+    refresh: () => readInbox(space, source, state, "all"),
+    retry: () => readInbox(space, source, state, "missing"),
+    more: (without: readonly string[]) => readInbox(space, source, state, "more", without),
   };
 }
 
 /** A search looks at what was read, so it reads a little further in every repository by itself. */
 export function useSearchFurther(source: InboxSource, state: TrackerState, search: string, without: readonly string[]) {
+  const space = useChats((all) => all.spaceId);
   const hidden = JSON.stringify(without);
   useEffect(() => {
     if (!search) return;
-    const timer = setTimeout(() => void readInbox(source, state, "more", JSON.parse(hidden) as string[], 4), 300);
+    const timer = setTimeout(() => void readInbox(space, source, state, "more", JSON.parse(hidden) as string[], 4), 300);
     return () => clearTimeout(timer);
-  }, [hidden, search, source, state]);
+  }, [hidden, search, source, space, state]);
 }
 
 type Views = Record<InboxSource, TrackerView[]>;

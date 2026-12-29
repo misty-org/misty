@@ -3,6 +3,7 @@ import { deliverGoogleSignInCode } from "@/features/account";
 import { deviceCodeFromLink, openDeviceApproval, openSetupDeepLink } from "@/features/account";
 import { isLinkTargetWindow } from "@/features/app-windows";
 import { isSettingsSection, openSettings } from "@/features/settings";
+import { isHubSection } from "@/shared/lib/hub_route";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import type { UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrent, onOpenUrl } from "@tauri-apps/plugin-deep-link";
@@ -111,8 +112,13 @@ export function routeForMistyDeepLink(
     if (!url.search && !url.hash) openSettings("maintenance", "Workspace storage");
     return null;
   }
-  if (first === "settings" && rest.length === 1 && isSettingsSection(rest[0]!)) {
-    if (!url.search && !url.hash) openSettings(rest[0]);
+  const section = rest[0] ?? "";
+  if (
+    first === "settings" &&
+    rest.length === 1 &&
+    (isSettingsSection(section) || isHubSection(section))
+  ) {
+    if (!url.search && !url.hash) openSettings(section);
     return null;
   }
   return normalizeDeepLinkRoute(parts, url.search, isRouteAllowed);

@@ -1,7 +1,8 @@
-import { FileDiff } from "lucide-react";
+import { FileDiff, GitBranchPlus } from "lucide-react";
 import { EmptyState } from "@misty/ui";
 import { ProjectDiffsView } from "@/features/spaces/space_screens";
 import type { ComponentProps } from "react";
+import { canInitializeGit, initializeGit } from "@/desktop/shell/DesktopLayout/workbench/git_setup";
 import { hasPendingEditsIn } from "./files/pending_edits";
 import { readWorkspaceVersion } from "./files/workspace_files";
 import type { useVerifiedFolder } from "./workspace_folder";
@@ -30,7 +31,22 @@ export function WorkspaceChangesPane({
   onOpenFileDiff?(path: string, staged: boolean): void;
   onOpenHistory?(): void;
 }) {
-  if (!folder.git) return <EmptyState icon={FileDiff} title="This folder isn’t a Git checkout" />;
+  if (!folder.git)
+    return (
+      <EmptyState
+        icon={FileDiff}
+        title="This folder doesn’t use Git yet"
+        action={
+          canInitializeGit(folder.path)
+            ? {
+                label: "Initialize Git",
+                icon: GitBranchPlus,
+                onClick: () => void initializeGit(account, folder.path),
+              }
+            : undefined
+        }
+      />
+    );
   return (
     <ProjectDiffsView
       key={`${checkout}::${paneTabId ?? "changes"}`}

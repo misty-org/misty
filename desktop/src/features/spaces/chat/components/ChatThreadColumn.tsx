@@ -1,7 +1,3 @@
-import {
-  TeamRequestActions,
-  type TeamComposerContext,
-} from "@/features/spaces/chat/composer/TeamRequestActions";
 import { Fragment, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { RefreshCw, Smile, X } from "lucide-react";
 import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
@@ -82,7 +78,6 @@ export function ChatThreadHeader({
 }
 
 export function ChatThreadColumn({
-  team,
   spaceId,
   threadId,
   root,
@@ -103,7 +98,6 @@ export function ChatThreadColumn({
   onRetry,
 }: {
   spaceId: string;
-  team?: TeamComposerContext;
   threadId: string;
   root: SpaceMessage | undefined;
   replies: SpaceMessage[];
@@ -253,7 +247,6 @@ export function ChatThreadColumn({
       {canWrite && root ? (
         <ComposerDock aria-label="Reply composer">
           <TypingLine label={typingLabel || undefined} />
-          <TeamRequestActions context={team} text={text} threadId={threadId} />
           <form ref={form} onSubmit={submit}>
             <MessageComposer
               variant="dock"

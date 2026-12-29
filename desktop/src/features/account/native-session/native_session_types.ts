@@ -5,5 +5,5 @@ export type CurrentUser = {
 };
 
 export type NativeSession = {
-  current_user: CurrentUser | null;
+  currentUser: CurrentUser | null;
 };

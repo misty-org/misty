@@ -6,6 +6,7 @@ pub async fn browser_webview_close(
     state: State<'_, BrowserSessionState>,
     request: BrowserWebviewIdRequest,
 ) -> Result<(), String> {
+    crate::browser::chat_pages::closed_by_person(&request.id);
     close_browser_webview(app, state, request)
 }
 

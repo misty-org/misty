@@ -47,7 +47,7 @@ beforeEach(() => {
       },
     ) => {
       if (command === "profile_window_take_orphans") return native.orphans.splice(0);
-      if (command === "browser_recovery_open") return { session_id: args.accountId };
+      if (command === "browser_recovery_open") return { sessionId: args.accountId };
       const id = `${args.sessionId}:${args.key}`;
       if (command === "browser_recovery_read") return native.values.get(id) ?? null;
       if (command === "browser_recovery_write") {

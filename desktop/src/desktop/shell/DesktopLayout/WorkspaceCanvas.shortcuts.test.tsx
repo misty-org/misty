@@ -94,13 +94,13 @@ describe("WorkspaceCanvas virtual window shortcuts", () => {
     expect(await ui.findByRole("button", { name: "Switch Space, Spaces" })).toBeTruthy();
     expect(ui.queryByRole("button", { name: "Show floating terminal" })).toBeNull();
     expect(status.querySelector('[data-slot="status-bar-usage"]')).toBeTruthy();
-    fireEvent.click(ui.getByRole("button", { name: "Work" }));
+    fireEvent.click(ui.getByRole("button", { name: "Build" }));
     expect(ui.queryByRole("radio", { name: "Terminal" })).toBeNull();
     expect(ui.queryByRole("radio", { name: "Threads" })).toBeNull();
     expect(ui.queryByRole("button", { name: "Agents" })).toBeNull();
-    expect(ui.queryByRole("button", { name: "Automations" })).toBeNull();
+    expect(ui.getByRole("button", { name: "Automations" })).toBeTruthy();
     expect(ui.queryByRole("button", { name: "Show floating terminal" })).toBeNull();
-    expect(ui.getByTestId("location").textContent).toBe("/work");
+    expect(ui.getByTestId("location").textContent).toBe("/build");
     expect(ui.getByRole("toolbar", { name: "App navigation" })).toBe(rail);
     expect(ui.getByRole("status", { name: "Window bar" })).toBe(status);
     await act(async () => {

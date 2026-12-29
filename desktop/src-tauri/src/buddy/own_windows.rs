@@ -5,7 +5,7 @@
 use std::time::Duration;
 
 use enigo::Button;
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 
 use super::driver;
 

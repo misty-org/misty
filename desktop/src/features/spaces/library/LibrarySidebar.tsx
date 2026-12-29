@@ -1,5 +1,5 @@
 import { useState, type DragEvent, type ReactNode } from "react";
-import { House, Plus, Trash2 } from "lucide-react";
+import { Library, Plus, Trash2 } from "lucide-react";
 import {
   cn,
   DropdownMenu,
@@ -238,7 +238,7 @@ function Section(props: {
               <div key={item.id} className="flex flex-col">
                 {dragging.grip(item, <Row item={item} place={place} />)}
                 {inside.length ? (
-                  <NavBranch under="glyph" className="[--branch-x:0.95rem]">
+                  <NavBranch under="glyph">
                     {inside.map((page) => (
                       <div key={page.id}>
                         {dragging.grip(page, <Row item={page} place={place} nested />)}
@@ -278,7 +278,7 @@ export function LibrarySidebar({ place }: { place: LibraryPlace }) {
     : null;
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="px-(--ui-bar-inset) pb-1">
+      <div className="px-(--ui-bar-inset) pt-(--ui-bar-inset) pb-1">
         <SearchField
           wide
           aria-label="Search the library"
@@ -312,8 +312,8 @@ export function LibrarySidebar({ place }: { place: LibraryPlace }) {
           <>
             <NavList className="pt-1">
               <NavRow current={place.at === "home"} onClick={openHome}>
-                <House />
-                Home
+                <Library />
+                Library
               </NavRow>
             </NavList>
             {starred.length ? (

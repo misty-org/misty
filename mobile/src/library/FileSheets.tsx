@@ -2,11 +2,14 @@ import { afterSheet, ActionSheet, ConfirmSheet, Field, FileKindMark, Icon } from
 import { useNavigation } from "@react-navigation/native";
 import * as Sharing from "expo-sharing";
 import { File, Paths } from "expo-file-system";
-import { Clock, Info, Library, Lock, PencilLine, Plus, Share, Trash2, Upload, UsersRound } from "lucide-react-native";
-import { useMemo, useState } from "react";
+import { Clock, Info, Library, Lock, PencilLine, Plus, Share, ShieldCheck, Trash2, Upload, UsersRound } from "lucide-react-native";
+import { useEffect, useMemo, useState } from "react";
 import { reasonOf } from "@/model/reason";
 import { latest, useLibrary, versionCount } from "@/model/library_store";
 import type { LibraryFile } from "@/model/library_types";
+import { usePermissions } from "@/model/permission_store";
+import { findPlaceRule, placeRuleSummary } from "@/permissions/PlaceRuleRow";
+import { PlaceRuleSheet } from "@/permissions/RuleRows";
 import type { PagesNavigation } from "@/shell/pages";
 import { useAccount } from "@/model/account_store";
 import { useSpaces } from "@/model/space_store";
@@ -18,7 +21,7 @@ import { useLibraryRights } from "./rights";
 import { shelfOf } from "./shelf";
 import { uploadVersion } from "./upload";
 
-export type FileStep = "menu" | "new" | "access" | "move" | "ask" | "rename" | "trash";
+export type FileStep = "menu" | "new" | "access" | "move" | "ask" | "rename" | "trash" | "rules";
 
 /** Hands a copy to another app, under the name it has in the Library. */
 export async function shareFile(file: LibraryFile, version = latest(file)) {
@@ -49,9 +52,14 @@ export function FileSheets({
   const { canWrite, canDelete } = useLibraryRights(file.spaceId);
   const mine = useAccount((state) => state.account?.id);
   const space = useSpaces((state) => state.records?.[file.spaceId]?.space?.name) ?? "this Space";
+  const documents = usePermissions((state) => state.documents[file.spaceId]);
   const shelf = useMemo(() => shelfOf(files.filter((item) => item.spaceId === file.spaceId)), [file.spaceId, files]);
   /** A change that needs a yes. */
   const [asking, setAsking] = useState<ReturnType<typeof changeOf>>();
+  useEffect(() => {
+    if (file.open && step === "menu") void usePermissions.getState().load(file.spaceId);
+  }, [file.open, file.spaceId, step]);
+  const placeRule = file.open ? findPlaceRule(documents, "page", file.id, file.notebookId) : undefined;
   const close = () => onStep(undefined);
   // iOS won't raise a sheet while another is leaving, so a step waits for the menu to go.
   const next = (to: FileStep) => afterSheet(() => onStep(to));
@@ -82,6 +90,9 @@ export function FileSheets({
           { label: "Activity", icon: Clock, detail: String(versionCount(file)), onPress: () => navigation.navigate("FileDetails", { id: file.id, tab: "activity" }) },
           ...(file.createdBy === mine
             ? [{ label: "Who can see it", icon: file.open ? UsersRound : Lock, detail: file.open ? "Shared" : "Only you", onPress: () => next("access") }]
+            : []),
+          ...(placeRule
+            ? [{ label: "Agent permissions", icon: ShieldCheck, detail: placeRuleSummary(placeRule.document, placeRule.place), onPress: () => next("rules") }]
             : []),
           ...(canWrite && !file.notebook && (others.length || book)
             ? [{ label: "Move to a notebook", icon: Library, detail: book ? titleOf(book.name) : undefined, onPress: () => next("move") }]
@@ -157,6 +168,15 @@ export function FileSheets({
           onDeleted?.();
         }}
       />
+      {placeRule ? (
+        <PlaceRuleSheet
+          spaceId={file.spaceId}
+          document={placeRule.document}
+          place={step === "rules" ? placeRule.place : undefined}
+          onEdit={(edit) => void usePermissions.getState().change(file.spaceId, placeRule.document.page, edit)}
+          onClose={close}
+        />
+      ) : null}
     </>
   );
 }

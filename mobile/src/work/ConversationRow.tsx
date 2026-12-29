@@ -1,4 +1,4 @@
-import { ChangeCount, Mark, Press, StateMark, Text, useLargeText, type RowActions } from "@misty/ui-native";
+import { AgentLogo, ChangeCount, Press, StateMark, Text, useLargeText, type RowActions } from "@misty/ui-native";
 import { View } from "react-native";
 import { shortTime } from "@/chats/time";
 import { usePlace } from "@/model/store";
@@ -19,7 +19,7 @@ export function ConversationRow({
   return (
     <Press {...rowActions} scrolls active={active} wash="bg-row-active" className="flex-row gap-3 bg-charcoal-bg px-4 py-2.5" onPress={onPress}>
       <View className="pt-0.5">
-        <Mark of={`engine:${conversation.engine_id}`} size={21} />
+        <AgentLogo agent={conversation.engine_id} size={21} />
       </View>
       <View className="min-w-0 flex-1 gap-px">
         <View className="flex-row items-center gap-2">

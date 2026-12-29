@@ -45,20 +45,20 @@ pub(crate) fn run_grants(
     grants_of(crate::engines::runs::folder_of(run_id), lent)
 }
 
-pub fn notes_of(body: &serde_json::Value) -> Vec<protocol::RunNote> {
+pub fn notes_of(body: &serde_json::Value) -> Vec<misty_core::protocol::RunNote> {
     let mut notes = Vec::new();
     if let Some(engine) = body["engine"]["id"].as_str().filter(|id| !id.is_empty()) {
-        notes.push(protocol::RunNote::Engine(engine.to_owned()));
+        notes.push(misty_core::protocol::RunNote::Engine(engine.to_owned()));
     }
     if let Some(agent) = body["agent"]["name"]
         .as_str()
         .filter(|name| !name.trim().is_empty())
     {
-        notes.push(protocol::RunNote::Agent(
+        notes.push(misty_core::protocol::RunNote::Agent(
             agent.trim().chars().take(80).collect(),
         ));
     }
-    notes.push(protocol::RunNote::Request(body.to_string()));
+    notes.push(misty_core::protocol::RunNote::Request(body.to_string()));
     notes
 }
 
@@ -108,8 +108,8 @@ mod tests {
         });
         assert_eq!(account_of(&body), "acct");
         let notes = notes_of(&body);
-        assert_eq!(notes[0], protocol::RunNote::Engine("claude".into()));
-        assert_eq!(notes[1], protocol::RunNote::Agent("Scout".into()));
-        assert!(matches!(&notes[2], protocol::RunNote::Request(raw) if raw.contains("thread-1")));
+        assert_eq!(notes[0], misty_core::protocol::RunNote::Engine("claude".into()));
+        assert_eq!(notes[1], misty_core::protocol::RunNote::Agent("Scout".into()));
+        assert!(matches!(&notes[2], misty_core::protocol::RunNote::Request(raw) if raw.contains("thread-1")));
     }
 }

@@ -10,11 +10,9 @@ import type { WorkspaceSession } from "./workspace_session_view";
 
 /** An agent's chat as the session a panel shows. */
 export const chatOf = (item: ResourceSession): WorkspaceSession => ({
-  kind: "agent",
   title: item.label || item.agent || "Agent",
   provider: item.agent || undefined,
   target: item.id,
-  mode: "chat",
 });
 
 /**

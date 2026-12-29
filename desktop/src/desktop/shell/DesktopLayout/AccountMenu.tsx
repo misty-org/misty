@@ -63,7 +63,7 @@ function AccountMenuItems(props: AccountMenuProps) {
   const navigate = useNavigate();
   const currentPath = useLocation().pathname;
   const cloud = useServerChoice((state) => isMistyCloud(state.choice));
-  const currentUser = useNativeSessionStore((state) => state.status?.current_user ?? null);
+  const currentUser = useNativeSessionStore((state) => state.status?.currentUser ?? null);
   const { user, accounts, transitioning, switchAccount } = useAuth();
   const me = useUserStore(
     useShallow((state) => ({

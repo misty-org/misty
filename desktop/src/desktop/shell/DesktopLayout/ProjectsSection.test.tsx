@@ -160,7 +160,7 @@ it("opens only a matching active workspace and routes members to their accessibl
   fireEvent.click(button("Open workspace"));
   fireEvent.click(button("Open team"));
   expect(host.open.mock.calls).toEqual([
-    ["/work?workspace=w"],
+    ["/build?workspace=w"],
     ["/spaces/team/tasks?team=p&surface=tasks"],
   ]);
   expect(host.invoke.mock.calls[0]).toEqual([

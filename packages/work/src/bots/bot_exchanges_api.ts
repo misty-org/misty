@@ -8,22 +8,6 @@ import type {
 } from "./bot_exchange_types";
 import { botExchangeOf, botGroupMessageOf, botGroupOf } from "./bot_wire";
 
-export interface AskBotInput {
-  from_bot_id: string;
-  to_bot_id: string;
-  question: string;
-  from_job_id?: string;
-}
-
-export interface DelegateToBotInput {
-  from_bot_id: string;
-  to_bot_id: string;
-  prompt: string;
-  space_ids?: string[];
-  from_job_id?: string;
-  device_id?: string;
-}
-
 export interface CreateBotGroupInput {
   name: string;
   bot_ids: string[];
@@ -68,35 +52,6 @@ export function createBotExchangesApi(request: ServerRequest) {
 
     getExchange: async (exchangeId: string): Promise<BotExchangeRecord> =>
       botExchangeOf(await request(`${exchangesPath}/${encodeURIComponent(exchangeId)}`)),
-
-    askBot: async (input: AskBotInput): Promise<BotExchangeRecord> =>
-      botExchangeOf(
-        await request(
-          `${exchangesPath}/ask`,
-          send("POST", {
-            kind: "ask",
-            from_bot_id: input.from_bot_id,
-            to_bot_id: input.to_bot_id,
-            request_text: input.question,
-            ...(input.from_job_id ? { from_job_id: input.from_job_id } : {}),
-          }),
-        ),
-      ),
-
-    delegateToBot: async (input: DelegateToBotInput): Promise<BotExchangeRecord> =>
-      botExchangeOf(
-        await request(
-          `${exchangesPath}/delegate`,
-          send("POST", {
-            kind: "delegate",
-            from_bot_id: input.from_bot_id,
-            to_bot_id: input.to_bot_id,
-            request_text: input.prompt,
-            ...(input.from_job_id ? { from_job_id: input.from_job_id } : {}),
-            ...(input.device_id ? { device_id: input.device_id } : {}),
-          }),
-        ),
-      ),
 
     cancelExchange: async (exchangeId: string): Promise<BotExchangeRecord> =>
       botExchangeOf(

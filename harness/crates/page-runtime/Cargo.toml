@@ -1,5 +1,5 @@
 [package]
-name = "misty_page_runtime"
+name = "misty-page-runtime"
 version = "0.1.0"
 description = "The in-page agent runtime: accessibility snapshots with refs, actions by ref, waits and page text"
 edition = "2021"

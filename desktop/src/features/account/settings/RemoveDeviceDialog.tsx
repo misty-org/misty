@@ -155,7 +155,7 @@ export function RemoveDeviceDialog(props: {
           card_version: nextVersion,
           card_json: cardJson,
           card_signature: signed.signature,
-          signed_by_device_id: signed.signer_device_id,
+          signed_by_device_id: signed.signerDeviceId,
           requires_reconfirm: false,
           expected_revision: bot.revision,
         });

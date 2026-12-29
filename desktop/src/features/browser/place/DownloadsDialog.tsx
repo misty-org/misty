@@ -1,4 +1,4 @@
-import { revealItemInDir } from "@tauri-apps/plugin-opener";
+import { revealItemsInDir } from "@tauri-apps/plugin-opener";
 import { Copy, File, FolderOpen, Pause, Play, RotateCcw, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import {
@@ -18,7 +18,7 @@ import { shownAddress } from "./web_address";
 import { downloadFrom } from "./web_pages";
 
 export const revealDownload = (path: string) =>
-  void revealItemInDir(path).catch(() =>
+  void revealItemsInDir(path).catch(() =>
     notify({ message: "The file was moved or deleted.", tone: "error" }),
   );
 

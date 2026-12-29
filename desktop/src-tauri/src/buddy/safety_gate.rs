@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 /// The four Buddy desktop control modes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -290,6 +291,27 @@ pub fn rule_check_text(text: &str) -> SafetyVerdict {
     SafetyVerdict::allow("Safe text entry.")
 }
 
+/// Why the keys or the text of one of the `computer` tools may not be sent, also inside a sequence.
+pub fn refused_input(tool: &str, input: &Value) -> Option<String> {
+    let text = |field: &str| input[field].as_str().unwrap_or("");
+    let verdict = match tool {
+        "computer.press_key" => input["key"].as_str().map(rule_check_chord)?,
+        "computer.type_text" => rule_check_text(text("text")),
+        "computer.set_element_value" => rule_check_text(text("value")),
+        "computer.sequence" => {
+            return input["actions"].as_array()?.iter().find_map(|step| {
+                match step["type"].as_str() {
+                    Some("key") => refused_input("computer.press_key", step),
+                    Some("type") => refused_input("computer.type_text", step),
+                    _ => None,
+                }
+            })
+        }
+        _ => return None,
+    };
+    (verdict.action != SafetyAction::Allow).then_some(verdict.reason)
+}
+
 /// Evaluate a high-level user prompt or tool action description for high-risk actions.
 pub fn rule_check_intent(prompt: &str) -> SafetyVerdict {
     let lower = prompt.to_ascii_lowercase();
@@ -428,6 +450,25 @@ impl InputArbiter {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn keys_and_text_are_checked_alone_and_inside_a_sequence() {
+        use serde_json::json;
+        assert!(refused_input("computer.press_key", &json!({ "key": "cmd+q" })).is_some());
+        assert!(refused_input("computer.type_text", &json!({ "text": "sudo reboot" })).is_some());
+        let field = json!({ "state": "s1", "ref": 2, "value": "hello\n" });
+        assert!(refused_input("computer.set_element_value", &field).is_some());
+        let steps = |step| json!({ "actions": [{ "type": "left_click", "x": 1, "y": 1 }, step] });
+        for step in [
+            json!({ "type": "key", "key": "cmd+return" }),
+            json!({ "type": "type", "text": "rm -rf /tmp/foo" }),
+        ] {
+            assert!(refused_input("computer.sequence", &steps(step)).is_some());
+        }
+        let fine = steps(json!({ "type": "type", "text": "hello" }));
+        assert_eq!(refused_input("computer.sequence", &fine), None);
+        assert_eq!(refused_input("computer.left_click", &json!({})), None);
+    }
 
     #[test]
     fn modes_enforce_buddy_policy() {

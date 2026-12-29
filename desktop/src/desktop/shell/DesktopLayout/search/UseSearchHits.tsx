@@ -10,6 +10,7 @@ import {
   useWindowSpace,
 } from "@/features/spaces";
 import { FileNameIcon } from "@/features/files";
+import { isHubSection } from "@/shared/lib/hub_route";
 import { itemToneClass } from "@misty/ui";
 import { excerpt, fieldScore, matchScore } from "@/features/search";
 import { useSearchUses } from "./search_store";
@@ -22,7 +23,7 @@ import type { OpenIn, SearchHit, SearchKind } from "./search_types";
 
 const pages: { label: string; icon: LucideIcon; route(base: string): string; space?: boolean }[] = [
   { label: "Space", icon: Galaxy, route: (base) => base, space: true },
-  { label: "Space chat", icon: MessagesSquare, route: (base) => `${base}/chat`, space: true },
+  { label: "Social", icon: MessagesSquare, route: (base) => `${base}/chat`, space: true },
 ];
 
 interface SearchContext {
@@ -34,6 +35,7 @@ interface SearchContext {
   openIn(route: string, place: OpenIn): void;
   places: SearchPlace[];
   quickHits?: readonly SearchHit[];
+  personalFiles?: readonly SearchHit[];
 }
 
 interface SearchResults {
@@ -189,7 +191,7 @@ export function useSearchHits(context: SearchContext): SearchResults {
           kind: "settings",
           group: "Settings",
           title: setting.label,
-          detail: "Settings",
+          detail: isHubSection(setting.page) ? "Hub" : "Settings",
           icon: icon(Settings),
           match: matchScore(setting.label, words) || 2,
           open: () => openSettings(setting.page, setting.focus || undefined),
@@ -219,9 +221,23 @@ export function useSearchHits(context: SearchContext): SearchResults {
 
   const hits = useMemo(() => {
     const now = Date.now();
-    const found = [...(context.quickHits ?? []), ...local, ...remote.hits];
+    const found = [
+      ...(context.quickHits ?? []),
+      ...(context.personalFiles ?? []),
+      ...local,
+      ...remote.hits,
+    ];
     return rankHits(found, kind, words, uses, context.here, now).ranked;
-  }, [local, remote.hits, kind, uses, words, context.here, context.quickHits]);
+  }, [
+    local,
+    remote.hits,
+    kind,
+    uses,
+    words,
+    context.here,
+    context.quickHits,
+    context.personalFiles,
+  ]);
 
   return {
     hits,

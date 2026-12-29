@@ -1,14 +1,6 @@
-import type { ResourceSession } from "@misty/ui";
-
-// openWorkspaceAgent assigns this prefix before the host can identify the CLI.
-// Only classify live rows returned by the scoped session inventory.
-export function isWorkspaceAgentSession(session: ResourceSession) {
-  return Boolean(session.agent) || session.id.startsWith("mode-terminal-agent-");
-}
-
 /**
- * A chat has no terminal behind it, here or on another computer, so its own ID stands for it. A
- * tab that is an agent's own CLI is known by its terminal's ID instead.
+ * A chat has no terminal behind it, here or on another computer, so its own ID stands for it. Any
+ * other session is a terminal, whatever program runs in it, and belongs in the Toolkit.
  */
 export const isTerminalFreeChat = (id: string) => id.startsWith("sess_");
 

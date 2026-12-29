@@ -7,19 +7,11 @@ pub async fn browser_webviews_set_overlay_active(
     app: AppHandle,
     active: bool,
 ) -> Result<(), String> {
-    #[cfg(target_os = "macos")]
-    {
-        remember_main_macos_webview(&app, caller.window().label())?;
-        if let Ok(mut map) = renderers().lock() {
-            map.entry(caller.window().label().to_owned())
-                .or_default()
-                .overlay = active;
-        }
-        crate::browser::cef_bridge::set_overlay(&app, caller.window().label()).await
+    remember_main_macos_webview(&app, caller.window().label())?;
+    if let Ok(mut map) = renderers().lock() {
+        map.entry(caller.window().label().to_owned())
+            .or_default()
+            .overlay = active;
     }
-    #[cfg(not(target_os = "macos"))]
-    {
-        let _ = (caller, app, active);
-        Ok(())
-    }
+    crate::browser::cef_bridge::set_overlay(&app, caller.window().label()).await
 }

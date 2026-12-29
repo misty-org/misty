@@ -1,7 +1,5 @@
 use serde::Serialize;
 
-use super::api::SearchResult;
-
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Failure {
     pub code: String,
@@ -15,25 +13,4 @@ pub(super) fn rejected(code: &str, message: impl Into<String>) -> Failure {
         message: message.into(),
         uncertain: false,
     }
-}
-
-pub(super) const NOT_CONNECTED: &str = "No apps are connected on this device. Use the app's web \
-     page in the browser instead. The person can connect apps in Misty's Apps page.";
-
-pub(super) fn storage_failure(message: String) -> Failure {
-    rejected("apps_storage", message)
-}
-
-#[derive(Debug, PartialEq, Serialize)]
-pub struct ActiveAccount {
-    pub app: String,
-    pub account: String,
-    pub alias: String,
-    pub status: String,
-}
-
-#[derive(Debug, Serialize)]
-pub struct Search {
-    pub found: SearchResult,
-    pub accounts: Vec<ActiveAccount>,
 }

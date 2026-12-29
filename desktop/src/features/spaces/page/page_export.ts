@@ -72,7 +72,7 @@ function flatten(node: JSONContent): JSONContent[] {
   }
 }
 
-export function pageMarkdown(editor: Editor, title: string): string {
+function pageMarkdown(editor: Editor, title: string): string {
   const doc = flatten(editor.getJSON())[0] ?? { type: "doc", content: [] };
   // The page's own table has no Markdown; Tiptap's does, and holds the same rows.
   const own = editor.extensionManager.extensions.filter((extension) => extension.name !== "table");
@@ -170,7 +170,7 @@ function exportPagePdf(): void {
 }
 
 /** The page in an editor nobody sees, as the blocks the exports know. */
-export function withPageBlocks<T>(doc: Y.Doc, names: PageNames, use: (editor: Editor) => T): T {
+function withPageBlocks<T>(doc: Y.Doc, names: PageNames, run: (editor: Editor) => T): T {
   const holder = new Y.Doc();
   const editor = new Editor({
     extensions: canvasExtensions({
@@ -187,7 +187,7 @@ export function withPageBlocks<T>(doc: Y.Doc, names: PageNames, use: (editor: Ed
   };
   try {
     editor.commands.setContent(pageToCanvas(pageJSON(doc), names), { emitUpdate: false });
-    const out = use(editor);
+    const out = run(editor);
     if (out instanceof Promise) return out.finally(close) as T;
     close();
     return out;

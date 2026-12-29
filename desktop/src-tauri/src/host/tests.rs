@@ -27,7 +27,7 @@ fn a_dev_build_keeps_its_hosts_apart_from_releases() {
     assert_eq!(paths.channel, channel());
     assert_eq!(
         paths.session,
-        protocol::paths::session_name("https://misty.example", "acct-1")
+        misty_core::protocol::paths::session_name("https://misty.example", "acct-1")
     );
     assert!(paths.dir.ends_with(
         Path::new("shared/host")

@@ -9,7 +9,6 @@ import { getBlankDocxBytes, getBlankPptxBytes, getBlankXlsxBytes } from "./libra
 export type NewKind = "notebook" | RoomKind;
 
 export const newKinds: readonly [RoomKind, string][] = [
-  ["page", "Page"],
   ["docs", "Doc"],
   ["sheets", "Sheet"],
   ["slides", "Slides"],

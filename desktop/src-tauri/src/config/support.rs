@@ -90,7 +90,7 @@ pub fn app_home() -> PathBuf {
             return PathBuf::from(home).join(".misty").join("engine-config");
         }
     }
-    ::files::paths::misty_home_dir()
+    misty_core::files::paths::misty_home_dir()
         .unwrap_or_else(|| home_dir().join(".misty"))
         .join("engine-config")
 }
@@ -116,10 +116,10 @@ pub fn engine_config_locations() -> (Vec<PathBuf>, Vec<(PathBuf, &'static str)>)
 pub fn allow_engine_config_locations() {
     let (folders, files) = engine_config_locations();
     for folder in folders {
-        ::files::allow_engine_config_folder(&folder);
+        misty_core::files::allow_engine_config_folder(&folder);
     }
     for (folder, name) in files {
-        ::files::allow_engine_config_file(&folder, name);
+        misty_core::files::allow_engine_config_file(&folder, name);
     }
 }
 
@@ -128,10 +128,10 @@ pub fn ensure_allowed(path: &str) -> Result<PathBuf, String> {
         return Err("No folder was given.".to_string());
     }
     let path = PathBuf::from(path);
-    ::files::check(&path, ::files::Access::Read).map_err(|_| {
+    misty_core::files::check(&path, misty_core::files::Access::Read).map_err(|_| {
         "Misty doesn't have access to this folder. Link it to a Space first.".to_string()
     })?;
-    Ok(::files::fs::canonicalize(&path).unwrap_or(path))
+    Ok(misty_core::files::fs::canonicalize(&path).unwrap_or(path))
 }
 
 pub fn atomic_write(path: &Path, content: &str) -> Result<(), String> {
@@ -140,8 +140,8 @@ pub fn atomic_write(path: &Path, content: &str) -> Result<(), String> {
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
-    if !::files::fs::is_dir(dir) {
-        ::files::fs::create_dir_all(dir).map_err(|e| format!("create {}: {e}", dir.display()))?;
+    if !misty_core::files::fs::is_dir(dir) {
+        misty_core::files::fs::create_dir_all(dir).map_err(|e| format!("create {}: {e}", dir.display()))?;
     }
     let name = target
         .file_name()
@@ -152,26 +152,26 @@ pub fn atomic_write(path: &Path, content: &str) -> Result<(), String> {
         uuid::Uuid::new_v4().simple()
     ));
     let result = write_staged(&tmp, &target, content).and_then(|()| {
-        ::files::fs::rename(&tmp, &target).map_err(|e| format!("rename {}: {e}", target.display()))
+        misty_core::files::fs::rename(&tmp, &target).map_err(|e| format!("rename {}: {e}", target.display()))
     });
     if result.is_err() {
-        let _ = ::files::fs::remove_file(&tmp);
+        let _ = misty_core::files::fs::remove_file(&tmp);
     }
     result
 }
 
 fn write_target(path: &Path) -> Result<PathBuf, String> {
-    let is_link = ::files::fs::symlink_metadata(path)
+    let is_link = misty_core::files::fs::symlink_metadata(path)
         .map(|meta| meta.file_type().is_symlink())
         .unwrap_or(false);
     if !is_link {
         return Ok(path.to_path_buf());
     }
-    if let Ok(resolved) = ::files::fs::canonicalize(path) {
+    if let Ok(resolved) = misty_core::files::fs::canonicalize(path) {
         return Ok(resolved);
     }
     let link =
-        ::files::fs::read_link(path).map_err(|e| format!("read link {}: {e}", path.display()))?;
+        misty_core::files::fs::read_link(path).map_err(|e| format!("read link {}: {e}", path.display()))?;
     Ok(match path.parent() {
         Some(parent) if link.is_relative() => parent.join(link),
         _ => link,
@@ -180,7 +180,7 @@ fn write_target(path: &Path) -> Result<PathBuf, String> {
 
 fn write_staged(tmp: &Path, target: &Path, content: &str) -> Result<(), String> {
     use std::io::Write;
-    let mut file = ::files::fs::OpenOptions::new()
+    let mut file = misty_core::files::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
         .open(tmp)
@@ -188,10 +188,10 @@ fn write_staged(tmp: &Path, target: &Path, content: &str) -> Result<(), String> 
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        let owner_exec = ::files::fs::metadata(target)
+        let owner_exec = misty_core::files::fs::metadata(target)
             .map(|meta| meta.permissions().mode() & 0o100)
             .unwrap_or(0);
-        ::files::fs::set_permissions(tmp, std::fs::Permissions::from_mode(0o600 | owner_exec))
+        misty_core::files::fs::set_permissions(tmp, std::fs::Permissions::from_mode(0o600 | owner_exec))
             .map_err(|e| format!("chmod {}: {e}", tmp.display()))?;
     }
     #[cfg(not(unix))]
@@ -200,15 +200,15 @@ fn write_staged(tmp: &Path, target: &Path, content: &str) -> Result<(), String> 
         .map_err(|e| format!("write {}: {e}", tmp.display()))
 }
 
-pub fn store() -> storage::store::Store {
+pub fn store() -> misty_core::storage::store::Store {
     #[cfg(test)]
     {
         if let Some(home) = std::env::var_os("MISTY_TEST_ENGINE_HOME").filter(|v| !v.is_empty()) {
-            return storage::store::Store::at(PathBuf::from(home).join(".misty").join("misty.db"));
+            return misty_core::storage::store::Store::at(PathBuf::from(home).join(".misty").join("misty.db"));
         }
     }
-    let home = ::files::paths::misty_home_dir().unwrap_or_else(|| home_dir().join(".misty"));
-    storage::store::Store::in_home(&home)
+    let home = misty_core::files::paths::misty_home_dir().unwrap_or_else(|| home_dir().join(".misty"));
+    misty_core::storage::store::Store::in_home(&home)
 }
 
 pub fn connect() -> Result<rusqlite::Connection, String> {
@@ -272,19 +272,19 @@ fn channel_entry(account: &str) -> String {
 
 #[cfg(not(test))]
 pub fn load_secret(account: &str) -> Result<Option<String>, String> {
-    storage::keychain::load(CHANNEL_KEY_SERVICE, &channel_entry(account))
+    misty_core::storage::keychain::load(CHANNEL_KEY_SERVICE, &channel_entry(account))
         .map_err(|_| "The key couldn't be read from the keychain.".to_string())
 }
 
 #[cfg(not(test))]
 pub fn store_secret(account: &str, value: &str) -> Result<(), String> {
-    storage::keychain::store(CHANNEL_KEY_SERVICE, &channel_entry(account), value)
+    misty_core::storage::keychain::store(CHANNEL_KEY_SERVICE, &channel_entry(account), value)
         .map_err(|_| "The key couldn't be saved to the keychain.".to_string())
 }
 
 #[cfg(not(test))]
 pub fn delete_secret(account: &str) -> Result<(), String> {
-    storage::keychain::delete(CHANNEL_KEY_SERVICE, &channel_entry(account))
+    misty_core::storage::keychain::delete(CHANNEL_KEY_SERVICE, &channel_entry(account))
         .map_err(|_| "The key couldn't be removed from the keychain.".to_string())
 }
 

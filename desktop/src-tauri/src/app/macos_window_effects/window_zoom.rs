@@ -1,3 +1,5 @@
+#[cfg(target_os = "macos")]
+use tauri::Manager;
 use tauri::{Runtime, Webview};
 
 #[cfg(target_os = "macos")]
@@ -9,10 +11,14 @@ pub async fn window_zoom_toggle<R: Runtime>(window: Webview<R>) -> Result<bool, 
     #[cfg(target_os = "macos")]
     {
         let label = window.window().label().to_owned();
+        let ns_window = window
+            .window()
+            .ns_window()
+            .map_err(|error| error.to_string())? as usize;
         let (send, receive) = tokio::sync::oneshot::channel();
         window
-            .with_webview(move |webview| unsafe {
-                let _ = send.send(toggle(webview.ns_window().cast(), &label));
+            .run_on_main_thread(move || unsafe {
+                let _ = send.send(toggle(ns_window as *mut _, &label));
             })
             .map_err(|error| error.to_string())?;
         receive.await.map_err(|error| error.to_string())?

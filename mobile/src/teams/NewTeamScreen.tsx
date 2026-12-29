@@ -1,8 +1,7 @@
 import { createGettingStarted } from "@misty/work/tasks/getting_started";
 import { typedRepository } from "@misty/work/tasks/team_source";
-import { ActionSheet, Button, ButtonPair, ChoiceGroup, Field, FormBody, GroupRow, Notice, PageHeader, RowGroup } from "@misty/ui-native";
+import { Button, ButtonPair, ChoiceGroup, Field, FormBody, Notice, PageHeader } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { UsersRound } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 import { useDoing } from "@/model/asked";
@@ -17,11 +16,9 @@ const sources: { value: Source; label: string }[] = [
   { value: "url", label: "Git URL" },
 ];
 
-/** Makes a team, on its own or for a repository. */
+/** Makes a team in the open Space, on its own or for a repository. */
 export function NewTeamScreen({ navigation }: NativeStackScreenProps<Pages, "NewTeam">) {
-  const { spaces, spaceId: here } = useChats();
-  const [spaceId, setSpaceId] = useState(here || (spaces[0]?.id ?? ""));
-  const [placing, setPlacing] = useState(false);
+  const spaceId = useChats((state) => state.spaceId);
   const [source, setSource] = useState<Source>("blank");
   const [typed, setTyped] = useState("");
   const [name, setName] = useState("");
@@ -82,13 +79,7 @@ export function NewTeamScreen({ navigation }: NativeStackScreenProps<Pages, "New
         ) : null}
         <View className="px-3"><Field label="Name" value={name} onChangeText={setName} placeholder={found?.name || "Storefront"} maxLength={80} /></View>
         <View className="px-3"><Field multiline label="Description (optional)" value={description} onChangeText={setDescription} maxLength={4000} /></View>
-        {spaces.length > 1 ? (
-          <RowGroup note="You can add people from this Space to it afterwards.">
-            <GroupRow icon={UsersRound} label="Space" value={spaces.find((space) => space.id === spaceId)?.name} onPress={() => setPlacing(true)} />
-          </RowGroup>
-        ) : null}
       </FormBody>
-      <ActionSheet open={placing} onClose={() => setPlacing(false)} label="Space" rows={spaces.map((space) => ({ label: space.name, selected: space.id === spaceId, onPress: () => setSpaceId(space.id) }))} />
     </View>
   );
 }

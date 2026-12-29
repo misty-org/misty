@@ -27,7 +27,6 @@ import {
 import type { RemoteAuditEntry } from "@/features/account/devices/remote_control";
 import { useUserStore } from "@/features/account/sessions/use_user_store";
 import { isAPISessionTransitioning, readAPISessionGeneration } from "@/api/client/session";
-import { isMobileApp } from "@/shared/platform/mobile";
 import { onWindowFocus } from "@/shared/platform/window_focus";
 
 function formatAuditTime(atMs: number): string {
@@ -112,7 +111,7 @@ function ControlLogDialog({ open, onClose }: { open: boolean; onClose(): void })
 
 export function RemoteAccessRows() {
   const identity = useUserStore((state) => state.me?.id);
-  if (!identity || isMobileApp()) return null;
+  if (!identity) return null;
   const generation = readAPISessionGeneration();
   return <HostAccess key={JSON.stringify([identity, generation])} generation={generation} />;
 }

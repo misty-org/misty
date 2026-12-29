@@ -3,7 +3,6 @@ import { useAccountAvatarUrl } from "@/features/account";
 import { useUserStore } from "@/features/account/core";
 import { personTone } from "@/shared/lib/person_tone";
 import { personInitials } from "@/shared/lib/person_initials";
-import { avatarOutline } from "@/shared/lib/avatar_decoration";
 import type { MessageAuthor } from "@misty/work/conversation/conversation_types";
 
 const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
@@ -13,23 +12,7 @@ const full = new Intl.DateTimeFormat(undefined, { dateStyle: "full", timeStyle: 
 export function useYou() {
   const id = useUserStore((state) => state.me?.id || state.accountId);
   const name = useUserStore((state) => state.me?.username || state.me?.email?.split("@")[0] || "");
-  const version = useUserStore((state) => state.me?.avatar_version ?? 0);
-  const picture = useAccountAvatarUrl(id, version);
-  const outline = useUserStore((state) => avatarOutline(state.me?.avatar_decoration));
-  return { id, name: name || "You", picture, outline };
-}
-
-export function YouFace({ you, compact }: { you: ReturnType<typeof useYou>; compact?: boolean }) {
-  return (
-    <Avatar
-      size={compact ? "sm" : "default"}
-      tone={personTone(you.id || you.name)}
-      outline={you.outline}
-    >
-      {you.picture ? <AvatarImage src={you.picture} alt="" /> : null}
-      <AvatarFallback>{personInitials(you.name)}</AvatarFallback>
-    </Avatar>
-  );
+  return { id, name: name || "You" };
 }
 
 export function PersonFace({ person }: { person: MessageAuthor }) {

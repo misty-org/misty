@@ -1,22 +1,17 @@
 import { Fragment, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp } from "lucide-react";
 import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuTrigger,
   FoldChevron,
-  IconButton,
   NavBranch,
   SplitHandle,
   SplitPane,
   SplitPanes,
   NavList,
-  NavRow,
   NavRowLabel,
   NavRowCount,
   OverflowFadeText,
   Pressable,
   RowActions,
+  RowItem,
   RowTools,
   Text,
   cn,
@@ -58,7 +53,7 @@ function StatusMark({ dot }: { dot: WorkbenchRow["statusDot"] }) {
   );
 }
 
-function WorkRowItem({
+export function WorkRowItem({
   row,
   nested = false,
   fold,
@@ -75,57 +70,46 @@ function WorkRowItem({
   }
 
   const hasActiveFill = Boolean(row.current);
-  const button = (
-    <NavRow
-      nested={nested}
-      hover="fill"
-      current={row.current}
-      className={cn(
-        "min-w-0 bg-transparent hover:bg-transparent focus-visible:bg-transparent",
-        "flex-1 justify-start gap-2",
-        nested ? "ms-0 px-2" : "px-1.5",
-      )}
-      onClick={row.onOpen}
-      aria-description={row.count !== undefined ? String(row.count) : undefined}
-      aria-label={row.detail ? `${row.title}, ${row.detail}` : row.title}
-    >
-      {!nested && row.icon ? (
-        <span className="flex shrink-0 items-center justify-center">{row.icon}</span>
-      ) : null}
-      <NavRowLabel
-        bright={row.current}
-        className={cn("min-w-0 group-hover/nav-row:text-inherit", nested && "text-meta")}
-      >
-        {row.title}
-      </NavRowLabel>
-      {row.count !== undefined && (
-        <Text bare tone="chrome-muted" className="inline-flex shrink-0">
-          <NavRowCount count={row.count} />
-        </Text>
-      )}
-      <StatusMark dot={row.statusDot} />
-    </NavRow>
-  );
 
-  const wrapped = (
-    <Text
-      as="div"
-      bare
-      tone="chrome-muted"
-      className={cn(
-        "group/row relative flex min-w-0 items-center rounded-md transition-colors",
-        nested && "ms-4.5",
-        hasActiveFill ? "bg-row-active" : "hover:bg-row-hover",
-      )}
+  return (
+    <RowItem
+      hover="row"
+      tone="chrome"
+      selected={hasActiveFill}
+      className={cn("group/nav-row", nested && "ms-4.5")}
       data-workbench-row=""
     >
-      {button}
+      <Pressable
+        type="button"
+        aria-current={row.current ? "page" : undefined}
+        className="flex min-w-0 flex-1 items-center gap-(--ui-row-gap) self-stretch text-left text-control after:absolute after:inset-0 after:rounded-md after:content-['']"
+        onClick={row.onOpen}
+        aria-description={row.count !== undefined ? String(row.count) : undefined}
+        aria-label={row.detail ? `${row.title}, ${row.detail}` : row.title}
+      >
+        {!nested && row.icon ? (
+          <span className="flex shrink-0 items-center justify-center">{row.icon}</span>
+        ) : null}
+        <NavRowLabel
+          bright={row.current}
+          className={cn("min-w-0 group-hover/nav-row:text-inherit", nested && "text-meta")}
+        >
+          {row.title}
+        </NavRowLabel>
+        {row.count !== undefined && (
+          <Text bare tone="chrome-muted" className="inline-flex shrink-0">
+            <NavRowCount count={row.count} />
+          </Text>
+        )}
+        <StatusMark dot={row.statusDot} />
+      </Pressable>
       {row.trailingBadge}
       {row.actions ? (
-        <div className={cn("flex shrink-0 items-center justify-end pr-1", !touch && "w-7")}>
+        <div className={cn("relative flex shrink-0 items-center justify-end", !touch && "w-6")}>
           <RowTools reveal={menuOpen ? "always" : "hover"}>
             <RowActions
               label={`${row.title} actions`}
+              width="sm"
               onOpenChange={setMenuOpen}
               className={menuOpen ? "opacity-100" : undefined}
             >
@@ -140,22 +124,12 @@ function WorkRowItem({
           aria-label={(fold.open ? "Collapse " : "Expand ") + row.title}
           aria-expanded={fold.open}
           onClick={fold.onToggle}
-          className="flex size-6 shrink-0 items-center justify-center rounded opacity-60 hover:opacity-100 focus-visible:opacity-100"
+          className="relative flex size-6 shrink-0 items-center justify-center rounded text-cream-muted hover:text-cream focus-visible:text-cream"
         >
           <FoldChevron open={fold.open} />
         </Pressable>
       )}
-    </Text>
-  );
-
-  if (!row.actions) return wrapped;
-  return (
-    <ContextMenu>
-      <ContextMenuTrigger asChild>{wrapped}</ContextMenuTrigger>
-      <ContextMenuContent width="sm" aria-label={`${row.title} actions`}>
-        {row.actions()}
-      </ContextMenuContent>
-    </ContextMenu>
+    </RowItem>
   );
 }
 
@@ -163,54 +137,20 @@ function WorkSidebarSection({
   section,
   count,
   checklist,
-  bar,
-  onMoveUp,
-  onMoveDown,
 }: {
   section: WorkbenchSection;
   count?: number;
   checklist?: ReactNode;
-  bar?: boolean;
-  onMoveUp?(): void;
-  onMoveDown?(): void;
 }) {
-  const touch = useTouch();
   const groups = groupRows(section.rows);
   const [closed, setClosed] = useState<string[]>([]);
-  const moveClass = touch
-    ? undefined
-    : "opacity-0 transition-opacity group-hover/section:opacity-100 focus-visible:opacity-100";
-  const moves =
-    onMoveUp || onMoveDown ? (
-      <>
-        {onMoveUp ? (
-          <IconButton label={`Move ${section.title} up`} className={moveClass} onClick={onMoveUp}>
-            <ArrowUp />
-          </IconButton>
-        ) : null}
-        {onMoveDown ? (
-          <IconButton
-            label={`Move ${section.title} down`}
-            className={moveClass}
-            onClick={onMoveDown}
-          >
-            <ArrowDown />
-          </IconButton>
-        ) : null}
-      </>
-    ) : null;
   return (
     <section
       aria-label={section.title}
       data-sidebar-section={section.id}
-      className="flex h-full min-h-0 flex-col"
+      className="flex h-full min-h-0 flex-col gap-0.5"
     >
-      <div
-        className={cn(
-          "group/section flex shrink-0 items-center justify-between gap-1 px-1.5",
-          bar ? "h-(--ui-header)" : "min-h-7",
-        )}
-      >
+      <div className="group/section flex h-(--ui-heading-height) shrink-0 items-center justify-between gap-1 px-(--ui-row-inset)">
         <Text
           as="h2"
           bare
@@ -223,10 +163,11 @@ function WorkSidebarSection({
           <OverflowFadeText>{section.title}</OverflowFadeText>
           <NavRowCount count={count ?? groups.length} />
         </Text>
-        <div className="flex items-center gap-0.5 opacity-70">
-          {touch ? moves : moves && <RowTools>{moves}</RowTools>}
-          {section.tools ? <RowTools reveal="always">{section.tools}</RowTools> : null}
-        </div>
+        {section.tools ? (
+          <div className="flex items-center gap-0.5 opacity-70">
+            <RowTools reveal="always">{section.tools}</RowTools>
+          </div>
+        ) : null}
       </div>
       <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
         {checklist}
@@ -247,7 +188,7 @@ function WorkSidebarSection({
                   }
                 />
                 {children.length && !closed.includes(parent.id) ? (
-                  <NavBranch under="glyph" className="[--branch-x:0.65rem]">
+                  <NavBranch under="glyph">
                     {children.map((child) => (
                       <WorkRowItem key={child.id} row={child} nested />
                     ))}
@@ -318,20 +259,6 @@ export function saveWorkSidebarOrder(order: readonly WorkSidebarSectionId[]): vo
   }
 }
 
-function swapOrder(
-  order: readonly WorkSidebarSectionId[],
-  index: number,
-  delta: -1 | 1,
-): WorkSidebarSectionId[] {
-  const nextIndex = index + delta;
-  if (nextIndex < 0 || nextIndex >= order.length) return [...order];
-  const next = [...order];
-  const current = next[index]!;
-  next[index] = next[nextIndex]!;
-  next[nextIndex] = current;
-  return next;
-}
-
 export function WorkSidebarList({
   workspaces,
   activity,
@@ -339,10 +266,10 @@ export function WorkSidebarList({
   activityCount,
   checklist,
 }: {
-  workspaces: WorkbenchSection;
-  activity: WorkbenchSection;
+  workspaces?: WorkbenchSection;
+  activity?: WorkbenchSection;
   bots?: WorkbenchSection;
-  activityCount: number;
+  activityCount?: number;
   checklist?: ReactNode;
 }) {
   const touch = useTouch();
@@ -350,36 +277,45 @@ export function WorkSidebarList({
   const sizes = touch
     ? { workspaces: 35, activity: 47, bots: 18 }
     : { workspaces: 46, activity: 27, bots: 27 };
-  const resolvedActivity = activity;
-  const resolvedCount = activityCount;
-  const [order, setOrder] = useState<WorkSidebarSectionId[]>(() => loadWorkSidebarOrder());
 
-  const visibleIds = order.filter((id) => (id === "bots" ? Boolean(bots) : true));
+  const visibleIds = DEFAULT_WORK_SIDEBAR_ORDER.filter((id) => {
+    if (id === "activity") return Boolean(activity);
+    if (id === "bots") return Boolean(bots);
+    return Boolean(workspaces);
+  });
   const sectionMap: Record<WorkSidebarSectionId, { section: WorkbenchSection; count?: number }> = {
-    workspaces: { section: workspaces },
-    activity: { section: resolvedActivity, count: resolvedCount },
+    workspaces: { section: workspaces ?? { id: "workspaces", title: "Workspaces", rows: [] } },
+    activity: {
+      section: activity ?? { id: "activity", title: "Activity", rows: [] },
+      count: activityCount,
+    },
     bots: { section: bots ?? { id: "bots", title: "Bots", rows: [] } },
   };
-
-  function move(id: WorkSidebarSectionId, delta: -1 | 1) {
-    const idx = order.indexOf(id);
-    if (idx === -1) return;
-    const next = swapOrder(order, idx, delta);
-    setOrder(next);
-    saveWorkSidebarOrder(next);
-  }
+  const autoSaveId =
+    visibleIds.length === 3
+      ? "misty-work-sidebar-v2"
+      : visibleIds.includes("bots")
+        ? "misty-work-sidebar-wb"
+        : "misty-work-sidebar";
 
   return (
-    <div data-slot="work-sidebar-list" className="min-h-0 flex-1 overflow-hidden px-2 pb-2">
-      <SplitPanes
-        direction="vertical"
-        autoSaveId={visibleIds.length === 3 ? "misty-work-sidebar-v2" : "misty-work-sidebar"}
-      >
+    <div
+      data-slot="work-sidebar-list"
+      className="min-h-0 flex-1 overflow-hidden px-2 pt-(--ui-bar-inset) pb-2"
+    >
+      <SplitPanes direction="vertical" autoSaveId={autoSaveId}>
         {visibleIds.map((id, index) => {
           const entry = sectionMap[id];
           const nextId = visibleIds[index + 1];
           const nextTitle = nextId ? sectionMap[nextId].section.title : "";
-          const defaultSize = visibleIds.length === 3 ? sizes[id] : id === "workspaces" ? 65 : 35;
+          const defaultSize =
+            visibleIds.length === 3
+              ? sizes[id]
+              : visibleIds.length === 2
+                ? id === "workspaces"
+                  ? 65
+                  : 35
+                : 100;
           return (
             <Fragment key={id}>
               <SplitPane
@@ -388,12 +324,9 @@ export function WorkSidebarList({
                 className={cn(index > 0 && "pt-2", index < visibleIds.length - 1 && "pb-2")}
               >
                 <WorkSidebarSection
-                  bar={index === 0}
                   section={entry.section}
                   count={entry.count}
                   checklist={id === "workspaces" ? checklist : undefined}
-                  onMoveUp={index > 0 ? () => move(id, -1) : undefined}
-                  onMoveDown={index < visibleIds.length - 1 ? () => move(id, 1) : undefined}
                 />
               </SplitPane>
               {nextId ? (

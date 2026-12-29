@@ -372,7 +372,7 @@ export function CalendarItemEditor(props: {
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : (
-              <Text size="caption" tone="muted" className="px-1.5">
+              <Text size="caption" tone="muted" className="px-1.5" wrap>
                 Changes apply to every repeat.
               </Text>
             )}
@@ -462,7 +462,7 @@ export function CalendarItemEditor(props: {
         ) : null}
         {record?.moved_note ? (
           <InspectorRow icon={MoveRight}>
-            <Text size="control" tone="muted" className="px-1.5">
+            <Text size="control" tone="muted" className="px-1.5" wrap>
               {record.moved_note}
             </Text>
           </InspectorRow>

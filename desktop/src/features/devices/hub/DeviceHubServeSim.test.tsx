@@ -20,7 +20,6 @@ vi.mock("@/features/app-windows", () => ({
   onSpaceWindowSwitch: () => () => {},
   useProfileWindowStore: { subscribe: () => () => {} },
 }));
-vi.mock("@/shared/platform/mobile", () => ({ isMobileApp: () => false }));
 vi.mock("@/shared/platform/tauri", () => ({ hasTauriInternals: () => true }));
 
 const iosWithoutServeSim: SimulatorDevice = {

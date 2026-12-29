@@ -1,13 +1,5 @@
 import type { IDisposable, Terminal } from "@xterm/xterm";
-import {
-  memo,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn, EmptyState, PaneLoading } from "@misty/ui";
 import { SquareTerminal } from "lucide-react";
 import { errorText } from "@/features/agents/context-panel/project_api";
@@ -43,7 +35,6 @@ import { TerminalContextMenu, type TerminalPaneActions } from "./TerminalContext
 import { visibleScrollback } from "./copy_mode";
 import { TerminalCopyMode } from "./TerminalCopyMode";
 import { useQuickPrompt } from "./QuickPrompt";
-import { registerTerminalViewer } from "./terminal_paste";
 import { useShellShortcuts } from "./shell_shortcuts";
 import { TERMINAL_GONE, terminalAPI } from "./terminal_api";
 import "./terminal.css";
@@ -51,6 +42,10 @@ import { loadXterm, type XtermModules } from "@/shared/lib/terminal/xterm_loader
 
 /** How long typing waits for a new shell's prompt. */
 const PROMPT_WAIT_MS = 2000;
+
+function isTerminalQueryReply(data: string): boolean {
+  return /^\x1b(?:\[[\d;?]*[cRnSt]|\](?:10|11);)/.test(data);
+}
 
 export const TerminalView = memo(function TerminalView({
   id,
@@ -63,7 +58,6 @@ export const TerminalView = memo(function TerminalView({
   connectPeer,
   focused,
   copyMode = false,
-  projection,
   onExitCopyMode,
   onActivate,
 }: {
@@ -82,7 +76,6 @@ export const TerminalView = memo(function TerminalView({
   ) => ReturnType<typeof connectPairedShell>;
   focused?: boolean;
   copyMode?: boolean;
-  projection?: ReactNode;
   onExitCopyMode?: () => void;
   onActivate?: () => void;
 }) {
@@ -97,18 +90,16 @@ export const TerminalView = memo(function TerminalView({
   const [attempt, setAttempt] = useState(0);
   const [xterm, setXterm] = useState<XtermModules | null>(null);
   const liveTermRef = useRef<Terminal | null>(null);
-  const readOnly = copyMode || Boolean(projection);
   const inputSuspended = useRef(false);
   const wantsFocus = useRef(false);
   const find = useTerminalFind(
     hostRef,
     liveTermRef,
-    shell && !readOnly,
-    ready && !readOnly && !connectPeer && !error,
+    shell && !copyMode,
+    ready && !copyMode && !connectPeer && !error,
     id,
   );
   useShellShortcuts(hostRef, liveTermRef, shell && ready && !error && !copyMode, {
-    projected: Boolean(projection),
     paneActions,
     close: onCloseTab,
     find: find.open,
@@ -124,12 +115,12 @@ export const TerminalView = memo(function TerminalView({
 
   useLayoutEffect(() => {
     const returning = inputSuspended.current && focused !== false;
-    inputSuspended.current = readOnly;
-    wantsFocus.current = !!focused && !readOnly;
-    if (!(focused || returning) || !ready || error || readOnly) return;
+    inputSuspended.current = copyMode;
+    wantsFocus.current = !!focused && !copyMode;
+    if (!(focused || returning) || !ready || error || copyMode) return;
     if (!hostRef.current || !canFocusPane(hostRef.current)) return;
     liveTermRef.current?.focus();
-  }, [focused, ready, error, readOnly]);
+  }, [focused, ready, error, copyMode]);
 
   useEffect(() => {
     if (xterm) return;
@@ -198,7 +189,6 @@ export const TerminalView = memo(function TerminalView({
       });
       termRef = term;
       liveTermRef.current = term;
-      if (shell) disposables.push(registerTerminalViewer(id, getTerminal));
       const fit = new FitAddon();
       term.loadAddon(fit);
       term.open(host);
@@ -222,7 +212,9 @@ export const TerminalView = memo(function TerminalView({
           return terminalGrid(term);
         },
         (grid) =>
-          peer ? peer.resize(grid.cols, grid.rows) : terminalAPI.resize(id, grid.cols, grid.rows),
+          peer
+            ? peer.resize(grid.cols, grid.rows)
+            : terminalAPI.resize(id, grid.cols, grid.rows, grid.pixelWidth, grid.pixelHeight),
         (reason) => {
           if (connectPeer) interrupt(reason);
         },
@@ -275,8 +267,20 @@ export const TerminalView = memo(function TerminalView({
         });
         disposables.push({ dispose: stop });
       }
-      const request = () =>
-        terminalAPI.open(id, cwd, term.cols, term.rows, !backlog, attachOnly, modeScope);
+      const request = () => {
+        const grid = terminalGrid(term);
+        return terminalAPI.open(
+          id,
+          cwd,
+          grid.cols,
+          grid.rows,
+          !backlog,
+          attachOnly,
+          modeScope,
+          grid.pixelWidth,
+          grid.pixelHeight,
+        );
+      };
       const connect = () => {
         if (connectPeer) {
           peer = connectPeer((bytes, reset) => {
@@ -363,11 +367,10 @@ export const TerminalView = memo(function TerminalView({
         attachInputBridge(term, (data) => {
           if (inputSuspended.current || (attachOnly && host.closest(hiddenPanel))) return;
           if (starting && !ended) {
-            if (data === "\x03") {
+            if (data === "\x03" || isTerminalQueryReply(data)) {
               if (attached) void inputQueue.send(data);
             } else if (data.startsWith("\x1b") && !data.startsWith("\x1b[200~")) {
-              // The terminal answering a program, or an arrow key. Only what is being drawn now
-              // tells whether a prompt follows the question.
+              // An arrow key or other escape sequence before the prompt is ready.
               if (!answers) setTimeout(sendAnswers, 100);
               answers += data;
             } else early += data;
@@ -399,7 +402,7 @@ export const TerminalView = memo(function TerminalView({
     };
   }, [xterm, id, cwd, attempt, attachOnly, modeScope, connectPeer, shell, getTerminal]);
 
-  const mayStage = shell && !cwd && !!focused && ready && !readOnly && !error;
+  const mayStage = shell && !cwd && !!focused && ready && !copyMode && !error;
   const staged = useQuickPrompt(id, hostRef, liveTermRef, mayStage);
   const view = (
     <div className="terminal-view" onFocusCapture={onActivate} onPointerDownCapture={onActivate}>
@@ -409,18 +412,13 @@ export const TerminalView = memo(function TerminalView({
         className={cn(
           "terminal-host",
           // A new shell takes typing before it shows, and an invisible element can't have focus.
-          readOnly || (!ready && !shell) ? "invisible" : !ready && "opacity-0",
+          copyMode || (!ready && !shell) ? "invisible" : !ready && "opacity-0",
         )}
-        inert={readOnly || (!!connectPeer && !ready)}
+        inert={copyMode || (!!connectPeer && !ready)}
         data-testid="terminal-host"
         hidden={Boolean(error)}
       />
       {find.view}
-      {ready && !error && !copyMode && projection ? (
-        <div className="absolute inset-0" onContextMenu={(event) => event.stopPropagation()}>
-          {projection}
-        </div>
-      ) : null}
       {ready && !error && copyMode && onExitCopyMode ? (
         <TerminalCopyMode key={id} read={readScrollback} onExit={onExitCopyMode} />
       ) : null}

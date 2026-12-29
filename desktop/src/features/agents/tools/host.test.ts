@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { answerFor, LocalToolRejected, LocalToolUncertain, registerLocalTools } from "./host";
 
 const ask = (name: string, input: unknown = { a: 1 }) =>
-  answerFor({ run_id: "run", call_id: "call", name, input }, new AbortController().signal);
+  answerFor({ runId: "run", callId: "call", name, input }, new AbortController().signal);
 
 describe("answerFor", () => {
   it("answers with what the tool returned, and gives it the call", async () => {
@@ -25,7 +25,7 @@ describe("answerFor", () => {
     });
     await expect(
       answerFor(
-        { run_id: "run", call_id: "call", name: "test.envelope", input, nested_parent: "verified" },
+        { runId: "run", callId: "call", name: "test.envelope", input, nestedParent: "verified" },
         new AbortController().signal,
       ),
     ).resolves.toMatchObject({ result: { parent: "verified" } });

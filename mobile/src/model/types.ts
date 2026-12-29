@@ -7,7 +7,15 @@ import type { QueuedMessage } from "@misty/work/host/queued_messages";
 
 /** `main` is the one that runs what isn't sent to another. */
 export type Computer = { id: string; name: string; online: boolean; lastSeen?: string; main?: boolean };
-export type Workspace = { id: string; name: string; computerId: string };
+export type Workspace = {
+  id: string;
+  name: string;
+  computerId: string;
+  /** The Space it is in. One without it shows in every Space until its owner puts it in one. */
+  spaceId?: string;
+  /** What a Space the person left was called. What they kept from it can be read, and brought back into another Space. */
+  leftSpace?: string;
+};
 
 export type Conversation = ServerConversation & {
   engine_id: EngineId;

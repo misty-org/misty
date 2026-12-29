@@ -1,4 +1,9 @@
 import type { ExtensionItem } from "@misty/work/extensions/extension_items";
+import type {
+  ListedExtension,
+  ListedExtensionRepo,
+  ScannedExtensionRepo,
+} from "@misty/work/extensions/extension_requests";
 import type { catalogRows } from "@/features/agents/skill_library";
 import { OFFERED_ENGINES } from "@/features/engine-config/channels";
 import { OFFICIAL_REMOTE_MCP_DIRECTORY } from "@/features/engine-config/mcp_directory";
@@ -19,10 +24,26 @@ export interface BotOption {
   name: string;
 }
 
-export interface UnifiedExtensionItem extends ExtensionItem {
+export interface UnifiedExtensionItem
+  extends ExtensionItem, Partial<Pick<ListedExtension, "config" | "signIn">> {
   onPrimaryAction?: () => void | Promise<void>;
   onUpdate?: () => void | Promise<void>;
   onUninstall?: () => void | Promise<void>;
+}
+
+/** The skills and MCP servers of one computer, and what can be done with them from here. */
+export interface ExtensionHub {
+  items: readonly UnifiedExtensionItem[];
+  bots: readonly BotOption[];
+  repos: readonly ListedExtensionRepo[];
+  busyId: string | null;
+  refresh(): Promise<void>;
+  /** Reads a repository and checks it. Nothing is added yet. */
+  scanRepo(url: string): Promise<ScannedExtensionRepo>;
+  addRepo(repo: ScannedExtensionRepo): Promise<void>;
+  removeRepo(url: string): void;
+  toggleEngine(id: string, engine: string, on: boolean): void;
+  toggleBot(id: string, bot: string, on: boolean): void;
 }
 
 export interface HubConnection {

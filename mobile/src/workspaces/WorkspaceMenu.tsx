@@ -1,12 +1,13 @@
 import { MAX_WORKSPACE_NAME } from "@misty/work/workspaces/workspace_list";
 import type { ListedRepository } from "@misty/work/workspaces/workspace_requests";
-import { ActionSheet, ConfirmSheet, TextField } from "@misty/ui-native";
-import { EyeOff, Pencil, Pin, PinOff, Trash2 } from "lucide-react-native";
+import { ActionSheet, afterSheet, ConfirmSheet, TextField } from "@misty/ui-native";
+import { EyeOff, FolderInput, Pencil, Pin, PinOff, Trash2 } from "lucide-react-native";
 import { useState } from "react";
-import { askWorkspaces, renameWorkspace } from "@/model/workspace_store";
+import { currentSpaceId, useChats } from "@/model/chat_store";
+import { askWorkspaces, moveWorkspaceToSpace, renameWorkspace } from "@/model/workspace_store";
 import type { Workspace } from "@/model/types";
 
-/** Naming a workspace, pinning its repository, and taking it off the list. */
+/** Naming a workspace, moving it to another Space, pinning its repository, and taking it off the list. */
 export function WorkspaceMenu({
   workspace,
   repository,
@@ -21,10 +22,11 @@ export function WorkspaceMenu({
   open: boolean;
   onClose: () => void;
   onProblem: (work: () => Promise<unknown>) => void;
-  /** It was taken off the list or deleted. */
+  /** It was taken off the list, moved to another Space, or deleted. */
   onGone?: () => void;
 }) {
-  const [step, setStep] = useState<"rename" | "archive" | "delete">();
+  const spaces = useChats((state) => state.spaces);
+  const [step, setStep] = useState<"rename" | "move" | "archive" | "delete">();
   const [name, setName] = useState("");
   // What a sheet says stays while it leaves.
   const [held, setHeld] = useState({ workspace, repository });
@@ -32,6 +34,7 @@ export function WorkspaceMenu({
   const on = held.workspace;
   if (!on) return null;
   const pinned = held.repository?.pinned;
+  const canMove = spaces.length > 1 || (!on.spaceId && spaces.length > 0);
   const change = (what: Parameters<typeof askWorkspaces<"workspaces.change">>[2]["change"]) => askWorkspaces(on.computerId, "workspaces.change", { workspace: on.id, change: what });
   const along = (held.repository?.checkouts.filter((item) => item.workspace && item.workspace !== on.id).length ?? 0) > 0 ? " Its other worktrees go along." : "";
   const close = () => setStep(undefined);
@@ -42,11 +45,28 @@ export function WorkspaceMenu({
         onClose={onClose}
         label={on.name}
         rows={[
-          { label: "Rename", icon: Pencil, onPress: () => { setName(on.name); setStep("rename"); } },
+          { label: "Rename", icon: Pencil, onPress: () => afterSheet(() => { setName(on.name); setStep("rename"); }) },
+          ...(canMove ? [{ label: "Move to Space", icon: FolderInput, onPress: () => afterSheet(() => setStep("move")) }] : []),
           ...(held.repository ? [{ label: pinned ? "Unpin" : "Pin to the top", icon: pinned ? PinOff : Pin, onPress: () => onProblem(() => change({ pinned: !pinned })) }] : []),
-          { label: "Remove from the list", icon: EyeOff, onPress: () => setStep("archive") },
-          { label: "Delete workspace", icon: Trash2, danger: true, onPress: () => setStep("delete") },
+          { label: "Remove from the list", icon: EyeOff, onPress: () => afterSheet(() => setStep("archive")) },
+          { label: "Delete workspace", icon: Trash2, danger: true, onPress: () => afterSheet(() => setStep("delete")) },
         ]}
+      />
+      <ActionSheet
+        open={step === "move"}
+        onClose={close}
+        title="Move to Space"
+        rows={spaces.map((space) => ({
+          label: space.name,
+          selected: space.id === on.spaceId,
+          onPress: () => {
+            if (space.id === on.spaceId) return;
+            onProblem(async () => {
+              await moveWorkspaceToSpace(on, space.id);
+              if (space.id !== currentSpaceId()) onGone?.();
+            });
+          },
+        }))}
       />
       <ConfirmSheet open={step === "rename"} onClose={close} title="Rename workspace" confirm="Rename" disabled={!name.trim() || name.trim() === on.name} onConfirm={() => renameWorkspace(on, name.trim())}>
         {(submit) => <TextField label="Name" value={name} onChangeText={setName} maxLength={MAX_WORKSPACE_NAME} autoFocus autoCorrect={false} returnKeyType="done" submitBehavior="submit" onSubmitEditing={submit} />}

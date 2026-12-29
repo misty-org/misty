@@ -18,6 +18,9 @@ const overlaps = (a: DOMRect, b: DOMRect) =>
   a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
 function tooltipOverPage(root: ParentNode): boolean {
+  if (root === document && !document.documentElement.hasAttribute("data-browser-page-presented")) {
+    return false;
+  }
   const tooltips = root.querySelectorAll(
     '[data-slot="tooltip-content"]:not([data-state="closed"])',
   );

@@ -12,7 +12,6 @@ import {
   noteDeletedSpaceMessage,
   type MentionableAgent,
 } from "@misty/work/spaces/message_list";
-import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
 import { useRef } from "react";
 import type { Dispatch, FormEvent, SetStateAction } from "react";
 import type { MessageEditingState } from "./use_message_editing";
@@ -29,7 +28,8 @@ export interface SpaceChatMessageActionsOptions {
   members: SpaceMember[];
   agents?: MentionableAgent[];
   roles?: readonly { id: string; name: string }[];
-  beforeSend?: (content: SpaceMessage["content"]) => Promise<void>;
+  /** Told about each message once the server has it. */
+  afterSend?: (message: SpaceMessage) => void;
   draft: SpaceChatDraft;
   editing: MessageEditingState;
   setGroupMessages: Dispatch<SetStateAction<SpaceMessage[]>>;
@@ -100,9 +100,7 @@ export function useSpaceChatMessageActions(options: SpaceChatMessageActionsOptio
       setGroupChatError("");
       setGroupMessages((current) => mergeSpaceMessages(current, [optimistic]));
     }
-    let handedToStore = false;
     try {
-      await options.beforeSend?.(message.content);
       if (conversationId) {
         const response = await spacesAPI.sendConversationMessage(
           spaceId,
@@ -115,9 +113,9 @@ export function useSpaceChatMessageActions(options: SpaceChatMessageActionsOptio
         );
         response.message.client_nonce ||= nonce;
         setGroupMessages((current) => mergeSpaceMessages(current, [response.message]));
+        options.afterSend?.(response.message);
       } else {
-        handedToStore = true;
-        await options.storeSendMessage(
+        const sent = await options.storeSendMessage(
           spaceId,
           value,
           (message.artifacts ?? []).map((artifact) => artifact.id),
@@ -125,6 +123,7 @@ export function useSpaceChatMessageActions(options: SpaceChatMessageActionsOptio
           message.reply_to_message_id ?? "",
           optimistic,
         );
+        if (sent) options.afterSend?.(sent);
       }
     } catch (error) {
       if (conversationId) {
@@ -136,15 +135,6 @@ export function useSpaceChatMessageActions(options: SpaceChatMessageActionsOptio
               : item,
           ),
         );
-      } else if (!handedToStore) {
-        const failed = { ...message, local_delivery_state: "failed" as const };
-        useSpacesStore.setState((state) => ({
-          error: error instanceof Error ? error.message : "The message could not be sent.",
-          messagesBySpace: {
-            ...state.messagesBySpace,
-            [spaceId]: mergeSpaceMessages(state.messagesBySpace[spaceId] ?? [], [failed]),
-          },
-        }));
       }
     } finally {
       sending.current.delete(nonce);

@@ -1,17 +1,10 @@
-import { EmptyState, IconButton, MistyMark, Press, TabBar, TopBar, type TabItem } from "@misty/ui-native";
+import { EmptyState, IconButton, MistyMark, Press, SpaceButton, TabBar, TopBar, type TabItem } from "@misty/ui-native";
 import { useIsFocused, useNavigation } from "@react-navigation/native";
-import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import {
-  Brain,
-  Library,
-  List,
-  MessagesSquare,
-  PanelsTopLeft,
-  Plus,
-  Search,
-} from "lucide-react-native";
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Bot, Library, List, MessagesSquare, PanelsTopLeft, Plus, Search } from "lucide-react-native";
+import { memo, useCallback, useMemo, useState, type ReactNode } from "react";
 import { View } from "react-native";
+import { botNews } from "@/bots/bot_news";
+import { BotsScreen } from "@/bots/BotsScreen";
 import { ChatsScreen } from "@/chats/ChatsScreen";
 import { PersonAvatar } from "@/chats/PersonAvatar";
 import { NewMessageSheet } from "@/chats/NewMessageSheet";
@@ -19,16 +12,20 @@ import { LibraryScreen } from "@/library/LibraryScreen";
 import { NewFileSheet } from "@/library/NewFileSheet";
 import { useMe } from "@/model/account_store";
 import { useBots } from "@/model/bot_store";
-import { unreadIn, useChats } from "@/model/chat_store";
+import { unreadIn, useChats, useCurrentSpace } from "@/model/chat_store";
 import { useNotices } from "@/model/notice_store";
-import { useStore } from "@/model/store";
-import { openCalendarView } from "@/model/task_store";
+import { useSpace, useSpaces } from "@/model/space_store";
+import { isBotThread, useStore } from "@/model/store";
 import { stateOf } from "@/model/turn_reading";
+import { useIsHere } from "@/model/workspace_store";
 import { SearchSheet } from "@/search/SearchSheet";
 import { useBack } from "@/shell/back";
-import { openTab, useHomeTab, type Tab } from "@/shell/home_tab";
+import { openStart, openTab, useHomeTab, type Tab } from "@/shell/home_tab";
 import { useBeside, useOpened } from "@/shell/opened";
-import type { Pages, PagesNavigation } from "@/shell/pages";
+import type { PagesNavigation } from "@/shell/pages";
+import { YoursSheet } from "@/shell/YoursSheet";
+import { SpaceFace } from "@/spaces/SpaceFace";
+import { SpaceSwitcher } from "@/spaces/SpaceSwitcher";
 import { NewTaskSheet } from "@/tasks/NewTaskSheet";
 import { TasksScreen } from "@/tasks/TasksScreen";
 import { NewConversationSheet } from "@/work/NewConversationSheet";
@@ -36,16 +33,18 @@ import { WorkScreen } from "@/work/WorkScreen";
 
 // Home draws again on every change of tab, and as a page opens over it or closes. Its pages don't.
 const Work = memo(WorkScreen);
-const Chats = memo(ChatsScreen);
 const Tasks = memo(TasksScreen);
+const Social = memo(ChatsScreen);
 const Files = memo(LibraryScreen);
+const Bots = memo(BotsScreen);
 
 /** What the button beside the tabs makes in each. */
-const news: Record<Tab, string> = {
+const makes: Record<Tab, string> = {
   work: "New conversation",
-  chats: "New message",
   tasks: "New task",
+  social: "New message",
   library: "Add to the library",
+  bots: "New Bot",
 };
 
 /** Beside the list, until something in it is opened. */
@@ -59,31 +58,30 @@ function NothingOpen() {
 }
 
 /** The first page. With room for a page beside them, the tabs are in a column of their own and this is what is under every page there. */
-export function Home({ route }: NativeStackScreenProps<Pages, "Home">) {
-  return useBeside() ? <NothingOpen /> : <HomeLists params={route.params} />;
+export function Home() {
+  return useBeside() ? <NothingOpen /> : <HomeLists />;
 }
 
-/** The app's tabs under the one top bar they share. */
-export function HomeLists({ params }: { /** What Home was last opened with. */ params: Pages["Home"] }) {
-  const tab = useHomeTab((state) => state.tab);
+/** The open Space's pages and the person's Bots under the one top bar they share: the Space at its start, the person at its end. */
+export function HomeLists() {
+  const { tab, start } = useHomeTab();
   const opened = useOpened();
-  const asked = useRef(params);
-  useEffect(() => {
-    if (asked.current === params) return;
-    asked.current = params;
-    if (params?.tab) openTab(params.tab);
-    if (params?.calendar) openCalendarView();
-  }, [params]);
-  const [sheet, setSheet] = useState<"search" | "new">();
+  const [sheet, setSheet] = useState<"spaces" | "yours" | "search" | "new">();
   const [returns, setReturns] = useState(0);
   const focused = useIsFocused();
   const navigation = useNavigation<PagesNavigation>();
   const account = useMe();
   const bots = useBots((state) => state.bots);
-  const threads = useStore((state) => state.conversations.filter((item) => stateOf(item) === "waiting").length);
-  const asking = useBots((state) => state.questions.filter((q) => q.state === "pending").length);
+  const space = useCurrentSpace();
+  const spaceId = space?.id ?? "";
+  const shown = useSpace(spaceId)?.space ?? space;
+  const isHere = useIsHere();
+  const threads = useStore((state) => state.conversations.filter((item) => !isBotThread(item) && stateOf(item) === "waiting" && isHere(item)).length);
+  const news = useBots((state) => botNews(state.conversations, state.waiting, state.questions));
   const mutedSpaces = useNotices((state) => state.mutedSpaces);
-  const unread = useChats((state) => unreadIn(state.chats, mutedSpaces));
+  const unread = useChats((state) => unreadIn(state.chats.filter((chat) => chat.spaceId === spaceId), mutedSpaces));
+  const elsewhere = useChats((state) => unreadIn(state.chats.filter((chat) => chat.spaceId !== spaceId), mutedSpaces));
+  const invited = useSpaces((state) => state.invitations.length);
   const walkers = useMemo(
     () => [
       "engine:claude",
@@ -94,43 +92,49 @@ export function HomeLists({ params }: { /** What Home was last opened with. */ p
     [bots],
   );
   const tabs: TabItem<Tab>[] = [
-    { value: "work", label: "Work", icon: PanelsTopLeft, count: threads + asking },
-    { value: "chats", label: "Chats", icon: MessagesSquare, count: unread },
+    { value: "work", label: "Work", icon: PanelsTopLeft, count: threads },
     { value: "tasks", label: "Tasks", icon: List },
+    { value: "social", label: "Social", icon: MessagesSquare, count: unread },
     { value: "library", label: "Library", icon: Library },
+    { value: "bots", label: "Bots", icon: Bot, count: news, apart: true },
   ];
   const close = () => setSheet(undefined);
   const make = useCallback(() => setSheet("new"), []);
+  const newBot = useCallback(() => navigation.navigate("NewBot"), [navigation]);
   // Beside an open page, Back is that page's.
-  useBack(tab !== "work" && !opened.any, () => openTab("work"));
+  useBack(tab !== start && !opened.any, openStart);
   return (
     <View className="flex-1 bg-charcoal-bg">
       <TopBar
         walkers={walkers}
         paused={!focused || Boolean(sheet)}
         leading={
-          <Press
-            accessibilityLabel="Account and settings"
-            hitSlop={12}
-            wash="rounded-full bg-control-active"
-            className="ml-2"
-            onPress={() => navigation.navigate("Settings")}
-          >
-            <PersonAvatar id={account.id} name={account.username} picture={account.picture} outline={account.outline} size="xs" />
-          </Press>
+          shown ? (
+            <SpaceButton face={<SpaceFace space={shown} />} name={shown.name} waiting={elsewhere + invited} onPress={() => setSheet("spaces")} />
+          ) : null
         }
         trailing={
-          <View className="flex-row items-center gap-1">
-            <IconButton label="Memory" icon={Brain} onPress={() => navigation.navigate("Memory")} />
+          <View className="flex-row items-center gap-2">
             <IconButton label="Search" icon={Search} onPress={() => setSheet("search")} />
+            <Press
+              accessibilityLabel="Your pages and settings"
+              hitSlop={9}
+              wash="rounded-full bg-control-active"
+              className="mr-1"
+              onPress={() => setSheet("yours")}
+            >
+              <PersonAvatar id={account.id} name={account.username} picture={account.picture} outline={account.outline} size="xs" />
+            </Press>
           </View>
         }
       />
       <View className="flex-1">
-        <Pane shown={tab === "work"}><Work returns={returns} onNew={make} /></Pane>
-        <Pane shown={tab === "chats"}><Chats returns={returns} onNew={make} /></Pane>
-        <Pane shown={tab === "tasks"}><Tasks shown={tab === "tasks"} returns={returns} onNew={make} /></Pane>
-        <Pane shown={tab === "library"}><Files returns={returns} onNew={make} /></Pane>
+        {/* With a key, what is typed, picked or scrolled to in one Space stays out of the next. */}
+        <Pane shown={tab === "work"}><Work key={spaceId} returns={returns} onNew={make} /></Pane>
+        <Pane shown={tab === "tasks"}><Tasks key={spaceId} shown={tab === "tasks"} returns={returns} onNew={make} /></Pane>
+        <Pane shown={tab === "social"}><Social returns={returns} onNew={make} /></Pane>
+        <Pane shown={tab === "library"}><Files key={spaceId} returns={returns} onNew={make} /></Pane>
+        <Pane shown={tab === "bots"}><Bots returns={returns} onNew={newBot} /></Pane>
       </View>
       <TabBar
         items={tabs}
@@ -138,11 +142,13 @@ export function HomeLists({ params }: { /** What Home was last opened with. */ p
         onChange={openTab}
         onReselect={() => setReturns((count) => count + 1)}
         action={{
-          label: news[tab],
+          label: makes[tab],
           icon: Plus,
-          onPress: make,
+          onPress: tab === "bots" ? newBot : make,
         }}
       />
+      <SpaceSwitcher open={sheet === "spaces"} onClose={close} />
+      <YoursSheet open={sheet === "yours"} onClose={close} />
       <SearchSheet open={sheet === "search"} onClose={close} />
       <NewConversationSheet
         open={sheet === "new" && tab === "work"}
@@ -150,7 +156,7 @@ export function HomeLists({ params }: { /** What Home was last opened with. */ p
         onStarted={(id) => navigation.navigate("Conversation", { id })}
       />
       <NewMessageSheet
-        open={sheet === "new" && tab === "chats"}
+        open={sheet === "new" && tab === "social"}
         onClose={close}
         onOpen={(id) => navigation.navigate("Chat", { id })}
       />

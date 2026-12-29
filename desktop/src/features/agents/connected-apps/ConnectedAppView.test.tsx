@@ -46,7 +46,6 @@ const opened = {
   meta: null,
   sandbox: "https://sandbox.test/",
   tool: { name: "list_issues", title: "Issues" },
-  result: null,
 };
 
 beforeEach(() => {
@@ -84,7 +83,6 @@ describe("ConnectedAppView", () => {
     await waitFor(() => expect(mocks.mount).toHaveBeenCalled());
     expect(mocks.invoke).toHaveBeenCalledWith("apps_view_open", {
       toolSlug: "MCP_LINEAR_LIST_ISSUES",
-      arguments: { team: "web" },
       account: "work",
     });
     const options = mocks.mount.mock.calls[0]![0] as MountOptions;

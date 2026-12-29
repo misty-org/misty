@@ -15,7 +15,7 @@ function Workspace() {
 }
 
 it("opens the system browser where Misty's Browser is off", () => {
-  (window as { __MISTY_PLATFORM__?: unknown }).__MISTY_PLATFORM__ = { platform: "windows" };
+  (window as { __MISTY_PLATFORM__?: unknown }).__MISTY_PLATFORM__ = { platform: "ios" };
   render(<Workspace />);
   const { target } = usePreviewTarget.getState();
   act(() => target!.open("mode-terminal-one", "http://localhost:4321"));

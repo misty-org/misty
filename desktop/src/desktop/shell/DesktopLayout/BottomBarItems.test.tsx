@@ -12,6 +12,7 @@ const host = vi.hoisted(() => ({
   cloud: false,
   connection: "connected",
   openSettings: vi.fn(),
+  openHub: vi.fn(),
 }));
 
 vi.mock("@/features/agents", () => ({
@@ -29,6 +30,7 @@ vi.mock("@/features/settings", () => ({
   useAppThemeStore: () => "dark",
   useSettingsStore: { getState: () => ({ updateSetting: () => undefined }) },
 }));
+vi.mock("@/shared/lib/hub_route", () => ({ openHubSection: host.openHub }));
 vi.mock("@/api/deployment/server_choice", () => ({
   currentAPIBase: () => "",
   isMistyCloud: () => host.cloud,
@@ -53,6 +55,7 @@ beforeEach(() => {
   host.cloud = false;
   host.connection = "connected";
   host.openSettings.mockClear();
+  host.openHub.mockClear();
 });
 afterEach(cleanup);
 
@@ -62,37 +65,19 @@ describe("the window bar's items", () => {
   });
 });
 
-describe("the server items", () => {
-  it("names the server, its connection, and opens its settings", () => {
-    item("server");
-    fireEvent.click(screen.getByRole("button", { name: /misty\.example\.org/ }));
-    expect(host.openSettings).toHaveBeenCalledWith("server");
-    expect(screen.getByLabelText("Connected")).toBeTruthy();
-  });
-
-  it("says Misty Cloud for the hosted server, and while reconnecting says so", () => {
-    host.cloud = true;
+describe("the connection item", () => {
+  it("says so while the server can't be reached, and opens it in the Hub", () => {
     host.connection = "reconnecting";
-    item("server");
-    expect(screen.getByRole("button", { name: /Reconnecting to Misty Cloud/ })).toBeTruthy();
-    cleanup();
     item("connection");
-    fireEvent.click(screen.getByRole("button", { name: /Can't reach Misty Cloud/ }));
-    expect(host.openSettings).toHaveBeenCalledWith("server");
+    fireEvent.click(screen.getByRole("button", { name: /Can't reach misty\.example\.org/ }));
+    expect(host.openHub).toHaveBeenCalledWith("server");
   });
 
-  it("shows a plain server mark while offline and nothing without a server", () => {
-    host.connection = "offline";
-    item("server");
-    expect(screen.queryByLabelText("Connected")).toBeNull();
+  it("shows nothing while connected or without a server", () => {
     expect(item("connection").container.textContent).toBe("");
     cleanup();
-    host.server = { mode: "server", url: "not a url" };
-    host.connection = "connecting";
-    item("server");
-    expect(screen.getByRole("button", { name: /not a url/ })).toBeTruthy();
-    cleanup();
+    host.connection = "reconnecting";
     host.server = { mode: "local", url: "" };
-    expect(item("server").container.textContent).toBe("");
+    expect(item("connection").container.textContent).toBe("");
   });
 });

@@ -9,7 +9,7 @@ import { TextInput, View, type TextInputInstance } from "react-native";
 import { useDoing } from "@/model/asked";
 import { me } from "@/model/chat_store";
 import { useSpaces } from "@/model/space_store";
-import { isActive, useSetup, useTasks, useTaskView } from "@/model/task_store";
+import { isActive, isWholeSpace, useSetup, useSpaceTeams, useTasks, useTaskView } from "@/model/task_store";
 import type { PagesNavigation } from "@/shell/pages";
 import { TaskChips } from "./TaskChips";
 import { WritingField } from "./detail/Rewriter";
@@ -20,11 +20,10 @@ import { PeopleToMention, WritingBar } from "./writing/WritingBar";
 /** Writes a new task. It starts where the list is: in the open team, and as the open view and its filter hold it. */
 export function NewTaskSheet({ open, start: from, onClose }: { open: boolean; /** What it starts with, such as the column it was added under. */ start?: Partial<TaskDraft>; onClose: () => void }) {
   const navigation = useNavigation<PagesNavigation>();
-  const all = useTasks((state) => state.teams);
   const { scope, view, filter } = useTaskView();
   const labels = useTasks((state) => state.labels);
   const records = useSpaces((state) => state.records);
-  const teams = all.filter(isActive);
+  const teams = useSpaceTeams().filter(isActive);
   const projects = useTasks((state) => state.projects);
   const { ready: read, problem: unread, load } = useTasks();
   const [field, setField] = useState<TaskField>();
@@ -34,7 +33,7 @@ export function NewTaskSheet({ open, start: from, onClose }: { open: boolean; /*
   /** The description is being written, so its tools are over the keyboard. */
   const [writing, setWriting] = useState(false);
   const { doing, problem, run } = useDoing();
-  const here = teams.find((team) => team.id === (scope === "all" ? filterTeam(filter) : scope))?.id;
+  const here = teams.find((team) => team.id === (isWholeSpace(scope) ? filterTeam(filter) : scope))?.id;
   const seedIn = (teamId: string) => {
     const spaceId = teams.find((team) => team.id === teamId)?.space_id ?? "";
     const isMember = (id: string) => Boolean(records?.[spaceId]?.members.some((member) => member.user_id === id));
@@ -54,10 +53,12 @@ export function NewTaskSheet({ open, start: from, onClose }: { open: boolean; /*
     setWasOpen(open);
     // What was typed before it was closed is still there. An empty one starts again from the list.
     if (open) {
-      const teamId = from?.team_id ?? here ?? (draft.team_id || teams[0]?.id || "");
+      const teamId = from?.team_id ?? here ?? (teams.some((item) => item.id === draft.team_id) ? draft.team_id : (teams[0]?.id ?? ""));
       const words = { title: draft.title, description: draft.description };
       const written = Boolean(words.title.trim() || words.description.trim());
       if (!written) start(teamId);
+      // Another Space is open by now, and only the words go along.
+      else if (!teams.some((item) => item.id === draft.team_id)) setDraft({ ...blank(teamId), ...words });
       // Added somewhere else, so what was typed goes there.
       if (from) setDraft({ ...(written && teamId === draft.team_id ? draft : { ...blank(teamId), ...(written ? words : {}) }), ...from });
       setWriting(false);
@@ -71,9 +72,8 @@ export function NewTaskSheet({ open, start: from, onClose }: { open: boolean; /*
   const words = useWriting(draft.description, (value) => change({ description: value }), description);
   const team = teams.find((item) => item.id === draft.team_id);
   const moveTo = (id: string) => {
-    const left = teams.find((item) => item.id === id)?.space_id !== team?.space_id;
     setTemplateId(undefined);
-    // Columns, fields, cycles and sizes are a team's own, and people and labels a Space's, so those don't come along.
+    // Columns, fields, cycles and sizes are a team's own, so those don't come along.
     setDraft((now) => ({
       ...now,
       team_id: id,
@@ -82,7 +82,6 @@ export function NewTaskSheet({ open, start: from, onClose }: { open: boolean; /*
       estimate: undefined,
       fields: {},
       ...(projects.some((project) => project.id === now.project_id && project.team_ids.includes(id)) ? {} : { project_id: undefined, milestone_id: undefined }),
-      ...(left ? { label_ids: [], assignee_user_id: now.assignee_user_id === me ? me : undefined } : {}),
     }));
   };
   const ready = Boolean(draft.title.trim() && team);

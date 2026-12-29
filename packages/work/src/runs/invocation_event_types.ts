@@ -175,17 +175,21 @@ export type AiInvocationEvent =
       state: AiInvocationState;
       durationMs?: number;
       model?: string;
+      /** When it ended, for a run that was over before the app heard of it. */
+      endedAtMs?: number | null;
     }
   | {
       id: string;
       type: "invocation.failed";
       state: AiInvocationState;
       error: string;
+      endedAtMs?: number | null;
     }
   | {
       id: string;
       type: "invocation.canceled";
       state: AiInvocationState;
+      endedAtMs?: number | null;
     };
 export interface EngineTodo {
   id?: string;

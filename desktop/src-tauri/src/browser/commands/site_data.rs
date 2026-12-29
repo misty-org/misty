@@ -6,7 +6,6 @@ pub(crate) use crate::browser::profiles::{
     __tauri_command_name_profile_tabs_publish, __tauri_command_name_profile_tabs_sync,
     profile_tabs_publish, profile_tabs_sync,
 };
-#[cfg(desktop)]
 pub(crate) use crate::browser::site_data::cookie_import::{
     __cmd__browser_cookies_import, __cmd__browser_cookies_sources,
     __tauri_command_name_browser_cookies_import, __tauri_command_name_browser_cookies_sources,

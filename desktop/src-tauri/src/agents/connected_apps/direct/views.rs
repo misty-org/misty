@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use base64::Engine;
 use serde::Serialize;
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 use super::super::policy::{self, Kind};
 use super::super::tools::{rejected, Failure};
@@ -14,8 +14,6 @@ use super::tools::{self, DirectTool};
 
 pub const MIME_TYPE: &str = "text/html;profile=mcp-app";
 const VIEWS_KEPT: Duration = Duration::from_secs(10 * 60);
-const RESULTS_KEPT: usize = 64;
-const RESULT_LIMIT: usize = 512 << 10;
 const HTML_LIMIT: usize = 2 << 20;
 
 pub fn resource_of(tool: &Value) -> Option<String> {
@@ -32,57 +30,6 @@ pub fn visible_to(tool: &Value, who: &str) -> bool {
         Some(list) => list.iter().any(|item| item.as_str() == Some(who)),
         None => true,
     }
-}
-
-fn canonical(value: &Value) -> Value {
-    match value {
-        Value::Object(map) => {
-            let mut keys: Vec<&String> = map.keys().collect();
-            keys.sort();
-            let mut sorted = Map::new();
-            for key in keys {
-                sorted.insert(key.clone(), canonical(&map[key]));
-            }
-            Value::Object(sorted)
-        }
-        Value::Array(items) => Value::Array(items.iter().map(canonical).collect()),
-        _ => value.clone(),
-    }
-}
-
-fn result_key(connection: &str, tool: &str, arguments: &Value) -> String {
-    format!("{connection}\n{tool}\n{}", canonical(arguments))
-}
-
-type Results = Mutex<Vec<(String, Value)>>;
-
-fn results() -> &'static Results {
-    static RESULTS: OnceLock<Results> = OnceLock::new();
-    RESULTS.get_or_init(Default::default)
-}
-
-pub fn remember(connection: &str, tool: &str, arguments: &Value, result: &Value) {
-    if result.to_string().len() > RESULT_LIMIT {
-        return;
-    }
-    let key = result_key(connection, tool, arguments);
-    let mut held = results().lock().unwrap_or_else(PoisonError::into_inner);
-    held.retain(|(seen, _)| seen != &key);
-    held.push((key, result.clone()));
-    if held.len() > RESULTS_KEPT {
-        held.remove(0);
-    }
-}
-
-fn recall(connection: &str, tool: &str, arguments: &Value) -> Option<Value> {
-    let key = result_key(connection, tool, arguments);
-    results()
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .iter()
-        .rev()
-        .find(|(seen, _)| seen == &key)
-        .map(|(_, result)| result.clone())
 }
 
 #[derive(Clone)]
@@ -176,13 +123,11 @@ pub struct ViewOpened {
     pub meta: Value,
     pub sandbox: String,
     pub tool: Value,
-    pub result: Option<Value>,
 }
 
 pub async fn open(
     account: &str,
     slug: &str,
-    arguments: &Value,
     requested: &str,
 ) -> Result<Option<ViewOpened>, Failure> {
     let Ok((connection, tool)) = tools::resolve(account, slug, requested).await else {
@@ -194,7 +139,6 @@ pub async fn open(
     let found = resource(account, &connection, &uri).await?;
     Ok(Some(ViewOpened {
         sandbox: super::sandbox::address(&found.meta["csp"]),
-        result: recall(&connection.id, &tool.name, arguments),
         connection: connection.id,
         tool: tool.definition,
         uri,
@@ -288,14 +232,13 @@ fn person(webview: &tauri::Webview) -> Result<String, Failure> {
 pub async fn apps_view_open(
     webview: tauri::Webview,
     tool_slug: String,
-    arguments: Value,
     account: String,
 ) -> Result<Option<ViewOpened>, Failure> {
     let owner = person(&webview)?;
     if !tools::is_direct(&tool_slug) {
         return Ok(None);
     }
-    open(&owner, &tool_slug, &arguments, &account).await
+    open(&owner, &tool_slug, &account).await
 }
 
 #[tauri::command]

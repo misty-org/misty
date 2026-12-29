@@ -18,7 +18,6 @@ mod tools;
 #[path = "bridge_pictures.rs"]
 mod pictures;
 
-pub(crate) use tools::note_mcp_call;
 use tools::{close_tool, detail, find_tool, start_tool, OpenTool};
 pub(crate) use values::context_usage;
 use values::{clip, question_cards, result_failed};
@@ -34,10 +33,16 @@ struct RunView {
     session: Option<String>,
     began: Option<Instant>,
     model: Option<String>,
+    /// What the engine says the turn cost, in dollars.
+    cost: f64,
     sized: bool,
     ended: bool,
     pending: u64,
     warm: bool,
+    /// The background program runs this one, so it isn't told how it ended.
+    theirs: bool,
+    /// Milliseconds since 1970, when it was over before this app heard of it.
+    ended_at: Option<i64>,
 }
 
 pub(crate) enum RunNote {
@@ -87,15 +92,17 @@ pub(crate) fn engine_run_of(chat_run: &str) -> String {
 
 pub(crate) fn redirect(engine_run: &str, chat_run: &str) {
     held(&ALIAS).insert(engine_run.to_string(), chat_run.to_string());
-    #[cfg(all(desktop, not(test)))]
+    #[cfg(not(test))]
     crate::host::note_run(
         engine_run,
-        protocol::RunNote::Invocation(chat_run.to_string()),
+        misty_core::protocol::RunNote::Invocation(chat_run.to_string()),
     );
     let parked = held(&PARKED).remove(engine_run);
     if let Some((before, _, _)) = parked.as_ref() {
         if before != engine_run && before != chat_run {
             notify(before, RunNote::Ended);
+        } else if before != chat_run {
+            super::agent_host::over(before);
         }
     }
     if let (Some((_, _, pending)), Some(view)) = (parked, runs().get_mut(chat_run)) {
@@ -191,6 +198,14 @@ pub(crate) fn open(run_id: &str, parkable: bool) {
         run_id,
         json!({ "type": "invocation.started", "state": "running" }),
     );
+}
+
+/// Opens a run that the background program started by itself.
+pub(super) fn open_theirs(run_id: &str) {
+    open(run_id, false);
+    if let Some(view) = runs().get_mut(run_id) {
+        view.theirs = true;
+    }
 }
 
 pub(crate) fn fail(run_id: &str, error: &str) {
@@ -314,6 +329,9 @@ fn route(payload: &Value) {
                 .filter(|cost| cost.is_finite() && *cost >= 0.0)
             {
                 event["costUsd"] = json!(cost);
+                if let Some(view) = runs().get_mut(run_id) {
+                    view.cost = cost;
+                }
             }
             let model = data["model"].as_str().map(str::to_string);
             if let Some(model) = &model {
@@ -521,10 +539,10 @@ fn adopt_session(run_id: &str, session: &str) {
     };
     if changed {
         notify(run_id, RunNote::Session(session.to_string()));
-        #[cfg(all(desktop, not(test)))]
+        #[cfg(not(test))]
         crate::host::note_run(
             &engine_run_of(run_id),
-            protocol::RunNote::SessionId(session.to_string()),
+            misty_core::protocol::RunNote::SessionId(session.to_string()),
         );
     }
 }
@@ -612,8 +630,29 @@ fn message(run_id: &str, data: &Value) {
     }
 }
 
+/// Adds steps to a run the way its engine would.
+pub(super) fn tell(run_id: &str, steps: Vec<super::item_projection::Payload>) {
+    for step in steps {
+        route(&json!({ "runId": run_id, "kind": step.kind, "data": step.data }));
+    }
+}
+
+/// Ends a run that was over before this app heard of it, at `ended_at` in milliseconds since 1970.
+pub(super) fn was_over(
+    run_id: &str,
+    outcome: Result<(), String>,
+    stopped: bool,
+    ended_at: Option<i64>,
+) {
+    if let Some(view) = runs().get_mut(run_id) {
+        view.began = None;
+        view.ended_at = ended_at;
+    }
+    finish(run_id, outcome, stopped);
+}
+
 fn finish(run_id: &str, outcome: Result<(), String>, stopped: bool) {
-    let (open, answer, sent, took, model, pending, warm) = {
+    let (open, answer, sent, took, model, cost, pending, warm, theirs, ended_at) = {
         let mut held = runs();
         let Some(view) = held.get_mut(run_id) else {
             return;
@@ -628,17 +667,35 @@ fn finish(run_id: &str, outcome: Result<(), String>, stopped: bool) {
             view.sent,
             view.began.map(|began| began.elapsed().as_millis() as u64),
             view.model.clone(),
+            view.cost,
             view.pending,
             view.warm,
+            view.theirs,
+            view.ended_at,
         )
     };
     let engine_run = engine_run_of(run_id);
-    #[cfg(all(desktop, not(test)))]
-    crate::host::run_done(&engine_run);
+    #[cfg(not(test))]
+    if !theirs {
+        crate::host::run_done(&engine_run);
+    }
     let parked = !stopped
         && outcome.is_ok()
         && (pending > 0 || warm)
         && held(&PARKABLE).contains(&engine_run);
+    if !theirs {
+        super::agent_host::turn_over(
+            run_id,
+            match &outcome {
+                _ if stopped => "stopped",
+                Ok(()) => "done",
+                Err(_) => "failed",
+            },
+            took.unwrap_or(0).div_ceil(1000),
+            (cost * 100.0).ceil() as i64,
+            parked && pending > 0,
+        );
+    }
     let mut sent = sent;
     let mut next = |event: Value| {
         sent += 1;
@@ -653,7 +710,7 @@ fn finish(run_id: &str, outcome: Result<(), String>, stopped: bool) {
         }));
     }
     if stopped {
-        next(json!({ "type": "invocation.canceled", "state": "canceled" }));
+        next(json!({ "type": "invocation.canceled", "state": "canceled", "endedAtMs": ended_at }));
     } else {
         match &outcome {
             Ok(()) => {
@@ -665,12 +722,14 @@ fn finish(run_id: &str, outcome: Result<(), String>, stopped: bool) {
                     "state": "completed",
                     "durationMs": took,
                     "model": model,
+                    "endedAtMs": ended_at,
                 }));
             }
             Err(error) => next(json!({
                 "type": "invocation.failed",
                 "state": "failed",
                 "error": clip(error, 1200),
+                "endedAtMs": ended_at,
             })),
         }
     }

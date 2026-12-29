@@ -98,7 +98,8 @@ describe("an agent's turn, step by step", () => {
       false,
     );
     fireEvent.click(fold(/^Ran npm run build, read x.ts, 2 failed/));
-    expect(screen.getAllByText("Failed").length).toBe(2);
+    expect(screen.getByText("Failed running")).toBeTruthy();
+    expect(screen.getByText("Failed reading")).toBeTruthy();
     expect(screen.getByText("missing module x")).toBeTruthy();
     expect(screen.getAllByText("This step didn't finish.").length).toBeGreaterThan(0);
   });
@@ -111,7 +112,8 @@ describe("an agent's turn, step by step", () => {
       ],
       false,
     );
-    expect(screen.getByText("Failed 2×")).toBeTruthy();
+    expect(screen.getByText("Failed running")).toBeTruthy();
+    expect(screen.getByText("Tried 2×")).toBeTruthy();
   });
 
   it("counts the lines an edit added and removed, and opens to its diff", () => {

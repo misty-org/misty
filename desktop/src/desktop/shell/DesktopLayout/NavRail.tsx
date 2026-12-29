@@ -9,7 +9,6 @@ import {
 } from "@misty/ui";
 import { UserCircle } from "lucide-react";
 import { forwardRef, memo, type ButtonHTMLAttributes } from "react";
-import { useSpacesStore, useWindowSpace } from "@/features/spaces";
 import { profileDockClass } from "./styles";
 
 export { AccountAvatar };
@@ -43,14 +42,8 @@ export const AccountNavButton = memo(
   ) {
     const props = { open, className, avatarClassName, label, showAccountName, presence, line };
     const face = useAccountFace();
-    const space = useWindowSpace();
-    const slot = useSpacesStore((state) =>
-      space
-        ? state.membersBySpace[space.id]?.find((m) => m.user_id === face.accountId)?.portrait_slot
-        : undefined,
-    );
     const avatar = props.presence ? (
-      <AccountAvatar portraitSlot={slot} size={faceSize} shape="circle" />
+      <AccountAvatar size={faceSize} shape="circle" />
     ) : (
       <AccountAvatar className={props.avatarClassName} />
     );
@@ -63,6 +56,7 @@ export const AccountNavButton = memo(
         fill
         variant="quiet"
         type="button"
+        data-avatar-button={!name ? "" : undefined}
         aria-label="Account"
         aria-haspopup="menu"
         aria-expanded={props.open}

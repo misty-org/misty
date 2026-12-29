@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SpaceEvent, SpaceMember, SpaceMessage } from "@/features/spaces/api/dto/entities";
 import { resetRealtimeCursors } from "@/features/spaces/api/realtime_cursor";
-import { applyRealtimeEventSafely, spaceTaskEvent } from "./apply_realtime_event";
+import {
+  applyRealtimeEventSafely,
+  spaceSharedWorkspaceEvent,
+  spaceTaskEvent,
+} from "./apply_realtime_event";
 import { resetCoalescedReloads } from "@misty/work/realtime/coalesced_reload";
 import { noteSpacesSnapshotLoaded } from "./spaces_snapshot_freshness";
 import { spaceReadEvent } from "./spaces_resync";
@@ -297,6 +301,19 @@ describe("routing realtime events", () => {
     await apply(event(24, "space.updated"));
     expect(get().error).toBeTruthy();
     expect(scope.resyncAfterFailure).toHaveBeenCalledTimes(1);
+  });
+
+  it("announces a change of a shared workspace with its ids, and reads nothing else again", async () => {
+    const heard = listen(spaceSharedWorkspaceEvent);
+    const { apply, get } = harness({});
+    await apply(event(26, "shared_workspace", { workspace_id: "w", turn_id: "t", change: 4 }));
+    expect(heard).toEqual([
+      expect.objectContaining({
+        space_id: "space-1",
+        payload: { workspace_id: "w", turn_id: "t", change: 4 },
+      }),
+    ]);
+    expect(get().load).not.toHaveBeenCalled();
   });
 
   it("applies each event only once", async () => {

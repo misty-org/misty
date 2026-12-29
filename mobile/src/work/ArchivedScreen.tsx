@@ -6,14 +6,16 @@ import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useDoing } from "@/model/asked";
 import { useStore } from "@/model/store";
+import { useIsHere } from "@/model/workspace_store";
 import type { Conversation } from "@/model/types";
 import type { Pages } from "@/shell/pages";
 import { ConversationRow } from "./ConversationRow";
 
-/** Conversations that left the list, on any of the owner's devices. */
+/** The open Space's conversations that left the list, on any of the owner's devices. */
 export function ArchivedScreen({ navigation }: NativeStackScreenProps<Pages, "Archived">) {
   const { bottom } = useSafeAreaInsets();
-  const { archived, loaded, problem: unread, loadList, restore, remove } = useStore();
+  const { archived: all, loaded, problem: unread, loadList, restore, remove } = useStore();
+  const archived = all.filter(useIsHere());
   const [picked, setPicked] = useState<Conversation>();
   const [step, setStep] = useState<"menu" | "delete">();
   const [query, setQuery] = useState("");

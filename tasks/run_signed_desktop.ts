@@ -25,8 +25,11 @@ try {
   const entitlements = fileURLToPath(
     new URL("../desktop/src-tauri/packaging/Entitlements.plist", import.meta.url),
   );
+  const helperEntitlements = fileURLToPath(
+    new URL("../desktop/src-tauri/packaging/Entitlements.helper.plist", import.meta.url),
+  );
   for (const helper of app.helperBundles) {
-    signDevelopmentBinary(helper, identity);
+    signDevelopmentBinary(helper, identity, helperEntitlements);
   }
   signDevelopmentBinary(app.bundle, identity, entitlements);
   const environment = Object.fromEntries(

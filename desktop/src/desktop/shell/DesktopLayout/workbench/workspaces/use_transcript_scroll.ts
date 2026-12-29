@@ -38,11 +38,11 @@ export function useTranscriptScroll({
       before.first !== undefined &&
       before.first !== firstMessage &&
       before.conversation === conversationId;
-    // A finished turn leaves a reader who scrolled up where they are.
-    const finished = before.transcript === transcript && before.working && !working;
-    // Earlier messages go in above what is being read. Anything else shows the newest message.
+    const switched = before.conversation !== conversationId || before.transcript !== transcript;
+    // Earlier messages go in above what is being read. Switching threads jumps to the newest
+    // message; otherwise stay where the reader scrolled unless they are following the bottom.
     if (added) shift(transcript.scrollHeight - before.height);
-    else if (!finished || following()) toEnd();
+    else if (switched || following()) toEnd();
     placed.current = {
       first: firstMessage,
       conversation: conversationId,

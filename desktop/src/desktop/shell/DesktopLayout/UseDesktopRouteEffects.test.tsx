@@ -54,6 +54,12 @@ describe("desktop routes", () => {
     expect(at()).toBe("/agents?agent=remembered");
   });
 
+  it("opens what moved out of Settings in the Hub", () => {
+    const { openSettings, at } = setup("/settings/engines-clis", "/agents?agent=scout");
+    expect(openSettings).not.toHaveBeenCalled();
+    expect(at()).toBe("/hub?part=agents&at=engines-clis");
+  });
+
   it("sends retired web pages to Work", () => {
     const { at } = setup("/discover");
     expect(at()).toBe("/work");

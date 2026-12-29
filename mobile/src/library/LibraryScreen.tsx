@@ -1,13 +1,10 @@
 import {
-  BottomSheet,
-  Button,
   ChoiceGroup,
   EmptyState,
   Icon,
   IconButton,
   NavRow,
   Notice,
-  OptionRow,
   PageTitle,
   SearchField,
   SectionHeading,
@@ -17,12 +14,13 @@ import {
 } from "@misty/ui-native";
 import { libraryMatches } from "@misty/work/files/library_list";
 import { useNavigation } from "@react-navigation/native";
-import { FileArchive, LayoutGrid, List, Trash2, UsersRound } from "lucide-react-native";
+import { FileArchive, LayoutGrid, List, Trash2 } from "lucide-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, View, type FlatList as FlatListInstance } from "react-native";
 import { useChats } from "@/model/chat_store";
 import { useLibrary } from "@/model/library_store";
 import type { LibraryFile } from "@/model/library_types";
+import { AgentRulesButton } from "@/permissions/AgentRulesButton";
 import { useOpened } from "@/shell/opened";
 import type { PagesNavigation } from "@/shell/pages";
 import { FileRow, FileTile } from "./FileRow";
@@ -52,12 +50,12 @@ const pairs = (files: LibraryFile[]): Listed[] =>
 export function LibraryScreen({ returns, onNew }: { returns: number; onNew: () => void }) {
   const navigation = useNavigation<PagesNavigation>();
   const opened = useOpened();
-  const { spaces, spaceId, openSpace } = useChats();
+  const spaceId = useChats((state) => state.spaceId);
   const { files, layout, unfolded, problem, loadingSpaceId, setLayout, unfold, load } = useLibrary();
   const { canWrite } = useLibraryRights(spaceId);
   const [query, setQuery] = useState("");
   const [seen, setSeen] = useState<Seen>("all");
-  const [sheet, setSheet] = useState<"space" | "zip" | "trash">();
+  const [sheet, setSheet] = useState<"zip" | "trash">();
   const [held, setHeld] = useState<{ id: string; step?: FileStep }>();
   const [trouble, setTrouble] = useState<string>();
   const list = useRef<FlatListInstance>(null);
@@ -70,15 +68,7 @@ export function LibraryScreen({ returns, onNew }: { returns: number; onNew: () =
 
   useEffect(() => {
     list.current?.scrollToOffset({ offset: 0 });
-  }, [returns, spaceId]);
-
-  const [inSpace, setInSpace] = useState(spaceId);
-  if (inSpace !== spaceId) {
-    setInSpace(spaceId);
-    setSeen("all");
-    setQuery("");
-    setTrouble(undefined);
-  }
+  }, [returns]);
 
   const here = useMemo(() => files.filter((file) => file.spaceId === spaceId), [files, spaceId]);
   const shelf = useMemo(() => shelfOf(here), [here]);
@@ -126,9 +116,9 @@ export function LibraryScreen({ returns, onNew }: { returns: number; onNew: () =
           <>
             <PageTitle
               title="Library"
-              onPress={() => setSheet("space")}
               actions={
                 <>
+                  <AgentRulesButton page="library" />
                   {here.length ? <IconButton label="Download files as ZIP" icon={FileArchive} onPress={() => setSheet("zip")} /> : null}
                   <IconButton label={grid ? "Show as a list" : "Show as cards"} icon={grid ? List : LayoutGrid} onPress={() => setLayout(grid ? "list" : "grid")} />
                 </>
@@ -178,7 +168,7 @@ export function LibraryScreen({ returns, onNew }: { returns: number; onNew: () =
           if ("tiles" in item)
             return (
               <View className="flex-row px-2.5">
-                {item.tiles.map((file) => <FileTile key={file.id} className="w-1/2" {...row(file)} />)}
+                {item.tiles.map((file: LibraryFile) => <FileTile key={file.id} className="w-1/2" {...row(file)} />)}
               </View>
             );
           const { file } = item;
@@ -192,26 +182,6 @@ export function LibraryScreen({ returns, onNew }: { returns: number; onNew: () =
           );
         }}
       />
-      <BottomSheet
-        open={sheet === "space"}
-        onClose={close}
-        label="Space"
-        footer={<Button size="lg" variant="secondary" label="Cancel" onPress={close} className="mx-3 mt-2" />}
-      >
-        {spaces.map((space) => (
-          <OptionRow
-            key={space.id}
-            label={space.name}
-            mark={<Icon icon={UsersRound} color="cream-muted" />}
-            detail={String(files.filter((file) => file.spaceId === space.id).length)}
-            selected={space.id === spaceId}
-            onPress={() => {
-              close();
-              openSpace(space.id);
-            }}
-          />
-        ))}
-      </BottomSheet>
       <LibraryZipSheet files={here} open={sheet === "zip"} onClose={close} />
       <TrashSheet spaceId={spaceId} open={sheet === "trash"} onClose={close} />
       {heldFile ? <FileSheets file={heldFile} step={held?.step} onStep={(step) => setHeld({ id: heldFile.id, step })} onProblem={setTrouble} /> : null}

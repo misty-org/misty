@@ -6,7 +6,7 @@ fn the_same_provider_id_in_a_later_turn_is_another_call() {
         run_id: "r".into(),
         call_id: "call_1".into(),
         turn,
-        name: "file.update".into(),
+        name: "files.write".into(),
         input: json!({}),
     };
     assert_ne!(journal_key(&call(1)), journal_key(&call(2)));
@@ -62,11 +62,10 @@ fn sent_to(label: &str, received: bool) -> (PendingCall, oneshot::Receiver<Answe
 fn a_reload_asks_again_only_what_is_safe_to_repeat() {
     assert!(repeats_safely("agent.delegate"));
     assert!(repeats_safely("agent.wait"));
-    assert!(repeats_safely("file.read"));
-    assert!(!repeats_safely("file.create"));
+    assert!(repeats_safely("files.read"));
+    assert!(!repeats_safely("files.write"));
     assert!(!repeats_safely("log.work.write"));
     assert!(!repeats_safely("shell.run"));
-    assert!(!repeats_safely("message.send"));
 }
 
 #[test]

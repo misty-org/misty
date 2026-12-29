@@ -85,7 +85,6 @@ describe("WorkspaceDeviceMenu", () => {
           needsBrowser: true,
           needsCommandLock: true,
         }}
-        iconOnly={false}
         disabled={false}
         onReadinessChange={onReadinessChange}
       />,
@@ -131,7 +130,6 @@ describe("WorkspaceDeviceMenu", () => {
         sessionId="sess_unreachable"
         localDevice={{ platform: "mac", label: "MacBook" }}
         trustedDevices={devices}
-        iconOnly={false}
         disabled={false}
         onReadinessChange={onReadinessChange}
       />,
@@ -157,7 +155,6 @@ describe("WorkspaceDeviceMenu", () => {
         localDevice={{ platform: "mac", label: "MacBook" }}
         trustedDevices={[makeTrusted({ device_id: "dev_mac", name: "MacBook" })]}
         requirements={{ provider: "claude", workspaceId: "ws_1" }}
-        iconOnly={false}
         disabled={false}
         onReadinessChange={onReadinessChange}
       />,
@@ -181,7 +178,6 @@ describe("WorkspaceDeviceMenu", () => {
           { ...studio, capabilities: { ...studio.capabilities, workspace_ids: [] } },
         ]}
         requirements={{ provider: "claude", workspaceId: "ws_1" }}
-        iconOnly={false}
         disabled={false}
         onReadinessChange={onReadinessChange}
       />,

@@ -27,6 +27,7 @@ import {
   MenuTrigger,
   notify,
   PaneLoading,
+  RowItem,
   SearchField,
   Surface,
   Text,
@@ -51,6 +52,7 @@ import {
 } from "@/features/agents/context-panel/chat_activity_api";
 import { openInFilesPane, placeName } from "@/features/agents/context-panel/ChatActivity";
 import { refreshCachedResource } from "@/api/cache/cached_resource";
+import { wentOn } from "@misty/work/conversation/went_on";
 
 type Shown = { place: ChatPlaceChanges; file: ChatFileChange; key: string };
 
@@ -60,7 +62,11 @@ function useTurnLabels() {
     const labels = new Map<string, string>();
     let asked = "";
     for (const message of messages) {
-      if (message.role === "user") asked = message.content.trim().split("\n")[0] ?? "";
+      if (message.role === "user")
+        asked =
+          message.source === "by_itself"
+            ? wentOn(message.content).why
+            : (message.content.trim().split("\n")[0] ?? "");
       else if (message.invocationId && asked) labels.set(message.invocationId, asked);
     }
     return labels;
@@ -454,12 +460,12 @@ export default function ChangesPane({ conversationId }: { conversationId: string
               </>
             ) : (
               commits.map((commit) => (
-                <div key={commit.sha} className="flex items-center justify-between gap-3 px-3 py-2">
+                <RowItem key={commit.sha} multiline group={false} className="justify-between">
                   <div className="min-w-0">
                     <Text as="p" full size="control">
                       {commit.subject}
                     </Text>
-                    <div className="flex min-w-0 items-center gap-2">
+                    <div className="flex min-w-0 items-center gap-(--ui-row-gap)">
                       <Text size="meta" tone="muted" className="shrink-0">
                         {commit.shortSha}
                       </Text>
@@ -468,7 +474,7 @@ export default function ChangesPane({ conversationId }: { conversationId: string
                       </Text>
                     </div>
                   </div>
-                </div>
+                </RowItem>
               ))
             )}
             {history.more && (

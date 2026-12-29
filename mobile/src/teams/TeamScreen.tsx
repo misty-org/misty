@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Linking, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { tasksApi, useTasks } from "@/model/task_store";
+import { PlaceRuleRow } from "@/permissions/PlaceRuleRow";
 import type { Pages } from "@/shell/pages";
 import { joinTeam, saveTeam, TeamPage, useTeamChanges } from "./TeamPage";
 
@@ -44,6 +45,7 @@ function Settings({ team, setup, changes, navigation }: { team: SpaceTeam; setup
           <GroupRow icon={Users} label="People" onPress={() => navigation.navigate("TeamPeople", { id: team.id })} />
           <GroupRow icon={Columns3} label="Workflow" line="Columns, fields and templates" onPress={() => navigation.navigate("TeamWorkflow", { id: team.id })} />
           <GroupRow icon={Tag} label="Labels" onPress={() => navigation.navigate("Labels", { spaceId: team.space_id })} />
+          <PlaceRuleRow spaceId={team.space_id} kind="team" placeId={team.id} grouped={false} />
         </RowGroup>
         <View>
           <SectionHeading title="Repository" />
@@ -109,7 +111,7 @@ function Settings({ team, setup, changes, navigation }: { team: SpaceTeam; setup
         onConfirm={async () => {
           await tasksApi.deleteTeam(team.space_id, team.id);
           const { scope, show, load } = useTasks.getState();
-          if (scope === team.id) show("all");
+          if (scope === team.id) show(team.space_id);
           navigation.goBack();
           useTasks.setState(({ teams, tasks }) => ({ teams: teams.filter((item) => item.id !== team.id), tasks: tasks.filter((task) => task.team_id !== team.id) }));
           void load();

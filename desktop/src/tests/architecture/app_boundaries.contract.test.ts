@@ -25,15 +25,7 @@ function violations(prefix: string, forbidden: RegExp[]): string[] {
 }
 
 describe("app boundaries contract", () => {
-  it("keeps desktop/ from importing mobile/", () => {
-    expect(violations("src/desktop/", [/^@\/mobile(\/|$)/])).toEqual([]);
-  });
-
-  it("keeps mobile/ from importing desktop/", () => {
-    expect(violations("src/mobile/", [/^@\/desktop(\/|$)/])).toEqual([]);
-  });
-
-  it("keeps features/ from importing desktop/ or mobile/", () => {
-    expect(violations("src/features/", [/^@\/desktop(\/|$)/, /^@\/mobile(\/|$)/])).toEqual([]);
+  it("keeps features/ from importing desktop/", () => {
+    expect(violations("src/features/", [/^@\/desktop(\/|$)/])).toEqual([]);
   });
 });

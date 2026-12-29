@@ -1,25 +1,17 @@
-import { FolderOpen, FolderPlus, GitBranchPlus, Columns3 } from "lucide-react";
 import { MobileSettingsRedirect } from "./MobilePairingPage";
-import { remoteBotRouteId } from "./workbench/bot_registry";
-import { parseBotWorkspaceId, useBotsStore } from "@/features/sessions";
+import { oldBotRoute } from "./bots/bot_chats";
 import { lazy, Suspense } from "react";
-import { useNavigate } from "react-router-dom";
-import { EmptyState, Surface, WorkbenchLanding } from "@misty/ui";
+import { Navigate } from "react-router-dom";
+import { EmptyState, Surface } from "@misty/ui";
 import {
   useSpaceWindowStore,
   useWorkspaceViewShown,
   type DesktopPage,
   type WorkspaceView,
 } from "@/features/app-windows";
-import {
-  WorkbenchRequest,
-  spaceCan,
-  spaceTasksPath,
-  useWindowSpace,
-  type Space,
-} from "@/features/spaces";
-import { useShortcutLabel } from "@/features/shortcuts";
+import { useWindowSpace } from "@/features/spaces";
 import { useWorkspaceViewTitleSafe } from "@/shared/lib/workspace_title_port";
+import { browserAvailable } from "@/shared/platform/os";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import {
   taskWorkspaceActions,
@@ -30,20 +22,41 @@ import {
   workspaceRouteId,
   useWorkspaceCatalog,
 } from "./workbench/workspaces/catalog";
+import { buildThreadRouteId, useBuildThread } from "./workbench/build_threads";
+import { BuildLanding } from "./workbench/BuildLanding";
+import { sharedRouteOf } from "./workbench/shared/shared_route";
 import { globalPagePath, globalScopeKey, navigationKey, useNavigationOwner } from "./shell_modes";
 
 const HubPage = lazy(() => import("./HubPage").then((m) => ({ default: m.HubPage })));
-const ShellTasksHost = lazy(() =>
-  import("./ShellTasksHost").then((m) => ({ default: m.ShellTasksHost })),
+const UnifiedTasksPage = lazy(() =>
+  import("@/features/spaces/space_screens").then((m) => ({ default: m.UnifiedTasksPage })),
 );
-const BotThreadView = lazy(() =>
-  import("./workbench/workspaces/BotThreadView").then((m) => ({ default: m.BotThreadView })),
+const EverySpaceCalendar = lazy(() =>
+  import("@/features/spaces/space_screens").then((m) => ({ default: m.EverySpaceCalendar })),
+);
+const BotsPage = lazy(() => import("./bots/BotsPage").then((m) => ({ default: m.BotsPage })));
+const WorkflowsPage = lazy(() =>
+  import("./workflows/WorkflowsPage").then((m) => ({ default: m.WorkflowsPage })),
 );
 const WorkspaceHome = lazy(() =>
   import("./workbench/workspaces/WorkspaceHome").then((m) => ({ default: m.WorkspaceHome })),
 );
-const MemoryPage = lazy(() =>
-  import("@/features/memory").then((memory) => ({ default: memory.MemoryPage })),
+const BuildThreadHome = lazy(() =>
+  import("./workbench/BuildThreadView").then((m) => ({ default: m.BuildThreadHome })),
+);
+const SharedWorkspaceHome = lazy(() =>
+  import("./workbench/shared/SharedWorkspaceHome").then((m) => ({
+    default: m.SharedWorkspaceHome,
+  })),
+);
+const BrowserPage = lazy(() =>
+  import("@/features/browser/place").then((place) => ({ default: place.BrowserPage })),
+);
+const FilesPage = lazy(() =>
+  import("@/features/file-manager").then((files) => ({ default: files.FilesPage })),
+);
+const PageAgents = lazy(() =>
+  import("./page-agents/PageAgents").then((m) => ({ default: m.PageAgents })),
 );
 
 export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage }) {
@@ -53,66 +66,80 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
   const shown = useWorkspaceViewShown();
   const globalPages = new Set<DesktopPage>([
     "workbench",
+    "bots",
+    "automations",
     "agent-tasks",
-    "memory",
+    "calendar",
     "skills",
     "hub",
+    "browser",
+    "files",
     "mobile",
   ]);
   const scope = globalPages.has(page)
     ? globalScopeKey(account, profile, windowId)
     : navigationKey(account, profile, windowId, id);
-  const rawWorkspaceParam =
-    page === "workbench"
-      ? new URLSearchParams(tab.route.split("?")[1]?.split("#")[0] ?? "").get("workspace")
-      : null;
+  const threadId = page === "workbench" ? buildThreadRouteId(tab.route) : undefined;
   const workspaceId =
-    page === "workbench" && hasTauriInternals() ? workspaceRouteId(tab.route) : undefined;
-  const botId =
-    page === "workbench"
-      ? (remoteBotRouteId(tab.route) ?? parseBotWorkspaceId(rawWorkspaceParam) ?? undefined)
+    page === "workbench" && !threadId && hasTauriInternals()
+      ? workspaceRouteId(tab.route)
       : undefined;
-  const unifiedBot = useBotsStore((s) => (botId ? s.botsById[botId] : undefined));
+  // A tab saved while Bots were still workspaces.
+  const movedBot = page === "workbench" ? oldBotRoute(tab.route) : undefined;
+  const shared = page === "workbench" ? sharedRouteOf(tab.route) : undefined;
   const taskWorkspaces = page === "agent-tasks" && hasTauriInternals();
   const catalog = useWorkspaceCatalog(
     (workspaceId || taskWorkspaces) && account ? scope : undefined,
   );
   const local = catalog.items.find((item) => item.id === workspaceId);
-  const requestId =
-    page === "workbench" ? new URLSearchParams(tab.route.split("?")[1]).get("request") : null;
-  const requestSpaceId =
-    (page === "workbench" ? new URLSearchParams(tab.route.split("?")[1]).get("space") : null) || id;
+  const thread = useBuildThread(threadId && account ? scope : undefined, threadId);
   useWorkspaceViewTitleSafe(
     tab.id,
     {
-      workbench: requestId
-        ? "Private request"
-        : botId
-          ? (unifiedBot?.name ?? "Bot")
-          : (local?.name ?? "Work"),
+      // A shared workspace and a Bot name their own tab.
+      workbench: shared ? "" : (thread?.title ?? local?.name ?? "Build"),
+      bots: "",
+      automations: "Automations",
       skills: "Skills",
       "agent-tasks": "Tasks",
-      memory: "Memory",
+      calendar: "Calendar",
       hub: "Hub",
+      browser: "Browser",
+      files: "Files",
       mobile: "Mobile",
     }[page],
   );
   if (!shown && !keptPages.has(page)) return null;
   const tabPath = tab.route.split(/[?#]/)[0];
-  // Work and Tasks also answer for the pages they replaced, so a saved tab from before still opens.
+  // Build also answers for /work and the older pages it replaced so saved tabs still open.
   const validPath =
     tabPath === globalPagePath(page) ||
-    (page === "agent-tasks" && tabPath === "/calendar") ||
     (page === "workbench" &&
-      /\/(?:workbench|terminal|activity|browser|editor|files)$/.test(tabPath ?? ""));
-  if (!account || (id && !space && tabPath !== globalPagePath(page)) || !validPath) {
+      (tabPath === "/work" || /\/(?:workbench|terminal|activity|editor|memory)$/.test(tabPath ?? "")));
+  if (
+    !account ||
+    (id && !space && tabPath !== globalPagePath(page) && page !== "workbench") ||
+    !validPath
+  ) {
     return <EmptyState title="This page isn’t available in this Space" />;
   }
   return (
     <Surface tone="page" className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <Suspense fallback={null}>
-        {page === "memory" ? (
-          <MemoryPage />
+        {page === "browser" ? (
+          browserAvailable() ? (
+            <PageAgents page="browser" scope={scope} spaceId={space?.id}>
+              <BrowserPage />
+            </PageAgents>
+          ) : shown ? (
+            <Navigate to={globalPagePath("workbench")} replace />
+          ) : null
+        ) : page === "files" ? (
+          <PageAgents page="files" scope={scope} spaceId={space?.id}>
+            <FilesPage />
+          </PageAgents>
+        ) : page === "calendar" ? (
+          <EverySpaceCalendar />
         ) : page === "mobile" ? (
           <MobileSettingsRedirect />
         ) : page === "hub" || page === "skills" ? (
@@ -122,8 +149,9 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
             route={page === "skills" ? "?tab=skills" : tab.route}
           />
         ) : page === "agent-tasks" ? (
-          <ShellTasksHost
+          <UnifiedTasksPage
             key={scope}
+            space={space}
             onExternalIssues={
               taskWorkspaces && account
                 ? () => requestWorkspace.run(scope, { kind: "trackers" })
@@ -134,96 +162,50 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
               taskWorkspaces ? repositoryWorkspaceActions(scope, catalog) : undefined
             }
           />
-        ) : requestId && requestSpaceId ? (
-          <WorkbenchRequest id={requestId} spaceId={requestSpaceId} />
-        ) : botId ? (
-          <BotThreadView key={`bot:${botId}`} botId={botId} />
+        ) : page === "bots" ? (
+          <BotsPage route={tab.route} tabId={tab.id} />
+        ) : page === "automations" ? (
+          <WorkflowsPage route={tab.route} tabId={tab.id} />
+        ) : movedBot ? (
+          // Hidden tabs stay mounted, so only the one on screen may move the window.
+          shown ? (
+            <Navigate to={movedBot} replace />
+          ) : null
+        ) : shared ? (
+          <SharedWorkspaceHome
+            key={`${scope}:${shared.workspaceId}`}
+            route={shared}
+            account={account}
+            scope={scope}
+            tabId={tab.id}
+          />
+        ) : threadId ? (
+          <BuildThreadHome
+            key={`${scope}:${threadId}`}
+            scope={scope}
+            threadId={threadId}
+            account={account}
+            space={space}
+            tabId={tab.id}
+          />
         ) : workspaceId ? (
           <WorkspaceHome key={scope} id={workspaceId} scope={scope} space={space} tabId={tab.id} />
         ) : (
-          <Workbench key={scope} scope={scope} space={space} />
+          <BuildLanding key={scope} account={account} scope={scope} />
         )}
       </Suspense>
     </Surface>
   );
 }
 
-const keptPages = new Set<DesktopPage>(["workbench", "memory", "agent-tasks", "hub", "skills"]);
-
-function Workbench({ space, scope }: { space?: Space; scope: string }) {
-  const navigate = useNavigate();
-  const desktop = hasTauriInternals();
-  const createLabel = useShortcutLabel("workspace.new_local");
-  const previousLabel = useShortcutLabel("workspace.previous_local");
-  const nextLabel = useShortcutLabel("workspace.next_local");
-  const spaceLabel = useShortcutLabel("app.switch_space");
-  const modeLabel = useShortcutLabel("app.previous_mode");
-  const openTasks = {
-    label: "Open tasks",
-    icon: FolderOpen,
-    onClick: () => navigate(globalPagePath("agent-tasks")),
-  };
-  const mayCreate = space && spaceCan(space, "teams.create");
-  const create = {
-    label: "Create workspace",
-    icon: GitBranchPlus,
-    onClick: () => requestWorkspace.run(scope, { kind: "new" }),
-  };
-  const switchWorkspace = {
-    label: "Switch workspace",
-    icon: GitBranchPlus,
-    onClick: () => requestWorkspace.run(scope, { kind: "switch" }),
-  };
-  const workspaces = [
-    switchWorkspace,
-    {
-      label: "Workspace board",
-      icon: Columns3,
-      onClick: () => requestWorkspace.run(scope, { kind: "board" }),
-    },
-  ];
-  return (
-    <WorkbenchLanding
-      desktopActions={desktop}
-      description={
-        desktop
-          ? "Select a workspace from the sidebar to begin."
-          : space
-            ? "Select a workspace from the sidebar to begin."
-            : "Choose an agent to get started."
-      }
-      actions={
-        space
-          ? [
-              mayCreate
-                ? {
-                    label: "Add board",
-                    icon: FolderPlus,
-                    onClick: () =>
-                      navigate(spaceTasksPath(space.id, new URLSearchParams({ newTeam: "1" }))),
-                  }
-                : openTasks,
-              create,
-            ]
-          : desktop
-            ? [openTasks, create]
-            : [openTasks]
-      }
-      moreActions={
-        space ? [openTasks, ...(desktop ? workspaces : [])] : desktop ? workspaces : undefined
-      }
-      shortcuts={
-        desktop
-          ? [
-              { label: "Create workspace", keys: createLabel },
-              { label: "Move up workspace", keys: previousLabel },
-              { label: "Move down workspace", keys: nextLabel },
-            ]
-          : [
-              { label: "Switch Space", keys: spaceLabel },
-              { label: "Previous page", keys: modeLabel },
-            ]
-      }
-    />
-  );
-}
+const keptPages = new Set<DesktopPage>([
+  "workbench",
+  "bots",
+  "automations",
+  "calendar",
+  "agent-tasks",
+  "hub",
+  "browser",
+  "files",
+  "skills",
+]);

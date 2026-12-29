@@ -1,6 +1,14 @@
 fn main() {
+    // Handle CEF subprocesses (renderer, GPU, utility) on Linux/Windows before touching
+    // Misty's app state, profile directories, or macOS dev-responsibility launcher.
+    if std::env::args().any(|arg| arg.starts_with("--type=")) {
+        let code = misty_cef::run_cef_helper_process_with_hook(|| {});
+        std::process::exit(code.max(0));
+    }
     #[cfg(all(target_os = "macos", debug_assertions))]
     dev_responsibility::stand_alone();
+    #[cfg(target_os = "macos")]
+    misty_cef::prepare_macos_application();
     misty_lib::run();
 }
 

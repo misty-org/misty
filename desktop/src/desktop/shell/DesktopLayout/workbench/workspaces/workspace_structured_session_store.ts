@@ -5,6 +5,7 @@ import {
   type ConversationTurn,
   type TurnStatus,
 } from "@misty/work/conversation/saved_turns";
+import type { OpenPage } from "@misty/work/runs/open_page";
 import type { EngineRunFile } from "@/features/agents";
 import type { StructuredRunDescriptor, StructuredRunEvent } from "@/features/agents/transcript";
 
@@ -12,6 +13,8 @@ export interface PersonalQueuedPrompt {
   id: string;
   text: string;
   files?: EngineRunFile[];
+  /** Where the person was when they wrote it. */
+  page?: OpenPage;
   ownerUserId: string;
   createdAt: number;
 }
@@ -40,7 +43,13 @@ interface WorkspaceStructuredSessionStore {
     runId: string,
     kind: string,
     payload: Record<string, unknown>,
-    opts?: { status?: WorkspaceRunStatus; clearActive?: boolean; error?: string | null },
+    opts?: {
+      status?: WorkspaceRunStatus;
+      clearActive?: boolean;
+      error?: string | null;
+      /** Milliseconds since 1970, for what happened before now. */
+      at?: number | null;
+    },
   ): void;
   recordStructuredEvent(conversationId: string, event: StructuredRunEvent): void;
   enqueuePrompt(
@@ -48,6 +57,7 @@ interface WorkspaceStructuredSessionStore {
     text: string,
     ownerUserId: string,
     files?: EngineRunFile[],
+    page?: OpenPage,
   ): PersonalQueuedPrompt;
   reorderQueue(
     conversationId: string,
@@ -174,7 +184,7 @@ export const useWorkspaceStructuredSessionStore = create<WorkspaceStructuredSess
     },
 
     appendEvent(conversationId, runId, kind, payload, opts) {
-      const timestamp = new Date().toISOString();
+      const timestamp = (opts?.at ? new Date(opts.at) : new Date()).toISOString();
       set((state) => {
         const current = state.sessions[conversationId];
         if (!current) return state;
@@ -258,11 +268,12 @@ export const useWorkspaceStructuredSessionStore = create<WorkspaceStructuredSess
       });
     },
 
-    enqueuePrompt(conversationId, text, ownerUserId, files) {
+    enqueuePrompt(conversationId, text, ownerUserId, files, page) {
       const item: PersonalQueuedPrompt = {
         id: makeSessionItemId("q"),
         text: text.trim(),
         ...(files?.length ? { files } : {}),
+        ...(page ? { page } : {}),
         ownerUserId,
         createdAt: Date.now(),
       };

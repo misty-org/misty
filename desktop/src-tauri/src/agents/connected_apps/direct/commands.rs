@@ -52,11 +52,11 @@ async fn icon_in(cache: &std::path::Path, url: String) -> Result<String, Failure
     let folder = cache.join("app-logos");
     let name = format!("{:x}", sha2::Sha256::digest(url.as_bytes()));
     let file = folder.join(&name);
-    if let Ok(saved) = ::files::fs_async::read_to_string(&file).await {
+    if let Ok(saved) = misty_core::files::fs_async::read_to_string(&file).await {
         if !saved.is_empty() {
             return Ok(saved);
         }
-        let fresh = ::files::fs_async::metadata(&file)
+        let fresh = misty_core::files::fs_async::metadata(&file)
             .await
             .and_then(|meta| meta.modified())
             .ok()
@@ -87,8 +87,8 @@ async fn icon_in(cache: &std::path::Path, url: String) -> Result<String, Failure
         })
     }
     .await;
-    let _ = ::files::fs_async::create_dir_all(&folder).await;
-    let _ = ::files::fs_async::write(&file, fetched.as_deref().unwrap_or_default()).await;
+    let _ = misty_core::files::fs_async::create_dir_all(&folder).await;
+    let _ = misty_core::files::fs_async::write(&file, fetched.as_deref().unwrap_or_default()).await;
     fetched.ok_or_else(unusable)
 }
 

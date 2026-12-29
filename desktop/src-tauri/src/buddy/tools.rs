@@ -1,8 +1,9 @@
-//! The computer tools as an engine sees them through Misty's MCP server (`engines/mcp.rs`), and
-//! how one call runs: through the run's gate first (`tool_policy.rs`, under Misty's own names such
-//! as `computer.left_click`), then the driver, with Escape watched. The action vocabulary follows
-//! the screen coordinate convention: coordinates are pixels of the latest screenshot.
+//! How a call of one of the `computer` tools runs: through the run's gate first (`tool_policy.rs`), then the driver,
+//! with Escape watched. Their names and inputs are in the shared list of tools (`misty_agents::tools::ComputerAction`).
+//! Coordinates are pixels of the latest screenshot.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::Duration;
 
 use enigo::Button;
@@ -33,159 +34,6 @@ for allowlisted apps and folders. When the next few steps are obvious from the s
 field, type, press enter), send them as one computer_sequence call; never batch a step whose \
 target depends on what the previous step shows. If a tool reports a missing permission, stop and \
 tell the person. The cursor you see is Misty's: don't click it or work around it.";
-
-const DISPLAY: &str = "Display id from computer_list_displays; omit for the main display.";
-
-fn schema(properties: Value, required: &[&str]) -> Value {
-    json!({
-        "type": "object",
-        "additionalProperties": false,
-        "required": required,
-        "properties": properties,
-    })
-}
-
-fn point_schema(optional: bool) -> Value {
-    let properties = json!({
-        "x": { "type": "number", "description": "Horizontal position in screenshot pixels (0 is the left edge)." },
-        "y": { "type": "number", "description": "Vertical position in screenshot pixels (0 is the top edge)." },
-        "display_id": { "type": "integer", "description": DISPLAY },
-    });
-    schema(properties, if optional { &[] } else { &["x", "y"] })
-}
-
-fn tool(name: &str, description: &str, input: Value, read_only: bool) -> Value {
-    json!({
-        "name": name,
-        "description": description,
-        "inputSchema": input,
-        "annotations": { "readOnlyHint": read_only, "openWorldHint": false },
-    })
-}
-
-pub(crate) fn offered() -> Vec<Value> {
-    let display_only = schema(
-        json!({ "display_id": { "type": "integer", "description": DISPLAY } }),
-        &[],
-    );
-    let element = json!({
-        "state": { "type": "string", "description": "state_id from computer_get_app_state (such as \"s3\"); a stale one is refused." },
-        "ref": { "type": "integer", "description": "The element's ref from the tree: the number in brackets, such as [4]." },
-    });
-    let mut element_value = element.clone();
-    element_value["value"] =
-        json!({ "type": "string", "description": "The value to write into the field." });
-    vec![
-        tool("computer_screenshot", "Capture a screenshot of a display. Returns a JPEG; every coordinate the other tools take is in its pixels.", display_only.clone(), true),
-        tool("computer_list_displays", "List the connected displays with their ids, sizes and scale factors.", schema(json!({}), &[]), true),
-        tool("computer_mouse_move", "Move the cursor to a point, in screenshot pixels.", point_schema(false), false),
-        tool("computer_left_click", "Left-click at a point (screenshot pixels), or where the cursor is when x and y are left out.", point_schema(true), false),
-        tool("computer_right_click", "Right-click at a point (screenshot pixels), or where the cursor is when x and y are left out.", point_schema(true), false),
-        tool("computer_middle_click", "Middle-click at a point (screenshot pixels), or where the cursor is when x and y are left out.", point_schema(true), false),
-        tool("computer_double_click", "Double-click at a point (screenshot pixels), or where the cursor is when x and y are left out.", point_schema(true), false),
-        tool("computer_drag", "Drag with the left button from one point to another (screenshot pixels).", schema(json!({
-            "from_x": { "type": "number" }, "from_y": { "type": "number" },
-            "to_x": { "type": "number" }, "to_y": { "type": "number" },
-            "display_id": { "type": "integer", "description": DISPLAY },
-        }), &["from_x", "from_y", "to_x", "to_y"]), false),
-        tool("computer_scroll", "Scroll the wheel, optionally over a point first (screenshot pixels). A positive delta_y scrolls content down.", schema(json!({
-            "x": { "type": "number" }, "y": { "type": "number" },
-            "delta_x": { "type": "integer", "description": "Horizontal notches, at most 20 either way." },
-            "delta_y": { "type": "integer", "description": "Vertical notches, at most 20 either way." },
-            "display_id": { "type": "integer", "description": DISPLAY },
-        }), &[]), false),
-        tool("computer_type_text", "Type text where the keyboard focus is. Any Unicode works; this clicks nothing first.", schema(json!({
-            "text": { "type": "string", "maxLength": 4096 },
-            "display_id": { "type": "integer", "description": DISPLAY },
-        }), &["text"]), false),
-        tool("computer_press_key", "Press a key or chord: \"enter\", \"tab\", \"esc\", \"backspace\", \"delete\", arrows, \"f1\" to \"f12\", or chords such as \"cmd+c\", \"ctrl+shift+t\" or \"alt+tab\".", schema(json!({
-            "key": { "type": "string" },
-            "display_id": { "type": "integer", "description": DISPLAY },
-        }), &["key"]), false),
-        tool("computer_get_app_state", "Read the frontmost app's accessibility tree (macOS): a short text snapshot of its controls (role, label, position, actions) with refs for computer_press_element and computer_set_element_value. Much cheaper than a screenshot; try it first for app work.", schema(json!({}), &[]), true),
-        tool("computer_press_element", "Press an accessibility element by its ref from computer_get_app_state. Exact, with no pixel coordinates.", schema(element, &["state", "ref"]), false),
-        tool("computer_set_element_value", "Set a text field's value by its ref from computer_get_app_state, with no click and no typing.", schema(element_value, &["state", "ref", "value"]), false),
-        tool("computer_wait", "Wait for the screen to settle (after opening an app, say), then take a fresh screenshot.", schema(json!({
-            "ms": { "type": "integer", "minimum": 0, "maximum": 10000 },
-        }), &["ms"]), true),
-        tool("computer_annotate", "Draw Buddy visual guidance on the screen (\"label\" beacon, \"box\" frame, \"highlight\" marker, \"circle\", \"ellipse\", \"line\", \"arrow\", numbered \"step\" badge, floating \"card\", \"math\" LaTeX equation via KaTeX, or sanitized \"svg\" vector diagram). Never clicks or acts. Coordinates are in screenshot pixels.", schema(json!({
-            "kind": { "type": "string", "enum": ["label", "box", "highlight", "circle", "ellipse", "line", "arrow", "step", "card", "math", "svg"], "description": "Visual drawing shape." },
-            "x": { "type": "number", "description": "Horizontal position in screenshot pixels." },
-            "y": { "type": "number", "description": "Vertical position in screenshot pixels." },
-            "width": { "type": "number", "description": "Width in screenshot pixels (for box, highlight, ellipse, svg)." },
-            "height": { "type": "number", "description": "Height in screenshot pixels (for box, highlight, ellipse, svg)." },
-            "radius": { "type": "number", "description": "Radius in screenshot pixels (for circle)." },
-            "to_x": { "type": "number", "description": "Endpoint X in screenshot pixels (for line, arrow)." },
-            "to_y": { "type": "number", "description": "Endpoint Y in screenshot pixels (for line, arrow)." },
-            "step": { "type": "integer", "minimum": 1, "maximum": 99, "description": "Step number (for kind=\"step\")." },
-            "color": { "type": "string", "enum": ["blue", "red", "green", "amber", "orange", "violet", "teal", "pink"], "description": "Optional semantic highlight color." },
-            "text": { "type": "string", "maxLength": 2000, "description": "Callout label, card text, or math formula fallback." },
-            "latex": { "type": "string", "maxLength": 2000, "description": "LaTeX equation rendered via KaTeX (for kind=\"math\")." },
-            "svg": { "type": "string", "maxLength": 24000, "description": "Sanitized inline SVG markup (for kind=\"svg\")." },
-            "dom_selector": { "type": "string", "maxLength": 256, "description": "Optional CSS selector for Tier 2 browser scroll-locking." },
-            "sketchy": { "type": "boolean", "description": "Optional hand-drawn sketch stroke styling (default false)." },
-            "anchor": { "type": "boolean", "description": "Keep drawing anchored to the target UI element/window while scrolling (default true)." },
-            "keep": { "type": "boolean", "description": "Keep visible longer than the default 6 s fade (default false)." },
-            "clear_previous": { "type": "boolean", "description": "Clear earlier drawings first (default true)." },
-            "display_id": { "type": "integer", "description": DISPLAY },
-        }), &["kind", "x", "y"]), true),
-        tool("computer_clear_annotations", "Clear all active Buddy drawings, labels, equations, and highlights from the screen.", schema(json!({}), &[]), true),
-        tool("computer_show_diagram", "Open a floating draggable card rendering a Mermaid diagram (flowchart, sequence, class, state, erDiagram) with optional Excalidraw sketch toggle.", schema(json!({
-            "title": { "type": "string", "maxLength": 120 },
-            "mermaid": { "type": "string", "maxLength": 16000 },
-            "sketch": { "type": "boolean", "description": "Render in Excalidraw hand-drawn style (default false)." },
-            "caption": { "type": "string", "maxLength": 300 },
-        }), &["title", "mermaid"]), true),
-        tool("computer_show_image", "Open a floating draggable card showing a rendered raster image (PNG/JPEG/WebP/GIF data URL or local file path).", schema(json!({
-            "title": { "type": "string", "maxLength": 120 },
-            "data_url": { "type": "string", "description": "Base64 data:image/(png|jpeg|webp|gif) URL." },
-            "path": { "type": "string", "description": "Optional absolute path to a local PNG/JPEG/WebP/GIF file." },
-            "caption": { "type": "string", "maxLength": 300 },
-        }), &["title"]), true),
-        tool("computer_show_3d", "Open an interactive draggable 3D card using a validated Three.js Scene Spec JSON (orbit, explode slider, click-a-part to ask). Zero arbitrary JS.", schema(json!({
-            "title": { "type": "string", "maxLength": 120 },
-            "spec": { "type": "object", "description": "Validated Scene3dSpec JSON: { camera: [x,y,z], autoRotate?, explodeEnabled?, objects: [{ id, label, description?, shape: { type: 'box'|'sphere'|'cylinder'|'cone'|'torus'|'plane'|'tube', ... }, position, rotation, scale, color, explodeOffset?, spinY? }] }" },
-            "caption": { "type": "string", "maxLength": 300 },
-        }), &["title", "spec"]), true),
-        tool("computer_dismiss_card", "Close and destroy the floating Buddy diagram/image/3D card window.", schema(json!({}), &[]), true),
-        tool("computer_say", "Speak a short helpful reply out loud on-device when the user has Speak replies turned on (no-op when muted; never acts).", schema(json!({
-            "text": { "type": "string", "maxLength": 500, "description": "Short spoken reply." },
-        }), &["text"]), true),
-        tool("computer_open_app", "Open an allowlisted desktop application or standard user folder (calendar, mail, calculator, notes, files, browser, settings, music, camera, spotify, chrome, slack, terminal, messages, photos, desktop, downloads, documents, pictures, videos).", schema(json!({
-            "app": { "type": "string", "description": "Allowlisted app or folder name." },
-        }), &["app"]), false),
-        tool("computer_sequence", "Run several actions in one call (clicks, typing, keys, scrolls, drags, waits). Much faster than one call each: plan the steps from one screenshot, and only the last screenshot comes back. Stops at the first step that fails.", schema(json!({
-            "actions": {
-                "type": "array",
-                "maxItems": 32,
-                "items": {
-                    "type": "object",
-                    "required": ["type"],
-                    "properties": {
-                        "type": { "type": "string", "enum": ["left_click", "right_click", "double_click", "mouse_move", "drag", "scroll", "type", "key", "wait", "open_app"] },
-                        "x": { "type": "number" }, "y": { "type": "number" },
-                        "from_x": { "type": "number" }, "from_y": { "type": "number" },
-                        "to_x": { "type": "number" }, "to_y": { "type": "number" },
-                        "delta_x": { "type": "integer" }, "delta_y": { "type": "integer" },
-                        "text": { "type": "string" }, "key": { "type": "string" },
-                        "app": { "type": "string" },
-                        "ms": { "type": "integer" },
-                    },
-                },
-            },
-            "screenshot_after": { "type": "boolean", "description": "Attach a screenshot after the last action (default true)." },
-            "display_id": { "type": "integer", "description": DISPLAY },
-        }), &["actions"]), false),
-    ]
-}
-
-pub(crate) fn misty_name(wire: &str) -> Option<String> {
-    let action = wire.strip_prefix("computer_")?;
-    offered()
-        .iter()
-        .any(|tool| tool["name"] == wire)
-        .then(|| format!("computer.{action}"))
-}
 
 #[derive(Debug, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -325,7 +173,48 @@ fn click(input: &Value, button: Button, label: &str, times: u32) -> Result<Value
     Ok(action_result(message, display))
 }
 
-fn run(name: &str, input: &Value) -> Result<Value, String> {
+/// Whether somebody still waits for a call. The person or the background program may give up on one that has begun.
+#[derive(Clone)]
+struct Wanted(Arc<AtomicBool>);
+
+impl Wanted {
+    fn new() -> Self {
+        Self(Arc::new(AtomicBool::new(true)))
+    }
+
+    fn check(&self) -> Result<(), String> {
+        if self.0.load(Ordering::SeqCst) {
+            Ok(())
+        } else {
+            Err("Nobody waits for this any more, so it stopped here.".into())
+        }
+    }
+}
+
+/// Gives the call up when its waiting side is dropped.
+struct Waiting(Wanted);
+
+impl Drop for Waiting {
+    fn drop(&mut self) {
+        self.0 .0.store(false, Ordering::SeqCst);
+    }
+}
+
+/// Refuses a call that leaves out what its schema requires.
+fn needs(name: &str, input: &Value) -> Result<(), String> {
+    let required = name
+        .strip_prefix("computer.")
+        .and_then(|action| misty_agents::tools::lookup("computer", action))
+        .map_or(&[][..], |spec| spec.required_fields);
+    match required.iter().find(|field| input[**field].is_null()) {
+        Some(field) => Err(format!("{field} is missing.")),
+        None => Ok(()),
+    }
+}
+
+fn run(name: &str, input: &Value, wanted: &Wanted) -> Result<Value, String> {
+    wanted.check()?;
+    needs(name, input)?;
     if COMPUTER_ACTS.contains(&name) {
         crate::files::agent_ask::hands_off()?;
     }
@@ -529,7 +418,10 @@ fn run(name: &str, input: &Value) -> Result<Value, String> {
             }
             let mut done = Vec::new();
             for (index, action) in actions.iter().enumerate() {
-                match run_sequence_step(action, display) {
+                match wanted
+                    .check()
+                    .and_then(|()| run_sequence_step(action, display))
+                {
                     Ok(message) => done.push(format!("{}. {message}", index + 1)),
                     Err(error) => {
                         return Err(format!(
@@ -551,10 +443,17 @@ fn run(name: &str, input: &Value) -> Result<Value, String> {
     }
 }
 
-pub(crate) async fn call(app: &AppHandle, run_id: &str, wire: &str, arguments: Value) -> Value {
-    let Some(name) = misty_name(wire) else {
-        return error_result(format!("There is no tool named {wire}."));
-    };
+/// Carries out one call. `owner_agreed` when the owner has already said yes to exactly this one.
+pub(crate) async fn call(
+    app: &AppHandle,
+    run_id: &str,
+    name: &str,
+    arguments: Value,
+    owner_agreed: bool,
+) -> Value {
+    if !is_tool(name) {
+        return error_result(format!("There is no tool named {name}."));
+    }
     let store = app
         .state::<crate::app::runtime::MistyRuntime>()
         .environment
@@ -564,10 +463,10 @@ pub(crate) async fn call(app: &AppHandle, run_id: &str, wire: &str, arguments: V
         run_id: run_id.to_string(),
         call_id: format!("mcp_{}", uuid::Uuid::new_v4().simple()),
         turn: 0,
-        name: name.clone(),
+        name: name.to_owned(),
         input: arguments,
     };
-    let input = match tool_gate::admit(app, &store, &facts, &call).await {
+    let input = match tool_gate::admit(app, &store, &facts, &call, owner_agreed).await {
         Admission::Run(input) => input,
         Admission::Done(LocalToolOutcome::Rejected { code, message }) => {
             return error_result(format!("{message} ({code})"));
@@ -576,19 +475,22 @@ pub(crate) async fn call(app: &AppHandle, run_id: &str, wire: &str, arguments: V
             return json!({ "content": [text_block(value.to_string())] });
         }
     };
-    let owner = run_id.to_string();
-    // Buddy safety & dry-run enforcement for Buddy runs.
+    // What Buddy's own mode allows, and its preview of a dry run.
     if run_id.starts_with(super::bar::RUN_PREFIX) {
-        if let Some(preview_or_err) = super::bar::gate_mcp_tool(&name, &input) {
+        if let Some(preview_or_err) = super::bar::gate_mcp_tool(name, &input) {
             return match preview_or_err {
                 Ok(preview) => json!({ "content": [text_block(preview)] }),
                 Err(reason) => error_result(reason),
             };
         }
     }
-    let outcome =
-        tauri::async_runtime::spawn_blocking(move || super::acting(&owner, || run(&name, &input)))
-            .await;
+    let (owner, name) = (run_id.to_string(), name.to_owned());
+    let wanted = Wanted::new();
+    let _waiting = Waiting(wanted.clone());
+    let outcome = tauri::async_runtime::spawn_blocking(move || {
+        super::acting(&owner, || run(&name, &input, &wanted))
+    })
+    .await;
     match outcome {
         Ok(Ok(result)) => result,
         Ok(Err(message)) => error_result(message),
@@ -596,22 +498,38 @@ pub(crate) async fn call(app: &AppHandle, run_id: &str, wire: &str, arguments: V
     }
 }
 
+/// Whether this is one of the `computer` tools, under the app's own name such as `computer.left_click`.
+pub(crate) fn is_tool(name: &str) -> bool {
+    name.strip_prefix("computer.")
+        .is_some_and(|action| misty_agents::tools::lookup("computer", action).is_some())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn every_offered_tool_maps_to_a_gated_name() {
+    fn every_tool_in_the_list_has_a_rule_and_a_way_to_run() {
         use crate::agents::run_control::tool_policy::{COMPUTER_ACTS, COMPUTER_READS};
-        for tool in offered() {
-            let wire = tool["name"].as_str().unwrap();
-            let name = misty_name(wire).unwrap();
-            assert!(
-                COMPUTER_ACTS.contains(&name.as_str()) || COMPUTER_READS.contains(&name.as_str()),
-                "{name} isn't in tool_policy.rs"
-            );
+        let mut known = 0;
+        for spec in misty_agents::tools::catalog()
+            .iter()
+            .filter(|spec| spec.domain == "computer")
+        {
+            let name = spec.full_name();
+            assert!(is_tool(&name));
+            let list = if spec.read_only() {
+                COMPUTER_READS
+            } else {
+                COMPUTER_ACTS
+            };
+            assert!(list.contains(&name.as_str()), "{name}");
+            known += 1;
         }
-        assert_eq!(misty_name("computer_explode"), None);
+        assert_eq!(known, COMPUTER_ACTS.len() + COMPUTER_READS.len());
+        assert!(!is_tool("computer.explode"));
+        assert!(!is_tool("computer_left_click"));
+        assert!(!is_tool("files.read"));
     }
 
     #[test]

@@ -41,7 +41,7 @@ export function AgentRunOutcome({
     return (
       <StatusTable label="Stopped">
         <StatusRow state="stopped" verb="Stopped" sub={endedWords.kept}>
-          {endedWords.stopped}
+          {message.stoppedBy ? `${message.stoppedBy} stopped this task` : endedWords.stopped}
         </StatusRow>
       </StatusTable>
     );

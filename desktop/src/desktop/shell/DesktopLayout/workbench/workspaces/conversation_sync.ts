@@ -8,7 +8,11 @@ import { botTopic } from "@misty/work/bots/bots_api";
 import { subscribeAccountEvents } from "@/api/account_events";
 import { apiRequest } from "@/api/client/request";
 import { useSessionsStore } from "@/features/account";
-import { computerDevicesOf, useHostsStore } from "@/features/account/remote_devices";
+import {
+  computerDevicesOf,
+  useHostsStore,
+  useCurrentDeviceId,
+} from "@/features/account/remote_devices";
 import {
   classifySessionStatus,
   followConversations,
@@ -21,7 +25,8 @@ import {
   type SentConversation,
 } from "@/features/sessions";
 import { globalScopeKey, useNavigationOwner } from "@/desktop/shell/DesktopLayout/shell_modes";
-import { useCurrentDeviceId } from "@/desktop/shell/DesktopLayout/workbench/bot_registry";
+import { chatTurns, followEndedChats } from "@/features/agents/transcript";
+import { followChatsThatGoOn } from "./chats_go_on";
 import { answerDeviceRequests } from "./device_requests";
 import { followQueuedMessages } from "./queued_runs";
 import { forgetSavedConversation, settleOpenTurns } from "./session_saving";
@@ -66,22 +71,32 @@ export function applyServerConversations(
 }
 
 /**
- * Only one window at a time picks up open turns and runs what other devices send, and the next one takes over when
- * it closes.
+ * Only one window at a time picks up open turns, runs what other devices send and lets chats go on by themselves.
+ * The next one takes over when it closes.
  */
-function runInOneWindow(account: string, deviceId: string | null, scope: string): () => void {
+function runInOneWindow(
+  account: string,
+  signedIn: boolean,
+  deviceId: string | null,
+  scope: string,
+): () => void {
   const closing = new AbortController();
   const settle = async () => {
+    // The background program is asked first: what still runs there would otherwise look cut off.
+    if (signedIn) await chatTurns.own().catch(() => undefined);
+    if (closing.signal.aborted) return;
     await settleOpenTurns(account).catch((error: unknown) =>
       console.warn("Open turns could not be picked up.", error),
     );
     if (closing.signal.aborted) return;
-    const stops = deviceId
-      ? [
-          followQueuedMessages({ account, deviceId, scope }),
-          answerDeviceRequests({ account, scope }),
-        ]
-      : [];
+    const stops =
+      signedIn && deviceId
+        ? [
+            followQueuedMessages({ account, deviceId, scope }),
+            followChatsThatGoOn({ account, deviceId, scope }),
+            answerDeviceRequests({ account, scope }),
+          ]
+        : [];
     await new Promise<void>((resolve) =>
       closing.signal.addEventListener("abort", () => resolve(), { once: true }),
     );
@@ -104,8 +119,10 @@ export function useConversationSync(account: string, signedIn: boolean) {
 
   useEffect(() => {
     if (!savedConversations.available()) return;
-    return runInOneWindow(owner, signedIn ? deviceId : null, scope);
+    return runInOneWindow(owner, signedIn, deviceId, scope);
   }, [deviceId, owner, scope, signedIn]);
+
+  useEffect(followEndedChats, []);
 
   useEffect(() => {
     if (signedIn && !deviceId) void useSessionsStore.getState().load();

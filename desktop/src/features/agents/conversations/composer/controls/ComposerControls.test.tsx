@@ -11,9 +11,6 @@ const m = vi.hoisted(() => ({
 }));
 
 vi.mock("@/native/invoke", () => ({ invoke: m.invoke }));
-vi.mock("@/features/agents/conversations/view/engine/EngineFastItem", () => ({
-  EngineFastItem: () => null,
-}));
 vi.mock("@/features/agents/plans/permission_mode", () => ({ chooseMode: m.chooseMode }));
 vi.mock("./composer_choices", () => ({
   useComposerChoices: { getState: () => ({ choose: m.choose }) },
@@ -82,9 +79,9 @@ describe("engineModeItem", () => {
     expect(m.chooseMode).toHaveBeenCalledWith("c1", "auto");
   });
 
-  it("shows as an icon when the bar is short of room", () => {
+  it("always shows as an icon that names the mode", () => {
     const item = engineModeItem({ modes, current: modes[1] })!;
-    render(<>{item.render!("icon")}</>);
+    render(<>{item.render!("full")}</>);
     expect(screen.getByRole("button", { name: "Mode: Auto" })).toBeTruthy();
   });
 });
@@ -153,6 +150,18 @@ describe("modelEffortItem", () => {
         .label,
     ).toMatch(/custom/i);
     expect(modelEffortItem({ ...base, models: [] })!.label).toBe("Default model");
+  });
+
+  it("switches the model's faster speed from its menu", () => {
+    const onChange = vi.fn();
+    const item = modelEffortItem({
+      ...base,
+      models,
+      speed: { label: "Fast", on: false, onChange },
+    })!;
+    render(<Menu>{item.menu}</Menu>);
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Fast" }));
+    expect(onChange).toHaveBeenCalledWith(true);
   });
 
   it("draws the model picker in the bar", () => {

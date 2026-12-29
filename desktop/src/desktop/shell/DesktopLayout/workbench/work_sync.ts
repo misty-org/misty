@@ -10,9 +10,11 @@ import {
 } from "./workspaces/catalog";
 
 import { isElsewhere } from "@misty/work/project/remote_folder";
-import { useCurrentDeviceId } from "./bot_registry";
+import { useCurrentDeviceId } from "@/features/account/remote_devices";
 import { getWorkspaceFolders } from "./workspaces/workspace_folder";
-import { fetchWorkMetadata, mergeWorkspaces } from "@/features/work/catalog";
+import { subscribeAccountEvents } from "@/api/account_events";
+import { useSpacesStore } from "@/features/spaces";
+import { fetchWorkMetadata, leaveSpaces, mergeWorkspaces } from "@/features/work/catalog";
 export { mergeWorkspaces };
 
 export interface WorkSyncPayload {
@@ -160,8 +162,28 @@ export function useWorkSync(enabled: boolean): void {
       void pull();
     };
 
+    /** Puts away the workspaces of a Space the person is no longer in, once the list of Spaces is sure. */
+    const names = new Map<string, string>();
+    const putAway = () => {
+      const { spaces, snapshotReady, referenceOnly, loading, error } = useSpacesStore.getState();
+      for (const space of spaces) names.set(space.id, space.name);
+      if (!snapshotReady || referenceOnly || loading || error) return;
+      const current = getWorkspaceCatalog(scope);
+      const joined = new Set(spaces.map((space) => space.id));
+      const items = leaveSpaces(current.items, joined, (id) => names.get(id));
+      if (items.some((item, at) => item !== current.items[at]))
+        replaceWorkspaceCatalog(scope, { ...current, items });
+    };
+
     void pull();
     const unsubCatalog = subscribeWorkspaceCatalog(schedulePush);
+    putAway();
+    const unsubSpaces = useSpacesStore.subscribe((state, before) => {
+      if (state.spaces !== before.spaces || state.loading !== before.loading) putAway();
+    });
+    const unsubNews = subscribeAccountEvents(account, (event) => {
+      if (event.topic === "workspaces" || event.topic === "reset") void pull();
+    });
     window.addEventListener("focus", onWake);
     document.addEventListener("visibilitychange", onWake);
 
@@ -169,6 +191,8 @@ export function useWorkSync(enabled: boolean): void {
       disposed = true;
       clearTimeout(pushTimer);
       unsubCatalog();
+      unsubSpaces();
+      unsubNews();
       window.removeEventListener("focus", onWake);
       document.removeEventListener("visibilitychange", onWake);
     };

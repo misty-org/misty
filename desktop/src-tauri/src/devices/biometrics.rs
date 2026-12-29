@@ -24,6 +24,7 @@ const LA_POLICY_DEVICE_OWNER_AUTH: isize = 2;
 extern "C" {}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
 pub struct BiometricAvailability {
     pub available: bool,
     pub platform: String,

@@ -1,6 +1,8 @@
 export { AgentJobWorker } from "./runs/jobs/AgentJobWorker";
 export { ConnectedAppsSection } from "./connected-apps/ConnectedAppsSection";
 export { AgentControlQuestions } from "./island/AgentControlQuestions";
+export { closeActionQuestion, useActionQuestions } from "./island/action_questions";
+export { OwnerQuestion, useOpenQuestions } from "./island/OwnerQuestion";
 export { agentAccountId } from "./personal/agent_account";
 export { aiSurfaceAPI } from "./runs/invocations/api";
 export { MistyMarkdown } from "./runs/markdown/MistyMarkdown";
@@ -20,8 +22,13 @@ export { spacesGateway } from "./spaces-gateway/spaces_gateway";
 export { useAgentAccountId } from "./personal/agent_account";
 export { shortAgo } from "./page/short_ago";
 export { EnginesStep } from "./engines/EnginesStep";
-export { engineSetupState, type EngineSetupState } from "./engines/engine_readiness";
-export { useEnginesList } from "./engines/engines_api";
+export {
+  engineSetupState,
+  useEngineReadiness,
+  type EngineSetupState,
+} from "./engines/engine_readiness";
+export { EngineNextStep } from "./engines/EngineNextStep";
+export { engineModels, useEnginesList } from "./engines/engines_api";
 export { useSignedInEngines } from "./engines/use_signed_in_engines";
 export { filesAPI } from "./context-panel/files/files_api";
 export { RunNotifier } from "./runs/notices/RunNotifier";
@@ -43,14 +50,13 @@ export { readDeviceState, updateDeviceState } from "./context-panel/folders/devi
 export { engineRunId, runOnEngine, type EngineRunFile } from "./engines/engine_run";
 export { MistyComposer } from "./conversations/composer/MistyComposer";
 export { EngineSection } from "./engines/EngineSection";
-export { defaultChoices } from "./engines/default_engine";
+export { defaultChoices, useDefaultEngine } from "./engines/default_engine";
 export { grantsAPI } from "./grants/api";
 export { personTone } from "@/shared/lib/person_tone";
 export { openFolderFile, searchFolderFiles } from "./context-panel/files/folder_file_search";
 export { loadRunEntry } from "./tools/run_contexts";
 export { LocalToolRejected, registerLocalTools, type LocalToolHandler } from "./tools/host";
 export { useAgentBrowser } from "./agent-browser/agent_browser_store";
-export { openPersonBrowser } from "./tool_host";
 export { watchTurnItems } from "./turns/turn_items_store";
 export { listEngines } from "./engines/engines_api";
 export { thisComputerDeviceId } from "./personal/use_agents_store";
@@ -66,11 +72,7 @@ export {
   type TerminalAgentId,
   type InstalledTerminalAgent,
 } from "./context-panel/terminal/terminal_catalog";
-export {
-  openLinkedTerminal,
-  openScratchTerminal,
-  openWorkspaceAgent,
-} from "./context-panel/terminal/mode_launch";
+export { openLinkedTerminal, openScratchTerminal } from "./context-panel/terminal/mode_launch";
 export {
   TERMINAL_CLOSED_EVENT,
   TERMINAL_GONE,
@@ -78,7 +80,6 @@ export {
   terminalAPI,
   type TerminalOutputChunk,
 } from "./context-panel/terminal/terminal_api";
-export { pasteIntoTerminal } from "./context-panel/terminal/terminal_paste";
 export { useTerminalLive } from "./context-panel/terminal/terminal_live";
 export {
   controlResourceSession,

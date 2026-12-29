@@ -3,8 +3,8 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::settings::error::{Error as APIError, Result as APIResult};
-use storage::environment::AppEnvironmentService;
-use storage::store::Store;
+use misty_core::storage::environment::AppEnvironmentService;
+use misty_core::storage::store::Store;
 
 #[derive(Debug, Clone)]
 pub struct ShortcutService {

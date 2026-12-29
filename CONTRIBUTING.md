@@ -16,7 +16,7 @@ Thanks for helping build Misty. This guide covers local setup, project layout, U
 | `packages/work/` | The private `@misty/work` package: how agent turns, steps, plans and Bot runs are read. The desktop and phone apps share it, so it uses nothing only one of them has. |
 | `packages/{docs,sheets,slides,canvas}/` | Native Rust/WASM office document engines. |
 | `packages/browser-harness/` | A typed client for Chromium's debugging protocol. Agents don't use it yet. |
-| `desktop/src-tauri/` | Tauri 2 app, native commands, permissions (`desktop/src-tauri/permissions/`), and the agents host (`crates/host`). |
+| `desktop/src-tauri/` | Tauri 3 app, native commands, permissions (`desktop/src-tauri/permissions/`), and the agents host (`crates/misty-agents`). |
 | `mobile/` | The phone app, in React Native with Expo. It has its own lockfile; see its [README](mobile/README.md). |
 | `harness/` | The page runtime agents use in the Chromium browser, and its tests. |
 | `tasks/` | Dev runner (`npm run tauri`) and Node tests for injected browser scripts. |
@@ -27,9 +27,9 @@ Thanks for helping build Misty. This guide covers local setup, project layout, U
 
 - **Git** and **GitHub CLI (`gh`)** (used by issues and pull requests in Tasks; run `gh auth login` once).
 - **Node.js 24.12+** and **npm 11+**.
-- **Rust via `rustup`:** `rust-toolchain.toml` pins the expected toolchain (currently `1.96.0`; Rust `1.91+` is required by `tauri 2.12+`).
+- **Rust via `rustup`:** `rust-toolchain.toml` pins the expected toolchain (currently `1.96.0`; Tauri 3 needs `1.95+`).
 - **Zig 0.16:** builds the terminal engine from Ghostty's source, which the first build fetches from GitHub. On a Mac, `brew install zig@0.16`.
-- **Platform build tools:** Xcode Command Line Tools on macOS, or Visual Studio Build Tools (C++ workload + WebView2) on Windows.
+- **Platform build tools:** Xcode Command Line Tools on macOS, or Visual Studio Build Tools (C++ workload) on Windows.
 - **macOS signing (optional for local dev):** An Apple Development signing certificate in Xcode keeps Keychain grants alive across rebuilds. Set `MISTY_DEV_SIGNING_IDENTITY` if you have multiple identities.
 
 ## Get started
@@ -49,7 +49,7 @@ This starts Vite and the Tauri app together and automatically rebuilds Rust when
 
 ## Adding a new Tauri command (important)
 
-Misty enforces strict Tauri 2 command ACLs. Whenever you add a `#[tauri::command]`:
+Misty enforces strict Tauri 3 command ACLs. Whenever you add a `#[tauri::command]`:
 
 1. Register it in `desktop/src-tauri/src/app/handlers/more_commands.rs`.
 2. Add its snake_case name to `desktop/src-tauri/permissions/app_commands.in`.

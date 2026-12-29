@@ -42,7 +42,9 @@ Under the MIT License (text at the end of this section)
     Buddy's screen control, safety gate and pointer.
   Kura (https://github.com/kannachi323/kura)
     Copyright (c) 2026 Kura contributors
-    Trash, tags, archives and disk error texts of the file tools agents use.
+    Files, the file manager: its page, keyboard map, folder listing and watch, details, copies and
+    moves, Trash, tags, name search, archives, renaming, duplicates and folder compare. The file tools
+    agents use share its listing, Trash, tags and archives.
   TokenTracker (https://github.com/xiufengsun/TokenTracker)
     Copyright (c) xiufengsun
     Plan limit readers.
@@ -56,6 +58,10 @@ Under the MIT License (text at the end of this section)
     Copyright (c) 2026 SimonLuvRamen
     Copyright (c) 2026 Alibaba Group Holding Limited
     Finding and using controls on a page.
+  Cua (https://github.com/trycua/cua)
+    Copyright (c) 2025 Cua AI, Inc.
+    Cua Driver, unchanged, inside the system for a Bot's own computer, whose desktop follows its
+    recipe. Neither cua-spacesd nor its vision add-on is part of Misty.
   dom-accessibility-api (https://github.com/eps1lon/dom-accessibility-api)
     Copyright (c) 2020 Sebastian Silbermann
     Bundled into the page runtime.
@@ -98,16 +104,74 @@ Under the Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2
     with its LICENSE.
   Spacedrive (https://github.com/spacedriveapp/spacedrive)
     Copyright 2026 Spacedrive Technology Inc.
-    Folder grants for agents. From its Apache-2.0 releases only.
+    File operations, folder grants and safe writes for agents. In Files: background jobs, transfers
+    that continue after a restart, the file watcher, sorting into folders, reading text from files,
+    and storage sources with their volumes, index, cloud providers, copies, sync and media details.
+    From its Apache-2.0 releases only.
+  Sim (https://github.com/simstudioai/sim)
+    Copyright 2026 Sim Studio, Inc.
+    This product includes software developed for the Sim project.
+    The Automations page's workflows: their blocks and how a run goes through them in
+    packages/workflows, and the services packed in desktop/src-tauri/crates/workflows, changed to
+    run on this computer. Nothing from its Enterprise directories.
+  Microsandbox (https://github.com/superradcompany/microsandbox)
+    Runs a Bot's own computer: its program msb, unchanged, and its library in
+    desktop/src-tauri/vm. tasks/bot_computer.json has the exact version.
   Playwright (https://github.com/microsoft/playwright)
     Copyright (c) Microsoft Corporation
     The browser tools' names and answers. Playwright's notice: This software contains code derived
     from the Puppeteer project (https://github.com/puppeteer/puppeteer), available under the Apache
     2.0 license.
+  Tauri & tauri-runtime-cef (https://github.com/tauri-apps/tauri)
+    Copyright 2019-2026 Tauri Programme within The Commons Conservancy
+    Desktop application framework and vendored CEF runtime (`desktop/src-tauri/crates/tauri-runtime-cef`,
+    dual-licensed under Apache-2.0 or MIT), patched for Windows CEF `sandbox_info` forwarding,
+    stray-window adoption, and post-pump hooks.
 
   Unless required by applicable law or agreed to in writing, software distributed under the License
   is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
   implied. See the License for the specific language governing permissions and limitations.
+
+Under the BSD 3-Clause License (text at the end of this section)
+
+  MapLibre GL JS (https://github.com/maplibre/maplibre-gl-js)
+    Copyright (c) 2023, MapLibre contributors; Copyright (c) 2020, Mapbox
+    The map in Files, through @misty/ui.
+  Chromium Embedded Framework (https://bitbucket.org/chromiumembedded/cef)
+    Copyright (c) 2008-2026 Marshall A. Greenblatt
+    Embedded Chromium engine (`desktop/src-tauri/crates/cef`) and proprietary-codec CEF binary
+    distribution manifest (`tasks/cef_manifest.json`).
+
+  All rights reserved. Redistribution and use in source and binary forms, with or without
+  modification, are permitted provided that the following conditions are met:
+
+    * Redistributions of source code must retain the above copyright notice, this list of conditions
+      and the following disclaimer.
+    * Redistributions in binary form must reproduce the above copyright notice, this list of
+      conditions and the following disclaimer in the documentation and/or other materials provided
+      with the distribution.
+    * Neither the name of MapLibre GL JS or Mapbox GL JS nor the names of its contributors may be used
+      to endorse or promote products derived from this software without specific prior written
+      permission.
+
+  THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR
+  IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND
+  FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR
+  CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+  DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+  DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER
+  IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT
+  OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+Under the GNU General Public License 2.0 and the GNU Lesser General Public License 2.1
+
+  libkrunfw (https://github.com/superradcompany/libkrunfw), LGPL-2.1-only, with the Linux kernel it
+    holds (https://www.kernel.org), GPL-2.0-only. Both come unchanged with the app for a Bot's own
+    computer, as a file of their own that can be replaced. Their complete source is beside each
+    release of Misty that has them; tasks/bot_computer.json names it.
+  The system for a Bot's own computer is a separate download made of Debian's packages
+    (https://www.debian.org), each under its own license in /usr/share/doc there. Their source is in
+    Debian's archive for the day the system was built, and beside the download.
 
 Fonts, icons and data
 
@@ -125,5 +189,7 @@ Fonts, icons and data
   Lucide icons (https://lucide.dev), ISC and MIT: packages/canvas/icons/LICENSE-lucide.txt
   Twemoji (https://github.com/jdecked/twemoji), by Twitter, Inc and other contributors, CC BY 4.0
     (https://creativecommons.org/licenses/by/4.0/), through @misty/ui
+  The map in Files: map data (c) OpenStreetMap contributors (https://www.openstreetmap.org/copyright),
+    with the OpenMapTiles schema (https://openmaptiles.org), from OpenFreeMap (https://openfreemap.org)
   ECMA-376 shape definitions, (c) Ecma International:
     packages/docs/crates/misty-docs-model/data/LICENSE-ECMA-376.txt

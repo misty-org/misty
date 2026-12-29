@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { requestOpenRoute } from "@/shared/lib/open_route";
 import { inTeam } from "./task_scope";
 import type { TasksPageState, TasksSurface } from "./use_tasks_page_state";
 
@@ -38,7 +39,7 @@ export function useTasksDestination(s: TasksPageState) {
     if (query.has("task")) return;
     const target = teams.find((item) => item.id === query.get("team"));
     const asked = query.get("surface");
-    const view = location.pathname === "/calendar" ? "calendar" : query.get("view");
+    const view = query.get("view");
     const project = query.get("project");
     if (project) go({ kind: "project", id: project });
     else if (target) {
@@ -50,7 +51,8 @@ export function useTasksDestination(s: TasksPageState) {
           kind: asked === "settings" && target.can_manage ? "settings" : "team",
           id: target.id,
         });
-    } else if (view === "calendar" || view === "mine" || view === "inbox") go({ kind: view });
+    } else if (view === "calendar") requestOpenRoute("/calendar");
+    else if (view === "mine" || view === "inbox") go({ kind: view });
     if (query.get("newTask") === "1") startTask(target ? { team_id: target.id } : {});
     else if (query.get("newProject") === "1") setMakingProject({});
     else if (maker && query.get("newTeam") === "1") setMakingTeam(true);

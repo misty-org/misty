@@ -5,6 +5,7 @@ const invoke = vi.hoisted(() => vi.fn());
 vi.mock("@/native/invoke", () => ({ invoke }));
 
 import { EngineQuestionCard } from "./EngineQuestionCard";
+import { TurnAnswersContext, type TurnAnswers } from "@/features/agents/turns/turn_answers";
 import type { ItemOf, Question } from "@misty/work/turns/turn_item_types";
 
 const ask = (
@@ -65,6 +66,18 @@ describe("a question from an outside engine", () => {
       answers: { "Which tests?": ["Unit", "Snapshot"], "Branch name?": "fix/login" },
     });
     expect(screen.queryByRole("button", { name: "Answer" })).toBeNull();
+  });
+
+  it("can't be answered by someone else, and says it still waits", () => {
+    const answers = { mayAnswer: () => false, notesInComposer: false } as unknown as TurnAnswers;
+    render(
+      <TurnAnswersContext value={answers}>
+        <EngineQuestionCard runId="run1" item={ask()} />
+      </TurnAnswersContext>,
+    );
+    expect(screen.getByText("Waiting for an answer")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Answer" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Skip" })).toBeNull();
   });
 
   it("skips the question, telling the engine nothing was chosen", async () => {

@@ -54,8 +54,8 @@ export type TasksPage = ReturnType<typeof useTasksPage>;
 /** Whether finished or archived tasks of the open list were read. They are only read once someone looks. */
 export function useWasRead() {
   const scope = useTasks((state) => state.scope);
-  const finished = useTasks((state) => Object.keys(state.finished).some((key) => key.startsWith(`${scope}/`)));
+  const finished = useTasks((state) => scope in state.finished);
   const archived = useTasks((state) => scope in state.archived);
-  const more = useTasks((state) => Object.entries(state.finished).some(([key, page]) => key.startsWith(`${scope}/`) && page.next));
+  const more = useTasks((state) => Boolean(state.finished[scope]?.next));
   return { finished, archived, more };
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { notify } from "@misty/ui";
 import { useCachedResource } from "@/api/cache/cached_resource";
 import { agentAccountId, directAppsAPI, listenDirectApps } from "@/features/agents";
@@ -6,6 +6,7 @@ import type { catalogRows } from "@/features/agents/skill_library";
 import { OFFERED_ENGINES } from "@/features/engine-config/channels";
 import { useMcpInventory } from "@/features/engine-config/mcp_inventory";
 import {
+  fetchAndScanGitHubRepo,
   loadExtensionHubState,
   removeExtensionRepo,
   saveExtensionInstall,
@@ -18,14 +19,19 @@ import { openExternalLink } from "@/shared/platform/open_external_link";
 import {
   extensionItems,
   type BotOption,
+  type ExtensionHub,
   type ExtensionItemActions,
   type HubConnection,
 } from "./extension_items";
-import { changedBinding, extensionsChanged, findRepoUpdates, readLocalSkills } from "./hub_sources";
-
-function reportError(cause: unknown) {
-  notify({ message: cause instanceof Error ? cause.message : String(cause), tone: "error" });
-}
+import { reportError } from "./hub_device";
+import {
+  changedBinding,
+  extensionsChanged,
+  findRepoUpdates,
+  listedRepo,
+  readLocalSkills,
+  scannedRepo,
+} from "./hub_sources";
 
 function without<T>(record: Record<string, T>, key: string): Record<string, T> {
   const { [key]: _removed, ...rest } = record;
@@ -89,7 +95,7 @@ function useDirectConnections() {
 
 /** Everything the Hub lists and what its rows can do: this computer's servers and skills, the
  * official directory, and the extensions of the GitHub repos the person added. */
-export function useExtensionHub() {
+export function useExtensionHub(): ExtensionHub {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [repos, setRepos] = useState<AddedExtensionRepo[]>([]);
   const [pendingUpdates, setPendingUpdates] = useState<Record<string, AddedExtensionRepo>>({});
@@ -136,6 +142,20 @@ export function useExtensionHub() {
     setPendingUpdates((prev) => without(prev, repoUrl));
     void removeExtensionRepo(repoUrl).catch(reportError);
   }, []);
+
+  const scanned = useRef(new Map<string, AddedExtensionRepo>());
+  const scanRepo = useCallback(async (url: string) => {
+    const repo = await fetchAndScanGitHubRepo(url);
+    scanned.current.set(repo.repoUrl, repo);
+    return scannedRepo(repo);
+  }, []);
+  const addRepo = useCallback(
+    async ({ url }: { url: string }) => {
+      const repo = scanned.current.get(url);
+      if (repo) saveRepo(repo);
+    },
+    [saveRepo],
+  );
 
   const refresh = async () => {
     void reloadInventory();
@@ -260,5 +280,17 @@ export function useExtensionHub() {
     [inventory, localSkills, connections, repos, pendingUpdates, installedIds, bindings, actions],
   );
 
-  return { items, bots, repos, busyId, refresh, saveRepo, removeRepo, toggleEngine, toggleBot };
+  const listedRepos = useMemo(() => repos.map(listedRepo), [repos]);
+  return {
+    items,
+    bots,
+    repos: listedRepos,
+    busyId,
+    refresh,
+    scanRepo,
+    addRepo,
+    removeRepo,
+    toggleEngine,
+    toggleBot,
+  };
 }

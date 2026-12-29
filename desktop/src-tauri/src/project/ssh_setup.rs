@@ -6,8 +6,8 @@ use std::path::Path;
 use std::process::Stdio;
 use std::time::Duration;
 
-use protocol::remote::{control_path, explain, ssh_args_with_options, Remote};
-use protocol::SessionPaths;
+use misty_core::protocol::remote::{control_path, explain, ssh_args_with_options, Remote};
+use misty_core::protocol::SessionPaths;
 use serde::Serialize;
 use serde_json::Value;
 
@@ -17,7 +17,7 @@ use super::ssh_bridge::{disconnect, resolve_remote, ssh_binary, unreachable, APP
 const ASK_TIMEOUT: Duration = Duration::from_secs(45);
 const UPLOAD_TIMEOUT: Duration = Duration::from_secs(20 * 60);
 /// Marks Misty's lines, since a server's own shell files may print more.
-const MARK: &str = "misty-setup:";
+pub(super) const MARK: &str = "misty-setup:";
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -69,7 +69,7 @@ struct Found {
 }
 
 /// One word for `sh`, whatever it holds.
-fn quoted(text: &str) -> String {
+pub(super) fn quoted(text: &str) -> String {
     format!("'{}'", text.replace('\'', "'\\''"))
 }
 
@@ -81,8 +81,8 @@ impl Server {
             .clone()
             .filter(|session| !session.is_empty())
             .unwrap_or_else(|| paths.session.clone());
-        protocol::paths::validate_name(&paths.channel)?;
-        protocol::paths::validate_name(&session)?;
+        misty_core::protocol::paths::validate_name(&paths.channel)?;
+        misty_core::protocol::paths::validate_name(&session)?;
         Ok(Self {
             ssh: ssh_binary()?,
             remote,
@@ -258,7 +258,7 @@ fn open(path: &Path) -> Result<std::fs::File, String> {
     std::fs::File::open(path).map_err(|error| error.to_string())
 }
 
-fn marked<'a>(said: &'a str, name: &str) -> Option<&'a str> {
+pub(super) fn marked<'a>(said: &'a str, name: &str) -> Option<&'a str> {
     said.lines()
         .find_map(|line| line.trim().strip_prefix(MARK)?.strip_prefix(name))
 }

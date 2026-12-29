@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@misty/ui";
 import { ChatsViewToggle, ModeSidebarHeader } from "./ModeSidebar";
 
-vi.mock("@/features/spaces", () => ({
+vi.mock("@/features/spaces", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   useSpacesStore: (select: (store: unknown) => unknown) =>
     select({ spaces: [{ id: "s1", name: "Design" }] }),
 }));
@@ -18,7 +19,7 @@ describe("ChatsViewToggle and ModeSidebarHeader", () => {
         <ChatsViewToggle value="channels" onChange={onChange} />
       </TooltipProvider>,
     );
-    const group = screen.getByRole("radiogroup", { name: "Chats view" });
+    const group = screen.getByRole("radiogroup", { name: "Social view" });
     expect(group.dataset.slot).toBe("choice-group");
     const channels = screen.getByRole("radio", { name: "Channels" });
     const dms = screen.getByRole("radio", { name: "Direct Messages" });
@@ -33,12 +34,11 @@ describe("ChatsViewToggle and ModeSidebarHeader", () => {
       <TooltipProvider>
         <ModeSidebarHeader
           spaceId="s1"
-          spaceSwitcher={<button type="button">Switch Space, Design</button>}
           trailing={<ChatsViewToggle value="channels" onChange={vi.fn()} />}
         />
       </TooltipProvider>,
     );
     expect(screen.queryByRole("button", { name: /Manage Design/ })).toBeNull();
-    expect(screen.getByRole("radiogroup", { name: "Chats view" })).toBeTruthy();
+    expect(screen.getByRole("radiogroup", { name: "Social view" })).toBeTruthy();
   });
 });

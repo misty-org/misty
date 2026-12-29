@@ -1,7 +1,7 @@
 //! Read-only status items. Process lists, terminal text, paths and URL credentials
 //! never cross the webview boundary here.
 use super::{linked_path, person_window, tracked, ModeOwner};
-use protocol::{ClientMessage, Reply};
+use misty_core::protocol::{ClientMessage, Reply};
 use serde::Serialize;
 use std::{
     collections::{BTreeMap, BTreeSet},

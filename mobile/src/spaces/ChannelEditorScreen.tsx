@@ -10,6 +10,7 @@ import { View } from "react-native";
 import { useDoing } from "@/model/asked";
 import { me } from "@/model/chat_store";
 import { spaceApi, useSpaces, type SpaceRecord } from "@/model/space_store";
+import { PlaceRuleRow } from "@/permissions/PlaceRuleRow";
 import type { Pages } from "@/shell/pages";
 import { MemberFace } from "./MemberFace";
 import { SpacePage } from "./SpacePage";
@@ -164,6 +165,9 @@ function ChannelForm({ record, id, categoryId, onCancel, onSaved }: { record: Sp
               ))}
             </RowGroup>
           </View>
+        ) : null}
+        {channel && shared && draft.access.everyone ? (
+          <PlaceRuleRow spaceId={space.id} kind="channel" placeId={channel.id} />
         ) : null}
       </FormBody>
       <ActionSheet

@@ -89,8 +89,8 @@ pub(crate) fn verdict(mode: ModeKind, request: &Request) -> Verdict {
                     .as_str()
                     .or_else(|| request.input["cmd"].as_str())
                     .unwrap_or("");
-                if engine::acp::client_policy::is_git_push_command(cmd)
-                    || engine::acp::client_policy::is_git_push_hook_prompt(cmd)
+                if misty_agents::engine::acp::client_policy::is_git_push_command(cmd)
+                    || misty_agents::engine::acp::client_policy::is_git_push_hook_prompt(cmd)
                 {
                     return Verdict::Ask;
                 }

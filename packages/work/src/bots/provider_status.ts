@@ -1,3 +1,4 @@
+import { engineName } from "../engines/engine_names";
 import type { HostProviderStatus } from "../host/host_types";
 
 /**
@@ -9,36 +10,8 @@ export const BOT_PROVIDERS = [
   { id: "codex", name: "Codex" },
 ] as const;
 
-/** Agents a Bot could once be given, or that a computer still reports. */
-const OTHER_NAMES: Readonly<Record<string, string>> = {
-  grok: "Grok",
-  gemini: "Gemini CLI",
-  agy: "Antigravity",
-  opencode: "OpenCode",
-  cursor: "Cursor",
-  kiro: "Kiro",
-  pi: "Pi",
-  copilot: "GitHub Copilot",
-  fx: "fx",
-  droid: "Droid",
-  "qwen-code": "Qwen Code",
-  kimi: "Kimi",
-  goose: "Goose",
-  codebuddy: "CodeBuddy",
-  omp: "OMP",
-  cline: "Cline",
-  kilo: "Kilocode",
-  devin: "Devin",
-  hermes: "Hermes",
-  aug: "Auggie",
-  "mimo-code": "MiMo Code",
-  dsh: "DeepSeek Harness",
-  "qoder-cn": "Qoder CLI China",
-  opencode2: "OpenCode 2",
-};
-
 export const providerName = (id: string): string =>
-  BOT_PROVIDERS.find((provider) => provider.id === id)?.name ?? OTHER_NAMES[id] ?? id;
+  BOT_PROVIDERS.find((provider) => provider.id === id)?.name ?? engineName(id);
 
 export interface ProviderState {
   label: string;

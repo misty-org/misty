@@ -38,6 +38,7 @@ export function CalendarDetails({
         query={query}
         timezone={timezone}
         tasks={tasks}
+        onJump={(day) => go(day)}
         onOpenTask={(task) => {
           if (task.due) go(task.due);
           onOpenTask(task.id);

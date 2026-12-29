@@ -17,11 +17,10 @@ import { hasDirtyChatEditors } from "@/features/agents/project_repository";
 import { blockIfUnsaved } from "@/features/settings";
 import { confirmAction } from "@/shared/lib/confirm_action";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { isMobileApp } from "@/shared/platform/mobile";
 
 let pending = false;
 export async function requestRendererReload(reload = () => window.location.reload()) {
-  if (pending || !hasTauriInternals() || isMobileApp()) return;
+  if (pending || !hasTauriInternals()) return;
   const account = readAPIAccountId();
   const side = useWorkspaceStore.getState().side;
   const generation = readAPISessionGeneration();

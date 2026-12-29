@@ -1,0 +1,41 @@
+{
+  "version": "0.8.7",
+  "source": "https://github.com/superradcompany/microsandbox/releases/download/v0.8.7/",
+  "targets": {
+    "aarch64-apple-darwin": {
+      "msb": {
+        "file": "msb-darwin-aarch64",
+        "sha256": "5f2392c9ff838fb6df111d9c178592b5362c57eb29401ebdb0f04c6d58fed1ac"
+      },
+      "libkrunfw.5.dylib": {
+        "file": "libkrunfw-darwin-aarch64.dylib",
+        "sha256": "ffce321daf9a1d17c4d6fe6d54104ccce45815630ae6daa81e281050d8055da7"
+      }
+    },
+    "aarch64-unknown-linux-gnu": {
+      "msb": {
+        "file": "msb-linux-aarch64",
+        "sha256": "56130a88978547d97e783e84ac5a95670d3a574d8d954c0c52fb52ba713185f9"
+      },
+      "libkrunfw.so.5": {
+        "file": "libkrunfw-linux-aarch64.so",
+        "sha256": "652f4d827cd4c86457d56bd4530a16dd2304afd6f080e12e8f4137bb83637abd"
+      }
+    },
+    "x86_64-unknown-linux-gnu": {
+      "msb": {
+        "file": "msb-linux-x86_64",
+        "sha256": "bb2eca72f33bd845c65c7f693d4e12a2e1c0bab3d6c931aef84af6173b15fc5e"
+      },
+      "libkrunfw.so.5": {
+        "file": "libkrunfw-linux-x86_64.so",
+        "sha256": "2b7ac057570c7b83ea418ddb88e5b6f1767427c3bf341837cc47123fdc83e161"
+      }
+    }
+  },
+  "sources": [
+    "https://github.com/superradcompany/microsandbox/archive/refs/tags/v0.8.7.tar.gz",
+    "https://github.com/superradcompany/libkrunfw/archive/f0493b6f1873ed6031bc0bb87568db0095a6d3b6.tar.gz",
+    "https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.12.118.tar.gz"
+  ]
+}

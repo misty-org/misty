@@ -8,7 +8,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use ::files::{
+use misty_core::files::{
     disk::{settle, WalkFor},
     Access,
 };
@@ -48,7 +48,7 @@ fn sql(error: rusqlite::Error) -> String {
 
 /// What stays the same about a folder when it is renamed or moved. None when it isn't there.
 pub(crate) fn identity_of(folder: &Path) -> Option<String> {
-    ::files::disk::without_agent_shut(|| settle::identity(folder, WalkFor::Agent))
+    misty_core::files::disk::without_agent_shut(|| settle::identity(folder, WalkFor::Agent))
         .ok()
         .flatten()
 }
@@ -59,7 +59,7 @@ pub(crate) fn moved_to(refusal: &Refusal) -> Option<PathBuf> {
     if identity_of(&refusal.root).as_deref() == Some(identity) {
         return None;
     }
-    ::files::disk::without_agent_shut(|| {
+    misty_core::files::disk::without_agent_shut(|| {
         settle::moved_from(&refusal.root, identity, WalkFor::Agent)
     })
 }
@@ -195,7 +195,7 @@ pub(crate) fn forget(connection: &Connection, agent: &str, root: &Path) -> Resul
 
 /// Writes down where a closed folder is now, once nothing is left at the place it was closed at.
 pub(crate) fn follow(connection: &Connection, refusal: &Refusal, now: &Path) -> Result<(), String> {
-    if refusal.root == now || !matches!(::files::disk::agent_finds_folder(&refusal.root), Ok(None))
+    if refusal.root == now || !matches!(misty_core::files::disk::agent_finds_folder(&refusal.root), Ok(None))
     {
         return Ok(());
     }
@@ -317,7 +317,7 @@ fn set(connection: &Connection, agent: &str, root: &Path, allowed: Allowed) -> R
         }
         Allowed::Change | Allowed::Ask | Allowed::Read => {}
     }
-    if ::files::disk::agent_finds_folder(root).ok().flatten() != Some(true) {
+    if misty_core::files::disk::agent_finds_folder(root).ok().flatten() != Some(true) {
         return Err("That folder isn't there any more.".into());
     }
     forget(connection, agent, root)?;
@@ -330,7 +330,7 @@ fn set(connection: &Connection, agent: &str, root: &Path, allowed: Allowed) -> R
     if allowed == Allowed::Read {
         refuse(connection, agent, root, Access::Write)?;
     }
-    ::files::allow_shared_folder(root, Access::Write);
+    misty_core::files::allow_shared_folder(root, Access::Write);
     Ok(())
 }
 

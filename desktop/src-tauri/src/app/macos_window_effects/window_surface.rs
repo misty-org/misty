@@ -1,3 +1,5 @@
+#[cfg(target_os = "macos")]
+use tauri::Manager;
 use tauri::{window::Color, Runtime, Webview};
 
 fn parse_hex(color: &str) -> Option<(u8, u8, u8)> {
@@ -17,12 +19,18 @@ pub fn set_window_surface<R: Runtime>(window: Webview<R>, color: String) -> Resu
         .set_background_color(Some(Color(red, green, blue, 255)))
         .map_err(|error| error.to_string())?;
     #[cfg(target_os = "macos")]
-    window
-        .with_webview(move |webview| unsafe {
-            paint_content_view(webview.ns_window().cast(), red, green, blue);
-            misty_cef::chrome::repainted(webview.ns_window());
-        })
-        .map_err(|error| error.to_string())?;
+    {
+        let ns_window = window
+            .window()
+            .ns_window()
+            .map_err(|error| error.to_string())? as usize;
+        window
+            .run_on_main_thread(move || unsafe {
+                paint_content_view(ns_window as *mut _, red, green, blue);
+                misty_cef::chrome::repainted(ns_window as *mut _);
+            })
+            .map_err(|error| error.to_string())?;
+    }
     Ok(())
 }
 

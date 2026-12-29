@@ -7,11 +7,11 @@ import { ActionSheet, ConfirmSheet, EmptyState, IconButton, Notice, PageTitle, P
 import { useNavigation } from "@react-navigation/native";
 import * as Clipboard from "expo-clipboard";
 import { Copy, Ellipsis, ListChecks, ListFilter, Settings2, SlidersHorizontal } from "lucide-react-native";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { View } from "react-native";
-import { CalendarView } from "@/calendar/CalendarView";
-import { currentUserId, useChats } from "@/model/chat_store";
-import { changeTasks, isActive, useTasks } from "@/model/task_store";
+import { useChats } from "@/model/chat_store";
+import { changeTasks, isActive, useSpaceTeams, useTasks } from "@/model/task_store";
+import { AgentRulesButton } from "@/permissions/AgentRulesButton";
 import { useBack } from "@/shell/back";
 import type { PagesNavigation } from "@/shell/pages";
 import { NewTaskSheet } from "./NewTaskSheet";
@@ -30,12 +30,13 @@ import { TaskActions } from "./TaskActions";
 /** How tall the bar for picked tasks is over the tabs. */
 const bulkRoom = 104;
 
-/** The tasks of every Space or of one team, in views that each keep a layout and a filter. The calendar is one of them. */
+/** The tasks of the open Space or of one of its teams, in views that each keep a layout and a filter. */
 export function TasksScreen({ shown, returns, onNew }: { /** Its tab is open. The page stays drawn behind the others. */ shown: boolean; returns: number; onNew: () => void }) {
   const navigation = useNavigation<PagesNavigation>();
   const page = useTasksPage();
   const { scope, team, view, views, display, filter, viewed, picked, held } = page;
-  const { ready, problem, teams, setups, show, changeViews, setFilter, load, loadFinished } = useTasks();
+  const { ready, problem, setups, show, changeViews, setFilter, load, loadFinished } = useTasks();
+  const teams = useSpaceTeams();
   const heldTask = useTasks((state) => state.tasks.find((task) => task.id === held?.id));
   const spaceIds = useChats((state) => state.spaces.map((space) => space.id).join(" "));
   const grouped = useListGroups(page);
@@ -47,9 +48,8 @@ export function TasksScreen({ shown, returns, onNew }: { /** Its tab is open. Th
   const close = () => setSheet(undefined);
 
   useEffect(() => void load(), [load, spaceIds]);
-  const onCalendar = view.id === "calendar";
   // Everything but the list shows finished tasks among the others, so it needs them.
-  const needsFinished = ready && !read.finished && !onCalendar && (display.layout === "board" ? view.id !== "backlog" : display.layout !== "list" && viewListsFinished(view.id));
+  const needsFinished = ready && !read.finished && (display.layout === "board" ? view.id !== "backlog" : display.layout !== "list" && viewListsFinished(view.id));
   useEffect(() => {
     if (needsFinished) void loadFinished();
   }, [loadFinished, needsFinished, scope]);
@@ -60,7 +60,7 @@ export function TasksScreen({ shown, returns, onNew }: { /** Its tab is open. Th
     setRefreshing(true);
     void load().finally(() => setRefreshing(false));
   };
-  const fields = team ? (page.setup?.fields ?? []) : setups.flatMap((setup) => setup.fields);
+  const fields = team ? (page.setup?.fields ?? []) : setups.flatMap((setup) => (teams.some((item) => item.id === setup.team_id) ? setup.fields : []));
   const narrowed = filterCount(filter) > 0;
   const active = teams.some(isActive);
   const title = team?.name ?? "Tasks";
@@ -77,6 +77,7 @@ export function TasksScreen({ shown, returns, onNew }: { /** Its tab is open. Th
         onPress={() => setSheet("scope")}
         actions={
           <>
+            <AgentRulesButton page="tasks" />
             {team ? <IconButton label={`${team.name} preferences`} icon={Settings2} onPress={() => navigation.navigate("Team", { id: team.id })} /> : null}
             <IconButton label="More" icon={Ellipsis} onPress={() => setSheet("more")} />
           </>
@@ -93,15 +94,13 @@ export function TasksScreen({ shown, returns, onNew }: { /** Its tab is open. Th
         onOptions={setMenuOf}
         onAdd={() => setSheet("new-view")}
       />
-      {onCalendar ? null : (
-        <View className="flex-row items-center gap-1.5 py-1 pr-2.5 pl-3">
-          <SearchField label="Filter by keyword or by field" value={filter.query} onChangeText={(query) => setFilter({ ...filter, query })} maxLength={256} className="flex-1" />
-          <IconButton label={narrowed ? `Filter, ${filterCount(filter)} on` : "Filter"} icon={ListFilter} active={narrowed} onPress={() => setSheet("filter")} />
-          <IconButton label="View" icon={SlidersHorizontal} onPress={() => setSheet("view")} />
-        </View>
-      )}
+      <View className="flex-row items-center gap-1.5 py-1 pr-2.5 pl-3">
+        <SearchField label="Filter by keyword or by field" value={filter.query} onChangeText={(query) => setFilter({ ...filter, query })} maxLength={256} className="flex-1" />
+        <IconButton label={narrowed ? `Filter, ${filterCount(filter)} on` : "Filter"} icon={ListFilter} active={narrowed} onPress={() => setSheet("filter")} />
+        <IconButton label="View" icon={SlidersHorizontal} onPress={() => setSheet("view")} />
+      </View>
       {problem && ready ? <Notice tone="error" message={problem} action={{ label: "Try again", onPress: refresh }} className="mx-3 mb-2" /> : null}
-      {team && !picked && !onCalendar ? <Started teamId={team.id} onOpen={(task) => navigation.navigate("Task", { id: task.id, spaceId: task.space_id })} /> : null}
+      {team && !picked ? <Started teamId={team.id} onOpen={(task) => navigation.navigate("Task", { id: task.id, spaceId: task.space_id })} /> : null}
     </>
   );
   const empty =
@@ -113,10 +112,7 @@ export function TasksScreen({ shown, returns, onNew }: { /** Its tab is open. Th
       <EmptyState title="No teams yet" action={{ label: "New team", onPress: () => navigation.navigate("NewTeam") }} />
     );
 
-  const mine = useMemo(() => (onCalendar ? viewed.filter((task) => taskIsOpen(task) && !task.archived_at && task.due_on && task.assignee_user_id === currentUserId()) : []), [onCalendar, viewed]);
-
   const body = () => {
-    if (onCalendar) return <CalendarView tasks={mine} onOpenTask={(task) => page.press(task, mine)} header={header} room={room} />;
     if (display.layout === "list" || !ready || !active)
       return <ListPage page={page} grouped={grouped} header={header} empty={empty} returns={returns} refreshing={refreshing} onRefresh={refresh} onArchiveAll={archiveAll} room={room} />;
     if (isScheduled(display.layout)) return <SchedulePage page={page} header={header} room={room} />;
@@ -148,7 +144,7 @@ export function TasksScreen({ shown, returns, onNew }: { /** Its tab is open. Th
         onClose={close}
         label={title}
         rows={[
-          ...(onCalendar ? [] : [{ label: "Pick several", icon: ListChecks, onPress: () => page.setPicked([]) }]),
+          { label: "Pick several", icon: ListChecks, onPress: () => page.setPicked([]) },
           {
             label: "Copy list as Markdown",
             icon: Copy,

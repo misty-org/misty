@@ -10,7 +10,7 @@ export type OpenIn = "left" | "right" | "up" | "down";
 export const searchKinds: { id: SearchKind; label: string; placeholder: string }[] = [
   { id: "all", label: "All", placeholder: "Search" },
   { id: "workspaces", label: "Workspaces", placeholder: "Search workspaces and open tabs" },
-  { id: "chats", label: "Chats", placeholder: "Search chats" },
+  { id: "chats", label: "Social", placeholder: "Search messages" },
   { id: "space", label: "Space", placeholder: "Search this Space" },
   { id: "settings", label: "Settings", placeholder: "Search settings" },
   { id: "commands", label: "Commands", placeholder: "Search commands" },

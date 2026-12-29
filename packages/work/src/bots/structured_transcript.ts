@@ -65,6 +65,8 @@ export interface StructuredRunDescriptor {
   /** What was attached. Only the computer that ran the turn has the files themselves. */
   files?: { name: string; mime: string; size: number }[];
   created_at?: string;
+  /** The chat went on by itself, so nobody typed the prompt. */
+  by_itself?: boolean;
 }
 
 export interface StructuredApprovalRecord {
@@ -509,6 +511,7 @@ export function buildStructuredTranscript(
     content: cleanPrompt,
     createdAt: firstTimestamp,
     state: "completed",
+    source: input.run.by_itself ? "by_itself" : undefined,
     attachments: input.run.files?.map(({ name, mime, size }) => ({
       id: "",
       name,

@@ -141,7 +141,11 @@ export function TasksHeader({
           <MobileBackSlot />
           {lead}
           {touch && lead ? null : (
-            <PathLine label="Where you are" segments={trail} className="pl-1" />
+            <PathLine
+              label="Where you are"
+              segments={trail}
+              className={lead ? "pl-1" : undefined}
+            />
           )}
           {star ? (
             <IconButton

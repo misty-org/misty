@@ -31,7 +31,7 @@ if [ "$arch" != "$own" ]; then
   platform=(--platform "linux/$([ "$arch" = x86_64 ] && echo amd64 || echo arm64)")
   volumes=(--volume "misty-linux-home-$arch:/home/misty" --volume "$target-$arch:/target")
 fi
-crates=(-p protocol -p host -p storage -p files -p agents)
+crates=(-p misty-core -p misty-agents)
 
 docker build --quiet ${platform[@]+"${platform[@]}"} --tag "$image" - >/dev/null <<'DOCKERFILE'
 FROM rust:1.96.0-bookworm
@@ -58,12 +58,12 @@ run() {
 
 case "${1:-}" in
   "")
-    run "$image" cargo build --locked -p agents
+    run "$image" cargo build --locked -p misty-agents
     run "$image" cargo test --locked --no-fail-fast "${crates[@]}"
     ;;
   program)
     release=(); [ "$profile" = debug ] || release=(--release)
-    run "$image" cargo build --locked -p agents ${release[@]+"${release[@]}"}
+    run "$image" cargo build --locked -p misty-agents ${release[@]+"${release[@]}"}
     folder="$root/desktop/src-tauri/target/linux-agents"
     name="misty-agents-linux-$arch"
     mkdir -p "$folder"

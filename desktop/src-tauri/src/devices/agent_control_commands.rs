@@ -1,7 +1,7 @@
 //! Desktop Tauri commands for Agent Control device keys, biometric step-up signing,
 //! local device revocation blocklist, and global Bot stop (Milestone 2).
 //!
-//! Each device maintains TWO named ES256 (`P-256`) keys sealed in `storage::keychain`:
+//! Each device maintains TWO named ES256 (`P-256`) keys sealed in `misty_core::storage::keychain`:
 //! - `user_present`: used only after Touch ID / macOS login password verification
 //!   (raising Bot powers, device confirmation/revocation, script approval).
 //! - `background`: used for non-elevating operations (lowering powers, turn taint marks).
@@ -14,11 +14,11 @@ use base64::{engine::general_purpose::STANDARD_NO_PAD, Engine as _};
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use session::{
+use misty_core::auth::{
     ProofKey, DOMAIN_APPROVAL_ANSWER, DOMAIN_AUTOMATION_SCRIPT, DOMAIN_BOT_CARD,
-    DOMAIN_DEVICE_CONFIRM, DOMAIN_DEVICE_REVOKE, DOMAIN_TURN_TAINT,
+    DOMAIN_DEVICE_CONFIRM, DOMAIN_DEVICE_REVOKE, DOMAIN_PERMISSIONS, DOMAIN_TURN_TAINT,
 };
-use storage::store::Store;
+use misty_core::storage::store::Store;
 use tauri::{AppHandle, State, Webview};
 use zeroize::Zeroizing;
 
@@ -36,6 +36,7 @@ const ALLOWED_DOMAINS: &[&str] = &[
     DOMAIN_AUTOMATION_SCRIPT,
     DOMAIN_TURN_TAINT,
     DOMAIN_APPROVAL_ANSWER,
+    DOMAIN_PERMISSIONS,
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -54,6 +55,7 @@ impl DeviceKeyKind {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
 pub struct DeviceKeysSummary {
     pub device_id: String,
     pub user_present_jkt: String,
@@ -63,6 +65,7 @@ pub struct DeviceKeysSummary {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
 pub struct SignedRecordOutput {
     pub signature: String,
     pub signer_device_id: String,
@@ -71,6 +74,7 @@ pub struct SignedRecordOutput {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
 pub struct StopAllBotsResult {
     pub stopped_runs: usize,
 }
@@ -124,7 +128,7 @@ fn load_or_create_key(
         return ProofKey::from_secret(&secret).map_err(|e| e.to_string());
     }
 
-    let key = match storage::keychain::load(KEY_SERVICE, &slot)
+    let key = match misty_core::storage::keychain::load(KEY_SERVICE, &slot)
         .map_err(|e| format!("Could not read device signing key: {e}"))?
     {
         Some(encoded) => {
@@ -137,7 +141,7 @@ fn load_or_create_key(
             let generated = ProofKey::generate().map_err(|e| e.to_string())?;
             let secret = generated.secret();
             let encoded = STANDARD_NO_PAD.encode(secret.as_slice());
-            storage::keychain::store(KEY_SERVICE, &slot, &encoded)
+            misty_core::storage::keychain::store(KEY_SERVICE, &slot, &encoded)
                 .map_err(|e| format!("Could not seal device signing key: {e}"))?;
             generated
         }
@@ -166,12 +170,27 @@ pub(crate) fn device_keys_summary(
     })
 }
 
+/// This computer's keys, and the background one itself, which Misty's own program in the background signs with.
+pub(crate) fn keys_for_host(
+    account_id: &str,
+    device_id: &str,
+) -> Result<(DeviceKeysSummary, String), String> {
+    let keys = device_keys_summary(account_id, device_id)?;
+    let background = load_or_create_key(
+        &validate_identifier(account_id, "account_id")?,
+        &keys.device_id,
+        DeviceKeyKind::Background,
+    )?;
+    Ok((keys, STANDARD_NO_PAD.encode(background.secret().as_slice())))
+}
+
 fn key_kind_for_domain(domain: &str, require_biometric: bool) -> DeviceKeyKind {
     match domain {
         DOMAIN_DEVICE_CONFIRM
         | DOMAIN_DEVICE_REVOKE
         | DOMAIN_AUTOMATION_SCRIPT
-        | DOMAIN_APPROVAL_ANSWER => DeviceKeyKind::UserPresent,
+        | DOMAIN_APPROVAL_ANSWER
+        | DOMAIN_PERMISSIONS => DeviceKeyKind::UserPresent,
         DOMAIN_BOT_CARD => {
             if require_biometric {
                 DeviceKeyKind::UserPresent
@@ -271,6 +290,46 @@ pub(crate) async fn sign_record_for_device(
     })
     .await
     .map_err(|e| format!("Signing task failed: {e}"))?
+}
+
+/// Signs a Bot's card for the background program, with the key that can't add to a Bot's power. Nobody has
+/// to be at the computer.
+pub(crate) async fn sign_card_in_background(
+    account_id: &str,
+    payload_json: &str,
+    version: i64,
+) -> Result<misty_core::protocol::agent_runs::SignedCard, String> {
+    check_card_record(payload_json, version)?;
+    let device_id = account_device_id()?;
+    let signed = sign_record_for_device(
+        account_id,
+        &device_id,
+        DOMAIN_BOT_CARD,
+        payload_json,
+        version,
+        "",
+        false,
+    )
+    .await?;
+    Ok(misty_core::protocol::agent_runs::SignedCard {
+        signature: signed.signature,
+        device_id: signed.signer_device_id,
+    })
+}
+
+/// A card's record names its Bot and the version it is signed for.
+fn check_card_record(payload_json: &str, version: i64) -> Result<(), String> {
+    let record: Value = serde_json::from_str(payload_json)
+        .map_err(|_| "The Bot's card can't be read.".to_owned())?;
+    let named = record["bot_id"].as_str().is_some_and(|id| !id.is_empty());
+    if version < 1
+        || !named
+        || !record["card"].is_object()
+        || record["card_version"].as_i64() != Some(version)
+    {
+        return Err("The Bot's card can't be read.".to_owned());
+    }
+    Ok(())
 }
 
 pub(crate) fn record_revoked_device(
@@ -383,39 +442,25 @@ pub async fn agent_control_stop_all_bots(
     person_window(&webview)?;
     let account = validate_identifier(&account_id, "account_id")?;
 
-    // 1. Halt every active local run for this account immediately.
-    let local_stopped = crate::engines::runs::stop_account(&account);
-
-    // 2. Pause all Bot browser tabs / executions for this account.
     crate::browser::bot_browser::pause_all_for_account(&app, &account);
-
-    // 3. Signal the background `misty-agents` host daemon to end all runs immediately.
-    let mut host_stopped = 0usize;
-    if let Ok(hub) = crate::host::current() {
-        if let Ok(Ok(protocol::Reply::Runs(runs))) = tokio::time::timeout(
-            Duration::from_secs(2),
-            hub.request(protocol::ClientMessage::RunList),
-        )
-        .await
-        {
-            host_stopped = runs.len();
-        }
-        let _ = tokio::time::timeout(
-            Duration::from_secs(3),
-            hub.request(protocol::ClientMessage::EndRuns),
-        )
-        .await;
+    // Bots run in the background program, which holds each of them until its owner confirms it again.
+    let Ok(hub) = crate::host::current() else {
+        return Ok(StopAllBotsResult { stopped_runs: 0 });
+    };
+    let stop = hub.request(misty_core::protocol::ClientMessage::StopAllBots);
+    match tokio::time::timeout(Duration::from_secs(20), stop).await {
+        Ok(Ok(misty_core::protocol::Reply::Count(stopped_runs))) => Ok(StopAllBotsResult { stopped_runs }),
+        Ok(Err(error)) => Err(format!(
+            "The Bots on this computer couldn't be stopped. {error}"
+        )),
+        _ => Err("The Bots on this computer couldn't be stopped. Try again.".to_owned()),
     }
-
-    Ok(StopAllBotsResult {
-        stopped_runs: local_stopped.saturating_add(host_stopped),
-    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use session::verify_signed_record;
+    use misty_core::auth::verify_signed_record;
 
     #[test]
     fn generates_two_distinct_p256_keys_and_persists_them() {
@@ -559,13 +604,14 @@ mod tests {
         )
         .unwrap();
 
-        // Confirm, revoke, automation script, and approval domains ALWAYS sign with user_present key,
+        // Confirm, revoke, automation script, approval, and permission domains ALWAYS sign with user_present key,
         // even when require_biometric is false.
         for domain in [
             DOMAIN_DEVICE_CONFIRM,
             DOMAIN_DEVICE_REVOKE,
             DOMAIN_AUTOMATION_SCRIPT,
             DOMAIN_APPROVAL_ANSWER,
+            DOMAIN_PERMISSIONS,
         ] {
             let signed = sign_record_for_device(
                 &acct,
@@ -589,6 +635,21 @@ mod tests {
                 &keys.user_present_jkt,
             )
             .unwrap();
+        }
+    }
+
+    #[test]
+    fn a_card_is_signed_only_for_the_version_it_names() {
+        let record = r#"{"bot_id":"study_bot","card":{"name":"Study"},"card_version":3}"#;
+        assert!(check_card_record(record, 3).is_ok());
+        assert!(check_card_record(record, 4).is_err());
+        for other in [
+            "",
+            "[]",
+            r#"{"card":{},"card_version":3}"#,
+            r#"{"bot_id":"study_bot","card":"","card_version":3}"#,
+        ] {
+            assert!(check_card_record(other, 3).is_err(), "{other}");
         }
     }
 

@@ -3,7 +3,7 @@ use tauri::State;
 
 use crate::app::error::APIResult;
 use crate::app::runtime::MistyRuntime;
-use storage::environment::AppEnvironmentSnapshot;
+use misty_core::storage::environment::AppEnvironmentSnapshot;
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]

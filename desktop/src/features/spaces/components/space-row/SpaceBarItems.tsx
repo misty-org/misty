@@ -1,50 +1,12 @@
 import { useEffect } from "react";
 import { useAuth } from "@/features/account";
-import { switchSpaceWindow } from "@/features/app-windows";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  MenuCheckItem,
-  MenuTrigger,
-  FaceStack,
-  Tooltip,
-} from "@misty/ui";
+import { FaceStack, Tooltip } from "@misty/ui";
 import { avatarOutline } from "@/shared/lib/avatar_decoration";
 import type { SpaceMember } from "@misty/work/spaces/member_types";
 import { ChatAvatar } from "@/features/spaces/chat/components/ChatAvatar";
 import { useMemberPicture } from "@/features/spaces/members/member_pictures";
-import { spaceNavigationName } from "@misty/work/spaces/space_lifecycle";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
-import { SpaceAvatar } from "@/features/spaces/components/SpaceAvatar";
 import { useWindowSpace } from "./use_window_space";
-
-export function SpaceBarMenu() {
-  const space = useWindowSpace();
-  const spaces = useSpacesStore((state) => state.spaces);
-  if (!space) return null;
-  const avatar = (item: typeof space) => (
-    <SpaceAvatar space={item} className="size-5 rounded-sm" fallbackClassName="text-micro" />
-  );
-  return (
-    <DropdownMenu>
-      <MenuTrigger label="Switch Space" value={spaceNavigationName(space)} icon={avatar(space)} />
-      <DropdownMenuContent side="top" align="start">
-        {spaces.map((item) => (
-          <MenuCheckItem
-            key={item.id}
-            checked={item.id === space.id}
-            closeOnSelect
-            icon={avatar(item)}
-            label={spaceNavigationName(item)}
-            onSelect={() => {
-              if (item.id !== space.id) switchSpaceWindow(item.id);
-            }}
-          />
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
 
 function SpacePresenceFace(props: { userId: string; member?: SpaceMember }) {
   const picture = useMemberPicture(

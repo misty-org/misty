@@ -8,7 +8,15 @@ import {
   notify,
   type MessageTool,
 } from "@misty/ui";
-import { Copy, Link2, PencilLine, RefreshCw, Reply, RotateCcw } from "lucide-react";
+import {
+  ArrowUp,
+  Copy,
+  Link2,
+  MessageSquarePlus,
+  PencilLine,
+  RefreshCw,
+  Reply,
+} from "lucide-react";
 import { useState, type ReactElement, type ReactNode } from "react";
 import {
   buildPromptLink,
@@ -21,11 +29,15 @@ export type AgentMessageToolProps = {
   message: GlobalAiMessage;
   text: string;
   working: boolean;
+  /** What a reply answered, when it can be asked again. */
   retryPrompt?: string;
   resendable?: boolean;
   onRetry: (prompt: string) => void;
+  /** Puts a message back in the message box, to change it and send it again. */
   onEdit?: (text: string) => void;
   onReply?: (quote: string, mine: boolean) => void;
+  /** Starts another thread about a message. */
+  onNewThread?: (quote: string) => void;
 };
 
 export function AgentMessageFrame({
@@ -38,7 +50,6 @@ export function AgentMessageFrame({
 }) {
   const { message } = props;
   const state = message.state ?? "completed";
-  const [menuOpen, setMenuOpen] = useState(false);
   const [contextOpen, setContextOpen] = useState(false);
   if (live || state === "pending" || state === "streaming") return render(undefined, false);
   const tools = agentMessageTools(props);
@@ -46,10 +57,7 @@ export function AgentMessageFrame({
   return (
     <ContextMenu onOpenChange={setContextOpen}>
       <ContextMenuTrigger asChild>
-        {render(
-          <MessageTools tools={tools} open={menuOpen} onOpenChange={setMenuOpen} />,
-          menuOpen || contextOpen,
-        )}
+        {render(<MessageTools tools={tools} />, contextOpen)}
       </ContextMenuTrigger>
       <ContextMenuContent aria-label="Message actions">
         <MessageToolRows tools={tools} />
@@ -71,42 +79,52 @@ function agentMessageTools(props: AgentMessageToolProps): MessageTool[] {
       quick: !(user && props.onEdit),
       onSelect: () => props.onReply?.(selectedTextIn(message.id) || text, user),
     });
-  if (user && props.onEdit)
+  if (user && props.onEdit && text)
     tools.push({
       id: "edit",
       icon: PencilLine,
-      label: "Edit message",
+      label: "Edit and send again",
       quick: true,
       onSelect: () => props.onEdit?.(text),
+    });
+  if (props.onNewThread && text)
+    tools.push({
+      id: "thread",
+      icon: MessageSquarePlus,
+      label: "New thread from this",
+      quick: !user,
+      onSelect: () => props.onNewThread?.(selectedTextIn(message.id) || text),
     });
   if (text)
     tools.push({
       id: "copy",
       icon: Copy,
       label: "Copy text",
+      quick: true,
       onSelect: () => void navigator.clipboard.writeText(text),
     });
   if (user && state === "completed" && text.trim() && text.length <= PROMPT_LINK_MAX_PROMPT_LENGTH)
     tools.push(copyPromptLinkTool(text));
-  if (user && props.resendable)
+  // A failed reply has its own Try again.
+  const again = user ? (props.resendable ? text : "") : state === "failed" ? "" : props.retryPrompt;
+  if (again)
     tools.push({
       id: "again",
       icon: RefreshCw,
       label: "Ask again",
+      quick: user,
       disabled: props.working,
-      onSelect: () => props.onRetry(text),
+      reason: "Wait for the turn to end",
+      onSelect: () => props.onRetry(again),
     });
-  if (state === "failed" && message.retryable && props.retryPrompt) {
-    const prompt = props.retryPrompt;
+  if (!user && text)
     tools.push({
-      id: "retry",
-      icon: RotateCcw,
-      label: "Try again",
+      id: "start",
+      icon: ArrowUp,
+      label: "Scroll to its start",
       quick: true,
-      disabled: props.working,
-      onSelect: () => props.onRetry(prompt),
+      onSelect: () => scrollToStart(message.id),
     });
-  }
   return tools;
 }
 
@@ -124,6 +142,13 @@ function copyPromptLinkTool(text: string): MessageTool {
       }
     },
   };
+}
+
+function scrollToStart(messageId: string) {
+  const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  document
+    .querySelector(`[data-message-id="${CSS.escape(messageId)}"]`)
+    ?.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" });
 }
 
 function selectedTextIn(messageId: string) {

@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { DayString } from "@misty/ui";
+import { serverNow, syncServerClock, type DayString } from "@misty/ui";
 import type {
   CalendarChangeRecord,
   CalendarEventRecord,
@@ -94,6 +94,21 @@ function upsertEvent(
 
 let loads = 0;
 let writes: Promise<unknown> = Promise.resolve();
+let initializedDefaultTz = false;
+
+function localTimezone(): string | null {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return tz && tz !== "UTC" && tz !== "Etc/UTC" ? tz : null;
+  } catch {
+    return null;
+  }
+}
+
+function isUnsavedDefaultTimezone(settings: CalendarSettingsRecord): boolean {
+  const unsetTime = !settings.updated_at || settings.updated_at.startsWith("0001-");
+  return unsetTime && settings.timezone === "UTC";
+}
 
 /** A change that is on screen and still on its way to the server. */
 type Edit = {
@@ -127,7 +142,7 @@ function newRecord({
   id,
   ...input
 }: CreateCalendarEventInput & { id: string }): CalendarEventRecord {
-  const now = new Date().toISOString();
+  const now = new Date(serverNow()).toISOString();
   return {
     start_at: null,
     end_at: null,
@@ -186,18 +201,39 @@ export const useCalendarStore = create<CalendarStoreState>((set, get) => ({
     const load = loads;
     set({ loading: true, error: "" });
     const { from, to } = weekRangeIso(get().weekStart, get().days);
+    const startedAt = Date.now();
     try {
       const [range, changes, pages] = await Promise.all([
         calendarAPI.readRange({ from, to, includeSuggestions: true }),
         calendarAPI.listChanges({ limit: 30 }).catch(() => [] as CalendarChangeRecord[]),
         ownerPagesAPI.list({ limit: 100 }).catch(() => [] as OwnerPageRecord[]),
       ]);
+      if (range.server_time) {
+        const parsed = Date.parse(range.server_time);
+        if (Number.isFinite(parsed)) syncServerClock(parsed, Date.now() - startedAt);
+      }
       // Moving on quickly leaves earlier weeks still loading; only the last one asked for counts.
       if (load !== loads) return;
       const pagesById: Record<string, OwnerPageRecord> = { ...get().pagesById };
       for (const page of pages) pagesById[page.id] = page;
+      let settings = range.settings;
+      const detectedTz =
+        !initializedDefaultTz && isUnsavedDefaultTimezone(settings) ? localTimezone() : null;
+      if (detectedTz) {
+        initializedDefaultTz = true;
+        settings = { ...settings, timezone: detectedTz };
+        void calendarAPI
+          .updateSettings({
+            timezone: detectedTz,
+            usable_hours: settings.usable_hours,
+            max_session_minutes: settings.max_session_minutes,
+            reminder_minutes_before: settings.reminder_minutes_before,
+          })
+          .then((saved) => set({ settings: saved }))
+          .catch(() => undefined);
+      }
       set({
-        settings: range.settings,
+        settings,
         events: withEdits(range.events ?? []),
         suggestions: (range.suggestions ?? []).filter((item) => item.state === "suggested"),
         shortfalls: range.shortfalls ?? [],
@@ -240,7 +276,7 @@ export const useCalendarStore = create<CalendarStoreState>((set, get) => ({
 
   patchEvent: (eventId, input, known) => {
     const { done, ...fields } = input;
-    const doneAt = done ? new Date().toISOString() : null;
+    const doneAt = done ? new Date(serverNow()).toISOString() : null;
     const edit: Edit = {
       id: eventId,
       apply: (item = known) =>
@@ -403,6 +439,7 @@ export const useCalendarStore = create<CalendarStoreState>((set, get) => ({
   reset: () => {
     edits = [];
     revisions.clear();
+    initializedDefaultTz = false;
     set({
       weekStart: startOfWeekDayString(),
       days: 7,

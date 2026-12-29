@@ -6,7 +6,6 @@ import { useState } from "react";
 import { View } from "react-native";
 import { useDoing } from "@/model/asked";
 import { useBots } from "@/model/bot_store";
-import { ComputerChoices } from "./ComputerChoices";
 import { SchedulePicker } from "./SchedulePicker";
 
 type Kind = "prompt" | "script_prompt" | "script";
@@ -22,7 +21,6 @@ const formOf = (bot: SignedBotRecord, automation?: BotAutomationRecord) => ({
   prompt: automation?.prompt ?? "",
   script: automation?.script_text ?? "",
   schedule: friendlyFromCron(automation?.cron_expr ?? "0 9 * * 1-5"),
-  deviceId: automation?.device_id ?? bot.default_device_id ?? "",
   timezone: automation?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
 });
 
@@ -35,7 +33,7 @@ function nextRuns(cron: string, timezone: string) {
   }
 }
 
-/** A new automation of a Bot, or one to change. It belongs to one named computer and waits for it. */
+/** A new automation of a Bot, or one to change. It runs where the Bot lives and waits for that computer. */
 export function ScheduleSheet({ bot, automation, open, onClose }: { bot: SignedBotRecord; automation?: BotAutomationRecord; open: boolean; onClose: () => void }) {
   const [form, setForm] = useState(() => formOf(bot, automation));
   const [wasOpen, setWasOpen] = useState(open);
@@ -50,10 +48,11 @@ export function ScheduleSheet({ bot, automation, open, onClose }: { bot: SignedB
   const change = (edit: Partial<typeof form>) => setForm((now) => ({ ...now, ...edit }));
   const checked = validateCron(cronFromFriendly(form.schedule));
   const noDay = form.schedule.kind === "weekdays" && !form.schedule.days.length;
+  const deviceId = bot.default_device_id || automation?.device_id || "";
   const usesPrompt = form.kind !== "script";
   const usesScript = form.kind !== "prompt";
   const runs = checked.valid && !noDay ? nextRuns(checked.normalized, form.timezone) : [];
-  const ready = form.name.trim() && form.deviceId && checked.valid && !noDay && (!usesPrompt || form.prompt.trim()) && (!usesScript || form.script.trim());
+  const ready = form.name.trim() && deviceId && checked.valid && !noDay && (!usesPrompt || form.prompt.trim()) && (!usesScript || form.script.trim());
 
   const save = () =>
     run("save", async () => {
@@ -62,7 +61,7 @@ export function ScheduleSheet({ bot, automation, open, onClose }: { bot: SignedB
       await useBots.getState().saveAutomation({
         id: automation?.id,
         bot_id: bot.id,
-        device_id: form.deviceId,
+        device_id: deviceId,
         name: form.name.trim(),
         prompt: usesPrompt ? form.prompt.trim() : "",
         // A script that is sent again has to be approved again, so one that didn't change stays out.
@@ -80,27 +79,24 @@ export function ScheduleSheet({ bot, automation, open, onClose }: { bot: SignedB
       full
       open={open}
       onClose={onClose}
-      title={automation ? "Edit automation" : "New automation"}
+      title={automation ? "Edit schedule" : "New schedule"}
       footer={
         <ButtonPair className="px-3 pt-2">
           <Button size="lg" variant="quiet" label="Cancel" disabled={Boolean(doing)} onPress={onClose} />
-          <Button size="lg" variant="primary" label="Save automation" busy={Boolean(doing)} disabled={!ready} onPress={() => void save()} />
+          <Button size="lg" variant="primary" label="Save schedule" busy={Boolean(doing)} disabled={!ready} onPress={() => void save()} />
         </ButtonPair>
       }
     >
       <View className="gap-4 pb-4">
         <View className="gap-3 px-3">
           {problem ? <Notice tone="error" message={problem} /> : null}
+          {deviceId ? null : <Notice message={`${bot.name} has no computer. Choose one in its settings.`} />}
           <Field label="Name" placeholder="Morning triage" value={form.name} onChangeText={(name) => change({ name })} />
-          <ChoiceGroup label="Automation type" value={form.kind} options={kinds} onChange={(kind) => change({ kind })} />
+          <ChoiceGroup label="What runs" value={form.kind} options={kinds} onChange={(kind) => change({ kind })} />
           {usesScript ? (
             <Field multiline label="Script" hint="It runs only after you approve exactly this script." placeholder="#!/usr/bin/env bash" value={form.script} autoCapitalize="none" autoCorrect={false} spellCheck={false} onChangeText={(script) => change({ script })} className="min-h-28" />
           ) : null}
           {usesPrompt ? <Field multiline label="Prompt" placeholder="What should this Bot check or prepare?" value={form.prompt} onChangeText={(prompt) => change({ prompt })} className="min-h-24" /> : null}
-        </View>
-        <View className="gap-1">
-          <SectionHeading title="Computer" />
-          <ComputerChoices provider={bot.provider} value={form.deviceId} onPick={(deviceId) => change({ deviceId })} />
         </View>
         <View className="gap-1">
           <SectionHeading title="When" />

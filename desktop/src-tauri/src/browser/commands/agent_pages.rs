@@ -1,7 +1,6 @@
 pub(crate) use crate::browser::agent_pages::action_confirm::{
     __cmd__agent_action_confirm, __tauri_command_name_agent_action_confirm, agent_action_confirm,
 };
-#[cfg(desktop)]
 pub(crate) use crate::browser::agent_pages::agent_control::{
     __cmd__browser_agent_execute_bounded, __cmd__browser_agent_execution_cancel,
     __tauri_command_name_browser_agent_execute_bounded,

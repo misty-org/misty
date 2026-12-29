@@ -13,7 +13,7 @@ export function SetupScreen() {
   const step = setup[0];
   if (!step) return null;
   const props: StepProps = { steps: steps.length, current: steps.indexOf(step), onDone: () => setupDone(step) };
-  if (step === "space") return <SpaceStep {...props} />;
+  if (step === "space") return <SpaceStep {...props} onSkip={props.onDone} />;
   if (step === "computer") return <ComputerStep {...props} />;
   return <NotificationsStep {...props} />;
 }

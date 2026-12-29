@@ -1,3 +1,4 @@
+import { syncServerClock } from "@misty/ui";
 import type { AccountRequestInit } from "./native_account_fetch";
 import { errorText } from "@/shared/lib/format";
 import { abortAny } from "./abort_any";
@@ -108,8 +109,14 @@ export async function httpRequest(
         attemptInit.answered();
         return coolingDown;
       }
+      const startedAt = Date.now();
       const response = await cookieSessionFetch(input, attemptInit.init);
       attemptInit.answered();
+      const serverDate = response.headers.get("Date");
+      if (serverDate) {
+        const parsed = Date.parse(serverDate);
+        if (Number.isFinite(parsed)) syncServerClock(parsed, Date.now() - startedAt);
+      }
       recordRateLimit(input, init, response);
       const answered =
         response.status === 503 &&

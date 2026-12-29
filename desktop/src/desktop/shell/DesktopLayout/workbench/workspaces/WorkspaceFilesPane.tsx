@@ -1,9 +1,9 @@
-import { useEffect, useRef, type ComponentProps } from "react";
+import { useEffect, useMemo, useRef, type ComponentProps } from "react";
 import { FolderSearch } from "lucide-react";
 import { EmptyState, PaneLoading } from "@misty/ui";
 import { WorkspaceFiles } from "./files/WorkspaceFiles";
 import type { useWorkspaceFileTarget } from "./files/workspace_file_target";
-import { beginWorkspaceReview } from "./files/workspace_review";
+import { beginWorkspaceReview, createWorkspaceReview } from "./files/workspace_review";
 import type { useVerifiedFolder } from "./workspace_folder";
 
 /** Stands in for a tool that needs the workspace's folder while it has none. */
@@ -37,6 +37,7 @@ export function WorkspaceFilesPane({
   account,
   name,
   stacked,
+  onReview,
 }: {
   paneTabId?: string;
   explorer: ReturnType<typeof useWorkspaceFileTarget>;
@@ -47,7 +48,18 @@ export function WorkspaceFilesPane({
   account: string;
   name: string;
   stacked: boolean;
+  /** Custom destination for file review notes; pass `null` to disable review (e.g. read-only). */
+  onReview?: ((prompt: string) => void) | null;
 }) {
+  const review = useMemo(
+    () =>
+      onReview === null
+        ? undefined
+        : onReview
+          ? createWorkspaceReview((_owner, prompt) => onReview(prompt))
+          : beginWorkspaceReview,
+    [onReview],
+  );
   const request = explorer.request;
   if (!request) return <OpenFiles onOpen={() => explorer.browse()} />;
   if (!explorer.viewId || !explorer.history) return <PaneLoading label="Restore workspace tabs" />;
@@ -65,7 +77,7 @@ export function WorkspaceFilesPane({
       account={account}
       name={name}
       stacked={stacked}
-      review={beginWorkspaceReview}
+      review={review}
       memory={isExtra ? undefined : explorer.history.memory}
       history={explorer.history}
       target={isExtra ? undefined : request.target}

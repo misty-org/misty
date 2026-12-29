@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-pub(crate) use ::project::repo_scripts::*;
+pub(crate) use misty_core::project::repo_scripts::*;
 
 async fn blocking<T: Send + 'static>(
     work: impl FnOnce() -> Result<T, String> + Send + 'static,

@@ -3,9 +3,8 @@ import { createBotAutomationsApi } from "../bots/bot_automations_api";
 import { createBotExchangesApi } from "../bots/bot_exchanges_api";
 import { createBotJobsApi } from "../bots/bot_jobs_api";
 import { createCalendarApi } from "../calendar/calendar_api";
-import { createMemoryApi } from "../memory/memory_api";
-import { createMemoryFilesApi } from "../memory/memory_files_api";
 import { createPagesApi } from "../pages/pages_api";
+import { createPermissionsApi } from "../permissions/permissions_api";
 import { createDeviceTrustApi } from "./device_trust_api";
 
 function makeRecorder() {
@@ -51,45 +50,12 @@ describe("@misty/work M2-M14 API client factories", () => {
     ]);
   });
 
-  it("memory_api and memory_files_api route what the Memory page does", async () => {
+  it("permissions_api changes what agents may remember from one place", async () => {
     const { calls, request } = makeRecorder();
-    const memory = createMemoryApi(request);
-    const files = createMemoryFilesApi(request);
-
-    expect((await memory.graph("sp_1")).facts).toEqual([]);
-    await memory.fact("fact_1");
-    await memory.updateFact("fact_1", { private: true });
-    await memory.forget("facts", "fact_1");
-    await memory.restore("events", "event_1");
-    await memory.recall("launch", "sp_1");
-    await memory.updateRefresh({ now: true });
-    await memory.answerOffer("offer_1", true, "sp_1");
-    await memory.setPlace("sp_1", "channel", "c_1", false);
-    await files.list({ onlyDeparted: true, includeTeammates: false });
-    await files.write({ space_id: "sp_1", path: "a.md", content: "hi" });
-    await files.setPublic("mf_1", { is_public: true, expected_version: 1 });
-    await files.move("mf_1", { target_path: "b.md", expected_version: 1 });
-    await files.trash("mf_1", 2);
-    await files.restore("mf_1");
-
+    await createPermissionsApi(request).remember("sp_1", "channel", "c_1", false);
     expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual([
-      "GET /spaces/sp_1/memory-graph",
-      "GET /me/memory-facts/fact_1",
-      "PATCH /me/memory-facts/fact_1",
-      "DELETE /me/memory-facts/fact_1",
-      "POST /me/memory-events/event_1/restore",
-      "POST /me/memory-recall",
-      "PATCH /me/memory-refresh",
-      "POST /me/memory-offers/offer_1/answer",
       "PUT /spaces/sp_1/permission-documents",
-      "GET /me/memory-files?include_teammates=false&only_departed=true",
-      "PUT /me/memory-files",
-      "PUT /me/memory-files/mf_1/public",
-      "POST /me/memory-files/mf_1/move",
-      "POST /me/memory-files/mf_1/trash",
-      "POST /me/memory-files/mf_1/restore",
     ]);
-    expect(calls[5]?.body).toEqual({ asked: "launch", limit: 20, space_ids: ["sp_1"] });
   });
 
   it("bot_jobs_api, bot_automations_api, bot_exchanges_api, calendar_api, and pages_api hit exact endpoints", async () => {
@@ -112,7 +78,6 @@ describe("@misty/work M2-M14 API client factories", () => {
     await automations.runNow("auto_1");
     await automations.history("auto_1", 5);
 
-    await exchanges.askBot({ from_bot_id: "b1", to_bot_id: "b2", question: "status?" });
     await exchanges.createGroup({ name: "Study", bot_ids: ["b1", "b2"] });
     await exchanges.sendGroupMessage("grp_1", { body: "Coordinate", target_bot_id: "b1" });
 
@@ -136,7 +101,6 @@ describe("@misty/work M2-M14 API client factories", () => {
       "POST /me/automations/auto_1/approve-script",
       "POST /me/automations/auto_1/run-now",
       "GET /me/automations/auto_1/runs?limit=5",
-      "POST /me/bots/exchanges/ask",
       "POST /me/bot-groups",
       "POST /me/bot-groups/grp_1/messages",
       "GET /me/calendar/settings",

@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo } from "react";
+import type { OpenPage } from "@misty/work/runs/open_page";
 import { turnIsOver } from "@misty/work/conversation/saved_turns";
 import { turnsConversation } from "@misty/work/conversation/turns_conversation";
+import { stopRunFamily } from "@misty/work/runs/owner_runs";
 import { notify } from "@misty/ui";
+import { apiRequest } from "@/api/client/request";
 import { invoke } from "@/native/invoke";
 import { parseRemoteFolder } from "@misty/work/project/remote_folder";
 import { aiSurfaceAPI, type EngineRunFile } from "@/features/agents";
@@ -40,6 +43,8 @@ export interface UseWorkspaceStructuredSessionOptions {
   conversationName?: string;
   /** Where its earlier turns are. */
   savedIn?: SavedIn;
+  /** Reads the page the person has open beside this chat, for the message they send now. */
+  readPage?: () => Promise<OpenPage | undefined>;
 }
 
 export function useWorkspaceStructuredSession({
@@ -56,6 +61,7 @@ export function useWorkspaceStructuredSession({
   registrySessionId,
   conversationName,
   savedIn = "here",
+  readPage,
 }: UseWorkspaceStructuredSessionOptions) {
   const session = useWorkspaceStructuredSessionStore((s) => s.sessions[conversationId]);
   const runs = useMemo(() => session?.runs ?? [], [session?.runs]);
@@ -113,23 +119,27 @@ export function useWorkspaceStructuredSession({
   }, [adapted.perTurn]);
 
   const sendPrompt = useCallback(
-    async (text: string, files?: EngineRunFile[]) => {
+    async (
+      text: string,
+      files?: EngineRunFile[],
+      override?: { folder?: string; engine?: string; title?: string },
+    ) => {
       // The agent is told what was said before, so the saved turns have to be here first.
-      await ready();
+      const [page] = await Promise.all([readPage?.(), ready()]);
       return runPrompt(
         {
           conversationId,
           workspaceId,
-          title,
-          folder,
+          title: override?.title ?? title,
+          folder: override?.folder ?? folder,
           spaceId,
           account: viewerUserId,
           agentId: agentProfile.id,
-          engine: engine || agentProfile.engine || "",
+          engine: override?.engine || engine || agentProfile.engine || "",
           registrySessionId,
         },
         text,
-        { files },
+        { files, page },
       );
     },
     [
@@ -138,6 +148,7 @@ export function useWorkspaceStructuredSession({
       conversationId,
       engine,
       folder,
+      readPage,
       ready,
       registrySessionId,
       spaceId,
@@ -210,6 +221,7 @@ export function useWorkspaceStructuredSession({
     const currentActive =
       useWorkspaceStructuredSessionStore.getState().sessions[conversationId]?.activeRunId;
     if (!currentActive) return;
+    void stopRunFamily(apiRequest, currentActive).catch(() => undefined);
     if (elsewhere) {
       try {
         await stopElsewhere(currentActive);

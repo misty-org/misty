@@ -35,7 +35,7 @@ export function AutomationsPart({ bot, navigation, turn }: { bot: SignedBotRecor
   return (
     <>
       {problem ? <Notice tone="error" message={problem} className="mx-3" /> : null}
-      <Section title="Automations" count={automations.length} add={{ label: "Add automation", onPress: () => setAdding(true) }}>
+      <Section title="Schedules" count={automations.length} add={{ label: "Add a schedule", onPress: () => setAdding(true) }}>
         {automations.length ? (
           <RowGroup>
             {automations.map((item) => {
@@ -55,12 +55,12 @@ export function AutomationsPart({ bot, navigation, turn }: { bot: SignedBotRecor
             })}
           </RowGroup>
         ) : (
-          <Quiet>No automations yet. Add one to have this Bot work on its own.</Quiet>
+          <Quiet>No schedules yet. Tell the Bot what to do and when, or add one here.</Quiet>
         )}
       </Section>
       {deleted.length ? (
         <Section title="Recently deleted" count={deleted.length}>
-          <RowGroup note="Deleted automations can be restored for 30 days.">
+          <RowGroup note="Deleted schedules can be restored for 30 days.">
             {deleted.map((item) => (
               <GroupRow
                 key={item.id}

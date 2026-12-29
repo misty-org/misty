@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FileDown, FileUp, History, MessageSquare, MoveHorizontal, Search } from "lucide-react";
+import {
+  FileDown,
+  FileUp,
+  History,
+  Info,
+  MessageSquare,
+  MoveHorizontal,
+  Search,
+} from "lucide-react";
 import { useLocation } from "react-router-dom";
 import type { Awareness } from "y-protocols/awareness";
 import type * as Y from "yjs";
@@ -259,6 +267,11 @@ function OpenPage({
             onCheckedChange={() => toggleWidePage(artifact.id)}
           />
           <MenuItem icon={History} label="History" onSelect={() => toggle("history")} />
+          <MenuItem
+            icon={Info}
+            label={panel === "details" ? "Hide details" : "Details"}
+            onSelect={() => setPanel(panel === "details" ? null : "details")}
+          />
           <MenuSeparator />
           {editable ? (
             <MenuItem icon={FileUp} label="Import" onSelect={() => api && importInto(api)} />
@@ -325,7 +338,7 @@ function OpenPage({
               host={host}
               icon={artifact.icon}
               onIcon={editable ? (emoji) => setIcon(artifact, emoji) : undefined}
-              mark={artifact.notebook ? <LibraryItemIcon kind="notebook" /> : undefined}
+              mark={<LibraryItemIcon kind={artifact.notebook ? "notebook" : "page"} />}
               under={<PageUnder doc={doc} artifact={artifact} />}
               wide={wide}
               onReady={setApi}

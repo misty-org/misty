@@ -37,7 +37,7 @@ fn sweep_stale() {
         else {
             return;
         };
-        let Ok(entries) = ::files::fs::read_dir(&dir) else {
+        let Ok(entries) = misty_core::files::fs::read_dir(&dir) else {
             return;
         };
         let now = SystemTime::now();
@@ -52,7 +52,7 @@ fn sweep_stale() {
                     .extension()
                     .is_some_and(|extension| extension == "part" || extension == "sealed")
             {
-                let _ = ::files::fs::remove_file(&path);
+                let _ = misty_core::files::fs::remove_file(&path);
             }
         }
     });
@@ -122,7 +122,7 @@ pub(crate) async fn read(
         if offset >= media.len {
             return Ok(Vec::new());
         }
-        let mut file = ::files::fs::File::open(&media.file.0).map_err(|error| error.to_string())?;
+        let mut file = misty_core::files::fs::File::open(&media.file.0).map_err(|error| error.to_string())?;
         file.seek(SeekFrom::Start(offset))
             .map_err(|error| error.to_string())?;
         let mut bytes = Vec::new();

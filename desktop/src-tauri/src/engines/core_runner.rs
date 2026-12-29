@@ -2,8 +2,8 @@ use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
 
-use engine::output::{Disposition, TerminalOutcome, TurnTerminal};
-use engine::turn_runner::{Caps, StopOutcome, Wake, Waker, RESUME_AFTER_LIMIT_PROMPT};
+use misty_agents::engine::output::{Disposition, TerminalOutcome, TurnTerminal};
+use misty_agents::engine::turn_runner::{Caps, StopOutcome, Wake, Waker, RESUME_AFTER_LIMIT_PROMPT};
 use serde_json::Value;
 
 #[derive(Clone, Default)]
@@ -104,6 +104,7 @@ pub(crate) fn force_stop(run_id: &str) -> bool {
         return false;
     };
     force();
+    super::agent_host::end(run_id, true);
     tell(run_id, false);
     true
 }

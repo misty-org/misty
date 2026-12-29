@@ -32,9 +32,9 @@ export function PlaceFrame({
   );
 }
 
-/** The narrow column that pages to read stand in, as an open task does. */
+/** The column that task overview and management pages stand in. */
 export const PlaceColumn = ({ children }: { children: ReactNode }) => (
-  <div className="mx-auto flex w-full max-w-180 flex-col gap-8 px-6 pt-10 pb-16">{children}</div>
+  <div className="flex w-full flex-col gap-8 px-(--ui-page-inset) pt-6 pb-16">{children}</div>
 );
 
 /** The second bar of a page, for its tabs and what arranges it. */

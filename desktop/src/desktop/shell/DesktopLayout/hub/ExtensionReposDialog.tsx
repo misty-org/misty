@@ -18,11 +18,10 @@ import {
   notify,
 } from "@misty/ui";
 import { extensionCount } from "@misty/work/extensions/extension_items";
+import type { ScannedExtensionRepo } from "@misty/work/extensions/extension_requests";
 import { buildCompatibilityPrompt } from "@misty/work/extensions/compatibility_prompt";
-import {
-  fetchAndScanGitHubRepo,
-  type AddedExtensionRepo,
-} from "@/features/extensions/github_repos";
+import { errorText } from "@/shared/lib/format";
+import type { ExtensionHub } from "./extension_items";
 
 const verdictBadge = {
   safe: <Badge tone="green">Safe</Badge>,
@@ -30,21 +29,20 @@ const verdictBadge = {
   blocked: <Badge tone="red">Blocked</Badge>,
 };
 
+const shortCommit = (commit: string) => `commit ${commit.slice(0, 7)}`;
+
 export function ExtensionReposDialog({
-  repos,
+  hub,
   onClose,
-  onSaveRepo,
-  onRemoveRepo,
 }: {
-  repos: readonly AddedExtensionRepo[];
+  hub: Pick<ExtensionHub, "repos" | "scanRepo" | "addRepo" | "removeRepo">;
   onClose: () => void;
-  onSaveRepo: (repo: AddedExtensionRepo) => void;
-  onRemoveRepo: (repoUrl: string) => void;
 }) {
+  const { repos } = hub;
   const [urlInput, setUrlInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [preview, setPreview] = useState<AddedExtensionRepo | null>(null);
+  const [preview, setPreview] = useState<ScannedExtensionRepo | null>(null);
 
   const handleFetch = async (targetUrl: string) => {
     const trimmed = targetUrl.trim();
@@ -53,10 +51,24 @@ export function ExtensionReposDialog({
     setError(null);
     setPreview(null);
     try {
-      const scanned = await fetchAndScanGitHubRepo(trimmed);
-      setPreview(scanned);
+      setPreview(await hub.scanRepo(trimmed));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      setError(errorText(cause));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleAdd = async (repo: ScannedExtensionRepo) => {
+    setLoading(true);
+    setError(null);
+    try {
+      await hub.addRepo(repo);
+      setPreview(null);
+      setUrlInput("");
+      notify({ message: `Added ${repo.name}.` });
+    } catch (cause) {
+      setError(errorText(cause));
     } finally {
       setLoading(false);
     }
@@ -71,7 +83,7 @@ export function ExtensionReposDialog({
     }
   };
 
-  const canAddPreview = preview !== null && preview.security.verdict !== "blocked";
+  const canAddPreview = preview !== null && preview.verdict !== "blocked";
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -100,7 +112,7 @@ export function ExtensionReposDialog({
           </form>
 
           {error ? (
-            <Text size="caption" tone="danger" role="alert">
+            <Text size="caption" tone="danger" role="alert" wrap>
               {error}
             </Text>
           ) : null}
@@ -111,21 +123,21 @@ export function ExtensionReposDialog({
             <div className="flex flex-col gap-2">
               <RowGroup aria-label="Scan result">
                 <SettingsRow
-                  label={`${preview.owner}/${preview.repo}`}
+                  label={preview.name}
                   description={[
-                    extensionCount(preview.extensions.length),
-                    preview.detectedFormats.join(", ") || "no standard manifest found",
-                    `commit ${preview.commitSha.slice(0, 7)}`,
+                    extensionCount(preview.extensions),
+                    preview.formats.join(", ") || "no standard manifest found",
+                    shortCommit(preview.commit),
                   ].join(", ")}
                 >
-                  {verdictBadge[preview.security.verdict]}
+                  {verdictBadge[preview.verdict]}
                 </SettingsRow>
-                {preview.extensions.length === 0 ? (
+                {preview.extensions === 0 ? (
                   <SettingsRow label="No Misty, Claude, MCP, or SKILL.md manifest detected.">
                     <Button
                       size="sm"
                       variant="quiet"
-                      onClick={() => void handleCopyPrompt(preview.repoUrl)}
+                      onClick={() => void handleCopyPrompt(preview.url)}
                     >
                       <Copy />
                       Copy AI prompt
@@ -134,16 +146,16 @@ export function ExtensionReposDialog({
                 ) : null}
               </RowGroup>
 
-              {preview.security.findings.length > 0 ? (
+              {preview.findings.length > 0 ? (
                 <div className="max-h-40 overflow-y-auto">
                   <RowGroup aria-label="Scan findings">
-                    {preview.security.findings.map((finding, idx) => (
+                    {preview.findings.map((finding, idx) => (
                       <SettingsRow
-                        key={`${finding.code}-${finding.path ?? idx}`}
+                        key={`${finding.message}-${finding.path ?? ""}-${idx}`}
                         label={finding.message}
                         description={finding.path}
                       >
-                        {finding.severity === "critical" ? (
+                        {finding.critical ? (
                           <Badge tone="red">Blocked</Badge>
                         ) : (
                           <Badge tone="amber">Warning</Badge>
@@ -159,14 +171,10 @@ export function ExtensionReposDialog({
                   <Button
                     size="sm"
                     variant="primary"
-                    onClick={() => {
-                      onSaveRepo(preview);
-                      setPreview(null);
-                      setUrlInput("");
-                      notify({ message: `Added ${preview.owner}/${preview.repo}.` });
-                    }}
+                    disabled={loading}
+                    onClick={() => void handleAdd(preview)}
                   >
-                    {preview.security.verdict === "warning" ? "Add with warnings" : "Add repo"}
+                    {preview.verdict === "warning" ? "Add with warnings" : "Add repo"}
                   </Button>
                 </div>
               ) : null}
@@ -182,20 +190,20 @@ export function ExtensionReposDialog({
             <RowGroup aria-label="Added repos">
               {repos.map((repo) => (
                 <SettingsRow
-                  key={repo.repoUrl}
-                  label={`${repo.owner}/${repo.repo}`}
-                  description={`${extensionCount(repo.extensions.length)}, commit ${repo.commitSha.slice(0, 7)}`}
+                  key={repo.url}
+                  label={repo.name}
+                  description={`${extensionCount(repo.extensions)}, ${shortCommit(repo.commit)}`}
                 >
                   <IconButton
-                    label={`Rescan ${repo.owner}/${repo.repo}`}
+                    label={`Rescan ${repo.name}`}
                     disabled={loading}
-                    onClick={() => void handleFetch(repo.repoUrl)}
+                    onClick={() => void handleFetch(repo.url)}
                   >
                     <RefreshCw />
                   </IconButton>
                   <IconButton
-                    label={`Remove ${repo.owner}/${repo.repo}`}
-                    onClick={() => onRemoveRepo(repo.repoUrl)}
+                    label={`Remove ${repo.name}`}
+                    onClick={() => hub.removeRepo(repo.url)}
                   >
                     <Trash2 />
                   </IconButton>

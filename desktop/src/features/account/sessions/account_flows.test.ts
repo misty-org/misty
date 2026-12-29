@@ -69,6 +69,40 @@ describe("making an account", () => {
     expect(mocks.saveAccountAuthToken).toHaveBeenCalledWith("cookie-session:u1", expect.anything());
   });
 
+  it("makes the owner's account with the one-time code, and signs it in", async () => {
+    serve({
+      "POST /auth/owner-code": (body) => {
+        expect(body).toEqual({
+          code: "ABCD-EFGH",
+          username: "ada",
+          email: "ada@x.test",
+          password: "good pass!",
+        });
+        return json({ user_id: "u1", username: "ada", email: "ada@x.test" });
+      },
+    });
+    const account = await import("./use_account_store");
+    await expect(
+      account.accountClaimWithOwnerCode({
+        code: "ABCD-EFGH",
+        username: "ada",
+        email: "ada@x.test",
+        password: "good pass!",
+      }),
+    ).resolves.toMatchObject({ id: "u1" });
+    expect(mocks.saveAccountAuthToken).toHaveBeenCalledWith("cookie-session:u1", expect.anything());
+  });
+
+  it.each([
+    [{ google_sign_in: false, has_owner: true }, false],
+    [{ google_sign_in: true, has_owner: true }, true],
+    [{}, true],
+  ])("offers Google only where the server has it: %j", async (capabilities, enabled) => {
+    serve({ "GET /server/capabilities": () => json(capabilities) });
+    const { accountAPI } = await import("@/features/account/api/api");
+    await expect(accountAPI.googleAvailable()).resolves.toEqual({ enabled });
+  });
+
   it("says to check email when the server asks for confirmation, then waits for it", async () => {
     vi.useFakeTimers();
     let checks = 0;

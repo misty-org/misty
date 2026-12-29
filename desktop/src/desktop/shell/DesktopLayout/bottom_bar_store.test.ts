@@ -36,8 +36,8 @@ describe("the bottom bar's layout", () => {
   });
 
   it("starts with the default items", () => {
-    expect(useBottomBar.getState().start).toEqual(["usage", "server"]);
-    expect(useBottomBar.getState().end).toEqual(["zoom", "attention"]);
+    expect(useBottomBar.getState().start).toEqual(["usage"]);
+    expect(useBottomBar.getState().end).toEqual(["zoom", "permissions", "attention"]);
   });
 
   it("preserves custom actions mixed in with host indicators", async () => {
@@ -55,13 +55,13 @@ describe("the bottom bar's layout", () => {
 
   it("drops unknown and repeated items and keeps an item on one side only", async () => {
     device.read.mockResolvedValue({
-      start: ["server", "nope", "server", "zoom"],
+      start: ["search", "server", "search", "zoom"],
       end: ["zoom", "shortcuts"],
       known: [...bottomBarItemIds],
     });
     await useBottomBar.getState().load();
     const { start, end } = useBottomBar.getState();
-    expect(start).toEqual(["server", "zoom"]);
+    expect(start).toEqual(["search", "zoom"]);
     expect(end).toEqual(["shortcuts"]);
   });
 
@@ -69,11 +69,11 @@ describe("the bottom bar's layout", () => {
     device.read.mockResolvedValue({
       start: [],
       end: ["attention"],
-      known: bottomBarItemIds.filter((id) => id !== "server" && id !== "zoom"),
+      known: bottomBarItemIds.filter((id) => id !== "usage" && id !== "zoom"),
     });
     await useBottomBar.getState().load();
     const { start, end } = useBottomBar.getState();
-    expect(start).toEqual(["server"]);
+    expect(start).toEqual(["usage"]);
     expect(end).toEqual(["zoom", "attention"]);
   });
 
@@ -88,7 +88,7 @@ describe("the bottom bar's layout", () => {
     expect(useBottomBar.getState().end).toEqual(["zoom", "attention"]);
   });
 
-  it("upgrades the old shell without restoring hidden server and zoom controls", async () => {
+  it("upgrades the old shell without restoring its server item or a hidden zoom", async () => {
     device.read.mockResolvedValue({
       start: [],
       end: ["shortcuts", "activity"],
@@ -96,7 +96,7 @@ describe("the bottom bar's layout", () => {
     });
     await useBottomBar.getState().load();
     expect(useBottomBar.getState().start).toEqual(["usage"]);
-    expect(useBottomBar.getState().end).toEqual(["shortcuts", "attention"]);
+    expect(useBottomBar.getState().end).toEqual(["shortcuts", "permissions", "attention"]);
   });
 
   it("keeps the bar it has when reading fails", async () => {

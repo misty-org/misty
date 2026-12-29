@@ -1,6 +1,6 @@
 import { LogIn, Settings } from "lucide-react";
 import { useContext, useEffect, useState } from "react";
-import { RailAccountContext } from "./SidebarAccountBar";
+import { RailAccountContext } from "./rail_account_context";
 import {
   Button,
   DropdownMenu,
@@ -12,7 +12,6 @@ import {
   useNotice,
 } from "@misty/ui";
 import { BannerDialog, useAccountPictureEditor } from "@/features/account";
-import { DevicesMenu } from "./DevicesMenu";
 import { preloadSettingsWorkspace } from "@/features/settings";
 import { pickFile } from "@/shared/lib/file_pick";
 import { PICTURE_TYPES } from "@/shared/lib/square_png";
@@ -25,6 +24,7 @@ const rowButtonClass =
   "flex h-auto min-h-8 min-w-0 shrink items-center gap-2 rounded-lg py-0 pr-2.5 pl-1";
 
 export function AccountIsland(props: {
+  inRail?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onOpenAccountSettings: () => void;
@@ -33,7 +33,7 @@ export function AccountIsland(props: {
   sessionExpired?: boolean;
   onSignIn: (again: boolean) => void;
 }) {
-  const rail = useContext(RailAccountContext);
+  const rail = Boolean(props.inRail) || useContext(RailAccountContext);
   const collapsed = useSidebarCollapsedStore((state) => state.collapsed) || rail;
   const expired = Boolean(props.sessionExpired);
   useStatusMirror();
@@ -76,7 +76,7 @@ export function AccountIsland(props: {
                 open={props.open}
                 showAccountName={!collapsed}
                 presence={presence}
-                className={collapsed ? "size-8 p-0" : rowButtonClass}
+                className={collapsed ? "size-(--ui-control-size) rounded-full p-0" : rowButtonClass}
               />
             </DropdownMenuTrigger>
           </Tooltip>
@@ -107,8 +107,6 @@ export function AccountIsland(props: {
       </DropdownMenu>
     );
 
-  const devicesControl = expired ? null : <DevicesMenu />;
-
   const settingsControl = (
     <IconButton
       label="Settings"
@@ -121,23 +119,17 @@ export function AccountIsland(props: {
     </IconButton>
   );
 
-  const actionsControl = (
-    <div
-      className={
-        collapsed
-          ? "flex flex-col items-center gap-0.5"
-          : "ml-auto flex flex-none items-center gap-0.5"
-      }
-    >
-      {devicesControl}
-      {settingsControl}
-    </div>
+  // In the rail it takes a slot of its own, so it lines up with the places above it.
+  const actionsControl = collapsed ? (
+    <div data-rail-control="settings">{settingsControl}</div>
+  ) : (
+    <div className="ml-auto flex flex-none items-center">{settingsControl}</div>
   );
 
   return (
     <div
       className={
-        collapsed ? "flex flex-col items-center gap-1" : "flex h-8 shrink-0 items-center gap-1.5"
+        collapsed ? "flex flex-col items-center" : "flex h-8 shrink-0 items-center gap-1.5"
       }
       data-browser-toolbar
       data-sidebar
@@ -148,7 +140,7 @@ export function AccountIsland(props: {
       <BannerDialog file={bannerFile} onClose={() => setBannerFile(null)} />
       {picture.dialog}
       <CustomStatusDialog open={statusOpen} onOpenChange={setStatusOpen} />
-      {collapsed ? accountControl : actionsControl}
+      {collapsed ? <div data-rail-control="account">{accountControl}</div> : actionsControl}
     </div>
   );
 }

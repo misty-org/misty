@@ -25,13 +25,15 @@ import { defaults, preferences } from "@/desktop/shell/DesktopLayout/workbench/p
 import { revealDestination } from "@/desktop/shell/DesktopLayout/use_shell_navigation";
 import {
   boardWidths,
+  getWorkspaceCatalog,
   moveWorkspaceSelection,
+  moveWorkspacesToSpace,
   createLocalWorkspace,
   updateLocalWorkspace,
   requestWorkspace,
   workspacePath,
   workspaceRouteId,
-  useWorkspaceCatalog,
+  useSpaceWorkspaces,
   useWorkspaceBoardButton,
   type WorkspaceIntent,
 } from "./catalog";
@@ -114,7 +116,7 @@ function WorkspaceCommandsInScope({
     return () => setBrowserWebviewsSuspended(false, "workbench-workspaces");
   }, [overlaid]);
   const boardWidth = boardWidths.useEntry(scope);
-  const catalog = useWorkspaceCatalog(scope);
+  const catalog = useSpaceWorkspaces(scope);
   const { items, groupBy } = catalog;
   const activity = useWorkspaceCards(boardOpen || intent?.kind === "switch" ? scope : "", catalog);
   const resume = async (id: string, sessionId: string) => {
@@ -188,7 +190,10 @@ function WorkspaceCommandsInScope({
   const activeId = active?.id;
   const tree = useWorkspaceGroups(scope, catalog, activeId, !intent);
   useEffect(() => {
-    if (activeId) updateLocalWorkspace(scope, activeId, { visitedAt: Date.now(), sleeping: false });
+    if (!activeId) return;
+    const entry = getWorkspaceCatalog(scope).items.find((item) => item.id === activeId);
+    if (entry && !entry.sleeping && entry.visitedAt && Date.now() - entry.visitedAt < 2_000) return;
+    updateLocalWorkspace(scope, activeId, { visitedAt: Date.now(), sleeping: false });
   }, [activeId, scope]);
   useEffect(() => {
     if (intent?.kind === "edit" && !editing) setIntent(undefined);
@@ -315,7 +320,7 @@ function WorkspaceCommandsInScope({
         current={current}
         onOpen={visit}
         onRestore={(id) => {
-          updateLocalWorkspace(scope, id, { archived: false });
+          moveWorkspacesToSpace(scope, [id], spaceId);
           visit(id);
         }}
         onCreate={(suggestedName) => setIntent({ kind: "new", suggestedName })}

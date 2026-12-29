@@ -20,6 +20,8 @@ export interface UpdateCalendarSettingsInput {
 }
 
 export interface CalendarRangeResponse {
+  /** Authoritative server UTC timestamp when the range was generated. */
+  server_time?: string;
   settings: CalendarSettingsRecord;
   events: CalendarEventRecord[];
   suggestions: CalendarChangeRecord[];
@@ -261,6 +263,7 @@ export function createCalendarApi(request: ServerRequest) {
         ),
       );
       return {
+        server_time: wireMaybe(res.server_time) ?? undefined,
         settings: settingsOf(res.settings),
         events: wireList(res.events).map(calendarEventOf),
         suggestions: wireList(res.suggestions).map(calendarChangeOf),

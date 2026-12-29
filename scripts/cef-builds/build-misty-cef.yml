@@ -1,0 +1,52 @@
+name: Build Misty CEF
+
+# Drop into a fork of https://github.com/anomalyco/cef-builds at
+# .github/workflows/build-misty-cef.yml alongside scripts/generate-index.mjs.
+# Builds all six desktop CEF minimal distributions with Chrome media codecs,
+# hardware HEVC, AC-3/E-AC-3, Widevine CDM hooks, and a download-cef index.json.
+
+on:
+  workflow_dispatch:
+    inputs:
+      cef_version:
+        description: "CEF version (e.g. 158.0.7+g8900448+chromium-158.0.8127.108)"
+        required: true
+        type: string
+      gn_defines:
+        description: "Extra GN defines appended to anomalyco/cef-builds defaults"
+        required: false
+        default: "enable_platform_hevc=true enable_hevc_parser_and_hw_decoder=true enable_platform_ac3_eac3_audio=true"
+        type: string
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+    with:
+      cef_version: ${{ inputs.cef_version }}
+      gn_defines: ${{ inputs.gn_defines }}
+
+  index:
+    name: Publish download-cef index.json
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      CEF_VERSION: ${{ inputs.cef_version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Generate and upload index.json
+        run: |
+          mkdir -p out
+          gh release download "$CEF_VERSION" --pattern '*_minimal.tar.bz2' --dir out
+          node scripts/generate-index.mjs "$CEF_VERSION" out out/index.json
+          gh release upload "$CEF_VERSION" out/index.json --clobber

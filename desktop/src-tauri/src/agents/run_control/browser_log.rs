@@ -199,8 +199,8 @@ pub async fn agent_browser_log_record<R: Runtime>(
         if let Some(bytes) = picture {
             let directory = base.join(super::step_pictures::safe(&root));
             let name = format!("{}.jpg", uuid::Uuid::new_v4().simple());
-            let saved = ::files::fs::create_dir_all(&directory)
-                .and_then(|()| ::files::fs::write(directory.join(&name), &bytes));
+            let saved = misty_core::files::fs::create_dir_all(&directory)
+                .and_then(|()| misty_core::files::fs::write(directory.join(&name), &bytes));
             if saved.is_ok() {
                 set_picture(&connection, &root, seq, &name).map_err(|error| error.to_string())?;
             }
@@ -269,7 +269,7 @@ pub async fn agent_browser_log_picture<R: Runtime>(
         if !owned {
             return Err("That picture is gone.".into());
         }
-        let bytes = ::files::fs::read(&path).map_err(|_| "That picture is gone.".to_owned())?;
+        let bytes = misty_core::files::fs::read(&path).map_err(|_| "That picture is gone.".to_owned())?;
         Ok(format!(
             "{JPEG}{}",
             base64::engine::general_purpose::STANDARD.encode(bytes)

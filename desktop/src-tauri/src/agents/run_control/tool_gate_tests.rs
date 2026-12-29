@@ -184,9 +184,41 @@ fn chosen_confirm_kinds_are_read_with_the_rest_of_the_settings() {
         )
         .unwrap();
     let read = agent_settings(&store);
-    assert!(read.loaded);
     assert_eq!(read.confirm_kinds.unwrap(), ["send", "delete"]);
-    assert!(!read.app_actions_ask);
     let policy = page_policy(&store, None);
     assert_eq!(policy.confirm_kinds.unwrap(), ["send", "delete"]);
+}
+
+#[test]
+fn a_call_the_owner_agreed_to_is_not_asked_about_twice() {
+    // The background program asked, and the owner said yes to exactly this call.
+    assert!(!still_asks(true, true, true, false));
+    assert!(!still_asks(true, true, false, false));
+    // Work that would be lost was not part of that question.
+    assert!(still_asks(true, true, true, true));
+    // Nobody agreed: the documents decide about other pages, and the rules here about the agent's own work.
+    assert!(!still_asks(true, false, false, false));
+    assert!(still_asks(true, false, true, false));
+    assert!(still_asks(false, false, false, false));
+}
+
+#[test]
+fn a_click_asks_about_every_act_unless_the_run_goes_without_asking() {
+    let (_directory, store) = store_with(&[]);
+    let asks_rest = |tool: &str, bypass: bool| {
+        let id = format!("{tool}-{bypass}");
+        let facts = RunFacts {
+            run_id: "r".into(),
+            account: "a".into(),
+            bypass,
+            ..RunFacts::default()
+        };
+        begin_active(&id, &facts, tool);
+        let asks = page_policy(&store, Some(&id)).ask_rest;
+        end_active(&id);
+        asks
+    };
+    assert!(asks_rest(PAGE_CLICK, false));
+    assert!(!asks_rest(PAGE_CLICK, true));
+    assert!(!asks_rest("browser.steps", false));
 }

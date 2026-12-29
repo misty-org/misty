@@ -88,6 +88,9 @@ export class FieldProblem extends Error {
   }
 }
 
+/** A Space lets in only people with two-factor on, and this person has it off. */
+export class SecondFactorNeeded extends Error {}
+
 /**
  * Everything the account pages ask of the server. A refusal is thrown as an `Error` whose message can
  * be shown as it is.

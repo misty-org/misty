@@ -25,7 +25,7 @@ node tasks/agents_program.ts build --target x86_64-pc-windows-msvc --offline
 
 ```sh
 node --test tasks/agents_program.test.ts tasks/windows_workers.test.ts tasks/run_windows_desktop.test.ts
-cargo test --locked --manifest-path desktop/src-tauri/Cargo.toml -p protocol --lib -- login_item
+cargo test --locked --manifest-path desktop/src-tauri/Cargo.toml -p misty-core --lib -- login_item
 ```
 
 Before a release, also install it on real Windows, check the signatures, use a terminal, and reconnect after restarting the host.

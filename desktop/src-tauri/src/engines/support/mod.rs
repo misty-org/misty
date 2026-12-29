@@ -21,7 +21,7 @@ pub fn state() -> Option<&'static EngineState> {
 
 impl EngineState {
     pub fn open(
-        store: &storage::store::Store,
+        store: &misty_core::storage::store::Store,
         misty_root: &std::path::Path,
         emit: Arc<dyn event_sink::Emit>,
     ) -> Result<Self, String> {

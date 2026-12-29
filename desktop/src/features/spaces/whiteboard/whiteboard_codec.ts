@@ -4,7 +4,7 @@ import type { RoomCodec } from "@/features/spaces/rooms/use_json_room";
 
 export const ELEMENTS_MAP = "elements";
 export const FILES_MAP = "files";
-export const EXCALIDRAW_MIME = "application/vnd.excalidraw+json";
+const EXCALIDRAW_MIME = "application/vnd.excalidraw+json";
 
 export interface StoredElement {
   id: string;
@@ -16,13 +16,6 @@ export interface StoredElement {
 export interface StoredFile {
   id: string;
   [key: string]: unknown;
-}
-
-export function whiteboardScope(doc: Y.Doc): Y.AbstractType<unknown>[] {
-  return [
-    doc.getMap(ELEMENTS_MAP) as unknown as Y.AbstractType<unknown>,
-    doc.getMap(FILES_MAP) as unknown as Y.AbstractType<unknown>,
-  ];
 }
 
 export function loadWhiteboard(doc: Y.Doc, text: string): void {

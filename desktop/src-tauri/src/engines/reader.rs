@@ -7,11 +7,12 @@ use tokio::io::{AsyncBufReadExt, BufReader};
 
 pub(crate) const MAX_LINE_BYTES: usize = 16 * 1024 * 1024;
 pub fn sweep_staging_dirs() {
+    misty_agents::engine::private_files::sweep();
     let home = crate::engines::support::paths::app_home();
     for name in ["claude-staging", "grok-staging", "codex-plan-staging"] {
         let dir = home.join(name);
-        if ::files::fs::exists(&dir) {
-            if let Err(error) = ::files::fs::remove_dir_all(&dir) {
+        if misty_core::files::fs::exists(&dir) {
+            if let Err(error) = misty_core::files::fs::remove_dir_all(&dir) {
                 eprintln!(
                     "[engine] failed to sweep staging dir {}: {error}",
                     dir.display()
@@ -22,10 +23,10 @@ pub fn sweep_staging_dirs() {
 }
 pub(crate) fn cleanup_staged_files(paths: &[PathBuf]) {
     for path in paths {
-        let result = if ::files::fs::is_dir(path) {
-            ::files::fs::remove_dir_all(path)
+        let result = if misty_core::files::fs::is_dir(path) {
+            misty_core::files::fs::remove_dir_all(path)
         } else {
-            ::files::fs::remove_file(path)
+            misty_core::files::fs::remove_file(path)
         };
         if let Err(error) = result {
             if error.kind() != std::io::ErrorKind::NotFound {

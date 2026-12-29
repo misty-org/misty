@@ -11,6 +11,7 @@ import {
   MessageComposer,
   MessageComposerSend,
   type ActionBarItem,
+  type PathLineSegment,
 } from "@misty/ui";
 import { ImagePlus, Plus, ScanLine } from "lucide-react";
 import { MAX_CONTEXT_CHIPS } from "./rich_draft_context";
@@ -61,6 +62,8 @@ export function MistyComposer(props: {
   addMenuItems?: ReactNode;
   items?: ActionBarItem[];
   end?: ReactNode;
+  /** Where the chat works, on the line under the box: its computer, folder and branch. */
+  path?: readonly PathLineSegment[];
   sendControl?: ReactNode;
   disabled?: boolean;
   sendBlocked?: boolean;
@@ -115,7 +118,7 @@ export function MistyComposer(props: {
     }
   };
   const dropZone = useFileDropZone<HTMLDivElement>(accept, {
-    disabled: props.disabled,
+    disabled: props.disabled || !props.onAddFiles,
     onError: props.onError,
     area: true,
   });
@@ -127,23 +130,27 @@ export function MistyComposer(props: {
   const disabled = Boolean(props.disabled || props.sendBlocked || props.busy || !canSend || !ready);
   const addRows = (
     <>
-      <MenuItem
-        icon={ImagePlus}
-        label="Attach files"
-        onSelect={() =>
-          void pickFiles({
-            title: "Attach files",
-            accept: ATTACHABLE,
-            multiple: maxAttachments > 1,
-          }).then((files) => files.length && accept(files))
-        }
-      />
+      {props.onAddFiles ? (
+        <MenuItem
+          icon={ImagePlus}
+          label="Attach files"
+          onSelect={() =>
+            void pickFiles({
+              title: "Attach files",
+              accept: ATTACHABLE,
+              multiple: maxAttachments > 1,
+            }).then((files) => files.length && accept(files))
+          }
+        />
+      ) : null}
       {props.onCapture ? (
         <MenuItem icon={ScanLine} label="Capture part of the screen" onSelect={props.onCapture} />
       ) : null}
       {props.addMenuItems}
     </>
   );
+  // Some chats take words only, and an empty menu says nothing.
+  const canAdd = Boolean(props.onAddFiles || props.onCapture || props.addMenuItems);
   const add: ActionBarItem = {
     id: "add",
     icon: Plus,
@@ -306,7 +313,8 @@ export function MistyComposer(props: {
           ) : null
         }
         overlay={props.popup}
-        items={[add, ...(props.items ?? [])]}
+        path={props.path}
+        items={[...(canAdd ? [add] : []), ...(props.items ?? [])]}
         end={
           <>
             {props.end}

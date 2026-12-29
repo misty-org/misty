@@ -12,6 +12,21 @@ describe("Top-level Chats and Work routes", () => {
     });
     expect(isRetiredWebRoute(route)).toBe(false);
   });
+  it("opens /library as its own Library surface and labels Space social as Social", () => {
+    expect(workspaceSurfaceFromRoute("/library")).toMatchObject({
+      surfaceId: "chats",
+      groupKey: "app:library",
+      instanceKey: "library",
+      instancePolicy: "single",
+      title: "Library",
+      route: "/library",
+    });
+    expect(workspaceSurfaceFromRoute("/spaces/family/social")).toMatchObject({
+      surfaceId: "space",
+      groupKey: "space:family:social",
+      title: "Social",
+    });
+  });
   it.each(["/home", "/home/friends", "/home/messages/dm_1", "/home/library", "/home/agents"])(
     "treats legacy %s as retired",
     (route) => {
@@ -42,17 +57,23 @@ describe("browser workspace deep links", () => {
   it("no longer opens the old /apps/files link as a tool", () => {
     expect(workspaceSurfaceFromRoute("/apps/files?path=%2FUsers%2Fada")).toBeNull();
   });
-  it.each(["/browser", "/editor?workspace=local-1", "/files?path=%2FUsers%2Fada"])(
-    "opens Work for a saved %s tab, a page that is gone",
-    (route) => {
-      expect(workspaceSurfaceFromRoute(route)).toMatchObject({
-        surfaceId: "work",
-        instanceKey: "workbench",
-        instancePolicy: "single",
-        title: "Work",
-      });
-    },
-  );
+  it.each([
+    ["/browser", "browser"],
+    ["/files?path=%2FUsers%2Fada", "files"],
+  ])("opens %s as a page of its own", (route, instanceKey) => {
+    expect(workspaceSurfaceFromRoute(route)).toMatchObject({
+      instanceKey,
+      instancePolicy: "single",
+    });
+  });
+  it("opens Build for a saved Editor tab, a page that is gone", () => {
+    expect(workspaceSurfaceFromRoute("/editor?workspace=local-1")).toMatchObject({
+      surfaceId: "work",
+      instanceKey: "workbench",
+      instancePolicy: "single",
+      title: "Build",
+    });
+  });
   it("keeps agent run links intact", () => {
     expect(workspaceSurfaceFromRoute("/agents?run=task-1")).toMatchObject({
       surfaceId: "agents",

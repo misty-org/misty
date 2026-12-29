@@ -22,7 +22,7 @@ function SignIns() {
       {!sites ? (
         <PaneLoading inline label="Loading your sign-ins" />
       ) : sites.length ? (
-        <div className="-mx-1.5 flex max-h-72 flex-col overflow-y-auto">
+        <div className="-mx-(--ui-row-inset) flex max-h-72 flex-col overflow-y-auto">
           {sites.map(({ site, allowed }) => (
             <ListRow
               key={site}
@@ -39,7 +39,7 @@ function SignIns() {
           ))}
         </div>
       ) : (
-        <Text size="control" tone="muted">
+        <Text size="control" tone="muted" wrap>
           Sign in to a site in Browser and it shows up here.
         </Text>
       )}

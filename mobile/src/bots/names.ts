@@ -16,5 +16,5 @@ export function useDeviceName() {
 /** The name of one of my Bots, from its ID. */
 export function useBotName() {
   const bots = useBots((state) => state.bots);
-  return useCallback((id: string) => bots.find((bot) => bot.id === id)?.name ?? "A deleted Bot", [bots]);
+  return useCallback((id: string) => (id ? (bots.find((bot) => bot.id === id)?.name ?? "A deleted Bot") : "One of my chats"), [bots]);
 }

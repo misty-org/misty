@@ -1,6 +1,7 @@
 import {
   createHostConnection,
   hostMessageTypes,
+  type HostConnectionPort,
   type HostStreamHandlers,
 } from "@misty/work/host/host_connection";
 import type { HostStreamHandle } from "@misty/work/host/host_types";
@@ -154,17 +155,22 @@ export const useRemoteDevicesStore = create<RemoteDevicesState>((set, get) => ({
 
 export const useHostsStore = useRemoteDevicesStore;
 
-const connection = createHostConnection({
-  send: sendRealtimeMessage,
-  sign: async ({ requestId, targetDeviceId, op, args }) =>
-    invoke<string>("auth_host_proof", {
-      apiBase: await resolveAPIBase(),
-      requestId,
-      targetDeviceId,
-      op,
-      args,
-    }),
-});
+/** Signs what this device asks of a computer, so that computer knows who asks. */
+export const signHostRequest: HostConnectionPort["sign"] = async ({
+  requestId,
+  targetDeviceId,
+  op,
+  args,
+}) =>
+  invoke<string>("auth_host_proof", {
+    apiBase: await resolveAPIBase(),
+    requestId,
+    targetDeviceId,
+    op,
+    args,
+  });
+
+const connection = createHostConnection({ send: sendRealtimeMessage, sign: signHostRequest });
 
 export function installRemoteControlRealtime(): void {
   if (installed) return;

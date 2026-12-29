@@ -1,15 +1,17 @@
 import { useMemo, useRef, useState } from "react";
-import { CalendarPlus, Search } from "lucide-react";
 import {
   CalendarMonthGrid,
   CalendarWeekGrid,
   ErrorState,
   FramedPage,
-  IconButton,
   Portal,
   PaneLoading,
+  SearchField,
   Text,
   dayDate,
+  parseDateQuery,
+  serverNow,
+  useNow,
   type CalendarRange,
   type DayString,
 } from "@misty/ui";
@@ -26,6 +28,7 @@ import { draftId, gridIdOf, shownCalendarItems } from "./calendar_shown_items";
 import type { CalendarPageProps, CalendarTask } from "./calendar_tasks";
 import { CalendarRepeatDialog } from "./CalendarRepeatDialog";
 import { isFirstRepeat, repeatDayOf } from "./calendar_repeats";
+import { CalendarSearch } from "./CalendarSearch";
 import { CalendarSettingsDialog } from "./CalendarSettingsDialog";
 import { failed } from "./CalendarSidePanel";
 import { CalendarSidebar } from "./CalendarSidebar";
@@ -56,7 +59,9 @@ const noTasks: readonly CalendarTask[] = [];
 export function CalendarPage({
   toolbar,
   toolbarLine,
+  sidebarHeaderSlot,
   sidebarSlot,
+  onShowSidebar,
   end,
   tasks,
   spaces,
@@ -90,11 +95,12 @@ export function CalendarPage({
   const root = useRef<HTMLDivElement>(null);
   const searchBox = useRef<HTMLInputElement>(null);
 
+  const now = useNow();
   const timezone = settings?.timezone || DEFAULT_CALENDAR_SETTINGS.timezone;
-  const today = wallTimeOf(new Date().toISOString(), timezone).day as DayString;
+  const today = wallTimeOf(new Date(now).toISOString(), timezone).day as DayString;
   const writing = useCalendarDraft(timezone);
   const { draft, setDraft, madeId, leaveDraft } = writing;
-  const { day, range } = useCalendarDays(look);
+  const { day, range } = useCalendarDays(look, today);
   const month = look.view === "month";
 
   const grid = useMemo(
@@ -167,11 +173,22 @@ export function CalendarPage({
   const addNew = () => {
     const visible = today >= range.from && today < shiftDayString(range.from, range.days);
     const at = visible && !month ? today : day;
-    const now = minutesOf(wallTimeOf(new Date().toISOString(), timezone).clock);
-    const minute = at === today ? Math.min(Math.ceil(now / 30) * 30, 23 * 60) : 10 * 60;
+    const nowMinutes = minutesOf(wallTimeOf(new Date(serverNow()).toISOString(), timezone).clock);
+    const minute = at === today ? Math.min(Math.ceil(nowMinutes / 30) * 30, 23 * 60) : 10 * 60;
     startDraft(draftFields(at, minute));
   };
   const search = () => {
+    if (sidebarHeaderSlot) {
+      requestAnimationFrame(() => searchBox.current?.focus());
+      return;
+    }
+    if (onShowSidebar) {
+      onShowSidebar();
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => searchBox.current?.focus()),
+      );
+      return;
+    }
     changeLook({ panel: true });
     end?.onClose?.();
     close();
@@ -316,25 +333,14 @@ export function CalendarPage({
             look={look}
             day={day}
             today={today}
-            start={
-              <>
-                <Text as="h1" size="body" weight="semibold" tone="bright" className="m-0 pl-2">
-                  {monthFormat.format(dayDate(titleDay))}
-                </Text>
-                <IconButton label="Search the calendar" onClick={search}>
-                  <Search />
-                </IconButton>
-                <IconButton label="New item" onClick={addNew}>
-                  <CalendarPlus />
-                </IconButton>
-              </>
-            }
+            title={monthFormat.format(dayDate(titleDay))}
             go={go}
             onLook={changeLook}
+            onNew={addNew}
+            onSearch={sidebarHeaderSlot ? undefined : search}
             onOpenSettings={() => setSettingsOpen(true)}
           />
         }
-        headerLine={false}
         end={
           end ??
           (look.panel
@@ -345,10 +351,10 @@ export function CalendarPage({
                 minWidth: 264,
                 maxWidth: 480,
                 narrow: somethingOpen ? "cover" : "hide",
-                headerLine: false,
                 header: (
                   <CalendarDetailsBar
                     open={somethingOpen ? openHeader : undefined}
+                    showSearch={!sidebarHeaderSlot}
                     searchBox={searchBox}
                     query={query}
                     onQuery={setQuery}
@@ -358,7 +364,7 @@ export function CalendarPage({
                 ),
                 content: itemBody ?? (
                   <CalendarDetails
-                    query={query}
+                    query={sidebarHeaderSlot ? "" : query}
                     timezone={timezone}
                     tasks={tasks}
                     dueItems={grid.dueItems}
@@ -410,6 +416,28 @@ export function CalendarPage({
           )}
         </div>
       </FramedPage>
+      {sidebarHeaderSlot ? (
+        <Portal container={sidebarHeaderSlot}>
+          <SearchField
+            ref={searchBox}
+            wide
+            aria-label="Search the calendar"
+            placeholder="Search or jump to date"
+            containerClassName="flex-1"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onClear={() => setQuery("")}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter") return;
+              const jumped = parseDateQuery(query, { now: new Date(serverNow()) });
+              if (!jumped) return;
+              event.preventDefault();
+              go(jumped);
+              setQuery("");
+            }}
+          />
+        </Portal>
+      ) : null}
       {sidebarSlot ? (
         <Portal container={sidebarSlot}>
           <CalendarSidebar
@@ -430,6 +458,30 @@ export function CalendarPage({
             openTaskId={openTaskId}
             onOpenTask={openTask}
             onPlanTask={onPlanTask}
+            search={
+              query.trim() ? (
+                <CalendarSearch
+                  query={query}
+                  timezone={timezone}
+                  tasks={tasks}
+                  onJump={(jumped) => {
+                    go(jumped);
+                    setQuery("");
+                  }}
+                  onOpenTask={(task) => {
+                    if (task.due) go(task.due);
+                    openTask(task.id);
+                    setQuery("");
+                  }}
+                  onOpen={({ record, day: foundDay }) => {
+                    go(foundDay);
+                    setPressedId("");
+                    selectEvent(record.id);
+                    setQuery("");
+                  }}
+                />
+              ) : undefined
+            }
           />
         </Portal>
       ) : null}

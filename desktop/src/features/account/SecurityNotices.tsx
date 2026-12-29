@@ -4,6 +4,7 @@ import { subscribeAccountEvents } from "@/api/account_events";
 import type { AccountEvent } from "@/api/account_event_model";
 import { isLinkTargetWindow } from "@/features/app-windows";
 import { openSettings } from "@/features/settings";
+import { openHubSection } from "@/shared/lib/hub_route";
 import { deviceTrustAPI } from "./api/device_trust";
 import { DeviceNotConfirmedError, registerThisDevice } from "./devices/confirm_this_device";
 import { useAuth } from "./sessions/auth_state";
@@ -47,7 +48,7 @@ async function confirmationRequested(event: AccountEvent) {
   notify({
     id: confirmNotice(event.id),
     message: `${event.name || "A new device"} signed in and waits to be confirmed`,
-    action: { label: "Confirm", onSelect: () => openSettings("sessions") },
+    action: { label: "Confirm", onSelect: () => openHubSection("connections") },
   });
 }
 

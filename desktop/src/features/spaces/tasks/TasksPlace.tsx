@@ -31,7 +31,6 @@ export function TasksPlace({
   views,
   lead,
   touch,
-  calendarSlot,
   onExternalIssues,
   startRepositoryWorkspace,
   onLink,
@@ -42,7 +41,6 @@ export function TasksPlace({
   views: ReturnType<typeof taskViews>;
   lead: ReactNode;
   touch: boolean;
-  calendarSlot: HTMLElement | null;
   onExternalIssues?(): void;
   startRepositoryWorkspace?: StartRepositoryWorkspace;
   /** Links a repository to a team that has none. */
@@ -124,7 +122,6 @@ export function TasksPlace({
         menu={menu}
         filtering={filtering}
         onSearch={search}
-        calendarSlot={calendarSlot}
         end={side()}
         touch={touch}
       />

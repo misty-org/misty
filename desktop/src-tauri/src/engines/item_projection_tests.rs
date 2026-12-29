@@ -1,9 +1,9 @@
-use engine::adapter::{RequestAnswer, TurnInput};
-use engine::approvals::ApprovalDecision;
-use engine::claude::translate::{Effect, State};
-use engine::gate::GateVerdict;
-use engine::items::InputIntent;
-use engine::{RequestId, ThreadId, TurnId};
+use misty_agents::engine::adapter::{RequestAnswer, TurnInput};
+use misty_agents::engine::approvals::ApprovalDecision;
+use misty_agents::engine::claude::translate::{Effect, State};
+use misty_agents::engine::gate::GateVerdict;
+use misty_agents::engine::items::InputIntent;
+use misty_agents::engine::{RequestId, ThreadId, TurnId};
 use serde_json::Value;
 
 use super::*;
@@ -97,7 +97,7 @@ fn a_plain_answer_projects_to_the_events_the_bridge_reads() {
     played.start("t1", "Reply with exactly the word: ready");
     played.play(
         &inbound(include_str!(
-            "../../crates/engine/testdata/claude/plain_answer.ndjson"
+            "../../crates/misty-agents/testdata/claude/plain_answer.ndjson"
         )),
         true,
     );
@@ -115,7 +115,7 @@ fn a_command_and_its_approval_project_to_tool_rows_and_a_waiting_status() {
     let mut played = Played::new();
     played.start("t1", "run it");
     let frames = inbound(include_str!(
-        "../../crates/engine/testdata/claude/command_allow_once.ndjson"
+        "../../crates/misty-agents/testdata/claude/command_allow_once.ndjson"
     ));
     let asked_at = frames
         .iter()
@@ -165,7 +165,7 @@ fn a_subagent_projects_to_helper_events() {
     played.start("t1", "start a subagent");
     played.play(
         &inbound(include_str!(
-            "../../crates/engine/testdata/claude/subagent.ndjson"
+            "../../crates/misty-agents/testdata/claude/subagent.ndjson"
         )),
         false,
     );
@@ -183,12 +183,12 @@ fn a_continuation_after_the_turn_reopens_the_run() {
     let mut projector = Projector::default();
     projector.expect_turn(&TurnId::from("t1"));
     let record = |turn: &str| {
-        let mut record = engine::output::TurnRecord::new(
+        let mut record = misty_agents::engine::output::TurnRecord::new(
             ThreadId::from("thread"),
             TurnId::from(turn),
             Some("ana".into()),
         );
-        record.status = engine::output::TurnStatus::Running;
+        record.status = misty_agents::engine::output::TurnStatus::Running;
         EngineOutput::TurnUpdated(record)
     };
     assert!(projector.project(&record("t1")).is_empty());
@@ -201,7 +201,7 @@ fn every_output_travels_as_items_and_the_session_only_as_its_model() {
     let mut played = Played::new();
     played.start("t1", "Reply with exactly the word: ready");
     let frames = inbound(include_str!(
-        "../../crates/engine/testdata/claude/plain_answer.ndjson"
+        "../../crates/misty-agents/testdata/claude/plain_answer.ndjson"
     ));
     let mut projector = Projector::default();
     projector.expect_turn(&TurnId::from("t1"));

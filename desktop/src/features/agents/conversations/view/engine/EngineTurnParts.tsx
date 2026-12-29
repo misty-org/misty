@@ -12,7 +12,7 @@ export function EngineAsks(props: {
   const plan = turn.plan && (turn.plan.markdown.trim() || !turn.ended) ? turn.plan : undefined;
   if (!turn.questions.length && !plan) return null;
   return (
-    <div className="my-3 grid gap-2.5">
+    <div className="grid gap-3">
       {turn.questions.map((item) => (
         <EngineQuestionCard key={item.id} runId={props.runId} item={item} />
       ))}

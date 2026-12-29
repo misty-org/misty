@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { CalendarPlus, SlidersHorizontal } from "lucide-react";
 import { IconButton, ListRow, MonthGrid, SectionHeading, TagDot, type DayString } from "@misty/ui";
 import { calendarKindIds, calendarKinds, type CalendarKindId } from "./calendar_kinds";
@@ -56,10 +56,13 @@ export function CalendarSidebar(props: {
   openTaskId: string | null;
   onOpenTask: (taskId: string) => void;
   onPlanTask: (taskId: string) => void;
+  /** Live search results shown in place of the sidebar body while typing. */
+  search?: ReactNode;
 }) {
   // The month follows the day shown, until its arrows browse away from it.
   const [browsed, setBrowsed] = useState({ from: props.day, month: props.day });
   const month = browsed.from === props.day ? browsed.month : props.day;
+  if (props.search) return <div className="flex min-h-0 flex-1 flex-col">{props.search}</div>;
   return (
     <div className="flex flex-col gap-2">
       <div>

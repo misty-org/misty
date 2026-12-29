@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ListTodo } from "lucide-react";
+import { CalendarDays, ListTodo } from "lucide-react";
 import {
   EmptyState,
   ListRow,
@@ -7,6 +7,8 @@ import {
   TagDot,
   formatClock,
   dayDate,
+  parseDateQuery,
+  serverNow,
   type DayString,
 } from "@misty/ui";
 import type { CalendarEventRecord } from "@misty/work/calendar/calendar_types";
@@ -40,17 +42,18 @@ function shownAt(record: CalendarEventRecord, now: number, timezone: string): st
 }
 
 /**
- * Tasks and items with the words typed. Items are looked for in their title and note, a year either
- * side of today, soonest first.
+ * Tasks, items, and date jumps matching the typed query. Items are searched across their title and
+ * note a year either side of today, closest-to-now first.
  */
 export function CalendarSearch(props: {
   query: string;
   timezone: string;
   tasks: readonly CalendarTask[];
+  onJump?: (day: DayString) => void;
   onOpen: (found: CalendarFound) => void;
   onOpenTask: (task: CalendarTask) => void;
 }) {
-  const [now] = useState(() => Date.now());
+  const [now] = useState(() => serverNow());
   const [events, setEvents] = useState<readonly CalendarEventRecord[] | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -70,6 +73,10 @@ export function CalendarSearch(props: {
   }, [now]);
 
   const words = props.query.trim().toLowerCase();
+  const parsedDay = useMemo(
+    () => (props.onJump ? parseDateQuery(props.query, { now: new Date(now) }) : null),
+    [props.query, props.onJump, now],
+  );
   const found = useMemo(
     () =>
       (events ?? [])
@@ -87,11 +94,22 @@ export function CalendarSearch(props: {
     .filter((task) => `${task.key} ${task.title}`.toLowerCase().includes(words))
     .slice(0, 10);
 
-  if (error) return <EmptyState inline explain title="Search didn't work" line={error} />;
-  if (!events) return <PaneLoading label="Search" inline />;
-  if (!found.length && !tasks.length) return <EmptyState inline title="Nothing found" />;
+  const jumpRow =
+    parsedDay && props.onJump ? (
+      <ListRow
+        label={`Go to ${dayFormat.format(dayDate(parsedDay))}`}
+        leading={CalendarDays}
+        description="Jump to this day"
+        onOpen={() => props.onJump?.(parsedDay)}
+      />
+    ) : null;
+
+  if (error && !jumpRow) return <EmptyState inline explain title="Search didn't work" line={error} />;
+  if (!events && !jumpRow) return <PaneLoading label="Search" inline />;
+  if (!jumpRow && !found.length && !tasks.length) return <EmptyState inline title="Nothing found" />;
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 py-1.5">
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto py-1">
+      {jumpRow}
       {tasks.map((task) => (
         <ListRow
           key={task.id}
@@ -114,6 +132,7 @@ export function CalendarSearch(props: {
           />
         );
       })}
+      {!events && jumpRow ? <PaneLoading label="Search" inline /> : null}
     </div>
   );
 }

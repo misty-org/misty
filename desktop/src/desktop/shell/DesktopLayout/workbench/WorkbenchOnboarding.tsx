@@ -8,6 +8,7 @@ import {
   type WorkspaceView,
 } from "@/features/app-windows";
 import { openSettings, useSettingsStore } from "@/features/settings";
+import { openHubSection } from "@/shared/lib/hub_route";
 import {
   spaceTasksPath,
   useTeamListResource,
@@ -94,7 +95,7 @@ function Checklist({ owner, progress, spaceId, worktreeCount = 0, onOpen }: Cont
       done: !!engine,
       description: "Pick a local CLI for new agent sessions.",
       action: "Open",
-      onSelect: () => openSettings("engines-clis"),
+      onSelect: () => openHubSection("engines-clis"),
     },
     {
       id: "agent-capabilities",

@@ -92,7 +92,11 @@ impl PageHost for TabHost<'_> {
 
     async fn approve(&self, kind: &str, control: &str, reason: &str) -> Approval {
         let origin = confirm::page_origin(self.view);
-        if !confirm::asks(self.request, kind) || confirm::covered(self.request, &origin, kind) {
+        let rest = kind.is_empty() && !reason.is_empty() && self.request.policy.ask_rest;
+        let kind = if rest { confirm::OTHER_KIND } else { kind };
+        if !rest
+            && (!confirm::asks(self.request, kind) || confirm::covered(self.request, &origin, kind))
+        {
             return Approval::Unasked;
         }
         match confirm::ask(self.app, self.view, self.request, kind, control, reason).await {

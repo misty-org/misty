@@ -7,7 +7,7 @@ const OUTPUT_LIMIT: usize = 64 << 20;
 fn engine_command(engine: &str) -> tokio::process::Command {
     let mut command = command_for_binary(&engine_bin(engine));
     let codex_home = (crate::config::host::host().codex_home)();
-    if engine == "codex" && ::files::fs::exists(&codex_home) {
+    if engine == "codex" && misty_core::files::fs::exists(&codex_home) {
         command.env("CODEX_HOME", codex_home);
     }
     command
@@ -51,8 +51,8 @@ fn engine_label(engine: &str) -> &'static str {
         "pi" => "Pi",
         "muse" => "Muse",
         "fx" => "fx",
-        other => engine::EngineKind::from_id(other)
-            .map_or("The engine", engine::EngineKind::display_name),
+        other => misty_agents::engine::EngineKind::from_id(other)
+            .map_or("The engine", misty_agents::engine::EngineKind::display_name),
     }
 }
 

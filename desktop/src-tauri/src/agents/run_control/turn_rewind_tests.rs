@@ -1,4 +1,4 @@
-use project::run_snapshots::Record;
+use misty_core::project::run_snapshots::Record;
 use serde_json::json;
 
 use super::*;

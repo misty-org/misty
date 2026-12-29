@@ -1,5 +1,8 @@
 import { useCallback, useMemo } from "react";
 import { create } from "zustand";
+import { toHex } from "@misty/work/hashes/sha256";
+import { uploadAttachment, type QueuedAttachment } from "@misty/work/host/queued_messages";
+import { apiRequest } from "@/api/client/request";
 import {
   attachmentDataUrl,
   mostDraftAttachments,
@@ -63,3 +66,15 @@ export function useChatFiles(...where: string[]) {
   );
   return { files: attachments, setFiles, composer };
 }
+
+/** Sends files ahead of the message they go with, for a computer that reads them from the server. */
+export const uploadFiles = (files: readonly ChatFile[]): Promise<QueuedAttachment[]> =>
+  Promise.all(
+    files.map(async ({ name, mimeType, previewUrl }) => {
+      // The page's own network rules don't let it fetch a data: address.
+      const content = atob(previewUrl.slice(previewUrl.indexOf(",") + 1));
+      const bytes = Uint8Array.from(content, (letter) => letter.charCodeAt(0));
+      const sha256 = toHex(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)));
+      return uploadAttachment(apiRequest, { name, mime: mimeType, sha256, bytes });
+    }),
+  );

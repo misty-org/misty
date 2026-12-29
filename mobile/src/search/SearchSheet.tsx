@@ -15,7 +15,7 @@ import { searchKinds, type PhoneHit, type PhoneSearchKind } from "./hits";
 import { useLocalHits } from "./use_local_hits";
 import { useRemoteHits } from "./use_remote_hits";
 
-/** Finds anything in Misty: work, chats, messages, tasks, files, memory, skills and settings. */
+/** Finds anything in Misty: work, chats, messages, tasks, files, skills and settings. */
 export function SearchSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const navigation = useNavigation<PagesNavigation>();
   const [raw, setRaw] = useState("");

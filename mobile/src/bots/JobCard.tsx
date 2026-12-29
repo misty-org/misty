@@ -1,7 +1,7 @@
 import type { BotJobRecord, BotJobState } from "@misty/work/bots/bot_job_types";
 import { formatDurationSeconds } from "@misty/work/bots/bot_job_words";
 import { formatDollarsCents } from "@misty/work/bots/bot_card_words";
-import { Badge, Button, GroupRow, Notice, Text } from "@misty/ui-native";
+import { Badge, Button, GroupRow, Notice } from "@misty/ui-native";
 import { Square } from "lucide-react-native";
 import { View } from "react-native";
 import { useDoing } from "@/model/asked";
@@ -24,24 +24,14 @@ export const jobIsOpen = ({ state }: BotJobRecord) => state === "running" || sta
 /** How long a job worked and what that cost, as far as Misty can tell. */
 export const jobSpent = (seconds: number, cents: number | null) => [`Working time ${formatDurationSeconds(seconds)}`, formatDollarsCents(cents) && `estimated cost ${formatDollarsCents(cents)}`].filter(Boolean).join(", ");
 
-/** What to do about a job that hasn't ended: stop it, or stop waiting for the computer it was cut off on. */
+/** Stops a job that hasn't ended, with every agent it started. */
 export function JobActions({ job }: { job: BotJobRecord }) {
-  const nameOf = useDeviceName();
   const { doing, problem, run } = useDoing();
-  const interrupted = job.state === "interrupted";
-  if (!interrupted && !jobIsOpen(job)) return null;
+  if (!jobIsOpen(job)) return null;
   return (
     <View className="gap-2 px-3">
       {problem ? <Notice tone="error" message={problem} /> : null}
-      {interrupted ? <Text size="meta" tone="waiting" className="px-1">{`It was cut off on ${nameOf(job.device_id)}. It isn't moved to another computer on its own: continue it from the chat.`}</Text> : null}
-      <Button
-        size="lg"
-        variant={interrupted ? "secondary" : "danger"}
-        icon={Square}
-        label={interrupted ? `Stop waiting for ${nameOf(job.device_id)}` : "Stop job"}
-        busy={Boolean(doing)}
-        onPress={() => void run("stop", () => (interrupted ? useBots.getState().stopWaiting(job) : useBots.getState().stopJob(job)))}
-      />
+      <Button size="lg" variant="danger" icon={Square} label="Stop job" busy={Boolean(doing)} onPress={() => void run("stop", () => useBots.getState().stopJob(job))} />
     </View>
   );
 }

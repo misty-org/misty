@@ -6,13 +6,16 @@ import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAsked, useDoing, workspaceGone } from "@/model/asked";
+import { currentSpaceId } from "@/model/chat_store";
 import { useStore } from "@/model/store";
 import { askWorkspaces, useWorkspaceTree } from "@/model/workspace_store";
 import type { Workspace } from "@/model/types";
 import { useWorkspace } from "@/repository/AskedPage";
 import type { Pages, PagesNavigation } from "@/shell/pages";
+import { ConversationRow } from "@/work/ConversationRow";
 import { NewConversationSheet } from "@/work/NewConversationSheet";
 import { BranchSheet } from "./BranchSheet";
+import { KeptWorkspace } from "./KeptWorkspace";
 import { ThreadList } from "./ThreadList";
 import { WorkspaceMenu } from "./WorkspaceMenu";
 import { CheckoutRow } from "./WorkspacesScreen";
@@ -20,11 +23,32 @@ import { CheckoutRow } from "./WorkspacesScreen";
 /** A workspace: its branch, files and shell on its computer, its repository's other worktrees, and what was worked on in it. */
 export function WorkspaceScreen({ route, navigation }: NativeStackScreenProps<Pages, "Workspace">) {
   const { workspace } = useWorkspace(route.params.id);
+  if (workspace?.leftSpace) return <Kept workspace={workspace} navigation={navigation} />;
   if (workspace) return <Opened key={workspace.id} workspace={workspace} problem={route.params.problem} navigation={navigation} />;
   return (
     <View className="flex-1 bg-charcoal-bg">
       <PageHeader title="Workspace" onBack={navigation.goBack} />
       <EmptyState title={workspaceGone} />
+    </View>
+  );
+}
+
+/** What was worked on in a workspace kept from a Space the person left. It is only read here, until it is brought back. */
+function Kept({ workspace, navigation }: { workspace: Workspace; navigation: PagesNavigation }) {
+  const { computer } = useWorkspace(workspace.id);
+  const { bottom } = useSafeAreaInsets();
+  const conversations = useStore((state) => state.conversations).filter((item) => item.workspace_id === workspace.id);
+  return (
+    <View className="flex-1 bg-charcoal-bg">
+      <PageHeader title={workspace.name} line={computer?.name} onBack={navigation.goBack} />
+      <ScrollView className="flex-1" contentContainerClassName="w-full max-w-3xl self-center gap-4 pt-3" contentContainerStyle={{ paddingBottom: bottom + 18 }}>
+        <KeptWorkspace workspace={workspace} className="mx-3" />
+        <View>
+          <SectionHeading title="Conversations" />
+          {conversations.map((item) => <ConversationRow key={item.id} conversation={item} onPress={() => navigation.navigate("Conversation", { id: item.id })} />)}
+          {conversations.length ? null : <Text size="meta" tone="muted" className="px-4">Nothing was worked on in it.</Text>}
+        </View>
+      </ScrollView>
     </View>
   );
 }
@@ -98,7 +122,7 @@ function Opened({ workspace, problem: made, navigation }: { workspace: Workspace
               const open = () =>
                 item.workspace
                   ? navigation.push("Workspace", { id: item.workspace })
-                  : void run(item.id, async () => navigation.push("Workspace", { id: (await askWorkspaces(workspace.computerId, "workspaces.add", { checkout: item.id })).workspace.id }));
+                  : void run(item.id, async () => navigation.push("Workspace", { id: (await askWorkspaces(workspace.computerId, "workspaces.add", { checkout: item.id, space: workspace.spaceId ?? currentSpaceId() })).workspace.id }));
               const end = doing === item.id ? <Spinner /> : checkoutNote(item) === "default" ? <Text size="meta" tone="muted">Main folder</Text> : undefined;
               return item.main ? (
                 <NavRow key={item.id} mark={<Icon icon={FolderGit2} color="cream-muted" />} label={item.name} end={end} onPress={open} />

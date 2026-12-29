@@ -1,4 +1,3 @@
-// Interactive terminal agents do not become structured chat engines.
 import {
   listTerminalAgents,
   type InstalledTerminalAgent,
@@ -8,10 +7,11 @@ import { hasChat } from "@misty/work/engines/engine_names";
 import { ENGINE_NAMES, OFFERED_ENGINES } from "@/features/engine-config/channels";
 import { geminiRequirement, supportedGemini } from "@/features/engine-config/gemini";
 
-export async function availableTerminalAgents(scope: string) {
+/** The installed agents beyond the standard engines. Misty only offers one it can chat with. */
+export async function availableExtraAgents(scope: string) {
   if (!scope) return [];
   try {
-    return await listTerminalAgents(scope);
+    return (await listTerminalAgents(scope)).filter((agent) => hasChat(agent.id));
   } catch {
     // Older hosts know only the original engine inventory. Never guess an executable.
     return [];
@@ -29,8 +29,6 @@ interface Agent {
   installed: boolean;
   version?: string | null;
   unavailable?: string;
-  /** It works only in its own terminal, so a chat with it can't start. */
-  terminalOnly?: boolean;
 }
 export function workspaceAgents(
   engines: readonly EngineInfo[] | undefined,
@@ -49,8 +47,7 @@ export function workspaceAgents(
           : undefined,
     };
   });
-  return [
-    ...standard,
-    ...extras.map(({ id, name }) => ({ id, name, installed: true, terminalOnly: !hasChat(id) })),
-  ].sort((a, b) => Number(b.installed) - Number(a.installed));
+  return [...standard, ...extras.map(({ id, name }) => ({ id, name, installed: true }))].sort(
+    (a, b) => Number(b.installed) - Number(a.installed),
+  );
 }

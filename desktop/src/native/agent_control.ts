@@ -41,8 +41,8 @@ export function recordLocalDeviceRevocation(params: {
   return invoke<void>("agent_control_revoke_device_local", params);
 }
 
-export function stopAllBotsLocal(accountId: string): Promise<{ stopped_runs: number }> {
-  return invoke<{ stopped_runs: number }>("agent_control_stop_all_bots", { accountId });
+export function stopAllBotsLocal(accountId: string): Promise<{ stoppedRuns: number }> {
+  return invoke<{ stoppedRuns: number }>("agent_control_stop_all_bots", { accountId });
 }
 
 export function listBotSitesLocal(params: {
@@ -56,8 +56,18 @@ export function openBotSiteSignIn(params: {
   accountId: string;
   botId: string;
   origin: string;
-}): Promise<{ tab_id: string }> {
-  return invoke<{ tab_id: string }>("bot_browser_open_signin", params);
+}): Promise<{ tabId: string }> {
+  return invoke<{ tabId: string }>("bot_browser_open_signin", params);
+}
+
+/** Closes the page the owner signed in on and lets the Bot go on. Its password is never seen. */
+export function finishBotSiteSignIn(params: {
+  accountId: string;
+  botId: string;
+  tabId: string;
+  done: boolean;
+}): Promise<void> {
+  return invoke<void>("bot_browser_finish_signin", params);
 }
 
 export function clearBotSiteSignIn(params: {

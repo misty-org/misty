@@ -22,7 +22,7 @@ pub struct SharedSkillEntry {
 }
 
 fn updated_at(path: &Path) -> Option<u64> {
-    let modified = ::files::fs::metadata(path).ok()?.modified().ok()?;
+    let modified = misty_core::files::fs::metadata(path).ok()?.modified().ok()?;
     Some(
         modified
             .duration_since(std::time::UNIX_EPOCH)
@@ -54,7 +54,7 @@ fn engine_skills(engine: &str, home: &Path, project: Option<&Path>) -> Vec<Share
 }
 
 fn parse_skill_md(path: &Path, scope: &str) -> Option<SharedSkillEntry> {
-    let raw = ::files::fs::read_to_string(path).ok()?;
+    let raw = misty_core::files::fs::read_to_string(path).ok()?;
     let mut name = path
         .parent()
         .and_then(|p| p.file_name())
@@ -93,12 +93,12 @@ fn parse_skill_md(path: &Path, scope: &str) -> Option<SharedSkillEntry> {
 }
 
 fn scan_skills_root(root: &Path, scope: &str, out: &mut Vec<SharedSkillEntry>) {
-    let Ok(entries) = ::files::fs::read_dir(root) else {
+    let Ok(entries) = misty_core::files::fs::read_dir(root) else {
         return;
     };
     for entry in entries.flatten() {
         let skill_md = entry.path().join("SKILL.md");
-        if ::files::fs::is_file(&skill_md) {
+        if misty_core::files::fs::is_file(&skill_md) {
             if let Some(parsed) = parse_skill_md(&skill_md, scope) {
                 out.push(parsed);
             }
@@ -134,8 +134,8 @@ pub async fn skills_discover<R: tauri::Runtime>(
                 return Err("Choose a folder already linked to this profile.".into());
             }
             let real =
-                ::files::fs::canonicalize(dir).map_err(|_| "Cannot open that linked folder.")?;
-            if !super::store::is_linked(&db, account, &real)? || !::files::fs::is_dir(&real) {
+                misty_core::files::fs::canonicalize(dir).map_err(|_| "Cannot open that linked folder.")?;
+            if !super::store::is_linked(&db, account, &real)? || !misty_core::files::fs::is_dir(&real) {
                 return Err("Choose a folder already linked to this profile.".into());
             }
         }
@@ -387,6 +387,80 @@ where
     (out, warnings)
 }
 
+pub(crate) fn resolve_server_secrets_with<F>(
+    server: &mut serde_json::Value,
+    resolver: &mut F,
+) -> Vec<String>
+where
+    F: FnMut(&str) -> Result<String, String>,
+{
+    let mut warnings = Vec::new();
+    for section in ["env", "headers"] {
+        let Some(map) = server
+            .get_mut(section)
+            .and_then(serde_json::Value::as_object_mut)
+        else {
+            continue;
+        };
+        for (key, val) in map.iter_mut() {
+            let Some(raw) = val.as_str() else {
+                continue;
+            };
+            if !raw.contains("op://") {
+                continue;
+            }
+            let (resolved, errs) = resolve_op_string_with(raw, |r| resolver(r));
+            if errs.is_empty() {
+                *val = serde_json::Value::String(resolved);
+            } else {
+                for err in errs {
+                    warnings.push(format!("{section}.{key}: {err}"));
+                }
+            }
+        }
+    }
+    warnings
+}
+
+pub(crate) async fn resolve_servers_secrets(servers: &mut Option<serde_json::Value>) {
+    let Some(mut map) = servers
+        .as_ref()
+        .and_then(serde_json::Value::as_object)
+        .cloned()
+    else {
+        return;
+    };
+    let has_op = map.values().any(|server| {
+        ["env", "headers"].iter().any(|section| {
+            server
+                .get(*section)
+                .and_then(serde_json::Value::as_object)
+                .is_some_and(|entries| {
+                    entries
+                        .values()
+                        .filter_map(serde_json::Value::as_str)
+                        .any(|v| v.contains("op://"))
+                })
+        })
+    });
+    if !has_op {
+        return;
+    }
+    let resolved = tokio::task::spawn_blocking(move || {
+        for (name, server) in map.iter_mut() {
+            let warnings = resolve_server_secrets_with(server, &mut resolve_op_reference);
+            for warning in warnings {
+                eprintln!("[mcp] 1Password secret resolution skipped for {name} ({warning})");
+            }
+        }
+        serde_json::Value::Object(map)
+    })
+    .await;
+    if let Ok(value) = resolved {
+        *servers = Some(value);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -531,5 +605,31 @@ mod tests {
                 .as_deref(),
             Some("/review ")
         );
+    }
+
+    #[test]
+    fn onepassword_references_in_mcp_env_and_headers_resolve_safely() {
+        let mut server = serde_json::json!({
+            "command": "npx",
+            "env": {
+                "API_KEY": "op://Dev/Linear/api-key",
+                "PLAIN": "unchanged"
+            },
+            "headers": {
+                "Authorization": "Bearer op://Dev/GitHub/token",
+                "X-Broken": "op://Dev/Missing/secret"
+            }
+        });
+        let warnings = resolve_server_secrets_with(&mut server, &mut |reference| match reference {
+            "op://Dev/Linear/api-key" => Ok("lin_secret_123".to_owned()),
+            "op://Dev/GitHub/token" => Ok("ghp_secret_456".to_owned()),
+            other => Err(format!("not signed in for {other}")),
+        });
+        assert_eq!(server["env"]["API_KEY"], "lin_secret_123");
+        assert_eq!(server["env"]["PLAIN"], "unchanged");
+        assert_eq!(server["headers"]["Authorization"], "Bearer ghp_secret_456");
+        assert_eq!(server["headers"]["X-Broken"], "op://Dev/Missing/secret");
+        assert_eq!(warnings.len(), 1);
+        assert!(warnings[0].contains("headers.X-Broken"));
     }
 }

@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 #[cfg(not(test))]
 use base64::{engine::general_purpose::STANDARD_NO_PAD, Engine as _};
 use reqwest::header::{HeaderMap, HeaderValue, WWW_AUTHENTICATE};
-use session::{ProofKey, Request};
+use misty_core::auth::{ProofKey, Request};
 #[cfg(not(test))]
 use zeroize::Zeroizing;
 
@@ -26,12 +26,12 @@ fn scope(url: &url::Url) -> String {
 #[cfg(not(test))]
 fn kept(scope: &str) -> Result<ProofKey, String> {
     let scope = &format!("session-proof/{scope}");
-    if let Some(saved) = super::credential_io(|| storage::keychain::load(SERVICE, scope))? {
+    if let Some(saved) = super::credential_io(|| misty_core::storage::keychain::load(SERVICE, scope))? {
         let saved = Zeroizing::new(saved);
         let secret = Zeroizing::new(
             STANDARD_NO_PAD
                 .decode(saved.as_bytes())
-                .map_err(|_| session::KeyError::Damaged.to_string())?,
+                .map_err(|_| misty_core::auth::KeyError::Damaged.to_string())?,
         );
         if let Ok(key) = ProofKey::from_secret(&secret) {
             return Ok(key);
@@ -39,7 +39,7 @@ fn kept(scope: &str) -> Result<ProofKey, String> {
     }
     let key = ProofKey::generate().map_err(|error| error.to_string())?;
     let encoded = Zeroizing::new(STANDARD_NO_PAD.encode(key.secret().as_slice()));
-    super::credential_io(|| storage::keychain::store(SERVICE, scope, &encoded))?;
+    super::credential_io(|| misty_core::storage::keychain::store(SERVICE, scope, &encoded))?;
     Ok(key)
 }
 
@@ -91,7 +91,7 @@ pub(crate) fn host_proof(
     args: &[u8],
 ) -> Result<String, String> {
     key_for(url)?
-        .host_proof(&session::HostRequest {
+        .host_proof(&misty_core::auth::HostRequest {
             request_id,
             target_device_id,
             op,
@@ -103,7 +103,7 @@ pub(crate) fn host_proof(
 
 pub(crate) fn nonce_in(headers: &HeaderMap) -> Option<String> {
     headers
-        .get(session::NONCE_HEADER)
+        .get(misty_core::auth::NONCE_HEADER)
         .and_then(|value| value.to_str().ok())
         .map(str::trim)
         .filter(|nonce| {
@@ -120,5 +120,5 @@ pub(crate) fn wants_nonce(status: u16, headers: &HeaderMap) -> bool {
             .get_all(WWW_AUTHENTICATE)
             .iter()
             .filter_map(|value| value.to_str().ok())
-            .any(session::wants_nonce)
+            .any(misty_core::auth::wants_nonce)
 }

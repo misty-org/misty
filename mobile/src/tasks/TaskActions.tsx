@@ -91,7 +91,6 @@ export function TaskActions({
         rows={[copy("Copy link", Link2, taskLink(task)), { ...copy("Copy key", Hash, task.key), detail: task.key }, copy("Copy title", TextCursorInput, task.title), copy("Copy as Markdown", FileText, taskMarkdown(task))]}
       />
       <TaskFieldSheet
-        made
         field={step === "menu" || step === "move" || step === "copy" ? undefined : step}
         task={task}
         onChange={(next) => changeTask(task.id, next)}

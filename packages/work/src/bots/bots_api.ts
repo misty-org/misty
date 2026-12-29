@@ -23,6 +23,7 @@ export interface SignedBotCardPayload {
   card_version?: number;
   card_signature?: string;
   signed_by_device_id?: string;
+  is_lead?: boolean;
 }
 
 export interface SaveSignedBotInput extends SignedBotCardPayload {
@@ -36,7 +37,14 @@ export interface SaveSignedBotInput extends SignedBotCardPayload {
   instructions: string;
   expected_revision?: number;
   archived?: boolean;
+  /** False when the owner confirms a Bot that was stopped, which needs their own signature. */
+  requires_reconfirm?: false;
+  disabled?: false;
 }
+
+/** What a card its owner signed says beside itself when the Bot was stopped until then. */
+export const confirmed = (bot: { requires_reconfirm: boolean }) =>
+  bot.requires_reconfirm ? ({ requires_reconfirm: false, disabled: false } as const) : {};
 
 const botsPath = "/me/bots";
 const botPath = (botId: string) => `${botsPath}/${encodeURIComponent(botId)}`;
@@ -76,6 +84,7 @@ const fieldsOf = (bot: BotRecord, signed?: SignedBotCardPayload) => ({
   ...(signed?.signed_by_device_id !== undefined
     ? { signed_by_device_id: signed.signed_by_device_id }
     : {}),
+  ...(signed?.is_lead ? { is_lead: true } : {}),
 });
 
 /** Tries again with the newest revision when another device changed the Bot in between. */

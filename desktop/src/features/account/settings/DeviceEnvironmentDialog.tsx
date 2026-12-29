@@ -1,6 +1,7 @@
-import { Bot, Copy, RefreshCw } from "lucide-react";
+import { Copy, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  AgentLogo,
   Badge,
   Button,
   CodeBlock,
@@ -13,7 +14,6 @@ import {
   Field,
   Input,
   ListRow,
-  Mark,
   OptionSelect,
   PaneLoading,
   RowGroup,
@@ -21,7 +21,6 @@ import {
   Surface,
   Text,
   Textarea,
-  hasMark,
   notify,
 } from "@misty/ui";
 import {
@@ -100,8 +99,7 @@ function normalizeSummary(
 }
 
 function providerMark(id: string) {
-  const key = `engine:${id}`;
-  return hasMark(key) ? <Mark of={key} /> : <Bot />;
+  return <AgentLogo agent={id} />;
 }
 
 export function DeviceEnvironmentDialog({
@@ -232,7 +230,7 @@ export function DeviceEnvironmentDialog({
             <PaneLoading label="Reading device environment" inline />
           ) : error ? (
             <div className="flex flex-col gap-2">
-              <Text size="control" tone="danger">
+              <Text size="control" tone="danger" wrap>
                 {error}
               </Text>
               <div>
@@ -314,7 +312,7 @@ export function DeviceEnvironmentDialog({
               </div>
 
               {validationError ? (
-                <Text size="meta" tone="danger">
+                <Text size="meta" tone="danger" wrap>
                   {validationError}
                 </Text>
               ) : null}
@@ -330,12 +328,12 @@ export function DeviceEnvironmentDialog({
                     Pending local approval on host
                   </Text>
                   {applyNotice.blocked.map((reason) => (
-                    <Text key={reason} size="meta" tone="muted">
+                    <Text key={reason} size="meta" tone="muted" wrap>
                       {reason}
                     </Text>
                   ))}
                   {applyNotice.pending.length > 0 ? (
-                    <Text size="meta" tone="muted">
+                    <Text size="meta" tone="muted" wrap>
                       Ungranted folders: {applyNotice.pending.join(", ")}
                     </Text>
                   ) : null}
@@ -360,12 +358,12 @@ export function DeviceEnvironmentDialog({
                     </Button>
                   </div>
                 </div>
-                <Text size="meta" tone="muted">
+                <Text size="meta" tone="muted" wrap>
                   Misty never signs in remotely or copies API keys. Authenticate CLIs directly on
                   this host.
                 </Text>
                 {providers.length === 0 ? (
-                  <Text size="meta" tone="muted">
+                  <Text size="meta" tone="muted" wrap>
                     No provider probe results reported yet.
                   </Text>
                 ) : (

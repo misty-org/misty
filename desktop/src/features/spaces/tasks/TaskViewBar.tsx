@@ -16,8 +16,6 @@ export interface ViewBarProps {
 /** What narrows and arranges the open list. */
 export function TaskViewTools({ s, filtering, onSearch }: ViewBarProps) {
   const { list } = s;
-  // The calendar has a search and a side panel of its own.
-  const ownTools = s.scope.kind === "calendar";
   return (
     <>
       {list.unpublished ? (
@@ -35,11 +33,9 @@ export function TaskViewTools({ s, filtering, onSearch }: ViewBarProps) {
           ) : null}
         </>
       ) : null}
-      {ownTools ? null : (
-        <IconButton label="Search this list" shortcut="⌘F" onClick={() => onSearch()}>
-          <Search />
-        </IconButton>
-      )}
+      <IconButton label="Search this list" shortcut="⌘F" onClick={() => onSearch()}>
+        <Search />
+      </IconButton>
       <TaskFilterMenu
         {...filtering}
         align="end"
@@ -57,20 +53,16 @@ export function TaskViewTools({ s, filtering, onSearch }: ViewBarProps) {
           />
         }
       />
-      {ownTools ? null : (
-        <>
-          <TaskDisplayMenu s={s} finished={viewListsFinished(s.view.id)} />
-          <IconButton
-            variant={s.breakdown ? "secondary" : undefined}
-            label={s.breakdown ? "Close breakdown" : "Breakdown"}
-            shortcut="⌘I"
-            aria-pressed={s.breakdown}
-            onClick={() => s.setBreakdown(!s.breakdown)}
-          >
-            <PanelRight />
-          </IconButton>
-        </>
-      )}
+      <TaskDisplayMenu s={s} finished={viewListsFinished(s.view.id)} />
+      <IconButton
+        variant={s.breakdown ? "secondary" : undefined}
+        label={s.breakdown ? "Close breakdown" : "Breakdown"}
+        shortcut="⌘I"
+        aria-pressed={s.breakdown}
+        onClick={() => s.setBreakdown(!s.breakdown)}
+      >
+        <PanelRight />
+      </IconButton>
     </>
   );
 }

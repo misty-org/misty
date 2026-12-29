@@ -7,9 +7,11 @@ export interface OfficeLiveOp {
   action: string;
   author: string;
   bytesBase64: string;
+  /** The version these bytes were saved as. */
+  version?: number;
 }
 
-export function bytesToBase64(bytes: Uint8Array): string {
+function bytesToBase64(bytes: Uint8Array): string {
   let binary = "";
   const chunk = 0x8000;
   for (let i = 0; i < bytes.length; i += chunk) {
@@ -29,7 +31,7 @@ export function useOfficeLiveRoom(
   spaceId: string,
   artifactId: string,
   kind: "docs" | "sheets" | "slides",
-  onRemoteBytes: (bytes: Uint8Array) => void,
+  onRemoteBytes: (bytes: Uint8Array, version?: number) => void,
 ) {
   const [peers, setPeers] = useState<OtPeer[]>([]);
   const roomRef = useRef<OtRoomClient<OfficeLiveOp> | null>(null);
@@ -49,7 +51,7 @@ export function useOfficeLiveRoom(
           participant: `human:${artifactId}`,
           transform: (incoming) => incoming,
           onRemoteOp: (op) => {
-            onRemoteRef.current(base64ToBytes(op.bytesBase64));
+            onRemoteRef.current(base64ToBytes(op.bytesBase64), op.version);
           },
         });
         roomRef.current = room;
@@ -74,15 +76,16 @@ export function useOfficeLiveRoom(
   }, [spaceId, artifactId, kind]);
 
   const broadcastBytes = useCallback(
-    async (bytes: Uint8Array, action = "edit") => {
+    async (bytes: Uint8Array, version: number) => {
       const room = roomRef.current;
       if (!room) return;
       try {
         await room.sendOp({
           kind,
-          action,
+          action: "edit",
           author: "human",
           bytesBase64: bytesToBase64(bytes),
+          version,
         });
       } catch {
         // Offline or disconnected; persistence still saves through artifactsAPI.

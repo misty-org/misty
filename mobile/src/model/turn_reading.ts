@@ -3,6 +3,7 @@ import { continuationEvent } from "@misty/work/conversation/continuation_event";
 import { visibleConversationContent } from "@misty/work/conversation/conversation_turns";
 import { currentFailureWords, splitFailure } from "@misty/work/conversation/failure_summary";
 import { splitReplyQuote } from "@misty/work/conversation/reply_quote";
+import { wentOn } from "@misty/work/conversation/went_on";
 import { turnIsOver, turnStartedAt, type ConversationTurn } from "@misty/work/conversation/saved_turns";
 import { turnLine } from "@misty/work/conversation/turn_line";
 import { splitUnfinished } from "@misty/work/progress/unfinished";
@@ -24,7 +25,9 @@ function read(turn: ConversationTurn) {
   const [asked, reply] = conversation.messages;
   const view = turnView({ ...seedItems(turnItems), ended: over });
   const body = turnBody(turnItems);
-  const prompt = visibleConversationContent(asked?.content ?? "", "user");
+  const byItself = asked?.source === "by_itself";
+  /** Empty for a turn that nobody typed, so nobody is offered to ask it again. */
+  const prompt = byItself ? "" : visibleConversationContent(asked?.content ?? "", "user");
   const content = reply?.content ?? "";
   const failure = turn.status === "failed" ? currentFailureWords(splitFailure(content).reason) : "";
   return {
@@ -33,7 +36,9 @@ function read(turn: ConversationTurn) {
     live: !over,
     at: turnStartedAt(turn),
     /** Misty's own nudges to the agent are not something the person said. */
-    said: continuationEvent(prompt) ? undefined : splitReplyQuote(prompt),
+    said: byItself || continuationEvent(prompt) ? undefined : splitReplyQuote(prompt),
+    /** Why the chat went on without the person. */
+    wentOn: byItself ? wentOn(asked?.content ?? "") : undefined,
     files: asked?.attachments,
     prompt,
     view,

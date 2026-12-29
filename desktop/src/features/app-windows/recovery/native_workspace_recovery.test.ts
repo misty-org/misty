@@ -69,7 +69,7 @@ beforeEach(() => {
         if (native.failRead) throw new Error("Keychain unavailable");
         native.account = args.accountId;
         return {
-          session_id: args.accountId,
+          sessionId: args.accountId,
         };
       }
       const id = `${args.sessionId}:${args.key}`;

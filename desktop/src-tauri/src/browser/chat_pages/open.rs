@@ -1,0 +1,307 @@
+//! Opening a page for a chat, waking one that sleeps, and searching the web.
+
+use std::time::Duration;
+
+use misty_cef::tab::{TabBounds, TabCreateSpec};
+use serde_json::{json, Value};
+use tauri::{AppHandle, Emitter, Manager};
+use url::Url;
+
+use super::{
+    about, asks_sign_in, check, end_view, page_of, pages, profile, told_closed, with, woken,
+    ChatPage, Step, CHANGED, CLOSED, TAB_PREFIX,
+};
+use crate::agents::run_control::local_tools::tools_window_label_of_run;
+use crate::browser::agent_pages::page::{start_script, AgentPage};
+use crate::browser::bot_pages::open::{
+    found_on, landed, results_on, search_address, search_words, sent_to, web_address, Landed,
+    NOT_OPENED, NO_BROWSER,
+};
+use crate::browser::bot_pages::{blocked, links, sign_in};
+use crate::browser::{
+    app_windows, cef_bridge, register_session, BrowserSessionState, PARKED_POSITION,
+};
+
+const MOST_PAGES: usize = 20;
+const WIDTH: f64 = 1280.0;
+const HEIGHT: f64 = 800.0;
+
+/// Pages are made one at a time, so a page two sides wake at once gets one view.
+static MAKING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+pub(super) async fn open(app: &AppHandle, step: &Step) -> Result<Value, String> {
+    let url = web_address(step.text("url"))?;
+    if step.text("mode") == "my_sites" {
+        return Err("Only a Bot has websites of its own. Leave out mode.".to_owned());
+    }
+    if let Some(why) = blocked(&url) {
+        return Err(why);
+    }
+    if !step.text("tabId").is_empty() {
+        let (tab, _) = page_of(step)?;
+        return go(app, step, &tab, &url).await;
+    }
+    show_new(app, step, &url, false).await
+}
+
+pub(super) async fn search(app: &AppHandle, step: &Step) -> Result<Value, String> {
+    let query = search_words(&step.arguments)?;
+    let url = search_address(&query)?;
+    let earlier = pages()
+        .iter()
+        .find(|(_, page)| page.searches && step.owns(page))
+        .map(|(tab, _)| tab.clone());
+    let answer = match earlier {
+        Some(tab) => go(app, step, &tab, &url).await?,
+        None => show_new(app, step, &url, true).await?,
+    };
+    if answer["needsSignIn"] == true {
+        return Ok(answer);
+    }
+    let tab = answer["tabId"].as_str().unwrap_or("").to_owned();
+    let view = awake(app, step, &tab).await?;
+    let results = results_on(&view).await?;
+    Ok(with(answer, found_on(&view, &query, results).await?))
+}
+
+/// A new page nobody has heard of yet. It closes again unless it is kept: when it didn't open, or when
+/// nobody waits for the answer any more.
+struct Fresh<'a> {
+    app: &'a AppHandle,
+    account: &'a str,
+    tab: String,
+    kept: bool,
+}
+
+impl Drop for Fresh<'_> {
+    fn drop(&mut self) {
+        if self.kept {
+            return;
+        }
+        if let Some(page) = pages().remove(&self.tab) {
+            end_view(self.app, &page);
+        }
+        told_closed(self.app, self.account, &self.tab);
+    }
+}
+
+async fn show_new(
+    app: &AppHandle,
+    step: &Step,
+    url: &Url,
+    searches: bool,
+) -> Result<Value, String> {
+    let tab = format!("{TAB_PREFIX}{}", uuid::Uuid::new_v4().simple());
+    {
+        let mut pages = pages();
+        if pages.values().filter(|page| step.owns(page)).count() >= MOST_PAGES {
+            return Err(format!(
+                "This chat has {MOST_PAGES} pages open. Close one with browser_close first."
+            ));
+        }
+        pages.insert(
+            tab.clone(),
+            ChatPage {
+                account: step.account.clone(),
+                chat: step.chat.clone(),
+                view: String::new(),
+                url: url.to_string(),
+                title: String::new(),
+                searches,
+                used: super::tick(),
+                clicked: None,
+            },
+        );
+    }
+    let mut fresh = Fresh {
+        app,
+        account: &step.account,
+        tab: tab.clone(),
+        kept: false,
+    };
+    let view = made(app, step, &tab, url).await?;
+    let landed = landed(&view, None).await;
+    let answer = shown(step, &tab, &view, url, landed).await?;
+    fresh.kept = true;
+    Ok(answer)
+}
+
+/// Brings an address up in a page the chat has already.
+async fn go(app: &AppHandle, step: &Step, tab: &str, url: &Url) -> Result<Value, String> {
+    if let Some(page) = pages().get_mut(tab) {
+        page.searches &= links::is_search_engine(url);
+        page.clicked = None;
+    }
+    let (view, landed) = match live(app, tab)? {
+        Some(view) => {
+            super::refuse_while_taken(step)?;
+            let landed = sent_to(&view, url).await;
+            (view, landed)
+        }
+        None => {
+            let view = made(app, step, tab, url).await?;
+            let landed = landed(&view, None).await;
+            (view, landed)
+        }
+    };
+    shown(step, tab, &view, url, landed).await
+}
+
+/// Says what is there after an address was brought up.
+async fn shown(
+    step: &Step,
+    tab: &str,
+    view: &AgentPage,
+    url: &Url,
+    landed: Result<Landed, String>,
+) -> Result<Value, String> {
+    let landed = landed.map_err(|why| {
+        if why == NOT_OPENED {
+            "That page didn't open. The website may be unreachable, or it sent the browser on to an address Misty keeps agents away from.".to_owned()
+        } else {
+            why
+        }
+    })?;
+    if let Landed::File(name) = landed {
+        return Ok(with(
+            about(tab, view),
+            json!({
+                "file": name,
+                "message": "That address is a file. It is saved in the person's Downloads folder; browser_downloads_list says where, and when it is complete.",
+            }),
+        ));
+    }
+    match check(step, tab, view).await {
+        Ok(None) => {}
+        Ok(Some(answer)) => return Ok(answer),
+        Err(why) if why == sign_in::STILL_LOADING => {
+            return Ok(json!({
+                "tabId": tab,
+                "url": sign_in::clean(url).to_string(),
+                "title": "",
+                "loading": true,
+                "message": why,
+            }));
+        }
+        Err(why) => return Err(why),
+    }
+    let mut answer = about(tab, view);
+    if matches!(landed, Landed::Loading) {
+        answer["loading"] = json!(true);
+    }
+    Ok(answer)
+}
+
+/// The page's view, when it doesn't sleep.
+fn live(app: &AppHandle, tab: &str) -> Result<Option<AgentPage>, String> {
+    let view = pages().get(tab).ok_or(CLOSED)?.view.clone();
+    if view.is_empty() {
+        return Ok(None);
+    }
+    let page = AgentPage::open(app, &view).ok();
+    if page.is_none() {
+        super::slept(&view, false);
+    }
+    Ok(page)
+}
+
+/// The page's view. One that sleeps opens again where it was.
+pub(super) async fn awake(app: &AppHandle, step: &Step, tab: &str) -> Result<AgentPage, String> {
+    if let Some(view) = live(app, tab)? {
+        return Ok(view);
+    }
+    let url = pages().get(tab).ok_or(CLOSED)?.url.clone();
+    let url = web_address(&url)?;
+    let view = made(app, step, tab, &url).await?;
+    landed(&view, None).await?;
+    Ok(view)
+}
+
+/// Makes the view of a page beside its chat, out of sight until the person looks at it there.
+async fn made(app: &AppHandle, step: &Step, tab: &str, url: &Url) -> Result<AgentPage, String> {
+    let _one = MAKING.lock().await;
+    if let Some(view) = live(app, tab)? {
+        return Ok(view);
+    }
+    let window = tools_window_label_of_run(app, &step.run_id)
+        .await
+        .filter(|label| app_windows::is_person_window(label))
+        .and_then(|label| app.get_window(&label))
+        .or_else(|| app_windows::primary(app))
+        .ok_or("Misty has no window on this computer, so it can't open pages. Its owner has to open Misty first.")?;
+    let owner = window.label().to_owned();
+    let person =
+        app_windows::profile_for_owner(&owner).ok_or("Only a profile's window can open pages.")?;
+    let id = format!("agent-{}", uuid::Uuid::new_v4());
+    let state = app.state::<BrowserSessionState>();
+    register_session(&state, &id, tab)?;
+    if let Some(session) = state
+        .sessions
+        .lock()
+        .map_err(|_| "Browser state is unavailable.")?
+        .get_mut(&id)
+    {
+        session.agent_run_id = Some(step.run_id.clone());
+        session.profile = Some(person);
+        session.window.clone_from(&owner);
+    }
+    let spec = TabCreateSpec {
+        id: id.clone(),
+        url: url.to_string(),
+        profile_id: profile(&step.account, &step.chat),
+        bounds: TabBounds {
+            x: PARKED_POSITION.x,
+            y: PARKED_POSITION.y,
+            width: WIDTH,
+            height: HEIGHT,
+        },
+        scope_id: tab.to_owned(),
+        headless: true,
+        is_agent_tab: true,
+        start_script: start_script(),
+    };
+    let made = cef_bridge::create_tab(app, window, spec).await;
+    if !matches!(made, Ok(true)) || !woken(tab, &id) {
+        let _ = crate::browser::close_browser_webview(
+            app.clone(),
+            app.state::<BrowserSessionState>(),
+            crate::browser::BrowserWebviewIdRequest { id },
+        );
+        return Err(match made {
+            Ok(true) => CLOSED.to_owned(),
+            Ok(false) => NO_BROWSER.to_owned(),
+            Err(error) => error,
+        });
+    }
+    let _ = app.emit_to(
+        owner.as_str(),
+        CHANGED,
+        json!({
+            "change": "opened",
+            "tabId": tab,
+            "viewId": id,
+            "conversationId": step.chat,
+            "runId": step.run_id,
+            "url": url.to_string(),
+        }),
+    );
+    let _ = app.emit_to(
+        owner.as_str(),
+        "misty://browser-reveal",
+        json!({ "id": id }),
+    );
+    // Chromium takes a moment to list a page it just made.
+    for _ in 0..20 {
+        if let Ok(view) = AgentPage::open(app, &id) {
+            return Ok(view);
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    Err(CLOSED.to_owned())
+}
+
+/// What a page that asks for a sign-in answers after a click led to it.
+pub(super) fn sign_in_at(tab: &str, view: &AgentPage) -> Result<Value, String> {
+    let url = view.url().map_err(|_| CLOSED.to_owned())?;
+    Ok(asks_sign_in(tab, &url))
+}

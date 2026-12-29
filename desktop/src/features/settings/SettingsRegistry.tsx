@@ -2,23 +2,18 @@ import { browserAvailable } from "@/shared/platform/os";
 import {
   Activity,
   Bell,
-  Brain,
-  Cpu,
   FileDiff,
+  Folder,
   FolderGit2,
   GitBranch,
   GitFork,
   Keyboard,
-  KeyRound,
   MessagesSquare,
   Mic,
-  Network,
   Palette,
-  Plug,
   Scan,
   Shield,
   SlidersHorizontal,
-  Smartphone,
   UserCircle,
   Wrench,
   type LucideIcon,
@@ -31,8 +26,6 @@ import type { SettingsContentProps, SettingsSection } from "./settings_types";
 type SettingsArea =
   | "profile"
   | "security"
-  | "connections"
-  | "access"
   | "general"
   | "notifications"
   | "appearance"
@@ -40,17 +33,14 @@ type SettingsArea =
   | "projects"
   | "diffs"
   | "worktrees"
+  | "files"
   | "chat"
   | "snap-shot"
   | "voice"
   | "shortcuts"
-  | "engines"
   | "maintenance"
   | "diagnostics"
-  | "devices"
-  | "agents"
-  | "memory"
-  | "integrations";
+  | "agents";
 
 interface SettingsAreaInfo {
   label: string;
@@ -69,16 +59,11 @@ export const settingsAreas: Record<SettingsArea, SettingsAreaInfo> = {
   git: { label: "Git", icon: GitBranch, group: "Workspace" },
   diffs: { label: "Diffs", icon: FileDiff, group: "Workspace" },
   worktrees: { label: "Worktrees", icon: GitFork, group: "Workspace" },
+  files: { label: "Files", icon: Folder, group: "Workspace" },
   chat: { label: "Chat", icon: MessagesSquare, group: "Workspace" },
   agents: { label: "Agents", icon: spaceIcons.agents, group: "Tools" },
-  memory: { label: "Memory", icon: Brain, group: "Tools" },
-  engines: { label: "Engines", icon: Cpu, group: "Tools" },
-  integrations: { label: "Apps", icon: Plug, group: "Tools" },
-  devices: { label: "Devices", icon: Smartphone, group: "Tools" },
   profile: { label: "Profile", icon: UserCircle, group: "Account" },
   security: { label: "Security", icon: Shield, group: "Account" },
-  connections: { label: "Connections", icon: Network, group: "Account" },
-  access: { label: "Access", icon: KeyRound, group: "Account" },
   maintenance: { label: "Maintenance", icon: Wrench, group: "System" },
   diagnostics: { label: "Diagnostics", icon: Activity, group: "System" },
 };
@@ -94,16 +79,11 @@ export const settingsAreaOrder: readonly SettingsArea[] = [
   "git",
   "diffs",
   "worktrees",
+  "files",
   "chat",
   "agents",
-  "memory",
-  "engines",
-  "integrations",
-  "devices",
   "profile",
   "security",
-  "connections",
-  "access",
   "maintenance",
   "diagnostics",
 ];
@@ -150,11 +130,8 @@ const settingsBlocks: readonly SettingsBlock[] = [
   section("security", "password", "Password", resource),
   section("security", "blocked", "Blocked", resource),
   section("security", "website-data", "Storage & cache"),
-  section("connections", "connections", undefined, resource),
-  section("access", "access", undefined, resource),
   section("general", "general", "Startup", { also: ["menu-bar"] }),
   section("general", "updates", "Updates"),
-  section("general", "server", "Connection"),
   section("general", "network", "Network"),
   section("general", "browser", "Browser"),
   section("general", "about", "About Misty"),
@@ -166,19 +143,23 @@ const settingsBlocks: readonly SettingsBlock[] = [
   section("projects", "projects", undefined, resource),
   section("diffs", "diffs", undefined),
   section("worktrees", "worktrees", undefined),
+  section("files", "files-access", "This computer", resource),
+  section("files", "files-google-drive", "Google Drive", resource),
+  section("files", "files-onedrive", "OneDrive", resource),
+  section("files", "files-dropbox", "Dropbox", resource),
+  section("files", "files-s3", "S3", resource),
+  section("files", "files-webdav", "WebDAV", resource),
+  section("files", "files-sftp", "SFTP", resource),
+  section("files", "files-versions", "Earlier versions"),
+  section("files", "files-backups", "Backups", resource),
   section("chat", "chat", undefined),
   section("snap-shot", "snap-shot", undefined),
   section("voice", "voice-audio", "Audio"),
   section("voice", "voice-transcription", "Transcription"),
   section("voice", "voice-video", "Video"),
   section("shortcuts", "shortcuts", undefined),
-  section("engines", "models", "Default engine"),
-  section("engines", "engines-clis", "Installed", resource),
-  section("engines", "engines-channels", "Channels", resource),
   section("maintenance", "maintenance", undefined),
   section("diagnostics", "diagnostics", undefined, resource),
-  section("devices", "device-hub", "Device hub", resource),
-  section("devices", "mobile-pairing", "Pair phone", resource),
   section("agents", "agents-buddy", "Buddy"),
   section("agents", "agents-behavior", "Behavior"),
   section("agents", "agents-permissions", "Limits", resource),
@@ -190,12 +171,6 @@ const settingsBlocks: readonly SettingsBlock[] = [
     owner: "resource",
     builtIn: () => import("./sections/BotControlsSection"),
   }),
-  section("memory", "memory", undefined, {
-    owner: "resource",
-    builtIn: () => import("./sections/MemorySection"),
-  }),
-  section("integrations", "connected-apps", "Connected apps", resource),
-  section("integrations", "mcp-servers", "MCP servers", resource),
 ];
 
 export const settingsRegistry: SettingsRegistryEntry[] = [];

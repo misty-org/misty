@@ -12,6 +12,7 @@ import { navigationCommands } from "./navigation_commands";
 import { pickerCommands } from "./picker_commands";
 import { chatCommands } from "./chat_commands";
 import { command } from "./factory";
+import { filesCommands } from "./files_commands";
 import { terminalCommands } from "./terminal_commands";
 import { dashboardCommands } from "./dashboard_commands";
 import { workbenchCommands } from "./workbench_commands";
@@ -41,20 +42,28 @@ const shellCommands: ShortcutCommandDefinition[] = [
     allowInEditable: true,
     nativeMenu: true,
   }),
-  command("app.open_chat", "Open Chat", {
-    description: "Open a new chat tab.",
+  command("app.open_chat", "Open Social", {
+    description: "Open this Space's Social.",
     category: "Misty",
-    aliases: ["new chat", "message"],
+    aliases: ["chat", "new chat", "social", "message"],
     mac: "Cmd+Shift+J",
     windows: "Ctrl+Shift+J",
     allowInEditable: true,
   }),
   command("space.open_tasks", "Open Tasks", {
-    description: "Open tasks across Personal, Spaces, and agents.",
+    description: "Open the tasks of the Space you are in.",
     category: "Spaces",
     aliases: ["projects", "tasks", "issues", "todo", "tracker", "board"],
     mac: "Cmd+Shift+L",
     windows: "Ctrl+Shift+L",
+    allowInEditable: true,
+  }),
+  command("app.open_files", "Go to Files", {
+    description: "Browse the files on this computer.",
+    category: "Misty",
+    aliases: ["open files", "file manager", "folders", "documents", "finder"],
+    mac: "Cmd+Shift+K",
+    windows: "Ctrl+Shift+K",
     allowInEditable: true,
   }),
   command("tasks.new", "New task", {
@@ -122,7 +131,7 @@ const shellCommands: ShortcutCommandDefinition[] = [
   }),
 ];
 
-const spaceSections = ["Chat", "Tasks"] as const;
+const spaceSections = ["Social", "Tasks"] as const;
 
 const tabAndToolCommands = [
   ...spaceSections.map((label, index) =>
@@ -170,6 +179,7 @@ export const shortcutCommandRegistry: ShortcutCommandDefinition[] = [
   ...pickerCommands,
   ...navigationCommands,
   ...callCommands,
+  ...filesCommands,
 ];
 
 export const shortcutCommandsById = new Map(

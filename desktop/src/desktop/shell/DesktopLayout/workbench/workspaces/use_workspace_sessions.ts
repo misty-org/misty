@@ -2,6 +2,8 @@ import { hasTauriInternals } from "@/shared/platform/tauri";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { notify, type ResourceSession } from "@misty/ui";
+import { stopRunFamily } from "@misty/work/runs/owner_runs";
+import { apiRequest } from "@/api/client/request";
 import {
   aiSurfaceAPI,
   readResourceSessions,
@@ -132,6 +134,7 @@ export async function stopWorkspaceSession(
   if (isTerminalFreeChat(session.id)) {
     const chat = useWorkspaceStructuredSessionStore.getState().sessions[session.id];
     const run = chat?.activeRunId;
+    if (run) void stopRunFamily(apiRequest, run).catch(() => undefined);
     // The turn stops where it runs: on the other computer, or on this one's engine.
     if (run && placeOfRun(run)) await stopElsewhere(run);
     else if (run) await aiSurfaceAPI.cancelInvocation(run).catch(() => undefined);

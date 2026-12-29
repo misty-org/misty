@@ -1,18 +1,19 @@
-import { useMemo, useState, type ReactNode } from "react";
-import { FolderSearch, Wrench } from "lucide-react";
+import { useMemo, type ReactNode } from "react";
+import { Folder, FolderSearch, Wrench } from "lucide-react";
 import {
+  AgentLogo,
   Button,
   ChannelHeader,
   ComposerDock,
+  ComposerStatusRow,
   EmptyState,
   Text,
   devicePlatform,
+  notify,
   type ActionBarItem,
   type WorkspaceEntry,
 } from "@misty/ui";
 import {
-  DraftDictation,
-  MistyComposer,
   chatToolInfo,
   sidePanelShown,
   useSidePanel,
@@ -23,6 +24,7 @@ import type { AgentProfile } from "@/shared/schemas";
 import { failureText } from "@/desktop/shell/DesktopLayout/workbench/worktrees";
 import { useSlashCommandMenu } from "@/features/agents/composer_controls";
 import { filesToSend, useChatFiles, wordsFor } from "./chat_files";
+import { ThreadComposer } from "./ThreadComposer";
 import { useWorkComposerControls } from "./WorkComposerControls";
 import type { WorkspaceAgentLauncher } from "./use_workspace_agent_launcher";
 import type { useVerifiedFolder } from "./workspace_folder";
@@ -52,6 +54,8 @@ interface WorkspaceAgentChatProps {
   onManageEngines(): void;
   onSessionStarted(): void;
 }
+
+const tellError = (message: string) => notify({ tone: "error", message });
 
 function localPlatformInfo(): { platform: ReturnType<typeof devicePlatform>; label: string } {
   const raw =
@@ -85,7 +89,6 @@ export function WorkspaceAgentChat({
   onSessionStarted,
 }: WorkspaceAgentChatProps) {
   const { options: engineOptions, launching, elsewhere } = launcher;
-  const [launchError, setLaunchError] = useState<string | null>(null);
 
   const { files, setFiles, composer: fileProps } = useChatFiles(scope, entry.id);
 
@@ -120,24 +123,23 @@ export function WorkspaceAgentChat({
     const words = wordsFor(prompt, files);
     if (launching || busy || verifiedBusy || launcher.loading) return;
     if (!folder?.path) {
-      setLaunchError("Link a local folder to start an agent in this workspace.");
+      tellError("Link a local folder to start an agent in this workspace.");
       return;
     }
     if (!activeEngine || !activeEngineLabel) {
-      setLaunchError(
+      tellError(
         elsewhere
           ? `Install a coding agent CLI on ${elsewhere.name} before starting a session.`
-          : "Install a coding agent CLI in Settings before starting a session.",
+          : "Install an agent in Hub › Agents before starting a session.",
       );
       return;
     }
-    setLaunchError(null);
     try {
       if (!(await launcher.start(activeEngine, words, filesToSend(files)))) return;
       setFiles([]);
       onSessionStarted();
     } catch (cause) {
-      setLaunchError(failureText(cause));
+      tellError(failureText(cause));
     }
   }
 
@@ -179,7 +181,7 @@ export function WorkspaceAgentChat({
   const localDevice = useMemo(() => localPlatformInfo(), []);
   const {
     items: runtimeItems,
-    deviceControl,
+    device,
     deviceReadiness,
   } = useWorkComposerControls({
     account,
@@ -192,16 +194,19 @@ export function WorkspaceAgentChat({
     disabled: launching || busy,
   });
   const composerItems = runtimeItems;
+  const problem =
+    elsewhere?.problem ??
+    (launcher.error ? "Couldn’t check installed coding agent CLIs." : undefined);
 
   const placeholder = !folder?.path
     ? "Link a local folder to start an agent…"
     : !activeEngineLabel
       ? launcher.loading
-        ? `Message ${entry.name}…`
+        ? "Ask anything…"
         : elsewhere
           ? `No coding agent on ${elsewhere.name}…`
-          : "Install a coding agent CLI in Settings…"
-      : `Message ${activeEngineLabel} in ${entry.name}…`;
+          : "Install an agent in Hub › Agents"
+      : "Ask anything…";
 
   return (
     <AgentWorkspaceFrame
@@ -228,6 +233,7 @@ export function WorkspaceAgentChat({
                   <Button
                     key={engine.value}
                     variant="secondary"
+                    icon={<AgentLogo agent={engine.value} name={engine.label} />}
                     onClick={() => onChooseEngine(engine.value)}
                   >
                     {engine.label}
@@ -270,40 +276,29 @@ export function WorkspaceAgentChat({
           </div>
         </div>
         {(selectedEngine || !engineOptions.length) && (
-          <ComposerDock>
-            <MistyComposer
+          <ComposerDock column>
+            <ThreadComposer
               disabled={!selectedEngine}
               value={prompt}
-              onChange={setPrompt}
+              setDraft={setPrompt}
               {...fileProps}
-              onError={setLaunchError}
               textareaRef={textareaRef}
               onKeyDown={slashMenu.onKeyDown}
               popup={slashMenu.popup}
               onSubmit={() => void submitPrompt()}
+              working={false}
               busy={launching || busy || verifiedBusy}
+              status={problem ? <ComposerStatusRow>{problem}</ComposerStatusRow> : undefined}
               sendBlocked={
+                Boolean(problem) ||
                 !folder?.path ||
                 !activeEngine ||
                 Boolean(launcher.loading) ||
                 !deviceReadiness.canSend
               }
-              validationMessage={
-                launchError ??
-                elsewhere?.problem ??
-                (launcher.error ? "Couldn’t check installed coding agent CLIs." : undefined)
-              }
+              usage={{ conversationId, engine: activeEngine, hostId: elsewhere?.hostId }}
               items={composerItems}
-              end={
-                <>
-                  {deviceControl}
-                  <DraftDictation
-                    textarea={textareaRef}
-                    setDraft={setPrompt}
-                    reportError={(message) => setLaunchError(message)}
-                  />
-                </>
-              }
+              path={[device, { id: "place", icon: Folder, label: entry.name }]}
               placeholder={placeholder}
             />
           </ComposerDock>

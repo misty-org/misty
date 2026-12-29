@@ -1,10 +1,10 @@
 use tauri::ipc::Invoke;
-use tauri::Wry;
+use tauri::DynRuntime;
 
 mod more_commands;
 
-pub fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
-    let dispatch: Box<dyn Fn(Invoke<Wry>) -> bool + Send + Sync> =
+pub fn invoke_handler() -> impl Fn(Invoke<DynRuntime>) -> bool + Send + Sync + 'static {
+    let dispatch: Box<dyn Fn(Invoke<DynRuntime>) -> bool + Send + Sync> =
         Box::new(more_commands::with_more_commands!(
             crate::account::commands::api_cache_get,
             crate::account::commands::api_cache_put,
@@ -46,37 +46,27 @@ pub fn invoke_handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static 
             crate::browser::commands::link_preview_fetch,
             crate::browser::commands::browser_site_icon,
             crate::agents::commands::agents_prepare_scoped_document,
-            #[cfg(desktop)]
             crate::devices::commands::jobs::device_sign_run_grants,
-            #[cfg(desktop)]
             crate::devices::commands::jobs::device_verify_job,
-            #[cfg(desktop)]
             crate::agents::commands::device_shell_job,
-            #[cfg(desktop)]
             crate::agents::commands::device_shell_cancel,
-            #[cfg(desktop)]
             crate::agents::commands::agents_share_folder,
-            #[cfg(desktop)]
             crate::agents::commands::agents_forget_folder,
-            #[cfg(desktop)]
             crate::devices::commands::jobs::device_read_shared_file,
-            #[cfg(desktop)]
             crate::account::commands::check_system,
             crate::account::commands::save_authenticated_user,
             crate::account::commands::sign_out_misty,
-            #[cfg(desktop)]
             crate::browser::commands::browser_webview_create,
             crate::app::tray::tray_update,
             crate::app::badge::app_set_badge,
             crate::voice::share_audio::voice_share_audio_start,
             crate::voice::share_audio::voice_share_audio_stop,
             crate::agents::commands::agent_workspace_acquire,
-            #[cfg(desktop)]
             crate::agents::commands::power_keep_awake,
             crate::agents::commands::agent_workspace_release,
             crate::agents::commands::agent_workspace_bind_scope,
         ));
-    move |invoke: Invoke<Wry>| {
+    move |invoke: Invoke<DynRuntime>| {
         if !crate::app::trusted_windows::app_command_policy::allows_command(
             invoke.message.webview_ref().label(),
             invoke.message.command(),

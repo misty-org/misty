@@ -66,10 +66,10 @@ fn stage_channel(
         }
     }
     let content = toml::to_string(&doc).map_err(|_| "Cannot serialize Grok channel config")?;
-    ::files::fs::create_dir_all(directory).map_err(|e| format!("create grok staging dir: {e}"))?;
+    misty_core::files::fs::create_dir_all(directory).map_err(|e| format!("create grok staging dir: {e}"))?;
     let directory = directory.join(format!("grok-channel-{}", uuid::Uuid::new_v4()));
     #[allow(unused_mut)]
-    let mut builder = ::files::fs::DirBuilder::new();
+    let mut builder = misty_core::files::fs::DirBuilder::new();
     #[cfg(unix)]
     {
         builder.mode(0o700);
@@ -79,7 +79,7 @@ fn stage_channel(
         .map_err(|e| format!("create private grok home: {e}"))?;
     built.cleanup_files.push(directory.clone());
     copy_native_home(native_home, &directory)?;
-    ::files::fs::write(directory.join("config.toml"), content)
+    misty_core::files::fs::write(directory.join("config.toml"), content)
         .map_err(|e| format!("write grok channel config: {e}"))?;
     let sessions = native_home.join("sessions");
     create_native_sessions(&sessions).map_err(|e| format!("create grok sessions dir: {e}"))?;
@@ -175,7 +175,7 @@ fn copy_config_input(
 fn link_sessions(source: &std::path::Path, target: &std::path::Path) -> std::io::Result<()> {
     #[cfg(unix)]
     {
-        ::files::fs::symlink(source, target)
+        misty_core::files::fs::symlink(source, target)
     }
     #[cfg(windows)]
     {

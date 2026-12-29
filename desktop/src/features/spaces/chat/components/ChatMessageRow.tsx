@@ -103,7 +103,6 @@ function MessageRowView({
   replyCount,
   props,
 }: RowProps) {
-  const [menuOpen, setMenuOpen] = useState(false);
   const [contextOpen, setContextOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const color = props.memberColors?.get(message.sender_user_id);
@@ -215,7 +214,7 @@ function MessageRowView({
       ) : null}
     </>
   ) : sent ? (
-    <MessageTools tools={tools} lead={picker} open={menuOpen} onOpenChange={setMenuOpen} />
+    <MessageTools tools={tools} lead={picker} />
   ) : undefined;
   const shownReactions = (message.reactions ?? []).filter((reaction) => reaction.count > 0);
   const outgoing = isOutgoingConversationMessage(
@@ -248,7 +247,7 @@ function MessageRowView({
       mentioned={mentionsMe}
       editing={editingThis}
       pending={message.local_delivery_state === "sending"}
-      active={menuOpen || contextOpen || pickerOpen}
+      active={contextOpen || pickerOpen}
       tools={bar}
       reply={
         message.reply_to_message_id ? (

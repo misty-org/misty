@@ -54,7 +54,7 @@ export function turnPhrase(props: {
   return {
     phrase: props.writing ? "Writing" : "Thinking",
     waiting: false,
-    talking: true,
+    talking: props.writing,
     kind: props.writing ? undefined : "thought",
   };
 }

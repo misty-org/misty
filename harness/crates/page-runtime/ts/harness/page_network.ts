@@ -7,8 +7,8 @@
 // unlike the runtime, the page can see it. It misses workers, beacons and image and script
 // loads; a host with a native resource-load signal should prefer that.
 //
-// It also keeps the page's recent requests (method, address, status, type, time) for
-// `browser_network_requests`: fetch and XMLHttpRequest as they run, with their headers (sign-in
+// It also keeps the page's recent requests (method, address, status, type, time):
+// fetch and XMLHttpRequest as they run, with their headers (sign-in
 // headers hidden) and text bodies for the last 100, everything else from resource timing. The
 // runtime asks for them with `misty:network-ask`.
 (() => {

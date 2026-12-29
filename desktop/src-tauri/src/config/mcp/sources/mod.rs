@@ -210,7 +210,7 @@ pub(super) fn engine_source_infos(engine: &str, workspace: Option<&str>) -> Vec<
                 first_existing(candidates.clone()).or_else(|| candidates.into_iter().next())?;
             Some(McpSourceInfo {
                 source: source.id.to_string(),
-                exists: ::files::fs::is_file(&path),
+                exists: misty_core::files::fs::is_file(&path),
                 path: path.to_string_lossy().into_owned(),
             })
         })
@@ -246,7 +246,7 @@ fn candidate_paths(id: &str, workspace: Option<&str>) -> Vec<PathBuf> {
 }
 
 fn first_existing(paths: Vec<PathBuf>) -> Option<PathBuf> {
-    paths.into_iter().find(|path| ::files::fs::is_file(path))
+    paths.into_iter().find(|path| misty_core::files::fs::is_file(path))
 }
 
 pub(super) fn append_entries(section: &mut McpConfigSection, workspace: Option<&str>) {

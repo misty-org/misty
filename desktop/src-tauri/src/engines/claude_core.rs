@@ -2,9 +2,9 @@
 
 use std::path::PathBuf;
 
-use engine::gate::{GateAsk, GateVerdict};
-use engine::hosted::HostedSpec;
-use engine::items::Attachment;
+use misty_agents::engine::gate::{GateAsk, GateVerdict};
+use misty_agents::engine::hosted::HostedSpec;
+use misty_agents::engine::items::Attachment;
 use serde_json::Value;
 
 use crate::agents::run_control::tool_policy::RunFacts;
@@ -28,7 +28,7 @@ pub(super) fn touches(ask: &GateAsk) -> (gate_policy::RequestKind, gate_policy::
 fn claude_verdict(mode: ModeKind, planning: bool, ask: &GateAsk, roots: &[PathBuf]) -> GateVerdict {
     let after_plan = planning && ask.plan_approved;
     let mut request = match ask.kind {
-        engine::approvals::RequestKind::McpElicitation => gate_policy::Request::elicitation(
+        misty_agents::engine::approvals::RequestKind::McpElicitation => gate_policy::Request::elicitation(
             &ask.tool,
             ask.input["message"].as_str().unwrap_or(""),
             ask.input["consentOnly"].as_bool().unwrap_or(false),
@@ -50,8 +50,29 @@ fn claude_verdict(mode: ModeKind, planning: bool, ask: &GateAsk, roots: &[PathBu
     }
 }
 
+pub(crate) fn is_misty_wire_name(wire: &str) -> bool {
+    matches!(wire, "tool_search" | "tool_call")
+        || misty_agents::tools::catalog()
+            .iter()
+            .any(|spec| format!("{}_{}", spec.domain, spec.action) == wire)
+}
+
+pub(crate) fn names_misty_tool(tool: &str) -> bool {
+    let prefix = format!("mcp__{}__", crate::config::mcp::MISTY_SERVER_NAME);
+    if let Some(wire) = tool.strip_prefix(&prefix) {
+        return is_misty_wire_name(wire);
+    }
+    let single = format!("mcp_{}_", crate::config::mcp::MISTY_SERVER_NAME);
+    if let Some(wire) = tool.strip_prefix(&single) {
+        return is_misty_wire_name(wire);
+    }
+    false
+}
+
 pub(super) fn decide(ask: &GateAsk, facts: &RunFacts, chat: &str) -> GateVerdict {
-    if super::mcp::names_misty_tool(&ask.tool) && !facts.planning {
+    // Misty's own MCP server enforces Plan mode (omitting writes and rejecting non-reads)
+    // and every permission/approval rule, so the CLI gate must not block or double-prompt it.
+    if names_misty_tool(&ask.tool) {
         return GateVerdict::Allow;
     }
     let roots = if facts.planning && ask.plan_approved {
@@ -94,7 +115,11 @@ pub(super) fn prepare(prepared: &mut Prepared, launch: &Launch) -> Result<(), St
     Ok(())
 }
 
-pub(super) fn tune(spec: &mut HostedSpec, launch: &Launch) {
+pub(super) fn tune(spec: &mut HostedSpec, launch: &Launch, prepared: &Prepared) {
+    let servers = super::claude::mcp_servers(&prepared.req);
+    if !servers.is_empty() {
+        spec.mcp = Value::Object(servers);
+    }
     spec.budget_usd = launch.runner.caps.turn_cost_usd;
     spec.reported_modes = super::modes::reported("claude").unwrap_or_default();
     spec.observe = FRAMES.iter().map(|frame| (*frame).to_owned()).collect();

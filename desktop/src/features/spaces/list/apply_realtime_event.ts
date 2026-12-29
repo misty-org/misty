@@ -14,6 +14,9 @@ import {
   withoutThreadReply,
 } from "@misty/work/spaces/message_list";
 import { coalescedReload } from "@misty/work/realtime/coalesced_reload";
+import { permissionsTopic } from "@misty/work/permissions/permissions_api";
+import { sharedWorkspaceTopic } from "@misty/work/spaces/shared_workspaces";
+import { spacePermissionsEvent } from "@/features/permissions";
 import { dispatchArtifactEvent } from "@/features/spaces/artifacts/artifact_events";
 import {
   applySpaceChatReadMarker,
@@ -94,6 +97,7 @@ async function reloadSpacesSnapshot(get: () => SpacesStore) {
 }
 
 export const spaceTaskEvent = "misty:space-task-event";
+export const spaceSharedWorkspaceEvent = "misty:space-shared-workspace";
 
 async function applyRealtimeEvent(
   event: SpaceEvent,
@@ -108,6 +112,14 @@ async function applyRealtimeEvent(
   if (event.type.startsWith("artifact.")) return dispatchArtifactEvent(event);
   if (/^(task|team|project)(_[a-z]+)?\./.test(event.type)) {
     window.dispatchEvent(new CustomEvent(spaceTaskEvent, { detail: event }));
+    return;
+  }
+  if (event.type === sharedWorkspaceTopic) {
+    window.dispatchEvent(new CustomEvent(spaceSharedWorkspaceEvent, { detail: event }));
+    return;
+  }
+  if (event.type === permissionsTopic) {
+    window.dispatchEvent(new CustomEvent(spacePermissionsEvent, { detail: event }));
     return;
   }
   if (agentEventTypes.has(event.type)) {

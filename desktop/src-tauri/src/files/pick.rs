@@ -5,7 +5,7 @@ use std::{
     sync::{LazyLock, Mutex},
 };
 
-use ::files::disk::CheckedFile;
+use misty_core::files::disk::CheckedFile;
 use tauri::Webview;
 use tauri_plugin_dialog::{DialogExt, FilePath};
 use tokio::sync::oneshot;
@@ -23,14 +23,6 @@ pub struct Pick {
 }
 
 impl Pick {
-    #[cfg(target_os = "macos")]
-    pub fn file(title: &str) -> Self {
-        Self {
-            title: title.to_owned(),
-            ..Self::default()
-        }
-    }
-
     pub fn folder(title: &str) -> Self {
         Self {
             title: title.to_owned(),

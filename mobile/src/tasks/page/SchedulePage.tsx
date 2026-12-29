@@ -1,11 +1,10 @@
-import { reschedule, shiftDates, spanWords, taskSpan } from "@misty/work/tasks/task_moves";
+import { reschedule, spanWords, taskSpan } from "@misty/work/tasks/task_moves";
 import type { SpaceTask } from "@misty/work/tasks/task_types";
-import { addDays, BottomSheet, Button, dayString, MonthGrid, TaskCalendar, TaskTimeline, type DayString, type ScheduledTask } from "@misty/ui-native";
+import { addDays, BottomSheet, Button, dayString, MonthGrid, TaskTimeline, type DayString, type ScheduledTask } from "@misty/ui-native";
 import { useMemo, useState, type ReactElement } from "react";
 import { View } from "react-native";
 import { useChats } from "@/model/chat_store";
 import { changeTask, useTasks } from "@/model/task_store";
-import { TaskItem } from "../TaskItem";
 import type { TasksPage } from "./use_tasks_page";
 
 /** The open view's tasks that have days, as bars. */
@@ -24,56 +23,8 @@ function useScheduled({ viewed, display: { includeSubtasks } }: TasksPage) {
   }, [includeSubtasks, known, people, viewed]);
 }
 
-type Props = { page: TasksPage; header: ReactElement; room: number };
-
-/** The open view on a month, or over the weeks around today. */
-export const SchedulePage = (props: Props) => (props.page.display.layout === "timeline" ? <OnTimeline {...props} /> : <OnCalendar {...props} />);
-
-function OnCalendar({ page, header, room }: Props) {
-  const items = useScheduled(page);
-  const { viewed, display, picked } = page;
-  const today = dayString(new Date());
-  const [month, setMonth] = useState<DayString>(today);
-  const [day, setDay] = useState<DayString>(today);
-  const taskOf = (id: string) => viewed.find((task) => task.id === id);
-  const order = () => items.flatMap((item) => (item.start <= day && item.end >= day ? (taskOf(item.id) ?? []) : []));
-  return (
-    <TaskCalendar
-      header={header}
-      month={month}
-      onMonthChange={setMonth}
-      day={day}
-      onDayChange={setDay}
-      items={items}
-      weekStart={display.weekStart}
-      lanes={display.showAllPerDay ? Infinity : 3}
-      wrap={display.wrapTitles}
-      room={room}
-      renderTask={(id) => {
-        const task = taskOf(id);
-        if (!task) return null;
-        const press = () => page.press(task, order());
-        return picked ? (
-          <TaskItem {...page.leftOut} task={task} checked={picked.includes(id)} onPress={press} />
-        ) : (
-          <TaskItem {...page.leftOut} task={task} onPress={press} onLongPress={() => page.hold(id)} onStatus={() => page.hold(id, "status")} accessibilityActions={[{ name: "more", label: "More" }]} onAccessibilityAction={() => page.hold(id)} />
-        );
-      }}
-      onHold={picked ? undefined : (id) => page.hold(id)}
-      onMove={
-        picked
-          ? undefined
-          : (id, days) => {
-              const task = taskOf(id);
-              if (task) changeTask(id, shiftDates(task, days));
-            }
-      }
-      onAddDay={(due_on) => page.add({ due_on })}
-    />
-  );
-}
-
-function OnTimeline({ page, header, room }: Props) {
+/** The open view's tasks over the weeks around today. */
+export function SchedulePage({ page, header, room }: { page: TasksPage; header: ReactElement; room: number }) {
   const items = useScheduled(page);
   const { viewed, picked } = page;
   const [from, setFrom] = useState<DayString>(() => dayString(addDays(new Date(), -14)));

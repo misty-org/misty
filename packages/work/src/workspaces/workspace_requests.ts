@@ -104,6 +104,8 @@ export type WorkspaceChange =
   | { cleanUp: CleanupItem[] }
   | { name: string }
   | { pinned: boolean }
+  /** Puts it in another Space, out of the archive if it was there. */
+  | { space: string }
   /** Taking a repository's main checkout off the list takes its other checkouts along. */
   | { archived: boolean }
   | { deleted: true };
@@ -114,19 +116,20 @@ type Done = Record<string, never>;
 /** What another device can ask about the workspaces on a computer. No answer says where a folder is. */
 export interface WorkspaceRequests {
   "workspaces.list": {
-    args: { maintenance?: boolean };
+    /** With a Space, only what is in it. */
+    args: { maintenance?: boolean; space?: string };
     /** `maintenance` is given when it was asked for, by a computer that knows how. */
     answer: WorkspaceTree & { maintenance?: MaintenanceReport };
   };
   /** The folders in a place. Without one, the folders the owner linked. */
   "workspaces.folders": { args: { place?: Place }; answer: { folders: PlaceFolder[] } };
-  /** Opens a folder as a workspace, or the workspace that has it already. */
+  /** Opens a folder as a workspace of a Space, or the one there that has it already. */
   "workspaces.add": {
-    args: { place: Place; issue?: StartedOnIssue } | { checkout: string };
+    args: ({ place: Place; issue?: StartedOnIssue } | { checkout: string }) & { space?: string };
     answer: Opened;
   };
   "workspaces.clone": {
-    args: { url: string; place: Place; issue?: StartedOnIssue };
+    args: { url: string; place: Place; issue?: StartedOnIssue; space?: string };
     answer: Opened;
   };
   "workspaces.worktree": {

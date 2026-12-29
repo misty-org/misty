@@ -3,7 +3,7 @@ use std::borrow::Cow;
 use serde_json::Value;
 use tauri::{
     http::{header, Request, Response, StatusCode},
-    UriSchemeContext, UriSchemeResponder, Wry,
+    Runtime, UriSchemeContext, UriSchemeResponder,
 };
 
 use crate::app::trusted_windows::asset_protocol::app_origin;
@@ -15,11 +15,8 @@ const HOST_MARK: &str = "__MISTY_HOST__";
 const MOST_SOURCES: usize = 32;
 
 fn base() -> String {
-    if cfg!(windows) {
-        format!("http://{SCHEME}.localhost")
-    } else {
-        format!("{SCHEME}://localhost")
-    }
+    // tauri-runtime-cef always serves custom schemes over http://<scheme>.localhost on every OS.
+    format!("http://{SCHEME}.localhost")
 }
 
 pub fn address(csp: &Value) -> String {
@@ -122,8 +119,8 @@ fn refused(code: StatusCode) -> Response<Cow<'static, [u8]>> {
         .expect("static response")
 }
 
-pub fn handle(
-    context: UriSchemeContext<'_, Wry>,
+pub fn handle<R: Runtime>(
+    context: UriSchemeContext<'_, R>,
     request: Request<Vec<u8>>,
     responder: UriSchemeResponder,
 ) {

@@ -2,6 +2,7 @@
 //! and native code works out the folder, asks the person in a system dialog nothing in a window can
 //! answer, and makes that folder one of their projects. The renderer never decides.
 
+use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};
 
 use tauri::State;
@@ -56,7 +57,7 @@ pub async fn space_folders_linked(
         let folders = store::folders_of(&db, &account)?;
         Ok(folders
             .into_iter()
-            .filter(|folder| ::files::fs::metadata(folder).is_ok_and(|found| found.is_dir()))
+            .filter(|folder| misty_core::files::fs::metadata(folder).is_ok_and(|found| found.is_dir()))
             .map(|folder| folder.to_string_lossy().into_owned())
             .collect())
     })
@@ -66,21 +67,27 @@ pub async fn space_folders_linked(
 
 /// Tells the program that answers the person's other devices which folders they linked. It opens
 /// those projects and no others, and keeps the list while Misty is closed. `ssh` names the folders that the
-/// person opened on their servers. Each server checks them again.
+/// person opened on their servers. Each server checks them again. `workspaces` says which workspace opens which folder
+/// here, so a chat that starts while Misty is closed shows up where it belongs.
 async fn share(
-    db: storage::store::Store,
+    db: misty_core::storage::store::Store,
     account: String,
     ssh: Option<Vec<String>>,
+    workspaces: Option<BTreeMap<String, PathBuf>>,
 ) -> Result<(), String> {
     // Nobody is signed in to it, so it answers no other device.
     let Ok(host) = crate::host::current() else {
         return Ok(());
     };
     let folders = crate::files::blocking(move || store::folders_of(&db, &account)).await?;
-    host.request(protocol::ClientMessage::ProjectFoldersLinked { folders, ssh })
-        .await
-        .map(|_| ())
-        .map_err(|error| error.to_string())
+    host.request(misty_core::protocol::ClientMessage::ProjectFoldersLinked {
+        folders,
+        ssh,
+        workspaces,
+    })
+    .await
+    .map(|_| ())
+    .map_err(|error| error.to_string())
 }
 
 #[tauri::command]
@@ -89,9 +96,10 @@ pub async fn space_folders_share(
     state: State<'_, MistyRuntime>,
     account: String,
     ssh: Option<Vec<String>>,
+    workspaces: Option<BTreeMap<String, PathBuf>>,
 ) -> Result<(), String> {
     person_window(&webview)?;
-    share(state.environment.store(), account, ssh).await
+    share(state.environment.store(), account, ssh, workspaces).await
 }
 
 /// Forgets a linked folder, and ends what runs in it. Nothing in the folder is touched.
@@ -103,19 +111,50 @@ pub async fn space_folder_forget(
     path: String,
 ) -> Result<(), String> {
     person_window(&webview)?;
-    let db = state.environment.store();
+    unlink(state.environment.store(), account, path).await
+}
+
+/// Links a folder Misty made itself, such as a shared workspace's copy of its project.
+pub(crate) async fn link_own(
+    db: misty_core::storage::store::Store,
+    account: String,
+    folder: PathBuf,
+) -> Result<(), String> {
+    let (shared, owner) = (db.clone(), account.clone());
+    let new = crate::files::blocking(move || {
+        misty_core::files::allow_linked_folder(&folder);
+        if store::folders_of(&db, &account)?.contains(&folder) {
+            return Ok(false);
+        }
+        store::add_project(&db, &account, &folder.to_string_lossy()).map(|()| true)
+    })
+    .await?;
+    if new {
+        // The folder is linked here either way. The list is sent again the next time Misty opens.
+        if let Err(error) = share(shared, owner, None, None).await {
+            eprintln!("Couldn't open a linked folder to the person's other devices: {error}");
+        }
+    }
+    Ok(())
+}
+
+pub(crate) async fn unlink(
+    db: misty_core::storage::store::Store,
+    account: String,
+    path: String,
+) -> Result<(), String> {
     let (shared, owner) = (db.clone(), account.clone());
     crate::files::blocking(move || {
         store::remove_project(&db, &account, &path)?;
         let folder = Path::new(&path);
         if !store::all_folders(&db)?.iter().any(|kept| kept == folder) {
-            ::files::revoke_linked_folder(folder);
+            misty_core::files::revoke_linked_folder(folder);
         }
         super::runs::stop_in(&account, folder);
         Ok::<_, String>(())
     })
     .await?;
-    share(shared, owner, None).await.map_err(|error| {
+    share(shared, owner, None, None).await.map_err(|error| {
         format!("Your other devices may still open this folder until Misty opens again: {error}")
     })
 }
@@ -155,17 +194,17 @@ pub async fn space_folder_grant(
     if !receive.await.unwrap_or(false) {
         return Ok(None);
     }
-    ::files::allow_linked_folder(&folder);
-    let real = ::files::fs::create_dir_all(&folder)
-        .and_then(|()| ::files::fs::canonicalize(&folder))
+    misty_core::files::allow_linked_folder(&folder);
+    let real = misty_core::files::fs::create_dir_all(&folder)
+        .and_then(|()| misty_core::files::fs::canonicalize(&folder))
         .map_err(|error| {
-            ::files::revoke_linked_folder(&folder);
+            misty_core::files::revoke_linked_folder(&folder);
             error.to_string()
         })?;
     if real != folder {
-        ::files::revoke_linked_folder(&folder);
+        misty_core::files::revoke_linked_folder(&folder);
         check_root(&real, &protected, home.as_deref())?;
-        ::files::allow_linked_folder(&real);
+        misty_core::files::allow_linked_folder(&real);
     }
     let text = real.to_string_lossy().to_string();
     let (db, kept) = (state.environment.store(), text.clone());
@@ -175,7 +214,7 @@ pub async fn space_folder_grant(
         .await
         .map_err(|error| error.to_string())??;
     // The folder is linked here either way. The list is sent again the next time Misty opens.
-    if let Err(error) = share(shared, owner, None).await {
+    if let Err(error) = share(shared, owner, None, None).await {
         eprintln!("Couldn't open a linked folder to the person's other devices: {error}");
     }
     Ok(Some(text))

@@ -8,7 +8,7 @@ use rusqlite::OptionalExtension;
 use serde::Serialize;
 use serde_json::{json, Value};
 
-use ::storage::store::Store;
+use misty_core::storage::store::Store;
 
 const KINDS: &[&str] = &[
     "conversation",

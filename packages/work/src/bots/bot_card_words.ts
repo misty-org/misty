@@ -59,21 +59,58 @@ export const cardFolders = (entries: readonly string[]) => entries.filter(isFold
 export const cardTeams = (entries: readonly string[]) =>
   entries.filter((entry) => !isFolder(entry));
 
+/** What a new Bot may do before its owner allows anything: talk, and ask first. */
+export const startingBotCard: BotCardSpec = {
+  job: "",
+  provider: "",
+  model: "",
+  usual_space_id: null,
+  allowed_spaces: [],
+  allowed_projects: [],
+  sites: [],
+  open_web_enabled: false,
+  command_line_enabled: false,
+  allowed_network_hosts: [],
+  approved_actions: [],
+  permission_mode: "ask",
+  daily_minutes_limit: 60,
+  daily_usd_limit_cents: 500,
+  default_device_id: null,
+  automations_summary: [],
+};
+
+/** Zero stands for no limit, which is the most a Bot can be given. */
+const minutesAllowed = (card: BotCardSpec) =>
+  card.daily_minutes_limit > 0 ? card.daily_minutes_limit : Number.POSITIVE_INFINITY;
+const dollarsAllowed = (card: BotCardSpec) =>
+  card.daily_usd_limit_cents > 0 ? card.daily_usd_limit_cents : Number.POSITIVE_INFINITY;
+
 /**
- * Returns true when transitioning from `before` to `next` increases a Bot's powers
- * (which requires biometric user-present signing on supported devices).
- * Lowering powers (e.g. Bypass -> Ask, lower daily limits, fewer sites/projects) returns false.
+ * Whether `next` lets the Bot do more than `before`, which Touch ID confirms. A new Bot is held against the starting
+ * card. Its name, job, manner, engine and model are not powers, and neither is anything taken away.
  */
 export function isRaisingBotPowers(before: BotCardSpec | null, next: BotCardSpec): boolean {
-  if (!before) return true;
+  if (!before) {
+    return isRaisingBotPowers(
+      { ...startingBotCard, default_device_id: next.default_device_id },
+      next,
+    );
+  }
+  if (next.default_device_id !== before.default_device_id && next.default_device_id) return true;
   if (MODE_RANK[next.permission_mode] > MODE_RANK[before.permission_mode]) return true;
-  if (next.daily_minutes_limit > before.daily_minutes_limit) return true;
-  if (next.daily_usd_limit_cents > before.daily_usd_limit_cents) return true;
+  if (minutesAllowed(next) > minutesAllowed(before)) return true;
+  if (dollarsAllowed(next) > dollarsAllowed(before)) return true;
   if (next.open_web_enabled && !before.open_web_enabled) return true;
   if (next.command_line_enabled && !before.command_line_enabled) return true;
+  // On, it gives the Bot a screen and apps. Off, its commands run on the owner's computer again.
+  if (!!next.own_computer !== !!before.own_computer) return true;
 
-  const prevSpaces = new Set(before.allowed_spaces);
-  if (next.allowed_spaces.some((id) => !prevSpaces.has(id))) return true;
+  // A card without Spaces on it reaches every Space the permissions documents allow.
+  if (before.allowed_spaces.length) {
+    const prevSpaces = new Set(before.allowed_spaces);
+    if (!next.allowed_spaces.length || next.allowed_spaces.some((id) => !prevSpaces.has(id)))
+      return true;
+  }
 
   const prevProjects = new Set(before.allowed_projects);
   if (next.allowed_projects.some((id) => !prevProjects.has(id))) return true;

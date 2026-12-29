@@ -2,29 +2,26 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
 
-use engine::attached_files::with_attached_files;
+use misty_agents::engine::attached_files::with_attached_files;
 use serde_json::Value;
 use tauri::{AppHandle, Manager};
 
 use crate::agents::run_control::engine_modes;
+use crate::agents::run_control::tool_gate;
 use crate::agents::run_control::tool_policy::RunFacts;
 use crate::app::runtime::MistyRuntime;
 
 use super::bridge;
-use super::run_prompt::{
-    agent_note, history_note, save_files, save_images, system_text, work_note, BROWSER_NOTE,
-};
+use super::run_prompt::{history_note, instructions, save_files, save_images, system_text};
 use super::{store, support};
 
 #[path = "runs_notes.rs"]
 mod notes;
-#[cfg(desktop)]
 #[path = "worker_checkout.rs"]
 mod worker_checkout;
 use notes::note;
 
 struct LiveRun {
-    #[cfg(desktop)]
     account_epoch: u64,
     body: Value,
     engine: String,
@@ -60,7 +57,6 @@ pub(crate) fn adopt(
     folder: &str,
 ) {
     live().entry(run_id.to_owned()).or_insert_with(|| LiveRun {
-        #[cfg(desktop)]
         account_epoch: crate::browser::profiles::account_epoch(),
         body,
         engine: engine.to_owned(),
@@ -97,30 +93,48 @@ fn stopped(run_id: &str) {
 }
 
 pub(crate) fn cancel(run_id: &str) -> bool {
-    if !is_live(run_id) {
-        return false;
-    }
-    stopped(run_id);
-    if super::live_runs::stop(run_id) {
-        return true;
-    }
-    bridge::cancel(run_id);
-    true
+    cancel_inner(run_id, true)
 }
 
-pub(crate) fn stop_account(account: &str) -> usize {
-    let runs: Vec<String> = live()
-        .iter()
-        .filter(|(_, run)| !run.parked && run.account == account)
-        .map(|(id, _)| id.clone())
-        .collect();
-    let mut stopped_count = 0usize;
-    for run in runs {
-        if cancel(&run) {
-            stopped_count += 1;
+pub(crate) fn cancel_from_host(run_id: &str) -> bool {
+    cancel_inner(run_id, false)
+}
+
+fn cancel_inner(run_id: &str, notify_host: bool) -> bool {
+    let state = live().get(run_id).map(|run| (run.parked, run.warm));
+    match state {
+        Some((false, _)) => {
+            stopped(run_id);
+            if !super::live_runs::stop(run_id) {
+                bridge::cancel(run_id);
+            }
+            if notify_host {
+                super::agent_host::end(run_id, true);
+            }
+            true
+        }
+        Some((true, false)) => {
+            stopped(run_id);
+            if notify_host {
+                super::agent_host::end(run_id, true);
+            }
+            super::live_runs::end(run_id);
+            true
+        }
+        Some((true, true)) | None => {
+            if super::agent_host::is_open(run_id) {
+                stopped(run_id);
+                if notify_host {
+                    super::agent_host::end(run_id, true);
+                }
+                return true;
+            }
+            if notify_host {
+                super::agent_host::end(run_id, true);
+            }
+            false
         }
     }
-    stopped_count
 }
 
 pub(crate) fn live_run_ids_for_bot(account: &str, bot_id: &str) -> Vec<String> {
@@ -139,7 +153,7 @@ pub(crate) fn live_run_ids_for_bot(account: &str, bot_id: &str) -> Vec<String> {
 pub fn stop_all() {
     let runs: Vec<String> = live()
         .iter()
-        .filter(|(_, run)| !run.parked)
+        .filter(|(_, run)| !run.warm)
         .map(|(id, _)| id.clone())
         .collect();
     for run in runs {
@@ -160,18 +174,32 @@ pub(crate) fn stop_in(account: &str, folder: &Path) {
 }
 
 fn end_where(ends: impl Fn(&LiveRun) -> bool) {
-    let runs: Vec<(String, bool)> = live()
+    let runs: Vec<(String, bool, bool)> = live()
         .iter()
         .filter(|(_, run)| ends(run))
-        .map(|(id, run)| (id.clone(), run.parked))
+        .map(|(id, run)| (id.clone(), run.parked, run.warm))
         .collect();
-    for (run, parked) in runs {
+    for (run, parked, warm) in runs {
         if !parked {
             stopped(&run);
             bridge::cancel(&run);
+        } else if !warm {
+            stopped(&run);
+        }
+        if !warm {
+            super::agent_host::end(&run, true);
         }
         super::live_runs::end(&run);
     }
+}
+
+/// What the run's agent is told for the whole chat.
+pub(super) fn instructions_of(run_id: &str, body: &Value) -> String {
+    let (Some(app), Some(folder)) = (app(), folder_of(run_id)) else {
+        return String::new();
+    };
+    let db = app.state::<MistyRuntime>().environment.store();
+    instructions(body, !super::chat_folder::is_scratch(&db, &folder)).unwrap_or_default()
 }
 
 pub fn stop_parked() {
@@ -263,7 +291,6 @@ async fn launch(
             }
         }
     }
-    #[cfg(desktop)]
     let account_epoch = crate::browser::profiles::account_epoch();
     let engine = body["engine"]["id"]
         .as_str()
@@ -282,7 +309,6 @@ async fn launch(
     {
         return Err("A worker repository needs a detached checkout.".into());
     }
-    #[cfg(desktop)]
     let checkout = if body.get("worker_worktree").is_some() {
         let checked = crate::config::engine_channels::ensure_enabled(&engine)
             .and_then(|_| worker_checkout::authorized(&run_id, &body, &engine, app));
@@ -292,16 +318,11 @@ async fn launch(
     } else {
         None
     };
-    #[cfg(not(desktop))]
-    if body.get("worker_worktree").is_some() {
-        return Err("Worker checkouts require Misty desktop.".into());
-    }
     let fresh = body["engine"]["fresh"].as_bool() == Some(true);
     let resumed_session = body["engine"]["session_id"]
         .as_str()
         .filter(|id| !id.is_empty() && body["resumed_from"].is_string())
         .map(str::to_owned);
-    #[cfg(desktop)]
     let requested_workspace_folder = if checkout.is_none() {
         if let Some(requested) = body["workspace_folder"]
             .as_str()
@@ -320,7 +341,6 @@ async fn launch(
         None
     };
     let (folder, session) = {
-        #[cfg(desktop)]
         let checkout = checkout.clone();
         let (db, account, conversation, engine, run) = (
             db.clone(),
@@ -330,7 +350,6 @@ async fn launch(
             run_id.clone(),
         );
         tokio::task::spawn_blocking(move || -> Result<_, String> {
-            #[cfg(desktop)]
             let chosen = match checkout {
                 Some(checkout) => Some(
                     checkout
@@ -339,8 +358,6 @@ async fn launch(
                 ),
                 None => requested_workspace_folder,
             };
-            #[cfg(not(desktop))]
-            let chosen: Option<PathBuf> = None;
             let folder = match chosen {
                 Some(folder) => folder,
                 None => super::chat_folder::for_run(&db, &account, &conversation, "", &run)?,
@@ -359,12 +376,11 @@ async fn launch(
         .await
         .map_err(|error| error.to_string())??
     };
-    #[cfg(desktop)]
     if let Some(checkout) = checkout.as_ref() {
         checkout.verify()?;
     }
     let folder_text = folder.to_string_lossy().into_owned();
-    if !::files::fs::is_dir(&folder) {
+    if !misty_core::files::fs::is_dir(&folder) {
         return Err("This chat's folder is gone.".into());
     }
     let engine_impl = super::engine_by_id(&engine).ok_or("That engine has no adapter.")?;
@@ -382,21 +398,52 @@ async fn launch(
     let fresh = session.is_none();
     // Memory goes in front of the first message as marked reference data, never into the instructions, and stays the
     // same for the whole chat. An agent working for another one gets what it needs from that one.
-    let starts_with_memory =
-        fresh && facts.parent_run_id.is_empty() && !facts.is_bot && !typed.trim_start().starts_with('/');
+    let starts_with_memory = fresh
+        && facts.parent_run_id.is_empty()
+        && !facts.is_bot
+        && !typed.trim_start().starts_with('/');
     let memory = if starts_with_memory {
         super::memory_tools::start(app, &facts, typed).await
     } else {
         None
     };
-    let prompt = memory.map_or(prompt.clone(), |memory| format!("{memory}\n\n{prompt}"));
+    // The agent's own notes for the project, which it reads and writes itself. A chat without a project has none, and
+    // an agent working for another one leaves them to that one.
+    let notes = (facts.parent_run_id.is_empty() && !facts.is_bot)
+        .then(|| misty_agents::recall::workspace::kept_by_misty(&engine, &folder))
+        .flatten()
+        .filter(|notes| misty_agents::engine::memory_folder::make(notes).is_ok());
+    let prompt = match &notes {
+        Some(notes) if starts_with_memory => {
+            format!("{}\n\n{prompt}", misty_agents::engine::memory_folder::start(notes))
+        }
+        _ => prompt,
+    };
+    let mut kept_body = body.clone();
+    kept_body[super::agent_host::MEMORY_FROM] = Value::Null;
+    let prompt = match memory {
+        Some((memory, from)) => {
+            kept_body[super::agent_host::MEMORY_FROM] = from;
+            format!("{memory}\n\n{prompt}")
+        }
+        None => prompt,
+    };
+    // Every message says where the person is now, since they move about between messages.
+    kept_body["on_page"] = Value::Null;
+    let on_page = if facts.parent_run_id.is_empty() && !typed.trim_start().starts_with('/') {
+        super::on_page::read(&body["on_page"])
+    } else {
+        None
+    };
+    let prompt = match on_page {
+        Some(page) => {
+            tool_gate::note_on_page(app, &facts, &page.site).await;
+            format!("{}\n\n{prompt}", page.text)
+        }
+        None => prompt,
+    };
     let system = system_text([
-        agent_note(&body["agent"]),
-        Some(work_note(
-            crate::artifacts::tools::space_of(&body).is_some(),
-            !super::chat_folder::is_scratch(&db, &folder),
-        )),
-        Some(BROWSER_NOTE.to_string()),
+        instructions(&body, !super::chat_folder::is_scratch(&db, &folder)),
         if fresh {
             history_note(&body["history_turns"])
         } else {
@@ -407,9 +454,8 @@ async fn launch(
     live().insert(
         run_id.clone(),
         LiveRun {
-            #[cfg(desktop)]
             account_epoch,
-            body: body.clone(),
+            body: kept_body,
             engine: engine.clone(),
             account: facts.account.clone(),
             conversation: conversation.clone(),
@@ -421,12 +467,12 @@ async fn launch(
     );
     let kind = super::live_runs::kind_of(&engine);
     bridge::open(&run_id, kind.is_some());
+    super::agent_host::begin(&run_id);
     if facts.parent_run_id.is_empty() && !conversation_text.is_empty() {
         super::thread_turns::begin(app, &run_id, &facts.account, &conversation_text, &folder).await;
     }
-    let mut mcp_servers = super::mcp::servers_for(app, &run_id).await;
-    super::mcp::resolve_servers_secrets(&mut mcp_servers).await;
-    #[cfg(desktop)]
+    let mut mcp_servers = super::agent_host::mcp_servers_for(&run_id).await;
+    super::skills_secrets::resolve_servers_secrets(&mut mcp_servers).await;
     if let Some(checkout) = checkout.as_ref() {
         if checkout.verify().is_err() {
             bridge::fail(&run_id, "The coordinator changed during checkout.");
@@ -438,7 +484,6 @@ async fn launch(
         .filter(|flag| body[*flag].as_bool() == Some(true))
         .map(str::to_string)
         .collect();
-    #[cfg(desktop)]
     let key = key
         .into_iter()
         .chain(crate::config::proxy::fingerprint())
@@ -453,6 +498,7 @@ async fn launch(
         account: facts.account.clone(),
         conversation: conversation_text.clone(),
         folder: folder_text,
+        notes,
         session,
         prompt,
         images: images

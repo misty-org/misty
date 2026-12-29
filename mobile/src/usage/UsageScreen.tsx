@@ -2,7 +2,7 @@ import { formatCount, modelCost, modelFacts, usageSummary, type UsageChartMetric
 import { askApp } from "@misty/work/host/app_requests";
 import { limitProviderNames, type LimitProviderId } from "@misty/work/usage/provider_usage";
 import { unpackReport, usagePeriods, type UsagePeriod } from "@misty/work/usage/usage_requests";
-import { ChoiceGroup, EmptyState, GroupRow, Mark, Notice, Press, RowGroup, SectionHeading, SeriesDot, Text, UsageChart } from "@misty/ui-native";
+import { AgentLogo, ChoiceGroup, EmptyState, GroupRow, Notice, Press, RowGroup, SectionHeading, SeriesDot, Text, UsageChart } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useMemo, useState, type ReactNode } from "react";
 import { RefreshControl, ScrollView, View } from "react-native";
@@ -155,7 +155,7 @@ function HistoryPage({ computer, line, choose, onBack, over, metric }: PageProps
                         return (
                           <View key={key}>
                             <GroupRow
-                              face={<Mark of={`engine:${model.provider}`} />}
+                              face={<AgentLogo agent={model.provider} />}
                               label={model.model}
                               line={`${formatCount(model.totalTokens)} tokens`}
                               value={modelCost(model)}

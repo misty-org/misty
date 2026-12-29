@@ -1,3 +1,4 @@
+import { botSummary } from "@misty/work/bots/bot_conversations";
 import { avatarOutline } from "@misty/work/spaces/avatar_decoration";
 import { channelAudience } from "@misty/work/spaces/channel_audience";
 import { createSpaceChannelsAPI } from "@misty/work/spaces/channels_api";
@@ -22,8 +23,7 @@ import { defaultChatId, type Chat, type Person } from "./chat_types";
 import { keptOnPhone } from "./kept";
 import { onPeopleStatus, statusOf } from "./people_status";
 import { server, ServerError } from "./server";
-import { isBotThread, useStore } from "./store";
-import { stateOf } from "./turn_reading";
+import { useShared } from "./shared_store";
 
 const request: SpaceRequest = (path, init) => server(path, init);
 
@@ -53,6 +53,8 @@ type SpaceState = {
   records?: Record<string, SpaceRecord>;
   /** The ones that ask for two-factor authentication, which this person doesn't have on. Nothing in them can be read. */
   closed: Space[];
+  /** The server said there is no Space this person can open. Left out until it answered, so nobody offline is taken for someone without one. */
+  none?: boolean;
   /** What others asked this person to join. */
   invitations: SpaceInvitation[];
   problem?: string;
@@ -84,8 +86,8 @@ const isClosed = async (space: Space, reason: unknown) =>
 
 /** The Bots that are at something right now, as one text so a change of it is easy to see. */
 const workingBots = () => {
-  const threads = new Set(useStore.getState().conversations.flatMap((item) => (isBotThread(item) && stateOf(item) === "working" ? [item.id] : [])));
-  return useBots.getState().bots.flatMap((bot) => (threads.has(bot.thread_id) ? [bot.id] : [])).join(" ");
+  const { bots, conversations } = useBots.getState();
+  return bots.flatMap((bot) => (botSummary(conversations, bot.id).state === "working" ? [bot.id] : [])).join(" ");
 };
 
 /** The person's own Bots, who can be named in a chat but aren't in it. */
@@ -130,7 +132,7 @@ const chatsOf = ({ space, members, roles, conversations, unread }: SpaceRecord):
   }),
 ];
 
-/** Puts the Spaces' people and channels where Chats draws them from. Only what is muted is the phone's own. */
+/** Puts the Spaces' people and channels where Social draws them from. Only what is muted is the phone's own. */
 function show(records: SpaceRecord[]) {
   useChats.setState((state) => {
     const muted = new Set(state.chats.flatMap((chat) => (chat.muted ? [chat.id] : [])));
@@ -165,7 +167,14 @@ export const useSpaces = create<SpaceState>()(
             return result.status === "fulfilled" ? result.value : last ? { ...last, space: spaces[index]! } : [];
           });
           const failed = results.find((result, index): result is PromiseRejectedResult => result.status === "rejected" && !shut[index]);
-          set({ records: Object.fromEntries(records.map((item) => [item.space.id, item])), closed: spaces.filter((_, index) => shut[index]), invitations, problem: failed && reasonOf(failed.reason) });
+          const nextRecords = Object.fromEntries(records.map((item) => [item.space.id, item]));
+          set({ records: nextRecords, closed: spaces.filter((_, index) => shut[index]), none: spaces.every((_, index) => shut[index]), invitations, problem: failed && reasonOf(failed.reason) });
+          if (before) {
+            const { forgetSpace } = useShared.getState();
+            for (const oldSpaceId of Object.keys(before)) {
+              if (!nextRecords[oldSpaceId]) forgetSpace(oldSpaceId);
+            }
+          }
           show(records);
         } catch (reason) {
           if (asked === latest) set({ problem: reasonOf(reason) });
@@ -208,20 +217,17 @@ const redraw = () => {
   if (records) useChats.setState({ people: everyone(Object.values(records)) });
 };
 onPeopleStatus(redraw);
-useBots.subscribe((state, before) => {
-  if (state.bots !== before.bots) redraw();
-});
 let atWork = workingBots();
-useStore.subscribe((state, before) => {
-  if (state.conversations === before.conversations) return;
+useBots.subscribe((state, before) => {
+  if (state.bots === before.bots && state.conversations === before.conversations) return;
   const now = workingBots();
-  if (now === atWork) return;
+  if (state.bots === before.bots && now === atWork) return;
   atWork = now;
   redraw();
 });
 useAccount.subscribe((state, before) => {
   if (state.account?.twoFactor && !before.account?.twoFactor && useSpaces.getState().closed.length) void useSpaces.getState().load();
-  if (state.account?.id !== before.account?.id && before.account) useSpaces.setState({ records: undefined, closed: [], invitations: [], problem: undefined });
+  if (state.account?.id !== before.account?.id && before.account) useSpaces.setState({ records: undefined, closed: [], none: undefined, invitations: [], problem: undefined });
 });
 rolesOf.current = (spaceId) => (useSpaces.getState().records?.[spaceId]?.roles ?? []).filter((role) => role.mentionable && !role.is_default);
 

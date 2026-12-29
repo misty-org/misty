@@ -4,7 +4,7 @@ import { AgentAvatar } from "@/features/agents/personal/AgentPicture";
 
 export function AgentWelcome({ agent, line }: { agent?: AgentProfile; line: string }) {
   return (
-    <div className="px-4">
+    <div className="mx-auto w-full max-w-209 px-4">
       <ChannelWelcome
         mark={<AgentAvatar agent={agent} size="lg" />}
         title={agent?.name || "Misty"}

@@ -54,10 +54,11 @@ it("fills a fresh split and later restores the whole split without replacing occ
   expect(findDockLeaf(store().layout.root, pane)?.views[0].id).toBe(second.id);
 });
 
-it("opens an old Files link on the Work page that is already there", () => {
+it("opens Files as a page of its own, and only once", () => {
   const work = go("/work");
-  expect(go("/files").id).toBe(work.id);
-  expect(layoutTabs(store().layout)).toHaveLength(1);
+  const files = go("/files");
+  expect(files.id).not.toBe(work.id);
+  expect(go("/files").id).toBe(files.id);
 });
 
 it("keeps destination reuse inside the current window", () => {

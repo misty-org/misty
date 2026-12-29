@@ -9,8 +9,10 @@ import {
 import type { WorkspaceView } from "@/features/app-windows";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { openWorkPage } from "@/desktop/shell/DesktopLayout/space_navigation";
+import { MoveToSpaceMenu } from "./MoveToSpaceMenu";
 import { OpenElsewhere } from "./ProjectRow";
 import type { LocalRepositoryEntry } from "./repository_registry";
+import { ShareWorkspaceItem } from "./shared/ShareWorkspaceItem";
 import { requestWorkspace, workspacePath, type LocalWorkspaceEntry } from "./workspaces/catalog";
 import { takeOffList } from "./workspaces/take_off_list";
 import type { WorkspaceCardInfo } from "./workspaces/workspace_cards";
@@ -99,6 +101,13 @@ export function buildWorktreeRow({
         {matched && <OpenElsewhere route={workspacePath(null, matched.id)} onOpen={onOpen} />}
         {matched && (
           <>
+            <ShareWorkspaceItem
+              workspaceId={matched.id}
+              name={worktreeTitle}
+              folder={tree.path}
+              isGit
+            />
+            <MoveToSpaceMenu scope={scope} id={matched.id} name={worktreeTitle} />
             <MenuSeparator />
             <MenuItem
               icon={Pencil}

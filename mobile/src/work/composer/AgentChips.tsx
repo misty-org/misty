@@ -1,7 +1,7 @@
 import { effortLabel, effortNote, fastSpeed, modelEfforts, runsFast } from "@misty/work/engines/engine_models";
 import type { EngineModeKind } from "@misty/work/engines/engine_modes";
 import type { EngineId } from "@misty/work/engines/engine_names";
-import { BottomSheet, Icon, Mark, Notice, OptionRow, PaneLoading, PropertyChip, SectionHeading, SwitchRow } from "@misty/ui-native";
+import { AgentLogo, BottomSheet, Icon, Notice, OptionRow, PaneLoading, PropertyChip, SectionHeading, SwitchRow } from "@misty/ui-native";
 import { ClipboardList, Shield, ShieldCheck, ShieldOff, type LucideIcon } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
@@ -21,7 +21,7 @@ type Props = { settings: AgentSettings; engine: EngineId; computer?: Computer };
 export function AgentChips({ settings, engine, computer }: Props) {
   const [open, setOpen] = useState<"model" | "mode">();
   const { model, effort, mode, modes, known } = settings;
-  const mark = <Mark of={`engine:${engine}`} />;
+  const mark = <AgentLogo agent={engine} />;
   // Gemini's own session decides its model.
   const picksModel = engine !== "gemini";
   return (

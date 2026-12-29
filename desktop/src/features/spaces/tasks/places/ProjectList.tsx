@@ -421,7 +421,7 @@ export function ProjectList({
       </TaskBoard>
     );
   return (
-    <div className="@container/projects flex w-full min-w-0 flex-col gap-1 px-2 pb-16">
+    <div className="@container/projects flex w-full min-w-0 flex-col gap-1 px-(--ui-page-inset) pb-16">
       <div aria-hidden="true" className="flex h-8 items-center gap-2 pr-16.5 pl-2">
         <Text size="meta" tone="muted" className="min-w-0 flex-1">
           Name

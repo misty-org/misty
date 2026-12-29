@@ -254,7 +254,7 @@ export function CreateEditConversationDialog({
                       );
                     })
                   ) : (
-                    <Text size="caption" tone="muted" className="px-2 py-1">
+                    <Text size="caption" tone="muted" className="px-2 py-1" wrap>
                       No other members in this Space.
                     </Text>
                   )}

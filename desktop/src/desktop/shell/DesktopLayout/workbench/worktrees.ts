@@ -68,6 +68,52 @@ export function addWorktree(
   });
 }
 
+/** Creates an isolated worktree directly inside `<repo>/.worktrees/<dir>` (auto-gitignored by the host). */
+export function addRepoWorktree(
+  account: string,
+  repo: string,
+  branch: string,
+  options: { newBranch?: boolean; base?: string } = {},
+) {
+  const parent = worktreePath(repo, ".worktrees");
+  return addWorktree(account, repo, parent, branch, {
+    ...options,
+    directory: worktreeFolderName(branch),
+  }).catch((error: unknown) => {
+    // A project without a commit has nothing a worktree could start from.
+    if (
+      !options.base &&
+      /invalid reference: HEAD|not a valid object name/i.test(failureText(error))
+    )
+      throw new Error("Make a first commit, then start a new worktree. It begins from a commit.");
+    throw error;
+  });
+}
+
+export function removeWorktree(account: string, path: string, force = false) {
+  return invoke<void>("host_worktree_remove", {
+    account,
+    path,
+    force,
+  });
+}
+
+/** Builds a clean git branch name from the first prompt of a worktree thread. */
+export function branchNameFromPrompt(prompt: string): string {
+  const words = prompt
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 36)
+    .replace(/-+$/g, "");
+  const suffix =
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID().slice(0, 4)
+      : Math.random().toString(36).slice(2, 6);
+  const slug = words || "thread";
+  return `build/${slug}-${suffix}`;
+}
+
 export const listWorktrees = (account: string, repo: string) =>
   invoke<WorktreeInfo[]>("host_worktree_list", { account, repo });
 

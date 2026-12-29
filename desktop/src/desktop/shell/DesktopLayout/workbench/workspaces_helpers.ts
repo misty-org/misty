@@ -98,6 +98,16 @@ export function arrangeWorkspaces({
   return { repositories, others: workspaces.filter((entry) => !placed.has(entry.id)) };
 }
 
+/** Build is personal across all Spaces, so every added folder stays visible regardless of Space. */
+export function repositoriesIn(
+  repos: readonly LocalRepositoryEntry[],
+  _items: readonly LocalWorkspaceEntry[],
+  _folders: Readonly<Record<string, string>> | undefined,
+  _spaceId: string | null,
+): LocalRepositoryEntry[] {
+  return [...repos];
+}
+
 /** The workspace that opens a folder already, or the archived one that did. */
 export function workspaceAt(
   items: readonly LocalWorkspaceEntry[],
@@ -116,17 +126,23 @@ export async function pickWorkspaceDirectory(
   scope: string,
   onRefreshTrees: () => void,
   elsewhere = false,
-) {
-  if (!hasTauriInternals()) return;
+): Promise<LocalRepositoryEntry | undefined> {
+  if (!hasTauriInternals()) return undefined;
   try {
     const folder = elsewhere
       ? await pickFolderElsewhere(account, () => true)
-      : await pickWorkspaceFolder(account, null, () => true, "Choose a workspace folder");
-    if (!folder) return;
-    addLocalRepository(scope, { path: folder.path, isGit: Boolean(folder.git) });
+      : await pickWorkspaceFolder(account, null, () => true, "Choose a folder");
+    if (!folder) return undefined;
+    const added = addLocalRepository(scope, {
+      path: folder.path,
+      isGit: Boolean(folder.git),
+      spaceId: null,
+    });
     onRefreshTrees();
+    return added;
   } catch (error) {
     notify({ tone: "error", message: failureText(error) });
+    return undefined;
   }
 }
 

@@ -17,7 +17,7 @@ import {
   type TaskSortField,
 } from "./task_view";
 
-export type TaskLayout = "list" | "board" | "calendar" | "timeline";
+export type TaskLayout = "list" | "board" | "timeline";
 export type TaskShown =
   | "key"
   | "assignee"
@@ -47,7 +47,6 @@ export type TaskGrouping =
 
 export interface TaskDisplay {
   layout: TaskLayout;
-  scheduleLayout: "calendar" | "timeline";
   groupBy: TaskGrouping;
   sort: TaskSort;
   hidden: TaskShown[];
@@ -67,7 +66,6 @@ export interface TaskDisplay {
 
 export const defaultDisplay: TaskDisplay = {
   layout: "list",
-  scheduleLayout: "calendar",
   groupBy: "status",
   sort: manualSort,
   hidden: [],
@@ -102,12 +100,11 @@ export const displayChanged = (display: TaskDisplay, start: Partial<TaskDisplay>
   );
 };
 
-export const isScheduled = (layout: TaskLayout) => layout === "calendar" || layout === "timeline";
+export const isScheduled = (layout: TaskLayout) => layout === "timeline";
 
 export const layoutNames: Record<TaskLayout, string> = {
   list: "List",
   board: "Board",
-  calendar: "Calendar",
   timeline: "Timeline",
 };
 
@@ -195,7 +192,7 @@ export interface TeamViews {
   activeId: string;
 }
 
-export type BuiltInViewId = "mine" | "created" | "active" | "backlog" | "all" | "calendar";
+export type BuiltInViewId = "mine" | "created" | "active" | "backlog" | "all";
 
 /** The views every list of tasks starts with. They can be laid out, but not renamed or deleted. */
 export const builtInViews: readonly (TeamView & { id: BuiltInViewId })[] = [
@@ -204,14 +201,13 @@ export const builtInViews: readonly (TeamView & { id: BuiltInViewId })[] = [
   { id: "active", name: "Active", layout: "list" },
   { id: "backlog", name: "Backlog", layout: "list" },
   { id: "all", name: "All tasks", layout: "list" },
-  { id: "calendar", name: "Calendar", layout: "calendar" },
 ];
 
 export const isBuiltInView = (id: string): id is BuiltInViewId =>
   builtInViews.some((item) => item.id === id);
 
 /** The views about their owner rather than one team's work. A sidebar lists them on their own. */
-export const isOwnView = (id: string) => id === "mine" || id === "created" || id === "calendar";
+export const isOwnView = (id: string) => id === "mine" || id === "created";
 
 export const defaultViews: TeamViews = { views: [...builtInViews], activeId: "active" };
 
@@ -312,13 +308,17 @@ export function readTeamViews(stored: unknown): TeamViews | undefined {
   if (!Array.isArray(raw.views)) return undefined;
   const read = raw.views
     .filter(
-      (item): item is TeamView =>
+      (item): item is { id: string; name: string; layout: string } =>
         Boolean(item) &&
         typeof item === "object" &&
         typeof (item as TeamView).id === "string" &&
         typeof (item as TeamView).name === "string" &&
-        Object.hasOwn(layoutNames, (item as TeamView).layout),
+        typeof (item as { layout?: unknown }).layout === "string",
     )
+    // The calendar is a page of its own now. A view that was laid out as one is a list.
+    .filter((item) => item.id !== "calendar")
+    .map((item) => (item.layout === "calendar" ? { ...item, layout: "list" as const } : item))
+    .filter((item): item is TeamView => Object.hasOwn(layoutNames, item.layout))
     .map((item) => ({ id: item.id, name: item.name, layout: item.layout }));
   const views = [
     ...builtInViews.map((view) => ({
@@ -351,12 +351,10 @@ function nextViewName(views: TeamView[]) {
 export const selectView = (current: TeamViews, id: string): TeamViews =>
   current.views.some((item) => item.id === id) ? { ...current, activeId: id } : current;
 
-/** Lays the open view out another way. The calendar stays one. */
+/** Lays the open view out another way. */
 export const layOutView = (current: TeamViews, layout: TaskLayout): TeamViews => ({
   ...current,
-  views: current.views.map((item) =>
-    item.id === current.activeId && item.id !== "calendar" ? { ...item, layout } : item,
-  ),
+  views: current.views.map((item) => (item.id === current.activeId ? { ...item, layout } : item)),
 });
 
 /** Adds a view and opens it. */

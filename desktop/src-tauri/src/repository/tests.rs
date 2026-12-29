@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use storage::store::Store;
+use misty_core::storage::store::Store;
 
 use super::clones;
 use super::git::Git;

@@ -1,25 +1,25 @@
-//! The hidden items Misty is making: an archive being unpacked, a version coming
-//! back. Each is noted in Misty's own folder before it is made, and cleared when the work ends
+//! The hidden items Files is making outside its queue: an archive being unpacked, a duplicate, a
+//! download. Each is noted in Misty's own folder before it is made, and cleared when the work ends
 //! whichever way it ends, so one left by a crash or a lost drive is found and cleared at a later
-//! start.
+//! start. A transfer finds its own again, since its job goes on after a restart.
 use std::{
     ffi::{OsStr, OsString},
     path::{Path, PathBuf},
 };
 
-use ::files::disk::{is_held, settle, walk::WalkFor};
+use misty_core::files::disk::{is_held, settle, walk::WalkFor};
 
 use super::files_gate;
 
 fn folder() -> Option<PathBuf> {
-    ::files::paths::misty_shared_dir("unfinished")
+    misty_core::files::paths::misty_shared_dir("unfinished")
 }
 
 fn note(path: &Path) -> Option<PathBuf> {
     let folder = folder()?;
     let note = folder.join(path.file_name()?);
-    ::files::fs::create_dir_all(&folder).ok()?;
-    ::files::fs::write(&note, path.to_str()?).ok()?;
+    misty_core::files::fs::create_dir_all(&folder).ok()?;
+    misty_core::files::fs::write(&note, path.to_str()?).ok()?;
     Some(note)
 }
 
@@ -27,7 +27,14 @@ fn note(path: &Path) -> Option<PathBuf> {
 fn clear(path: &Path, note: Option<&Path>) {
     let cleared = settle::discard_tree(path, WalkFor::Files);
     if let (Ok(true), Some(note)) = (cleared, note) {
-        let _ = ::files::fs::remove_file(note);
+        let _ = misty_core::files::fs::remove_file(note);
+    }
+}
+
+/// Clears what a job of the queue made and won't finish, now or once its drive is back.
+pub(crate) fn clear_part(path: &Path) {
+    if !matches!(settle::discard_tree(path, WalkFor::Files), Ok(true)) {
+        note(path);
     }
 }
 
@@ -50,6 +57,10 @@ impl Unfinished {
     pub(crate) fn name(&self) -> &OsStr {
         &self.name
     }
+
+    pub(crate) fn path(&self) -> &Path {
+        &self.path
+    }
 }
 
 impl Drop for Unfinished {
@@ -61,7 +72,7 @@ impl Drop for Unfinished {
 /// What earlier runs of Misty left. Read before any work starts, so none of it is in use.
 pub(crate) fn left_over() -> Vec<PathBuf> {
     folder()
-        .and_then(|folder| ::files::fs::read_dir(folder).ok())
+        .and_then(|folder| misty_core::files::fs::read_dir(folder).ok())
         .into_iter()
         .flatten()
         .flatten()
@@ -71,7 +82,7 @@ pub(crate) fn left_over() -> Vec<PathBuf> {
 
 pub(crate) fn clear_left_over(notes: Vec<PathBuf>) {
     for note in notes {
-        let Ok(path) = ::files::fs::read_to_string(&note).map(PathBuf::from) else {
+        let Ok(path) = misty_core::files::fs::read_to_string(&note).map(PathBuf::from) else {
             continue;
         };
         let own = path.file_name().is_some_and(is_held) && path.file_name() == note.file_name();
@@ -90,15 +101,15 @@ mod tests {
         let scratch = tempfile::tempdir().unwrap();
         let root = std::fs::canonicalize(scratch.path()).unwrap();
         let half = Unfinished::new(&root);
-        std::fs::create_dir_all(half.path.join("in")).unwrap();
-        std::fs::write(half.path.join("in/a.txt"), "half").unwrap();
-        let (path, noted) = (half.path.to_path_buf(), half.note.clone().unwrap());
+        std::fs::create_dir_all(half.path().join("in")).unwrap();
+        std::fs::write(half.path().join("in/a.txt"), "half").unwrap();
+        let (path, noted) = (half.path().to_path_buf(), half.note.clone().unwrap());
         // As a crash does: nothing runs on the way out.
         std::mem::forget(half);
         assert!(left_over().contains(&noted));
 
         let away = root.join("away").join(files_gate::held_name());
-        note(&away).unwrap();
+        clear_part(&away);
         let waits = folder().unwrap().join(away.file_name().unwrap());
         let theirs = root.join("notes.txt");
         std::fs::write(&theirs, "words").unwrap();
@@ -123,9 +134,9 @@ mod tests {
         let root = std::fs::canonicalize(scratch.path()).unwrap();
         for finish in [true, false] {
             let made = Unfinished::new(&root);
-            std::fs::write(&made.path, "whole").unwrap();
+            std::fs::write(made.path(), "whole").unwrap();
             if finish {
-                std::fs::rename(&made.path, root.join("done.txt")).unwrap();
+                std::fs::rename(made.path(), root.join("done.txt")).unwrap();
             }
             let noted = made.note.clone().unwrap();
             assert!(noted.exists());

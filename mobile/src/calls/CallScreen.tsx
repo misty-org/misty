@@ -55,7 +55,7 @@ export function CallScreen({ navigation }: NativeStackScreenProps<Pages, "Call">
         actions={active ? <IconButton label="Sound, camera and screen" icon={Ellipsis} onPress={() => setAdjusting(true)} /> : null}
       />
       {!active ? (
-        <EmptyState title="Join a call from a voice channel in Chats" />
+        <EmptyState title="Join a call from a voice channel in Social" />
       ) : controls && live ? (
         <Stage controls={controls} spaceId={active.place.spaceId} />
       ) : (

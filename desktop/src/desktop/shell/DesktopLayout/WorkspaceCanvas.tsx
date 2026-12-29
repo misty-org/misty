@@ -1,8 +1,7 @@
 import { useAuth } from "@/features/account";
 import { FeatureRail, useRailAutoHide } from "./FeatureRail";
 import { ChatsViewToggle } from "./ModeSidebar";
-import { pageContextKey, updatePageSpaceContext } from "./page_space_context";
-import { useNavigationOwner, useStatusBarVisibility } from "./shell_modes";
+import { useStatusBarVisibility } from "./shell_modes";
 import { useShellNavigation } from "./use_shell_navigation";
 import { PromptLinkHost } from "./PromptLinkHost";
 import { PaneSwapMode } from "./PaneSwapMode";
@@ -24,7 +23,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { WorkspaceDockTree } from "./WorkspaceDockTree";
 import { SidebarDrawer } from "./SidebarDrawer";
 import { WorkspaceSidebar } from "./WorkspaceSidebar";
-import { AppBadgeSync } from "./attention";
+import { AppBadgeSync, useSpaceMentionCounting } from "./attention";
 import { WorkspaceTabPanels } from "./WorkspaceTabPanels";
 import { TopEdge } from "./TopEdge";
 import { BottomBarModeContext, BottomBarOpenContext } from "./bottom_bar_open_context";
@@ -33,14 +32,9 @@ import { WorkspaceBottomBar } from "./WorkspaceBottomBar";
 import { WorkspaceCommands } from "./workbench/workspaces/WorkspaceCommands";
 import { WindowBar } from "./WindowBar";
 import { WorkspaceSearch } from "./search/WorkspaceSearch";
-import { openWorkspaceRoute } from "./space_navigation";
+import { enterSpaceOf, openWorkspaceRoute } from "./space_navigation";
 import { openRouteEvent, type OpenRouteDetail } from "@/shared/lib/open_route";
-import {
-  spaceArtifactsPath,
-  spaceChatPath,
-  useSpacesStore,
-  useWindowSpace,
-} from "@/features/spaces";
+import { useWindowSpace } from "@/features/spaces";
 import type { WorkspaceTab } from "@/features/app-windows";
 import { useWorkspaceCanvasShortcuts } from "./use_workspace_canvas_shortcuts";
 import { useSpaceLanding } from "./use_space_landing";
@@ -53,6 +47,14 @@ import { RailAccount } from "./SidebarAccountBar";
 import { CallAudioControls } from "@/features/voice";
 import { BuddyButton } from "@/features/buddy";
 import { NowPlayingButton } from "./NowPlayingButton";
+import { useGlobalPageAgent } from "./page-agents/global_page_agent_store";
+import { createBuildDomainHandler } from "./workbench/build_domain_handler";
+
+const GlobalPageAgentSidebar = lazy(() =>
+  import("./page-agents/GlobalPageAgentSidebar").then((m) => ({
+    default: m.GlobalPageAgentSidebar,
+  })),
+);
 
 const SpaceToolHost = lazy(() =>
   import("@/features/spaces/rooms/SpaceToolHost").then((m) => ({ default: m.SpaceToolHost })),
@@ -152,15 +154,16 @@ export function WorkspaceCanvas(props: {
   );
 
   const { user } = useAuth();
-  const { account, profile, windowId } = useNavigationOwner();
   const windowSpace = useWindowSpace();
-  const defaultSpaceId = useSpacesStore((s) => s.spaces[0]?.id ?? null);
   const navigation = useShellNavigation(openTab);
-  // Tasks, Hub and Library fill the window with their own internal layout.
-  const hideSidebar =
-    navigation.section === "tasks" ||
-    navigation.section === "hub" ||
-    navigation.section === "library";
+  const buildScopeRef = useRef(navigation.scope);
+  buildScopeRef.current = navigation.scope;
+  const buildToolHandler = useMemo(() => createBuildDomainHandler(() => buildScopeRef.current), []);
+  useSpaceMentionCounting();
+  // Only these use the window's sidebar. The other pages have a layout of their own.
+  const hideSidebar = !["work", "bots", "automations", "chats", "browser"].includes(
+    navigation.section,
+  );
   const collapsed = useSidebarCollapsedStore((s) => s.collapsed);
   const railAutoHide = useRailAutoHide(navigation.mode);
   const compactSidebar = collapsed || hideSidebar;
@@ -174,9 +177,10 @@ export function WorkspaceCanvas(props: {
       const route = detail?.route;
       if (!route?.startsWith("/")) return;
       const surface = detail?.background ? workspaceSurfaceFromRoute(route) : null;
-      if (surface)
+      if (surface) {
+        enterSpaceOf(route);
         useWorkspaceStore.getState().openSurface({ ...surface, route, background: true });
-      else openWorkspaceRoute(route, openTab);
+      } else openWorkspaceRoute(route, openTab);
     };
     window.addEventListener(openRouteEvent, open);
     return () => window.removeEventListener(openRouteEvent, open);
@@ -215,24 +219,8 @@ export function WorkspaceCanvas(props: {
   const contentColumn = side === "right" ? 1 : 2;
   const sidebarColumn = side === "right" ? 2 : 1;
   const hasContentBackdrop = useContentBackdrop((state) => Boolean(state.url && state.opacity > 0));
-  const activeContextSpaceId =
-    navigation.section === "library"
-      ? (navigation.pageContext.librarySpaceId ?? defaultSpaceId)
-      : (navigation.pageContext.chatsSpaceId ?? defaultSpaceId);
-  const handleSelectContextSpace = useCallback(
-    (next: string | null) => {
-      const target = next ?? defaultSpaceId;
-      const key = account ? pageContextKey(account, profile, windowId) : "";
-      if (navigation.section === "library") {
-        if (key) updatePageSpaceContext(key, { librarySpaceId: target });
-        if (target) openWorkspaceRoute(spaceArtifactsPath(target), openTab);
-      } else {
-        if (key) updatePageSpaceContext(key, { chatsSpaceId: target, chatsView: "channels" });
-        openWorkspaceRoute(target ? spaceChatPath(target) : "/chats", openTab);
-      }
-    },
-    [account, defaultSpaceId, navigation.section, openTab, profile, windowId],
-  );
+  const pageAgentOpen = useGlobalPageAgent((state) => state.open);
+  const activeView = activeLayoutView(layout);
   const chatsToggle = (
     <ChatsViewToggle value={navigation.chatsView} onChange={navigation.setChatsView} />
   );
@@ -271,8 +259,7 @@ export function WorkspaceCanvas(props: {
             <WorkspaceSidebar
               position={side}
               mode={navigation.mode}
-              contextSpaceId={activeContextSpaceId}
-              onSelectContextSpace={handleSelectContextSpace}
+              section={navigation.section}
               chatsView={navigation.chatsView}
               chatsToggle={chatsToggle}
               footer={sidebarFooter}
@@ -299,6 +286,7 @@ export function WorkspaceCanvas(props: {
                 <CallAudioControls menuSide="bottom" joined />
               </div>
             }
+            section={navigation.section}
             onOpen={openTab}
           />
         </>
@@ -309,6 +297,19 @@ export function WorkspaceCanvas(props: {
             <WorkspaceBottomBar gridColumn="1 / -1" onOpen={openTab} />
           </BottomBarModeContext.Provider>
         )
+      }
+      rightSidebar={
+        pageAgentOpen ? (
+          <Suspense fallback={null}>
+            <GlobalPageAgentSidebar
+              scope={navigation.scope}
+              section={navigation.section}
+              route={activeView?.route ?? `${location.pathname}${location.search}`}
+              viewTitle={activeView?.title}
+              space={windowSpace}
+            />
+          </Suspense>
+        ) : null
       }
     >
       <BottomBarModeContext.Provider value={navigation}>
@@ -330,7 +331,7 @@ export function WorkspaceCanvas(props: {
         <WorkspaceCommands onOpen={openTab} />
       </BottomBarModeContext.Provider>
       <Suspense fallback={null}>
-        <SpaceToolHost spaceId={windowSpace?.id} />
+        <SpaceToolHost spaceId={windowSpace?.id} buildHandler={buildToolHandler} />
       </Suspense>
       <PromptLinkHost account={user?.id} spaceId={windowSpace?.id} />
       <PaneSwapMode />

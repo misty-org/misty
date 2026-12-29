@@ -3,9 +3,9 @@ use super::{
 };
 use crate::agents::run_control::{tool_policy, worker_target};
 use crate::browser::profiles;
-use crate::engines::{mcp::owns_worker, modes::ModeKind};
+use crate::engines::modes::ModeKind;
 use crate::repository::{clones, commands, worker_checkout};
-use storage::store::Store;
+use misty_core::storage::store::Store;
 
 // Sent only on a definite refusal before any engine launch.
 pub(super) const REJECTED: &str = "worker_checkout_rejected";
@@ -22,6 +22,22 @@ pub(super) struct Checkout {
     protected: Vec<PathBuf>,
     target: Option<worker_target::Selection>,
     epoch: u64,
+}
+
+fn owns_worker(id: &str, parent: &Value, child: &Value) -> bool {
+    !id.is_empty()
+        && parent["account"]
+            .as_str()
+            .is_some_and(|a| !a.trim().is_empty())
+        && parent["account"] == child["account"]
+        && parent["agent_id"] == child["agent_id"]
+        && parent["space_id"] == child["space_id"]
+        && parent["parent_run_id"].as_str().unwrap_or("").is_empty()
+        && parent["delegated_from"].as_str().unwrap_or("").is_empty()
+        && parent["trigger"] != "delegated"
+        && child["trigger"] == "delegated"
+        && child["parent_run_id"] == id
+        && child["delegated_from"] == id
 }
 
 fn permitted(id: &str, parent: &Value, child: &Value) -> bool {
@@ -157,5 +173,29 @@ mod tests {
         }
         parent["collaboration_mode"] = json!("plan");
         assert!(!permitted("p", &parent, &child));
+    }
+
+    #[test]
+    fn only_the_owning_top_level_run_can_stop_a_local_child() {
+        let p = json!({"account":"owner", "agent_id":"agent", "space_id":"a"});
+        let c = json!({"account":"owner", "agent_id":"agent", "space_id":"a",
+            "trigger":"delegated", "delegated_from":"p", "parent_run_id":"p"});
+        assert!(super::owns_worker("p", &p, &c));
+        assert!(!super::owns_worker("other", &p, &c));
+        for field in [
+            "account",
+            "agent_id",
+            "space_id",
+            "trigger",
+            "delegated_from",
+            "parent_run_id",
+        ] {
+            let mut other = c.clone();
+            other[field] = json!("other");
+            assert!(!super::owns_worker("p", &p, &other));
+        }
+        let mut nested = p.clone();
+        nested["parent_run_id"] = json!("another");
+        assert!(!super::owns_worker("p", &nested, &c));
     }
 }

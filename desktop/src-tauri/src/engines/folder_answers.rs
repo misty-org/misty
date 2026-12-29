@@ -9,9 +9,9 @@
 //! (`cannot_start`).
 use std::path::{Path, PathBuf};
 
-use ::files::Access;
+use misty_core::files::Access;
 
-use engine::engine::{AcpFlavor, EngineKind};
+use misty_agents::engine::engine::{AcpFlavor, EngineKind};
 
 use super::gate_policy::{real_path, RequestKind, Touches};
 use super::{kept_out, SendRequest};
@@ -119,10 +119,19 @@ pub(super) fn cannot_start(
     ))
 }
 
-pub(super) fn for_launch(run_id: &str, workspace: &str) -> Result<Folders, String> {
-    let mut shared = Vec::new();
+/// `notes` is where the agent keeps its own notes for the project.
+pub(super) fn for_launch(
+    run_id: &str,
+    workspace: &str,
+    notes: Option<&Path>,
+) -> Result<Folders, String> {
+    let mut shared: Vec<String> = notes
+        .filter(|folder| misty_core::files::fs::is_dir(folder))
+        .map(|folder| folder.to_string_lossy().into_owned())
+        .into_iter()
+        .collect();
     let attached = super::run_prompt::attached_files_dir(run_id);
-    if ::files::fs::is_dir(&attached) {
+    if misty_core::files::fs::is_dir(&attached) {
         shared.push(attached.to_string_lossy().into_owned());
     }
     let agent = agent_of(run_id);

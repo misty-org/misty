@@ -41,9 +41,7 @@ afterEach(() => {
 function surface() {
   const actions = {
     split: vi.fn(),
-    toggleNativeChat: vi.fn(),
     clearTitle: vi.fn(),
-    copySessionId: vi.fn(),
     cycle: vi.fn(),
     rename: vi.fn(),
     zoom: vi.fn(),
@@ -60,7 +58,6 @@ function surface() {
     const host = useRef<HTMLDivElement>(null);
     const ref = useRef(term as unknown as Terminal);
     useShellShortcuts(host, ref, true, {
-      projected: false,
       paneActions: actions,
       close: vi.fn(),
       find,
@@ -92,7 +89,7 @@ it("routes a native input-source shortcut through the OS only, including repeat 
   expect(receiver).toHaveBeenCalledOnce();
 });
 
-it("offers both non-Mac chat keys and all layout, search and clipboard actions on Shells only", async () => {
+it("offers all layout, search and clipboard actions on Shells only", async () => {
   bindings(
     {
       "terminal.clear": "Ctrl+F9",
@@ -122,9 +119,6 @@ it("offers both non-Mac chat keys and all layout, search and clipboard actions o
   expect(actions.rename).toHaveBeenCalledOnce();
   expect(actions.equalize).toHaveBeenCalledOnce();
   expect(term.clear).toHaveBeenCalledOnce();
-  press("F11", true);
-  press("J", true);
-  expect(actions.toggleNativeChat).toHaveBeenCalledTimes(2);
   press("D", true);
   fireEvent.keyDown(field, { key: "D", altKey: true, shiftKey: true });
   expect(actions.split.mock.calls).toEqual([["horizontal"], ["vertical"]]);

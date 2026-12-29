@@ -11,9 +11,9 @@ use serde_json::Value;
 use self::defaults::normalize_settings_document;
 
 use crate::settings::error::{Error as APIError, Result as APIResult};
-use storage::environment::AppEnvironmentService;
+use misty_core::storage::environment::AppEnvironmentService;
 
-use storage::store::Store;
+use misty_core::storage::store::Store;
 
 #[derive(Debug, Clone)]
 pub struct SettingsService {
@@ -137,5 +137,5 @@ mod tests;
 #[cfg(test)]
 #[ctor::ctor]
 fn isolate_tests() {
-    ::files::paths::isolate_for_tests();
+    misty_core::files::paths::isolate_for_tests();
 }

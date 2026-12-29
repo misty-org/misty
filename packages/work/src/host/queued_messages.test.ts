@@ -56,7 +56,7 @@ it("reads what waits, also a message it can't make sense of", async () => {
   const [first, second] = await listQueuedMessages(request, { session: "s1", computer: "mac" });
   expect(request).toHaveBeenCalledWith("/me/queued-messages?session_id=s1&device_id=mac");
   expect(first).toMatchObject({ text: "Fix it", refusal: "No folder.", attachments: [file] });
-  expect(second).toMatchObject({ id: "m2", text: "", attachments: [] });
+  expect(second).toMatchObject({ id: "m2", text: "", attachments: [], interrupts: false });
 });
 
 it("changes the order of one conversation's messages", async () => {

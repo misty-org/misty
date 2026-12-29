@@ -16,6 +16,7 @@ import { LinkCards } from "@/chats/LinkCards";
 import { kindOf } from "@/library/kinds";
 import { readTurn } from "@/model/turn_reading";
 import type { ConversationTurn } from "@misty/work/conversation/saved_turns";
+import type { WentOn } from "@misty/work/conversation/went_on";
 import { HelperBody } from "./HelperBody";
 import { MessageActions, ReplyFoot } from "./MessageActions";
 import { PlanReview, type PlanAnswers } from "./PlanReview";
@@ -71,7 +72,7 @@ export type TurnProps = {
 /** One request and everything the agent did for it, in the order it happened. */
 export const Turn = memo(function Turn({ turn, paused, onFile, onRetry, onQuote, onReview, plan, workspaceId }: TurnProps) {
   const reading = readTurn(turn);
-  const { said, files, prompt, view, body, live, status, answer, failure, remaining } = reading;
+  const { said, wentOn, files, prompt, view, body, live, status, answer, failure, remaining } = reading;
   const steps = body.segments.filter((segment) => segment.kind === "steps");
   const thinking = body.thinking ? { text: body.thinking, answering: !live || Boolean(view?.answering) } : undefined;
   const now = turnPhrase({ progress: body.progress, engine: view, writing: body.segments.at(-1)?.kind === "text" });
@@ -79,6 +80,7 @@ export const Turn = memo(function Turn({ turn, paused, onFile, onRetry, onQuote,
   return (
     <View className="gap-4">
       {said?.body ? <Asked text={said.body} quote={said.quote} files={files} onQuote={onQuote} onAgain={onRetry && prompt ? () => onRetry(prompt) : undefined} /> : null}
+      {wentOn ? <WentOnRow {...wentOn} /> : null}
       {!steps.length && thinking ? <ToolList plain><ThinkingRow {...thinking} /></ToolList> : null}
       {body.segments.map((segment, index) => {
         if (segment.kind === "said") return <Asked key={segment.key} text={segment.text ?? ""} onQuote={onQuote} />;
@@ -127,6 +129,25 @@ export const Turn = memo(function Turn({ turn, paused, onFile, onRetry, onQuote,
     </View>
   );
 });
+
+/** The start of a turn that nobody typed: why the chat went on, and what was reported to it. */
+function WentOnRow({ why, reports }: WentOn) {
+  const told = reports.filter(({ title, text }) => text || title !== why);
+  return (
+    <ToolList plain>
+      <ToolRow name={why}>
+        {told.length
+          ? told.map(({ id, title, text }) => (
+              <View key={id}>
+                {title === why ? null : <Text weight="medium">{title}</Text>}
+                {text ? <Text selectable tone="muted">{text}</Text> : null}
+              </View>
+            ))
+          : null}
+      </ToolRow>
+    </ToolList>
+  );
+}
 
 const helperStates: Record<TurnHelper["state"], ToolRowState> = {
   working: "running",

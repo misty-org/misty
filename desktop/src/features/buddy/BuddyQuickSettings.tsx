@@ -1,5 +1,5 @@
 import { Lock, MousePointerClick, Volume2, type LucideIcon } from "lucide-react";
-import { Mark, OptionSelect, Surface, Switch, Text, type BuddyMode } from "@misty/ui";
+import { AgentLogo, OptionSelect, Surface, Switch, Text, type BuddyMode } from "@misty/ui";
 import type { BuddyConfigPatch, BuddySnapshot } from "./buddy_controls";
 import { BuddyIconLabel } from "./BuddyFold";
 
@@ -69,7 +69,7 @@ export function BuddyQuickSettings({
               state.availableEngines.length > 0
                 ? state.availableEngines.map((engine) => ({
                     value: engine.id,
-                    icon: <Mark of={`engine:${engine.id}`} label={engine.name} aria-hidden />,
+                    icon: <AgentLogo agent={engine.id} name={engine.name} />,
                     label: engine.installed ? engine.name : `${engine.name} (not installed)`,
                     disabled: !engine.installed,
                     reason: engine.installed ? undefined : `Install ${engine.name} to use it here.`,
@@ -77,7 +77,7 @@ export function BuddyQuickSettings({
                 : [
                     {
                       value: state.engineId,
-                      icon: <Mark of={`engine:${state.engineId}`} aria-hidden />,
+                      icon: <AgentLogo agent={state.engineId} />,
                       label: state.engineId,
                     },
                   ]

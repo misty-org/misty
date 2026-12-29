@@ -7,11 +7,15 @@ use std::{
 use tauri::{AppHandle, Runtime, Webview};
 use tokio::sync::oneshot;
 
-use crate::agents::run_control::windows::emit_to_account;
+use crate::agents::run_control::tool_policy::RunFacts;
+use crate::agents::run_control::windows::{emit_to_account, emit_to_own};
 use crate::browser::agent_pages::page::AgentPage;
 use crate::browser::BrowserAgentExecuteRequest;
 
 pub(in crate::browser) const KINDS: [&str; 4] = misty_page_runtime::CONSEQUENCE_KINDS;
+
+/// A step that would change something for others in another way. It is asked about each time.
+pub(in crate::browser) const OTHER_KIND: &str = "action";
 
 /// Payments and checkout flows are permanently blocked for agents in every mode.
 pub(in crate::browser) fn is_permanently_blocked(kind: &str) -> bool {
@@ -83,6 +87,8 @@ pub(in crate::browser) fn origin_of(url: &url::Url) -> String {
 }
 
 const WAIT: Duration = Duration::from_secs(180);
+const ASKED: &str = "misty://agent-action-confirm";
+const CLOSED: &str = "misty://agent-action-confirm-closed";
 
 pub(crate) enum Answer {
     Allowed,
@@ -102,6 +108,9 @@ struct Question<'a> {
     rememberable: bool,
     agent_id: &'a str,
     task_id: &'a str,
+    conversation_id: &'a str,
+    /// Set for a question the server keeps, which only a signed answer sent to the server settles.
+    question: Option<&'a serde_json::Value>,
 }
 
 struct Open<'a, R: Runtime> {
@@ -118,7 +127,7 @@ impl<R: Runtime> Drop for Open<'_, R> {
         emit_to_account(
             self.app,
             self.account,
-            "misty://agent-action-confirm-closed",
+            CLOSED,
             serde_json::json!({ "id": self.id }),
         );
     }
@@ -147,11 +156,12 @@ pub(in crate::browser) async fn ask(
         .and_then(|url| url.host_str().map(str::to_owned))
         .unwrap_or_default();
     let origin = page_origin(view);
-    let account = request
-        .policy
-        .call
-        .as_ref()
-        .map_or("", |call| call.facts.account.as_str());
+    let (account, conversation_id) = request.policy.call.as_ref().map_or(("", ""), |call| {
+        (
+            call.facts.account.as_str(),
+            call.facts.conversation_id.as_str(),
+        )
+    });
     wait_for_answer(
         app,
         account,
@@ -162,9 +172,11 @@ pub(in crate::browser) async fn ask(
             reason,
             site: &site,
             origin: &origin,
-            rememberable: kind != "payment" && origin.starts_with("https://"),
+            rememberable: KINDS.contains(&kind) && origin.starts_with("https://"),
             agent_id: &request.agent_id,
             task_id: request.input["__mistyTaskId"].as_str().unwrap_or(""),
+            conversation_id,
+            question: None,
         },
     )
     .await
@@ -188,7 +200,7 @@ async fn wait_for_answer<R: Runtime>(
         app,
         account,
     };
-    emit_to_account(app, account, "misty://agent-action-confirm", question);
+    emit_to_account(app, account, ASKED, question);
     match tokio::time::timeout(WAIT, receive).await {
         Ok(Ok(true)) => Answer::Allowed,
         Ok(Ok(false)) => Answer::Refused,
@@ -204,6 +216,7 @@ pub(crate) struct ToolAsk<'a> {
     pub(crate) site: &'a str,
     pub(crate) agent_id: &'a str,
     pub(crate) task_id: &'a str,
+    pub(crate) conversation_id: &'a str,
 }
 
 pub(crate) async fn ask_tool<R: Runtime>(app: &AppHandle<R>, ask: ToolAsk<'_>) -> Answer {
@@ -224,9 +237,45 @@ pub(crate) async fn ask_tool<R: Runtime>(app: &AppHandle<R>, ask: ToolAsk<'_>) -
             rememberable: false,
             agent_id: ask.agent_id,
             task_id: ask.task_id,
+            conversation_id: ask.conversation_id,
+            question: None,
         },
     )
     .await
+}
+
+/// Shows a question that the server keeps. It never enters `pending`, so `agent_action_confirm` can't answer it.
+pub(crate) fn show_kept<R: Runtime>(
+    app: &AppHandle<R>,
+    facts: &RunFacts,
+    question: &serde_json::Value,
+) {
+    let Some(id) = question["id"].as_str().filter(|id| !id.is_empty()) else {
+        return;
+    };
+    let shown = Question {
+        id,
+        kind: if question["kind"] == "sign_in" {
+            "account"
+        } else {
+            "action"
+        },
+        control: question["summary"].as_str().unwrap_or(""),
+        reason: "",
+        site: "",
+        origin: "",
+        rememberable: false,
+        agent_id: &facts.agent_id,
+        task_id: &facts.task_id,
+        conversation_id: &facts.conversation_id,
+        question: Some(question),
+    };
+    emit_to_own(app, &facts.account, ASKED, shown);
+}
+
+/// A question that the server keeps was answered, here or on another device.
+pub(crate) fn close_kept<R: Runtime>(app: &AppHandle<R>, account: &str, id: &str) {
+    emit_to_own(app, account, CLOSED, serde_json::json!({ "id": id }));
 }
 
 #[tauri::command]

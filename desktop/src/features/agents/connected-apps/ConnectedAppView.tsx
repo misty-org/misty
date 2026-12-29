@@ -18,7 +18,6 @@ interface ViewOpened {
   meta: McpAppResourceMeta | null;
   sandbox: string;
   tool: McpAppTool;
-  result: McpCallToolResult | null;
 }
 
 interface ViewCall {
@@ -122,7 +121,7 @@ function AppViewFrame({
       resource: { uri: opened.uri, html: opened.html, meta: opened.meta ?? {} },
       tool: opened.tool,
       toolInput: first.current.input,
-      toolResult: opened.result ?? first.current.fallback,
+      toolResult: first.current.fallback,
       title: opened.tool.title ?? opened.tool.name,
       sandbox: { url: opened.sandbox },
       hostInfo: { name: "Misty", version: "1" },
@@ -169,7 +168,8 @@ export function ConnectedAppView({ args, result }: { args: unknown; result: unkn
   useEffect(() => {
     if (!key) return;
     let live = true;
-    invoke<ViewOpened | null>("apps_view_open", JSON.parse(key) as Record<string, unknown>)
+    const { toolSlug, account } = JSON.parse(key) as ViewCall;
+    invoke<ViewOpened | null>("apps_view_open", { toolSlug, account })
       .then((opened) => {
         if (live) setState(opened ? { status: "ready", opened } : { status: "none" });
       })

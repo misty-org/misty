@@ -1,8 +1,8 @@
-use ::files::fs;
+use misty_core::files::fs;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::sync::{Mutex, OnceLock};
-use storage::tabs::{
+use misty_core::storage::tabs::{
     recovery::{RecoveryRecord, RecoveryStore},
     sealed,
 };
@@ -44,9 +44,9 @@ fn recovery_deployment(api_base: &str, account: &str) -> Result<String, String> 
     if account == LOCAL_ACCOUNT_SCOPE {
         return Ok(LOCAL_ACCOUNT_SCOPE.to_owned());
     }
-    storage::tabs::transport::deployment(api_base).map_err(error)
+    misty_core::storage::tabs::transport::deployment(api_base).map_err(error)
 }
-fn error(_: storage::tabs::Error) -> String {
+fn error(_: misty_core::storage::tabs::Error) -> String {
     "Could not save or recover the local workspace. Existing data has been preserved.".into()
 }
 
@@ -59,7 +59,7 @@ fn recovery_directory<R: tauri::Runtime>(
         serde_json::to_vec(&(deployment, account)).map_err(|_| "Invalid workspace identity")?,
     ));
     let _ = app;
-    Ok(::files::paths::misty_home_dir()
+    Ok(misty_core::files::paths::misty_home_dir()
         .ok_or("Workspace storage is unavailable")?
         .join("data")
         .join("workspace-recovery")
@@ -129,6 +129,7 @@ pub async fn browser_recovery_forget(
     .map_err(|_| "Removing workspace recovery was interrupted")?
 }
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct RecoverySession {
     session_id: String,
     pending: Vec<String>,

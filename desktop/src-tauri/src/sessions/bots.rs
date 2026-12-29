@@ -7,7 +7,7 @@
 
 use rusqlite::params;
 use serde::{Deserialize, Deserializer, Serialize};
-use storage::store::Store;
+use misty_core::storage::store::Store;
 use tauri::State;
 
 use crate::app::runtime::MistyRuntime;

@@ -162,7 +162,7 @@
     let found = null;
     try { found = P.signIn().signIn; } catch { found = null; }
     if (!found) return "";
-    return `- note: This page asks someone to sign in (${found.kind}, ${found.host}). The person's saved session does not cover it. Never type a password or code: ask the person with browser_request_user_action, or say the site needs them to sign in.\n`;
+    return `- note: This page asks someone to sign in (${found.kind}, ${found.host}). The person's saved session does not cover it. Never type a password or code: ask the person to sign in, with browser_sign_in if you have it.\n`;
   };
 
   /**
@@ -215,7 +215,7 @@
     let cover = "";
     try {
       const popup = P.coveringPopup?.();
-      if (popup && !popup.empty) cover = `- note: A popup covers this page ("${popup.name}"). Close it first: ${popup.close ? `click ref=${P.register(popup.close)}` : "press Escape (browser_steps key Escape)"}.`;
+      if (popup && !popup.empty) cover = `- note: A popup covers this page ("${popup.name}"). Close it first: ${popup.close ? `click ref=${P.register(popup.close)}` : "it has no close button, so click what lets you past it, or ask the person"}.`;
     } catch { cover = ""; }
     if (cover) header.push(cover);
     const signIn = P.signInNote().trimEnd();

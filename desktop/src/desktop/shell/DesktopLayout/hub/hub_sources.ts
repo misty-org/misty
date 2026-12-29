@@ -1,3 +1,7 @@
+import type {
+  ListedExtensionRepo,
+  ScannedExtensionRepo,
+} from "@misty/work/extensions/extension_requests";
 import { directAppsAPI } from "@/features/agents";
 import { catalogRows, skillsAndProjectAPI } from "@/features/agents/skill_library";
 import { OFFERED_ENGINES } from "@/features/engine-config/channels";
@@ -31,6 +35,25 @@ export async function findRepoUpdates(repos: readonly AddedExtensionRepo[]) {
   );
   return found;
 }
+
+export const listedRepo = (repo: AddedExtensionRepo): ListedExtensionRepo => ({
+  url: repo.repoUrl,
+  name: `${repo.owner}/${repo.repo}`,
+  commit: repo.commitSha,
+  extensions: repo.extensions.length,
+});
+
+/** What a scan found, as it is shown here and on the owner's other devices. */
+export const scannedRepo = (repo: AddedExtensionRepo): ScannedExtensionRepo => ({
+  ...listedRepo(repo),
+  formats: repo.detectedFormats,
+  verdict: repo.security.verdict,
+  findings: repo.security.findings.slice(0, 100).map(({ message, path, severity }) => ({
+    message,
+    path,
+    critical: severity === "critical",
+  })),
+});
 
 const withItem = (list: readonly string[], item: string, present: boolean) =>
   present ? [...new Set([...list, item])] : list.filter((other) => other !== item);

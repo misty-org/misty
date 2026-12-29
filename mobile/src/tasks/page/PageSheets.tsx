@@ -1,10 +1,10 @@
 import { addView, isBuiltInView, layOutView, layoutNames, renameView, type TaskLayout } from "@misty/work/tasks/task_display";
 import { ActionSheet, afterSheet, ConfirmSheet, Field } from "@misty/ui-native";
-import { CalendarDays, ChartGantt, CopyPlus, Kanban, List, Pencil, Trash2, type LucideIcon } from "lucide-react-native";
+import { ChartGantt, CopyPlus, Kanban, List, Pencil, Trash2, type LucideIcon } from "lucide-react-native";
 import { useState } from "react";
 import { useTasks, useTaskView } from "@/model/task_store";
 
-export const layoutIcons: Record<TaskLayout, LucideIcon> = { list: List, board: Kanban, calendar: CalendarDays, timeline: ChartGantt };
+export const layoutIcons: Record<TaskLayout, LucideIcon> = { list: List, board: Kanban, timeline: ChartGantt };
 
 /** What can be done with a view. The ones every list has keep their names and stay. */
 export function ViewMenu({ viewId, onClose }: { /** Nothing is open while it is undefined. */ viewId?: string; onClose: () => void }) {

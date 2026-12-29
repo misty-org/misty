@@ -25,17 +25,13 @@ pub(crate) enum LocalToolOutcome {
     Rejected { code: String, message: String },
 }
 
-pub(crate) trait LocalToolHost: Send + Sync {
-    fn call<'a>(&'a self, call: LocalToolCall) -> BoxFuture<'a, LocalToolOutcome>;
-}
-
 use super::{
     tool_gate::{self, Admission},
     tool_journal::{Begun, ToolJournal},
-    tool_policy::RunFacts,
+    tool_policy::{action_of, action_safety_for_input, RunFacts},
     untrusted::marked,
 };
-use storage::store::Store;
+use misty_core::storage::store::Store;
 
 const CALL_LIMIT: Duration = Duration::from_secs(20 * 60);
 const HOST_WAIT: Duration = Duration::from_secs(90);
@@ -67,11 +63,6 @@ pub(super) const READ_ONLY: &[&str] = &[
     "screen.look",
     "agent.list",
     "agent.wait",
-    "space.list",
-    "space.member.list",
-    "space.member.resolve",
-    "file.read",
-    "file.search",
     "files.glob",
     "files.grep",
     "files.history",
@@ -83,17 +74,6 @@ pub(super) const READ_ONLY: &[&str] = &[
     "files.search",
     "files.search_content",
     "files.stat",
-    "message.search",
-    "search.all",
-    "thread.list",
-    "thread.read",
-    "team.list",
-    "team.get",
-    "project.list",
-    "project.get",
-    "label.list",
-    "task.list",
-    "task.get",
 ];
 
 #[derive(Debug, Deserialize)]
@@ -118,6 +98,7 @@ pub enum Reply {
 }
 
 #[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 struct Asked<'a> {
     id: &'a str,
     run_id: &'a str,
@@ -271,7 +252,6 @@ pub(crate) async fn space_tools_of_run(
             let mut synthesized = json!({
                 "runId": run_id,
                 "account": account,
-                "spaceId": request["space_id"].as_str().unwrap_or(""),
                 "toolsWindowLabel": request["toolsWindowLabel"]
                     .as_str()
                     .filter(|s| !s.is_empty())
@@ -336,7 +316,7 @@ fn journal_key(call: &LocalToolCall) -> String {
     format!("{}:{}", call.turn, call.call_id)
 }
 
-fn uncertain(message: &str) -> LocalToolOutcome {
+pub(super) fn uncertain(message: &str) -> LocalToolOutcome {
     LocalToolOutcome::Result(json!({ "status": "uncertain", "message": message }))
 }
 
@@ -369,7 +349,7 @@ const APP_SLOW: &str = "The app didn't finish this in time, so it may or may not
                            Check before doing it again.";
 
 const RUN_CONTEXTS: &str = "device:agent-run-contexts";
-const NOT_SERVED: &str = "This Misty action is unavailable in the run's account, Space and window.";
+const NOT_SERVED: &str = "This part of Misty needs the window this chat is in, and it isn't open.";
 
 struct Waiting<'a> {
     id: String,
@@ -418,13 +398,6 @@ impl AppToolHost {
     }
 
     async fn ask(&self, call: &LocalToolCall, facts: &RunFacts) -> Option<Answer> {
-        if call.name == "app.misty.help" {
-            let catalog =
-                crate::engines::domain_router::Catalog::for_run(&self.app, &call.run_id).await;
-            if let Some(result) = catalog.window_help(&call.input) {
-                return Some(Answer::Done { result });
-            }
-        }
         let routed = if call.name.starts_with("app.") {
             let route = space_tools_of_run(&self.app, &call.run_id)
                 .await
@@ -543,13 +516,18 @@ impl AppToolHost {
     }
 }
 
-impl LocalToolHost for AppToolHost {
-    fn call<'a>(&'a self, call: LocalToolCall) -> BoxFuture<'a, LocalToolOutcome> {
+impl AppToolHost {
+    /// `approved` when the owner has already said yes to exactly this call, so nobody is asked again.
+    pub(super) fn call(
+        &self,
+        call: LocalToolCall,
+        approved: bool,
+    ) -> BoxFuture<'_, LocalToolOutcome> {
         Box::pin(async move {
             let read_only = READ_ONLY.contains(&call.name.as_str())
                 || call.name.strip_prefix("app.misty.").is_some_and(|domain| {
-                    use crate::engines::domain_router::{action_of, action_safety, ActionSafety};
-                    action_safety(domain, action_of(&call.input)) == ActionSafety::Read
+                    action_safety_for_input(domain, action_of(&call.input), &call.input)
+                        == misty_agents::tools::ActionSafety::Read
                 });
             let store = self.store();
             let facts = tool_gate::facts_of_run(&self.app, &call.run_id).await;
@@ -587,7 +565,8 @@ impl LocalToolHost for AppToolHost {
                 journal.finish(&call.run_id, &key, &outcome).await;
                 return outcome;
             }
-            let input = match tool_gate::admit(&self.app, &store, &facts, &call).await {
+            let input =
+                match tool_gate::admit_from_host(&self.app, &store, &facts, &call, approved).await {
                 Admission::Run(input) => input,
                 Admission::Done(outcome) => {
                     journal.finish(&call.run_id, &key, &outcome).await;
@@ -723,6 +702,9 @@ pub fn agent_tool_finish(webview: tauri::Webview, id: String, answer: Reply) -> 
     }
     Ok(())
 }
+
+#[path = "host_tools.rs"]
+pub(crate) mod host_tools;
 
 #[cfg(test)]
 #[path = "local_tools_tests.rs"]

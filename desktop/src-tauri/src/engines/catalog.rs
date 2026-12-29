@@ -61,7 +61,7 @@ fn clip(text: &str) -> String {
 fn read_head(path: &Path) -> String {
     use std::io::Read;
     let mut text = String::new();
-    if let Ok(file) = ::files::fs::File::open(path) {
+    if let Ok(file) = misty_core::files::fs::File::open(path) {
         let _ = file.take(16 * 1024).read_to_string(&mut text);
     }
     text
@@ -217,12 +217,12 @@ struct Found {
 
 fn discover_commands_in(dir: &Path, root: &Path, source: &'static str) -> Vec<Found> {
     let mut out = Vec::new();
-    let Ok(entries) = ::files::fs::read_dir(dir) else {
+    let Ok(entries) = misty_core::files::fs::read_dir(dir) else {
         return out;
     };
     for entry in entries.flatten() {
         let path = entry.path();
-        if ::files::fs::is_dir(&path) {
+        if misty_core::files::fs::is_dir(&path) {
             if entry.file_name().to_string_lossy().starts_with('.') {
                 continue;
             }
@@ -287,12 +287,12 @@ fn discover_skills_in_internal(
     if depth > 3 {
         return;
     }
-    let Ok(entries) = ::files::fs::read_dir(dir) else {
+    let Ok(entries) = misty_core::files::fs::read_dir(dir) else {
         return;
     };
     for entry in entries.flatten() {
         let path = entry.path();
-        if !::files::fs::is_dir(&path) {
+        if !misty_core::files::fs::is_dir(&path) {
             continue;
         }
         let Some(file_name) = path.file_name().and_then(|s| s.to_str()) else {
@@ -307,7 +307,7 @@ fn discover_skills_in_internal(
         let manifest = ["SKILL.md", "skill.md"]
             .iter()
             .map(|name| path.join(name))
-            .find(|candidate| ::files::fs::is_file(candidate));
+            .find(|candidate| misty_core::files::fs::is_file(candidate));
         match manifest {
             Some(manifest) => {
                 let content = read_head(&manifest);
@@ -337,12 +337,12 @@ fn plugin_parts(root: &Path, leaf: &str, most_depth: usize) -> Vec<(PathBuf, Str
         if depth > most_depth {
             continue;
         }
-        let Ok(entries) = ::files::fs::read_dir(&dir) else {
+        let Ok(entries) = misty_core::files::fs::read_dir(&dir) else {
             continue;
         };
         for entry in entries.flatten() {
             let path = entry.path();
-            if !::files::fs::is_dir(&path) {
+            if !misty_core::files::fs::is_dir(&path) {
                 continue;
             }
             if entry.file_name() == leaf {
@@ -406,7 +406,7 @@ fn claude_plugin_folders(claude_home: &Path) -> Vec<PathBuf> {
         .filter_map(serde_json::Value::as_array)
         .flatten()
         .filter_map(|install| install.get("installPath")?.as_str().map(PathBuf::from))
-        .filter(|path| ::files::fs::is_dir(path))
+        .filter(|path| misty_core::files::fs::is_dir(path))
         .collect()
 }
 
@@ -431,7 +431,7 @@ fn from_plugin_folders(folders: &[PathBuf], leaf: &str) -> Vec<(PathBuf, String)
         .iter()
         .filter_map(|folder| {
             let dir = folder.join(leaf);
-            ::files::fs::is_dir(&dir)
+            misty_core::files::fs::is_dir(&dir)
                 .then(|| plugin_name_of(folder).map(|plugin| (dir, plugin)))
                 .flatten()
         })
@@ -468,10 +468,10 @@ impl Folders {
     }
 
     fn add(&mut self, dir: PathBuf, source: &'static str) {
-        if !::files::fs::is_dir(&dir) {
+        if !misty_core::files::fs::is_dir(&dir) {
             return;
         }
-        let canonical = ::files::fs::canonicalize(&dir).unwrap_or_else(|_| dir.clone());
+        let canonical = misty_core::files::fs::canonicalize(&dir).unwrap_or_else(|_| dir.clone());
         if self.seen.insert(canonical) {
             self.list.push((dir, source));
         }

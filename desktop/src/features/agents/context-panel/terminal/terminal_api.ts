@@ -1,4 +1,3 @@
-import type { TerminalAgentId } from "./terminal_catalog";
 import { invoke } from "@/native/invoke";
 import { agentAccountId } from "@/features/agents/personal/agent_account";
 
@@ -19,13 +18,6 @@ export interface TerminalState {
   state: "idle" | "working" | "blocked" | "unknown";
   title: string | null;
   customLabel?: string | null;
-}
-
-export interface TerminalChat {
-  engine: string;
-  sessionId?: string;
-  title: string;
-  messages: { role: "user" | "assistant"; text: string }[];
 }
 
 export interface KeptTerminal {
@@ -50,6 +42,8 @@ export const terminalAPI = {
     replay = false,
     attachOnly = false,
     modeScope?: string,
+    pixelWidth?: number,
+    pixelHeight?: number,
   ) =>
     invoke<void>("project_terminal_open", {
       account: agentAccountId(),
@@ -57,26 +51,18 @@ export const terminalAPI = {
       folder,
       cols,
       rows,
+      pixelWidth,
+      pixelHeight,
       replay,
       attachOnly,
       modeScope,
     }),
-  startAgent: (id: string, folder: string, modeScope: string, engine: TerminalAgentId) =>
-    invoke<void>("project_terminal_agent_open", {
-      account: agentAccountId(),
-      id,
-      folder,
-      modeScope,
-      engine,
-    }),
   write: (id: string, data: string) => invoke<void>("project_terminal_write", { id, data }),
-  resize: (id: string, cols: number, rows: number) =>
-    invoke<void>("project_terminal_resize", { id, cols, rows }),
+  resize: (id: string, cols: number, rows: number, pixelWidth?: number, pixelHeight?: number) =>
+    invoke<void>("project_terminal_resize", { id, cols, rows, pixelWidth, pixelHeight }),
   close: (id: string) => invoke<void>("project_terminal_close", { id }),
   scrollback: (modeScope: string, id: string) =>
     invoke<string>("project_terminal_scrollback", { modeScope, id }),
-  chat: (modeScope: string, id: string) =>
-    invoke<TerminalChat | null>("project_terminal_chat", { modeScope, id }),
   label: (modeScope: string, id: string, name: string) =>
     invoke<void>("project_terminal_label", { modeScope, id, name }),
   list: () => invoke<KeptTerminal[]>("project_terminal_list"),

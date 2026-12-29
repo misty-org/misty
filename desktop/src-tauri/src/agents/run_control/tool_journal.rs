@@ -1,7 +1,7 @@
 use serde_json::{json, Value};
 
 use super::local_tools::LocalToolOutcome;
-use storage::store::Store;
+use misty_core::storage::store::Store;
 
 const JOURNAL_DAYS: i64 = 7;
 

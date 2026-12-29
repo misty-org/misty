@@ -3,12 +3,10 @@ import { BookOpen, LogOut, MoreHorizontal, RefreshCw } from "lucide-react";
 import { Fragment, useState, type ReactNode } from "react";
 import { DesktopSettingsRow, DesktopSettingsSection } from "@/features/settings";
 import {
+  AgentLogo,
   Button,
   DropdownMenu,
   DropdownMenuContent,
-  hasMark,
-  LogoInitial,
-  Mark,
   MenuItem,
   MenuTrigger,
   notify,
@@ -80,10 +78,10 @@ function StatusLine({
   );
 }
 
-function AgentLogo({ id, name }: { id: string; name: string }) {
+function AgentRowLogo({ id, name }: { id: string; name: string }) {
   return (
     <Text bare tone="default" className="flex size-8 shrink-0 items-center justify-center">
-      {hasMark(`engine:${id}`) ? <Mark of={`engine:${id}`} /> : <LogoInitial name={name} />}
+      <AgentLogo agent={id} name={name} />
     </Text>
   );
 }
@@ -92,7 +90,7 @@ function TerminalAgentRow({ agent }: { agent: TerminalAgentHelp }) {
   return (
     <DesktopSettingsRow
       label={agent.name}
-      leading={<AgentLogo id={agent.id} name={agent.name} />}
+      leading={<AgentRowLogo id={agent.id} name={agent.name} />}
       description={agent.signIn ? `Sign in with ${agent.signIn}` : undefined}
     >
       <Button aria-label={`${agent.name} docs`} onClick={() => openDocs(agent.docs)}>
@@ -129,7 +127,7 @@ function CliRow({ engine }: { engine: EngineId }) {
     <>
       <DesktopSettingsRow
         label={name}
-        leading={<AgentLogo id={engine} name={name} />}
+        leading={<AgentRowLogo id={engine} name={name} />}
         description={
           checking ? undefined : (
             <StatusLine

@@ -1,13 +1,10 @@
-import { invoke } from "./native_invoke";
-import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
-import { isMobileApp } from "./mobile";
+import { openUrl, revealItemsInDir } from "@tauri-apps/plugin-opener";
 export async function openFileLink(url: string): Promise<void> {
-  if (isMobileApp()) return;
   await revealInSystem(localPathOfFileUrl(url));
 }
 export async function revealInSystem(path: string): Promise<void> {
   if (!path) return;
-  await revealItemInDir(path);
+  await revealItemsInDir(path);
 }
 export function localPathOfFileUrl(url: string): string {
   let parsed: URL;
@@ -27,8 +24,7 @@ export async function openExternalLink(url: string): Promise<void> {
 export async function openSystemExternalLink(url: string): Promise<void> {
   const href = normalizeExternalUrl(url);
   if (!href) return;
-  if (isMobileApp()) await invoke("plugin:touch|open_url", { url: href });
-  else await openUrl(href);
+  await openUrl(href);
 }
 export function installExternalLinkRouting(root: Document = document): () => void {
   const handleClick = (event: MouseEvent) => {

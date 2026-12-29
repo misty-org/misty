@@ -4,7 +4,7 @@
 //! delegating to the shared `project` crate. SSH servers go through the same command. The owner's
 //! other computers are asked by the page.
 
-use project::{LocalProjectAccess, ProjectAccess, ProjectRequest, ProjectResponse};
+use misty_core::project::{LocalProjectAccess, ProjectAccess, ProjectRequest, ProjectResponse};
 use serde::Deserialize;
 use tauri::Manager;
 

@@ -106,14 +106,21 @@ fn the_engines_own_mode_decides_by_its_kind_and_a_page_cant_name_another() {
     let unknown = on("codex", "yolo");
     assert!(!unknown.accepts_edits && !unknown.bypass && unknown.mode_id.is_empty());
     let taint = Taint::default();
+    let page = json!({ "url": "https://example.com" });
+    let person = |facts: RunFacts| RunFacts {
+        engine: false,
+        ..facts
+    };
     assert_eq!(
-        decide(&edits, &taint, "file.update", &json!({})),
+        decide(&person(edits), &taint, "browser.navigate", &page),
         Decision::Run
     );
-    assert!(matches!(
-        decide(&manual, &taint, "file.update", &json!({})),
-        Decision::Ask { .. }
-    ));
+    assert!(asks(&decide(
+        &person(manual),
+        &taint,
+        "browser.navigate",
+        &page
+    )));
 }
 
 #[test]
@@ -126,19 +133,10 @@ fn a_sub_agent_has_no_person_prompt() {
 }
 
 #[test]
-fn accept_edits_runs_edits_and_page_opens() {
+fn accept_edits_opens_pages() {
     let plain = Taint::default();
     let input = json!({ "url": "https://example.com/a?b=c", "reason": "r" });
-    for name in [
-        "file.create",
-        "file.update",
-        "file.upload",
-        "file.promote_attachment",
-        "media.fetch",
-        "browser.navigate",
-        "screen.open",
-        "web.fetch",
-    ] {
+    for name in ["browser.navigate", "screen.open", "web.fetch"] {
         assert_eq!(
             decide(&run(true), &plain, name, &input),
             Decision::Run,
@@ -152,15 +150,8 @@ fn accept_edits_asks_for_everything_else() {
     let plain = Taint::default();
     for name in [
         "shell.run",
-        "message.send",
-        "thread.post",
-        "thread.create",
-        "task.comment",
-        "project.add_update",
-        "space.manage",
         "agent.configure",
         "folder.send",
-        "item.rename",
         "browser.steps",
         "browser.fill_form",
         "browser.run",
@@ -189,8 +180,7 @@ fn no_asking_does_not_stop_for_ordinary_work() {
         "browser.fill_form",
         "browser.run",
         "shell.run",
-        "file.update",
-        "message.send",
+        "files.write",
         "agent.configure",
     ] {
         assert_eq!(
@@ -222,7 +212,7 @@ fn ask_stops_every_change_and_a_screen_with_an_address() {
         "browser.navigate",
         "browser.steps",
         "shell.run",
-        "file.update",
+        "files.write",
     ] {
         assert!(
             asks(&decide(&run(false), &plain, name, &json!({}))),
@@ -254,7 +244,7 @@ fn ask_stops_every_change_and_a_screen_with_an_address() {
         Decision::Run
     );
     assert_eq!(
-        decide(&run(false), &plain, "file.read", &json!({})),
+        decide(&run(false), &plain, "files.read", &json!({})),
         Decision::Run
     );
     assert_eq!(
@@ -483,247 +473,157 @@ fn an_engine_opens_pages_freely_in_ask_mode_and_asks_before_acting() {
     }
 }
 
-#[test]
-fn a_new_file_asks_unless_the_run_works_without_asking() {
-    let taint = Taint::default();
-    assert!(asks(&decide(
-        &run(false),
-        &taint,
-        "file.create",
-        &json!({})
-    )));
-    assert_eq!(
-        decide(&run(true), &taint, "file.create", &json!({})),
-        Decision::Run
-    );
+fn planning() -> RunFacts {
+    RunFacts {
+        planning: true,
+        ..run(true)
+    }
+}
+
+fn in_app(facts: &RunFacts, domain: &str, input: Value) -> Decision {
+    decide(
+        facts,
+        &Taint::default(),
+        &format!("app.misty.{domain}"),
+        &input,
+    )
+}
+
+fn refused_as(decision: &Decision, wanted: &str) -> bool {
+    matches!(decision, Decision::Refuse { code, .. } if *code == wanted)
 }
 
 #[test]
-fn misty_domain_actions_enforce_per_action_safety_tiers() {
-    let taint = Taint::default();
-    let auto = run(true);
-    let plan = RunFacts {
-        planning: true,
-        ..run(true)
-    };
-    let bypass = RunFacts {
-        bypass: true,
-        ..run(true)
-    };
-
-    // Read-only actions run even in Plan mode
-    assert_eq!(
-        decide(
-            &plan,
-            &taint,
-            "app.misty.spaces",
-            &json!({ "action": "info" })
-        ),
-        Decision::Run
-    );
-    assert_eq!(
-        decide(
-            &plan,
-            &taint,
-            "app.misty.app",
-            &json!({ "action": "settings_get" })
-        ),
-        Decision::Run
-    );
-
-    // Live collaborative writes run in normal/auto mode, refused in Plan mode
-    assert_eq!(
-        decide(
-            &auto,
-            &taint,
-            "app.misty.docs",
-            &json!({ "action": "insert" })
-        ),
-        Decision::Run
-    );
-    assert!(matches!(
-        decide(
-            &plan,
-            &taint,
-            "app.misty.docs",
-            &json!({ "action": "insert" })
-        ),
-        Decision::Refuse {
-            code: "plan_mode",
-            ..
-        }
-    ));
-    assert!(asks(&decide(
-        &run(false),
-        &taint,
-        "app.misty.docs",
-        &json!({ "action": "insert" })
-    )));
-
-    // Admin actions ask even in auto mode, allowed in bypass, refused in Plan mode
-    assert!(asks(&decide(
-        &auto,
-        &taint,
-        "app.misty.spaces",
-        &json!({ "action": "role_manage" })
-    )));
-    // Allowlisted appearance setting updates are Write (run in auto, ask in ask mode)
-    assert!(asks(&decide(
-        &run(false),
-        &taint,
-        "app.misty.app",
-        &json!({ "action": "settings_update", "key": "appearance.theme", "value": "dark" })
-    )));
-    assert_eq!(
-        decide(
-            &auto,
-            &taint,
-            "app.misty.app",
-            &json!({ "action": "settings_update", "key": "appearance.theme", "value": "dark" })
-        ),
-        Decision::Run
-    );
-    assert_eq!(
-        decide(
-            &bypass,
-            &taint,
-            "app.misty.spaces",
-            &json!({ "action": "role_manage" })
-        ),
-        Decision::Run
-    );
-
-    // Permanently prohibited actions are ALWAYS refused, even in bypass mode.
-    for (domain, action) in [
-        ("spaces", "delete"),
-        ("library", "delete"),
-        ("files", "delete"),
-        ("teams", "task_delete"),
-        ("teams", "project_delete"),
-    ] {
-        assert!(
-            matches!(
-                decide(
-                    &bypass,
-                    &taint,
-                    &format!("app.misty.{domain}"),
-                    &json!({ "action": action })
-                ),
-                Decision::Refuse {
-                    code: "disallowed_action",
-                    ..
-                }
-            ),
-            "{domain}.{action} must be permanently disallowed"
-        );
+fn what_the_app_does_itself_follows_the_mode() {
+    let list = json!({ "action": "list" });
+    let create = json!({ "action": "create", "branch": "next" });
+    for facts in [run(false), run(true), no_asking(), planning()] {
+        assert_eq!(in_app(&facts, "worktree", list.clone()), Decision::Run);
+        assert_eq!(in_app(&facts, "help", json!({})), Decision::Run);
     }
-
-    // Unknown/ghost actions are refused.
-    assert!(matches!(
-        decide(
-            &bypass,
-            &taint,
-            "app.misty.integrations",
-            &json!({ "action": "execute" })
-        ),
-        Decision::Refuse {
-            code: "unknown_action",
-            ..
-        }
+    assert!(asks(&in_app(&run(false), "worktree", create.clone())));
+    assert_eq!(
+        in_app(&run(true), "worktree", create.clone()),
+        Decision::Run
+    );
+    assert!(refused_as(
+        &in_app(&planning(), "worktree", create),
+        "plan_mode"
     ));
+    // It only shows the owner something.
+    assert_eq!(
+        in_app(
+            &run(false),
+            "app",
+            json!({ "action": "navigate", "page": "build" })
+        ),
+        Decision::Run
+    );
+    // Actions that only the app has.
+    let boot = json!({ "action": "boot", "udid": "x" });
+    assert!(asks(&in_app(&run(false), "device", boot.clone())));
+    assert_eq!(in_app(&run(true), "device", boot), Decision::Run);
+    let open_request = json!({ "action": "pr_create", "title": "Fix" });
+    assert!(asks(&in_app(&run(true), "forge", open_request.clone())));
+    assert_eq!(in_app(&no_asking(), "forge", open_request), Decision::Run);
+}
 
-    // Removed pages and protected settings are refused even in bypass mode.
-    for removed in ["automations", "plugins", "activity", "shell"] {
+#[test]
+fn some_things_ask_in_every_mode() {
+    for facts in [run(false), run(true), no_asking()] {
+        assert!(asks(&in_app(
+            &facts,
+            "forge",
+            json!({ "action": "issue_comment", "number": 4, "body": "Done" })
+        )));
+        // Only the permissions say who may change how Misty looks, and they aren't here.
+        assert!(asks(&in_app(
+            &facts,
+            "app",
+            json!({ "action": "settings_update", "key": "app.appearance.theme", "value": "dark" })
+        )));
         assert!(matches!(
-            decide(
-                &bypass,
-                &taint,
-                "app.misty.app",
-                &json!({ "action": "navigate", "page": removed })
+            in_app(
+                &facts,
+                "worktree",
+                json!({ "action": "remove", "path": "/tmp/x" })
             ),
-            Decision::Refuse {
-                code: "invalid_page",
-                ..
-            }
+            Decision::Ask { kind: "delete", .. }
         ));
     }
-    assert!(matches!(
-        decide(
-            &bypass,
-            &taint,
-            "app.misty.app",
-            &json!({ "action": "settings_update", "key": "agents.turn_cost_cap", "value": 999 })
-        ),
-        Decision::Refuse {
-            code: "protected_setting",
-            ..
-        }
-    ));
-
-    // Bots are refused forge.pr_merge, pushing to main/master, and worktree.remove --force.
-    let bot_bypass = RunFacts {
-        is_bot: true,
-        ..bypass.clone()
+    // Pushing can carry what the run read.
+    let push = json!({ "action": "branch_push", "branch": "next" });
+    let private = Taint {
+        private_read: true,
+        ..Taint::default()
     };
-    assert!(matches!(
-        decide(
-            &bot_bypass,
-            &taint,
-            "app.misty.forge",
-            &json!({ "action": "pr_merge", "number": 1 })
-        ),
-        Decision::Refuse {
-            code: "bot_disallowed",
-            ..
-        }
-    ));
-    assert!(matches!(
-        decide(
-            &bot_bypass,
-            &taint,
-            "app.misty.forge",
-            &json!({ "action": "branch_push", "branch": misty_tools::DEFAULT_PROTECTED_BRANCHES[0] })
-        ),
-        Decision::Refuse {
-            code: "bot_disallowed",
-            ..
-        }
-    ));
-    assert!(matches!(
-        decide(
-            &bot_bypass,
-            &taint,
-            "app.misty.worktree",
-            &json!({ "action": "remove", "path": "/tmp/x", "force": true })
-        ),
-        Decision::Refuse {
-            code: "bot_disallowed",
-            ..
-        }
-    ));
+    assert_eq!(in_app(&no_asking(), "forge", push.clone()), Decision::Run);
+    assert!(asks(&decide(
+        &no_asking(),
+        &private,
+        "app.misty.forge",
+        &push
+    )));
+}
 
-    // Destructive allowed actions ALWAYS ask (kind = "delete"), even in bypass mode, and refuse in Plan mode.
-    assert!(matches!(
-        decide(
-            &bypass,
-            &taint,
-            "app.misty.worktree",
-            &json!({ "action": "remove", "path": "/tmp/x" })
+#[test]
+fn some_things_are_refused_in_every_mode() {
+    let refused = |domain: &str, input: Value, code: &str| {
+        let decision = in_app(&no_asking(), domain, input);
+        assert!(refused_as(&decision, code), "{domain}: {decision:?}");
+    };
+    refused(
+        "integrations",
+        json!({ "action": "execute" }),
+        "unknown_action",
+    );
+    refused("theme", json!({ "action": "delete" }), "unknown_action");
+    refused("files", json!({ "action": "delete" }), "not_allowed");
+    for page in ["plugins", "activity", "shell"] {
+        refused(
+            "app",
+            json!({ "action": "navigate", "page": page }),
+            "not_allowed",
+        );
+    }
+    refused(
+        "app",
+        json!({ "action": "settings_update", "key": "agents.turn_cost_cap", "value": 999 }),
+        "not_allowed",
+    );
+    let bot = RunFacts {
+        is_bot: true,
+        ..no_asking()
+    };
+    for (domain, input) in [
+        ("forge", json!({ "action": "pr_merge", "number": 1 })),
+        (
+            "forge",
+            json!({ "action": "branch_push", "branch": misty_agents::tools::DEFAULT_PROTECTED_BRANCHES[0] }),
         ),
-        Decision::Ask { kind: "delete", .. }
-    ));
-    assert!(matches!(
-        decide(
-            &plan,
-            &taint,
-            "app.misty.worktree",
-            &json!({ "action": "remove", "path": "/tmp/x" })
+        (
+            "worktree",
+            json!({ "action": "remove", "path": "/tmp/x", "force": true }),
         ),
-        Decision::Refuse {
-            code: "plan_mode",
-            ..
-        }
-    ));
+    ] {
+        assert!(refused_as(&in_app(&bot, domain, input), "not_allowed"));
+    }
+}
+
+#[test]
+fn starting_agents_asks_after_text_from_outside() {
+    let input = json!({ "tasks": [{ "goal": "Compare" }], "browser": false });
+    let read = Taint {
+        page_read: true,
+        ..Taint::default()
+    };
+    for facts in [run(false), run(true), no_asking()] {
+        assert_eq!(
+            decide(&facts, &Taint::default(), "agent.delegate", &input),
+            Decision::Run
+        );
+        assert!(asks(&decide(&facts, &read, "agent.delegate", &input)));
+    }
 }
 
 #[test]

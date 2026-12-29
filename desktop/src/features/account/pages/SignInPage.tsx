@@ -17,6 +17,7 @@ import { Trash2, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/features/account/AuthContext";
+import ServerLine from "@/features/account/components/ServerLine";
 import { SavedAccountSessionUnavailableError } from "@/features/account/sessions/session_errors";
 import SignInForm from "@/features/account/components/SignInForm";
 import { useFinishSignIn } from "@/features/account/sign-in-sheet/use_finish_sign_in";
@@ -178,6 +179,7 @@ export default function SignIn() {
             <InlineLink onClick={() => navigate("/register", { state: { from, addingAccount } })}>
               Create one
             </InlineLink>
+            <ServerLine />
           </>
         )
       }

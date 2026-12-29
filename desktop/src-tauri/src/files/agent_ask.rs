@@ -16,9 +16,9 @@ use std::{
     time::Duration,
 };
 
-use ::files::Access;
+use misty_core::files::Access;
 use serde::{Deserialize, Serialize};
-use storage::store::Store;
+use misty_core::storage::store::Store;
 use tauri::{AppHandle, Runtime, Webview};
 use tokio::sync::{oneshot, watch};
 
@@ -255,7 +255,7 @@ impl<R: Runtime> Drop for Waiting<'_, R> {
 }
 
 fn place_of(folder: &Path) -> String {
-    let home = dirs::home_dir().and_then(|home| ::files::resolve_real_path(&home).ok());
+    let home = dirs::home_dir().and_then(|home| misty_core::files::resolve_real_path(&home).ok());
     let from = home
         .as_deref()
         .and_then(|home| folder.strip_prefix(home).ok())
@@ -483,7 +483,7 @@ fn keep(store: &Store, open: &Kept, answer: Answer) -> Result<(), String> {
         return agent_access::refuse(&connection, &about.agent, &about.folder, about.access);
     }
     // The folder that was asked about has to be the one that is there now.
-    if ::files::disk::agent_finds_folder(&about.folder)
+    if misty_core::files::disk::agent_finds_folder(&about.folder)
         .ok()
         .flatten()
         != Some(true)
@@ -495,7 +495,7 @@ fn keep(store: &Store, open: &Kept, answer: Answer) -> Result<(), String> {
     if answer == Answer::Allow {
         agent_access::allow(&connection, &about.agent, &about.folder, about.access)?;
     }
-    ::files::allow_shared_folder(&about.folder, Access::Write);
+    misty_core::files::allow_shared_folder(&about.folder, Access::Write);
     note(&connection, who, &about.folder, "allowed", about.access)
 }
 

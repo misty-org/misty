@@ -20,5 +20,4 @@ export const paneOrder: ChatPane[] = [
   "terminal",
   "simulator",
   "tasks",
-  "memory",
 ];

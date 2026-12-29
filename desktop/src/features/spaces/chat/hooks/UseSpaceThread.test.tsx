@@ -316,8 +316,8 @@ describe("sending a reply", () => {
     api.sendConversationMessage.mockImplementation(
       () => new Promise((resolve) => (answer = resolve)),
     );
-    const beforeSend = vi.fn(async () => undefined);
-    const { result } = renderHook(() => useSpaceThread({ ...baseOptions, beforeSend }));
+    const afterSend = vi.fn();
+    const { result } = renderHook(() => useSpaceThread({ ...baseOptions, afterSend }));
     await waitFor(() => expect(result.current.loading).toBe(false));
 
     let sent: Promise<void> = Promise.resolve();
@@ -331,12 +331,13 @@ describe("sending a reply", () => {
     const call = api.sendConversationMessage.mock.calls[0];
     expect(call.slice(0, 3)).toEqual(["s", "c", [{ type: "text", text: "hello" }]]);
     expect(call[8]).toBe("root");
-    expect(beforeSend).toHaveBeenCalled();
+    expect(afterSend).not.toHaveBeenCalled();
     await act(async () => {
       answer({ message: reply("saved", 10, { client_nonce: "", sender_user_id: "me" }) });
       await sent;
     });
     expect(result.current.replies.map((m) => m.id)).toEqual(["saved"]);
+    expect(afterSend).toHaveBeenCalledWith(expect.objectContaining({ id: "saved" }));
   });
 
   it("sends to the Space's chat when there is no conversation", async () => {

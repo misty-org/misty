@@ -37,7 +37,7 @@ impl Engine for GeminiEngine {
         }
         let mut command = command_for_binary(bin);
         command
-            .args(engine::AcpFlavor::Gemini.default_args())
+            .args(misty_agents::engine::AcpFlavor::Gemini.default_args())
             .env("GEMINI_CLI_HOME", home)
             .env("NO_BROWSER", "true")
             .env("GIT_TERMINAL_PROMPT", "0");
@@ -66,7 +66,11 @@ fn supported(version: &str) -> bool {
 }
 
 pub(super) fn verify_run(servers: Option<&serde_json::Value>) -> Result<(), String> {
-    if !super::mcp::token_in(servers).is_some_and(|token| !token.is_empty()) {
+    let has_token = servers
+        .and_then(|s| s["misty"]["headers"]["Authorization"].as_str())
+        .and_then(|v| v.strip_prefix("Bearer "))
+        .is_some_and(|token| !token.is_empty());
+    if !has_token {
         return Err("Gemini CLI needs the local Misty tools connection. Try again.".into());
     }
     Ok(())
@@ -75,7 +79,7 @@ pub(super) fn verify_run(servers: Option<&serde_json::Value>) -> Result<(), Stri
 pub(crate) async fn preflight(bin: &str, workspace: &Path) -> Result<(), String> {
     let program = super::support::settings::validate_bin_override(bin)?;
     let workspace =
-        ::files::fs::canonicalize(workspace).map_err(|_| "The Gemini workspace is unavailable.")?;
+        misty_core::files::fs::canonicalize(workspace).map_err(|_| "The Gemini workspace is unavailable.")?;
     if Path::new(bin).starts_with(&workspace) || program.starts_with(&workspace) {
         return Err("Install Gemini CLI outside this workspace.".into());
     }

@@ -137,7 +137,6 @@ vi.mock("@/features/spaces", () => ({
     channels: Conversation[];
     row: (conversation: Conversation) => ReactNode;
   }) => <>{channels.map(row)}</>,
-  SpaceSelector: ({ space }: { space: { name: string } }) => <h2>{space.name}</h2>,
   useSpacesStore: (select: (state: Record<string, unknown>) => unknown) =>
     select({
       spaces: world.allSpaces,
@@ -243,7 +242,7 @@ describe("a Space in the sidebar", () => {
       value: { spaces: "mentions", sound: true, badge: true, muted: ["team/c2"] },
     });
     show();
-    expect(screen.getByRole("heading", { name: "Team" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Team" })).toBeNull();
     expect(screen.getByLabelText("4 unread")).toBeTruthy();
     expect(screen.getByLabelText("2 unread")).toBeTruthy();
     expect(screen.queryByLabelText("7 unread")).toBeNull();

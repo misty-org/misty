@@ -390,7 +390,7 @@ export function createDirectSpaceClients(options: ServerApiOptions): DirectSpace
       return { tasks, ...(nextCursor ? { next_cursor: nextCursor } : {}) };
     },
     async searchTasks(query, filter) {
-      const qs = queryString({ q: query });
+      const qs = queryString({ q: query, team: filter?.teamId });
       let hits = unwrapArray<SpaceTaskSearchHit>(
         await requestJson(`${spacePath}/tasks/search${qs}`),
         "hits",

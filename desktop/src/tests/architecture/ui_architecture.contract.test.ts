@@ -27,7 +27,6 @@ const allowedSourceRoots = new Set([
   "dev",
   "features",
   "main.tsx",
-  "mobile",
   "native",
   "overlay",
   "routing",

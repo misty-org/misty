@@ -29,7 +29,7 @@ vi.mock("@/features/spaces", async (importOriginal) => {
   const { create } = await import("zustand");
   return {
     ...(await importOriginal<Record<string, unknown>>()),
-    useSpacesStore: create(() => ({ spaces: [], snapshotReady: true })),
+    useSpacesStore: create(() => ({ spaces: [{ id: "space-1" }], snapshotReady: true })),
   };
 });
 

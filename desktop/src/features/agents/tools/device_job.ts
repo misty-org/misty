@@ -5,8 +5,6 @@ import type { RunDeviceContext as RunContext, RunEntry } from "./run_contexts";
 type Job = ClaimedWorkflowNodeJob["job"];
 
 export const deviceJobMs = 5 * 60_000;
-export const browserRunMs = 170_000;
-export const browserSessionMs = 30_000;
 
 export function buildDeviceJob(args: {
   entry: RunEntry;
@@ -70,11 +68,4 @@ export async function settleDeviceJob(job: Job, signal: AbortSignal): Promise<Jo
     clearTimeout(timer);
     signal.removeEventListener("abort", stop);
   }
-}
-
-export function browserToolConfig(entry: RunEntry, policyCall?: string): Record<string, unknown> {
-  return {
-    agentId: entry.agentId || "misty-unified",
-    ...(policyCall ? { policyCall } : {}),
-  };
 }

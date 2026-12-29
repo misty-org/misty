@@ -30,8 +30,8 @@ import { server } from "./server";
 
 export const tasksApi: TasksAPI = createTasksAPI((path, init) => server(path, init));
 
-/** The tasks of every Space, or one team's by its ID. */
-export type TaskScope = "all" | (string & {});
+/** The tasks of the open Space by its ID, or of one of its teams by the team's. */
+export type TaskScope = string;
 /** Finished and archived tasks are read when someone looks at them, a page at a time. */
 type Pages = Record<string, { next?: string }>;
 
@@ -53,6 +53,8 @@ type Store = {
   finished: Pages;
   archived: Pages;
   scope: TaskScope;
+  /** The team each Space's list was left on. One that shows the whole Space isn't here. */
+  openTeams: Record<string, string>;
   show: (scope: TaskScope) => void;
   /** The views of each list, how each is laid out and what it is narrowed to. They stay on this phone, as the desktop's stay on it. */
   views: Record<string, TeamViews>;
@@ -98,10 +100,15 @@ const put = <Item extends { id: string }>(list: readonly Item[], items: readonly
   return [...next.values()];
 };
 
-/** Everyone's tasks open on the person's own. */
+/** Whether a list holds the whole open Space, and not one team. */
+export const isWholeSpace = (scope: TaskScope) => scope === useChats.getState().spaceId;
+/** The list a Space was left on. */
+const listOf = (spaceId: string, openTeams: Store["openTeams"]): TaskScope => openTeams[spaceId] ?? spaceId;
+
+/** A whole Space's tasks open on the person's own. */
 const firstViews = selectView(defaultViews, "mine");
 /** Which list and which of its views is open. */
-const viewsOf = ({ scope, views }: Pick<Store, "scope" | "views">) => views[scope] ?? (scope === "all" ? firstViews : defaultViews);
+const viewsOf = ({ scope, views }: Pick<Store, "scope" | "views">) => views[scope] ?? (isWholeSpace(scope) ? firstViews : defaultViews);
 const placeOf = (state: Pick<Store, "scope" | "views">) => `${state.scope}:${activeView(viewsOf(state)).id}`;
 const without = <Value>(all: Record<string, Value>, key: string) => Object.fromEntries(Object.entries(all).filter(([name]) => name !== key));
 
@@ -134,6 +141,20 @@ function keptAsTeams(state: Store): Store {
   };
 }
 
+/** What was kept while one list held every Space's tasks. Each Space starts with how that list looked, and the calendar isn't a view anymore. */
+function keptPerSpace(state: Store): Store {
+  const spaces = useChats.getState().spaces.map((space) => space.id);
+  const spread = <Value,>(all: Record<string, Value> | undefined): Record<string, Value> =>
+    Object.fromEntries(Object.entries(all ?? {}).flatMap(([key, value]) => (/^all(:|$)/.test(key) ? spaces.map((id) => [id + key.slice(3), value]) : [[key, value]])));
+  return { ...state, views: spread(each(state.views, (stored) => readTeamViews(stored) ?? defaultViews)), displays: spread(state.displays), filters: spread(state.filters) };
+}
+
+/** Before version 2 teams were kept as projects, and before 3 one list was open for all Spaces. */
+function keptBefore(kept: Store, version: number): Store {
+  const open = [...(kept.teams ?? []), ...(kept.projects ?? [])].find((item) => item.id === kept.scope);
+  return { ...keptPerSpace(version < 2 ? keptAsTeams(keptViews(kept)) : kept), openTeams: open ? { [open.space_id]: open.id } : {} };
+}
+
 let latest = 0;
 const isKept = (task: SpaceTask) => taskIsOpen(task) && !task.archived_at;
 
@@ -147,12 +168,10 @@ export const useTasks = create<Store>()(
     return task;
   };
   const know = (tasks: SpaceTask[]) => set((state) => ({ tasks: put(state.tasks, tasks) }));
-  /** The Spaces a list reaches into, and the one team it is about. */
+  /** The Space the open list is in, and the one team it is about. */
   const reach = () => {
-    const { scope, teams } = get();
-    const team = teams.find((item) => item.id === scope);
-    const spaces = team ? [team.space_id] : useChats.getState().spaces.map((space) => space.id);
-    return { key: scope, spaces, within: team ? { team: team.id } : {} };
+    const { scope } = get();
+    return { scope, space: useChats.getState().spaceId, within: isWholeSpace(scope) ? {} : { team: scope } };
   };
   const guarded = async (work: () => Promise<void>) => {
     try {
@@ -176,8 +195,14 @@ export const useTasks = create<Store>()(
     details: {},
     finished: {},
     archived: {},
-    scope: "all",
-    show: (scope) => set({ scope }),
+    scope: useChats.getState().spaceId,
+    openTeams: {},
+    show: (scope) =>
+      set(({ teams, openTeams }) => {
+        const team = teams.find((item) => item.id === scope);
+        const next = team ? { ...openTeams, [team.space_id]: team.id } : without(openTeams, scope);
+        return { openTeams: next, scope: listOf(useChats.getState().spaceId, next) };
+      }),
     views: {},
     displays: {},
     filters: {},
@@ -243,10 +268,11 @@ export const useTasks = create<Store>()(
       set((state) => {
         const kept = state.teams.filter((item) => stays(item.space_id));
         const teams = [...kept, ...read.flatMap((space) => space.teams)].sort((a, b) => a.position - b.position);
-        const gone = spaces.length > 0 && state.scope !== "all" && !teams.some((item) => item.id === state.scope);
+        // A team that was deleted, or that the person was taken off, can't stay open.
+        const openTeams = spaces.length ? Object.fromEntries(Object.entries(state.openTeams).filter(([, id]) => teams.some((item) => item.id === id))) : state.openTeams;
         return {
-          // A team that was deleted, or that the person was taken off, can't stay open.
-          scope: gone ? "all" : state.scope,
+          openTeams,
+          scope: listOf(useChats.getState().spaceId, openTeams),
           ready: state.ready || read.length > 0 || !spaces.length,
           problem: failed && reasonOf(failed.reason),
           teams,
@@ -260,23 +286,20 @@ export const useTasks = create<Store>()(
     },
     loadFinished: (more) =>
       guarded(async () => {
-        const { key, spaces, within } = reach();
-        const pages = await Promise.all(
-          spaces.map(async (space) => {
-            const at = `${key}/${space}`;
-            const before = more ? get().finished[at]?.next : undefined;
-            return more && !before ? { at, tasks: [] } : { at, ...(await tasksApi.closedTasks(space, within, before)) };
-          }),
-        );
-        know(pages.flatMap((page) => page.tasks));
-        set((state) => ({ finished: { ...state.finished, ...Object.fromEntries(pages.map(({ at, next }) => [at, { next }])) } }));
+        const { scope, space, within } = reach();
+        const before = more ? get().finished[scope]?.next : undefined;
+        if (!space || (more && !before)) return;
+        const { tasks, next } = await tasksApi.closedTasks(space, within, before);
+        know(tasks);
+        set((state) => ({ finished: { ...state.finished, [scope]: { next } } }));
       }),
     loadArchived: () =>
       guarded(async () => {
-        const { key, spaces, within } = reach();
-        const pages = await Promise.all(spaces.map((space) => tasksApi.archivedTasks(space, within)));
-        know(pages.flatMap((page) => page.tasks));
-        set((state) => ({ archived: { ...state.archived, [key]: {} } }));
+        const { scope, space, within } = reach();
+        if (!space) return;
+        const { tasks } = await tasksApi.archivedTasks(space, within);
+        know(tasks);
+        set((state) => ({ archived: { ...state.archived, [scope]: {} } }));
       }),
     read: async (id, spaceId) => {
       const space = get().tasks.find((item) => item.id === id)?.space_id ?? spaceId;
@@ -335,17 +358,35 @@ export const useTasks = create<Store>()(
     {
       name: "tasks",
       storage: keptOnPhone(),
-      version: 2,
-      migrate: (kept) => keptAsTeams(keptViews(kept as Store)),
-      partialize: ({ teams, setups, projects, cycles, labels, tasks, scope, views, displays, filters, started }) => ({ teams, setups, projects, cycles, labels, tasks, scope, views, displays, filters, started }),
+      version: 3,
+      migrate: (kept, version) => keptBefore(kept as Store, version),
+      partialize: ({ teams, setups, projects, cycles, labels, tasks, openTeams, views, displays, filters, started }) => ({ teams, setups, projects, cycles, labels, tasks, openTeams, views, displays, filters, started }) as Store,
+      merge: (kept, now) => {
+        const next = { ...now, ...(kept as Partial<Store>) };
+        return { ...next, scope: listOf(useChats.getState().spaceId, next.openTeams) };
+      },
     },
   ),
 );
 
-export const inScope = (task: SpaceTask, scope: TaskScope) => scope === "all" || task.team_id === scope;
+// Each Space comes back on the list it was left on.
+useChats.subscribe(({ spaceId }, before) => {
+  if (spaceId !== before.spaceId) useTasks.setState(({ openTeams }) => ({ scope: listOf(spaceId, openTeams) }));
+});
+
+export const inScope = (task: SpaceTask, scope: TaskScope) => task.space_id === scope || task.team_id === scope;
 
 /** Whether a team isn't put away. */
 export const isActive = (team: SpaceTeam) => !team.archived_at;
+/** The teams a list is about. */
+export const teamsOf = (scope: TaskScope, teams: readonly SpaceTeam[]) => teams.filter((team) => isActive(team) && (team.space_id === scope || team.id === scope));
+
+/** The open Space's teams, with the ones put away. */
+export function useSpaceTeams() {
+  const teams = useTasks((state) => state.teams);
+  const spaceId = useChats((state) => state.spaceId);
+  return useMemo(() => teams.filter((team) => team.space_id === spaceId), [spaceId, teams]);
+}
 
 export const useTeam = (id: string | undefined) => useTasks((state) => state.teams.find((item) => item.id === id));
 export const useProject = (id: string | undefined) => useTasks((state) => state.projects.find((item) => item.id === id));
@@ -358,9 +399,6 @@ export function useTaskPeople() {
 }
 
 const plainDisplay = { ...defaultDisplay, folded: [] };
-
-/** Opens the calendar among the open list's views. */
-export const openCalendarView = () => useTasks.getState().changeViews((now) => selectView(now, "calendar"));
 
 /** The open list's views, and how the open one looks and what it is narrowed to. */
 export function useTaskView() {

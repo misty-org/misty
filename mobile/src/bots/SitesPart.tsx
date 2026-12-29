@@ -1,66 +1,73 @@
 import type { BotSiteConfig, SignedBotRecord } from "@misty/work/bots/bot_card_types";
-import { parseSiteOrigins } from "@misty/work/bots/bot_card_words";
-import { ActionSheet, Badge, Button, Field, GroupRow, Notice, RowGroup, SwitchRow } from "@misty/ui-native";
+import { ActionSheet, Badge, Button, GroupRow, RowGroup } from "@misty/ui-native";
 import { Globe, MousePointerClick, Trash2 } from "lucide-react-native";
 import { useState } from "react";
-import { View } from "react-native";
-import { useDoing } from "@/model/asked";
-import { useBots } from "@/model/bot_store";
+import { useBots, type BotChange } from "@/model/bot_store";
+import { saveBot } from "./bot_changes";
 import { Quiet, Section } from "./parts";
 import { WatchCard } from "./WatchCard";
 
-/** The websites a Bot may use. They are on its signed card, so each change is confirmed. */
+/** The websites a Bot may use. It asks for each the first time it needs it, so here they are only taken away. */
 export function SitesPart({ bot }: { bot: SignedBotRecord }) {
-  const [address, setAddress] = useState("");
   const [held, setHeld] = useState<BotSiteConfig>();
-  const { doing, problem, setProblem, run } = useDoing();
+  const [open, setOpen] = useState(false);
   const jobs = useBots((state) => state.jobsByBot[bot.id]);
   const running = jobs?.find((job) => job.state === "running" || job.state === "waiting");
-  const { sites } = bot.card;
-  const save = (name: string, next: Parameters<ReturnType<typeof useBots.getState>["changeCard"]>[1]) => run(name, () => useBots.getState().changeCard(bot, next));
-
-  const add = () => {
-    const [site] = parseSiteOrigins(address);
-    if (!site) return setProblem("Enter a valid website address such as github.com.");
-    if (sites.some((item) => item.origin.toLowerCase() === site.origin)) return setProblem(`${site.label} is already on the list.`);
-    void save("add", { sites: [...sites, site] }).then((saved) => saved && setAddress(""));
-  };
-
+  const { sites, open_web_enabled: openWeb, allowed_network_hosts: hosts } = bot.card;
+  const save = (change: BotChange, message: string) => void saveBot(bot, change, message);
   return (
     <>
-      {problem ? <Notice tone="error" message={problem} action={{ label: "Dismiss", onPress: () => setProblem(undefined) }} className="mx-3" /> : null}
-      <RowGroup>
-        <SwitchRow icon={Globe} label="Open web" line="Signed-out research on public pages" on={bot.card.open_web_enabled} disabled={Boolean(doing)} onChange={(open_web_enabled) => void save("open web", { open_web_enabled })} />
-      </RowGroup>
-      <Section title="My sites" count={sites.length}>
+      {openWeb ? (
+        <RowGroup>
+          <GroupRow icon={Globe} label="Open web" line="Signed-out research on public pages" end={<Button size="sm" label="Turn off" onPress={() => save({ card: { open_web_enabled: false } }, "The open web is off again")} />} />
+        </RowGroup>
+      ) : null}
+      <Section title="Websites" count={sites.length}>
         {sites.length ? (
-          <RowGroup note="Sign in to these on the computer that runs the Bot, on its Sites page there. Sign-ins never leave that computer.">
-            {sites.map((site) => (
-              <GroupRow key={site.origin} label={site.label || site.origin} line={site.origin} end={<Badge label={site.click_allowed ? "May click" : "Looks only"} tone={site.click_allowed ? "amber" : undefined} />} spoken={site.click_allowed ? "May click" : "Looks only"} acts disabled={Boolean(doing)} onPress={() => setHeld(site)} />
-            ))}
+          <RowGroup note="Sign in to these on the computer the Bot runs on. Sign-ins never leave that computer.">
+            {sites.map((site) => {
+              const may = site.click_allowed ? "May click" : "Looks only";
+              return (
+                <GroupRow
+                  key={site.origin}
+                  acts
+                  label={site.label || site.origin}
+                  line={site.origin}
+                  end={<Badge label={may} tone={site.click_allowed ? "amber" : undefined} />}
+                  spoken={may}
+                  onPress={() => {
+                    setHeld(site);
+                    setOpen(true);
+                  }}
+                />
+              );
+            })}
           </RowGroup>
         ) : (
-          <Quiet>No sites added yet.</Quiet>
+          <Quiet>None yet. It asks the first time it needs one.</Quiet>
         )}
-        <View className="gap-2 px-3 pt-2">
-          <Field label="Add a website" placeholder="github.com" value={address} autoCapitalize="none" autoCorrect={false} keyboardType="url" returnKeyType="done" onChangeText={setAddress} onSubmitEditing={add} />
-          <Button label="Add site" busy={doing === "add"} disabled={!address.trim() || Boolean(doing)} className="self-end" onPress={add} />
-        </View>
       </Section>
+      {hosts.length ? (
+        <Section title="Addresses its commands may reach" count={hosts.length}>
+          <RowGroup>
+            {hosts.map((host) => (
+              <GroupRow key={host} label={host} end={<Button size="sm" label="Remove" onPress={() => save({ card: { allowed_network_hosts: hosts.filter((item) => item !== host) } }, `Took ${host} away`)} />} />
+            ))}
+          </RowGroup>
+        </Section>
+      ) : null}
       <Section title="Live watch"><WatchCard botId={bot.id} deviceId={running?.device_id || bot.default_device_id || ""} /></Section>
       <ActionSheet
-        open={Boolean(held)}
-        onClose={() => setHeld(undefined)}
+        open={open}
+        onClose={() => setOpen(false)}
         label={held?.label || held?.origin || "Website"}
         rows={
           held
             ? [
-                {
-                  label: held.click_allowed ? "Only let it look" : "Allow clicking buttons on this site",
-                  icon: MousePointerClick,
-                  onPress: () => void save("click", { sites: sites.map((site) => (site.origin === held.origin ? { ...site, click_allowed: !held.click_allowed } : site)) }),
-                },
-                { label: "Remove site", icon: Trash2, danger: true, onPress: () => void save("remove", { sites: sites.filter((site) => site.origin !== held.origin) }) },
+                ...(held.click_allowed
+                  ? [{ label: "Only let it look", icon: MousePointerClick, onPress: () => save({ card: { sites: sites.map((site) => (site.origin === held.origin ? { ...site, click_allowed: false } : site)) } }, `It only looks at ${held.label || held.origin}`) }]
+                  : []),
+                { label: "Remove", icon: Trash2, danger: true, onPress: () => save({ card: { sites: sites.filter((site) => site.origin !== held.origin) } }, "Took the website away") },
               ]
             : []
         }

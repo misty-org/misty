@@ -12,11 +12,22 @@ export {
   modelEffortItem,
   useEngineModels,
 } from "./conversations/composer/controls/ComposerControls";
+export { useEngineSpeed } from "./conversations/composer/controls/use_engine_speed";
+export { ComposerUsage } from "./conversations/composer/controls/ComposerUsage";
+export {
+  mergeLimitWindows,
+  useChatUsage,
+  useContextBreakdown,
+  useLatestTurnLimits,
+} from "./context-panel/chat_session";
 export {
   choicesForTurn,
   useChatChoices,
   useComposerChoices,
+  useModelEfforts,
 } from "./conversations/composer/controls/composer_choices";
+export { registerComposerControl } from "./conversations/composer/use_composer_controls_shortcuts";
+export { engineModels } from "./engines/engines_api";
 export { chatEffort } from "./conversations/composer/controls/engine_options";
 export { engineModesFor, useEngineModes } from "./engines/engine_modes";
 export { chooseMode, effectivePermissionMode, usePermissionMode } from "./plans/permission_mode";

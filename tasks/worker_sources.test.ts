@@ -44,7 +44,7 @@ test(
       assert.throws(() => checkWorkerSources(root), reason);
       writeFileSync(file, bytes);
     }
-    remove("desktop/src-tauri/crates/host/terminals.rs", /requires module terminals/);
+    remove("desktop/src-tauri/crates/misty-agents/src/host/terminals.rs", /requires module terminals/);
     remove("NOTICE", /Missing release sources/);
     remove("tasks/desktop_licenses.ts", /Missing release sources/);
     remove("packages/docs/LICENSE", /Missing desktop source notice/);
@@ -64,8 +64,8 @@ test(
       assert.throws(() => checkWorkerSources(root), /Missing Tauri externalBin misty-agents/);
       writeFileSync(config, saved);
     }
-    remove("desktop/src-tauri/crates/host/paired_stream.rs", /requires .*paired_stream.rs/);
-    remove("desktop/src-tauri/crates/host/sounds/warm_keys_falling.mp3", /requires .*warm_keys_falling/);
+    remove("desktop/src-tauri/crates/misty-agents/src/host/paired_stream.rs", /requires .*paired_stream.rs/);
+    remove("desktop/src-tauri/crates/misty-agents/src/host/sounds/warm_keys_falling.mp3", /requires .*warm_keys_falling/);
   },
 );
 

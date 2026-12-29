@@ -1,7 +1,7 @@
 import { createUiMemory } from "@misty/ui";
 
 /** The person's own places. */
-export type OwnPlace = "inbox" | "mine" | "reviews" | "calendar";
+export type OwnPlace = "inbox" | "mine" | "reviews";
 /** The places of a whole Space. */
 export type SpacePlace = "home" | "projects" | "views" | "all" | "teams" | "labels";
 /** The places inside a team. */
@@ -26,7 +26,6 @@ export const placeKeys: Record<string, OwnPlace | SpacePlace> = {
   i: "inbox",
   m: "mine",
   r: "reviews",
-  d: "calendar",
   h: "home",
   p: "projects",
   v: "views",
@@ -53,7 +52,6 @@ const plainPlaces: readonly string[] = [
   "inbox",
   "mine",
   "reviews",
-  "calendar",
   "home",
   "projects",
   "views",
@@ -71,16 +69,7 @@ export const sameScope = (a: TaskScope, b: TaskScope) =>
   a.kind === b.kind && scopeId(a) === scopeId(b);
 
 /** The places that list tasks. A project lists them in one of its tabs. */
-const listPlaces: readonly string[] = [
-  "mine",
-  "calendar",
-  "all",
-  "team",
-  "triage",
-  "cycle",
-  "project",
-  "view",
-];
+const listPlaces: readonly string[] = ["mine", "all", "team", "triage", "cycle", "project", "view"];
 export const listsTasks = (scope: TaskScope) => listPlaces.includes(scope.kind);
 
 function readScope(stored: unknown): TaskScope | undefined {

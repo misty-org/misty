@@ -194,9 +194,9 @@ export function useTaskPageActions(s: TasksPageState, g: TaskPageGroups) {
     s.setFocusId(task.id);
     s.setAnchor(task.id);
   };
-  /** Opens a task as a page. A phone and the calendar show it over what they have. */
+  /** Opens a task as a page. A phone shows it over what it has. */
   const open = (task: SpaceTask) => {
-    if (!pageId && (touch || s.layout === "calendar")) return peek(task);
+    if (!pageId && touch) return peek(task);
     noteRecent(task.space_id, task.id);
     s.setPageId(task.id);
     s.setOpenId(null);

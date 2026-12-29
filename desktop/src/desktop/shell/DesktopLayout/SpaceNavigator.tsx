@@ -6,7 +6,6 @@ import type { Space } from "@/features/spaces";
 import {
   SpaceInvitations,
   SpaceSections,
-  SpaceSelector,
   useSpacesStore,
   useSpaceConversations,
   turnOnSecondFactor,
@@ -121,10 +120,7 @@ export function SpaceNavigator({
       </>
     );
   return (
-    <SpaceSidebarLayout
-      heading={!mode && space ? <SpaceSelector space={space} /> : null}
-      places={!mode && <SidebarPlaces onOpen={onOpen} />}
-    >
+    <SpaceSidebarLayout places={!mode && <SidebarPlaces onOpen={onOpen} />}>
       {space ? (
         <SpaceSections
           key={JSON.stringify([accountId, space.id, mode])}

@@ -2,7 +2,7 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use ::files::fs;
+use misty_core::files::fs;
 use serde::Serialize;
 use serde_json::Value;
 
@@ -98,23 +98,23 @@ fn discover_recent_folders() -> Vec<RecentFolder> {
     };
     let claude_dir = home.join(".claude");
     let codex_dir = home.join(".codex");
-    ::files::allow_engine_config_folder(&claude_dir);
-    ::files::allow_engine_config_file(&home, ".claude.json");
-    ::files::allow_engine_config_folder(&codex_dir);
+    misty_core::files::allow_engine_config_folder(&claude_dir);
+    misty_core::files::allow_engine_config_file(&home, ".claude.json");
+    misty_core::files::allow_engine_config_folder(&codex_dir);
 
     let mut candidates = Vec::new();
     scan_jsonl_root(&claude_dir.join("projects"), 3, &mut candidates);
     scan_jsonl_root(&codex_dir.join("sessions"), 4, &mut candidates);
     scan_claude_json(&home.join(".claude.json"), &mut candidates);
 
-    let home_real = ::files::looks::chosen_folder(&home)
+    let home_real = misty_core::files::looks::chosen_folder(&home)
         .ok()
         .map(|chosen| plain_path(&chosen.real));
 
     let mut seen = HashSet::new();
     let mut folders = Vec::new();
     for raw in candidates {
-        let Ok(chosen) = ::files::looks::chosen_folder(Path::new(&raw)) else {
+        let Ok(chosen) = misty_core::files::looks::chosen_folder(Path::new(&raw)) else {
             continue;
         };
         if !chosen.is_folder {

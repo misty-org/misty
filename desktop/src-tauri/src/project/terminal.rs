@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex, MutexGuard, OnceLock};
 use std::time::Duration;
 
-use protocol::hub::Notice;
-use protocol::{ClientMessage, HostError, HostEvent, Reply};
+use misty_core::protocol::hub::Notice;
+use misty_core::protocol::{ClientMessage, HostError, HostEvent, Reply};
 use serde::Serialize;
 use serde_json::json;
 use tauri::{Emitter, Manager};
@@ -20,7 +20,6 @@ use access::{check_private_owner, owned, require_project};
 
 mod access;
 mod adopt;
-pub mod chat;
 pub mod status;
 pub mod workspace_agent;
 pub mod workspace_storage;
@@ -129,7 +128,7 @@ fn tracked() -> MutexGuard<'static, HashMap<String, Tracked>> {
 fn shell() -> String {
     #[cfg(windows)]
     {
-        engine::run_env::windows_shell()
+        misty_agents::engine::run_env::windows_shell()
             .to_string_lossy()
             .into_owned()
     }
@@ -261,6 +260,9 @@ fn send(window: &str, id: &str, data: String, reset: bool) {
     } else {
         None
     };
+    // Flush short escape chunks immediately so interactive terminal queries
+    // (CSI 14t/16t/18t, DA1, XTSMGRAPHICS, DSR) don't stall on the 32ms batch timer.
+    let immediate = reset || (data.len() <= 256 && data.contains('\x1b'));
     let event = if reset {
         json!({ "id": id, "data": data, "reset": true }).to_string()
     } else {
@@ -270,7 +272,7 @@ fn send(window: &str, id: &str, data: String, reset: bool) {
         .entry(window.to_string())
         .or_default()
         .push(owner, event);
-    match next {
+    match if immediate { Next::Flush } else { next } {
         Next::Flush => flush(window),
         Next::Schedule => {
             let window = window.to_string();
@@ -426,16 +428,16 @@ pub(crate) fn host_notice(notice: &Notice<'_>) {
     }
 }
 
-fn agent_state(state: protocol::AgentState) -> &'static str {
+fn agent_state(state: misty_core::protocol::AgentState) -> &'static str {
     match state {
-        protocol::AgentState::Idle => "idle",
-        protocol::AgentState::Working => "working",
-        protocol::AgentState::Blocked => "blocked",
-        protocol::AgentState::Unknown => "unknown",
+        misty_core::protocol::AgentState::Idle => "idle",
+        misty_core::protocol::AgentState::Working => "working",
+        misty_core::protocol::AgentState::Blocked => "blocked",
+        misty_core::protocol::AgentState::Unknown => "unknown",
     }
 }
 
-fn lent_folders(db: &storage::store::Store, account: &str, folder: &Path) -> Vec<(PathBuf, bool)> {
+fn lent_folders(db: &misty_core::storage::store::Store, account: &str, folder: &Path) -> Vec<(PathBuf, bool)> {
     let Some(chat) = crate::engines::chat_folder::chat_of_folder(db, folder) else {
         return Vec::new();
     };
@@ -447,8 +449,8 @@ fn lent_folders(db: &storage::store::Store, account: &str, folder: &Path) -> Vec
         .unwrap_or_default()
         .into_iter()
         .filter_map(|grant| {
-            let root = ::files::fs::canonicalize(&grant.root).ok()?;
-            ::files::fs::is_dir(&root).then_some((root, grant.caps.writes()))
+            let root = misty_core::files::fs::canonicalize(&grant.root).ok()?;
+            misty_core::files::fs::is_dir(&root).then_some((root, grant.caps.writes()))
         })
         .collect()
 }
@@ -499,6 +501,8 @@ pub async fn project_terminal_open<R: tauri::Runtime>(
     folder: String,
     cols: u16,
     rows: u16,
+    pixel_width: Option<u16>,
+    pixel_height: Option<u16>,
     replay: Option<bool>,
     attach_only: Option<bool>,
     mode_scope: Option<String>,
@@ -508,14 +512,14 @@ pub async fn project_terminal_open<R: tauri::Runtime>(
         return Err("That isn't a terminal.".into());
     }
     let scratch = folder.is_empty();
-    let private = protocol::private_terminal_id(&id);
+    let private = misty_core::protocol::private_terminal_id(&id);
     access::check_open(&id, scratch, attach_only, replay)?;
     let folder = if scratch {
         PathBuf::new()
     } else {
         linked_path(&app, &account, &folder).await?
     };
-    if !scratch && !::files::fs::is_dir(&folder) {
+    if !scratch && !misty_core::files::fs::is_dir(&folder) {
         return Err("That folder is gone.".into());
     }
     remember_app(&app);
@@ -526,7 +530,7 @@ pub async fn project_terminal_open<R: tauri::Runtime>(
             if owner.0 != account {
                 return Err(ELSEWHERE.into());
             }
-            if protocol::valid_agent_terminal_id(&id) {
+            if misty_core::protocol::valid_agent_terminal_id(&id) {
                 workspace_agent::verify_folder(&webview, &owner, &folder).await?;
             } else if private {
                 require_project(&webview, &owner, &folder).await?;
@@ -578,7 +582,7 @@ pub async fn project_terminal_open<R: tauri::Runtime>(
         let owner = mode.as_ref().ok_or(ELSEWHERE)?;
         ClientMessage::TerminalScratchOpen {
             id: id.clone(),
-            owner: protocol::ScratchOwner {
+            owner: misty_core::protocol::ScratchOwner {
                 account: owner.0.clone(),
                 profile: owner.1.clone(),
                 window_id: owner.2.clone(),
@@ -588,6 +592,8 @@ pub async fn project_terminal_open<R: tauri::Runtime>(
             env: terminal_env(),
             cols: cols.clamp(2, 500),
             rows: rows.clamp(2, 250),
+            pixel_width: pixel_width.unwrap_or(0),
+            pixel_height: pixel_height.unwrap_or(0),
         }
     } else {
         let lent = {
@@ -608,6 +614,8 @@ pub async fn project_terminal_open<R: tauri::Runtime>(
             env: terminal_env(),
             cols,
             rows,
+            pixel_width: pixel_width.unwrap_or(0),
+            pixel_height: pixel_height.unwrap_or(0),
         }
     };
     let opened = hub.request(request).await.map_err(host_error)?;
@@ -690,6 +698,8 @@ pub async fn project_terminal_resize<R: tauri::Runtime>(
     id: String,
     cols: u16,
     rows: u16,
+    pixel_width: Option<u16>,
+    pixel_height: Option<u16>,
 ) -> Result<(), String> {
     person_window(&webview)?;
     if !owned(&webview, &id)? {
@@ -698,7 +708,13 @@ pub async fn project_terminal_resize<R: tauri::Runtime>(
     check_private_owner(&webview, &id).await?;
     let hub = crate::host::current()?;
     match hub
-        .request(ClientMessage::TerminalResize { id, cols, rows })
+        .request(ClientMessage::TerminalResize {
+            id,
+            cols,
+            rows,
+            pixel_width: pixel_width.unwrap_or(0),
+            pixel_height: pixel_height.unwrap_or(0),
+        })
         .await
     {
         Ok(_) | Err(HostError::NotFound(_)) => Ok(()),
@@ -901,7 +917,7 @@ pub fn close_window(window: &str) {
         for id in left {
             // Window-bound terminal clients have no other viewers or shared list.
             // Retire the client on window close. Its local server keeps the panes.
-            let request = if protocol::private_terminal_id(&id) {
+            let request = if misty_core::protocol::private_terminal_id(&id) {
                 ClientMessage::TerminalClose { id }
             } else {
                 ClientMessage::TerminalDetach { id }

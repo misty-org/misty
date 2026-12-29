@@ -88,6 +88,12 @@ export const uiRules = {
     ),
     guidance: "popup surfaces are fixed; set width, height, or alignment only",
   },
+  "popup-cut-sentence": {
+    // The lookbehind keeps it to files that draw a popover or a dialog.
+    pattern:
+      /<Text\b(?![^<>]*\b(?:wrap|bare|lines|full)\b)[^<>]*>[^<>{}]*[a-z][.!?]\s*<\/Text>(?<=\b(?:Popover|Dialog)Content\b[\s\S]*)/g,
+    guidance: "a sentence in a popup wraps: Text with wrap, or PopoverText",
+  },
   "icon-only-button": {
     pattern: /<Button\b(?:[^>]|=>)*?\bsize="icon/g,
     guidance: "use IconButton (label, icon as children, size sm or md) for icon-only buttons",
@@ -328,6 +334,10 @@ export const uiRules = {
       "IconButton size sm is only for an inline closer (Close, Remove, Clear, Dismiss) in a row " +
       "or tab; controls in a toolbar, rail or composer are md, so a row shares one height. A " +
       "row's own buttons go in RowTools, which makes them sm itself",
+  },
+  "message-hover-reveal": {
+    pattern: /\bgroup(?:-[a-z-]+(?:-\[[^\]\s]*\])?)?\/message\b/g,
+    guidance: "give the message its MessageTools; its MessageBar shows them only on hover",
   },
   "row-hover-reveal": {
     pattern: /\bgroup-(?:hover|focus-within|has-\[[^\]\s]*\])\/row:/g,

@@ -12,7 +12,7 @@ pub(super) fn pictures_dir() -> PathBuf {
 
 pub(super) fn allow_pictures(app: &AppHandle) {
     let dir = pictures_dir();
-    if ::files::fs::create_dir_all(&dir).is_ok() {
+    if misty_core::files::fs::create_dir_all(&dir).is_ok() {
         let _ = app.asset_protocol_scope().allow_directory(&dir, true);
     }
 }
@@ -71,9 +71,9 @@ fn save(run_id: &str, tool_id: &str, index: usize, mime: &str, data: &str) -> Op
         return None;
     }
     let dir = pictures_dir().join(plain(run_id));
-    ::files::fs::create_dir_all(&dir).ok()?;
+    misty_core::files::fs::create_dir_all(&dir).ok()?;
     let path = dir.join(format!("{}-{index}.{ext}", plain(tool_id)));
-    ::files::fs::write(&path, &bytes).ok()?;
+    misty_core::files::fs::write(&path, &bytes).ok()?;
     Some(path.to_string_lossy().to_string())
 }
 

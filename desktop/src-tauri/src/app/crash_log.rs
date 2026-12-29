@@ -4,7 +4,7 @@ use std::panic::PanicHookInfo;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
-use ::files::fs;
+use misty_core::files::fs;
 
 const KEEP_BYTES: u64 = 1024 * 1024;
 

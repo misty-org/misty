@@ -1,6 +1,10 @@
 use super::*;
 
-pub(super) fn to_main_window(app: &AppHandle<Wry>, event: &str, payload: impl Serialize + Clone) {
+pub(super) fn to_main_window(
+    app: &AppHandle<DynRuntime>,
+    event: &str,
+    payload: impl Serialize + Clone,
+) {
     let _ = show_main_window(app);
     if let Some(label) = crate::browser::app_windows::primary_label(app) {
         let _ = app.emit_to(label.as_str(), event, payload);

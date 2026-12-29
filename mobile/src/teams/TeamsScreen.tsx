@@ -8,15 +8,16 @@ import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useDoing } from "@/model/asked";
 import { useChats } from "@/model/chat_store";
-import { isActive, useTasks } from "@/model/task_store";
+import { isActive, useSpaceTeams, useTasks } from "@/model/task_store";
 import type { Pages } from "@/shell/pages";
 import { TeamMark } from "@/tasks/TeamMark";
 import { joinTeam } from "./TeamPage";
 
-/** The teams of every Space, and those put away. */
+/** The open Space's teams, and those put away. */
 export function TeamsScreen({ navigation }: NativeStackScreenProps<Pages, "Teams">) {
-  const { ready, problem, teams, load } = useTasks();
-  const spaces = useChats((state) => state.spaces);
+  const { ready, problem, load } = useTasks();
+  const spaceId = useChats((state) => state.spaceId);
+  const teams = useSpaceTeams();
   const { doing, problem: refused, run } = useDoing();
   const { bottom } = useSafeAreaInsets();
   useEffect(() => void load(), [load]);
@@ -43,18 +44,10 @@ export function TeamsScreen({ navigation }: NativeStackScreenProps<Pages, "Teams
           {problem ? <Notice tone="error" message={problem} action={{ label: "Try again", onPress: () => void load() }} className="mx-3" /> : null}
           {refused ? <Notice tone="error" message={refused} className="mx-3" /> : null}
           {teams.length ? null : <EmptyState title="No teams yet" action={{ label: "New team", onPress: () => navigation.navigate("NewTeam") }} />}
-          {spaces.map((space) => {
-            const inside = teams.filter((team) => team.space_id === space.id && isActive(team));
-            return (
-              <View key={space.id}>
-                <SectionHeading title={space.name} />
-                <RowGroup>
-                  {inside.map(row)}
-                  <GroupRow icon={Tag} label="Labels" onPress={() => navigation.navigate("Labels", { spaceId: space.id })} />
-                </RowGroup>
-              </View>
-            );
-          })}
+          <RowGroup>
+            {teams.filter(isActive).map(row)}
+            <GroupRow icon={Tag} label="Labels" onPress={() => navigation.navigate("Labels", { spaceId })} />
+          </RowGroup>
           {away.length ? (
             <View>
               <SectionHeading title="Archived" />

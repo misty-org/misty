@@ -57,6 +57,38 @@ describe("hosted deployment routing", () => {
     }
   });
 
+  it("moves to the server the person chose, and still uses it after a restart", async () => {
+    await choice.chooseServer("https://misty.example.org/v1");
+    expect(choice.currentAPIBase()).toBe("https://misty.example.org/v1");
+    vi.resetModules();
+    const fresh = await import("@/api/deployment/server_choice");
+    expect(await fresh.loadServerChoice()).toEqual({
+      mode: "server",
+      url: "https://misty.example.org/v1",
+    });
+    await choice.chooseServer(null);
+    expect(choice.currentAPIBase()).toBe("https://dev-api.mistysys.com/v1");
+    expect(saved.state).toEqual({
+      version: 1,
+      choice: { mode: "server", url: "https://dev-api.mistysys.com/v1" },
+    });
+  });
+
+  it("says why another server can't be chosen while misty.conf names one", async () => {
+    saved.native = true;
+    saved.configured = "misty.example.org";
+    try {
+      const before = saved.state;
+      await expect(choice.chooseServer("https://other.example.org/v1")).rejects.toThrow(
+        "~/.misty/misty.conf",
+      );
+      expect(saved.state).toBe(before);
+    } finally {
+      saved.native = false;
+      saved.configured = null;
+    }
+  });
+
   it("reads a configured address as a server's API base", () => {
     expect(choice.configuredServerBase("misty.example.org")).toBe("https://misty.example.org/v1");
     expect(choice.configuredServerBase("localhost:8081")).toBe("http://localhost:8081/v1");

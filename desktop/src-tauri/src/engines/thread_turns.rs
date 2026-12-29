@@ -3,7 +3,7 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
 
 use serde::{Deserialize, Serialize};
-use storage::store::Store;
+use misty_core::storage::store::Store;
 use tauri::{AppHandle, Manager, State, Webview};
 
 use crate::agents::run_control::turn_rewind;
@@ -98,7 +98,7 @@ fn turns_dir(db: &Store, conversation: &str) -> Result<PathBuf, String> {
 }
 
 fn read_json<T: for<'de> Deserialize<'de> + Default>(path: &Path) -> T {
-    ::files::fs::read(path)
+    misty_core::files::fs::read(path)
         .ok()
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
         .unwrap_or_default()
@@ -106,12 +106,12 @@ fn read_json<T: for<'de> Deserialize<'de> + Default>(path: &Path) -> T {
 
 fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<(), String> {
     if let Some(parent) = path.parent() {
-        ::files::fs::create_dir_all(parent).map_err(text)?;
+        misty_core::files::fs::create_dir_all(parent).map_err(text)?;
     }
     let bytes = serde_json::to_vec(value).map_err(text)?;
     let partial = path.with_extension(format!("{}.tmp", uuid::Uuid::new_v4().simple()));
-    ::files::fs::write(&partial, bytes).map_err(text)?;
-    ::files::fs::rename(&partial, path).map_err(text)
+    misty_core::files::fs::write(&partial, bytes).map_err(text)?;
+    misty_core::files::fs::rename(&partial, path).map_err(text)
 }
 
 fn plain(path: &str) -> Option<PathBuf> {
@@ -166,11 +166,11 @@ pub(crate) async fn begin(
     let opened = tokio::task::spawn_blocking(move || -> Result<u64, String> {
         let mut state = progress(&dir);
         for dropped in state.current + 1..=state.last {
-            let _ = ::files::fs::remove_dir_all(dir.join(dropped.to_string()));
+            let _ = misty_core::files::fs::remove_dir_all(dir.join(dropped.to_string()));
         }
         let n = state.current + 1;
         let turn_dir = dir.join(n.to_string());
-        let _ = ::files::fs::remove_dir_all(&turn_dir);
+        let _ = misty_core::files::fs::remove_dir_all(&turn_dir);
         write_json(
             &turn_dir.join(TURN),
             &TurnRecord {
@@ -220,9 +220,9 @@ fn blob(repository: &git2::Repository, tree: &git2::Tree, path: &str) -> Option<
 fn keep(into: &Path, path: &str, bytes: &[u8]) -> Result<(), String> {
     let target = into.join(plain(path).ok_or("A path Misty can't keep.")?);
     if let Some(parent) = target.parent() {
-        ::files::fs::create_dir_all(parent).map_err(text)?;
+        misty_core::files::fs::create_dir_all(parent).map_err(text)?;
     }
-    ::files::fs::write(&target, bytes).map_err(text)
+    misty_core::files::fs::write(&target, bytes).map_err(text)
 }
 
 fn record_changes(root: &Path, record: &mut TurnRecord, turn_dir: &Path) -> Result<(), String> {
@@ -352,7 +352,7 @@ pub(crate) fn note_artifact(
 
 pub(crate) fn forget(db: &Store, conversation: &str) {
     if let Ok(dir) = thread_dir(db, conversation) {
-        let _ = ::files::fs::remove_dir_all(dir);
+        let _ = misty_core::files::fs::remove_dir_all(dir);
     }
 }
 
@@ -469,7 +469,7 @@ pub(crate) fn file_change(
 }
 
 fn kept(turn_dir: &Path, side: &str, path: &str) -> Option<Vec<u8>> {
-    ::files::fs::read(turn_dir.join(side).join(plain(path)?)).ok()
+    misty_core::files::fs::read(turn_dir.join(side).join(plain(path)?)).ok()
 }
 
 fn working_changes(dir: &Path, turn: Option<u64>) -> (String, Vec<FileChange>) {

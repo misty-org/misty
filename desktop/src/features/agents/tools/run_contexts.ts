@@ -65,7 +65,7 @@ interface Snapshot {
 
 const snapshot = () => invoke<Snapshot>("settings_session_state", { scope });
 
-export async function change(update: (runs: Record<string, RunEntry>) => void) {
+async function change(update: (runs: Record<string, RunEntry>) => void) {
   for (let attempt = 0; ; attempt++) {
     const { revision, state } = await snapshot();
     const runs = { ...state?.runs };
@@ -87,7 +87,7 @@ export async function change(update: (runs: Record<string, RunEntry>) => void) {
   }
 }
 
-export function asContext(context: AiInvocationDeviceContext, now: number): RunDeviceContext {
+function asContext(context: AiInvocationDeviceContext, now: number): RunDeviceContext {
   return {
     id: crypto.randomUUID(),
     deviceId: context.deviceId,
@@ -160,7 +160,6 @@ export async function rememberRun(
       ...ownership,
     };
   });
-  known.delete(runId);
 }
 
 export interface RunContextOfChat {
@@ -168,34 +167,6 @@ export interface RunContextOfChat {
   conversationId: string;
   parentRunId?: string;
   notebookKey?: string;
-}
-
-const known = new Map<string, RunContextOfChat>();
-
-const lookupAttempts = 30;
-const lookupPauseMs = 100;
-
-export async function runContext(
-  runId: string,
-  attempts = lookupAttempts,
-): Promise<RunContextOfChat | null> {
-  for (let attempt = 0; attempt < attempts; attempt++) {
-    if (attempt) await new Promise((done) => setTimeout(done, lookupPauseMs));
-    const remembered = known.get(runId);
-    if (remembered) return remembered;
-    const entry = (await snapshot().catch(() => null))?.state?.runs?.[runId];
-    if (entry?.account) {
-      const context: RunContextOfChat = {
-        account: entry.account,
-        conversationId: entry.conversationId,
-        parentRunId: entry.parentRunId,
-        notebookKey: entry.notebookKey,
-      };
-      known.set(runId, context);
-      return context;
-    }
-  }
-  return null;
 }
 
 // History and worker rosters read already-recorded contexts in one snapshot.
@@ -218,38 +189,4 @@ export async function loadRunEntry(runId: string): Promise<RunEntry | null> {
   return read();
 }
 
-export async function runSpaceId(runId: string): Promise<string | null> {
-  if (!runId) return null;
-  const entry = (await snapshot().catch(() => null))?.state?.runs?.[runId];
-  return entry ? (entry.spaceId ?? "") : null;
-}
-
 export * from "./run_context_scopes";
-
-export function forgetKnownRunsForTests() {
-  known.clear();
-}
-
-export async function noteRunOwner(runId: string, context: RunContextOfChat) {
-  const now = Date.now();
-  await change((runs) => {
-    const blank: RunEntry = {
-      runId,
-      agentId: "",
-      taskId: "",
-      windowLabel: "",
-      conversationId: "",
-      spaceId: "",
-      executionMode: "",
-      permissionMode: "ask",
-      collaborationMode: "",
-      account: context.account,
-      captureAttached: false,
-      attachments: [],
-      contexts: [],
-      updatedAt: now,
-    };
-    runs[runId] = { ...blank, ...runs[runId], ...context };
-  });
-  known.set(runId, context);
-}

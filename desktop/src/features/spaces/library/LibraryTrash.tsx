@@ -26,7 +26,8 @@ export function useTrash(spaceId: string) {
     artifactsAPI.trash(spaceId).then(
       (found) => {
         setError("");
-        setItems(found.sort((a, b) => (b.trashed_at ?? "").localeCompare(a.trashed_at ?? "")));
+        const unique = [...new Map(found.map((item) => [item.id, item])).values()];
+        setItems(unique.sort((a, b) => (b.trashed_at ?? "").localeCompare(a.trashed_at ?? "")));
       },
       (cause: unknown) =>
         setError(cause instanceof Error && cause.message ? cause.message : "Trash couldn't load."),
@@ -63,7 +64,7 @@ export function LibraryTrash() {
     );
   if (!items.length) return <EmptyState title="Trash is empty" />;
   return (
-    <div className="misty-scrollbar h-full overflow-y-auto p-3">
+    <div className="misty-scrollbar h-full overflow-y-auto px-(--ui-page-inset) py-3">
       {items.map((item) => {
         const book = shelf.bookOf(item);
         const goes = day.format(Date.parse(item.trashed_at ?? "") + keptFor);

@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use storage::store::Store;
+use misty_core::storage::store::Store;
 
 fn now() -> i64 {
     SystemTime::now()
@@ -83,7 +83,7 @@ fn is_lent(connection: &rusqlite::Connection, folder: &Path) -> bool {
     granted
 }
 
-pub(crate) use ::project::path::within;
+pub(crate) use misty_core::project::path::within;
 
 pub fn add_project(store: &Store, account: &str, path: &str) -> Result<(), String> {
     let at = now();

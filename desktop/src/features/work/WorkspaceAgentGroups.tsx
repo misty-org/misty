@@ -3,6 +3,7 @@ import {
   BotIcon,
   Mark,
   NavGroupHeading,
+  NavList,
   NavRow,
   NavRowLabel,
   cn,
@@ -12,7 +13,7 @@ import {
 import { agentIdOf } from "@misty/work/engines/engine_names";
 import {
   classifySessionStatus,
-  isAgentRuntimeSession,
+  runsAgent,
   type UnifiedSessionStatus,
 } from "@/features/sessions/types";
 import { botWorkspaceId, parseBotWorkspaceId, type BotRecord } from "@misty/work/bots/bot_identity";
@@ -20,6 +21,8 @@ export type AgentRow = {
   workspaceId: string;
   name: string;
   session: ResourceSession;
+  /** The agent runs in a terminal and has no chat, so that terminal opens. */
+  inTerminal?: boolean;
   isBot?: boolean;
   avatar?: string | null;
 };
@@ -56,7 +59,6 @@ export function AgentRowButton({
       hover="fill"
       current={current}
       aria-label={isBot ? `${title}, Bot on ${name}` : `${title} in ${name}`}
-      className="gap-2.5 px-1.5"
       onClick={onOpen}
     >
       {isBot ? (
@@ -96,10 +98,15 @@ function AgentGroup({
         name={label}
         count={rows.length}
         collapsible={{ open, onToggle: () => setOpen(!open) }}
-        className={cn("px-1.5", headingClass)}
+        className={cn("px-(--ui-row-inset)", headingClass)}
       />
-      {open &&
-        rows.map((row) => <Fragment key={row.session.id}>{navigation.renderRow(row)}</Fragment>)}
+      {open && rows.length > 0 ? (
+        <NavList>
+          {rows.map((row) => (
+            <Fragment key={row.session.id}>{navigation.renderRow(row)}</Fragment>
+          ))}
+        </NavList>
+      ) : null}
     </div>
   );
 }
@@ -118,12 +125,7 @@ export function groupWorkspaceAgents<
   for (const entry of catalog.items) {
     if (entry.archived) continue;
     for (const session of cards.get(entry.id)?.sessions ?? []) {
-      if (
-        !isAgentRuntimeSession({ id: session.id, agent: session.agent, state: session.state }) ||
-        seen.has(session.id)
-      ) {
-        continue;
-      }
+      if (!runsAgent(session) || seen.has(session.id)) continue;
       seen.add(session.id);
       const bucket = classifySessionStatus(session.state);
       const label =

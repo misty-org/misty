@@ -52,7 +52,6 @@ const BrowserPane = lazyTool(() => import("./panes/BrowserPane"));
 const FilesPane = lazyTool(() => import("./panes/FilesPane"));
 const TerminalPane = lazyTool(() => import("./panes/TerminalPane"));
 const TasksPane = lazyTool(() => import("./panes/TasksPane"));
-const MemoryPane = lazyTool(() => import("./panes/MemoryPane"));
 
 const TERMINAL_TAB = "terminal:";
 const noTerminalTabs: TerminalTab[] = [];
@@ -210,8 +209,6 @@ function OpenPane(props: {
         return <TerminalPane conversationId={props.conversationId} />;
       case "tasks":
         return <TasksPane key={props.tabId} conversationId={props.conversationId} />;
-      case "memory":
-        return <MemoryPane conversationId={props.conversationId} agent={props.agent} />;
       case "simulator":
         return null;
     }
@@ -285,6 +282,8 @@ export function ChatSidePanelHeader(props: { conversationId: string }) {
       ...(pane === "browser" ? (pages?.tabs ?? []) : []),
     ];
   });
+  // An agent's pages show beside its chat, also while the Browser pane is shut.
+  if (!paneCounts.has("browser")) tabs.push(...(pages?.tabs ?? []));
   const ownTabs = active ? tools[active]?.tabs : undefined;
   const activeTabId = ownTabs?.active
     ? `${TOOL_TAB}${active}:${ownTabs.active}`
@@ -352,7 +351,8 @@ export function ChatSidePanelHeader(props: { conversationId: string }) {
             const scope = browserPageScope(id);
             if (scope) {
               pages?.show(scope);
-              panel.selectTab("browser");
+              if (shownTabs.some((tab) => tab.id === "browser")) panel.selectTab("browser");
+              else panel.open("browser");
               return;
             }
             const termId = terminalTabId(id);

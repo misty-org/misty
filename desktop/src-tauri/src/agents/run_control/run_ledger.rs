@@ -5,7 +5,7 @@ use tauri::{AppHandle, Manager, Runtime, Webview};
 
 use super::tool_policy::RunFacts;
 use super::windows::account_of_window;
-use storage::store::Store;
+use misty_core::storage::store::Store;
 
 #[path = "run_usage.rs"]
 mod usage;

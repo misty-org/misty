@@ -1,15 +1,13 @@
-//! The domains Misty serves itself, with no window: worktrees, local devices, the code host
-//! and memory. The
+//! The domains the app serves itself, with no window: worktrees, local devices and the code host. The
 //! run's gate has let a call through before it gets here (`run_control/local_tools.rs`), as with
 //! every other tool. A folder a call names is one the run works in, or one the person lets the
 //! agent use; they are asked about any other.
 use std::path::{Path, PathBuf};
 
-use ::files::Access;
+use misty_core::files::Access;
 use serde_json::{json, Value};
 
-use super::domain_router::action_of;
-use crate::agents::run_control::tool_policy::RunFacts;
+use crate::agents::run_control::tool_policy::{action_of, RunFacts};
 use crate::files::{
     agent_ask::ready_in_run,
     agent_authorize::{shown, AgentCaller, Kept},
@@ -24,7 +22,7 @@ const WORKTREE: &str = "app.misty.worktree";
 /// The domain of a tool that is served here.
 pub(crate) fn served(tool: &str) -> Option<&str> {
     tool.strip_prefix("app.misty.")
-        .filter(|domain| matches!(*domain, "worktree" | "device" | "forge" | "memory"))
+        .filter(|domain| matches!(*domain, "worktree" | "device" | "forge"))
 }
 
 fn run_cli_in(folder: &Path, program: &str, args: &[String]) -> Result<String, String> {
@@ -162,11 +160,25 @@ fn wanted(
             Some((folder.join(path), Access::Write))
         }
         ("device", "screenshot") => Some((
-            super::mcp::save_path(folder, named.unwrap_or("outputs/simulator.png"))?,
+            save_path(folder, named.unwrap_or("outputs/simulator.png"))?,
             Access::Write,
         )),
         _ => None,
     })
+}
+
+fn save_path(folder: &Path, name: &str) -> Result<PathBuf, String> {
+    let relative = Path::new(name.trim());
+    let inside = !name.trim().is_empty()
+        && relative
+            .components()
+            .all(|part| matches!(part, std::path::Component::Normal(_)));
+    if !inside {
+        return Err(format!(
+            "Path must name a file inside your working folder, such as \"outputs/simulator.png\"; {name:?} doesn't. Nothing was run."
+        ));
+    }
+    Ok(folder.join(relative))
 }
 
 /// Runs one call that the gate let through.
@@ -179,9 +191,6 @@ pub(crate) async fn call(
     let domain = served(tool)
         .ok_or_else(|| format!("There is no tool named {tool}."))?
         .to_owned();
-    if domain == "memory" {
-        return super::memory_tools::call(app, facts, &args).await;
-    }
     let action = action_of(&args).to_owned();
     let folder = super::runs::folder_of(&facts.run_id)
         .ok_or_else(|| format!("{domain}.{action} requires a working folder for this run."))?;
@@ -206,7 +215,7 @@ pub(crate) async fn call(
 
 fn is_protected_branch(folder: &Path, branch: &str) -> bool {
     let trimmed = branch.trim();
-    if misty_tools::is_protected_default_branch(trimmed) {
+    if misty_agents::tools::is_protected_default_branch(trimmed) {
         return true;
     }
     if let Ok(head) = git(
@@ -339,7 +348,7 @@ fn run(
                 .unwrap_or("booted");
             let target = target.ok_or("Say where to save the picture.")?;
             if let Some(parent) = target.parent() {
-                let _ = ::files::fs::create_dir_all(parent);
+                let _ = misty_core::files::fs::create_dir_all(parent);
             }
             let out = run_cli_in(
                 &folder,

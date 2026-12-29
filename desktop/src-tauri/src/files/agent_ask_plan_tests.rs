@@ -1,5 +1,5 @@
 use serde_json::json;
-use storage::store::Store;
+use misty_core::storage::store::Store;
 
 use super::*;
 use crate::files::agent_access::{allow, refuse};
@@ -15,7 +15,7 @@ fn desk() -> Desk {
         .prefix("misty-plan-")
         .tempdir()
         .unwrap();
-    let root = ::files::resolve_real_path(dir.path()).unwrap();
+    let root = misty_core::files::resolve_real_path(dir.path()).unwrap();
     let data = Store::at(root.join("misty.db")).connect().unwrap();
     Desk {
         _dir: dir,
@@ -60,6 +60,11 @@ fn a_file_asks_for_its_own_folder_and_a_folder_for_itself() {
             .unwrap(),
         [(desk.at("budget"), Access::Write)]
     );
+    let edit = json!({ "path": file, "oldText": "a", "newText": "b" });
+    assert_eq!(
+        desk.needs("files.edit", edit).unwrap(),
+        [(desk.at("budget/2026"), Access::Write)]
+    );
 }
 
 #[test]
@@ -68,9 +73,10 @@ fn one_question_when_one_folder_covers_the_call() {
     let (a, b) = (desk.file("budget/a.txt"), desk.file("budget/2026/b.txt"));
     let input = json!({ "paths": [a, b], "to": desk.at("budget") });
     assert_eq!(
-        desk.needs("files.copy", input.clone()).unwrap(),
+        desk.needs("files.copy", input).unwrap(),
         [(desk.at("budget"), Access::Write)]
     );
+    let input = json!({ "from": a, "to": desk.at("budget/2026/a.txt") });
     assert_eq!(
         desk.needs("files.move", input).unwrap(),
         [(desk.at("budget"), Access::Write)]
@@ -141,11 +147,14 @@ fn one_closed_path_stops_the_call_before_any_question() {
     let (open, shut) = (desk.file("open/a.txt"), desk.file("shut/b.txt"));
     refuse(&desk.data, "scout", &desk.at("shut"), Access::Read).unwrap();
     assert!(desk
-        .needs("files.trash", json!({ "paths": [open, shut] }))
+        .needs(
+            "files.copy",
+            json!({ "paths": [open, shut], "to": desk.at("open") })
+        )
         .is_err());
     // Also when it is somewhere inside what the call takes.
     allow(&desk.data, "scout", &desk.root, Access::Write).unwrap();
-    let whole = desk.needs("files.trash", json!({ "paths": [desk.root] }));
+    let whole = desk.needs("files.trash", json!({ "path": desk.root }));
     assert!(whole.unwrap_err().contains("is inside"));
 }
 
@@ -161,6 +170,17 @@ fn a_question_names_where_a_link_leads() {
             .unwrap(),
         [(desk.at("outside"), Access::Read)]
     );
+}
+
+#[test]
+fn a_link_that_is_moved_is_the_item_and_not_what_it_points_to() {
+    let desk = desk();
+    desk.file("outside/a.txt");
+    std::fs::create_dir(desk.at("given")).unwrap();
+    std::os::unix::fs::symlink(desk.at("outside"), desk.at("given/out")).unwrap();
+    allow(&desk.data, "scout", &desk.at("given"), Access::Write).unwrap();
+    let trash = desk.needs("files.trash", json!({ "path": desk.at("given/out") }));
+    assert!(trash.unwrap().is_empty());
 }
 
 #[test]
@@ -194,7 +214,7 @@ fn a_call_that_needs_many_folders_is_told_so() {
     let paths: Vec<String> = (0..=FOLDERS_MOST)
         .map(|n| desk.file(&format!("f{n}/a.txt")))
         .collect();
-    let refused = desk.needs("files.trash", json!({ "paths": paths }));
+    let refused = desk.needs("files.tag", json!({ "paths": paths, "tags": [] }));
     assert!(refused.unwrap_err().contains("too many to ask about"));
 }
 

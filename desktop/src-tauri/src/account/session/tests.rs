@@ -20,8 +20,8 @@ fn credentials() {
     static DIRECTORY: OnceLock<tempfile::TempDir> = OnceLock::new();
     DIRECTORY.get_or_init(|| {
         let directory = tempfile::tempdir().unwrap();
-        let _ = storage::keychain::configure_root(directory.path().to_path_buf());
-        storage::keychain::account::load("prepare").unwrap();
+        let _ = misty_core::storage::keychain::configure_root(directory.path().to_path_buf());
+        misty_core::storage::keychain::account::load("prepare").unwrap();
         directory
     });
 }
@@ -175,7 +175,7 @@ fn tokens_are_taken_from_headers_and_stripped_for_the_renderer() {
         Captured::Signed
     ));
     assert_eq!(client.access_header(), Some(format!("DPoP {access}")));
-    let saved = storage::keychain::account::load(&key(&url, "ada"))
+    let saved = misty_core::storage::keychain::account::load(&key(&url, "ada"))
         .unwrap()
         .unwrap();
     assert!(AccountClient::restore(&url, "ada", &saved)
@@ -195,7 +195,7 @@ fn tokens_are_taken_from_headers_and_stripped_for_the_renderer() {
         Captured::Ended
     ));
     assert!(client.access_header().is_none());
-    assert!(storage::keychain::account::load(&key(&url, "ada"))
+    assert!(misty_core::storage::keychain::account::load(&key(&url, "ada"))
         .unwrap()
         .is_none());
 }
@@ -275,7 +275,7 @@ async fn a_refused_refresh_ends_the_session() {
     assert!(answer.ended);
     assert!(client.access_header().is_none());
     assert!(client.refresh_header(&base).is_none());
-    assert!(storage::keychain::account::load(&key(&base, "ada"))
+    assert!(misty_core::storage::keychain::account::load(&key(&base, "ada"))
         .unwrap()
         .is_none());
     assert_eq!(client.refresh_after(&base, None).await.unwrap().status, 401);

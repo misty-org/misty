@@ -1,0 +1,71 @@
+import type { SpaceInvitation } from "@misty/work/spaces/space_types";
+import { isJoinPending } from "@misty/work/spaces/spaces_api";
+import { Button, Notice, Text } from "@misty/ui-native";
+import { useIsFocused, useNavigation } from "@react-navigation/native";
+import { useEffect, useState } from "react";
+import { View } from "react-native";
+import { useAccount } from "@/model/account_store";
+import { useDoing } from "@/model/asked";
+import { useChats } from "@/model/chat_store";
+import { spaceApi, useSpaces } from "@/model/space_store";
+import type { PagesNavigation } from "@/shell/pages";
+import { asksForSecondFactor, joinWaits, needsSecondFactor } from "./second_factor";
+
+/** What others asked the person to join, and the Spaces that open once two-factor is on. */
+export function Invitations({ onJoined, onLeave }: { onJoined?: () => void; /** Called before another page opens. */ onLeave?: () => void }) {
+  const navigation = useNavigation<PagesNavigation>();
+  const { closed, invitations, load, change } = useSpaces();
+  const twoFactor = useAccount((state) => state.account?.twoFactor);
+  const { doing, problem, run } = useDoing();
+  const [waiting, setWaiting] = useState<string>();
+  const [locked, setLocked] = useState<string>();
+  const shut = closed.length > 0;
+  const focused = useIsFocused();
+  useEffect(() => {
+    // Not over the page that turned it on: that one still shows the backup codes.
+    if (focused && twoFactor && shut) void load();
+  }, [focused, load, shut, twoFactor]);
+
+  const answer = (invitation: SpaceInvitation, accept: boolean) =>
+    void run(invitation.id, async () => {
+      setLocked(undefined);
+      const said: unknown = await change(() => spaceApi.respondInvite(invitation.id, accept)).catch((reason: unknown) => {
+        if (!needsSecondFactor(reason)) throw reason;
+        setLocked(invitation.space_name);
+      });
+      if (!accept || !said) return;
+      if (isJoinPending(said)) return setWaiting(invitation.space_name);
+      useChats.getState().openSpace((said as { id?: string }).id ?? invitation.space_id);
+      onJoined?.();
+    });
+  const asking = twoFactor ? [] : [...(locked ? [locked] : []), ...closed.map((space) => space.name)];
+  if (!problem && !waiting && !asking.length && !invitations.length) return null;
+  return (
+    <View className="gap-2">
+      {problem ? <Notice tone="error" message={problem} /> : null}
+      {waiting ? <Notice message={joinWaits(waiting)} /> : null}
+      {asking.map((name, index) => (
+        <Notice
+          key={index}
+          message={asksForSecondFactor(name)}
+          action={{
+            label: "Turn on",
+            onPress: () => {
+              onLeave?.();
+              navigation.navigate("TwoFactor");
+            },
+          }}
+        />
+      ))}
+      {invitations.map((invitation) => (
+        <View key={invitation.id} className="gap-2.5 rounded-xl bg-row-hover px-3.5 py-3">
+          <Text>{`${invitation.inviter_name || "Someone"} invited you to ${invitation.space_name}`}</Text>
+          <View className="flex-row gap-2">
+            <Button label="Decline" variant="quiet" disabled={Boolean(doing)} onPress={() => answer(invitation, false)} />
+            <Button label="Join" variant="primary" busy={doing === invitation.id} disabled={Boolean(doing)} onPress={() => answer(invitation, true)} />
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}

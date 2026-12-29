@@ -1,5 +1,5 @@
-import { MenuItem, MessageActions, SecretField, ShortcutField, Text } from "@misty/ui";
-import { Copy, Pencil, RotateCcw, ThumbsDown, ThumbsUp, Trash2 } from "lucide-react";
+import { AgentTurn, MessageTools, SecretField, ShortcutField, Text } from "@misty/ui";
+import { Copy, Pencil, RotateCcw, ThumbsUp, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { GalleryRow, GallerySection } from "./GalleryLayout";
 
@@ -63,57 +63,57 @@ function ShortcutFieldSamples() {
   );
 }
 
-function MessageActionsSamples() {
-  const [rating, setRating] = useState<"up" | "down" | null>(null);
-  const rate = (next: "up" | "down") => setRating((current) => (current === next ? null : next));
+const noop = () => undefined;
+const now = "2026-12-28T14:14:00Z";
+
+function MessageSamples() {
+  const [rating, setRating] = useState(false);
   return (
-    <>
-      <GalleryRow label="MessageActions, reply">
-        <div data-message className="grid w-96 gap-1">
-          <Text size="body" lines={2}>
-            A reply from an agent. Its actions sit under it, aligned to its edge.
-          </Text>
-          <MessageActions
-            align="start"
-            alwaysVisible
-            trailing={<time>2:14 PM</time>}
-            actions={[
-              { id: "copy", icon: Copy, label: "Copy", shortcut: "⌘C", onSelect: () => wait(200) },
-              { id: "retry", icon: RotateCcw, label: "Retry", onSelect: () => {} },
-              {
-                id: "up",
-                icon: ThumbsUp,
-                label: "Good answer",
-                pressed: rating === "up",
-                onSelect: () => rate("up"),
-              },
-              {
-                id: "down",
-                icon: ThumbsDown,
-                label: "Bad answer",
-                pressed: rating === "down",
-                onSelect: () => rate("down"),
-              },
-            ]}
-            overflow={<MenuItem icon={Trash2} label="Delete" danger onSelect={() => {}} />}
-          />
-        </div>
-      </GalleryRow>
-      <GalleryRow label="MessageActions, on hover">
-        <div data-message className="grid w-96 gap-1">
-          <Text size="body" className="text-right">
-            A message from the person; hover it
-          </Text>
-          <MessageActions
-            align="end"
-            actions={[
-              { id: "copy", icon: Copy, label: "Copy", onSelect: () => wait(200) },
-              { id: "edit", icon: Pencil, label: "Edit", onSelect: () => {} },
-            ]}
-          />
-        </div>
-      </GalleryRow>
-    </>
+    <GalleryRow label="AgentTurn and MessageTools, on hover">
+      <div className="grid w-140 grid-cols-1">
+        <AgentTurn
+          variant="prompt"
+          outgoing
+          name="You"
+          time="2:14 PM"
+          dateTime={now}
+          tools={
+            <MessageTools
+              tools={[
+                { id: "edit", icon: Pencil, label: "Edit message", quick: true, onSelect: noop },
+                { id: "copy", icon: Copy, label: "Copy text", quick: true, onSelect: noop },
+                { id: "again", icon: RotateCcw, label: "Ask again", onSelect: noop },
+              ]}
+            />
+          }
+        >
+          <Text size="body">A message from the person; hover it.</Text>
+        </AgentTurn>
+        <AgentTurn
+          name="Misty"
+          time="2:15 PM"
+          dateTime={now}
+          tools={
+            <MessageTools
+              tools={[
+                { id: "copy", icon: Copy, label: "Copy text", quick: true, onSelect: noop },
+                {
+                  id: "good",
+                  icon: ThumbsUp,
+                  label: "Good response",
+                  quick: true,
+                  pressed: rating,
+                  onSelect: () => setRating((given) => !given),
+                },
+                { id: "delete", icon: Trash2, label: "Delete", danger: true, onSelect: noop },
+              ]}
+            />
+          }
+        >
+          <Text size="body">A reply. Its time and its tools show while it is hovered.</Text>
+        </AgentTurn>
+      </div>
+    </GalleryRow>
   );
 }
 
@@ -122,7 +122,7 @@ export function PatternsSection() {
     <GallerySection title="Secrets, shortcuts and message actions">
       <SecretFieldSamples />
       <ShortcutFieldSamples />
-      <MessageActionsSamples />
+      <MessageSamples />
     </GallerySection>
   );
 }

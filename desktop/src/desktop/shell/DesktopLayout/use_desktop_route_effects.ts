@@ -10,6 +10,8 @@ import {
 import { useEffect, type MutableRefObject } from "react";
 import type { Location, NavigateFunction } from "react-router-dom";
 import { settingsFallbackRoute } from "@/features/account";
+import { movedSettingsRoute } from "@/shared/lib/hub_route";
+import { enterSpaceOf } from "./space_navigation";
 
 export function useDesktopRouteEffects(options: {
   location: Location;
@@ -24,6 +26,11 @@ export function useDesktopRouteEffects(options: {
 
   useEffect(() => {
     if (!location.pathname.startsWith("/settings")) return;
+    const moved = movedSettingsRoute(location.pathname);
+    if (moved) {
+      navigate(moved, { replace: true });
+      return;
+    }
     openSettingsOverlay();
     navigate(settingsFallbackRoute(lastNonSettingsRouteRef.current, lastAppRoute), {
       replace: true,
@@ -64,6 +71,7 @@ export function useDesktopRouteEffects(options: {
       );
       return;
     }
+    enterSpaceOf(currentRoute);
     const surface = workspaceSurfaceFromRoute(currentRoute);
     if (surface) {
       if (

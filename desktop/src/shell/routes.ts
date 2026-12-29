@@ -1,11 +1,16 @@
 export const routes = {
   root: "/",
+  build: "/build",
   work: "/work",
   tasks: "/tasks",
   hub: "/hub",
   automations: "/automations",
   skills: "/skills",
   mobile: "/mobile",
+  browser: "/browser",
+  files: "/files",
+  bots: "/bots",
+  calendar: "/calendar",
   chats: "/chats",
   library: "/library",
   agents: "/agents",
@@ -13,6 +18,7 @@ export const routes = {
   newTab: "/new",
   spaces: "/spaces",
   register: "/register",
+  serverSetup: "/server-setup",
   settings: "/settings",
   setup: "/setup",
   signIn: "/signin",
@@ -25,6 +31,7 @@ export function isSignedOutPath(pathname: string): boolean {
     pathname === routes.welcome ||
     pathname === routes.signIn ||
     pathname === routes.register ||
+    pathname === routes.serverSetup ||
     pathname === routes.update
   );
 }

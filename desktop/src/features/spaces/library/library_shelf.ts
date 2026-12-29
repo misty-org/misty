@@ -36,13 +36,14 @@ export interface Shelf {
 
 export function shelfOf(items: Artifact[], me: string): Shelf {
   const byId = new Map(items.map((item) => [item.id, item]));
+  const unique = [...byId.values()];
   const bookOf = (item: Artifact) => {
-    const book = item.notebook_id ? byId.get(item.notebook_id) : undefined;
+    const book = item.notebook_id && item.notebook_id !== item.id ? byId.get(item.notebook_id) : undefined;
     return book?.notebook ? book : undefined;
   };
   const inside = new Map<string, Artifact[]>();
   const top: Artifact[] = [];
-  for (const item of items) {
+  for (const item of unique) {
     const book = bookOf(item);
     if (!book) top.push(item);
     else inside.set(book.id, [...(inside.get(book.id) ?? []), item]);
@@ -51,7 +52,7 @@ export function shelfOf(items: Artifact[], me: string): Shelf {
   for (const pages of inside.values()) pages.sort(inOrder);
   return {
     me,
-    items,
+    items: unique,
     top,
     find: (id) => (id ? byId.get(id) : undefined),
     bookOf,

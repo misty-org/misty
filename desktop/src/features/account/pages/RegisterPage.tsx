@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/features/account/AuthContext";
 import RegisterForm from "@/features/account/components/RegisterForm";
+import ServerLine from "@/features/account/components/ServerLine";
 import { useFinishSignIn } from "@/features/account/sign-in-sheet/use_finish_sign_in";
 
 export default function RegisterPage() {
@@ -33,6 +34,7 @@ export default function RegisterPage() {
           <InlineLink onClick={() => navigate("/signin", { state: { from, addingAccount } })}>
             Sign in
           </InlineLink>
+          <ServerLine />
         </>
       }
     >

@@ -1,38 +1,108 @@
+import { spaceCan } from "@misty/work/spaces/space_rights";
+import type { SharedWorkspace } from "@misty/work/spaces/shared_workspaces";
 import type { ListedCheckout, ListedRepository } from "@misty/work/workspaces/workspace_requests";
-import { ActionSheet, EmptyState, Icon, IconButton, NavGroup, NavRow, Notice, PageHeader, SectionHeading, Spinner, Text } from "@misty/ui-native";
+import { ActionSheet, Button, EmptyState, Icon, IconButton, NavGroup, NavRow, Notice, PageHeader, SectionHeading, Spinner, Text } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { BrushCleaning, Folder, FolderGit2, GitBranch, Plus, RotateCcw, Ticket, Trash2 } from "lucide-react-native";
+import { Archive, BrushCleaning, Folder, FolderGit2, GitBranch, Plus, RotateCcw, Ticket, Trash2, Users } from "lucide-react-native";
 import { useEffect, useState, type ReactNode } from "react";
 import { RefreshControl, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useDoing } from "@/model/asked";
+import { me, useChats } from "@/model/chat_store";
+import { useShared } from "@/model/shared_store";
+import { useSpace } from "@/model/space_store";
 import { useStore } from "@/model/store";
-import { askWorkspaces, readTree, useWorkspaceList, useWorkspaceTree } from "@/model/workspace_store";
+import { askWorkspaces, readTree, useWorkspaceList, useWorkspaces, useWorkspaceTree } from "@/model/workspace_store";
 import type { Computer } from "@/model/types";
+import { SharedFaces } from "@/shared/SharedFaces";
 import type { Pages } from "@/shell/pages";
 import { WorkspaceMenu } from "./WorkspaceMenu";
 
-/** Every computer's repositories and folders. A sleeping computer's are named by the server. */
+const noShared: SharedWorkspace[] = [];
+
+/** The open Space's repositories and folders on every computer. A sleeping computer's are named by the server. */
 export function WorkspacesScreen({ navigation }: NativeStackScreenProps<Pages, "Workspaces">) {
   const computers = useStore((state) => state.computers);
+  const kept = useStore((state) => state.workspaces).filter((item) => item.leftSpace);
+  const spaceId = useChats((state) => state.spaceId);
+  const space = useSpace(spaceId)?.space;
+  const shared = useShared((state) => state.bySpace[spaceId]) ?? noShared;
+  const sharedProblem = useShared((state) => state.problems[spaceId]);
   const { problem: unread, load } = useWorkspaceList();
   const { doing, problem, setProblem, run } = useDoing();
   const { bottom } = useSafeAreaInsets();
   const [refreshing, setRefreshing] = useState(false);
-  useEffect(() => void load(), [load]);
+  const [showsArchivedShared, setShowsArchivedShared] = useState(false);
+  useEffect(() => {
+    void load();
+    if (spaceId) void useShared.getState().load(spaceId);
+  }, [load, spaceId]);
   const refresh = () => {
     setRefreshing(true);
-    void load()
+    void Promise.all([
+      load(),
+      ...(spaceId ? [useShared.getState().load(spaceId)] : []),
+    ])
       .then(() => Promise.all(computers.filter((item) => item.online).map((item) => readTree(item.id))))
       .finally(() => setRefreshing(false));
   };
+  const activeShared = shared.filter((item) => !item.archived_at);
+  const archivedShared = shared.filter((item) => Boolean(item.archived_at));
   return (
     <View className="flex-1 bg-charcoal-bg">
       <PageHeader title="Workspaces" onBack={navigation.goBack} actions={<IconButton label="Add a workspace" icon={Plus} onPress={() => navigation.navigate("AddWorkspace")} />} />
       {problem ? <Notice tone="error" message={problem} action={{ label: "Dismiss", onPress: () => setProblem(undefined) }} className="mx-3 mt-3" /> : null}
       <ScrollView className="flex-1" contentContainerClassName="grow gap-3 pt-1" contentContainerStyle={{ paddingBottom: bottom + 18 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}>
         {unread ? <Notice tone="error" message={unread} action={{ label: "Try again", onPress: () => void load() }} className="mx-3 mt-2" /> : null}
-        {computers.length ? null : <EmptyState title="Sign in to Misty on a computer to see its workspaces" />}
+        {activeShared.length || archivedShared.length || sharedProblem ? (
+          <View>
+            <SectionHeading title="Shared" />
+            {sharedProblem ? <Notice tone="error" message={sharedProblem} action={{ label: "Try again", onPress: () => spaceId && void useShared.getState().load(spaceId) }} className="mx-3 mb-1" /> : null}
+            {activeShared.map((item) => (
+              <NavRow
+                key={item.id}
+                mark={<Icon icon={Users} color="cream-muted" />}
+                label={item.name}
+                hint={item.state === "stopped" ? "Stopped" : undefined}
+                end={item.state === "stopped" ? <Text size="meta" tone="waiting">Stopped</Text> : <SharedFaces workspace={item} />}
+                onPress={() => navigation.navigate("SharedWorkspace", { spaceId, id: item.id })}
+              />
+            ))}
+            {archivedShared.length ? (
+              <NavGroup title={`Archived (${archivedShared.length})`} open={showsArchivedShared} onToggle={() => setShowsArchivedShared((now) => !now)}>
+                {showsArchivedShared
+                  ? archivedShared.map((item) => {
+                      const canManage = item.created_by === me || Boolean(space && spaceCan(space, "space.rename"));
+                      return (
+                        <NavRow
+                          key={item.id}
+                          mark={<Icon icon={Archive} color="cream-muted" />}
+                          label={item.name}
+                          end={
+                            doing === item.id ? (
+                              <Spinner />
+                            ) : canManage ? (
+                              <Button
+                                size="sm"
+                                variant="quiet"
+                                label="Restore"
+                                disabled={Boolean(doing)}
+                                onPress={() => void run(item.id, () => useShared.getState().change(item, { archived: false }))}
+                              />
+                            ) : (
+                              <Text size="meta" tone="muted">Archived</Text>
+                            )
+                          }
+                          onPress={() => navigation.navigate("SharedWorkspace", { spaceId, id: item.id })}
+                        />
+                      );
+                    })
+                  : null}
+              </NavGroup>
+            ) : null}
+          </View>
+        ) : null}
+        {computers.length || activeShared.length || archivedShared.length ? null : <EmptyState title="Sign in to Misty on a computer to see its workspaces" />}
         {computers.map((computer) => (
           <OnComputer
             key={computer.id}
@@ -45,6 +115,20 @@ export function WorkspacesScreen({ navigation }: NativeStackScreenProps<Pages, "
             onCleanUp={() => navigation.navigate("Cleanup", { computerId: computer.id })}
           />
         ))}
+        {kept.length ? (
+          <View>
+            <SectionHeading title="From Spaces you left" />
+            {kept.map((item) => (
+              <NavRow
+                key={item.id}
+                mark={<Icon icon={Folder} color="cream-muted" />}
+                label={item.name}
+                end={<Text oneLine size="meta" tone="muted" className="max-w-2/5">{item.leftSpace}</Text>}
+                onPress={() => navigation.navigate("Workspace", { id: item.id })}
+              />
+            ))}
+          </View>
+        ) : null}
       </ScrollView>
     </View>
   );
@@ -52,7 +136,11 @@ export function WorkspacesScreen({ navigation }: NativeStackScreenProps<Pages, "
 
 function OnComputer({ computer, doing, run, onOpen, onAdd, onTrackers, onCleanUp }: { computer: Computer; doing?: string; run: ReturnType<typeof useDoing>["run"]; onOpen: (id: string) => void; onAdd: () => void; onTrackers: () => void; onCleanUp: () => void }) {
   const { answer: tree, problem, reload } = useWorkspaceTree(computer);
-  const known = useStore((state) => state.workspaces).filter((item) => item.computerId === computer.id);
+  const space = useChats((state) => state.spaceId);
+  const known = useWorkspaces().filter((item) => item.computerId === computer.id);
+  const all = useStore((state) => state.workspaces);
+  // The ones kept from a Space the person left have a list of their own.
+  const gone = tree?.removed.filter((item) => !all.some((each) => each.id === item.id && each.leftSpace)) ?? [];
   const [held, setHeld] = useState<{ id: string; repository?: ListedRepository }>();
   const [menu, setMenu] = useState(false);
   const [showsRemoved, setShowsRemoved] = useState(false);
@@ -65,7 +153,7 @@ function OnComputer({ computer, doing, run, onOpen, onAdd, onTrackers, onCleanUp
   };
   /** A checkout nobody worked in yet gets its workspace now. */
   const openCheckout = (checkout: string, workspace?: string) =>
-    workspace ? onOpen(workspace) : void run(checkout, async () => onOpen((await askWorkspaces(computer.id, "workspaces.add", { checkout })).workspace.id));
+    workspace ? onOpen(workspace) : void run(checkout, async () => onOpen((await askWorkspaces(computer.id, "workspaces.add", { checkout, space })).workspace.id));
   const nothing = tree ? !tree.repositories.length && !tree.others.length : !known.length;
   const end = (id: string, text?: string) => (doing === id ? <Spinner /> : text ? <Text oneLine size="meta" tone="muted" className="max-w-2/5">{text}</Text> : undefined);
   return (
@@ -107,10 +195,10 @@ function OnComputer({ computer, doing, run, onOpen, onAdd, onTrackers, onCleanUp
           <Text size="meta" tone="muted" className="px-4">No workspaces yet.</Text>
         )
       ) : null}
-      {tree?.removed.length ? (
-        <NavGroup title={`Removed from the list (${tree.removed.length})`} open={showsRemoved} onToggle={() => setShowsRemoved(!showsRemoved)}>
+      {gone.length ? (
+        <NavGroup title={`Removed from the list (${gone.length})`} open={showsRemoved} onToggle={() => setShowsRemoved(!showsRemoved)}>
           {showsRemoved
-            ? tree.removed.map((item) => (
+            ? gone.map((item) => (
                 <NavRow
                   key={item.id}
                   mark={<Icon icon={Folder} color="cream-muted" />}

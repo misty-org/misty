@@ -5,11 +5,11 @@ use std::path::Path;
 
 use serde::Serialize;
 
-use ::project::files::{Listing, MAX_SEARCH_RESULTS};
-pub use ::project::files::{
+use misty_core::project::files::{Listing, MAX_SEARCH_RESULTS};
+pub use misty_core::project::files::{
     ProjectSearchHit as SearchHit, ProjectSearchOptions as WorkspaceSearchOptions,
 };
-use ::project::find::{find_files, FoundItem};
+use misty_core::project::find::{find_files, FoundItem};
 
 use super::super::{linked_path, person_window};
 use super::{blocking, MAX_READ_BYTES};
@@ -43,7 +43,7 @@ pub(crate) fn search_text_blocking(root: &Path, query: &str) -> Vec<SearchHit> {
         if hits.len() >= MAX_SEARCH_RESULTS {
             break;
         }
-        let Ok(entries) = ::files::fs::read_dir(&dir) else {
+        let Ok(entries) = misty_core::files::fs::read_dir(&dir) else {
             continue;
         };
         for entry in entries.flatten() {
@@ -70,7 +70,7 @@ pub(crate) fn search_text_blocking(root: &Path, query: &str) -> Vec<SearchHit> {
             if meta.len() > MAX_READ_BYTES as u64 * 4 {
                 continue;
             }
-            let Ok(file) = ::files::fs::File::open(&path) else {
+            let Ok(file) = misty_core::files::fs::File::open(&path) else {
                 continue;
             };
             for (index, line) in std::io::BufReader::new(file).lines().enumerate() {
@@ -110,7 +110,7 @@ pub async fn project_search_text<R: tauri::Runtime>(
         }
         let root = crate::project::workspace_folder(&webview, &account, &workspace).await?;
         let hits = blocking(move || {
-            ::project::files::search_text(
+            misty_core::project::files::search_text(
                 &root,
                 &query,
                 workspace_options.unwrap_or_default(),
@@ -140,7 +140,7 @@ fn index_entries(root: &Path, workspace: bool) -> Vec<FileIndexEntry> {
     } else {
         Listing::Folder
     };
-    ::project::files::walk(root, listing)
+    misty_core::project::files::walk(root, listing)
         .into_iter()
         .map(|entry| FileIndexEntry {
             rel: entry.rel,

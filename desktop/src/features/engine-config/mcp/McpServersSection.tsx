@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { isMobileApp } from "@/shared/platform/mobile";
 import { DesktopSettingsRow as Row } from "@/features/settings";
 import { SwitchControl } from "@/features/settings/SettingsControls";
 import { hasTauriInternals } from "@/shared/platform/tauri";
@@ -64,41 +63,37 @@ export function McpServersSection() {
   const entries = (inventory?.engines ?? []).flatMap((engine) => engine.config.entries);
   return (
     <>
-      {!isMobileApp() && (
-        <>
-          <Row
-            label="1Password references"
-            description={
-              savedOnePasswordAccount
-                ? `Saved 1Password account: ${savedOnePasswordAccount}`
-                : "Check a vault reference or use one with a new local MCP server."
-            }
+      <Row
+        label="1Password references"
+        description={
+          savedOnePasswordAccount
+            ? `Saved 1Password account: ${savedOnePasswordAccount}`
+            : "Check a vault reference or use one with a new local MCP server."
+        }
+      >
+        {savedOnePasswordAccount && (
+          <Button
+            variant="quiet"
+            size="sm"
+            onClick={() => setOnePasswordAccount("default", null)}
           >
-            {savedOnePasswordAccount && (
-              <Button
-                variant="quiet"
-                size="sm"
-                onClick={() => setOnePasswordAccount("default", null)}
-              >
-                Clear saved account
-              </Button>
-            )}
-            <Button variant="quiet" onClick={() => setSecret(true)}>
-              Set up 1Password
-            </Button>
-          </Row>
-          {secret && (
-            <McpSecretDialog
-              inventory={inventory}
-              scope="default"
-              onClose={() => setSecret(false)}
-              onAdded={() => {
-                setSecret(false);
-                void reload().catch(() => undefined);
-              }}
-            />
-          )}
-        </>
+            Clear saved account
+          </Button>
+        )}
+        <Button variant="quiet" onClick={() => setSecret(true)}>
+          Set up 1Password
+        </Button>
+      </Row>
+      {secret && (
+        <McpSecretDialog
+          inventory={inventory}
+          scope="default"
+          onClose={() => setSecret(false)}
+          onAdded={() => {
+            setSecret(false);
+            void reload().catch(() => undefined);
+          }}
+        />
       )}
       {!entries.length && (
         <Row

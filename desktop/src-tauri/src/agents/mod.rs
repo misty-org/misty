@@ -1,4 +1,4 @@
-use ::files::fs;
+use misty_core::files::fs;
 pub mod chats;
 pub mod commands;
 pub mod file_grants;
@@ -19,8 +19,8 @@ use uuid::Uuid;
 use crate::app::error::{APIError, APIResult};
 pub(crate) use chats::storage::device_id;
 use chats::storage::{device_snapshot_sync, scoped_file_path_sync};
-use storage::environment::AppEnvironmentService;
-use storage::store::Store;
+use misty_core::storage::environment::AppEnvironmentService;
+use misty_core::storage::store::Store;
 
 pub(crate) fn canonical(path: impl AsRef<Path>) -> std::io::Result<PathBuf> {
     fs::canonicalize(path).map(|path| shared_folders::plain_path(&path))
@@ -60,7 +60,7 @@ impl AgentService {
     }
 
     pub async fn share_folder(&self, path: PathBuf, protected: &[PathBuf]) -> APIResult<Value> {
-        let chosen = ::files::looks::chosen_folder(&path)
+        let chosen = misty_core::files::looks::chosen_folder(&path)
             .map_err(|error| APIError::Message(format!("Could not open that folder: {error}")))?;
         let root = shared_folders::plain_path(&chosen.real);
         if !chosen.is_folder {
@@ -97,7 +97,7 @@ impl AgentService {
             Ok(json!({ "id": id, "displayName": display_name, "kind": "local_folder" }))
         })
         .await?;
-        ::files::allow_shared_folder(&granted, ::files::Access::Read);
+        misty_core::files::allow_shared_folder(&granted, misty_core::files::Access::Read);
         Ok(shared)
     }
 
@@ -109,7 +109,7 @@ impl AgentService {
             rows.collect()
         })();
         for folder in folders.unwrap_or_default() {
-            ::files::allow_shared_folder(Path::new(&folder), ::files::Access::Read);
+            misty_core::files::allow_shared_folder(Path::new(&folder), misty_core::files::Access::Read);
         }
     }
 
@@ -139,7 +139,7 @@ impl AgentService {
         })
         .await?;
         if let Some(folder) = folder {
-            ::files::revoke_shared_folder(Path::new(&folder));
+            misty_core::files::revoke_shared_folder(Path::new(&folder));
         }
         Ok(())
     }
@@ -250,7 +250,6 @@ pub(crate) fn validation_error(message: &str) -> rusqlite::Error {
 }
 
 pub mod connected_apps;
-#[cfg(desktop)]
 pub mod keep_awake;
 pub mod live_pages_memory;
 #[cfg(target_os = "macos")]

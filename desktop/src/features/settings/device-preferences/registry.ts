@@ -75,6 +75,10 @@ export function validPreference(d: SettingDefinition, value: unknown): value is 
   }
   return true;
 }
+export function settingFits(id: string, value: unknown): value is PreferenceValue {
+  const definition = definitionById.get(id);
+  return Boolean(definition && validPreference(definition, value));
+}
 export function fromLegacy(d: SettingDefinition, value: unknown): PreferenceValue {
   return validPreference(d, value) ? value : d.default;
 }

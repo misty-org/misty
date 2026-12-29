@@ -1,4 +1,4 @@
-use storage::store::Store;
+use misty_core::storage::store::Store;
 
 use super::*;
 use crate::files::agent_access::{allow, refuse};
@@ -14,7 +14,7 @@ fn desk() -> Desk {
         .prefix("misty-engine-folders-")
         .tempdir()
         .unwrap();
-    let root = ::files::resolve_real_path(dir.path()).unwrap();
+    let root = misty_core::files::resolve_real_path(dir.path()).unwrap();
     let data = Store::at(root.join("misty.db")).connect().unwrap();
     Desk {
         _dir: dir,

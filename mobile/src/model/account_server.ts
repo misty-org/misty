@@ -5,7 +5,7 @@ import { Directory, File, Paths } from "expo-file-system";
 import { Platform } from "react-native";
 import { phoneName, phoneWord } from "@/shell/this_phone";
 import * as engine from "../../modules/session";
-import { FieldProblem, type Account, type AccountClient, type AccountComputer, type Confirming, type Proof, type Session, type SetupStep, type Status, type Stop } from "./account_types";
+import { FieldProblem, SecondFactorNeeded, type Account, type AccountClient, type AccountComputer, type Confirming, type Proof, type Session, type SetupStep, type Status, type Stop } from "./account_types";
 import { exported, saved } from "./account_saved";
 import { googleSignIn } from "./google_sign_in";
 import { apiOf, website } from "./servers";
@@ -493,7 +493,7 @@ export function serverClient({ api, stopped, confirming }: Wiring): AccountClien
           invite_expired: deadInvite,
           forbidden: "This invite is for another email address.",
           space_people_limit_reached: "This Space is full. Ask its owner to make room.",
-          second_factor_needed: "This Space asks everyone to use two-factor authentication. Set up Misty first, turn it on under Settings, then open the invite again.",
+          second_factor_needed: new SecondFactorNeeded("This Space asks everyone to use two-factor authentication. Turn it on, then join again."),
         },
       });
       return isJoinPending(joined) ? "waits" : "joined";

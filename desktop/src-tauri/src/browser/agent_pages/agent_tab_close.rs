@@ -11,6 +11,7 @@ pub async fn browser_webview_sleep(
     };
     let url = page.url().map(|url| url.to_string()).unwrap_or_default();
     let title = page.title();
+    crate::browser::chat_pages::fell_asleep(&request.id, &url, &title);
     close_browser_webview(app.clone(), state, request)?;
     Ok(json!({ "closed": true, "url": url, "title": title }))
 }

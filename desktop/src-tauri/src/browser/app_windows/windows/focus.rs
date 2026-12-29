@@ -1,10 +1,8 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
 use tauri::{Manager, Runtime, Webview, Window};
-use webview2_com::FocusChangedEventHandler;
-use webview2_com::Microsoft::Web::WebView2::Win32::COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC;
 
 const SETTLE: Duration = Duration::from_millis(60);
 
@@ -13,64 +11,7 @@ fn last_focused() -> &'static Mutex<HashMap<String, String>> {
     LAST.get_or_init(Mutex::default)
 }
 
-fn lost_to_app() -> &'static Mutex<HashSet<String>> {
-    static LOST: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
-    LOST.get_or_init(Mutex::default)
-}
-
-fn had_focus() -> &'static Mutex<HashSet<String>> {
-    static HAD: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
-    HAD.get_or_init(Mutex::default)
-}
-
-fn programmatic() -> &'static Mutex<HashSet<String>> {
-    static PROGRAMMATIC: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
-    PROGRAMMATIC.get_or_init(Mutex::default)
-}
-
-pub(crate) fn watch<R: Runtime>(webview: &Webview<R>) {
-    let app = webview.app_handle().clone();
-    let label = webview.label().to_owned();
-    let _ = webview.with_webview(move |platform| {
-        let lost_label = label.clone();
-        let lost = FocusChangedEventHandler::create(Box::new(move |_, _| {
-            if let Ok(mut marked) = programmatic().lock() {
-                marked.remove(&lost_label);
-            }
-            let had = had_focus()
-                .lock()
-                .is_ok_and(|mut had| had.remove(&lost_label));
-            if had {
-                if let Ok(mut lost) = lost_to_app().lock() {
-                    lost.insert(lost_label.clone());
-                }
-            }
-            Ok(())
-        }));
-        let mut lost_token = Default::default();
-        // SAFETY: the controller is live during this UI-thread callback.
-        let _ = unsafe { platform.controller().add_LostFocus(&lost, &mut lost_token) };
-        let handler = FocusChangedEventHandler::create(Box::new(move |_, _| {
-            if let Ok(mut lost) = lost_to_app().lock() {
-                lost.remove(&label);
-            }
-            if label.starts_with("misty-browser-") {
-                if let Ok(mut had) = had_focus().lock() {
-                    had.insert(label.clone());
-                }
-            }
-            if let Some(view) = app.get_webview(&label) {
-                if let Ok(mut last) = last_focused().lock() {
-                    last.insert(view.window().label().to_owned(), label.clone());
-                }
-            }
-            Ok(())
-        }));
-        let mut token = Default::default();
-        // SAFETY: the controller is live during this UI-thread callback.
-        let _ = unsafe { platform.controller().add_GotFocus(&handler, &mut token) };
-    });
-}
+pub(crate) fn watch<R: Runtime>(_webview: &Webview<R>) {}
 
 fn is_active<R: Runtime>(window: &Window<R>) -> bool {
     use windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
@@ -133,24 +74,11 @@ fn restore(window: &Window) {
             .is_some_and(|view| view.window().label() == label)
     };
     let chosen = target(&label, remembered.as_deref(), lives_here);
-    let fallback = label.clone();
-    let Some(view) = app.get_webview(&chosen) else {
-        return;
-    };
-    let app_for_fallback = app.clone();
-    let _ = view.with_webview(move |platform| {
-        let controller = platform.controller();
-        let mut visible = Default::default();
-        // SAFETY: the controller is live during this UI-thread callback.
-        let shown = unsafe { controller.IsVisible(&mut visible) }.is_ok() && visible.as_bool();
-        if shown {
-            let _ = unsafe { controller.MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC) };
-        } else if chosen != fallback {
-            if let Some(app_view) = app_for_fallback.get_webview(&fallback) {
-                let _ = app_view.set_focus();
-            }
-        }
-    });
+    if let Some(view) = app.get_webview(&chosen) {
+        let _ = view.set_focus();
+    } else if let Some(app_view) = app.get_webview(&label) {
+        let _ = app_view.set_focus();
+    }
 }
 
 #[cfg(test)]

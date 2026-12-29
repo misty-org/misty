@@ -6,6 +6,10 @@ export type LocalWorkspaceEntry = WorkspaceEntry & {
   parentId?: string;
   sleeping?: boolean;
   folded?: boolean;
+  /** The Space it is in. One from before workspaces had a Space has none until its owner picks one. */
+  spaceId?: string;
+  /** What that Space was called, once the person is no longer in it. Its workspaces are put away. */
+  leftSpace?: string;
   /** The computer whose folder it opens. It is the only one that can run anything there. */
   deviceId?: string;
 };
@@ -63,6 +67,12 @@ export function normalizeCatalog(raw: unknown): WorkspaceCatalog | undefined {
       archived: item.archived === true,
       ...(item.sleeping === true && !item.archived ? { sleeping: true } : {}),
       ...(item.folded === true ? { folded: true } : {}),
+      ...(typeof item.spaceId === "string" && shortId.test(item.spaceId)
+        ? { spaceId: item.spaceId }
+        : {}),
+      ...(item.archived === true && typeof item.leftSpace === "string" && item.leftSpace.trim()
+        ? { leftSpace: item.leftSpace.trim().slice(0, MAX_WORKSPACE_NAME) }
+        : {}),
       ...(typeof item.deviceId === "string" && shortId.test(item.deviceId)
         ? { deviceId: item.deviceId }
         : {}),
@@ -78,6 +88,45 @@ export function normalizeCatalog(raw: unknown): WorkspaceCatalog | undefined {
     ...(showSleeping === true ? { showSleeping: true } : {}),
     groupBy: groupBy === "workspace-status" || groupBy === "project" ? groupBy : "none",
   };
+}
+
+/** Whether a Space shows a workspace. One without a Space shows in each, until it is put in one. */
+export const workspaceIn = (entry: LocalWorkspaceEntry, spaceId: string | null) =>
+  !entry.spaceId || entry.spaceId === spaceId;
+
+/** The workspaces a Space shows, with the ones the person kept from Spaces they left. */
+export const workspacesIn = (items: readonly LocalWorkspaceEntry[], spaceId: string | null) =>
+  items.filter((item) => workspaceIn(item, spaceId) || Boolean(item.archived && item.leftSpace));
+
+/** What changes when a workspace comes back into a Space, or moves to one. */
+export const putInSpace = (spaceId: string | null, at = Date.now()) => ({
+  archived: false,
+  leftSpace: undefined,
+  spaceId: spaceId ?? undefined,
+  lastActivityAt: at,
+});
+
+/**
+ * Puts away the workspaces of Spaces the person is no longer in. They can still be read, and put
+ * in another Space. `nameOf` knows what a Space was called.
+ */
+export function leaveSpaces(
+  items: readonly LocalWorkspaceEntry[],
+  joined: ReadonlySet<string>,
+  nameOf: (spaceId: string) => string | undefined,
+  at = Date.now(),
+): LocalWorkspaceEntry[] {
+  return items.map((item) =>
+    item.spaceId && !joined.has(item.spaceId) && !(item.archived && item.leftSpace)
+      ? {
+          ...item,
+          archived: true,
+          sleeping: undefined,
+          leftSpace: nameOf(item.spaceId) ?? "A Space you left",
+          lastActivityAt: at,
+        }
+      : item,
+  );
 }
 
 export const workspaceFreshness = (entry: LocalWorkspaceEntry) =>
@@ -96,7 +145,11 @@ export function mergeWorkspaces(
       byId.set(item.id, item);
     }
   }
+  const newest = (a: LocalWorkspaceEntry, b: LocalWorkspaceEntry) =>
+    workspaceFreshness(b) - workspaceFreshness(a);
+  // Only so many fit. The ones that were put away make room first.
   return [...byId.values()]
-    .sort((a, b) => workspaceFreshness(b) - workspaceFreshness(a))
-    .slice(0, MAX_SYNCED_ITEMS);
+    .sort((a, b) => Number(!!a.archived) - Number(!!b.archived) || newest(a, b))
+    .slice(0, MAX_SYNCED_ITEMS)
+    .sort(newest);
 }

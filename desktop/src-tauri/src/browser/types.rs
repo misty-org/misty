@@ -110,6 +110,8 @@ pub struct BrowserAgentExecuteRequest {
 #[derive(Debug, Clone, Default)]
 pub struct PagePolicy {
     pub(crate) call: Option<crate::agents::run_control::tool_gate::ActiveCall>,
+    /// Ask about a step that would change something for others, whatever its kind.
+    pub ask_rest: bool,
     pub confirm_kinds: Option<Vec<String>>,
     pub grant_set: Option<crate::browser::agent_pages::action_confirm::GrantSet>,
 }

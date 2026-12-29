@@ -1,9 +1,9 @@
 //! The conversations this computer runs: saved here first, then sent to the server for the owner's other devices.
 
-use engine::clean_turn::clean_turn;
+use misty_agents::engine::clean_turn::clean_own_turn;
 use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
 use serde::{Deserialize, Serialize};
-use storage::store::Store;
+use misty_core::storage::store::Store;
 use tauri::State;
 
 use crate::app::runtime::MistyRuntime;
@@ -171,6 +171,47 @@ fn page(
     Ok(TurnPage { turns, has_older })
 }
 
+/// A whole conversation for a shared workspace, oldest turn first. Turns that still run are left out.
+pub(crate) struct WholeConversation {
+    pub title: String,
+    pub folder: String,
+    /// When each turn began, in milliseconds, and what it holds.
+    pub turns: Vec<(i64, String)>,
+}
+
+pub(crate) fn whole(
+    store: &Store,
+    account: &str,
+    conversation: &str,
+) -> rusqlite::Result<Option<WholeConversation>> {
+    let connection = store.connect()?;
+    let about = connection
+        .query_row(
+            "SELECT title, folder FROM conversations WHERE account = ?1 AND id = ?2 AND forgotten = 0",
+            params![account, conversation],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()?;
+    let Some((title, folder)) = about else {
+        return Ok(None);
+    };
+    let mut statement = connection.prepare(
+        "SELECT started_at, document FROM conversation_turns
+         WHERE account = ?1 AND conversation = ?2 AND state NOT IN ('running', 'needs_you')
+         ORDER BY started_at, id",
+    )?;
+    let turns = statement
+        .query_map(params![account, conversation], |row| {
+            Ok((row.get(0)?, row.get(1)?))
+        })?
+        .collect::<rusqlite::Result<Vec<(i64, String)>>>()?;
+    Ok(Some(WholeConversation {
+        title,
+        folder,
+        turns,
+    }))
+}
+
 fn unfinished(store: &Store, account: &str) -> rusqlite::Result<Vec<UnfinishedTurn>> {
     let connection = store.connect()?;
     let mut statement = connection.prepare(
@@ -203,7 +244,7 @@ fn unsent(store: &Store, account: &str) -> rusqlite::Result<Option<Unsent>> {
     let mut rows = statement.query(params![account, next.conversation, BATCH_TURNS as i64])?;
     let mut bytes = 0;
     while let Some(row) = rows.next()? {
-        let document = clean_turn(&row.get::<_, String>(4)?, &folder);
+        let document = clean_own_turn(&row.get::<_, String>(4)?, &folder);
         bytes += document.as_ref().map_or(0, String::len);
         if bytes > BATCH_BYTES && !next.turns.is_empty() {
             break;

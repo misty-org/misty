@@ -72,7 +72,10 @@ export function conversationTitle(
 ): string {
   const given = name?.trim();
   if (given && given.toLowerCase() !== agentName.trim().toLowerCase()) return given;
-  const request = turns[0]?.run.prompt.split("\n").find((line) => line.trim());
+  const request = turns
+    .find(({ run }) => !run.by_itself)
+    ?.run.prompt.split("\n")
+    .find((line) => line.trim());
   const words = request?.replace(/\s+/g, " ").trim() ?? "";
   return words.length > 80 ? `${words.slice(0, 79).trimEnd()}…` : words || agentName;
 }

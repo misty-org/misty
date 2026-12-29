@@ -547,6 +547,9 @@ async fn a_workspace_tells_what_changed_between_two_questions() {
             .is_err()
     );
     let write = async {
+        while !super::workspace_changes::is_watched(&id) {
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
         tokio::time::sleep(std::time::Duration::from_millis(500)).await;
         std::fs::write(f.at("a.txt"), "a").unwrap();
     };

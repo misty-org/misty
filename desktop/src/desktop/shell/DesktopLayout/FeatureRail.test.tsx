@@ -17,26 +17,32 @@ vi.mock("@/features/agents", () => ({ useAgentAccountId: () => "me" }));
 vi.mock("@/features/app-windows", async () => ({
   ...(await import("@/features/app-windows/tabs/route_surface")),
   useProfileWindowStore: () => ({ profile: { id: "personal" }, windowId: "one" }),
+  useSpaceWindowStore: (select: (state: unknown) => unknown) =>
+    select({ identity: { spaceId: "design" } }),
 }));
 vi.mock("@/features/spaces", () => ({
   spaceArtifactsPath: (id: string) => `/spaces/${id}/artifacts`,
-  useSpacesStore: (select: (state: { spaces: never[] }) => unknown) => select({ spaces: [] }),
 }));
+vi.mock("./SpaceSwitcher", () => ({
+  SpaceSwitcher: () => <button>Switch Space, Design</button>,
+}));
+vi.mock("./bots/bot_chats", () => ({ useBotsCount: () => 2 }));
 vi.mock("@/features/shortcuts", () => ({
   useShortcutHandler: (id: string, run: () => void) => shell.shortcuts.set(id, run),
 }));
 vi.mock("./StatusActions", () => ({ useShellUnread: () => 0 }));
-vi.mock("./page_space_context", () => ({ usePageSpaceContext: () => ({}) }));
 vi.mock("./use_shell_navigation", () => ({
   revealPage: shell.reveal,
   revealDestination: shell.revealDest,
 }));
 
 const owner = JSON.stringify(["me", "personal"]);
-const beforeMemory = "shell.rail-pins.v6";
-const saved = "shell.rail-pins.v7";
+const oldest = "shell.rail-pins.v6";
+const beforeGroups = "shell.rail-pins.v7";
+const beforeBrowser = "shell.rail-pins.v8";
+const beforeBots = "shell.rail-pins.v9";
+const saved = "shell.rail-pins.v10";
 
-/** Starts Misty again with what the last launch saved, and shows its rail. */
 async function launch() {
   cleanup();
   vi.resetModules();
@@ -75,27 +81,92 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("the rail's order", () => {
-  it("starts with every page, Memory beside Tasks", async () => {
+  it("puts Build and personal pages first, Space pages next, and the Space switcher and Hub at the bottom", async () => {
     await launch();
-    expect(shown()).toEqual(["work", "tasks", "memory", "hub", "chats", "library", "more"]);
+    expect(shown()).toEqual([
+      "work",
+      "bots",
+      "automations",
+      "browser",
+      "files",
+      "calendar",
+      "tasks",
+      "chats",
+      "library",
+    ]);
+    const buttons = screen.getAllByRole("button");
+    expect(buttons[0]!.getAttribute("aria-label")).toBe("Build");
+    expect(buttons.at(-2)!.textContent).toBe("Switch Space, Design");
+    expect(buttons.at(-1)!.getAttribute("aria-label")).toBe("Hub");
+    expect(screen.getByRole("button", { name: /Social/ })).toBeTruthy();
   });
 
-  it("keeps someone's own pins and adds Memory once", async () => {
-    native.current.write(beforeMemory, { [owner]: ["work", "tasks", "library"] });
+  it("keeps someone's own pins and adds the new pages once", async () => {
+    native.current.write(beforeGroups, { [owner]: ["library", "work", "tasks"] });
     await launch();
-    expect(shown()).toEqual(["work", "tasks", "memory", "library", "more"]);
-    await unpin("Memory");
+    expect(shown()).toEqual([
+      "work",
+      "bots",
+      "automations",
+      "browser",
+      "files",
+      "calendar",
+      "tasks",
+      "library",
+      "more",
+    ]);
+    await unpin("Calendar");
     await launch();
-    expect(shown()).toEqual(["work", "tasks", "library", "more"]);
+    expect(shown()).toEqual([
+      "work",
+      "bots",
+      "automations",
+      "browser",
+      "files",
+      "tasks",
+      "library",
+      "more",
+    ]);
+  });
+
+  it("still knows the oldest pins", async () => {
+    native.current.write(oldest, { [owner]: ["work"] });
+    await launch();
+    expect(shown()).toEqual([
+      "work",
+      "bots",
+      "automations",
+      "browser",
+      "files",
+      "calendar",
+      "more",
+    ]);
+  });
+
+  it("brings Browser and Files back to pins from while they were gone", async () => {
+    native.current.write(beforeBrowser, { [owner]: ["work", "hub"] });
+    await launch();
+    expect(shown()).toEqual(["work", "bots", "automations", "browser", "files", "more"]);
+  });
+
+  it("adds Bots and Automations to pins from before they had pages", async () => {
+    native.current.write(beforeBots, { [owner]: ["work", "files"] });
+    await launch();
+    expect(shown()).toEqual(["work", "bots", "automations", "files", "more"]);
   });
 
   it("leaves out pinned pages that Misty no longer has", async () => {
-    native.current.write(saved, {
-      [owner]: ["work", "calendar", "library", "browser", "files"],
-    });
+    native.current.write(saved, { [owner]: ["work", "library", "editor", "journal"] });
     await launch();
     expect(shown()).toEqual(["work", "library", "more"]);
   });
+});
+
+it("opens Library in the Space of the window, and leaves Settings to the account", async () => {
+  await launch();
+  fireEvent.click(screen.getByRole("button", { name: "Library" }));
+  expect(shell.reveal).toHaveBeenLastCalledWith("/spaces/design/artifacts", expect.any(Function));
+  expect(screen.queryByRole("button", { name: "Settings" })).toBeNull();
 });
 
 it("opens a page from its rail button and marks the one in front", async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ResourceSession } from "@misty/ui";
-import type { AgentSession, BotRecord, UnifiedSessionStatus } from "@/features/sessions";
+import type { AgentSession } from "@/features/sessions";
 import { buildActivityGroups } from "./activity_sessions";
 
 describe("buildActivityGroups (Work sidebar Activity)", () => {
@@ -117,39 +117,20 @@ describe("buildActivityGroups (Work sidebar Activity)", () => {
               folder: "/repo",
               binding: "bound",
             } as ResourceSession,
+            // An agent the person started in their own terminal, which has no chat.
+            {
+              id: "mode-terminal-own",
+              agent: "claude",
+              label: "Fix the build",
+              state: "idle",
+              workspace: "ws-1",
+              folder: "/repo",
+              binding: "bound",
+            } as ResourceSession,
           ],
         },
       ],
     ]);
-
-    const bots: BotRecord[] = [
-      {
-        botId: "bot_1",
-        sessionId: "sess_bot_1",
-        account: "usr_alex",
-        name: "Release Bot",
-        provider: "claude",
-        deviceId: "mac-studio",
-        deviceName: "Mac Studio",
-        avatar: "cloud",
-        archived: false,
-        createdAt: 100,
-        updatedAt: 150,
-      } as BotRecord,
-      {
-        botId: "bot_2",
-        sessionId: "sess_bot_2",
-        account: "usr_alex",
-        name: "Researcher",
-        provider: "claude",
-        deviceId: "mac-studio",
-        deviceName: "Mac Studio",
-        avatar: "pill",
-        archived: false,
-        createdAt: 100,
-        updatedAt: 160,
-      } as BotRecord,
-    ];
 
     // Stale PTY-mirrored session with no live card must be excluded from Activity.
     sessionsById.sess_pty_dead = {
@@ -181,27 +162,25 @@ describe("buildActivityGroups (Work sidebar Activity)", () => {
       ],
     };
 
-    const botStatuses = new Map<string, UnifiedSessionStatus>([
-      ["sess_bot_1", "idle"],
-      ["sess_bot_2", "working"],
-    ]);
-
     const { groups, count, workspaceCounts } = buildActivityGroups({
       catalog,
       cards,
       sessionsById,
-      bots,
-      botStatuses,
     });
 
-    // Exactly 3 sessions: Claude Code (Needs you), Codex + Researcher (Working).
-    // Idle Bots stay in the Bots section and dead sess_pty_* mirrors are excluded.
+    // Claude Code needs the person and Codex works. Bots have their own page, and dead sess_pty_* mirrors are excluded.
     expect(count).toBe(3);
-    expect([...workspaceCounts]).toEqual([["ws-1", 2]]);
+    expect([...workspaceCounts]).toEqual([["ws-1", 3]]);
     expect(groups["Needs you"]?.map((r) => r.session.id)).toEqual([ptyAgentId]);
-    expect(groups["Working"]?.map((r) => r.session.id)).toEqual(["sess_struct_only", "sess_bot_2"]);
-    expect(groups["Working"]?.[1]?.avatar).toBe("pill");
-    expect(groups["Idle"]).toEqual([]);
+    expect(groups["Working"]?.map((r) => r.session.id)).toEqual(["sess_struct_only"]);
+    // Only the agent in the person's own terminal opens as a terminal.
+    expect(
+      Object.values(groups)
+        .flat()
+        .filter((row) => row.inTerminal)
+        .map((row) => row.session.id),
+    ).toEqual(["mode-terminal-own"]);
+    expect(groups["Idle"]?.map((r) => r.session.id)).toEqual(["mode-terminal-own"]);
 
     // Plain shells, archived workspaces, and stale PTY mirrors must never appear in any bucket
     const allIds = Object.values(groups)
@@ -210,7 +189,6 @@ describe("buildActivityGroups (Work sidebar Activity)", () => {
     expect(allIds).not.toContain(plainShellId);
     expect(allIds).not.toContain(scratchShellId);
     expect(allIds).not.toContain("sess_archived_ws");
-    expect(allIds).not.toContain("sess_bot_1");
     expect(allIds).not.toContain("mode-terminal-agent-dead");
   });
 });

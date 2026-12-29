@@ -105,8 +105,8 @@ export function focusDockPanel(scope: string, workspace: string, index: number) 
 /**
  * Splits the chat area: a new quadrant opens after the focused one and takes the focus. With a
  * session it shows that chat. Without one it is empty, showing the workspace's new-chat page, so a
- * chat or an agent's terminal can be opened in it. A focused quadrant that is already empty takes
- * the chat itself instead of making room for another. False when nothing was opened.
+ * chat can be opened in it. A focused quadrant that is already empty takes the chat itself instead
+ * of making room for another. False when nothing was opened.
  */
 export function dockPanel(scope: string, workspace: string, session?: WorkspaceSession): boolean {
   const dock = read(scope, workspace);

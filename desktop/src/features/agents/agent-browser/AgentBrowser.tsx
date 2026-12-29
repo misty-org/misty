@@ -30,6 +30,7 @@ import {
   useBrowserLog,
 } from "@/features/agents/browser-log/browser_log_store";
 import { agentTab } from "@/features/agents/tabs/agent_tabs";
+import { isChatPage } from "@/features/agents/tabs/agent_tab_records";
 import { BrowserNavigationButtons, SignInsButton } from "@/features/browser";
 import { searchEngine, webAddress } from "@/features/browser/web_address";
 import { AgentBrowserStage } from "./AgentBrowserStage";
@@ -174,7 +175,7 @@ export function AgentBrowser({ conversationId }: { conversationId: string }) {
             Resume
           </Button>
         ) : null}
-        <SignInsButton />
+        {isChatPage(view.shownScope) ? null : <SignInsButton />}
         <DropdownMenu>
           <MenuTrigger iconOnly icon={MoreHorizontal} label="More" />
           <DropdownMenuContent align="end">

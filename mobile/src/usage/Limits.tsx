@@ -1,6 +1,6 @@
 import { emptyUsage, percentage, resetLabel, rosterRows } from "@misty/ui/usage";
 import { canCheck, checkExplanation, limitProviderIds, limitProviderNames, providerUsage, type CheckableProvider, type ProviderLimits } from "@misty/work/usage/provider_usage";
-import { Button, ConfirmSheet, Mark, Meter, Text } from "@misty/ui-native";
+import { AgentLogo, Button, ConfirmSheet, Meter, Text } from "@misty/ui-native";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 
@@ -19,7 +19,7 @@ export function Limits({ providers, computer, doing, onCheck }: { providers: rea
       {rows.map((row) => (
         <View key={row.id} className="mx-3 gap-3 rounded-xl bg-row-hover px-3.5 py-3">
           <View className="flex-row items-center gap-2.5">
-            <Mark of={`engine:${row.id}`} />
+            <AgentLogo agent={row.id} />
             <Text weight="medium" className="min-w-0 flex-1">{row.label}</Text>
             {row.plan ? <Text size="meta" tone="muted">{row.plan}</Text> : null}
           </View>

@@ -36,7 +36,11 @@ async function introduce(
   const [keys, headers] = await Promise.all([readLocalDeviceKeys(accountId), readDeviceHeaders()]);
   const name = decodeURIComponent(headers["X-Misty-Device-Name"] ?? "");
   return api.requestCurrentConfirmation({
-    ...keys,
+    device_id: keys.deviceId,
+    user_present_jkt: keys.userPresentJkt,
+    user_present_jwk: keys.userPresentJwk,
+    background_jkt: keys.backgroundJkt,
+    background_jwk: keys.backgroundJwk,
     name: name || "Computer",
     platform: platform(),
   });

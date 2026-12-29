@@ -2,7 +2,7 @@ use rusqlite::{params, Connection, ToSql};
 use serde::{Deserialize, Serialize};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
-use storage::store::Store;
+use misty_core::storage::store::Store;
 
 static HISTORY: OnceLock<Mutex<Connection>> = OnceLock::new();
 const KEPT_PAGES: i64 = 20_000;
@@ -18,7 +18,7 @@ fn now_ms() -> i64 {
 
 pub(crate) fn history() -> Result<MutexGuard<'static, Connection>, String> {
     if HISTORY.get().is_none() {
-        let home = ::files::paths::misty_home_dir().ok_or(UNAVAILABLE)?;
+        let home = misty_core::files::paths::misty_home_dir().ok_or(UNAVAILABLE)?;
         let connection = Store::in_home(&home)
             .connect()
             .map_err(|error| error.to_string())?;

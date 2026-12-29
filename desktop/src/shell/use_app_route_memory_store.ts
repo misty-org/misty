@@ -1,12 +1,17 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
-const defaultAppRoute = "/work";
+const defaultAppRoute = "/build";
 const workspaceRoutes = [
   "/agents",
   "/spaces",
+  "/build",
   "/work",
   "/tasks",
+  "/bots",
+  "/browser",
+  "/files",
+  "/calendar",
   "/automations",
   "/skills",
   "/hub",
@@ -53,7 +58,7 @@ function normalizeRememberedRoute(path: string): string | null {
   if (typeof path !== "string") return null;
   const pathname = path.split(/[?#]/, 1)[0];
   if (
-    ["/home", "/new", "/browser", "/editor", "/files", "/apps/browser"].includes(pathname) ||
+    ["/home", "/new", "/editor", "/apps/browser"].includes(pathname) ||
     pathname.startsWith("/home/")
   )
     return defaultAppRoute;

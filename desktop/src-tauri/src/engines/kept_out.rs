@@ -26,11 +26,14 @@ const MOST_BESIDE: usize = 2_000;
 
 /// Each place, when it can be there on this system.
 pub(super) fn places() -> Vec<PathBuf> {
-    let mut places = ::files::secrets::browser_profiles();
-    if let Some(misty) = ::files::paths::misty_home_dir() {
-        let misty = ::files::resolve_real_path(&misty).unwrap_or(misty);
+    let mut places = misty_core::files::secrets::browser_profiles();
+    if let Some(misty) = misty_core::files::paths::misty_home_dir() {
+        let misty = misty_core::files::resolve_real_path(&misty).unwrap_or(misty);
         places.extend(MISTY.map(|name| misty.join(name)));
     }
+    // The settings each agent is started with, with its token for Misty's tools.
+    let settings = misty_agents::engine::private_files::home();
+    places.push(misty_core::files::resolve_real_path(&settings).unwrap_or(settings));
     places
 }
 
@@ -38,7 +41,7 @@ pub(super) fn places() -> Vec<PathBuf> {
 pub(super) fn open_inside(req: &SendRequest, places: &[PathBuf]) -> Vec<PathBuf> {
     std::iter::once(req.workspace.clone())
         .chain(req.additional_dirs.iter().map(PathBuf::from))
-        .map(|dir| ::files::resolve_real_path(&dir).unwrap_or(dir))
+        .map(|dir| misty_core::files::resolve_real_path(&dir).unwrap_or(dir))
         .filter(|dir| places.iter().any(|place| inside(dir, place)))
         .collect()
 }
@@ -100,7 +103,7 @@ mod tests {
     #[test]
     fn a_closed_folder_that_holds_an_open_one_is_closed_around_it() {
         let dir = tempfile::tempdir().unwrap();
-        let root = ::files::resolve_real_path(dir.path()).unwrap();
+        let root = misty_core::files::resolve_real_path(dir.path()).unwrap();
         for folder in ["shut/a/open/deep", "shut/a/beside", "shut/other"] {
             std::fs::create_dir_all(root.join(folder)).unwrap();
         }
@@ -124,11 +127,14 @@ mod tests {
     #[test]
     fn misty_s_data_and_other_browsers_are_kept_out_and_a_person_s_keys_are_not() {
         let places = places();
-        let misty = ::files::paths::misty_home_dir().unwrap();
-        let misty = ::files::resolve_real_path(&misty).unwrap_or(misty);
+        let misty = misty_core::files::paths::misty_home_dir().unwrap();
+        let misty = misty_core::files::resolve_real_path(&misty).unwrap_or(misty);
         for name in ["data", "profiles", "chats", "threads"] {
             assert!(places.contains(&misty.join(name)), "{name}");
         }
+        assert!(places
+            .iter()
+            .any(|place| place.ends_with(".misty/shared/agent-config")));
         let home = dirs::home_dir().unwrap();
         assert!(places
             .iter()

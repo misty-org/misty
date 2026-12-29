@@ -1,11 +1,11 @@
 use super::{OpenWindow, ProfileEntry};
-use ::files::fs;
+use misty_core::files::fs;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use storage::store::Store;
+use misty_core::storage::store::Store;
 
 #[derive(Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -39,7 +39,7 @@ fn place_in(home: &Path) -> Place {
 }
 
 fn place() -> Option<Place> {
-    Some(place_in(&::files::paths::misty_home_dir()?))
+    Some(place_in(&misty_core::files::paths::misty_home_dir()?))
 }
 
 pub(super) fn read() -> Result<Saved, String> {

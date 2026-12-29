@@ -1,33 +1,25 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
-import { ArrowLeft, Square, SquareArrowOutUpRight, Wrench } from "lucide-react";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
+import { Folder, SquareArrowOutUpRight, Wrench } from "lucide-react";
 import {
   ChannelHeader,
   ChannelWelcome,
   ComposerDock,
   composerScrollClass,
   ErrorState,
-  FramedBar,
-  IconButton,
   PaneLoading,
   Text,
-  notify,
   type ActionBarItem,
 } from "@misty/ui";
-import {
-  AgentAvatar,
-  DraftDictation,
-  MistyComposer,
-  chatToolInfo,
-  sidePanelShown,
-  useSidePanel,
-} from "@/features/agents";
+import { AgentAvatar, chatToolInfo, sidePanelShown, useSidePanel } from "@/features/agents";
 import { AgentWorkspaceFrame } from "@/features/agents/work_screens";
 import { engineDisplayName } from "@/features/agents/engine_catalog";
 import {
-  AgentTypingLine,
   AgentConversationTranscript,
+  ChatEndedNote,
   ProjectFolder,
   TurnAnswersContext,
+  useChatEnded,
+  useWaitingAgents,
   type TurnAnswers,
 } from "@/features/agents/transcript";
 import { useFavoriteEditor } from "@/features/agents/project_repository";
@@ -36,6 +28,7 @@ import {
   useWorkspaceViewFocused,
   useWorkspaceViewShown,
 } from "@/features/app-windows";
+import type { OpenPage } from "@misty/work/runs/open_page";
 import { parseRemoteFolder } from "@misty/work/project/remote_folder";
 import { useSessionDraft } from "./use_session_draft";
 import { useWorkspaceConversation } from "./use_workspace_conversation";
@@ -43,28 +36,26 @@ import { parsePairedTarget } from "./execution_host_terminal";
 import { moveSavedConversation } from "./session_saving";
 import { selectThreadDevice, useSlashCommandMenu } from "@/features/agents/composer_controls";
 import { useChatFiles } from "./chat_files";
+import { ArchivedWorkspace, ArchivedWorkspaceBar } from "./ArchivedWorkspace";
 import { ChatDeviceNotices } from "./ChatDeviceNotices";
 import { useChatDeviceSwitchState } from "./use_chat_device_switch";
+import { useChatReply } from "./use_chat_reply";
 import { useSessionPrompts } from "./use_session_prompts";
 import { takeWaitingDraft, useWaitingDraft } from "./work_draft";
 import { useWorkComposerControls } from "./WorkComposerControls";
 import { workspaceAgentProfile } from "./workspace_agent_profile";
-import { TerminalAgentPane } from "./TerminalAgentPane";
-import { useOpenedAsTerminal } from "./agent_terminal_tabs";
+import { ChatQuestions } from "./ChatQuestions";
 import { PendingPromptBar } from "./PendingPromptBar";
+import { useHostSession } from "./use_host_session";
 import { useTranscriptScroll } from "./use_transcript_scroll";
 import { useWorkspaceStructuredSession } from "./use_workspace_structured_session";
 import { useWorkspaceStructuredSessionStore } from "./workspace_structured_session_store";
 import { localPlatformInfo, supportsStructuredSession } from "./workspace_session_support";
+import { ThreadComposer } from "./ThreadComposer";
 import { WorkspacePromptQueue } from "./WorkspacePromptQueue";
-import { isScopedTerminalId } from "./RetainedTerminals";
-import {
-  clearWorkspacePrompt,
-  leaveWorkspaceSession,
-  type WorkspaceSession,
-} from "./workspace_session_view";
+import type { WorkspaceSession } from "./workspace_session_view";
 
-/** One running agent or terminal, rendering structured agent transcripts with Misty's composer and tools. */
+/** One chat with an agent, with Misty's composer and tools. */
 export function WorkspaceSessionView({
   tabs,
   scope,
@@ -75,8 +66,8 @@ export function WorkspaceSessionView({
   folder,
   session,
   overview,
-  terminal,
   panelActions,
+  page,
 }: {
   tabs: ReactNode;
   scope: string;
@@ -87,14 +78,13 @@ export function WorkspaceSessionView({
   folder?: string;
   session: WorkspaceSession;
   overview?: ReactNode;
-  /**
-   * The agent's own terminal, for a tab opened as one (the agent's CLI in place of the chat).
-   */
-  terminal: ReactNode;
+  /** The page of Misty this chat stands beside. It has no toolkit or workspace of its own there. */
+  page?: { note: ReactNode; read(): Promise<OpenPage | undefined> };
   /** What the panel itself offers, such as docking another chat beside it. */
   panelActions?: readonly ActionBarItem[];
 }) {
-  const { kind, target } = session;
+  const { target } = session;
+  const archived = useContext(ArchivedWorkspace);
   const overviewOpen = useSidePanel((state) => state.activity);
   const sideShown = useSidePanel(sidePanelShown);
   const viewShown = useWorkspaceViewShown();
@@ -108,18 +98,10 @@ export function WorkspaceSessionView({
     fallbackConversationId,
     effectiveConversationId,
   } = useWorkspaceConversation(workspaceId, target, viewerUserId);
-  const agent = kind === "agent";
   const paired = parsePairedTarget(target);
   const remoteFolder = parseRemoteFolder(folder);
   const remote = Boolean(remoteFolder);
-  const ownsTerminal = agent && !paired && isScopedTerminalId(target);
-  // A tab is the chat or the agent's own CLI, whichever it was opened as. That is remembered
-  // for the terminal, so the tab comes back the same way from the sidebar or after a restart.
-  const rememberedAsTerminal = useOpenedAsTerminal(target);
-  const openedAsTerminal = session.mode === "terminal" || rememberedAsTerminal;
-  const structuredSupported =
-    supportsStructuredSession(session, registrySession, paired) &&
-    !(ownsTerminal && openedAsTerminal);
+  const structuredSupported = supportsStructuredSession(session, registrySession, paired);
 
   const engine = registrySession?.provider || session.provider || undefined;
   const given = registrySession?.agentName || session.title || "Agent";
@@ -158,11 +140,17 @@ export function WorkspaceSessionView({
     registrySessionId: registrySession?.sessionId,
     conversationName: given,
     savedIn: fromAnotherDevice ? "server" : structuredSupported ? "here" : "nowhere",
+    readPage: page?.read,
   });
+
+  const hostSession = useHostSession(viewerUserId, workspaceId, effectiveConversationId);
+  const waitingAgents = useWaitingAgents(hostSession);
+  const endedMessage = useChatEnded(hostSession, structured.runs);
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [draft, setDraft] = useSessionDraft(scope, workspaceId, target);
   const { files, setFiles, composer: fileProps } = useChatFiles(scope, workspaceId, target);
+  const reply = useChatReply([scope, workspaceId, target], textareaRef, setDraft);
   const waitingDraft = useWaitingDraft(scope, workspaceId);
   useLayoutEffect(() => {
     if (waitingDraft === undefined || !viewShown || !structuredSupported) return;
@@ -189,11 +177,6 @@ export function WorkspaceSessionView({
     loadOlder: structured.loadOlder,
   });
 
-  const leave = () => {
-    clearWorkspacePrompt(target);
-    leaveWorkspaceSession(scope, workspaceId);
-  };
-
   const {
     pendingPrompt,
     sendingPending,
@@ -212,6 +195,7 @@ export function WorkspaceSessionView({
     setDraft,
     files,
     setFiles,
+    reply,
     textareaRef,
   });
 
@@ -227,7 +211,7 @@ export function WorkspaceSessionView({
 
   // Only the workspace on screen may open its folder, so a hidden tab never answers the shortcut.
   const viewFocused = useWorkspaceViewFocused();
-  const editorFolder = agent && !paired && !remote && viewFocused ? folder : undefined;
+  const editorFolder = !paired && !remote && viewFocused ? folder : undefined;
   const editor = useFavoriteEditor({
     account: account ?? "",
     space: spaceWindow().spaceId,
@@ -282,7 +266,7 @@ export function WorkspaceSessionView({
   });
   const {
     items: composerItems,
-    deviceControl,
+    device,
     deviceReadiness,
   } = useWorkComposerControls({
     account: account ?? "",
@@ -295,44 +279,13 @@ export function WorkspaceSessionView({
     disabled: sendingPending,
   });
 
-  const header = agent ? (
+  const header = page ? undefined : (
     <ChannelHeader
       name={name}
       navigation={tabs}
       actionsLabel="Workspace tools"
       actions={headerActions}
     />
-  ) : (
-    <FramedBar
-      aria-label="Session"
-      start={
-        <>
-          <IconButton label="Back to workspace" onClick={leave}>
-            <ArrowLeft />
-          </IconButton>
-          <Text size="control" weight="semibold" className="min-w-0">
-            {session.title || "Terminal"}
-          </Text>
-        </>
-      }
-    >
-      <IconButton
-        label={chatToolInfo.activity.name}
-        aria-pressed={overviewOpen}
-        onClick={() => useSidePanel.getState().toggleActivity()}
-      >
-        <chatToolInfo.activity.icon />
-      </IconButton>
-      {(!sideShown || overviewOpen) && (
-        <IconButton
-          label="Toolkit"
-          aria-pressed={false}
-          onClick={() => useSidePanel.getState().togglePanel()}
-        >
-          <Wrench />
-        </IconButton>
-      )}
-    </FramedBar>
   );
 
   return (
@@ -343,7 +296,7 @@ export function WorkspaceSessionView({
       channelId={effectiveConversationId}
       channelName={registrySession?.agentName || name}
       workingFolder={folder}
-      tools
+      tools={!page}
       reviewOwner={spaceId && account ? { account, spaceId, personal: false } : undefined}
       header={header}
       overview={overview}
@@ -358,7 +311,7 @@ export function WorkspaceSessionView({
               onScroll={showEarlier}
               className={`misty-scrollbar-stable flex min-h-0 min-w-0 flex-1 select-text flex-col overflow-y-auto pt-3 ${composerScrollClass}`}
             >
-              <div className="flex w-full flex-1 flex-col gap-4">
+              <div className="flex min-h-full w-full shrink-0 flex-col gap-4">
                 <ProjectFolder value={remoteFolder?.path ?? folder}>
                   <TurnAnswersContext.Provider value={turnAnswers}>
                     <AgentConversationTranscript
@@ -391,101 +344,87 @@ export function WorkspaceSessionView({
                         agent: profile,
                         working: structured.working,
                         onRetry: retry,
+                        onReply: archived ? undefined : reply.onReply,
+                        onEdit: archived ? undefined : reply.onEdit,
+                        waitingAgents,
                       }}
                     />
                   </TurnAnswersContext.Provider>
                 </ProjectFolder>
               </div>
             </div>
-            <ComposerDock>
-              <AgentTypingLine
-                conversation={structured.conversation}
-                agent={profile}
-                working={structured.working}
-              />
-              <ChatDeviceNotices
-                markerText={deviceSwitch.markerText}
-                offlineBranchDevice={deviceSwitch.offlineBranchDevice}
-                stillUploadingDevice={stillUploading ? previousDeviceName : undefined}
-                uncommittedChanges={deviceSwitch.uncommittedChanges}
-                onGoBackToOldDevice={
-                  previousDeviceId
-                    ? () =>
-                        selectThreadDevice(
-                          effectiveConversationId,
-                          previousDeviceId,
-                          previousDeviceName,
-                        )
-                    : undefined
-                }
-                onContinueWithoutFiles={deviceSwitch.dismissUncommitted}
-              />
-              {structuredSupported && pendingPrompt ? (
-                <PendingPromptBar
-                  prompt={pendingPrompt}
-                  sending={sendingPending}
-                  onSend={sendPendingPrompt}
-                  onDismiss={dismissPrompt}
+            {archived ? (
+              <ComposerDock column>
+                <ArchivedWorkspaceBar />
+              </ComposerDock>
+            ) : (
+              <ComposerDock column>
+                <ChatDeviceNotices
+                  markerText={deviceSwitch.markerText}
+                  offlineBranchDevice={deviceSwitch.offlineBranchDevice}
+                  stillUploadingDevice={stillUploading ? previousDeviceName : undefined}
+                  uncommittedChanges={deviceSwitch.uncommittedChanges}
+                  onGoBackToOldDevice={
+                    previousDeviceId
+                      ? () =>
+                          selectThreadDevice(
+                            effectiveConversationId,
+                            previousDeviceId,
+                            previousDeviceName,
+                          )
+                      : undefined
+                  }
+                  onContinueWithoutFiles={deviceSwitch.dismissUncommitted}
                 />
-              ) : null}
-              <WorkspacePromptQueue
-                conversationId={effectiveConversationId}
-                queue={structured.queue}
-                canSteer={Boolean(structured.activeRunId)}
-                onReorder={structured.reorderQueue}
-                onEdit={structured.editQueuedPrompt}
-                onCancel={structured.cancelQueuedPrompt}
-                onSteer={structured.steer}
-              />
-              <MistyComposer
-                value={draft}
-                onChange={setDraft}
-                {...fileProps}
-                onError={(message) => notify({ tone: "error", message })}
-                textareaRef={textareaRef}
-                onKeyDown={slashMenu.onKeyDown}
-                popup={slashMenu.popup}
-                onSubmit={submitDraft}
-                onQueue={structured.working ? submitDraft : undefined}
-                submitLabel={structured.working ? "Queue" : undefined}
-                busy={sendingPending && !structured.working}
-                sendBlocked={!deviceReadiness.canSend}
-                items={composerItems}
-                end={
-                  <>
-                    {deviceControl}
-                    {structured.working ? (
-                      <IconButton label="Stop run" onClick={() => void structured.stop()}>
-                        <Square />
-                      </IconButton>
-                    ) : null}
-                    <DraftDictation
-                      textarea={textareaRef}
-                      setDraft={setDraft}
-                      reportError={(message) => notify({ tone: "error", message })}
-                    />
-                  </>
-                }
-                placeholder={
-                  structured.working
-                    ? `Queue a follow-up for ${agentLabel}…`
-                    : `Message ${agentLabel} in ${name}…`
-                }
-              />
-            </ComposerDock>
+                <ChatEndedNote message={endedMessage} />
+                <ChatQuestions conversationId={effectiveConversationId} name={profile.name} />
+                {structuredSupported && pendingPrompt ? (
+                  <PendingPromptBar
+                    prompt={pendingPrompt}
+                    sending={sendingPending}
+                    onSend={sendPendingPrompt}
+                    onDismiss={dismissPrompt}
+                  />
+                ) : null}
+                <WorkspacePromptQueue
+                  conversationId={effectiveConversationId}
+                  queue={structured.queue}
+                  canSteer={Boolean(structured.activeRunId)}
+                  onReorder={structured.reorderQueue}
+                  onEdit={structured.editQueuedPrompt}
+                  onCancel={structured.cancelQueuedPrompt}
+                  onSteer={structured.steer}
+                />
+                {page?.note}
+                <ThreadComposer
+                  value={draft}
+                  setDraft={setDraft}
+                  {...fileProps}
+                  textareaRef={textareaRef}
+                  onKeyDown={slashMenu.onKeyDown}
+                  popup={slashMenu.popup}
+                  onSubmit={submitDraft}
+                  working={structured.working}
+                  onStop={() => void structured.stop()}
+                  usage={{
+                    conversationId: effectiveConversationId,
+                    engine,
+                    hostId: remoteFolder?.hostId,
+                  }}
+                  busy={sendingPending && !structured.working}
+                  sendBlocked={!page && !deviceReadiness.canSend}
+                  items={composerItems}
+                  path={page ? undefined : [device, { id: "place", icon: Folder, label: name }]}
+                  attachedChips={reply.chip}
+                  placeholder={page ? "Ask about this page…" : "Ask anything…"}
+                />
+              </ComposerDock>
+            )}
           </>
-        ) : ownsTerminal ? (
-          <TerminalAgentPane
-            name={agentLabel}
-            target={target}
-            terminal={terminal}
-            prompt={pendingPrompt}
-            onDone={dismissPrompt}
-          />
         ) : (
           <div className="grid flex-1 place-items-center">
             <Text tone="muted" wrap>
-              This session is available in Toolkit → Terminal.
+              Misty can’t chat with {agentLabel}.
             </Text>
           </div>
         )}

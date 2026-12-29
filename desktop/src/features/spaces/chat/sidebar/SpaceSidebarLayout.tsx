@@ -18,7 +18,7 @@ export function SpaceSidebarLayout({
   places,
   children,
 }: {
-  heading: ReactNode;
+  heading?: ReactNode;
   conversationLabel?: string;
   places: ReactNode;
   children: ReactNode;

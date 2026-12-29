@@ -42,7 +42,7 @@ describe("native session account isolation", () => {
     const request = useNativeSessionStore.getState().loadSystem();
     await vi.waitFor(() => expect(mocks.invoke).toHaveBeenCalledWith("check_system"));
     mocks.generation += 1;
-    resolveSystem?.({ current_user: null });
+    resolveSystem?.({ currentUser: null });
     await request;
 
     expect(useNativeSessionStore.getState().status).toBeNull();
@@ -50,7 +50,7 @@ describe("native session account isolation", () => {
 
   it("publishes the committed native identity", async () => {
     const native: NativeSession = {
-      current_user: {
+      currentUser: {
         id: "account-b",
         username: "account-b",
         email: "b@example.test",
@@ -61,8 +61,8 @@ describe("native session account isolation", () => {
       throw new Error(`Unexpected command: ${command}`);
     });
 
-    await useNativeSessionStore.getState().saveAuthenticatedUser(native.current_user!);
+    await useNativeSessionStore.getState().saveAuthenticatedUser(native.currentUser!);
 
-    expect(useNativeSessionStore.getState().status?.current_user?.id).toBe("account-b");
+    expect(useNativeSessionStore.getState().status?.currentUser?.id).toBe("account-b");
   });
 });

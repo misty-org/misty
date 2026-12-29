@@ -34,12 +34,13 @@ export function MentionSheet({
   const people = useChats((state) => state.people);
   const message = useMessage(mention?.space_id, mention?.source_message_id);
   const author = message ? authorOf(message, people).name : "Someone";
-  // The Bot answers in its own thread. What it wrote there is the draft until its owner changes it.
-  const thread = useStore((state) => state.conversations.find((item) => item.id === bot.thread_id));
+  // The Bot answers in its chat. What it wrote there is the draft until its owner changes it.
+  const chat = useStore((state) => state.conversations.find((item) => item.id === bot.thread_id));
+  const chatId = given ? bot.thread_id : "";
   useEffect(() => {
-    if (given) void useStore.getState().load(bot.thread_id);
-  }, [bot.thread_id, given]);
-  const written = useMemo(() => botDraftOf(thread, mention), [mention, thread]);
+    if (chatId) void useStore.getState().load(chatId);
+  }, [chatId]);
+  const written = useMemo(() => botDraftOf(chat, mention), [chat, mention]);
   const [taken, setTaken] = useState("");
   if (mention && written && !written.live && written.text && taken !== mention.id && !reply && !mention.draft_body) {
     setTaken(mention.id);

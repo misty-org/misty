@@ -12,7 +12,6 @@ vi.mock("@/features/settings", () => ({
   openSettings: vi.fn(),
   preloadSettingsWorkspace: () => Promise.resolve(),
 }));
-vi.mock("./DevicesMenu", () => ({ DevicesMenu: () => <button type="button">Devices</button> }));
 vi.mock("./NavRail", () => ({
   AccountNavButton: (props: object) => (
     <button type="button" {...props}>
@@ -64,7 +63,7 @@ it("shows the account button while signed in, and no Sync button", () => {
   expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
   expect(
     screen.getAllByRole("button").map((b) => b.textContent || b.getAttribute("aria-label")),
-  ).toEqual(["Account", "Edit picture", "Devices", "Settings"]);
+  ).toEqual(["Account", "Edit picture", "Settings"]);
 });
 
 it("removes the account and says to sign in while the session is expired", async () => {
@@ -80,7 +79,7 @@ it("removes the account and says to sign in while the session is expired", async
 });
 
 it.each(["left", "right"] as const)(
-  "stacks devices, settings and the account on the %s rail",
+  "stacks settings and the account on the %s rail",
   (side) => {
     render(
       <RailAccount side={side}>
@@ -98,6 +97,6 @@ it.each(["left", "right"] as const)(
     expect(screen.getByRole("button", { name: "Account" })).toBeTruthy();
     expect(
       screen.getAllByRole("button").map((b) => b.textContent || b.getAttribute("aria-label")),
-    ).toEqual(["Devices", "Settings", "Account"]);
+    ).toEqual(["Settings", "Account"]);
   },
 );

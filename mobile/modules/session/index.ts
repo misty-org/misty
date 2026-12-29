@@ -198,6 +198,10 @@ export async function signRecordWithPresence(
   return signed.signerDeviceId ? signed : { ...signed, signerDeviceId: (await deviceIdentity(base)).deviceId };
 }
 
+/** Signs a record with the key that works on its own, for what gives nobody more than they had. */
+export const signRecord = (base: string, domain: string, payloadJson: string, version: number) =>
+  start<SignedRecordResult>({ do: "signRecord", base, domain, payload: payloadJson, version });
+
 const onAndroid = Platform.OS === "android";
 export const mayNotify = () => (onAndroid ? androidNotices.mayNotify() : engine().mayNotify());
 export const askToNotify = () => (onAndroid ? androidNotices.askToNotify() : engine().askToNotify());

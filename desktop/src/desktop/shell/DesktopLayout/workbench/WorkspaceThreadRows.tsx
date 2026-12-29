@@ -1,12 +1,21 @@
 import { Archive, GitBranch, MessageSquare, Pencil, Plus, Trash2 } from "lucide-react";
-import { MenuItem, MenuSeparator, notify, type WorkbenchRow } from "@misty/ui";
+import {
+  MenuItem,
+  MenuSeparator,
+  notify,
+  type ResourceSession,
+  type WorkbenchRow,
+} from "@misty/ui";
 import { openWorkPage } from "@/desktop/shell/DesktopLayout/space_navigation";
 import type { WorkspaceView } from "@/features/app-windows";
 import {
+  classifySessionStatus,
   dropServerConversation,
+  runsAgent,
   useServerConversations,
   useSessionRegistry,
   type AgentSession,
+  type UnifiedSessionStatus,
 } from "@/features/sessions";
 import { errorText } from "@/shared/lib/format";
 import {
@@ -14,8 +23,9 @@ import {
   type WorkspaceThread,
 } from "@/features/sessions/workspace_threads_store";
 import { workspacePath } from "./workspaces/catalog";
+import { openListedChat, openListedTerminal } from "./open_listed_agent";
 import { forgetSavedConversation } from "./workspaces/session_saving";
-import { showWorkspaceSession } from "./workspaces/workspace_session_view";
+import type { WorkspaceCardInfo } from "./workspaces/workspace_cards";
 import { engineIcon } from "./workspaces/WorkspaceEngineIcon";
 
 export interface ThreadActionCallbacks {
@@ -67,6 +77,18 @@ async function changeEverywhere(
   }
 }
 
+const statusDots = { needs_you: "waiting", working: "running", idle: undefined } as const;
+const statusWords = { needs_you: "needs you", working: "working", idle: undefined } as const;
+
+/** What a chat and an agent in a terminal show the same way. */
+const agentRow = (title: string, provider: string, status: UnifiedSessionStatus) => ({
+  depth: 2 as const,
+  title,
+  detail: statusWords[status] as string | undefined,
+  icon: engineIcon(provider),
+  statusDot: statusDots[status],
+});
+
 /**
  * Builds `Thread` (`depth: 1`) and `Conversation` (`depth: 2`) sidebar rows for a Workspace.
  * Clicking a conversation opens its tab in the parent Thread.
@@ -80,6 +102,7 @@ export function buildWorkspaceThreadRows({
   threads,
   activeThreadId,
   sessions,
+  card,
   threadBySession,
   elsewhere,
   onOpen,
@@ -92,6 +115,8 @@ export function buildWorkspaceThreadRows({
   threads: readonly WorkspaceThread[];
   activeThreadId: string;
   sessions: readonly AgentSession[];
+  /** What runs in the workspace now. */
+  card: Pick<WorkspaceCardInfo, "sessions" | "reveal"> | undefined;
   threadBySession: Readonly<Record<string, string>>;
   /** The conversations another computer runs, with that computer's name. */
   elsewhere: ReadonlyMap<string, string>;
@@ -100,6 +125,12 @@ export function buildWorkspaceThreadRows({
 }): WorkbenchRow[] {
   const rows: WorkbenchRow[] = [];
   const defaultThread = threads.find((t) => t.isDefault) ?? threads[0];
+  const place = { scope, workspaceId, onOpen };
+  // An agent that works in a terminal without a chat is here for as long as it works there.
+  const held = new Set(sessions.flatMap((s) => s.bindings.map((b) => b.ptyId)));
+  const inTerminals = (card?.sessions ?? []).filter(
+    (item) => runsAgent(item) && !held.has(item.id),
+  );
 
   for (const thread of threads) {
     if (thread.archivedAt) continue;
@@ -110,8 +141,13 @@ export function buildWorkspaceThreadRows({
       return defaultThread ? thread.id === defaultThread.id : false;
     });
 
-    const running = threadSessions.some((s) => s.status === "working");
-    const waiting = threadSessions.some((s) => s.status === "needs_you");
+    const terminals: ResourceSession[] = thread.id === defaultThread?.id ? inTerminals : [];
+    const statuses = [
+      ...threadSessions.map((s) => s.status),
+      ...terminals.map((item) => classifySessionStatus(item.state)),
+    ];
+    const running = statuses.includes("working");
+    const waiting = statuses.includes("needs_you");
 
     rows.push({
       id: `thread:${workspaceId}:${thread.id}`,
@@ -121,7 +157,7 @@ export function buildWorkspaceThreadRows({
       icon: thread.gitBranch ? <GitBranch /> : <MessageSquare />,
       current: thread.id === activeThreadId,
       statusDot: waiting ? "waiting" : running ? "running" : undefined,
-      count: threadSessions.length,
+      count: statuses.length,
       onOpen: () => {
         useWorkspaceThreadsStore.getState().setActiveThread(workspaceId, thread.id);
         openWorkPage(workspacePath(null, workspaceId), onOpen);
@@ -172,37 +208,25 @@ export function buildWorkspaceThreadRows({
     });
 
     for (const sess of threadSessions) {
-      const runtimeTarget =
+      const target =
         sess.bindings.find((b) => b.alive)?.ptyId || sess.bindings[0]?.ptyId || sess.sessionId;
+      const row = agentRow(
+        sess.agentName || sess.provider || "Conversation",
+        sess.provider,
+        sess.status,
+      );
       rows.push({
+        ...row,
         id: `conv:${workspaceId}:${thread.id}:${sess.sessionId}`,
-        depth: 2,
-        title: sess.agentName || sess.provider || "Conversation",
-        detail:
-          sess.status === "needs_you"
-            ? "needs you"
-            : sess.status === "working"
-              ? "working"
-              : elsewhere.get(sess.sessionId),
-        icon: engineIcon(sess.provider),
-        statusDot:
-          sess.status === "needs_you"
-            ? "waiting"
-            : sess.status === "working"
-              ? "running"
-              : undefined,
+        detail: row.detail ?? elsewhere.get(sess.sessionId),
         onOpen: () => {
           const store = useWorkspaceThreadsStore.getState();
           store.setActiveThread(workspaceId, thread.id);
-          store.openTab(thread.id, runtimeTarget);
-          showWorkspaceSession(scope, workspaceId, {
-            kind: "agent",
-            mode: "chat",
-            target: runtimeTarget,
-            title: sess.agentName || sess.provider || "Agent",
-            provider: sess.provider,
-          });
-          openWorkPage(workspacePath(null, workspaceId), onOpen);
+          store.openTab(thread.id, target);
+          openListedChat(
+            { target, title: sess.agentName || sess.provider || "Agent", provider: sess.provider },
+            place,
+          );
         },
         actions: () => (
           <>
@@ -251,6 +275,17 @@ export function buildWorkspaceThreadRows({
         ),
       });
     }
+
+    for (const terminal of terminals)
+      rows.push({
+        ...agentRow(
+          terminal.label || terminal.agent || "Agent",
+          terminal.agent ?? "",
+          classifySessionStatus(terminal.state),
+        ),
+        id: `terminal:${workspaceId}:${terminal.id}`,
+        onOpen: () => void openListedTerminal(terminal, card, place),
+      });
   }
 
   return rows;

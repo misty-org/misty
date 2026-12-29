@@ -135,6 +135,9 @@ export function useTasksData(spaceIds: readonly string[]) {
       if (!task) return;
       place(task);
       void refreshSpaceResource(teamsKey(spaceId), () => readTeams(spaceId));
+    } else if (event.type === "task.reordered") {
+      // A full list was spread out, so what is kept here has old places.
+      open.reload();
     } else if (event.type === "task.removed") {
       const id = String(event.payload.task_id ?? event.entity_id ?? "");
       const others = (tasks: SpaceTask[]) => tasks.filter((item) => item.id !== id);
@@ -269,6 +272,9 @@ export function useTasksData(spaceIds: readonly string[]) {
 }
 
 export type TasksData = ReturnType<typeof useTasksData>;
+
+/** A Space's teams, read once. */
+export const loadSpaceTeams = (spaceId: string) => readTeams(spaceId);
 
 export function useTeamListResource(spaceId: string) {
   const teams = useSpaceResource(spaceId ? teamsKey(spaceId) : null, () => readTeams(spaceId));

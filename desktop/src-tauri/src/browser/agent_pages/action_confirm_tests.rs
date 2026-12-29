@@ -18,6 +18,8 @@ fn question<'a>(id: &'a str, kind: &'a str, rememberable: bool) -> Question<'a> 
         rememberable,
         agent_id: "scout",
         task_id: "task-1",
+        conversation_id: "chat-1",
+        question: None,
     }
 }
 
@@ -164,6 +166,8 @@ async fn the_question_reaches_the_persons_windows_and_closes_there() {
     assert_eq!(questions[0]["kind"], "send");
     assert_eq!(questions[0]["agentId"], "scout");
     assert_eq!(questions[0]["taskId"], "task-1");
+    assert_eq!(questions[0]["conversationId"], "chat-1");
+    assert_eq!(questions[0]["question"], Value::Null);
     assert_eq!(
         about(&closed, "confirm-heard"),
         vec![json!({ "id": "confirm-heard" })]
@@ -206,6 +210,7 @@ async fn a_tools_question_is_never_remembered() {
                 site: "Slack",
                 agent_id: "tool-agent",
                 task_id: "task-3",
+                conversation_id: "chat-3",
             }
         ),
         first_question(&asked, "tool-agent"),
@@ -215,4 +220,40 @@ async fn a_tools_question_is_never_remembered() {
     assert_eq!(question["rememberable"], false);
     assert_eq!(question["origin"], "");
     assert_eq!(question["site"], "Slack");
+    assert_eq!(question["conversationId"], "chat-3");
+}
+
+#[test]
+fn a_question_the_server_keeps_is_shown_but_never_answered_here() {
+    let app = mock_app();
+    crate::agents::run_control::windows::note_window("window-9401", "ana-kept");
+    let asked = heard(app.handle(), ASKED);
+    let closed = heard(app.handle(), CLOSED);
+    let facts = RunFacts {
+        run_id: "run-1".into(),
+        account: "ana-kept".into(),
+        agent_id: "scout".into(),
+        task_id: "task-1".into(),
+        conversation_id: "chat-1".into(),
+        ..RunFacts::default()
+    };
+    let kept = json!({
+        "id": "kept-1", "run_id": "run-1", "session_id": "chat-1", "action": "teams.task_create",
+        "summary": "Create a task in Design", "details": { "title": "Header" }, "page": "tasks",
+        "rule": "create", "space_id": "space-1", "kind": "approval", "from": [],
+    });
+
+    show_kept(app.handle(), &facts, &kept);
+
+    let shown = about(&asked, "kept-1");
+    assert_eq!(shown.len(), 1);
+    assert_eq!(shown[0]["control"], "Create a task in Design");
+    assert_eq!(shown[0]["conversationId"], "chat-1");
+    assert_eq!(shown[0]["rememberable"], false);
+    assert_eq!(shown[0]["question"], kept);
+    assert!(!is_open("kept-1"));
+    assert!(answer("kept-1", true).is_err());
+
+    close_kept(app.handle(), "ana-kept", "kept-1");
+    assert_eq!(about(&closed, "kept-1"), vec![json!({ "id": "kept-1" })]);
 }

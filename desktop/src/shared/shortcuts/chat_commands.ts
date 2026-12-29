@@ -89,7 +89,7 @@ export const chatCommands = [
     allowInEditable: true,
   }),
   command("chat.memory", "Memory", {
-    description: "Open what the agent wrote down for this workspace in the side panel.",
+    description: "Open what the agent wrote down for this workspace.",
     category: "Chat",
     scope: "workspace",
     aliases: ["notes", "brain", "instructions"],

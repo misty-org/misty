@@ -5,8 +5,8 @@ const mostBytes = 200;
 
 /** A title as a file may be called. */
 export function fileSafe(title: string): string {
-  // eslint-disable-next-line no-control-regex
   let name = title
+    // eslint-disable-next-line no-control-regex
     .replace(/[\\/\u0000-\u001f\u007f]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();

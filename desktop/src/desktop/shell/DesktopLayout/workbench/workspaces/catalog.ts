@@ -7,17 +7,22 @@ import {
   type WorkspaceEntry,
 } from "@misty/ui";
 import { accountGlobalKey, createDeviceSettingMap } from "@/shared/lib/device_setting_map";
+import { useMemo } from "react";
 import { create } from "zustand";
 import { createHooks } from "@/shared/lib/seams";
 import { globalPagePath } from "@/desktop/shell/DesktopLayout/shell_modes";
 
 import {
   normalizeCatalog,
+  putInSpace,
   validId,
   validTrackerRef,
   type LocalWorkspaceEntry,
   type WorkspaceCatalog,
+  workspaceIn,
+  workspacesIn,
 } from "@/features/work/catalog";
+import { spaceWindow, useSpaceWindowStore } from "@/features/app-windows";
 export { normalizeCatalog, type LocalWorkspaceEntry, type WorkspaceCatalog };
 const empty: WorkspaceCatalog = { items: [], groupBy: "none" };
 const storage = createDeviceSettingMap<WorkspaceCatalog>({
@@ -28,6 +33,15 @@ const storage = createDeviceSettingMap<WorkspaceCatalog>({
 
 export function useWorkspaceCatalog(scope: string | undefined) {
   return storage.useEntry(scope) ?? empty;
+}
+/** The workspaces of the window's Space, with the ones kept from Spaces the person left. */
+export function useSpaceWorkspaces(scope: string | undefined): WorkspaceCatalog {
+  const catalog = useWorkspaceCatalog(scope);
+  const spaceId = useSpaceWindowStore((state) => state.identity.spaceId);
+  return useMemo(
+    () => ({ ...catalog, items: workspacesIn(catalog.items, spaceId) }),
+    [catalog, spaceId],
+  );
 }
 export function getWorkspaceCatalog(scope: string): WorkspaceCatalog {
   return storage.get(scope) ?? empty;
@@ -49,6 +63,30 @@ export function removeLocalWorkspace(scope: string, id: string) {
       .map((item) => (item.parentId === id ? { ...item, parentId: undefined } : item)),
   }));
 }
+/** Puts workspaces in a Space, out of the archive if they were in it. */
+export function moveWorkspacesToSpace(
+  scope: string,
+  ids: readonly string[],
+  spaceId: string | null,
+) {
+  const moved = new Set(ids);
+  const change = putInSpace(spaceId);
+  storage.set(scope, (prev = empty) => ({
+    ...prev,
+    // A team belongs to one Space, so a workspace that leaves it isn't that team's anymore.
+    items: prev.items.map((item) =>
+      moved.has(item.id)
+        ? {
+            ...item,
+            ...change,
+            ...(item.spaceId && item.spaceId !== spaceId
+              ? { projectId: undefined, taskId: undefined }
+              : {}),
+          }
+        : item,
+    ),
+  }));
+}
 export function toggleSleepingWorkspaces(scope: string) {
   storage.set(scope, (prev = empty) => ({ ...prev, showSleeping: !prev.showSleeping }));
 }
@@ -58,7 +96,10 @@ export function linkedTrackerWorkspace(scope: string, ref: string) {
   if (!validTrackerRef(ref)) return;
   return storage
     .get(scope)
-    ?.items.filter((item) => !item.archived && item.trackerRef === ref)
+    ?.items.filter(
+      (item) =>
+        !item.archived && item.trackerRef === ref && workspaceIn(item, spaceWindow().spaceId),
+    )
     .sort((a, b) => (b.visitedAt ?? 0) - (a.visitedAt ?? 0))[0]?.id;
 }
 export function createLocalWorkspace(
@@ -66,6 +107,7 @@ export function createLocalWorkspace(
   draft: WorkspaceDraft,
   taskId?: string,
   trackerRef?: string,
+  spaceId: string | null = spaceWindow().spaceId,
 ) {
   const id = "local-" + crypto.randomUUID();
   const now = Date.now();
@@ -74,6 +116,7 @@ export function createLocalWorkspace(
     id,
     taskId: draft.projectId ? taskId : undefined,
     trackerRef: validTrackerRef(trackerRef),
+    spaceId: spaceId ?? undefined,
     lastActivityAt: now,
     visitedAt: now,
   };
@@ -110,7 +153,8 @@ export function workspaceRouteId(route?: string) {
   const [path, query] = route?.split("?") ?? [];
   // A saved Editor tab opens its workspace in Work.
   if (
-    (path !== "/work" &&
+    (path !== "/build" &&
+      path !== "/work" &&
       path !== "/editor" &&
       !path?.endsWith("/workbench") &&
       !path?.endsWith("/editor")) ||

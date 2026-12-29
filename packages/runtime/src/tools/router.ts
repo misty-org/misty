@@ -48,43 +48,6 @@ export interface BaseToolContext {
   agent: AgentCaller | null;
 }
 
-export interface PaginatedResult<T> {
-  items: T[];
-  total: number;
-  offset: number;
-  limit: number;
-  truncated: boolean;
-  nextOffset?: number;
-}
-
-export function paginate<T>(
-  all: readonly T[],
-  options?: { limit?: unknown; offset?: unknown; defaultLimit?: number; maxLimit?: number },
-): PaginatedResult<T> {
-  const maxLimit = options?.maxLimit ?? 200;
-  const defaultLimit = options?.defaultLimit ?? 50;
-  const rawLimit =
-    typeof options?.limit === "number" && Number.isFinite(options.limit)
-      ? Math.floor(options.limit)
-      : defaultLimit;
-  const limit = Math.max(1, Math.min(maxLimit, rawLimit));
-  const rawOffset =
-    typeof options?.offset === "number" && Number.isFinite(options.offset)
-      ? Math.floor(options.offset)
-      : 0;
-  const offset = Math.max(0, rawOffset);
-  const items = all.slice(offset, offset + limit);
-  const truncated = offset + items.length < all.length;
-  return {
-    items,
-    total: all.length,
-    offset,
-    limit,
-    truncated,
-    ...(truncated ? { nextOffset: offset + items.length } : {}),
-  };
-}
-
 export function textResult(text: string, isError?: boolean): ToolResult {
   return {
     content: [{ type: "text", text }],

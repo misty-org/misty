@@ -30,6 +30,8 @@ import { useSpaceChatTyping } from "./hooks/use_space_chat_typing";
 import { useSpaceConversationChat } from "./hooks/use_space_conversation_chat";
 import { useChatReadReceipts } from "./hooks/use_chat_read_receipts";
 import { ConversationLoadState, ConversationUnavailable } from "./components/ConversationStates";
+import type { SpaceMessage } from "@/features/spaces/api/dto/entities";
+import { startBotMentions } from "./mention_runs";
 import { useMentionableAgents } from "./own_agents";
 import { ChatThreadColumn, ChatThreadHeader } from "./components/ChatThreadColumn";
 import { usePinnedMessagesSync } from "./components/ChatPinnedList";
@@ -79,7 +81,7 @@ export function SpaceChat({
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const { user: authUser } = useAuth();
-  const setupUser = useNativeSessionStore((state) => state.status?.current_user ?? null);
+  const setupUser = useNativeSessionStore((state) => state.status?.currentUser ?? null);
   const user = authUser ?? setupUser;
   const viewShown = useWorkspaceViewShown();
   const conversationId = openConversationId ?? searchParams.get("conversation") ?? "";
@@ -136,6 +138,7 @@ export function SpaceChat({
     (conversation
       ? conversationName(conversation, user?.id)
       : space?.general_channel_name || "general");
+  const shownName = isDirect ? `@${channelName}` : `#${channelName}`;
   const chatTitle = isDirect ? channelName + " in " + (space?.name || spaceName) : channelName;
   useWorkspaceViewTitle(workspaceTabId, chatTitle);
   const firstUnreadId = useFirstUnreadId({
@@ -149,6 +152,9 @@ export function SpaceChat({
   const draft = useSpaceChatDraft(spaceId, conversationId);
   const editing = useMessageEditing();
   const agents = useMentionableAgents(user?.id, spaceId);
+  const afterSend = (message: SpaceMessage) => {
+    if (user) void startBotMentions(message, { channel: shownName, agents, userId: user.id });
+  };
   const threadState = useSpaceThread({
     spaceId,
     conversationId,
@@ -158,6 +164,7 @@ export function SpaceChat({
     members: scope.members,
     agents,
     roles: mentionableRoles,
+    afterSend,
   });
   const suggestions = useChatSuggestions({
     spaceId,
@@ -200,6 +207,7 @@ export function SpaceChat({
     members: scope.members,
     agents,
     roles: mentionableRoles,
+    afterSend,
     draft,
     editing,
     setGroupMessages: conversationChat.setMessages,
@@ -286,19 +294,6 @@ export function SpaceChat({
         onBack={() => (onBack ? onBack() : navigate(spaceChatPath(spaceId), { replace: true }))}
       />,
     );
-  const shownName = isDirect ? `@${channelName}` : `#${channelName}`;
-  const team =
-    user && access.canWriteMessages
-      ? {
-          spaceId,
-          conversationId,
-          sender: user.id,
-          channelName: shownName,
-          members: scope.members,
-          roles: mentionableRoles,
-          agents,
-        }
-      : undefined;
   const hasReplies = threadState.replies.length > 0;
   const threadColumn: FramedPageColumn | null = threadRootId
     ? {
@@ -311,7 +306,6 @@ export function SpaceChat({
         header: <ChatThreadHeader channelName={shownName} onClose={handleCloseThread} />,
         content: (
           <ChatThreadColumn
-            team={team}
             spaceId={spaceId}
             threadId={threadRootId}
             root={scope.messages.find((message) => message.id === threadRootId) ?? threadSnapshot}
@@ -392,7 +386,6 @@ export function SpaceChat({
         (dm.footer ?? null)
       ) : (
         <SpaceChatComposer
-          team={team}
           spaceId={spaceId}
           canWrite={access.canWriteMessages}
           canUpload={access.canUploadAttachments}

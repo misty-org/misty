@@ -8,9 +8,9 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::Duration;
 
-use project::{ProjectRequest, ProjectResponse};
-use protocol::remote::{connect_with_options, validate_target, Remote, RemoteHost, Remotes};
-use protocol::{ClientMessage, HostError, HostEvent, Reply, SessionPaths};
+use misty_core::project::{ProjectRequest, ProjectResponse};
+use misty_core::protocol::remote::{connect_with_options, validate_target, Remote, RemoteHost, Remotes};
+use misty_core::protocol::{ClientMessage, HostError, HostEvent, Reply, SessionPaths};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use tauri::Emitter;
 use tokio::sync::Mutex as AsyncMutex;

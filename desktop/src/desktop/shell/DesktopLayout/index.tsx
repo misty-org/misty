@@ -26,7 +26,9 @@ import { useDesktopBootstrap } from "./use_desktop_bootstrap";
 import { useDesktopFrameStyle } from "./use_desktop_frame_style";
 import { useDesktopRouteEffects } from "./use_desktop_route_effects";
 import { useDesktopShortcuts } from "./use_desktop_shortcuts";
+import { SharedWaitingWatch } from "./workbench/shared/shared_waiting";
 import { useWorkSync } from "./workbench/work_sync";
+import { useBotChatsSync } from "./bots/bot_chats";
 import { useBotSync, useConversationSync } from "./workbench/workspaces/conversation_sync";
 import { useDesktopTitlebarGeometry } from "./use_desktop_titlebar_geometry";
 import { useDesktopWindowChrome } from "./use_desktop_window_chrome";
@@ -107,6 +109,7 @@ export function DesktopLayout(props: { getRouteId: (pathname: string) => AppTab 
   useWorkSync(Boolean(user));
   useConversationSync(user?.id ?? "", Boolean(user));
   useBotSync(user?.id ?? "", Boolean(user));
+  useBotChatsSync(user?.id ?? "", Boolean(user));
 
   useEffect(() => {
     setBrowserWebviewsSuspended(accountMenuOpen || settingsOpen, "shell-overlay");
@@ -171,6 +174,7 @@ export function DesktopLayout(props: { getRouteId: (pathname: string) => AppTab 
   const stripAccount = !isAuthRoute ? (
     <>
       <AccountIsland
+        inRail
         open={accountMenuOpen}
         onOpenChange={(open) => {
           if (open) {
@@ -285,6 +289,9 @@ export function DesktopLayout(props: { getRouteId: (pathname: string) => AppTab 
       <AccountSuspendedNotice />
       <AccountClosingNotice />
       {!isAuthRoute && user ? <ServerAlertsNotice /> : null}
+      {!isAuthRoute && user ? (
+        <SharedWaitingWatch key={user.id} route={`${location.pathname}${location.search}`} />
+      ) : null}
       <Suspense fallback={null}>
         {!isAuthRoute && user ? <SignOutSheet /> : null}
         {!isAuthRoute && user ? <DeviceApprovalDialog /> : null}

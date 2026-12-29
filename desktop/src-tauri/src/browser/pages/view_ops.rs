@@ -4,6 +4,8 @@ mod find;
 pub use find::*;
 mod navigation;
 pub use navigation::*;
+mod page_text;
+pub use page_text::*;
 
 mod visibility;
 pub use visibility::*;
@@ -26,6 +28,9 @@ pub async fn browser_webview_reconcile(
         .filter(|_| misty_cef::previews::is(&request.id));
     let (bounds, scale) = presentation.map_or((bounds, 1.0), |shown| shown.fit(bounds));
     let id = request.id.clone();
+    if !crate::browser::bot_pages::may_show(&id, caller.window().label()) {
+        return Ok(false);
+    }
     let placed = crate::browser::cef_bridge::reconcile_tab(
         &app,
         caller.window().label(),

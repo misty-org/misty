@@ -1,6 +1,7 @@
 use crate::browser::*;
 
 pub(crate) fn close_account_views(app: &AppHandle) -> Result<(), String> {
+    crate::browser::chat_pages::forget_all();
     let state = app.state::<BrowserSessionState>();
     let mut ids: HashSet<String> = state
         .sessions

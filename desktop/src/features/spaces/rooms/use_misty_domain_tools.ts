@@ -1,19 +1,21 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import {
-  createDirectSpaceClients,
   createMistyToolRouter,
   jsonResult,
-  paginate,
+  requireCatalogAction,
   textResult,
+  VALID_DESKTOP_PAGES as CATALOG_VALID_DESKTOP_PAGES,
+  WINDOW_ACTION_HANDLERS,
+  WRITABLE_SETTING_ALLOWLIST,
   type AppControlHost,
-  type EditorHandler,
+  type DomainRouter,
+  type MistyToolContext,
   type NativeDomainHandler,
+  type WindowAction,
+  type WindowActionHandler,
 } from "@misty/runtime";
 import { notify } from "@misty/ui";
 import type { LocalToolHandler } from "@/features/agents";
-import { httpRequest } from "@/api/client/http";
-import { resolveRequiredAPIBase } from "@/api/client/request";
-import { readDeviceHeaders } from "@/api/client/device_headers";
 import { invoke } from "@/native";
 import {
   activeLayoutView,
@@ -36,65 +38,46 @@ import {
 import { spaceChatConversationPath } from "@/features/spaces/chat/chat_route";
 import { usePreviewTarget } from "@/features/work/preview_target";
 import {
-  effectiveValues,
+  resolveSetting,
+  settingDefinitions,
+  settingFits,
   useDevicePreferences,
   writeDevicePreference,
 } from "@/features/settings/preference_access";
+import { movedSettingsRoute } from "@/shared/lib/hub_route";
 import { openRouteEvent } from "@/shared/lib/open_route";
 import { errorText } from "@/shared/lib/format";
-import { draftForRun } from "@/features/spaces/chat/mcp_message_draft";
-import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import { announceArtifact } from "@/features/spaces/artifacts/artifact_events";
 import { agentOfRun } from "@/features/spaces/rooms/run_agent";
-import {
-  isOfficeAgentDomain,
-  isOfficeMutatingAction,
-  publishOfficeEditEvent,
-} from "./office_agent_sync";
 import {
   offerSpaceTools,
   serveSpaceTools,
   withdrawSpaceTools,
 } from "@/features/spaces/rooms/space_tool_server";
-import { runNotebookAction } from "@/features/spaces/page/page_actions";
-import { runWhiteboardAction } from "@/features/spaces/whiteboard/whiteboard_tools";
-import { createDocsEditorHandler, createSlidesEditorHandler } from "./office_collab";
-import { createSheetsEditorHandler } from "./office_sheets_editor";
-import { endJsonSessions } from "./json_room_tools";
+import { isLocalOrigin, livePreviews, previewAt } from "./live_previews";
 import { checkDomainOwner } from "./misty_domain_owner";
-import { roomKinds, roomPath } from "./room_kinds";
+import { roomPath } from "./room_kinds";
 import { statusControl } from "./status_control";
 
-export const ALLOWED_SETTING_KEYS: ReadonlySet<string> = new Set([
-  "appearance.theme",
-  "appearance.font_size",
-  "appearance.compact_sidebar",
-  "notifications.sound",
-]);
-
-export const VALID_DESKTOP_PAGES: ReadonlySet<string> = new Set([
-  "work",
-  "tasks",
-  "calendar",
-  "memory",
-  "hub",
-  "chats",
-  "library",
-  "mobile",
-  "settings",
-]);
+export const ALLOWED_SETTING_KEYS: ReadonlySet<string> = WRITABLE_SETTING_ALLOWLIST;
+/** What each of them takes, in the words the agent was given. */
+const SETTING_VALUES = String(
+  (
+    requireCatalogAction("app", "settings_update").input_schema.properties as Record<
+      string,
+      { description?: string }
+    >
+  ).value?.description ?? "",
+);
+export const VALID_DESKTOP_PAGES: ReadonlySet<string> = CATALOG_VALID_DESKTOP_PAGES;
 
 const REMOVED_DESKTOP_PAGES: ReadonlySet<string> = new Set([
-  "automations",
   "plugins",
   "activity",
   "shell",
   "editor",
-  "browser",
-  "files",
+  "chats",
+  "memory",
 ]);
-
-const LOCAL_PREVIEW_ORIGIN_RE = /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\]):([1-9]\d{3,4})$/;
 
 interface PaneTreeSummary {
   type: "leaf" | "split";
@@ -132,13 +115,6 @@ function summarizeDockNode(
   };
 }
 
-function isValidLocalPreviewOrigin(origin: string): boolean {
-  const match = LOCAL_PREVIEW_ORIGIN_RE.exec(origin);
-  if (!match || match[0] !== origin) return false;
-  const port = Number(match[1]);
-  return port >= 1024 && port <= 65535;
-}
-
 function isAllowedDesktopRoute(route: string): boolean {
   const cleanPath = (route.split(/[?#]/)[0] ?? route).replace(/\/+$/, "") || "/";
   const segments = cleanPath.split("/").filter(Boolean);
@@ -159,11 +135,20 @@ function routesMatch(existingRoute: string, targetRoute: string): boolean {
   return Boolean(cleanExisting && cleanExisting === cleanTarget && !targetRoute.includes("?"));
 }
 
+function normalizeBuildRoute(route: string): string {
+  if (route === "/work" || route === "/work/") return "/build";
+  if (route.startsWith("/work?")) return `/build${route.slice("/work".length)}`;
+  if (route.startsWith("/work#")) return `/build${route.slice("/work".length)}`;
+  if (route.startsWith("/work/")) return `/build${route.slice("/work".length)}`;
+  return route;
+}
+
 export function createAppControlHost(): AppControlHost {
-  const openRoute = (route: string, newTab = true) => {
+  const openRoute = (asked: string, newTab = true) => {
+    const route = normalizeBuildRoute(movedSettingsRoute(asked) ?? asked);
     if (!route.startsWith("/")) {
       throw new Error(
-        `Cannot open "${route}" with app.navigate: only in-app Misty routes starting with "/" are supported. Use browser tools (screen_open / browser_navigate) for external web URLs.`,
+        `Cannot open "${route}" with app.navigate: only in-app Misty routes starting with "/" are supported. Open other web addresses with browser_open.`,
       );
     }
     const cleanPath = (route.split(/[?#]/)[0] ?? route).replace(/\/+$/, "") || "/";
@@ -333,22 +318,24 @@ export function createAppControlHost(): AppControlHost {
     getSettings: (section) => {
       const state = useDevicePreferences.getState().state;
       if (!state) return { ready: false, values: {} };
-      const all = effectiveValues(state) as Record<string, unknown>;
-      if (!section) return { ready: true, values: all };
-      const needle = section.toLowerCase();
-      const filtered = Object.fromEntries(
-        Object.entries(all).filter(([k]) => k.toLowerCase().includes(needle)),
+      const needle = section?.toLowerCase() ?? "";
+      const values = Object.fromEntries(
+        settingDefinitions
+          .filter(({ id }) => id.toLowerCase().includes(needle))
+          .map(({ id }) => [id, resolveSetting(state, id).value]),
       );
-      return { ready: true, section, values: filtered };
+      return { ready: true, ...(section ? { section } : {}), values };
     },
     updateSettings: async (patch) => {
       const entries = Object.entries(patch);
-      for (const [key] of entries) {
+      for (const [key, value] of entries) {
         if (!ALLOWED_SETTING_KEYS.has(key)) {
           throw new Error(
             `Setting "${key}" cannot be modified by agents. Allowed settings: ${[...ALLOWED_SETTING_KEYS].join(", ")}.`,
           );
         }
+        if (!settingFits(key, value))
+          throw new Error(`${JSON.stringify(value)} is not a value of ${key}. ${SETTING_VALUES}`);
       }
       const updated: string[] = [];
       for (const [key, value] of entries) {
@@ -376,32 +363,6 @@ export function createAppControlHost(): AppControlHost {
   };
 }
 
-function createWhiteboardRouterHandler(runId: string): EditorHandler {
-  return async (action, input, ctx) => {
-    if (action === "list") {
-      const all = await artifactsAPI.list(ctx.spaceId);
-      return jsonResult(
-        paginate(
-          all.filter((a) => roomKinds.whiteboard.opens(a.name)),
-          input,
-        ),
-      );
-    }
-    if (action === "create") {
-      const raw = String(input.name ?? "Untitled.excalidraw").trim();
-      const name = /\.excalidraw$/i.test(raw) ? raw : `${raw}.excalidraw`;
-      const created = await artifactsAPI.create(
-        ctx.spaceId,
-        name,
-        new Blob([roomKinds.whiteboard.starter], { type: roomKinds.whiteboard.mime }),
-      );
-      announceArtifact(created);
-      return jsonResult(created);
-    }
-    return runWhiteboardAction(ctx.spaceId, runId, action, input);
-  };
-}
-
 const themeHandler: NativeDomainHandler = async (action, input) => {
   if (action === "get") {
     const snap = appThemeSnapshot();
@@ -409,14 +370,6 @@ const themeHandler: NativeDomainHandler = async (action, input) => {
       mode: cachedAppThemeMode() ?? snap.mode,
       resolved: snap.mode,
       themeId: snap.themeId,
-    });
-  }
-  if (action === "list") {
-    const snap = appThemeSnapshot();
-    return jsonResult({
-      themes: ["dark", "light", "system"],
-      active: cachedAppThemeMode() ?? snap.mode,
-      resolved: snap.mode,
     });
   }
   if (action === "set") {
@@ -441,13 +394,23 @@ const themeHandler: NativeDomainHandler = async (action, input) => {
   return textResult(`Unknown theme action "${action}".`, true);
 };
 
+const NO_SERVER =
+  "No terminal of the project open in Build runs a dev server that Misty can see. A server you started yourself opens with browser_open.";
+
 export const previewHandler: NativeDomainHandler = async (action, input) => {
   const target = usePreviewTarget.getState().target;
   if (action === "list") {
+    if (!target)
+      return jsonResult({
+        previews: [],
+        note: "No project is open in Build, so nothing is listed.",
+      });
+    const previews = await livePreviews(target);
     return jsonResult({
-      workspace: target?.workspace ?? null,
-      root: target?.root ?? null,
-      available: Boolean(target),
+      workspace: target.workspace,
+      root: target.root,
+      previews: previews.map(({ url, terminal }) => ({ url, terminal })),
+      ...(previews.length ? {} : { note: NO_SERVER }),
     });
   }
   if (action === "open") {
@@ -462,49 +425,149 @@ export const previewHandler: NativeDomainHandler = async (action, input) => {
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
       return textResult("Preview URLs must use http:// or https://.", true);
     }
-    if (!isValidLocalPreviewOrigin(parsed.origin)) {
+    if (!isLocalOrigin(parsed.origin)) {
       return textResult(
-        `Preview URL "${rawUrl}" must target localhost, 127.0.0.1, or [::1] on port 1024-65535. Use browser tools for external URLs.`,
+        `Preview URL "${rawUrl}" must target localhost, 127.0.0.1, or [::1] on port 1024-65535. Open other addresses with browser_open.`,
         true,
       );
     }
     if (!target) {
       return textResult(
-        "No focused Work workspace is active to host a live preview. Use browser tools (screen_open / browser_navigate) for general web pages.",
+        "No focused Build workspace is active to host a live preview. Open other web pages with browser_open.",
         true,
       );
     }
-    const rawTerminal = typeof input.terminalId === "string" ? input.terminalId.trim() : "";
-    const terminalId =
-      rawTerminal &&
-      rawTerminal.startsWith("mode-terminal-") &&
-      !rawTerminal.startsWith("mode-terminal-scratch-")
-        ? rawTerminal
-        : `mode-terminal-preview-${target.workspace}`;
+    // A preview belongs to the terminal that runs its server. Any other address would open a page that fails.
+    const running = await livePreviews(target);
+    const found = previewAt(running, parsed.origin);
+    if (!found)
+      return textResult(
+        running.length
+          ? `No terminal of this project runs a server at ${parsed.origin}. Running now: ${running.map((preview) => preview.url).join(", ")}.`
+          : NO_SERVER,
+        true,
+      );
+    if (usePreviewTarget.getState().target !== target)
+      return textResult("Another project was opened in Build meanwhile. Try again.", true);
     try {
-      target.open(terminalId, parsed.origin);
+      target.open(found.terminalId, found.url);
     } catch (reason) {
       return textResult(`Failed to open workspace preview: ${errorText(reason)}`, true);
     }
     return jsonResult({
-      opened: parsed.origin,
-      url: parsed.toString(),
-      terminalId,
+      opened: found.url,
       workspace: target.workspace,
+      ...(parsed.pathname + parsed.search === "/"
+        ? {}
+        : { note: "A preview starts on the server's first page. The owner can go on from there." }),
     });
   }
   return textResult(`Unknown preview action "${action}".`, true);
 };
 
-const router = createMistyToolRouter();
-const docsHandler = createDocsEditorHandler();
-const sheetsHandler = createSheetsEditorHandler();
-const slidesHandler = createSlidesEditorHandler();
-const appControl = createAppControlHost();
+const fallbackBuildHandler: NativeDomainHandler = () =>
+  textResult("Build controls are not connected in this window.", true);
 
-export function useMistyDomainTools(spaceId: string | undefined) {
+/**
+ * Exhaustive window action handler table typed against the generated `WindowAction` union.
+ * Missing any action in `app`, `build`, `theme`, or `preview` fails `tsc`.
+ */
+export function createWindowActionHandlers(
+  appControl: AppControlHost,
+  getBuildHandler: () => NativeDomainHandler = () => fallbackBuildHandler,
+): Record<WindowAction, WindowActionHandler> {
+  const withApp = (ctx: MistyToolContext): MistyToolContext => ({
+    ...ctx,
+    app: ctx.app ?? appControl,
+    native: {
+      build: getBuildHandler(),
+      theme: themeHandler,
+      preview: previewHandler,
+      ...ctx.native,
+    },
+  });
+  return {
+    "app.ui_state": (input, ctx) => WINDOW_ACTION_HANDLERS["app.ui_state"](input, withApp(ctx)),
+    "app.navigate": (input, ctx) => WINDOW_ACTION_HANDLERS["app.navigate"](input, withApp(ctx)),
+    "app.settings_get": (input, ctx) =>
+      WINDOW_ACTION_HANDLERS["app.settings_get"](input, withApp(ctx)),
+    "app.settings_update": (input, ctx) =>
+      WINDOW_ACTION_HANDLERS["app.settings_update"](input, withApp(ctx)),
+    "app.notify": (input, ctx) => WINDOW_ACTION_HANDLERS["app.notify"](input, withApp(ctx)),
+    "theme.get": (input, ctx) => themeHandler("get", input, ctx),
+    "theme.set": (input, ctx) => themeHandler("set", input, ctx),
+    "preview.list": (input, ctx) => previewHandler("list", input, ctx),
+    "preview.open": (input, ctx) => previewHandler("open", input, ctx),
+    "build.list_folders": (input, ctx) =>
+      (ctx.native?.build ?? getBuildHandler())("list_folders", input, withApp(ctx)),
+    "build.add_folder": (input, ctx) =>
+      (ctx.native?.build ?? getBuildHandler())("add_folder", input, withApp(ctx)),
+    "build.list_threads": (input, ctx) =>
+      (ctx.native?.build ?? getBuildHandler())("list_threads", input, withApp(ctx)),
+    "build.create_thread": (input, ctx) =>
+      (ctx.native?.build ?? getBuildHandler())("create_thread", input, withApp(ctx)),
+    "build.open_thread": (input, ctx) =>
+      (ctx.native?.build ?? getBuildHandler())("open_thread", input, withApp(ctx)),
+  };
+}
+
+let cachedRouter: DomainRouter<MistyToolContext> | null = null;
+let cachedAppControl: AppControlHost | null = null;
+let cachedWindowHandlers: Record<WindowAction, WindowActionHandler> | null = null;
+
+/**
+ * Lazily builds the window tool router (never at module load time).
+ * If construction fails, logs the error and returns `null` so the app keeps running
+ * with window tools reported as unavailable.
+ */
+export function loadWindowToolRouter(
+  buildRouter: () => DomainRouter<MistyToolContext> = createMistyToolRouter,
+): DomainRouter<MistyToolContext> | null {
+  if (buildRouter === createMistyToolRouter && cachedRouter) {
+    return cachedRouter;
+  }
+  try {
+    const router = buildRouter();
+    if (buildRouter === createMistyToolRouter) {
+      cachedRouter = router;
+    }
+    return router;
+  } catch (err) {
+    console.error("[useMistyDomainTools] Failed to initialize window tool router:", err);
+    return null;
+  }
+}
+
+let cachedBuildHandler: () => NativeDomainHandler = () => fallbackBuildHandler;
+
+export function useMistyDomainTools(
+  spaceId: string | undefined,
+  buildHandler?: NativeDomainHandler,
+) {
+  const spaceIdRef = useRef(spaceId);
+  spaceIdRef.current = spaceId;
+  const buildHandlerRef = useRef(buildHandler);
+  buildHandlerRef.current = buildHandler;
+  cachedBuildHandler = () => buildHandlerRef.current ?? fallbackBuildHandler;
+
   useEffect(() => {
-    if (!spaceId) return undefined;
+    const router = loadWindowToolRouter();
+    if (!router) {
+      void invoke("space_tools_withdraw").catch(() => undefined);
+      return undefined;
+    }
+
+    if (!cachedAppControl) {
+      cachedAppControl = createAppControlHost();
+    }
+    if (!cachedWindowHandlers) {
+      cachedWindowHandlers = createWindowActionHandlers(cachedAppControl, () =>
+        cachedBuildHandler(),
+      );
+    }
+    const appControl = cachedAppControl;
+    const windowHandlers = cachedWindowHandlers;
+
     const lifetime = new AbortController();
     const stopServing = serveSpaceTools();
     const defs = router.tools();
@@ -512,82 +575,25 @@ export function useMistyDomainTools(spaceId: string | undefined) {
 
     for (const def of defs) {
       handlers[`app.misty.${def.name}`] = async ({ input, runId, signal }) => {
-        const action = typeof input.action === "string" ? input.action.trim() : "";
-        const draftMessage =
-          def.name === "spaces" && action === "message_send"
-            ? draftForRun(runId, spaceId, signal, lifetime.signal)
-            : undefined;
-        const current = await checkDomainOwner(runId, spaceId, signal, lifetime.signal);
+        const current = await checkDomainOwner(runId, signal, lifetime.signal);
         const agent = await agentOfRun(runId).catch(() => null);
-        const apiBase = await resolveRequiredAPIBase();
         current();
-        const clients = createDirectSpaceClients({
-          server: apiBase,
-          spaceId,
-          fetch: (...args) => {
-            current();
-            return httpRequest(...args);
-          },
-          headers: () => {
-            current();
-            return readDeviceHeaders();
-          },
-        });
-        const result = await router.call(def.name, input, {
-          spaceId,
+        return router.call(def.name, input, {
+          spaceId: spaceIdRef.current ?? "",
           agent,
-          draftMessage,
-          clients,
           app: appControl,
+          windowHandlers,
           native: {
+            build: cachedBuildHandler(),
             theme: themeHandler,
             preview: previewHandler,
           },
-          editors: {
-            docs: docsHandler,
-            sheets: sheetsHandler,
-            slides: slidesHandler,
-            notebook: (name, given, ctx) =>
-              runNotebookAction(
-                String(given.spaceId ?? "").trim() || ctx.spaceId,
-                runId,
-                name,
-                given,
-              ),
-            whiteboard: createWhiteboardRouterHandler(runId),
-          },
         });
-        if (
-          !result.isError &&
-          isOfficeAgentDomain(def.name) &&
-          isOfficeMutatingAction(def.name, action)
-        ) {
-          const artifactId =
-            typeof input.artifactId === "string"
-              ? input.artifactId
-              : typeof input.document === "string"
-                ? input.document
-                : typeof input.deck === "string"
-                  ? input.deck
-                  : typeof input.sheet === "string"
-                    ? input.sheet
-                    : undefined;
-          publishOfficeEditEvent({
-            spaceId,
-            domain: def.name,
-            artifactId,
-            action,
-            runId,
-            timestamp: Date.now(),
-          });
-        }
-        return result;
       };
     }
 
     offerSpaceTools(handlers);
     void invoke("space_tools_offer", {
-      spaceId,
       tools: defs.map((d) => ({
         name: d.name,
         description: d.description,
@@ -600,8 +606,7 @@ export function useMistyDomainTools(spaceId: string | undefined) {
       lifetime.abort();
       withdrawSpaceTools(Object.keys(handlers));
       void invoke("space_tools_withdraw").catch(() => undefined);
-      endJsonSessions(spaceId);
       stopServing();
     };
-  }, [spaceId]);
+  }, []);
 }

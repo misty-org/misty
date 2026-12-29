@@ -1,29 +1,22 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Zap } from "lucide-react";
-import { MenuRadioGroup, MenuRadioItem, type ActionBarItem, type devicePlatform } from "@misty/ui";
-import { invoke } from "@/native/invoke";
-import { resolveEngineMode, type EngineModeOption } from "@misty/work/engines/engine_modes";
+import { useEffect, useMemo, useState } from "react";
+import type { ActionBarItem, PathLineSegment, devicePlatform } from "@misty/ui";
 import {
-  composerPicker,
+  mistyModes,
+  resolveEngineMode,
+  type EngineModeOption,
+} from "@misty/work/engines/engine_modes";
+import {
   engineModeItem,
   modelEffortItem,
   useEngineModels,
+  useEngineSpeed,
   useChatChoices,
   useComposerChoices,
   useEngineModes,
   usePermissionMode,
   useCollaborationStore,
 } from "@/features/agents/composer_controls";
-import {
-  fastSpeed,
-  mistyEngine,
-  modelNamed,
-  runsFast,
-  usablePick,
-  withSpeed,
-  type EngineModel,
-  type EngineSpeedSettings,
-} from "@misty/work/engines/engine_models";
+import { mistyEngine, modelNamed, usablePick } from "@misty/work/engines/engine_models";
 import { resolveProjectTarget, useRemoteTargetHealth } from "@/features/remote-projects";
 import { parseRemoteFolder } from "@misty/work/project/remote_folder";
 import { useAgentsOn } from "./elsewhere/agents_elsewhere";
@@ -37,58 +30,12 @@ export interface WorkLocalDevice {
   label: string;
 }
 
-function useEngineSpeedControl(
-  engine: string | undefined,
-  model: EngineModel | undefined,
-  disabled: boolean,
-): ActionBarItem | null {
-  const fast = fastSpeed(engine, model);
-  const offered = Boolean(fast);
-  const [settings, setSettings] = useState<EngineSpeedSettings>();
-  useEffect(() => {
-    if (!offered) return;
-    let active = true;
-    void invoke<EngineSpeedSettings>("engine_settings_get")
-      .then((next) => {
-        if (active) setSettings(next);
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [offered]);
-  if (!engine || !fast || !settings) return null;
-  const isFast = runsFast(engine, settings, fast.tier);
-  const setFast = (next: boolean) => {
-    const changed = withSpeed(engine, settings, fast.tier, next);
-    setSettings(changed);
-    void invoke("engine_settings_set", { settings: changed }).catch(() => setSettings(settings));
-  };
-  return composerPicker({
-    id: "speed",
-    icon: Zap,
-    name: "Speed",
-    value: isFast ? fast.label || "Fast" : "Normal",
-    priority: 4,
-    disabled,
-    rows: (
-      <MenuRadioGroup
-        value={isFast ? "fast" : "normal"}
-        onValueChange={(value) => setFast(value === "fast")}
-      >
-        <MenuRadioItem value="normal" label="Normal" />
-        <MenuRadioItem value="fast" icon={Zap} label={fast.label || "Fast"} />
-      </MenuRadioGroup>
-    ),
-  });
-}
-
 const noModes: EngineModeOption[] = [];
 
 /**
- * Shared engine-aware runtime controls for Work page composers:
- * left side: Model, Effort, Speed, Mode (all pulled from the active engine provider);
- * right side: Device (`WorkspaceDeviceMenu`).
+ * What every chat with an agent has around its message box, read from the agent itself: the mode as
+ * an icon at the bar's start, the model with its effort and speed at its end, and the computer it
+ * runs on as the first part of the line under the box.
  */
 export function useWorkComposerControls(input: {
   account: string;
@@ -104,9 +51,13 @@ export function useWorkComposerControls(input: {
   needsCommandLock?: boolean;
   requiredSiteOrigins?: readonly string[];
   disabled?: boolean;
+  /** Render the single-engine Model picker in this hook. Set false when a caller provides a multi-provider picker. */
+  includeModel?: boolean;
+  /** Show the permission mode label alongside its icon (and fall back to standard modes while loading). */
+  showModeLabel?: boolean;
 }): {
   items: ActionBarItem[];
-  deviceControl: ReactNode;
+  device: PathLineSegment;
   deviceReadiness: DeviceReadiness;
 } {
   const {
@@ -122,6 +73,8 @@ export function useWorkComposerControls(input: {
     needsCommandLock,
     requiredSiteOrigins,
     disabled = false,
+    includeModel = true,
+    showModeLabel = false,
   } = input;
   const [deviceReadiness, setDeviceReadiness] = useState<DeviceReadiness>({
     canSend: true,
@@ -140,7 +93,13 @@ export function useWorkComposerControls(input: {
   const models = hostId ? there?.models : modelsHere;
   const choices = useChatChoices(conversationId);
   const modesHere = useEngineModes(engine);
-  const modes = hostId ? (there?.modes ?? noModes) : modesHere;
+  const modes = hostId
+    ? (there?.modes ?? noModes)
+    : modesHere.length >= 2
+      ? modesHere
+      : showModeLabel
+        ? mistyModes
+        : modesHere;
   const savedMode = usePermissionMode(conversationId);
   const planning = useCollaborationStore((s) =>
     conversationId ? s.modeFor(conversationId) === "plan" : s.draftMode === "plan",
@@ -162,33 +121,32 @@ export function useWorkComposerControls(input: {
     return modelNamed(models, currentId);
   }, [engine, models, choices.model]);
 
-  // The faster speeds are a setting of this computer's own agents.
-  const speedItem = useEngineSpeedControl(hostId ? undefined : engine, currentModel, disabled);
+  const speed = useEngineSpeed(hostId || !includeModel ? undefined : engine, currentModel);
 
   const items = useMemo<ActionBarItem[]>(() => {
     const out: ActionBarItem[] = [];
-    const choosable = !hostId || Boolean(models?.length);
+    const modeItem = engineModeItem({
+      conversationId,
+      modes,
+      current: currentMode,
+      disabled,
+      showLabel: showModeLabel,
+    });
+    if (modeItem) out.push(modeItem);
+
+    const choosable = includeModel && (!hostId || Boolean(models?.length));
     const modelItem = !choosable
       ? null
       : modelEffortItem({
           accountId: account,
           conversationId,
           engine,
+          speed,
           models,
           choices,
           disabled,
         });
     if (modelItem) out.push(modelItem);
-
-    if (speedItem) out.push(speedItem);
-
-    const modeItem = engineModeItem({
-      conversationId,
-      modes,
-      current: currentMode,
-      disabled,
-    });
-    if (modeItem) out.push(modeItem);
 
     return out;
   }, [
@@ -199,9 +157,11 @@ export function useWorkComposerControls(input: {
     disabled,
     engine,
     hostId,
+    includeModel,
     models,
     modes,
-    speedItem,
+    showModeLabel,
+    speed,
   ]);
 
   const { label: hostName, online } = health;
@@ -220,7 +180,7 @@ export function useWorkComposerControls(input: {
     }),
     [engine, needsBrowser, needsCommandLock, requiredSiteOrigins, workspaceId],
   );
-  const deviceControl = useMemo<ReactNode>(
+  const control = useMemo(
     () => (
       <WorkspaceDeviceMenu
         scope={scope}
@@ -230,7 +190,6 @@ export function useWorkComposerControls(input: {
         folderHere={folderHere}
         localDevice={localDevice}
         requirements={requirements}
-        iconOnly={false}
         disabled={disabled}
         onReadinessChange={setDeviceReadiness}
       />
@@ -247,5 +206,6 @@ export function useWorkComposerControls(input: {
     ],
   );
 
-  return { items, deviceControl, deviceReadiness };
+  const device = { id: "device", label: deviceReadiness.label, control };
+  return { items, device, deviceReadiness };
 }

@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useHostsStore } from "@/features/account";
 import { useServerConversations, useSessionRegistry } from "@/features/sessions";
-import { useCurrentDeviceId } from "@/desktop/shell/DesktopLayout/workbench/bot_registry";
+import { useCurrentDeviceId } from "@/features/account/remote_devices";
 import { workspaceChatId } from "./workspace_agent_profile";
 
 /**

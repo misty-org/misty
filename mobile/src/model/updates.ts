@@ -1,7 +1,12 @@
 import { tellConnectionBack } from "@misty/ui-native";
+import { botConversationTopic } from "@misty/work/bots/bot_conversations";
+import { waitingTopic } from "@misty/work/bots/waiting";
+import { permissionsTopic } from "@misty/work/permissions/permissions_api";
 import { coalescedReload, resetCoalescedReloads } from "@misty/work/realtime/coalesced_reload";
 import type { SpaceEvent } from "@misty/work/realtime/live_types";
+import { runsTopic } from "@misty/work/runs/owner_runs";
 import { messageFromSpaceEvent, patchedBySpaceEvent } from "@misty/work/spaces/message_list";
+import { sharedWorkspaceTopic } from "@misty/work/spaces/shared_workspaces";
 import { isReset, onAccountEvent, startAccountEvents, type AccountEvent } from "./account_events";
 import { useAccount } from "./account_store";
 import { useBots } from "./bot_store";
@@ -11,8 +16,9 @@ import { defaultChatId } from "./chat_types";
 import { useDeviceTrust } from "./device_trust_store";
 import { useLibrary } from "./library_store";
 import { onLiveLost, onLiveMessage, onLiveOpen, onMissedEvents, onSpaceEvent, startLive } from "./live";
-import { useMemory } from "./memory_store";
 import { onScreen } from "./on_screen";
+import { reloadPermissions } from "./permission_store";
+import { reloadShared, takeSharedEvent, useShared } from "./shared_store";
 import { useSpaces } from "./space_store";
 import { useStore } from "./store";
 import { useTasks } from "./task_store";
@@ -111,6 +117,10 @@ function takeSpaceEvent(event: SpaceEvent) {
     }
     case "agent":
       return reloadBots();
+    case permissionsTopic:
+      return soon(`permissions:${spaceId}`, 300, () => reloadPermissions(spaceId));
+    case sharedWorkspaceTopic:
+      return takeSharedEvent(spaceId, { workspaceId: text(payload.workspace_id), chatId: text(payload.chat_id), turnId: text(payload.turn_id) }, soon);
     default:
       return useSpaces.getState().records?.[spaceId] && type !== "space.deleted" ? reloadSpace(spaceId) : reloadSpaces();
   }
@@ -144,6 +154,9 @@ function takeMessageType(message: Record<string, unknown>) {
       if (message.action === "library.changed") return reloadLibrary(spaceId);
       if (message.action === "personal_agent.changed") return reloadBots();
       return reloadSpaces();
+    case "status":
+    case "host.presence":
+      return reloadSharedPresence();
     case "device.presence": {
       const online = message.online === true;
       useStore.setState(({ computers }) => ({
@@ -151,6 +164,7 @@ function takeMessageType(message: Record<string, unknown>) {
       }));
       // A computer that just woke may be a new one, or have other workspaces than before.
       if (online) reloadComputers();
+      reloadSharedPresence();
       return;
     }
     case "device.main":
@@ -159,6 +173,12 @@ function takeMessageType(message: Record<string, unknown>) {
   }
 }
 
+const reloadSharedPresence = () => {
+  const spaceId = useChats.getState().spaceId;
+  if (spaceId && useShared.getState().bySpace[spaceId]) {
+    soon(`shared presence:${spaceId}`, 1500, () => useShared.getState().load(spaceId));
+  }
+};
 const reloadComputers = () => {
   soon("computers", 300, () => useStore.getState().loadComputers());
   soon("workspaces", 300, () => useWorkspaceList.getState().load());
@@ -168,6 +188,11 @@ const reloadBots = () => {
   for (const id of onScreen("bot")) soon(`bot:${id}`, 300, () => useBots.getState().loadBotDetails(id));
   if (onScreen("bot_groups").length) soon("bot groups", 300, () => useBots.getState().loadGroups());
   for (const id of onScreen("bot_group")) soon(`bot group:${id}`, 300, () => useBots.getState().loadGroupMessages(id));
+};
+/** What waits for the person, and what a Bot or an agent asks. */
+const reloadWaiting = () => {
+  soon("waiting", 300, () => useBots.getState().loadWaiting());
+  soon("bot questions", 300, () => useBots.getState().loadQuestions());
 };
 const reloadWork = () => again("work", () => useStore.getState().loadAll());
 
@@ -186,7 +211,8 @@ function reloadAccount() {
   reloadBots();
   again("devices", () => useDeviceTrust.getState().load());
   if (useCalendar.getState().loaded) again("calendar", () => useCalendar.getState().loadWeek());
-  if (useMemory.getState().loaded) again("memory", () => useMemory.getState().load());
+  again("permissions", () => reloadPermissions());
+  again("shared", reloadShared);
 }
 
 function takeAccountEvent(event: AccountEvent) {
@@ -196,6 +222,15 @@ function takeAccountEvent(event: AccountEvent) {
     case "conversation":
     case "queued_message":
       return id ? takeConversation(id) : reloadWork();
+    case botConversationTopic:
+      return soon("bot conversations", 300, () => useBots.getState().loadConversations());
+    case waitingTopic:
+    case "bot_question":
+      return reloadWaiting();
+    case runsTopic:
+      return soon("runs", 300, () => useBots.getState().loadRuns());
+    case permissionsTopic:
+      return soon("permissions", 300, () => reloadPermissions());
     case "workspaces":
       return soon("workspaces", 300, () => useWorkspaceList.getState().load());
     case "calendar":
@@ -204,9 +239,6 @@ function takeAccountEvent(event: AccountEvent) {
       // The calendar keeps the pages its events hold. Only one it has needs to be read again.
       if (useCalendar.getState().pagesById[id]) again(`page:${id}`, () => useCalendar.getState().loadPage(id));
       return;
-    case "memory":
-    case "memory_file":
-      return soon("memory", 300, () => useMemory.getState().load());
     case "security.new_sign_in":
     case "security.session_revoked":
     case "security.second_factor_changed":
@@ -226,7 +258,6 @@ function reloadFailed() {
   if (useBots.getState().problem) reloadBots();
   if (useDeviceTrust.getState().problem) again("devices", () => useDeviceTrust.getState().load());
   if (useCalendar.getState().problem) again("calendar", () => useCalendar.getState().loadWeek());
-  if (useMemory.getState().problem) again("memory", () => useMemory.getState().load());
   tellConnectionBack();
 }
 

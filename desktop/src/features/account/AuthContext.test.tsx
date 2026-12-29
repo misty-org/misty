@@ -109,7 +109,7 @@ vi.mock("@/features/account/native-session", () => {
     signOut: mocks.signOut,
     saveAuthenticatedUser: mocks.saveAuthenticatedUser,
     status: {
-      current_user: null,
+      currentUser: null,
     },
   };
   return {
@@ -126,7 +126,7 @@ vi.mock("@/shell", () => {
     signOut: mocks.signOut,
     saveAuthenticatedUser: mocks.saveAuthenticatedUser,
     status: {
-      current_user: null,
+      currentUser: null,
     },
   };
   return {

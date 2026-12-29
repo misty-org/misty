@@ -32,47 +32,6 @@ fn a_tool_without_a_visibility_list_is_seen_by_everyone() {
 }
 
 #[test]
-fn arguments_in_any_key_order_share_one_key() {
-    let a = json!({ "b": 1, "a": { "z": [ { "y": 1, "x": 2 } ], "c": null } });
-    let b = json!({ "a": { "c": null, "z": [ { "x": 2, "y": 1 } ] }, "b": 1 });
-    assert_eq!(result_key("c", "t", &a), result_key("c", "t", &b));
-    assert_ne!(result_key("c", "t", &a), result_key("c", "u", &a));
-    assert_eq!(canonical(&json!([3, "x"])), json!([3, "x"]));
-}
-
-#[test]
-fn a_remembered_result_is_found_again_and_replaced_by_a_newer_one() {
-    let args = json!({ "q": "views-test-1" });
-    remember("views-conn", "search", &args, &json!({ "n": 1 }));
-    remember("views-conn", "search", &args, &json!({ "n": 2 }));
-    assert_eq!(
-        recall("views-conn", "search", &args),
-        Some(json!({ "n": 2 }))
-    );
-    let held = results().lock().unwrap();
-    let key = result_key("views-conn", "search", &args);
-    assert_eq!(held.iter().filter(|(seen, _)| seen == &key).count(), 1);
-    drop(held);
-    let args = json!({ "q": "views-test-big" });
-    remember(
-        "views-conn",
-        "big",
-        &args,
-        &json!("z".repeat(RESULT_LIMIT + 1)),
-    );
-    assert!(recall("views-conn", "big", &args).is_none());
-    for n in 0..RESULTS_KEPT + 5 {
-        remember("views-cap", "t", &json!({ "n": n }), &json!(n));
-    }
-    assert!(results().lock().unwrap().len() <= RESULTS_KEPT);
-    assert!(recall("views-cap", "t", &json!({ "n": 0 })).is_none());
-    assert_eq!(
-        recall("views-cap", "t", &json!({ "n": RESULTS_KEPT + 4 })),
-        Some(json!(RESULTS_KEPT + 4))
-    );
-}
-
-#[test]
 fn the_mime_type_matches_without_spaces_or_case() {
     assert!(same_mime("text/html;profile=mcp-app"));
     assert!(same_mime("TEXT/HTML; profile=MCP-APP"));

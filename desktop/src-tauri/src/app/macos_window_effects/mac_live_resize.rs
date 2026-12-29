@@ -1,15 +1,13 @@
-#![allow(unexpected_cfgs)]
-#![allow(deprecated)]
-
 use std::cell::{Cell, RefCell};
+use std::ffi::c_void;
 use std::rc::Rc;
 
-use cocoa::{base::id, foundation::NSString};
 use misty_cef::chrome::{resize_pages_on_ui_thread, ResizePhase};
-use objc::{class, msg_send, sel, sel_impl};
 use objc2::rc::Retained;
+use objc2::runtime::AnyObject;
+use objc2::{class, msg_send};
 use objc2_app_kit::{NSAutoresizingMaskOptions, NSView, NSWindow};
-use objc2_foundation::NSSize;
+use objc2_foundation::{NSSize, NSString};
 use tauri::{AppHandle, Emitter};
 
 const PARKED_X: f64 = -10_000.0;
@@ -20,7 +18,7 @@ struct SatOut {
     views: Vec<(Retained<NSView>, NSAutoresizingMaskOptions)>,
 }
 
-unsafe fn sit_out(window: id) -> Option<SatOut> {
+unsafe fn sit_out(window: *mut AnyObject) -> Option<SatOut> {
     let window: &NSWindow = (window as *const NSWindow).as_ref()?;
     let parent = window.contentView()?;
     let mut views = Vec::new();
@@ -65,8 +63,8 @@ pub fn install(app: &AppHandle) {
     let tracking = Rc::new(Cell::new(0usize));
     let start_window = tracking.clone();
     let resizing_window = tracking.clone();
-    let start = block2::RcBlock::new(move |notification: *mut std::ffi::c_void| unsafe {
-        let window: id = msg_send![notification as id, object];
+    let start = block2::RcBlock::new(move |notification: *mut c_void| unsafe {
+        let window: *mut AnyObject = msg_send![notification as *mut AnyObject, object];
         let Some(mut out) = sit_out(window) else {
             return;
         };
@@ -77,17 +75,17 @@ pub fn install(app: &AppHandle) {
         *started.borrow_mut() = Some(out);
         start_window.set(window as usize);
     });
-    let resize = block2::RcBlock::new(move |notification: *mut std::ffi::c_void| unsafe {
+    let resize = block2::RcBlock::new(move |notification: *mut c_void| unsafe {
         if resizing_window.get() == 0 {
             return;
         }
-        let window: id = msg_send![notification as id, object];
+        let window: *mut AnyObject = msg_send![notification as *mut AnyObject, object];
         if resizing_window.get() == window as usize {
             let _ = resize_pages_on_ui_thread(window as usize, ResizePhase::Update);
         }
     });
-    let end = block2::RcBlock::new(move |notification: *mut std::ffi::c_void| unsafe {
-        let window: id = msg_send![notification as id, object];
+    let end = block2::RcBlock::new(move |notification: *mut c_void| unsafe {
+        let window: *mut AnyObject = msg_send![notification as *mut AnyObject, object];
         if tracking.get() != window as usize {
             return;
         }
@@ -100,27 +98,31 @@ pub fn install(app: &AppHandle) {
         }
     });
     unsafe {
-        let center: id = msg_send![class!(NSNotificationCenter), defaultCenter];
-        let name =
-            NSString::alloc(cocoa::base::nil).init_str("NSWindowWillStartLiveResizeNotification");
-        let _: id = msg_send![center,
-            addObserverForName: name
-            object: cocoa::base::nil
-            queue: cocoa::base::nil
-            usingBlock: &*start as *const _ as id];
-        let name = NSString::alloc(cocoa::base::nil).init_str("NSWindowDidResizeNotification");
-        let _: id = msg_send![center,
-            addObserverForName: name
-            object: cocoa::base::nil
-            queue: cocoa::base::nil
-            usingBlock: &*resize as *const _ as id];
-        let name =
-            NSString::alloc(cocoa::base::nil).init_str("NSWindowDidEndLiveResizeNotification");
-        let _: id = msg_send![center,
-            addObserverForName: name
-            object: cocoa::base::nil
-            queue: cocoa::base::nil
-            usingBlock: &*end as *const _ as id];
+        let center: *mut AnyObject = msg_send![class!(NSNotificationCenter), defaultCenter];
+        let nil: *mut AnyObject = std::ptr::null_mut();
+        for (name, block) in [
+            (
+                "NSWindowWillStartLiveResizeNotification",
+                &*start as *const _ as *const c_void,
+            ),
+            (
+                "NSWindowDidResizeNotification",
+                &*resize as *const _ as *const c_void,
+            ),
+            (
+                "NSWindowDidEndLiveResizeNotification",
+                &*end as *const _ as *const c_void,
+            ),
+        ] {
+            let name = NSString::from_str(name);
+            let _: *mut AnyObject = msg_send![
+                center,
+                addObserverForName: &*name,
+                object: nil,
+                queue: nil,
+                usingBlock: block
+            ];
+        }
     }
     std::mem::forget(start);
     std::mem::forget(resize);

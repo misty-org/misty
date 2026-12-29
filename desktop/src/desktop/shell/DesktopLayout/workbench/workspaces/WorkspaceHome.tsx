@@ -1,11 +1,10 @@
-import { ArchiveRestore, PanelsTopLeft } from "lucide-react";
+import { PanelsTopLeft } from "lucide-react";
 import { EmptyState } from "@misty/ui";
 import type { Space } from "@/features/spaces";
-import { parseBotWorkspaceId } from "@/features/sessions";
-import { requestWorkspace, updateLocalWorkspace, useWorkspaceCatalog } from "./catalog";
+import { ArchivedWorkspace } from "./ArchivedWorkspace";
+import { moveWorkspacesToSpace, requestWorkspace, useWorkspaceCatalog } from "./catalog";
 import { sessionKey } from "./workspace_sessions";
 import { WorkspaceBody } from "./WorkspaceBody";
-import { BotThreadView } from "./BotThreadView";
 
 export function WorkspaceHome({
   scope,
@@ -19,37 +18,36 @@ export function WorkspaceHome({
   tabId?: string;
 }) {
   const { items } = useWorkspaceCatalog(scope);
-  const botId = parseBotWorkspaceId(id);
-  if (botId) {
-    return <BotThreadView key={`bot:${botId}`} botId={botId} />;
-  }
   const entry = items.find((item) => item.id === id);
-  if (!entry || entry.archived)
+  if (!entry)
     return (
       <EmptyState
-        icon={entry ? ArchiveRestore : PanelsTopLeft}
-        title={entry ? "This workspace is archived" : "Workspace unavailable on this computer"}
-        action={
-          entry
-            ? {
-                label: "Restore workspace",
-                onClick: () => updateLocalWorkspace(scope, id, { archived: false }),
-              }
-            : {
-                label: "Switch workspace",
-                onClick: () => requestWorkspace.run(scope, { kind: "switch" }),
-              }
-        }
+        icon={PanelsTopLeft}
+        title="Workspace unavailable on this computer"
+        action={{
+          label: "Switch workspace",
+          onClick: () => requestWorkspace.run(scope, { kind: "switch" }),
+        }}
       />
     );
+  const archived = entry.archived
+    ? {
+        line: entry.leftSpace
+          ? `This workspace was in ${entry.leftSpace}. You can read it, or bring it into ${space?.name ?? "this Space"}.`
+          : "This workspace is archived. You can read it, or bring it back.",
+        restore: () => moveWorkspacesToSpace(scope, [id], space?.id ?? null),
+      }
+    : null;
   return (
-    <WorkspaceBody
-      key={sessionKey(scope, id)}
-      entry={entry}
-      entries={items}
-      scope={scope}
-      space={space}
-      tabId={tabId}
-    />
+    <ArchivedWorkspace value={archived}>
+      <WorkspaceBody
+        key={sessionKey(scope, id)}
+        entry={entry}
+        entries={items}
+        scope={scope}
+        space={space}
+        tabId={tabId}
+      />
+    </ArchivedWorkspace>
   );
 }

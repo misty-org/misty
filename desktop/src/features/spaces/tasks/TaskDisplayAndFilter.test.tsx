@@ -13,7 +13,6 @@ afterEach(cleanup);
 
 const baseDisplay: TaskDisplay = {
   layout: "list",
-  scheduleLayout: "calendar",
   groupBy: "status",
   sort: manualSort,
   hidden: [],

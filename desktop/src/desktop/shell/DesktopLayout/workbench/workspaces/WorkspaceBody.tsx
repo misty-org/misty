@@ -7,8 +7,16 @@ import { useWorkspacePreview } from "./WorkspacePreview";
 import { useFileCommands } from "./files/use_file_commands";
 import { useWatchedCheckout } from "./files/watch_checkout";
 import { useWorkspaceFileTarget } from "./files/workspace_file_target";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { notify, type ResourceSession, type WorkspaceEntry } from "@misty/ui";
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Archive } from "lucide-react";
+import {
+  ChannelHeader,
+  EmptyState,
+  notify,
+  type ResourceSession,
+  type WorkspaceEntry,
+} from "@misty/ui";
+import { ArchivedWorkspace } from "./ArchivedWorkspace";
 import { ChatQuadrants, EmptyChatQuadrant } from "./ChatQuadrants";
 import { chatOf, chatSplitActions } from "./chat_split";
 import {
@@ -29,12 +37,7 @@ import { useWorkspaceFolder, useVerifiedFolder, readWorkspaceFolder } from "./wo
 import { chatFolder } from "./elsewhere/chat_folder";
 import { worktreesChanged, requestWorkspace, updateLocalWorkspace } from "./catalog";
 import { useWorkspaceSessions } from "./use_workspace_sessions";
-import {
-  isWorkspaceAgentSession,
-  sessionIds,
-  sessionKey,
-  rememberSession,
-} from "./workspace_sessions";
+import { isTerminalFreeChat, sessionIds, sessionKey, rememberSession } from "./workspace_sessions";
 import {
   closeExecutionHostTerminal,
   isSshBridgeTarget,
@@ -64,13 +67,6 @@ import { useWorkspaceAgentLauncher } from "./use_workspace_agent_launcher";
 import { useChatDrafts } from "./use_chat_drafts";
 import { takeWaitingDraft, useWaitingDraft } from "./work_draft";
 import { WorkspaceChatTabs } from "./WorkspaceChatTabs";
-import {
-  DockSlot,
-  RetainedTerminals,
-  TerminalSlot,
-  createTerminalDock,
-  isScopedTerminalId,
-} from "./RetainedTerminals";
 import { WorkspaceSessionView } from "./WorkspaceSessionView";
 import { WorkspaceAgentChat } from "./WorkspaceAgentChat";
 
@@ -88,6 +84,7 @@ export function WorkspaceBody({
   space?: Space;
 }) {
   const spaceId = space?.id ?? "";
+  const archived = useContext(ArchivedWorkspace);
   const project = (useTeamListResource(spaceId).data ?? []).find(
     (item) =>
       !!space && item.space_id === space.id && item.id === entry.projectId && !item.archived_at,
@@ -159,8 +156,6 @@ export function WorkspaceBody({
     !shown || busy || verified.busy,
     simulator,
   );
-  const [dock] = useState(createTerminalDock);
-  const [selectedAgentTerminal, selectAgentTerminal] = useState<string>();
   const mounted = useRef(false);
   const key = sessionKey(scope, entry.id);
   useLayoutEffect(() => {
@@ -202,7 +197,6 @@ export function WorkspaceBody({
   }, [filesOpen, changesOpen, terminalOpen]);
   const folder = verified.folder?.path ?? checkout;
   const showShell = (id: string, title: string, fallback = "") => {
-    selectAgentTerminal(id);
     showWorkspaceShell(scope, entry.id, {
       id,
       title,
@@ -227,7 +221,7 @@ export function WorkspaceBody({
     const ids = new Set(sessionIds(key));
     const running = ids.size ? await readResourceSessions(scope).catch(() => []) : [];
     if (!mounted.current) return false;
-    const last = running.find((item) => ids.has(item.id) && !isWorkspaceAgentSession(item));
+    const last = running.find((item) => ids.has(item.id));
     return !!(await launch(
       last ?? (verified.folder || executionHost !== "local" ? "project" : "scratch"),
     ));
@@ -259,7 +253,7 @@ export function WorkspaceBody({
         }
         id = await openLinkedTerminal(scope, checkout, current);
       } else {
-        if (isWorkspaceAgentSession(action)) {
+        if (isTerminalFreeChat(action.id)) {
           showWorkspaceSession(scope, entry.id, chatOf(action));
           return;
         }
@@ -310,13 +304,7 @@ export function WorkspaceBody({
       workspaceTerminalTool({
         scope,
         workspaceId: entry.id,
-        folder,
-        dock,
         shells,
-        // The Toolkit's Terminal is the workspace's own shells. An agent's CLI is a tab.
-        agent: undefined,
-        selectedAgent: selectedAgentTerminal,
-        selectAgent: selectAgentTerminal,
         waiting: verified.busy || busy,
         onStart: startShell,
         onGone: closeShell,
@@ -339,22 +327,9 @@ export function WorkspaceBody({
       busy={busy || launcher.launching}
       onManageEngines={() => openSettings("engines-clis")}
       onSelect={(item) => {
-        if (!isWorkspaceAgentSession(item)) return void launch(item);
         showWorkspaceSession(scope, entry.id, chatOf(item));
       }}
       onDock={canDock ? (item) => void dockPanel(scope, entry.id, chatOf(item)) : undefined}
-      onStartTerminal={
-        // An agent on another computer has no terminal here, so its tabs are chats.
-        launcher.elsewhere
-          ? undefined
-          : (engine) =>
-              void launcher.start(engine, "", undefined, "terminal").catch((cause: unknown) =>
-                notify({
-                  tone: "error",
-                  message: cause instanceof Error ? cause.message : String(cause),
-                }),
-              )
-      }
     />
   );
   const showRunningSessions =
@@ -391,7 +366,6 @@ export function WorkspaceBody({
           shown.provider || sessions.find((item) => item.id === shown.target)?.agent || undefined,
       }}
       overview={focused ? overview : undefined}
-      terminal={<TerminalSlot dock={dock} id={shown.target} />}
       panelActions={chatSplitActions(scope, entry.id, layout, index, true)}
     />
   );
@@ -403,6 +377,18 @@ export function WorkspaceBody({
   };
   const page = (index: number) => {
     if (live) return sessionPage(live, index, true);
+    if (archived)
+      return (
+        <div className="flex h-full min-h-0 flex-1 flex-col">
+          <ChannelHeader name={entry.name} navigation={tabsFor(undefined)} />
+          <EmptyState
+            icon={Archive}
+            title="This workspace is archived"
+            line={archived.line}
+            action={{ label: "Restore", onClick: archived.restore }}
+          />
+        </div>
+      );
     return (
       <WorkspaceAgentChat
         tabs={tabsFor(undefined)}
@@ -442,12 +428,6 @@ export function WorkspaceBody({
     );
   };
   const killingShell = shells.items.find((item) => item.id === killing);
-  const agentIds = [
-    ...new Set([
-      ...sessions.filter(isWorkspaceAgentSession).map((item) => item.id),
-      ...(live?.kind === "agent" && isScopedTerminalId(live.target) ? [live.target] : []),
-    ]),
-  ];
   return (
     <WorkspaceToolsContext value={tools}>
       {layout.panels.length > 1 ? (
@@ -461,21 +441,6 @@ export function WorkspaceBody({
         />
       ) : (
         page(0)
-      )}
-      {/* The agents' terminals rest here, out of sight, until a tab that is one takes it. */}
-      <div hidden>
-        <DockSlot dock={dock} />
-      </div>
-      {hasTauriInternals() && agentIds.length > 0 && (
-        <RetainedTerminals
-          dock={dock}
-          scope={scope}
-          workspaceId={entry.id}
-          folder={folder ?? ""}
-          ids={agentIds}
-          active={live?.kind === "agent" ? live.target : undefined}
-          apart
-        />
       )}
       <KillTerminalDialog
         title={killingShell?.title}

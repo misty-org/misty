@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { deferred } from "@/tests/deferred";
 import { apiSessionInvalidEvent } from "@/api/client/session";
@@ -130,6 +130,10 @@ const review = async (team = false) => {
   await click("Review");
   return surface;
 };
+
+beforeAll(async () => {
+  await import("./PublishToolbar");
+});
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -322,10 +326,9 @@ it("does not carry account discovery into a different checkout", async () => {
   expect(api.publish).not.toHaveBeenCalled();
 });
 
-it("requires explicit no-remotes and a live Space owned by the current account", async () => {
+it("requires explicit no-remotes and a live Space the person is in", async () => {
   for (const overrides of [
     { referenceOnly: true },
-    { owner: "other" },
     { ready: false },
     { space: "none" },
     { hasRemotes: true },
@@ -343,4 +346,15 @@ it("requires explicit no-remotes and a live Space owned by the current account",
     expect(api.host).not.toHaveBeenCalled();
     surface.unmount();
   }
+});
+
+it("publishes a person's own folder in a Space someone else owns, but not a team's", async () => {
+  api.owner = "other";
+  api.status.mockResolvedValue(status);
+  const own = render(view());
+  expect(await button("Publish repository")).toBeTruthy();
+  own.unmount();
+  render(view(true));
+  await screen.findByText("Working tree is clean.");
+  expect(screen.queryByRole("button", { name: "Publish repository" })).toBeNull();
 });

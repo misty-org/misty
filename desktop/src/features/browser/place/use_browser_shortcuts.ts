@@ -40,7 +40,8 @@ export function useBrowserShortcuts(
         ? browserPageId === livePage(state().active)?.view
         : event.target instanceof Element &&
           Boolean(
-            root.current?.contains(event.target) || event.target.closest('[data-tab-id^="web-"]'),
+            root.current?.contains(event.target) ||
+            event.target.closest('[data-tab-id^="web-"], [data-browser-sidebar]'),
           );
     const onActive = (run: (id: string) => void) => () => {
       const { active } = state();

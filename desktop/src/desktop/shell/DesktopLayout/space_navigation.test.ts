@@ -36,9 +36,16 @@ describe("opening routes in the workspace", () => {
       "/work",
     ]);
     openWorkspaceRoute("/spaces/s1/docs/two", onOpen);
-    expect(allLayoutViews(workspace().layout).map((view) => view.route)).toEqual(
-      expect.arrayContaining(["/spaces/s1/docs/one", "/spaces/s1/docs/two"]),
-    );
+    expect(
+      allLayoutViews(workspace().layout)
+        .map((view) => view.route)
+        .sort(),
+    ).toEqual([
+      "/spaces/s1/chat?conversation=c1",
+      "/spaces/s1/docs/two",
+      "/spaces/s1/tasks",
+      "/work",
+    ]);
   });
 
   it("returns to a filtered Tasks page without losing its filter", () => {

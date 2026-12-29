@@ -7,7 +7,7 @@ use misty_cef::site_data::{self, Answer};
 use misty_cef::CefBrowserManager;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
-use tauri::{AppHandle, Webview};
+use tauri::{AppHandle, Manager, Webview};
 
 const CLOSED: &str = "This page is closed.";
 

@@ -62,11 +62,13 @@ fn noted(run_id: &str, note: RunNote) {
                 run.parked = false;
                 run.warm = false;
             }
+            crate::engines::agent_host::begin(run_id);
         }
         RunNote::Ended => {
+            crate::engines::agent_host::over(run_id);
             if let Some(run) = live().remove(run_id) {
                 for image in run.images {
-                    let _ = ::files::fs::remove_file(image);
+                    let _ = misty_core::files::fs::remove_file(image);
                 }
                 if run.conversation.is_empty() {
                     if let Some(app) = APP.get() {
@@ -82,7 +84,8 @@ fn noted(run_id: &str, note: RunNote) {
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner())
                 .remove(run_id);
-            crate::engines::mcp::forget(run_id);
+            #[cfg(any(target_os = "macos", windows))]
+            crate::buddy::release(run_id);
             crate::files::agent_ask::run_over(run_id);
             crate::agents::run_control::take_over::release(run_id);
         }

@@ -71,7 +71,7 @@ fn ensure_section_defaults(
 }
 
 fn seeded(section: &str, key: &str, built_in: &Value) -> Value {
-    ::files::conf::current()
+    misty_core::files::conf::current()
         .default_for(section, key)
         .and_then(|text| as_type_of(built_in, text))
         .unwrap_or_else(|| built_in.clone())

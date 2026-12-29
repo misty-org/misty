@@ -1,0 +1,2 @@
+# Read by Debian's own chromium program.
+export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --proxy-server=http://127.0.0.1:3128 --no-first-run --no-default-browser-check --password-store=basic --force-renderer-accessibility --disable-background-networking"

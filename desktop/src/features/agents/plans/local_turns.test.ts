@@ -20,7 +20,6 @@ vi.mock("@/api/cache/cached_request", () => ({ cachedRequest: client.cachedReque
 import { changeConversationState } from "@/features/agents/tools/run-state/conversation_state";
 import { rows, settings } from "@/features/agents/tools/run-state/fake_misty_db.test_support";
 import { openQuestionSet } from "@/features/agents/tools/run-state/questions";
-import { forgetKnownRunsForTests } from "@/features/agents/tools/run_contexts";
 import { collaborationAPI } from "./api";
 import { useCollaborationStore } from "./store";
 
@@ -47,7 +46,6 @@ beforeEach(() => {
   settings.clear();
   client.apiRequest.mockReset();
   client.cachedRequest.mockReset();
-  forgetKnownRunsForTests();
   useCollaborationStore.getState().setAccount("");
   useCollaborationStore.getState().setAccount("me");
 });

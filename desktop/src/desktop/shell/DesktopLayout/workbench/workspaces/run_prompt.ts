@@ -6,6 +6,7 @@ import {
 } from "@/features/agents/transcript";
 import { hostLabel } from "@/features/remote-projects";
 import { useSessionRegistry } from "@/features/sessions";
+import type { OpenPage } from "@misty/work/runs/open_page";
 import { hostOf, parseRemoteFolder } from "@misty/work/project/remote_folder";
 import { choicesElsewhere } from "./elsewhere/choices_elsewhere";
 import { runElsewhere } from "./elsewhere/run_elsewhere";
@@ -33,7 +34,11 @@ export interface PromptOptions {
   /** Names the turn, so the same request never runs twice. */
   turn?: string;
   files?: EngineRunFile[];
+  /** The page the person has open beside this chat. */
+  page?: OpenPage;
   onStarted?: () => void;
+  /** The chat goes on by itself, so nobody typed this. */
+  byItself?: boolean;
 }
 
 export const runKey = (workspaceId: string, turn: string) => `workspace-${workspaceId}-${turn}`;
@@ -92,14 +97,16 @@ export async function runPrompt(
   const store = useWorkspaceStructuredSessionStore.getState();
   const existing = store.sessions[conversationId];
   if (existing?.activeRunId) {
-    store.enqueuePrompt(conversationId, trimmed, account, options.files);
+    // It would wait there as something the owner typed.
+    if (options.byItself) return { ok: false, error: "The agent is still working." };
+    store.enqueuePrompt(conversationId, trimmed, account, options.files, options.page);
     return { ok: true };
   }
 
   const provisionalRunId = makeSessionItemId("wrun");
   let currentRunId = provisionalRunId;
   const history = (existing?.runs ?? [])
-    .filter((r) => r.status === "completed")
+    .filter((r) => r.status === "completed" || r.status === "canceled")
     .map((r) => {
       const built = buildStructuredTranscript({
         sessionId: conversationId,
@@ -111,7 +118,7 @@ export async function runPrompt(
       const reply = built.conversation.messages.find((m) => m.role === "assistant")?.content;
       return {
         prompt: r.run.prompt,
-        reply: reply || undefined,
+        reply: reply || (r.status === "canceled" ? "(Stopped before finishing)" : undefined),
         at: r.run.created_at ?? new Date().toISOString(),
       };
     });
@@ -129,6 +136,7 @@ export async function runPrompt(
       size: Math.floor(((dataUrl.length - dataUrl.indexOf(",") - 1) * 3) / 4),
     })),
     created_at: new Date().toISOString(),
+    ...(options.byItself ? { by_itself: true } : {}),
   });
   syncRegistryStatus(registrySessionId, "working", "");
 
@@ -192,6 +200,7 @@ export async function runPrompt(
         agent: { id: agentId, engine },
         history: history.length ? history : undefined,
         files: options.files,
+        page: options.page,
         onStarted,
         onEvent,
       });
@@ -244,7 +253,7 @@ export async function runPrompt(
       .getState()
       .popNextQueuedPrompt(conversationId, account);
     if (nextQueued) {
-      void runPrompt(session, nextQueued.text, { files: nextQueued.files });
+      void runPrompt(session, nextQueued.text, { files: nextQueued.files, page: nextQueued.page });
     }
     return { ok: true };
   } catch (cause) {

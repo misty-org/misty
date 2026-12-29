@@ -73,7 +73,7 @@ pub(in crate::browser) fn acts(operation: &str) -> bool {
     )
 }
 
-async fn call(
+pub(in crate::browser) async fn call(
     page: &AgentPage,
     operation: &str,
     args: Value,

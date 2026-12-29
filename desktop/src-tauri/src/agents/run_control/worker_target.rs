@@ -130,7 +130,6 @@ pub(super) fn pending(id: &str, facts: &RunFacts, name: &str, input: &Value) -> 
     Some(Pending(id.into()))
 }
 
-#[cfg(desktop)]
 pub(crate) fn consume(
     parent_id: &str,
     account: &str,
@@ -149,7 +148,7 @@ pub(crate) fn consume(
     id.and_then(|id| grants.remove(&id)).is_some()
 }
 
-#[cfg(all(test, desktop))]
+#[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;

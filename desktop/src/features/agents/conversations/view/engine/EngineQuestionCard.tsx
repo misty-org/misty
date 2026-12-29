@@ -74,7 +74,7 @@ export function EngineQuestionCard(props: QuestionProps) {
 }
 
 function QuestionRequest({ runId, item, checkRun, privateFiles }: QuestionProps) {
-  const { answerQuestion = answerEngineQuestion } = useTurnAnswers();
+  const { answerQuestion = answerEngineQuestion, mayAnswer } = useTurnAnswers();
   const [choices, setChoices] = useState(new Map<string, QuestionChoice>());
   const [files, setFiles] = useState(new Map<string, QuestionFile[]>());
   const [preparing, setPreparing] = useState<string>();
@@ -82,7 +82,8 @@ function QuestionRequest({ runId, item, checkRun, privateFiles }: QuestionProps)
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState<"answered" | "skipped">();
   const [error, setError] = useState("");
-  const closed = !questionWaiting(item) || Boolean(sent);
+  const waiting = questionWaiting(item);
+  const closed = !waiting || Boolean(sent) || !mayAnswer(runId);
   const busy = sending || preparing !== undefined;
   const progress = useQuestionProgress(
     item.questions,
@@ -338,7 +339,9 @@ function QuestionRequest({ runId, item, checkRun, privateFiles }: QuestionProps)
               ? "Skipped"
               : sent === "answered"
                 ? "Answered"
-                : "No longer waiting"}
+                : waiting
+                  ? "Waiting for an answer"
+                  : "No longer waiting"}
           </Text>
         ) : (
           <>

@@ -48,6 +48,9 @@ export function WelcomePage() {
             <Button size="lg" onClick={signIn}>
               Sign in
             </Button>
+            <Button variant="quiet" size="lg" onClick={() => navigate(routes.serverSetup)}>
+              Use my own server
+            </Button>
           </>
         )
       }

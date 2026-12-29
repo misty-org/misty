@@ -120,16 +120,12 @@ vi.mock("@/features/agents/conversations/composer/local_attachments", () => ({
 }));
 vi.mock("@/features/account/core", () => ({}));
 vi.mock("@/features/agents/tools/device_job", () => ({}));
-vi.mock("@/features/agents/tools/apps_tools", () => ({ appsTools: {} }));
-vi.mock("@/features/agents/tools/device_tools", () => ({ deviceTools: {} }));
-vi.mock("@/features/agents/tools/run_state_tools", () => ({ runStateTools: {} }));
-vi.mock("@/features/agents/tools/space_tools", () => ({ spaceTools: {} }));
 
-const call = (action: string, args: Record<string, unknown>, run_id = "p") =>
+const call = (action: string, args: Record<string, unknown>, runId = "p") =>
   answerFor(
     {
-      run_id,
-      call_id: crypto.randomUUID(),
+      runId,
+      callId: crypto.randomUUID(),
       name: "agent.orchestration",
       input: { action, ...args },
     },

@@ -4,7 +4,7 @@ use sha2::{Digest, Sha256};
 
 use super::AccountStore as Store;
 use super::{
-    policy::{Amount, GrantNeed},
+    policy::Amount,
     requests::{now_ms, storage, Remember},
 };
 
@@ -75,25 +75,6 @@ pub(super) fn write_grant(
             use_count: previous.as_ref().map_or(0, |grant| grant.use_count),
         },
     )
-}
-
-pub fn covering_grant(store: &Store, need: &GrantNeed) -> Result<bool, String> {
-    let account = store.account();
-    if !need.rememberable() {
-        return Ok(false);
-    }
-    let connection = store.connect().map_err(storage)?;
-    let id = grant_id(need.action, need.scope_kind, &need.scope_id);
-    let Some(mut grant) = read_grant(account, &connection, &id).map_err(storage)? else {
-        return Ok(false);
-    };
-    if !need.covered_by(grant.cap.as_ref()) {
-        return Ok(false);
-    }
-    grant.last_used_at = Some(now_ms());
-    grant.use_count += 1;
-    put_grant(account, &connection, &grant).map_err(storage)?;
-    Ok(true)
 }
 
 pub fn grants(store: &Store) -> Result<Vec<Grant>, String> {

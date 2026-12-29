@@ -48,7 +48,7 @@ pub(in crate::agents) fn scoped_file_path_sync(
     )?;
     let relative_path = Path::new(relative);
     if relative.trim().is_empty()
-        || ::files::secrets::closed_to_agents(relative_path)
+        || misty_core::files::secrets::closed_to_agents(relative_path)
         || relative_path.is_absolute()
         || relative_path.components().any(|part| {
             matches!(
@@ -65,8 +65,8 @@ pub(in crate::agents) fn scoped_file_path_sync(
     let target = canonical(root.join(relative_path)).map_err(io_error)?;
     let closed = target
         .strip_prefix(&root)
-        .is_ok_and(::files::secrets::closed_to_agents);
-    if closed || !target.starts_with(&root) || !::files::fs::is_file(&target) {
+        .is_ok_and(misty_core::files::secrets::closed_to_agents);
+    if closed || !target.starts_with(&root) || !misty_core::files::fs::is_file(&target) {
         return Err(validation_error(
             "Document path is outside its device scope.",
         ));

@@ -13,7 +13,7 @@ pub fn init(misty_root: &std::path::Path) {
 
 fn engines_in(misty_root: &std::path::Path) -> PathBuf {
     misty_root
-        .join(::files::paths::SHARED_FOLDER)
+        .join(misty_core::files::paths::SHARED_FOLDER)
         .join("engines")
 }
 
@@ -33,7 +33,7 @@ pub fn home_dir() -> PathBuf {
 }
 
 #[cfg(test)]
-pub static HOME_ENV_LOCK: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
+pub use crate::config::support::HOME_ENV_LOCK;
 
 pub fn app_home() -> PathBuf {
     #[cfg(test)]
@@ -105,7 +105,7 @@ pub fn own_copy_env_in(root: &InstallRoot, bin: &str) -> Vec<(&'static str, &'st
     let folder = root.engine_dir("claude");
     let inside = path.is_absolute()
         && (path.starts_with(&folder)
-            || ::files::fs::canonicalize(&folder).is_ok_and(|folder| {
+            || misty_core::files::fs::canonicalize(&folder).is_ok_and(|folder| {
                 program_real_path(path).is_some_and(|bin| bin.starts_with(folder))
             }));
     if inside {
@@ -131,5 +131,5 @@ pub fn installed_program_dirs() -> Vec<PathBuf> {
 }
 
 pub fn ensure_dirs() -> std::io::Result<()> {
-    ::files::fs::create_dir_all(app_home())
+    misty_core::files::fs::create_dir_all(app_home())
 }

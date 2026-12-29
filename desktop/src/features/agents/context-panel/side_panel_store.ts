@@ -3,9 +3,10 @@ import { sideThreadOpenTarget } from "@/features/settings/chat_options";
 import { create } from "zustand";
 import { createDeviceSetting } from "@/shared/lib/device_setting";
 
-export const chatPanes = ["changes", "browser", "files", "terminal", "simulator", "tasks", "memory"] as const;
+export const chatPanes = ["changes", "browser", "files", "terminal", "simulator", "tasks"] as const;
 export type ChatPane = (typeof chatPanes)[number];
-export type ChatTool = ChatPane | "activity";
+/** Memory is a window of its own, opened from Overview, not a pane. */
+export type ChatTool = ChatPane | "activity" | "memory";
 
 export const SIDE_PANEL_WIDTH = 520;
 export const SIDE_PANEL_MIN_WIDTH = 380;
@@ -103,7 +104,7 @@ interface SidePanelState {
   toggleActivity(): void;
   closeActivity(): void;
   park(): void;
-  show(tool: ChatTool): void;
+  show(tool: ChatPane | "activity"): void;
 }
 
 // Main uses the existing expanded chat area so the source stays mounted.
@@ -366,7 +367,7 @@ useSidePanel.subscribe((state, previous) => {
   }, 250);
 });
 
-export type ChatDialog = { kind: "versions"; path: string };
+export type ChatDialog = { kind: "versions"; path: string } | { kind: "memory" };
 
 export const useChatDialog = create<{
   open: ChatDialog | null;
@@ -377,3 +378,5 @@ export const useChatDialog = create<{
   show: (open) => set({ open }),
   close: () => set({ open: null }),
 }));
+
+export const openMemory = () => useChatDialog.getState().show({ kind: "memory" });

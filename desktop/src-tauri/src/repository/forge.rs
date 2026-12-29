@@ -4,8 +4,8 @@
 mod working;
 
 #[cfg(test)]
-pub(crate) use ::project::forge::run_cli;
-pub(crate) use ::project::forge::{
+pub(crate) use misty_core::project::forge::run_cli;
+pub(crate) use misty_core::project::forge::{
     augmented_cli_path, split_unified_patch, validate_folder, GitCommitItem, GitPatchDiff,
     GitRepoStatus, GitStatusEntry,
 };
@@ -13,7 +13,7 @@ pub(crate) use working::*;
 
 use std::path::{Path, PathBuf};
 
-use ::project::forge::Caller;
+use misty_core::project::forge::Caller;
 use tauri::{Runtime, Webview};
 
 /// The window that asks, and the folders linked to its account.
@@ -64,4 +64,4 @@ macro_rules! commands {
         }
     };
 }
-::project::forge_commands!(commands);
+misty_core::project::forge_commands!(commands);

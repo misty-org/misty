@@ -14,7 +14,9 @@ import { useAccount } from "@/model/account_store";
 import { useDoing } from "@/model/asked";
 import { reasonOf } from "@/model/reason";
 import { useNotices } from "@/model/notice_store";
+import { useShared } from "@/model/shared_store";
 import { spaceApi, useSpaces } from "@/model/space_store";
+import { useWorkspaceList } from "@/model/workspace_store";
 import { NameSheet } from "@/shell/NameSheet";
 import type { Pages } from "@/shell/pages";
 import { phoneWord } from "@/shell/this_phone";
@@ -33,7 +35,8 @@ export function SpaceScreen({ route, navigation }: NativeStackScreenProps<Pages,
   const [typed, setTyped] = useState("");
   const muted = useNotices((state) => state.mutedSpaces.includes(id));
   const close = () => setSheet(undefined);
-  const gone = () => navigation.popToTop();
+  // Without another Space, this page is gone already and the first one is asked for.
+  const gone = () => (useSpaces.getState().none ? undefined : navigation.popToTop());
   return (
     <SpacePage spaceId={id} title="Space settings" onBack={navigation.goBack}>
       {({ space, members, roles }) => (
@@ -95,11 +98,13 @@ export function SpaceScreen({ route, navigation }: NativeStackScreenProps<Pages,
             open={sheet === "leave"}
             onClose={close}
             title={`Leave ${space.name}?`}
-            body="You lose access now, and need a new invitation to come back. What you shared stays."
+            body="You lose access now, and need a new invitation to come back. What you shared stays, and your workspaces from it can be restored into another Space."
             confirm="Leave"
             danger
             onConfirm={async () => {
               await change(() => spaceApi.leave(id));
+              useShared.getState().forgetSpace(id);
+              void useWorkspaceList.getState().load();
               gone();
             }}
           />
@@ -113,6 +118,8 @@ export function SpaceScreen({ route, navigation }: NativeStackScreenProps<Pages,
             disabled={typed !== space.name}
             onConfirm={async () => {
               await change(() => spaceApi.delete(id, typed));
+              useShared.getState().forgetSpace(id);
+              void useWorkspaceList.getState().load();
               gone();
             }}
           >

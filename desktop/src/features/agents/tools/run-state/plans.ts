@@ -1,9 +1,4 @@
-import type {
-  AgentPlan,
-  AgentPlanPayload,
-  ChecklistItem,
-  PlanStepStatus,
-} from "@misty/work/plans/plan_types";
+import type { AgentPlan, AgentPlanPayload } from "@misty/work/plans/plan_types";
 import { nowText, type ConversationState } from "./conversation_state";
 import { RunStateError } from "./documents";
 
@@ -12,7 +7,6 @@ const maxGoalCriteria = 10;
 const keepPlans = 20;
 
 const risks = new Set(["read", "write", "draft", "consequential", "dangerous"]);
-const stepStatuses = new Set(["pending", "in_progress", "done", "skipped", "blocked"]);
 
 const runes = (value: string) => [...value].length;
 const bytes = (value: string) => new TextEncoder().encode(value).length;
@@ -164,58 +158,4 @@ export function rejectPlan(
   if (plan.state !== "proposed") throw new RunStateError("conflict");
   const rejected: AgentPlan = { ...plan, state: "rejected", updatedAt: nowText(now) };
   return { next: replacingPlan(state, rejected), result: rejected };
-}
-
-export interface PlanProgressUpdate {
-  id: string;
-  status: PlanStepStatus;
-  note?: string;
-}
-
-export function updatePlanProgress(
-  state: ConversationState,
-  updates: PlanProgressUpdate[],
-  now: number,
-): { next: ConversationState; result: AgentPlan } {
-  if (updates.length < 1 || updates.length > maxPlanSteps) throw invalid();
-  const plan = state.plans.find((item) => item.state === "approved");
-  if (!plan) throw new RunStateError("conflict");
-  const steps = new Set(plan.plan.steps.map((step) => step.id));
-  const at = nowText(now);
-  const progress = { ...plan.progress };
-  for (const update of updates) {
-    const id = update.id.trim();
-    const status = update.status.trim() as PlanStepStatus;
-    const note = update.note?.trim() ?? "";
-    if (!steps.has(id) || !stepStatuses.has(status) || runes(note) > 500) throw invalid();
-    progress[id] = { status, ...(note ? { note } : {}), updatedAt: at };
-  }
-  const complete = plan.plan.steps.every((step) => {
-    const status = progress[step.id]?.status;
-    return status === "done" || status === "skipped";
-  });
-  const updated: AgentPlan = {
-    ...plan,
-    progress,
-    state: complete ? "completed" : "approved",
-    updatedAt: at,
-  };
-  return { next: replacingPlan(state, updated), result: updated };
-}
-
-export function approvedPlanOf(state: ConversationState): AgentPlan | undefined {
-  const plan = state.plans[0];
-  return state.mode !== "plan" && plan?.state === "approved" ? plan : undefined;
-}
-
-export function planChecklistSeed(plan: AgentPlan | undefined): ChecklistItem[] {
-  return (plan?.plan.steps ?? []).map((step) => {
-    const progress = plan?.progress[step.id];
-    return {
-      id: step.id,
-      title: step.title,
-      status: progress?.status ?? "pending",
-      ...(progress?.note ? { note: progress.note } : {}),
-    };
-  });
 }

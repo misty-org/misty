@@ -95,8 +95,8 @@ export function DeviceTrustSection() {
     void readLocalDeviceKeys(accountId).then(
       (keys) =>
         setOwn({
-          id: keys.device_id,
-          check: deviceCheckCode(keys.user_present_jkt, keys.background_jkt),
+          id: keys.deviceId,
+          check: deviceCheckCode(keys.userPresentJkt, keys.backgroundJkt),
         }),
       () => setOwn(null),
     );
@@ -121,15 +121,15 @@ export function DeviceTrustSection() {
           ? stopAllBotsLocal(accountId).catch((reason: unknown) => {
               throw new Error(`Local stop failed: ${errorText(reason)}`);
             })
-          : Promise.resolve({ stopped_runs: 0 }),
+          : Promise.resolve({ stoppedRuns: 0 }),
         deviceTrustAPI.stopAllBots(),
       ]);
       setBotControls(serverResult);
       notify({
         message:
-          localResult.stopped_runs > 0
-            ? `Stopped ${localResult.stopped_runs} local Bot run${localResult.stopped_runs === 1 ? "" : "s"} and paused all Bots across devices.`
-            : "All Bots stopped across your devices.",
+          localResult.stoppedRuns > 0
+            ? `Stopped ${localResult.stoppedRuns} Bot job${localResult.stoppedRuns === 1 ? "" : "s"} on this computer. Every Bot waits until you confirm it again.`
+            : "All Bots are stopped. Each waits until you confirm it again.",
       });
     } catch (reason) {
       const message = errorText(reason);
@@ -233,12 +233,12 @@ export function DeviceTrustSection() {
         description={
           botControls?.bots_require_reconfirm
             ? "All Bots are paused until you re-confirm them."
-            : "Immediately stop every running Bot on this computer and across your account."
+            : "Stops every Bot on all your computers at once. Each waits until you confirm it again."
         }
       >
         {botControls?.stop_all_bots_at ? (
           <Text size="caption" tone="muted">
-            Paused
+            {`Last stopped ${new Date(botControls.stop_all_bots_at).toLocaleString()}`}
           </Text>
         ) : null}
         <Button variant="danger" disabled={stoppingBots} onClick={() => void handleStopAllBots()}>

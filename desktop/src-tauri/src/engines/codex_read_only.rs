@@ -73,9 +73,9 @@ pub(super) fn stage(
         &Default::default(),
         req,
     )?;
-    ::files::fs::create_dir_all(staging_root)
+    misty_core::files::fs::create_dir_all(staging_root)
         .map_err(|_| "Cannot create Codex planning staging root")?;
-    if ::files::fs::symlink_metadata(staging_root)
+    if misty_core::files::fs::symlink_metadata(staging_root)
         .map_err(|_| "Cannot inspect Codex staging root")?
         .file_type()
         .is_symlink()
@@ -84,7 +84,7 @@ pub(super) fn stage(
     }
     let directory = staging_root.join(uuid::Uuid::new_v4().simple().to_string());
     #[cfg_attr(not(unix), allow(unused_mut))]
-    let mut builder = ::files::fs::DirBuilder::new();
+    let mut builder = misty_core::files::fs::DirBuilder::new();
     #[cfg(unix)]
     {
         builder.mode(0o700);
@@ -93,14 +93,14 @@ pub(super) fn stage(
         .create(&directory)
         .map_err(|_| "Cannot create private Codex planning home")?;
     let result = (|| {
-        ::files::fs::write(
+        misty_core::files::fs::write(
             directory.join("config.toml"),
             "cli_auth_credentials_store = \"file\"\n",
         )
         .map_err(|_| "Cannot initialize private Codex planning home")?;
         #[cfg(unix)]
         if let Some(auth) = native_auth_file(native_home)? {
-            ::files::fs::symlink(auth, directory.join("auth.json"))
+            misty_core::files::fs::symlink(auth, directory.join("auth.json"))
                 .map_err(|_| "Cannot reference Codex authentication in private planning home")?;
         }
         built.command.env("CODEX_HOME", &directory);

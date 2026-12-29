@@ -1,7 +1,7 @@
 import { Check } from "lucide-react";
 import { useEffect } from "react";
 import { ENGINE_NAMES, type EngineId } from "@/features/engine-config/channels";
-import { glyphSize, hasMark, LogoInitial, Mark, PaneLoading, Surface, Text } from "@misty/ui";
+import { AgentLogo, glyphSize, PaneLoading, Surface, Text } from "@misty/ui";
 import { useEngineReadiness } from "./engine_readiness";
 import { EngineNextStep } from "./EngineNextStep";
 
@@ -21,11 +21,7 @@ export function EngineSetupRow({
   return (
     <Surface as="li" tone="none" radius="lg" className="flex min-h-12 items-center gap-3 px-4 py-2">
       <Text bare tone="bright" className="flex size-5 shrink-0 items-center justify-center">
-        {hasMark(`engine:${engine}`) ? (
-          <Mark of={`engine:${engine}`} size={glyphSize.leading} />
-        ) : (
-          <LogoInitial name={name} size={glyphSize.leading} />
-        )}
+        <AgentLogo agent={engine} name={name} size={glyphSize.leading} />
       </Text>
       <Text bare size="control" weight="medium" tone="bright" full className="min-w-0 flex-1">
         {name}

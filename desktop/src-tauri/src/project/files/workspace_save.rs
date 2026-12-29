@@ -1,6 +1,6 @@
 // The host receives one boolean per originating renderer. No draft text or path is persisted.
 use super::person_window;
-pub(crate) use ::project::files::{save_existing_text, SAVES};
+pub(crate) use misty_core::project::files::{save_existing_text, SAVES};
 use std::{collections::BTreeSet, sync::Mutex};
 
 static DIRTY: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());

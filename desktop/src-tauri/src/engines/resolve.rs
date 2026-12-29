@@ -86,7 +86,7 @@ fn discover_npm_global_bin_dir(seed_paths: &[PathBuf]) -> Option<PathBuf> {
     #[cfg(windows)]
     super::hide_console(&mut command);
 
-    let mut output_file = ::files::fs::File::unnamed_temp().ok()?;
+    let mut output_file = misty_core::files::fs::File::unnamed_temp().ok()?;
     let result = (|| {
         use std::io::{Read, Seek, SeekFrom};
 
@@ -327,7 +327,7 @@ fn get_extra_search_paths() -> Vec<PathBuf> {
     }
     #[cfg(not(windows))]
     {
-        paths.extend(engine::run_env::installed_program_folders());
+        paths.extend(misty_agents::engine::run_env::installed_program_folders());
     }
 
     if let Ok(codex_home) = std::env::var("CODEX_HOME") {

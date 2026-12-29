@@ -20,7 +20,6 @@ type KeyEvent = KeyPress;
 const layoutKeys: Record<string, TaskLayout> = {
   l: "list",
   b: "board",
-  c: "calendar",
   g: "timeline",
 };
 /** Where it goes in the team at hand: its lists, its triage and its cycles. */
@@ -180,7 +179,7 @@ export function taskPageKeys(s: TasksPageState, g: TaskPageGroups, a: TaskPageAc
     }
     if (event.key === "/") s.setFinding(true);
     else if (event.key === "." && (s.listing || targets.length)) command("root");
-    else if (key === "c" && !event.shiftKey && !(s.listing && layout === "calendar")) s.startTask();
+    else if (key === "c" && !event.shiftKey) s.startTask();
     else if (event.key === "[") tasksSidebar.toggle();
     else return false;
     return true;
@@ -401,22 +400,11 @@ export function taskPageKeys(s: TasksPageState, g: TaskPageGroups, a: TaskPageAc
     return true;
   };
 
-  /** The keys that still do what they do elsewhere while the calendar has the rest. */
-  const calendarKeys = (event: KeyEvent) => {
-    const key = event.key.toLowerCase();
-    if (event.shiftKey || event.altKey) return false;
-    if (event.metaKey || event.ctrlKey) return key === "i" && modKeys(event);
-    if (key === "f") s.setFilterOpen(true);
-    else if (event.key === "Escape" && s.breakdown) s.setBreakdown(false);
-    else return false;
-    return true;
-  };
-
   const taken = (event: KeyEvent) => {
     event.preventDefault();
     event.stopPropagation();
   };
-  // The second key of a pair comes before whatever the open task or the calendar does with it.
+  // The second key of a pair comes before whatever the open task does with it.
   const onKeyDownCapture = (event: KeyEvent) => {
     const first = sequence.current;
     sequence.current = null;
@@ -443,9 +431,7 @@ export function taskPageKeys(s: TasksPageState, g: TaskPageGroups, a: TaskPageAc
           ? projectsKeys
           : s.scope.kind === "project" && !s.listing
             ? projectKeys
-            : layout === "calendar"
-              ? calendarKeys
-              : listKeys;
+            : listKeys;
     const here =
       s.scope.kind === "inbox" || s.scope.kind === "project" || listsProjects || s.listing;
     if (pageKeys(event) || (!s.pageTask && here && keysOfView(event))) taken(event);

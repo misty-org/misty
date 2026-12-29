@@ -9,29 +9,40 @@ import { getWorkspaceCatalog, subscribeWorkspaceCatalog } from "./catalog";
 import type { Owner } from "./open_workspace";
 import { getWorkspaceFolders, subscribeWorkspaceFolders } from "./workspace_folder";
 
-/** The folders on SSH servers that are open here now, as addresses. */
-function onServers(scope: string): string[] {
+/** The folder each open workspace works in, by the workspace's ID. */
+function openWorkspaces(scope: string): Record<string, string> {
   const folders = getWorkspaceFolders(scope);
   const projects = useProjectRepositoryStore.getState().byProjectId;
-  const open = [
+  return Object.fromEntries(
+    getWorkspaceCatalog(scope).items.flatMap(({ id, projectId, archived }) => {
+      const path = folders?.[id] ?? (projectId ? projects[projectId] : undefined);
+      return archived || !path ? [] : [[id, path]];
+    }),
+  );
+}
+
+/** What the background program is told: the folders on SSH servers that are open here, and where each workspace is. */
+function toShare(scope: string) {
+  const opened = Object.entries(openWorkspaces(scope));
+  const servers = [
     ...getLocalRepositories(scope).flatMap(({ path, hidden }) => (hidden ? [] : [path])),
-    ...getWorkspaceCatalog(scope).items.flatMap(({ id, projectId, archived }) =>
-      archived ? [] : [folders?.[id] ?? (projectId ? projects[projectId] : undefined)],
-    ),
-  ];
-  const addresses = open.filter((path) => parseRemoteFolder(path)?.kind === "ssh");
-  return [...new Set(addresses as string[])].sort();
+    ...opened.map(([, path]) => path),
+  ].filter((path) => parseRemoteFolder(path)?.kind === "ssh");
+  return {
+    ssh: [...new Set(servers)].sort(),
+    workspaces: Object.fromEntries(opened.filter(([, path]) => !parseRemoteFolder(path)).sort()),
+  };
 }
 
 /** Tells the background program which folders the owner's other devices may open, also while Misty is closed. */
 export const shareFolders = ({ account, scope }: Owner) =>
-  invoke<void>("space_folders_share", { account, ssh: onServers(scope) });
+  invoke<void>("space_folders_share", { account, ...toShare(scope) });
 
 /** Keeps that list up to date. A folder here is linked by the app's native side, which shares it by itself. */
 export function followSharedFolders(owner: Owner): () => void {
   let shared: string | undefined;
   const update = () => {
-    const now = onServers(owner.scope).join("\n");
+    const now = JSON.stringify(toShare(owner.scope));
     if (now === shared) return;
     shared = now;
     shareFolders(owner).catch((error: unknown) => {

@@ -25,7 +25,7 @@ pub(super) fn pool() -> MutexGuard<'static, HashMap<String, AdoptableTerminal>> 
     lock(&ADOPTABLE)
 }
 
-pub(crate) fn record_adoptable(account: &str, terminals: &[protocol::TerminalInfo]) {
+pub(crate) fn record_adoptable(account: &str, terminals: &[misty_core::protocol::TerminalInfo]) {
     let existing: HashSet<String> = tracked().keys().cloned().collect();
     let mut slot = pool();
     slot.clear();
@@ -89,7 +89,7 @@ pub(super) fn take_and_track(
 }
 
 pub(super) fn filter_unscoped_for_account(
-    terminals: Vec<protocol::TerminalInfo>,
+    terminals: Vec<misty_core::protocol::TerminalInfo>,
     current_account: Option<&str>,
 ) -> Vec<KeptTerminal> {
     let held = tracked();
@@ -127,11 +127,11 @@ pub(super) async fn claim_global_list<R: tauri::Runtime>(
             .collect()
     };
     for (id, entry) in candidates {
-        let folder_ok = if protocol::valid_agent_terminal_id(&id) {
+        let folder_ok = if misty_core::protocol::valid_agent_terminal_id(&id) {
             workspace_agent::verify_folder(webview, owner, &entry.folder)
                 .await
                 .is_ok()
-        } else if protocol::private_terminal_id(&id) {
+        } else if misty_core::protocol::private_terminal_id(&id) {
             require_project(webview, owner, &entry.folder).await.is_ok()
         } else if entry.folder.as_os_str().is_empty() {
             false

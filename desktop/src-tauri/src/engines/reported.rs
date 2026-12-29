@@ -33,7 +33,7 @@ static FOLDERS: LazyLock<Mutex<Option<HashMap<String, Report>>>> = LazyLock::new
 const MOST_FOLDERS: usize = 200;
 
 fn folders_file() -> Option<std::path::PathBuf> {
-    ::files::paths::misty_home_dir().map(|home| home.join("engine-reports.json"))
+    misty_core::files::paths::misty_home_dir().map(|home| home.join("engine-reports.json"))
 }
 
 fn folder_key(engine: &str, folder: &Path) -> String {
@@ -44,7 +44,7 @@ fn with_folders<T>(work: impl FnOnce(&mut HashMap<String, Report>) -> T) -> Opti
     let mut held = FOLDERS.lock().ok()?;
     let folders = held.get_or_insert_with(|| {
         folders_file()
-            .and_then(|file| ::files::fs::read_to_string(file).ok())
+            .and_then(|file| misty_core::files::fs::read_to_string(file).ok())
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default()
     });
@@ -86,7 +86,7 @@ fn keep_for_folder(
     })
     .flatten();
     if let (Some(bytes), Some(file)) = (written, folders_file()) {
-        let _ = ::files::fs::write(file, bytes);
+        let _ = misty_core::files::fs::write(file, bytes);
     }
 }
 

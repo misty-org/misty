@@ -18,6 +18,19 @@ export function useSpacePicture(spaceId: string, version: number) {
   );
 }
 
+const toneGradient = (spaceId: string) => {
+  const tone = `var(--color-tone-${spaceTone(spaceId)})`;
+  return `linear-gradient(140deg, color-mix(in srgb, ${tone} 88%, white), color-mix(in srgb, ${tone} 62%, black))`;
+};
+
+/** What a Space's avatar shows, its picture or its gradient, as a CSS `background-image`. */
+export function useSpaceTint(
+  space: Pick<Space, "id"> & Partial<Pick<Space, "avatar_version">>,
+): string {
+  const picture = useSpacePicture(space.id, space.avatar_version ?? 0);
+  return picture ? `url(${JSON.stringify(picture)})` : toneGradient(space.id);
+}
+
 export function SpaceAvatar({
   space,
   className,
@@ -28,10 +41,7 @@ export function SpaceAvatar({
   fallbackClassName?: string;
 }) {
   const picture = useSpacePicture(space.id, space.avatar_version ?? 0);
-  const tone = `var(--color-tone-${spaceTone(space.id)})`;
-  const style: CSSProperties = {
-    background: `linear-gradient(140deg, color-mix(in srgb, ${tone} 88%, white), color-mix(in srgb, ${tone} 62%, black))`,
-  };
+  const style: CSSProperties = { background: toneGradient(space.id) };
   return (
     <Avatar
       shape="tile"

@@ -2,10 +2,9 @@ import { useEffect, useState } from "react";
 import { EmptyState, PaneLoading } from "@misty/ui";
 import { useWorkspaceViewTitleSafe } from "@/shared/lib/workspace_title_port";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
-import { announceArtifact, onArtifactChange } from "@/features/spaces/artifacts/artifact_events";
+import { onArtifactChange } from "@/features/spaces/artifacts/artifact_events";
 import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
 import { getPendingArtifact, peekArtifact } from "@/features/spaces/artifacts/artifact_handoff";
-import { subscribeOfficeEditEvents } from "@/features/spaces/rooms/office_agent_sync";
 import { DocsEditorView } from "./DocsEditorView";
 import { opensInDocs } from "./docs_route";
 
@@ -75,11 +74,10 @@ export function DocsPage(props: { spaceId: string; artifactId: string; workspace
       return;
     }
 
-    setOpened((prev) => (prev.state === "ready" && round > 0 ? prev : { state: "loading" }));
+    setOpened({ state: "loading" });
     artifactsAPI.get(spaceId, artifactId).then(
       (artifact) => {
         if (!current) return;
-        if (round > 0) announceArtifact(artifact);
         setOpened({ state: "ready", artifact });
       },
       (cause: unknown) => {
@@ -97,14 +95,6 @@ export function DocsPage(props: { spaceId: string; artifactId: string; workspace
       current = false;
     };
   }, [spaceId, artifactId, round]);
-
-  useEffect(
-    () =>
-      subscribeOfficeEditEvents({ spaceId, domain: "docs", artifactId }, () => {
-        setRound((value) => value + 1);
-      }),
-    [spaceId, artifactId],
-  );
 
   // Renamed, moved or shared while it is open.
   useEffect(

@@ -76,7 +76,7 @@ export const usePresenceLock = create<PresenceLockState>((set, get) => ({
 
 /**
  * Requires Face ID / Touch ID / passcode confirmation before performing an action visible to other
- * people (posting messages, pushing code, switching memory to Public, confirming a device, or
+ * people (posting messages, pushing code, confirming a device, or
  * raising a Bot's powers).
  */
 export async function requirePresenceStepUp(reason: string): Promise<void> {
@@ -99,3 +99,7 @@ export async function signWithPresence(
   const base = apiOf(useAccount.getState().server);
   return engine.signRecordWithPresence(base, domain, payloadJson, version, reason);
 }
+
+/** Signs a record without asking the person, for a change that gives nobody more than they had. */
+export const signQuietly = (domain: string, payloadJson: string, version: number): Promise<engine.SignedRecordResult> =>
+  engine.signRecord(apiOf(useAccount.getState().server), domain, payloadJson, version);

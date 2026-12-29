@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use ::project::git_commit_actions::{
+use misty_core::project::git_commit_actions::{
     commit_state, execute, Change, CommitState, Outcome, DIRTY, INVALID,
 };
 use tauri::Manager;
@@ -10,7 +10,7 @@ use tauri::Manager;
 use crate::project::{files::workspace_save, workspace_folder};
 
 fn authorize(
-    db: &storage::store::Store,
+    db: &misty_core::storage::store::Store,
     label: &str,
     owner: &str,
     path: &Path,

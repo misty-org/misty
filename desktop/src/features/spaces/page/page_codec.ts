@@ -58,4 +58,5 @@ export const pageCodec: RoomCodec = {
   mime: "application/json",
   load: loadPage,
   save: savePage,
+  state: readPageFile,
 };

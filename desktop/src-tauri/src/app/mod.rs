@@ -1,7 +1,6 @@
 #[cfg(target_os = "macos")]
 pub mod app_menu;
 pub mod autostart;
-#[cfg(desktop)]
 pub mod badge;
 pub mod commands;
 pub(crate) mod crash_log;
@@ -16,12 +15,10 @@ pub mod permission_commands;
 pub mod platform_info;
 pub mod plugins;
 pub mod runtime;
-#[cfg(desktop)]
 pub mod self_update;
 pub mod settings_commands;
 pub(crate) mod setup;
 pub(crate) mod shell_plugins;
-#[cfg(desktop)]
 pub mod tray;
 #[cfg(target_os = "macos")]
 mod tray_mark;
@@ -33,6 +30,6 @@ pub(crate) mod workers;
 #[cfg(test)]
 #[ctor::ctor]
 fn isolate_tests() {
-    ::files::paths::isolate_for_tests();
+    misty_core::files::paths::isolate_for_tests();
     engine_config_host::install();
 }

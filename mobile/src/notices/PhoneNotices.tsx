@@ -6,6 +6,7 @@ import { conversationOf, useChats } from "@/model/chat_store";
 import { defaultChatId } from "@/model/chat_types";
 import { keepNoticesSaved } from "@/model/notice_store";
 import { server } from "@/model/server";
+import { goHome } from "@/shell/go_home";
 import type { PagesNavigation } from "@/shell/pages";
 import { clearAgentNotice, clearChatNotice, clearTaskNotice, onNoticeOpened } from "../../modules/notices";
 
@@ -16,14 +17,14 @@ export function PhoneNotices() {
     () =>
       onNoticeOpened((notice) => {
         const place = noticePlace(notice);
+        if (place && "spaceId" in place) useChats.getState().openSpace(place.spaceId);
         if (place?.kind === "chat") {
-          useChats.getState().openSpace(place.spaceId);
           navigation.navigate("Chat", { id: place.conversationId || defaultChatId(place.spaceId) });
         } else if (place?.kind === "conversation") navigation.navigate("Conversation", { id: place.id });
         else if (place?.kind === "task") navigation.navigate("Task", { id: place.id, spaceId: place.spaceId });
-        else if (place?.kind === "tasks") navigation.popTo("Home", { tab: "tasks" });
+        else if (place?.kind === "tasks") goHome(navigation, "tasks");
         else if (place?.kind === "security") navigation.navigate("Sessions");
-        else if (place) navigation.popToTop();
+        else if (place) goHome(navigation, "bots");
       }),
     [navigation],
   );

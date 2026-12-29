@@ -8,7 +8,7 @@ fn device(id: char) -> String {
 #[test]
 fn run_grants_verify_their_signer_and_expire() {
     let credentials = tempfile::tempdir().unwrap();
-    let _ = storage::keychain::configure_root(credentials.path().to_path_buf());
+    let _ = misty_core::storage::keychain::configure_root(credentials.path().to_path_buf());
     let identity = DeviceIdentity::load("acct-grant", "device_aaaaaaaaaaaa").unwrap();
     let grant = RunGrant {
         account_id: "acct-grant".into(),

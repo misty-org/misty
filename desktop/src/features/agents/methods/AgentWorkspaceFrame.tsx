@@ -138,10 +138,10 @@ export function AgentWorkspaceFrame({
             header={!docked && sideShown && !activity ? header : undefined}
             end={docked ? null : column}
           >
-            <div className="flex min-h-0 min-w-0 flex-1">
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
               <div
                 ref={transcript}
-                className="relative isolate min-h-0 min-w-0 flex-1 overflow-hidden"
+                className="relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
               >
                 <TurnReviewOwner.Provider
                   value={tools && reviewOwner ? { ...reviewOwner, conversationId } : undefined}
@@ -153,7 +153,7 @@ export function AgentWorkspaceFrame({
               </div>
             </div>
           </FramedPage>
-          {owns ? <ChatDialogs agent={agent} /> : null}
+          {owns ? <ChatDialogs conversationId={conversationId} agent={agent} /> : null}
           {docked?.focused && docked.head && header ? (
             <Portal container={docked.head}>{header}</Portal>
           ) : null}

@@ -1,4 +1,4 @@
-use tauri::{AppHandle, Wry};
+use tauri::{AppHandle, DynRuntime};
 
 #[derive(Clone, Copy)]
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -7,7 +7,7 @@ pub(super) enum Glyph {
 }
 
 #[cfg(target_os = "macos")]
-pub(super) fn set_glyphs(_app: &AppHandle<Wry>, glyphs: Vec<Option<Glyph>>) {
+pub(super) fn set_glyphs(_app: &AppHandle<DynRuntime>, glyphs: Vec<Option<Glyph>>) {
     if let Ok(mut current) = macos::GLYPHS.lock() {
         *current = glyphs;
     }
@@ -15,7 +15,7 @@ pub(super) fn set_glyphs(_app: &AppHandle<Wry>, glyphs: Vec<Option<Glyph>>) {
 }
 
 #[cfg(not(target_os = "macos"))]
-pub(super) fn set_glyphs(_app: &AppHandle<Wry>, _glyphs: Vec<Option<Glyph>>) {}
+pub(super) fn set_glyphs(_app: &AppHandle<DynRuntime>, _glyphs: Vec<Option<Glyph>>) {}
 
 #[cfg(target_os = "macos")]
 mod macos {

@@ -3,11 +3,10 @@ import { engineName } from "@misty/work/engines/engine_names";
 import { effortLabel } from "@misty/work/engines/engine_models";
 import { tookText } from "@misty/work/progress/step_view";
 import { showsTodos, todoTasks } from "@misty/work/turns/todo_tasks";
-import { ChangedFileRow, EmptyState, GroupRow, Meter, PageHeader, RowGroup, SectionHeading, Text, TurnTasks } from "@misty/ui-native";
+import { AgentLogo, ChangedFileRow, EmptyState, GroupRow, Meter, PageHeader, RowGroup, SectionHeading, Text, TurnTasks } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import {
   ArrowDownUp,
-  Bot,
   Box,
   Brain,
   Clock,
@@ -100,7 +99,7 @@ function Overview({ conversation, navigation }: { conversation: Conversation; na
         <GroupRow icon={CircleDot} label="Issues" onPress={() => navigation.navigate("Issues", { workspaceId })} />
       </Group>
       <Group title="Session">
-        <GroupRow icon={Bot} label="Agent" value={[engineName(conversation.engine_id), model].filter(Boolean).join(" · ")} />
+        <GroupRow face={<AgentLogo agent={conversation.engine_id} />} label="Agent" value={[engineName(conversation.engine_id), model].filter(Boolean).join(" · ")} />
         {effort ? <GroupRow icon={Gauge} label="Effort" value={effortLabel(effort)} /> : null}
         <GroupRow icon={Waypoints} label="Background tasks" value={busy ? `${busy} running` : ended.length ? `${ended.length} finished` : "None"} onPress={() => navigation.navigate("BackgroundTasks", { id })} />
         <Facts facts={usageFacts(usage)} />

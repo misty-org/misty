@@ -15,6 +15,21 @@ These only read. They do not build, sign or run anything.
 
 Use `npm run tauri -- build`. It builds `misty-agents` first and records its digest. Tauri checks that digest just before making the bundle, and stops if the file changed or is empty. `npm run tauri -- bundle` builds `misty-agents` itself first.
 
+## A Bot's own computer
+
+`npm run tauri` also adds the programs that run it: `misty-vm`, built from `desktop/src-tauri/vm`, and Microsandbox's `msb` and `libkrunfw`, downloaded in the versions of `tasks/bot_computer.json` and refused with another hash. They go into the app for Macs with Apple silicon and for Linux. Only `msb` may start virtual machines (`Entitlements.vm.plist`).
+
+A build leaves them out while `vm/image/image.json` names no published system, and the switch then says so. To work on them before that, set `MISTY_BOT_COMPUTER=1`.
+
+For a release:
+
+1. Run `DEBIAN_DAY=20261228T000000Z tasks/build_bot_image.sh arm64 amd64` with that day's date. It needs Docker, and writes the hash and size of both files into `image.json`. Raise `version` and the number in `reference` first, or computers that have the old system won't get the new one.
+2. Add both files to the GitHub release, and their addresses to `image.json`.
+3. Build the desktop app after that, on the same checkout.
+4. Run `node tasks/bot_computer.ts sources FOLDER`, and add those files to the release too. The kernel and its library may only be shipped beside their source. Add the source of Debian's packages in the system as well.
+
+Before changing the version in `tasks/bot_computer.json`, change it in `vm/Cargo.toml` too. Misty copies every Bot's disk before the first start with another version, and keeps the newest copy only.
+
 ## Build only `misty-agents`
 
 The output folder must not exist yet, but its parent must.
@@ -34,7 +49,7 @@ For Windows, see the [Windows guide](windows/README.md).
 
 ## Linux
 
-Linux bundles are experimental, and the Browser is off there. The document worker gives up files, the network and starting programs through seccomp, and refuses to run where the kernel has none. There is no sandbox for agents' shells, so that tool is refused.
+Linux bundles are experimental. The document worker gives up files, the network and starting programs through seccomp, and refuses to run where the kernel has none. Commands Misty runs for agents are held by Landlock and seccomp, and are refused where the kernel has no Landlock (before Linux 5.13).
 
 Release builds keep the key to Misty's secrets in a file only its owner can open. A program that runs as the same person, agents included, can read it.
 

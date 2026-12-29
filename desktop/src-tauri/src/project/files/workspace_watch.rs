@@ -80,8 +80,8 @@ fn watch_parent(file: PathBuf, sender: mpsc::Sender<()>) -> Option<notify::Recom
 }
 
 fn differs(file: &Path, expected: &str) -> bool {
-    if !::files::fs::symlink_metadata(file).is_ok_and(|m| m.is_file())
-        || ::files::fs::canonicalize(file).ok().as_deref() != Some(file)
+    if !misty_core::files::fs::symlink_metadata(file).is_ok_and(|m| m.is_file())
+        || misty_core::files::fs::canonicalize(file).ok().as_deref() != Some(file)
     {
         return true;
     }
@@ -132,8 +132,8 @@ pub async fn project_workspace_file_changed<R: tauri::Runtime>(
     let target = file.clone();
     let (sender, mut events) = mpsc::channel(1);
     let watcher = blocking(move || {
-        if !::files::fs::symlink_metadata(&target).is_ok_and(|m| m.is_file())
-            || ::files::fs::canonicalize(&target).ok().as_deref() != Some(&target)
+        if !misty_core::files::fs::symlink_metadata(&target).is_ok_and(|m| m.is_file())
+            || misty_core::files::fs::canonicalize(&target).ok().as_deref() != Some(&target)
         {
             return Ok(None);
         }

@@ -17,3 +17,12 @@ export { applyTurnOutput, baseTurnItems, seedTurnItems } from "./turns/turn_item
 export type { AiInvocationEvent } from "@misty/work/runs/invocation_types";
 export { conversationIdFor } from "./runs/local-run/run_identity";
 export { readRunState, subscribeToAiInvocation } from "./runs/invocations/invocation_subscription";
+export { ChatEndedNote } from "./conversations/view/ChatEndedNote";
+export {
+  chatTurns,
+  type ChatTurnNotice,
+  type OwnChatTurn,
+  type WaitingChatTurn,
+} from "./runs/chat-turns/chat_turns";
+export { followEndedChats, useChatEnded } from "./runs/chat-turns/ended_chats";
+export { useWaitingAgents } from "./runs/chat-turns/waiting_agents";

@@ -118,7 +118,8 @@ export async function resolveDelegationTargets(
       throw invalid("Choose an installed and enabled local CLI that supports Misty's MCP tools.");
     if (engine === "gemini") {
       if (!supportedGemini(cli.version)) throw invalid(geminiRequirement);
-      if (!officialGemini(channels)) throw invalid("Choose Gemini CLI’s own sign-in in Settings.");
+      if (!officialGemini(channels))
+        throw invalid("Choose Gemini CLI’s own sign-in in Hub › Agents.");
       if (task.model !== undefined || task.effort !== undefined)
         throw invalid("Gemini CLI uses its session’s default model and effort.");
       if (task.worktree || kind !== "asks")

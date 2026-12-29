@@ -1,6 +1,4 @@
-import type { ServerRequest } from "../conversation/conversations_api";
 import type { ApprovalDecisionValue } from "../host/host_types";
-import { createBotExchangesApi } from "./bot_exchanges_api";
 import type { BotExchangeRecord, BotExchangeState } from "./bot_exchange_types";
 import type { BotRecord } from "./bot_identity";
 import { makeBotId, type BotDelegationRecord, type BotDelegationStatus } from "./bot_records";
@@ -149,37 +147,4 @@ export function delegationAfter(
     default:
       return next;
   }
-}
-
-/** Server-backed Bot exchange helper replacing legacy dedicated-host delegation orchestration. */
-export function createBotDelegationClient(request: ServerRequest) {
-  const exchanges = createBotExchangesApi(request);
-  return {
-    list: (botId?: string) => exchanges.listExchanges(botId ? { botId } : undefined),
-    get: (exchangeId: string) => exchanges.getExchange(exchangeId),
-    ask: (fromBotId: string, toBotId: string, question: string, fromJobId?: string) =>
-      exchanges.askBot({
-        from_bot_id: fromBotId,
-        to_bot_id: toBotId,
-        question,
-        ...(fromJobId ? { from_job_id: fromJobId } : {}),
-      }),
-    delegate: (input: {
-      fromBotId: string;
-      toBotId: string;
-      prompt: string;
-      spaceIds?: string[];
-      fromJobId?: string;
-      deviceId?: string;
-    }) =>
-      exchanges.delegateToBot({
-        from_bot_id: input.fromBotId,
-        to_bot_id: input.toBotId,
-        prompt: input.prompt,
-        ...(input.spaceIds ? { space_ids: input.spaceIds } : {}),
-        ...(input.fromJobId ? { from_job_id: input.fromJobId } : {}),
-        ...(input.deviceId ? { device_id: input.deviceId } : {}),
-      }),
-    cancel: (exchangeId: string) => exchanges.cancelExchange(exchangeId),
-  };
 }

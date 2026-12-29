@@ -147,7 +147,7 @@ fn byo_key(env_name: &str, store_key: &str) -> Option<String> {
             return Some(trimmed.to_string());
         }
     }
-    storage::keychain::load(KEYCHAIN_SERVICE, store_key)
+    misty_core::storage::keychain::load(KEYCHAIN_SERVICE, store_key)
         .ok()
         .flatten()
         .map(|s| s.trim().to_string())
@@ -163,10 +163,10 @@ pub(crate) fn set_byo_key(provider: &str, key: &str) -> Result<(), String> {
     };
     let trimmed = key.trim();
     if trimmed.is_empty() {
-        let _ = storage::keychain::delete(KEYCHAIN_SERVICE, store_key);
+        let _ = misty_core::storage::keychain::delete(KEYCHAIN_SERVICE, store_key);
         Ok(())
     } else {
-        storage::keychain::store(KEYCHAIN_SERVICE, store_key, trimmed)
+        misty_core::storage::keychain::store(KEYCHAIN_SERVICE, store_key, trimmed)
             .map_err(|_| "Couldn't save voice key to keychain.".to_string())
     }
 }

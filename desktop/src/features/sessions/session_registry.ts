@@ -3,7 +3,7 @@ import { sessionsPersistencePort } from "./persistence_port";
 import {
   classifySessionStatus,
   inferBindingKind,
-  isAgentRuntimeSession,
+  isOwnTerminal,
   type AgentSession,
   type RawLiveTerminalSession,
   type RuntimeBinding,
@@ -33,12 +33,7 @@ interface SessionRegistryState {
     targetDeviceId: string,
     targetDeviceName?: string,
   ) => boolean;
-  reconcileLiveTerminals: (
-    workspaceId: string,
-    workspaceName: string,
-    checkoutId: string,
-    liveTerminals: readonly RawLiveTerminalSession[],
-  ) => void;
+  reconcileLiveTerminals: (liveTerminals: readonly RawLiveTerminalSession[]) => void;
   archiveSession: (sessionId: string) => void;
   listAgentSessions: (filter?: {
     workspaceId?: string;
@@ -55,6 +50,10 @@ export function createLogicalSessionId(): string {
   return `sess_${rand}`;
 }
 
+/** The chat an older Misty held with the agent in a terminal it started. */
+const chatBehind = (terminal: string) => `sess_pty_${terminal}`;
+
+/** The person's chats with agents. An agent in a terminal without a chat is listed from the terminal. */
 export const useSessionRegistry = create<SessionRegistryState>((set, get) => ({
   account: "",
   sessionsById: {},
@@ -156,81 +155,33 @@ export const useSessionRegistry = create<SessionRegistryState>((set, get) => ({
     return true;
   },
 
-  reconcileLiveTerminals(workspaceId, workspaceName, checkoutId, liveTerminals) {
-    const account = get().account || "local";
+  reconcileLiveTerminals(liveTerminals) {
     const byId = { ...get().sessionsById };
     let changed = false;
-
     for (const raw of liveTerminals) {
-      // Strictly exclude ordinary shell terminals!
-      if (!isAgentRuntimeSession(raw)) continue;
-
-      const existing =
-        (raw.sessionId && byId[raw.sessionId]) ||
-        Object.values(byId).find((s) =>
-          s.bindings.some((b) => b.ptyId === raw.id || b.bindingId === raw.id),
-        );
-
-      const sessionId = existing?.sessionId ?? raw.sessionId ?? `sess_pty_${raw.id}`;
+      const chat = isOwnTerminal(raw.id) ? undefined : get().findByRuntimeId(raw.id);
+      if (!chat) continue;
       const status = classifySessionStatus(raw.state);
-      const agentName =
-        raw.customLabel?.trim() ||
-        existing?.agentName ||
-        raw.agent?.trim() ||
-        raw.title?.trim() ||
-        "Agent";
-      const provider = (raw.agent ?? existing?.provider ?? "").toLowerCase();
+      if (chat.status === status && chat.bindings.some((b) => b.bindingId === raw.id)) continue;
       const binding: RuntimeBinding = {
         bindingId: raw.id,
-        sessionId,
-        deviceId: raw.deviceId ?? existing?.activeDeviceId ?? "local",
+        sessionId: chat.sessionId,
+        deviceId: chat.activeDeviceId,
         kind: inferBindingKind(raw.id),
         ptyId: raw.id,
         alive: true,
         updatedAt: Date.now(),
       };
-
-      const prevBindings = (existing?.bindings ?? []).filter(
-        (b) => b.bindingId !== binding.bindingId,
-      );
-      const next: AgentSession = {
-        sessionId,
-        account: existing?.account ?? account,
-        workspaceId: existing?.workspaceId ?? workspaceId,
-        workspaceName: existing?.workspaceName ?? workspaceName,
-        checkoutId: existing?.checkoutId ?? checkoutId,
-        checkoutLabel: existing?.checkoutLabel ?? checkoutId,
-        activeDeviceId: existing?.activeDeviceId ?? raw.deviceId ?? "local",
-        activeDeviceName: existing?.activeDeviceName ?? raw.deviceName ?? "Local",
-        ownerLeaseEpoch: existing?.ownerLeaseEpoch ?? 1,
-        agentName,
-        provider,
-        model: existing?.model ?? "",
+      byId[chat.sessionId] = {
+        ...chat,
         status,
-        statusDetail: raw.title?.trim() || existing?.statusDetail || "",
-        linkedTaskId: existing?.linkedTaskId ?? null,
-        linkedSpaceId: existing?.linkedSpaceId ?? null,
-        linkedTaskKey: existing?.linkedTaskKey ?? null,
-        archived: false,
-        createdAt: existing?.createdAt ?? Date.now(),
+        statusDetail: raw.title?.trim() || chat.statusDetail,
         lastActivityAt: Date.now(),
-        bindings: [...prevBindings, binding],
+        bindings: [...chat.bindings.filter((b) => b.bindingId !== raw.id), binding],
       };
-
-      if (
-        !existing ||
-        existing.status !== next.status ||
-        existing.agentName !== next.agentName ||
-        existing.bindings.length !== next.bindings.length
-      ) {
-        byId[sessionId] = next;
-        changed = true;
-      }
+      changed = true;
     }
-
-    if (changed) {
-      set({ sessionsById: byId });
-    }
+    if (changed) set({ sessionsById: byId });
   },
 
   archiveSession(sessionId) {
@@ -259,6 +210,7 @@ export const useSessionRegistry = create<SessionRegistryState>((set, get) => ({
     return Object.values(get().sessionsById).find(
       (s) =>
         s.sessionId === runtimeId ||
+        s.sessionId === chatBehind(runtimeId) ||
         s.bindings.some(
           (b) =>
             b.bindingId === runtimeId || b.ptyId === runtimeId || b.nativeSessionId === runtimeId,

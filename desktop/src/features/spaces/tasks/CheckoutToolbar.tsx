@@ -10,6 +10,7 @@ import {
 import { repositoryForgeAPI, type GitRepoStatus } from "@/features/agents/project_repository";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import type { SpaceTeam } from "@misty/work/tasks/task_types";
+import { publishable } from "./publishable";
 
 // The personal publication surface is loaded only for a known local repository
 // with no remotes. No host lookup or sign-in check runs on opening a checkout.
@@ -71,12 +72,7 @@ export function CheckoutToolbar({
     controls.onWeb ||
     controls.busy ||
     loading ||
-    status?.hasRemotes !== false ||
-    status.upstream ||
-    !status.branch ||
-    status.branch === "HEAD" ||
-    status.branch === "(detached)" ||
-    status.unstaged.some((entry) => entry.status === "U") ||
+    !publishable(status) ||
     (team &&
       (team.space_id !== spaceId ||
         team.owner_user_id !== account ||

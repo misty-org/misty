@@ -1,6 +1,6 @@
 use std::os::unix::fs::symlink;
 
-use storage::store::Store;
+use misty_core::storage::store::Store;
 
 use super::*;
 use crate::files::agent_access::{allow, refuse};
@@ -18,7 +18,7 @@ fn desk() -> Desk {
         .prefix("misty-reach-")
         .tempdir()
         .unwrap();
-    let root = ::files::resolve_real_path(dir.path()).unwrap();
+    let root = misty_core::files::resolve_real_path(dir.path()).unwrap();
     let data = Store::at(root.join("misty.db")).connect().unwrap();
     Desk {
         _dir: dir,
@@ -102,11 +102,16 @@ fn the_answer_nearest_to_the_item_counts() {
 }
 
 #[test]
-fn a_no_reaches_into_the_chat_s_own_folder() {
+fn a_no_reaches_into_the_folders_that_are_the_agent_s_own() {
     let desk = desk();
-    let (chat, private) = (desk.folder("site"), desk.folder("site/private"));
+    let (chat, project) = (desk.folder("chat"), desk.folder("site"));
+    let private = desk.folder("site/private");
     desk.no(&private, Access::Read);
-    let reach = Reach::load(&desk.data, "scout", "", Some(chat.clone())).unwrap();
+    let reach = Reach::load(&desk.data, "scout", "", [chat.clone(), project.clone()]).unwrap();
+    assert!(matches!(
+        reach.standing(&project.join("a.txt"), Access::Write),
+        Standing::Open { grant: None }
+    ));
     assert!(matches!(
         reach.standing(&chat.join("a.txt"), Access::Write),
         Standing::Open { grant: None }

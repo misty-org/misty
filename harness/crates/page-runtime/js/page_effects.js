@@ -185,7 +185,7 @@
         }
         if (!found)
             return "";
-        return `- note: This page asks someone to sign in (${found.kind}, ${found.host}). The person's saved session does not cover it. Never type a password or code: ask the person with browser_request_user_action, or say the site needs them to sign in.\n`;
+        return `- note: This page asks someone to sign in (${found.kind}, ${found.host}). The person's saved session does not cover it. Never type a password or code: ask the person to sign in, with browser_sign_in if you have it.\n`;
     };
     /**
      * The page as a compact state between steps: a short header, then the tree within `maxChars`
@@ -243,7 +243,7 @@
         try {
             const popup = P.coveringPopup?.();
             if (popup && !popup.empty)
-                cover = `- note: A popup covers this page ("${popup.name}"). Close it first: ${popup.close ? `click ref=${P.register(popup.close)}` : "press Escape (browser_steps key Escape)"}.`;
+                cover = `- note: A popup covers this page ("${popup.name}"). Close it first: ${popup.close ? `click ref=${P.register(popup.close)}` : "it has no close button, so click what lets you past it, or ask the person"}.`;
         }
         catch {
             cover = "";

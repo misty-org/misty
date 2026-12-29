@@ -185,7 +185,7 @@ export function HostPickerDialog({ open, onClose }: { open: boolean; onClose(): 
                     <Text size="meta">Forward SSH agent</Text>
                   </label>
                   {formError && (
-                    <Text role="alert" size="meta" tone="danger">
+                    <Text role="alert" size="meta" tone="danger" wrap>
                       {formError}
                     </Text>
                   )}

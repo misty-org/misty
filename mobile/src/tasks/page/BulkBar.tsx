@@ -55,7 +55,6 @@ export function BulkBar({ tasks, onPickAll, onDone, bottom }: { tasks: readonly 
       </EditBar>
       {first ? (
         <TaskFieldSheet
-          made
           mixed
           field={field}
           // A team's own columns are only offered when all of them are in it.

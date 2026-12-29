@@ -1,4 +1,5 @@
 import {
+  Archive,
   ArchiveRestore,
   FolderOpen,
   FolderSearch,
@@ -6,6 +7,7 @@ import {
   Plus,
   Search,
   Server,
+  Users,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -16,11 +18,15 @@ import {
   MenuSeparator,
   MenuSubmenu,
 } from "@misty/ui";
-import type { WorkspaceView } from "@/features/app-windows";
+import { spaceWindow, type WorkspaceView } from "@/features/app-windows";
 import { revealDestination } from "@/desktop/shell/DesktopLayout/use_shell_navigation";
+import type { SharedWorkspace } from "@misty/work/spaces/shared_workspaces";
+import { ArchivedSharedMenu } from "./shared/SharedRows";
+import { shareWorkspace } from "./shared/shared_actions";
+import { sharedHere } from "./shared/shared_native";
 import {
+  moveWorkspacesToSpace,
   requestWorkspace,
-  updateLocalWorkspace,
   workspacePath,
   type LocalWorkspaceEntry,
 } from "./workspaces/catalog";
@@ -31,6 +37,7 @@ export function AddWorkspaceMenu({
   account,
   scope,
   archived,
+  archivedShared,
   onOpen,
   onOpenClone,
   onRefreshTrees,
@@ -38,6 +45,7 @@ export function AddWorkspaceMenu({
   account: string;
   scope: string;
   archived: readonly LocalWorkspaceEntry[];
+  archivedShared: readonly SharedWorkspace[];
   onOpen(view: WorkspaceView): void;
   onOpenClone(): void;
   onRefreshTrees(): void;
@@ -72,6 +80,9 @@ export function AddWorkspaceMenu({
           label="New workspace"
           onSelect={() => requestWorkspace.run(scope, { kind: "new" })}
         />
+        {sharedHere.available() && spaceWindow().spaceId ? (
+          <MenuItem icon={Users} label="New shared workspace" onSelect={() => shareWorkspace()} />
+        ) : null}
         <MenuSeparator />
         <MenuItem
           label="Switch workspace"
@@ -79,19 +90,33 @@ export function AddWorkspaceMenu({
           onSelect={() => requestWorkspace.run(scope, { kind: "switch" })}
         />
         {!!archived.length && (
-          <MenuSubmenu label="Restore workspace" icon={ArchiveRestore}>
-            {archived.map((item) => (
-              <MenuItem
-                key={item.id}
-                label={item.name}
-                onSelect={() => {
-                  updateLocalWorkspace(scope, item.id, { archived: false });
-                  revealDestination(workspacePath(null, item.id), onOpen);
-                }}
-              />
-            ))}
-          </MenuSubmenu>
+          <>
+            <MenuSubmenu label="Browse archived" icon={Archive}>
+              {archived.map((item) => (
+                <MenuItem
+                  key={item.id}
+                  label={item.leftSpace ? `${item.name}, from ${item.leftSpace}` : item.name}
+                  onSelect={() => {
+                    revealDestination(workspacePath(null, item.id), onOpen);
+                  }}
+                />
+              ))}
+            </MenuSubmenu>
+            <MenuSubmenu label="Restore workspace" icon={ArchiveRestore}>
+              {archived.map((item) => (
+                <MenuItem
+                  key={item.id}
+                  label={item.leftSpace ? `${item.name}, from ${item.leftSpace}` : item.name}
+                  onSelect={() => {
+                    moveWorkspacesToSpace(scope, [item.id], spaceWindow().spaceId);
+                    revealDestination(workspacePath(null, item.id), onOpen);
+                  }}
+                />
+              ))}
+            </MenuSubmenu>
+          </>
         )}
+        <ArchivedSharedMenu archived={archivedShared} onOpen={onOpen} />
       </DropdownMenuContent>
     </DropdownMenu>
   );

@@ -1,3 +1,4 @@
+import { channelAudience } from "@misty/work/spaces/channel_audience";
 import { accessEntries, choiceOf, sameOverwrites, whoKey, withChoice, withoutEntry, type Who } from "@misty/work/spaces/channel_access";
 import type { SpaceConversation } from "@misty/work/spaces/conversation_types";
 import { channelPermissionGroups } from "@misty/work/spaces/role_permissions";
@@ -10,6 +11,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import { useDoing } from "@/model/asked";
 import { spaceApi, useSpaces, type SpaceRecord } from "@/model/space_store";
+import { PlaceRuleRow } from "@/permissions/PlaceRuleRow";
 import type { Pages } from "@/shell/pages";
 import { MemberFace } from "./MemberFace";
 import { SpacePage } from "./SpacePage";
@@ -118,6 +120,7 @@ function AccessForm({ record, channel, busy, onSave }: { record: SpaceRecord; ch
             </RowGroup>
           </View>
         ))}
+        {channelAudience(channel) === "space" ? <PlaceRuleRow spaceId={space.id} kind="channel" placeId={channel.id} /> : null}
       </FormBody>
       <ActionSheet
         open={sheet === "who"}

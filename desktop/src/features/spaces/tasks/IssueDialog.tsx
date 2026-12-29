@@ -299,7 +299,7 @@ function IssueDraft({
               ) : body.trim() ? (
                 <ForgeMarkdown text={body} />
               ) : (
-                <Text tone="muted">Nothing to preview.</Text>
+                <Text tone="muted" wrap>Nothing to preview.</Text>
               )}
               <div className="flex min-w-0 items-end gap-2">
                 <Field className="min-w-0 flex-1" label="Labels (comma-separated, optional)">

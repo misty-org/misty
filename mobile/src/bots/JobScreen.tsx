@@ -1,7 +1,7 @@
 import type { BotJobRecord } from "@misty/work/bots/bot_job_types";
 import type { SignedBotRecord } from "@misty/work/bots/bot_card_types";
-import { recordedFactsOf } from "@misty/work/bots/bot_code_review";
-import { detectProofMismatch, factBadge } from "@misty/work/bots/bot_job_words";
+import { recordedFactsOf } from "@misty/work/bots/bot_change";
+import { detectProofMismatch, factBadge, UNCHECKED_LINE } from "@misty/work/bots/bot_job_words";
 import { Badge, Button, EmptyState, GroupRow, Markdown, Notice, PageHeader, RowGroup, SectionHeading, Text } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Circle, CircleCheck, ExternalLink, FileText } from "lucide-react-native";
@@ -13,11 +13,12 @@ import { useDoing } from "@/model/asked";
 import { useBots, useBotSync } from "@/model/bot_store";
 import { openWebLink } from "@/model/web_link";
 import type { Pages, PagesNavigation } from "@/shell/pages";
-import { BotApprovalBlock } from "./BotApprovalBlock";
-import { CodeReviewPart } from "./CodeReviewPart";
+import { ChangeCard } from "./ChangeCard";
 import { JobActions, jobSpent, jobStates } from "./JobCard";
 import { useDeviceName } from "./names";
+import { useOpenQuestions } from "./open_questions";
 import { Quiet } from "./parts";
+import { QuestionBlock } from "./QuestionBlock";
 import { SuggestedReplyCard } from "./SuggestedReplyCard";
 
 /** One job of a Bot: what it planned, what it did, and what Misty itself recorded about it. */
@@ -38,7 +39,7 @@ function Opened({ bot, job, navigation }: { bot: SignedBotRecord; job: BotJobRec
   const { bottom } = useSafeAreaInsets();
   const nameOf = useDeviceName();
   const asked = useBots((state) => state.questions);
-  const questions = asked.filter((question) => question.job_id === job.id && question.state === "pending");
+  const questions = useOpenQuestions(asked.filter((question) => question.job_id === job.id));
   const [pageId, setPageId] = useState<string>();
   const [reading, setReading] = useState(false);
   const { problem, run } = useDoing();
@@ -61,8 +62,8 @@ function Opened({ bot, job, navigation }: { bot: SignedBotRecord; job: BotJobRec
         </View>
         {problem ? <Notice tone="error" message={problem} className="mx-3" /> : null}
         {questions.length ? (
-          <View className="gap-3 px-3">
-            {questions.map((question) => <BotApprovalBlock key={question.id} question={question} botName={bot.name} botSeed={bot.id} botVariant={bot.avatar || undefined} />)}
+          <View className="gap-3">
+            {questions.map((question) => <QuestionBlock key={question.id} question={question} />)}
           </View>
         ) : null}
         <JobActions job={job} />
@@ -84,7 +85,7 @@ function Opened({ bot, job, navigation }: { bot: SignedBotRecord; job: BotJobRec
           <View className="gap-1">
             <SectionHeading title="Done when" />
             <RowGroup>
-              {job.done_when.map((item) => <GroupRow key={item.id || item.label} icon={item.done ? CircleCheck : Circle} label={item.label} line={item.evidence} lines={3} value={item.done ? "Done" : "Not yet"} tone={item.done ? "done" : "muted"} />)}
+              {job.done_when.map((item) => <GroupRow key={item.id || item.label} icon={item.done ? CircleCheck : Circle} label={item.label} line={item.not_proven ?? item.skipped ?? item.evidence} lines={3} value={item.done ? "Done" : item.not_proven ? "Not proven" : item.skipped ? "Skipped" : "Not yet"} tone={item.done ? "done" : "muted"} />)}
             </RowGroup>
           </View>
         ) : null}
@@ -94,6 +95,13 @@ function Opened({ bot, job, navigation }: { bot: SignedBotRecord; job: BotJobRec
             <View className="px-4"><Markdown text={report.done || "The report says nothing about what was done."} /></View>
           </View>
         ) : null}
+        {report?.not_proven?.length ? (
+          <View className="gap-1">
+            <SectionHeading title="Not proven" />
+            <RowGroup>{report.not_proven.map((item, index) => <GroupRow key={index} label={item.claim} line={item.why} lines={4} />)}</RowGroup>
+          </View>
+        ) : null}
+        {report?.proof_unchecked ? <Text size="meta" tone="muted" className="px-4">{UNCHECKED_LINE}</Text> : null}
         <View className="gap-1">
           <SectionHeading title="Proof" />
           {facts.length ? (
@@ -107,7 +115,12 @@ function Opened({ bot, job, navigation }: { bot: SignedBotRecord; job: BotJobRec
             <Quiet>No recorded checks.</Quiet>
           )}
         </View>
-        <CodeReviewPart bot={bot} job={job} navigation={navigation} />
+        {report?.change ? (
+          <View className="gap-1">
+            <SectionHeading title="Change" />
+            <ChangeCard job={job} change={report.change} navigation={navigation} />
+          </View>
+        ) : null}
         {report?.skipped.length ? (
           <View className="gap-1">
             <SectionHeading title="Skipped" />
@@ -123,7 +136,7 @@ function Opened({ bot, job, navigation }: { bot: SignedBotRecord; job: BotJobRec
                 return <GroupRow key={index} label={item.label} lines={4} end={url ? <Button size="sm" icon={ExternalLink} label="Open" onPress={() => void run("open", async () => openWebLink(url))} /> : undefined} />;
               })}
             </RowGroup>
-            <Button label="Answer in the chat" className="mx-3 mt-1 self-end" onPress={() => navigation.navigate("Conversation", { id: bot.thread_id })} />
+            <Button label="Answer in the chat" className="mx-3 mt-1 self-end" onPress={() => navigation.navigate("Conversation", { id: job.session_id || bot.thread_id })} />
           </View>
         ) : null}
         {report?.attached_page_ids?.length ? (

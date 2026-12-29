@@ -48,14 +48,14 @@ pub(in crate::browser) async fn execute(
     };
     if target["authentication"] == "required" {
         if acts(&request.operation) {
-            return Ok(rejected("browser_authentication_required", "This page needs the person to sign in. Call browser_request_user_action, then take a new snapshot."));
+            return Ok(rejected("browser_authentication_required", "This page needs the person to sign in. Ask them to do it on the page itself, then take a new snapshot."));
         }
         let mut safe_url = observed_url.clone();
         safe_url.set_query(None);
         safe_url.set_fragment(None);
         return Ok(json!({
             "documentId": uuid::Uuid::new_v4().to_string(), "url": safe_url.to_string(), "title": "Sign-in required",
-            "tree": "- text: Complete sign-in in the original browser. Call browser_request_user_action before continuing.",
+            "tree": "- text: This page needs the person to sign in. Ask them to do it on the page itself before continuing.",
             "truncated": true, "contentTrust": "untrusted-web-page", "target": target,
         }));
     }

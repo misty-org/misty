@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use rusqlite::params;
-use storage::store::Store;
+use misty_core::storage::store::Store;
 use tauri::State;
 
 use super::commands::{blocking, person_window};
@@ -41,19 +41,19 @@ pub(crate) fn is_scratch(db: &Store, folder: &Path) -> bool {
 }
 
 fn make(folder: &Path) -> Result<(), String> {
-    ::files::fs::create_dir_all(folder)
+    misty_core::files::fs::create_dir_all(folder)
         .map_err(|error| format!("Misty couldn't make {}: {error}", folder.display()))?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        let _ = ::files::fs::set_permissions(folder, std::fs::Permissions::from_mode(0o700));
+        let _ = misty_core::files::fs::set_permissions(folder, std::fs::Permissions::from_mode(0o700));
     }
     Ok(())
 }
 
 fn make_working(folder: &Path) -> Result<(), String> {
     make(folder)?;
-    ::files::fs::create_dir_all(folder.join(OUTPUTS)).map_err(|error| {
+    misty_core::files::fs::create_dir_all(folder.join(OUTPUTS)).map_err(|error| {
         format!(
             "Misty couldn't make {}: {error}",
             folder.join(OUTPUTS).display()
@@ -152,13 +152,13 @@ pub(crate) fn run_folder(db: &Store, run_id: &str) -> Option<PathBuf> {
     }
     super::runs::folder_of(run_id)
         .filter(|folder| is_scratch(db, folder))
-        .filter(|folder| ::files::fs::is_dir(folder))
+        .filter(|folder| misty_core::files::fs::is_dir(folder))
 }
 
 pub(crate) fn current(db: &Store, conversation: &str) -> Option<PathBuf> {
     folder_path(db, conversation)
         .ok()
-        .filter(|folder| ::files::fs::is_dir(folder))
+        .filter(|folder| misty_core::files::fs::is_dir(folder))
 }
 
 pub(crate) fn end_run(db: &Store, run_id: &str) {
@@ -166,8 +166,8 @@ pub(crate) fn end_run(db: &Store, run_id: &str) {
         return;
     };
     let folder = root.join(name);
-    if ::files::fs::is_dir(&folder) {
-        let _ = ::files::fs::remove_dir_all(&folder);
+    if misty_core::files::fs::is_dir(&folder) {
+        let _ = misty_core::files::fs::remove_dir_all(&folder);
     }
 }
 
@@ -194,10 +194,9 @@ pub(crate) fn forget_chat(db: &Store, account: &str, conversation: &str) -> Resu
         );
     }
     let folder = folder_path(db, conversation)?;
-    #[cfg(desktop)]
     crate::repository::worktree::forget_thread(db, account, conversation)?;
-    if ::files::fs::is_dir(&folder) {
-        ::files::fs::remove_dir_all(&folder).map_err(|error| error.to_string())?;
+    if misty_core::files::fs::is_dir(&folder) {
+        misty_core::files::fs::remove_dir_all(&folder).map_err(|error| error.to_string())?;
     }
     Ok(())
 }
@@ -240,14 +239,11 @@ pub async fn chat_folder_show(
     let db = state.environment.store();
     let folder = blocking(move || {
         if conversation.starts_with("worker_") {
-            #[cfg(desktop)]
             return crate::repository::worker_checkout::existing(
                 &db,
                 account.as_deref().ok_or("Select the original account.")?,
                 &conversation,
             );
-            #[cfg(not(desktop))]
-            return Err("Worker checkouts require Misty desktop.".into());
         }
         working_folder(&db, &conversation)
     })

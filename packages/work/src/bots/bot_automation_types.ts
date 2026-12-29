@@ -37,10 +37,22 @@ export type BotAutomationRunRecord = {
   device_id: string;
   scheduled_for: string;
   job_id: string;
-  state: "running" | "quiet" | "woke_bot" | "completed" | "failed" | "skipped";
+  /** One that waits is a "Run now" the Bot's computer hasn't come for yet. */
+  state: "waiting" | "running" | "quiet" | "woke_bot" | "completed" | "failed" | "skipped";
   missed_count: number;
   stdout_excerpt: string;
   error_text: string;
   started_at: string;
   finished_at: string | null;
+};
+
+/** What a person reads about how a run went. */
+export const automationRunWords: Record<BotAutomationRunRecord["state"], string> = {
+  waiting: "Waiting",
+  running: "Working",
+  quiet: "Nothing new",
+  woke_bot: "Told you",
+  completed: "Done",
+  failed: "Failed",
+  skipped: "Skipped",
 };

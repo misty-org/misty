@@ -21,7 +21,7 @@ fn profile(req: &SendRequest) -> Value {
     // The narrowest rule counts, so a folder that is only closed to changes isn't named inside one
     // that is closed to reading: that would open it.
     for (root, access) in &req.closed_folders {
-        let left = if *access == ::files::Access::Read {
+        let left = if *access == misty_core::files::Access::Read {
             "deny"
         } else if closed_to_reading(&req.closed_folders, root) {
             continue;
@@ -61,6 +61,7 @@ mod tests {
 
     #[test]
     fn the_profile_denies_every_chat_store_and_keeps_extra_folders_writable() {
+        let _home = crate::config::support::HOME_ENV_LOCK.lock();
         let req = SendRequest {
             permission: Some("bypass".into()),
             additional_dirs: vec!["/data/shared".into(), "/work/space".into()],
@@ -109,7 +110,7 @@ mod tests {
 
     #[test]
     fn the_profile_keeps_codex_out_of_closed_folders() {
-        use ::files::Access;
+        use misty_core::files::Access;
         let req = SendRequest {
             permission: Some("bypass".into()),
             additional_dirs: vec!["/data".into()],

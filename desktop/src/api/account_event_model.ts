@@ -1,5 +1,37 @@
+/** Every kind of news the server sends about an account. One that isn't here is dropped, so a new one belongs here too. */
+const topics = [
+  "reset",
+  "runs",
+  "conversation",
+  "queued_message",
+  "workspaces",
+  "permissions",
+  "waiting",
+  "calendar",
+  "owner_page",
+  "bot",
+  "bot_job",
+  "bot_question",
+  "bot_conversations",
+  "bot_automation",
+  "bot_exchange",
+  "bot_group",
+  "security.new_sign_in",
+  "security.session_revoked",
+  "security.second_factor_changed",
+  "security.device_confirmation_requested",
+  "security.device_confirmed",
+  "security.device_revoked",
+  "security.stop_all_bots",
+  "security.recovery_started",
+  "security.recovery_completed",
+  "security.recovery_canceled",
+] as const;
+
+export type AccountTopic = (typeof topics)[number];
+
 export interface AccountEvent {
-  topic: string;
+  topic: AccountTopic;
   id?: string;
   session_id?: string;
   name?: string;
@@ -14,32 +46,7 @@ export function validEvent(value: unknown): value is AccountEvent {
   if (!value || typeof value !== "object") return false;
   const event = value as AccountEvent;
   return (
-    [
-      "reset",
-      "runs",
-      "invocations",
-      "jobs",
-      "runtime",
-      "agents",
-      "interventions",
-      "usage",
-      "library-renditions",
-      "device-pairing",
-      "devices",
-      "conversation-titles",
-      "conversation",
-      "bot",
-      "bot_job",
-      "bot_question",
-      "queued_message",
-      "memory",
-      "memory_file",
-      "security.new_sign_in",
-      "security.session_revoked",
-      "security.second_factor_changed",
-      "security.device_confirmation_requested",
-      "security.device_confirmed",
-    ].includes(event.topic) &&
+    topics.includes(event.topic) &&
     shortText(event.id) &&
     shortText(event.session_id) &&
     shortText(event.name) &&

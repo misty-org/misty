@@ -1,5 +1,5 @@
 use super::*;
-use engine::{EngineKind, ThreadId, TurnId};
+use misty_agents::engine::{EngineKind, ThreadId, TurnId};
 
 #[test]
 fn grok_runs_keep_the_engines_transcripts_denied() {
@@ -19,7 +19,7 @@ fn edit(plan_approved: bool) -> GateAsk {
         engine: EngineKind::Acp(AcpFlavor::Grok),
         thread: ThreadId::from("thread"),
         turn: TurnId::from("t1"),
-        kind: engine::approvals::RequestKind::FileChange,
+        kind: misty_agents::engine::approvals::RequestKind::FileChange,
         tool: "Write".into(),
         input: json!({ "kind": "edit", "locations": [{ "path": "/w/a.txt" }] }),
         rule: Some("edit:/w/a.txt".into()),

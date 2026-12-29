@@ -1,9 +1,9 @@
 //! The command that changes items in a linked project. The project crate does the work, for the
 //! owner's other computers too.
 
-pub use ::project::item_changes::{Mutation, MutationResult};
+pub use misty_core::project::item_changes::{Mutation, MutationResult};
 
-use ::project::item_changes::{apply, Owner, CHANGED, INVALID};
+use misty_core::project::item_changes::{apply, Owner, CHANGED, INVALID};
 use tauri::Manager;
 
 use super::{blocking, workspace_save};

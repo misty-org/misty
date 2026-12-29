@@ -11,6 +11,8 @@ interface CachedArtifact {
 
 interface CachedBytes {
   bytes: Uint8Array;
+  /** The version they are, where that is known. */
+  version?: number;
   at: number;
 }
 
@@ -24,7 +26,7 @@ export interface PendingArtifact {
 
 const artifactCache = new Map<string, CachedArtifact>();
 const bytesCache = new Map<string, CachedBytes>();
-const inflightBytes = new Map<string, Promise<Uint8Array>>();
+const inflightBytes = new Map<string, { promise: Promise<Uint8Array>; version?: number }>();
 const pendingArtifacts = new Map<string, PendingArtifact>();
 
 const cacheKey = (spaceId: string, artifactId: string) => `${spaceId}:${artifactId}`;
@@ -55,8 +57,8 @@ function expiringCache<T extends { at: number }>(cache: Map<string, T>, ttl: num
 const cacheArtifact = expiringCache(artifactCache, ARTIFACT_TTL_MS);
 const cacheBytes = expiringCache(bytesCache, BYTES_TTL_MS);
 
-function storeBytes(key: string, bytes: Uint8Array) {
-  cacheBytes(key, { bytes, at: Date.now() });
+function storeBytes(key: string, bytes: Uint8Array, version?: number) {
+  cacheBytes(key, { bytes, version, at: Date.now() });
   while (bytesCache.size > MAX_CACHED_BYTES_ENTRIES) {
     const oldest = bytesCache.keys().next().value;
     if (oldest === undefined) break;
@@ -67,15 +69,30 @@ function storeBytes(key: string, bytes: Uint8Array) {
 export function seedArtifact(artifact: Artifact, bytes?: Uint8Array) {
   const key = cacheKey(artifact.space_id, artifact.id);
   cacheArtifact(key, { artifact, at: Date.now() });
-  if (bytes) {
-    storeBytes(key, bytes);
-  }
+  if (bytes) storeBytes(key, bytes, artifact.current_version);
+  else dropOlderBytes(artifact);
+}
+
+function dropOlderBytes(artifact: Artifact) {
+  const key = cacheKey(artifact.space_id, artifact.id);
+  for (const kept of [bytesCache, inflightBytes])
+    if ((kept.get(key)?.version ?? 0) < artifact.current_version) kept.delete(key);
+}
+
+/** A file somebody saved since must not open as it was before, or the next edit would save over theirs. */
+export function refreshHandoff(artifact: Artifact) {
+  const key = cacheKey(artifact.space_id, artifact.id);
+  const kept = artifactCache.get(key);
+  if (kept && kept.artifact.current_version <= artifact.current_version)
+    cacheArtifact(key, { artifact, at: Date.now() });
+  dropOlderBytes(artifact);
 }
 
 export function seedArtifacts(artifacts: readonly Artifact[]) {
   const now = Date.now();
   for (const artifact of artifacts) {
     cacheArtifact(cacheKey(artifact.space_id, artifact.id), { artifact, at: now });
+    dropOlderBytes(artifact);
   }
 }
 
@@ -111,21 +128,18 @@ export function fetchArtifactBytesCached(
   if (cached) return Promise.resolve(cached);
   const key = cacheKey(spaceId, artifactId);
   const existing = inflightBytes.get(key);
-  if (existing) return existing;
+  if (existing) return existing.promise;
+  const version = artifactCache.get(key)?.artifact.current_version;
   const promise = load()
-    .then(
-      (bytes) => {
-        storeBytes(key, bytes);
-        return bytes;
-      },
-      (error) => {
-        throw error;
-      },
-    )
+    .then((bytes) => {
+      // Dropped meanwhile: somebody saved a newer version.
+      if (inflightBytes.get(key)?.promise === promise) storeBytes(key, bytes, version);
+      return bytes;
+    })
     .finally(() => {
-      if (inflightBytes.get(key) === promise) inflightBytes.delete(key);
+      if (inflightBytes.get(key)?.promise === promise) inflightBytes.delete(key);
     });
-  inflightBytes.set(key, promise);
+  inflightBytes.set(key, { promise, version });
   return promise;
 }
 

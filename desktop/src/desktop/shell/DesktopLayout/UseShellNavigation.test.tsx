@@ -8,14 +8,12 @@ import {
   switchSpaceWindow,
   useProfileWindowStore,
   useWorkspaceStore,
-  workspaceSurfaceFromRoute,
   type WorkspaceView,
 } from "@/features/app-windows";
 import { detectShortcutPlatform, dispatchShortcutEvent } from "@/features/shortcuts";
 import type { SpaceConversation } from "@/features/spaces";
 import { spaceChatPath } from "@/features/spaces/chat/chat_route";
-import { lastSocialSection, socialSectionKey, type ShellMode } from "./shell_modes";
-import { pageContextKey, updatePageSpaceContext } from "./page_space_context";
+import type { ShellMode } from "./shell_modes";
 import { useShellNavigation } from "./use_shell_navigation";
 
 const world = vi.hoisted(() => ({
@@ -34,17 +32,13 @@ vi.mock("@/features/spaces", () => ({
     const id = spaceWindow().spaceId;
     return id && id !== "unavailable" ? { id } : undefined;
   },
-  useSpacesStore: (select: (s: { spaces: { id: string }[] }) => unknown) =>
-    select({
-      spaces: [{ id: "mine" }, { id: "alpha" }],
-    }),
+  isPrivateAudience: (conversation: { kind: string }) => conversation.kind === "dm",
   useSpaceConversationList: (id: string) => ({ data: id === "alpha" ? world.channels : [] }),
 }));
 
 const workspace = useWorkspaceStore.getState;
 const active = () => activeLayoutView(workspace().layout);
 const views = () => allLayoutViews(workspace().layout);
-const add = (route: string) => workspace().addSurface(workspaceSurfaceFromRoute(route)!);
 
 function setup() {
   const open = vi.fn((view: WorkspaceView) => {
@@ -76,53 +70,27 @@ afterEach(() => {
 });
 
 describe("shell navigation (route-driven, no modes)", () => {
-  it("opens global Work routes and Space-scoped Chats routes cleanly", () => {
+  it("opens Build personally and Social in the Space of the window", () => {
     const { result, openSurface } = setup();
     openSurface("workbench");
-    expect(active()?.route).toBe("/work");
-    expect(result.current.mode).toBe("workbench");
+    expect(active()?.route).toBe("/build");
+    expect(result.current.section).toBe("work");
 
-    openSurface("humans");
-    expect(active()?.route).toBe(spaceChatPath("mine"));
-    expect(result.current.mode).toBe("humans");
-
-    act(() =>
-      updatePageSpaceContext(pageContextKey(world.account, "personal", "window-1"), {
-        chatsSpaceId: "alpha",
-      }),
-    );
     openSurface("humans");
     expect(active()?.route).toBe(spaceChatPath("alpha"));
-    expect(result.current.mode).toBe("humans");
-
-    openSurface("workbench");
-    expect(active()?.route).toBe("/work");
-    expect(result.current.mode).toBe("workbench");
-
-    act(() =>
-      updatePageSpaceContext(pageContextKey(world.account, "personal", "window-1"), {
-        chatsView: "dms",
-      }),
-    );
-    openSurface("humans");
-    expect(active()?.route).toBe("/chats");
-    expect(result.current.mode).toBe("humans");
+    expect(result.current.section).toBe("chats");
   });
 
-  it("remembers lastSocialSection (chats vs library) per Space", () => {
-    setup();
-    act(() => {
-      add("/spaces/alpha/artifacts");
-    });
-    expect(lastSocialSection.get(socialSectionKey(world.account, "personal", "alpha"))).toBe(
-      "library",
-    );
-    act(() => {
-      add(spaceChatPath("alpha"));
-    });
-    expect(lastSocialSection.get(socialSectionKey(world.account, "personal", "alpha"))).toBe(
-      "chats",
-    );
+  it("comes back to direct messages when that is where Social was left", () => {
+    const { result, openSurface } = setup();
+    act(() => result.current.setChatsView("dms"));
+    expect(active()?.route).toBe("/chats");
+    expect(result.current.chatsView).toBe("dms");
+    openSurface("workbench");
+    openSurface("humans");
+    expect(active()?.route).toBe("/chats");
+    act(() => result.current.setChatsView("channels"));
+    expect(active()?.route).toBe(spaceChatPath("alpha"));
   });
 
   it("jumps to the previously focused tab on app.previous_mode", () => {

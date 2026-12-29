@@ -1,5 +1,5 @@
-import agentFinished from "/src-tauri/crates/host/sounds/warm_keys_falling.mp3";
-import agentNeedsInput from "/src-tauri/crates/host/sounds/warm_keys_rising.mp3";
+import agentFinished from "/src-tauri/crates/misty-agents/src/host/sounds/warm_keys_falling.mp3";
+import agentNeedsInput from "/src-tauri/crates/misty-agents/src/host/sounds/warm_keys_rising.mp3";
 import join from "@/features/voice/calls/sounds/join.mp3";
 import leave from "@/features/voice/calls/sounds/leave.mp3";
 import message from "@/features/voice/calls/sounds/message.mp3";

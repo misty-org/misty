@@ -1,10 +1,9 @@
 import type { ResourceSession } from "@misty/ui";
 import {
-  botWorkspaceId,
   classifySessionStatus,
-  isAgentRuntimeSession,
+  parseBotWorkspaceId,
+  runsAgent,
   type AgentSession,
-  type BotRecord,
   type UnifiedSessionStatus,
 } from "@/features/sessions";
 import type { AgentRow } from "@/features/work/WorkspaceAgentGroups";
@@ -31,10 +30,9 @@ function canonicalRuntimeId(session: AgentSession): string {
 }
 
 /**
- * Merges live structured sessions from `useSessionRegistry`, live workspace card sessions,
- * and persistent Bots into the 3 Activity buckets (`Needs you`, `Working`, `Idle`).
- * Strictly excludes ordinary shell terminals via `isAgentRuntimeSession` and guarantees
- * zero duplicate rows for the same session.
+ * Merges live structured sessions from `useSessionRegistry` and live workspace card sessions into the
+ * 3 Activity buckets (`Needs you`, `Working`, `Idle`). Chats with Bots have their own page.
+ * A terminal is listed only while an agent works in it, and each session has one row.
  */
 export function buildActivityGroups<
   Catalog extends { items: readonly { id: string; name: string; archived?: boolean }[] },
@@ -43,14 +41,10 @@ export function buildActivityGroups<
   catalog,
   cards,
   sessionsById,
-  bots,
-  botStatuses,
 }: {
   catalog: Catalog;
   cards: ReadonlyMap<string, Card>;
   sessionsById: Readonly<Record<string, AgentSession>>;
-  bots: readonly BotRecord[];
-  botStatuses: ReadonlyMap<string, UnifiedSessionStatus>;
 }): { groups: Record<string, AgentRow[]>; count: number; workspaceCounts: Map<string, number> } {
   const groups: Record<string, AgentRow[]> = { "Needs you": [], Working: [], Idle: [] };
   const activeWorkspaces = new Map<string, string>();
@@ -60,8 +54,6 @@ export function buildActivityGroups<
     else activeWorkspaces.set(entry.id, entry.name);
   }
 
-  const botSessionIds = new Set(bots.map((b) => b.sessionId));
-
   // Index live card agent sessions by runtime ID so registry rows can merge live PTY status.
   const liveCardById = new Map<
     string,
@@ -70,10 +62,7 @@ export function buildActivityGroups<
   for (const entry of catalog.items) {
     if (entry.archived) continue;
     for (const session of cards.get(entry.id)?.sessions ?? []) {
-      if (!isAgentRuntimeSession({ id: session.id, agent: session.agent, state: session.state })) {
-        continue;
-      }
-      if (!liveCardById.has(session.id)) {
+      if (runsAgent(session) && !liveCardById.has(session.id)) {
         liveCardById.set(session.id, { workspaceId: entry.id, name: entry.name, session });
       }
     }
@@ -98,21 +87,10 @@ export function buildActivityGroups<
   );
   for (const reg of registrySessions) {
     if (reg.archived) continue;
-    if (botSessionIds.has(reg.sessionId)) continue;
+    if (parseBotWorkspaceId(reg.workspaceId)) continue;
     if (archivedWorkspaces.has(reg.workspaceId)) continue;
 
     const runtimeId = canonicalRuntimeId(reg);
-    if (
-      !isAgentRuntimeSession({
-        id: runtimeId,
-        sessionId: reg.sessionId,
-        agent: reg.provider || reg.agentName,
-        state: reg.status,
-      })
-    ) {
-      continue;
-    }
-
     const alreadySeen =
       seenIds.has(reg.sessionId) ||
       seenIds.has(runtimeId) ||
@@ -163,7 +141,7 @@ export function buildActivityGroups<
     });
   }
 
-  // 2. Remaining live agent sessions from workspace cards not yet reconciled in SessionRegistry.
+  // 2. Agents working in a terminal that no chat is held with.
   for (const [id, item] of liveCardById) {
     if (seenIds.has(id)) continue;
     seenIds.add(id);
@@ -173,41 +151,14 @@ export function buildActivityGroups<
       workspaceId: item.workspaceId,
       name: item.name,
       session: item.session,
-    });
-  }
-
-  // 3. Persistent Bots (deduplicated by botId and sessionId).
-  for (const bot of bots) {
-    if (bot.archived || seenIds.has(bot.sessionId) || seenIds.has(bot.botId)) continue;
-    const status = botStatuses.get(bot.sessionId) ?? "idle";
-    // Idle Bots already live in the Bots section right above — only surface them
-    // in Activity when they are actively working or need attention.
-    if (status === "idle") continue;
-    seenIds.add(bot.sessionId);
-    seenIds.add(bot.botId);
-    count += 1;
-    groups[bucketLabel(status)]!.push({
-      workspaceId: botWorkspaceId(bot.botId),
-      name: bot.deviceName || bot.deviceId || "Choose a device",
-      isBot: true,
-      avatar: bot.avatar,
-      session: {
-        id: bot.sessionId,
-        agent: bot.provider,
-        label: bot.name,
-        state: resourceStateFor(status),
-        workspace: botWorkspaceId(bot.botId),
-        folder: bot.locationOverride || "",
-        binding: "bound",
-      } as ResourceSession,
+      inTerminal: true,
     });
   }
 
   const workspaceCounts = new Map<string, number>();
   for (const rows of Object.values(groups)) {
-    for (const { workspaceId, isBot } of rows) {
-      if (!isBot) workspaceCounts.set(workspaceId, (workspaceCounts.get(workspaceId) ?? 0) + 1);
-    }
+    for (const { workspaceId } of rows)
+      workspaceCounts.set(workspaceId, (workspaceCounts.get(workspaceId) ?? 0) + 1);
   }
   return { groups, count, workspaceCounts };
 }

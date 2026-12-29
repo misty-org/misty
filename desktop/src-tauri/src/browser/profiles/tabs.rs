@@ -3,7 +3,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-use storage::tabs::document::entities::{Fields, Kind};
+use misty_core::storage::tabs::document::entities::{Fields, Kind};
 
 use super::*;
 

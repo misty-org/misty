@@ -1,0 +1,22 @@
+import { InlineLink } from "@misty/ui";
+import { useNavigate } from "react-router-dom";
+import { isMistyCloud, useServerChoice } from "@/api/deployment/server_choice";
+import { useAuth } from "@/features/account/AuthContext";
+import { serverHost } from "@/features/account/setup/server_address";
+import { routes } from "@/shell/routes";
+
+/** Which server the account is on, when it isn't Misty's own. */
+export default function ServerLine() {
+  const choice = useServerChoice((state) => state.choice);
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  if (choice?.mode !== "server" || isMistyCloud(choice)) return null;
+  return (
+    <span className="mt-2 block">
+      {`On ${serverHost(choice.url)}. `}
+      {user ? null : (
+        <InlineLink onClick={() => navigate(routes.serverSetup)}>Change server</InlineLink>
+      )}
+    </span>
+  );
+}

@@ -17,7 +17,9 @@ import {
   useConfirmDelete,
   type PropertyListItem,
 } from "@misty/ui";
+import { PlaceRules } from "@/features/permissions";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
+import { isShared } from "@/features/spaces/library/library_shelf";
 import { roomOf } from "@/features/spaces/rooms/room_kinds";
 import { announceArtifact } from "./artifact_events";
 import {
@@ -310,6 +312,9 @@ export function ArtifactDetails(props: {
             size={versions?.find((item) => item.version === shown)?.size}
           />
           <PropertyList layout="grouped" label="Artifact details" items={facts} />
+          {isShared(artifact) ? (
+            <PlaceRules spaceId={artifact.space_id} kind="page" placeId={artifact.id} />
+          ) : null}
         </RowGroupStack>
       )}
       {dialog}

@@ -7,7 +7,7 @@ import {
 } from "@/features/app-windows";
 import { useAgentAccountId } from "@/features/agents";
 
-export const modeLabels = { workbench: "Work", humans: "Chats" };
+export const modeLabels = { workbench: "Build", humans: "Social" };
 export type ShellMode = keyof typeof modeLabels;
 
 export function navigationKey(
@@ -29,7 +29,23 @@ export function useNavigationOwner() {
   return { account, profile: profile.id, windowId };
 }
 
-const defaultPins = ["work", "tasks", "memory", "hub", "chats", "library"];
+const defaultPins = [
+  "work",
+  "bots",
+  "automations",
+  "tasks",
+  "chats",
+  "library",
+  "browser",
+  "files",
+  "calendar",
+];
+/** The page that joined the rail with the two groups. */
+const groupPins = ["calendar"];
+/** The pages that came back after it. */
+const newPins = ["browser", "files"];
+/** The pages that left Build and a Bot's settings for a place of their own. */
+const botPins = ["bots", "automations"];
 const pinSetting = (scope: string) =>
   createDeviceSettingMap<string[]>({
     scope,
@@ -38,66 +54,62 @@ const pinSetting = (scope: string) =>
         ? [...new Set(raw.filter((id): id is string => typeof id === "string"))]
         : undefined,
   });
-const railPins = pinSetting("shell.rail-pins.v7");
-const pinsBeforeMemory = pinSetting("shell.rail-pins.v6");
-
-function withMemory(saved: readonly string[]): string[] {
-  const without = saved.filter((id) => id !== "memory");
-  const after = without.indexOf("tasks") + 1 || without.length;
-  return [...without.slice(0, after), "memory", ...without.slice(after)];
-}
+const railPins = pinSetting("shell.rail-pins.v10");
+const pinsBeforeBots = pinSetting("shell.rail-pins.v9");
+const pinsBeforeBrowser = pinSetting("shell.rail-pins.v8");
+const pinsBeforeGroups = pinSetting("shell.rail-pins.v7");
+const oldestPins = pinSetting("shell.rail-pins.v6");
 
 export function useRailPins(owner: string) {
   const current = railPins.useEntry(owner);
-  const beforeMemory = pinsBeforeMemory.useEntry(owner);
+  const beforeBots = pinsBeforeBots.useEntry(owner);
+  const beforeBrowser = pinsBeforeBrowser.useEntry(owner);
+  const beforeGroups = pinsBeforeGroups.useEntry(owner);
+  const oldest = oldestPins.useEntry(owner);
+  const ungrouped = beforeGroups ?? oldest;
+  const older = beforeBrowser ?? (ungrouped ? [...ungrouped, ...groupPins] : undefined);
+  const known = beforeBots ?? (older ? [...older, ...newPins] : undefined);
   return {
-    pinned: current ?? (beforeMemory ? withMemory(beforeMemory) : defaultPins),
+    // The rail keeps its own order, so what a person had pinned only gains the new pages.
+    pinned: current ?? (known ? [...new Set([...known, ...botPins])] : defaultPins),
     setPinned: (next: string[]) => railPins.set(owner, next),
   };
 }
 
-export type SocialSection = "chats" | "library";
-export const lastSocialSection = createDeviceSettingMap<SocialSection>({
-  scope: "shell.space-social-section.v1",
-  normalize: (raw) => (raw === "chats" || raw === "library" ? raw : undefined),
-});
-
-export function socialSectionKey(account: string, profile: string, spaceId: string | null) {
-  return JSON.stringify([account, profile, spaceId ?? "default"]);
-}
-
 export function globalPagePath(page: DesktopPage) {
-  if (page === "workbench") return "/work";
+  if (page === "workbench") return "/build";
   if (page === "agent-tasks") return "/tasks";
   return `/${page}`;
-}
-
-export function isLibraryRoute(route: string): boolean {
-  return isLibraryPath(route.split(/[?#]/)[0]!);
 }
 
 export function dedicatedMode(route: string): ShellMode | null {
   const page = desktopPageFromRoute(route);
   if (
     page === "workbench" ||
+    page === "bots" ||
+    page === "automations" ||
     page === "skills" ||
     page === "agent-tasks" ||
-    page === "memory" ||
+    page === "calendar" ||
     page === "hub" ||
+    page === "browser" ||
+    page === "files" ||
     page === "mobile"
   )
     return "workbench";
   const [path = "", rawQuery = ""] = route.split(/[?#]/);
-  const query = new URLSearchParams(rawQuery);
-  if (query.get("work") === "1" || query.has("thread")) return "workbench";
   if (
     path === "/chats" ||
     path.startsWith("/chats/") ||
+    path === "/library" ||
+    path.startsWith("/library/") ||
     isLibraryPath(path) ||
     /^\/spaces\/[^/]+\/(?:social|chat|voice)(?:\/|$)/.test(path)
   )
     return "humans";
   if (/^\/spaces\/[^/]+\/(?:hub|agents|ai|tasks)(?:\/|$)/.test(path)) return "workbench";
+  const query = new URLSearchParams(rawQuery);
+  if (query.get("work") === "1" || query.has("thread")) return "workbench";
   return null;
 }
 

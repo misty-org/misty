@@ -1,6 +1,11 @@
 import {
   BookOpen,
-  ListChecks,
+  Bot,
+  CalendarClock,
+  CalendarDays,
+  Folder,
+  Globe,
+  Hammer,
   MessagesSquare,
   PanelsTopLeft,
   Waypoints,
@@ -24,9 +29,14 @@ export function WorkspaceTabIcon({ view }: { view?: WorkspaceView }) {
   if (view.placeholder || view.route === "/new") return <MistyMark size={glyphSize.standard} />;
   const parts = new URL(view.route, "https://misty.local").pathname.split("/").filter(Boolean);
   const page = desktopPageFromRoute(view.route);
-  if (page === "workbench") return <Glyph icon={PanelsTopLeft} />;
+  if (page === "bots") return <Glyph icon={Bot} />;
+  if (page === "automations") return <Glyph icon={CalendarClock} />;
+  if (page === "workbench") return <Glyph icon={Hammer} />;
   if (page === "skills") return <Glyph icon={BookOpen} />;
-  if (page === "agent-tasks") return <Glyph icon={ListChecks} />;
+  if (page === "agent-tasks") return <Glyph icon={PanelsTopLeft} />;
+  if (page === "calendar") return <Glyph icon={CalendarDays} />;
+  if (page === "browser") return <Glyph icon={Globe} />;
+  if (page === "files") return <Glyph icon={Folder} />;
   if (page === "hub") return <Glyph icon={Waypoints} />;
   if (view.surfaceId === "chats") return <Glyph icon={MessagesSquare} />;
   if (view.surfaceId === "agents") return <Glyph icon={spaceIcons.agents} />;

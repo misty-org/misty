@@ -1,5 +1,6 @@
 import { createDockLeaf } from "@/features/app-windows/panes/dock_tree";
 import { activateTab, emptyTab } from "@/features/app-windows/panes/layout_tabs";
+import { desktopPageFromRoute } from "@/features/app-windows/tabs/route_surface";
 import type {
   WorkspaceDockNode,
   WorkspaceLayout,
@@ -12,12 +13,11 @@ export function knownWorkspaceView(view: WorkspaceView | null | undefined): Work
   if (!view || typeof view !== "object") return null;
   if (typeof view.id !== "string" || typeof view.route !== "string") return null;
   if (view.surfaceId === "space") return /^\/spaces(?:\/|$)/.test(view.route) ? view : null;
-  if (view.surfaceId === "work")
-    return /^\/(?:work|browser|workbench|terminal|tasks|agent-tasks|activity|skills|automations|hub|mobile|agent-threads)(?:[/?#]|$)/.test(
-      view.route,
-    )
-      ? view
-      : null;
+  if (view.surfaceId === "work") {
+    // The same list that opens these pages, so a page can't open and then be lost at the next start.
+    const [page] = /^\/[^/?#]+/.exec(view.route) ?? [];
+    return page && desktopPageFromRoute(page) ? view : null;
+  }
   if (view.surfaceId === "chats")
     return /^\/(?:chats|library)(?:[/?#]|$)/.test(view.route) ? view : null;
   if (view.surfaceId === "agents") return /^\/agents(?:[/?#]|$)/.test(view.route) ? view : null;

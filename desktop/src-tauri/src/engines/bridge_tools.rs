@@ -1,29 +1,15 @@
-use std::collections::HashMap;
-use std::sync::{LazyLock, Mutex};
 use std::time::Instant;
 
 use serde_json::{json, Value};
 
 use super::values::{clip_value, output_text, summary};
-use super::{held, runs, send_to, RunView};
+use super::{runs, send_to, RunView};
 
 pub(super) struct OpenTool {
     pub(super) wire: Option<String>,
     pub(super) name: String,
     pub(super) id: String,
     pub(super) started: Instant,
-}
-
-static MCP_CALLS: LazyLock<Mutex<HashMap<String, (String, Value)>>> =
-    LazyLock::new(|| Mutex::new(HashMap::new()));
-const MCP_CALLS_KEPT: usize = 512;
-
-pub(crate) fn note_mcp_call(wire: &str, name: &str, args: &Value) {
-    let mut calls = held(&MCP_CALLS);
-    if calls.len() >= MCP_CALLS_KEPT {
-        calls.clear();
-    }
-    calls.insert(wire.to_string(), (name.to_string(), args.clone()));
 }
 
 pub(super) fn find_tool(view: &RunView, wire: Option<&str>, name: &str) -> Option<usize> {
@@ -65,12 +51,6 @@ pub(super) fn start_tool(run_id: &str, wire: Option<String>, name: &str, args: O
         }
         view.rows += 1;
         view.thinking = false;
-        if let Some(wire) = wire.as_deref() {
-            MCP_CALLS
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner())
-                .remove(wire);
-        }
         let id = wire
             .clone()
             .unwrap_or_else(|| format!("{run_id}-tool-{}", view.rows));
@@ -132,26 +112,18 @@ pub(super) fn close_tool(
     };
     let Some(tool) = closed else {
         if let Some(wire) = wire {
-            let noted = held(&MCP_CALLS).remove(wire);
-            let (name, args) = match noted {
-                Some((name, args)) => (name, Some(args)),
-                None if !name.is_empty() => (name.to_string(), None),
-                None => ("tool".to_string(), None),
-            };
-            start_tool(run_id, Some(wire.to_string()), &name, args.as_ref());
+            let name = if name.is_empty() { "tool" } else { name };
+            start_tool(run_id, Some(wire.to_string()), name, None);
             if runs().get(run_id).is_some_and(|view| {
                 view.tools
                     .iter()
                     .any(|tool| tool.wire.as_deref() == Some(wire))
             }) {
-                close_tool(run_id, Some(wire), &name, failed, result);
+                close_tool(run_id, Some(wire), name, failed, result);
             }
         }
         return;
     };
-    if let Some(wire) = tool.wire.as_deref() {
-        held(&MCP_CALLS).remove(wire);
-    }
     let took = tool.started.elapsed().as_millis() as u64;
     let mut event = json!({
         "type": if failed.is_some() { "tool.failed" } else { "tool.completed" },

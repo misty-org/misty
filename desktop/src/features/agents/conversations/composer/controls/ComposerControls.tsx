@@ -1,12 +1,12 @@
 import { registerComposerControl } from "@/features/agents/conversations/composer/use_composer_controls_shortcuts";
 import { registerModelShortcuts } from "@/features/shortcuts";
-import { ClipboardList, Cpu, Shield, ShieldCheck, ShieldOff, type LucideIcon } from "lucide-react";
+import { ClipboardList, Shield, ShieldCheck, ShieldOff, Zap, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import {
+  AgentLogo,
   DropdownMenu,
   DropdownMenuContent,
-  hasMark,
-  Mark,
+  MenuCheckItem,
   MenuRadioGroup,
   MenuRadioItem,
   MenuSeparator,
@@ -14,9 +14,8 @@ import {
   ModelPicker,
   type ActionBarItem,
   type ActionBarMode,
-  type ButtonIcon,
+  type ModelPickerSpeed,
 } from "@misty/ui";
-import { EngineFastItem } from "@/features/agents/conversations/view/engine/EngineFastItem";
 import { chooseMode } from "@/features/agents/plans/permission_mode";
 import type { EngineModeKind, EngineModeOption } from "@misty/work/engines/engine_modes";
 import {
@@ -41,6 +40,12 @@ type Picker = {
   rows: ReactNode;
   disabled?: boolean;
   shrink?: boolean;
+  /** Always its icon alone, with what is picked in the tooltip. */
+  iconOnly?: boolean;
+  /** Show a disclosure chevron next to the label when not icon-only. */
+  chevron?: boolean;
+  /** Optional trigger text/icon tone override. */
+  triggerClassName?: string;
   onOpen?: () => void;
 };
 export function composerPicker(input: Picker): ActionBarItem {
@@ -53,7 +58,9 @@ export function composerPicker(input: Picker): ActionBarItem {
     shrink: input.shrink,
     disabled: input.disabled,
     menu: input.rows,
-    render: (mode: ActionBarMode) => <ComposerMenu input={input} mode={mode} />,
+    render: (mode: ActionBarMode) => (
+      <ComposerMenu input={input} mode={input.iconOnly ? "icon" : mode} />
+    ),
   };
 }
 
@@ -76,6 +83,7 @@ function ComposerMenu({ input, mode }: { input: Picker; mode: ActionBarMode }) {
           iconOnly
           icon={icon}
           disabled={input.disabled}
+          className={input.triggerClassName}
           ref={trigger}
           data-composer-control={input.id}
         />
@@ -84,9 +92,9 @@ function ComposerMenu({ input, mode }: { input: Picker; mode: ActionBarMode }) {
           label={input.name}
           icon={icon}
           value={input.value}
-          chevron={false}
+          chevron={input.chevron ?? false}
           disabled={input.disabled}
-          className="max-w-full [&_[data-platform-mark=apple]]:-translate-y-px"
+          className={`max-w-full [&_[data-platform-mark=apple]]:-translate-y-px${input.triggerClassName ? ` ${input.triggerClassName}` : ""}`}
           ref={trigger}
           data-composer-control={input.id}
         />
@@ -105,13 +113,20 @@ const modeIcons: Record<EngineModeKind, LucideIcon> = {
   no_asking: ShieldOff,
 };
 
+const modeTriggerTones: Partial<Record<EngineModeKind, string>> = {
+  plans: "text-tone-blue hover:text-tone-blue data-[state=open]:text-tone-blue",
+  no_asking: "text-tone-amber hover:text-tone-amber data-[state=open]:text-tone-amber",
+};
+
 export function engineModeItem(props: {
   conversationId?: string;
   modes: EngineModeOption[];
   current?: EngineModeOption;
   disabled?: boolean;
+  /** Show the permission mode label alongside its icon when the bar has room. */
+  showLabel?: boolean;
 }): ActionBarItem | null {
-  const { modes, current } = props;
+  const { modes, current, showLabel = false } = props;
   if (modes.length < 2 || !current) return null;
   const rows = (
     <>
@@ -133,9 +148,12 @@ export function engineModeItem(props: {
   return composerPicker({
     id: "mode",
     icon: modeIcons[current.kind],
-    name: "Mode",
+    name: showLabel ? "Permissions" : "Mode",
     value: current.label,
     priority: 5,
+    iconOnly: !showLabel,
+    chevron: showLabel,
+    triggerClassName: showLabel ? modeTriggerTones[current.kind] : undefined,
     rows,
     disabled: props.disabled,
   });
@@ -154,11 +172,12 @@ export function useEngineModels(engine: string | undefined) {
   return models && models.engine === engine ? models.list : undefined;
 }
 
+/** The model, how hard it thinks and how fast it runs, as the bar's one long name. */
 export function modelEffortItem(props: {
   accountId: string;
   conversationId?: string;
   engine?: string;
-  engineName?: string;
+  speed?: ModelPickerSpeed;
   models?: EngineModel[];
   choices: ComposerChoices;
   selectedModels?: string[];
@@ -212,7 +231,7 @@ export function modelEffortItem(props: {
     choose({ effort: level });
     remember(value, level);
   };
-  const icon: ButtonIcon = hasMark(`engine:${engine}`) ? <Mark of={`engine:${engine}`} /> : Cpu;
+  const icon = <AgentLogo agent={engine} />;
   const models =
     props.models === undefined
       ? undefined
@@ -239,17 +258,28 @@ export function modelEffortItem(props: {
               <MenuRadioItem key={level} value={level} label={effortLabel(level, current)} />
             ))}
           </MenuRadioGroup>
-          <EngineFastItem engine={engine} model={current} />
+        </>
+      ) : null}
+      {props.speed ? (
+        <>
+          <MenuSeparator />
+          <MenuCheckItem
+            icon={Zap}
+            label={props.speed.label}
+            checked={props.speed.on}
+            onCheckedChange={props.speed.onChange}
+          />
         </>
       ) : null}
     </>
   );
   return {
     id: "model",
-    icon: icon as ActionBarItem["icon"],
+    icon,
     label: summary ?? (effort ? `${shown}, ${effortLabel(effort, current)}` : shown),
     priority: 6,
     shrink: true,
+    place: "end",
     disabled: props.disabled,
     menu: rows,
     render: (mode: ActionBarMode) => (
@@ -270,7 +300,8 @@ export function modelEffortItem(props: {
         effortNote={(level) => effortNote(level, current)}
         onPick={pick}
         onEffort={setEffort}
-        effortRows={<EngineFastItem engine={engine} model={current} />}
+        speed={props.speed}
+        align="end"
         mode={mode}
         disabled={props.disabled}
       />

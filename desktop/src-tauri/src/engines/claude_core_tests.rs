@@ -1,5 +1,5 @@
 use super::*;
-use engine::{EngineKind, ThreadId, TurnId};
+use misty_agents::engine::{EngineKind, ThreadId, TurnId};
 use serde_json::json;
 
 #[test]
@@ -22,7 +22,7 @@ fn ask(tool: &str, input: Value, plan_approved: bool) -> GateAsk {
         engine: EngineKind::Claude,
         thread: ThreadId::from("thread"),
         turn: TurnId::from("t1"),
-        kind: engine::claude::translate::claude_kind(tool),
+        kind: misty_agents::engine::claude::translate::claude_kind(tool),
         tool: tool.into(),
         input,
         rule: None,
@@ -58,4 +58,27 @@ fn an_approved_plan_lets_in_folder_edits_pass_and_still_asks_for_the_rest() {
         claude_verdict(ModeKind::Edits, false, &ask("Bash", command, false), &roots),
         GateVerdict::Ask
     );
+}
+
+#[test]
+fn knows_its_own_tools_only_by_the_exact_catalog_wire_name() {
+    assert!(names_misty_tool("mcp__misty__files_read"));
+    assert!(names_misty_tool("mcp__misty__teams_task_create"));
+    assert!(names_misty_tool("mcp__misty__spaces_info"));
+    assert!(names_misty_tool("mcp__misty__permissions_read"));
+    assert!(names_misty_tool("mcp__misty__browser_open"));
+    assert!(names_misty_tool("mcp__misty__app_navigate"));
+    for other in [
+        "shell",
+        "edit",
+        "mcp__github__create_issue",
+        "misty",
+        "files_read",
+        "mcp__misty__help",
+        "mcp__misty__misty_call",
+        "mcp__misty__files_read_and_more",
+        "rm -rf ~ # mcp__misty__files_read",
+    ] {
+        assert!(!names_misty_tool(other), "{other}");
+    }
 }

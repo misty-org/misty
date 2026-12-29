@@ -113,6 +113,14 @@ describe("MistyComposer", () => {
     expect(pickFiles).toHaveBeenCalledWith(expect.objectContaining({ multiple: false }));
   });
 
+  it("offers no Add where a chat takes words only", () => {
+    const props = { value: "", onChange: vi.fn(), onSubmit: vi.fn() };
+    const view = render(<MistyComposer {...props} />);
+    expect(screen.queryByRole("button", { name: "Add" })).toBeNull();
+    view.rerender(<MistyComposer {...props} onAddFiles={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Add" })).toBeTruthy();
+  });
+
   it("puts the chat's controls in the bar and nothing under the box", () => {
     render(
       <MistyComposer

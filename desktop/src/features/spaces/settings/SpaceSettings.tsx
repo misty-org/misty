@@ -326,10 +326,7 @@ export function SpaceSettings(props: {
           header={
             <FramedBar
               start={
-                <div
-                  ref={setBarStart}
-                  className="flex min-w-0 items-center gap-2 pl-2 empty:hidden"
-                />
+                <div ref={setBarStart} className="flex min-w-0 items-center gap-2 empty:hidden" />
               }
             >
               <div ref={setBarActions} className="flex min-w-0 items-center gap-2 empty:hidden" />
@@ -351,7 +348,7 @@ export function SpaceSettings(props: {
         >
           <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
             <div className="misty-scrollbar misty-scrollbar-floating mb-3 min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain">
-              <div className="w-full px-6 pt-4 pb-16">
+              <div className="w-full px-(--ui-page-inset) pt-4 pb-16">
                 {resolvedRoute.kind === "general" ? (
                   <RowGroupStack>
                     <SpaceGeneralSection space={space} />

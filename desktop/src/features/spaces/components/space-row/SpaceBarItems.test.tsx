@@ -1,13 +1,7 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Space } from "@/features/spaces/api/dto/entities";
 
-const windows = vi.hoisted(() => ({ switchSpaceWindow: vi.fn() }));
-
-vi.mock("@/features/app-windows", async (original) => ({
-  ...(await original<object>()),
-  switchSpaceWindow: windows.switchSpaceWindow,
-}));
 vi.mock("@/features/account", () => ({ useAuth: () => ({ user: { id: "me" } }) }));
 vi.mock("@/features/spaces/api/api", async (original) => ({
   ...(await original<object>()),
@@ -17,7 +11,7 @@ vi.mock("@/features/spaces/api/api", async (original) => ({
 import { TooltipProvider } from "@misty/ui";
 import { useSpaceWindowStore } from "@/features/app-windows";
 import { useSpacesStore } from "@/features/spaces/list/use_spaces_store";
-import { SpaceBarMenu, SpacePresence } from "./SpaceBarItems";
+import { SpacePresence } from "./SpaceBarItems";
 
 const home: Space = {
   id: "home",
@@ -45,7 +39,6 @@ function show(node: React.ReactNode) {
 }
 
 beforeEach(() => {
-  windows.switchSpaceWindow.mockReset();
   loadMembers.mockClear();
   useSpacesStore.setState({
     spaces: [home, team],
@@ -56,38 +49,6 @@ beforeEach(() => {
 });
 
 afterEach(cleanup);
-
-describe("the bar's Space menu", () => {
-  it("switches the window to another Space", async () => {
-    inWindow("team");
-    show(<SpaceBarMenu />);
-    fireEvent.pointerDown(screen.getByRole("button", { name: /Switch Space/ }), {
-      button: 0,
-      ctrlKey: false,
-      pointerType: "mouse",
-    });
-    const rows = await screen.findAllByRole("menuitemcheckbox");
-    expect(rows.map((row) => /Home$|Team$/.exec(row.textContent ?? "")?.[0])).toEqual([
-      "Home",
-      "Team",
-    ]);
-    fireEvent.click(rows[1]!);
-    expect(windows.switchSpaceWindow).not.toHaveBeenCalled();
-    fireEvent.pointerDown(screen.getByRole("button", { name: /Switch Space/ }), {
-      button: 0,
-      ctrlKey: false,
-      pointerType: "mouse",
-    });
-    fireEvent.click((await screen.findAllByRole("menuitemcheckbox"))[0]!);
-    expect(windows.switchSpaceWindow).toHaveBeenCalledWith("home");
-  });
-
-  it("shows nothing while the window's Space isn't known", () => {
-    inWindow("gone");
-    show(<SpaceBarMenu />);
-    expect(screen.queryByRole("button")).toBeNull();
-  });
-});
 
 describe("who else is in the Space", () => {
   it("shows avatars for the others here and loads their names", () => {

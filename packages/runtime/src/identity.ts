@@ -1,4 +1,3 @@
-import { localAgentIdentity } from "./agents.js";
 import type { Room } from "./room.js";
 import type { AvatarTone, Identity } from "./types.js";
 
@@ -26,15 +25,11 @@ export function colorsOf(tone: AvatarTone | null): { color: string; colorLight: 
   return { color, colorLight: `${color}55` };
 }
 
-export function identityIn(room: Room, clientId: number): Identity | null {
-  return localAgentIdentity(room, clientId) ?? room.identity(clientId);
-}
-
 export function peersOf(room: Room): Peer[] {
   const peers: Peer[] = [];
   for (const [clientId, raw] of room.awareness.getStates()) {
     if (clientId === room.doc.clientID) continue;
-    const who = identityIn(room, clientId);
+    const who = room.identity(clientId);
     if (!who) continue;
     peers.push({ clientId, ...who, ...colorsOf(who.tone), state: (raw ?? {}) as Record<string, unknown> });
   }

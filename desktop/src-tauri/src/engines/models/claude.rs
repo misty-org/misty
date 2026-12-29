@@ -258,7 +258,7 @@ fn resolve_launch_model_from(config: &CliModelConfig, selector: &str) -> String 
 fn read_cli_config_from(dir: &std::path::Path) -> CliModelConfig {
     let mut config = CliModelConfig::default();
     for name in ["settings.json", "settings.local.json"] {
-        if let Ok(content) = ::files::fs::read_to_string(dir.join(name)) {
+        if let Ok(content) = misty_core::files::fs::read_to_string(dir.join(name)) {
             merge_settings_json(&mut config, &content);
         }
     }

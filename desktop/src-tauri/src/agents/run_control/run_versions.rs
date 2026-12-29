@@ -2,8 +2,8 @@
 
 use std::path::Path;
 
-use project::run_files::{run_files, RunFiles};
-use project::run_snapshots as snapshots;
+use misty_core::project::run_files::{run_files, RunFiles};
+use misty_core::project::run_snapshots as snapshots;
 use tauri::{AppHandle, Runtime, Webview};
 
 use super::turn_rewind;

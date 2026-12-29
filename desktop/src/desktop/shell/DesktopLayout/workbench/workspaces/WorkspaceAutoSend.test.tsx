@@ -30,6 +30,9 @@ vi.mock("@/features/agents", async () => {
   const { useTerminalLive: realUseTerminalLive } =
     await import("@/features/agents/context-panel/terminal/terminal_live");
   return {
+    useOpenQuestions: () => [],
+    useActionQuestions: { setState: () => undefined },
+    OwnerQuestion: () => null,
     AgentAvatar: () => null,
     AgentWorkspaceFrame: ({
       header,
@@ -74,7 +77,6 @@ vi.mock("@/features/agents", async () => {
         <button type="submit">Send composer</button>
       </form>
     ),
-    TerminalView: () => <div data-testid="terminal-view" />,
     aiSurfaceAPI: { cancelInvocation: mocks.cancelInvocation },
     chatToolInfo: { activity: { name: "Overview", icon: () => null } },
     runOnEngine: mocks.runOnEngine,
@@ -86,7 +88,6 @@ vi.mock("@/features/agents", async () => {
         getState: () => ({ toggleActivity: vi.fn(), togglePanel: vi.fn() }),
       },
     ),
-    useTerminalChat: () => ({ view: undefined }),
     useTerminalLive: realUseTerminalLive,
     watchTurnItems: vi.fn(),
   };
@@ -109,13 +110,12 @@ function renderSession() {
   return render(
     <WorkspaceSessionView
       tabs={<div>Tabs</div>}
-      terminal={null}
       scope="scope"
       account="me"
       workspaceId="ws-1"
       name="misty-org"
       overview={<div>Checkout overview</div>}
-      session={{ kind: "agent", title: "Claude Code", target: sessionId, mode: "chat" }}
+      session={{ title: "Claude Code", target: sessionId }}
     />,
   );
 }

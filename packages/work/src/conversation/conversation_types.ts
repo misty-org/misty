@@ -58,7 +58,7 @@ export interface GlobalAiMessage {
   screenRequest?: ScreenRequest;
   notebook?: AgentNotebook;
   subagents?: AgentSubagent[];
-  source?: "goal_continuation" | "continuation";
+  source?: "goal_continuation" | "continuation" | "by_itself";
   compactedAfter?: boolean;
   usage?: MessageUsage;
   model?: string;

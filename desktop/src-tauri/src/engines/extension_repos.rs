@@ -4,7 +4,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use storage::store::Store;
+use misty_core::storage::store::Store;
 
 const MAX_FILE_BYTES: usize = 256 * 1024;
 const MAX_TREE_SCAN_FILES: usize = 35;

@@ -138,7 +138,7 @@ impl AgentPage {
         });
     }
 
-    pub(super) fn navigate(&self, url: &Url) {
+    pub(in crate::browser) fn navigate(&self, url: &Url) {
         let url = url.to_string();
         self.act(move |id| misty_cef::live::navigate_on_ui_thread(id, &url));
     }
@@ -162,14 +162,18 @@ impl AgentPage {
         });
     }
 
-    pub(super) async fn held_dialog(&self) -> Option<Value> {
+    pub(in crate::browser) async fn held_dialog(&self) -> Option<Value> {
         self.on_main(misty_cef::live::held_dialog_on_ui_thread)
             .await
             .ok()
             .flatten()
     }
 
-    pub(super) async fn answer_dialog(&self, accept: bool, text: Option<String>) -> Option<Value> {
+    pub(in crate::browser) async fn answer_dialog(
+        &self,
+        accept: bool,
+        text: Option<String>,
+    ) -> Option<Value> {
         self.on_main(move |id| misty_cef::live::answer_dialog_on_ui_thread(id, accept, text))
             .await
             .ok()

@@ -44,23 +44,47 @@ export function useBrowserOverlaySuspension(): void {
   useEffect(() => {
     const reason = "dom-overlay";
     let frame = 0;
+    let lastOpen: boolean | undefined;
+    let lastNotice: boolean | undefined;
+    let lastPagePresented = document.documentElement.hasAttribute("data-browser-page-presented");
     const synchronize = () => {
       frame = 0;
-      syncBrowserBackdrop();
-      setBrowserWebviewsSuspended(browserBlockingOverlayOpen(), reason);
-      setBrowserWebviewsSuspended(browserNoticeShown(), "browser-notice");
+      const pagePresented = document.documentElement.hasAttribute("data-browser-page-presented");
+      if (pagePresented) {
+        syncBrowserBackdrop();
+      }
+      const open = browserBlockingOverlayOpen();
+      if (open !== lastOpen) {
+        lastOpen = open;
+        setBrowserWebviewsSuspended(open, reason);
+      }
+      const notice = browserNoticeShown();
+      if (notice !== lastNotice) {
+        lastNotice = notice;
+        setBrowserWebviewsSuspended(notice, "browser-notice");
+      }
+      if (pagePresented && !lastPagePresented && (open || notice)) {
+        reconcileBrowserOverlayState();
+      }
+      lastPagePresented = pagePresented;
     };
     const schedule = () => {
       if (frame) return;
       frame = window.requestAnimationFrame(synchronize);
     };
     let blocking = false;
-    const changed = () => {
-      const open = browserBlockingOverlayOpen();
-      if (open && !blocking) {
-        blocking = true;
-        setBrowserWebviewsSuspended(true, reason);
-      } else if (!open) blocking = false;
+    const changed = (records: MutationRecord[]) => {
+      const immediate = records.some(
+        (record) => record.type === "attributes" || record.target === document.body,
+      );
+      if (immediate) {
+        const open = browserBlockingOverlayOpen();
+        if (open && !blocking) {
+          blocking = true;
+          lastOpen = true;
+          setBrowserWebviewsSuspended(true, reason);
+        } else if (!open) blocking = false;
+      }
       schedule();
     };
     const observer = new MutationObserver(changed);

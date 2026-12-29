@@ -2,8 +2,8 @@ import type { EngineId } from "@/features/engine-config/channels";
 import { invoke } from "@/native/invoke";
 import { agentAccountId } from "@/features/agents/personal/agent_account";
 
-// These are PTY launchers only. Neither the renderer nor a workspace can supply executable names
-// or arguments.
+// What each agent is called, beyond the standard engines. A person can run any of them in an ordinary
+// terminal, where Misty names the one it notices. It offers a chat only where `hasChat` says so.
 const catalog = [
   { id: "claude-agent-teams", name: "Claude Agent Teams (in-process)" },
   { id: "codebuddy", name: "CodeBuddy" },

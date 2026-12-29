@@ -1,7 +1,7 @@
 // Tells a window that something changed in an open workspace. The window only gets a status and
 // reads what it shows again, so no path or name leaves here.
 use super::{blocking, person_window, workspace_watch::Signal};
-use ::project::folder_watch::{watch_folder, FolderWatch};
+use misty_core::project::folder_watch::{watch_folder, FolderWatch};
 use std::{
     collections::HashMap,
     sync::{Arc, LazyLock, Mutex, MutexGuard},
@@ -32,6 +32,12 @@ fn watched() -> MutexGuard<'static, HashMap<Key, Watched>> {
     WATCHED
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// Whether a workspace is watched yet. A program that was just built starts its first watch slowly on a Mac.
+#[cfg(test)]
+pub(super) fn is_watched(watch_id: &str) -> bool {
+    watched().keys().any(|key| key.2.to_string() == watch_id)
 }
 
 fn stop(matching: impl Fn(&Key, &Watched) -> bool) {

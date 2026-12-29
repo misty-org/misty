@@ -57,7 +57,7 @@ fn change(repo: &Repository, commit: &Commit, relative: &Path) -> Option<Change>
 fn lookup(root: &Path, file: &Path, text: &[u8], line: usize, details: bool) -> Option<LineBlame> {
     let relative = file.strip_prefix(root).ok()?;
     let repo = Repository::open(root).ok()?;
-    if ::files::fs::canonicalize(repo.workdir()?).ok()? != root {
+    if misty_core::files::fs::canonicalize(repo.workdir()?).ok()? != root {
         return None;
     }
     let base = repo.blame_file(relative, None).ok()?;
@@ -120,13 +120,13 @@ pub async fn project_line_blame<R: tauri::Runtime>(
                 break;
             }
             let git = root.join(".git");
-            if !::files::fs::exists(&git) {
+            if !misty_core::files::fs::exists(&git) {
                 continue;
             }
             if !git.is_dir()
-                || ::files::fs::canonicalize(&git).ok().as_ref() != Some(&git)
-                || ::files::fs::exists(git.join("objects/info/alternates"))
-                || ::files::fs::exists(git.join("commondir"))
+                || misty_core::files::fs::canonicalize(&git).ok().as_ref() != Some(&git)
+                || misty_core::files::fs::exists(git.join("objects/info/alternates"))
+                || misty_core::files::fs::exists(git.join("commondir"))
             {
                 return Ok(None);
             }

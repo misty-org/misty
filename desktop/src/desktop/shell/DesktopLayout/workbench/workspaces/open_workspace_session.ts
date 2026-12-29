@@ -2,7 +2,7 @@ import type { ResourceSession } from "@misty/ui";
 import { useSidePanel } from "@/features/agents";
 import { openTool } from "@/features/agents/tool_host";
 import { getWorkspaceCatalog, workspacePath } from "./catalog";
-import { isWorkspaceAgentSession, sessionIds, sessionKey } from "./workspace_sessions";
+import { isTerminalFreeChat, sessionIds, sessionKey } from "./workspace_sessions";
 import { showWorkspaceSession } from "./workspace_session_view";
 import { showWorkspaceShell } from "./workspace_terminals";
 
@@ -15,13 +15,11 @@ export function workspaceForSession(scope: string, target: string) {
 }
 
 export function openWorkspaceSession(scope: string, workspace: string, session: ResourceSession) {
-  if (isWorkspaceAgentSession(session)) {
+  if (isTerminalFreeChat(session.id)) {
     showWorkspaceSession(scope, workspace, {
-      kind: "agent",
       title: session.label || session.agent || "Agent",
       provider: session.agent || undefined,
       target: session.id,
-      mode: "chat",
     });
   } else {
     showWorkspaceShell(scope, workspace, {

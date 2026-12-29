@@ -3,7 +3,7 @@ use std::path::{Component, Path, PathBuf};
 use serde_json::{json, Value};
 use tauri::{AppHandle, Manager};
 
-use storage::store::Store;
+use misty_core::storage::store::Store;
 
 use crate::agents::run_control::tool_policy::RunFacts;
 use crate::app::runtime::MistyRuntime;
@@ -18,15 +18,6 @@ pub(crate) const OPEN: &str = "artifacts.open";
 
 const MOST_READ: u64 = 4 * 1024 * 1024 * 1024;
 const READ_FOLDER: &str = "artifacts";
-
-const INSTRUCTIONS: &str =
-    "The Space's Library holds notebooks, pages and files. What you save there is private to your \
-owner unless it goes into a shared notebook, which every member can open. Use the library domain \
-(library({ action: \"list\" | \"read\" | \"save\", ... })) for files and the notebook domain \
-(notebook({ action: \"create\" | \"read\" | \"write\" | \"move\", ... })) for notebooks and \
-pages, only when your owner asks. Never repeat what is private to your owner where others read. Never \
-overwrite a newer version: when a save fails with a version conflict, read the latest version \
-first, reconcile your changes, and save again.";
 
 struct Place {
     space: String,
@@ -57,10 +48,6 @@ fn place_of(run_id: &str) -> Option<Place> {
         account: body["account"].as_str().unwrap_or("").to_owned(),
         folder: crate::engines::runs::folder_of(run_id),
     })
-}
-
-pub(crate) fn instructions(run_id: &str) -> Option<&'static str> {
-    place_of(run_id).map(|_| INSTRUCTIONS)
 }
 
 #[cfg(test)]
@@ -98,13 +85,13 @@ fn inside(folder: &Path, asked: &str) -> Result<PathBuf, String> {
         }
         folder.join(asked)
     };
-    let root = ::files::fs::canonicalize(folder).map_err(|error| error.to_string())?;
-    let real = ::files::fs::canonicalize(&joined)
+    let root = misty_core::files::fs::canonicalize(folder).map_err(|error| error.to_string())?;
+    let real = misty_core::files::fs::canonicalize(&joined)
         .map_err(|_| format!("There's no file at {}.", joined.display()))?;
     if !real.starts_with(&root) {
         return Err("Only files in your outputs/ folder can be uploaded to artifacts.".into());
     }
-    if !::files::fs::is_file(&real) {
+    if !misty_core::files::fs::is_file(&real) {
         return Err(format!("{} isn't a file.", real.display()));
     }
     Ok(real)
@@ -120,7 +107,7 @@ fn in_outputs(asked: &str) -> &str {
 }
 
 fn relative(folder: &Path, file: &Path) -> String {
-    let root = ::files::fs::canonicalize(folder).unwrap_or_else(|_| folder.to_path_buf());
+    let root = misty_core::files::fs::canonicalize(folder).unwrap_or_else(|_| folder.to_path_buf());
     file.strip_prefix(&root)
         .unwrap_or(file)
         .components()
@@ -251,7 +238,7 @@ fn outputs_folder(place: &Place) -> Result<PathBuf, (String, String)> {
         .clone()
         .ok_or_else(|| refused("no_folder", "This run has no folder to work in."))?;
     let outputs = crate::engines::chat_folder::outputs_of(&folder);
-    ::files::fs::create_dir_all(&outputs).map_err(|error| refused("io", error.to_string()))?;
+    misty_core::files::fs::create_dir_all(&outputs).map_err(|error| refused("io", error.to_string()))?;
     Ok(outputs)
 }
 
@@ -297,7 +284,7 @@ async fn save(
                 return Err(refused(
                     "artifact_moved_on",
                     format!(
-                        "{} has a newer version ({}) than the one outputs/{path} started from ({}). Nothing was uploaded. Take in the newer version first with artifacts_open (id {}), make your changes on it, then upload again.",
+                        "{} has a newer version ({}) than the one outputs/{path} started from ({}). Nothing was uploaded. Take in the newer version first with library_read (artifactId {}), make your changes on it, then upload again.",
                         artifact.name, artifact.current_version, link.version, artifact.id
                     ),
                 ));
@@ -349,7 +336,7 @@ fn plain_relative(path: &str) -> Option<PathBuf> {
 }
 
 fn free_name(outputs: &Path, name: &str) -> String {
-    if !::files::fs::exists(outputs.join(name)) {
+    if !misty_core::files::fs::exists(outputs.join(name)) {
         return name.to_owned();
     }
     let (stem, extension) = match name.rsplit_once('.') {
@@ -358,7 +345,7 @@ fn free_name(outputs: &Path, name: &str) -> String {
     };
     (2..10_000)
         .map(|n| format!("{stem} ({n}){extension}"))
-        .find(|candidate| !::files::fs::exists(outputs.join(candidate)))
+        .find(|candidate| !misty_core::files::fs::exists(outputs.join(candidate)))
         .unwrap_or_else(|| format!("{stem} ({}){extension}", uuid::Uuid::new_v4().simple()))
 }
 
@@ -384,7 +371,7 @@ async fn open(
             .ok_or_else(|| refused("bad_path", "That artifact can't land in outputs/."))?,
     );
     if let Some(parent) = to.parent() {
-        ::files::fs::create_dir_all(parent).map_err(|error| refused("io", error.to_string()))?;
+        misty_core::files::fs::create_dir_all(parent).map_err(|error| refused("io", error.to_string()))?;
     }
     let version = input["version"].as_u64().filter(|version| *version > 0);
     let size = super::download(server, &place.space, &artifact.id, version, &to, MOST_READ)
@@ -423,7 +410,7 @@ async fn read(
         .await
         .map_err(server_refused)?;
     let into = folder.join(READ_FOLDER);
-    ::files::fs::create_dir_all(&into).map_err(|error| refused("io", error.to_string()))?;
+    misty_core::files::fs::create_dir_all(&into).map_err(|error| refused("io", error.to_string()))?;
     let to = into.join(safe_name(&artifact.name));
     let version = input["version"].as_u64().filter(|version| *version > 0);
     let size = super::download(server, &place.space, id, version, &to, MOST_READ)

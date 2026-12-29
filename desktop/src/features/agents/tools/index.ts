@@ -1,35 +1,17 @@
-import { browserAvailable } from "@/shared/platform/os";
 import { watchAllRunEvents } from "@/features/agents/runs/local-run/local_run_events";
 import { finishWithProposal } from "@/features/agents/runs/local-run/local_run_parts";
 import { agentAccountId } from "@/features/agents/personal/agent_account";
-import { cancelSubAgentsOf, delegationTools } from "./delegation_tools";
-import { deviceTools } from "./device_tools";
-import { registerLocalTools, type LocalToolHandler } from "./host";
-import { runStateTools } from "./run_state_tools";
-import { spaceTools } from "./space_tools";
-
-const allLocalTools: Record<string, LocalToolHandler> = {
-  ...deviceTools,
-  ...runStateTools,
-  ...spaceTools,
-  ...delegationTools,
-  "agent.orchestration": async (request) =>
-    (await import("./orchestration/host")).coordinate(request),
-};
+import { cancelSubAgentsOf } from "./delegation_runs";
+import { registerLocalTools } from "./host";
 
 const ended = new Set(["invocation.completed", "invocation.failed", "invocation.canceled"]);
 
-const needsBrowser = (name: string) =>
-  name.startsWith("browser.") || name === "screen.open" || name === "screen.close";
-
-/** The tools an agent on this computer can call. */
-export function offeredTools(): Record<string, LocalToolHandler> {
-  if (browserAvailable()) return allLocalTools;
-  return Object.fromEntries(Object.entries(allLocalTools).filter(([name]) => !needsBrowser(name)));
-}
-
 export function startLocalRunWork(): () => void {
-  registerLocalTools(offeredTools());
+  // The only tool that still runs in a window. The rest run in the background program or in the app itself.
+  registerLocalTools({
+    "agent.orchestration": async (request) =>
+      (await import("./orchestration/host")).coordinate(request),
+  });
   const stop = watchAllRunEvents((runId, event) => {
     if (event.type === "local.artifact_answer")
       void finishWithProposal(runId, event.text, agentAccountId());

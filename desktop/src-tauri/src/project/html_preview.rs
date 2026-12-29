@@ -11,7 +11,7 @@ pub async fn project_html_preview_open(
 ) -> Result<String, String> {
     person_window(&webview)?;
     let file = linked_path(&app, &account, &path).await?;
-    tokio::task::spawn_blocking(move || ::project::html_preview::open(&file))
+    tokio::task::spawn_blocking(move || misty_core::project::html_preview::open(&file))
         .await
         .map_err(|error| error.to_string())?
 }

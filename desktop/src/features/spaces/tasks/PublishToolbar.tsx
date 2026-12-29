@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {
   PublishRepositoryDialog,
   WorkingTreeToolbar,
+  notify,
   type WorkingTreeToolbarProps,
 } from "@misty/ui";
 import {
@@ -28,28 +29,66 @@ import type { SpaceTeam } from "@misty/work/tasks/task_types";
 type Props = Pick<PublicationOwner, "account" | "spaceId" | "folder"> & {
   branch: string;
   team?: SpaceTeam;
-  toolbar: WorkingTreeToolbarProps;
+  /** `publish` is left out while this checkout can't be published from here. */
+  children(publish?: () => void): ReactNode;
+  onClose?(): void;
 };
 
-function ownsSpace(
+/** A team's repository is its Space owner's to publish. A person's own folder only needs a Space they are in. */
+function mayPublish(
   state: ReturnType<typeof useSpacesStore.getState>,
   account: string,
   spaceId: string,
+  team?: SpaceTeam,
 ) {
   const matches = state.spaces.filter((space) => space.id === spaceId);
   return (
     state.snapshotReady &&
     !state.referenceOnly &&
     matches.length === 1 &&
-    matches[0].owner_user_id === account
+    (!team || matches[0].owner_user_id === account)
   );
 }
 
-export function PublishToolbar(props: Props) {
-  const { account, spaceId, folder, team, toolbar } = props;
+export function PublishToolbar({
+  toolbar,
+  ...props
+}: Omit<Props, "children" | "onClose"> & { toolbar: WorkingTreeToolbarProps }) {
+  return (
+    <PublishCheckout {...props}>
+      {(publish) => <WorkingTreeToolbar {...toolbar} onPublish={publish} />}
+    </PublishCheckout>
+  );
+}
+
+/** Opens publishing right away, for a menu that isn't part of the toolbar. */
+export function PublishRepositoryNow(
+  props: Pick<Props, "account" | "spaceId" | "folder" | "branch"> & { onClose(): void },
+) {
+  return (
+    <PublishCheckout {...props}>
+      {(publish) => <PublishOnOpen publish={publish} onClose={props.onClose} />}
+    </PublishCheckout>
+  );
+}
+
+function PublishOnOpen({ publish, onClose }: { publish?: () => void; onClose(): void }) {
+  useEffect(() => {
+    if (publish) publish();
+    else {
+      notify({ message: "Connect to Misty, then publish again." });
+      onClose();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when it opens
+  }, []);
+  return null;
+}
+
+function PublishCheckout(props: Props) {
+  const { account, spaceId, folder, team, children } = props;
   const profile = useProfileWindowStore((state) => state.profile.id);
   const windowId = useProfileWindowStore((state) => state.windowId);
-  const mine = useSpacesStore((state) => ownsSpace(state, account, spaceId));
+  const mine = useSpacesStore((state) => mayPublish(state, account, spaceId, team));
   const linked = useProjectRepositoryStore(
     (state) =>
       !team || (state.owns(account, spaceId, profile) && state.byProjectId[team.id] === folder),
@@ -68,14 +107,14 @@ export function PublishToolbar(props: Props) {
       !isAPISessionTransitioning() &&
       !isAPISignedOut() &&
       session === readAPISessionGeneration() &&
-      ownsSpace(useSpacesStore.getState(), account, spaceId) &&
+      mayPublish(useSpacesStore.getState(), account, spaceId, team) &&
       (!team ||
         (links.generation === generation &&
           links.owns(account, spaceId, profile) &&
           links.byProjectId[team.id] === folder))
     );
   };
-  if (!mine || !linked || !current()) return <WorkingTreeToolbar {...toolbar} />;
+  if (!mine || !linked || !current()) return children();
   return (
     <PersonalCheckout
       {...props}
@@ -90,7 +129,8 @@ function PersonalCheckout({
   owner,
   current,
   branch,
-  toolbar,
+  children,
+  onClose,
 }: Props & { owner: PublicationOwner; current(): boolean }) {
   const token = useRef<symbol | null>(null);
   const [opened, setOpened] = useState<ReturnType<typeof publicationSource>>();
@@ -98,6 +138,7 @@ function PersonalCheckout({
   const invalidate = () => {
     token.current = null;
     setOpened(undefined);
+    onClose?.();
   };
   useCheckoutUpdates(owner.folder, invalidate);
   useLayoutEffect(() => {
@@ -118,7 +159,7 @@ function PersonalCheckout({
   };
   return (
     <>
-      <WorkingTreeToolbar {...toolbar} onPublish={start} />
+      {children(start)}
       {opened && (
         <PublishRepositoryDialog
           folder={owner.folder}

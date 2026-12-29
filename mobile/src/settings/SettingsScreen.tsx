@@ -2,7 +2,7 @@ import { accountClosingMessage } from "@misty/work/account/account_limit_message
 import { ConfirmSheet, GroupRow, Icon, Notice, Press, RowGroup, Text } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { ChevronRight, CreditCard, LogOut, Mic, Volume2 } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Linking, View } from "react-native";
 import { useAttempt } from "@/account/use_attempt";
 import { showingNames } from "@/account/words";
@@ -14,6 +14,7 @@ import { useNotices } from "@/model/notice_store";
 import { usePresenceLock } from "@/model/presence_lock";
 import { alertsMessage, useServerAlerts } from "@/model/server_alerts";
 import { mistyCloud } from "@/model/servers";
+import { AgentRulesButton } from "@/permissions/AgentRulesButton";
 import type { Pages } from "@/shell/pages";
 import { settingsPages, type SettingsPageName } from "@/shell/settings_pages";
 import { MicrophoneSheet } from "./MicrophoneSheet";
@@ -26,19 +27,16 @@ export function SettingsScreen({ navigation }: NativeStackScreenProps<Pages, "Se
   const notifyFor = useNotices((state) => state.spaces);
   const quiet = useDoNotDisturb((state) => state.on);
   const alerts = useServerAlerts((state) => state.alerts);
-  const { status, theme, push, computers, loadComputers, forget, server, others } = useAccount();
+  const { status, theme, push, forget, server, others } = useAccount();
   const { busy, problem, attempt } = useAttempt();
   const [leaving, setLeaving] = useState(false);
   const [adjusting, setAdjusting] = useState(false);
   const [testing, setTesting] = useState(false);
-  const online = computers?.filter((item) => item.online).length;
-  // The number beside Computers is what it was until this comes, so nothing is said if it doesn't.
-  useEffect(() => void loadComputers().catch(() => undefined), [loadComputers]);
   const row = (page: SettingsPageName, value?: string) => (
     <GroupRow label={settingsPages[page].label} icon={settingsPages[page].icon} value={value} onPress={() => navigation.navigate(page)} />
   );
   return (
-    <SettingsPage title="Settings" onBack={navigation.goBack}>
+    <SettingsPage title="Settings" onBack={navigation.goBack} actions={<AgentRulesButton page="settings" />}>
       <Press
         scrolls
         accessibilityLabel={`Profile, ${me.username}, ${me.email}`}
@@ -62,8 +60,6 @@ export function SettingsScreen({ navigation }: NativeStackScreenProps<Pages, "Se
         {row("Status", showingNames[status.showing])}
         {row("Accounts", others.length ? `${others.length + 1}` : undefined)}
         {row("Security")}
-        {row("DeviceTrust")}
-        {row("Computers", !computers ? undefined : computers.length ? `${online} online` : "None")}
         {server === mistyCloud ? (
           <GroupRow acts label="Plan and billing" line="On Misty’s website" icon={CreditCard} busy={busy} onPress={() => void attempt(async () => Linking.openURL(await client.websitePage("/settings/subscription")))} />
         ) : null}
@@ -77,8 +73,6 @@ export function SettingsScreen({ navigation }: NativeStackScreenProps<Pages, "Se
         {row("Blocked")}
       </RowGroup>
       <RowGroup>
-        {row("Memory")}
-        {row("Extensions")}
         {row("Usage")}
         {row("Storage")}
       </RowGroup>

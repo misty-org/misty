@@ -1,6 +1,6 @@
-use ::files::autostart_entry::launch_entry_path;
+use misty_core::files::autostart_entry::launch_entry_path;
 #[cfg(not(windows))]
-use ::files::fs;
+use misty_core::files::fs;
 use std::{
     env,
     path::{Path, PathBuf},

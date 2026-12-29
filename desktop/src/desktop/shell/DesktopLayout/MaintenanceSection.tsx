@@ -15,6 +15,7 @@ import { UpdatesSection } from "@/features/updater";
 import { KeepAwakeSection, terminalAPI } from "@/features/agents";
 import { MenuBarSection, useSpaceWindowStore } from "@/features/app-windows";
 import { useWindowSpace } from "@/features/spaces";
+import { hubSectionRoute } from "@/shared/lib/hub_route";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { navigationKey, useNavigationOwner } from "./shell_modes";
 import { workspacePath } from "./workbench/workspaces/catalog";
@@ -124,7 +125,10 @@ export function MaintenanceSection(props: SettingsContentProps) {
           label="Provider versions"
           description="Check installed agent CLIs and review available updates."
         >
-          <Button variant="secondary" onClick={() => openSettings("engines-clis")}>
+          <Button
+            variant="secondary"
+            onClick={() => props.onOpenResource?.(hubSectionRoute("engines-clis"))}
+          >
             View engines
           </Button>
         </Row>

@@ -2,16 +2,10 @@ macro_rules! with_more_commands {
     ($($first:tt)*) => {
         tauri::generate_handler![
             $($first)*
-            #[cfg(desktop)]
             crate::browser::commands::browser_runtime_for_scope,
-            #[cfg(desktop)]
             crate::browser::commands::browser_agent_set_locked,
-            #[cfg(desktop)]
             crate::browser::agent_pages::agent_tone::browser_agent_tone_text,
-            #[cfg(desktop)]
             crate::browser::commands::browser_shortcuts_update,
-            #[cfg(desktop)]
-            #[cfg(desktop)]
             crate::browser::commands::browser_webview_reconcile,
             crate::browser::commands::agent_action_confirm,
             crate::agents::commands::agent_host_missing,
@@ -36,11 +30,6 @@ macro_rules! with_more_commands {
             crate::agents::commands::apps_grants_revoke,
             crate::agents::commands::apps_request_decide,
             crate::agents::commands::apps_request_get,
-            crate::agents::commands::apps_request_show,
-            crate::agents::commands::apps_tool_connected,
-            crate::agents::commands::apps_tool_execute,
-            crate::agents::commands::apps_tool_schemas,
-            crate::agents::commands::apps_tool_search,
             crate::agents::commands::apps_view_call,
             crate::agents::commands::apps_view_open,
             crate::agents::commands::apps_view_read,
@@ -48,29 +37,18 @@ macro_rules! with_more_commands {
             crate::agents::commands::direct_apps_connect,
             crate::agents::commands::direct_apps_disconnect,
             crate::agents::commands::direct_apps_list,
-            #[cfg(desktop)]
             crate::browser::commands::browser_webview_navigate,
-            #[cfg(desktop)]
             crate::browser::commands::browser_webview_back,
-            #[cfg(desktop)]
             crate::browser::commands::browser_webview_find,
-            #[cfg(desktop)]
+            crate::browser::commands::browser_page_text,
             crate::browser::commands::browser_cookies_sources,
-            #[cfg(desktop)]
             crate::browser::commands::browser_cookies_import,
-            #[cfg(desktop)]
             crate::browser::commands::browser_webview_forward,
-            #[cfg(desktop)]
             crate::browser::commands::browser_webview_reload,
-            #[cfg(desktop)]
             crate::browser::commands::browser_webviews_set_overlay_active,
-            #[cfg(desktop)]
             crate::browser::commands::browser_webview_stop,
-            #[cfg(desktop)]
             crate::browser::commands::page_media_act,
-            #[cfg(desktop)]
             crate::browser::commands::page_media_set_muted,
-            #[cfg(desktop)]
             crate::browser::commands::profile_window_info,
             crate::browser::commands::profile_window_new,
             crate::browser::commands::profile_window_close,
@@ -80,80 +58,44 @@ macro_rules! with_more_commands {
             crate::browser::commands::profile_window_link_target,
             crate::browser::commands::profile_tabs_sync,
             crate::browser::commands::profile_tabs_publish,
-            #[cfg(desktop)]
             crate::browser::commands::browser_webview_hide,
-            #[cfg(desktop)]
-            #[cfg(desktop)]
-            #[cfg(desktop)]
             crate::browser::commands::browser_webviews_close_except,
-            #[cfg(desktop)]
             crate::browser::commands::browser_webview_close,
             crate::browser::commands::browser_webview_sleep,
             crate::browser::commands::browser_webview_picture,
             crate::browser::commands::browser_webview_await_load,
             crate::agents::commands::system_memory_pressure,
-            #[cfg(desktop)]
             crate::browser::commands::browser_agent_grant_register,
-            #[cfg(desktop)]
             crate::browser::commands::browser_agent_grant_revoke,
-            #[cfg(desktop)]
             crate::browser::commands::browser_agent_execute_bounded,
-            #[cfg(desktop)]
             crate::browser::commands::browser_agent_execution_cancel,
-            #[cfg(desktop)]
             crate::browser::commands::browser_history_record,
-            #[cfg(desktop)]
             crate::browser::commands::browser_history_title,
-            #[cfg(desktop)]
             crate::browser::commands::browser_history_suggest,
-            #[cfg(desktop)]
             crate::browser::commands::browser_search_suggest,
-            #[cfg(desktop)]
             crate::browser::commands::browser_history_list,
-            #[cfg(desktop)]
             crate::browser::commands::browser_history_forget,
-            #[cfg(desktop)]
             crate::browser::commands::browser_tab_control,
-            #[cfg(desktop)]
             crate::browser::commands::browser_extensions_list,
-            #[cfg(desktop)]
             crate::browser::commands::browser_extension_install_web_store,
-            #[cfg(desktop)]
             crate::browser::extension_pages::browser_extension_open,
-            #[cfg(desktop)]
             crate::browser::extension_pages::browser_extension_place,
-            #[cfg(desktop)]
             crate::browser::extension_pages::browser_extension_close,
-            #[cfg(desktop)]
             crate::browser::signins::browser_signins,
-            #[cfg(desktop)]
             crate::browser::signins::browser_signin_allow,
-            #[cfg(desktop)]
             crate::browser::site_data_commands::browser_permission_answer,
-            #[cfg(desktop)]
             crate::browser::site_data_commands::browser_site_settings,
-            #[cfg(desktop)]
             crate::browser::site_data_commands::browser_site_setting_set,
-            #[cfg(desktop)]
             crate::browser::site_data_commands::browser_site_data_clear,
-            #[cfg(desktop)]
             crate::browser::site_data_commands::browser_data_clear,
-            #[cfg(desktop)]
             crate::browser::commands::browser_extension_set_enabled,
-            #[cfg(desktop)]
             crate::browser::commands::browser_extension_set_pinned,
-            #[cfg(desktop)]
             crate::browser::commands::browser_extension_uninstall,
-            #[cfg(desktop)]
             crate::browser::commands::browser_downloads_list,
-            #[cfg(desktop)]
             crate::browser::commands::browser_download_control,
-            #[cfg(desktop)]
             crate::browser::commands::browser_devtools_toggle,
             crate::browser::commands::browser_webstore_sync_state,
-            #[cfg(desktop)]
             crate::app::permission_commands::sandbox_permissions_list,
-            #[cfg(desktop)]
             crate::app::permission_commands::sandbox_permission_set,
             crate::agents::commands::agent_chats_list,
             crate::agents::commands::agent_chats_get,
@@ -202,6 +144,29 @@ macro_rules! with_more_commands {
             crate::project::ssh_setup::project_ssh_install_host,
             crate::project::ssh_setup::project_ssh_folders,
             crate::project::ssh_setup::project_ssh_allow_folder,
+            crate::project::shared_workspace::shared_workspace_suggest,
+            crate::project::shared_workspace::shared_workspace_check,
+            crate::project::shared_workspace::shared_workspace_get_project,
+            crate::project::shared_workspace::shared_workspace_run_setup,
+            crate::project::shared_workspace::shared_workspace_stop_setup,
+            crate::project::shared_workspace::shared_workspace_agent,
+            crate::project::shared_workspace::shared_workspace_save_edits,
+            crate::project::shared_workspace::shared_workspace_answer,
+            crate::project::shared_workspace::shared_workspace_export_chat,
+            crate::project::shared_workspace::shared_workspace_leave,
+            crate::project::server_wizard::server_wizard_state,
+            crate::project::server_wizard::server_wizard_save,
+            crate::project::server_wizard::server_wizard_forget,
+            crate::project::server_wizard::server_wizard_check,
+            crate::project::server_wizard::server_wizard_trust,
+            crate::project::server_wizard::server_wizard_ssh_key,
+            crate::project::server_wizard::server_wizard_install,
+            crate::project::server_wizard::server_wizard_update,
+            crate::project::server_wizard::server_wizard_backup,
+            crate::project::server_wizard::server_wizard_google,
+            crate::project::server_wizard::server_wizard_recovery,
+            crate::project::server_wizard::server_wizard_recovery_save,
+            crate::project::server_wizard::server_wizard_owner_code,
             crate::project::files::project_read_file,
             crate::project::files::project_read_bytes,
             crate::project::reveal::project_reveal_path,
@@ -216,12 +181,10 @@ macro_rules! with_more_commands {
             crate::project::maintenance_cleanup::project_workspace_cleanup,
             crate::project::maintenance_cleanup::project_cancel_workspace_cleanup,
             crate::project::terminal::workspace_agent::project_terminal_agent_list,
-            crate::project::terminal::workspace_agent::project_terminal_agent_open,
             crate::project::terminal::project_terminal_open,
             crate::project::terminal::project_terminal_write,
             crate::project::terminal::project_terminal_resize,
             crate::project::terminal::project_terminal_scrollback,
-            crate::project::terminal::chat::project_terminal_chat,
             crate::project::terminal::project_terminal_close,
             crate::project::terminal::project_terminal_label,
             crate::project::terminal::project_terminal_list,
@@ -339,16 +302,26 @@ macro_rules! with_more_commands {
             crate::host::commands::host_going,
             crate::host::commands::host_queued_take,
             crate::host::commands::host_queued_finish,
+            crate::host::chat_turns::host_chat_turn_take,
+            crate::host::workflows::host_workflows,
+            crate::host::bot_computer::host_bot_computer,
+            crate::host::chat_turns::host_chat_turn_run,
+            crate::host::chat_turns::host_chat_turns_own,
+            crate::host::chat_turns::host_chat_turns_shown,
+            crate::host::chat_turns::host_chat_agents,
             crate::host::commands::host_request_take,
             crate::host::commands::host_request_answer,
-            crate::host::commands::host_worktree_list,
-            crate::host::commands::host_worktree_add,
-            crate::host::commands::host_git_info,
+            crate::host::git_commands::host_worktree_list,
+            crate::host::git_commands::host_worktree_add,
+            crate::host::git_commands::host_worktree_remove,
+            crate::host::git_commands::host_git_info,
             crate::host::commands::host_remotes_save,
             crate::host::commands::host_remotes_remove,
             crate::host::commands::host_remote_attach,
             crate::repository::commands::repository_clone,
             crate::repository::commands::repository_discover_repos,
+            crate::repository::commands::repository_new,
+            crate::repository::commands::repository_init,
             crate::config::channels::engine_channels_delete,
             crate::config::channels::engine_channels_list,
             crate::config::channels::engine_channels_reorder,
@@ -401,9 +374,12 @@ macro_rules! with_more_commands {
             crate::engines::thread_turns::chat_changes,
             crate::agents::lent_changes::chat_change_revert,
             crate::engines::chat_media::chat_media_save,
+            crate::files::agent_changes::files_agent_changes,
+            crate::files::agent_changes::files_agent_change_undo,
             crate::files::versions::files_versions,
             crate::files::versions::files_version_restore,
             crate::files::versions::files_version_copy,
+            crate::files::versions::files_set_versions_limit,
             crate::agents::file_grants::agent_file_grant_create,
             crate::agents::file_grants::agent_file_grants_list,
             crate::agents::file_grants::agent_file_grant_revoke,
@@ -413,9 +389,85 @@ macro_rules! with_more_commands {
             crate::files::agent_ask::agent_folder_answer,
             crate::files::agent_ask::agent_folder_question,
             crate::agents::recent_folders::agent_recent_folders,
+            crate::files::clipboard::files_clipboard,
+            crate::files::clipboard::files_clipboard_set,
+            crate::files::drag_out::files_drag_out,
+            crate::files::grant::files_full_disk_settings,
+            crate::files::grant::files_grant,
+            crate::files::grant::files_grant_revoke,
+            crate::files::grant::files_grant_status,
+            crate::files::open::files_apps_for,
+            crate::files::open::files_open,
+            crate::files::open::files_open_with,
+            crate::files::open::files_reveal,
+            crate::files::places::files_eject,
+            crate::files::places::files_places,
+            crate::files::progress::files_cancel,
+            crate::files::search::files_index_status,
+            crate::files::search::files_search,
+            crate::files::share::files_share,
+            crate::files::tags::files_tag_change,
+            crate::files::tags::files_tags,
+            crate::files::terminal::files_open_terminal,
+            crate::files::watch::files_watch_close,
+            crate::files::watch::files_watch_open,
+            crate::files::registered_ops::files_op,
+            crate::files::transfer::files_transfer,
+            crate::files::arrange::files_arrange,
+            crate::background::jobs_list,
+            crate::background::jobs_pause,
+            crate::background::jobs_resume,
+            crate::background::jobs_cancel,
+            crate::background::jobs_clear_finished,
             crate::files::pick::files_read_bytes,
             crate::files::pick::files_pick,
             crate::files::pick::files_pick_read,
+            crate::sources_app::albums::albums_list,
+            crate::sources_app::albums::albums_create,
+            crate::sources_app::albums::albums_rename,
+            crate::sources_app::albums::albums_delete,
+            crate::sources_app::albums::albums_add,
+            crate::sources_app::albums::albums_remove,
+            crate::sources_app::albums::albums_items,
+            crate::sources_app::albums::photos_on_map,
+            crate::sources_app::archives::files_export,
+            crate::sources_app::archives::files_backup_settings,
+            crate::sources_app::archives::files_set_backup_settings,
+            crate::sources_app::archives::files_back_up_now,
+            crate::sources_app::archives::files_restore_backup,
+            crate::sources_app::copies::sources_copies,
+            crate::sources_app::copies::sources_size_tree,
+            crate::sources_app::copies::sources_copies_of,
+            crate::sources_app::copies::sources_duplicates,
+            crate::sources_app::copies::sources_trash_duplicates,
+            crate::sources_app::copies::sources_open_copy,
+            crate::sources_app::items::sources_list_dir,
+            crate::sources_app::items::sources_media,
+            crate::sources_app::items::sources_by_date,
+            crate::sources_app::items::sources_set_tags,
+            crate::sources_app::items::sources_tagged,
+            crate::sources_app::items::sources_tag_names,
+            crate::sources_app::items::sources_read,
+            crate::sources_app::items::sources_create,
+            crate::sources_app::items::sources_rename,
+            crate::sources_app::items::sources_trash,
+            crate::sources_app::sources_places,
+            crate::sources_app::sources_add_folder,
+            crate::sources_app::sources_add_cloud,
+            crate::sources_app::sources_sftp_server_key,
+            crate::sources_app::sources_sftp_trust,
+            crate::sources_app::sources_remove,
+            crate::sources_app::sources_rescan,
+            crate::sources_app::sources_set,
+            crate::sources_app::sources_sync_rules,
+            crate::sources_app::sources_sync_add,
+            crate::sources_app::sources_sync_run,
+            crate::sources_app::sources_sync_remove,
+            crate::sources_app::oauth::files_cloud_clients,
+            crate::sources_app::oauth::files_set_cloud_clients,
+            crate::sources_app::oauth::sources_cloud_sign_in,
+            crate::sources_app::search::sources_search,
+            crate::sources_app::transfer::sources_transfer,
             crate::agents::working_files::agent_working_files,
             crate::engines::space_tools::space_tools_offer,
             crate::engines::space_tools::space_tools_withdraw,
@@ -575,6 +627,7 @@ macro_rules! with_more_commands {
             crate::devices::agent_control_commands::agent_control_stop_all_bots,
             crate::browser::bot_browser::bot_browser_sites_list,
             crate::browser::bot_browser::bot_browser_open_signin,
+            crate::browser::bot_browser::bot_browser_finish_signin,
             crate::browser::bot_browser::bot_browser_clear_signin,
             crate::browser::bot_browser::bot_browser_set_click_allowed,
             crate::browser::bot_browser::bot_browser_watch_frame,

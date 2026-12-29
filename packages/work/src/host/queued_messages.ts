@@ -26,11 +26,17 @@ export interface MessageRequest {
   attachments?: QueuedAttachment[];
 }
 
-/** A Bot runs in the computer's background program, which has to be told how to start it. */
-export interface BotMessageRequest extends MessageRequest {
-  provider: string;
-  location?: string;
-  instructions?: string;
+/** A message to a Bot. Its engine, model and instructions come from its signed card, never from the message. */
+export interface BotMessageRequest {
+  /** The conversation. */
+  session: string;
+  bot_id: string;
+  text: string;
+  attachments?: QueuedAttachment[];
+  /** The Bot stops its current step, reads this and carries on with the same job. */
+  interrupt_now?: boolean;
+  /** The group of Bots this was said in. The Bot reads there what the others said. */
+  group_id?: string;
 }
 
 interface QueuedMessageRow {
@@ -57,21 +63,23 @@ export interface QueuedMessage {
   createdAt: string;
   text: string;
   attachments: QueuedAttachment[];
+  /** A Bot reads it at once instead of after its job. */
+  interrupts: boolean;
 }
 
 const path = "/me/queued-messages";
 const at = (id: string) => `${path}/${encodeURIComponent(id)}`;
 
-function signedArgs(args: string): Partial<MessageRequest> {
+function signedArgs(args: string): Partial<MessageRequest & BotMessageRequest> {
   try {
-    return (JSON.parse(args) as Partial<MessageRequest> | null) ?? {};
+    return (JSON.parse(args) as Partial<MessageRequest & BotMessageRequest> | null) ?? {};
   } catch {
     return {};
   }
 }
 
 function readRow(row: QueuedMessageRow): QueuedMessage {
-  const { text, attachments } = signedArgs(row.args);
+  const { text, attachments, interrupt_now } = signedArgs(row.args);
   return {
     id: row.id,
     sessionId: row.session_id,
@@ -83,6 +91,7 @@ function readRow(row: QueuedMessageRow): QueuedMessage {
     createdAt: row.created_at,
     text: typeof text === "string" ? text : "",
     attachments: Array.isArray(attachments) ? attachments : [],
+    interrupts: interrupt_now === true,
   };
 }
 
@@ -129,6 +138,9 @@ export async function sendQueuedMessage(
   });
   return id;
 }
+
+/** The job, and the run, a message to a Bot starts. */
+export const botRunId = (messageId: string) => `queued_${messageId}`;
 
 /** The most one attached file can hold. */
 export const largestAttachment = 10 * 1024 * 1024;

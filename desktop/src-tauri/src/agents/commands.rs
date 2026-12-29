@@ -3,7 +3,7 @@ use tauri::State;
 use crate::agents::PrepareScopedAgentDocumentRequest;
 use crate::app::error::APIResult;
 use crate::app::runtime::MistyRuntime;
-use documents::PreparedAgentDocument;
+use misty_agents::documents::PreparedAgentDocument;
 
 #[tauri::command]
 pub async fn agents_device_snapshot(
@@ -38,7 +38,7 @@ pub async fn agents_prepare_scoped_document<R: tauri::Runtime>(
         ));
     }
     let target = state.agents.scoped_document_path(request).await?;
-    documents::prepare_document(target, crate::app::workers::read_document)
+    misty_agents::documents::prepare_document(target, crate::app::workers::read_document)
         .await
         .map_err(crate::app::error::APIError::Message)
 }
@@ -59,15 +59,10 @@ pub(crate) use crate::agents::chats::commands::{
 };
 pub(crate) use crate::agents::connected_apps::commands::{
     __cmd__apps_grants_list, __cmd__apps_grants_revoke, __cmd__apps_request_decide,
-    __cmd__apps_request_get, __cmd__apps_request_show, __cmd__apps_tool_connected,
-    __cmd__apps_tool_execute, __cmd__apps_tool_schemas, __cmd__apps_tool_search,
-    __tauri_command_name_apps_grants_list, __tauri_command_name_apps_grants_revoke,
-    __tauri_command_name_apps_request_decide, __tauri_command_name_apps_request_get,
-    __tauri_command_name_apps_request_show, __tauri_command_name_apps_tool_connected,
-    __tauri_command_name_apps_tool_execute, __tauri_command_name_apps_tool_schemas,
-    __tauri_command_name_apps_tool_search, apps_grants_list, apps_grants_revoke,
-    apps_request_decide, apps_request_get, apps_request_show, apps_tool_connected,
-    apps_tool_execute, apps_tool_schemas, apps_tool_search,
+    __cmd__apps_request_get, __tauri_command_name_apps_grants_list,
+    __tauri_command_name_apps_grants_revoke, __tauri_command_name_apps_request_decide,
+    __tauri_command_name_apps_request_get, apps_grants_list, apps_grants_revoke,
+    apps_request_decide, apps_request_get,
 };
 pub(crate) use crate::agents::connected_apps::direct::commands::{
     __cmd__direct_apps_connect, __cmd__direct_apps_disconnect, __cmd__direct_apps_icon,
@@ -81,7 +76,6 @@ pub(crate) use crate::agents::connected_apps::direct::views::{
     __tauri_command_name_apps_view_call, __tauri_command_name_apps_view_open,
     __tauri_command_name_apps_view_read, apps_view_call, apps_view_open, apps_view_read,
 };
-#[cfg(desktop)]
 pub(crate) use crate::agents::keep_awake::{
     __cmd__power_keep_awake, __tauri_command_name_power_keep_awake, power_keep_awake,
 };
@@ -130,7 +124,6 @@ pub(crate) use crate::agents::shared_folders::commands::{
     __tauri_command_name_agents_forget_folder, __tauri_command_name_agents_share_folder,
     agents_forget_folder, agents_share_folder,
 };
-#[cfg(desktop)]
 pub(crate) use crate::agents::shell::commands::{
     __cmd__device_shell_cancel, __cmd__device_shell_job, __tauri_command_name_device_shell_cancel,
     __tauri_command_name_device_shell_job, device_shell_cancel, device_shell_job,

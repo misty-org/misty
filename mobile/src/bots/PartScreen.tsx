@@ -11,9 +11,9 @@ import { AutomationsPart } from "./AutomationsPart";
 import { ExchangesPart } from "./ExchangesPart";
 import { SitesPart } from "./SitesPart";
 
-const titles = { sites: "Sites", automations: "Automations", exchanges: "Exchanges", audit: "Audit log" } as const;
+const titles = { sites: "Websites", automations: "Schedules", exchanges: "With my other Bots", audit: "Log" } as const;
 
-/** One side of a Bot on a page of its own: its sites, automations, exchanges or audit log. */
+/** One side of a Bot on a page of its own: its websites, schedules, work with other Bots or log. */
 export function PartScreen({ route, navigation }: NativeStackScreenProps<Pages, "BotPart">) {
   const { id, part } = route.params;
   const { bottom } = useSafeAreaInsets();

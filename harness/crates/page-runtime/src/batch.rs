@@ -16,7 +16,7 @@ fn held_note(dialog: &Value) -> String {
     } else {
         "a dialog step answers it: accept true or false"
     };
-    format!("A {kind} is open on the page and waiting: “{message}”. The page is paused until it is answered; {how}, as the first step of your next browser_steps.")
+    format!("A {kind} is open on the page and waiting: “{message}”. The page is paused until it is answered; {how}, as the first of your next steps on this page.")
 }
 
 pub async fn modal_refusal<H: PageHost>(host: &H) -> Option<Value> {
@@ -319,7 +319,7 @@ async fn batch_steps<H: PageHost>(
                     record["fileChooser"] = json!(chooser);
                 }
                 stopped = json!(format!(
-                    "The step opened a file chooser ({chooser}). Hand it a file with browser_upload: ref {chooser} and the file's path in your working folder."
+                    "The step opened a file chooser ({chooser}). Only the person can choose a file: ask them to do it on the page."
                 ));
                 break;
             }

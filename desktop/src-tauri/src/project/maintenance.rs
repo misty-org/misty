@@ -1,7 +1,7 @@
 //! Only return local evidence. No fetch, checkout, archive, index refresh on disk, subprocess,
 //! executable filter or hook.
 use super::{workspace_folder, workspace_spelling};
-pub(crate) use ::project::git_dirs::directories;
+pub(crate) use misty_core::project::git_dirs::directories;
 use git2::{
     BranchType, Repository, RepositoryOpenFlags, Status, StatusOptions, WorktreeLockStatus,
 };

@@ -25,6 +25,7 @@ export function TurnItemsBody(props: {
   conversationId?: string;
   view: TurnBody;
   live: boolean;
+  startedAt?: number;
   engine?: TurnView;
   runBy?: string;
   tokens?: number;
@@ -42,13 +43,13 @@ export function TurnItemsBody(props: {
   const waiting = view.approvals.length > 0 || status.waiting;
   const phrase = view.approvals.length ? "Waiting for you" : status.phrase;
   return (
-    <>
+    <div className="flex min-w-0 flex-col gap-3">
       {!steps.length && view.thinking ? (
         <EngineThinking text={view.thinking} answering={answering} />
       ) : null}
-      {view.segments.map((segment) =>
+      {view.segments.map((segment, index) =>
         segment.kind === "said" ? (
-          <Text key={segment.key} as="p" bare size="meta" tone="muted" wrap className="mt-3">
+          <Text key={segment.key} as="p" bare size="meta" tone="muted" wrap>
             {segment.text}
           </Text>
         ) : segment.kind === "text" ? (
@@ -58,9 +59,10 @@ export function TurnItemsBody(props: {
             bare
             as="div"
             tone="default"
-            className="mt-3 first:mt-0"
           >
-            <MistyMarkdown size="body">{segment.text ?? ""}</MistyMarkdown>
+            <MistyMarkdown size="body" streaming={live && index === view.segments.length - 1}>
+              {segment.text ?? ""}
+            </MistyMarkdown>
           </Text>
         ) : (
           <AgentProgress
@@ -75,7 +77,7 @@ export function TurnItemsBody(props: {
       )}
       {props.helpers}
       {live && view.approvals.length ? (
-        <div className="my-3 grid gap-2.5">
+        <div className="grid gap-3">
           {view.approvals.map((item) => (
             <TurnApprovalCard key={item.id} runId={props.runId} item={item} />
           ))}
@@ -85,7 +87,7 @@ export function TurnItemsBody(props: {
       {view.cards.map((item) => {
         if (item.type === "compaction" || item.type === "checkpoint" || item.type === "handoff") {
           return (
-            <div key={item.id} className="my-2 border-y border-edge py-1.5">
+            <div key={item.id} className="border-y border-edge py-1.5">
               <Text as="p" bare size="meta" tone="muted">
                 {cardLine(item)}
               </Text>
@@ -94,7 +96,7 @@ export function TurnItemsBody(props: {
         }
         if (item.type === "notice") {
           return (
-            <div key={item.id} className="my-2 rounded-md border border-edge px-3 py-2">
+            <div key={item.id} className="rounded-md border border-edge px-3 py-2">
               <Text as="p" bare size="meta" tone={item.level === "error" ? "danger" : "muted"}>
                 {item.message}
               </Text>
@@ -103,7 +105,7 @@ export function TurnItemsBody(props: {
         }
         if (item.type === "html_render") {
           return (
-            <div key={item.id} className="my-3 overflow-hidden rounded-lg border border-edge">
+            <div key={item.id} className="overflow-hidden rounded-lg border border-edge">
               {item.title ? (
                 <div className="border-b border-edge px-3 py-1.5">
                   <Text as="span" bare size="meta" tone="muted">
@@ -125,7 +127,7 @@ export function TurnItemsBody(props: {
           return (
             <div
               key={item.id}
-              className="my-2 flex items-center justify-between rounded-md border border-edge px-3 py-2"
+              className="flex items-center justify-between rounded-md border border-edge px-3 py-2"
             >
               <Text as="span" bare size="meta">
                 {item.label}
@@ -138,7 +140,7 @@ export function TurnItemsBody(props: {
         }
         if (item.type === "citation") {
           return (
-            <blockquote key={item.id} className="my-2 border-l-2 border-edge pl-3">
+            <blockquote key={item.id} className="border-l-2 border-edge pl-3">
               <Text as="p" bare size="meta" tone="muted">
                 {cardLine(item)}
               </Text>
@@ -157,7 +159,7 @@ export function TurnItemsBody(props: {
           kind={waiting ? "question" : status.kind}
           waiting={waiting}
           retrying={Boolean(props.engine?.retry)}
-          since={status.since}
+          since={status.since ?? props.startedAt}
           tokens={props.tokens}
           output={runningOutput(view.progress)}
         />
@@ -170,7 +172,7 @@ export function TurnItemsBody(props: {
           view={view}
         />
       ) : null}
-    </>
+    </div>
   );
 }
 

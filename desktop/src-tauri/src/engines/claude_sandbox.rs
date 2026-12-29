@@ -77,7 +77,7 @@ pub(super) fn keep_out(settings: &mut Value, req: &SendRequest) -> Result<(), St
     let closed = |all: bool| {
         req.closed_folders
             .iter()
-            .filter(|(_, access)| all || *access == ::files::Access::Read)
+            .filter(|(_, access)| all || *access == misty_core::files::Access::Read)
             .map(|(root, _)| text(root))
             .collect::<Vec<_>>()
     };
@@ -103,7 +103,7 @@ pub(super) fn keep_out(settings: &mut Value, req: &SendRequest) -> Result<(), St
 
 #[cfg(test)]
 mod tests {
-    use ::files::Access;
+    use misty_core::files::Access;
 
     use super::*;
 

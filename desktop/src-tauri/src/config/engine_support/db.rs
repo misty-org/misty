@@ -23,7 +23,7 @@ impl Db {
         self.1.lock()
     }
 
-    pub fn open_store(store: &storage::store::Store) -> rusqlite::Result<Self> {
+    pub fn open_store(store: &misty_core::storage::store::Store) -> rusqlite::Result<Self> {
         let conn = store.connect()?;
         migrate(&conn)?;
         retire_unused(&conn)?;
@@ -34,7 +34,7 @@ impl Db {
 
     #[cfg(test)]
     pub fn open_at(path: &std::path::Path) -> rusqlite::Result<Self> {
-        Self::open_store(&storage::store::Store::at(path))
+        Self::open_store(&misty_core::storage::store::Store::at(path))
     }
 }
 

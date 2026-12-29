@@ -23,20 +23,31 @@ import {
 } from "@/features/sessions/workspace_threads_store";
 import { buildWorkspaceThreadRows } from "./WorkspaceThreadRows";
 import {
+  Disclosure,
   MenuItem,
   MenuSeparator,
+  NavList,
+  NavRow,
+  NavRowLabel,
+  Text,
   WorkspaceCardActions,
   type WorkbenchRow,
   type WorkbenchSection,
 } from "@misty/ui";
 import { hasTauriInternals } from "@/shared/platform/tauri";
+import { useWindowSpace } from "@/features/spaces";
 import type { WorkspaceView } from "@/features/app-windows";
 import { openWorkPage } from "@/desktop/shell/DesktopLayout/space_navigation";
 import { AddWorkspaceMenu } from "./AddWorkspaceMenu";
+import { MoveToSpaceMenu } from "./MoveToSpaceMenu";
+import { reposWithoutSpace, useMoveWorkspaces, withoutSpace } from "./move_workspaces";
 import { OpenElsewhere } from "./ProjectRow";
+import { ShareWorkspaceItem } from "./shared/ShareWorkspaceItem";
+import { useSharedRows } from "./shared/SharedRows";
 import { buildWorktreeRow } from "./WorktreeRow";
 import { updateLocalRepository, type LocalRepositoryEntry } from "./repository_registry";
 import type { LinkedRepository, useWorktrees } from "./worktrees";
+import { useWorkspaceFolders } from "./workspaces/workspace_folder";
 import {
   requestWorkspace,
   workspacePath,
@@ -100,9 +111,13 @@ export function useWorkspacesSection({
   ): void;
 }): WorkbenchSection {
   const desktop = hasTauriInternals();
+  const windowSpace = useWindowSpace();
+  const shared = useSharedRows(windowSpace, current?.route, onOpen);
   const devices = useRemoteDevicesStore((state) => state.devices);
+  const folders = useWorkspaceFolders(desktop ? scope : undefined);
   const activeWorkspaceId = workspaceRouteId(current?.route);
   const archived = catalog.items.filter((entry) => entry.archived);
+  const fromLeftSpaces = archived.filter((entry) => Boolean(entry.leftSpace));
 
   const { repositories, others } = arrangeWorkspaces({
     repos,
@@ -219,6 +234,17 @@ export function useWorkspacesSection({
         {matchedRepo && (
           <OpenElsewhere route={workspacePath(null, matchedRepo.id)} onOpen={onOpen} />
         )}
+        {repo.executionHostId === "local" && (
+          <ShareWorkspaceItem
+            workspaceId={matchedRepo?.id}
+            name={matchedRepo?.name || repo.name}
+            folder={repo.path}
+            isGit={repo.isGit}
+          />
+        )}
+        {matchedRepo && (
+          <MoveToSpaceMenu scope={scope} id={matchedRepo.id} name={matchedRepo.name} />
+        )}
         <MenuItem
           icon={Archive}
           label="Remove from list"
@@ -276,6 +302,7 @@ export function useWorkspacesSection({
             threads: wsThreads,
             activeThreadId: activeThreadByWorkspace[matchedRepo.id] ?? "",
             sessions: allSessions,
+            card: repoCard,
             threadBySession,
             elsewhere: deviceNames,
             onOpen,
@@ -358,6 +385,13 @@ export function useWorkspacesSection({
             />
           )}
           <OpenElsewhere route={route} onOpen={onOpen} />
+          <ShareWorkspaceItem
+            workspaceId={entry.id}
+            name={entry.name}
+            folder={card?.path}
+            isGit={Boolean(card?.branch)}
+          />
+          <MoveToSpaceMenu scope={scope} id={entry.id} name={entry.name} />
           <MenuSeparator />
           <MenuItem
             label="Remove from list"
@@ -381,20 +415,68 @@ export function useWorkspacesSection({
     });
   }
 
+  rows.push(...shared.rows);
+  const hasActiveRows = rows.length > 0;
+  if (fromLeftSpaces.length) {
+    rows.push({
+      id: "archived:left-spaces",
+      title: "From Spaces you left",
+      icon: <Archive />,
+      onOpen: () => {},
+      content: (
+        <div className="pt-1">
+          <Disclosure kind="row" title="From Spaces you left">
+            <NavList>
+              {fromLeftSpaces.map((entry) => (
+                <NavRow
+                  key={entry.id}
+                  nested
+                  current={activeWorkspaceId === entry.id}
+                  onClick={() => openWorkPage(workspacePath(null, entry.id), onOpen)}
+                >
+                  <NavRowLabel bright={activeWorkspaceId === entry.id}>{entry.name}</NavRowLabel>
+                  {entry.leftSpace ? (
+                    <Text size="micro" tone="muted">
+                      {entry.leftSpace}
+                    </Text>
+                  ) : null}
+                </NavRow>
+              ))}
+            </NavList>
+          </Disclosure>
+        </div>
+      ),
+    });
+  }
+
+  const unspacedWorkspaces = withoutSpace(catalog.items);
+  const unspacedRepos = reposWithoutSpace(repos, unspacedWorkspaces, folders);
+  const waiting = unspacedWorkspaces.length + unspacedRepos.length;
   return {
     id: "workspaces",
     title: "Workspaces",
+    notice: waiting ? (
+      <NavRow onClick={() => useMoveWorkspaces.setState({ open: true })}>
+        <NavRowLabel>
+          {waiting === 1
+            ? "1 workspace isn’t in a Space"
+            : `${waiting} workspaces aren’t in a Space`}
+        </NavRowLabel>
+      </NavRow>
+    ) : undefined,
     tools: (
       <AddWorkspaceMenu
         account={account}
         scope={scope}
         archived={archived}
+        archivedShared={shared.archived}
         onOpen={onOpen}
         onOpenClone={onOpenClone}
         onRefreshTrees={onRefreshTrees}
       />
     ),
-    empty: rows.length ? undefined : "Add a folder or clone a repository",
+    empty:
+      hasActiveRows || fromLeftSpaces.length ? undefined : "Add a folder or clone a repository",
     rows,
   };
 }

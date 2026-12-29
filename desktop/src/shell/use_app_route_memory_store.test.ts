@@ -7,12 +7,12 @@ describe("workspace route memory", () => {
     useAppRouteMemoryStore.getState().resetAppRoute();
   });
 
-  it("starts in Work and keeps agent conversation destinations", () => {
-    expect(useAppRouteMemoryStore.getState().lastAppRoute).toBe("/work");
+  it("starts in Build and keeps agent conversation destinations", () => {
+    expect(useAppRouteMemoryStore.getState().lastAppRoute).toBe("/build");
     useAppRouteMemoryStore.getState().rememberAppRoute("/agents?conversation=thread-1");
     expect(useAppRouteMemoryStore.getState().lastAppRoute).toBe("/agents?conversation=thread-1");
-    useAppRouteMemoryStore.getState().rememberAppRoute("/browser?url=https%3A%2F%2Fexample.com");
-    expect(useAppRouteMemoryStore.getState().lastAppRoute).toBe("/work");
+    useAppRouteMemoryStore.getState().rememberAppRoute("/editor?file=notes.md");
+    expect(useAppRouteMemoryStore.getState().lastAppRoute).toBe("/build");
   });
 
   it("does not remember retired tools, overlays, or external URLs", () => {
@@ -33,22 +33,25 @@ describe("workspace route memory", () => {
     expect(useAppRouteMemoryStore.getState().lastAppRoute).toBe("/agents");
   });
 
-  it.each(["/code", "/marketplace", "/home", "/browser", "/editor", "/files"])(
-    "recovers an old %s startup into Work",
+  it.each(["/code", "/marketplace", "/home", "/apps/browser", "/editor"])(
+    "recovers an old %s startup into Build",
     async (lastAppRoute) => {
       localStorage.setItem(
         "misty:app-route-memory",
         JSON.stringify({ state: { lastAppRoute, lastSpacesRoute: "/spaces/old" }, version: 0 }),
       );
       await useAppRouteMemoryStore.persist.rehydrate();
-      expect(useAppRouteMemoryStore.getState().lastAppRoute).toBe("/work");
+      expect(useAppRouteMemoryStore.getState().lastAppRoute).toBe("/build");
       expect(useAppRouteMemoryStore.getState()).not.toHaveProperty("lastSpacesRoute");
     },
   );
 });
 
-it.each(["/spaces/project/files", "/tasks"])("remembers %s across reloads", async (route) => {
-  useAppRouteMemoryStore.getState().rememberAppRoute(route);
-  await useAppRouteMemoryStore.persist.rehydrate();
-  expect(useAppRouteMemoryStore.getState().lastAppRoute).toBe(route);
-});
+it.each(["/spaces/project/files", "/tasks", "/browser", "/files", "/bots", "/calendar"])(
+  "remembers %s across reloads",
+  async (route) => {
+    useAppRouteMemoryStore.getState().rememberAppRoute(route);
+    await useAppRouteMemoryStore.persist.rehydrate();
+    expect(useAppRouteMemoryStore.getState().lastAppRoute).toBe(route);
+  },
+);

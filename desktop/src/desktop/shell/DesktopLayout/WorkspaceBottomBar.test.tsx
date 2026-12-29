@@ -58,9 +58,10 @@ afterEach(cleanup);
 
 describe("the window's bottom bar", () => {
   it("shows the person's items at each end, and lets them open pages", () => {
+    useBottomBar.setState({ start: ["usage", "theme"] });
     show();
     const start = screen.getByRole("toolbar", { name: "Window bar start" });
-    expect(within(start).getByRole("button", { name: "Show server" })).toBeTruthy();
+    expect(within(start).getByRole("button", { name: "Show theme" })).toBeTruthy();
     const end = screen.getByRole("toolbar", { name: "Window bar end" });
     expect(within(end).getByRole("button", { name: "Show zoom" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Show search" })).toBeNull();
@@ -81,20 +82,21 @@ describe("the window's bottom bar", () => {
   });
 
   it("uses one visibility menu on either side and keeps the other items when hiding one", async () => {
+    useBottomBar.setState({ start: ["usage", "theme"] });
     show("workbench");
-    fireEvent.contextMenu(screen.getByText("Show server"));
+    fireEvent.contextMenu(screen.getByText("Show theme"));
     const attention = await screen.findByRole("menuitemcheckbox", { name: "Item attention" });
     fireEvent.click(attention);
     expect(screen.queryByText("Show attention")).toBeNull();
     expect(useBottomBar.getState().end).toContain("zoom");
-    expect(useBottomBar.getState().start).toContain("server");
+    expect(useBottomBar.getState().start).toContain("theme");
     fireEvent.click(screen.getByText("Reset to default"));
     expect(useBottomBar.getState().end).toContain("attention");
   });
 
   it("shows the shared bottom bar in Chat while preserving mode-only preferences", () => {
     useBottomBar.setState({
-      start: ["usage", "server"],
+      start: ["usage", "theme"],
       end: ["zoom", "blame", "attention"],
     });
     const view = show("humans");
@@ -115,6 +117,6 @@ describe("the window's bottom bar", () => {
     useBottomBar.setState({ start: ["search"], end: [] });
     show();
     expect(screen.getByRole("button", { name: "Show search" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Show server" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Show theme" })).toBeNull();
   });
 });

@@ -2,13 +2,15 @@ import { useRef } from "react";
 import { Input, Popover, PopoverAnchor, PopoverContent, TabGroupSwatches } from "@misty/ui";
 import { updateGroup, useBrowserTabs } from "./browser_tabs";
 
-/** Names and colors a tab group, beneath its chip. Changes show as they are made. */
+/** Names and colors a tab group, beneath its chip or its label in the sidebar. Changes show as they are made. */
 export function GroupEditor({ id, onClose }: { id: string; onClose(): void }) {
   const group = useBrowserTabs((state) => state.groups.find((item) => item.id === id));
   const anchor = useRef({
     getBoundingClientRect: () =>
       document
-        .querySelector(`[data-reorder-item="${CSS.escape(`tab-group:${id}`)}"]`)
+        .querySelector(
+          `[data-reorder-item="${CSS.escape(`tab-group:${id}`)}"], [data-browser-group="${CSS.escape(id)}"]`,
+        )
         ?.getBoundingClientRect() ?? new DOMRect(8, 38, 0, 0),
   });
   if (!group) return null;

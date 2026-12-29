@@ -8,6 +8,8 @@ import { useWorkspaceStore } from "./use_workspace_store";
 import type { WorkspaceGroupKey, WorkspaceLayout } from "./workspace_views";
 
 export type WorkspaceSide = string;
+/** The side of a window without a Space, before the first one is joined. */
+const noSpaceSide = "none";
 
 export interface AsideWorkspace {
   layout: WorkspaceLayout;
@@ -29,6 +31,11 @@ export function showWorkspaceSide(side: WorkspaceSide) {
   const state = useWorkspaceStore.getState();
   if (state.side === side) return;
   if (!state.side) {
+    useWorkspaceStore.setState({ side });
+    return;
+  }
+  // Windows had no Space before. The first one a window gets takes what the window had open.
+  if (state.side === noSpaceSide && side !== noSpaceSide && !state.asides?.[side]) {
     useWorkspaceStore.setState({ side });
     return;
   }

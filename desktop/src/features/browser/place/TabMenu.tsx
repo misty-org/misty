@@ -44,7 +44,7 @@ export function TabMenu({
   onRename(id: string): void;
   onEditGroup(id: string): void;
   /** Takes the browser out of the toolkit with its tabs still open. */
-  onHide(): void;
+  onHide?(): void;
 }) {
   const groups = useBrowserTabs((state) => state.groups);
   const kept = useBrowserTabs((state) => state.kept);
@@ -161,8 +161,12 @@ export function TabMenu({
         disabled={!after.length}
         onSelect={() => close(after)}
       />
-      <MenuSeparator />
-      <MenuItem icon={EyeOff} label="Hide browser tabs" onSelect={onHide} />
+      {onHide ? (
+        <>
+          <MenuSeparator />
+          <MenuItem icon={EyeOff} label="Hide browser tabs" onSelect={onHide} />
+        </>
+      ) : null}
     </>
   );
 }

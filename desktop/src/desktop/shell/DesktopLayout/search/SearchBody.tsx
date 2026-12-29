@@ -1,3 +1,4 @@
+import { usePersonalFiles } from "./UsePersonalFiles";
 import { useWorkspaceFiles } from "./UseWorkspaceFiles";
 import {
   Columns2,
@@ -106,9 +107,14 @@ export function SearchBody({
     openRoute,
     openIn,
   );
+  const personalFiles = usePersonalFiles(
+    !scope && (kind === "all" || kind === "files") ? text : "",
+    openRoute,
+  );
   const everything = useSearchHits({
     enabled: !scope && !quickOnly,
     quickHits: quickOnly ? undefined : quickHits,
+    personalFiles: personalFiles.hits,
     query: scope || quickOnly ? IDLE_QUERY : query,
     kind: scope ? "all" : kind,
     here,
@@ -141,7 +147,10 @@ export function SearchBody({
           : everything.hits),
     [scopedHits, quickOnly, quickHits, localFiles.hits, everything.hits],
   );
-  const waiting = scopedHits || quickOnly ? false : everything.waiting || localFiles.waiting;
+  const waiting =
+    scopedHits || quickOnly
+      ? false
+      : everything.waiting || localFiles.waiting || personalFiles.waiting;
   const groups = useMemo(
     () =>
       scope

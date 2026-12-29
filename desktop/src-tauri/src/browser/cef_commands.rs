@@ -8,6 +8,8 @@ use serde::Deserialize;
 use std::sync::Arc;
 use tauri::{AppHandle, Emitter, State};
 
+use crate::browser::{bot_browser, bot_pages, chat_pages};
+
 fn resolve_profile_id(profile_id: Option<String>) -> String {
     profile_id
         .map(|id| id.trim().to_owned())
@@ -288,14 +290,6 @@ fn deliver(app: &AppHandle, event: BrowserEngineEvent) {
             can_go_forward,
         } => {
             crate::browser::agent_pages::page::note_load(app, &tab_id, loading);
-            if !loading {
-                if let Some(bot_id) = crate::browser::bot_browser::signin_tab_bot_id(&tab_id) {
-                    crate::browser::bot_browser::persist_bot_profile_state_best_effort(
-                        app.clone(),
-                        bot_id,
-                    );
-                }
-            }
             let _ = app.emit(
                 "misty://browser-page",
                 serde_json::json!({
@@ -361,6 +355,18 @@ fn deliver(app: &AppHandle, event: BrowserEngineEvent) {
             target_url,
             disposition,
         } => {
+            // A Bot's pages never open one among the person's own tabs.
+            if bot_pages::is_bot_page(&source_tab_id) {
+                bot_pages::follow_popup(app, &source_tab_id, &target_url);
+                return;
+            }
+            if chat_pages::follow_popup(app, &source_tab_id, &target_url) {
+                return;
+            }
+            if bot_browser::is_signin_tab(&source_tab_id) {
+                bot_browser::signin_follows(app, &source_tab_id, &target_url);
+                return;
+            }
             let _ = app.emit(
                 "misty://browser-popup",
                 serde_json::json!({
@@ -411,8 +417,9 @@ fn deliver(app: &AppHandle, event: BrowserEngineEvent) {
                 serde_json::json!({ "id": tab_id, "targetId": target_id }),
             );
         }
-        BrowserEngineEvent::DialogHeld { .. } => {
+        BrowserEngineEvent::DialogHeld { tab_id } => {
             let _ = crate::browser::agent_pages::page::dialogs_held().send(());
+            bot_pages::answer_dialog(app, &tab_id);
         }
         BrowserEngineEvent::WebStoreAction {
             tab_id,
@@ -438,12 +445,9 @@ fn deliver(app: &AppHandle, event: BrowserEngineEvent) {
             crate::browser::page_media::receive(app, &tab_id, &raw);
         }
         BrowserEngineEvent::Closed { tab_id, by_itself } => {
-            if let Some((bot_id, _origin)) = crate::browser::bot_browser::take_signin_tab(&tab_id) {
-                crate::browser::bot_browser::persist_bot_profile_state_best_effort(
-                    app.clone(),
-                    bot_id,
-                );
-            }
+            bot_browser::signin_tab_closed(app, &tab_id);
+            bot_pages::closed(&tab_id);
+            chat_pages::view_closed(app, &tab_id, by_itself);
             crate::browser::page_media::forget(app, &tab_id);
             crate::browser::agent_pages::page::forget(&tab_id);
             crate::browser::cef_bridge::forget_page(&tab_id);

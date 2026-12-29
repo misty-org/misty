@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type RefObject, type SetStateAction }
 import { notify } from "@misty/ui";
 import type { EngineRunFile } from "@/features/agents";
 import { filesToSend, wordsFor, type ChatFile } from "./chat_files";
+import type { useChatReply } from "./use_chat_reply";
 import type { WorkspaceStructuredRun } from "./workspace_structured_session_store";
 import {
   canAutoSendWorkspacePrompt,
@@ -23,6 +24,7 @@ export function useSessionPrompts({
   setDraft,
   files,
   setFiles,
+  reply,
   textareaRef,
 }: {
   target: string;
@@ -34,6 +36,8 @@ export function useSessionPrompts({
   setDraft(value: SetStateAction<string>): void;
   files: ChatFile[];
   setFiles(files: ChatFile[]): void;
+  /** The words the next message answers. */
+  reply: Pick<ReturnType<typeof useChatReply>, "quote" | "takeReply">;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
 }) {
   const [, refreshPrompt] = useState(0);
@@ -96,8 +100,10 @@ export function useSessionPrompts({
 
   function submitDraft() {
     const words = wordsFor(draft, files);
-    if (!words || !enabled) return;
-    void deliverPrompt(words, false, { draft, files });
+    if (!words || !enabled || elsewhere) return;
+    const message = reply.takeReply(words);
+    // A message that couldn't be sent comes back with the words it answered.
+    void deliverPrompt(message, false, { draft: reply.quote ? message : draft, files });
   }
 
   /** A turn only remembers the names of its files, so one that had some goes back to the message box. */

@@ -1,5 +1,5 @@
 import { Button, DiffColors, MistyMark, Notice, Text, useThemeColor } from "@misty/ui-native";
-import { DarkTheme, DefaultTheme, NavigationContainer, createNavigationContainerRef, StackActions } from "@react-navigation/native";
+import { DarkTheme, DefaultTheme, NavigationContainer, createNavigationContainerRef, StackActions, type Route } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { StatusBar } from "expo-status-bar";
 import { Lock } from "lucide-react-native";
@@ -9,13 +9,14 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider, initialWindowMetrics } from "react-native-safe-area-context";
 import { AutomationScreen } from "./bots/AutomationScreen";
-import { BotEditorScreen } from "./bots/BotEditorScreen";
 import { BotScreen } from "./bots/BotScreen";
 import { GroupScreen } from "./bots/GroupScreen";
 import { GroupsScreen } from "./bots/GroupsScreen";
 import { JobFileScreen } from "./bots/JobFileScreen";
 import { JobScreen } from "./bots/JobScreen";
+import { NewBotScreen } from "./bots/NewBotScreen";
 import { PartScreen } from "./bots/PartScreen";
+import { CalendarScreen } from "./calendar/CalendarScreen";
 import { CallHost } from "./calls/CallHost";
 import { CallScreen } from "./calls/CallScreen";
 import { AttachmentScreen } from "./chats/AttachmentScreen";
@@ -26,14 +27,16 @@ import { ThreadScreen } from "./chats/ThreadScreen";
 import { ExtensionReposScreen } from "./extensions/ExtensionReposScreen";
 import { ExtensionScreen } from "./extensions/ExtensionScreen";
 import { ExtensionsScreen } from "./extensions/ExtensionsScreen";
+import { HubAgentsScreen } from "./hub/HubAgentsScreen";
+import { HubScreen } from "./hub/HubScreen";
+import { ServerStatusScreen } from "./hub/ServerStatusScreen";
 import { FileDetailsScreen } from "./library/FileDetailsScreen";
 import { FileScreen } from "./library/FileScreen";
-import { MemoryItemScreen } from "./memory/MemoryItemScreen";
-import { MemoryScreen } from "./memory/MemoryScreen";
 import { useAccount } from "./model/account_store";
 import { useDiffLook } from "./model/diff_look";
 import "./model/forget_account";
 import { usePresenceLock } from "./model/presence_lock";
+import { useSpaces } from "./model/space_store";
 import { startUpdates } from "./model/updates";
 import { AccountNotices } from "./notices/AccountNotices";
 import { PhoneNotices } from "./notices/PhoneNotices";
@@ -42,6 +45,7 @@ import { CheckEmailScreen } from "./onboarding/CheckEmailScreen";
 import { ConfirmPhoneScreen } from "./onboarding/ConfirmPhoneScreen";
 import { ComputerSignInScreen } from "./onboarding/ComputerSignInScreen";
 import { CreateAccountScreen } from "./onboarding/CreateAccountScreen";
+import { FirstSpaceScreen } from "./onboarding/FirstSpaceScreen";
 import { ForgotPasswordScreen } from "./onboarding/ForgotPasswordScreen";
 import { SecondFactorScreen } from "./onboarding/SecondFactorScreen";
 import { ServerScreen } from "./onboarding/ServerScreen";
@@ -49,6 +53,7 @@ import { SetupScreen } from "./onboarding/SetupScreen";
 import { SignInScreen } from "./onboarding/SignInScreen";
 import { StoppedScreen } from "./onboarding/StoppedScreen";
 import { WelcomeScreen } from "./onboarding/WelcomeScreen";
+import { AgentRulesScreen } from "./permissions/AgentRulesScreen";
 import { ChangesScreen } from "./repository/ChangesScreen";
 import { CheckScreen } from "./repository/CheckScreen";
 import { CommitScreen, CommitsScreen } from "./repository/CommitsScreen";
@@ -90,11 +95,14 @@ import { StorageScreen } from "./settings/StorageScreen";
 import { TwoFactorScreen } from "./settings/TwoFactorScreen";
 import { WhatsNewScreen } from "./settings/WhatsNewScreen";
 import { besideOptions, PageBeside, PagesBeside } from "./shell/Beside";
+import { FollowPage } from "./shell/FollowPage";
 import { Home } from "./shell/Home";
-import { openTab } from "./shell/home_tab";
+import { openStart } from "./shell/home_tab";
 import { useBeside } from "./shell/opened";
 import type { Pages } from "./shell/pages";
 import { useTypingEnds } from "./shell/typing_ends";
+import { SharedChatScreen } from "./shared/SharedChatScreen";
+import { SharedWorkspaceScreen } from "./shared/SharedWorkspaceScreen";
 import { ChannelAccessScreen } from "./spaces/ChannelAccessScreen";
 import { ChannelEditorScreen } from "./spaces/ChannelEditorScreen";
 import { SpacePeopleScreen } from "./spaces/SpacePeopleScreen";
@@ -132,7 +140,7 @@ const pages = createNavigationContainerRef<Pages>();
 export function App() {
   const background = useThemeColor("charcoal-bg");
   useTypingEnds();
-  const [page, setPage] = useState<keyof Pages>("Home");
+  const [page, setPage] = useState<Route<string>>();
   const [ready, setReady] = useState(false);
   const beside = useBeside();
   const light = useColorScheme() === "light";
@@ -144,6 +152,9 @@ export function App() {
   const ended = stop === "expired";
   const covered = Boolean(stop) && !ended;
   const inside = Boolean(account) && !stop && !settingUp;
+  // Known only once the server said so. Offline, or while the list is read, the app stays as it was.
+  const spaceless = useSpaces((state) => Boolean(state.none)) && inside;
+  const open = ready && inside && !spaceless;
 
   useEffect(() => {
     const look = () => void check().catch(() => undefined);
@@ -164,8 +175,11 @@ export function App() {
   }, [confirming, ready]);
 
   useEffect(() => {
-    // Whoever signs in next starts on Work.
-    if (!inside) return openTab("work");
+    // Whoever signs in next starts on the first page.
+    if (!inside) {
+      openStart();
+      return;
+    }
     return startUpdates();
   }, [inside]);
 
@@ -181,17 +195,18 @@ export function App() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         <KeyboardProvider>
-          <CallHost onCallPage={page === "Call"} onOpen={() => inside && pages.isReady() && pages.navigate("Call")}>
+          <CallHost onCallPage={page?.name === "Call"} onOpen={() => inside && !spaceless && pages.isReady() && pages.navigate("Call")}>
             <NavigationContainer
               ref={pages}
               theme={{ ...base, colors: { ...base.colors, background } }}
               onReady={() => setReady(true)}
-              onStateChange={() => setPage(pages.getCurrentRoute()?.name ?? "Home")}
+              onStateChange={() => setPage(pages.getCurrentRoute())}
             >
               <StatusBar style={light ? "dark" : "light"} />
-              {ready && inside && <PhoneNotices />}
-              {ready && inside && <OpenedLinks />}
-              {ready && settingUp && account && !stop && <OpenedCodeLink />}
+              {open && <PhoneNotices />}
+              {open && <OpenedLinks />}
+              {open && <FollowPage route={page} />}
+              {ready && (settingUp || spaceless) && account && !stop && <OpenedCodeLink />}
               <DiffColors value={diffColors}>
               <Stack.Navigator
                 layout={(props) => <PagesBeside {...props} />}
@@ -218,13 +233,22 @@ export function App() {
                     <Stack.Screen name="Setup" component={SetupScreen} />
                     <Stack.Screen name="ApproveSignIn" component={ApproveSignInScreen} />
                     <Stack.Screen name="ConfirmDevice" component={ConfirmDeviceScreen} />
+                    <Stack.Screen name="TwoFactor" component={TwoFactorScreen} />
+                  </>
+                ) : spaceless ? (
+                  <>
+                    {/* The app has these too. With a key of their own, one that is open doesn't stay without Home under it. */}
+                    <Stack.Screen name="FirstSpace" component={FirstSpaceScreen} />
+                    <Stack.Screen name="ApproveSignIn" navigationKey="first-space" component={ApproveSignInScreen} />
+                    <Stack.Screen name="ConfirmDevice" navigationKey="first-space" component={ConfirmDeviceScreen} />
+                    <Stack.Screen name="TwoFactor" navigationKey="first-space" component={TwoFactorScreen} />
                   </>
                 ) : (
                   <>
                     <Stack.Screen name="Home" component={Home} />
                     <Stack.Screen name="Conversation" component={ConversationScreen} />
                     <Stack.Screen name="Bot" component={BotScreen} />
-                    <Stack.Screen name="BotEditor" component={BotEditorScreen} />
+                    <Stack.Screen name="NewBot" component={NewBotScreen} />
                     <Stack.Screen name="BotPart" component={PartScreen} />
                     <Stack.Screen name="BotAutomation" component={AutomationScreen} />
                     <Stack.Screen name="BotJob" component={JobScreen} />
@@ -233,6 +257,8 @@ export function App() {
                     <Stack.Screen name="BotGroup" component={GroupScreen} />
                     <Stack.Screen name="Overview" component={OverviewScreen} />
                     <Stack.Screen name="BackgroundTasks" component={BackgroundTasksScreen} />
+                    <Stack.Screen name="SharedWorkspace" component={SharedWorkspaceScreen} />
+                    <Stack.Screen name="SharedChat" component={SharedChatScreen} />
                     <Stack.Screen name="Workspaces" component={WorkspacesScreen} />
                     <Stack.Screen name="Workspace" component={WorkspaceScreen} />
                     <Stack.Screen name="AddWorkspace" component={AddWorkspaceScreen} />
@@ -282,8 +308,11 @@ export function App() {
                     <Stack.Screen name="SpaceRole" component={SpaceRoleScreen} />
                     <Stack.Screen name="ChannelEditor" component={ChannelEditorScreen} />
                     <Stack.Screen name="ChannelAccess" component={ChannelAccessScreen} />
-                    <Stack.Screen name="Memory" component={MemoryScreen} />
-                    <Stack.Screen name="MemoryItem" component={MemoryItemScreen} />
+                    <Stack.Screen name="Calendar" component={CalendarScreen} />
+                    <Stack.Screen name="Hub" component={HubScreen} />
+                    <Stack.Screen name="HubAgents" component={HubAgentsScreen} />
+                    <Stack.Screen name="ServerStatus" component={ServerStatusScreen} />
+                    <Stack.Screen name="AgentRules" component={AgentRulesScreen} />
                     <Stack.Screen name="Extensions" component={ExtensionsScreen} />
                     <Stack.Screen name="Extension" component={ExtensionScreen} />
                     <Stack.Screen name="ExtensionRepos" component={ExtensionReposScreen} />

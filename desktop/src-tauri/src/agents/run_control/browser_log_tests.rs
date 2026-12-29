@@ -5,7 +5,7 @@ use super::{record, rows, LogEntryIn};
 
 fn database() -> Connection {
     let mut connection = Connection::open_in_memory().unwrap();
-    storage::store::migrate(&mut connection).unwrap();
+    misty_core::storage::store::migrate(&mut connection).unwrap();
     connection
 }
 

@@ -3,41 +3,41 @@ import { createPort } from "./seams";
 export type BiometricAvailability = {
   available: boolean;
   platform: string;
-  can_raise_bot_powers: boolean;
+  canRaiseBotPowers: boolean;
   reason: string;
 };
 
 export type SignedRecordOutput = {
   signature: string;
-  signer_device_id: string;
-  signer_jkt: string;
-  issued_at: number;
+  signerDeviceId: string;
+  signerJkt: string;
+  issuedAt: number;
 };
 
 export type DeviceKeysSummary = {
-  device_id: string;
-  user_present_jkt: string;
-  user_present_jwk: Record<string, unknown>;
-  background_jkt: string;
-  background_jwk: Record<string, unknown>;
+  deviceId: string;
+  userPresentJkt: string;
+  userPresentJwk: Record<string, unknown>;
+  backgroundJkt: string;
+  backgroundJwk: Record<string, unknown>;
 };
 
 export type BotSiteStatus = {
   origin: string;
   mode: "my_sites" | "open_web";
   status: "signed_in" | "needs_you" | "never_signed_in";
-  click_allowed: boolean;
-  updated_at: number;
+  clickAllowed: boolean;
+  updatedAt: number;
 };
 
 export type BotWatchFrame = {
-  bot_id: string;
-  tab_id: string;
+  botId: string;
+  tabId: string;
   url: string;
   title: string;
-  is_signin_page: boolean;
-  png_base64: string;
-  captured_at: number;
+  isSigninPage: boolean;
+  pngBase64: string;
+  capturedAt: number;
 };
 
 export interface AgentControlNative {
@@ -52,13 +52,13 @@ export interface AgentControlNative {
     requireBiometric: boolean;
   }) => Promise<SignedRecordOutput>;
   recordLocalDeviceRevocation: (params: { accountId: string; deviceId: string }) => Promise<void>;
-  stopAllBotsLocal: (accountId: string) => Promise<{ stopped_runs: number }>;
+  stopAllBotsLocal: (accountId: string) => Promise<{ stoppedRuns: number }>;
   listBotSitesLocal: (params: { accountId: string; botId: string }) => Promise<BotSiteStatus[]>;
   openBotSiteSignIn: (params: {
     accountId: string;
     botId: string;
     origin: string;
-  }) => Promise<{ tab_id: string }>;
+  }) => Promise<{ tabId: string }>;
   clearBotSiteSignIn: (params: {
     accountId: string;
     botId: string;
@@ -117,6 +117,6 @@ export function recordLocalDeviceRevocation(params: {
   return requireDesktopAgentControl().recordLocalDeviceRevocation(params);
 }
 
-export function stopAllBotsLocal(accountId: string): Promise<{ stopped_runs: number }> {
+export function stopAllBotsLocal(accountId: string): Promise<{ stoppedRuns: number }> {
   return requireDesktopAgentControl().stopAllBotsLocal(accountId);
 }

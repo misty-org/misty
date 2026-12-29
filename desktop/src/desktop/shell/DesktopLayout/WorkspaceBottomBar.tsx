@@ -3,6 +3,7 @@ import { useShallow } from "zustand/react/shallow";
 import type { WorkspaceView } from "@/features/app-windows";
 import { AgentDashboardHost } from "./AgentDashboardHost";
 import { ProxyStatus } from "./ServerStatusItems";
+import { FlatActivityStrip } from "./StatusAttention";
 import { UsageVisibilityOptions } from "./StatusUsage";
 import { RotateCcw } from "lucide-react";
 import { BottomBarModeContext } from "./bottom_bar_open_context";
@@ -129,6 +130,7 @@ export function WorkspaceBottomBar(props: {
           style={{ gridColumn: props.gridColumn, gridRow: 4 }}
           menu={menu}
           usage={eligible("usage") && visible("usage") && items.usage.node}
+          center={eligible("attention") && visible("attention") && <FlatActivityStrip />}
           attention={eligible("attention") && visible("attention") && items.attention.node}
           start={<>{bar("start")}</>}
           end={

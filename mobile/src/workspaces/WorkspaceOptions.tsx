@@ -2,13 +2,15 @@ import { Icon, Notice, OptionRow, SectionHeading } from "@misty/ui-native";
 import { Folder, FolderPlus } from "lucide-react-native";
 import { View } from "react-native";
 import { useStore } from "@/model/store";
+import { useWorkspaces } from "@/model/workspace_store";
 
 const emptyWorkspacesMessage = (name: string) =>
   `${name} has no workspaces yet. Open a folder in Misty there first.`;
 
-/** Picks the workspace something runs in, from every computer's or from one's. */
+/** Picks the workspace something runs in, from the open Space's on every computer or on one. */
 export function WorkspaceOptions({ picked, onPick, asleep, computerId, onAdd }: { picked?: string; computerId?: string; onPick: (id: string) => void; /** What is said of a workspace whose computer sleeps. */ asleep: (computer: string) => string; onAdd?: () => void }) {
-  const { workspaces: all, computers } = useStore();
+  const computers = useStore((state) => state.computers);
+  const all = useWorkspaces();
   const workspaces = computerId ? all.filter((item) => item.computerId === computerId) : all;
   const device = computers.find((each) => each.id === computerId);
   return (

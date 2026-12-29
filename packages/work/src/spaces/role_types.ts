@@ -44,6 +44,7 @@ export type SpacePermission =
   | "artifacts.manage"
   | "tasks.manage"
   | "teams.create"
+  | "agent_rules.manage"
   | "space.leave"
   | "space.transfer"
   | "space.delete";

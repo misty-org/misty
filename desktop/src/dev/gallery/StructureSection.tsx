@@ -9,8 +9,6 @@ import {
   DialogHeader,
   DialogTitle,
   EmptyState,
-  FloatingPanel,
-  iconBarItem,
   Input,
   ListRow,
   MenuItem,
@@ -238,36 +236,6 @@ export function StructureSection() {
             actions={[{ id: "new", icon: Plus, label: "New", priority: 1, onSelect: () => {} }]}
           />
         </div>
-      </GalleryRow>
-      <GalleryRow label="FloatingPanel actions">
-        <GalleryStage className="h-56 w-full max-w-lg">
-          <FloatingPanel
-            anchor="top-left"
-            width="sm"
-            title="Agents"
-            onClose={() => {}}
-            actions={
-              <ActionBar
-                label="Agents actions"
-                size="sm"
-                width="content"
-                items={[
-                  iconBarItem({
-                    id: "filter",
-                    icon: Filter,
-                    label: "Filter agents",
-                    size: "sm",
-                    priority: 1,
-                    onSelect: () => {},
-                  }),
-                ]}
-              />
-            }
-          >
-            <ListRow label="Scout" state={{ kind: "working" }} />
-            <ListRow label="Reviewer" state={{ kind: "waiting" }} />
-          </FloatingPanel>
-        </GalleryStage>
       </GalleryRow>
     </GallerySection>
   );

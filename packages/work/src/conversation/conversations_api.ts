@@ -19,6 +19,8 @@ export interface ServerConversation {
   title: string;
   status: string;
   active_run_id?: string;
+  /** The Bot that started this chat's agent, when one did. */
+  started_by?: { bot_id: string; conversation_id: string; run_id: string };
   revision: number;
   archived_at?: string;
   created_at: string;

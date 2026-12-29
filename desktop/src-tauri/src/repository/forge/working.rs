@@ -1,4 +1,4 @@
-use ::project::{
+use misty_core::project::{
     git::with_trusted_programs,
     git_client::git_push,
     git_ops::{self, CommitQuery, CommitSelection},
@@ -249,7 +249,7 @@ pub async fn repo_git_clone(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ::project::git_ops::{git_discard, git_stage, git_unstage};
+    use misty_core::project::git_ops::{git_discard, git_stage, git_unstage};
     use std::fs;
 
     fn fixture() -> tempfile::TempDir {
@@ -432,10 +432,10 @@ mod tests {
             ".git/config",
             "./other",
         ] {
-            assert!(::project::path::check_git_rel_path(path).is_err(), "{path}");
+            assert!(misty_core::project::path::check_git_rel_path(path).is_err(), "{path}");
         }
         for path in ["file..ts", "-a", "file name", "lib/[ab].js"] {
-            assert!(::project::path::check_git_rel_path(path).is_ok());
+            assert!(misty_core::project::path::check_git_rel_path(path).is_ok());
         }
     }
     #[cfg(unix)]

@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use rusqlite::params;
-use storage::store::Store;
+use misty_core::storage::store::Store;
 use tauri::{AppHandle, State, Webview};
 
 use crate::agents::run_control::windows::account_of_window;
@@ -43,7 +43,8 @@ fn writes(db: &Store, chat: &str) -> Vec<Write> {
     };
     let Ok(mut statement) = connection.prepare(
         "SELECT path, replaced, at FROM agent_file_audit
-         WHERE chat_id = ?1 AND op = 'files.write' AND result = 'ok'
+         WHERE chat_id = ?1 AND op IN ('files.write', 'files.edit') AND result = 'ok'
+           AND content_hash IS NOT NULL
          ORDER BY at ASC, id ASC",
     ) else {
         return Vec::new();
@@ -131,7 +132,7 @@ pub(crate) fn changes(
         let is = match rows.iter().find(|write| write.at > until) {
             Some(next) => version_id(&next.replaced)
                 .and_then(|id| crate::files::versions::bytes_of(&path, id)),
-            None => ::files::fs::read(&path).ok(),
+            None => misty_core::files::fs::read(&path).ok(),
         };
         let Some(change) = file_change(&path, relative(root, &path), was, is) else {
             continue;
@@ -167,11 +168,11 @@ pub async fn chat_change_revert(
                 "Only a file in a folder this agent can reach can be reverted here.".to_string(),
             );
         }
-        if ::files::fs::is_file(&path) {
+        if misty_core::files::fs::is_file(&path) {
             crate::files::versions::keep(&path, "person")
                 .ok_or("Misty couldn't keep the current version first.")?;
         }
-        ::files::fs::write(&path, content).map_err(|error| error.to_string())
+        misty_core::files::fs::write(&path, content).map_err(|error| error.to_string())
     })
     .await
     .map_err(|error| error.to_string())?

@@ -12,8 +12,8 @@ import {
 import { engineOutputOf, itemsOfEvents } from "@misty/work/turns/run_items";
 import { turnView, type TurnView } from "@misty/work/turns/turn_view";
 
-/** A turn's items, and whether they were rebuilt from its saved conversation. */
-type StoredTurnItems = TurnItems & { rebuilt?: boolean };
+/** A turn's items, whether they were rebuilt from saved events, and whether live engine deltas feed them. */
+type StoredTurnItems = TurnItems & { rebuilt?: boolean; liveStream?: boolean };
 
 interface TurnItemsStore {
   byRun: Record<string, StoredTurnItems>;
@@ -62,21 +62,31 @@ function addToSavedReply(current: StoredTurnItems, output: EngineOutput) {
 }
 
 export function applyTurnOutput(runId: string, output: EngineOutput) {
-  change(runId, (current) => addToSavedReply(current, output) ?? applyOutput(current, output));
+  change(runId, (current) => {
+    const next = addToSavedReply(current, output) ?? applyOutput(current, output);
+    return next === current && current.liveStream ? current : { ...next, liveStream: true };
+  });
 }
 
 export function seedTurnItems(runId: string, items: readonly Item[]) {
   if (!runId || !items.length) return;
-  useTurnItemsStore.setState((state) => ({
-    byRun: { ...state.byRun, [runId]: { ...seedItems(items), ended: true } },
-  }));
+  useTurnItemsStore.setState((state) => {
+    const current = state.byRun[runId];
+    if (current?.liveStream && current.ended) return state;
+    return {
+      byRun: { ...state.byRun, [runId]: { ...seedItems(items), ended: true } },
+    };
+  });
 }
 
 export function baseTurnItems(runId: string, items: readonly Item[]) {
   if (!runId) return;
-  useTurnItemsStore.setState((state) => ({
-    byRun: { ...state.byRun, [runId]: { ...seedItems(items), rebuilt: true } },
-  }));
+  useTurnItemsStore.setState((state) => {
+    if (state.byRun[runId]?.liveStream) return state;
+    return {
+      byRun: { ...state.byRun, [runId]: { ...seedItems(items), rebuilt: true } },
+    };
+  });
 }
 
 export function useTurnItems(runId: string | undefined): TurnItems | undefined {

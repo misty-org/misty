@@ -1,10 +1,11 @@
 import { ENGINE_NAMES, OFFERED_ENGINES, type EngineId } from "@misty/work/engines/engine_names";
-import { BottomSheet, Mark, Notice, OptionRow, SectionHeading } from "@misty/ui-native";
+import { AgentLogo, BottomSheet, Notice, OptionRow, SectionHeading } from "@misty/ui-native";
 import { useNavigation } from "@react-navigation/native";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { useAgents } from "@/model/agent_store";
 import { useStore } from "@/model/store";
+import { useWorkspaces } from "@/model/workspace_store";
 import type { PagesNavigation } from "@/shell/pages";
 import { WorkspaceOptions } from "@/workspaces/WorkspaceOptions";
 import { WorkComposer } from "./composer/WorkComposer";
@@ -27,7 +28,8 @@ export function NewConversationSheet({
   onClose: () => void;
   onStarted: (id: string) => void;
 }) {
-  const { workspaces, computers, start } = useStore();
+  const { computers, start } = useStore();
+  const workspaces = useWorkspaces();
   const navigation = useNavigation<PagesNavigation>();
   const [pickedWorkspace, setPickedWorkspace] = useState(preset);
   const [picked, setPicked] = useState<EngineId>("claude");
@@ -92,7 +94,7 @@ export function NewConversationSheet({
             label={ENGINE_NAMES[id]}
             detail={missing(id) ? `Not installed on ${computer?.name ?? "that computer"}` : undefined}
             disabled={missing(id)}
-            mark={<Mark of={`engine:${id}`} />}
+            mark={<AgentLogo agent={id} />}
             selected={id === engine}
             onPress={() => setPicked(id)}
           />

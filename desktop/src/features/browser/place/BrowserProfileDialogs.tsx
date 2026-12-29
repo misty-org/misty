@@ -58,7 +58,7 @@ export function NewBrowserProfileDialog({
               />
             </Field>
             {error ? (
-              <Text role="alert" size="meta" tone="danger" className="mt-2">
+              <Text role="alert" size="meta" tone="danger" className="mt-2" wrap>
                 {error}
               </Text>
             ) : null}
@@ -93,7 +93,7 @@ export function SwitchProfileDialog({
           <DialogTitle>{`Switch to ${profileName}`}</DialogTitle>
         </DialogHeader>
         <DialogBody>
-          <Text size="control" tone="muted">
+          <Text size="control" tone="muted" wrap>
             Switching profiles reloads this tab in a separate browsing session. Any unsaved form
             data on this page will be lost.
           </Text>

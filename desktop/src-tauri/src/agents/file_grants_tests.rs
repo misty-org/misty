@@ -49,7 +49,7 @@ fn only_a_read_write_grant_lets_an_agent_change_things() {
 
 fn grant_store() -> (tempfile::TempDir, rusqlite::Connection) {
     let directory = tempfile::tempdir().unwrap();
-    let connection = storage::store::Store::at(directory.path().join("misty.db"))
+    let connection = misty_core::storage::store::Store::at(directory.path().join("misty.db"))
         .connect()
         .unwrap();
     (directory, connection)

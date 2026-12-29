@@ -33,11 +33,16 @@ it("shows Library in Space navigation and omits retired Hub, Projects, and Agent
   expect(openSidebarRoute).toHaveBeenLastCalledWith("/spaces/mine/artifacts", open);
   const { result } = renderHook(() => useSearchPlaces(open));
   expect(result.current.map((place) => place.id)).toEqual([
-    "agents",
-    "projects",
-    "chat",
+    "work",
+    "tasks",
+    "social",
     "artifacts",
+    "bots",
+    "automations",
+    "calendar",
+    "hub",
     "browser",
+    "files",
   ]);
   result.current.find((place) => place.id === "artifacts")?.open();
   expect(openWorkspaceRoute).toHaveBeenLastCalledWith("/spaces/mine/artifacts", open);

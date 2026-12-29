@@ -13,7 +13,6 @@ import {
 import { ChatStarters } from "./ChatStarters";
 import { ChatMessagesLoading } from "./ChatMessagesLoading";
 import { MessageRow } from "./ChatMessageRow";
-import { DelegationStatusCards } from "./DelegationStatusCards";
 
 const longDate = new Intl.DateTimeFormat(undefined, {
   weekday: "long",
@@ -62,13 +61,6 @@ export function ChatMessageList(props: SpaceChatMessagesProps) {
       />,
     );
   }
-  stream.push(
-    <DelegationStatusCards
-      key="delegation-status"
-      spaceId={props.spaceId}
-      conversationId={props.messages[0]?.conversation_id}
-    />,
-  );
   return (
     <div
       ref={props.scrollRef}

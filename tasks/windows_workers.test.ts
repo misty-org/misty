@@ -79,7 +79,7 @@ const metadata = () =>
 
 test("resource digests match the login host and both pinned notice files", async (t) => {
   const manifest = metadata();
-  const source = readFileSync(join(tauri, "crates/protocol/conpty.rs"), "utf8");
+  const source = readFileSync(join(tauri, "crates/misty-core/src/protocol/conpty.rs"), "utf8");
   for (const file of manifest.bundles.x86_64.files) assert.ok(source.includes(file.sha256));
   for (const file of manifest.notices)
     assert.equal(hash(readFileSync(join(tauri, file.source))), file.sha256);

@@ -97,7 +97,6 @@ fn a_server_refusal_keeps_its_code_or_says_it_failed() {
 
 #[test]
 fn a_run_in_no_space_is_offered_no_artifact_tools() {
-    assert!(instructions("no-such-run").is_none());
     assert!(internal_name("no-such-run", ARTIFACTS_SAVE).is_none());
     assert_eq!(
         space_of(&json!({ "engine": { "space": "" }, "space_id": "sp" })),
@@ -108,7 +107,7 @@ fn a_run_in_no_space_is_offered_no_artifact_tools() {
 
 use crate::artifacts::mod_tests::space_server;
 use crate::artifacts::{create, Source, Tags};
-use storage::store::Store;
+use misty_core::storage::store::Store;
 
 async fn made(
     server: &crate::server_api::Server,
@@ -299,7 +298,7 @@ async fn an_upload_never_overwrites_a_newer_version() {
         .await
         .unwrap_err();
     assert_eq!(code, "artifact_moved_on");
-    assert!(message.contains("artifacts_open") && message.contains(&first.id));
+    assert!(message.contains("library_read") && message.contains(&first.id));
     assert_eq!(
         storage.lock().unwrap().artifacts[&first.id].versions.len(),
         2

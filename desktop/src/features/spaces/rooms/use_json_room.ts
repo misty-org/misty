@@ -5,11 +5,10 @@ import * as Y from "yjs";
 import { artifactsAPI } from "@/features/spaces/api/artifacts";
 import { announceArtifact } from "@/features/spaces/artifacts/artifact_events";
 import type { Artifact } from "@/features/spaces/artifacts/artifact_types";
-import { openJsonRoom, type JsonRoom } from "./json_room";
+import { followAgentVersions, mergeSaved } from "./agent_versions";
+import { openJsonRoom, type JsonCodec, type JsonRoom } from "./json_room";
 
-export interface RoomCodec {
-  load(doc: Y.Doc, text: string): void;
-  save(doc: Y.Doc): string;
+export interface RoomCodec extends JsonCodec {
   mime: string;
 }
 
@@ -35,6 +34,8 @@ export function useJsonRoom(artifact: Artifact, appId: string, codec: RoomCodec)
   const spaceId = artifact.space_id;
   const codecRef = useRef(codec);
   codecRef.current = codec;
+  const version = useRef(artifact.current_version);
+  version.current = artifact.current_version;
   const [liveFailed, setLiveFailed] = useState(false);
   const [round, setRound] = useState(0);
   const [opened, setOpened] = useState<OpenedRoom>({ state: "loading" });
@@ -53,8 +54,13 @@ export function useJsonRoom(artifact: Artifact, appId: string, codec: RoomCodec)
       {
         load: (doc, text) => codecRef.current.load(doc, text),
         save: (doc) => codecRef.current.save(doc),
+        state: codecRef.current.state,
       },
-      { signal: controller.signal, notice: (message) => notify({ message, tone: "error" }) },
+      {
+        signal: controller.signal,
+        version: version.current,
+        notice: (message) => notify({ message, tone: "error" }),
+      },
     ).then(
       (made) => {
         if (controller.signal.aborted) {
@@ -101,6 +107,12 @@ export function useJsonRoom(artifact: Artifact, appId: string, codec: RoomCodec)
     let timer: number | undefined;
     let saving = Promise.resolve();
     let dirty = false;
+    let savedVersion = 0;
+    let sending = false;
+    let loaded!: () => void;
+    const ready = new Promise<void>((resolve) => {
+      loaded = resolve;
+    });
     setOpened({ state: "loading" });
     const showUnsaved = (unsaved: boolean) => {
       if (!current) return;
@@ -112,13 +124,22 @@ export function useJsonRoom(artifact: Artifact, appId: string, codec: RoomCodec)
       window.clearTimeout(timer);
       saving = saving.then(async () => {
         if (!dirty) return;
-        dirty = false;
         try {
-          const saved = await artifactsAPI.saveVersion(
-            spaceId,
-            artifact.id,
-            new Blob([codecRef.current.save(doc)], { type: codecRef.current.mime }),
-          );
+          // Saving before an agent's version is taken in would save over it.
+          await agents?.caughtUp();
+          if (!dirty) return;
+          dirty = false;
+          sending = true;
+          const saved = await artifactsAPI
+            .saveVersion(
+              spaceId,
+              artifact.id,
+              new Blob([codecRef.current.save(doc)], { type: codecRef.current.mime }),
+            )
+            .finally(() => {
+              sending = false;
+            });
+          savedVersion = saved.current_version;
           announceArtifact(saved);
           if (!dirty) showUnsaved(false);
         } catch {
@@ -126,19 +147,47 @@ export function useJsonRoom(artifact: Artifact, appId: string, codec: RoomCodec)
         }
       });
     };
-    const onUpdate = (_update: Uint8Array, origin: unknown) => {
-      if (origin === "load") return;
+    const saveSoon = () => {
       dirty = true;
       showUnsaved(true);
       window.clearTimeout(timer);
       timer = window.setTimeout(save, SAVE_AFTER_MS);
     };
+    const onUpdate = (_update: Uint8Array, origin: unknown) => {
+      if (origin !== "load") saveSoon();
+    };
+    const { state: stateOf } = codecRef.current;
+    const agents = stateOf
+      ? followAgentVersions({
+          spaceId,
+          fileId: artifact.id,
+          from: version.current,
+          take: async (bytes, taken) => {
+            await ready;
+            const more = mergeSaved(doc, stateOf(new TextDecoder().decode(bytes)), "load");
+            // Left meanwhile: the save on its way out takes it along.
+            if (!current) return;
+            // A save that is newer, or on its way, went out without the agent's words.
+            if (more || sending || taken < savedVersion) return saveSoon();
+            // The file has all of it already, saved by the agent.
+            window.clearTimeout(timer);
+            dirty = false;
+            showUnsaved(false);
+          },
+          failed: () =>
+            notify({
+              message: `What an agent just changed in ${artifact.name} couldn't be loaded.`,
+              tone: "error",
+            }),
+        })
+      : null;
     void (async () => {
       try {
         const text = await (await artifactsAPI.content(spaceId, artifact.id)).text();
         if (!current) return;
         doc.transact(() => codecRef.current.load(doc, text), "load");
         doc.on("update", onUpdate);
+        loaded();
         setOpened({
           state: "ready",
           doc,
@@ -161,7 +210,10 @@ export function useJsonRoom(artifact: Artifact, appId: string, codec: RoomCodec)
       current = false;
       doc.off("update", onUpdate);
       if (dirty) save();
-      void saving.finally(() => doc.destroy());
+      void saving.finally(() => {
+        agents?.stop();
+        doc.destroy();
+      });
     };
   }, [live, spaceId, artifact.id, artifact.name, round]);
 

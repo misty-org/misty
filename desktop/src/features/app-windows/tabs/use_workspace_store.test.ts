@@ -1,4 +1,4 @@
-import { allLayoutViews } from "@/features/app-windows/panes/layout_tabs";
+import { activeLayoutView, allLayoutViews } from "@/features/app-windows/panes/layout_tabs";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   canFitDockSplit,
@@ -219,6 +219,25 @@ describe("desktop dock store", () => {
     expect(dockTreeViews(useWorkspaceStore.getState().layout.root)).toEqual([]);
   });
 
+  it.each([
+    "/build",
+    "/build?thread=bthr_1",
+    "/tasks",
+    "/browser",
+    "/files",
+    "/bots?bot=b1",
+    "/automations",
+    "/calendar",
+    "/hub?part=agents",
+  ])("opens again at %s, with another page saved before it", (route) => {
+    const store = useWorkspaceStore.getState();
+    store.openSurface(workspaceSurfaceFromRoute("/spaces/team/social")!);
+    store.openSurface(workspaceSurfaceFromRoute(route)!);
+    const { layout } = useWorkspaceStore.getState();
+    useWorkspaceStore.setState(parseWorkspaceRecord(record({ layout, lastUsedViewByGroup: {} })));
+    expect(activeLayoutView(useWorkspaceStore.getState().layout)?.route).toBe(route);
+  });
+
   it("loads a saved Space page with its identity", () => {
     const spaceView: WorkspaceView = {
       id: "tab:legacy-space",
@@ -303,7 +322,7 @@ describe("desktop dock store", () => {
         expect.objectContaining({
           id: chat.id,
           groupKey: "space:one:social",
-          title: "Chat",
+          title: "Social",
         }),
         expect.objectContaining({
           id: files.id,

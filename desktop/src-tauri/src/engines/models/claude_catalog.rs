@@ -24,7 +24,7 @@ pub(in super::super) fn account_catalog(
     let dir = claude_config_dir().join("cache").join("model-catalog");
     let file = catalog_file(&dir, signed_in_org().as_deref())?;
     let value: serde_json::Value =
-        serde_json::from_str(&::files::fs::read_to_string(file).ok()?).ok()?;
+        serde_json::from_str(&misty_core::files::fs::read_to_string(file).ok()?).ok()?;
     let version = bin.and_then(cli_version);
     let catalog = parse_account_catalog(&value, version.as_deref());
     (!catalog.0.is_empty()).then_some(catalog)
@@ -36,7 +36,7 @@ fn uses_custom_endpoint() -> bool {
     }
     let dir = claude_config_dir();
     ["settings.json", "settings.local.json"].iter().any(|name| {
-        ::files::fs::read_to_string(dir.join(name))
+        misty_core::files::fs::read_to_string(dir.join(name))
             .ok()
             .and_then(|content| serde_json::from_str::<serde_json::Value>(&content).ok())
             .and_then(|value| {
@@ -55,7 +55,7 @@ fn signed_in_org() -> Option<String> {
         None => dirs::home_dir()?.join(".claude.json"),
     };
     let value: serde_json::Value =
-        serde_json::from_str(&::files::fs::read_to_string(path).ok()?).ok()?;
+        serde_json::from_str(&misty_core::files::fs::read_to_string(path).ok()?).ok()?;
     value
         .pointer("/oauthAccount/organizationUuid")
         .and_then(serde_json::Value::as_str)
@@ -64,7 +64,7 @@ fn signed_in_org() -> Option<String> {
 }
 
 fn catalog_file(dir: &std::path::Path, org: Option<&str>) -> Option<PathBuf> {
-    let mut files: Vec<(PathBuf, String, std::time::SystemTime)> = ::files::fs::read_dir(dir)
+    let mut files: Vec<(PathBuf, String, std::time::SystemTime)> = misty_core::files::fs::read_dir(dir)
         .ok()?
         .filter_map(Result::ok)
         .filter_map(|entry| {

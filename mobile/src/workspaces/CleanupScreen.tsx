@@ -2,12 +2,13 @@ import type { CleanedUp, CleanupAction, CleanupItem, MaintainedWorkspace, Mainte
 import { BottomSheet, Button, ButtonPair, ChoiceGroup, ConfirmSheet, EmptyState, IconButton, Notice, OptionRow, SearchField, SectionHeading, Text } from "@misty/ui-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { RefreshCw } from "lucide-react-native";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAsked, useDoing } from "@/model/asked";
+import { useChats } from "@/model/chat_store";
 import { useStore } from "@/model/store";
-import { askWorkspaces } from "@/model/workspace_store";
+import { askWorkspaces, useWorkspaceList } from "@/model/workspace_store";
 import { AskedPage } from "@/repository/AskedPage";
 import type { Pages, PagesNavigation } from "@/shell/pages";
 
@@ -21,11 +22,16 @@ const statuses: Record<CleanedUp["status"], string> = { done: "Cleaned up", kept
 const rank: Record<CleanedUp["status"], number> = { failed: 0, kept: 1, cancelled: 2, done: 3 };
 const tones = { done: "default", kept: "waiting", failed: "failed", cancelled: "muted" } as const;
 
-/** Workspaces and worktrees of a computer that can go, and why the others can't. The computer checks each again before it acts. */
+/** The open Space's workspaces and worktrees on a computer that can go, and why the others can't. The computer checks each again before it acts. */
 export function CleanupScreen({ route, navigation }: NativeStackScreenProps<Pages, "Cleanup">) {
   const computer = useStore((state) => state.computers.find((item) => item.id === route.params.computerId));
-  const asked = useAsked(computer?.online ? computer.id : undefined, "workspaces.list", { maintenance: true });
-  const old = asked.answer && !asked.answer.maintenance;
+  const space = useChats((state) => state.spaceId);
+  const spaces = useWorkspaceList((state) => state.spaces);
+  const asked = useAsked(computer?.online ? computer.id : undefined, "workspaces.list", { maintenance: true, space });
+  const report = asked.answer?.maintenance;
+  const old = asked.answer && !report;
+  // A computer reports on all it has.
+  const here = useMemo(() => report && { ...report, workspaces: report.workspaces.filter(({ id }) => (spaces[id] ?? space) === space) }, [report, space, spaces]);
   return (
     <AskedPage
       title="Clean up workspaces"
@@ -34,7 +40,7 @@ export function CleanupScreen({ route, navigation }: NativeStackScreenProps<Page
       label="Looking at each workspace"
       computer={computer}
       nowhere="This computer isn’t yours anymore"
-      asked={{ ...asked, answer: asked.answer?.maintenance, problem: old ? "Update Misty on that computer to do this." : asked.problem }}
+      asked={{ ...asked, answer: here, problem: old ? "Update Misty on that computer to do this." : asked.problem }}
       actions={<IconButton label="Look again" icon={RefreshCw} disabled={asked.loading} onPress={() => void asked.reload()} />}
     >
       {(report) => (computer ? <Report report={report} computerId={computer.id} name={computer.name} reading={asked.loading} reload={asked.reload} navigation={navigation} /> : null)}

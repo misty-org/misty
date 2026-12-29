@@ -145,6 +145,8 @@ export function hostEnvironmentApply(
 
 export interface HostRemoteTurnStartParams {
   session: string;
+  /** The Bot this turn is for. Its session is one of the Bot's conversations. */
+  bot_id?: string;
   run_id: string;
   request_id?: string;
   provider: string;
@@ -204,6 +206,7 @@ export async function hostRemoteTurnStart(
     params.request_id?.trim() || params.client_message_id?.trim() || generateTurnRequestId();
   const payload: Record<string, unknown> = {
     session: params.session,
+    ...(params.bot_id ? { bot_id: params.bot_id } : {}),
     run_id: params.run_id,
     request_id: requestId,
     provider: params.provider,

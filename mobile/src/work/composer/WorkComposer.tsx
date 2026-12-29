@@ -1,4 +1,3 @@
-import type { DevicePickerRequirements } from "@misty/work/devices/device_picker";
 import type { EngineId } from "@misty/work/engines/engine_names";
 import { ActionSheet, afterSheet, IconButton, Notice, SuggestionRows } from "@misty/ui-native";
 import { FolderSearch, Plus, SquareSlash } from "lucide-react-native";
@@ -11,7 +10,6 @@ import { policyOf, type Message } from "@/model/store";
 import type { Computer } from "@/model/types";
 import { MessageBox } from "@/shell/MessageBox";
 import { AgentChips } from "./AgentChips";
-import { DevicePickerChip } from "./DevicePickerChip";
 import { useSuggestions } from "./use_suggestions";
 
 /** What an agent is told: words, files, and the model and mode to use. What isn't sent yet is kept. */
@@ -22,9 +20,6 @@ export function WorkComposer({
   workspaceId,
   conversationId,
   bot,
-  selectedDeviceId,
-  onSelectDevice,
-  deviceRequirements,
   plain,
   prompt,
   sendLabel,
@@ -41,12 +36,8 @@ export function WorkComposer({
   computer?: Computer;
   engine: EngineId;
   workspaceId: string;
-  /** A Bot keeps its own model and instructions, and isn't in a workspace. */
+  /** A Bot keeps its own model, and isn't in a workspace. */
   bot?: boolean;
-  /** Explicitly chosen computer for this composer (reachable-only picker, never auto-picked). */
-  selectedDeviceId?: string | null;
-  onSelectDevice?: (deviceId: string) => void;
-  deviceRequirements?: DevicePickerRequirements;
   /** Only words can be said now, such as what a plan should change. */
   plain?: boolean;
   prompt: string;
@@ -91,7 +82,6 @@ export function WorkComposer({
     const chosen = conversationId ? picked : { model: model.value, effort, mode: mode?.id };
     const message: Message = {
       text: text.trim(),
-      ...(selectedDeviceId ? { deviceId: selectedDeviceId } : {}),
       ...(chosen?.model ? { model: chosen.model } : {}),
       ...(chosen?.effort ? { effort: chosen.effort } : {}),
       ...(chosen?.mode ? { approval_policy: policyOf(chosen.mode) } : {}),
@@ -130,13 +120,6 @@ export function WorkComposer({
             <>
               <IconButton label="Add" icon={Plus} onPress={() => setAdding(true)} />
               <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerClassName="items-center gap-1.5">
-                {onSelectDevice ? (
-                  <DevicePickerChip
-                    selectedDeviceId={selectedDeviceId ?? null}
-                    onSelect={onSelectDevice}
-                    requirements={deviceRequirements}
-                  />
-                ) : null}
                 {bot ? null : <AgentChips settings={settings} engine={engine} computer={computer} />}
               </ScrollView>
             </>

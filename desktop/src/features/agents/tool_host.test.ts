@@ -1,21 +1,8 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { useAgentBrowser } from "./agent-browser/agent_browser_store";
-import { useSidePanel } from "./context-panel/side_panel_store";
-import { focusFileOpener, openInWorkspace, openPersonBrowser } from "./tool_host";
+import { focusFileOpener, openInWorkspace } from "./tool_host";
 
 const release: (() => void)[] = [];
-afterEach(() => {
-  release.splice(0).forEach((stop) => stop());
-  useSidePanel.setState({ tabs: [], panes: [], active: null, activeTabId: null, panelOpen: false });
-});
-
-it("opens the person's own tabs, whichever agent's page was up", () => {
-  const chat = { conversationId: "c", views: [], shownView: "v", expanded: true };
-  useAgentBrowser.setState({ chats: { c: chat }, tabs: {} });
-  openPersonBrowser();
-  expect(useAgentBrowser.getState().chats.c!.expanded).toBe(false);
-  expect(useSidePanel.getState().active).toBe("browser");
-});
+afterEach(() => release.splice(0).forEach((stop) => stop()));
 
 it("asks the focused workspace to open a file and reports one it can't", () => {
   expect(openInWorkspace("/repo/a.ts")).toBe(false);

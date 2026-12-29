@@ -9,7 +9,7 @@ export interface DirectConnection {
   app: string;
   name: string;
   url: string;
-  created_at: string;
+  createdAt: string;
 }
 
 const DIRECT_APPS_CHANGED_EVENT = "direct-apps://changed";

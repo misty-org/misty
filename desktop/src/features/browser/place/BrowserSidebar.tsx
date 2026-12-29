@@ -1,0 +1,83 @@
+import { useState } from "react";
+import {
+  BrowserSidebarAddress,
+  BrowserSidebarFavorites,
+  BrowserSidebarFrame,
+  BrowserSidebarTabs,
+  RenameItemDialog,
+} from "@misty/ui";
+import { TabIcon } from "@/features/browser/WebTabs";
+import { editAddress, newTab } from "./browser_actions";
+import { useBrowserDialogs } from "./BrowserDialogs";
+import { BrowserMenu, type BrowserDialog } from "./BrowserMenu";
+import { moveTab, showTab, tabName, updateGroup, updateTab, useBrowserTabs } from "./browser_tabs";
+import { useFavorites, usePinnedExtensions } from "./FavoritesBar";
+import { GroupEditor } from "./GroupEditor";
+import { SignInsButton } from "./SignInsButton";
+import { SiteInfo } from "./SiteInfo";
+import { TabMenu } from "./TabMenu";
+import { hostAddress } from "./web_address";
+import { closeTab, useLivePages } from "./web_pages";
+
+/** The Browser page's sidebar: the address, favorites, and every open page down its side. */
+export function BrowserSidebar() {
+  const tabs = useBrowserTabs((state) => state.tabs);
+  const groups = useBrowserTabs((state) => state.groups);
+  const active = useBrowserTabs((state) => state.active);
+  const pages = useLivePages();
+  const tab = tabs.find((item) => item.id === active);
+  const [dialog, setDialog] = useState<BrowserDialog | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const renamed = tabs.find((item) => item.id === renaming);
+  const { switchProfile, dialogs } = useBrowserDialogs(tab, dialog, setDialog);
+  const { dialog: favoriteDialog, ...favorites } = useFavorites(tab);
+  const pinned = usePinnedExtensions();
+  return (
+    <BrowserSidebarFrame data-browser-shortcuts="sidebar" foot={pinned}>
+      <BrowserSidebarAddress site={tab ? hostAddress(tab.url) : ""} onOpen={editAddress}>
+        <SiteInfo tab={tab} />
+        <SignInsButton />
+        <BrowserMenu tab={tab} onOpen={setDialog} onSwitchProfile={switchProfile} />
+      </BrowserSidebarAddress>
+      <BrowserSidebarFavorites {...favorites} />
+      <BrowserSidebarTabs
+        active={active}
+        tabs={tabs.map((item) => ({
+          id: item.id,
+          label: tabName(item),
+          icon: <TabIcon tab={item} />,
+          group: item.group,
+          loading: pages[item.id]?.loading,
+          menu: <TabMenu tab={item} onRename={setRenaming} onEditGroup={setEditing} />,
+        }))}
+        groups={groups.map((group) => ({
+          id: group.id,
+          label: group.title,
+          color: group.color,
+          collapsed: group.collapsed,
+        }))}
+        onSelect={showTab}
+        onClose={closeTab}
+        onMove={moveTab}
+        onNew={() => newTab()}
+        onToggleGroup={(id) =>
+          updateGroup(id, { collapsed: !groups.find((group) => group.id === id)?.collapsed })
+        }
+        onEditGroup={setEditing}
+      />
+      {editing ? <GroupEditor key={editing} id={editing} onClose={() => setEditing(null)} /> : null}
+      {dialogs}
+      {favoriteDialog}
+      {renamed ? (
+        <RenameItemDialog
+          key={renamed.id}
+          title="Rename tab"
+          initialName={tabName(renamed)}
+          onConfirm={async (name) => updateTab(renamed.id, { name })}
+          onClose={() => setRenaming(null)}
+        />
+      ) : null}
+    </BrowserSidebarFrame>
+  );
+}

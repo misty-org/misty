@@ -3,7 +3,7 @@
 //! the OS-protected app-private directory on Android and other non-Apple targets.
 
 use crate::Problem;
-use session::{HostRequest, KeyError, PublicKey, Request};
+use misty_core::auth::{HostRequest, KeyError, PublicKey, Request};
 use std::{
     collections::HashMap,
     path::PathBuf,
@@ -526,7 +526,7 @@ pub fn proof(
     key.public
         .proof(&request, |signed| {
             let signature = key.signer.sign(signed).map_err(|_| KeyError::Damaged)?;
-            session::raw_signature(&signature)
+            misty_core::auth::raw_signature(&signature)
         })
         .map_err(|_| Problem::Locked)
 }
@@ -553,7 +553,7 @@ pub fn host_proof(
     key.public
         .host_proof(&request, |signed| {
             let signature = key.signer.sign(signed).map_err(|_| KeyError::Damaged)?;
-            session::raw_signature(&signature)
+            misty_core::auth::raw_signature(&signature)
         })
         .map_err(|_| Problem::Locked)
 }
@@ -575,7 +575,7 @@ pub fn sign_record(
         .public
         .sign_record_with(domain, payload, version, issued_at, |signed| {
             let der = key.signer.sign(signed).map_err(|_| KeyError::Damaged)?;
-            session::raw_signature(&der)
+            misty_core::auth::raw_signature(&der)
         })
         .map_err(|_| Problem::Locked)?;
     Ok((signature, key.public.thumbprint().to_owned(), issued_at))
@@ -584,7 +584,7 @@ pub fn sign_record(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use session::{verify_host_proof, verify_signed_record, DOMAIN_BOT_CARD};
+    use misty_core::auth::{verify_host_proof, verify_signed_record, DOMAIN_BOT_CARD};
     use std::fs;
 
     #[test]
@@ -609,7 +609,7 @@ mod tests {
         let token = pub_two
             .sign_record_with(DOMAIN_BOT_CARD, payload, 2, issued_at, |signed| {
                 let der = reloaded.sign(signed).map_err(|_| KeyError::Damaged)?;
-                session::raw_signature(&der)
+                misty_core::auth::raw_signature(&der)
             })
             .unwrap();
         let verified =
@@ -657,11 +657,11 @@ mod tests {
 
         let payload = br#"{"question_id":"bask_1","decision":"allowed_once"}"#;
         let (sig, signer_jkt, _) =
-            sign_record(origin, session::DOMAIN_APPROVAL_ANSWER, payload, 1).unwrap();
+            sign_record(origin, misty_core::auth::DOMAIN_APPROVAL_ANSWER, payload, 1).unwrap();
         assert_eq!(signer_jkt, jkt);
         let checked_record =
-            verify_signed_record(&sig, session::DOMAIN_APPROVAL_ANSWER, payload, &jkt).unwrap();
-        assert_eq!(checked_record.domain, session::DOMAIN_APPROVAL_ANSWER);
+            verify_signed_record(&sig, misty_core::auth::DOMAIN_APPROVAL_ANSWER, payload, &jkt).unwrap();
+        assert_eq!(checked_record.domain, misty_core::auth::DOMAIN_APPROVAL_ANSWER);
         assert_eq!(checked_record.version, 1);
     }
 }

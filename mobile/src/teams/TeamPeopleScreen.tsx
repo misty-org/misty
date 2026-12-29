@@ -48,7 +48,7 @@ export function TeamPeopleScreen({ route, navigation }: NativeStackScreenProps<P
       if (!spaceId) return;
       await tasksApi.removeTeamMember(spaceId, id, user);
       if (user !== me) return setMembers((now) => now?.filter((member) => member.user_id !== user));
-      useTasks.getState().show("all");
+      useTasks.getState().show(spaceId);
       await useTasks.getState().load();
       navigation.popToTop();
     });

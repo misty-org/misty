@@ -1,13 +1,12 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { openSettings } from "@/features/settings";
-import { globalPagePath } from "./shell_modes";
+import { hubSectionRoute } from "@/shared/lib/hub_route";
 
+/** The page that paired a phone. A saved tab or an old link lands in the Hub. */
 export function MobileSettingsRedirect() {
   const navigate = useNavigate();
   useEffect(() => {
-    openSettings("mobile-pairing");
-    navigate(globalPagePath("workbench"), { replace: true });
+    void navigate(hubSectionRoute("mobile-pairing"), { replace: true });
   }, [navigate]);
   return null;
 }

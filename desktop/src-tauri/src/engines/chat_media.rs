@@ -57,7 +57,7 @@ pub(crate) fn safe_name(name: &str) -> String {
 
 fn free_path(folder: &Path, name: &str) -> PathBuf {
     let first = folder.join(name);
-    if !::files::fs::exists(&first) {
+    if !misty_core::files::fs::exists(&first) {
         return first;
     }
     let path = Path::new(name);
@@ -68,14 +68,14 @@ fn free_path(folder: &Path, name: &str) -> PathBuf {
             Some(ext) => folder.join(format!("{stem} ({n}).{ext}")),
             None => folder.join(format!("{stem} ({n})")),
         })
-        .find(|candidate| !::files::fs::exists(candidate))
+        .find(|candidate| !misty_core::files::fs::exists(candidate))
         .unwrap_or(first)
 }
 
 pub(crate) fn inside(folder: &Path, path: &Path) -> bool {
     match (
-        ::files::fs::canonicalize(folder),
-        ::files::fs::canonicalize(path),
+        misty_core::files::fs::canonicalize(folder),
+        misty_core::files::fs::canonicalize(path),
     ) {
         (Ok(folder), Ok(path)) => path.starts_with(&folder) && path != folder,
         _ => false,
@@ -101,12 +101,12 @@ pub async fn chat_media_save(
     let db = state.environment.store();
     blocking(move || {
         let folder = chat_folder::working_folder(&db, &conversation)?.join("media");
-        ::files::fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
+        misty_core::files::fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
         let path = free_path(&folder, &name);
         if !inside(folder.parent().unwrap_or(&folder), &folder) {
             return Err("The chat's media folder leads outside the chat's folder.".into());
         }
-        ::files::fs::write(&path, &bytes).map_err(|error| error.to_string())?;
+        misty_core::files::fs::write(&path, &bytes).map_err(|error| error.to_string())?;
         Ok(path.to_string_lossy().into_owned())
     })
     .await

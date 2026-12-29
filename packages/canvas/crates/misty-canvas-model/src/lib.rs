@@ -21,6 +21,7 @@ pub mod icons;
 pub mod import;
 pub mod links;
 pub mod object_diff;
+pub mod page;
 pub mod patch;
 pub mod pending;
 pub mod restore;

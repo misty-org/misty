@@ -117,7 +117,7 @@ export function CookieImportDialog({
                 />
               </Field>
             ) : (
-              <Text size="meta" tone="muted">
+              <Text size="meta" tone="muted" wrap>
                 No readable local browser cookie stores found.
               </Text>
             )}
@@ -130,7 +130,7 @@ export function CookieImportDialog({
               />
             </Field>
             {error && (
-              <Text role="alert" size="meta" tone="danger">
+              <Text role="alert" size="meta" tone="danger" wrap>
                 {error}
               </Text>
             )}

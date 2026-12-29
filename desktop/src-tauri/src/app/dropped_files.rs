@@ -34,7 +34,7 @@ fn remember(paths: &[PathBuf]) {
         return;
     };
     for path in paths {
-        ::files::allow_picked_file(path, ::files::Access::Read);
+        misty_core::files::allow_picked_file(path, misty_core::files::Access::Read);
         dropped.retain(|known| known != path);
         dropped.push_back(path.clone());
         while dropped.len() > REMEMBERED {
@@ -64,7 +64,7 @@ fn read(path: &Path) -> Result<Vec<u8>, String> {
     if !was_dropped(path) {
         return Err(format!("{name} wasn't dropped on Misty."));
     }
-    let meta = ::files::fs::metadata(path).map_err(|_| format!("Misty couldn't open {name}."))?;
+    let meta = misty_core::files::fs::metadata(path).map_err(|_| format!("Misty couldn't open {name}."))?;
     if meta.is_dir() {
         return Err(format!(
             "{name} is a folder. Drop the files inside it instead."
@@ -73,7 +73,7 @@ fn read(path: &Path) -> Result<Vec<u8>, String> {
     if meta.len() > LARGEST {
         return Err(format!("{name} is larger than 10 MB."));
     }
-    ::files::fs::read(path).map_err(|_| format!("Misty couldn't read {name}."))
+    misty_core::files::fs::read(path).map_err(|_| format!("Misty couldn't read {name}."))
 }
 
 #[cfg(test)]
@@ -83,11 +83,11 @@ mod tests {
     #[test]
     fn reads_only_files_that_were_dropped() {
         let dir = std::env::temp_dir().join(format!("misty-drop-{}", std::process::id()));
-        ::files::fs::create_dir_all(&dir).unwrap();
+        misty_core::files::fs::create_dir_all(&dir).unwrap();
         let dropped = dir.join("notes.txt");
         let other = dir.join("secret.txt");
-        ::files::fs::write(&dropped, b"hello").unwrap();
-        ::files::fs::write(&other, b"nope").unwrap();
+        misty_core::files::fs::write(&dropped, b"hello").unwrap();
+        misty_core::files::fs::write(&other, b"nope").unwrap();
 
         remember(std::slice::from_ref(&dropped));
 
@@ -95,6 +95,6 @@ mod tests {
         assert!(read(&other).unwrap_err().contains("wasn't dropped"));
         remember(std::slice::from_ref(&dir));
         assert!(read(&dir).unwrap_err().contains("folder"));
-        let _ = ::files::fs::remove_dir_all(&dir);
+        let _ = misty_core::files::fs::remove_dir_all(&dir);
     }
 }

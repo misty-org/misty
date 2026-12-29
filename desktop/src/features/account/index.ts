@@ -39,7 +39,7 @@ export {
   type OwnerBotTrustSummary,
   type RemoveDeviceResult,
 } from "./api/device_trust";
-export { RemoteAccessRows } from "./settings/RemoteAccessRows";
+export { ThisComputerSection } from "./settings/ThisComputerSection";
 export { SessionsSection } from "./settings/SessionsSection";
 export {
   computerDevicesOf,
@@ -101,6 +101,9 @@ export { SecurityNotices } from "./SecurityNotices";
 export { accountResets, deviceDataErasers } from "./account_seams";
 
 export { default as SignInForm } from "./components/SignInForm";
+export { default as OwnerCodeForm } from "./components/OwnerCodeForm";
+export { useFinishSignIn } from "./sign-in-sheet/use_finish_sign_in";
+export { parseServerAddress, serverHost } from "./setup/server_address";
 export { useSetupStore } from "./setup/use_setup_store";
 
 export { deliverGoogleSignInCode } from "./google/google_sign_in_code";

@@ -67,7 +67,7 @@ export function Subtasks({ task, subtasks, adding, onAdding, onOpen }: { task: S
         </View>
       ) : null}
       {changed ? (
-        <TaskFieldSheet made field={changing ? "status" : undefined} task={changed} onChange={(change) => changeTask(changed.id, change)} onMove={() => undefined} onClose={() => setChanging(false)} />
+        <TaskFieldSheet field={changing ? "status" : undefined} task={changed} onChange={(change) => changeTask(changed.id, change)} onMove={() => undefined} onClose={() => setChanging(false)} />
       ) : null}
     </View>
   );

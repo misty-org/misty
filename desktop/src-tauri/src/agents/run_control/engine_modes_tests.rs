@@ -135,6 +135,13 @@ fn unconfined_acp_launchers_never_offer_or_resolve_bypass() {
         "dsh",
         "qoder-cn",
         "opencode2",
+        "crush",
+        "minimax-code",
+        "ante",
+        "autohand",
+        "command-code",
+        "mistral-vibe",
+        "qoder",
     ] {
         let engine = engine_by_id(id).unwrap();
         assert!(!engine.folder_sandbox(), "{id}");

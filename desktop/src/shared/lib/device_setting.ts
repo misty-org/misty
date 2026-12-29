@@ -120,7 +120,12 @@ export function createDeviceSetting<T>(options: {
           return;
         }
         const next = normalize(value);
-        writeWebStorage(cacheKey, JSON.stringify(next));
+        const nextJson = JSON.stringify(next);
+        if (nextJson === JSON.stringify(get().value)) {
+          if (!get().loaded) set({ loaded: true });
+          return;
+        }
+        writeWebStorage(cacheKey, nextJson);
         set({ value: next, loaded: true });
       } catch {
         set({ loaded: true });
@@ -130,9 +135,10 @@ export function createDeviceSetting<T>(options: {
       const change = (current: T) =>
         typeof next === "function" ? (next as (current: T) => T)(current) : next;
       const shown = change(get().value);
+      const shownJson = JSON.stringify(shown);
       const mine = ++changes;
       saving += 1;
-      writeWebStorage(cacheKey, JSON.stringify(shown));
+      writeWebStorage(cacheKey, shownJson);
       set({ value: shown });
       // One at a time, in the order they were made: a later change may build on an earlier one.
       const committed = lastCommit.then(() => commit(change));
@@ -141,7 +147,9 @@ export function createDeviceSetting<T>(options: {
         .then((saved) => {
           announce(scope);
           if (mine !== changes) return;
-          writeWebStorage(cacheKey, JSON.stringify(saved));
+          const savedJson = JSON.stringify(saved);
+          if (savedJson === shownJson) return;
+          writeWebStorage(cacheKey, savedJson);
           set({ value: saved });
         })
         .catch(() => {

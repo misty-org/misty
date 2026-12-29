@@ -4,7 +4,12 @@ use url::Url;
 pub fn allows(url: &Url, dev_origin: Option<&str>) -> bool {
     match url.scheme() {
         "tauri" => url.host_str() == Some("localhost"),
-        "http" | "https" if url.host_str() == Some("tauri.localhost") => {
+        "http" | "https"
+            if matches!(
+                url.host_str(),
+                Some("tauri.localhost") | Some("misty-view.localhost")
+            ) =>
+        {
             url.port().is_none() && url.username().is_empty() && url.password().is_none()
         }
         "misty-view" => url.host_str() == Some("localhost"),

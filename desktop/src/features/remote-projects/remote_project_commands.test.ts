@@ -218,7 +218,7 @@ it("resolves conflicts, continues and undoes there with the same answers as here
 });
 
 it("does pull requests and issues there, with that computer's sign-in", async () => {
-  const list = readFileSync("desktop/src-tauri/crates/project/src/forge/commands.rs", "utf8");
+  const list = readFileSync("desktop/src-tauri/crates/misty-core/src/project/forge/commands.rs", "utf8");
   const boards = /^repo_github_(discover|project|change)/;
   const there = [...list.matchAll(/^ {12}(repo_\w+) \[/gm)].map(([, name]) => name);
   expect([...FORGE_COMMANDS]).toEqual(there.filter((name) => !boards.test(name)));

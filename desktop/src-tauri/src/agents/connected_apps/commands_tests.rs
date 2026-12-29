@@ -1,9 +1,11 @@
 use serde_json::json;
 
-use super::super::policy::{ACTION_APP, ACTION_PAYMENT};
-use super::super::requests::{Draft, Remember};
-use super::super::tests::store as account_store;
+use super::super::policy::ACTION_PAYMENT;
+use super::super::requests::Remember;
+use super::super::tests::{asked, store as account_store};
 use super::*;
+
+const ACTION_APP: &str = "app.action";
 
 fn remember(action: &str, label: &str) -> Remember {
     Remember {
@@ -15,22 +17,8 @@ fn remember(action: &str, label: &str) -> Remember {
     }
 }
 
-fn ask(store: &AccountStore, run_id: &str, kind: &'static str, grant: Option<Remember>) -> String {
-    requests::open(
-        store,
-        Draft {
-            run_id: run_id.to_owned(),
-            kind,
-            subject: "MCP_GMAIL_SEND".to_owned(),
-            arguments_hash: format!("{run_id}-{kind}"),
-            title: "Send email".to_owned(),
-            summary: "To Ana".to_owned(),
-            permission_mode: "ask".to_owned(),
-            grant,
-        },
-    )
-    .unwrap()
-    .id
+fn ask(store: &AccountStore, run_id: &str, kind: &str, grant: Option<Remember>) -> String {
+    asked(store, run_id, kind, grant).id
 }
 
 #[test]
@@ -43,16 +31,6 @@ fn only_a_profile_window_speaks_for_a_person() {
     assert_eq!(person_of("window-4243").unwrap(), "acct-9");
     crate::agents::run_control::windows::note_window("window-4244", "");
     assert_eq!(person_of("window-4244").unwrap(), super::super::SIGNED_OUT);
-}
-
-#[test]
-fn only_direct_tools_can_run() {
-    assert!(known_tool("MCP_GMAIL_SEND").is_ok());
-    let refused = known_tool("GMAIL_SEND").unwrap_err();
-    assert_eq!(refused.code, "invalid_request");
-    assert!(
-        refused.message.contains("GMAIL_SEND") && refused.message.contains("integration_search")
-    );
 }
 
 #[tokio::test]
@@ -215,30 +193,6 @@ async fn a_used_grant_shows_when_it_was_last_used() {
     assert_eq!(item["label"], "");
     assert_eq!(item["use_count"], 3);
     assert_eq!(item["last_used_at"], "1970-01-01T00:00:00+00:00");
-}
-
-#[tokio::test]
-async fn a_run_sees_only_its_own_requests() {
-    let (_directory, store) = account_store();
-    let id = ask(&store, "run-1", "approve", None);
-    let event = request_event(&store, "run-1", id.clone()).await.unwrap();
-    assert_eq!(event["type"], "app.request");
-    assert_eq!(event["id"], format!("app-request-{id}-pending"));
-    assert_eq!(event["appRequest"]["id"], id);
-    let other = request_event(&store, "run-2", id.clone())
-        .await
-        .unwrap_err();
-    assert_eq!(other.code, "not_found");
-    decide_on(&store, id.clone(), "deny".into()).await.unwrap();
-    let after = request_event(&store, "run-1", id.clone()).await.unwrap();
-    assert_eq!(after["id"], format!("app-request-{id}-declined"));
-    assert_eq!(
-        request_event(&store, "run-1", "localapprq_x".into())
-            .await
-            .unwrap_err()
-            .code,
-        "not_found"
-    );
 }
 
 #[tokio::test]

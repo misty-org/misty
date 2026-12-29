@@ -25,16 +25,12 @@ pub(crate) async fn change_account_if<T>(
     }
     ACCOUNT_EPOCH.fetch_add(1, Ordering::AcqRel);
     crate::browser::app_windows::workspace_recovery::close_account()?;
-    #[cfg(desktop)]
     if let Some(app) = app {
         crate::agents::task_scopes::stop_account_tasks(app)?;
         crate::browser::close_account_views(app)?;
     }
-    #[cfg(not(desktop))]
-    let _ = app;
     close_store();
     let result = action();
-    #[cfg(desktop)]
     if let Some(app) = app {
         crate::browser::app_windows::profiles_changed(app);
     }

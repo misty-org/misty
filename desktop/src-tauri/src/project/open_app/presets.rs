@@ -96,7 +96,7 @@ pub(super) fn jetbrains_launcher(preset: &Preset) -> Option<PathBuf> {
     bundles
         .iter()
         .map(|bundle| bundle.join("Contents/MacOS").join(name))
-        .find(|launcher| ::files::fs::is_file(launcher))
+        .find(|launcher| misty_core::files::fs::is_file(launcher))
 }
 
 #[cfg(target_os = "macos")]
@@ -162,7 +162,7 @@ pub(super) fn program_candidates(preset: &Preset) -> Vec<PathBuf> {
         for (env, rel) in installs {
             if let Some(base) = std::env::var_os(env) {
                 let path = PathBuf::from(base).join(rel);
-                if ::files::fs::is_file(&path) {
+                if misty_core::files::fs::is_file(&path) {
                     found.push(path);
                 }
             }

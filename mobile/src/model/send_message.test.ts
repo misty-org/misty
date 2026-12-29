@@ -20,6 +20,8 @@ const send = () => sendMessage({ computerId: "dev_1", op: "conversation.message"
 it.each([
   ["two_factor_required", "Turn on two-factor in Settings, under Security, to send messages to your computers."],
   ["remote_control_off", "Remote control is off on Desk Mac. Turn it on in its Settings."],
+  ["computer_offline", "Desk Mac is off. You can write when it is back on."],
+  ["wrong_computer", "This Bot lives on another computer now. Try again."],
 ])("says what to do about %s", async (code, words) => {
   answer.mockRejectedValueOnce(new ServerError(code, 403, code));
   await expect(send()).rejects.toMatchObject({ message: words, code });

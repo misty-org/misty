@@ -61,17 +61,19 @@ vi.mock("./run_contexts", async (load) => ({
   openedTabs: run.tabs,
 }));
 
-import { cancelSubAgentsOf, delegatedWorker, delegationTools } from "./delegation_runs";
+import { cancelSubAgentsOf, delegatedWorker, launchDelegation } from "./delegation_runs";
 import { localDocuments } from "@/features/agents/conversations/state/local_chats";
 import { childrenOf, delegationHash, saveChildren } from "./delegation_tools";
 import { rememberRun } from "./run_contexts";
 import type { AiInvocationRequest } from "@/features/agents/runs/invocations/invocation_request";
 
-const call = (
-  name: string,
+const start = (
   input: Record<string, unknown>,
   { callId = "call", runId = "parent", signal = new AbortController().signal } = {},
-) => delegationTools[name]!({ runId, callId, name, input, signal });
+) => launchDelegation({ runId, callId, name: "agent.orchestration", input, signal });
+
+const stop = (taskId: string) =>
+  delegatedWorker("parent", taskId, { stop: true, signal: new AbortController().signal });
 
 const tabScope = {
   deviceId: "device-1",
@@ -136,7 +138,7 @@ it("verifies the whole batch before opening tabs, starts local targets under the
     { opaqueRef: "tab-3" },
   ]);
   run.follow.mockResolvedValue({ state: "completed", events: [] });
-  const result = await call("agent.delegate", { tasks });
+  await start({ tasks });
   expect(run.resolve).toHaveBeenCalledWith(
     expect.objectContaining({
       spaceId: "team",
@@ -167,7 +169,9 @@ it("verifies the whole batch before opening tabs, starts local targets under the
     { taskId: "child-2", engine: "claude", model: "sonnet" },
     { taskId: "child-3" },
   ];
-  expect(result).toMatchObject({ subagents: children });
+  expect(await childrenOf("me", "parent")).toMatchObject(
+    children.map(({ taskId, ...child }) => ({ ...child, runId: taskId })),
+  );
   expect(run.publish).toHaveBeenLastCalledWith(
     "parent",
     expect.objectContaining({
@@ -177,7 +181,7 @@ it("verifies the whole batch before opening tabs, starts local targets under the
   expect(JSON.stringify(await childrenOf("me", "parent"))).not.toMatch(
     /on-request|tab-1|team-window/,
   );
-  await call("agent.delegate", { tasks });
+  await start({ tasks });
   expect(run.resolve).toHaveBeenCalledTimes(1);
   expect(run.created).toHaveLength(3);
   expect(run.settle).toHaveBeenCalledTimes(1);
@@ -188,8 +192,8 @@ it("never opens tabs or starts the first task when a later CLI is unavailable or
   run.resolve
     .mockRejectedValueOnce(new Error("disabled CLI"))
     .mockResolvedValueOnce([undefined, undefined]);
-  await expect(call("agent.delegate", { tasks })).rejects.toThrow("disabled CLI");
-  await expect(call("agent.delegate", { tasks })).rejects.toThrow("target is unavailable");
+  await expect(start({ tasks })).rejects.toThrow("disabled CLI");
+  await expect(start({ tasks })).rejects.toThrow("target is unavailable");
   expect(run.settle).not.toHaveBeenCalled();
   expect(run.created).toEqual([]);
   expect(await childrenOf("me", "parent")).toEqual([]);
@@ -202,9 +206,9 @@ it("rechecks target scope after tab creation and before launching", async () => 
   run.verify.mockImplementation(() => {
     throw new Error("account changed");
   });
-  await expect(
-    call("agent.delegate", { tasks: [{ goal: "work", engine: "codex" }] }),
-  ).rejects.toThrow("account changed");
+  await expect(start({ tasks: [{ goal: "work", engine: "codex" }] })).rejects.toThrow(
+    "account changed",
+  );
   expect(run.created).toHaveLength(0);
 });
 
@@ -212,7 +216,7 @@ it("opens a browser tab for each sub-agent and hands each its own", async () => 
   run.settle.mockResolvedValue({ ok: true, output: { tabs: ["t1", "t2"] } });
   run.tabs.mockReturnValue([{ opaqueRef: "tab-1" }, { opaqueRef: "tab-2" }]);
   run.follow.mockResolvedValue({ state: "completed", events: [] });
-  await call("agent.delegate", { tasks: [{ goal: "Look up one" }, { goal: "Look up two" }] });
+  await start({ tasks: [{ goal: "Look up one" }, { goal: "Look up two" }] });
   expect(run.settle.mock.calls[0]![0]).toMatchObject({
     operation: "browser.spawn_tabs",
     config: { agentId: "agent", taskId: "task-9" },
@@ -226,9 +230,7 @@ it("opens a browser tab for each sub-agent and hands each its own", async () => 
 
 it("says so when the tabs couldn't be opened", async () => {
   run.settle.mockResolvedValue({ ok: false });
-  await expect(call("agent.delegate", { tasks: [{ goal: "Look" }] })).rejects.toThrow(
-    "could not open browser tabs",
-  );
+  await expect(start({ tasks: [{ goal: "Look" }] })).rejects.toThrow("could not open browser tabs");
   expect(run.created).toHaveLength(0);
 });
 
@@ -237,66 +239,18 @@ it("runs without tabs when this run has no browser to open them in", async () =>
     account: "me",
   });
   run.follow.mockResolvedValue({ state: "completed", events: [] });
-  await call("agent.delegate", { tasks: [{ goal: "Look" }] }, { runId: "solo" });
+  await start({ tasks: [{ goal: "Look" }] }, { runId: "solo" });
   expect(run.settle).not.toHaveBeenCalled();
   expect(run.created[0]).toMatchObject({ deviceContexts: [] });
 });
 
 it("refuses an unknown run and a call with no id", async () => {
-  await expect(
-    call("agent.delegate", { tasks: [{ goal: "a" }] }, { runId: "ghost" }),
-  ).rejects.toThrow("no record of what this run may use");
-  await expect(
-    call("agent.delegate", { tasks: [{ goal: "a" }], browser: false }, { callId: "  " }),
-  ).rejects.toThrow("The tool arguments are invalid.");
-});
-
-it("waits for a child to finish, then reports its answer or its error", async () => {
-  let state = "running";
-  run.follow.mockImplementation(async (runId: string) =>
-    runId === "child-1"
-      ? {
-          state,
-          events:
-            state === "running"
-              ? []
-              : [
-                  { type: "assistant.message", text: "not json" },
-                  { type: "invocation.failed", error: "Blocked" },
-                ],
-        }
-      : null,
+  await expect(start({ tasks: [{ goal: "a" }] }, { runId: "ghost" })).rejects.toThrow(
+    "no record of what this run may use",
   );
-  const first = new AbortController();
-  const pending = call(
-    "agent.delegate",
-    {
-      tasks: [{ goal: "Find", output_schema: { type: "object" } }, { goal: "Other" }],
-      browser: false,
-    },
-    { signal: first.signal },
+  await expect(start({ tasks: [{ goal: "a" }], browser: false }, { callId: "  " })).rejects.toThrow(
+    "The tool arguments are invalid.",
   );
-  await vi.waitFor(() => expect(run.followers.has("child-1")).toBe(true));
-  state = "failed";
-  run.followers.get("child-2")?.({ type: "message.delta" });
-  run.followers.get("child-1")!({ type: "invocation.failed" });
-  await vi.waitFor(() => expect(run.followers.has("child-1")).toBe(false));
-  const controller = new AbortController();
-  controller.abort();
-  const result = (await call("agent.wait", {}, { signal: controller.signal })) as {
-    subagents: Record<string, unknown>[];
-    still_running: number;
-    next?: string;
-  };
-  expect(result.subagents[0]).toMatchObject({
-    state: "failed",
-    answer: "not json",
-    error: "Blocked",
-  });
-  expect(result.still_running).toBe(1);
-  expect(result.next).toContain("agent_wait");
-  first.abort();
-  expect(await pending).toMatchObject({ still_running: 1 });
 });
 
 it("stops a run's unfinished sub-agents, and nothing for a run it doesn't know", async () => {
@@ -319,38 +273,36 @@ it("stops a run's unfinished sub-agents, and nothing for a run it doesn't know",
   expect(await childrenOf("me", "parent")).toHaveLength(2);
 });
 
-it("reads only a known child for immediate status, rejecting tasks outside this parent's ledger", async () => {
-  const base = { callId: "work", goal: "test", state: "running", answer: "", error: "" };
-  await saveChildren("me", "parent", [
-    { ...base, runId: "child-a", taskIndex: 0 },
-    { ...base, runId: "child-b", taskIndex: 1, engine: "codex", model: "gpt-5" },
+it("reads the state and the answer of this parent's own child only", async () => {
+  await workerFixture();
+  await saveChildren("me", "different-parent", [
+    {
+      callId: "work",
+      goal: "test",
+      state: "running",
+      answer: "",
+      error: "",
+      runId: "foreign",
+      taskIndex: 0,
+    },
   ]);
-  await saveChildren("me", "different-parent", [{ ...base, runId: "foreign", taskIndex: 0 }]);
-  await saveChildren("other-owner", "parent", [{ ...base, runId: "elsewhere", taskIndex: 0 }]);
-  for (const taskId of ["foreign", "elsewhere", "parent", "missing", "", null, 2]) {
-    await expect(call("agent.wait", { taskId })).rejects.toThrow("No such sub-agent");
-  }
+  const status = (taskId: string) => delegatedWorker("parent", taskId, { conversationId: "chat" });
+  for (const taskId of ["foreign", "parent", "missing", ""])
+    await expect(status(taskId)).rejects.toThrow("no longer available");
   expect(run.follow).not.toHaveBeenCalled();
   run.follow.mockResolvedValueOnce({ state: "running", events: [] }).mockResolvedValueOnce({
-    state: "completed",
-    events: [{ type: "assistant.message", text: "Finished" }],
+    state: "failed",
+    events: [
+      { type: "assistant.message", text: "Half done" },
+      { type: "invocation.failed", error: "Blocked" },
+    ],
   });
-  const status = { taskId: "child-b" };
-  await expect(call("agent.wait", status)).resolves.toMatchObject({
-    still_running: 1,
-    subagents: [{ task: 2, taskId: "child-b", state: "running", engine: "codex", model: "gpt-5" }],
-  });
-  expect(run.followers.size).toBe(0);
-  await expect(call("agent.wait", status)).resolves.toMatchObject({
-    still_running: 0,
-    subagents: [{ taskId: "child-b", answer: "Finished" }],
-  });
-  await call("agent.wait", status);
-  expect(run.follow.mock.calls).toEqual([["child-b"], ["child-b"]]);
-  expect(await childrenOf("me", "parent")).toMatchObject([
-    { runId: "child-a", state: "running" },
-    { runId: "child-b", state: "completed" },
-  ]);
+  await expect(status("worker")).resolves.toMatchObject({ state: "running", outcome: "running" });
+  const ended = { state: "failed", answer: "Half done", error: "Blocked", outcome: "settled" };
+  await expect(status("worker")).resolves.toMatchObject(ended);
+  await expect(status("worker")).resolves.toMatchObject(ended);
+  expect(run.follow.mock.calls).toEqual([["worker"], ["worker"]]);
+  expect((await childrenOf("me", "parent")).map((row) => row.state)).toEqual(["failed", "running"]);
 });
 
 it("records each launch before the next, then replays just the missing slots after partial failure", async () => {
@@ -365,7 +317,7 @@ it("records each launch before the next, then replays just the missing slots aft
     expect(await childrenOf("me", "parent")).toMatchObject([{ taskIndex: 0, runId: "child-1" }]);
     throw new Error("could not launch");
   });
-  await expect(call("agent.delegate", batch)).rejects.toThrow("could not launch");
+  await expect(start(batch)).rejects.toThrow("could not launch");
   expect(run.publish).toHaveBeenCalledWith(
     "parent",
     expect.objectContaining({
@@ -376,10 +328,10 @@ it("records each launch before the next, then replays just the missing slots aft
   );
   expect(JSON.stringify(await childrenOf("me", "parent"))).not.toContain("private note");
   await expect(
-    call("agent.delegate", { tasks: [batch.tasks[0], { goal: "altered" }, batch.tasks[2]] }),
+    start({ tasks: [batch.tasks[0], { goal: "altered" }, batch.tasks[2]] }),
   ).rejects.toThrow("call changed");
   run.follow.mockResolvedValue({ state: "completed", events: [] });
-  await expect(call("agent.delegate", batch)).resolves.toMatchObject({ still_running: 0 });
+  await start(batch);
   expect(run.settle.mock.calls[1]![0].input).toMatchObject({
     count: 2,
     labels: ["second", "third"],
@@ -397,9 +349,9 @@ it("records each launch before the next, then replays just the missing slots aft
 it("cancels a launched child if its ledger is unavailable and stops before the next task", async () => {
   const swap = vi.spyOn(localDocuments, "swap").mockResolvedValue(false);
   try {
-    await expect(
-      call("agent.delegate", { tasks: [{ goal: "A" }, { goal: "B" }], browser: false }),
-    ).rejects.toThrow("Another window");
+    await expect(start({ tasks: [{ goal: "A" }, { goal: "B" }], browser: false })).rejects.toThrow(
+      "Another window",
+    );
     expect(run.canceled).toEqual(["child-1"]);
     expect(run.created).toHaveLength(1);
     expect(await childrenOf("me", "parent")).toEqual([]);
@@ -416,7 +368,7 @@ it("does not cancel a child after losing only the acknowledgement", async () => 
   });
   try {
     run.follow.mockResolvedValue({ state: "completed", events: [] });
-    await call("agent.delegate", { tasks: [{ goal: "A" }], browser: false });
+    await start({ tasks: [{ goal: "A" }], browser: false });
     expect(run.canceled).toEqual([]);
     expect(await childrenOf("me", "parent")).toHaveLength(1);
   } finally {
@@ -427,7 +379,7 @@ it("does not cancel a child after losing only the acknowledgement", async () => 
 it("stops a child if its parent ends before launch has returned and never starts the next", async () => {
   const launching = deferred<void>();
   run.begin.mockReturnValueOnce(launching.promise);
-  const pending = call("agent.delegate", {
+  const pending = start({
     tasks: [{ goal: "first" }, { goal: "next" }],
     browser: false,
   });
@@ -466,8 +418,8 @@ it("stops only the requested live task, persists the acknowledged terminal state
     .mockResolvedValueOnce({ state: "running", events: [] })
     .mockResolvedValue({ state: "canceled", events: [] });
   const expected = { taskId: "worker", state: "canceled", outcome: "stopped" };
-  await expect(call("agent.stop", { taskId: "worker" })).resolves.toEqual(expected);
-  await expect(call("agent.stop", { taskId: "worker" })).resolves.toEqual(expected);
+  await expect(stop("worker")).resolves.toMatchObject(expected);
+  await expect(stop("worker")).resolves.toMatchObject(expected);
   expect(run.canceled).toEqual(["worker"]);
   expect((await childrenOf("me", "parent")).map((row) => row.state)).toEqual([
     "canceled",
@@ -481,7 +433,7 @@ it.each([
   ["parent", "", "other"],
 ])("rejects a foreign dispatch %s %s %s", async (parent, space, account) => {
   await workerFixture(parent, space, account);
-  await expect(call("agent.stop", { taskId: "worker" })).rejects.toThrow();
+  await expect(stop("worker")).rejects.toThrow();
   expect(run.canceled).toEqual([]);
   expect(run.follow).not.toHaveBeenCalled();
 });
@@ -494,32 +446,32 @@ it("does not stop on an ownership change between confirmation and live status", 
     });
     return { state: "running", events: [] };
   });
-  await expect(call("agent.stop", { taskId: "worker" })).rejects.toThrow("scope changed");
+  await expect(stop("worker")).rejects.toThrow("scope changed");
   expect(run.canceled).toEqual([]);
 });
 
 it("refuses a forged parent, stale chat, missing worker and failed status read", async () => {
   await workerFixture();
-  await expect(call("agent.stop", { taskId: "worker", parentId: "parent" })).rejects.toThrow();
+  await expect(delegatedWorker("forged", "worker", { stop: true })).rejects.toThrow();
   await expect(
     delegatedWorker("parent", "worker", { conversationId: "other", stop: true }),
   ).rejects.toThrow();
   run.follow
     .mockRejectedValueOnce(new Error("offline"))
     .mockResolvedValueOnce({ state: "missing", events: [] });
-  await expect(call("agent.stop", { taskId: "worker" })).rejects.toThrow("offline");
-  await expect(call("agent.stop", { taskId: "worker" })).rejects.toThrow();
+  await expect(stop("worker")).rejects.toThrow("offline");
+  await expect(stop("worker")).rejects.toThrow();
   expect(run.canceled).toEqual([]);
 });
 
-it("preserves the complete settled answer but returns only status to the stop caller", async () => {
+it("keeps the complete answer of a worker that ended before it could be stopped", async () => {
   await workerFixture();
   const answer = "full answer ".repeat(60);
   run.follow.mockResolvedValue({
     state: "completed",
     events: [{ type: "assistant.message", text: answer }],
   });
-  await expect(call("agent.stop", { taskId: "worker" })).resolves.toEqual({
+  await expect(stop("worker")).resolves.toMatchObject({
     taskId: "worker",
     outcome: "settled",
     state: "completed",
@@ -535,7 +487,7 @@ it("does not cancel after the requesting parent exits during approval", async ()
   run.follow
     .mockResolvedValueOnce({ state: "running", events: [] })
     .mockResolvedValueOnce({ state: "completed", events: [] });
-  await expect(call("agent.stop", { taskId: "worker" })).rejects.toThrow();
+  await expect(stop("worker")).rejects.toThrow();
   expect(run.canceled).toEqual([]);
 });
 
@@ -577,8 +529,8 @@ const nested = (
   nestedParent?: string,
   input: Record<string, unknown> = { browser: false, tasks: [{ goal: "compare" }] },
 ) =>
-  delegationTools["agent.delegate"]!({
-    name: "agent.delegate",
+  launchDelegation({
+    name: "agent.orchestration",
     runId,
     callId: "nested",
     input,
@@ -609,11 +561,11 @@ it("refuses repository or branch overrides from a plain or nested delegate", asy
   await lineage(1);
   for (const selectors of [task, { ...task, repo: "github.com/owner/repo" }]) {
     const input = { browser: false, tasks: [selectors] };
-    await expect(call("agent.delegate", input)).rejects.toThrow("detached");
+    await expect(start(input)).rejects.toThrow("detached");
     await expect(nested("w1", "w0", input)).rejects.toThrow("detached");
   }
   await expect(
-    call("agent.delegate", { browser: false, tasks: [{ goal: "Review" }], baseBranch: "main" }),
+    start({ browser: false, tasks: [{ goal: "Review" }], baseBranch: "main" }),
   ).rejects.toThrow("detached");
   expect(run.resolve).not.toHaveBeenCalled();
   expect(run.created).toHaveLength(0);

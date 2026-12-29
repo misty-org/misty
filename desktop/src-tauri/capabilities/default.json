@@ -48,7 +48,7 @@
     "core:event:default",
     "deep-link:default",
     "dialog:allow-message",
-    "opener:allow-reveal-item-in-dir",
+    "opener:allow-reveal-items-in-dir",
     {
       "identifier": "opener:allow-open-url",
       "allow": [

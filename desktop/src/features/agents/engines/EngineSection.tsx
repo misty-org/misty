@@ -4,9 +4,9 @@ import {
   useDevicePreferences,
   useSettingsStore,
 } from "@/features/settings";
-import { EmptyState } from "@misty/ui";
+import { AgentLogo, EmptyState } from "@misty/ui";
 import { DropdownControl } from "@/features/settings/SettingsControls";
-import { openSettings } from "@/features/settings";
+import { openHubSection } from "@/shared/lib/hub_route";
 import { setDefaultEngine, useDefaultEngine } from "./default_engine";
 
 export function EngineSection() {
@@ -22,7 +22,7 @@ export function EngineSection() {
         action={{
           label: "Install an engine",
           icon: Download,
-          onClick: () => openSettings("engines-clis"),
+          onClick: () => openHubSection("engines-clis"),
         }}
       />
     );
@@ -30,7 +30,11 @@ export function EngineSection() {
     <Row label="Default engine" description="Runs everything Misty does for you.">
       <DropdownControl
         value={engine?.id ?? ""}
-        options={choices.map((item) => ({ value: item.id, label: item.name }))}
+        options={choices.map((item) => ({
+          value: item.id,
+          icon: <AgentLogo agent={item.id} name={item.name} />,
+          label: item.name,
+        }))}
         disabled={working || !prefsReady || !ready}
         onValueChange={(next) => void setDefaultEngine(next)}
       />

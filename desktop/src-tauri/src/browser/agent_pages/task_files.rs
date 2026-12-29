@@ -1,6 +1,6 @@
 use crate::browser::{BrowserAgentExecuteRequest, BrowserDownload, BrowserSessionState};
-use ::files::fs;
-use ::files::fs::OpenOptions;
+use misty_core::files::fs;
+use misty_core::files::fs::OpenOptions;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::Serialize;
 use serde_json::{json, Value};

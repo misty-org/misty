@@ -14,7 +14,7 @@ function quoteToml(value: string): string {
 
 /**
  * Generates a clean, secret-free `~/.misty/environment.toml` file matching
- * `misty/desktop/src-tauri/crates/host/environment.rs` (`schema = 1`).
+ * `misty/desktop/src-tauri/crates/misty-agents/src/host/environment.rs` (`schema = 1`).
  */
 export function generateEnvironmentToml(draft: EnvironmentTomlDraft): string {
   const kind = normalizeDeviceKind(draft.kind);

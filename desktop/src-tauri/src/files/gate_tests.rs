@@ -7,9 +7,14 @@ const CRATES: [&str; 2] = ["files", "file_access"];
 const LAYER: &str = "disk";
 
 /// The places outside `files/` that reach the disk layer themselves, each by its exact path.
-const ALLOWED: [&str; 2] = [
+/// `permissions/disk.rs` holds the person's answer and turns the gate for Files on and off.
+/// Storage places put down what they fetch the same way as Files does.
+const ALLOWED: [&str; 5] = [
     "engines/skill_manifest.rs",
+    "permissions/disk.rs",
     "project/terminal/workspace_storage.rs",
+    "sources_app/transfer/copy.rs",
+    "sources_app/transfer/land.rs",
 ];
 
 fn allowed(relative: &Path) -> bool {
@@ -198,28 +203,28 @@ fn an_offender_is_found_however_it_names_the_disk() {
     };
     put(
         "agents/plain.rs",
-        "fn a() { ::files::disk::owned_by_you(); }",
+        "fn a() { misty_core::files::disk::allow_files(); }",
     );
-    put("agents/short.rs", "use files::disk::CheckedDir;");
+    put("agents/short.rs", "use misty_core::files::disk::CheckedDir;");
     put("agents/old.rs", "use file_access::disk::fs_disk;");
     put(
         "agents/grouped.rs",
-        "use ::files::{\n    fs,\n    disk::{\n        CheckedDir,\n    },\n};",
+        "use misty_core::files::{\n    fs,\n    disk::{\n        CheckedDir,\n    },\n};",
     );
-    put("agents/alias.rs", "use ::files::{disk as gate, Access};");
+    put("agents/alias.rs", "use misty_core::files::{disk as gate, Access};");
     put(
         "project/files/workspace_mutation/other.rs",
-        "use ::files::disk;",
+        "use misty_core::files::disk;",
     );
-    put("engines/skill_manifest.rs", "use ::files::disk;");
+    put("engines/skill_manifest.rs", "use misty_core::files::disk;");
     put(
         "agents/after_quotes.rs",
-        "const Q: char = '\"'; const R: &str = r#\"a \" b\"#; fn a<'a>() { ::files::disk::agent_trash_folder() }",
+        "const Q: char = '\"'; const R: &str = r#\"a \" b\"#; fn a<'a>() { misty_core::files::disk::revoke_files() }",
     );
-    put("files/watch.rs", "use ::files::disk::CheckedDir;");
+    put("files/watch.rs", "use misty_core::files::disk::CheckedDir;");
     put(
         "agents/fine.rs",
-        "// ::files::disk is only named here\nuse ::files::{fs, Access};\nuse crate::files::disk_usage;\nconst A: &str = \"files::disk\";",
+        "// misty_core::files::disk is only named here\nuse misty_core::files::{fs, Access};\nuse crate::files::disk_usage;\nconst A: &str = \"files::disk\";",
     );
     assert_eq!(
         offenders(root.path()),

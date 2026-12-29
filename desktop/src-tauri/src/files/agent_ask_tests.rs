@@ -7,7 +7,7 @@ use tauri::{App, Listener};
 use super::*;
 use crate::files::agent_access::refusals;
 use crate::files::agent_authorize::{within, Kept as KeptAt};
-use crate::files::agent_paths::{admit, tools};
+use crate::files::agent_paths::{admit_path, tools};
 
 struct Desk {
     _dir: tempfile::TempDir,
@@ -23,7 +23,7 @@ fn desk() -> Desk {
         .prefix("misty-ask-")
         .tempdir()
         .unwrap();
-    let root = ::files::resolve_real_path(dir.path()).unwrap();
+    let root = misty_core::files::resolve_real_path(dir.path()).unwrap();
     let store = Store::at(root.join("data/misty.db"));
     store.connect().unwrap();
     let id = uuid::Uuid::new_v4().to_string();
@@ -423,12 +423,12 @@ fn a_folder_taken_back_in_the_middle_of_a_call_is_closed_at_the_next_item() {
     let desk = desk();
     let folder = desk.folder("given");
     let id = given(&desk, &folder);
-    let path = folder.join("a.txt").to_string_lossy().into_owned();
+    let path = folder.join("a.txt");
     std::fs::write(&path, "a").unwrap();
     within(desk.caller(), || {
-        assert!(admit(&path, Access::Write).is_ok());
+        assert!(admit_path(&path, Access::Write).is_ok());
         take_back(&desk, &id);
-        assert!(admit(&path, Access::Write).is_err());
+        assert!(admit_path(&path, Access::Write).is_err());
     });
     // What was read before that isn't handed over either.
     let input = json!({ "path": path });
@@ -443,7 +443,7 @@ fn listing_and_searching_go_past_a_closed_folder() {
     let shut = desk.folder("given/shut");
     std::fs::write(folder.join("a.txt"), "quokka").unwrap();
     std::fs::write(shut.join("b.txt"), "quokka").unwrap();
-    ::files::allow_shared_folder(&folder, Access::Write);
+    misty_core::files::allow_shared_folder(&folder, Access::Write);
     given(&desk, &folder);
     let connection = desk.store.connect().unwrap();
     agent_access::refuse(&connection, "scout", &shut, Access::Read).unwrap();
@@ -455,7 +455,7 @@ fn listing_and_searching_go_past_a_closed_folder() {
         within(desk.caller(), || {
             for (tool, input) in [
                 ("files.list", json!({ "path": folder })),
-                ("files.search", json!({ "folder": folder, "query": "b" })),
+                ("files.search", json!({ "folder": folder, "query": "txt" })),
                 (
                     "files.glob",
                     json!({ "path": folder, "pattern": "**/*.txt" }),
@@ -466,11 +466,12 @@ fn listing_and_searching_go_past_a_closed_folder() {
                     json!({ "folder": folder, "query": "quokka" }),
                 ),
             ] {
-                let found = tools::read_for_test(tool, &input).unwrap().to_string();
+                let found = tools::on_disk(tool, &input).unwrap().to_string();
+                assert!(found.contains("a.txt"), "{tool}: {found}");
                 assert!(!found.contains("b.txt"), "{tool}: {found}");
                 assert!(!found.contains(&format!("given/{name}")), "{tool}: {found}");
             }
-            assert!(admit(&now.join("b.txt").to_string_lossy(), Access::Read).is_err());
+            assert!(admit_path(&now.join("b.txt"), Access::Read).is_err());
         });
     }
 }

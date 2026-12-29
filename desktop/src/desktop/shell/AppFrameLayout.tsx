@@ -10,13 +10,16 @@ import { useAuth } from "@/features/account";
 import { isAuthPath, isSignedOutPath, routes } from "@/shell";
 import { useSetupStore } from "@/features/account";
 import { desktopRouteIdFromPath } from "@/routing/navigation";
-import { NewSpaceRequests, SpaceWindowBridge } from "@/features/spaces";
+import { NewSpaceRequests, SpaceWindowBridge, useSpacesStore } from "@/features/spaces";
 import { accountScopeFor } from "@/features/app-windows";
 
 const desktopLayoutPromise = import("@/desktop/shell/DesktopLayout").then((layout) => ({
   default: layout.DesktopLayout,
 }));
 const DesktopLayout = lazy(() => desktopLayoutPromise);
+const FloatingBotQuestion = lazy(
+  () => import("@/desktop/shell/DesktopLayout/bots/FloatingBotQuestion"),
+);
 
 export function AppFrameLayout() {
   const { user, transitioning } = useAuth();
@@ -46,7 +49,23 @@ export function AppFrameLayout() {
   const onSetup = location.pathname === routes.setup;
   const engineFirst =
     Boolean(user) && !transitioning && welcomed && noEngine && !isAuthRoute && !onSetup;
-  const setUpFirst = (Boolean(user) && !transitioning && !welcomed && !isAuthRoute) || engineFirst;
+  // Nothing opens without a Space. An invitation still does, since it gives them one.
+  const noSpace = useSpacesStore(
+    (state) =>
+      state.snapshotReady &&
+      !state.referenceOnly &&
+      !state.loading &&
+      !state.error &&
+      state.spaces.length === 0,
+  );
+  const spaceFirst =
+    Boolean(user) &&
+    !transitioning &&
+    noSpace &&
+    !isAuthRoute &&
+    !location.pathname.startsWith(`${routes.invite}/`);
+  const setUpFirst =
+    (Boolean(user) && !transitioning && !welcomed && !isAuthRoute) || engineFirst || spaceFirst;
   const readyLabel =
     transitioning && !isAuthRoute
       ? "Restoring account"
@@ -92,7 +111,13 @@ export function AppFrameLayout() {
       <SpacesRealtimeBridge />
       <SpaceWindowBridge />
       <NewSpaceRequests />
-      <AgentControlQuestions />
+      <AgentControlQuestions
+        ofBot={(question) => (
+          <Suspense fallback={null}>
+            <FloatingBotQuestion question={question} />
+          </Suspense>
+        )}
+      />
       <UpdateNotices accountScope={accountScope} />
     </>
   );

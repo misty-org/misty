@@ -1,19 +1,19 @@
 import { useEffect, useState } from "react";
-import type { DayString } from "@misty/ui";
+import { serverNow, type DayString } from "@misty/ui";
 import { startOfWeekDayString, toDayString } from "./calendar_grid_adapter";
 import { useCalendarStore } from "./calendar_store";
 import { rangeOf, type CalendarLook } from "./calendar_view";
 
 /** The day the calendar is on, and the days its view draws around it, which it keeps read. */
-export function useCalendarDays(look: CalendarLook) {
+export function useCalendarDays(look: CalendarLook, today?: DayString) {
   const storedDay = useCalendarStore((state) => state.day);
   const setRange = useCalendarStore((state) => state.setRange);
   const loadWeek = useCalendarStore((state) => state.loadWeek);
-  const [firstDay] = useState<DayString>(() => {
+  const [explicitStart] = useState<DayString | null>(() => {
     const { weekStart } = useCalendarStore.getState();
-    return weekStart === startOfWeekDayString() ? toDayString(new Date()) : weekStart;
+    return weekStart === startOfWeekDayString() ? null : weekStart;
   });
-  const day = storedDay ?? firstDay;
+  const day = storedDay ?? explicitStart ?? today ?? toDayString(new Date(serverNow()));
   const range = rangeOf(look, day);
   useEffect(() => {
     setRange(range.from, range.days);

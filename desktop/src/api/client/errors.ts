@@ -22,9 +22,9 @@ function apiErrorMessage(code: string | undefined, fallback: string): string {
     account_changed: "Wait for the account switch to finish.",
     invalid_request: "Misty could not validate that request.",
     internal_error: "Misty could not complete that request. Try again in a moment.",
-    model_key_needed: "Pick a default engine in Settings › Agents.",
+    model_key_needed: "Pick a default engine in Hub › Agents.",
     mail_provider_mailbox_unavailable:
-      "This Microsoft account has no Outlook mailbox. Connect an Outlook.com or Microsoft 365 mailbox.",
+      "This Microsoft account has no Outlook mailbox. Use it in Files for OneDrive, or connect an Outlook.com or Microsoft 365 mailbox.",
     mail_provider_authorization_failed: "Reconnect this email account.",
     mail_capability_required: "Reconnect this account to grant email permissions.",
     reauthorization_required: "Reconnect this email account.",

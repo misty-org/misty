@@ -24,7 +24,7 @@ import {
   useRemoteTargetHealth,
 } from "@/features/remote-projects";
 import { folderOn } from "@misty/work/project/remote_folder";
-import { useCurrentDeviceId } from "@/desktop/shell/DesktopLayout/workbench/bot_registry";
+import { useCurrentDeviceId } from "@/features/account/remote_devices";
 import { HostPickerDialog } from "@/desktop/shell/DesktopLayout/workbench/HostPicker";
 import { readHostRemotesStatus } from "@/desktop/shell/DesktopLayout/workbench/ssh_hosts";
 import { failureText } from "@/desktop/shell/DesktopLayout/workbench/worktrees";
@@ -203,7 +203,7 @@ function Browse({
                 </Text>
               )}
               {listing?.more && (
-                <Text size="meta" tone="muted">
+                <Text size="meta" tone="muted" wrap>
                   Only the first folders are shown.
                 </Text>
               )}

@@ -4,6 +4,7 @@ import { Monitor } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 import { useDoing } from "@/model/asked";
+import { useChats } from "@/model/chat_store";
 import { askWorkspaces } from "@/model/workspace_store";
 import { useComputerPick } from "@/shell/ComputerPick";
 import type { Pages } from "@/shell/pages";
@@ -11,7 +12,7 @@ import { PlacePicker, placeOf, type Trail } from "./PlacePicker";
 
 type How = "folder" | "clone";
 
-/** Opens a computer's folder as a workspace, or clones a repository to it. */
+/** Opens a computer's folder as a workspace of the open Space, or clones a repository to it. */
 export function AddWorkspaceScreen({ route, navigation }: NativeStackScreenProps<Pages, "AddWorkspace">) {
   const { computer, line, choose, sheet } = useComputerPick(route.params?.computerId);
   const [how, setHow] = useState<How>("folder");
@@ -20,11 +21,12 @@ export function AddWorkspaceScreen({ route, navigation }: NativeStackScreenProps
   const { doing, problem, run } = useDoing();
   const place = placeOf(trail);
   const issue = route.params?.issue;
+  const space = useChats((state) => state.spaceId) || undefined;
   const add = () =>
     void run("add", async () => {
       if (!computer || !place) return;
       const { workspace } =
-        how === "clone" ? await askWorkspaces(computer.id, "workspaces.clone", { url: url.trim(), place, issue }) : await askWorkspaces(computer.id, "workspaces.add", { place, issue });
+        how === "clone" ? await askWorkspaces(computer.id, "workspaces.clone", { url: url.trim(), place, issue, space }) : await askWorkspaces(computer.id, "workspaces.add", { place, issue, space });
       navigation.replace("Workspace", { id: workspace.id });
     });
   const folder = trail.at(-1)?.name;

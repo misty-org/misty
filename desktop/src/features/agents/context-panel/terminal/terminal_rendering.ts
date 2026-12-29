@@ -26,7 +26,11 @@ export const inlineImageOptions = {
   kittySupport: false,
 };
 
-export const shellWindowOptions = { getCellSizePixels: true, getWinSizePixels: true };
+export const shellWindowOptions = {
+  getCellSizePixels: true,
+  getWinSizePixels: true,
+  getWinSizeChars: true,
+};
 
 // WebGL rounds widths to whole device pixels. Use the same renderer during
 // the handshake and on screen, falling back to xterm's DOM renderer.
@@ -73,10 +77,60 @@ export function terminalFontMetrics(term: Terminal, onChange: () => void) {
   };
 }
 
-export type TerminalGrid = { cols: number; rows: number };
+export type TerminalGrid = {
+  cols: number;
+  rows: number;
+  pixelWidth: number;
+  pixelHeight: number;
+};
 
-export function terminalGrid({ cols, rows }: Terminal): TerminalGrid {
-  return { cols, rows };
+let lastMeasuredGrid: TerminalGrid | null = null;
+
+function clampPixelSize(value: number): number {
+  return Number.isFinite(value) && value > 0 ? Math.min(65535, Math.round(value)) : 0;
+}
+
+function approxPixelGrid(cols: number, rows: number, fontSize?: number): TerminalGrid {
+  const size = fontSize ?? uiPx(TERMINAL_FONT_SIZE);
+  return {
+    cols,
+    rows,
+    pixelWidth: clampPixelSize(size * 0.6 * cols),
+    pixelHeight: clampPixelSize(size * 1.2 * rows),
+  };
+}
+
+/** Last measured terminal pane size, or a proportional default before any terminal has mounted. */
+export function initialTerminalGrid(): TerminalGrid {
+  return lastMeasuredGrid ?? approxPixelGrid(100, 30);
+}
+
+export function terminalGrid(term: Terminal): TerminalGrid {
+  const cell = term.dimensions?.css.cell;
+  if (cell && cell.width > 0 && cell.height > 0) {
+    const grid = {
+      cols: term.cols,
+      rows: term.rows,
+      pixelWidth: clampPixelSize(cell.width * term.cols),
+      pixelHeight: clampPixelSize(cell.height * term.rows),
+    };
+    lastMeasuredGrid = grid;
+    return grid;
+  }
+  const canvas = term.dimensions?.css.canvas;
+  if (canvas && canvas.width > 0 && canvas.height > 0) {
+    const grid = {
+      cols: term.cols,
+      rows: term.rows,
+      pixelWidth: clampPixelSize(canvas.width),
+      pixelHeight: clampPixelSize(canvas.height),
+    };
+    lastMeasuredGrid = grid;
+    return grid;
+  }
+  // Never mix the host container's pixel rect with unfitted cols/rows (that distorts
+  // ws_xpixel/ws_col vs ws_ypixel/ws_row). Use a clean monospace cell ratio until xterm measures.
+  return approxPixelGrid(term.cols, term.rows, term.options.fontSize);
 }
 
 export function terminalResizeReporter(

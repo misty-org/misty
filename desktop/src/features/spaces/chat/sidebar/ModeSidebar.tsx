@@ -1,6 +1,6 @@
 import { Hash, MessageSquare } from "lucide-react";
 import type { ReactNode } from "react";
-import { ChoiceGroup, FramedBar, Separator, Text } from "@misty/ui";
+import { ChoiceGroup, FramedBar, OverflowFadeText, Separator, Text } from "@misty/ui";
 import { useSpacesStore } from "@/features/spaces";
 export type ChatsViewMode = "channels" | "dms";
 
@@ -13,7 +13,7 @@ export function ChatsViewToggle({
 }) {
   return (
     <ChoiceGroup<ChatsViewMode>
-      label="Chats view"
+      label="Social view"
       value={value}
       onChange={onChange}
       track="well"
@@ -26,11 +26,9 @@ export function ChatsViewToggle({
 }
 
 export function ModeSidebarHeader({
-  spaceSwitcher,
   spaceId,
   trailing,
 }: {
-  spaceSwitcher?: ReactNode;
   spaceId: string | null;
   trailing?: ReactNode;
 }) {
@@ -44,11 +42,11 @@ export function ModeSidebarHeader({
       className="px-2"
       data-misty-window-drag-block="true"
       start={
-        spaceSwitcher ?? (
-          <Text weight="semibold" size="control" className="pl-(--ui-icon-inset)">
-            {space?.name ?? "Spaces"}
+        space?.name ? (
+          <Text as="h1" weight="semibold" size="control" className="min-w-0 pl-(--ui-icon-inset)">
+            <OverflowFadeText>{space.name}</OverflowFadeText>
           </Text>
-        )
+        ) : undefined
       }
     >
       {trailing}

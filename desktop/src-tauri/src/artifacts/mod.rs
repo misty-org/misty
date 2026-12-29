@@ -196,7 +196,7 @@ pub(crate) fn mime_of(name: &str) -> &'static str {
 }
 
 fn digest(file: &Path) -> Result<(String, u64), String> {
-    let mut reader = ::files::fs::File::open(file)
+    let mut reader = misty_core::files::fs::File::open(file)
         .map_err(|error| format!("Misty couldn't read {}: {error}", file.display()))?;
     let mut hasher = Sha256::new();
     let mut buffer = vec![0u8; 1024 * 1024];
@@ -268,7 +268,7 @@ impl Scratch {
         let dir = crate::server_api::data_dir()
             .unwrap_or_else(std::env::temp_dir)
             .join("artifact-transfers");
-        ::files::fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
+        misty_core::files::fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
         Ok(Self(
             dir.join(format!("{}.part", uuid::Uuid::new_v4().simple())),
         ))
@@ -277,7 +277,7 @@ impl Scratch {
 
 impl Drop for Scratch {
     fn drop(&mut self) {
-        let _ = ::files::fs::remove_file(&self.0);
+        let _ = misty_core::files::fs::remove_file(&self.0);
     }
 }
 
@@ -301,7 +301,7 @@ async fn staged(source: &Source) -> Result<Staged, String> {
         Source::Bytes(bytes) => {
             let scratch = Scratch::new()?;
             let (to, bytes) = (scratch.0.clone(), bytes.clone());
-            tokio::task::spawn_blocking(move || ::files::fs::write(&to, bytes.as_slice()))
+            tokio::task::spawn_blocking(move || misty_core::files::fs::write(&to, bytes.as_slice()))
                 .await
                 .map_err(|error| error.to_string())?
                 .map_err(|error| format!("Misty couldn't keep the file to upload: {error}"))?;

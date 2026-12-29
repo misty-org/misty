@@ -1,6 +1,7 @@
-use super::super::policy::ACTION_APP;
 use super::super::tests::store;
 use super::*;
+
+const ACTION_APP: &str = "app.action";
 
 fn remember(scope: &str, label: &str) -> Remember {
     Remember {
@@ -74,7 +75,7 @@ fn grants_are_revoked_one_at_a_time_or_all_together() {
 fn one_account_never_sees_or_revokes_anothers_grants() {
     let (directory, first) = store();
     let second = Store::new(
-        storage::store::Store::at(directory.path().join("misty.db")),
+        misty_core::storage::store::Store::at(directory.path().join("misty.db")),
         "b",
     );
     write(&first, &remember("gmail:default", "Gmail"), 1);

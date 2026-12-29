@@ -1,4 +1,3 @@
-#[cfg(desktop)]
 pub mod commands;
 
 use std::path::{Path, PathBuf};

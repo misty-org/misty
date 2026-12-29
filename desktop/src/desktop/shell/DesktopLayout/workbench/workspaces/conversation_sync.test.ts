@@ -1,3 +1,4 @@
+import { renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ServerConversation } from "@misty/work/conversation/conversations_api";
 import {
@@ -5,13 +6,23 @@ import {
   useWorkspaceThreadsStore,
   type AgentSession,
 } from "@/features/sessions";
-import { applyServerConversations } from "./conversation_sync";
+import { applyServerConversations, useConversationSync } from "./conversation_sync";
 
-const mocks = vi.hoisted(() => ({ request: vi.fn(), forget: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  request: vi.fn(),
+  forget: vi.fn(),
+  own: vi.fn(),
+  settle: vi.fn(async () => undefined),
+}));
+vi.mock("@/features/agents/transcript", () => ({
+  chatTurns: { own: mocks.own },
+  followEndedChats: () => () => undefined,
+}));
+vi.mock("./chats_go_on", () => ({ followChatsThatGoOn: () => () => undefined }));
 vi.mock("@/api/client/request", () => ({ apiRequest: mocks.request, apiResponse: vi.fn() }));
 vi.mock("./session_saving", () => ({
   forgetSavedConversation: mocks.forget,
-  settleOpenTurns: vi.fn(),
+  settleOpenTurns: mocks.settle,
 }));
 
 const row = (id: string, more: Partial<ServerConversation> = {}): ServerConversation => ({
@@ -78,4 +89,22 @@ it("applies what other devices did, and leaves what was never sent alone", () =>
     method: "DELETE",
   });
   expect(useWorkspaceThreadsStore.getState().threadBySession.renamed).toBe("t1");
+});
+
+it("asks the background program what still runs before it ends turns that were cut off", async () => {
+  const internals = window as { __TAURI_INTERNALS__?: object };
+  internals.__TAURI_INTERNALS__ = { invoke: async () => [] };
+  let answer: (turns: []) => void = () => undefined;
+  mocks.own.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+  try {
+    const { unmount } = renderHook(() => useConversationSync("me", true));
+    await vi.waitFor(() => expect(mocks.own).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(mocks.settle).not.toHaveBeenCalled();
+    answer([]);
+    await vi.waitFor(() => expect(mocks.settle).toHaveBeenCalledWith("me"));
+    unmount();
+  } finally {
+    delete internals.__TAURI_INTERNALS__;
+  }
 });

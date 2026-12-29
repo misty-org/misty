@@ -1,6 +1,8 @@
 import type { ComponentType } from "react";
-import { SpaceBarMenu, SpacePresence } from "@/features/spaces";
+import { SpacePresence } from "@/features/spaces";
 import {
+  AgentPermissionsButton,
+  PageAgentSidebarButton,
   SearchButton,
   ShortcutsButton,
   SidebarButton,
@@ -12,7 +14,7 @@ import { ResourceStatus } from "./HostStatus";
 import { StatusAttention } from "./StatusAttention";
 import { StatusUsage } from "./StatusUsage";
 import { GitBlameStatus } from "./GitBlameStatus";
-import { ConnectionProblem, ServerStatus } from "./ServerStatusItems";
+import { ConnectionProblem } from "./ServerStatusItems";
 import type { BottomBarItemId } from "./bottom_bar_store";
 
 export { BottomBarOpenContext } from "./bottom_bar_open_context";
@@ -29,17 +31,11 @@ export const bottomBarItems: Record<BottomBarItemId, BarItem> = {
   resources: { label: "Resource usage", Item: ResourceStatus },
   machines: { label: "Computers", Item: MachinesStatus },
   attention: { label: "Updates and agent activity", Item: StatusAttention },
-  server: {
-    label: "Server",
-    Item: ServerStatus,
-  },
+  permissions: { label: "Agent permissions", Item: AgentPermissionsButton },
+  agents: { label: "Page agent", Item: PageAgentSidebarButton },
   connection: {
     label: "Connection problems",
     Item: ConnectionProblem,
-  },
-  space: {
-    label: "Space",
-    Item: SpaceBarMenu,
   },
   presence: {
     label: "Who's here",

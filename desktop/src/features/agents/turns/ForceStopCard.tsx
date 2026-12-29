@@ -19,7 +19,7 @@ export function ForceStopCard(props: { runId?: string; stopped: boolean; engineN
     }
   };
   return (
-    <div className="my-3">
+    <div>
       <QuestionPanel
         label="Force stop"
         title={

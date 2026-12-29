@@ -20,9 +20,9 @@ fn store_image_bytes(bytes: &[u8], ext: &str) -> Result<String, String> {
         return Err("pasted image exceeds 8MB".to_string());
     }
     let dir = pasted_images_dir();
-    ::files::fs::create_dir_all(&dir).map_err(|e| format!("create pasted image dir: {e}"))?;
+    misty_core::files::fs::create_dir_all(&dir).map_err(|e| format!("create pasted image dir: {e}"))?;
     let path = dir.join(format!("paste-{}.{}", uuid::Uuid::new_v4(), ext));
-    ::files::fs::write(&path, bytes).map_err(|e| format!("write pasted image: {e}"))?;
+    misty_core::files::fs::write(&path, bytes).map_err(|e| format!("write pasted image: {e}"))?;
     Ok(path.to_string_lossy().to_string())
 }
 
@@ -43,9 +43,9 @@ pub fn save_pasted_image(data_base64: String, extension: String) -> Result<Strin
 
 pub fn sweep_pasted_images() {
     let dir = pasted_images_dir();
-    if let Ok(entries) = ::files::fs::read_dir(&dir) {
+    if let Ok(entries) = misty_core::files::fs::read_dir(&dir) {
         for entry in entries.flatten() {
-            let _ = ::files::fs::remove_file(entry.path());
+            let _ = misty_core::files::fs::remove_file(entry.path());
         }
     }
 }

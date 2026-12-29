@@ -128,7 +128,7 @@ async fn done(task: Task) -> Value {
             .map(|pair| json!({ "result": pair.is_some() })),
         Task::LinkPreview { url } => {
             transport::prepare_tls();
-            Ok(json!({ "result": link_preview::preview(&url).await }))
+            Ok(json!({ "result": misty_core::link_preview::preview(&url).await }))
         }
         Task::SignOut { base, account } => transport::sign_out(&base, &account)
             .await

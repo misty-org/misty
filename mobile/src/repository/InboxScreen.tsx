@@ -29,7 +29,7 @@ const states: { value: TrackerState; label: string }[] = [
   { value: "all", label: "All" },
 ];
 
-/** The pull requests and issues of every repository on the owner's computers, in one list. */
+/** The pull requests and issues of the open Space's repositories, in one list. */
 export function InboxScreen({ navigation }: NativeStackScreenProps<Pages, "Inbox">) {
   const [source, setSource] = useState<InboxSource>("prs");
   return (

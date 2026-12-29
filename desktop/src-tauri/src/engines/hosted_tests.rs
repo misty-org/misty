@@ -1,10 +1,10 @@
 use std::ffi::OsString;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use engine::gate::AskEverything;
-use engine::output::{Disposition, TerminalOutcome, TurnTerminal};
-use engine::usage::TokenUsage;
-use engine::ThreadId;
+use misty_agents::engine::gate::AskEverything;
+use misty_agents::engine::output::{Disposition, TerminalOutcome, TurnTerminal};
+use misty_agents::engine::usage::TokenUsage;
+use misty_agents::engine::ThreadId;
 
 use super::*;
 
@@ -72,7 +72,7 @@ fn build_run_env_strips_blocked_inherited_vars_but_preserves_allowed_and_explici
     ]
     .into_iter()
     .map(|(k, v)| (OsString::from(k), OsString::from(v)));
-    let env = engine::run_env::build_run_env(
+    let env = misty_agents::engine::run_env::build_run_env(
         inherited,
         &[(
             OsString::from("CLAUDE_CODE_EFFORT_LEVEL"),
@@ -130,14 +130,4 @@ fn outputs_arrive_once_in_order_and_keep_the_open_turn() {
     assert_eq!(closed.load(Ordering::SeqCst), 1);
     hosted.deliver(4, &usage);
     assert_eq!(seen.load(Ordering::SeqCst), 3);
-}
-
-#[test]
-fn a_tool_token_the_host_kept_works_again_after_misty_restarts() {
-    let token = "0123456789abcdef0123456789abcdef";
-    crate::engines::mcp::adopt_token(token, "run-kept");
-    assert!(crate::engines::mcp::tokens_of("run-kept").contains(&token.to_owned()));
-    crate::engines::mcp::adopt_token("short", "run-kept");
-    assert_eq!(crate::engines::mcp::tokens_of("run-kept"), [token]);
-    crate::engines::mcp::forget("run-kept");
 }

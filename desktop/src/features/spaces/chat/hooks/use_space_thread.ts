@@ -33,7 +33,8 @@ export function useSpaceThread(options: {
   members: SpaceMember[];
   agents?: MentionableAgent[];
   roles?: readonly { id: string; name: string }[];
-  beforeSend?: (content: SpaceMessage["content"]) => Promise<void>;
+  /** Told about each message once the server has it. */
+  afterSend?: (message: SpaceMessage) => void;
 }) {
   const { spaceId, conversationId, rootId } = options;
   const session = readAPISessionGeneration();
@@ -213,8 +214,6 @@ export function useSpaceThread(options: {
         mergeSpaceMessages(list, [{ ...optimistic, local_delivery_state: "sending" }]),
       );
       try {
-        await current.beforeSend?.(content);
-        if (session !== readAPISessionGeneration()) return;
         const response = conversationId
           ? await spacesAPI.sendConversationMessage(
               spaceId,
@@ -230,6 +229,7 @@ export function useSpaceThread(options: {
           : await spacesAPI.sendMessage(spaceId, content, [], [], "", nonce, rootId);
         response.message.client_nonce ||= nonce;
         update((list) => mergeSpaceMessages(list, [response.message]));
+        current.afterSend?.(response.message);
       } catch (reason) {
         if (session === readAPISessionGeneration() && activeThreadRef.current === threadKey)
           setError(reason instanceof Error ? reason.message : "The reply could not be sent.");

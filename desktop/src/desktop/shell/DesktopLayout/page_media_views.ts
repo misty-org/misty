@@ -9,14 +9,15 @@ import {
   usePageMedia,
   type PlayingPage,
 } from "@/features/browser";
-import { showPersonBrowser } from "./show_person_browser";
+import { globalPagePath } from "./shell_modes";
+import { openWorkspaceRoute } from "./space_navigation";
 
 export interface PlayingSource {
   page: PlayingPage;
   view?: WorkspaceView;
   name: string;
   site?: { url: string; icon?: string };
-  /** Brings up a page that has no window view of its own, such as a tab in the toolkit. */
+  /** Brings up a page that has no window view of its own, such as one of the Browser's tabs. */
   show?(onOpen: (view: WorkspaceView) => void): void;
 }
 
@@ -73,7 +74,7 @@ export function usePlayingSources(): PlayingSource[] {
           site: webTab.url ? { url: webTab.url, icon: webTab.icon } : undefined,
           show: (onOpen) => {
             showTab(webTab.id);
-            showPersonBrowser(onOpen);
+            openWorkspaceRoute(globalPagePath("browser"), onOpen);
           },
         });
         continue;

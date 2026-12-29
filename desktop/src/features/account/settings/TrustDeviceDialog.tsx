@@ -61,8 +61,8 @@ export function TrustDeviceDialog(props: {
         <DialogHeader>
           <DialogTitle>{`Let ${name} control this computer?`}</DialogTitle>
           <DialogDescription>
-            Allow it only if {name} shows this same check code. There it&apos;s in Settings, under
-            Security.
+            Allow it only if {name} shows this same check code. On a computer it&apos;s in Hub,
+            under Devices. On a phone it&apos;s in Settings, under Security.
           </DialogDescription>
         </DialogHeader>
         <DialogBody className="grid gap-4">

@@ -1,20 +1,13 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { showWorkspaceSession } from "./workspace_session_view";
 import { notify } from "@misty/ui";
-import {
-  listEngines,
-  type InstalledTerminalAgent,
-  type TerminalAgentId,
-  openWorkspaceAgent,
-} from "@/features/agents";
+import { listEngines, type InstalledTerminalAgent, type TerminalAgentId } from "@/features/agents";
 import { terminalAgentName } from "@/features/agents/engine_catalog";
-import { hasChat } from "@misty/work/engines/engine_names";
 import { activeLayoutView, useWorkspaceStore } from "@/features/app-windows";
-import { availableTerminalAgents, workspaceAgents } from "./workspace_agent_catalog";
+import { availableExtraAgents, workspaceAgents } from "./workspace_agent_catalog";
 import { failureText } from "@/desktop/shell/DesktopLayout/workbench/worktrees";
 import { getWorkspaceCatalog, workspaceRouteId, updateLocalWorkspace } from "./catalog";
 import { rememberSession, sessionKey } from "./workspace_sessions";
-import { rememberTerminalTab } from "./agent_terminal_tabs";
 import { registerNewChat } from "./new_chat";
 import { useFileTarget } from "./files/workspace_file_target";
 
@@ -56,7 +49,7 @@ export function useWorkspaceStart(scope: string, folder: string | undefined) {
         const id = ++generation.current;
         setInventory({ owner, extras: current?.extras ?? [], loading: true });
         // Only opening After creation on a verified folder may discover CLIs.
-        void Promise.allSettled([listEngines(), availableTerminalAgents(scope)]).then(
+        void Promise.allSettled([listEngines(), availableExtraAgents(scope)]).then(
           ([standard, extras]) => {
             if (generation.current !== id) return;
             pending.current = false;
@@ -123,28 +116,19 @@ export async function startCreatedWorkspace(
   }
   try {
     if (!folder) return;
-    const inTerminal = !hasChat(destination);
     const name = terminalAgentName(destination) ?? destination;
-    // A chat has no terminal. Only an agent that works in its own CLI gets one started.
-    const session = inTerminal
-      ? await openWorkspaceAgent(scope, folder, destination, current)
-      : registerNewChat({
-          workspaceId: id,
-          workspaceName: getWorkspaceCatalog(scope).items.find((entry) => entry.id === id)?.name,
-          agentName: name,
-          engine: destination,
-        });
-    if (!session) return;
+    const session = registerNewChat({
+      workspaceId: id,
+      workspaceName: getWorkspaceCatalog(scope).items.find((entry) => entry.id === id)?.name,
+      agentName: name,
+      engine: destination,
+    });
     rememberSession(sessionKey(scope, id), session);
     updateLocalWorkspace(scope, id, { lastActivityAt: Date.now() });
-    if (!current()) return;
-    if (inTerminal) rememberTerminalTab(session);
     showWorkspaceSession(scope, id, {
-      kind: "agent",
       target: session,
       provider: destination,
       title: name,
-      mode: inTerminal ? "terminal" : "chat",
     });
   } catch (cause) {
     if (current()) notify({ tone: "error", message: errorPrefix + failureText(cause) });

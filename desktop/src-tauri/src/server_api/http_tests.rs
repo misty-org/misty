@@ -43,7 +43,7 @@ async fn a_signed_in_request_carries_its_token_and_reads_the_answer() {
         .header("authorization")
         .unwrap()
         .trim_start_matches("DPoP ");
-    assert_eq!(claims["ath"], ::session::token_hash(token));
+    assert_eq!(claims["ath"], misty_core::auth::token_hash(token));
     assert_eq!(seen[0].header("x-misty-csrf"), Some("1"));
     assert_eq!(seen[0].header("x-misty-token-transport"), Some("bearer"));
     assert_eq!(seen[0].header("content-type"), Some("application/json"));

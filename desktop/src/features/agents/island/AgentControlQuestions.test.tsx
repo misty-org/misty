@@ -36,7 +36,7 @@ it("still says why an answer didn't count once the question is gone", async () =
   });
   render(
     <TooltipProvider>
-      <AgentControlQuestions />
+      <AgentControlQuestions ofBot={() => null} />
       <NoticeViewport />
     </TooltipProvider>,
   );

@@ -24,7 +24,7 @@ function useAwakeWorkspaces(most: number) {
     for (const { workspace_id: id, updated_at: at } of conversations) if (at > (last.get(id) ?? "")) last.set(id, at);
     const awake = new Set(computers.flatMap((item) => (item.online ? [item.id] : [])));
     return workspaces
-      .filter((item) => awake.has(item.computerId))
+      .filter((item) => awake.has(item.computerId) && !item.leftSpace)
       .sort((a, b) => (last.get(b.id) ?? "").localeCompare(last.get(a.id) ?? ""))
       .slice(0, most);
   }, [computers, conversations, most, workspaces]);

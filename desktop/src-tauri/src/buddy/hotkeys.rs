@@ -12,7 +12,7 @@ use std::sync::{LazyLock, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 
 const DOUBLE_TAP_WINDOW: Duration = Duration::from_millis(360);
 const HOLD_THRESHOLD: Duration = Duration::from_millis(220);

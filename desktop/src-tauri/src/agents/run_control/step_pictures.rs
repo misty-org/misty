@@ -22,7 +22,7 @@ pub(super) fn folder<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
     )
 }
 
-pub(super) fn store_of<R: Runtime>(app: &AppHandle<R>) -> Option<storage::store::Store> {
+pub(super) fn store_of<R: Runtime>(app: &AppHandle<R>) -> Option<misty_core::storage::store::Store> {
     Some(
         app.try_state::<crate::app::runtime::MistyRuntime>()?
             .environment
@@ -78,7 +78,7 @@ fn wanted(run_id: &str, event: &Value) -> Option<String> {
 }
 
 fn keep_picture(
-    store: &storage::store::Store,
+    store: &misty_core::storage::store::Store,
     base: &std::path::Path,
     run_id: &str,
     call: &str,
@@ -93,9 +93,9 @@ fn keep_picture(
         )
         .ok()?;
     let directory = base.join(safe(&root));
-    ::files::fs::create_dir_all(&directory).ok()?;
+    misty_core::files::fs::create_dir_all(&directory).ok()?;
     let name = format!("{}.jpg", uuid::Uuid::new_v4().simple());
-    ::files::fs::write(directory.join(&name), bytes).ok()?;
+    misty_core::files::fs::write(directory.join(&name), bytes).ok()?;
     super::run_steps::record_picture(&connection, run_id, call, &name).ok()
 }
 
@@ -133,8 +133,8 @@ pub(super) fn prune<R: Runtime>(app: &AppHandle<R>) {
     prune_in(&base, &store);
 }
 
-fn prune_in(base: &std::path::Path, store: &storage::store::Store) {
-    let Ok(entries) = ::files::fs::read_dir(base) else {
+fn prune_in(base: &std::path::Path, store: &misty_core::storage::store::Store) {
+    let Ok(entries) = misty_core::files::fs::read_dir(base) else {
         return;
     };
     let Ok(connection) = store.connect() else {
@@ -156,7 +156,7 @@ fn prune_in(base: &std::path::Path, store: &storage::store::Store) {
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
         if !known.contains(&name) {
-            let _ = ::files::fs::remove_dir_all(entry.path());
+            let _ = misty_core::files::fs::remove_dir_all(entry.path());
         }
     }
 }

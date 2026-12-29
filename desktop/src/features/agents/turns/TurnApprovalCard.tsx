@@ -2,10 +2,9 @@ import { useState } from "react";
 import {
   approvalChoices,
   ApprovalActions,
+  ApprovalCard,
   ApprovalWarnings,
   Input,
-  QuestionPanel,
-  Text,
 } from "@misty/ui";
 import type { ApprovalDecision, ItemOf } from "@misty/work/turns/turn_item_types";
 import { requestWords } from "@misty/work/turns/turn_body";
@@ -41,14 +40,11 @@ function ApprovalRequest(props: { runId: string; item: ItemOf<"approval_request"
   };
 
   return (
-    <QuestionPanel
-      label="Approval"
-      title={
-        <Text wrap size="control" tone="bright" weight="medium">
-          {item.prompt}
-        </Text>
-      }
-      aside={requestWords[item.kind]}
+    <ApprovalCard
+      kind={item.kind}
+      title={requestWords[item.kind]}
+      prompt={item.prompt}
+      reason={item.reason}
       error={error}
       actions={
         allowed ? (
@@ -64,22 +60,24 @@ function ApprovalRequest(props: { runId: string; item: ItemOf<"approval_request"
       }
     >
       <ApprovalWarnings choices={choices} />
-      {item.reason ? (
-        <Text wrap size="meta" tone="muted">
-          {item.reason}
-        </Text>
-      ) : null}
       {allowed &&
       !answers.notesInComposer &&
       choices.actions.some((option) => option.decision === "deny") ? (
         <Input
+          wide
           aria-label="Why not"
           placeholder="Say why, then deny"
           value={note}
           disabled={sending}
           onChange={(event) => setNote(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && note.trim()) {
+              event.preventDefault();
+              deny();
+            }
+          }}
         />
       ) : null}
-    </QuestionPanel>
+    </ApprovalCard>
   );
 }

@@ -46,22 +46,20 @@ fn build_window<R: Runtime>(
         .title(title)
         .build()
         .map_err(|error| error.to_string())?;
-    #[cfg(target_os = "macos")]
+    // The windows of tests are pretend ones, with no native window behind them.
+    #[cfg(all(target_os = "macos", not(test)))]
     if let Some(view) = app.get_webview(label) {
-        let _ = view.with_webview(|view| unsafe {
-            crate::browser::pages::macos::frame_rate::prefer_display_refresh_rate(
-                &*view.inner().cast::<objc2_web_kit::WKWebView>(),
-            );
-            crate::browser::pages::macos::webkit_hooks::install();
-            crate::app::macos_window_effects::mac_traffic_lights::hold_traffic_lights_of(
-                view.ns_window(),
-            );
-        });
+        if let Ok(ns_window) = view.window().ns_window() {
+            let ns_window = ns_window as usize;
+            let _ = view.run_on_main_thread(move || unsafe {
+                crate::app::macos_window_effects::mac_traffic_lights::hold_traffic_lights_of(
+                    ns_window as *mut std::ffi::c_void,
+                );
+            });
+        }
     }
-    #[cfg(any(windows, target_os = "linux"))]
+    #[cfg(windows)]
     if let Some(view) = app.get_webview(label) {
-        crate::browser::pages::process_ended::watch_page_process(&view);
-        #[cfg(windows)]
         crate::browser::app_windows::windows::focus::watch(&view);
     }
     Ok(())

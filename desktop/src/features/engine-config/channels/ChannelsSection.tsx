@@ -6,6 +6,7 @@ import {
   DesktopSettingsSection,
 } from "@/features/settings";
 import {
+  AgentLogo,
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -14,7 +15,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   Button,
-  Mark,
   PaneLoading,
   Select,
   SelectContent,
@@ -71,7 +71,7 @@ export function EnginePicker({
           <SelectItem
             key={id}
             value={id}
-            icon={<Mark of={`engine:${id}`} label={ENGINE_NAMES[id]} size={14} aria-hidden />}
+            icon={<AgentLogo agent={id} name={ENGINE_NAMES[id]} size={14} />}
             label={ENGINE_NAMES[id]}
           />
         ))}
@@ -129,7 +129,7 @@ function ChannelsRows({ cli }: { cli: CliConfigState }) {
       {enabled && engine === "gemini" ? (
         <DesktopSettingsRow
           label={`${name}’s own config`}
-          leading={<Mark of="engine:gemini" label={name} aria-hidden />}
+          leading={<AgentLogo agent="gemini" name={name} />}
           description={`Use Gemini CLI ${geminiMinimum} or newer. ${geminiSignIn}`}
         >
           <Text size="meta" tone="muted">
@@ -141,7 +141,7 @@ function ChannelsRows({ cli }: { cli: CliConfigState }) {
           <DesktopSettingsRow
             label={`${name}'s own config`}
             description="Its own sign-in and config files"
-            leading={<Mark of={`engine:${engine}`} label={name} aria-hidden />}
+            leading={<AgentLogo agent={engine} name={name} />}
           >
             {OFFICIAL_EDITABLE_ENGINES.includes(engine) ? (
               <Button type="button" disabled={busy} onClick={() => cli.setOfficialEditing(true)}>

@@ -226,11 +226,11 @@ fn prepared(outgoing: &Outgoing) -> Result<reqwest::RequestBuilder, Problem> {
         bound,
         nonce.as_deref(),
     )?;
-    request = request.header(session::HEADER, secret(&proof)?);
+    request = request.header(misty_core::auth::HEADER, secret(&proof)?);
     if let Some(credential) = credential {
         request = request.header(
             AUTHORIZATION,
-            secret(&format!("{} {credential}", session::SCHEME))?,
+            secret(&format!("{} {credential}", misty_core::auth::SCHEME))?,
         );
     }
     for (name, value) in &outgoing.extra_headers {
@@ -273,7 +273,7 @@ fn kept_nonce(origin: &str) -> Option<String> {
 /// Keeps the nonce a server sends, and says whether it refused the request for want of it.
 fn wants_nonce(origin: &str, status: StatusCode, headers: &HeaderMap) -> bool {
     let nonce = headers
-        .get(session::NONCE_HEADER)
+        .get(misty_core::auth::NONCE_HEADER)
         .and_then(|value| value.to_str().ok())
         .map(str::trim)
         .filter(|nonce| {
@@ -294,7 +294,7 @@ fn wants_nonce(origin: &str, status: StatusCode, headers: &HeaderMap) -> bool {
             .get_all(WWW_AUTHENTICATE)
             .iter()
             .filter_map(|value| value.to_str().ok())
-            .any(session::wants_nonce)
+            .any(misty_core::auth::wants_nonce)
 }
 
 /// Sends it, once more if the server first gives the nonce it wants. A read that found no server is

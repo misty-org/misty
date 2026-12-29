@@ -93,7 +93,7 @@ pub(crate) fn program_icon_png(path: &Path) -> Option<Vec<u8>> {
     use windows_sys::Win32::UI::Shell::{SHGetFileInfoW, SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON};
     use windows_sys::Win32::UI::WindowsAndMessaging::DestroyIcon;
 
-    if !::files::fs::is_file(path) {
+    if !misty_core::files::fs::is_file(path) {
         return None;
     }
     let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();

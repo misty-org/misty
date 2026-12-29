@@ -202,13 +202,13 @@ pub fn build(
         }
     }
 
-    // Every relationship the drawing will actually have once it is written.
+    // The relationships the retained drawing can still name. The new ones are not
+    // among them: one may reuse the id an edited chart has just given up.
     let known: Vec<String> = workbook
         .retained_rels
         .iter()
         .filter(|r| r.source == drawing_part)
         .map(|r| r.id.clone())
-        .chain(rel_ids.iter().cloned())
         .collect();
     let retained = retained_bytes(workbook, &drawing_part);
     let drawing_xml = match &retained {

@@ -1,11 +1,11 @@
 use std::{io, path::Path};
 
-use ::files::disk::fs_disk;
+use misty_core::files::disk::fs_disk;
 
 const VOLUME_HOLDING: &str = ".misty-agent-trash";
 
 fn in_misty_holding(path: &Path) -> bool {
-    ::files::disk::agent_trash_folder()
+    misty_core::files::disk::agent_trash_folder()
         .is_some_and(|folder| path.parent() == Some(folder.as_path()))
 }
 
@@ -17,7 +17,7 @@ fn in_volume_holding(path: &Path) -> bool {
 
 pub(super) fn held_exists(holding: &Path) -> bool {
     if in_misty_holding(holding) {
-        return ::files::fs::symlink_metadata(holding).is_ok();
+        return misty_core::files::fs::symlink_metadata(holding).is_ok();
     }
     in_volume_holding(holding) && fs_disk::symlink_metadata(holding).is_ok()
 }
@@ -30,7 +30,7 @@ pub(super) fn out_of_holding(holding: &Path, target: &Path) -> Result<(), String
         }
     }
     if in_volume_holding(holding) {
-        use ::files::{disk::place, Access};
+        use misty_core::files::{disk::place, Access};
         let (held_dir, held) =
             super::super::gated::parent(holding, Access::Write).map_err(failed)?;
         let (to_dir, to) = super::super::gated::parent(target, Access::Write).map_err(failed)?;
@@ -39,12 +39,12 @@ pub(super) fn out_of_holding(holding: &Path, target: &Path) -> Result<(), String
     if !in_misty_holding(holding) {
         return Err("That item isn't in Misty's old agent trash.".into());
     }
-    ::files::disk::rename_out_of_agent_trash(holding, target).map_err(failed)
+    misty_core::files::disk::rename_out_of_agent_trash(holding, target).map_err(failed)
 }
 
 pub(super) fn remove_empty_holding() {
-    if let Some(folder) = ::files::disk::agent_trash_folder() {
-        let _ = ::files::fs::remove_dir(&folder);
+    if let Some(folder) = misty_core::files::disk::agent_trash_folder() {
+        let _ = misty_core::files::fs::remove_dir(&folder);
     }
 }
 
@@ -54,7 +54,7 @@ mod tests {
 
     #[test]
     fn only_items_directly_in_a_holding_folder_count() {
-        let misty = ::files::disk::agent_trash_folder().expect("a data folder");
+        let misty = misty_core::files::disk::agent_trash_folder().expect("a data folder");
         assert!(in_misty_holding(&misty.join("abc-file.txt")));
         assert!(!in_misty_holding(&misty.join("x").join("file.txt")));
         assert!(in_volume_holding(Path::new(

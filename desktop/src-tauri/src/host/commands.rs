@@ -3,10 +3,10 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use protocol::{
+use misty_core::protocol::{
     remote::{Remote, RemoteHost, Remotes},
-    AgentState, ClientMessage, GitInfo, HostError, HostEvent, HostSettingsPatch, Refusal,
-    RemoteAuditEntry, Reply, WorktreeInfo, WorktreeRequest,
+    AgentState, ClientMessage, HostError, HostEvent, HostSettingsPatch, Refusal, RemoteAuditEntry,
+    Reply,
 };
 use tauri::Emitter as _;
 
@@ -20,7 +20,7 @@ pub(super) fn person_window(webview: &tauri::Webview) -> Result<(), String> {
     }
 }
 
-async fn ask(body: ClientMessage) -> Result<Reply, String> {
+pub(super) async fn ask(body: ClientMessage) -> Result<Reply, String> {
     current()?.request(body).await.map_err(failed)
 }
 
@@ -77,7 +77,7 @@ pub async fn host_remote_control_get(webview: tauri::Webview) -> Result<bool, St
 pub async fn host_providers_probe(
     webview: tauri::Webview,
     refresh: Option<bool>,
-) -> Result<Vec<protocol::HostProviderStatus>, String> {
+) -> Result<Vec<misty_core::protocol::HostProviderStatus>, String> {
     person_window(&webview)?;
     match ask(ClientMessage::ProvidersProbe {
         refresh: refresh.unwrap_or(false),
@@ -92,7 +92,7 @@ pub async fn host_providers_probe(
 #[tauri::command]
 pub async fn host_environment_get(
     webview: tauri::Webview,
-) -> Result<protocol::HostEnvironmentSummary, String> {
+) -> Result<misty_core::protocol::HostEnvironmentSummary, String> {
     person_window(&webview)?;
     match ask(ClientMessage::EnvironmentGet).await? {
         Reply::Environment(summary) => Ok(summary),
@@ -104,7 +104,7 @@ pub async fn host_environment_get(
 pub async fn host_environment_apply(
     webview: tauri::Webview,
     toml: String,
-) -> Result<protocol::HostEnvironmentApplyResult, String> {
+) -> Result<misty_core::protocol::HostEnvironmentApplyResult, String> {
     person_window(&webview)?;
     match ask(ClientMessage::EnvironmentApply { toml }).await? {
         Reply::EnvironmentApplied(result) => Ok(result),
@@ -167,7 +167,11 @@ pub async fn host_remote_control_audit(
     }
 }
 
-async fn linked(app: &tauri::AppHandle, account: &str, path: &str) -> Result<PathBuf, String> {
+pub(super) async fn linked(
+    app: &tauri::AppHandle,
+    account: &str,
+    path: &str,
+) -> Result<PathBuf, String> {
     crate::project::linked_path(app, account, path).await
 }
 
@@ -178,67 +182,8 @@ fn host_said(error: HostError) -> String {
     }
 }
 
-async fn ask_git(body: ClientMessage) -> Result<Reply, String> {
+pub(super) async fn ask_git(body: ClientMessage) -> Result<Reply, String> {
     current()?.request(body).await.map_err(host_said)
-}
-
-#[tauri::command]
-pub async fn host_worktree_list(
-    app: tauri::AppHandle,
-    webview: tauri::Webview,
-    account: String,
-    repo: String,
-) -> Result<Vec<WorktreeInfo>, String> {
-    person_window(&webview)?;
-    let repo = linked(&app, &account, &repo).await?;
-    match ask_git(ClientMessage::Worktree(WorktreeRequest::List { repo })).await? {
-        Reply::Worktrees(list) => Ok(list),
-        _ => Err("Misty's agents host didn't list the worktrees.".into()),
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-#[tauri::command]
-pub async fn host_worktree_add(
-    app: tauri::AppHandle,
-    webview: tauri::Webview,
-    account: String,
-    repo: String,
-    path: String,
-    branch: Option<String>,
-    new_branch: bool,
-    base: Option<String>,
-) -> Result<WorktreeInfo, String> {
-    person_window(&webview)?;
-    let repo = linked(&app, &account, &repo).await?;
-    let path = linked(&app, &account, &path).await?;
-    match ask_git(ClientMessage::Worktree(WorktreeRequest::Add {
-        repo,
-        branch,
-        new_branch,
-        base,
-        path: Some(path),
-    }))
-    .await?
-    {
-        Reply::Worktree(info) => Ok(info),
-        _ => Err("Misty's agents host didn't add the worktree.".into()),
-    }
-}
-
-#[tauri::command]
-pub async fn host_git_info(
-    app: tauri::AppHandle,
-    webview: tauri::Webview,
-    account: String,
-    path: String,
-) -> Result<Option<GitInfo>, String> {
-    person_window(&webview)?;
-    let path = linked(&app, &account, &path).await?;
-    match ask_git(ClientMessage::GitInfo { path }).await? {
-        Reply::Git(info) => Ok(info),
-        _ => Err("Misty's agents host didn't read the folder's Git.".into()),
-    }
 }
 
 #[derive(Debug, Clone, serde::Serialize)]
@@ -332,7 +277,7 @@ pub async fn host_remotes_status(
 
     // Always include local machine status first.
     let local_bootstrap =
-        protocol::remote::bootstrap_command(&paths.channel, &paths.session).unwrap_or_default();
+        misty_core::protocol::remote::bootstrap_command(&paths.channel, &paths.session).unwrap_or_default();
     match ask(ClientMessage::Info).await {
         Ok(Reply::Info(info)) => results.push(RemoteMachineStatus {
             name: "This machine".into(),
@@ -376,9 +321,9 @@ pub async fn host_remotes_status(
                 .filter(|s| !s.is_empty())
                 .unwrap_or_else(|| paths.session.clone());
             let bootstrap_command =
-                protocol::remote::bootstrap_command(&paths.channel, &session).unwrap_or_default();
+                misty_core::protocol::remote::bootstrap_command(&paths.channel, &session).unwrap_or_default();
             let probed = tokio::time::timeout(Duration::from_secs(5), async {
-                let connected = protocol::remote::connect_with_options(
+                let connected = misty_core::protocol::remote::connect_with_options(
                     Path::new("ssh"),
                     &paths,
                     &remote.target,
@@ -522,7 +467,7 @@ pub async fn host_remote_attach(
         // Connect over framed SSH stdio to the remote Misty host bridge instead of typing
         // binary bridge frames into a local xterm PTY.
         let id = format!("bridge-{safe_name}-{stamp}-{seq}");
-        let remote = protocol::remote::connect_with_options(
+        let remote = misty_core::protocol::remote::connect_with_options(
             Path::new("ssh"),
             &paths,
             &resolved_target,
@@ -545,6 +490,8 @@ pub async fn host_remote_attach(
                 env: Vec::new(),
                 cols: cols.unwrap_or(100),
                 rows: rows.unwrap_or(30),
+                pixel_width: 0,
+                pixel_height: 0,
             })
             .await
             .map_err(host_said)?;
@@ -552,7 +499,7 @@ pub async fn host_remote_attach(
             Reply::Terminal(info) => info.folder.display().to_string(),
             _ => folder_path.display().to_string(),
         };
-        let command = protocol::remote::bridge_command(&paths.channel, &effective_session)?;
+        let command = misty_core::protocol::remote::bridge_command(&paths.channel, &effective_session)?;
         return Ok(register_remote_bridge(
             webview,
             remote,
@@ -566,7 +513,7 @@ pub async fn host_remote_attach(
         ));
     }
 
-    let command = protocol::remote::ssh_command_with_options(
+    let command = misty_core::protocol::remote::ssh_command_with_options(
         &resolved_target,
         None,
         effective_forward_agent,
@@ -582,6 +529,8 @@ pub async fn host_remote_attach(
         env: Vec::new(),
         cols: cols.unwrap_or(100),
         rows: rows.unwrap_or(30),
+        pixel_width: 0,
+        pixel_height: 0,
     })
     .await?;
     let _ = ask(ClientMessage::TerminalWrite {
@@ -650,6 +599,8 @@ pub async fn host_remote_terminal_resize(
             id: bridge.remote_id.clone(),
             cols,
             rows,
+            pixel_width: 0,
+            pixel_height: 0,
         })
         .await
         .map_err(host_said)?;
@@ -684,7 +635,7 @@ pub async fn host_terminal_read(
     lines: Option<usize>,
 ) -> Result<String, String> {
     person_window(&webview)?;
-    if protocol::private_terminal_id(&id) {
+    if misty_core::protocol::private_terminal_id(&id) {
         return Err("Use Terminal mode for this client.".into());
     }
     let lines = lines.unwrap_or(2000).clamp(1, 10_000);

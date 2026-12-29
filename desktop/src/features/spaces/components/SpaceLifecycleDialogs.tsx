@@ -93,8 +93,10 @@ export function LeaveSpaceDialog({
         </DialogHeader>
         <DialogBody className="grid gap-2">
           <Text as="p" size="control" tone="muted" wrap>
-            Your single agent channels, private notes and files in it are deleted, and your direct
-            chats there end, left with the other person. Someone has to invite you to come back.
+            Your workspaces in {spaceName} will be archived so you can still read them or restore
+            them into another Space; folders on your computer stay untouched. Your single agent
+            channels, private notes and files in it are deleted, and your direct chats there end,
+            left with the other person. Someone has to invite you to come back.
           </Text>
           <FieldError message={controller.error || undefined} />
         </DialogBody>

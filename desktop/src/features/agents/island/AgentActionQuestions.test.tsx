@@ -37,7 +37,7 @@ const question = (over: Record<string, unknown> = {}) => ({
 const ui = () =>
   render(
     <TooltipProvider>
-      <AgentActionQuestions />
+      <AgentActionQuestions ofBot={(asked) => <p>Bot asks: {asked.summary}</p>} />
       <NoticeViewport />
     </TooltipProvider>,
   );
@@ -68,6 +68,32 @@ describe("AgentActionQuestions", () => {
       expect(mocks.invoke).toHaveBeenCalledWith("agent_action_confirm", { id: "q1", allow: true }),
     );
     await waitFor(() => expect(screen.queryByRole("group")).toBeNull());
+  });
+
+  it("leaves what a Bot asks to the Bot's own card, with no plain answer here", () => {
+    const asked = (id: string, bot_id: string) =>
+      question({
+        id,
+        question: {
+          id,
+          bot_id,
+          kind: "sign_in",
+          action: "browser.sign_in",
+          summary: `Sign in for ${id}`,
+          details: {},
+          taint_sources: [],
+          from: [],
+          state: "pending",
+          expires_at: "2099-01-01T00:00:00Z",
+        },
+      });
+    useActionQuestions.setState({ items: [asked("q1", "b1"), asked("q2", "")] as never });
+    ui();
+    expect(screen.getByText("Bot asks: Sign in for q1")).toBeTruthy();
+    // Nobody signed in by pressing a button, whoever asks.
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "Don’t allow",
+    ]);
   });
 
   it("remembers the site when asked", async () => {

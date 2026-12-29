@@ -75,10 +75,13 @@ export function loadSpaceArtifacts(spaceId: string, force = false): Promise<void
       (artifacts) => {
         if (entries.get(spaceId) !== entry) return;
         const changed = entry.state.artifacts.filter((item) => !before.has(item));
-        const ids = new Set(changed.map((item) => item.id));
-        const listed = artifacts.filter((item) => item.space_id === spaceId && !ids.has(item.id));
+        const byId = new Map<string, Artifact>();
+        for (const item of artifacts) {
+          if (item.space_id === spaceId) byId.set(item.id, item);
+        }
+        for (const item of changed) byId.set(item.id, item);
         set(spaceId, {
-          artifacts: [...changed, ...listed].sort(newestFirst),
+          artifacts: [...byId.values()].sort(newestFirst),
           loaded: true,
           error: "",
         });

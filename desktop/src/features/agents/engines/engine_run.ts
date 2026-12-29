@@ -1,4 +1,6 @@
+import { apiRequest } from "@/api/client/request";
 import { agentAccountId } from "@/features/agents/personal/agent_account";
+import { stopRunFamily } from "@misty/work/runs/owner_runs";
 import { desktopDeviceGrants } from "@/features/agents/personal/device_grants";
 import { aiSurfaceAPI, subscribeToAiInvocation } from "@/features/agents/runs/invocations/api";
 import type { AiInvocationEvent } from "@misty/work/runs/invocation_types";
@@ -6,10 +8,11 @@ import type { AiInvocationRequest } from "@/features/agents/runs/invocations/inv
 import { followAddress } from "@/features/agents/runs/local-run/local_run_parts";
 import { runIdFor } from "@/features/agents/runs/local-run/run_identity";
 import { resolveDefaultEngine } from "./default_engine";
+import type { OpenPage } from "@misty/work/runs/open_page";
 import { mistyEngine } from "@misty/work/engines/engine_models";
 import { listEngines } from "./engines_api";
 
-export const noDefaultEngine = "Pick a default engine in Settings › Agents.";
+export const noDefaultEngine = "Pick a default engine in Hub › Agents.";
 
 /** A file that goes with a request: a picture the agent sees, or a file it reads. */
 export interface EngineRunFile {
@@ -29,6 +32,7 @@ export interface EngineRunInput {
   workspaceFolder?: string;
   images?: { mimeType: string; dataUrl: string }[];
   files?: EngineRunFile[];
+  page?: OpenPage;
   onText?(text: string): void;
   onEvent?(event: AiInvocationEvent): void;
   onStarted?(runId: string): void;
@@ -87,6 +91,7 @@ async function engineRequest(input: EngineRunInput): Promise<AiInvocationRequest
     collaborationMode: "act",
     images: input.images,
     files: input.files,
+    page: input.page,
     historyTurns: input.history?.map((turn) => ({
       prompt: turn.prompt,
       reply: turn.reply,
@@ -129,6 +134,7 @@ export function followEngineRun(
     });
     input.signal?.addEventListener("abort", () => {
       void aiSurfaceAPI.cancelInvocation(runId).catch(() => undefined);
+      void stopRunFamily(apiRequest, runId).catch(() => undefined);
       end({ text, error: "Stopped." });
     });
   });

@@ -10,15 +10,15 @@ import {
   Timer,
   type LucideIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
 import {
+  AgentLogo,
   ActionBar,
   ActivityRow,
   ActivitySection,
   ContextUsage,
   type ContextUsageTone,
   iconBarItem,
-  Mark,
+  Meter,
   OverflowFadeText,
 } from "@misty/ui";
 import type { AgentProfile } from "@/shared/schemas";
@@ -27,61 +27,108 @@ import { useEnginesList } from "@/features/agents/engines/engines_api";
 import { useChatChoices } from "@/features/agents/conversations/composer/controls/composer_choices";
 import { effortLabel } from "@misty/work/engines/engine_models";
 import { helperEnded } from "@misty/work/turns/turn_items";
-import { usageLimits, windowLength, type LimitWindow } from "@/features/engine-config/usage";
-import {
-  mergeLimitWindows,
-  useChatUsage,
-  useContextBreakdown,
-  useLatestTurn,
-  useLatestTurnLimits,
-} from "./chat_session";
+import { useChatUsage, useContextBreakdown, useLatestTurn } from "./chat_session";
+import { limitName, useEngineLimits } from "./engine_limits";
 import { formatTokens, usageFacts } from "@misty/work/conversation/chat_usage";
-import { useSidePanel } from "./side_panel_store";
-
-const MIN_SPIN_MS = 600;
-
-function useEngineLimits(engine: string) {
-  const supported = engine === "claude" || engine === "codex";
-  const [windows, setWindows] = useState<LimitWindow[]>([]);
-  const [busy, setBusy] = useState(false);
-  const load = useCallback(
-    async (refresh: boolean) => {
-      if (!supported) return;
-      setBusy(true);
-      try {
-        const [result] = await Promise.all([
-          usageLimits({ providers: [engine as "claude" | "codex"], refresh }),
-          refresh ? new Promise((done) => setTimeout(done, MIN_SPIN_MS)) : null,
-        ]);
-        const provider = result.providers.find((item) => item.id === engine);
-        setWindows(provider?.status === "ok" ? provider.windows : []);
-      } catch {
-        setWindows([]);
-      } finally {
-        setBusy(false);
-      }
-    },
-    [engine, supported],
-  );
-  useEffect(() => {
-    setWindows([]);
-    void load(false);
-  }, [load]);
-  return { windows, busy, refresh: () => void load(true) };
-}
-
-function windowName(window: LimitWindow): string {
-  if (window.label) return window.label;
-  if (window.kind === "weekly") return "Weekly";
-  if (window.windowSeconds) return windowLength(window.windowSeconds);
-  return "Plan";
-}
+import { openMemory } from "./side_panel_store";
 
 const usageIcons: Record<string, LucideIcon> = {
   tokens: ArrowDownUp,
   cost: Coins,
   cache: DatabaseZap,
 };
+
+/** What the chat has used so far, one row a fact. */
+function SpentRows() {
+  return usageFacts(useChatUsage()).map((fact) => (
+    <ActivityRow key={fact.id} icon={usageIcons[fact.id]} label={fact.label} value={fact.value} />
+  ));
+}
+
+/** What is left of the plan the agent runs on, one row a limit. */
+function PlanRows({
+  engine,
+  hostId,
+  meters = false,
+}: {
+  engine: string;
+  hostId?: string;
+  /** Draws a bar under each limit. */
+  meters?: boolean;
+}) {
+  const { plans, busy, supported, refresh } = useEngineLimits(engine, hostId);
+  if (!plans.length)
+    return engine && (meters || !supported) ? (
+      <ActivityRow
+        icon={meters ? undefined : Timer}
+        label={meters ? "Plan limits" : "Usage"}
+        value={busy ? "Checking…" : "Not reported"}
+      />
+    ) : null;
+  return plans.map((plan, index) => (
+    <ActivityRow
+      key={`${plan.kind}:${plan.label ?? index}`}
+      icon={meters ? undefined : Timer}
+      label={limitName(plan)}
+      value={
+        <span className="flex items-center gap-1">
+          {Math.round(plan.usedPercent)}%
+          {index || !supported ? null : (
+            <ActionBar
+              label="Usage actions"
+              size="sm"
+              width="content"
+              items={[
+                iconBarItem({
+                  id: "refresh",
+                  icon: RefreshCw,
+                  label: "Refresh usage",
+                  size: "sm",
+                  priority: 1,
+                  loading: busy,
+                  onSelect: refresh,
+                }),
+              ]}
+            />
+          )}
+        </span>
+      }
+    >
+      {meters ? <Meter label={`${limitName(plan)} used`} share={plan.usedPercent / 100} /> : null}
+    </ActivityRow>
+  ));
+}
+
+/**
+ * The composer's usage popup: how full the context is and what is left of the plan, a line and a
+ * bar each. What fills the context and what the chat spent are in Overview.
+ */
+export function UsageGlance({
+  used = 0,
+  window = 0,
+  engine,
+  hostId,
+}: {
+  used?: number;
+  window?: number;
+  engine: string;
+  hostId?: string;
+}) {
+  const share = window ? Math.min(1, used / window) : 0;
+  return (
+    <>
+      <ActivityRow
+        label="Context"
+        value={
+          window ? `${Math.round(share * 100)}% of ${formatTokens(window)}` : formatTokens(used)
+        }
+      >
+        {window ? <Meter label="Context used" share={share} /> : null}
+      </ActivityRow>
+      <PlanRows engine={engine} hostId={hostId} meters />
+    </>
+  );
+}
 
 export function SessionSection({
   conversationId,
@@ -98,40 +145,22 @@ export function SessionSection({
     : "Misty";
   const turn = useLatestTurn();
   const choices = useChatChoices(conversationId);
-  const usage = useChatUsage();
-  const limits = useEngineLimits(outside ? engineId : "");
-  const liveLimits = useLatestTurnLimits();
-  const reportsLimits = engineId === "claude" || engineId === "codex" || liveLimits.length > 0;
   const model = turn?.model || choices.model;
   const helpers = turn?.helpers.filter((helper) => !helperEnded(helper.state)).length ?? 0;
-  const plans = mergeLimitWindows(limits.windows, liveLimits).sort(
-    (a, b) => Number(b.kind === "session") - Number(a.kind === "session"),
-  );
   return (
     <ActivitySection
       title="Session"
       subject={
         <span className="flex min-w-0 items-center gap-1.5">
-          {agent.engine ? <Mark of={`engine:${agent.engine}`} size="1em" /> : null}
+          {agent.engine ? <AgentLogo agent={agent.engine} size="1em" /> : null}
           <OverflowFadeText>{model || engineName}</OverflowFadeText>
         </span>
       }
     >
       {agent.system_managed ? null : (
-        <ActivityRow
-          icon={Brain}
-          label="Memory"
-          onOpen={() => useSidePanel.getState().open("memory")}
-        />
+        <ActivityRow icon={Brain} label="Memory" onOpen={openMemory} />
       )}
-      {usageFacts(usage).map((fact) => (
-        <ActivityRow
-          key={fact.id}
-          icon={usageIcons[fact.id]}
-          label={fact.label}
-          value={fact.value}
-        />
-      ))}
+      <SpentRows />
       {turn?.effort ? (
         <ActivityRow icon={Gauge} label="Effort" value={effortLabel(turn.effort)} />
       ) : null}
@@ -142,39 +171,7 @@ export function SessionSection({
           value={helpers === 1 ? "1 working" : `${helpers} working`}
         />
       ) : null}
-      {outside && !reportsLimits ? (
-        <ActivityRow icon={Timer} label="Usage" value="Not reported" />
-      ) : null}
-      {plans.map((plan, index) => (
-        <ActivityRow
-          key={`${plan.kind}:${plan.label ?? index}`}
-          icon={Timer}
-          label={windowName(plan)}
-          value={
-            <span className="flex items-center gap-1">
-              {Math.round(plan.usedPercent)}%
-              {index ? null : (
-                <ActionBar
-                  label="Usage actions"
-                  size="sm"
-                  width="content"
-                  items={[
-                    iconBarItem({
-                      id: "refresh",
-                      icon: RefreshCw,
-                      label: "Refresh usage",
-                      size: "sm",
-                      priority: 1,
-                      loading: limits.busy,
-                      onSelect: limits.refresh,
-                    }),
-                  ]}
-                />
-              )}
-            </span>
-          }
-        />
-      ))}
+      <PlanRows engine={outside ? engineId : ""} />
     </ActivitySection>
   );
 }

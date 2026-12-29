@@ -30,7 +30,6 @@ import { openTerminalPath, resolveTerminalPath } from "./open_target";
 import type { Direction } from "./tile_layout";
 import { filesAPI } from "@/features/agents/context-panel/files/files_api";
 import { TerminalDraftAccess } from "./terminal_selection";
-import { ShellIdentityItems, type ShellIdentityActions } from "./ShellIdentityItems";
 
 const revealLabel = () =>
   isMacPlatform()
@@ -40,7 +39,8 @@ const revealLabel = () =>
       : "Show in file manager";
 
 // Commands are bound to this pane before the popup moves keyboard focus.
-export interface TerminalPaneActions extends ShellIdentityActions {
+export interface TerminalPaneActions {
+  clearTitle?(): void;
   split(direction: Direction): void;
   cycle?(backward: boolean): void;
   busy?: boolean;
@@ -211,7 +211,13 @@ export function TerminalContextMenu({
             {paneActions.rename ? (
               <MenuItem icon={Pencil} label="Rename pane" onSelect={choose(paneActions.rename)} />
             ) : null}
-            <ShellIdentityItems {...paneActions} />
+            {paneActions.clearTitle ? (
+              <MenuItem
+                icon={Eraser}
+                label="Clear pane title"
+                onSelect={choose(paneActions.clearTitle)}
+              />
+            ) : null}
           </>
         ) : null}
         {resolved && inside ? (

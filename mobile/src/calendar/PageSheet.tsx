@@ -11,7 +11,7 @@ import { openWebLink } from "@/model/web_link";
 /** A private page a Bot wrote. It reaches a Space only when its owner puts a copy in that Space's Library. */
 export function PageSheet({ open, pageId, onClose }: { open: boolean; pageId?: string; onClose: () => void }) {
   const page = useCalendar((state) => (pageId ? state.pagesById[pageId] : undefined));
-  const spaces = useChats((state) => state.spaces);
+  const { spaces, spaceId: here } = useChats();
   const { problem: missing, reload } = useLoaded(open && pageId ? pageId : "", () => useCalendar.getState().loadPage(pageId ?? ""));
   const { doing, problem, setProblem, run } = useDoing();
   const [publishing, setPublishing] = useState(false);
@@ -25,7 +25,7 @@ export function PageSheet({ open, pageId, onClose }: { open: boolean; pageId?: s
       setProblem(undefined);
     }
   }
-  const target = spaceId ?? spaces[0]?.id;
+  const target = spaceId ?? (here || undefined);
 
   const publish = () =>
     run("publish", async () => {

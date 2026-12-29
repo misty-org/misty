@@ -1,0 +1,16 @@
+{
+  "version": "1",
+  "reference": "misty-bot:1",
+  "files": {
+    "arm64": {
+      "url": "",
+      "sha256": "abb2c082239801f9fb268e6dff6834433fb039ef6473d6392e98cef958bd57d2",
+      "bytes": 566319616
+    },
+    "x86_64": {
+      "url": "",
+      "sha256": "949919303040d08f7ec0cee5660aef0c565a44a12032441dd4b0811b0e479b60",
+      "bytes": 573797376
+    }
+  }
+}

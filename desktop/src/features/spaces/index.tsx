@@ -4,6 +4,8 @@ export type * from "./list/spaces_store_types";
 export type * from "./list/realtime_types";
 export * from "./list/reference_mode";
 export * from "./list/use_spaces_store";
+export { spaceSharedWorkspaceEvent } from "./list/apply_realtime_event";
+export { spacesResyncEvent } from "./list/spaces_resync";
 export { useSpacesConnection } from "./list/spaces_connection";
 export { SpaceInvitationRedemption } from "./components/SpaceInvitationRedemption";
 
@@ -11,7 +13,7 @@ export { artifactGateway } from "./artifacts/artifact_gateway";
 export { spaceRequest, spacesAPI } from "./api/api";
 export { loadSpaceMembers } from "./chat/load_space_members";
 export { spaceNavigationName } from "@misty/work/spaces/space_lifecycle";
-export { refreshSpaceResource, useSpaceResource } from "./api/space_resource";
+export { refreshSpaceResource, setSpaceResource, useSpaceResource } from "./api/space_resource";
 export {
   onRealtimeMessage,
   onRealtimeOpen,
@@ -36,8 +38,8 @@ export { SpaceSectionView } from "./overview/SpaceSectionView";
 export { SpaceWindowBridge } from "./SpaceWindowBridge";
 export { setViewingPlace } from "./list/create_spaces_realtime_actions";
 export { useWindowSpace } from "./components/space-row/use_window_space";
-export { SpaceAvatar, spaceTone } from "./components/SpaceAvatar";
-export { SpaceBarMenu, SpacePresence } from "./components/space-row/SpaceBarItems";
+export { SpaceAvatar, spaceTone, useSpaceTint } from "./components/SpaceAvatar";
+export { SpacePresence } from "./components/space-row/SpaceBarItems";
 export { searchSpaceText, type SpaceSearchHit } from "./search/space_search";
 export { MessageContextPreview } from "./search/MessageContextPreview";
 
@@ -63,6 +65,7 @@ export { useSpaceThreads } from "./chat/sidebar/use_space_threads";
 export {
   useSpaceConversationList,
   useSpaceEveryoneUnread,
+  useSpacesConversations,
 } from "./chat/space_conversations_resource";
 export { ChatAvatar } from "./chat/components/ChatAvatar";
 export { useDirectChat } from "./chat/components/DirectChat";
@@ -81,15 +84,12 @@ export { conversationName, directPeer } from "./chat/sidebar/conversation_groups
 export { channelAudience } from "@misty/work/spaces/channel_audience";
 export { conversationPath, spaceChatPath } from "./chat/chat_route";
 export { spaceTasksPath } from "./tasks/tasks_route";
-export { useTeamListResource } from "./tasks/use_tasks";
+export { loadSpaceTeams, useTeamListResource } from "./tasks/use_tasks";
 export {
   followProjectCheckouts,
   useProjectRepositoryStore,
 } from "./tasks/project_repository_store";
 export type { SpaceTeam } from "@misty/work/tasks/task_types";
-export { remoteBotsPort, teamRequest } from "./chat/chat_agent_ports";
-export { beginTeamRequest } from "./chat/mention_runs";
-export { WorkbenchRequest } from "./chat/WorkbenchRequest";
 export { WorkDraftDialog } from "./tasks/WorkDraftDialog";
 export { useSpaceGallery } from "./search/use_space_gallery";
 export { kindIcon } from "./search/gallery_icons";
@@ -123,6 +123,5 @@ export { SpaceInvitations } from "./components/SpaceInvitations";
 export { projectRepositoryPort } from "./tasks/project_ports";
 export { SourceControlSection } from "./tasks/SourceControlSection";
 export { isPrivateAudience } from "@misty/work/spaces/channel_audience";
-export { UnifiedTasksPage } from "./tasks/UnifiedTasksPage";
 export { issueTemplateSource } from "./tasks/issue_templates";
 export { promptForDevice } from "./tasks/source_instructions";

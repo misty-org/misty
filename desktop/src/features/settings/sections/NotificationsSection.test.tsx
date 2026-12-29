@@ -11,11 +11,6 @@ const db = await vi.hoisted(async () =>
 );
 vi.mock("@/shared/platform/native_invoke", () => ({ invoke: db.invoke }));
 
-vi.mock("@/features/settings/mobile_push", () => ({
-  getPushCapability: vi.fn().mockResolvedValue("not-asked"),
-  requestPushPermission: vi.fn().mockResolvedValue("ready"),
-}));
-
 vi.mock("./PreferenceRow", () => ({
   PreferenceRow: () => null,
 }));

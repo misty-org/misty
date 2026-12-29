@@ -4,7 +4,8 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   MenuItem,
-  MenuTrigger,
+  PathLineButton,
+  DropdownMenuTrigger,
   Text,
   deviceIcons,
   type devicePlatform,
@@ -13,6 +14,7 @@ import {
   listReachableDevices,
   type DevicePickerRequirements,
 } from "@misty/work/devices/device_picker";
+import { trustedDevice } from "@misty/work/devices/device_rows";
 import { createDeviceTrustApi } from "@misty/work/devices/device_trust_api";
 import type { TrustedDeviceRecord } from "@misty/work/devices/device_trust_types";
 import { parseHostId } from "@misty/work/project/remote_folder";
@@ -23,8 +25,7 @@ import {
   resolveReachableThreadDevice,
   selectThreadDevice,
 } from "@/features/agents/composer_controls";
-import { useCurrentDeviceId } from "./bot_registry";
-import { fallbackTrustedDevices } from "./bot_card_draft";
+import { useCurrentDeviceId } from "@/features/account/remote_devices";
 
 export interface DeviceReadiness {
   canSend: boolean;
@@ -73,6 +74,7 @@ function folderHostRecord(folderHost: FolderHost): TrustedDeviceRecord {
   };
 }
 
+/** The computer a chat runs on, as the first part of the line under its message box. */
 export function WorkspaceDeviceMenu({
   scope,
   sessionId,
@@ -82,7 +84,6 @@ export function WorkspaceDeviceMenu({
   localDevice,
   trustedDevices: providedTrustedDevices,
   requirements,
-  iconOnly,
   disabled,
   onReadinessChange,
 }: {
@@ -96,7 +97,6 @@ export function WorkspaceDeviceMenu({
   localDevice: { platform: ReturnType<typeof devicePlatform>; label: string };
   trustedDevices?: readonly TrustedDeviceRecord[];
   requirements?: Omit<DevicePickerRequirements, "currentDesktopDeviceId">;
-  iconOnly: boolean;
   disabled: boolean;
   onReadinessChange?: (readiness: DeviceReadiness) => void;
 }) {
@@ -125,7 +125,7 @@ export function WorkspaceDeviceMenu({
     if (providedTrustedDevices) return providedTrustedDevices;
     if (loadedTrusted.length > 0) return loadedTrusted;
     if (folderHost) return [folderHostRecord(folderHost)];
-    if (hostRows.length > 0) return fallbackTrustedDevices(hostRows, currentDeviceId);
+    if (hostRows.length > 0) return hostRows.map(trustedDevice);
     return [
       {
         device_id: currentDeviceId || "local",
@@ -232,16 +232,15 @@ export function WorkspaceDeviceMenu({
 
   return (
     <DropdownMenu>
-      <MenuTrigger
-        label="Thread execution device"
-        chevron
-        icon={DeviceIcon}
-        value={iconOnly ? undefined : resolved.label}
-        iconOnly={iconOnly}
-        disabled={disabled}
-        className="[&_[data-platform-mark=apple]]:-translate-y-px"
-      />
-      <DropdownMenuContent align="start">
+      <DropdownMenuTrigger asChild>
+        <PathLineButton
+          aria-label={`Thread execution device: ${resolved.label}`}
+          icon={DeviceIcon}
+          label={resolved.label}
+          disabled={disabled}
+        />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" side="top">
         {reachable.length === 0 ? (
           <div className="px-2 py-2">
             <Text size="caption" tone="muted" wrap>

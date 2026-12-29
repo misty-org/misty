@@ -98,7 +98,7 @@ pub async fn project_program_icon(
             };
             let path = PathBuf::from(&program.path);
             Ok(ProgramIcon {
-                installed: ::files::fs::exists(&path),
+                installed: misty_core::files::fs::exists(&path),
                 icon: program_icon::icon_data_url(&path),
             })
         })

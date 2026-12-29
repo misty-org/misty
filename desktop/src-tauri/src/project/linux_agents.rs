@@ -103,7 +103,7 @@ impl Program {
         if let Some(built) = &self.built {
             return Ok(built.clone());
         }
-        let folder = protocol::paths::misty_root()
+        let folder = misty_core::protocol::paths::misty_root()
             .ok_or("Misty has no folder on this computer.")?
             .join("shared/linux-agents");
         let kept = folder.join(&self.sha256);

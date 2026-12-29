@@ -9,7 +9,7 @@ import { useMemo, useRef, useEffect, type ReactElement } from "react";
 import { FlatList, RefreshControl, type FlatListInstance } from "react-native";
 import { reasonOf } from "@/model/reason";
 import { me } from "@/model/chat_store";
-import { changeTask, isActive, useTaskPeople, useTasks } from "@/model/task_store";
+import { changeTask, isActive, isWholeSpace, teamsOf, useTaskPeople, useTasks } from "@/model/task_store";
 import { useOpened } from "@/shell/opened";
 import { TaskItem } from "../TaskItem";
 import { usePlanning } from "./use_planning";
@@ -35,8 +35,8 @@ export function useListGroups({ viewed, display, setup, scope, view }: TasksPage
     const isOpen = (group: TaskGroup) => folded.includes(group.key) === Boolean(group.read);
     const waits = (group: TaskGroup) => Boolean(group.read) && !(group.read === "archived" ? read.archived : read.finished);
     const groups = taskGroups(viewed, groupBy, {
-      teams: teams.filter((team) => isActive(team) && (scope === "all" || team.id === scope)),
-      labels: labels.filter((label) => scope === "all" || label.space_id === teams.find((team) => team.id === scope)?.space_id),
+      teams: teamsOf(scope, teams),
+      labels: labels.filter((label) => label.space_id === (isWholeSpace(scope) ? scope : teams.find((team) => team.id === scope)?.space_id)),
       projects,
       cycles,
       members,
@@ -140,7 +140,7 @@ export function ListPage({
     if (project_id === undefined && milestone_id === undefined && cycle_id === undefined) return undefined;
     const project = projects.find((item) => item.id === project_id || item.milestones.some((milestone) => milestone.id === milestone_id));
     const cycle = cycles.find((item) => item.id === cycle_id);
-    const teamId = cycle?.team_id ?? (scope === "all" ? project?.team_ids.find((id) => teams.some((team) => team.id === id && isActive(team))) : undefined);
+    const teamId = cycle?.team_id ?? (isWholeSpace(scope) ? project?.team_ids.find((id) => teams.some((team) => team.id === id && isActive(team))) : undefined);
     return { ...(teamId ? { team_id: teamId } : {}), project_id: project?.id, milestone_id: milestone_id || undefined, cycle_id: cycle?.id };
   };
   const actionOf = (group: TaskGroup) => {

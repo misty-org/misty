@@ -13,6 +13,7 @@ import { useChats } from "@/model/chat_store";
 import { changedAt, latest, useLibrary, versionCount } from "@/model/library_store";
 import type { FileVersion, LibraryFile } from "@/model/library_types";
 import { useTasks } from "@/model/task_store";
+import { PlaceRuleRow } from "@/permissions/PlaceRuleRow";
 import type { Pages, PagesNavigation } from "@/shell/pages";
 import { useCover } from "./contents";
 import { shareFile } from "./FileSheets";
@@ -92,6 +93,7 @@ function Details({ file }: { file: LibraryFile }) {
         </View>
       ) : null}
       <RowGroup>{facts.map(([label, value]) => <GroupRow key={label} label={label} value={value} />)}</RowGroup>
+      {file.open ? <PlaceRuleRow spaceId={file.spaceId} kind="page" placeId={file.id} fallbackPlaceId={file.notebookId} /> : null}
     </View>
   );
 }

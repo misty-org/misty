@@ -27,7 +27,7 @@ pub(crate) fn script() -> String {
 
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("misty-platform")
-        .js_init_script(script())
+        .initialization_script(script())
         .build()
 }
 

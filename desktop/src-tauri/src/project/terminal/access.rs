@@ -11,13 +11,13 @@ pub(super) fn check_open(
     attach_only: Option<bool>,
     replay: Option<bool>,
 ) -> Result<(), String> {
-    let private = protocol::private_terminal_id(id);
+    let private = misty_core::protocol::private_terminal_id(id);
     if scratch && !private {
         return Err(ELSEWHERE.into());
     }
     if private
-        && (!((scratch && protocol::valid_scratch_shell_id(id))
-            || (protocol::valid_agent_terminal_id(id) && !scratch && attach_only == Some(true)))
+        && (!((scratch && misty_core::protocol::valid_scratch_shell_id(id))
+            || (misty_core::protocol::valid_agent_terminal_id(id) && !scratch && attach_only == Some(true)))
             || !matches!(
                 (attach_only, replay),
                 (Some(true), _) | (Some(false), Some(false))
@@ -92,14 +92,14 @@ pub(super) async fn check_private_owner<R: tauri::Runtime>(
     webview: &tauri::Webview<R>,
     id: &str,
 ) -> Result<(), String> {
-    if !protocol::private_terminal_id(id) {
+    if !misty_core::protocol::private_terminal_id(id) {
         return Ok(());
     }
     let (owner, folder) = tracked()
         .get(id)
         .and_then(|t| Some((t.mode.clone()?, t.folder.clone())))
         .ok_or(ELSEWHERE)?;
-    if protocol::valid_agent_terminal_id(id) {
+    if misty_core::protocol::valid_agent_terminal_id(id) {
         return super::workspace_agent::verify_folder(webview, &owner, &folder).await;
     }
     require_project(webview, &owner, &folder).await

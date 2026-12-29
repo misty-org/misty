@@ -15,9 +15,10 @@ export function platform(): string {
   return published()?.platform ?? guessedPlatform();
 }
 
-/** The Browser runs only where Chromium has its sandbox, which is the Mac build so far. */
+/** The Browser runs across all desktop platforms (macOS, Windows, Linux) via sandboxed CEF. */
 export function browserAvailable(): boolean {
-  return platform() === "macos";
+  const os = platform();
+  return os === "macos" || os === "windows" || os === "linux";
 }
 
 export function arch(): string {

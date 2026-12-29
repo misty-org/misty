@@ -4,7 +4,6 @@ mod page_media;
 mod pages;
 mod site_data;
 
-#[cfg(desktop)]
 pub(crate) use crate::browser::cef_commands::{
     __cmd__browser_devtools_toggle, __cmd__browser_download_control, __cmd__browser_downloads_list,
     __cmd__browser_extension_install_web_store, __cmd__browser_extension_set_enabled,
@@ -21,16 +20,13 @@ pub(crate) use crate::browser::cef_commands::{
     browser_extension_set_enabled, browser_extension_set_pinned, browser_extension_uninstall,
     browser_extensions_list, browser_webstore_sync_state,
 };
-#[cfg(desktop)]
 pub(crate) use crate::browser::cef_commands::{
     __cmd__browser_tab_control, __tauri_command_name_browser_tab_control, browser_tab_control,
 };
-#[cfg(desktop)]
 pub(crate) use crate::browser::search_suggest::{
     __cmd__browser_search_suggest, __tauri_command_name_browser_search_suggest,
     browser_search_suggest,
 };
-#[cfg(desktop)]
 pub(crate) use crate::browser::web_history::{
     __cmd__browser_history_forget, __cmd__browser_history_list, __cmd__browser_history_record,
     __cmd__browser_history_suggest, __cmd__browser_history_title,

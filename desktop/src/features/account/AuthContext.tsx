@@ -31,7 +31,7 @@ export type { AuthContextValue } from "./sessions/auth_session";
 import { AuthContext } from "./sessions/auth_state";
 export { useAuth } from "./sessions/auth_state";
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const nativeUser = useNativeSessionStore((state) => state.status?.current_user ?? null);
+  const nativeUser = useNativeSessionStore((state) => state.status?.currentUser ?? null);
   const [user, setUserState] = useState<AuthUser | null>(() => {
     const initial = readInitialUser();
     useUserStore.getState().setAccountId(initial?.id ?? "");
