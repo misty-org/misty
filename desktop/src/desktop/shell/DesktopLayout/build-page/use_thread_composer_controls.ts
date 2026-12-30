@@ -60,9 +60,9 @@ export function useThreadComposerControls({
     onSelectEngine: (next) => updateBuildThread(scope, thread.id, { engine: next }, false),
   });
 
-  // A thread made without an agent, such as one for a folder that was dropped here, asks for it at once.
+  // A thread that still has no usable agent asks for one once its engines load.
   const askedForModel = useRef(false);
-  const lacksModel = asksForModel && !thread.engine && !thread.started && engineOptions.length > 0;
+  const lacksModel = asksForModel && !engine && !thread.started && engineOptions.length > 0;
   useEffect(() => {
     if (!lacksModel || askedForModel.current) return;
     const frame = requestAnimationFrame(() => {

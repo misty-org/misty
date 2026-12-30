@@ -2,6 +2,7 @@ import {
   activeLayoutView,
   appendTab,
   emptyTab,
+  isEmptyTab,
   layoutTabs,
   activateTab,
   singleViewTab,
@@ -13,7 +14,7 @@ import {
   findDockLeaf,
   mapDockLeaf,
 } from "@/features/app-windows/panes/dock_tree";
-import type { WorkspaceGroupKey, WorkspaceLayout } from "./workspace_views";
+import type { WorkspaceGroupKey, WorkspaceLayout, WorkspaceTab } from "./workspace_views";
 import {
   canCloseWorkspaceView,
   lastUsedUpdatesForView,
@@ -26,6 +27,7 @@ import {
   rememberClosedWorkspaceView,
   restoreClosedWorkspaceItem,
 } from "./closed_workspace_items";
+import { pageOfTab, sameTabStrip } from "./pages";
 import { maxWorkspacePanes } from "./workspace_views";
 import type { StoreApi } from "zustand";
 import type { WorkspaceStore } from "./use_workspace_store";
@@ -39,6 +41,8 @@ export function workspaceTabActions(
   | "focusPane"
   | "focusView"
   | "selectTab"
+  | "moveTab"
+  | "separateTabSplits"
   | "closeTab"
   | "closeView"
   | "reopenClosedView"
@@ -112,6 +116,71 @@ export function workspaceTabActions(
       else set(withLayout(current, activateTab(current.layout, id)));
       return view;
     },
+    moveTab: (id, toIndex, subsetIds) => {
+      const current = get();
+      const tabs = layoutTabs(current.layout);
+      const from = tabs.findIndex((tab) => tab.id === id);
+      if (from < 0) return false;
+      const moving = tabs[from]!;
+      if (subsetIds && subsetIds.length > 0) {
+        const subset = subsetIds.filter((candidate) => candidate !== id);
+        const clamped = Math.max(0, Math.min(toIndex, subset.length));
+        const nextTabs = tabs.filter((tab) => tab.id !== id);
+        const anchorId = subset[clamped];
+        let insertAt = nextTabs.length;
+        if (anchorId) {
+          const idx = nextTabs.findIndex((tab) => tab.id === anchorId);
+          if (idx >= 0) insertAt = idx;
+        } else if (subset.length > 0) {
+          const lastIdx = nextTabs.findIndex((tab) => tab.id === subset[subset.length - 1]);
+          if (lastIdx >= 0) insertAt = lastIdx + 1;
+        }
+        nextTabs.splice(insertAt, 0, moving);
+        set(
+          withLayout(
+            current,
+            activateTab({ ...current.layout, tabs: nextTabs }, current.layout.activeTabId ?? id),
+          ),
+        );
+        return true;
+      }
+      const nextTabs = tabs.filter((tab) => tab.id !== id);
+      const clamped = Math.max(0, Math.min(toIndex, nextTabs.length));
+      nextTabs.splice(clamped, 0, moving);
+      set(
+        withLayout(
+          current,
+          activateTab({ ...current.layout, tabs: nextTabs }, current.layout.activeTabId ?? id),
+        ),
+      );
+      return true;
+    },
+    separateTabSplits: (id) => {
+      const current = get();
+      const tabs = layoutTabs(current.layout);
+      const at = tabs.findIndex((tab) => tab.id === id);
+      if (at < 0) return false;
+      const target = tabs[at]!;
+      const panes = dockLeaves(target.root);
+      if (panes.length < 2) return false;
+      const separated = panes.map((pane, idx) => {
+        const view = pane.views.find((v) => v.id === pane.activeViewId) ?? pane.views[0]!;
+        return idx === 0
+          ? { id: target.id, root: pane, focusedPaneId: pane.id }
+          : singleViewTab(view);
+      });
+      const focusedIndex = Math.max(
+        0,
+        panes.findIndex((pane) => pane.id === target.focusedPaneId),
+      );
+      const nextTabs = [...tabs.slice(0, at), ...separated, ...tabs.slice(at + 1)];
+      const activeId =
+        current.layout.activeTabId === id
+          ? (separated[focusedIndex]?.id ?? separated[0]!.id)
+          : (current.layout.activeTabId ?? separated[0]!.id);
+      set(withLayout(current, activateTab({ ...current.layout, tabs: nextTabs }, activeId)));
+      return true;
+    },
     closeTab: (id) => {
       if (!canCloseWorkspaceView()) return false;
       const current = get(),
@@ -120,15 +189,29 @@ export function workspaceTabActions(
       if (!closing || dockTreeViews(closing.root).some((view) => !canCloseWorkspaceView(view)))
         return false;
       const view = activeLayoutView(closing);
-      let remaining = tabs.filter((tab) => tab.id !== id);
-      if (!remaining.length) remaining = [emptyTab()];
-      const next =
-        remaining.find((tab) => tab.id === current.layout.activeTabId) ??
-        [...remaining].sort(
-          (a, b) =>
-            Math.max(...dockTreeViews(b.root).map((view) => view.lastFocusedAt)) -
-            Math.max(...dockTreeViews(a.root).map((view) => view.lastFocusedAt)),
-        )[0];
+      const closingActive = closing.id === current.layout.activeTabId;
+      let remaining = tabs.filter((tab) => tab.id !== id && !isEmptyTab(tab));
+      const closingPage = pageOfTab(closing);
+      const sameStripRemaining = closingPage
+        ? remaining.filter((tab) => sameTabStrip(pageOfTab(tab), closingPage))
+        : [];
+      let next: WorkspaceTab;
+      if (!remaining.length) {
+        next = emptyTab();
+        remaining = [next];
+      } else if (closingActive && closingPage && !sameStripRemaining.length) {
+        next = emptyTab();
+        remaining = [...remaining, next];
+      } else {
+        const pool = sameStripRemaining.length ? sameStripRemaining : remaining;
+        next =
+          remaining.find((tab) => tab.id === current.layout.activeTabId) ??
+          [...pool].sort(
+            (a, b) =>
+              Math.max(...dockTreeViews(b.root).map((view) => view.lastFocusedAt)) -
+              Math.max(...dockTreeViews(a.root).map((view) => view.lastFocusedAt)),
+          )[0]!;
+      }
       set({
         ...withLayout(current, activateTab({ ...current.layout, tabs: remaining }, next.id)),
         closedItems: view

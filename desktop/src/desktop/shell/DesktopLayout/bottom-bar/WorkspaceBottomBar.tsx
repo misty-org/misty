@@ -34,8 +34,8 @@ const items = Object.fromEntries(
   }),
 ) as Record<BottomBarItemId, BarItem>;
 
-const technical: BottomBarItemId[] = ["usage", "awake", "resources", "machines", "attention"];
-const pinned = new Set<BottomBarItemId>(["usage", "attention"]);
+const technical: BottomBarItemId[] = ["usage", "awake", "resources", "machines"];
+const pinned = new Set<BottomBarItemId>(["usage"]);
 
 const homeSide = (id: BottomBarItemId): Side =>
   bottomBarDefaults.start.includes(id) ? "start" : "end";
@@ -119,7 +119,6 @@ export const WorkspaceBottomBar = memo(function WorkspaceBottomBar(props: {
           style={{ gridColumn: props.gridColumn, gridRow: 4 }}
           menu={menu}
           usage={eligible("usage") && visible("usage") && items.usage.node}
-          center={eligible("attention") && visible("attention") && items.attention.node}
           start={<>{bar("start")}</>}
           end={
             <>

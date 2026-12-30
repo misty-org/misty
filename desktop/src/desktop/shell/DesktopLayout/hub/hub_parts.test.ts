@@ -3,13 +3,13 @@ import { hubPlace } from "./hub_parts";
 
 it("reads the part, its list and the section a link asked for", () => {
   expect(hubPlace("/hub")).toEqual({ part: "extensions", view: "installed", at: undefined });
-  expect(hubPlace("/hub?part=devices&at=mobile-pairing")).toEqual({
-    part: "devices",
+  expect(hubPlace("/hub?part=storage&at=files-s3")).toEqual({
+    part: "storage",
     view: "installed",
-    at: "mobile-pairing",
+    at: "files-s3",
   });
   expect(hubPlace("/hub?part=extensions&at=mcp-servers").view).toBe("servers");
-  expect(hubPlace("/hub?at=server").part).toBe("server");
+  expect(hubPlace("/hub?at=maintenance").part).toBe("health");
   expect(hubPlace("/hub?at=worktrees&row=Managed+worktrees")).toMatchObject({
     part: "git",
     at: "worktrees",

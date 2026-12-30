@@ -135,7 +135,25 @@ pub struct SessionPaths {
     pub log: PathBuf,
 }
 
+/// What a background program wrote about itself in its `host.json` when it started.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+pub struct RunningHost {
+    pub pid: u32,
+    pub version: String,
+    pub protocol: u32,
+    pub started_at_ms: u64,
+}
+
 impl SessionPaths {
+    /// The background program that runs, or the last one when it ended without cleaning up.
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "the host's own file in its session folder, which no grant covers"
+    )]
+    pub fn running_host(&self) -> Option<RunningHost> {
+        serde_json::from_slice(&std::fs::read(&self.info).ok()?).ok()
+    }
+
     pub fn new(misty_root: &Path, channel: &str, session: &str) -> Result<Self, String> {
         validate_name(session)?;
         validate_name(channel).map_err(|error| error.replacen("session", "channel", 1))?;

@@ -14,6 +14,7 @@ import {
 } from "./backdrop_video";
 import { hasWallpaperEffects, useWallpaperEffects } from "./wallpaper_effects";
 import { WallpaperEffectsOverlay } from "./WallpaperEffectsOverlay";
+import { ScreensaverOffice } from "./ScreensaverOffice";
 
 const backdropMaxStrength = 0.4;
 const backdropCurve = 1.5;
@@ -38,6 +39,8 @@ export function ContentBackdropLayer({
   const name = useContentBackdrop((state) => state.name);
   const opacity = useContentBackdrop((state) => state.opacity);
   const idlePauseSeconds = useContentBackdrop((state) => state.idlePauseSeconds);
+  const previewNonce = useContentBackdrop((state) => state.previewNonce);
+  const lastPreviewNonceRef = useRef(previewNonce);
   const fx = useWallpaperEffects();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -199,11 +202,8 @@ export function ContentBackdropLayer({
     };
 
     const scheduleIdlePause = () => {
-      if (
-        idlePauseSeconds <= 0 ||
-        intentionallyPausedRef.current ||
-        idleTimerRef.current !== null
-      ) {
+      clearIdleTimer();
+      if (idlePauseSeconds <= 0 || intentionallyPausedRef.current) {
         return;
       }
       idleTimerRef.current = window.setTimeout(() => {
@@ -212,11 +212,21 @@ export function ContentBackdropLayer({
       }, idlePauseSeconds * 1_000);
     };
 
+    let lastActivityReset = 0;
+    const resetActivity = () => {
+      if (intentionallyPausedRef.current) return;
+      const now = Date.now();
+      if (now - lastActivityReset < 1_000) return;
+      lastActivityReset = now;
+      scheduleIdlePause();
+      ensurePlaying();
+    };
+
     const onVisibilityChange = () => {
       if (document.hidden) {
         scheduleIdlePause();
       } else if (!intentionallyPausedRef.current) {
-        clearIdleTimer();
+        scheduleIdlePause();
         ensurePlaying();
       }
     };
@@ -227,13 +237,14 @@ export function ContentBackdropLayer({
 
     const onFocusOrShow = () => {
       if (intentionallyPausedRef.current) return;
-      clearIdleTimer();
+      scheduleIdlePause();
       ensurePlaying();
     };
 
     const onPointerDown = () => {
       if (intentionallyPausedRef.current) return;
-      clearIdleTimer();
+      lastActivityReset = Date.now();
+      scheduleIdlePause();
       ensurePlaying();
     };
 
@@ -244,13 +255,14 @@ export function ContentBackdropLayer({
         resumeFromIdle();
         return;
       }
-      clearIdleTimer();
+      lastActivityReset = Date.now();
+      scheduleIdlePause();
       ensurePlaying();
     };
 
     if (!intentionallyPausedRef.current) {
       ensurePlaying();
-      if (document.hidden || !document.hasFocus()) scheduleIdlePause();
+      scheduleIdlePause();
     }
 
     document.addEventListener("visibilitychange", onVisibilityChange);
@@ -259,6 +271,8 @@ export function ContentBackdropLayer({
     window.addEventListener("pageshow", onFocusOrShow);
     window.addEventListener("pagehide", persistPosition);
     window.addEventListener("beforeunload", persistPosition);
+    window.addEventListener("pointermove", resetActivity, { passive: true });
+    window.addEventListener("wheel", resetActivity, { passive: true });
     window.addEventListener("pointerdown", onPointerDown, { capture: true });
     window.addEventListener("keydown", onKeyDown, { capture: true });
     return () => {
@@ -270,10 +284,18 @@ export function ContentBackdropLayer({
       window.removeEventListener("pageshow", onFocusOrShow);
       window.removeEventListener("pagehide", persistPosition);
       window.removeEventListener("beforeunload", persistPosition);
+      window.removeEventListener("pointermove", resetActivity);
+      window.removeEventListener("wheel", resetActivity);
       window.removeEventListener("pointerdown", onPointerDown, { capture: true });
       window.removeEventListener("keydown", onKeyDown, { capture: true });
     };
   }, [activeVideo, clearIdleTimer, enterIdlePause, idlePauseSeconds, name, resumeFromIdle, url]);
+
+  useEffect(() => {
+    if (previewNonce === lastPreviewNonceRef.current) return;
+    lastPreviewNonceRef.current = previewNonce;
+    enterIdlePause();
+  }, [enterIdlePause, previewNonce]);
 
   useEffect(() => {
     setBrowserWebviewsSuspended(idlePaused, "backdrop-screensaver");
@@ -396,7 +418,9 @@ export function ContentBackdropLayer({
           <WallpaperEffectsOverlay fx={fx} />
         </div>
       ) : null}
-      <BackdropIdleOverlay open={idlePaused} onResume={resumeFromIdle} />
+      <BackdropIdleOverlay open={idlePaused} onResume={resumeFromIdle}>
+        {idlePaused ? <ScreensaverOffice /> : null}
+      </BackdropIdleOverlay>
     </>
   );
 }

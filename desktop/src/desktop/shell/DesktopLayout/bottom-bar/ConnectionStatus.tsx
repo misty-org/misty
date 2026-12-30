@@ -35,7 +35,7 @@ import {
   thisComputerDeviceId,
   useAwakeStatus,
 } from "@/features/agents";
-import { openHubSection } from "@/shared/lib/hub_route";
+import { openDevicesDialog } from "@/shared/lib/devices_dialog";
 import { useSpacesConnection } from "@/features/spaces";
 import { SyncStatusPanelContent, SyncStatusPopover, useSyncSummary } from "@/features/sync";
 import { hasTauriInternals } from "@/shared/platform/tauri";
@@ -248,7 +248,7 @@ function ComputerMenu({ onCloseInspector }: { onCloseInspector?: () => void }) {
           onClick={() => {
             setOpen(false);
             onCloseInspector?.();
-            openHubSection("connections");
+            openDevicesDialog("connections");
           }}
         >
           Manage computers

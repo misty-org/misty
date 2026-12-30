@@ -9,7 +9,6 @@ const deepLinkPrefixes = [
   routes.chats,
   routes.library,
   routes.bots,
-  routes.office,
   routes.automations,
   routes.calendar,
   routes.hub,

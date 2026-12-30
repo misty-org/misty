@@ -1,4 +1,4 @@
-//! What Codex needs beyond the shared session in `live_runs`.
+//! What Codex needs beyond what `ticket_start` makes for all.
 
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -11,8 +11,8 @@ use misty_agents::engine::items::Attachment;
 use serde_json::{json, Value};
 
 use super::gate_policy;
-use super::live_runs::{mode_of, Launch, Prepared};
 use super::modes::ModeKind;
+use super::ticket_start::{mode_of, Launch, Prepared};
 
 const FRAMES: [&str; 2] = [
     "account/rateLimits/updated",

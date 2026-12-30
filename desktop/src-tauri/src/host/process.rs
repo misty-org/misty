@@ -1,11 +1,3 @@
-pub fn account_of(body: &serde_json::Value) -> String {
-    body["account"]
-        .as_str()
-        .filter(|id| id.len() <= 128)
-        .unwrap_or_default()
-        .to_owned()
-}
-
 pub fn grants_of(
     folder: Option<std::path::PathBuf>,
     lent: Vec<crate::agents::file_grants::Grant>,
@@ -45,23 +37,6 @@ pub(crate) fn run_grants(
     grants_of(crate::engines::runs::folder_of(run_id), lent)
 }
 
-pub fn notes_of(body: &serde_json::Value) -> Vec<misty_core::protocol::RunNote> {
-    let mut notes = Vec::new();
-    if let Some(engine) = body["engine"]["id"].as_str().filter(|id| !id.is_empty()) {
-        notes.push(misty_core::protocol::RunNote::Engine(engine.to_owned()));
-    }
-    if let Some(agent) = body["agent"]["name"]
-        .as_str()
-        .filter(|name| !name.trim().is_empty())
-    {
-        notes.push(misty_core::protocol::RunNote::Agent(
-            agent.trim().chars().take(80).collect(),
-        ));
-    }
-    notes.push(misty_core::protocol::RunNote::Request(body.to_string()));
-    notes
-}
-
 #[cfg(test)]
 mod tests {
 
@@ -96,28 +71,5 @@ mod tests {
             ]
         );
         assert!(grants_of(None, Vec::new()).is_empty());
-    }
-
-    #[test]
-    fn a_runs_account_and_notes_come_from_its_request() {
-        let body = serde_json::json!({
-            "account": "acct",
-            "conversation_id": "thread-1",
-            "agent": { "name": " Scout " },
-            "engine": { "id": "claude" },
-        });
-        assert_eq!(account_of(&body), "acct");
-        let notes = notes_of(&body);
-        assert_eq!(
-            notes[0],
-            misty_core::protocol::RunNote::Engine("claude".into())
-        );
-        assert_eq!(
-            notes[1],
-            misty_core::protocol::RunNote::Agent("Scout".into())
-        );
-        assert!(
-            matches!(&notes[2], misty_core::protocol::RunNote::Request(raw) if raw.contains("thread-1"))
-        );
     }
 }

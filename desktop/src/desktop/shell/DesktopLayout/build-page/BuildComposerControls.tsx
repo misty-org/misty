@@ -15,6 +15,7 @@ import {
   chatEffort,
   useChatChoices,
   useComposerChoices,
+  useEngineLastModels,
   useEngineSpeed,
   useModelEfforts,
 } from "@/features/agents/composer_controls";
@@ -73,6 +74,9 @@ export function useBuildComposerExtras({
   );
 
   const activeModels = activeEngine ? modelsByEngine?.[activeEngine] : undefined;
+  const savedModel = useEngineLastModels((state) =>
+    activeEngine ? state.byEngine[activeEngine] : undefined,
+  );
   const activeSelection = useMemo(() => {
     if (!activeEngine) {
       return {
@@ -92,7 +96,8 @@ export function useBuildComposerExtras({
         currentModel: undefined as EngineModel | undefined,
       };
     }
-    const currentId = usablePick(activeEngine, activeModels, choices.model || "");
+    const preferredModel = choices.model || (!thread.started ? savedModel : "") || "";
+    const currentId = usablePick(activeEngine, activeModels, preferredModel);
     const { current, value: modelId, label } = shownModel(activeModels, currentId);
     const efforts = modelEfforts(activeEngine, current);
     const effort = efforts.length
@@ -110,7 +115,15 @@ export function useBuildComposerExtras({
       efforts,
       currentModel: current,
     };
-  }, [activeEngine, activeEngineLabel, activeModels, choices.effort, choices.model]);
+  }, [
+    activeEngine,
+    activeEngineLabel,
+    activeModels,
+    choices.effort,
+    choices.model,
+    savedModel,
+    thread.started,
+  ]);
 
   const speed = useEngineSpeed(hostId ? undefined : activeEngine, activeSelection.currentModel);
 
@@ -141,6 +154,9 @@ export function useBuildComposerExtras({
           model: parsed.modelId,
           effort: level,
         });
+        if (parsed.modelId) {
+          useEngineLastModels.getState().remember(parsed.engine, parsed.modelId);
+        }
         if (parsed.modelId && level) {
           useModelEfforts.getState().remember(parsed.engine, parsed.modelId, level);
         }

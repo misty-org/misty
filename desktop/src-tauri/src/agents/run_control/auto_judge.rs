@@ -852,7 +852,7 @@ pub(crate) async fn evaluate(store: &Store, req: &AutoJudgeRequest) -> AutoJudge
     outcome
 }
 
-/// Hookup helper for engine-native gate prompts (e.g., `live_runs::MistyGate::decide`) when a
+/// Hookup helper for engine-native gate prompts (e.g., `ticket_gate::decide`) when a
 /// run is executing in `ModeKind::Auto`.
 pub(crate) async fn evaluate_engine_gate(
     store: &Store,

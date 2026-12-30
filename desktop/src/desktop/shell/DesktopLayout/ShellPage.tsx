@@ -22,9 +22,6 @@ const EverySpaceCalendar = lazy(() =>
   import("./panes/EverySpaceCalendar").then((m) => ({ default: m.EverySpaceCalendar })),
 );
 const BotsPage = lazy(() => import("./bots/BotsPage").then((m) => ({ default: m.BotsPage })));
-const OfficePage = lazy(() =>
-  import("./office/OfficePage").then((m) => ({ default: m.OfficePage })),
-);
 const WorkflowsPage = lazy(() =>
   import("./workflows/WorkflowsPage").then((m) => ({ default: m.WorkflowsPage })),
 );
@@ -66,7 +63,6 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
       // A shared workspace, a shared Build chat, a Bot, Tasks and Calendar name their own tab.
       workbench: shared || sharedBuildChatId ? "" : (thread?.title ?? "Build"),
       bots: "",
-      office: "Office",
       automations: "Automations",
       skills: "Skills",
       "agent-tasks": "",
@@ -110,8 +106,6 @@ export function ShellPage({ tab, page }: { tab: WorkspaceView; page: DesktopPage
           <TasksTab key={scope} account={account} scope={scope} space={space} />
         ) : page === "bots" ? (
           <BotsPage route={tab.route} tabId={tab.id} />
-        ) : page === "office" ? (
-          <OfficePage key={scope} account={account} scope={scope} />
         ) : page === "automations" ? (
           <WorkflowsPage route={tab.route} tabId={tab.id} />
         ) : shared ? (

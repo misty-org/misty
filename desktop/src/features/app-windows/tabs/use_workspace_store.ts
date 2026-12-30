@@ -36,8 +36,11 @@ export interface WorkspaceStore extends WorkspaceWindowsState {
   newTab: (route?: string) => WorkspaceView;
   navigatePane: (delta: number, paneId?: string) => WorkspaceView | null;
   selectTab: (id: string) => WorkspaceView | null;
+  moveTab: (id: string, toIndex: number, subsetIds?: readonly string[]) => boolean;
+  separateTabSplits: (id: string) => boolean;
   closeTab: (id: string) => boolean;
   keepOnePerPage: () => void;
+  unpackPaneViews: () => void;
   openSurface: (request: OpenWorkspaceSurfaceRequest) => WorkspaceView;
   openSidebarDestination: (request: OpenWorkspaceSurfaceRequest) => WorkspaceView | null;
   openDestination: (request: OpenWorkspaceSurfaceRequest) => WorkspaceView;

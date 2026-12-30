@@ -268,7 +268,13 @@ pub(crate) async fn begin(
         for dropped in state.current + 1..=state.last {
             let _ = misty_core::files::fs::remove_dir_all(dir.join(dropped.to_string()));
         }
-        let n = state.current + 1;
+        // A turn that had to wait again after it was made ready is still the same turn.
+        let newest: TurnRecord = read_json(&dir.join(state.current.to_string()).join(TURN));
+        let n = if newest.run_id == run {
+            state.current
+        } else {
+            state.current + 1
+        };
         let turn_dir = dir.join(n.to_string());
         let _ = misty_core::files::fs::remove_dir_all(&turn_dir);
         write_json(

@@ -64,21 +64,24 @@ export const useComposerChoices = create<ComposerChoicesState>((set, get) => ({
   },
 }));
 
-function normalizeEfforts(stored: unknown): Record<string, string> {
-  const outer = (stored ?? {}) as { state?: { byModel?: unknown } };
-  const source = (outer.state?.byModel ?? stored) as Record<string, unknown>;
-  const byModel: Record<string, string> = {};
-  if (!source || typeof source !== "object") return byModel;
-  for (const [key, effort] of Object.entries(source)) {
-    if (typeof effort === "string") byModel[key] = effort;
+function normalizeStringMap(
+  stored: unknown,
+  nestedKey: "byModel" | "byEngine",
+): Record<string, string> {
+  const outer = (stored ?? {}) as { state?: Record<string, unknown> };
+  const source = (outer.state?.[nestedKey] ?? stored) as Record<string, unknown>;
+  const map: Record<string, string> = {};
+  if (!source || typeof source !== "object") return map;
+  for (const [key, value] of Object.entries(source)) {
+    if (typeof value === "string" && value) map[key] = value;
   }
-  return byModel;
+  return map;
 }
 
 const savedEfforts = createDeviceSetting<Record<string, string>>({
   scope: "model-efforts",
   defaults: {},
-  normalize: normalizeEfforts,
+  normalize: (stored) => normalizeStringMap(stored, "byModel"),
 });
 
 export const useModelEfforts = create<{
@@ -98,6 +101,47 @@ savedEfforts.subscribe((state) => useModelEfforts.setState({ byModel: state.valu
 export function rememberedEffort(engine: string | undefined, model: string): string | undefined {
   if (!engine || !model) return undefined;
   return useModelEfforts.getState().byModel[`${engine}:${model}`];
+}
+
+const savedModels = createDeviceSetting<Record<string, string>>({
+  scope: "engine-last-models",
+  defaults: {},
+  normalize: (stored) => normalizeStringMap(stored, "byEngine"),
+});
+
+export const useEngineLastModels = create<{
+  byEngine: Record<string, string>;
+  remember(engine: string, model: string): void;
+}>()((set) => ({
+  byEngine: savedModels.getState().value,
+  remember: (engine, model) => {
+    if (!engine || !model) return;
+    set((state) => ({ byEngine: { ...state.byEngine, [engine]: model } }));
+    savedModels.getState().set((current) => ({ ...current, [engine]: model }));
+  },
+}));
+
+savedModels.subscribe((state) => useEngineLastModels.setState({ byEngine: state.value }));
+
+export function rememberedModel(engine: string | undefined): string | undefined {
+  if (!engine) return undefined;
+  return useEngineLastModels.getState().byEngine[engine];
+}
+
+/** Seeds a newly created chat with the last-used model and effort for its engine. */
+export function seedEngineChoices(
+  account: string,
+  conversationId: string,
+  engine: string | undefined,
+): void {
+  if (!engine || !conversationId) return;
+  const model = rememberedModel(engine);
+  if (!model) return;
+  const effort = rememberedEffort(engine, model);
+  useComposerChoices.getState().choose(account, conversationId, {
+    model,
+    ...(effort ? { effort } : {}),
+  });
 }
 
 export function useChatChoices(conversationId: string | undefined): ComposerChoices {

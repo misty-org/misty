@@ -1,29 +1,13 @@
-import { useRef, useState } from "react";
 import { browserAvailable } from "@/shared/platform/os";
-import {
-  Bot,
-  Building2,
-  CalendarClock,
-  CalendarDays,
-  Folder,
-  Globe,
-  Hammer,
-  Inbox,
-  MessagesSquare,
-  PanelsTopLeft,
-  Search,
-  Waypoints,
-} from "lucide-react";
+import { CalendarDays, Folder, Globe, Hammer, MessagesSquare, Waypoints } from "lucide-react";
 import { AppRail, RailAudioControls, spaceIcons, type AppRailItem } from "@misty/ui";
 import { useSpaceWindowStore, type WorkspaceView } from "@/features/app-windows";
 import { spaceArtifactsPath } from "@/features/spaces";
-import { useShortcutHandler, useShortcutLabel } from "@/features/shortcuts";
+import { useShortcutHandler } from "@/features/shortcuts";
 import { createDeviceSettingMap } from "@/shared/lib/device_setting_map";
 import { useShellUnread } from "@/desktop/shell/DesktopLayout/bottom-bar/StatusActions";
 import { NowPlayingButton } from "@/desktop/shell/DesktopLayout/bottom-bar/NowPlayingButton";
 import { useBotsCount } from "@/desktop/shell/DesktopLayout/bots/bot_chats";
-import { InboxPopoverHost, useInboxState } from "@/desktop/shell/DesktopLayout/inbox/InboxButton";
-import { useSearchDialog } from "@/desktop/shell/DesktopLayout/search/search_store";
 import { useWorkflowsWaiting } from "@/desktop/shell/DesktopLayout/workflows/workflows_waiting";
 import { CallAudioControls } from "@/features/voice";
 import {
@@ -74,17 +58,6 @@ export function FeatureRail({
   const unread = useShellUnread();
   const botsWaiting = useBotsCount();
   const workflowsWaiting = useWorkflowsWaiting().length;
-  const inbox = useInboxState();
-  const [inboxOpen, setInboxOpen] = useState(false);
-  const inboxAnchorRef = useRef<{ getBoundingClientRect(): DOMRect }>({
-    getBoundingClientRect: () =>
-      (
-        document.querySelector('[data-app-rail-item="inbox"]') ??
-        document.querySelector('[data-app-rail-item="more"]') ??
-        document.body
-      ).getBoundingClientRect(),
-  });
-  const searchShortcut = useShortcutLabel("app.command_palette");
   const inward = side === "left" ? "right" : "left";
   const open = (route: string) => revealPage(route, onOpen);
   const tasksPath = globalPagePath("agent-tasks");
@@ -92,36 +65,20 @@ export function FeatureRail({
   const filesPath = globalPagePath("files");
   useShortcutHandler("app.open_files", () => open(filesPath), true);
 
+  const buildWaiting = botsWaiting + workflowsWaiting;
+
   const items: AppRailItem[] = [
     {
       id: "work",
       label: "Build",
       icon: <Hammer />,
-      active: section === "work",
+      count: buildWaiting,
+      active:
+        section === "work" ||
+        section === "bots" ||
+        section === "tasks" ||
+        section === "automations",
       onSelect: () => openSurface("workbench"),
-    },
-    {
-      id: "bots",
-      label: "Bots",
-      icon: <Bot />,
-      count: botsWaiting,
-      active: section === "bots",
-      onSelect: () => open(globalPagePath("bots")),
-    },
-    {
-      id: "office",
-      label: "Office",
-      icon: <Building2 />,
-      active: section === "office",
-      onSelect: () => open(globalPagePath("office")),
-    },
-    {
-      id: "automations",
-      label: "Automations",
-      icon: <CalendarClock />,
-      count: workflowsWaiting,
-      active: section === "automations",
-      onSelect: () => open(globalPagePath("automations")),
     },
     ...(browserAvailable()
       ? [
@@ -149,13 +106,6 @@ export function FeatureRail({
       onSelect: () => open(globalPagePath("calendar")),
     },
     {
-      id: "tasks",
-      label: "Tasks",
-      icon: <PanelsTopLeft />,
-      active: section === "tasks",
-      onSelect: () => open(tasksPath),
-    },
-    {
       id: "chats",
       label: "Social",
       icon: <MessagesSquare />,
@@ -169,21 +119,6 @@ export function FeatureRail({
       icon: <spaceIcons.artifacts />,
       active: section === "library",
       onSelect: () => open(spaceId ? spaceArtifactsPath(spaceId) : "/library"),
-    },
-    {
-      id: "search",
-      label: "Search",
-      icon: <Search />,
-      shortcut: searchShortcut,
-      onSelect: () => useSearchDialog.getState().setOpen(true),
-    },
-    {
-      id: "inbox",
-      label: "Inbox",
-      icon: <Inbox />,
-      count: inbox.count,
-      pressed: inboxOpen,
-      onSelect: () => setInboxOpen((prev) => !prev),
     },
     {
       id: "hub",
@@ -207,36 +142,26 @@ export function FeatureRail({
   );
 
   return (
-    <>
-      <AppRail
-        side={side}
-        autoHide={autoHide.enabled}
-        onAutoHideChange={autoHide.setEnabled}
-        end={endSlot}
-        alwaysShowMore
-        options={[
-          {
-            id: "status-bar",
-            label: "Show status bar",
-            checked: status.visible,
-            onCheckedChange: status.setVisible,
-          },
-        ]}
-        items={items}
-        order={order}
-        onOrderChange={setOrder}
-        onReset={reset}
-        pinned={pinned}
-        onPinnedChange={setPinned}
-      />
-      <InboxPopoverHost
-        open={inboxOpen}
-        onOpenChange={setInboxOpen}
-        side={side}
-        anchorRef={inboxAnchorRef}
-        live={inbox.live}
-        updateNotice={inbox.updateNotice}
-      />
-    </>
+    <AppRail
+      side={side}
+      autoHide={autoHide.enabled}
+      onAutoHideChange={autoHide.setEnabled}
+      end={endSlot}
+      alwaysShowMore
+      options={[
+        {
+          id: "status-bar",
+          label: "Show status bar",
+          checked: status.visible,
+          onCheckedChange: status.setVisible,
+        },
+      ]}
+      items={items}
+      order={order}
+      onOrderChange={setOrder}
+      onReset={reset}
+      pinned={pinned}
+      onPinnedChange={setPinned}
+    />
   );
 }

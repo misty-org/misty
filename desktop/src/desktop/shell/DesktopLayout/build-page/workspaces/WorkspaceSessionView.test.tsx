@@ -11,7 +11,7 @@ import { useWorkspaceStructuredSessionStore } from "./workspace_structured_sessi
 import { clearWorkspacePrompt, stageWorkspacePrompt } from "./workspace_session_view";
 
 const mocks = vi.hoisted(() => ({
-  runOnEngine: vi.fn(),
+  sendToEngine: vi.fn(),
   cancelInvocation: vi.fn(),
   invoke: vi.fn(),
   notify: vi.fn(),
@@ -61,7 +61,8 @@ vi.mock("@/features/agents", async () => {
     TerminalView: () => <div data-testid="terminal-view" />,
     aiSurfaceAPI: { cancelInvocation: mocks.cancelInvocation },
     chatToolInfo: { activity: { name: "Overview", icon: () => null } },
-    runOnEngine: mocks.runOnEngine,
+    engineRunId: async (key: string) => key,
+    sendToEngine: mocks.sendToEngine,
     sidePanelShown: () => false,
     useSidePanel: Object.assign(
       (selector: (s: { panes: string[]; activity: boolean }) => unknown) =>
@@ -88,6 +89,24 @@ vi.mock("@/features/sessions", async (original) => ({
 
 const sessionId = "mode-terminal-agent-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 
+/** Ends the turn the way the host says it. */
+const answer = (text: string) =>
+  act(() => {
+    const { sessions, appendEvent } = useWorkspaceStructuredSessionStore.getState();
+    for (const [id, { activeRunId }] of Object.entries(sessions))
+      if (activeRunId)
+        appendEvent(
+          id,
+          activeRunId,
+          "completed",
+          { text },
+          {
+            status: "completed",
+            clearActive: true,
+          },
+        );
+  });
+
 function renderSession(provider = "claude") {
   return render(
     <WorkspaceSessionView
@@ -110,7 +129,7 @@ beforeEach(() => {
     accountId: "usr_alex",
     me: { id: "usr_alex", username: "Alex", email: "alex@misty.test" } as never,
   });
-  mocks.runOnEngine.mockReset();
+  mocks.sendToEngine.mockReset().mockResolvedValue("run");
   mocks.cancelInvocation.mockReset().mockResolvedValue({ state: "canceled" });
   mocks.invoke.mockReset().mockResolvedValue(true);
   mocks.notify.mockReset();
@@ -131,11 +150,6 @@ afterEach(() => {
 
 describe("WorkspaceSessionView structured sessions", () => {
   it("keeps the transcript in the main pane and offers only the Toolkit", async () => {
-    mocks.runOnEngine.mockImplementation(async (input) => {
-      input.onStarted?.("run_toggle_1");
-      return { runId: "run_toggle_1", text: "Persisted answer" };
-    });
-
     renderSession();
 
     fireEvent.change(screen.getByLabelText("Message"), { target: { value: "Hello agent" } });
@@ -143,27 +157,18 @@ describe("WorkspaceSessionView structured sessions", () => {
       fireEvent.click(screen.getByRole("button", { name: "Send message" }));
     });
 
+    answer("Persisted answer");
     expect(await screen.findByText("Persisted answer")).toBeTruthy();
-    expect(mocks.runOnEngine).toHaveBeenCalledTimes(1);
+    expect(mocks.sendToEngine).toHaveBeenCalledTimes(1);
 
     expect(screen.queryByRole("button", { name: "Terminal view" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Open terminal" })).toBeNull();
     expect(screen.getByRole("button", { name: "Toolkit" })).toBeTruthy();
     expect(screen.getByText("Hello agent")).toBeTruthy();
-    expect(mocks.runOnEngine).toHaveBeenCalledTimes(1);
+    expect(mocks.sendToEngine).toHaveBeenCalledTimes(1);
   });
 
   it("supports personal prompt queue enqueue, reorder, cancel, and steer while a run is active", async () => {
-    let finishFirst!: (result: { runId: string; text: string }) => void;
-    mocks.runOnEngine
-      .mockImplementationOnce((input) => {
-        input.onStarted?.("run_q_1");
-        return new Promise((resolve) => {
-          finishFirst = resolve;
-        });
-      })
-      .mockResolvedValueOnce({ runId: "run_q_2", text: "Second done" });
-
     renderSession();
 
     // Start active run
@@ -171,9 +176,9 @@ describe("WorkspaceSessionView structured sessions", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Send message" }));
     });
-    await waitFor(() => expect(mocks.runOnEngine).toHaveBeenCalledOnce());
+    await waitFor(() => expect(mocks.sendToEngine).toHaveBeenCalledOnce());
     expect(screen.queryByText(/ is typing…$/)).toBeNull();
-    const first = mocks.runOnEngine.mock.calls[0]![0];
+    const first = mocks.sendToEngine.mock.calls[0]![0];
     expect(first.conversationId).toMatch(/^[a-zA-Z0-9_-]{1,128}$/);
     expect(first.agent.engine).toBe("claude");
     expect((screen.getByLabelText("Message") as HTMLTextAreaElement).value).toBe("");
@@ -186,8 +191,8 @@ describe("WorkspaceSessionView structured sessions", () => {
       });
     }
 
-    // Still only 1 active engine run; 3 items in personal queue
-    expect(mocks.runOnEngine).toHaveBeenCalledTimes(1);
+    // Each is in the host's queue at once, and one turn runs.
+    await waitFor(() => expect(mocks.sendToEngine).toHaveBeenCalledTimes(4));
     const items = screen.getAllByRole("listitem");
     expect(items.map((el) => el.textContent)).toEqual([
       expect.stringContaining("Follow-up A"),
@@ -210,10 +215,10 @@ describe("WorkspaceSessionView structured sessions", () => {
     await act(async () => {
       fireEvent.click(steerButtons[0]!);
     });
-    expect(mocks.invoke).toHaveBeenCalledWith(
-      "engine_steer",
-      expect.objectContaining({ runId: "run_q_1", text: "Follow-up C" }),
-    );
+    const running = useWorkspaceStructuredSessionStore.getState().sessions[conversationId]!;
+    expect(mocks.invoke).toHaveBeenCalledWith("threads_ask", {
+      about: { ask: "steer_with", id: q[2]!.id, run: running.activeRunId },
+    });
     expect(screen.queryByText("Follow-up C")).toBeNull();
 
     // Cancel Follow-up B
@@ -222,20 +227,15 @@ describe("WorkspaceSessionView structured sessions", () => {
     expect(screen.queryByText("Follow-up B")).toBeNull();
     expect(screen.getByText("Follow-up A")).toBeTruthy();
 
-    // Completing first run automatically dispatches remaining queued prompt ("Follow-up A")
-    await act(async () => {
-      finishFirst({ runId: "run_q_1", text: "First done" });
-    });
-    await waitFor(() => expect(mocks.runOnEngine).toHaveBeenCalledTimes(2));
-    expect(mocks.runOnEngine).toHaveBeenLastCalledWith(
-      expect.objectContaining({ prompt: "Follow-up A", conversationId: first.conversationId }),
+    await waitFor(() =>
+      expect(mocks.invoke).toHaveBeenCalledWith("threads_ask", {
+        about: { ask: "remove", id: q[1]!.id },
+      }),
     );
   });
 
   it("keeps the composer usable after a failed start", async () => {
-    mocks.runOnEngine
-      .mockRejectedValueOnce(new Error("Provider offline"))
-      .mockResolvedValueOnce({ runId: "retry", text: "Recovered" });
+    mocks.sendToEngine.mockRejectedValueOnce(new Error("Provider offline"));
     renderSession();
     const field = screen.getByLabelText("Message") as HTMLTextAreaElement;
     fireEvent.change(field, { target: { value: "Hello" } });
@@ -248,6 +248,8 @@ describe("WorkspaceSessionView structured sessions", () => {
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
     expect(document.querySelector(".misty-scrollbar-composer .agent-message-user")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+    await waitFor(() => expect(mocks.sendToEngine).toHaveBeenCalledTimes(2));
+    answer("Recovered");
     expect(await screen.findByText("Recovered")).toBeTruthy();
   });
 
@@ -260,10 +262,6 @@ describe("WorkspaceSessionView structured sessions", () => {
   });
 
   it("forwards the verified workspace checkout folder and preserves transcript across legacy-colon to registered session adoption", async () => {
-    mocks.runOnEngine
-      .mockResolvedValueOnce({ runId: "run_folder_1", text: "Marker is ORBIT-A." })
-      .mockResolvedValueOnce({ runId: "run_folder_2", text: "README summarized." });
-
     render(
       <WorkspaceSessionView
         tabs={<div>Tabs</div>}
@@ -286,12 +284,13 @@ describe("WorkspaceSessionView structured sessions", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Send message" }));
     });
-    await waitFor(() => expect(mocks.runOnEngine).toHaveBeenCalledTimes(1));
-    expect(mocks.runOnEngine.mock.calls[0]![0]).toMatchObject({
+    await waitFor(() => expect(mocks.sendToEngine).toHaveBeenCalledTimes(1));
+    expect(mocks.sendToEngine.mock.calls[0]![0]).toMatchObject({
       workspaceFolder: "/tmp/lab/orbit-a",
       agent: { engine: "claude" },
     });
-    expect(mocks.runOnEngine.mock.calls[0]![0].conversationId).toMatch(/^[A-Za-z0-9_-]{1,128}$/);
+    expect(mocks.sendToEngine.mock.calls[0]![0].conversationId).toMatch(/^[A-Za-z0-9_-]{1,128}$/);
+    answer("Marker is ORBIT-A.");
     expect(await screen.findByText("Marker is ORBIT-A.")).toBeTruthy();
 
     // Adopting legacy colon conversation into a registered session ID preserves runs without loss.
@@ -401,57 +400,51 @@ describe("WorkspaceSessionView structured sessions", () => {
       fireEvent.click(screen.getByRole("button", { name: /^(Send message|Queue)$/ }));
 
     it("sends a file without words, and puts it back when that fails", async () => {
-      mocks.runOnEngine.mockResolvedValueOnce({ text: "", error: "No room." });
+      mocks.sendToEngine.mockRejectedValueOnce(new Error("No room."));
       renderSession();
       attach(notes());
       await screen.findByText("notes.txt");
       send();
-      await waitFor(() => expect(mocks.runOnEngine).toHaveBeenCalledOnce());
-      expect(mocks.runOnEngine.mock.calls[0][0]).toMatchObject({
+      await waitFor(() => expect(mocks.sendToEngine).toHaveBeenCalledOnce());
+      expect(mocks.sendToEngine.mock.calls[0][0]).toMatchObject({
         prompt: "Look at the attached file.",
         files: [asData],
       });
       await waitFor(() => expect(mocks.notify).toHaveBeenCalled());
       expect(composer().value).toBe("");
-      mocks.runOnEngine.mockResolvedValueOnce({ text: "Read it" });
       await waitFor(() =>
         expect(screen.getByRole("button", { name: /Remove notes.txt/ })).toBeTruthy(),
       );
       send();
-      await waitFor(() => expect(mocks.runOnEngine).toHaveBeenCalledTimes(2));
-      expect(mocks.runOnEngine.mock.calls[1][0].files).toEqual([asData]);
+      await waitFor(() => expect(mocks.sendToEngine).toHaveBeenCalledTimes(2));
+      expect(mocks.sendToEngine.mock.calls[1][0].files).toEqual([asData]);
       await waitFor(() =>
         expect(screen.queryByRole("button", { name: /Remove notes.txt/ })).toBeNull(),
       );
     });
 
     it("keeps a queued message's file with it", async () => {
-      let finish = (_: { text: string }) => {};
-      mocks.runOnEngine.mockImplementationOnce(() => new Promise((done) => (finish = done)));
       renderSession();
       fireEvent.change(composer(), { target: { value: "first" } });
       send();
-      await waitFor(() => expect(mocks.runOnEngine).toHaveBeenCalledOnce());
+      await waitFor(() => expect(mocks.sendToEngine).toHaveBeenCalledOnce());
       attach(notes());
       await screen.findByText("notes.txt");
       fireEvent.change(composer(), { target: { value: "then this" } });
       send();
       expect(await screen.findByText("then this (with notes.txt)")).toBeTruthy();
-      mocks.runOnEngine.mockResolvedValueOnce({ text: "ok" });
-      await act(async () => finish({ text: "done" }));
-      await waitFor(() => expect(mocks.runOnEngine).toHaveBeenCalledTimes(2));
-      expect(mocks.runOnEngine.mock.calls[1][0]).toMatchObject({
+      await waitFor(() => expect(mocks.sendToEngine).toHaveBeenCalledTimes(2));
+      expect(mocks.sendToEngine.mock.calls[1][0]).toMatchObject({
         prompt: "then this",
         files: [asData],
       });
     });
 
     it("sends a new chat's first message with its files", async () => {
-      mocks.runOnEngine.mockResolvedValue({ text: "ok" });
       stageWorkspacePrompt(sessionId, "read this", [asData]);
       renderSession();
-      await waitFor(() => expect(mocks.runOnEngine).toHaveBeenCalledOnce());
-      expect(mocks.runOnEngine.mock.calls[0][0]).toMatchObject({
+      await waitFor(() => expect(mocks.sendToEngine).toHaveBeenCalledOnce());
+      expect(mocks.sendToEngine.mock.calls[0][0]).toMatchObject({
         prompt: "read this",
         files: [asData],
       });

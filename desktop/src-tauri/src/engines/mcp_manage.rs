@@ -289,7 +289,7 @@ async fn oauth_bearer_for_url(account: &str, target_url: &str) -> Option<String>
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
-// Run-time assembly & enforcement (for runs.rs, claude_core_launch.rs, codex.rs, live_runs.rs)
+// Run-time assembly & enforcement (for runs.rs, claude_core_launch.rs, codex.rs, ticket_start.rs)
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------

@@ -1,5 +1,4 @@
-import { canonicalizeJsonValue, canonicalJsonStringify } from "@misty/work/host/canonical_json";
-import { createHostConnection, hostMessageTypes, randomRequestId, type HostStreamHandlers } from "@misty/work/host/host_connection";
+import { createHostConnection, hostMessageTypes, type HostStreamHandlers } from "@misty/work/host/host_connection";
 import { setHostTransport, type HostTransport } from "@misty/work/host/host_requests";
 import { Refused } from "@misty/work/host/refused";
 import { createLiveConnection, type LiveSocket, type LiveState } from "@misty/work/realtime/live_connection";
@@ -148,31 +147,15 @@ const connected = () =>
     };
   });
 
-type Answered<T> = { ok: boolean; result?: T; error?: { code?: string; message?: string } };
-
-function refusal(error?: { code?: string; message?: string }) {
-  const code = error?.code;
-  if (code === "asleep") return new Refused("That device is asleep.", code);
-  if (code === "off") return new Refused("Remote control is off on that device.", code);
-  if (code === "two_factor_required")
-    return new Refused("Turn on two-factor in Settings, under Security, to control your computers from here.", code);
-  return new Refused(error?.message || code || "Remote request failed.", code);
-}
-
-/**
- * How this phone reaches the owner's computers. A question goes over HTTP, so it also works in the moment
- * after the app comes back. What keeps talking, such as a terminal, comes over the live connection.
- */
+/** How this phone reaches the owner's computers: over the live connection, which it waits for after the app comes back. */
 export const phoneHostTransport: HostTransport = {
   request: async <T>(computerId: string, op: string, args: Record<string, unknown> = {}): Promise<T> => {
-    const requestId = randomRequestId();
-    const proof = await signHostProof({ requestId, targetDeviceId: computerId, op, args: canonicalJsonStringify(args) });
-    const answer = await server<Answered<T>>(`/me/computers/${encodeURIComponent(computerId)}/requests`, {
-      method: "POST",
-      body: JSON.stringify({ request_id: requestId, op, args: canonicalizeJsonValue(args), proof }),
+    await connected();
+    return computers.request<T>(computerId, op, args).catch((reason: unknown) => {
+      if (reason instanceof Refused && reason.code === "two_factor_required")
+        throw new Refused("Turn on two-factor in Settings, under Security, to control your computers from here.", reason.code);
+      throw reason;
     });
-    if (!answer.ok) throw refusal(answer.error);
-    return answer.result as T;
   },
   stream: async <First, Event>(computerId: string, op: string, args: Record<string, unknown>, handlers: HostStreamHandlers<Event>) => {
     await connected();

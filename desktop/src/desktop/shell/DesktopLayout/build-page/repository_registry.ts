@@ -17,6 +17,8 @@ export interface LocalRepositoryEntry {
   addedAt: number;
   /** The Spaces whose Work lists it. One from before that has none, and shows in each. */
   spaceIds?: string[];
+  /** Explicit Space Project link overrides per Space (`""` means explicitly unlinked). */
+  linkedSpaceProjects?: Record<string, string>;
 }
 
 const empty: LocalRepositoryEntry[] = [];
@@ -70,6 +72,15 @@ export function normalizeRepositoryList(raw: unknown): LocalRepositoryEntry[] | 
           : 0,
       ...(Array.isArray(entry.spaceIds) && entry.spaceIds.length
         ? { spaceIds: entry.spaceIds.filter((id) => typeof id === "string" && id).slice(0, 50) }
+        : {}),
+      ...(entry.linkedSpaceProjects && typeof entry.linkedSpaceProjects === "object"
+        ? {
+            linkedSpaceProjects: Object.fromEntries(
+              Object.entries(entry.linkedSpaceProjects)
+                .filter(([k, v]) => typeof k === "string" && k && typeof v === "string")
+                .slice(0, 50),
+            ),
+          }
         : {}),
     });
   }
@@ -172,7 +183,10 @@ export function updateLocalRepository(
   scope: string,
   id: string,
   patch: Partial<
-    Pick<LocalRepositoryEntry, "name" | "isGit" | "pinned" | "hidden" | "folded" | "spaceIds">
+    Pick<
+      LocalRepositoryEntry,
+      "name" | "isGit" | "pinned" | "hidden" | "folded" | "spaceIds" | "linkedSpaceProjects"
+    >
   >,
 ) {
   storage.set(scope, (prev = empty) =>

@@ -1,3 +1,4 @@
+import { runBodyOf } from "@/features/agents/runs/local-run/start_run";
 import { apiRequest } from "@/api/client/request";
 import { agentAccountId } from "@/features/agents/personal/agent_account";
 import { stopRunFamily } from "@misty/work/runs/owner_runs";
@@ -32,9 +33,10 @@ export interface EngineRunInput {
   images?: { mimeType: string; dataUrl: string }[];
   files?: EngineRunFile[];
   page?: OpenPage;
+  shownFiles?: AiInvocationRequest["shownFiles"];
+  turnSettings?: unknown;
   onText?(text: string): void;
   onEvent?(event: AiInvocationEvent): void;
-  onStarted?(runId: string): void;
   signal?: AbortSignal;
 }
 
@@ -57,10 +59,16 @@ export async function defaultEngineId(): Promise<string> {
   return engine.id;
 }
 
-export async function runOnEngine(input: EngineRunInput): Promise<EngineRunResult> {
-  const created = await aiSurfaceAPI.createInvocation(await engineRequest(input));
-  input.onStarted?.(created.invocationId);
-  return followEngineRun(created.invocationId, input);
+/** The settings a thread has now, for what goes on in it by itself. Nothing starts. */
+export async function threadSettings(
+  input: Omit<EngineRunInput, "prompt" | "key">,
+): Promise<Record<string, unknown>> {
+  return runBodyOf(await engineRequest({ ...input, prompt: "", key: "settings" }));
+}
+
+/** Puts a request in this computer's queue. It is saved there once this answers with its run. */
+export async function sendToEngine(input: EngineRunInput): Promise<string> {
+  return (await aiSurfaceAPI.createInvocation(await engineRequest(input))).invocationId;
 }
 
 const idempotencyKeyFor = (key: string) => `misty:${key}:${agentAccountId()}`;
@@ -91,6 +99,8 @@ async function engineRequest(input: EngineRunInput): Promise<AiInvocationRequest
     images: input.images,
     files: input.files,
     page: input.page,
+    shownFiles: input.shownFiles,
+    turnSettings: input.turnSettings,
     historyTurns: input.history?.map((turn) => ({
       prompt: turn.prompt,
       reply: turn.reply,

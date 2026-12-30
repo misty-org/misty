@@ -19,8 +19,12 @@ export { useEngineSpeed } from "./conversations/composer/controls/use_engine_spe
 export { ComposerUsage } from "./conversations/composer/controls/ComposerUsage";
 export {
   choicesForTurn,
+  rememberedEffort,
+  rememberedModel,
+  seedEngineChoices,
   useChatChoices,
   useComposerChoices,
+  useEngineLastModels,
   useModelEfforts,
 } from "./conversations/composer/controls/composer_choices";
 export { engineModels } from "./engines/engines_api";
@@ -39,4 +43,3 @@ export { changeDocument, readDocument } from "./tools/run-state/documents";
 export type { EngineRunFile } from "./engines/engine_run";
 export type { MistyImageAttachment } from "@misty/work/conversation/conversation_types";
 export { MistyMessageAttachments } from "./conversations/composer/MistyMessageAttachments";
-export { rememberedEffort } from "./conversations/composer/controls/composer_choices";

@@ -1,10 +1,15 @@
-import { type DragEvent, useRef, useState } from "react";
-import { NavGroupHeading, Text, notify, type WorkbenchRow, type WorkbenchSection } from "@misty/ui";
+import { useRef, useState } from "react";
+import {
+  NavGroupHeading,
+  Text,
+  type WorkbenchRow,
+  type WorkbenchSection,
+} from "@misty/ui";
 import { activeLayoutView, useWorkspaceStore, type WorkspaceView } from "@/features/app-windows";
 import type { TerminalAgentId } from "@/features/agents";
 import { useWindowSpace } from "@/features/spaces";
-import { lazyPart } from "@/shared/lib/LazyPart";
 import { hasTauriInternals } from "@/shared/platform/tauri";
+import { useBotsSidebarSection } from "@/desktop/shell/DesktopLayout/bots/BotsSidebar";
 import {
   openWorkPage,
   openWorkspaceRouteIn,
@@ -13,22 +18,20 @@ import {
 import {
   buildThreadPath,
   buildThreadRouteId,
-  createBuildThread,
   resolveBuildThreadHostState,
   restoreBuildThread,
+  useBuildThreadsState,
   type BuildCheckoutMode,
   type BuildThread,
 } from "./build_threads";
+import { startDefaultBuildThread } from "./start_default_thread";
 import { archiveChats } from "./list/ArchiveChat";
 import { CHAT_STATES, chatStateReason } from "./list/chat_state";
 import { ChatSelectionBar, ChatSelectionContext, useChatSelection } from "./list/Selection";
 import { StateGroups } from "./list/StateGroups";
 import { BuildSidebarDialogs, type BuildSidebarDialogsHandle } from "./BuildSidebarDialogs";
 import { BuildFolderGroup } from "./BuildFolderGroup";
-import { StartFromIssue } from "./review/StartFromIssue";
-import { StartFromPullRequestDialog } from "./review/StartFromPullRequestDialog";
 import { updateLocalRepository, type LocalRepositoryEntry } from "./repository_registry";
-import { admitLocalFolder } from "./RepositoryTreeSection";
 import { useSharedRows } from "./shared/SharedRows";
 import { useIncomingSpaceTransfers } from "./shared/SharedTransferBanner";
 import {
@@ -40,29 +43,22 @@ import { SwarmList } from "./swarm/SwarmList";
 import { WorkSidebarList } from "./WorkSidebarList";
 import { toExecutionHostId } from "./workspaces/elsewhere/device_handoff";
 import { pickWorkspaceDirectory } from "./workspaces_helpers";
-import { failureText, revealWorktree } from "./worktrees";
 import { useSidebarThreads } from "./use_sidebar_threads";
 import { useOpenSidebarThread, useThreadChildrenFold } from "./use_open_sidebar_thread";
 import { BuildPinnedThreads } from "./BuildPinnedThreads";
-import { SharedWithMeChats, SharedWorkspaceRows } from "./BuildSharedSections";
+import {
+  admitDroppedFolders,
+  BuildSidebarOverlays,
+  hostTagOf,
+  SharedWithMeChats,
+  SharedWorkspaceRows,
+  UnclonedSpaceProjects,
+  visitLocalFolder,
+} from "./BuildSharedSections";
+import { useBuildProjectLinks } from "./linked_projects";
 import { BuildSidebarTools, BuildSidebarEmpty } from "./BuildSidebarTools";
+import { WorkbenchOnboarding } from "./BuildOnboarding";
 import { OtherComputers } from "./BuildRemoteFolderGroup";
-
-const SharedWorkspaceDialogs = lazyPart(() =>
-  import("./shared/SharedWorkspaceDialogs").then((module) => module.SharedWorkspaceDialogs),
-);
-const RemoteFolderDialog = lazyPart(() =>
-  import("./workspaces/RemoteFolderDialog").then((m) => m.RemoteFolderDialog),
-);
-
-type Open = (view: WorkspaceView) => void;
-
-function hostTagOf(hostId: string, devices: readonly { id: string; name: string }[]) {
-  if (hostId === "local") return undefined;
-  const id = hostId.slice(hostId.indexOf(":") + 1);
-  if (hostId.startsWith("ssh:")) return id;
-  return devices.find((device) => device.id === id)?.name || "Remote";
-}
 
 export function BuildSidebar({
   account,
@@ -71,7 +67,7 @@ export function BuildSidebar({
 }: {
   account: string;
   scope: string;
-  onOpen: Open;
+  onOpen(view: WorkspaceView): void;
 }) {
   const desktop = hasTauriInternals();
   const currentRoute = useWorkspaceStore((state) => activeLayoutView(state.layout)?.route);
@@ -122,52 +118,33 @@ export function BuildSidebar({
     repo: LocalRepositoryEntry,
     mode: BuildCheckoutMode = "local",
     engine?: TerminalAgentId,
-  ) => {
-    const created = createBuildThread(scope, {
-      folderId: repo.id,
-      folderPath: repo.path,
-      worktreeMode: repo.isGit ? mode : "local",
-      engine,
-    });
-    if (repo.folded) updateLocalRepository(scope, repo.id, { folded: false });
-    openThread(created);
-  };
-
+  ) => openThread(startDefaultBuildThread({ account, scope, repo, mode, engine }));
   const addFolderElsewhere = async () => {
     const added = await pickWorkspaceDirectory(account, scope, () => {}, true);
     if (added) startThreadIn(added, "local");
   };
 
-  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
-    if (!desktop) return;
-    const files = Array.from(event.dataTransfer?.files ?? []) as Array<File & { path?: string }>;
-    const droppedPaths = files
-      .map((file) => file.path?.trim())
-      .filter((path): path is string => Boolean(path));
-    if (!droppedPaths.length) {
-      const text = event.dataTransfer?.getData("text/plain")?.trim();
-      if (text && (text.startsWith("/") || text.startsWith("~/"))) droppedPaths.push(text);
-    }
-    if (!droppedPaths.length) return;
-    event.preventDefault();
-    void Promise.all(droppedPaths.map((path) => admitLocalFolder(account, scope, path))).then(
-      (added) => {
-        const first = added.find((entry): entry is LocalRepositoryEntry => Boolean(entry));
-        if (first) startThreadIn(first, "local");
-      },
-    );
-  };
-
-  const visitFolder = async (path: string) => {
-    try {
-      await revealWorktree(account, path);
-    } catch (error) {
-      notify({ tone: "error", message: failureText(error) });
-    }
-  };
-
   const [startFrom, setStartFrom] = useState<LocalRepositoryEntry>();
   const [issueFor, setIssueFor] = useState<LocalRepositoryEntry>();
+
+  const { lastThreadId } = useBuildThreadsState(scope);
+  const projectOf = (threadId: string | undefined) => {
+    const thread = unarchivedThreads.find((item) => item.id === threadId);
+    return thread && repos.find((item) => item.id === thread.folderId);
+  };
+  const targetRepo = projectOf(activeThreadId) ?? projectOf(lastThreadId) ?? repos[0];
+  const bots = useBotsSidebarSection({ account, onOpen });
+  const {
+    activeSpaceProjects,
+    links: projectLinks,
+    linkSpaceProject,
+  } = useBuildProjectLinks({
+    scope,
+    repos,
+    spaceId: windowSpace?.id,
+    sharedWorkspaces: shared.active,
+    sharedRows: shared.rows,
+  });
 
   const splitThread = (thread: BuildThread, place: OpenPlace) =>
     openWorkspaceRouteIn(buildThreadPath(thread.id), place, onOpen);
@@ -321,13 +298,19 @@ export function BuildSidebar({
             onRenameThread={renameThread}
             onArchiveThread={(thread) => archiveChats(scope, [thread])}
             onDeleteThread={deleteThread}
-            onShowInFolder={() => void visitFolder(repo.path)}
+            onShowInFolder={() => void visitLocalFolder(account, repo.path)}
             onStartFromPullRequest={() => setStartFrom(repo)}
             onStartFromIssue={() => setIssueFor(repo)}
             onTogglePin={() => updateLocalRepository(scope, repo.id, { pinned: !repo.pinned })}
             onToggleFold={() => updateLocalRepository(scope, repo.id, { folded: !repo.folded })}
             onRenameFolder={() => dialogsRef.current?.openRename({ kind: "folder", repo })}
             onRemoveFolder={() => dialogsRef.current?.openRemoveFolder(repo)}
+            sharedRows={projectLinks.sharedRowsByRepoId[repo.id]}
+            linkedSpaceProjects={projectLinks.linkedByRepoId[repo.id]}
+            allSpaceProjects={activeSpaceProjects}
+            onLinkSpaceProject={
+              windowSpace?.id ? (projectId) => linkSpaceProject(repo, projectId) : undefined
+            }
           />
         ),
       };
@@ -371,7 +354,7 @@ export function BuildSidebar({
     });
   }
 
-  if (shared.rows.length > 0 || incomingTransfers.length > 0) {
+  if (projectLinks.unmatchedSharedRows.length > 0 || incomingTransfers.length > 0) {
     folderRows.push({
       id: "shared:section",
       title: "Shared",
@@ -381,7 +364,7 @@ export function BuildSidebar({
         <SharedWorkspaceRows
           account={account}
           space={windowSpace}
-          rows={shared.rows}
+          rows={[...projectLinks.unmatchedSharedRows]}
           transfers={incomingTransfers}
           onReload={reloadIncomingTransfers}
           onOpen={onOpen}
@@ -390,9 +373,33 @@ export function BuildSidebar({
     });
   }
 
+  if (
+    view.group === "folder" &&
+    desktop &&
+    windowSpace &&
+    projectLinks.unclonedSpaceProjects.length > 0
+  ) {
+    folderRows.push({
+      id: `space-projects:${windowSpace.id}`,
+      title: windowSpace.name,
+      icon: null,
+      onOpen: () => {},
+      content: (
+        <UnclonedSpaceProjects
+          account={account}
+          scope={scope}
+          spaceId={windowSpace.id}
+          spaceName={windowSpace.name}
+          projects={projectLinks.unclonedSpaceProjects}
+          onCloned={(added) => startThreadIn(added, "local")}
+        />
+      ),
+    });
+  }
+
   const foldersSection: WorkbenchSection = {
     id: "workspaces",
-    title: "Threads",
+    title: view.group === "state" ? "Threads" : "Projects",
     counted: false,
     tools: (
       <BuildSidebarTools
@@ -400,6 +407,12 @@ export function BuildSidebar({
         view={view}
         archivedThreads={archivedThreads}
         archivedShared={shared.archived}
+        onNewThread={
+          targetRepo || desktop
+            ? () =>
+                targetRepo ? startThreadIn(targetRepo, "local") : dialogsRef.current?.openAdd()
+            : undefined
+        }
         onAddProject={() => dialogsRef.current?.openAdd()}
         onAddFolderElsewhere={() => void addFolderElsewhere()}
         onSelectChats={startSelecting}
@@ -427,28 +440,21 @@ export function BuildSidebar({
       onDragOver={(event) => {
         if (desktop && event.dataTransfer?.types?.includes("Files")) event.preventDefault();
       }}
-      onDrop={handleDrop}
+      onDrop={(event) => {
+        if (desktop)
+          admitDroppedFolders(event, account, scope, (repo) => startThreadIn(repo, "local"));
+      }}
     >
-      <SharedWorkspaceDialogs account={account} scope={scope} onOpen={onOpen} />
-      <RemoteFolderDialog account={account} />
-      {startFrom ? (
-        <StartFromPullRequestDialog
-          open
-          account={account}
-          scope={scope}
-          repo={startFrom}
-          onClose={() => setStartFrom(undefined)}
-          onStarted={openThread}
-        />
-      ) : null}
-      {issueFor ? (
-        <StartFromIssue
-          account={account}
-          scope={scope}
-          folder={issueFor.path}
-          onClose={() => setIssueFor(undefined)}
-        />
-      ) : null}
+      <BuildSidebarOverlays
+        account={account}
+        scope={scope}
+        startFrom={startFrom}
+        issueFor={issueFor}
+        onCloseStartFrom={() => setStartFrom(undefined)}
+        onCloseIssueFor={() => setIssueFor(undefined)}
+        onStartedThread={openThread}
+        onOpen={onOpen}
+      />
       <BuildSidebarDialogs
         ref={dialogsRef}
         account={account}
@@ -465,7 +471,11 @@ export function BuildSidebar({
             onEnd={endSelecting}
           />
         ) : null}
-        <WorkSidebarList workspaces={foldersSection} />
+        <WorkSidebarList workspaces={foldersSection} bots={bots.section} />
+        {bots.dialogs}
+        <div className="shrink-0 px-2 pb-2 empty:hidden">
+          <WorkbenchOnboarding onOpen={onOpen} />
+        </div>
       </ChatSelectionContext.Provider>
     </div>
   );

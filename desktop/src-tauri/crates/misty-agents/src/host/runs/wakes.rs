@@ -688,7 +688,6 @@ impl WakeStore {
                 "DELETE FROM local_chat_helpers WHERE updated_at < ?1",
                 "DELETE FROM local_chat_wake_contexts WHERE updated_at < ?1",
                 "DELETE FROM local_unsent_stops WHERE created_at < ?1",
-                "DELETE FROM local_own_chat_turns WHERE created_at < ?1",
             ] {
                 tx.execute(gone, params![old]).map_err(|e| e.to_string())?;
             }
@@ -1414,66 +1413,6 @@ impl WakeStore {
             tracing::warn!(%why, "couldn't read which jobs still wait for something");
             HashSet::new()
         })
-    }
-
-    // ---- Chat turns this program ran by itself, for the window that shows them later ----
-
-    pub fn save_own_turn(
-        &self,
-        turn: &misty_core::protocol::agent_runs::OwnChatTurn,
-    ) -> Result<(), String> {
-        let kept = serde_json::to_string(turn).map_err(|e| e.to_string())?;
-        self.write(|tx, acct| {
-            tx.execute(
-                "INSERT INTO local_own_chat_turns (account, run_id, turn, created_at) VALUES (?1, ?2, ?3, ?4)
-                 ON CONFLICT (account, run_id) DO UPDATE SET turn = excluded.turn",
-                params![acct, turn.run_id, kept, now_secs()],
-            )
-            .map(|_| ())
-            .map_err(|e| e.to_string())
-        })
-    }
-
-    pub fn own_turns(&self) -> Result<Vec<misty_core::protocol::agent_runs::OwnChatTurn>, String> {
-        let acct = self.acct();
-        let conn = self.connect()?;
-        let mut stmt = conn
-            .prepare(
-                "SELECT turn FROM local_own_chat_turns WHERE account = ?1 ORDER BY created_at ASC, run_id ASC",
-            )
-            .map_err(|e| e.to_string())?;
-        let rows = stmt
-            .query_map(params![acct], |row| row.get::<_, String>(0))
-            .map_err(|e| e.to_string())?;
-        let kept: Vec<String> = rows.collect::<Result<_, _>>().map_err(|e| e.to_string())?;
-        Ok(kept
-            .iter()
-            .filter_map(|turn| serde_json::from_str(turn).ok())
-            .collect())
-    }
-
-    pub fn own_turns_shown(&self, run_ids: &[String]) -> Result<(), String> {
-        self.write(|tx, acct| {
-            for run_id in run_ids {
-                tx.execute(
-                    "DELETE FROM local_own_chat_turns WHERE account = ?1 AND run_id = ?2",
-                    params![acct, run_id],
-                )
-                .map_err(|e| e.to_string())?;
-            }
-            Ok(())
-        })
-    }
-
-    /// Turns that were running when an earlier run of this program ended. They ended with it.
-    pub fn end_lost_own_turns(&self) -> Result<(), String> {
-        for mut turn in self.own_turns()? {
-            if turn.state == "running" {
-                turn.state = "failed".to_owned();
-                self.save_own_turn(&turn)?;
-            }
-        }
-        Ok(())
     }
 
     // ---- Persisted BotExchangeCoordinator parent links ----
@@ -2360,13 +2299,7 @@ fn create_tables(conn: &Connection) -> Result<(), String> {
             PRIMARY KEY (account, run_id)
         );
 
-        CREATE TABLE IF NOT EXISTS local_own_chat_turns (
-            account TEXT NOT NULL,
-            run_id TEXT NOT NULL,
-            turn TEXT NOT NULL,
-            created_at INTEGER NOT NULL,
-            PRIMARY KEY (account, run_id)
-        );",
+        DROP TABLE IF EXISTS local_own_chat_turns;",
     )
     .map_err(|e| e.to_string())
 }
@@ -2869,7 +2802,7 @@ impl crate::host::remote::remote_control::RemoteControl {
         }
     }
 
-    /// Starts a chat's woken turn here, also while Misty's window is closed.
+    /// Gives a thread its news as a ticket.
     async fn wake_chat(
         self: &Arc<Self>,
         target: &str,
@@ -2899,7 +2832,7 @@ impl crate::host::remote::remote_control::RemoteControl {
                 .stop_family(&batch.family_id, "stopped_before_wake");
             return WakeDeliverResult::FamilyStopped(batch.family_id);
         }
-        let handed = crate::host::runs::chat_turns::Handed {
+        let handed = crate::host::runs::agent_runs::Handed {
             sources: batch.sources.clone(),
             own_family: if batch.family_id.starts_with(crate::host::build::OWN_FAMILY) {
                 batch.family_id.clone()
@@ -2917,21 +2850,10 @@ impl crate::host::remote::remote_control::RemoteControl {
             },
         };
         let prompt = format_woken_turn_prompt(&batch.events);
-        if self
-            .give_turn_to_a_window(target, &batch.request_id, &prompt, handed.clone())
-            .await
-        {
-            return self.delivered(&batch);
+        match self.add_wake_ticket(&batch.request_id, target, &batch.events, &prompt, handed) {
+            Ok(()) => self.delivered(&batch),
+            Err(why) => self.wake_later(&batch, why),
         }
-        // The person can have sent something while the windows were asked.
-        if self.is_target_busy(target) {
-            let _ = self.wakes.requeue_batch(&batch.ids);
-            return WakeDeliverResult::Busy;
-        }
-        let started = self
-            .start_chat_woken_turn(&context, prompt, handed, &batch.request_id)
-            .await;
-        self.finish_wake(target, batch, started).await
     }
 
     async fn wake_bot(
@@ -3229,9 +3151,6 @@ impl crate::host::remote::remote_control::RemoteControl {
         if just_started {
             if let Err(why) = self.wakes.recover_interrupted_started() {
                 tracing::warn!(%why, "wake-ups an earlier start was busy with couldn't be read");
-            }
-            if let Err(why) = self.wakes.end_lost_own_turns() {
-                tracing::warn!(%why, "chat turns of an earlier start couldn't be ended");
             }
         }
         // Agents of an earlier start of this program ended with it. Whoever waits for them is told once.

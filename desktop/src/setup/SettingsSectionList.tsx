@@ -28,10 +28,10 @@ import {
 } from "@/features/app-windows";
 import { SourceControlSection } from "@/features/spaces";
 import {
+  ConnectedStorageSection,
   FilesAccessSection,
   FilesBackupsSection,
   FilesDropboxSection,
-  FilesGoogleDriveSection,
   FilesOneDriveSection,
   FilesS3Section,
   FilesSftpSection,
@@ -124,7 +124,7 @@ export const settingsSections = {
   diffs: DiffsSection,
   worktrees: WorktreesSettingsPage,
   "files-access": FilesAccessSection,
-  "files-google-drive": FilesGoogleDriveSection,
+  "files-google-drive": ConnectedStorageSection,
   "files-onedrive": FilesOneDriveSection,
   "files-dropbox": FilesDropboxSection,
   "files-s3": FilesS3Section,

@@ -334,7 +334,7 @@ fn to_view(profile: &StoredAccountProfile) -> AccountProfileView {
 }
 
 // ---------------------------------------------------------------------------
-// Public runtime helpers for engines/mod.rs, runs.rs, live_runs.rs, sign_in.rs
+// Public runtime helpers for engines/mod.rs, runs.rs, ticket_start.rs, sign_in.rs
 // ---------------------------------------------------------------------------
 
 /// Looks up an enabled managed account profile for `(engine, profile_id)` and returns

@@ -95,23 +95,11 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("the rail's order", () => {
-  it("auto-hides Browser, Files and Calendar in More and keeps Search, Inbox and Hub customizable", async () => {
+  it("auto-hides Browser, Files and Calendar in More and keeps Hub customizable", async () => {
     await launch();
-    expect(shown()).toEqual([
-      "work",
-      "bots",
-      "office",
-      "automations",
-      "tasks",
-      "chats",
-      "library",
-      "search",
-      "inbox",
-      "hub",
-      "more",
-    ]);
+    expect(shown()).toEqual(["work", "chats", "library", "hub", "more"]);
     const buttons = screen.getAllByRole("button");
-    expect(buttons[0]!.getAttribute("aria-label")).toBe("Build");
+    expect(buttons[0]!.getAttribute("aria-label")).toMatch(/^Build/);
     expect(buttons.at(-3)!.getAttribute("aria-label")).toBe("Nothing playing");
     expect(buttons.at(-2)!.getAttribute("aria-label")).toBe("Mute");
     expect(buttons.at(-1)!.getAttribute("aria-label")).toBe("Deafen");
@@ -119,18 +107,18 @@ describe("the rail's order", () => {
   });
 
   it("keeps someone's own pins", async () => {
-    native.current.write(saved, { [owner]: ["library", "work", "calendar", "tasks"] });
+    native.current.write(saved, { [owner]: ["library", "work", "calendar", "files"] });
     await launch();
-    expect(shown()).toEqual(["work", "office", "calendar", "tasks", "library", "more"]);
+    expect(shown()).toEqual(["work", "files", "calendar", "library", "more"]);
     await unpin("Calendar");
     await launch();
-    expect(shown()).toEqual(["work", "office", "tasks", "library", "more"]);
+    expect(shown()).toEqual(["work", "files", "library", "more"]);
   });
 
   it("leaves out pinned pages that Misty no longer has", async () => {
     native.current.write(saved, { [owner]: ["work", "library", "editor", "journal"] });
     await launch();
-    expect(shown()).toEqual(["work", "office", "library", "more"]);
+    expect(shown()).toEqual(["work", "library", "more"]);
   });
 });
 

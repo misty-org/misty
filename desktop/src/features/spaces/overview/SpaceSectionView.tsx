@@ -147,7 +147,7 @@ export function SpaceSectionView(props: {
     >
       <ToolSuspense label="Loading page" what="the page">
         {section === "tasks" ? (
-          <Tasks key={spaceId} space={space} initialSearch={props.taskSearch} />
+          <Tasks key={spaceId} space={space} initialSearch={props.taskSearch} externalSidebar />
         ) : section === "artifacts" ? (
           <Library key={spaceId} spaceId={spaceId} />
         ) : editorName ? (

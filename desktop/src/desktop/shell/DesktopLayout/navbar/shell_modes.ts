@@ -29,33 +29,8 @@ export function useNavigationOwner() {
   return { account, profile: profile.id, windowId };
 }
 
-const defaultPins = [
-  "work",
-  "bots",
-  "office",
-  "automations",
-  "tasks",
-  "chats",
-  "library",
-  "search",
-  "inbox",
-  "hub",
-];
-const defaultRailOrder = [
-  "work",
-  "bots",
-  "office",
-  "automations",
-  "browser",
-  "files",
-  "calendar",
-  "tasks",
-  "chats",
-  "library",
-  "search",
-  "inbox",
-  "hub",
-];
+const defaultPins = ["work", "chats", "library", "hub"];
+const defaultRailOrder = ["work", "browser", "files", "calendar", "chats", "library", "hub"];
 const railPins = createDeviceSettingMap<string[]>({
   scope: "shell.rail-pins.v11",
   normalize: (raw) =>
@@ -72,7 +47,7 @@ const railOrder = createDeviceSettingMap<string[]>({
 });
 
 /** Pages that came after people had arranged their rail. Each shows by itself until they change the rail. */
-const addedPages = [{ id: "office", after: "bots" }];
+const addedPages: readonly { id: string; after: string }[] = [];
 const railOffered = createDeviceSettingMap<string[]>({
   scope: "shell.rail-offered.v1",
   normalize: (raw) =>
@@ -122,7 +97,6 @@ export function dedicatedMode(route: string): ShellMode | null {
   if (
     page === "workbench" ||
     page === "bots" ||
-    page === "office" ||
     page === "automations" ||
     page === "skills" ||
     page === "agent-tasks" ||

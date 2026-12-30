@@ -35,7 +35,7 @@ fn scratch_open() -> ClientMessage {
 fn every_request_and_frame_survives_the_wire() {
     let requests = [
         ClientMessage::Hello {
-            protocol: PROTOCOL_VERSION,
+            protocol: PROTOCOL,
             app_version: "0.1.0".into(),
             kind: ClientKind::App,
         },
@@ -212,20 +212,26 @@ async fn the_async_framing_matches_the_blocking_one() {
     assert_eq!(read, request);
 }
 
+const HANDOFF: u8 = 28;
+
+/// A Misty from another build can only say these two, so their bytes never change.
 #[test]
-fn only_the_same_protocol_is_compatible() {
-    assert_eq!(
-        check_client_version(PROTOCOL_VERSION),
-        VersionCheck::Compatible
-    );
-    assert!(matches!(
-        check_client_version(0),
-        VersionCheck::Incompatible(_)
-    ));
-    assert!(matches!(
-        check_client_version(PROTOCOL_VERSION + 1),
-        VersionCheck::Incompatible(_)
-    ));
+fn hello_and_handoff_keep_their_shape() {
+    let bytes = |body| {
+        let mut bytes = Vec::new();
+        write_message(&mut bytes, &Request { req: 1, body }).unwrap();
+        bytes[4..].to_vec()
+    };
+    let hello = ClientMessage::Hello {
+        protocol: 9,
+        app_version: "1".into(),
+        kind: ClientKind::App,
+    };
+    assert_eq!(bytes(hello), [1, 0, 9, 1, b'1', 0]);
+    let handoff = ClientMessage::Handoff {
+        import_exe: Some("/a".into()),
+    };
+    assert_eq!(bytes(handoff), [1, HANDOFF, 1, 2, b'/', b'a']);
 }
 
 #[test]
@@ -270,17 +276,23 @@ fn a_frame_too_big_for_the_other_side_is_refused_before_it_is_sent() {
 
 #[cfg(unix)]
 #[tokio::test]
-async fn legacy_host_only_receives_a_handoff_for_its_own_session() {
-    use crate::protocol::{HostClient, SessionPaths};
+async fn a_host_from_another_build_only_receives_a_handoff_for_its_own_session() {
+    use crate::protocol::{HostClient, RunningHost, SessionPaths};
     use std::os::unix::fs::PermissionsExt;
 
-    const LEGACY: u32 = PROTOCOL_VERSION - 1;
+    const OTHER: u32 = 8;
     let root = tempfile::tempdir().unwrap();
     std::fs::set_permissions(root.path(), std::fs::Permissions::from_mode(0o700)).unwrap();
     let mut paths = SessionPaths::new(root.path(), "dev", "account").unwrap();
     paths.client_socket = root.path().join("host.sock");
     let listener = tokio::net::UnixListener::bind(&paths.client_socket).unwrap();
     let program = root.path().join("misty-agents");
+    let running = RunningHost {
+        pid: 123,
+        version: "same".into(),
+        protocol: OTHER,
+        started_at_ms: 0,
+    };
 
     for session in ["another", "account"] {
         let server = async {
@@ -289,13 +301,13 @@ async fn legacy_host_only_receives_a_handoff_for_its_own_session() {
             assert!(matches!(
                 hello.body,
                 ClientMessage::Hello {
-                    protocol: LEGACY,
+                    protocol: OTHER,
                     kind: ClientKind::App,
                     ..
                 }
             ));
             let welcome = Welcome {
-                protocol: LEGACY,
+                protocol: OTHER,
                 host_version: "same".into(),
                 session: session.into(),
                 pid: 123,
@@ -332,8 +344,10 @@ async fn legacy_host_only_receives_a_handoff_for_its_own_session() {
             .await
             .unwrap();
         };
-        let (result, ()) =
-            tokio::join!(HostClient::handoff_legacy(&paths, "same", &program), server);
+        let (result, ()) = tokio::join!(
+            HostClient::hand_over(&paths, &running, "same", &program),
+            server
+        );
         assert_eq!(result.is_ok(), session == paths.session);
     }
 }

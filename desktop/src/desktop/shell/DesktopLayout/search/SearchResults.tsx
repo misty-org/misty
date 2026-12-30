@@ -9,7 +9,6 @@ import {
 } from "@/features/spaces";
 import { markSlotClass } from "@/desktop/shell/DesktopLayout/styles";
 import { markParts } from "@/features/search";
-
 import {
   CommandPaletteFoot,
   CommandPaletteGroup,
@@ -24,9 +23,8 @@ import {
   PropertyList,
   Text,
 } from "@misty/ui";
-import { useSearchUses } from "./search_store";
-import type { SearchHit } from "./search_types";
-import type { SearchPlace } from "./search_places";
+import type { SearchHit, SearchHitAction } from "./search_types";
+
 function Hint(props: { className?: string; children: ReactNode }) {
   return (
     <Text bare tone="muted" className={props.className}>
@@ -48,12 +46,15 @@ function Keys({ label, keys }: { label: string; keys: string[] }) {
   );
 }
 
-export interface HitAction {
-  id: string;
-  label: string;
-  mark: ReactNode;
-  keys?: string[];
-  run(): void | Promise<void>;
+export type HitAction = SearchHitAction;
+
+export function hasRichPreview(hit: SearchHit | undefined): boolean {
+  if (!hit) return false;
+  const preview = hit.preview;
+  if (!preview) return Boolean(hit.excerpt?.length);
+  if (preview.message || preview.task || preview.artifact) return true;
+  if (preview.quote?.length) return true;
+  return Boolean(preview.facts?.some((fact) => fact.value));
 }
 
 function Preview({ hit, text }: { hit: SearchHit; text: string }) {
@@ -121,13 +122,10 @@ export function SearchResults({
   doAction,
   empty,
   typed,
-  launching,
-  places,
   groups,
   running,
   run,
   waiting,
-  close,
 }: {
   previewed?: SearchHit;
   text: string;
@@ -136,19 +134,21 @@ export function SearchResults({
   doAction(action: HitAction): void;
   empty: boolean;
   typed: boolean;
-  launching: boolean;
-  places: SearchPlace[];
   groups: [string, SearchHit[]][];
   running: string;
   run(hit: SearchHit): void;
   waiting: boolean;
-  close(): void;
 }) {
+  const showPreview = hasRichPreview(previewed);
   return (
     <CommandPaletteSplit
-      preview={previewed ? <Preview hit={previewed} text={acting ? "" : text} /> : undefined}
+      preview={
+        showPreview && previewed ? (
+          <Preview hit={previewed} text={acting ? "" : text} />
+        ) : undefined
+      }
     >
-      <CommandPaletteList className="min-h-0 px-2 pt-1.5 pb-2">
+      <CommandPaletteList className="min-h-0 px-1.5 pt-1.5 pb-2">
         {acting ? (
           <CommandPaletteGroup>
             {actions.map((action) => (
@@ -183,11 +183,6 @@ export function SearchResults({
             waiting={waiting}
             groups={groups}
             run={run}
-            places={launching ? places : undefined}
-            onJump={(id) => {
-              useSearchUses.getState().note("place:" + id);
-              close();
-            }}
             shortcut={(commandId) => (
               <ShortcutText commandId={commandId} className="flex-none text-caption" />
             )}
@@ -197,42 +192,57 @@ export function SearchResults({
     </CommandPaletteSplit>
   );
 }
+
 export function SearchKeys({
   acting,
+  drilldown,
   splitting,
   current,
 }: {
   acting: boolean;
+  drilldown: boolean;
   splitting: boolean;
   current?: SearchHit;
 }) {
+  if (acting) {
+    return (
+      <CommandPaletteFoot end={<Keys label="Back" keys={["esc"]} />}>
+        {splitting ? (
+          <Keys label="Split" keys={["←", "→", "↑", "↓"]} />
+        ) : (
+          <Keys label="Run" keys={["↵"]} />
+        )}
+      </CommandPaletteFoot>
+    );
+  }
+  if (drilldown) {
+    return (
+      <CommandPaletteFoot end={<Keys label="Back" keys={["esc"]} />}>
+        <Keys label="Navigate" keys={["↑", "↓"]} />
+        <Keys label="Select" keys={["↵"]} />
+      </CommandPaletteFoot>
+    );
+  }
+  if (current) {
+    return (
+      <CommandPaletteFoot
+        end={
+          <>
+            <Keys label="Filter" keys={["⇧", "⇥"]} />
+            <Keys label="Actions" keys={["⇥"]} />
+          </>
+        }
+      >
+        <Keys label="Navigate" keys={["↑", "↓"]} />
+        <Keys label={current.drilldown ? "Choose" : "Open"} keys={["↵"]} />
+        {current.openIn ? <Keys label="Split" keys={["⌥", "↵"]} /> : null}
+      </CommandPaletteFoot>
+    );
+  }
   return (
-    <>
-      {acting ? (
-        <CommandPaletteFoot end={<Keys label="Back" keys={["esc"]} />}>
-          {splitting ? (
-            <Keys label="Split" keys={["←", "→", "↑", "↓"]} />
-          ) : (
-            <Keys label="Run" keys={["↵"]} />
-          )}
-        </CommandPaletteFoot>
-      ) : current ? (
-        <CommandPaletteFoot end={<Keys label="Actions" keys={["⇥"]} />}>
-          <Keys label="Navigate" keys={["↑", "↓"]} />
-          <Keys label="Open" keys={["↵"]} />
-          {current.openIn ? (
-            <>
-              <Keys label="New tab" keys={["⌘", "↵"]} />
-              <Keys label="Split" keys={["⌥", "↵"]} />
-            </>
-          ) : null}
-        </CommandPaletteFoot>
-      ) : (
-        <CommandPaletteFoot end={<Keys label="Close" keys={["esc"]} />}>
-          <Keys label="Navigate" keys={["↑", "↓"]} />
-          <Keys label="Open" keys={["↵"]} />
-        </CommandPaletteFoot>
-      )}
-    </>
+    <CommandPaletteFoot end={<Keys label="Close" keys={["esc"]} />}>
+      <Keys label="Navigate" keys={["↑", "↓"]} />
+      <Keys label="Filter" keys={["⇧", "⇥"]} />
+    </CommandPaletteFoot>
   );
 }

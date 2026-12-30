@@ -33,20 +33,15 @@ struct RunView {
     session: Option<String>,
     began: Option<Instant>,
     model: Option<String>,
-    /// What the engine says the turn cost, in dollars.
-    cost: f64,
     sized: bool,
     ended: bool,
     pending: u64,
     warm: bool,
-    /// The background program runs this one, so it isn't told how it ended.
-    theirs: bool,
-    /// Milliseconds since 1970, when it was over before this app heard of it.
-    ended_at: Option<i64>,
 }
 
 pub(crate) enum RunNote {
-    Session(String),
+    /// Its agent has a session of its own now.
+    Session,
     Ended,
     Parked,
     Warm,
@@ -60,12 +55,11 @@ static RUNS: LazyLock<Mutex<HashMap<String, RunView>>> =
 static APP: OnceLock<AppHandle> = OnceLock::new();
 static LISTENER: OnceLock<Listener> = OnceLock::new();
 
-static ALIAS: LazyLock<Mutex<HashMap<String, String>>> =
-    LazyLock::new(|| Mutex::new(HashMap::new()));
 static PARKABLE: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(|| Mutex::new(HashSet::new()));
-type ParkedRuns = HashMap<String, (String, u64, u64)>;
-
-static PARKED: LazyLock<Mutex<ParkedRuns>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+/// Runs whose turn is over while their agent's program is open: the events sent so far, and what still works in the
+/// background.
+static PARKED: LazyLock<Mutex<HashMap<String, (u64, u64)>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
 
 fn runs() -> std::sync::MutexGuard<'static, HashMap<String, RunView>> {
     RUNS.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -75,65 +69,18 @@ fn held<T>(lock: &'static LazyLock<Mutex<T>>) -> std::sync::MutexGuard<'static, 
     lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-pub(crate) fn chat_run_of(engine_run: &str) -> String {
-    held(&ALIAS)
-        .get(engine_run)
-        .cloned()
-        .unwrap_or_else(|| engine_run.to_string())
+fn release(run_id: &str) {
+    held(&PARKED).remove(run_id);
+    held(&PARKABLE).remove(run_id);
+    notify(run_id, RunNote::Ended);
 }
 
-pub(crate) fn engine_run_of(chat_run: &str) -> String {
-    held(&ALIAS)
-        .iter()
-        .find(|(_, chat)| chat.as_str() == chat_run)
-        .map(|(engine, _)| engine.clone())
-        .unwrap_or_else(|| chat_run.to_string())
-}
-
-pub(crate) fn redirect(engine_run: &str, chat_run: &str) {
-    held(&ALIAS).insert(engine_run.to_string(), chat_run.to_string());
-    #[cfg(not(test))]
-    crate::host::note_run(
-        engine_run,
-        misty_core::protocol::RunNote::Invocation(chat_run.to_string()),
-    );
-    let parked = held(&PARKED).remove(engine_run);
-    if let Some((before, _, _)) = parked.as_ref() {
-        if before != engine_run && before != chat_run {
-            notify(before, RunNote::Ended);
-        } else if before != chat_run {
-            super::agent_host::over(before);
-        }
-    }
-    if let (Some((_, _, pending)), Some(view)) = (parked, runs().get_mut(chat_run)) {
-        view.pending = pending;
-    }
-}
-
-#[cfg(test)]
-pub(crate) fn unredirect(engine_run: &str) {
-    held(&ALIAS).remove(engine_run);
-}
-
-fn release(engine_run: &str) {
-    let chat = held(&ALIAS).remove(engine_run);
-    held(&PARKED).remove(engine_run);
-    held(&PARKABLE).remove(engine_run);
-    notify(engine_run, RunNote::Ended);
-    if let Some(chat) = chat {
-        notify(&chat, RunNote::Ended);
-    }
-}
-
-fn reopen(engine_run: &str, chat_run: &str) -> bool {
-    let Some((chat, sent, pending)) = held(&PARKED).remove(engine_run) else {
+fn reopen(run_id: &str) -> bool {
+    let Some((sent, pending)) = held(&PARKED).remove(run_id) else {
         return false;
     };
-    if chat != chat_run {
-        return false;
-    }
     runs().insert(
-        chat.clone(),
+        run_id.to_owned(),
         RunView {
             sent,
             pending,
@@ -141,9 +88,9 @@ fn reopen(engine_run: &str, chat_run: &str) -> bool {
             ..RunView::default()
         },
     );
-    notify(&chat, RunNote::Resumed);
+    notify(run_id, RunNote::Resumed);
     send_to(
-        &chat,
+        run_id,
         json!({ "type": "invocation.started", "state": "running" }),
     );
     true
@@ -201,22 +148,6 @@ pub(crate) fn open(run_id: &str, parkable: bool) {
     );
 }
 
-/// Opens a run that the background program started by itself.
-pub(super) fn open_theirs(run_id: &str) {
-    open(run_id, false);
-    if let Some(view) = runs().get_mut(run_id) {
-        view.theirs = true;
-    }
-}
-
-pub(crate) fn fail(run_id: &str, error: &str) {
-    finish(run_id, Err(error.to_string()), false);
-}
-
-pub(crate) fn cancel(run_id: &str) {
-    finish(run_id, Ok(()), true);
-}
-
 fn send_to(run_id: &str, event: Value) {
     let sent = {
         let mut held = runs();
@@ -249,17 +180,15 @@ fn notify(run_id: &str, note: RunNote) {
 }
 
 fn route(payload: &Value) {
-    let Some(engine_run) = payload["runId"].as_str() else {
+    let Some(run_id) = payload["runId"].as_str() else {
         return;
     };
     let kind = payload["kind"].as_str().unwrap_or("");
-    let chat = chat_run_of(engine_run);
-    let run_id = chat.as_str();
     if !runs().contains_key(run_id) {
         match kind {
-            "turn_resumed" if reopen(engine_run, run_id) => {}
+            "turn_resumed" if reopen(run_id) => {}
             "process_closed" => {
-                release(engine_run);
+                release(run_id);
                 return;
             }
             _ => return,
@@ -330,9 +259,6 @@ fn route(payload: &Value) {
                 .filter(|cost| cost.is_finite() && *cost >= 0.0)
             {
                 event["costUsd"] = json!(cost);
-                if let Some(view) = runs().get_mut(run_id) {
-                    view.cost = cost;
-                }
             }
             let model = data["model"].as_str().map(str::to_string);
             if let Some(model) = &model {
@@ -516,6 +442,14 @@ fn route(payload: &Value) {
             }
             finish(run_id, Ok(()), false)
         }
+        // How its ticket ended, when its agent didn't say so itself.
+        "over" => finish(
+            run_id,
+            data["why"]
+                .as_str()
+                .map_or(Ok(()), |why| Err(why.to_owned())),
+            data["stopped"].as_bool() == Some(true),
+        ),
         "error" => finish(
             run_id,
             Err(data.as_str().unwrap_or("The engine failed.").to_string()),
@@ -539,12 +473,7 @@ fn adopt_session(run_id: &str, session: &str) {
         }
     };
     if changed {
-        notify(run_id, RunNote::Session(session.to_string()));
-        #[cfg(not(test))]
-        crate::host::note_run(
-            &engine_run_of(run_id),
-            misty_core::protocol::RunNote::SessionId(session.to_string()),
-        );
+        notify(run_id, RunNote::Session);
     }
 }
 
@@ -631,29 +560,8 @@ fn message(run_id: &str, data: &Value) {
     }
 }
 
-/// Adds steps to a run the way its engine would.
-pub(super) fn tell(run_id: &str, steps: Vec<super::item_projection::Payload>) {
-    for step in steps {
-        route(&json!({ "runId": run_id, "kind": step.kind, "data": step.data }));
-    }
-}
-
-/// Ends a run that was over before this app heard of it, at `ended_at` in milliseconds since 1970.
-pub(super) fn was_over(
-    run_id: &str,
-    outcome: Result<(), String>,
-    stopped: bool,
-    ended_at: Option<i64>,
-) {
-    if let Some(view) = runs().get_mut(run_id) {
-        view.began = None;
-        view.ended_at = ended_at;
-    }
-    finish(run_id, outcome, stopped);
-}
-
 fn finish(run_id: &str, outcome: Result<(), String>, stopped: bool) {
-    let (open, answer, sent, took, model, cost, pending, warm, theirs, ended_at) = {
+    let (open, answer, sent, took, model, pending, warm) = {
         let mut held = runs();
         let Some(view) = held.get_mut(run_id) else {
             return;
@@ -668,35 +576,12 @@ fn finish(run_id: &str, outcome: Result<(), String>, stopped: bool) {
             view.sent,
             view.began.map(|began| began.elapsed().as_millis() as u64),
             view.model.clone(),
-            view.cost,
             view.pending,
             view.warm,
-            view.theirs,
-            view.ended_at,
         )
     };
-    let engine_run = engine_run_of(run_id);
-    #[cfg(not(test))]
-    if !theirs {
-        crate::host::run_done(&engine_run);
-    }
-    let parked = !stopped
-        && outcome.is_ok()
-        && (pending > 0 || warm)
-        && held(&PARKABLE).contains(&engine_run);
-    if !theirs {
-        super::agent_host::turn_over(
-            run_id,
-            match &outcome {
-                _ if stopped => "stopped",
-                Ok(()) => "done",
-                Err(_) => "failed",
-            },
-            took.unwrap_or(0).div_ceil(1000),
-            (cost * 100.0).ceil() as i64,
-            parked && pending > 0,
-        );
-    }
+    let parked =
+        !stopped && outcome.is_ok() && (pending > 0 || warm) && held(&PARKABLE).contains(run_id);
     let mut sent = sent;
     let mut next = |event: Value| {
         sent += 1;
@@ -711,7 +596,7 @@ fn finish(run_id: &str, outcome: Result<(), String>, stopped: bool) {
         }));
     }
     if stopped {
-        next(json!({ "type": "invocation.canceled", "state": "canceled", "endedAtMs": ended_at }));
+        next(json!({ "type": "invocation.canceled", "state": "canceled" }));
     } else {
         match &outcome {
             Ok(()) => {
@@ -723,20 +608,18 @@ fn finish(run_id: &str, outcome: Result<(), String>, stopped: bool) {
                     "state": "completed",
                     "durationMs": took,
                     "model": model,
-                    "endedAtMs": ended_at,
                 }));
             }
             Err(error) => next(json!({
                 "type": "invocation.failed",
                 "state": "failed",
                 "error": clip(error, 1200),
-                "endedAtMs": ended_at,
             })),
         }
     }
     runs().remove(run_id);
     if parked {
-        held(&PARKED).insert(engine_run, (run_id.to_string(), sent, pending));
+        held(&PARKED).insert(run_id.to_owned(), (sent, pending));
         notify(
             run_id,
             if pending > 0 {
@@ -746,8 +629,7 @@ fn finish(run_id: &str, outcome: Result<(), String>, stopped: bool) {
             },
         );
     } else {
-        notify(run_id, RunNote::Ended);
-        release(&engine_run);
+        release(run_id);
     }
 }
 

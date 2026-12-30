@@ -1,20 +1,21 @@
 import type { ReactNode } from "react";
+import { Check, ChevronRight } from "lucide-react";
 import { shortAgo } from "@/features/agents";
 import { markSlotClass } from "@/shared/lib/mark_slot";
 import { markParts, type Part } from "@misty/work/search/search_rank";
 import type { SearchHit } from "./search_types";
 import {
   useNow,
-  CommandPaletteDestinations,
   CommandPaletteGroup,
   CommandPaletteItem,
   CommandPaletteMatch,
+  IndicatorDot,
   cn,
   OverflowFadeText,
   PaneLoading,
   Text,
-  type IconSource,
 } from "@misty/ui";
+
 export function Marked({ parts }: { parts: Part[] }) {
   return (
     <>
@@ -37,8 +38,6 @@ export function SearchGroups({
   waiting,
   groups,
   run,
-  places,
-  onJump,
   shortcut,
 }: {
   text: string;
@@ -48,8 +47,6 @@ export function SearchGroups({
   waiting: boolean;
   groups: [string, SearchHit[]][];
   run(hit: SearchHit): void;
-  places?: readonly { id: string; label: string; icon: IconSource; open(): void }[];
-  onJump?(id: string): void;
   shortcut?(id: string): ReactNode;
 }) {
   const now = useNow();
@@ -61,26 +58,10 @@ export function SearchGroups({
           as="div"
           size="meta"
           tone="muted"
-          className="px-3 py-7 text-center leading-(--text-body--line-height)"
+          className="px-3 py-8 text-center leading-(--text-body--line-height)"
         >
           {typed ? `Nothing matches “${text}”` : "Nothing here yet"}
         </Text>
-      ) : null}
-      {places?.length ? (
-        <CommandPaletteGroup forceMount aria-label="Apps" className="mb-1.5">
-          <Text as="div" bare size="caption" tone="muted" className="px-2.5 pt-1 pb-1 font-medium">
-            Jump to
-          </Text>
-          <CommandPaletteDestinations
-            items={places}
-            onSelect={(id) => {
-              const place = places.find((place) => place.id === id);
-              if (!place) return;
-              onJump?.(id);
-              place.open();
-            }}
-          />
-        </CommandPaletteGroup>
       ) : null}
       {groups.map(([heading, list]) => (
         <CommandPaletteGroup key={heading} className="mb-1">
@@ -89,7 +70,7 @@ export function SearchGroups({
             bare
             size="caption"
             tone="muted"
-            className="px-2.5 pt-1.5 pb-1 font-medium"
+            className="px-2 pt-1.5 pb-1 font-medium"
           >
             {heading}
           </Text>
@@ -102,14 +83,17 @@ export function SearchGroups({
               data-running={running === hit.id ? "true" : undefined}
               onSelect={() => void run(hit)}
             >
-              <Text
-                bare
-                tone="muted"
-                className={cn(markSlotClass, "[&>span]:text-control [&>span]:leading-none")}
-              >
-                {hit.icon}
-              </Text>
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className={cn("relative", markSlotClass)}>
+                <Text
+                  bare
+                  tone="muted"
+                  className="flex items-center justify-center [&>span]:text-control [&>span]:leading-none"
+                >
+                  {hit.icon}
+                </Text>
+                {hit.dot ? <IndicatorDot state={hit.dot} /> : null}
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col">
                 <OverflowFadeText className="misty-search-title">
                   {typed ? <Marked parts={markParts(hit.title, text)} /> : hit.title}
                 </OverflowFadeText>
@@ -123,9 +107,22 @@ export function SearchGroups({
                   </Text>
                 ) : null}
               </span>
-              {hit.shortcutId ? (
+              {hit.checked ? (
+                <Text bare tone="bright" className="flex flex-none items-center">
+                  <Check aria-label="Current" />
+                </Text>
+              ) : hit.shortcutId ? (
                 <Text bare tone="muted" className="contents">
                   {shortcut?.(hit.shortcutId)}
+                </Text>
+              ) : hit.drilldown ? (
+                <Text bare tone="muted" className="flex flex-none items-center gap-1.5">
+                  {hit.detail ? (
+                    <Text size="caption" tone="muted" className="min-w-0">
+                      {hit.detail}
+                    </Text>
+                  ) : null}
+                  <ChevronRight aria-hidden />
                 </Text>
               ) : hit.detail || hit.updatedAt ? (
                 <span className="flex max-w-2/5 min-w-0 items-center gap-2">

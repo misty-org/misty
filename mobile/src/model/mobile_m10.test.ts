@@ -210,36 +210,6 @@ describe("M10 authenticated mobile server, unified signing, streaming, library, 
     expect(mocks.accountState.stop).toBe("expired");
   });
 
-  test("phoneHostTransport signs canonical args with misty-host+jwt and posts to /me/computers/{id}/requests", async () => {
-    mocks.hostProof.mockResolvedValueOnce("signed.host.jwt");
-    mocks.request.mockResolvedValueOnce(ok({ ok: true, result: { status: "awake" } }));
-
-    const result = await phoneHostTransport.request<{ status: string }>("dev_mac_1", "status.get", {
-      b: 2,
-      a: 1,
-    });
-    expect(result).toEqual({ status: "awake" });
-    expect(mocks.hostProof).toHaveBeenCalledWith(
-      "https://api.misty.test/v1",
-      expect.objectContaining({
-        targetDeviceId: "dev_mac_1",
-        op: "status.get",
-        args: '{"a":1,"b":2}',
-      }),
-    );
-    expect(mocks.request).toHaveBeenCalledWith(
-      "https://api.misty.test/v1",
-      "/me/computers/dev_mac_1/requests",
-      expect.objectContaining({
-        method: "POST",
-        body: expect.objectContaining({
-          op: "status.get",
-          proof: "signed.host.jwt",
-        }),
-      }),
-    );
-  });
-
   /** Connects the way the app does once someone is signed in. */
   async function connectLive(ticket: string) {
     vi.stubGlobal("WebSocket", FakeWebSocket as unknown as typeof WebSocket);
@@ -252,6 +222,23 @@ describe("M10 authenticated mobile server, unified signing, streaming, library, 
     await vi.waitFor(() => expect(useLive.getState().state).toBe("connected"));
     return ws;
   }
+
+  test("phoneHostTransport signs canonical args with misty-host+jwt and asks over the live connection", async () => {
+    const ws = await connectLive("rt_ticket_2");
+    mocks.hostProof.mockResolvedValueOnce("signed.host.jwt");
+    const result = phoneHostTransport.request<{ status: string }>("dev_mac_1", "status.get", { b: 2, a: 1 });
+
+    const asked = () => ws.sent.find((message) => message.type === "host.request");
+    await vi.waitFor(() => expect(asked()).toBeDefined());
+    const request = asked()!;
+    expect(request).toMatchObject({ target_device_id: "dev_mac_1", op: "status.get", proof: "signed.host.jwt" });
+    expect(mocks.hostProof).toHaveBeenCalledWith(
+      "https://api.misty.test/v1",
+      expect.objectContaining({ targetDeviceId: "dev_mac_1", op: "status.get", args: '{"a":1,"b":2}' }),
+    );
+    ws.emit({ type: "host.answer", request_id: request.request_id, ok: true, result: { status: "awake" } });
+    expect(await result).toEqual({ status: "awake" });
+  });
 
   test("phoneHostTransport.stream delivers a computer's frames over the live connection", async () => {
     const ws = await connectLive("rt_ticket_1");

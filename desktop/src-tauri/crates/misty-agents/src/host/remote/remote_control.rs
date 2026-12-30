@@ -111,7 +111,7 @@ pub(crate) struct RemoteControl {
     pub(crate) lost_runs_ended: AtomicBool,
     /// Runs begun before the ones of an earlier start were ended, so that they aren't taken for those.
     pub(crate) begun_runs: Mutex<HashSet<String>>,
-    pub(crate) chat_turns: crate::host::runs::chat_turns::ChatTurns,
+    pub(crate) threads: Arc<crate::host::threads::Threads>,
     workflows: hosted_workflows::Hosted,
     pub(crate) build: crate::host::build::Build,
     pub(crate) active_jobs: Arc<ActiveJobs>,
@@ -220,6 +220,8 @@ impl RemoteControl {
         mcp_proxy.attach_host_server(Arc::clone(&mcp_server));
         let bot_worker = crate::host::bots::bot_worker::BotWorker::new(dir);
 
+        let threads =
+            crate::host::threads::Threads::new(Arc::clone(&engines), &clients, runtime.clone());
         let control = Arc::new(Self {
             host_dir: dir.to_path_buf(),
             device_id: Mutex::new(None),
@@ -245,7 +247,7 @@ impl RemoteControl {
             started_at: i64::try_from(now_secs()).unwrap_or(i64::MAX),
             lost_runs_ended: AtomicBool::new(false),
             begun_runs: Mutex::default(),
-            chat_turns: crate::host::runs::chat_turns::ChatTurns::default(),
+            threads,
             workflows: hosted_workflows::Hosted::default(),
             build: crate::host::build::Build::new(dir),
             active_jobs: Arc::new(ActiveJobs::default()),
@@ -310,6 +312,7 @@ impl RemoteControl {
         control.tidy_up_daily();
         control.keep_workflows();
         control.keep_build();
+        control.run_threads();
         control
     }
 

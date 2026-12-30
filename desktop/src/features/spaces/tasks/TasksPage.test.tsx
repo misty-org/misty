@@ -216,6 +216,8 @@ it("offers a task's workspace from its menu", async () => {
     teamId: "site",
     key: "WEB-1",
     title: "Fix the header",
+    projectId: "pricing",
+    spaceId: "studio",
   });
   expect(start).toHaveBeenCalledOnce();
 });

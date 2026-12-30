@@ -43,7 +43,7 @@ export function whyAway(device: UnifiedDevice): string | undefined {
   if (!device.hostOnline)
     return `${device.name} is offline. This is what it had when it was last online.`;
   if (!device.remoteControl)
-    return `${device.name} doesn’t allow control from your other devices. Turn it on there, in Hub, under Devices.`;
+    return `${device.name} doesn’t allow control from your other devices. Turn it on there, under Devices.`;
   return undefined;
 }
 

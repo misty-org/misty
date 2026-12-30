@@ -1,6 +1,6 @@
 import { EmptyState, IconButton, MistyMark, Press, SpaceButton, TabBar, TopBar, type TabItem } from "@misty/ui-native";
 import { useIsFocused, useNavigation } from "@react-navigation/native";
-import { Bot, Library, List, MessagesSquare, PanelsTopLeft, Plus, Search } from "lucide-react-native";
+import { Bot, Library, ListTodo, MessagesSquare, PanelsTopLeft, Plus, Search } from "lucide-react-native";
 import { memo, useCallback, useMemo, useState, type ReactNode } from "react";
 import { View } from "react-native";
 import { botNews } from "@/bots/bot_news";
@@ -93,7 +93,7 @@ export function HomeLists() {
   );
   const tabs: TabItem<Tab>[] = [
     { value: "work", label: "Work", icon: PanelsTopLeft, count: threads },
-    { value: "tasks", label: "Tasks", icon: List },
+    { value: "tasks", label: "Tasks", icon: ListTodo },
     { value: "social", label: "Social", icon: MessagesSquare, count: unread },
     { value: "library", label: "Library", icon: Library },
     { value: "bots", label: "Bots", icon: Bot, count: news, apart: true },

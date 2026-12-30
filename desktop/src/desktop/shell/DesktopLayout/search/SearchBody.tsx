@@ -4,6 +4,7 @@ import {
   Columns2,
   Copy,
   CornerDownLeft,
+  Keyboard,
   PanelBottom,
   PanelLeft,
   PanelRight,
@@ -14,24 +15,27 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type RefObject } from "react";
 import type { WorkspaceView } from "@/features/app-windows";
+import { openSettings } from "@/features/settings";
+import { spaceNavigationName, useWindowSpace } from "@/features/spaces";
 import { CommandPalette, Separator, Text } from "@misty/ui";
 import {
   openWorkspaceRoute,
   openWorkspaceRouteIn,
 } from "@/desktop/shell/DesktopLayout/navbar/space_navigation";
 import { matchScore } from "@/features/search";
-import { SearchControls } from "./SearchControls";
+import {
+  parseInitialFilter,
+  SearchControls,
+  type FilterKind,
+} from "@/features/search/SearchControls";
 import { grouped } from "@misty/work/search/search_groups";
-import { readQuery } from "./search_query";
 import { icon } from "./SearchIcons";
 import { usePinnedCommands, useSearchDialog, useSearchUses } from "./search_store";
-import type { OpenIn, SearchHit, SearchKind } from "./search_types";
+import type { OpenIn, SearchDrilldown, SearchHit, SearchKind } from "./search_types";
 import { useSearchHits } from "./UseSearchHits";
 import { useSearchPlaces } from "./search_places";
 import { SearchKeys, SearchResults, type HitAction } from "./SearchResults";
 import { useQuickOpenInteraction, useRecentTabShortcuts, type QuickOpenSource } from "./quick_open";
-
-const IDLE_QUERY = readQuery("");
 
 const splits: { place: OpenIn; label: string; key: string; Icon: LucideIcon }[] = [
   { place: "right", label: "Split right", key: "→", Icon: PanelRight },
@@ -61,12 +65,16 @@ export function SearchBody({
   close(): void;
 }) {
   const initial = useSearchDialog((state) => state.initial);
-  const [raw, setRaw] = useState(initial);
+  const parsedInitial = useMemo(() => parseInitialFilter(initial), [initial]);
+  const [filter, setFilter] = useState<FilterKind | null>(parsedInitial.filter);
+  const [raw, setRaw] = useState(parsedInitial.text);
+  const [scopeMenuOpen, setScopeMenuOpen] = useState(false);
   const [running, setRunning] = useState("");
   const [error, setError] = useState("");
   useEffect(() => void useSearchUses.getState().load(), []);
 
-  const query = useMemo(() => readQuery(raw, !!jump), [raw, jump]);
+  const space = useWindowSpace();
+  const contextLabel = space ? spaceNavigationName(space) : undefined;
   const scope = useSearchDialog((state) => state.scope);
   const interaction = useQuickOpenInteraction(scope);
   const close = () => {
@@ -74,9 +82,15 @@ export function SearchBody({
   };
   const [scopeVersion, setScopeVersion] = useState(0);
   useEffect(() => scope?.subscribe?.(() => setScopeVersion((version) => version + 1)), [scope]);
-  const text = scope ? raw.trim() : query.text;
-  const kind: SearchKind = scope ? "files" : (query.kind ?? "all");
+
+  const text = raw.trim();
+  const kind: SearchKind = scope ? "files" : (filter ?? "all");
   const typed = text.length > 0;
+  const query = useMemo(
+    () => ({ text, kind: filter ?? undefined }),
+    [text, filter],
+  );
+
   const openRoute = useCallback(
     (route: string) => {
       if (!interaction.current()) return;
@@ -90,26 +104,37 @@ export function SearchBody({
     },
     [onOpen, interaction],
   );
+
   const [active, setActive] = useState("");
   const [acting, setActing] = useState<SearchHit | null>(null);
   const [splitting, setSplitting] = useState<false | "direct" | "list">(false);
   const [actionText, setActionText] = useState("");
+  const [drilldown, setDrilldown] = useState<SearchDrilldown | null>(null);
+  const [drilldownText, setDrilldownText] = useState("");
+
   const places = useSearchPlaces(onOpen);
-  const launching = !scope && !typed && !query.kind;
+  const launching = !scope && !drilldown && !typed && !filter;
   const personalFiles = usePersonalFiles(
-    !scope && (kind === "all" || kind === "files") ? text : "",
+    !scope && !drilldown && (kind === "all" || kind === "files") ? text : "",
     openRoute,
   );
   const everything = useSearchHits({
-    enabled: !scope,
+    enabled: !scope && !drilldown,
     personalFiles: personalFiles.hits,
-    query: scope ? IDLE_QUERY : query,
-    kind: scope ? "all" : kind,
+    query: scope || drilldown ? { text: "" } : query,
+    kind: scope || drilldown ? "all" : kind,
     here,
+    jump,
     openRoute,
     openIn,
     places,
   });
+
+  const drilldownHits = useMemo<SearchHit[] | null>(() => {
+    if (!drilldown) return null;
+    return drilldown.items(drilldownText.trim());
+  }, [drilldown, drilldownText]);
+
   const scopedHits = useMemo<SearchHit[] | null>(() => {
     if (!scope) return null;
     void scopeVersion;
@@ -124,28 +149,53 @@ export function SearchBody({
       open: hit.open,
     }));
   }, [scope, scopeVersion, text]);
-  const localFiles = useWorkspaceFiles(!scope && kind === "files" ? jump : undefined, text);
-  const hits = useMemo(
-    () =>
-      scopedHits ??
-      (localFiles.hits.length ? [...localFiles.hits, ...everything.hits] : everything.hits),
-    [scopedHits, localFiles.hits, everything.hits],
+
+  const localFiles = useWorkspaceFiles(
+    !scope && !drilldown && (kind === "files" || (kind === "all" && typed)) ? jump : undefined,
+    text,
   );
-  const waiting = scopedHits
+
+  const hits = useMemo(() => {
+    if (drilldownHits) return drilldownHits;
+    if (scopedHits) return scopedHits;
+    return localFiles.hits.length ? [...localFiles.hits, ...everything.hits] : everything.hits;
+  }, [drilldownHits, scopedHits, localFiles.hits, everything.hits]);
+
+  const waiting = drilldownHits || scopedHits
     ? false
     : everything.waiting || localFiles.waiting || personalFiles.waiting;
-  const groups = useMemo(
-    () =>
-      scope
-        ? scopedHits?.length
-          ? ([[scope.label, scopedHits]] as [string, SearchHit[]][])
-          : []
-        : grouped(hits, kind, typed),
-    [scope, scopedHits, hits, kind, typed],
-  );
+
+  const groups = useMemo<[string, SearchHit[]][]>(() => {
+    if (drilldown) {
+      return drilldownHits?.length ? [[drilldown.label, drilldownHits]] : [];
+    }
+    if (scope) {
+      return scopedHits?.length ? [[scope.label, scopedHits]] : [];
+    }
+    if (launching) {
+      return everything.zeroGroups;
+    }
+    return grouped(hits, kind, typed);
+  }, [drilldown, drilldownHits, scope, scopedHits, launching, everything.zeroGroups, hits, kind, typed]);
+
+  const startDrilldown = (next: SearchDrilldown) => {
+    setDrilldown(next);
+    setDrilldownText("");
+    setActive("");
+    setError("");
+  };
+  const stopDrilldown = () => {
+    setDrilldown(null);
+    setDrilldownText("");
+    setActive("");
+  };
 
   const run = async (hit: SearchHit) => {
     if (running || !interaction.current()) return;
+    if (hit.drilldown) {
+      startDrilldown(hit.drilldown);
+      return;
+    }
     if (!hit.localOnly && hit.kind !== "workspaces") useSearchUses.getState().note(hit.id, text);
     setError("");
     let result: void | Promise<void>;
@@ -171,13 +221,15 @@ export function SearchBody({
       if (interaction.current()) setRunning("");
     }
   };
+
   const shown = groups.flatMap(([, list]) => list);
   useRecentTabShortcuts(
     !!jump,
-    !acting && launching ? shown.filter((hit) => hit.group === "Open tabs") : [],
+    !acting && !drilldown && launching ? shown.filter((hit) => hit.group === "Open tabs") : [],
     run,
   );
   const current = shown.find((hit) => hit.id.toLowerCase() === active.toLowerCase()) ?? shown[0];
+
   const openHitIn = (hit: SearchHit, place: OpenIn) => {
     if (running || !interaction.current()) return;
     if (!hit.openIn) return void run(hit);
@@ -185,9 +237,29 @@ export function SearchBody({
     hit.openIn(place);
     close();
   };
+
+  const startActing = (hit: SearchHit, split = false) => {
+    setActing(hit);
+    setSplitting(split ? "direct" : false);
+    setActionText("");
+    setActive("");
+  };
+  const stopActing = () => {
+    setActive(acting?.id ?? "");
+    setActing(null);
+    setSplitting(false);
+    setActionText("");
+  };
+
   const actionsOf = (hit: SearchHit): HitAction[] => {
     const list: HitAction[] = [
-      { id: "open", label: "Open", mark: icon(CornerDownLeft), keys: ["↵"], run: () => run(hit) },
+      {
+        id: "open",
+        label: hit.drilldown ? "Choose" : "Open",
+        mark: icon(CornerDownLeft),
+        keys: ["↵"],
+        run: () => run(hit),
+      },
     ];
     if (hit.openIn) {
       list.push({
@@ -198,6 +270,17 @@ export function SearchBody({
         run: () => setSplitting("list"),
       });
     }
+    if (hit.actions) {
+      for (const extra of hit.actions()) {
+        list.push({
+          ...extra,
+          run: async () => {
+            await extra.run();
+            close();
+          },
+        });
+      }
+    }
     if (hit.kind === "commands" && hit.id.startsWith("command:")) {
       const pinned = usePinnedCommands.getState().isPinned(hit.id);
       list.push({
@@ -207,6 +290,17 @@ export function SearchBody({
         run: () => {
           usePinnedCommands.getState().toggle(hit.id);
           stopActing();
+        },
+      });
+    }
+    if (hit.shortcutId) {
+      list.push({
+        id: "edit-shortcut",
+        label: "Edit shortcut in Settings",
+        mark: icon(Keyboard),
+        run: () => {
+          openSettings("shortcuts");
+          close();
         },
       });
     }
@@ -222,27 +316,31 @@ export function SearchBody({
       });
     return list;
   };
-  const startActing = (hit: SearchHit, split = false) => {
-    setActing(hit);
-    setSplitting(split ? "direct" : false);
-    setActionText("");
-    setActive("");
-  };
-  const stopActing = () => {
-    setActive(acting?.id ?? "");
-    setActing(null);
-    setSplitting(false);
-    setActionText("");
-  };
-  back.current = acting
-    ? () => {
-        if (splitting === "list") {
-          setSplitting(false);
-          setActionText("");
-        } else stopActing();
-        return true;
-      }
-    : null;
+
+  back.current =
+    acting || drilldown || filter
+      ? () => {
+          if (acting) {
+            if (splitting === "list") {
+              setSplitting(false);
+              setActionText("");
+            } else {
+              stopActing();
+            }
+            return true;
+          }
+          if (drilldown) {
+            stopDrilldown();
+            return true;
+          }
+          if (filter && !text) {
+            setFilter(null);
+            return true;
+          }
+          return false;
+        }
+      : null;
+
   const splitActions = (hit: SearchHit): HitAction[] =>
     splits.map((split) => ({
       id: `split-${split.place}`,
@@ -251,11 +349,13 @@ export function SearchBody({
       keys: [split.key],
       run: () => openHitIn(hit, split.place),
     }));
+
   const actions = acting
     ? (splitting ? splitActions(acting) : actionsOf(acting)).filter(
         (action) => !actionText || matchScore(action.label, actionText),
       )
     : [];
+
   const doAction = async (action: HitAction) => {
     setError("");
     try {
@@ -265,10 +365,13 @@ export function SearchBody({
         setError(reason instanceof Error ? reason.message : "That didn’t go through. Try again.");
     }
   };
-  const previewed = acting ?? (typed || scope ? current : undefined);
+
+  const activeText = drilldown ? drilldownText.trim() : text;
+  const previewed = acting ?? (typed || filter || scope ? current : undefined);
+
   return (
     <CommandPalette
-      className="max-h-[min(--spacing(132),calc(100dvh_-_var(--spacing)_*_32))] min-h-[--spacing(72)]"
+      className="max-h-[min(--spacing(128),calc(100dvh_-_var(--spacing)_*_32))]"
       shouldFilter={false}
       loop
       value={active}
@@ -287,8 +390,13 @@ export function SearchBody({
           }
           return;
         }
+        if (event.key === "Tab" && event.shiftKey && !drilldown && !scope) {
+          event.preventDefault();
+          setScopeMenuOpen((open) => !open);
+          return;
+        }
         if (!current) return;
-        if (event.key === "Tab" && !event.shiftKey) {
+        if (event.key === "Tab" && !event.shiftKey && !drilldown) {
           event.preventDefault();
           startActing(current);
           return;
@@ -305,35 +413,43 @@ export function SearchBody({
     >
       <SearchControls
         clearScope={() => useSearchDialog.getState().clearScope()}
-        kind={kind}
+        filter={filter}
         scope={scope}
+        drilldown={drilldown}
         acting={acting}
         splitting={!!splitting}
         raw={raw}
         actionText={actionText}
+        drilldownText={drilldownText}
+        scopeMenuOpen={scopeMenuOpen}
+        contextLabel={contextLabel}
+        onScopeMenuOpenChange={setScopeMenuOpen}
+        onSelectFilter={(next) => {
+          setFilter(next);
+          setActive("");
+          setError("");
+        }}
         stopActing={stopActing}
-        workbench={!!jump}
+        stopDrilldown={stopDrilldown}
         onChange={(value) => {
           if (acting) setActionText(value);
+          else if (drilldown) setDrilldownText(value);
           else setRaw(value);
           setError("");
         }}
       />
       <SearchResults
         previewed={previewed}
-        text={text}
+        text={activeText}
         acting={!!acting}
         actions={actions}
         doAction={doAction}
-        empty={!hits.length && !waiting && (typed || (!scope && !launching))}
-        typed={typed}
-        launching={launching}
-        places={places}
+        empty={!shown.length && !waiting}
+        typed={Boolean(activeText)}
         groups={groups}
         running={running}
         run={run}
         waiting={waiting}
-        close={close}
       />
       {error ? (
         <>
@@ -344,14 +460,19 @@ export function SearchBody({
             size="caption"
             tone="bright"
             role="alert"
-            className="px-5 py-2 leading-(--text-body--line-height)"
+            className="px-4 py-2 leading-(--text-body--line-height)"
           >
             {error}
           </Text>
         </>
       ) : null}
       <Separator />
-      <SearchKeys acting={!!acting} splitting={!!splitting} current={current} />
+      <SearchKeys
+        acting={!!acting}
+        drilldown={!!drilldown}
+        splitting={!!splitting}
+        current={current}
+      />
     </CommandPalette>
   );
 }

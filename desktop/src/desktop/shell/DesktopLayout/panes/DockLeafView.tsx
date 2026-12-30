@@ -1,13 +1,11 @@
 import { DockDropPreview } from "./DockDropPreview";
 import { panePlacement } from "@/features/app-windows";
 import { keepsLayoutWhileHidden } from "./kept_tabs";
-import { allLayoutViews, pageContentWidth } from "@/features/app-windows";
+import { allLayoutViews } from "@/features/app-windows";
 import { usePointerDropTarget } from "@misty/ui";
 import {
   dockLeaves,
   findDockLeaf,
-  pageHasTabs,
-  pageOfRoute,
   useDockingMode,
   useWorkspaceStore,
   workspaceViewHasUnsavedChanges,
@@ -16,11 +14,10 @@ import {
   type WorkspacePane,
   type WorkspaceView,
 } from "@/features/app-windows";
-import { cn, FramedBar, Surface, Text } from "@misty/ui";
+import { cn, Surface, Text } from "@misty/ui";
 import { memo, useRef, useState, type DragEvent } from "react";
 import { EmptyWorkspacePane, WorkspaceSurface } from "./WorkspaceSurface";
 import { LockedPageCover } from "./DockingMode";
-import { PaneTabs } from "./PaneTabs";
 import { useShownTab } from "./use_shown_tab";
 import {
   dockRouteFits,
@@ -93,33 +90,20 @@ export function DockLeafView(props: WorkspaceDockTreeProps & { pane: WorkspacePa
   const mountedTabs = pane.views
     .filter((view) => view === shownTab || workspaceViewHasUnsavedChanges(view.id))
     .sort((a, b) => a.id.localeCompare(b.id));
-  const page = activeTab && pageOfRoute(activeTab.route);
-  const nothingOpen = pane.views.length < 2 && (!activeTab || Boolean(activeTab.placeholder));
-  const showsTabs = Boolean(page && pageHasTabs(page)) && !nothingOpen;
   const locked = useDockingMode((state) => state.on) && props.workspaceActive !== false;
-  /** Over the pane's top bar a dragged tab joins the tabs there, rather than splitting. */
-  const overBar = (rect: DOMRect, y: number) => {
-    const bar = [...(sectionRef.current?.querySelectorAll('[data-slot="framed-bar"]') ?? [])]
-      .map((item) => item.getBoundingClientRect())
-      .find((item) => item.height > 0 && item.top - rect.top < item.height);
-    return Boolean(bar && y <= bar.bottom);
-  };
-  const zoneOver = (rect: DOMRect, x: number, y: number): DockDropZone =>
-    overBar(rect, y) ? "center" : dropZoneAt(rect, x, y);
   usePointerDropTarget(sectionRef, {
     scope: "workspace-tabs",
     hit(x, y, drag) {
       if (!sectionRef.current) return null;
       const rect = sectionRef.current.getBoundingClientRect();
-      let zone = zoneOver(rect, x, y);
+      let zone = dropZoneAt(rect, x, y);
       const moving = allLayoutViews(useWorkspaceStore.getState().layout).find(
         (tab) => tab.id === drag.id,
       );
       if (!moving) return null;
       const own = pane.views.some((view) => view.id === moving.id);
-      // While the pages are locked, a tab's own page has no middle that does nothing.
-      if (own && locked && zone === "center" && !overBar(rect, y)) zone = nearestSide(rect, x, y);
-      if (own && (zone === "center" || pane.views.length < 2)) return null;
+      if (own && locked && zone === "center") zone = nearestSide(rect, x, y);
+      if (own) return null;
       if (zone !== "center" && !dockSplitFits(pane, paneSize(), zone, moving)) return null;
       return dockHit(rect, zone);
     },
@@ -135,7 +119,7 @@ export function DockLeafView(props: WorkspaceDockTreeProps & { pane: WorkspacePa
     hit(x, y, drag) {
       if (!sectionRef.current) return null;
       const rect = sectionRef.current.getBoundingClientRect(),
-        zone = zoneOver(rect, x, y);
+        zone = dropZoneAt(rect, x, y);
       if (zone !== "center" && !dockRouteFits(pane, paneSize(), zone, drag.id)) return null;
       return dockHit(rect, zone);
     },
@@ -225,8 +209,7 @@ export function DockLeafView(props: WorkspaceDockTreeProps & { pane: WorkspacePa
       tone="page"
       ref={sectionRef}
       className={cn(
-        "group/pane relative grid h-full min-h-0 min-w-0",
-        showsTabs ? "grid-rows-[auto_minmax(0,1fr)]" : "grid-rows-[minmax(0,1fr)]",
+        "group/pane relative grid h-full min-h-0 min-w-0 grid-rows-[minmax(0,1fr)]",
         "overflow-hidden focus:outline-none",
         "data-[window-titlebar-fallback-active=true]:pt-[var(--shell-titlebar,calc(var(--spacing)*9.5))]",
       )}
@@ -273,15 +256,8 @@ export function DockLeafView(props: WorkspaceDockTreeProps & { pane: WorkspacePa
       >
         <Text tone="muted">{activeTab?.title || "New tab"}</Text>
       </Surface>
-      {/* Hidden, it still opens a new tab from the keyboard. */}
-      <div className={cn("min-w-0 border-b", !showsTabs && "hidden")}>
-        <FramedBar
-          className="pl-(--ui-bar-inset)"
-          start={<PaneTabs pane={pane} onOpen={props.onOpen} />}
-        />
-      </div>
       <div
-        className="grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] overflow-x-auto overflow-y-hidden"
+        className="grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] overflow-hidden"
         data-pane-layer
         inert={locked}
       >
@@ -293,10 +269,9 @@ export function DockLeafView(props: WorkspaceDockTreeProps & { pane: WorkspacePa
               <div
                 key={mountedTab.id}
                 className={cn(
-                  "relative col-start-1 row-start-1 h-full min-h-0 w-full",
+                  "relative col-start-1 row-start-1 h-full min-h-0 w-full min-w-0 overflow-hidden",
                   isActive ? "z-[1] block" : kept ? "invisible z-0 block" : "hidden",
                 )}
-                style={{ minWidth: pageContentWidth(mountedTab.surfaceId) }}
                 aria-hidden={!isActive}
                 data-tab-kept={kept ? "" : undefined}
               >
@@ -309,7 +284,7 @@ export function DockLeafView(props: WorkspaceDockTreeProps & { pane: WorkspacePa
         )}
       </div>
       {locked ? (
-        <div className={cn("absolute inset-0 z-10 flex flex-col", showsTabs && "row-start-2")}>
+        <div className="absolute inset-0 z-10 flex flex-col">
           <LockedPageCover pane={pane} />
         </div>
       ) : null}

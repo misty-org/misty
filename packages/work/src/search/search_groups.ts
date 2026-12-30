@@ -2,10 +2,18 @@ import { rank, type Uses } from "./search_rank";
 import type { FoundHit, SearchKind } from "./search_types";
 
 const weights: Record<string, number> = {
+  "Needs you": 3.2,
   Actions: 3,
   Open: 1.5,
   "Pinned commands": 1.4,
   "Go to": 1.3,
+  "Open tabs": 1.25,
+  "Browser tabs": 1.2,
+  "Build threads": 1.2,
+  Bots: 1.2,
+  Automations: 1.15,
+  Projects: 1.1,
+  Spaces: 1.1,
   Chats: 1.2,
   Agents: 1.1,
   Space: 1,

@@ -12,7 +12,12 @@ export { SpaceInvitationRedemption } from "./components/SpaceInvitationRedemptio
 export { spaceRequest, spacesAPI } from "./api/api";
 export { loadSpaceMembers } from "./chat/load_space_members";
 export { spaceNavigationName } from "@misty/work/spaces/space_lifecycle";
-export { refreshSpaceResource, setSpaceResource, useSpaceResource } from "./api/space_resource";
+export {
+  peekSpaceResource,
+  refreshSpaceResource,
+  setSpaceResource,
+  useSpaceResource,
+} from "./api/space_resource";
 export {
   onRealtimeMessage,
   onRealtimeOpen,
@@ -80,6 +85,7 @@ export { conversationName, directPeer } from "./chat/sidebar/conversation_groups
 export { channelAudience } from "@misty/work/spaces/channel_audience";
 export { conversationPath, spaceChatPath } from "./chat/chat_route";
 export { spaceTasksPath } from "./tasks/tasks_route";
+export { tasksAPI } from "./tasks/tasks_api";
 export { useTeamListResource } from "./tasks/use_tasks";
 export {
   followProjectCheckouts,

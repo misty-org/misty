@@ -1,9 +1,10 @@
+import type { DeviceSection } from "@/shared/lib/devices_dialog";
 import type { HubSection } from "@/shared/lib/hub_route";
 
 interface HubCatalogEntry {
   key: string;
   label: string;
-  section: HubSection;
+  section: HubSection | DeviceSection | "server";
   keywords: readonly string[];
 }
 

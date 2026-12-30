@@ -6,6 +6,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { signDevelopmentBinary } from "./dev_signing.ts";
 import { prepareDevelopmentBundle } from "./dev_app_bundle.ts";
+import { buildAgentsProgram } from "./agents_program.ts";
 
 function statRevision(path: string): string {
   const stat = lstatSync(path, { throwIfNoEntry: false, bigint: true });
@@ -67,6 +68,14 @@ try {
   if (basename(binary) !== "misty-desktop") {
     throw new Error("The Misty development runner only signs misty-desktop.");
   }
+  // Tauri only rebuilds the app on a reload, so its background program is rebuilt here. Cargo skips it when nothing
+  // changed. What Cargo and Tauri say about the app is left out, since it would rebuild the program's C code.
+  const environmentForApp = { ...process.env };
+  for (const name of Object.keys(process.env))
+    if (/^(CARGO_(PKG|MANIFEST)_|TAURI_|OUT_DIR$|MACOSX_DEPLOYMENT_TARGET$)/.test(name))
+      delete process.env[name];
+  const folder = basename(dirname(dirname(binary)));
+  buildAgentsProgram(folder === "target" ? ["dev"] : ["dev", "--target", folder]);
   const app = prepareDevelopmentBundle(binary);
   const entitlements = fileURLToPath(
     new URL("../desktop/src-tauri/packaging/Entitlements.plist", import.meta.url),
@@ -75,9 +84,7 @@ try {
     new URL("../desktop/src-tauri/packaging/Entitlements.helper.plist", import.meta.url),
   );
   const signStampPath = join(dirname(app.bundle), ".misty-dev-signed.sha256");
-  const currentStamp = existsSync(signStampPath)
-    ? readFileSync(signStampPath, "utf8").trim()
-    : "";
+  const currentStamp = existsSync(signStampPath) ? readFileSync(signStampPath, "utf8").trim() : "";
   const before = signingFingerprint(app, identity, entitlements, helperEntitlements);
   if (!currentStamp || currentStamp !== before) {
     for (const helper of app.helperBundles) {
@@ -92,7 +99,7 @@ try {
     spawn(process.execPath, [cleanup], { detached: true, stdio: "ignore" }).unref();
   }
   const environment = Object.fromEntries(
-    Object.entries(process.env).filter(
+    Object.entries(environmentForApp).filter(
       (entry): entry is [string, string] => entry[1] !== undefined,
     ),
   );

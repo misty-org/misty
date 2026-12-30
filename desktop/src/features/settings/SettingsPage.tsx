@@ -1,7 +1,9 @@
 import { Button, RowGroupStack, SearchField } from "@misty/ui";
 import { memo, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { isDeviceSection, openDevicesDialog } from "@/shared/lib/devices_dialog";
 import { hubSectionRoute, isHubSection } from "@/shared/lib/hub_route";
+import { openServerDialog } from "@/shared/lib/server_dialog";
 import { useShallow } from "zustand/react/shallow";
 import { DesktopSettingsFrame, DesktopSettingsNotice } from "./components/DesktopSettingsUI";
 import { SettingsSaveBar } from "./components/SettingsSaveBar";
@@ -91,6 +93,18 @@ export const SettingsWorkspace = memo(function SettingsWorkspace(props: Settings
   };
   const { onClose } = props;
   const openResult = (result: SettingsSearchResult) => {
+    if (result.page === "server") {
+      if (blockIfUnsaved()) return;
+      onClose?.();
+      openServerDialog();
+      return;
+    }
+    if (isDeviceSection(result.page)) {
+      if (blockIfUnsaved()) return;
+      onClose?.();
+      openDevicesDialog(result.page);
+      return;
+    }
     if (!isHubSection(result.page)) return select(result.page, result.focus);
     if (blockIfUnsaved()) return;
     onClose?.();

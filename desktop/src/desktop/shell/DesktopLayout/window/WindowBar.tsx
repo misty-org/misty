@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from "react";
+import { Search } from "lucide-react";
 import {
   activeLayoutView,
   useWorkspaceStore,
@@ -8,6 +9,7 @@ import {
 import { BrowserTravel } from "@/features/browser";
 import {
   Button,
+  IconButton,
   OverflowFadeText,
   cn,
   Popover,
@@ -20,10 +22,16 @@ import { avatarOutline } from "@/shared/lib/avatar_decoration";
 import { platform } from "@/shared/platform/os";
 import { useSignedInEngines } from "@/features/agents";
 import { useBotsStore } from "@/features/sessions";
-import { SidebarButton } from "@/desktop/shell/DesktopLayout/bottom-bar/BottomBarButtons";
+import { useShortcutLabel } from "@/features/shortcuts";
+import {
+  BuddyPanelButton,
+  SidebarButton,
+} from "@/desktop/shell/DesktopLayout/bottom-bar/BottomBarButtons";
+import { InboxButton } from "@/desktop/shell/DesktopLayout/inbox/InboxButton";
 import { PageAgentsButton } from "@/desktop/shell/DesktopLayout/page-agents/PageAgentsButton";
 import { SidebarNav } from "@/desktop/shell/DesktopLayout/navbar/SidebarNav";
 import { SpaceSwitcher } from "@/desktop/shell/DesktopLayout/navbar/SpaceSwitcher";
+import { useSearchDialog } from "@/desktop/shell/DesktopLayout/search/search_store";
 import {
   type PresencePlace,
   setViewingPlace,
@@ -118,6 +126,7 @@ export function WindowBar(props: {
   const memberName = (userId: string) => memberOf(userId)?.name || "Member";
   const onlineOthers = (presence ?? []).filter((viewer) => viewer.user_id !== meId);
   const side = props.side ?? "left";
+  const searchShortcut = useShortcutLabel("app.command_palette");
   const signedInEngines = useSignedInEngines();
   const botsById = useBotsStore((state) => state.botsById);
   const botWalkers = Object.values(botsById)
@@ -246,6 +255,17 @@ export function WindowBar(props: {
           <PageAgentsButton page={props.section} />
         ) : null}
         {props.tray}
+        <IconButton
+          label="Search"
+          shortcut={searchShortcut}
+          tooltipSide="bottom"
+          data-misty-window-drag-block="true"
+          onClick={() => useSearchDialog.getState().setOpen(true)}
+        >
+          <Search />
+        </IconButton>
+        <InboxButton side={side} placement="bar" />
+        <BuddyPanelButton placement="bar" />
         <SpaceSwitcher side={side} variant="bar" />
         {props.captionSlot ? <div id={windowsCaptionSlotId} className="flex items-center" /> : null}
       </div>

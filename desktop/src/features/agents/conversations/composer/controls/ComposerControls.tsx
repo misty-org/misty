@@ -36,7 +36,12 @@ import {
   type EngineModel,
 } from "@misty/work/engines/engine_models";
 import { engineModels } from "@/features/agents/engines/engines_api";
-import { useComposerChoices, useModelEfforts, type ComposerChoices } from "./composer_choices";
+import {
+  useComposerChoices,
+  useEngineLastModels,
+  useModelEfforts,
+  type ComposerChoices,
+} from "./composer_choices";
 import { chatEffort } from "./engine_options";
 export {
   ProfilePickerControl,
@@ -215,6 +220,7 @@ export function modelEffortItem(props: {
   };
   const pick = (model: string, level: string) => {
     choose({ model, effort: level });
+    if (model) useEngineLastModels.getState().remember(engine, model);
     remember(model, level);
   };
   const setEffort = (level: string) => {

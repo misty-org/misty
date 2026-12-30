@@ -59,17 +59,12 @@ beforeEach(() => {
   host.listCalls = 0;
 });
 
-describe("runOnEngine", () => {
+describe("sendToEngine", () => {
   it("starts a quick run on the default engine and streams its text until it completes", async () => {
-    const { runOnEngine } = await load();
+    const { followEngineRun, sendToEngine } = await load();
     const texts: string[] = [];
-    const started: string[] = [];
-    const result = runOnEngine({
-      prompt: "Summarize",
-      key: "page:read/1",
-      onText: (text) => texts.push(text),
-      onStarted: (id) => started.push(id),
-    });
+    const runId = await sendToEngine({ prompt: "Summarize", key: "page:read/1" });
+    const result = followEngineRun(runId, { onText: (text) => texts.push(text) });
     await vi.waitFor(() => expect(host.handlers).toBeDefined());
     host.handlers!.onEvent({ type: "response.delta", delta: "Hel" });
     host.handlers!.onEvent({ type: "response.delta", delta: "lo" });
@@ -77,7 +72,6 @@ describe("runOnEngine", () => {
     host.handlers!.onEvent({ type: "invocation.completed" });
     host.handlers!.onEvent({ type: "invocation.failed", error: "late" });
     await expect(result).resolves.toEqual({ runId: "run-1", text: "Hello there" });
-    expect(started).toEqual(["run-1"]);
     expect(texts).toEqual(["Hel", "Hello", "Hello there"]);
     expect(host.stopped).toBe(1);
     const request = host.created[0]!;
@@ -91,14 +85,15 @@ describe("runOnEngine", () => {
   });
 
   it("uses the agent's own engine and its conversation", async () => {
-    const { runOnEngine } = await load();
-    const result = runOnEngine({
+    const { followEngineRun, sendToEngine } = await load();
+    const runId = await sendToEngine({
       prompt: "Hi",
       key: "k",
       agent: { id: "ada", engine: "codex" },
       conversationId: "conv-9",
       history: [{ prompt: "a", reply: "b", at: "2026-01-01" }],
     });
+    const result = followEngineRun(runId);
     await vi.waitFor(() => expect(host.handlers).toBeDefined());
     host.handlers!.onEvent({ type: "invocation.canceled" });
     await expect(result).resolves.toEqual({ runId: "run-1", text: "", error: "Stopped." });
@@ -113,8 +108,8 @@ describe("runOnEngine", () => {
   });
 
   it("asks for the default engine when the agent runs on Misty", async () => {
-    const { runOnEngine } = await load();
-    void runOnEngine({
+    const { sendToEngine } = await load();
+    void sendToEngine({
       prompt: "x",
       key: "k",
       agent: { id: "m", engine: "misty" },
@@ -126,8 +121,8 @@ describe("runOnEngine", () => {
 
   it("refuses to run with no default engine", async () => {
     host.defaultId = undefined;
-    const { runOnEngine, noDefaultEngine } = await load();
-    await expect(runOnEngine({ prompt: "x", key: "k" })).rejects.toThrow(noDefaultEngine);
+    const { sendToEngine, noDefaultEngine } = await load();
+    await expect(sendToEngine({ prompt: "x", key: "k" })).rejects.toThrow(noDefaultEngine);
   });
 
   it("lists the engines again after a failed listing", async () => {

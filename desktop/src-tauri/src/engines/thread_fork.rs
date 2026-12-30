@@ -13,7 +13,7 @@ use tauri::{State, Webview};
 use crate::app::runtime::MistyRuntime;
 
 use super::thread_turns::{self, PendingNativeResume};
-use super::{live_runs, store};
+use super::{store, tickets};
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -71,13 +71,6 @@ pub async fn thread_fork_capabilities(
     if !supports_native_fork || is_remote_folder(&folder) {
         return Ok(ThreadForkCapabilities {
             has_native_session: false,
-            supports_native_fork,
-            supports_cross_folder_native_fork,
-        });
-    }
-    if live_runs::native_session_of(&account, &conversation_id, &engine).is_some() {
-        return Ok(ThreadForkCapabilities {
-            has_native_session: true,
             supports_native_fork,
             supports_cross_folder_native_fork,
         });
@@ -191,11 +184,6 @@ pub async fn thread_fork_prepare(
     }
 
     // Resolve source native session ID and checkpoint IDs for `at_run_id`.
-    let warm_session = live_runs::native_session_of(
-        &account,
-        &request.source_conversation_id,
-        &request.source_engine,
-    );
     let (stored_session, native_turn_id, native_message_id) = {
         let db_clone = db.clone();
         let account_clone = account.clone();
@@ -228,8 +216,7 @@ pub async fn thread_fork_prepare(
         .map_err(|error| error.to_string())?
     };
 
-    let Some(source_session_id) = warm_session.or(stored_session).filter(|id| !id.is_empty())
-    else {
+    let Some(source_session_id) = stored_session.filter(|id| !id.is_empty()) else {
         return Ok(ThreadForkResult {
             mode: "seeded",
             native_session_id: None,
@@ -248,7 +235,7 @@ pub async fn thread_fork_prepare(
             target_thread: ThreadId::from(request.target_conversation_id.as_str()),
             target_folder: Some(request.target_folder.clone()),
         };
-        if let Some(forked) = live_runs::fork(
+        if let Some(forked) = tickets::fork(
             &account,
             &request.source_conversation_id,
             "codex",
@@ -335,7 +322,7 @@ pub async fn thread_fork_prepare(
         target_thread: ThreadId::from(request.target_conversation_id.as_str()),
         target_folder: Some(request.target_folder.clone()),
     };
-    let native = match live_runs::fork(
+    let native = match tickets::fork(
         &account,
         &request.source_conversation_id,
         "claude",

@@ -31,6 +31,10 @@ vi.mock("@/features/settings", () => ({
   useSettingsStore: { getState: () => ({ updateSetting: () => undefined }) },
 }));
 vi.mock("@/shared/lib/hub_route", () => ({ openHubSection: host.openHub }));
+vi.mock("@/shared/lib/server_dialog", () => ({
+  openServerDialog: () => host.openHub("server"),
+  useServerDialog: () => false,
+}));
 vi.mock("@/api/deployment/server_choice", () => ({
   currentAPIBase: () => "",
   isMistyCloud: () => host.cloud,

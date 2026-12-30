@@ -1,24 +1,41 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { GitBranch, Plus, RefreshCw } from "lucide-react";
+import { GitBranch, Plug, Plus, RefreshCw, ScrollText } from "lucide-react";
 import {
   ChoiceGroup,
+  CollectionFilterMenu,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
   EmptyState,
   ErrorState,
   FramedBar,
   IconButton,
+  MenuItem,
   PaneLoading,
+  RowGroupSection,
+  RowGroupStack,
   SearchField,
   Separator,
   Text,
+  type CollectionFilterGroup,
+  type FramedPageColumn,
 } from "@misty/ui";
 import { AddSkillDialog } from "./AddSkillDialog";
 import { ExtensionDetailDialog } from "./ExtensionDetailDialog";
+import { ExtensionInspector } from "./ExtensionInspector";
 import { ExtensionReposDialog } from "./ExtensionReposDialog";
 import { ExtensionRow } from "./ExtensionRow";
-import { visibleExtensions, type ExtensionHub, type HubTab } from "./extension_items";
+import {
+  visibleExtensions,
+  type ExtensionHub,
+  type HubTab,
+  type UnifiedExtensionItem,
+} from "./extension_items";
 import { extensionViews, type ExtensionView } from "./hub_parts";
-import { SkillChangeReviewDialog, SkillGovernanceBar } from "./SkillStoreExtras";
+import { SkillChangeReviewDialog, SkillGovernanceTrigger } from "./SkillStoreExtras";
 import { loadAllPendingSkillChanges, readPendingSkillChanges } from "./skill_store";
+
+type KindFilter = "all" | "skill" | "mcp";
 
 /** The skills and MCP servers of one computer. */
 export function ExtensionsPage({
@@ -28,6 +45,8 @@ export function ExtensionsPage({
   line,
   loading = false,
   readOnly = false,
+  devicePicker,
+  onInspectorChange,
   onAddMcpServer,
   servers,
 }: {
@@ -39,12 +58,17 @@ export function ExtensionsPage({
   /** Nothing is known of that computer yet. */
   loading?: boolean;
   readOnly?: boolean;
+  /** Computer switcher shown when multiple computers exist. */
+  devicePicker?: ReactNode;
+  /** Mounts the docked right-hand inspector inside FramedPage's end column. */
+  onInspectorChange?: (column: FramedPageColumn | null) => void;
   /** Trigger to open the Add MCP server dialog from the toolbar on the MCP servers tab. */
   onAddMcpServer?: () => void;
   /** The list of the MCP servers the agents' own files set up. */
   servers: ReactNode;
 }) {
   const [query, setQuery] = useState("");
+  const [kindFilter, setKindFilter] = useState<KindFilter>("all");
   const [addSkillOpen, setAddSkillOpen] = useState(false);
   const [reposOpen, setReposOpen] = useState(false);
   const [reviewQueueOpen, setReviewQueueOpen] = useState(false);
@@ -67,15 +91,67 @@ export function ExtensionsPage({
       window.removeEventListener("misty:skill-pending-changed", sync);
     };
   }, []);
+
   const listed = view !== "servers";
   const selected = selectedId ? hub.items.find((item) => item.id === selectedId) : undefined;
   const canManageSkills = Boolean(
     !readOnly && hub.createSkill && hub.importLocalSkills && hub.importNpxSkills,
   );
+
+  // Sync docked right-hand inspector with FramedPage's end column.
+  useEffect(() => {
+    if (!onInspectorChange) return;
+    if (!listed || !selected) {
+      onInspectorChange(null);
+      return;
+    }
+    onInspectorChange({
+      id: "extension-inspector",
+      label: "Resize extension details",
+      width: 348,
+      minWidth: 280,
+      maxWidth: 460,
+      narrow: "cover",
+      content: (
+        <ExtensionInspector
+          item={selected}
+          bots={hub.bots}
+          busy={hub.busyId === selected.id}
+          readOnly={readOnly}
+          onClose={() => setSelectedId(null)}
+          onToggleEngine={(engineId, enabled) => hub.toggleEngine(selected.id, engineId, enabled)}
+          onToggleBot={(botId, enabled) => hub.toggleBot(selected.id, botId, enabled)}
+          onSetSkillBots={
+            hub.setSkillBots ? (bots) => hub.setSkillBots!(selected.id, bots) : undefined
+          }
+          onReadContent={hub.readSkillContent}
+        />
+      ),
+    });
+  }, [hub, listed, onInspectorChange, readOnly, selected]);
+
+  useEffect(() => () => onInspectorChange?.(null), [onInspectorChange]);
+
+  const filterGroups = useMemo<CollectionFilterGroup[]>(
+    () => [
+      {
+        label: "Kind",
+        defaultValue: "all",
+        value: kindFilter,
+        options: [
+          { value: "all", label: "All kinds" },
+          { value: "skill", label: "Skills" },
+          { value: "mcp", label: "MCP servers" },
+        ],
+        onChange: (next) => setKindFilter(next as KindFilter),
+      },
+    ],
+    [kindFilter],
+  );
+
   return (
     <>
       <FramedBar
-        size="tools"
         aria-label="Extensions"
         start={
           <ChoiceGroup<ExtensionView>
@@ -87,6 +163,7 @@ export function ExtensionsPage({
           />
         }
       >
+        {devicePicker}
         {listed ? (
           <>
             <SearchField
@@ -96,26 +173,51 @@ export function ExtensionsPage({
               placeholder="Search"
               containerClassName="w-36 sm:w-48"
             />
-            {hub.createSkill ? (
-              <IconButton
-                label="Add skill"
-                disabled={readOnly}
-                onClick={() => setAddSkillOpen(true)}
-              >
-                <Plus />
-              </IconButton>
-            ) : onAddMcpServer && !readOnly ? (
-              <IconButton label="Add MCP server" onClick={onAddMcpServer}>
-                <Plus />
-              </IconButton>
+            <CollectionFilterMenu
+              label="Filter extensions"
+              groups={filterGroups}
+              active={kindFilter !== "all"}
+              onReset={() => setKindFilter("all")}
+            />
+            {!readOnly ? (
+              <SkillGovernanceTrigger
+                pendingCount={pendingCount}
+                onOpenQueue={() => setReviewQueueOpen(true)}
+              />
             ) : null}
-            <IconButton
-              label="Add GitHub repo"
-              disabled={readOnly}
-              onClick={() => setReposOpen(true)}
-            >
-              <GitBranch />
-            </IconButton>
+            {!readOnly ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <IconButton label="Add extension">
+                    <Plus />
+                  </IconButton>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {canManageSkills ? (
+                    <MenuItem
+                      icon={ScrollText}
+                      label="Add skill"
+                      onSelect={() => setAddSkillOpen(true)}
+                    />
+                  ) : null}
+                  <MenuItem
+                    icon={GitBranch}
+                    label="Add GitHub repo"
+                    onSelect={() => setReposOpen(true)}
+                  />
+                  {onAddMcpServer ? (
+                    <MenuItem
+                      icon={Plug}
+                      label="Add MCP server"
+                      onSelect={() => {
+                        onView("servers");
+                        onAddMcpServer();
+                      }}
+                    />
+                  ) : null}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
           </>
         ) : onAddMcpServer && !readOnly ? (
           <IconButton label="Add MCP server" onClick={onAddMcpServer}>
@@ -127,12 +229,6 @@ export function ExtensionsPage({
         </IconButton>
       </FramedBar>
       <Separator />
-      {listed && !readOnly ? (
-        <SkillGovernanceBar
-          pendingCount={pendingCount}
-          onOpenQueue={() => setReviewQueueOpen(true)}
-        />
-      ) : null}
       {loading ? (
         <PaneLoading label="Extensions" />
       ) : line && !hub.items.length ? (
@@ -142,13 +238,23 @@ export function ExtensionsPage({
           action={{ label: "Try again", icon: RefreshCw, onClick: () => void hub.refresh() }}
         />
       ) : listed ? (
-        <div className="misty-scrollbar-stable min-h-0 flex-1 overflow-y-auto px-(--ui-page-inset) pt-3 pb-6">
-          {line ? (
-            <Text as="p" size="meta" tone="muted" wrap className="px-(--ui-row-inset) pb-2">
-              {line}
-            </Text>
-          ) : null}
-          <Rows hub={hub} tab={view} query={query} readOnly={readOnly} onOpen={setSelectedId} />
+        <div className="misty-scrollbar-stable min-h-0 flex-1 overflow-y-auto">
+          <div className="mx-auto w-full max-w-4xl px-(--ui-page-inset) pt-5 pb-12">
+            {line ? (
+              <Text as="p" size="meta" tone="muted" wrap className="px-(--ui-row-inset) pb-3">
+                {line}
+              </Text>
+            ) : null}
+            <GroupedExtensionRows
+              hub={hub}
+              tab={view}
+              query={query}
+              kindFilter={kindFilter}
+              readOnly={readOnly}
+              selectedId={selectedId}
+              onOpen={setSelectedId}
+            />
+          </div>
         </div>
       ) : (
         servers
@@ -185,7 +291,7 @@ export function ExtensionsPage({
         <ExtensionReposDialog hub={hub} onClose={() => setReposOpen(false)} />
       ) : null}
 
-      {selected ? (
+      {!onInspectorChange && selected ? (
         <ExtensionDetailDialog
           item={selected}
           bots={hub.bots}
@@ -204,33 +310,116 @@ export function ExtensionsPage({
   );
 }
 
-function Rows({
+interface ExtensionGroup {
+  id: string;
+  title: string;
+  description?: string;
+  items: UnifiedExtensionItem[];
+}
+
+function groupExtensions(items: readonly UnifiedExtensionItem[], tab: HubTab): ExtensionGroup[] {
+  if (tab === "available") {
+    const directory = items.filter((item) => item.id.startsWith("remote:"));
+    const repos = items.filter((item) => !item.id.startsWith("remote:"));
+    return [
+      {
+        id: "directory",
+        title: "Official directory",
+        description: "One-click remote MCP servers verified for Misty.",
+        items: directory,
+      },
+      { id: "repos", title: "From repositories", items: repos },
+    ].filter((group) => group.items.length > 0);
+  }
+
+  if (tab === "updates") {
+    return items.length ? [{ id: "updates", title: "Updates available", items: [...items] }] : [];
+  }
+
+  const mcps: UnifiedExtensionItem[] = [];
+  const managedAndRepoSkills: UnifiedExtensionItem[] = [];
+  const projectSkills: UnifiedExtensionItem[] = [];
+  const localSkills: UnifiedExtensionItem[] = [];
+  const available: UnifiedExtensionItem[] = [];
+
+  for (const item of items) {
+    if (!item.installed) {
+      available.push(item);
+    } else if (item.kind === "mcp") {
+      mcps.push(item);
+    } else if (item.sourceKind === "project") {
+      projectSkills.push(item);
+    } else if (item.sourceKind === "local-cli") {
+      localSkills.push(item);
+    } else {
+      managedAndRepoSkills.push(item);
+    }
+  }
+
+  return [
+    { id: "mcp", title: "MCP servers", items: mcps },
+    { id: "managed-skills", title: "Managed skills", items: managedAndRepoSkills },
+    { id: "project-skills", title: "Project skills", items: projectSkills },
+    {
+      id: "local-skills",
+      title: "Local CLI skills",
+      description:
+        "Deduplicated across installed CLIs. Click any skill to toggle engines or inspect SKILL.md.",
+      items: localSkills,
+    },
+    { id: "available", title: "Available", items: available },
+  ].filter((group) => group.items.length > 0);
+}
+
+function GroupedExtensionRows({
   hub,
   tab,
   query,
+  kindFilter,
   readOnly,
+  selectedId,
   onOpen,
 }: {
   hub: ExtensionHub;
   tab: HubTab;
   query: string;
+  kindFilter: KindFilter;
   readOnly: boolean;
+  selectedId: string | null;
   onOpen(id: string): void;
 }) {
-  const visible = useMemo(() => visibleExtensions(hub.items, tab, query), [hub.items, tab, query]);
-  if (!visible.length) return <HubEmpty tab={tab} />;
+  const visible = useMemo(() => {
+    const base = visibleExtensions(hub.items, tab, query);
+    if (kindFilter === "all") return base;
+    return base.filter((item) => item.kind === kindFilter);
+  }, [hub.items, tab, query, kindFilter]);
+
+  const groups = useMemo(() => groupExtensions(visible, tab), [visible, tab]);
+
+  if (!groups.length) return <HubEmpty tab={tab} />;
+
   return (
-    <div className="flex flex-col gap-0.5">
-      {visible.map((item) => (
-        <ExtensionRow
-          key={item.id}
-          item={item}
-          busy={hub.busyId === item.id}
-          readOnly={readOnly}
-          onOpen={() => onOpen(item.id)}
-        />
+    <RowGroupStack>
+      {groups.map((group) => (
+        <RowGroupSection
+          key={group.id}
+          title={group.title}
+          count={group.items.length}
+          description={group.description}
+        >
+          {group.items.map((item) => (
+            <ExtensionRow
+              key={item.id}
+              item={item}
+              busy={hub.busyId === item.id}
+              readOnly={readOnly}
+              selected={selectedId === item.id}
+              onOpen={() => onOpen(item.id)}
+            />
+          ))}
+        </RowGroupSection>
       ))}
-    </div>
+    </RowGroupStack>
   );
 }
 

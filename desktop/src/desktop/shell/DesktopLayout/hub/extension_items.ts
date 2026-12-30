@@ -142,14 +142,15 @@ export function extensionItems(
     (skill) => !localPaths.has(skill.path),
   );
 
+  const mergedLocalSkills = dedupeLocalSkills(filteredLocalSkills, sources.bindings);
+
   return [
-    localSource(filteredLocalSkills.length + managed.length + projectSkills.length),
     ...sources.localServers.map((entry) =>
       localServer(entry, sources.bindings, sources.botAllowedMcpByBot),
     ),
     ...managed.map((skill) => managedSkillItem(skill, sources.bindings, actions)),
     ...projectSkills.map((skill) => projectSkillItem(skill, sources.bindings)),
-    ...filteredLocalSkills.map((skill) => localSkill(skill, sources.bindings)),
+    ...mergedLocalSkills,
     ...directoryItems(sources, actions),
     ...sources.repos.flatMap((repo) =>
       repo.extensions
@@ -157,6 +158,71 @@ export function extensionItems(
         .map((extension) => repoItem(repo, extension, sources, actions)),
     ),
   ];
+}
+
+function dedupeLocalSkills(
+  skills: ExtensionItemSources["localSkills"],
+  bindings: ExtensionItemSources["bindings"],
+): UnifiedExtensionItem[] {
+  const byKey = new Map<
+    string,
+    {
+      primary: ExtensionItemSources["localSkills"][number];
+      description: string;
+      providers: string[];
+    }
+  >();
+
+  for (const skill of skills) {
+    const key = (skill.name || skill.id).trim().toLowerCase();
+    const providerIds = skill.providers.map((provider) => provider.id);
+    const existing = byKey.get(key);
+    if (!existing) {
+      byKey.set(key, {
+        primary: skill,
+        description: skill.description?.trim() ?? "",
+        providers: [...new Set(providerIds)],
+      });
+    } else {
+      if (!existing.description && skill.description?.trim()) {
+        existing.description = skill.description.trim();
+      }
+      for (const providerId of providerIds) {
+        if (!existing.providers.includes(providerId)) {
+          existing.providers.push(providerId);
+        }
+      }
+    }
+  }
+
+  return [...byKey.values()].map(({ primary, description, providers }) => {
+    const orderedProviders = [
+      ...OFFERED_ENGINES.filter((engine) => providers.includes(engine)),
+      ...providers.filter((engine) => !(OFFERED_ENGINES as readonly string[]).includes(engine)),
+    ];
+    const id = `local-skill:${primary.id}`;
+    const singleProvider = orderedProviders.length === 1 ? orderedProviders[0] : undefined;
+    const source =
+      orderedProviders.length > 1
+        ? `Synced across ${orderedProviders.length} local CLIs`
+        : singleProvider
+          ? `Local CLI, ${engineLabel[singleProvider as keyof typeof engineLabel] ?? singleProvider}`
+          : "Local CLI";
+    return {
+      id,
+      name: primary.name,
+      kind: "skill",
+      source,
+      description: description || `Discovered at ${primary.skillFilePath}`,
+      mark: singleProvider ? markForEngine(singleProvider) : undefined,
+      installed: true,
+      path: primary.skillFilePath,
+      skillSlug: skillSlugOf(primary.name),
+      sourceKind: "local-cli",
+      editable: false,
+      ...enabledFor(id, bindings, orderedProviders),
+    };
+  });
 }
 
 function enabledMcpBots(
@@ -177,20 +243,6 @@ function enabledFor(
   return {
     enabledEngines: bindings[id]?.engines ?? [...engines],
     enabledBots: bindings[id]?.bots ?? [],
-  };
-}
-
-function localSource(skills: number): UnifiedExtensionItem {
-  return {
-    id: "builtin:local-source",
-    name: "Local Source",
-    kind: "builtin",
-    source: `${skills} local skill${skills === 1 ? "" : "s"}`,
-    description: "Skills and MCP configs discovered automatically on this computer.",
-    installed: true,
-    builtin: true,
-    enabledEngines: [...OFFERED_ENGINES],
-    enabledBots: [],
   };
 }
 
@@ -265,31 +317,6 @@ function projectSkillItem(
     sourceKind: "project",
     editable: false,
     ...enabledFor(skill.id, bindings),
-  };
-}
-
-function localSkill(
-  skill: ExtensionItemSources["localSkills"][number],
-  bindings: ExtensionItemSources["bindings"],
-): UnifiedExtensionItem {
-  const id = `local-skill:${skill.id}`;
-  return {
-    id,
-    name: skill.name,
-    kind: "skill",
-    source: "Local CLI",
-    description: skill.description || `Discovered at ${skill.skillFilePath}`,
-    mark: markForEngine(skill.providers[0]?.id),
-    installed: true,
-    path: skill.skillFilePath,
-    skillSlug: skillSlugOf(skill.name),
-    sourceKind: "local-cli",
-    editable: false,
-    ...enabledFor(
-      id,
-      bindings,
-      skill.providers.map((provider) => provider.id),
-    ),
   };
 }
 

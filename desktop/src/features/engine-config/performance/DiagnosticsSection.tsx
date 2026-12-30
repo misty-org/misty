@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { Bug, Cpu, RefreshCw } from "lucide-react";
-import { Button, CodeBlock, OptionSelect, Text, notify } from "@misty/ui";
+import { Cpu, RefreshCw } from "lucide-react";
+import { Button, CodeBlock, Disclosure, OptionSelect, Text, notify } from "@misty/ui";
 import { invoke } from "@/native/invoke";
 import { DesktopSettingsRow as Row, DesktopSettingsSection as Section } from "@/features/settings";
 import { useProfileWindowStore, useSpaceWindowStore } from "@/features/app-windows";
 import { useSignedInUserId } from "@/shared/lib/signed_in_account";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { openReportProblemDialog } from "./ReportProblemDialog";
 import { RequestTraces } from "./RequestTraces";
 import { ResourceHistory } from "./ResourceHistory";
 
@@ -78,9 +77,8 @@ export function DiagnosticsSection() {
 
   return (
     <>
-      <RequestTraces key={"traces" + key} />
       <ResourceHistory key={"resources" + key} />
-      <Section title="Logs &amp; diagnostics">
+      <Section title="Logs & diagnostics">
         <Row
           label="Log level"
           description="Controls diagnostic verbosity written to Misty's local log files."
@@ -109,54 +107,57 @@ export function DiagnosticsSection() {
             disabled={snapshotting || !hasTauriInternals()}
             onClick={() => void captureHeapSnapshot()}
           >
-            Capture heap snapshot
+            Capture snapshot
           </Button>
         </Row>
         <Row
-          label="Crash &amp; app logs"
+          label="Crash & app logs"
           description={logPath || "Reveal Misty's local log file in your file manager."}
         >
-          <div className="flex items-center gap-2">
-            <Button
-              variant="quiet"
-              icon={RefreshCw}
-              disabled={loadingLogs}
-              onClick={() => void loadLogs()}
-            >
-              Refresh tail
-            </Button>
-            <Button
-              variant="secondary"
-              onClick={() =>
-                void invoke("app_reveal_crash_log").catch(() =>
-                  notify({ message: "The log file couldn't be shown. Try again.", tone: "error" }),
-                )
-              }
-            >
-              Reveal log file
-            </Button>
-          </div>
+          <Button
+            variant="quiet"
+            icon={RefreshCw}
+            disabled={loadingLogs}
+            onClick={() => void loadLogs()}
+          >
+            Refresh tail
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() =>
+              void invoke("app_reveal_crash_log").catch(() =>
+                notify({ message: "The log file couldn't be shown. Try again.", tone: "error" }),
+              )
+            }
+          >
+            Reveal log file
+          </Button>
         </Row>
-        <div className="px-4 pb-3">
+      </Section>
+
+      <Disclosure
+        title={
+          logLines.length > 0 ? `App log tail (last ${logLines.length} lines)` : "App log tail"
+        }
+      >
+        <div className="pt-2">
           {logLines.length > 0 ? (
-            <div className="max-h-56 overflow-auto rounded-[var(--radius-sm)]">
+            <div className="max-h-60 overflow-auto">
               <CodeBlock code={logLines.join("\n")} />
             </div>
           ) : (
-            <Text size="caption" tone="muted">
+            <Text size="meta" tone="muted">
               Last 100 log lines will appear here once Misty writes diagnostic or crash log entries.
             </Text>
           )}
         </div>
-        <Row
-          label="Report a problem"
-          description="Collect screenshots, a sanitized log tail, and a report ID to open a GitHub issue draft."
-        >
-          <Button variant="primary" icon={Bug} onClick={openReportProblemDialog}>
-            Report a problem
-          </Button>
-        </Row>
-      </Section>
+      </Disclosure>
+
+      <Disclosure title="Request traces">
+        <div className="pt-2">
+          <RequestTraces key={"traces" + key} embedded />
+        </div>
+      </Disclosure>
     </>
   );
 }

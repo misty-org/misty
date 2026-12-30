@@ -1,14 +1,13 @@
 import {
   BookOpen,
   Bot,
-  Building2,
   CalendarClock,
   CalendarDays,
   Folder,
   Globe,
   Hammer,
+  ListTodo,
   MessagesSquare,
-  PanelsTopLeft,
   Waypoints,
   type LucideIcon,
 } from "lucide-react";
@@ -31,11 +30,10 @@ export function WorkspaceTabIcon({ view }: { view?: WorkspaceView }) {
   const parts = new URL(view.route, "https://misty.local").pathname.split("/").filter(Boolean);
   const page = desktopPageFromRoute(view.route);
   if (page === "bots") return <Glyph icon={Bot} />;
-  if (page === "office") return <Glyph icon={Building2} />;
   if (page === "automations") return <Glyph icon={CalendarClock} />;
   if (page === "workbench") return <Glyph icon={Hammer} />;
   if (page === "skills") return <Glyph icon={BookOpen} />;
-  if (page === "agent-tasks") return <Glyph icon={PanelsTopLeft} />;
+  if (page === "agent-tasks") return <Glyph icon={ListTodo} />;
   if (page === "calendar") return <Glyph icon={CalendarDays} />;
   if (page === "browser") return <Glyph icon={Globe} />;
   if (page === "files") return <Glyph icon={Folder} />;

@@ -9,7 +9,6 @@ export const routes = {
   browser: "/browser",
   files: "/files",
   bots: "/bots",
-  office: "/office",
   calendar: "/calendar",
   chats: "/chats",
   library: "/library",

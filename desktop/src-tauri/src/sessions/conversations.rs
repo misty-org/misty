@@ -133,6 +133,15 @@ fn save(
             ],
         )?;
         for turn in turns {
+            // The turns this computer runs are written by its background program only.
+            let runs_here = db.query_row(
+                "SELECT EXISTS (SELECT 1 FROM tickets WHERE id = ?1)",
+                [&turn.id],
+                |row| row.get::<_, bool>(0),
+            )?;
+            if runs_here {
+                continue;
+            }
             db.execute(
                 "INSERT INTO conversation_turns (account, conversation, id, state, started_at, document)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6)
@@ -265,7 +274,7 @@ fn next_unsent(db: &Connection, account: &str) -> rusqlite::Result<Option<(Unsen
         .query_row(
             "SELECT c.id, c.workspace_id, c.engine_id, c.title, c.revision, c.sent_as, c.folder
              FROM conversation_turns t JOIN conversations c ON c.account = t.account AND c.id = t.conversation
-             WHERE t.account = ?1 AND t.sent < t.change AND c.forgotten = 0
+             WHERE t.account = ?1 AND t.sent < t.change AND c.forgotten = 0 AND c.workspace_id <> ''
              ORDER BY t.started_at LIMIT 1",
             [account],
             |row| {

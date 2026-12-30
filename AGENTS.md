@@ -39,6 +39,9 @@ These are decisions, not gaps. Open an issue before you work against one.
   in every Space. Every Space is shared; there is no personal Space.
 - **One owner per run.** Nobody can approve, stop or steer another person's agent. The exceptions are shared workspaces,
   where anyone may cancel a run, and a Build chat in its own VM that its owner opened to chosen people.
+- **One queue per computer.** Everything an agent does in a thread is an entry in the queue of the computer that runs it,
+  whether a person, another agent, a goal or a limit started it. Windows only show it. Don't add a second way to start a
+  turn. Switching agents in a thread continues each agent's own session and tells it only what it missed.
 - **No silent fallback.** If the chosen computer is offline, the work waits there. Misty never moves it to another one.
 - **Agents run on people's own computers.** The server runs no agents and holds no model keys, and a phone never runs an
   agent CLI. No sign-in is ever synced.

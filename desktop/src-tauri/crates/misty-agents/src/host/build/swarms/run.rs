@@ -414,7 +414,7 @@ async fn stop_answer(control: &Arc<RemoteControl>, conversation: &str, by_force:
             let _ = tokio::time::timeout(Duration::from_secs(30), stopping).await;
         }
     }
-    for helper in control.helpers.working_for(conversation) {
+    for helper in control.chat_agents(conversation) {
         control.stop_run_branch(&helper.id, "swarm_stopped").await;
     }
 }
@@ -622,7 +622,7 @@ async fn keep_limit(control: &Arc<RemoteControl>, account: &str, id: &str) -> Re
 
 /// What a chat still waits for by itself, so that the end of its turn isn't the end of its part.
 async fn rests_on(control: &Arc<RemoteControl>, conversation: &str) -> Option<String> {
-    let helped = !control.helpers.working_for(conversation).is_empty()
+    let helped = !control.chat_agents(conversation).is_empty()
         || control
             .agent_runs
             .all()

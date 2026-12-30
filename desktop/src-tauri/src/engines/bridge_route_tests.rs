@@ -8,6 +8,11 @@ fn event(run: &str, kind: &str, data: Value) -> Value {
     json!({ "runId": run, "kind": kind, "data": data })
 }
 
+/// What the host says when somebody stopped the turn.
+fn stop(run: &str) {
+    route(&event(run, "over", json!({ "stopped": true })));
+}
+
 fn view<T>(run: &str, read: impl FnOnce(&RunView) -> T) -> Option<T> {
     runs().get(run).map(read)
 }
@@ -62,7 +67,7 @@ fn thinking_announces_itself_once_until_the_answer_resumes() {
     assert!(!view(&run, |view| view.thinking).unwrap());
     route(&event(&run, "thinking", json!("again")));
     assert_eq!(view(&run, |view| view.sent).unwrap(), 7);
-    cancel(&run);
+    stop(&run);
 }
 
 #[test]
@@ -136,7 +141,7 @@ fn a_session_model_and_scope_are_kept_for_the_run() {
     }
     let sent = view(&run, |view| view.sent).unwrap();
     assert!(sent >= 22, "sent {sent}");
-    fail(&run, "boom");
+    route(&event(&run, "over", json!({ "why": "boom" })));
     assert!(view(&run, |_| ()).is_none());
 }
 
@@ -149,7 +154,7 @@ fn a_usage_report_with_only_a_turn_total_does_not_resize_a_sized_context() {
     route(&event(&run, "usage", json!({ "used": 10, "window": 100 })));
     assert_eq!(view(&run, |view| view.sent).unwrap(), 2);
     assert!(view(&run, |view| view.sized).unwrap());
-    cancel(&run);
+    stop(&run);
 }
 
 #[test]
@@ -224,10 +229,8 @@ fn a_run_with_background_work_parks_and_resumes_on_its_next_turn() {
     route(&event(&run, "done", json!({})));
     assert!(view(&run, |_| ()).is_none());
     assert_eq!(
-        held(&PARKED)
-            .get(&run)
-            .map(|(chat, _, pending)| (chat.clone(), *pending)),
-        Some((run.clone(), 2))
+        held(&PARKED).get(&run).map(|(_, pending)| *pending),
+        Some(2)
     );
 
     route(&event(&run, "turn_resumed", json!({})));
@@ -256,7 +259,7 @@ fn a_warm_run_parks_but_a_stopped_or_failed_one_never_does() {
         "background_tasks",
         json!({ "pending": 1 }),
     ));
-    cancel(&stopped);
+    stop(&stopped);
     assert!(!held(&PARKED).contains_key(&stopped));
 
     let failed = run_id("failed");
@@ -272,41 +275,17 @@ fn a_warm_run_parks_but_a_stopped_or_failed_one_never_does() {
 }
 
 #[test]
-fn an_engine_run_can_speak_for_a_chat_run() {
-    let engine = run_id("engine");
-    let chat = run_id("chat");
-    assert_eq!(chat_run_of(&engine), engine);
-    open(&chat, false);
-    redirect(&engine, &chat);
-    assert_eq!(chat_run_of(&engine), chat);
-    assert_eq!(engine_run_of(&chat), engine);
-    route(&event(&engine, "delta", json!("via alias")));
-    assert_eq!(
-        view(&chat, |view| view.answer.clone()).unwrap(),
-        "via alias"
-    );
-    unredirect(&engine);
-    assert_eq!(chat_run_of(&engine), engine);
-    assert_eq!(engine_run_of(&chat), chat);
-    cancel(&chat);
-}
+fn a_ticket_s_end_closes_a_turn_whose_agent_didn_t() {
+    let stopped = run_id("over-stopped");
+    open(&stopped, true);
+    route(&event(&stopped, "over", json!({ "stopped": true })));
+    assert!(view(&stopped, |_| ()).is_none());
+    assert!(!held(&PARKED).contains_key(&stopped));
 
-#[test]
-fn a_parked_engine_run_handed_to_a_new_chat_run_carries_its_pending_work() {
-    let engine = run_id("handoff-engine");
-    open(&engine, true);
-    route(&event(&engine, "background_tasks", json!({ "pending": 3 })));
-    route(&event(&engine, "done", json!({})));
-    assert!(held(&PARKED).contains_key(&engine));
-
-    let chat = run_id("handoff-chat");
-    open(&chat, false);
-    redirect(&engine, &chat);
-    assert!(!held(&PARKED).contains_key(&engine));
-    assert_eq!(view(&chat, |view| view.pending).unwrap(), 3);
-    unredirect(&engine);
-    cancel(&chat);
-    assert!(!reopen(&engine, &chat));
+    let failed = run_id("over-failed");
+    open(&failed, true);
+    route(&event(&failed, "over", json!({ "why": "Gone." })));
+    assert!(view(&failed, |_| ()).is_none());
 }
 
 #[test]
@@ -321,5 +300,5 @@ fn engine_events_arrive_as_a_batch() {
     Bridge.emit_json(ENGINE_EVENT_NAME, "not json");
     Bridge.emit_json("other-event", "{}");
     assert_eq!(view(&run, |view| view.answer.clone()).unwrap(), "ab");
-    cancel(&run);
+    stop(&run);
 }

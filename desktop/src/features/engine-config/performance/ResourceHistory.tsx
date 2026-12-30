@@ -9,6 +9,11 @@ import {
   Meter,
   OptionSelect,
   PaneLoading,
+  RowGroupLabel,
+  RowGroupSection,
+  RowTools,
+  StateMark,
+  Surface,
   Table,
   TableBody,
   TableCell,
@@ -18,7 +23,6 @@ import {
   Text,
   notify,
 } from "@misty/ui";
-import { DesktopSettingsSection as Section, DesktopSettingsRow as Row } from "@/features/settings";
 import {
   readHostProcesses,
   readHostResources,
@@ -94,6 +98,10 @@ export function ResourceHistory() {
     [filter, processes],
   );
 
+  const agentCount = processes.filter((p) => p.kind === "agent").length;
+  const shellCount = processes.filter((p) => p.kind === "shell").length;
+  const vmCount = processes.filter((p) => p.kind === "vm").length;
+
   const actProcess = async (proc: HostProcessUsage, force: boolean) => {
     try {
       await stopHostProcess(proc.pid, force);
@@ -113,53 +121,80 @@ export function ResourceHistory() {
   );
 
   return (
-    <Section
-      title="Resource history"
-      description="System-wide CPU and memory use plus per-process breakdown for agents, shells, and VMs."
-      action={{
-        label: "Refresh resource history",
-        icon: RefreshCw,
-        disabled: busy,
-        onSelect: () => refresh.current(),
-      }}
-    >
-      {error ? (
-        <Text tone="muted">Resource usage is unavailable.</Text>
-      ) : !current ? (
-        <PaneLoading label="Reading resource usage" />
-      ) : (
-        <>
-          <Row label="CPU" description={current.cpuCount + " logical processors"} stacked>
-            <div className="flex w-full items-center gap-3">
-              <Meter label="CPU usage" share={current.cpuPercent / 100} className="flex-1" />
-              <Text className="tabular-nums">{percent(current.cpuPercent)}</Text>
-            </div>
-          </Row>
-          <Row
-            label="Memory"
-            description={
-              formatBytes(current.memoryUsed) + " of " + formatBytes(current.memoryTotal)
-            }
-            stacked
-          >
-            <div className="flex w-full items-center gap-3">
-              <Meter
-                label="Memory usage"
-                share={current.memoryUsed / current.memoryTotal}
-                className="flex-1"
-              />
-              <Text className="tabular-nums">
-                {percent((100 * current.memoryUsed) / current.memoryTotal)}
+    <>
+      <section
+        aria-label="System vitals"
+        data-setting-label="Resource history"
+        tabIndex={-1}
+        className="grid min-w-0 gap-2 outline-none"
+      >
+        <RowGroupLabel
+          title="System vitals"
+          action={{
+            label: "Refresh resource history",
+            icon: RefreshCw,
+            disabled: busy,
+            onSelect: () => refresh.current(),
+          }}
+        />
+        {error ? (
+          <Text tone="muted">Resource usage is unavailable.</Text>
+        ) : !current ? (
+          <PaneLoading inline label="Reading resource usage" />
+        ) : (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Surface tone="faint" edge="hairline" radius="lg" className="grid gap-2 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <Text size="caption" tone="muted">
+                  CPU
+                </Text>
+                <Text size="page" weight="semibold" className="tabular-nums">
+                  {percent(current.cpuPercent)}
+                </Text>
+              </div>
+              <Meter label="CPU usage" share={current.cpuPercent / 100} />
+              <Text size="caption" tone="muted">
+                {current.cpuCount} logical processors
               </Text>
-            </div>
-          </Row>
+            </Surface>
 
-          <Row
-            label="Running processes"
-            description="Filter by category, stop gracefully, or force kill."
-            stacked
-          >
-            <div className="flex w-full flex-col gap-2">
+            <Surface tone="faint" edge="hairline" radius="lg" className="grid gap-2 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <Text size="caption" tone="muted">
+                  Memory
+                </Text>
+                <Text size="page" weight="semibold" className="tabular-nums">
+                  {percent((100 * current.memoryUsed) / current.memoryTotal)}
+                </Text>
+              </div>
+              <Meter label="Memory usage" share={current.memoryUsed / current.memoryTotal} />
+              <Text size="caption" tone="muted">
+                {formatBytes(current.memoryUsed)} of {formatBytes(current.memoryTotal)}
+              </Text>
+            </Surface>
+
+            <Surface tone="faint" edge="hairline" radius="lg" className="grid gap-2 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <Text size="caption" tone="muted">
+                  Active workloads
+                </Text>
+                <StateMark kind="done" label="Healthy" />
+              </div>
+              <Text size="page" weight="semibold" className="tabular-nums">
+                {processes.length} {processes.length === 1 ? "process" : "processes"}
+              </Text>
+              <Text size="caption" tone="muted">
+                {agentCount} agents, {shellCount} shells, {vmCount} VMs
+              </Text>
+            </Surface>
+          </div>
+        )}
+      </section>
+
+      {current ? (
+        <RowGroupSection title="Running processes" count={visibleProcesses.length}>
+          <div className="flex flex-col gap-2 p-2">
+            <div className="flex items-center justify-between gap-2">
               <ChoiceGroup<ProcessFilter>
                 label="Process category"
                 size="sm"
@@ -167,108 +202,112 @@ export function ResourceHistory() {
                 onChange={setFilter}
                 options={[
                   { value: "all", label: `All (${processes.length})` },
-                  {
-                    value: "agent",
-                    label: `Agents (${processes.filter((p) => p.kind === "agent").length})`,
-                  },
-                  {
-                    value: "shell",
-                    label: `Shells (${processes.filter((p) => p.kind === "shell").length})`,
-                  },
-                  {
-                    value: "vm",
-                    label: `VMs (${processes.filter((p) => p.kind === "vm").length})`,
-                  },
+                  { value: "agent", label: `Agents (${agentCount})` },
+                  { value: "shell", label: `Shells (${shellCount})` },
+                  { value: "vm", label: `VMs (${vmCount})` },
                 ]}
               />
-              {visibleProcesses.length === 0 ? (
-                <Text size="meta" tone="muted">
-                  No matching active processes.
-                </Text>
-              ) : (
-                <Table aria-label="Running processes">
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Process</TableHead>
-                      <TableHead>Type</TableHead>
-                      <TableHead>CPU</TableHead>
-                      <TableHead>Memory</TableHead>
-                      <TableHead>Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {visibleProcesses.map((proc) => (
-                      <TableRow key={proc.pid}>
-                        <TableCell>
-                          <div className="flex flex-col">
-                            <Text size="meta">{proc.name}</Text>
-                            <Text size="caption" tone="muted" className="tabular-nums">
-                              PID {proc.pid}
-                            </Text>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            tone={
-                              proc.kind === "agent"
-                                ? "blue"
-                                : proc.kind === "vm"
-                                  ? "violet"
-                                  : proc.kind === "shell"
-                                    ? "green"
-                                    : undefined
-                            }
-                          >
-                            {proc.kind}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="tabular-nums">{percent(proc.cpuPercent)}</TableCell>
-                        <TableCell className="tabular-nums">
-                          {formatBytes(proc.memoryBytes)}
-                        </TableCell>
-                        <TableCell>
-                          {proc.stoppable ? (
-                            <div className="flex items-center gap-1">
-                              <IconButton
-                                label={`Stop ${proc.name}`}
-                                onClick={() => void actProcess(proc, false)}
-                              >
-                                <Square />
-                              </IconButton>
-                              <IconButton
-                                label={`Force kill ${proc.name}`}
-                                variant="danger"
-                                onClick={() => setKilling(proc)}
-                              >
-                                <Skull />
-                              </IconButton>
-                            </div>
-                          ) : (
-                            <Text size="caption" tone="muted">
-                              Core
-                            </Text>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
+              <Text size="caption" tone="muted" className="tabular-nums">
+                Updated {new Date(current.time).toLocaleTimeString()}
+              </Text>
             </div>
-          </Row>
+            {visibleProcesses.length === 0 ? (
+              <Text size="meta" tone="muted" className="px-2 py-2">
+                No matching active processes.
+              </Text>
+            ) : (
+              <Table aria-label="Running processes">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Process</TableHead>
+                    <TableHead>Type</TableHead>
+                    <TableHead>CPU</TableHead>
+                    <TableHead>Memory</TableHead>
+                    <TableHead>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {visibleProcesses.map((proc) => (
+                    <TableRow key={proc.pid} className="group/row">
+                      <TableCell>
+                        <div className="flex flex-col">
+                          <Text size="meta">{proc.name}</Text>
+                          <Text size="caption" tone="muted" className="tabular-nums">
+                            PID {proc.pid}
+                          </Text>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Badge
+                          tone={
+                            proc.kind === "agent"
+                              ? "blue"
+                              : proc.kind === "vm"
+                                ? "violet"
+                                : proc.kind === "shell"
+                                  ? "green"
+                                  : undefined
+                          }
+                        >
+                          {proc.kind}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="tabular-nums">{percent(proc.cpuPercent)}</TableCell>
+                      <TableCell className="tabular-nums">
+                        {formatBytes(proc.memoryBytes)}
+                      </TableCell>
+                      <TableCell>
+                        {proc.stoppable ? (
+                          <RowTools reveal="hover">
+                            <IconButton
+                              label={`Stop ${proc.name}`}
+                              onClick={() => void actProcess(proc, false)}
+                            >
+                              <Square />
+                            </IconButton>
+                            <IconButton
+                              label={`Force kill ${proc.name}`}
+                              variant="danger"
+                              onClick={() => setKilling(proc)}
+                            >
+                              <Skull />
+                            </IconButton>
+                          </RowTools>
+                        ) : (
+                          <Text size="caption" tone="muted">
+                            Core
+                          </Text>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </div>
+        </RowGroupSection>
+      ) : null}
 
-          <Row
-            label="Sample period"
-            description={"Last checked at " + new Date(current.time).toLocaleTimeString()}
-          >
-            <OptionSelect
-              aria-label="Resource history period"
-              value={period}
-              options={periods}
-              onValueChange={setPeriod}
-            />
-          </Row>
-          <Disclosure title={recent.length === 1 ? "1 sample" : recent.length + " samples"}>
+      {current ? (
+        <Disclosure
+          title={
+            recent.length === 1
+              ? "Resource sample history (1 sample)"
+              : `Resource sample history (${recent.length} samples)`
+          }
+        >
+          <div className="grid gap-3 pt-2">
+            <div className="flex items-center justify-between gap-2">
+              <Text size="meta" tone="muted">
+                Last checked at {new Date(current.time).toLocaleTimeString()}
+              </Text>
+              <OptionSelect
+                aria-label="Resource history period"
+                value={period}
+                options={periods}
+                onValueChange={setPeriod}
+              />
+            </div>
             <Table aria-label="Resource samples">
               <TableHeader>
                 <TableRow>
@@ -280,29 +319,32 @@ export function ResourceHistory() {
               <TableBody>
                 {recent.map((item, i) => (
                   <TableRow key={item.time + "-" + i}>
-                    <TableCell>{new Date(item.time).toLocaleTimeString()}</TableCell>
-                    <TableCell>{percent(item.cpuPercent)}</TableCell>
-                    <TableCell>{formatBytes(item.memoryUsed)}</TableCell>
+                    <TableCell className="tabular-nums">
+                      {new Date(item.time).toLocaleTimeString()}
+                    </TableCell>
+                    <TableCell className="tabular-nums">{percent(item.cpuPercent)}</TableCell>
+                    <TableCell className="tabular-nums">{formatBytes(item.memoryUsed)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
-          </Disclosure>
-          <ConfirmDeleteDialog
-            open={Boolean(killing)}
-            onOpenChange={(next) => !next && setKilling(null)}
-            title={`Force kill ${killing?.name ?? "process"}?`}
-            what={`PID ${killing?.pid ?? ""} will be terminated immediately (SIGKILL). Unsaved work in that process will be lost.`}
-            confirmLabel="Force kill"
-            onConfirm={async () => {
-              if (!killing) return;
-              const target = killing;
-              setKilling(null);
-              await actProcess(target, true);
-            }}
-          />
-        </>
-      )}
-    </Section>
+          </div>
+        </Disclosure>
+      ) : null}
+
+      <ConfirmDeleteDialog
+        open={Boolean(killing)}
+        onOpenChange={(next) => !next && setKilling(null)}
+        title={`Force kill ${killing?.name ?? "process"}?`}
+        what={`PID ${killing?.pid ?? ""} will be terminated immediately (SIGKILL). Unsaved work in that process will be lost.`}
+        confirmLabel="Force kill"
+        onConfirm={async () => {
+          if (!killing) return;
+          const target = killing;
+          setKilling(null);
+          await actProcess(target, true);
+        }}
+      />
+    </>
   );
 }

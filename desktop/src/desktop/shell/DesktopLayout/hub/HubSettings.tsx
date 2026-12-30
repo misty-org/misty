@@ -16,13 +16,15 @@ export function HubSettings({
   area,
   at,
   row,
+  wide,
 }: {
   area: HubSettingsArea;
   at?: HubSectionId;
   row?: string;
+  wide?: boolean;
 }) {
   return (
-    <HubColumn at={at} row={row}>
+    <HubColumn at={at} row={row} wide={wide}>
       <HubSettingsBlocks area={area} />
     </HubColumn>
   );

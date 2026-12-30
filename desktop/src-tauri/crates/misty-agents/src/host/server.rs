@@ -9,7 +9,7 @@ use misty_core::clock::now_ms_u64 as now_ms;
 use misty_core::protocol::wire::{read_message, FramingError, MAX_FRAME};
 use misty_core::protocol::{
     ClientKind, ClientMessage, HostError, HostEvent, HostFrame, HostInfo, Reply, Request,
-    SessionPaths, StopRuns, PROTOCOL_VERSION,
+    SessionPaths, StopRuns, PROTOCOL,
 };
 use serde::Serialize;
 
@@ -226,7 +226,7 @@ pub(crate) fn start_with(
         &HostFile {
             pid: std::process::id(),
             version: VERSION,
-            protocol: PROTOCOL_VERSION,
+            protocol: PROTOCOL,
             started_at_ms,
             client_socket: &paths.client_socket,
             api_socket: &paths.api_socket,
@@ -555,7 +555,6 @@ impl Host {
         self.clients.remove(id);
         if self.clients.apps() == 0 {
             self.remote.apps_gone();
-            self.remote.follow_left_runs();
         }
         self.terminals.client_gone(id);
         self.processes.client_gone(id);
@@ -750,7 +749,7 @@ impl Host {
         let (running, waiting) = self.runs.live_count();
         HostInfo {
             host_version: VERSION.to_owned(),
-            protocol: PROTOCOL_VERSION,
+            protocol: PROTOCOL,
             pid: std::process::id(),
             session: self.paths.session.clone(),
             started_at_ms: self.started_at_ms,

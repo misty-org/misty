@@ -11,17 +11,17 @@ import { applyServerConversations, useConversationSync } from "./conversation_sy
 const mocks = vi.hoisted(() => ({
   request: vi.fn(),
   forget: vi.fn(),
-  own: vi.fn(),
+  follow: vi.fn(() => () => undefined),
   settle: vi.fn(async () => undefined),
 }));
 vi.mock("@/features/agents/transcript", () => ({
-  chatTurns: { own: mocks.own },
   followEndedChats: () => () => undefined,
 }));
 vi.mock("@/desktop/shell/DesktopLayout/page-agents/buddy_turns", () => ({
   joinBuddy: () => () => undefined,
 }));
-vi.mock("./chats_go_on", () => ({ followChatsThatGoOn: () => () => undefined }));
+vi.mock("./follow_threads", () => ({ followThreads: mocks.follow }));
+vi.mock("./follow_settings", () => ({ followSettings: () => () => undefined }));
 vi.mock("@/api/client/request", () => ({ apiRequest: mocks.request, apiResponse: vi.fn() }));
 vi.mock("./session_saving", () => ({
   forgetSavedConversation: mocks.forget,
@@ -94,18 +94,17 @@ it("applies what other devices did, and leaves what was never sent alone", () =>
   expect(useWorkspaceThreadsStore.getState().threadBySession.renamed).toBe("t1");
 });
 
-it("asks the background program what still runs before it ends turns that were cut off", async () => {
+it("follows this computer's threads in every window, once somebody is signed in", async () => {
   const internals = window as { __TAURI_INTERNALS__?: object };
   internals.__TAURI_INTERNALS__ = { invoke: async () => [] };
-  let answer: (turns: []) => void = () => undefined;
-  mocks.own.mockReturnValue(new Promise((resolve) => (answer = resolve)));
   try {
-    const { unmount } = renderHook(() => useConversationSync("me", true));
-    await vi.waitFor(() => expect(mocks.own).toHaveBeenCalled());
-    await new Promise((resolve) => setTimeout(resolve));
-    expect(mocks.settle).not.toHaveBeenCalled();
-    answer([]);
-    await vi.waitFor(() => expect(mocks.settle).toHaveBeenCalledWith("me"));
+    const { rerender, unmount } = renderHook(
+      ({ signedIn }) => useConversationSync("me", signedIn),
+      { initialProps: { signedIn: false } },
+    );
+    expect(mocks.follow).not.toHaveBeenCalled();
+    rerender({ signedIn: true });
+    expect(mocks.follow).toHaveBeenCalledWith("me");
     unmount();
   } finally {
     delete internals.__TAURI_INTERNALS__;

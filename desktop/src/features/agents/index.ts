@@ -39,7 +39,8 @@ export { readDeviceState, updateDeviceState } from "./context-panel/folders/devi
 export {
   defaultEngineId,
   engineRunId,
-  runOnEngine,
+  sendToEngine,
+  threadSettings,
   type EngineRunFile,
 } from "./engines/engine_run";
 export { MistyComposer } from "./conversations/composer/MistyComposer";

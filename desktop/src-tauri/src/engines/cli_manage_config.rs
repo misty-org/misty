@@ -225,7 +225,7 @@ pub(super) fn scan_installed_versions(engine: &str, selected: &str) -> Vec<Insta
 }
 
 // ---------------------------------------------------------------------------
-// Public runtime helpers consumed by engines/mod.rs, live_runs.rs, models/mod.rs
+// Public runtime helpers consumed by engines/mod.rs, ticket_start.rs, models/mod.rs
 // ---------------------------------------------------------------------------
 
 /// Returns the explicitly configured binary source (`"managed"`, `"system"`, or `"custom"`), if set.

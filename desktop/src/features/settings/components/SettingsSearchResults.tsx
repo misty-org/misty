@@ -1,4 +1,5 @@
 import { browserAvailable } from "@/shared/platform/os";
+import { isDeviceSection, type DeviceSection } from "@/shared/lib/devices_dialog";
 import { isHubSection, type HubSection } from "@/shared/lib/hub_route";
 import { hubCatalog } from "./hub_catalog";
 import { settingsCatalog } from "./settings_catalog";
@@ -17,12 +18,14 @@ import type { SettingsSection } from "@/features/settings/settings_types";
 export interface SettingsSearchResult {
   key: string;
   label: string;
-  page: SettingsSection | HubSection;
+  page: SettingsSection | HubSection | DeviceSection | "server";
   focus: string;
 }
 
 /** Where a result opens, by the name a person knows it by. */
 const placeOf = (page: SettingsSearchResult["page"]) => {
+  if (page === "server") return "Server";
+  if (isDeviceSection(page)) return "Devices";
   if (isHubSection(page)) return "Hub";
   const entry = settingsPage(page);
   return entry ? settingsPageTitle(entry) : "";

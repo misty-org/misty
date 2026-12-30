@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { StructuredRunDescriptor } from "@misty/work/bots/structured_transcript";
-import { chatTurns } from "./chat_turns";
+import { threads } from "./threads";
 
 interface Ended {
   message: string;
@@ -21,14 +21,10 @@ function forget(sessionId: string) {
 
 /** Remembers why chats stopped, also those nobody looks at. */
 export const followEndedChats = () =>
-  chatTurns.follow(
-    (notice) => {
-      if (notice.type !== "wake_ended") return;
-      const ended = { message: notice.message, at: Date.now() };
-      useEndedChats.setState({ [notice.session_id]: ended });
-    },
-    () => undefined,
-  );
+  threads.follow((news) => {
+    if (news.type !== "wake_ended") return;
+    useEndedChats.setState({ [news.thread]: { message: news.message, at: Date.now() } });
+  });
 
 /** Why this chat stopped going on by itself. A message its owner sent after that answers it. */
 export function useChatEnded(

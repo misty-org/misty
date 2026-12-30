@@ -38,7 +38,6 @@ it("shows Library in Space navigation and omits retired Hub, Projects, and Agent
     "social",
     "artifacts",
     "bots",
-    "office",
     "automations",
     "calendar",
     "hub",

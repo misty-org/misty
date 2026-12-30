@@ -78,7 +78,7 @@ pub(crate) struct HelperPlanEntry {
 /// What the owner is asked to approve, checked before they are asked.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct HelperPlan {
-    entries: Vec<HelperPlanEntry>,
+    pub(crate) entries: Vec<HelperPlanEntry>,
     nested_spawn: bool,
 }
 
@@ -856,19 +856,8 @@ impl RemoteControl {
                 job.turn_id.clone(),
                 crate::host::runs::wakes::WakeTargetKind::Bot,
             )
-        } else if config.caller == crate::tools::CallerKind::OrdinaryChat {
-            let thread = if !config.session_id.trim().is_empty() {
-                config.session_id.trim().to_owned()
-            } else {
-                config.job_id.clone()
-            };
-            (
-                thread,
-                config.job_id.clone(),
-                crate::host::runs::wakes::WakeTargetKind::Chat,
-            )
         } else {
-            return Err("Only an active chat or Bot job can start agents.".into());
+            return Err("Only an active Bot job can start agents.".into());
         };
         let family_id = config.family().to_owned();
         let scope = BotHelpers::scope_key(&thread, &config.job_id);
@@ -890,11 +879,7 @@ impl RemoteControl {
             let (task, folder) = (entry.task, entry.folder);
             let id = random_id("bh_");
             let run_id = random_id("bhrun_");
-            let session_id = if target_kind == crate::host::runs::wakes::WakeTargetKind::Chat {
-                format!("chat_agent_{id}")
-            } else {
-                format!("bot_agent_{id}")
-            };
+            let session_id = format!("bot_agent_{id}");
             let workspace_id = self
                 .project_bridge
                 .folders
@@ -1025,6 +1010,22 @@ impl RemoteControl {
             "agents": agents,
             "next": "Call agents_wait to wait up to a minute for results, or finish your reply and let them keep working in Work.",
         }))
+    }
+
+    /// Asks another computer of the same person to run a task. None when it is this computer after all.
+    pub(crate) async fn send_task_to_host(
+        &self,
+        config: &HostMcpRun,
+        task: &HelperTask,
+        host: &str,
+    ) -> Result<Option<Value>, String> {
+        match self.verify_spawn_target_host(Some(host)).await? {
+            comms_host::TargetHostCheck::Local => Ok(None),
+            comms_host::TargetHostCheck::RemoteOnline { device_id, name } => self
+                .spawn_agent_on_remote_host(config, task, &device_id, &name)
+                .await
+                .map(Some),
+        }
     }
 
     /// Keeps what a started agent says as a chat of its own in Work, on every device of its owner. An agent in a folder

@@ -11,7 +11,7 @@ import type { AgentProfile } from "@/shared/schemas";
 import { NewMessagesDivider, SummarizedDivider } from "./AgentTranscriptParts";
 import { useOlderOutline, type OlderMessages } from "./older_outline";
 import { useNewLine } from "./read_position";
-import { waitingAgentsLabel } from "@/features/agents/runs/chat-turns/waiting_agents";
+import { waitingAgentsLabel } from "@/features/agents/runs/threads/waiting_agents";
 import { useTurnItemsStore } from "@/features/agents/turns/turn_items_store";
 import { useChatFindStore } from "@/features/chat-find/find_store";
 import { AllStepsContext } from "./all_steps";

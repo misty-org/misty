@@ -55,6 +55,7 @@ export function PlaceRow({
     <div {...item} className={inset ? "group/row ms-6.5" : "group/row"}>
       <Tooltip content={shortcut ? `Go to ${label}` : ""} shortcut={shortcut} side="right">
         <NavRow
+          compact
           current={current}
           aria-expanded={expanded}
           onClick={onClick}

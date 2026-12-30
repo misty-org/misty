@@ -16,7 +16,7 @@ use crate::app::runtime::MistyRuntime;
 use crate::server_api::{segment, ServerError};
 
 use super::thread_turns::{self, ArtifactRecord, PendingNativeResume, TurnRecord, ARTIFACTS, TURN};
-use super::{live_runs, runs, store};
+use super::{runs, store, tickets};
 
 #[path = "turn_undo_files.rs"]
 mod files;
@@ -425,7 +425,13 @@ pub async fn turn_undo_apply(
             }
         };
 
-        if let Some(result) = live_runs::rollback(&account, &conversation_id, target).await {
+        let rolled_back = match stored_session.as_ref() {
+            Some((engine, _, _)) => {
+                tickets::rollback(&account, &conversation_id, engine, target).await
+            }
+            None => None,
+        };
+        if let Some(result) = rolled_back {
             match result {
                 Ok(snapshot) => {
                     engine_rolled_back = true;

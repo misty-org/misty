@@ -3,7 +3,24 @@ use std::io::{self, Read, Write};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
-use crate::protocol::messages::PROTOCOL_VERSION;
+/// Says whether the app and its background program use the same messages. It is worked out from the files that describe
+/// them, so it changes by itself when a message does.
+pub const PROTOCOL: u32 = mix(
+    mix(0x811c_9dc5, include_bytes!("messages.rs")),
+    include_bytes!("wire.rs"),
+);
+
+/// FNV-1a. Line endings don't count, since they differ between checkouts.
+const fn mix(mut hash: u32, source: &[u8]) -> u32 {
+    let mut at = 0;
+    while at < source.len() {
+        if source[at] != b'\r' {
+            hash = (hash ^ source[at] as u32).wrapping_mul(0x0100_0193);
+        }
+        at += 1;
+    }
+    hash
+}
 
 /// The largest frame either side accepts.
 pub const MAX_FRAME: usize = 2 * 1024 * 1024;
@@ -173,33 +190,5 @@ async fn read_exact_or_eof_async<R: AsyncRead + Unpin>(
         Ok(_) => Ok(()),
         Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => Err(FramingError::UnexpectedEof),
         Err(e) => Err(FramingError::Io(e)),
-    }
-}
-
-/// Result of checking a client's protocol version against the host's.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum VersionCheck {
-    /// Versions are compatible. The host replies with its welcome.
-    Compatible,
-    /// Versions are incompatible. The host replies with an error and closes.
-    Incompatible(String),
-}
-
-/// Checks whether a client's protocol version is compatible with this host.
-pub fn check_client_version(client_version: u32) -> VersionCheck {
-    if client_version == 0 {
-        return VersionCheck::Incompatible("protocol version 0 is not supported".to_owned());
-    }
-
-    if client_version == PROTOCOL_VERSION {
-        VersionCheck::Compatible
-    } else if client_version < PROTOCOL_VERSION {
-        VersionCheck::Incompatible(format!(
-            "Misty speaks protocol {client_version}, older than its host's {PROTOCOL_VERSION}; update Misty"
-        ))
-    } else {
-        VersionCheck::Incompatible(format!(
-            "Misty speaks protocol {client_version}, newer than its host's {PROTOCOL_VERSION}; the host needs to be replaced"
-        ))
     }
 }

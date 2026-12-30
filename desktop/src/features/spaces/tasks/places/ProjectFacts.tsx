@@ -1,6 +1,15 @@
-import type { ReactElement } from "react";
-import { CalendarDays, CalendarRange, Users } from "lucide-react";
+import { useState, type ReactElement } from "react";
+import { CalendarDays, CalendarRange, FolderGit2, Users } from "lucide-react";
 import {
+  Button,
+  FieldError,
+  Input,
+  Popover,
+  PopoverActions,
+  PopoverBody,
+  PopoverContent,
+  PopoverHeader,
+  PopoverTrigger,
   PriorityMark,
   SearchablePicker,
   TaskStatusMark,
@@ -10,6 +19,7 @@ import {
 import type { ProjectChange, ProjectStatus, SpaceProject } from "@misty/work/tasks/project_types";
 import { projectStatusMarks, projectStatusNames } from "@misty/work/tasks/project_words";
 import { plainDay } from "@misty/work/tasks/task_dates";
+import { shortRepoName, typedRepository } from "@misty/work/tasks/team_source";
 import type { SpaceTeam, TaskPriority, TeamSetup } from "@misty/work/tasks/task_types";
 import { ManyPicker } from "@/features/spaces/tasks/ManyPicker";
 import { TaskPersonFace, type TaskPeople } from "@/features/spaces/tasks/TaskFace";
@@ -19,12 +29,20 @@ import type { TasksPageState } from "@/features/spaces/tasks/use_tasks_page_stat
 import { projectSubjectOptions } from "@/features/spaces/tasks/WorkOptions";
 
 export type ProjectField =
-  "status" | "priority" | "lead" | "members" | "teams" | "start" | "target";
+  "status" | "priority" | "lead" | "members" | "teams" | "repository" | "start" | "target";
 
 /** The facts of a project, saved already or still being made. */
 export type ProjectFactsOf = Pick<
   SpaceProject,
-  "status" | "priority" | "lead_user_id" | "member_ids" | "team_ids" | "start_on" | "target_on"
+  | "status"
+  | "priority"
+  | "lead_user_id"
+  | "member_ids"
+  | "team_ids"
+  | "repository_url"
+  | "repository_default_branch"
+  | "start_on"
+  | "target_on"
 >;
 
 export interface ProjectFact {
@@ -173,6 +191,22 @@ export function ProjectFactPicker({
         />
       );
     }
+    case "repository":
+      return (
+        <ProjectRepositoryPicker
+          value={project.repository_url ?? ""}
+          onChange={(repository_url) => onChange({ repository_url })}
+          trigger={button({
+            field,
+            label: "Repository",
+            icon: FolderGit2,
+            value: project.repository_url
+              ? shortRepoName(project.repository_url)
+              : "Link repository",
+            empty: !project.repository_url,
+          })}
+        />
+      );
     case "start":
       return (
         <TaskDatePicker
@@ -208,4 +242,89 @@ export function ProjectFactPicker({
         />
       );
   }
+}
+
+function ProjectRepositoryPicker({
+  value,
+  onChange,
+  trigger,
+}: {
+  value: string;
+  onChange(url: string): void;
+  trigger: ReactElement;
+}) {
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState(value);
+  const [error, setError] = useState("");
+
+  const handleOpenChange = (next: boolean) => {
+    setOpen(next);
+    if (next) {
+      setTyped(value);
+      setError("");
+    }
+  };
+
+  const apply = () => {
+    const trimmed = typed.trim();
+    if (!trimmed) {
+      onChange("");
+      setOpen(false);
+      return;
+    }
+    const kind = trimmed.includes("://") || trimmed.includes(":") ? "url" : "github";
+    const parsed = typedRepository(kind, trimmed);
+    if (parsed.problem) {
+      setError(parsed.problem);
+      return;
+    }
+    onChange(parsed.url);
+    setOpen(false);
+  };
+
+  return (
+    <Popover open={open} onOpenChange={handleOpenChange}>
+      <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+      <PopoverContent size="md" align="start" aria-label="Link repository">
+        <PopoverHeader title="Repository" close={false} />
+        <PopoverBody>
+          <div className="flex flex-col gap-2">
+            <Input
+              autoFocus
+              value={typed}
+              aria-label="Repository URL or owner/repo"
+              placeholder="owner/repo or https://github.com/owner/repo.git"
+              onChange={(event) => {
+                setTyped(event.target.value);
+                if (error) setError("");
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  apply();
+                }
+              }}
+            />
+            {error ? <FieldError message={error} /> : null}
+          </div>
+        </PopoverBody>
+        <PopoverActions>
+          {value ? (
+            <Button
+              variant="quiet"
+              onClick={() => {
+                onChange("");
+                setOpen(false);
+              }}
+            >
+              Unlink
+            </Button>
+          ) : null}
+          <Button variant="primary" onClick={apply}>
+            Save
+          </Button>
+        </PopoverActions>
+      </PopoverContent>
+    </Popover>
+  );
 }

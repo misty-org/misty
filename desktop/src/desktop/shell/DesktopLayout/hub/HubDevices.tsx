@@ -20,7 +20,7 @@ import {
 } from "@/desktop/shell/DesktopLayout/navbar/shell_modes";
 import { MobilePairingSection } from "@/desktop/shell/DesktopLayout/account/MobilePairingSection";
 import { HostPickerDialog } from "@/desktop/shell/DesktopLayout/build-page/HostPicker";
-import type { HubSection as HubSectionId } from "@/shared/lib/hub_route";
+import type { DeviceSection } from "@/shared/lib/devices_dialog";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { HubColumn, HubSection } from "./HubColumn";
 
@@ -99,13 +99,13 @@ function SshServers() {
 }
 
 /** Every computer and phone of the account, who may reach this one, and what is plugged in. */
-export function HubDevices({ at }: { at?: HubSectionId }) {
+export function HubDevices({ at, inDialog }: { at?: DeviceSection; inDialog?: boolean }) {
   const { account, profile, windowId } = useNavigationOwner();
   const signedIn = useUserStore((state) => state.me?.id);
   const scope = globalScopeKey(account, profile, windowId);
   const mine = Boolean(account) && account === signedIn;
   return (
-    <HubColumn at={at}>
+    <HubColumn at={at} inDialog={inDialog}>
       <HubSection id="connections" title="Your devices">
         {mine ? (
           <>

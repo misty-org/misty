@@ -91,3 +91,32 @@ export function typedRepository(
 
 /** A team's key as it is typed: up to five capital letters and numbers. */
 export const typedTeamKey = (typed: string) => typed.toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+/**
+ * Canonical lowercase `<host>/<owner>/<repo>` key for matching a local git remote against a Space
+ * Project or Team repository across HTTPS, SSH, and GitHub shorthand inputs.
+ */
+export function canonicalRepoKey(raw: string | undefined): string {
+  const value = raw?.trim() ?? "";
+  if (!value) return "";
+  const cleaned = value.replace(/\/+$/, "").replace(/\.git$/i, "");
+  if (!cleaned.includes("://")) {
+    const scp = /^(?:[^@\s]+@)?([a-z0-9][a-z0-9.-]+):(.+)$/i.exec(cleaned);
+    if (scp) {
+      const host = scp[1]!.toLowerCase();
+      const path = scp[2]!.replace(/^\/+|\/+$/g, "").toLowerCase();
+      return path ? `${host}/${path}` : "";
+    }
+    const gh = normalizeGithubRepo(cleaned);
+    if (gh) return canonicalRepoKey(gh.url);
+    return "";
+  }
+  try {
+    const parsed = new URL(cleaned);
+    const host = parsed.hostname.toLowerCase();
+    const path = parsed.pathname.replace(/^\/+|\/+$/g, "").toLowerCase();
+    return host && path ? `${host}/${path}` : "";
+  } catch {
+    return "";
+  }
+}

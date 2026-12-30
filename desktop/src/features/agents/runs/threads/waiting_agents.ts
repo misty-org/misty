@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { chatTurns, type ChatAgent } from "./chat_turns";
+import { threads, type ChatAgent } from "./threads";
 
 const emptyAgents: readonly ChatAgent[] = [];
 const emptyAgentsByParent: Readonly<Record<string, readonly ChatAgent[]>> = {};
@@ -29,11 +29,11 @@ export function useChatAgents(sessionId: string): readonly ChatAgent[] {
   const [agents, setAgents] = useState<readonly ChatAgent[]>(emptyAgents);
   useEffect(() => {
     setAgents(emptyAgents);
-    if (!sessionId || !chatTurns.available()) return;
+    if (!sessionId || !threads.available()) return;
     let latest = 0;
     const read = () => {
       const asked = ++latest;
-      void chatTurns
+      void threads
         .agents(sessionId)
         .then((rows) => {
           if (asked === latest) setAgents(Array.isArray(rows) ? rows : emptyAgents);
@@ -41,9 +41,10 @@ export function useChatAgents(sessionId: string): readonly ChatAgent[] {
         // It is asked again when the background program is back.
         .catch(() => undefined);
     };
-    const stop = chatTurns.follow((notice) => {
-      if (notice.type === "chat_agents" && notice.session_id === sessionId) read();
-    }, read);
+    const stop = threads.follow((news) => {
+      if (news.type === "connected" || (news.type === "chat_agents" && news.thread === sessionId))
+        read();
+    });
     read();
     return () => {
       latest = -1;
@@ -69,7 +70,7 @@ export function useChatAgentsByParent(
     useState<Readonly<Record<string, readonly ChatAgent[]>>>(emptyAgentsByParent);
 
   useEffect(() => {
-    if (!key || !chatTurns.available()) {
+    if (!key || !threads.available()) {
       setByParent(emptyAgentsByParent);
       return;
     }
@@ -81,7 +82,7 @@ export function useChatAgentsByParent(
     const readOne = (sessionId: string) => {
       const gen = (generations.get(sessionId) ?? 0) + 1;
       generations.set(sessionId, gen);
-      void chatTurns
+      void threads
         .agents(sessionId)
         .then((rows) => {
           if (disposed || generations.get(sessionId) !== gen) return;
@@ -126,11 +127,10 @@ export function useChatAgentsByParent(
       return changed ? pruned : current;
     });
 
-    const stop = chatTurns.follow((notice) => {
-      if (notice.type === "chat_agents" && watched.has(notice.session_id)) {
-        readOne(notice.session_id);
-      }
-    }, readAll);
+    const stop = threads.follow((news) => {
+      if (news.type === "connected") readAll();
+      else if (news.type === "chat_agents" && watched.has(news.thread)) readOne(news.thread);
+    });
     readAll();
     return () => {
       disposed = true;

@@ -49,6 +49,11 @@ export async function startLocalRun(input: AiInvocationRequest): Promise<AiInvoc
   };
 }
 
+/** A request as the engine gets it, without starting anything. */
+export async function runBodyOf(input: AiInvocationRequest): Promise<Record<string, unknown>> {
+  return (await prepare(input)).built.body;
+}
+
 async function prepare(input: AiInvocationRequest) {
   if (!hasTauriInternals()) throw new Error("Agents run in the Misty app.");
   const account = agentAccountId();

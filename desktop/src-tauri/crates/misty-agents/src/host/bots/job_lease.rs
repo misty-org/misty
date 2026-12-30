@@ -69,7 +69,7 @@ impl RemoteControl {
 
     /// Asks the server whether a job may go on here. One that the server gave up while this computer slept is taken up
     /// again, unless its conversation went on without it.
-    pub(crate) async fn renew_lease(&self, bot_id: &str, job_id: &str) -> Lease {
+    pub(crate) async fn renew_lease(self: &Arc<Self>, bot_id: &str, job_id: &str) -> Lease {
         let path = format!(
             "/me/bots/{}/jobs/{}/heartbeat",
             encoded(bot_id),

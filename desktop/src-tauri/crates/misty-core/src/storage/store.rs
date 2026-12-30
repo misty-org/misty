@@ -28,6 +28,8 @@ const MIGRATIONS: &[&str] = &[
     // 82: Agent Control local security & execution state (Bot card watermarks, removed devices
     // blocklist, local daily usage caps, per-Bot site statuses, queue idempotency).
     include_str!("store/agent_control.sql"),
+    // 83: the queue of work for agents, and what each agent's session has seen of its thread.
+    include_str!("store/tickets.sql"),
 ];
 const LATEST: usize = BASELINE + MIGRATIONS.len();
 

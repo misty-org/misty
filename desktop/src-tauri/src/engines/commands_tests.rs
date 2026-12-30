@@ -206,16 +206,6 @@ async fn a_next_turn_plan_is_settled_here_and_approval_continues_in_auto() {
     assert_eq!(changed.review.status, PlanStatus::ChangesRequested);
 }
 
-#[test]
-fn an_answer_relayed_from_another_member_names_them() {
-    assert_eq!(super::answerer(Some("4f1c-ana_2")), Some("4f1c-ana_2"));
-    assert_eq!(super::answerer(Some("  ben  ")), Some("ben"));
-    assert_eq!(super::answerer(None), None);
-    assert_eq!(super::answerer(Some("")), None);
-    assert_eq!(super::answerer(Some("ana; drop")), None);
-    assert_eq!(super::answerer(Some(&"a".repeat(129))), None);
-}
-
 #[tokio::test]
 async fn skills_manager_requires_a_person_window_and_an_existing_grant() {
     use crate::engines::skills_secrets::skills_discover;

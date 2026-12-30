@@ -1,22 +1,12 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { FolderPlus, Hammer, Plus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button, ButtonStack, EmptyState } from "@misty/ui";
-import type { TerminalAgentId } from "@/features/agents";
-import type { WorkspaceView } from "@/features/app-windows";
-import { requestOpenRoute } from "@/shared/lib/open_route";
 import { hasTauriInternals } from "@/shared/platform/tauri";
 import { AddProjectDialog } from "./AddProjectDialog";
-import {
-  buildThreadPath,
-  createBuildThread,
-  useBuildThreads,
-  useBuildThreadsState,
-} from "./build_threads";
-import { takeFolderPlace } from "./machine/run_place";
+import { buildThreadPath, useBuildThreads, useBuildThreadsState } from "./build_threads";
+import { startDefaultBuildThread } from "./start_default_thread";
 import { useRepositoryRegistry, type LocalRepositoryEntry } from "./repository_registry";
-import { WorkbenchOnboarding } from "./BuildOnboarding";
-import { NewThreadModelPopover } from "./NewThreadModelPopover";
 
 export function BuildLanding({ account, scope }: { account: string; scope: string }) {
   const navigate = useNavigate();
@@ -25,7 +15,6 @@ export function BuildLanding({ account, scope }: { account: string; scope: strin
   const threads = useBuildThreads(scope);
   const repos = useRepositoryRegistry(scope).filter((repo) => !repo.hidden);
   const [adding, setAdding] = useState(false);
-  const [picking, setPicking] = useState(false);
 
   const resumeThread =
     (state.lastThreadId ? threads.find((t) => t.id === state.lastThreadId) : undefined) ??
@@ -37,20 +26,11 @@ export function BuildLanding({ account, scope }: { account: string; scope: strin
     }
   }, [navigate, resumeThread]);
 
-  const startIn = (repo: LocalRepositoryEntry, engine?: TerminalAgentId) => {
-    const created = createBuildThread(scope, {
-      folderId: repo.id,
-      folderPath: repo.path,
-      worktreeMode: "local",
-      engine,
-    });
+  const startIn = (repo: LocalRepositoryEntry) => {
+    const created = startDefaultBuildThread({ account, scope, repo });
     navigate(buildThreadPath(created.id), { replace: true });
     return created;
   };
-
-  const openOnboardingRoute = useCallback((view: WorkspaceView) => {
-    if (view.route) requestOpenRoute(view.route);
-  }, []);
 
   if (resumeThread) return null;
 
@@ -62,7 +42,7 @@ export function BuildLanding({ account, scope }: { account: string; scope: strin
         account={account}
         scope={scope}
         onClose={() => setAdding(false)}
-        onAdded={(repo) => void takeFolderPlace(scope, startIn(repo))}
+        onAdded={(repo) => startIn(repo)}
       />
       <EmptyState
         inline
@@ -78,18 +58,9 @@ export function BuildLanding({ account, scope }: { account: string; scope: strin
       {desktop ? (
         <ButtonStack row>
           {firstRepo ? (
-            <NewThreadModelPopover
-              scope={scope}
-              open={picking}
-              onOpenChange={setPicking}
-              folderPath={firstRepo.path}
-              side="bottom"
-              onSelect={(engine) => startIn(firstRepo, engine)}
-            >
-              <Button variant="primary" icon={Plus}>
-                New thread in {firstRepo.name}
-              </Button>
-            </NewThreadModelPopover>
+            <Button variant="primary" icon={Plus} onClick={() => startIn(firstRepo)}>
+              New thread in {firstRepo.name}
+            </Button>
           ) : null}
           <Button
             variant={firstRepo ? "secondary" : "primary"}
@@ -100,9 +71,6 @@ export function BuildLanding({ account, scope }: { account: string; scope: strin
           </Button>
         </ButtonStack>
       ) : null}
-      <div className="w-full max-w-xl empty:hidden">
-        <WorkbenchOnboarding onOpen={openOnboardingRoute} />
-      </div>
     </div>
   );
 }

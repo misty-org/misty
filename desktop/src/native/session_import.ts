@@ -14,6 +14,8 @@ export interface DiscoveredCliSession {
   folderExists: boolean;
   folderLinked: boolean;
   isGit: boolean;
+  /** The main checkout of its repository. */
+  repository?: string;
   title: string;
   firstPrompt: string;
   turnCount: number;
@@ -126,12 +128,19 @@ export function cliEngineDisplayName(engine: string): string {
   return engineName(engine);
 }
 
+/** The project a session belongs to: its repository, also when it worked in a worktree of it. */
+export const projectOf = (session: Pick<DiscoveredCliSession, "repository" | "folder">) =>
+  session.repository || session.folder;
+
+const lastPart = (path: string) => path.split(/[\\/]/).filter(Boolean).at(-1) ?? "";
+
 export function groupDiscoveredSessions(
   sessions: readonly DiscoveredCliSession[],
 ): CliSessionFolderGroup[] {
   const byFolder = new Map<string, CliSessionFolderGroup>();
   for (const session of sessions) {
-    const key = session.folder || "__unknown_folder__";
+    const project = projectOf(session);
+    const key = project || "__unknown_folder__";
     const existing = byFolder.get(key);
     if (existing) {
       existing.sessions.push(session);
@@ -141,8 +150,8 @@ export function groupDiscoveredSessions(
     } else {
       byFolder.set(key, {
         key,
-        folder: session.folder,
-        folderName: session.folderName || "Unknown folder",
+        folder: project,
+        folderName: lastPart(project) || session.folderName || "Unknown folder",
         folderExists: session.folderExists,
         folderLinked: session.folderLinked,
         isGit: session.isGit,

@@ -17,4 +17,5 @@ mod tests;
 
 pub use client::HostClient;
 pub use messages::*;
-pub use paths::SessionPaths;
+pub use paths::{RunningHost, SessionPaths};
+pub use wire::PROTOCOL;

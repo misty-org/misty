@@ -794,9 +794,11 @@ impl Engines {
             let _ = self.runs.note(&session.run_id, RunNote::Invocation(run_id));
         }
         // The app notes what a folder holds before the runs it starts. Nobody else does for these.
-        let first = (!lock(&session.state)
-            .owner
-            .is_some_and(|owner| self.clients.is_open(owner)))
+        let first = (!lock(&session.state).owner.is_some_and(|owner| {
+            self.clients.is_open(owner)
+                    // An open app makes its own record of a ticket's turn.
+                    || (owner == crate::host::threads::RUNNER_CLIENT && self.clients.apps() > 0)
+        }))
         .then(|| self.runs.journal().snapshots());
         Ok(Box::pin(async move {
             if let Some(store) = first {

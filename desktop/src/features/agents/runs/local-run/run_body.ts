@@ -127,6 +127,8 @@ export async function buildRunBody(
     ...(target?.baseBranch !== undefined ? { worker_base_branch: target.baseBranch } : {}),
     account,
     ...(input.fresh ? { fresh: true } : {}),
+    ...(input.shownFiles?.length ? { shown_files: input.shownFiles } : {}),
+    ...(input.turnSettings ? { turn_settings: input.turnSettings } : {}),
     parent_run_id: input.parentRunId,
     engine_mode: mode ? (mode.native ?? mode.id) : undefined,
     permission_mode: mode?.id ?? (saved || undefined),

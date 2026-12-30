@@ -41,6 +41,7 @@ const fields: readonly ProjectField[] = [
   "lead",
   "members",
   "teams",
+  "repository",
   "start",
   "target",
 ];

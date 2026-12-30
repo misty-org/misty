@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { X } from "lucide-react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import {
   dockLeaves,
@@ -10,7 +11,7 @@ import {
   type WorkspacePane,
 } from "@/features/app-windows";
 import { hasTauriInternals } from "@/shared/platform/tauri";
-import { cn, Surface, Text, usePointerDrag } from "@misty/ui";
+import { Button, cn, Surface, Text, usePointerDrag } from "@misty/ui";
 
 const openPopup = ["menu", "dialog", "alertdialog", "listbox"]
   .map((role) => `[role="${role}"][data-state="open"]`)
@@ -98,12 +99,28 @@ export function LockedPageCover({ pane, className }: { pane: WorkspacePane; clas
         edge="hairline"
         radius="lg"
         className={cn(
-          "pointer-events-none relative flex max-w-full flex-col items-center gap-0.5 px-4 py-2.5",
+          "relative flex max-w-full flex-col items-center gap-1 px-4 py-2.5",
           "text-center transition-opacity [[data-pointer-dragging]_&]:opacity-0",
         )}
       >
-        <Text weight="medium">{title}</Text>
-        <Text tone="muted">{hint}</Text>
+        <Text weight="medium" className="pointer-events-none">
+          {title}
+        </Text>
+        <Text tone="muted" className="pointer-events-none">
+          {hint}
+        </Text>
+        {panes > 1 ? (
+          <Button
+            size="sm"
+            variant="quiet"
+            icon={X}
+            className="mt-1"
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={() => useWorkspaceStore.getState().closePane(pane.id)}
+          >
+            Close pane
+          </Button>
+        ) : null}
       </Surface>
     </div>
   );

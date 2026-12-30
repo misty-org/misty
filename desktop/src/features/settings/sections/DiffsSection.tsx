@@ -1,5 +1,6 @@
+import { ChoiceGroup } from "@misty/ui";
 import { DesktopSettingsRow as SettingsRow } from "@/features/settings/components/DesktopSettingsUI";
-import { DropdownControl, SwitchControl } from "@/features/settings/SettingsControls";
+import { SwitchControl } from "@/features/settings/SettingsControls";
 import { diffDisplayValues } from "@/features/settings/diff_display";
 import type { SettingsContentProps } from "@/features/settings/settings_types";
 
@@ -15,7 +16,8 @@ export function DiffsSection({
         label="Diff layout"
         description="Show changes stacked or side by side. Auto switches to split view when there’s room."
       >
-        <DropdownControl
+        <ChoiceGroup
+          label="Diff layout"
           disabled={working}
           value={settings.layout}
           options={[
@@ -23,7 +25,7 @@ export function DiffsSection({
             { value: "unified", label: "Stacked" },
             { value: "split", label: "Side by side" },
           ]}
-          onValueChange={(value) => onSettingChange("diffs", "layout", value)}
+          onChange={(value) => onSettingChange("diffs", "layout", value)}
         />
       </SettingsRow>
       <SettingsRow
@@ -50,30 +52,30 @@ export function DiffsSection({
         label="Default diff file state"
         description="Choose how files open in Changes, commits and pull requests. Viewed files stay folded."
       >
-        <DropdownControl
+        <ChoiceGroup
+          label="Default diff file state"
           disabled={working}
           value={settings.filesCollapsed ? "collapsed" : "expanded"}
           options={[
             { value: "expanded", label: "Expanded" },
             { value: "collapsed", label: "Collapsed" },
           ]}
-          onValueChange={(value) =>
-            onSettingChange("diffs", "files_collapsed", value === "collapsed")
-          }
+          onChange={(value) => onSettingChange("diffs", "files_collapsed", value === "collapsed")}
         />
       </SettingsRow>
       <SettingsRow
         label="Diff colors"
         description="Use green for additions and red for deletions, or blue and orange."
       >
-        <DropdownControl
+        <ChoiceGroup
+          label="Diff colors"
           disabled={working}
           value={settings.colorScheme}
           options={[
             { value: "red-green", label: "Green and red" },
             { value: "blue-orange", label: "Blue and orange" },
           ]}
-          onValueChange={(value) => onSettingChange("diffs", "color_scheme", value)}
+          onChange={(value) => onSettingChange("diffs", "color_scheme", value)}
         />
       </SettingsRow>
     </>

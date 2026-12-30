@@ -24,6 +24,8 @@ export interface SpaceProject {
   lead_user_id?: string;
   member_ids: string[];
   team_ids: string[];
+  repository_url?: string;
+  repository_default_branch?: string;
   start_on?: string;
   target_on?: string;
   position: number;
@@ -72,6 +74,29 @@ export interface ProjectDetail {
   resources: TaskResource[];
 }
 
+/** A sanitized workflow definition shared on a Space Project; runs and secrets stay local. */
+export interface SpaceProjectWorkflow {
+  id: string;
+  space_id: string;
+  project_id: string;
+  name: string;
+  description: string;
+  definition_json: Record<string, unknown>;
+  revision: number;
+  created_by_user_id?: string;
+  updated_by_user_id?: string;
+  can_manage: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SpaceProjectWorkflowChange {
+  name?: string;
+  description?: string;
+  definition_json?: Record<string, unknown>;
+  revision?: number;
+}
+
 export interface ProjectChange {
   name?: string;
   summary?: string;
@@ -83,6 +108,8 @@ export interface ProjectChange {
   lead_user_id?: string;
   member_ids?: string[];
   team_ids?: string[];
+  repository_url?: string;
+  repository_default_branch?: string;
   start_on?: string;
   target_on?: string;
   /** A milestone without an id is a new one. */

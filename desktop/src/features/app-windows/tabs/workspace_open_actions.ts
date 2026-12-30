@@ -3,6 +3,7 @@ import {
   allLayoutViews,
   appendTab,
   appendTabBehind,
+  isEmptyTab,
   layoutTabs,
   mapLayoutViews,
   singleViewTab,
@@ -19,7 +20,14 @@ import type {
   WorkspacePane,
   WorkspaceView,
 } from "./workspace_views";
-import { onePerPage, pageHasTabs, pageOfRoute, type MistyPage } from "./pages";
+import {
+  onePerPage,
+  pageHasTabs,
+  pageOfRoute,
+  pageOfTab,
+  unpackNestedPaneViews,
+  type MistyPage,
+} from "./pages";
 import {
   canCloseWorkspaceView,
   compareViewRecency,
@@ -82,6 +90,7 @@ export function workspaceOpenActions(
 ): Pick<
   WorkspaceStore,
   | "keepOnePerPage"
+  | "unpackPaneViews"
   | "openSurface"
   | "openSidebarDestination"
   | "openDestination"
@@ -124,6 +133,11 @@ export function workspaceOpenActions(
     keepOnePerPage: () => {
       const current = get();
       const layout = onePerPage(current.layout);
+      if (layout !== current.layout) set(withLayout(current, layout));
+    },
+    unpackPaneViews: () => {
+      const current = get();
+      const layout = unpackNestedPaneViews(current.layout);
       if (layout !== current.layout) set(withLayout(current, layout));
     },
     openSurface: (request) => {
@@ -224,24 +238,52 @@ export function workspaceOpenActions(
         return open;
       }
       const current = get();
-      const place = paneOfPage(current.layout, page, request.paneId);
-      if (!place) return get().openSurface({ ...request, forceNew: true, paneId: undefined });
       const { background } = request;
       const now = nextWorkspaceFocusTimestamp(current.layout);
       const added = { ...viewFor(request, now), ...(background ? { lastFocusedAt: 0 } : {}) };
-      const root = mapDockLeaf(place.tab.root, place.pane.id, (pane) => {
-        const at = pane.views.findIndex((view) => view.id === place.view.id);
-        const views = [...pane.views];
-        views.splice(place.view.placeholder ? at : at + 1, place.view.placeholder ? 1 : 0, added);
-        const stays = background && !place.view.placeholder;
-        return { ...pane, views, activeViewId: stays ? pane.activeViewId : added.id };
-      });
-      const tabs = layoutTabs(current.layout).map((tab) =>
-        tab.id === place.tab.id
-          ? { ...tab, root, focusedPaneId: background ? tab.focusedPaneId : place.pane.id }
-          : tab,
+      const existingTabs = layoutTabs(current.layout);
+      // If the focused pane is a lone placeholder, replace it instead of leaving an empty tab behind.
+      const place = paneOfPage(current.layout, page, request.paneId);
+      if (place && place.view.placeholder && dockLeaves(place.tab.root).length === 1) {
+        const root = mapDockLeaf(place.tab.root, place.pane.id, (pane) => ({
+          ...pane,
+          views: [added],
+          activeViewId: added.id,
+        }));
+        const tabs = existingTabs.map((tab) =>
+          tab.id === place.tab.id ? { ...tab, root, focusedPaneId: place.pane.id } : tab,
+        );
+        const shown = background ? (current.layout.activeTabId ?? place.tab.id) : place.tab.id;
+        set({
+          ...withLayout(current, activateTab({ ...current.layout, tabs }, shown)),
+          ...(background
+            ? {}
+            : {
+                lastUsedViewByGroup: {
+                  ...current.lastUsedViewByGroup,
+                  ...lastUsedUpdatesForView(added, added.id),
+                },
+              }),
+        });
+        return added;
+      }
+
+      // Open as a new top-level tab right after the active tab of the same page (or at the end).
+      const created = singleViewTab(added);
+      const baseTabs = background ? existingTabs : existingTabs.filter((tab) => !isEmptyTab(tab));
+      const activeIndex = baseTabs.findIndex(
+        (tab) => tab.id === current.layout.activeTabId && pageOfTab(tab) === page,
       );
-      const shown = background ? (current.layout.activeTabId ?? place.tab.id) : place.tab.id;
+      let insertAt = baseTabs.length;
+      if (activeIndex >= 0) {
+        insertAt = activeIndex + 1;
+      } else {
+        const lastSamePage = baseTabs.findLastIndex((tab) => pageOfTab(tab) === page);
+        if (lastSamePage >= 0) insertAt = lastSamePage + 1;
+      }
+      const tabs = [...baseTabs];
+      tabs.splice(insertAt, 0, created);
+      const shown = background ? (current.layout.activeTabId ?? created.id) : created.id;
       set({
         ...withLayout(current, activateTab({ ...current.layout, tabs }, shown)),
         ...(background

@@ -9,7 +9,7 @@ vi.mock("@/features/account", async (original) => ({
 }));
 vi.mock("@/features/agents", async (original) => ({
   ...(await original<object>()),
-  runOnEngine: relay.here,
+  sendToEngine: relay.here,
 }));
 
 import { Refused } from "@misty/work/host/refused";

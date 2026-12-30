@@ -181,7 +181,7 @@ fn matches_conversation(info: &EngineInfo, account: &str, conversation_id: &str)
     if info.account != account {
         return false;
     }
-    let live_key = super::hosted::live_key_of(&info.session);
+    let live_key = super::tickets::thread_of(&info.session);
     let expected = format!("{}\n{}\n{}", info.engine, account, conversation_id);
     live_key == expected || info.session == conversation_id || info.run_id == conversation_id
 }

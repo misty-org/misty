@@ -12,6 +12,15 @@ import {
   DialogHeader,
   DialogTitle,
   EmptyState,
+  IndicatorDot,
+  Popover,
+  PopoverActions,
+  PopoverBody,
+  PopoverContent,
+  PopoverHeader,
+  PopoverText,
+  PopoverTrigger,
+  Surface,
   Text,
   notify,
 } from "@misty/ui";
@@ -31,6 +40,98 @@ import {
   type PendingSkillChange,
   type SkillGovernanceMode,
 } from "./skill_store";
+
+const governanceLabels: Record<SkillGovernanceMode, string> = {
+  frozen: "Frozen",
+  supervised: "Supervised",
+  self_evolving: "Self-evolving",
+};
+
+const governanceDescriptions: Record<SkillGovernanceMode, string> = {
+  frozen: "Agents cannot propose or apply edits to skills.",
+  supervised: "Agent edits to skills wait for your approval before applying.",
+  self_evolving: "Approved agents may update skills automatically with version history.",
+};
+
+/** Compact toolbar trigger + popover for skill edit governance and pending changes. */
+export function SkillGovernanceTrigger({
+  onOpenQueue,
+  pendingCount,
+}: {
+  onOpenQueue(): void;
+  pendingCount: number;
+}) {
+  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<SkillGovernanceMode>(() => readSkillGovernanceMode());
+
+  useEffect(() => {
+    let active = true;
+    void loadSkillGovernanceModeFromHost().then((hostMode) => {
+      if (active) setMode(hostMode);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const updateMode = (next: SkillGovernanceMode) => {
+    setMode(next);
+    writeSkillGovernanceMode(next);
+    notify({
+      message:
+        next === "frozen"
+          ? "Skills frozen: agent edits are blocked by the host."
+          : next === "supervised"
+            ? "Supervised mode: agent skill changes wait for your approval."
+            : "Self-evolving mode: approved agents may update skills with version history.",
+    });
+  };
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <span className="relative flex">
+          <Button variant="quiet" icon={Shield}>
+            {governanceLabels[mode]}
+          </Button>
+          {pendingCount > 0 ? <IndicatorDot state="waiting" className="top-0.5 right-0.5" /> : null}
+        </span>
+      </PopoverTrigger>
+      <PopoverContent align="end" size="md">
+        <PopoverHeader
+          title="Agent skill edits"
+          detail={pendingCount > 0 ? `${pendingCount} pending` : undefined}
+        />
+        <PopoverBody>
+          <div className="grid gap-3">
+            <ChoiceGroup<SkillGovernanceMode>
+              label="Skill edit governance"
+              value={mode}
+              onChange={updateMode}
+              options={[
+                { value: "frozen", label: "Frozen" },
+                { value: "supervised", label: "Supervised" },
+                { value: "self_evolving", label: "Self-evolving" },
+              ]}
+            />
+            <PopoverText>{governanceDescriptions[mode]}</PopoverText>
+          </div>
+        </PopoverBody>
+        <PopoverActions>
+          <Button
+            variant={pendingCount > 0 ? "primary" : "secondary"}
+            onClick={() => {
+              setOpen(false);
+              onOpenQueue();
+            }}
+          >
+            {pendingCount > 0 ? `Review changes (${pendingCount})` : "Pending changes (0)"}
+          </Button>
+        </PopoverActions>
+      </PopoverContent>
+    </Popover>
+  );
+}
 
 export function SkillGovernanceBar({
   onOpenQueue,
@@ -210,9 +311,12 @@ export function SkillChangeReviewDialog({
           ) : (
             <div className="flex flex-col gap-3">
               {items.map((item) => (
-                <div
+                <Surface
                   key={item.id}
-                  className="flex flex-col gap-2 rounded-[var(--radius-md)] border-[length:var(--hairline)] border-[var(--workbench-divider)] p-3"
+                  tone="faint"
+                  edge="hairline"
+                  radius="lg"
+                  className="flex flex-col gap-2 p-3"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
@@ -270,7 +374,7 @@ export function SkillChangeReviewDialog({
                       Approve
                     </Button>
                   </div>
-                </div>
+                </Surface>
               ))}
             </div>
           )}

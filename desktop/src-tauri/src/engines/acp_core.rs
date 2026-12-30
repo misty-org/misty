@@ -1,4 +1,4 @@
-//! What the engines on the Agent Client Protocol need beyond the shared session in `live_runs`.
+//! What the engines on the Agent Client Protocol need beyond what `ticket_start` makes for all.
 
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -11,7 +11,7 @@ use misty_agents::engine::items::Attachment;
 use serde_json::{json, Value};
 
 use super::gate_policy;
-use super::live_runs::{writable_roots, Launch, Prepared};
+use super::ticket_start::{writable_roots, Launch, Prepared};
 
 fn is_misty_mcp_ask(ask: &GateAsk) -> bool {
     // Never exempt shell commands even if their title mentions a Misty tool name.

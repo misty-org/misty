@@ -9,9 +9,10 @@ use tokio::sync::{broadcast, mpsc, oneshot, watch};
 
 use crate::protocol::messages::{
     ClientKind, ClientMessage, HostError, HostEvent, HostFrame, Reply, Request, Welcome,
-    PROTOCOL_VERSION,
 };
-use crate::protocol::wire::{read_message_async, write_message_async, FramingError, MAX_FRAME};
+use crate::protocol::wire::{
+    read_message_async, write_message_async, FramingError, MAX_FRAME, PROTOCOL,
+};
 
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 pub const LONG_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
@@ -72,54 +73,31 @@ impl HostClient {
         app_version: &str,
         kind: ClientKind,
     ) -> Result<Self, HostError> {
-        Self::over_version(stream, app_version, kind, PROTOCOL_VERSION).await
+        Self::greet(stream, app_version, kind, PROTOCOL).await
     }
 
-    // Hello and Handoff have the same wire layout across v1..=PROTOCOL_VERSION.
-    // Never expose a legacy connection to callers that could send other requests.
+    /// Asks the background program that runs to hand its work to `program`. Its messages may differ from this app's.
+    /// Only hello and this one keep their shape for good, so nothing else is ever said to it.
     #[cfg(unix)]
-    pub async fn handoff_legacy(
+    pub async fn hand_over(
         paths: &crate::protocol::SessionPaths,
+        running: &crate::protocol::RunningHost,
         app_version: &str,
         program: &Path,
-    ) -> Result<(), HostError> {
-        let mut last_incompatible = None;
-        for protocol in (1..PROTOCOL_VERSION).rev() {
-            match Self::handoff_protocol(paths, app_version, program, protocol).await {
-                Ok(()) => return Ok(()),
-                Err(error @ HostError::Incompatible(_)) => {
-                    last_incompatible = Some(error);
-                }
-                Err(other) => return Err(other),
-            }
-        }
-        Err(last_incompatible.unwrap_or_else(|| {
-            HostError::Incompatible("No legacy protocol version available for handoff".into())
-        }))
-    }
-
-    #[cfg(unix)]
-    async fn handoff_protocol(
-        paths: &crate::protocol::SessionPaths,
-        app_version: &str,
-        program: &Path,
-        protocol: u32,
     ) -> Result<(), HostError> {
         let stream = connect_local(&paths.client_socket)
             .await
             .map_err(|error| HostError::Failed(error.to_string()))?;
-        let client = Self::over_version(stream, app_version, ClientKind::App, protocol).await?;
-        if client.welcome.protocol != protocol || client.welcome.session != paths.session {
+        let client = Self::greet(stream, app_version, ClientKind::App, running.protocol).await?;
+        if client.welcome.session != paths.session {
             return Err(HostError::Failed(
                 "Unexpected agents host during upgrade".into(),
             ));
         }
-        match client
-            .request(ClientMessage::Handoff {
-                import_exe: Some(program.to_owned()),
-            })
-            .await?
-        {
+        let handoff = ClientMessage::Handoff {
+            import_exe: Some(program.to_owned()),
+        };
+        match client.request(handoff).await? {
             Reply::Done => Ok(()),
             other => Err(HostError::Failed(format!(
                 "Unexpected handoff reply: {other:?}"
@@ -127,7 +105,7 @@ impl HostClient {
         }
     }
 
-    async fn over_version<S: HostStream>(
+    async fn greet<S: HostStream>(
         stream: S,
         app_version: &str,
         kind: ClientKind,

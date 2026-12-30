@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use misty_core::protocol::{HostError, SessionPaths, PROTOCOL_VERSION};
+use misty_core::protocol::{HostError, SessionPaths};
 use serde::{Deserialize, Serialize};
 
 use crate::host::runs::processes::ProcessRecord;
@@ -23,7 +23,6 @@ const READERS_PAUSE: Duration = Duration::from_secs(2);
 pub(crate) struct Manifest {
     pub version: u32,
     pub source_version: String,
-    pub protocol: u32,
     pub channel: String,
     pub session: String,
     pub terminals: Vec<TerminalRecord>,
@@ -154,7 +153,6 @@ fn hand_over(
     let manifest = Manifest {
         version: HANDOFF_VERSION,
         source_version: crate::host::server::VERSION.to_owned(),
-        protocol: PROTOCOL_VERSION,
         channel: host.paths().channel.clone(),
         session: host.paths().session.clone(),
         terminals: terminals.iter().map(|(record, _)| record.clone()).collect(),
@@ -203,9 +201,8 @@ pub(crate) fn receive(socket: &Path, token: &str) -> std::io::Result<(Imported, 
     write_line(&mut stream, token)?;
     let line = read_line_unbuffered(&mut stream)?;
     let manifest: Manifest = serde_json::from_str(&line).map_err(std::io::Error::other)?;
-    // The JSON handoff format stayed at version 1. New terminal fields
-    // have serde defaults, even though normal client traffic changed.
-    if manifest.version != HANDOFF_VERSION || !(1..=PROTOCOL_VERSION).contains(&manifest.protocol) {
+    // New fields have serde defaults, so a program from before them can still hand over.
+    if manifest.version != HANDOFF_VERSION {
         return Err(std::io::Error::other(format!(
             "this host can't take over from Misty {}",
             manifest.source_version

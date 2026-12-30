@@ -74,7 +74,7 @@ impl RemoteControl {
             memory,
             ..AgentRun::default()
         };
-        let tracked = match self.start_chat_run(&run, &account, None, true).await {
+        let tracked = match self.start_chat_run(&run, &account, None).await {
             Ok(tracked) => tracked,
             Err((code, why)) => {
                 tracing::warn!(%session, %code, %why, "a chat started from another computer has no Misty tools");

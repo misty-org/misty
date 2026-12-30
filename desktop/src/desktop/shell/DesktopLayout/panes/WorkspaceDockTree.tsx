@@ -123,7 +123,7 @@ function DockSplitView(
         order={1}
         defaultSize={props.node.ratio * 100}
         minSize={15}
-        className="min-h-0 min-w-0"
+        className="min-h-0 min-w-0 overflow-hidden"
       >
         <DockLayoutNode
           {...props}
@@ -148,7 +148,7 @@ function DockSplitView(
         order={2}
         defaultSize={(1 - props.node.ratio) * 100}
         minSize={15}
-        className="min-h-0 min-w-0"
+        className="min-h-0 min-w-0 overflow-hidden"
       >
         <DockLayoutNode
           {...props}

@@ -90,7 +90,10 @@ export function useShellNavigation(onOpen: Open) {
     };
   }, [scope]);
 
-  const route = useWorkspaceStore((s) => activeLayoutView(s.layout)?.route ?? "");
+  const activeRoute = useWorkspaceStore((s) => activeLayoutView(s.layout)?.route ?? "");
+  const lastRoute = useRef("");
+  if (activeRoute) lastRoute.current = activeRoute;
+  const route = activeRoute || lastRoute.current;
   const social = useSocialView(id);
   const routeSpaceId = spaceOfRoute(route);
   const convId = new URLSearchParams(route.split("?")[1]?.split("#")[0] ?? "").get("conversation");
@@ -126,7 +129,17 @@ export function useShellNavigation(onOpen: Open) {
         );
         if (chats) revealPage(destination, onOpen);
         else revealDestination(destination, onOpen);
-      } else revealPage(destination, onOpen);
+      } else {
+        const lastBuild = allLayoutViews(state.layout)
+          .filter(
+            (view) =>
+              !view.placeholder &&
+              (pageOfRoute(view.route) === "work" || pageOfRoute(view.route) === "bots"),
+          )
+          .sort((a, b) => b.lastFocusedAt - a.lastFocusedAt)[0];
+        if (lastBuild) onOpen(lastBuild);
+        else revealPage(destination, onOpen);
+      }
     },
     [id, onOpen, scope, social.view],
   );

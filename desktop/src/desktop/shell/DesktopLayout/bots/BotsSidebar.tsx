@@ -39,7 +39,7 @@ import { botsPath, botsPlace, isBotsRoute, useBotChats } from "./bot_chats";
 import { BotItems, RenameBotDialog } from "./BotItems";
 import { BotWorkersOverviewDialog } from "./BotWorkersPanel";
 import { BotResultsDashboardDialog } from "./BotResultsDashboard";
-import { BotTemplatesDialog, PersonalAssistantToggleRow } from "./BotTemplatesAndAssistant";
+import { BotTemplatesDialog } from "./BotTemplatesAndAssistant";
 
 const faceOf = (state: BotConversation["state"]): BotIconState =>
   state === "waiting" ? "needs_you" : state === "working" ? "working" : "idle";
@@ -54,10 +54,10 @@ const dotOf = (state: BotConversation["state"], unread: boolean): WorkbenchRow["
         : "idle";
 
 /**
- * The sidebar of the Bots page. It is Build's, with a row for each Bot. A Bot has one chat, so its
- * row opens it.
+ * Builds the Bots sidebar section and its dialogs so Build's
+ * sidebar can place Bots directly below Projects inside one `WorkSidebarList`.
  */
-export function BotsSidebar({
+export function useBotsSidebarSection({
   account,
   onOpen,
 }: {
@@ -193,8 +193,8 @@ export function BotsSidebar({
     ),
   };
 
-  return (
-    <div data-slot="bots-sidebar" className="flex min-h-0 flex-1 flex-col">
+  const dialogs = (
+    <>
       {renamingBot ? (
         <RenameBotDialog bot={renamingBot} onClose={() => setRenamingBot(null)} />
       ) : null}
@@ -206,10 +206,27 @@ export function BotsSidebar({
       />
       <BotWorkersOverviewDialog open={workersOpen} onClose={() => setWorkersOpen(false)} />
       <BotResultsDashboardDialog open={resultsOpen} onClose={() => setResultsOpen(false)} />
+    </>
+  );
+
+  return { section, dialogs };
+}
+
+/** Standalone Bots sidebar wrapper (used when rendering Bots by itself). */
+export function BotsSidebar({
+  account,
+  onOpen,
+}: {
+  account: string;
+  onOpen(view: WorkspaceView): void;
+}) {
+  const { section, dialogs } = useBotsSidebarSection({ account, onOpen });
+  return (
+    <div data-slot="bots-sidebar" className="flex min-h-0 flex-1 flex-col">
+      {dialogs}
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <WorkSidebarList bots={section} />
       </div>
-      <PersonalAssistantToggleRow account={account} onOpenBot={(id) => go({ bot: id })} />
     </div>
   );
 }

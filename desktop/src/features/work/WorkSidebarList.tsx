@@ -257,7 +257,7 @@ export function WorkSidebarList({
   return (
     <div
       data-slot="work-sidebar-list"
-      className="min-h-0 flex-1 overflow-hidden px-2 pt-(--ui-bar-inset) pb-2"
+      className="min-h-0 flex-1 overflow-hidden pt-(--ui-bar-inset) pb-2"
     >
       <SplitPanes direction="vertical" autoSaveId={autoSaveId}>
         {visibleIds.map((id, index) => {
@@ -277,7 +277,11 @@ export function WorkSidebarList({
               <SplitPane
                 defaultSize={defaultSize}
                 minSize={15}
-                className={cn(index > 0 && "pt-2", index < visibleIds.length - 1 && "pb-2")}
+                className={cn(
+                  "px-2",
+                  index > 0 && "pt-2",
+                  index < visibleIds.length - 1 && "pb-2",
+                )}
               >
                 <WorkSidebarSection
                   section={section}

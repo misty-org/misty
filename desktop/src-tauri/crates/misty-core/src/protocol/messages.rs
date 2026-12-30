@@ -2,8 +2,6 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-pub const PROTOCOL_VERSION: u32 = 8;
-
 /// Terminals an older Misty started an agent's program in. None are started any more, but one that is still
 /// running keeps its owner checks, and can be shown and closed.
 pub const AGENT_TERMINAL_PREFIX: &str = "mode-terminal-agent-";
@@ -516,25 +514,17 @@ pub enum ClientMessage {
         device_id: String,
         jkt: String,
     },
-    /// An agent's run starts in the app (`agent_runs::AgentRun`). It is answered with what the run can't do.
-    AgentRunStart {
-        run: String,
-    },
-    /// Whether that run may do something the app does itself (`agent_runs::AgentCall`). It may ask the owner.
+    /// Whether an agent's run may do something the app does itself (`agent_runs::AgentCall`). It may ask the owner.
     AgentRunCheck {
         call: String,
-    },
-    /// `agent_runs::AgentRunEnded`.
-    AgentRunEnd {
-        ended: String,
     },
     /// The app's answer to `HostEvent::AppCall`, as JSON, or why there is none.
     AppCallAnswer {
         id: String,
         result: Result<String, String>,
     },
-    /// Turns chats take by themselves (`agent_runs::ChatTurnAsk`).
-    ChatTurns {
+    /// Something about threads and their tickets, as JSON. The host's `threads` module reads it.
+    Threads {
         ask: String,
     },
     /// Stops every Bot on this computer, also without the server. Each stays stopped until its owner confirms it again.
@@ -630,12 +620,10 @@ impl ClientMessage {
             Self::ProjectCallParts { .. } => "project.call",
             Self::ProjectAnswerPart { .. } => "project.answer",
             Self::DeviceFrame { .. } => "device.frame",
-            Self::AgentRunStart { .. } => "agent_run.start",
             Self::AgentRunCheck { .. } => "agent_run.check",
-            Self::AgentRunEnd { .. } => "agent_run.end",
             Self::StopAllBots => "bots.stop_all",
             Self::AppCallAnswer { .. } => "app_call.answer",
-            Self::ChatTurns { .. } => "chat.turns",
+            Self::Threads { .. } => "threads",
             Self::Workflows { .. } => "workflows",
             Self::BotComputer { .. } => "bot.computer",
             Self::Build { .. } => "build",
@@ -656,11 +644,11 @@ impl ClientMessage {
                 | Self::QueuedFinish { .. }
                 | Self::ProjectCall { .. }
                 | Self::ProjectCallParts { .. }
-                | Self::AgentRunStart { .. }
                 | Self::AgentRunCheck { .. }
                 | Self::Workflows { .. }
                 | Self::BotComputer { .. }
                 | Self::Build { .. }
+                | Self::Threads { .. }
         )
     }
 
@@ -952,6 +940,10 @@ pub enum HostEvent {
     /// Something happened to a run the app started (`agent_runs::AgentNotice`).
     AgentNotice {
         notice: String,
+    },
+    /// Something happened to a thread's ticket, as JSON.
+    Thread {
+        event: String,
     },
     /// A workflow ran a step, ended or was changed, as JSON.
     Workflows {

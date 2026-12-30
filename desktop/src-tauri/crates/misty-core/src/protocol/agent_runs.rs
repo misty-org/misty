@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-/// An agent's run that the app started. Its Space and account tools, and its questions, come from the background
+/// An agent's run in a thread. Its Space and account tools, and its questions, come from the background
 /// program.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -71,16 +71,6 @@ pub struct AgentAnswer {
     pub approved: bool,
     pub result: Value,
     pub reads: AgentReads,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct AgentRunEnded {
-    pub run_id: String,
-    /// `done`, `failed` or `stopped`.
-    pub state: String,
-    pub seconds_used: u64,
-    pub cents_used: i64,
 }
 
 /// A website on a Bot's signed card.
@@ -151,24 +141,6 @@ pub enum AppAsk {
     },
 }
 
-/// What the app asks about chats that go on by themselves, after an agent they started ended or a Bot answered.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "ask", rename_all = "snake_case")]
-pub enum ChatTurnAsk {
-    /// Takes what waits for a chat, to run it as the chat's next turn. Answered with a `WaitingChatTurn` or null, when
-    /// another window or the background program has it.
-    Take { session_id: String },
-    /// Says which run the turn is, right before it starts. An empty run gives the turn back, and the background
-    /// program runs it itself.
-    Run { turn: String, run_id: String },
-    /// The turns the background program ran by itself that no window has shown yet: a list of `OwnChatTurn`.
-    Own,
-    /// These are in the conversation now.
-    Shown { run_ids: Vec<String> },
-    /// The agents a chat started that still work: a list of `ChatAgent`.
-    Agents { session_id: String },
-}
-
 /// An agent a chat started, which goes on after the chat's reply.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -176,32 +148,6 @@ pub struct ChatAgent {
     pub id: String,
     pub title: String,
     /// `queued`, `running` or `waiting` for its owner.
-    pub state: String,
-}
-
-/// A turn a chat takes by itself.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct WaitingChatTurn {
-    /// Names the turn, so it never runs twice.
-    pub turn: String,
-    pub session_id: String,
-    pub prompt: String,
-}
-
-/// A turn of a chat that ran here while no window showed the chat. Its text and steps are in the engine's journal,
-/// under its run.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct OwnChatTurn {
-    pub run_id: String,
-    pub session_id: String,
-    pub engine: String,
-    pub prompt: String,
-    pub folder: String,
-    /// Seconds since 1970.
-    pub started_at: i64,
-    /// `running`, `done`, `failed` or `stopped`.
     pub state: String,
 }
 
@@ -226,22 +172,9 @@ pub enum AgentNotice {
         run_id: String,
         id: String,
     },
-    /// The owner stopped the run, or the family it belongs to, on another device.
-    Stopped {
-        run_id: String,
-    },
-    /// Something waits for a chat that goes on by itself. A window takes it with `ChatTurnAsk::Take`.
-    ChatWaiting {
-        session_id: String,
-    },
-    /// An agent that a chat started began, waits or ended (`ChatTurnAsk::Agents`).
+    /// An agent that a chat started began, waits or ended.
     ChatAgents {
         session_id: String,
-    },
-    /// The background program ran, or runs, a chat's turn by itself (`ChatTurnAsk::Own`).
-    ChatTurn {
-        session_id: String,
-        run_id: String,
     },
     /// A chat or Bot that went on by itself won't any more, and why, in words for the owner.
     WakeEnded {

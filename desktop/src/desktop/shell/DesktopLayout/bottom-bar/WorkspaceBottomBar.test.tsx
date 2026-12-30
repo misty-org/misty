@@ -69,33 +69,32 @@ describe("the window's bottom bar", () => {
     expect(opened).toEqual([{ id: "zoom" }]);
   });
 
-  it("keeps the usage roster and attention outside the scrollable controls", () => {
+  it("keeps the usage roster outside the scrollable controls", () => {
     show("workbench");
     const end = screen.getByRole("toolbar", { name: "Window bar end" });
     for (const id of ["zoom"]) {
       expect(within(end).getByRole("button", { name: "Show " + id })).toBeTruthy();
     }
     expect(screen.getByText("Show usage").closest('[data-slot="status-usage"]')).toBeTruthy();
-    expect(screen.getByText("Show attention").closest('[data-slot="status-center"]')).toBeTruthy();
   });
 
   it("uses one visibility menu on either side and keeps the other items when hiding one", async () => {
     useBottomBar.setState({ start: ["usage", "theme"] });
     show("workbench");
     fireEvent.contextMenu(screen.getByText("Show theme"));
-    const attention = await screen.findByRole("menuitemcheckbox", { name: "Item attention" });
-    fireEvent.click(attention);
-    expect(screen.queryByText("Show attention")).toBeNull();
+    const usage = await screen.findByRole("menuitemcheckbox", { name: "Item usage" });
+    fireEvent.click(usage);
+    expect(screen.queryByText("Show usage")).toBeNull();
     expect(useBottomBar.getState().end).toContain("zoom");
     expect(useBottomBar.getState().start).toContain("theme");
     fireEvent.click(screen.getByText("Reset to default"));
-    expect(useBottomBar.getState().end).toContain("attention");
+    expect(useBottomBar.getState().start).toContain("usage");
   });
 
   it("shows the shared bottom bar in Chat", () => {
     useBottomBar.setState({
       start: ["usage", "theme"],
-      end: ["zoom", "attention"],
+      end: ["zoom"],
     });
     const view = show("humans");
     const end = screen.getByRole("toolbar", { name: "Window bar end" });
@@ -103,7 +102,6 @@ describe("the window's bottom bar", () => {
       expect(within(end).getByRole("button", { name: "Show " + id })).toBeTruthy();
     }
     expect(screen.getByText("Show usage").closest('[data-slot="status-usage"]')).toBeTruthy();
-    expect(screen.getByText("Show attention").closest('[data-slot="status-center"]')).toBeTruthy();
     view.unmount();
   });
 

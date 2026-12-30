@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import {
   Button,
   ChoiceGroup,
@@ -8,13 +8,24 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DisclosureButton,
   Field,
   Input,
   notify,
   OptionSelect,
+  SecretField,
+  Surface,
   Switch,
+  Text,
 } from "@misty/ui";
-import { sourcesAPI, type CloudRequest, type SftpServerKey } from "@/features/file-access";
+import {
+  disk,
+  sourcesAPI,
+  type CloudClients,
+  type CloudClientsChange,
+  type CloudRequest,
+  type SftpServerKey,
+} from "@/features/file-access";
 import { openSystemExternalLink } from "@/shared/platform/open_external_link";
 import { messageOf } from "@/features/file-manager/format";
 import {
@@ -79,6 +90,32 @@ function FolderForm({ onDone, picker }: { onDone(): void; picker: ReactNode }) {
   );
 }
 
+type OAuthSpec = {
+  idKey: "gdriveClientId" | "onedriveClientId" | "dropboxClientId";
+  idLabel: string;
+  how: string;
+  secret?: boolean;
+};
+
+const oauthSpecs: Partial<Record<StorageService, OAuthSpec>> = {
+  gdrive: {
+    idKey: "gdriveClientId",
+    idLabel: "Client ID",
+    how: "In Google Cloud Console, turn on the Google Drive API and create a Desktop app OAuth client.",
+    secret: true,
+  },
+  onedrive: {
+    idKey: "onedriveClientId",
+    idLabel: "Application ID",
+    how: "In Microsoft Entra admin center, register an app with redirect http://localhost/callback.",
+  },
+  dropbox: {
+    idKey: "dropboxClientId",
+    idLabel: "App key",
+    how: "In Dropbox App Console, create an app with redirect http://127.0.0.1:53682/callback.",
+  },
+};
+
 function CloudForm({
   onDone,
   picker,
@@ -92,8 +129,12 @@ function CloudForm({
   failed?: FailedSignIn;
   change?: AddedStorage;
 }) {
-  const [service, setService] = useState<StorageService>(only ?? failed?.service ?? "s3");
+  const [service, setService] = useState<StorageService>(only ?? failed?.service ?? "gdrive");
   const spec = serviceNamed(service);
+  const oauth = oauthSpecs[service];
+  const [clients, setClients] = useState<CloudClients | null>(null);
+  const [credsOpen, setCredsOpen] = useState(false);
+  const [clientIdDraft, setClientIdDraft] = useState("");
   const [name, setName] = useState(change?.name ?? failed?.name ?? "");
   const [root, setRoot] = useState(change?.origin.root ?? failed?.root ?? "");
   const [values, setValues] = useState<Record<string, string>>(change?.origin.options ?? {});
@@ -103,6 +144,23 @@ function CloudForm({
   const [asking, setAsking] = useState<{ server: SftpServerKey; request: PlaceRequest } | null>(
     null,
   );
+
+  const loadClients = useCallback(() => {
+    void disk.cloudClients().then(setClients, () => undefined);
+  }, []);
+  useEffect(loadClients, [loadClients]);
+
+  useEffect(() => {
+    if (!oauth || !clients) return;
+    const savedId = clients[oauth.idKey] ?? "";
+    setClientIdDraft(savedId);
+    setCredsOpen(!savedId);
+  }, [clients, oauth]);
+
+  const saveClient = async (patch: CloudClientsChange) => {
+    const next = await disk.setCloudClients(patch);
+    setClients(next);
+  };
 
   const failure = `The storage couldn't be ${change ? "changed" : "added"}.`;
   const finish = async (request: PlaceRequest) => {
@@ -129,6 +187,17 @@ function CloudForm({
     setError(null);
     try {
       if (spec.signIn) {
+        if (oauth) {
+          const trimmedId = clientIdDraft.trim();
+          if (trimmedId && trimmedId !== (clients?.[oauth.idKey] ?? "")) {
+            await saveClient({ [oauth.idKey]: trimmedId });
+          }
+          if (!trimmedId && !clients?.[oauth.idKey]) {
+            setCredsOpen(true);
+            setError(`Enter your ${oauth.idLabel} under OAuth app credentials first.`);
+            return;
+          }
+        }
         const url = await startSignIn(
           { service, name: label, root, contents },
           only ? "settings" : "files",
@@ -220,6 +289,50 @@ function CloudForm({
           <Field label="Search what's inside" layout="inline">
             <Switch checked={contents} onCheckedChange={setContents} />
           </Field>
+          {oauth ? (
+            <div className="grid gap-2">
+              <DisclosureButton open={credsOpen} onClick={() => setCredsOpen((open) => !open)}>
+                OAuth app credentials
+              </DisclosureButton>
+              {credsOpen ? (
+                <Surface tone="faint" edge="hairline" radius="lg" className="grid gap-3 p-3">
+                  <Text size="meta" tone="muted" wrap>
+                    {oauth.how}
+                  </Text>
+                  <Field label={oauth.idLabel}>
+                    <Input
+                      value={clientIdDraft}
+                      placeholder={`Paste ${oauth.idLabel}`}
+                      onChange={(event) => setClientIdDraft(event.target.value)}
+                      onBlur={() => {
+                        const trimmed = clientIdDraft.trim();
+                        if (trimmed !== (clients?.[oauth.idKey] ?? "")) {
+                          void saveClient({ [oauth.idKey]: trimmed }).catch((cause: unknown) =>
+                            notify({
+                              message: messageOf(cause, "That couldn't be saved."),
+                              tone: "error",
+                            }),
+                          );
+                        }
+                      }}
+                    />
+                  </Field>
+                  {oauth.secret ? (
+                    <Field label="Client secret">
+                      <SecretField
+                        label="Google client secret"
+                        placeholder="Paste the secret"
+                        saved={Boolean(clients?.gdriveSecretSaved)}
+                        disabled={busy}
+                        onSave={(value) => saveClient({ gdriveClientSecret: value })}
+                        onRemove={() => saveClient({ gdriveClientSecret: "" })}
+                      />
+                    </Field>
+                  ) : null}
+                </Surface>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       </DialogBody>
       <DialogFooter>
@@ -241,19 +354,22 @@ function CloudForm({
 
 export function AddLocationDialog({
   service,
+  cloudOnly = false,
   failed,
   change,
   onClose,
 }: {
   /** Adds an account of this service only, as its own section in Settings does. */
   service?: StorageService;
+  /** Opens directly on cloud and remote storage without the local folder switcher. */
+  cloudOnly?: boolean;
   /** A sign-in that didn't finish: it opens on what was filled in then, with what went wrong. */
   failed?: FailedSignIn;
   /** Changes this account of `service` instead of adding one. */
   change?: AddedStorage;
   onClose(): void;
 }) {
-  const [kind, setKind] = useState<Kind>(failed ? "cloud" : "folder");
+  const [kind, setKind] = useState<Kind>(cloudOnly || failed ? "cloud" : "folder");
   const picker = (
     <ChoiceGroup<Kind>
       label="Kind of place"
@@ -267,17 +383,19 @@ export function AddLocationDialog({
   );
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent aria-describedby={undefined}>
+      <DialogContent aria-describedby={undefined} layout="scroll">
         <DialogHeader>
           <DialogTitle>
             {change
               ? `Change ${change.name}`
               : service
                 ? `Add ${serviceNamed(service).title}`
-                : "Add location"}
+                : cloudOnly
+                  ? "Add cloud or remote storage"
+                  : "Add location"}
           </DialogTitle>
         </DialogHeader>
-        {service ? (
+        {service || cloudOnly ? (
           <CloudForm onDone={onClose} only={service} failed={failed} change={change} />
         ) : kind === "folder" ? (
           <FolderForm onDone={onClose} picker={picker} />

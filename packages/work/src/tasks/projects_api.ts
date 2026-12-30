@@ -8,6 +8,8 @@ import type {
   SavedView,
   SavedViewChange,
   SpaceProject,
+  SpaceProjectWorkflow,
+  SpaceProjectWorkflowChange,
   TaskFavorite,
   TaskResource,
   TeamCycle,
@@ -33,6 +35,34 @@ export const createProjectsAPI = (spaceRequest: SpaceRequest) => ({
     spaceRequest<void>(`${space(spaceId)}/projects/${encodeURIComponent(projectId)}`, {
       method: "DELETE",
     }),
+  projectWorkflows: (spaceId: string, projectId: string) =>
+    spaceRequest<{ workflows: SpaceProjectWorkflow[] }>(
+      `${space(spaceId)}/projects/${encodeURIComponent(projectId)}/workflows`,
+    ),
+  createProjectWorkflow: (
+    spaceId: string,
+    projectId: string,
+    input: SpaceProjectWorkflowChange & { name: string },
+  ) =>
+    spaceRequest<SpaceProjectWorkflow>(
+      `${space(spaceId)}/projects/${encodeURIComponent(projectId)}/workflows`,
+      json("POST", input),
+    ),
+  updateProjectWorkflow: (
+    spaceId: string,
+    projectId: string,
+    workflowId: string,
+    input: SpaceProjectWorkflowChange,
+  ) =>
+    spaceRequest<SpaceProjectWorkflow>(
+      `${space(spaceId)}/projects/${encodeURIComponent(projectId)}/workflows/${encodeURIComponent(workflowId)}`,
+      json("PATCH", input),
+    ),
+  deleteProjectWorkflow: (spaceId: string, projectId: string, workflowId: string) =>
+    spaceRequest<void>(
+      `${space(spaceId)}/projects/${encodeURIComponent(projectId)}/workflows/${encodeURIComponent(workflowId)}`,
+      { method: "DELETE" },
+    ),
   projectUpdates: (spaceId: string) =>
     spaceRequest<{ updates: ProjectUpdate[] }>(`${space(spaceId)}/project-updates`),
   writeProjectUpdate: (

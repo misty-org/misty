@@ -14,6 +14,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import {
   AgentLogo,
   BotIcon,
+  ChoiceGroup,
   DropdownMenu,
   DropdownMenuContent,
   EmptyState,
@@ -36,7 +37,12 @@ import {
 } from "@/features/notifications";
 import { useBotsStore } from "@/features/sessions";
 import { ChatAvatar } from "@/features/spaces";
-import { inboxGroups, type InboxUpdateNotice, type LiveInboxItem } from "./inbox_items";
+import {
+  inboxGroups,
+  type InboxUpdateNotice,
+  type LiveInboxActivityItem,
+  type LiveInboxItem,
+} from "./inbox_items";
 
 const removeWithUndo = (ids: readonly string[], message: string) => {
   const undo = removeNotifications(ids);
@@ -63,32 +69,69 @@ const mark = (sender: ReactNode) => (
   </span>
 );
 
+type InboxTab = "all" | "needs_you" | "working" | "done";
+
+const emptyTitle: Record<InboxTab, string> = {
+  all: "You're all caught up",
+  needs_you: "Nothing waiting for you",
+  working: "No agents working",
+  done: "No finished runs or updates",
+};
+
 /**
- * Everything Misty has to say, in one list with two groups: what needs the person, and the rest. There are no
- * filters. The search at the top narrows both groups, and Enter opens the first row.
+ * Everything Misty has to say, organized into four tabs: All, Needs you, Working, and Done.
+ * The search at the top narrows the visible items, and Enter opens the first row.
  */
 export function InboxPopover({
   live,
+  working = [],
+  done = [],
   updateNotice,
   onSelectRoute,
   onOpenSettings,
   onClose,
 }: {
   live: readonly LiveInboxItem[];
+  working?: readonly LiveInboxActivityItem[];
+  done?: readonly LiveInboxActivityItem[];
   updateNotice?: InboxUpdateNotice;
   onSelectRoute(route: string): void;
   onOpenSettings(): void;
   onClose(): void;
 }) {
+  const [tab, setTab] = useState<InboxTab>("all");
   const [search, setSearch] = useState("");
   const history = useNotificationCenter((state) => state.value.items);
-  const { waiting, needsYou, updates } = useMemo(
-    () => inboxGroups(history, live, search),
-    [history, live, search],
+  const allGroups = useMemo(
+    () => inboxGroups(history, live, "", working, done),
+    [done, history, live, working],
+  );
+  const {
+    waiting,
+    needsYou,
+    working: activeWorking,
+    done: recentDone,
+    updates,
+  } = useMemo(
+    () => inboxGroups(history, live, search, working, done),
+    [done, history, live, search, working],
   );
   const searching = search.trim() !== "";
-  const pinned = searching ? undefined : updateNotice;
-  const empty = !history.length && !live.length;
+  const pinned = searching || tab !== "all" ? undefined : updateNotice;
+  const hasAny = history.length > 0 || live.length > 0 || working.length > 0 || done.length > 0;
+
+  const needsYouTotal = allGroups.waiting.length + allGroups.needsYou.length;
+  const workingTotal = allGroups.working.length;
+  const doneTotal = allGroups.done.length + allGroups.updates.length;
+
+  const showNeedsYou = tab === "all" || tab === "needs_you";
+  const showWorking = tab === "all" || tab === "working";
+  const showDone = tab === "all" || tab === "done";
+
+  const visibleNeedsYou = showNeedsYou ? waiting.length + needsYou.length : 0;
+  const visibleWorking = showWorking ? activeWorking.length : 0;
+  const visibleDone = showDone ? recentDone.length + updates.length : 0;
+  const visibleEmpty = !pinned && !visibleNeedsYou && !visibleWorking && !visibleDone;
 
   const openRoute = (route: string) => {
     onClose();
@@ -99,10 +142,35 @@ export function InboxPopover({
     if (item.route) openRoute(item.route);
   };
   const openFirst = () => {
-    const saved = needsYou[0] ?? updates[0];
-    if (waiting[0]) openRoute(waiting[0].route);
-    else if (saved) openSaved(saved);
+    if (showNeedsYou && waiting[0]) openRoute(waiting[0].route);
+    else if (showNeedsYou && needsYou[0]) openSaved(needsYou[0]);
+    else if (showWorking && activeWorking[0]) openRoute(activeWorking[0].route);
+    else if (showDone && recentDone[0]) openRoute(recentDone[0].route);
+    else if (showDone && updates[0]) openSaved(updates[0]);
   };
+
+  const liveActivityRow = (item: LiveInboxActivityItem, stateKind: "working" | "done") => (
+    <ListRow
+      key={item.id}
+      leading={mark(
+        item.botId ? (
+          <BotIcon
+            state={item.botState ?? (stateKind === "working" ? "working" : "idle")}
+            seed={item.botId}
+            variant={item.avatar ?? undefined}
+          />
+        ) : item.engine ? (
+          <AgentLogo agent={item.engine} />
+        ) : (
+          <Bell />
+        ),
+      )}
+      label={item.title}
+      description={item.detail}
+      state={{ kind: stateKind }}
+      onOpen={() => openRoute(item.route)}
+    />
+  );
 
   const savedRow = (item: NotificationItem) => (
     <ListRow
@@ -129,7 +197,7 @@ export function InboxPopover({
   );
 
   return (
-    <div className={empty ? "flex min-h-0 flex-col" : "flex h-112 min-h-0 flex-col"}>
+    <div className="flex h-112 min-h-0 flex-col">
       <div className="flex shrink-0 items-center gap-1 pt-2 pr-2 pl-4">
         <Text size="page" weight="semibold" tone="bright" className="min-w-0 flex-1">
           Inbox
@@ -167,7 +235,31 @@ export function InboxPopover({
         </DropdownMenu>
       </div>
 
-      {empty ? null : (
+      <ChoiceGroup
+        label="Inbox categories"
+        track="tabs"
+        size="sm"
+        value={tab}
+        onChange={setTab}
+        className="mt-2"
+        options={[
+          { value: "all", label: "All" },
+          {
+            value: "needs_you",
+            label: needsYouTotal ? `Needs you ${needsYouTotal}` : "Needs you",
+          },
+          {
+            value: "working",
+            label: workingTotal ? `Working ${workingTotal}` : "Working",
+          },
+          {
+            value: "done",
+            label: doneTotal ? `Done ${doneTotal}` : "Done",
+          },
+        ]}
+      />
+
+      {hasAny ? (
         <div className="shrink-0 px-2 pt-2">
           <SearchField
             wide
@@ -183,7 +275,7 @@ export function InboxPopover({
             }}
           />
         </div>
-      )}
+      ) : null}
 
       <div className="misty-scrollbar-stable flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-2">
         {pinned ? (
@@ -204,9 +296,9 @@ export function InboxPopover({
           />
         ) : null}
 
-        {waiting.length + needsYou.length > 0 ? (
+        {visibleNeedsYou > 0 ? (
           <>
-            <SectionHeading title="Needs you" count={waiting.length + needsYou.length} />
+            {tab === "all" ? <SectionHeading title="Needs you" count={visibleNeedsYou} /> : null}
             {waiting.map((item) => (
               <ListRow
                 key={item.id}
@@ -233,15 +325,23 @@ export function InboxPopover({
           </>
         ) : null}
 
-        {updates.length ? (
+        {visibleWorking > 0 ? (
           <>
-            <SectionHeading title="Updates" />
+            {tab === "all" ? <SectionHeading title="Working" count={visibleWorking} /> : null}
+            {activeWorking.map((item) => liveActivityRow(item, "working"))}
+          </>
+        ) : null}
+
+        {visibleDone > 0 ? (
+          <>
+            {tab === "all" ? <SectionHeading title="Done" count={visibleDone} /> : null}
+            {recentDone.map((item) => liveActivityRow(item, "done"))}
             {updates.map(savedRow)}
           </>
         ) : null}
 
-        {!pinned && !waiting.length && !needsYou.length && !updates.length ? (
-          <EmptyState inline title={searching ? "Nothing matches" : "You're all caught up"} />
+        {visibleEmpty ? (
+          <EmptyState inline title={searching ? "Nothing matches" : emptyTitle[tab]} />
         ) : null}
       </div>
     </div>

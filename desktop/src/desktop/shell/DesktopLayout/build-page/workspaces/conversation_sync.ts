@@ -29,9 +29,10 @@ import {
   useNavigationOwner,
 } from "@/desktop/shell/DesktopLayout/navbar/shell_modes";
 import { joinBuddy } from "@/desktop/shell/DesktopLayout/page-agents/buddy_turns";
-import { chatTurns, followEndedChats } from "@/features/agents/transcript";
-import { followChatsThatGoOn } from "./chats_go_on";
+import { followEndedChats } from "@/features/agents/transcript";
 import { answerDeviceRequests } from "./device_requests";
+import { followSettings } from "./follow_settings";
+import { followThreads } from "./follow_threads";
 import { followQueuedMessages } from "./queued_runs";
 import { forgetSavedConversation, settleOpenTurns } from "./session_saving";
 
@@ -75,7 +76,7 @@ export function applyServerConversations(
 }
 
 /**
- * Only one window at a time picks up open turns, runs what other devices send and lets chats go on by themselves.
+ * Only one window at a time picks up the open turns of other computers and runs what other devices send.
  * The next one takes over when it closes.
  */
 function runInOneWindow(
@@ -86,9 +87,6 @@ function runInOneWindow(
 ): () => void {
   const closing = new AbortController();
   const settle = async () => {
-    // The background program is asked first: what still runs there would otherwise look cut off.
-    if (signedIn) await chatTurns.own().catch(() => undefined);
-    if (closing.signal.aborted) return;
     await settleOpenTurns(account).catch((error: unknown) =>
       console.warn("Open turns could not be picked up.", error),
     );
@@ -97,7 +95,6 @@ function runInOneWindow(
     if (signedIn && deviceId)
       stops.push(
         followQueuedMessages({ account, deviceId, scope }),
-        followChatsThatGoOn({ account, deviceId, scope }),
         answerDeviceRequests({ account, scope }),
       );
     await new Promise<void>((resolve) =>
@@ -123,6 +120,15 @@ export function useConversationSync(account: string, signedIn: boolean) {
   useEffect(() => {
     if (!savedConversations.available()) return;
     return runInOneWindow(owner, signedIn, deviceId, scope);
+  }, [deviceId, owner, scope, signedIn]);
+
+  useEffect(() => {
+    if (!signedIn || !savedConversations.available()) return;
+    const stops = [
+      followThreads(owner),
+      followSettings({ account: owner, deviceId: deviceId ?? "", scope }),
+    ];
+    return () => stops.forEach((stop) => stop());
   }, [deviceId, owner, scope, signedIn]);
 
   useEffect(followEndedChats, []);

@@ -1,4 +1,4 @@
-//! What Claude Code needs beyond the shared session in `live_runs`.
+//! What Claude Code needs beyond what `ticket_start` makes for all.
 
 use std::path::PathBuf;
 
@@ -10,8 +10,8 @@ use serde_json::Value;
 use crate::agents::run_control::tool_policy::RunFacts;
 
 use super::gate_policy;
-use super::live_runs::{writable_roots, Launch, Prepared};
 use super::modes::ModeKind;
+use super::ticket_start::{writable_roots, Launch, Prepared};
 
 const FRAMES: [&str; 4] = [
     "rate_limit_event",
@@ -122,7 +122,7 @@ pub(super) fn tune(spec: &mut HostedSpec, launch: &Launch, prepared: &Prepared) 
     if !servers.is_empty() {
         spec.mcp = Value::Object(servers);
     }
-    spec.budget_usd = launch.runner.caps.turn_cost_usd;
+    spec.budget_usd = launch.caps.turn_cost_usd;
     spec.reported_modes = super::modes::reported("claude").unwrap_or_default();
     spec.observe = FRAMES.iter().map(|frame| (*frame).to_owned()).collect();
 }

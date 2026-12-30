@@ -37,6 +37,10 @@ export interface AiInvocationRequest {
   /** Local preflight only. Never accept the mode or scope from the tool payload. */
   delegationTarget?: DelegationTarget & { verify(): void };
   permissionMode?: string;
+  /** The files as the thread shows them. */
+  shownFiles?: { name: string; mime: string; size: number }[];
+  /** The settings the message is sent with, for the window that shows it. */
+  turnSettings?: unknown;
   idempotencyKey: string;
   timezone?: string;
 }

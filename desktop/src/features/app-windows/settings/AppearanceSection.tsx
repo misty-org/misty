@@ -42,6 +42,7 @@ import {
   setContentBackdropFile,
   setContentBackdropIdlePauseSeconds,
   setContentBackdropOpacity,
+  triggerScreensaverPreview,
   useContentBackdrop,
 } from "./content_backdrop_store";
 
@@ -344,22 +345,30 @@ export function AppearanceSection(props: SettingsContentProps) {
       ) : null}
       <SettingsRow
         label="Screensaver"
-        description="Show the idle screen after you leave the window and pause any background video to save GPU and battery."
+        description="Show the screensaver after you’re idle or away, and pause any background video to save GPU and battery."
       >
-        <DropdownControl
-          value={String(backdropIdlePauseSeconds)}
-          disabled={props.working}
-          options={[
-            { value: "10", label: "10 seconds" },
-            { value: "15", label: "15 seconds" },
-            { value: "30", label: "30 seconds" },
-            { value: "60", label: "1 minute" },
-            { value: "120", label: "2 minutes" },
-            { value: "300", label: "5 minutes" },
-            { value: "0", label: "Never" },
-          ]}
-          onValueChange={(value) => setContentBackdropIdlePauseSeconds(Number(value))}
-        />
+        <div className="flex items-center gap-2">
+          <DropdownControl
+            value={String(backdropIdlePauseSeconds)}
+            disabled={props.working}
+            options={[
+              { value: "900", label: "15 minutes" },
+              { value: "1800", label: "30 minutes" },
+              { value: "3600", label: "1 hour" },
+              { value: "7200", label: "2 hours" },
+              { value: "0", label: "Never" },
+            ]}
+            onValueChange={(value) => setContentBackdropIdlePauseSeconds(Number(value))}
+          />
+          <Button
+            variant="secondary"
+            size="md"
+            disabled={props.working}
+            onClick={() => triggerScreensaverPreview()}
+          >
+            Preview
+          </Button>
+        </div>
       </SettingsRow>
     </>
   );

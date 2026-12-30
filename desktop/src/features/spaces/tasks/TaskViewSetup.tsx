@@ -12,6 +12,8 @@ export type WorkspaceFor = (task: {
   teamId: string;
   key: string;
   title: string;
+  projectId?: string;
+  spaceId?: string;
 }) => WorkbenchItem["workspace"];
 
 /** What an open task and every task's menu are given, wherever on the page they stand. */
@@ -27,7 +29,13 @@ export function taskViews(s: TasksPageState, a: TaskPageActions, workspaceFor?: 
     onFollow: (on: boolean) => void work.follow(task.id, on),
   });
   const workspaceOf = (task: SpaceTask) =>
-    workspaceFor?.({ id: task.id, teamId: task.team_id, key: task.key, title: task.title });
+    workspaceFor?.({
+      id: task.id,
+      teamId: task.team_id,
+      key: task.key,
+      title: task.title,
+      ...(task.project_id ? { projectId: task.project_id, spaceId: task.space_id } : {}),
+    });
   const menu = (task: SpaceTask) => (
     <TaskMenuItems
       task={task}

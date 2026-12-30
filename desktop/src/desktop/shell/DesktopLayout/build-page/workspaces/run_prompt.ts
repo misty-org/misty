@@ -1,7 +1,7 @@
 import {
   aiSurfaceAPI,
   engineRunId,
-  runOnEngine,
+  sendToEngine,
   watchTurnItems,
   type EngineRunFile,
 } from "@/features/agents";
@@ -10,6 +10,7 @@ import { spaceWindow } from "@/features/app-windows";
 import {
   buildStructuredTranscript,
   conversationIdFor,
+  threads,
   type AiInvocationEvent,
 } from "@/features/agents/transcript";
 import { hostLabel } from "@/features/remote-projects";
@@ -41,10 +42,12 @@ import {
   type QueuedTurnSettings,
 } from "./queued_prompt_settings";
 import { handleInvocationEvent, syncRegistryStatus } from "./session_events";
+import { hostKeeps } from "./session_saving";
 import {
   makeSessionItemId,
   runStreamedLength,
   useWorkspaceStructuredSessionStore,
+  type PersonalQueuedPrompt,
 } from "./workspace_structured_session_store";
 
 /** A conversation this computer runs, and where its agent works. */
@@ -67,12 +70,10 @@ export interface RunnableSession {
 export interface PromptOptions {
   /** Names the turn, so the same request never runs twice. */
   turn?: string;
-  files?: EngineRunFile[];
+  files?: PersonalQueuedPrompt["files"];
   /** The page the person has open beside this chat. */
   page?: OpenPage;
   onStarted?: () => void;
-  /** The chat goes on by itself, so nobody typed this. */
-  byItself?: boolean;
   /** Explicit settings snapshot to apply for this turn (e.g. from a queued prompt). */
   settings?: QueuedTurnSettings;
   /** Skip the settings-change confirmation dialog when the user has already chosen. */
@@ -85,7 +86,7 @@ export interface PromptOptions {
 
 /** Live session queue actions registered by `useWorkspaceStructuredSession` for `WorkspacePromptQueue`. */
 export interface SessionQueueActions {
-  steerItem(text: string, itemId: string, files?: EngineRunFile[]): Promise<boolean>;
+  steerItem(text: string, itemId: string): Promise<boolean>;
   cancelSteer(itemId: string): void;
   sendQueuedItem(itemId: string): Promise<boolean>;
 }
@@ -224,6 +225,123 @@ function computerOf(session: RunnableSession): TargetComputerResolution {
   return resolution;
 }
 
+/** Leaves out files whose content couldn't be kept over a reload. */
+function filesThatAreHere(
+  files: PersonalQueuedPrompt["files"] | undefined,
+): EngineRunFile[] | undefined {
+  if (!files?.length) return undefined;
+  const valid = files.filter((file): file is EngineRunFile => Boolean(file.dataUrl));
+  if (valid.length < files.length)
+    notify({
+      message: "A large attachment from before reload couldn’t be restored and was skipped.",
+    });
+  return valid.length ? valid : undefined;
+}
+
+const shownFiles = (files: readonly EngineRunFile[] | undefined) =>
+  files?.map(({ name, mimeType, dataUrl }) => ({
+    name,
+    mime: mimeType,
+    size: Math.floor(((dataUrl.length - dataUrl.indexOf(",") - 1) * 3) / 4),
+  }));
+
+const spaceOf = ({ spaceId }: RunnableSession) => spaceId ?? spaceWindow().spaceId ?? undefined;
+
+/** The folder on this computer that a conversation works in. */
+const folderHere = async (session: RunnableSession) =>
+  parseRemoteFolder(session.folder)
+    ? resolveLocalFolderForContinueHere({
+        account: session.account,
+        scope: session.scope,
+        conversationId: session.conversationId,
+        registrySessionId: session.registrySessionId,
+        folder: session.folder,
+      })
+    : session.folder || undefined;
+
+const localRequest = (
+  session: RunnableSession,
+  key: string,
+  nativeId: string,
+  workspaceFolder: string | undefined,
+  engine: string,
+) => ({
+  key,
+  session: nativeId,
+  conversationId: nativeId,
+  workspaceFolder,
+  spaceId: session.spaceId || undefined,
+  agent: { id: session.agentId, engine },
+});
+
+interface Queued {
+  ok: boolean;
+  error?: string;
+  /** Its ticket on this computer. */
+  id?: string;
+}
+
+/** Puts a message in this computer's queue, behind the turn that runs now. */
+export async function queueHere(
+  session: RunnableSession,
+  text: string,
+  options: Pick<PromptOptions, "files" | "page" | "settings" | "onStarted">,
+): Promise<Queued> {
+  const { conversationId, account, workspaceId, folder } = session;
+  const engine = options.settings?.engine || session.engine;
+  const files = filesThatAreHere(options.files);
+  const key = runKey(workspaceId, makeSessionItemId("q"));
+  const id = await engineRunId(key);
+  const store = useWorkspaceStructuredSessionStore.getState();
+  store.showWaiting(conversationId, [
+    {
+      id,
+      text,
+      position: Number.MAX_SAFE_INTEGER,
+      files,
+      ownerUserId: account,
+      createdAt: Date.now(),
+      deliveryState: "queued",
+      settings: options.settings,
+    },
+  ]);
+  try {
+    await sendToEngine({
+      ...localRequest(
+        session,
+        key,
+        await nativeSessionId(session),
+        await folderHere(session),
+        engine,
+      ),
+      prompt: expandWorkflowSkillPrompt(text, { spaceId: spaceOf(session), folderPath: folder }),
+      files,
+      shownFiles: shownFiles(files),
+      turnSettings: options.settings,
+      page: options.page,
+    });
+    options.onStarted?.();
+    return { ok: true, id };
+  } catch (cause) {
+    store.cancelQueuedPrompt(conversationId, id, account);
+    return { ok: false, error: failureText(cause) };
+  }
+}
+
+/** What a message says after it was changed while it waits, with its workflow skills written out. */
+export const changeWaiting = (
+  session: Pick<RunnableSession, "spaceId" | "folder">,
+  id: string,
+  text: string,
+) =>
+  threads.change(
+    id,
+    expandWorkflowSkillPrompt(text, {
+      spaceId: session.spaceId ?? spaceWindow().spaceId ?? undefined,
+      folderPath: session.folder,
+    }),
+  );
+
 /** Runs a request in a conversation, or puts it in line when the agent is still working. */
 export async function runPrompt(
   session: RunnableSession,
@@ -232,22 +350,20 @@ export async function runPrompt(
 ): Promise<{ ok: boolean; error?: string }> {
   const trimmed = text.trim();
   if (!trimmed) return { ok: false };
-  const {
-    conversationId,
-    workspaceId,
-    title,
-    folder,
-    spaceId,
-    account,
-    agentId,
-    engine,
-    registrySessionId,
-  } = session;
+  const { conversationId, workspaceId, title, folder, account, engine, registrySessionId } =
+    session;
   const store = useWorkspaceStructuredSessionStore.getState();
   const existing = store.sessions[conversationId];
   if (existing?.activeRunId) {
-    // It would wait there as something the owner typed.
-    if (options.byItself) return { ok: false, error: "The agent is still working." };
+    const here = computerOf(session).targetHost === "local";
+    const queue = async (settings: QueuedTurnSettings): Promise<Queued> => {
+      if (here) return queueHere(session, trimmed, { ...options, settings });
+      store.enqueuePrompt(conversationId, trimmed, account, options.files, options.page, {
+        deliveryState: "queued",
+        settings,
+      });
+      return { ok: true };
+    };
     const steerRequested = Boolean(options.steerNow || consumeComposerSteerShortcut());
     const nextSettings = options.settings ?? readCurrentTurnSettings(conversationId, engine);
     const changes = options.bypassSettingsWarning
@@ -270,9 +386,8 @@ export async function runPrompt(
           const latest = useWorkspaceStructuredSessionStore.getState();
           latest.setPendingSettingsWarning(conversationId, null);
           if (latest.sessions[conversationId]?.activeRunId) {
-            latest.enqueuePrompt(conversationId, trimmed, account, options.files, options.page, {
-              deliveryState: "queued",
-              settings: nextSettings,
+            void queue(nextSettings).then(({ ok, error }) => {
+              if (!ok && error) notify({ tone: "error", message: error });
             });
           } else {
             void runPrompt({ ...session, engine: nextSettings.engine || session.engine }, trimmed, {
@@ -321,6 +436,12 @@ export async function runPrompt(
 
     if (steerRequested) {
       const actions = getSessionQueueActions(conversationId);
+      if (here) {
+        // It is saved in the queue first, so it runs next when the agent can't take it now.
+        const { id, ...queued } = await queue(nextSettings);
+        if (id) void actions?.steerItem(trimmed, id);
+        return queued;
+      }
       const item = store.enqueuePrompt(
         conversationId,
         trimmed,
@@ -333,16 +454,12 @@ export async function runPrompt(
         },
       );
       if (actions) {
-        void actions.steerItem(trimmed, item.id, options.files);
+        void actions.steerItem(trimmed, item.id);
       }
       return { ok: true };
     }
 
-    store.enqueuePrompt(conversationId, trimmed, account, options.files, options.page, {
-      deliveryState: "queued",
-      settings: nextSettings,
-    });
-    return { ok: true };
+    return queue(nextSettings);
   }
   // Clear any stale one-shot steer shortcut when no turn is active.
   consumeComposerSteerShortcut();
@@ -354,16 +471,7 @@ export async function runPrompt(
   const turnSettings = options.settings ?? readCurrentTurnSettings(conversationId, effectiveEngine);
 
   // Filter out any attachment stubs whose oversized payload couldn't be persisted across reload.
-  let usableFiles = options.files;
-  if (options.files?.length) {
-    const valid = options.files.filter((file) => Boolean(file.dataUrl));
-    if (valid.length < options.files.length) {
-      notify({
-        message: "A large attachment from before reload couldn’t be restored and was skipped.",
-      });
-    }
-    usableFiles = valid.length ? valid : undefined;
-  }
+  const usableFiles = filesThatAreHere(options.files);
 
   const provisionalRunId = makeSessionItemId("wrun");
   let currentRunId = provisionalRunId;
@@ -386,7 +494,7 @@ export async function runPrompt(
     });
 
   const promptToSend = expandWorkflowSkillPrompt(trimmed, {
-    spaceId: spaceId ?? spaceWindow().spaceId ?? undefined,
+    spaceId: spaceOf(session),
     folderPath: folder,
   });
 
@@ -403,13 +511,8 @@ export async function runPrompt(
       workspace_id: workspaceId,
       device_id: targetResolution.runDeviceId,
       prompt: promptToSend,
-      files: usableFiles?.map(({ name, mimeType, dataUrl }) => ({
-        name,
-        mime: mimeType,
-        size: Math.floor(((dataUrl.length - dataUrl.indexOf(",") - 1) * 3) / 4),
-      })),
+      files: shownFiles(usableFiles),
       created_at: new Date().toISOString(),
-      ...(options.byItself ? { by_itself: true } : {}),
     },
     turnSettings,
   );
@@ -461,64 +564,13 @@ export async function runPrompt(
           targetResolution.targetHost),
     );
 
-    let result: { text: string; error?: string };
-    if (targetResolution.targetHost !== "local") {
-      // Re-verify reachability, remote control, and authorized folder on the chosen computer.
-      // Never silently fall back to local or any other computer.
-      const there: RemoteFolder =
-        !targetResolution.explicit &&
-        parseRemoteFolder(folder)?.hostId === targetResolution.targetHost
-          ? parseRemoteFolder(folder)!
-          : await resolveRemoteFolderOnHost(targetResolution.targetHost, {
-              conversationId,
-              registrySessionId,
-              folder,
-            });
-
-      let carriedHistory: string | undefined;
-      if (movedComputers && history.length > 0) {
-        if (there.kind === "device") {
-          await publishConversationForMove({
-            account,
-            conversationId: nativeId,
-            workspaceId,
-            engine: effectiveEngine,
-            title,
-            targetDeviceId: targetResolution.runDeviceId,
-            turns: existing?.runs ?? [],
-          });
-        }
-        carriedHistory = buildCarriedHistoryBlock(history);
-      }
-
+    if (targetResolution.targetHost === "local") {
       const runId = await engineRunId(key);
-      // The turn is saved from here on, so a reload finds it again while that computer is asked.
-      onStarted(runId);
-      if (handoff && !handoff.carriedAt) {
-        markDeviceHandoffCarried(handoffKey, there.path);
-      }
-      result = await runElsewhere({
-        folder: there,
-        session: nativeId,
-        runId,
-        engine: effectiveEngine,
-        prompt: promptToSend,
-        carriedHistory,
-        ...(movedComputers ? { resetSession: true } : {}),
-        files: usableFiles,
-        choices: () => choicesElsewhere(there.hostId, effectiveEngine, account, nativeId),
-        onEvent,
-      });
-    } else {
-      const localFolder = parseRemoteFolder(folder)
-        ? await resolveLocalFolderForContinueHere({
-            account,
-            scope: session.scope,
-            conversationId,
-            registrySessionId,
-            folder,
-          })
-        : folder || undefined;
+      // The host saves the turn and says how it goes, so `followThreads` shows it from here on.
+      hostKeeps(runId);
+      store.rekeyRun(conversationId, currentRunId, runId);
+      currentRunId = runId;
+      const localFolder = await folderHere(session);
       if (
         handoff &&
         !handoff.carriedAt &&
@@ -526,24 +578,66 @@ export async function runPrompt(
       ) {
         markDeviceHandoffCarried(handoffKey, localFolder);
       }
-      type LocalRunInput = Parameters<typeof runOnEngine>[0] & { fresh?: boolean };
-      const localInput: LocalRunInput = {
+      await sendToEngine({
+        ...localRequest(session, key, nativeId, localFolder, effectiveEngine),
         prompt: promptToSend,
-        key,
-        session: nativeId,
-        conversationId: nativeId,
-        workspaceFolder: localFolder,
-        spaceId: spaceId || undefined,
-        agent: { id: agentId, engine: effectiveEngine },
         history: history.length ? history : undefined,
         ...(movedComputers && history.length > 0 ? { fresh: true } : {}),
         files: usableFiles,
+        shownFiles: shownFiles(usableFiles),
+        turnSettings,
         page: options.page,
-        onStarted,
-        onEvent,
-      };
-      result = await runOnEngine(localInput);
+      });
+      options.onStarted?.();
+      return { ok: true };
     }
+
+    // Re-verify reachability, remote control, and authorized folder on the chosen computer.
+    // Never silently fall back to local or any other computer.
+    const there: RemoteFolder =
+      !targetResolution.explicit &&
+      parseRemoteFolder(folder)?.hostId === targetResolution.targetHost
+        ? parseRemoteFolder(folder)!
+        : await resolveRemoteFolderOnHost(targetResolution.targetHost, {
+            conversationId,
+            registrySessionId,
+            folder,
+          });
+
+    let carriedHistory: string | undefined;
+    if (movedComputers && history.length > 0) {
+      if (there.kind === "device") {
+        await publishConversationForMove({
+          account,
+          conversationId: nativeId,
+          workspaceId,
+          engine: effectiveEngine,
+          title,
+          targetDeviceId: targetResolution.runDeviceId,
+          turns: existing?.runs ?? [],
+        });
+      }
+      carriedHistory = buildCarriedHistoryBlock(history);
+    }
+
+    const runId = await engineRunId(key);
+    // The turn is saved from here on, so a reload finds it again while that computer is asked.
+    onStarted(runId);
+    if (handoff && !handoff.carriedAt) {
+      markDeviceHandoffCarried(handoffKey, there.path);
+    }
+    const result = await runElsewhere({
+      folder: there,
+      session: nativeId,
+      runId,
+      engine: effectiveEngine,
+      prompt: promptToSend,
+      carriedHistory,
+      ...(movedComputers ? { resetSession: true } : {}),
+      files: usableFiles,
+      choices: () => choicesElsewhere(there.hostId, effectiveEngine, account, nativeId),
+      onEvent,
+    });
 
     runStreamedLength.delete(currentRunId);
     const latestSession = useWorkspaceStructuredSessionStore.getState().sessions[conversationId];

@@ -78,7 +78,11 @@ fn stop_session_with_timeout(
                 paths.client_socket.display()
             )
         })?;
-    send_stop_request(stream, runs, deadline)?;
+    // A program from another build is stopped too, such as before it is replaced.
+    let protocol = paths
+        .running_host()
+        .map_or(misty_core::protocol::PROTOCOL, |running| running.protocol);
+    send_stop_request(stream, protocol, runs, deadline)?;
     let sockets = [paths.client_socket.clone()];
     if !wait_until_stopped_until(&sockets, deadline) {
         return Err(format!(
@@ -92,6 +96,7 @@ fn stop_session_with_timeout(
 
 fn send_stop_request(
     mut stream: LocalStream,
+    protocol: u32,
     runs: StopRuns,
     deadline: Instant,
 ) -> Result<(), String> {
@@ -104,7 +109,7 @@ fn send_stop_request(
     let hello = Request {
         req: 1,
         body: ClientMessage::Hello {
-            protocol: misty_core::protocol::PROTOCOL_VERSION,
+            protocol,
             app_version: env!("CARGO_PKG_VERSION").to_owned(),
             kind: misty_core::protocol::ClientKind::App,
         },

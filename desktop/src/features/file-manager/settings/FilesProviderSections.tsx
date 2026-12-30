@@ -1,6 +1,15 @@
-import { LogIn, Plus } from "lucide-react";
+import { LogIn, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { Button, ErrorState, notify, PaneLoading, SecretField, useConfirmDelete } from "@misty/ui";
+import {
+  Button,
+  ErrorState,
+  MenuItem,
+  notify,
+  PaneLoading,
+  SecretField,
+  StateMark,
+  useConfirmDelete,
+} from "@misty/ui";
 import {
   disk,
   onFilesEvent,
@@ -328,3 +337,159 @@ export const FilesWebDavSection = ({ working }: SettingsContentProps) => (
 export const FilesSftpSection = ({ working }: SettingsContentProps) => (
   <AccountRows service="sftp" working={working} />
 );
+
+/** One unified row group for all connected cloud drives and remote storage accounts. */
+export function ConnectedStorageSection({ working }: SettingsContentProps) {
+  const [accounts, setAccounts] = useState<Accounts>({ status: "loading" });
+  const [adding, setAdding] = useState(false);
+  const [changing, setChanging] = useState<AddedStorage | null>(null);
+  const [lookingId, setLookingId] = useState<string | null>(null);
+  useLoadLeftOut();
+  const { confirm, dialog } = useConfirmDelete();
+
+  const load = useCallback(
+    () =>
+      void sourcesAPI.places().then(
+        ({ sources }) =>
+          setAccounts({
+            status: "ready",
+            sources: sources.filter(isStorage),
+          }),
+        (cause) =>
+          setAccounts({
+            status: "failed",
+            message: messageOf(cause, "Your connected storage couldn't be listed."),
+          }),
+      ),
+    [],
+  );
+
+  useEffect(() => {
+    load();
+    return onFilesEvent(sourcesEvent, load);
+  }, [load]);
+
+  useSettingsSectionAction({
+    label: "Add storage",
+    icon: Plus,
+    showLabel: true,
+    disabled: working,
+    onSelect: () => setAdding(true),
+  });
+
+  const remove = (source: AddedStorage) =>
+    void confirm({
+      ...removalOf(source),
+      onConfirm: async () => {
+        await sourcesAPI.remove(source.id);
+        load();
+      },
+    });
+
+  const rescan = async (source: AddedStorage) => {
+    setLookingId(source.id);
+    try {
+      await sourcesAPI.rescan(source.id);
+    } catch (cause) {
+      notify({ message: messageOf(cause, "It couldn't be looked at again."), tone: "error" });
+    } finally {
+      setLookingId(null);
+    }
+  };
+
+  return (
+    <>
+      {accounts.status === "loading" ? (
+        <PaneLoading label="Cloud & remote storage" inline />
+      ) : accounts.status === "failed" ? (
+        <ErrorState
+          inline
+          title="Connected storage couldn't be listed"
+          line={accounts.message}
+          action={{ label: "Try again", variant: "secondary", onClick: load }}
+        />
+      ) : accounts.sources.length ? (
+        accounts.sources.map((source) => (
+          <ConnectedAccountRow
+            key={source.id}
+            source={source}
+            working={working}
+            looking={lookingId === source.id}
+            onRescan={() => void rescan(source)}
+            onChange={
+              serviceNamed(source.origin.service as StorageService).signIn
+                ? undefined
+                : () => setChanging(source)
+            }
+            onRemove={() => remove(source)}
+          />
+        ))
+      ) : (
+        <SettingsRow
+          label="No cloud or remote storage connected"
+          description="Connect Google Drive, OneDrive, Dropbox, S3, WebDAV, or SFTP to browse them in Files."
+        >
+          {null}
+        </SettingsRow>
+      )}
+      {adding ? <AddLocationDialog cloudOnly onClose={() => setAdding(false)} /> : null}
+      {changing ? (
+        <AddLocationDialog
+          service={changing.origin.service as StorageService}
+          change={changing}
+          onClose={() => {
+            setChanging(null);
+            load();
+          }}
+        />
+      ) : null}
+      {dialog}
+    </>
+  );
+}
+
+function ConnectedAccountRow({
+  source,
+  working,
+  looking,
+  onRescan,
+  onChange,
+  onRemove,
+}: {
+  source: AddedStorage;
+  working: boolean;
+  looking: boolean;
+  onRescan(): void;
+  onChange?(): void;
+  onRemove(): void;
+}) {
+  const spec = serviceNamed(source.origin.service as StorageService);
+  const missing = leftOutLine(useLeftOut(source));
+  const detail = [spec.title, lineOf(source), missing].filter(Boolean).join(", ");
+  const verb = spec.signIn ? "Sign out" : "Remove";
+  return (
+    <SettingsRow
+      label={source.name}
+      description={detail}
+      menu={
+        <>
+          <MenuItem
+            icon={RefreshCw}
+            label="Rescan"
+            disabled={working || looking}
+            onSelect={onRescan}
+          />
+          {onChange ? (
+            <MenuItem icon={Pencil} label="Edit" disabled={working} onSelect={onChange} />
+          ) : null}
+          <MenuItem icon={Trash2} label={verb} danger disabled={working} onSelect={onRemove} />
+        </>
+      }
+    >
+      <StateMark
+        kind={source.availability === "live" ? "done" : "waiting"}
+        label={source.availability === "live" ? "Connected" : "Offline"}
+      />
+    </SettingsRow>
+  );
+}

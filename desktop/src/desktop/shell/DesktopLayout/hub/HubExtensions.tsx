@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import type { FramedPageColumn } from "@misty/ui";
 import { McpServersSection } from "@/features/engine-config/mcp";
 import { ExtensionsPage } from "./ExtensionsPage";
 import { HubColumn, HubSection } from "./HubColumn";
@@ -8,6 +9,8 @@ import { useExtensionHub } from "./use_extension_hub";
 export interface ExtensionsPartProps {
   view: ExtensionView;
   onView(view: ExtensionView): void;
+  devicePicker?: ReactNode;
+  onInspectorChange?: (column: FramedPageColumn | null) => void;
 }
 
 /** This computer's skills and MCP servers. */

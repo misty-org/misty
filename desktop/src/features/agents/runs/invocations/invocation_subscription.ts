@@ -10,9 +10,6 @@ interface RunFollow {
 
 export const readRunFollow = (runId: string) => invoke<RunFollow>("agent_run_follow", { runId });
 
-export const readRunState = async (runId: string) =>
-  (await invoke<RunFollow>("agent_run_follow", { runId, stateOnly: true })).state;
-
 export function subscribeToAiInvocation(
   address: string,
   handlers: {

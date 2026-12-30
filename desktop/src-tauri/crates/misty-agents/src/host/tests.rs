@@ -162,7 +162,7 @@ fn the_host_writes_its_file_and_a_second_host_steps_aside() {
     let file: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(&running.paths.info).unwrap()).unwrap();
     assert_eq!(file["pid"], std::process::id());
-    assert_eq!(file["protocol"], misty_core::protocol::PROTOCOL_VERSION);
+    assert_eq!(file["protocol"], misty_core::protocol::PROTOCOL);
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -455,7 +455,7 @@ fn a_request_before_hello_closes_the_connection() {
 }
 
 #[test]
-fn an_older_protocol_is_refused() {
+fn other_messages_are_refused() {
     let running = start(app_policy());
     let mut stream =
         crate::host::terminal::ipc::connect_local_stream(&running.paths.client_socket).unwrap();

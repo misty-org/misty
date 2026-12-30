@@ -2,7 +2,7 @@ import { currentAPIBase, isMistyCloud, useServerChoice } from "@/api/deployment/
 import { useProxyStatus } from "@/features/engine-config/network";
 import { useSpacesConnection } from "@/features/spaces";
 import { openSettings } from "@/features/settings";
-import { openHubSection } from "@/shared/lib/hub_route";
+import { openServerDialog } from "@/shared/lib/server_dialog";
 import { Button, OverflowFadeText, StateMark } from "@misty/ui";
 
 function useServerName(): string {
@@ -25,7 +25,7 @@ export function ConnectionProblem() {
     <Button
       variant="quiet"
       icon={<StateMark kind="waiting" label="Reconnecting" />}
-      onClick={() => openHubSection("server")}
+      onClick={() => openServerDialog()}
     >
       {`Can't reach ${name}`}
     </Button>

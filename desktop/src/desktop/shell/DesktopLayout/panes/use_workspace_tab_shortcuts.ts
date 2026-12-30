@@ -5,35 +5,46 @@ import {
   canCloseWorkspaceView,
   dockLeaves,
   findDockLeaf,
+  layoutTabs,
+  pageOfTab,
+  sameTabStrip,
   useWorkspaceStore,
   type WorkspaceView,
 } from "@/features/app-windows";
 import { openWorkspaceRoute } from "@/desktop/shell/DesktopLayout/navbar/space_navigation";
 
-const focusedPane = () => {
+const currentPageState = () => {
   const { layout } = useWorkspaceStore.getState();
+  const tabs = layoutTabs(layout);
+  const activeTab = tabs.find((item) => item.id === layout.activeTabId) ?? tabs[0];
+  const page = activeTab ? pageOfTab(activeTab) : null;
+  const pageTabs = page ? tabs.filter((item) => sameTabStrip(pageOfTab(item), page)) : [];
   const pane = findDockLeaf(layout.root, layout.focusedPaneId);
   const view = pane?.views.find((item) => item.id === pane.activeViewId) ?? pane?.views[0];
-  return { pane, view, split: dockLeaves(layout.root).length > 1 };
+  return { activeTab, pageTabs, pane, view, split: dockLeaves(layout.root).length > 1 };
 };
 
-const hasSeveralTabs = () => (focusedPane().pane?.views.length ?? 0) > 1;
+const hasSeveralTabs = () => currentPageState().pageTabs.length > 1;
 
 /**
- * The tab shortcuts for the focused pane. The only tab of the only pane stays open. Browser and
- * Files answer the same shortcuts for their own tabs.
+ * Tab and split shortcuts for the active page. Closing while split closes only the focused split
+ * panel; closing a single-pane tab closes the tab, leaving no tabs when it was the last one.
  */
 export function useWorkspaceTabShortcuts(navigateToActiveLayoutTab: () => void) {
   const location = useLocation();
   const navigate = useNavigate();
   const closeTab = useCallback(() => {
-    const { pane, view } = focusedPane();
-    if (pane && view && useWorkspaceStore.getState().closeView(view.id, pane.id))
-      navigateToActiveLayoutTab();
+    const { activeTab, pane, split } = currentPageState();
+    const store = useWorkspaceStore.getState();
+    if (split && pane) {
+      if (store.closePane(pane.id)) navigateToActiveLayoutTab();
+      return;
+    }
+    if (activeTab && store.closeTab(activeTab.id)) navigateToActiveLayoutTab();
   }, [navigateToActiveLayoutTab]);
   const canCloseTab = useCallback(() => {
-    const { view, split } = focusedPane();
-    return (split || hasSeveralTabs()) && canCloseWorkspaceView(view);
+    const { view, split } = currentPageState();
+    return (split || Boolean(view && !view.placeholder)) && canCloseWorkspaceView(view);
   }, []);
   const open = useCallback(
     (view: WorkspaceView) => {
@@ -43,12 +54,14 @@ export function useWorkspaceTabShortcuts(navigateToActiveLayoutTab: () => void) 
     [location.pathname, location.search, navigate],
   );
   const step = (direction: 1 | -1) => () => {
-    const { pane, view } = focusedPane();
-    if (!pane || !view) return;
-    const next = pane.views.at((pane.views.indexOf(view) + direction) % pane.views.length);
+    const { activeTab, pageTabs } = currentPageState();
+    if (!activeTab || pageTabs.length < 2) return;
+    const at = pageTabs.findIndex((item) => item.id === activeTab.id);
+    if (at < 0) return;
+    const next = pageTabs.at((at + direction) % pageTabs.length);
     if (!next) return;
-    useWorkspaceStore.getState().focusView(next.id);
-    open(next);
+    const view = useWorkspaceStore.getState().selectTab(next.id);
+    if (view) open(view);
   };
   useShortcutHandler("workspace.close_tab", closeTab, canCloseTab);
   useShortcutHandler("workspace.next_tab", step(1), hasSeveralTabs);

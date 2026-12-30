@@ -125,17 +125,11 @@ pub async fn agent_run_start(
         note_window(webview.label(), account);
         log().accounts.insert(run_id.clone(), account.to_owned());
     }
-    super::run_ledger::note_start(&app, &run_id, &body);
-    super::turn_rewind::before_run(&app, &run_id, &body).await;
-    let started = if crate::engines::runs::wants(&body) {
+    if crate::engines::runs::wants(&body) {
         crate::engines::runs::start_from(&app, run_id.clone(), body, Some(webview.label())).await
     } else {
         Err("Pick a default engine in Hub › Agents.".to_owned())
-    };
-    if started.is_err() {
-        super::run_ledger::note_event(&app, &run_id, &json!({ "type": "invocation.failed" }));
     }
-    started
 }
 
 #[tauri::command]
@@ -200,17 +194,9 @@ pub(crate) fn read_follow(run_id: &str) -> RunFollow {
 }
 
 #[tauri::command]
-pub async fn agent_run_follow(
-    webview: Webview,
-    run_id: String,
-    state_only: Option<bool>,
-) -> Result<RunFollow, String> {
+pub async fn agent_run_follow(webview: Webview, run_id: String) -> Result<RunFollow, String> {
     window_of_run(&webview, &run_id)?;
-    let mut follow = read_follow(&run_id);
-    if state_only == Some(true) {
-        follow.events.clear();
-    }
-    Ok(follow)
+    Ok(read_follow(&run_id))
 }
 
 #[cfg(test)]

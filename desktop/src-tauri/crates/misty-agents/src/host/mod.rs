@@ -48,6 +48,12 @@ mod settings;
 mod sign_in;
 pub(crate) mod terminal;
 mod terminals;
+#[allow(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "reads an agent program's own session after a crash, asks whether a thread's folder is still there and keeps the queue in the app's database"
+)]
+pub(crate) mod threads;
 
 #[cfg(test)]
 mod stand_in_app;

@@ -13,7 +13,7 @@ use tauri::{State, Webview};
 
 use crate::app::runtime::MistyRuntime;
 use crate::engines::thread_turns::{self, PendingNativeResume, TurnRecord, STATE, TURN};
-use crate::engines::{live_runs, runs, store as engine_store};
+use crate::engines::{runs, store as engine_store, tickets};
 use crate::project::person_window;
 
 #[derive(Clone, Debug, Serialize)]
@@ -178,17 +178,6 @@ fn inspect_and_trim_snapshots(
     })
 }
 
-fn close_live_for_removed(remove_run_ids: &[String], from_run_id: &str) {
-    for run_id in remove_run_ids.iter().rev() {
-        if !run_id.is_empty() {
-            live_runs::end(run_id);
-        }
-    }
-    if !from_run_id.is_empty() {
-        live_runs::end(from_run_id);
-    }
-}
-
 /// Removes `from_run_id` and every later turn from local SQLite persistence, trims turn snapshot
 /// records, and rolls back (or cleanly resets) the native engine session so deleted/edited turns
 /// do not come back on reload or remain in the agent's context.
@@ -293,7 +282,12 @@ pub async fn conversation_turns_truncate(
             }
         };
 
-        let warm_result = live_runs::rollback(&engine_account, &native_conv, target).await;
+        let warm_result = match cutoff.stored_session.as_ref() {
+            Some((engine, _, _)) => {
+                tickets::rollback(&engine_account, &native_conv, engine, target).await
+            }
+            None => None,
+        };
         match warm_result {
             Some(Ok(snapshot)) => {
                 engine_rolled_back = true;
@@ -340,7 +334,7 @@ pub async fn conversation_turns_truncate(
             Some(Err(err)) => {
                 // Warm session does not support native rollback (e.g. ACP engine): close it and
                 // reset stored session so the next turn starts cleanly from the kept transcript.
-                close_live_for_removed(&extra_ids, &from_run_id);
+                tickets::rest(Some(&native_conv)).await;
                 let db_clone = db.clone();
                 let acct_clone = engine_account.clone();
                 let native_clone = native_conv.clone();

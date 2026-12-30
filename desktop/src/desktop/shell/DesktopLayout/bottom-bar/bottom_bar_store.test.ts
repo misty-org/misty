@@ -37,7 +37,12 @@ describe("the bottom bar's layout", () => {
 
   it("starts with the default items", () => {
     expect(useBottomBar.getState().start).toEqual(["usage"]);
-    expect(useBottomBar.getState().end).toEqual(["zoom", "permissions", "agents", "attention"]);
+    expect(useBottomBar.getState().end).toEqual([
+      "zoom",
+      "permissions",
+      "devices",
+      "server-status",
+    ]);
   });
 
   it("preserves custom actions mixed in with host indicators", async () => {
@@ -68,29 +73,29 @@ describe("the bottom bar's layout", () => {
   it("places a default item the person has never seen where it belongs", async () => {
     device.read.mockResolvedValue({
       start: [],
-      end: ["attention"],
+      end: ["permissions"],
       known: bottomBarItemIds.filter((id) => id !== "usage" && id !== "zoom"),
     });
     await useBottomBar.getState().load();
     const { start, end } = useBottomBar.getState();
     expect(start).toEqual(["usage"]);
-    expect(end).toEqual(["zoom", "attention"]);
+    expect(end).toEqual(["zoom", "permissions"]);
   });
 
   it("adds newly introduced default controls without restoring previously hidden items", async () => {
     device.read.mockResolvedValue({
       start: ["theme"],
       end: ["zoom"],
-      known: bottomBarItemIds.filter((id) => id !== "attention"),
+      known: bottomBarItemIds.filter((id) => id !== "server-status"),
     });
     await useBottomBar.getState().load();
     expect(useBottomBar.getState().start).toEqual(["theme"]);
-    expect(useBottomBar.getState().end).toEqual(["zoom", "attention"]);
+    expect(useBottomBar.getState().end).toEqual(["zoom", "server-status"]);
   });
 
-  it("upgrades the old shell without restoring its server item or a hidden zoom", async () => {
+  it("upgrades the old shell by dropping its left server item and placing Server on the right", async () => {
     device.read.mockResolvedValue({
-      start: [],
+      start: ["server"],
       end: ["shortcuts", "activity"],
       known: ["server", "shortcuts", "activity", "zoom", "floating", "terminal"],
     });
@@ -99,8 +104,8 @@ describe("the bottom bar's layout", () => {
     expect(useBottomBar.getState().end).toEqual([
       "shortcuts",
       "permissions",
-      "agents",
-      "attention",
+      "devices",
+      "server-status",
     ]);
   });
 

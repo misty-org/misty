@@ -4,10 +4,8 @@ pub(crate) mod adopt;
 mod app_calls;
 pub(crate) mod bot_computer;
 pub(crate) mod build;
-pub(crate) mod chat_turns;
 pub(crate) mod commands;
 pub(crate) mod git_commands;
-pub(crate) mod journal;
 pub(crate) mod process;
 mod start;
 pub(crate) mod workflows;
@@ -22,7 +20,7 @@ use misty_core::protocol::endpoint::Connect;
 use misty_core::protocol::hub::{Hub, Notice};
 use misty_core::protocol::{
     ClientKind, ClientMessage, HostClient, HostError, HostEvent, HostSessionRequest, Reply,
-    RunNote, SessionPaths, StopRuns,
+    SessionPaths, StopRuns,
 };
 use tauri::Emitter as _;
 
@@ -74,26 +72,6 @@ where
     F: std::future::Future<Output = ()> + Send + 'static,
 {
     tauri::async_runtime::spawn(work);
-}
-
-pub(crate) fn note_run(run_id: &str, note: RunNote) {
-    let (Ok(hub), false) = (current(), run_id.is_empty()) else {
-        return;
-    };
-    let run_id = run_id.to_owned();
-    in_background(async move {
-        let _ = hub.request(ClientMessage::RunNote { run_id, note }).await;
-    });
-}
-
-pub(crate) fn run_done(run_id: &str) {
-    let (Ok(hub), false) = (current(), run_id.is_empty()) else {
-        return;
-    };
-    let run_id = run_id.to_owned();
-    in_background(async move {
-        let _ = hub.request(ClientMessage::RunForget { run_id }).await;
-    });
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -284,7 +262,10 @@ async fn self_heal_now() {
         }
 
         // 2. Re-install latest binary plist and restart cleanly if host died or previous attempt failed
-        if !pid_alive || attempt > 0 {
+        //    A program from another build that still has an agent at work keeps going until that is done.
+        if !pid_alive
+            || (attempt > 0 && !old_host_works().load(std::sync::atomic::Ordering::SeqCst))
+        {
             if let Ok(program) = crate::app::workers::program() {
                 let ready = socket_appears(&paths.client_socket);
                 let started = if attempt == 0 {
@@ -381,9 +362,14 @@ fn handoff_wanted() -> &'static std::sync::atomic::AtomicBool {
     &WANTED
 }
 
-// A long-lived host can predate measured grids, new launchers, or a freshly
-// rebuilt binary at the same app version and protocol. Replace it through the
-// normal, busy-aware handoff. A newer host is never downgraded.
+/// The program that runs is from another build and has an agent at work, so it can't be replaced or used yet.
+fn old_host_works() -> &'static std::sync::atomic::AtomicBool {
+    static WORKS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    &WORKS
+}
+
+// The background program outlives the app, so it can be from an older build. It is always replaced by the one that
+// came with this app, and hands over its terminals and work. A newer one is never downgraded.
 #[cfg(unix)]
 fn needs_handoff(host: &str, app: &str, binary_newer: bool) -> bool {
     older(host, app) || (host == app && binary_newer)
@@ -471,21 +457,17 @@ pub(crate) fn failed(error: HostError) -> String {
 }
 
 fn notice(notice: Notice<'_>) {
-    if let Notice::Event(event) = &notice {
-        if crate::engines::hosted::route(event) {
-            return;
-        }
+    if let Notice::Event(HostEvent::Thread { event }) = &notice {
+        crate::engines::tickets::heard(event);
+        return;
     }
     crate::project::terminal::host_notice(&notice);
     match &notice {
-        Notice::Connected { again } => {
+        Notice::Connected { .. } => {
             emit("misty://host-connected", serde_json::json!({}));
-            if *again {
-                crate::engines::hosted::reattach_all();
-            }
             in_background(after_connect());
         }
-        Notice::Lagged => crate::engines::hosted::reattach_all(),
+        Notice::Lagged => crate::engines::tickets::lagged(),
         Notice::Event(HostEvent::RunsChanged { .. }) => try_hand_off_later(),
         Notice::Event(HostEvent::AppRequest { id, .. }) => {
             emit("misty://host-request", serde_json::json!({ "id": id }));
@@ -521,11 +503,8 @@ async fn after_connect() {
             account.clone(),
         ));
     }
-    adopt::after_connect(&hub, &account).await;
-    adopt::adopt_engines(&hub, &account).await;
-    adopt::note_found(&account);
+    crate::engines::tickets::connected().await;
     adopt::adopt_terminals(&hub, &account).await;
-    crate::engines::agent_host::register_all().await;
 }
 
 pub(crate) fn try_hand_off_later() {
@@ -612,7 +591,7 @@ async fn join_account_later(hub: Arc<Hub>, api_base: url::Url, account: String) 
             return;
         }
         if join_account(&hub, &api_base, &account).await.is_ok() {
-            crate::engines::agent_host::register_all().await;
+            crate::engines::tickets::connected().await;
             return;
         }
     }
@@ -804,28 +783,13 @@ fn connector(paths: SessionPaths) -> Connect {
 }
 
 async fn connect_or_start(paths: &SessionPaths) -> Result<HostClient, HostError> {
+    #[cfg(unix)]
+    if let Some(client) = replace_older(paths).await? {
+        return Ok(client);
+    }
     match connect(paths).await {
         Ok(client) => return Ok(client),
-        // A running launch agent ignores kickstart. Ask the old host to
-        // transfer its work even when the app version hasn't changed.
-        #[cfg(unix)]
-        Err(error @ HostError::Incompatible(_)) if misty_core::protocol::PROTOCOL_VERSION > 1 => {
-            let program = crate::app::workers::program().map_err(HostError::Failed)?;
-            let ready = socket_appears(&paths.client_socket);
-            match HostClient::handoff_legacy(paths, APP_VERSION, &program).await {
-                Ok(()) => {
-                    let _ = tokio::time::timeout(START_WAIT * 3, ready).await;
-                    return connect(paths).await;
-                }
-                // A newer host rejects all older hellos. Keep its original diagnosis.
-                Err(HostError::Incompatible(_)) => return Err(error),
-                // If the stale host died during handoff, fall through to start a fresh one.
-                Err(HostError::Gone) => {}
-                Err(other) => return Err(other),
-            }
-        }
-        Err(error @ HostError::Incompatible(_)) => return Err(error),
-        Err(error @ HostError::Denied(_)) => return Err(error),
+        Err(error @ (HostError::Incompatible(_) | HostError::Denied(_))) => return Err(error),
         Err(_) => {}
     }
     let program = crate::app::workers::program().map_err(HostError::Failed)?;
@@ -844,85 +808,85 @@ fn first_handoff_to(pid: u32) -> bool {
     first
 }
 
+/// Replaces a program from an older build, and answers with the connection to the new one. Nothing is answered when
+/// the one that runs is fine, or is used until its agents are done.
 #[cfg(unix)]
-async fn hand_off(paths: &SessionPaths, client: HostClient) -> Option<HostClient> {
-    let old = client.welcome().pid;
-    let program = crate::app::workers::program().ok()?;
-    let ready = socket_appears(&paths.client_socket);
-    if let Err(error) = client
-        .request(ClientMessage::Handoff {
-            import_exe: Some(program),
-        })
-        .await
-    {
-        if matches!(error, HostError::Denied(_)) {
-            handoff_wanted().store(true, std::sync::atomic::Ordering::SeqCst);
-            return Some(client);
-        }
-        return None;
+async fn replace_older(paths: &SessionPaths) -> Result<Option<HostClient>, HostError> {
+    use std::sync::atomic::Ordering::SeqCst;
+    old_host_works().store(false, SeqCst);
+    let Some(running) = paths
+        .running_host()
+        .filter(|running| is_pid_alive(running.pid))
+    else {
+        return Ok(None);
+    };
+    let newer = program_newer_than_host(running.started_at_ms);
+    if !needs_handoff(&running.version, APP_VERSION, newer) {
+        return Ok(None);
     }
-    let _ = tokio::time::timeout(START_WAIT, client.closed()).await;
-    let _ = tokio::time::timeout(START_WAIT * 3, ready).await;
+    let usable = running.protocol == misty_core::protocol::PROTOCOL;
+    if usable && !first_handoff_to(running.pid) {
+        return Ok(None);
+    }
+    let program = crate::app::workers::program().map_err(HostError::Failed)?;
+    let ready = socket_appears(&paths.client_socket);
+    match HostClient::hand_over(paths, &running, APP_VERSION, &program).await {
+        Ok(()) => {
+            let _ = tokio::time::timeout(START_WAIT * 3, ready).await;
+            if let Some(client) = connect_to_next(paths, running.pid).await {
+                return Ok(Some(client));
+            }
+        }
+        Err(HostError::Denied(_)) if usable => {
+            handoff_wanted().store(true, SeqCst);
+            return Ok(None);
+        }
+        Err(HostError::Denied(why)) => {
+            old_host_works().store(true, SeqCst);
+            return Err(HostError::Denied(why));
+        }
+        Err(error) => eprintln!("Misty's agents host couldn't hand over: {error}"),
+    }
+    if let Ok(client) = connect(paths).await {
+        return Ok(Some(client));
+    }
+    // Never unlink the socket while a live host still owns host.lock; a new
+    // launchd host would see WouldBlock and exit 0, leaving the live host unreachable.
+    if host_lock_held(paths) {
+        return Err(HostError::Failed(
+            "Misty's agents host couldn't hand off and is still running.".into(),
+        ));
+    }
+    let _ = std::fs::remove_file(&paths.client_socket);
+    let ready = socket_appears(&paths.client_socket);
+    restart_platform(paths, &program).map_err(|error| HostError::Failed(error.to_string()))?;
+    let _ = tokio::time::timeout(START_WAIT * 2, ready).await;
+    connect(paths).await.map(Some)
+}
+
+/// Waits for the program that takes over from this one.
+#[cfg(unix)]
+async fn connect_to_next(paths: &SessionPaths, old: u32) -> Option<HostClient> {
     let deadline = tokio::time::Instant::now() + START_WAIT;
     loop {
-        if let Ok(newer) = connect_session(paths).await {
-            if newer.welcome().pid != old {
-                return Some(newer);
+        if let Ok(next) = connect(paths).await {
+            if next.welcome().pid != old {
+                return Some(next);
             }
         }
         if tokio::time::Instant::now() >= deadline {
             return None;
         }
-        let _ = tokio::time::timeout(
-            deadline.saturating_duration_since(tokio::time::Instant::now()),
-            socket_appears(&paths.client_socket),
-        )
-        .await;
+        // The socket can be there before its program answers.
+        tokio::time::sleep(Duration::from_millis(100)).await;
     }
-}
-
-async fn connect_session(paths: &SessionPaths) -> Result<HostClient, HostError> {
-    let client = HostClient::connect(&paths.client_socket, APP_VERSION, ClientKind::App).await?;
-    if client.welcome().session != paths.session {
-        return Err(HostError::Denied("Unexpected Misty host session".into()));
-    }
-    Ok(client)
 }
 
 async fn connect(paths: &SessionPaths) -> Result<HostClient, HostError> {
-    let client = connect_session(paths).await?;
+    let client = HostClient::connect(&paths.client_socket, APP_VERSION, ClientKind::App).await?;
     let welcome = client.welcome();
-    #[cfg(unix)]
-    if needs_handoff(
-        &welcome.host_version,
-        APP_VERSION,
-        program_newer_than_host(welcome.started_at_ms),
-    ) && first_handoff_to(welcome.pid)
-    {
-        let welcome = welcome.clone();
-        if let Some(newer) = hand_off(paths, client).await {
-            return Ok(newer);
-        }
-        eprintln!(
-            "Misty {APP_VERSION} couldn't hand its agents host over from Misty {}; attempting fresh start",
-            welcome.host_version
-        );
-        if let Ok(recovered) = connect_session(paths).await {
-            return Ok(recovered);
-        }
-        // Never unlink the socket while a live host still owns host.lock; a new
-        // launchd host would see WouldBlock and exit 0, leaving the live host unreachable.
-        if host_lock_held(paths) {
-            return Err(HostError::Failed(
-                "Misty's agents host couldn't hand off and is still running.".into(),
-            ));
-        }
-        let _ = std::fs::remove_file(&paths.client_socket);
-        let program = crate::app::workers::program().map_err(HostError::Failed)?;
-        let ready = socket_appears(&paths.client_socket);
-        restart_platform(paths, &program).map_err(|error| HostError::Failed(error.to_string()))?;
-        let _ = tokio::time::timeout(START_WAIT * 2, ready).await;
-        return connect_session(paths).await;
+    if welcome.session != paths.session {
+        return Err(HostError::Denied("Unexpected Misty host session".into()));
     }
     #[cfg(not(unix))]
     if older(&welcome.host_version, APP_VERSION) {

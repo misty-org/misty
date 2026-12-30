@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
-import type { ChatTurnNotice } from "./chat_turns";
+import type { ThreadNews } from "./threads";
 import { followEndedChats, useChatEnded, useEndedChats } from "./ended_chats";
 import { useWaitingAgents } from "./waiting_agents";
 
@@ -20,7 +20,7 @@ vi.mock("@tauri-apps/api/event", () => ({
 
 const say = (event: string, payload?: unknown) =>
   act(async () => mocks.heard.get(event)?.forEach((handler) => handler({ payload })));
-const notice = (payload: ChatTurnNotice) => say("misty://chat-turns", payload);
+const notice = (payload: ThreadNews) => say("misty://threads", payload);
 let agents: object[] = [];
 
 beforeEach(() => {
@@ -34,23 +34,25 @@ it("knows the agents a chat waits for after a reload, and forgets them when they
   agents = [{ id: "a" }, { id: "b" }];
   const { result } = renderHook(() => useWaitingAgents("chat-1"));
   await waitFor(() => expect(result.current).toBe(2));
-  expect(mocks.invoke).toHaveBeenCalledWith("host_chat_agents", { sessionId: "chat-1" });
+  expect(mocks.invoke).toHaveBeenCalledWith("threads_ask", {
+    about: { ask: "agents", thread: "chat-1" },
+  });
 
   agents = [{ id: "b" }];
-  await notice({ type: "chat_agents", session_id: "another" });
+  await notice({ type: "chat_agents", thread: "another" });
   expect(result.current).toBe(2);
-  await notice({ type: "chat_agents", session_id: "chat-1" });
+  await notice({ type: "chat_agents", thread: "chat-1" });
   expect(result.current).toBe(1);
 
   // The last one ended while the background program was away.
   agents = [];
-  await say("misty://host-connected");
+  await notice({ type: "connected" });
   expect(result.current).toBe(0);
 });
 
 it("says why a chat stopped until its owner writes in it again", async () => {
   const stop = followEndedChats();
-  await notice({ type: "wake_ended", session_id: "chat-1", message: "It used up its time." });
+  await notice({ type: "wake_ended", thread: "chat-1", message: "It used up its time." });
   const run = (id: string, at: number, by_itself?: boolean) => ({
     run: {
       id,

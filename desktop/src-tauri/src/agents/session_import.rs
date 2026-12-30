@@ -60,6 +60,9 @@ pub struct DiscoveredCliSession {
     pub folder_exists: bool,
     pub folder_linked: bool,
     pub is_git: bool,
+    /// The main checkout, when the folder is a worktree or the main checkout itself. Its chats belong together.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub repository: Option<String>,
     pub title: String,
     pub first_prompt: String,
     pub turn_count: usize,
@@ -308,6 +311,12 @@ fn discover_sessions_blocking(
                 home.as_deref(),
                 &linked_folders,
             );
+            let repository = Some(Path::new(&folder))
+                .filter(|_| folder_exists && is_git)
+                .and_then(misty_core::files::looks::repository_folder)
+                .map(|main| plain_path(&main))
+                .filter(|main| check_root(main, protected, home.as_deref()).is_ok())
+                .map(|main| main.to_string_lossy().into_owned());
             let existing_conversation_id = existing
                 .get(&(engine.as_str().to_owned(), parsed.session_id.clone()))
                 .cloned();
@@ -325,6 +334,7 @@ fn discover_sessions_blocking(
                 folder_exists,
                 folder_linked,
                 is_git,
+                repository,
                 title: parsed.title,
                 first_prompt: parsed.first_prompt,
                 turn_count: parsed.turns.len(),
@@ -539,13 +549,16 @@ fn import_one_item(
         }
 
         if persist_native_session {
+            // The session goes on as it is, and its agent knows everything that was just brought in.
             tx.execute(
-                "INSERT INTO engine_sessions (account, conversation_id, engine, session_id, folder, updated_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+                "INSERT INTO engine_sessions
+                    (account, conversation_id, engine, session_id, folder, updated_at, seen_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)
                  ON CONFLICT(account, conversation_id, engine) DO UPDATE SET
                     session_id = excluded.session_id,
                     folder = excluded.folder,
-                    updated_at = excluded.updated_at",
+                    updated_at = excluded.updated_at,
+                    seen_at = excluded.seen_at",
                 params![
                     account,
                     conversation_id,

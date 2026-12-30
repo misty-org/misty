@@ -28,19 +28,16 @@ mod codex_provider_env;
 mod codex_read_only;
 pub(crate) mod codex_rpc;
 pub mod commands;
-mod core_runner;
 mod folder_answers;
 pub mod folder_grant;
 pub(crate) mod gate_policy;
 pub(crate) mod gemini;
 pub mod grok;
-pub(crate) mod hosted;
 pub mod images;
 mod item_projection;
 #[cfg(windows)]
 pub(crate) mod job;
 mod kept_out;
-pub(crate) mod live_runs;
 pub mod mcp_apps;
 pub mod mcp_manage;
 pub(crate) mod memory_tools;
@@ -48,7 +45,6 @@ pub mod models;
 pub mod modes;
 pub(crate) mod native_domains;
 mod on_page;
-pub(crate) mod own_turns;
 pub mod plan_review;
 mod reader;
 mod registry;
@@ -64,6 +60,8 @@ pub mod store;
 pub mod support;
 pub mod thread_fork;
 pub mod thread_turns;
+pub(crate) mod ticket_start;
+pub(crate) mod tickets;
 pub(crate) mod transcripts;
 pub mod turn;
 pub mod turn_undo;
@@ -280,7 +278,7 @@ pub fn engine_by_id(id: &str) -> Option<Box<dyn Engine>> {
         "agy" => Some(Box::new(agy::AgyEngine)),
         "grok" => Some(Box::new(grok::GrokEngine)),
         "gemini" => Some(Box::new(gemini::GeminiEngine)),
-        other => match live_runs::kind_of(other)? {
+        other => match ticket_start::kind_of(other)? {
             misty_agents::engine::EngineKind::Acp(flavor) => Some(Box::new(AcpEngine(flavor))),
             _ => None,
         },
@@ -639,37 +637,6 @@ pub async fn models(engine: &str) -> Vec<EngineModel> {
 
 static INSTALL_ERROR: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 
-pub(crate) fn adopt_hosted(info: &misty_core::protocol::EngineInfo) {
-    let Some(body) = hosted::body_of(info) else {
-        return;
-    };
-    let conversation = body["conversation_id"].as_str().unwrap_or("").to_owned();
-    let folder = info
-        .folder
-        .as_ref()
-        .map(|folder| folder.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    let chat_run = info
-        .open_turn
-        .as_deref()
-        .map(|turn| turn.split('+').next().unwrap_or(turn).to_owned())
-        .unwrap_or_else(|| info.run_id.clone());
-    runs::adopt(
-        &chat_run,
-        body,
-        &info.engine,
-        &info.account,
-        &conversation,
-        &folder,
-    );
-    if chat_run != info.run_id {
-        bridge::redirect(&info.run_id, &chat_run);
-    }
-    bridge::open(&chat_run, true);
-    agent_host::begin(&chat_run);
-    live_runs::adopt(info, &chat_run, &conversation, &folder, false);
-}
-
 pub(crate) fn not_ready() -> String {
     match INSTALL_ERROR.get() {
         Some(error) => format!("The engine layer could not open: {error}"),
@@ -690,18 +657,16 @@ pub fn start(app: &tauri::App) {
     crate::app::first_draw::after_first_draw(move || {
         tauri::async_runtime::spawn_blocking(move || {
             sweep_staging_dirs();
-            images::sweep_pasted_images();
-            run_prompt::sweep_attached_files();
         });
     });
 }
 
 pub async fn leave_running() {
-    runs::stop_parked();
+    tickets::rest(None).await;
 }
 
 pub async fn shutdown() {
-    runs::stop_all();
+    runs::stop_all().await;
 }
 
 struct Launch {
@@ -855,9 +820,7 @@ pub async fn answer_question(
     request_id: String,
     answers: Option<Value>,
 ) -> Result<(), String> {
-    live_runs::answer_question(&session_id, &request_id, answers)
-        .await
-        .unwrap_or_else(|| Err("This question is no longer waiting.".into()))
+    tickets::answer_question(&session_id, &request_id, answers).await
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -900,8 +863,8 @@ pub async fn respond_plan_review(
         return Ok(PlanRespondOutcome::Applied { review });
     }
 
-    if live_runs::holds_plan(&plan_id) {
-        let delivered = live_runs::answer_plan(&plan_id, decision, feedback.clone()).await;
+    if tickets::holds_plan(&plan_id) {
+        let delivered = tickets::answer_plan(&plan_id, decision, feedback.clone()).await;
         if let Err(message) = delivered {
             return fail(format!("plan decision was NOT delivered: {message}"));
         }

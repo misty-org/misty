@@ -7,6 +7,7 @@ export interface SearchQuery {
 
 export const prefixes: Record<string, SearchKind> = {
   "/": "commands",
+  ">": "commands",
   "#": "space",
   "!": "messages",
   "~": "files",
@@ -20,6 +21,6 @@ export function readQuery(raw: string, workbench = false): SearchQuery {
   const first = typed[0];
   const narrowed = first ? prefixes[first] : undefined;
   if (narrowed) return { text: typed.slice(1).trim(), kind: narrowed };
-  if (first === "@") return { text: typed.slice(1).trim(), kind: "chats" };
+  if (first === "@") return { text: typed.slice(1).trim(), kind: workbench ? "workspaces" : "chats" };
   return { text: typed.trim() };
 }

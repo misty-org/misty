@@ -1,11 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { invoke as tauriInvoke } from "@tauri-apps/api/core";
 import type { OpenPage } from "@misty/work/runs/open_page";
 import { turnIsOver } from "@misty/work/conversation/saved_turns";
 import { turnsConversation } from "@misty/work/conversation/turns_conversation";
 import { notify } from "@misty/ui";
-import { invoke } from "@/native/invoke";
-import { hasTauriInternals } from "@/shared/platform/tauri";
 import { parseRemoteFolder } from "@misty/work/project/remote_folder";
 import type { EngineRunFile } from "@/features/agents";
 import {
@@ -13,6 +10,7 @@ import {
   type ApprovalDecision,
   baseTurnItems,
   seedTurnItems,
+  threads,
 } from "@/features/agents/transcript";
 import type { AgentProfile } from "@/shared/schemas";
 import { failureText } from "@/desktop/shell/DesktopLayout/build-page/worktrees";
@@ -24,8 +22,10 @@ import {
   readCurrentTurnSettings,
 } from "./queued_prompt_settings";
 import {
+  changeWaiting,
   markComposerSteerShortcut,
   nativeSessionId,
+  queueHere,
   registerSessionQueueActions,
   runPrompt,
   stopActiveRun,
@@ -33,6 +33,7 @@ import {
 import { syncRegistryStatus } from "./session_events";
 import { useSavedSession, type SavedIn } from "./use_saved_session";
 import {
+  keptByHost,
   makeSessionItemId,
   useWorkspaceStructuredSessionStore,
 } from "./workspace_structured_session_store";
@@ -56,64 +57,6 @@ export interface UseWorkspaceStructuredSessionOptions {
   savedIn?: SavedIn;
   /** Reads the page the person has open beside this chat, for the message they send now. */
   readPage?: () => Promise<OpenPage | undefined>;
-}
-
-function decodeDataUrlBytes(dataUrl: string): Uint8Array | null {
-  const comma = dataUrl.indexOf(",");
-  if (comma < 0) return null;
-  const base64 = dataUrl.slice(comma + 1);
-  try {
-    const binary = atob(base64);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-    return bytes;
-  } catch {
-    return null;
-  }
-}
-
-async function stageSteerFiles(
-  nativeId: string,
-  files: readonly EngineRunFile[],
-): Promise<{ saved: { name: string; path?: string; mimeType: string }[]; error?: string }> {
-  const saved: { name: string; path?: string; mimeType: string }[] = [];
-  const nativeAvailable = hasTauriInternals();
-  for (const file of files) {
-    if (!file.dataUrl || !nativeAvailable) {
-      saved.push({ name: file.name, mimeType: file.mimeType });
-      continue;
-    }
-    const bytes = decodeDataUrlBytes(file.dataUrl);
-    if (!bytes) {
-      saved.push({ name: file.name, mimeType: file.mimeType });
-      continue;
-    }
-    try {
-      const path = await tauriInvoke<string>("chat_media_save", bytes, {
-        headers: {
-          "x-conversation": encodeURIComponent(nativeId),
-          "x-file-name": encodeURIComponent(file.name),
-        },
-      });
-      saved.push({ name: file.name, path, mimeType: file.mimeType });
-    } catch (cause) {
-      return { saved, error: failureText(cause) };
-    }
-  }
-  return { saved };
-}
-
-function appendSteerAttachments(
-  text: string,
-  saved: readonly { name: string; path?: string; mimeType: string }[],
-): string {
-  if (!saved.length) return text;
-  const lines = saved.map((file) =>
-    file.path
-      ? `- ${file.name} (${file.mimeType}): ${file.path}`
-      : `- ${file.name} (${file.mimeType})`,
-  );
-  return `${text}\n\n[Attached files:\n${lines.join("\n")}]`;
 }
 
 function isSlashCommand(text: string): boolean {
@@ -282,7 +225,7 @@ export function useWorkspaceStructuredSession({
     async (runId: string, requestId: string, decision: ApprovalDecision) => {
       if (elsewhere)
         await answerElsewhere(runId, requestId, { kind: "approval", answer: decision });
-      else await answerHere(runId, requestId, decision, viewerUserId || undefined);
+      else await answerHere(runId, requestId, decision);
       useWorkspaceStructuredSessionStore.getState().appendEvent(
         conversationId,
         runId,
@@ -303,6 +246,43 @@ export function useWorkspaceStructuredSession({
     [agentEngine, elsewhere],
   );
 
+  /** Changes this computer's queue, and says so when that doesn't work. */
+  const changeQueue = useCallback(
+    async (change: (thread: string) => Promise<unknown>): Promise<boolean> => {
+      try {
+        const thread = await nativeSessionId({
+          account: viewerUserId,
+          workspaceId,
+          conversationId,
+        });
+        await change(thread);
+        return true;
+      } catch (cause) {
+        notify({ tone: "error", message: failureText(cause) });
+        return false;
+      }
+    },
+    [conversationId, viewerUserId, workspaceId],
+  );
+  /** Runs a waiting message next, and lets the ones behind it follow. */
+  const runNext = useCallback(
+    (itemId: string) =>
+      changeQueue(async (thread) => {
+        await threads.order(thread, [itemId]);
+        await threads.hold(thread, false);
+      }),
+    [changeQueue],
+  );
+  const queuedItemOf = useCallback(
+    (itemId: string | undefined) =>
+      useWorkspaceStructuredSessionStore
+        .getState()
+        .sessions[conversationId]?.queue.find(
+          (item) => item.id === itemId && item.ownerUserId === viewerUserId,
+        ),
+    [conversationId, viewerUserId],
+  );
+
   const cancelSteer = useCallback(
     (itemId: string) => {
       const token = activeSteerTokensRef.current.get(itemId);
@@ -315,23 +295,15 @@ export function useWorkspaceStructuredSession({
   );
 
   const steer = useCallback(
-    async (
-      text: string,
-      queueItemId?: string,
-      explicitFiles?: EngineRunFile[],
-    ): Promise<boolean> => {
+    async (text: string, queueItemId?: string): Promise<boolean> => {
       const store = useWorkspaceStructuredSessionStore.getState();
       const currentSession = store.sessions[conversationId];
       const currentActive = currentSession?.activeRunId;
       const trimmed = text.trim();
       if (!currentActive || !trimmed) return false;
 
-      const queuedItem = queueItemId
-        ? currentSession?.queue.find(
-            (item) => item.id === queueItemId && item.ownerUserId === viewerUserId,
-          )
-        : undefined;
-      const effectiveFiles = explicitFiles ?? queuedItem?.files;
+      const queuedItem = queuedItemOf(queueItemId);
+      const effectiveFiles = queuedItem?.files;
 
       // Warn if steering a prompt whose settings differ from the currently running turn.
       const candidateSettings =
@@ -367,6 +339,11 @@ export function useWorkspaceStructuredSession({
           onEndTurnAndSend: async () => {
             const latest = useWorkspaceStructuredSessionStore.getState();
             latest.setPendingSettingsWarning(conversationId, null);
+            if (queuedItem && keptByHost(queuedItem)) {
+              if (await stopActiveRun({ conversationId, folder, registrySessionId }))
+                await runNext(queuedItem.id);
+              return;
+            }
             const taken = queueItemId
               ? latest.takeQueuedPrompt(conversationId, queueItemId, viewerUserId)
               : undefined;
@@ -432,119 +409,79 @@ export function useWorkspaceStructuredSession({
       }
 
       const token = { cancelled: false };
+      let itemId = queueItemId;
+      const note = (deliveryState: "queued" | "after_turn", statusNote: string) => {
+        if (itemId)
+          useWorkspaceStructuredSessionStore
+            .getState()
+            .setQueuedDeliveryState(conversationId, itemId, deliveryState, { statusNote });
+      };
       if (queueItemId) {
         activeSteerTokensRef.current.set(queueItemId, token);
         store.setQueuedDeliveryState(conversationId, queueItemId, "steering", { statusNote: null });
       }
 
       try {
-        let steerText = trimmed;
-        if (effectiveFiles?.length) {
-          if (elsewhere) {
-            const note = "Attachments on another computer wait for the next turn.";
-            if (queueItemId && !token.cancelled) {
-              useWorkspaceStructuredSessionStore
-                .getState()
-                .setQueuedDeliveryState(conversationId, queueItemId, "after_turn", {
-                  statusNote: note,
-                });
-            }
-            if (!token.cancelled) notify({ message: note });
-            return false;
-          }
-          const nativeId = await nativeSessionId({
-            account: viewerUserId,
-            workspaceId,
-            conversationId,
-          });
-          const staged = await stageSteerFiles(nativeId, effectiveFiles);
-          if (token.cancelled) return false;
-          if (staged.error) {
-            if (queueItemId) {
-              useWorkspaceStructuredSessionStore
-                .getState()
-                .setQueuedDeliveryState(conversationId, queueItemId, "queued", {
-                  statusNote: staged.error,
-                });
-            }
-            notify({ tone: "error", message: staged.error });
-            return false;
-          }
-          steerText = appendSteerAttachments(trimmed, staged.saved);
-        }
-
-        if (token.cancelled) return false;
-
-        const messageId = queueItemId ? `steer_${queueItemId}` : makeSessionItemId("steer");
-        let ok = false;
+        let ok = true;
         if (elsewhere) {
-          try {
-            // Trying the same message again never says it twice.
-            await steerElsewhere(currentActive, steerText, messageId);
-            ok = true;
-          } catch (cause) {
-            const detail = failureText(cause);
+          if (effectiveFiles?.length) {
+            const why = "Attachments on another computer wait for the next turn.";
             if (!token.cancelled) {
-              if (queueItemId) {
-                useWorkspaceStructuredSessionStore
-                  .getState()
-                  .setQueuedDeliveryState(conversationId, queueItemId, "after_turn", {
-                    statusNote: detail,
-                  });
-              }
-              notify({ tone: "error", message: detail });
+              note("after_turn", why);
+              notify({ message: why });
             }
             return false;
           }
+          // Trying the same message again never says it twice.
+          const messageId = queueItemId ? `steer_${queueItemId}` : makeSessionItemId("steer");
+          await steerElsewhere(currentActive, trimmed, messageId);
         } else {
-          try {
-            ok = Boolean(
-              await invoke<boolean>("engine_steer", {
-                runId: currentActive,
-                text: steerText,
-                messageId,
-              }),
+          if (!queuedItem || !keptByHost(queuedItem)) {
+            // It is saved in the queue first, so it runs next when the agent can't take it now.
+            const queued = await queueHere(
+              {
+                conversationId,
+                workspaceId,
+                title,
+                folder,
+                spaceId,
+                scope,
+                account: viewerUserId,
+                agentId: agentProfile.id,
+                engine: agentEngine,
+                registrySessionId,
+              },
+              trimmed,
+              { files: effectiveFiles, page: queuedItem?.page, settings: candidateSettings },
             );
-          } catch (cause) {
-            const detail = failureText(cause);
-            if (!token.cancelled) {
-              if (queueItemId) {
-                useWorkspaceStructuredSessionStore
-                  .getState()
-                  .setQueuedDeliveryState(conversationId, queueItemId, "queued", {
-                    statusNote: detail,
-                  });
-              }
-              notify({ tone: "error", message: detail });
-            }
-            return false;
+            if (!queued.id) throw new Error(queued.error || "This message couldn’t be sent.");
+            if (queueItemId) store.cancelQueuedPrompt(conversationId, queueItemId, viewerUserId);
+            itemId = queued.id;
           }
+          if (token.cancelled || !itemId) return false;
+          ok = await threads.steerWith(itemId, currentActive);
         }
 
         if (ok) {
-          if (queueItemId) {
-            useWorkspaceStructuredSessionStore
-              .getState()
-              .cancelQueuedPrompt(conversationId, queueItemId, viewerUserId);
-            if (token.cancelled) {
-              notify({ message: "Already sent to the running turn." });
-            }
-          }
+          if (itemId) store.cancelQueuedPrompt(conversationId, itemId, viewerUserId);
+          if (token.cancelled) notify({ message: "Already sent to the running turn." });
           return true;
         }
-
+        // The turn ended meanwhile, and the message runs already.
+        if (!queuedItemOf(itemId)) return true;
         if (!token.cancelled) {
           const reason = isSlashCommand(trimmed)
             ? "Slash commands run after the current turn."
             : "This agent couldn’t take a mid-turn steer right now; it will run next.";
-          if (queueItemId) {
-            useWorkspaceStructuredSessionStore
-              .getState()
-              .setQueuedDeliveryState(conversationId, queueItemId, "after_turn", {
-                statusNote: reason,
-              });
-          }
+          note("after_turn", reason);
           notify({ message: reason });
+        }
+        return false;
+      } catch (cause) {
+        const detail = failureText(cause);
+        if (!token.cancelled) {
+          note(elsewhere ? "after_turn" : "queued", detail);
+          notify({ tone: "error", message: detail });
         }
         return false;
       } finally {
@@ -559,8 +496,10 @@ export function useWorkspaceStructuredSession({
       conversationId,
       elsewhere,
       folder,
+      queuedItemOf,
       ready,
       registrySessionId,
+      runNext,
       scope,
       spaceId,
       title,
@@ -573,6 +512,8 @@ export function useWorkspaceStructuredSession({
     async (itemId: string): Promise<boolean> => {
       const store = useWorkspaceStructuredSessionStore.getState();
       if (store.sessions[conversationId]?.activeRunId) return false;
+      const waiting = queuedItemOf(itemId);
+      if (waiting && keptByHost(waiting)) return runNext(itemId);
       store.setQueuedDeliveryState(conversationId, itemId, "sending", { statusNote: null });
       const item = store.takeQueuedPrompt(conversationId, itemId, viewerUserId);
       if (!item) return false;
@@ -612,9 +553,11 @@ export function useWorkspaceStructuredSession({
       agentProfile.id,
       conversationId,
       folder,
+      queuedItemOf,
       readPage,
       ready,
       registrySessionId,
+      runNext,
       scope,
       spaceId,
       title,
@@ -644,28 +587,37 @@ export function useWorkspaceStructuredSession({
       useWorkspaceStructuredSessionStore
         .getState()
         .reorderQueue(conversationId, itemId, targetIndex, viewerUserId);
+      const now = useWorkspaceStructuredSessionStore.getState().sessions[conversationId]?.queue;
+      const ids = now?.filter(keptByHost).map(({ id }) => id);
+      if (ids?.includes(itemId)) void changeQueue((thread) => threads.order(thread, ids));
     },
-    [conversationId, viewerUserId],
+    [changeQueue, conversationId, viewerUserId],
   );
 
   const editQueuedPrompt = useCallback(
     (itemId: string, nextText: string) => {
+      const item = queuedItemOf(itemId);
+      const text = nextText.trim();
+      if (text && item && keptByHost(item))
+        void changeQueue(() => changeWaiting({ spaceId, folder }, itemId, text));
       useWorkspaceStructuredSessionStore
         .getState()
         .editQueuedPrompt(conversationId, itemId, nextText, viewerUserId);
     },
-    [conversationId, viewerUserId],
+    [changeQueue, conversationId, folder, queuedItemOf, spaceId, viewerUserId],
   );
 
   const cancelQueuedPrompt = useCallback(
     (itemId: string) => {
       const token = activeSteerTokensRef.current.get(itemId);
       if (token) token.cancelled = true;
+      const item = queuedItemOf(itemId);
+      if (item && keptByHost(item)) void changeQueue(() => threads.remove(itemId));
       useWorkspaceStructuredSessionStore
         .getState()
         .cancelQueuedPrompt(conversationId, itemId, viewerUserId);
     },
-    [conversationId, viewerUserId],
+    [changeQueue, conversationId, queuedItemOf, viewerUserId],
   );
 
   return {

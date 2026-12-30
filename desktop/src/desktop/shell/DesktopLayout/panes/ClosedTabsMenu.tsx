@@ -40,7 +40,6 @@ function asMenuIcon(icon: ReactNode): ReactElement | undefined {
 const PAGE_NAMES: Record<MistyPage, string> = {
   work: "Build",
   bots: "Bots",
-  office: "Office",
   automations: "Automations",
   browser: "Browser",
   files: "Files",

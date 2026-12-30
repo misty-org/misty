@@ -21,7 +21,7 @@ export function useSharedRows(
   space: Space | null | undefined,
   currentRoute: string | undefined,
   onOpen: Open,
-): { rows: WorkbenchRow[]; archived: SharedWorkspace[] } {
+): { rows: WorkbenchRow[]; active: SharedWorkspace[]; archived: SharedWorkspace[] } {
   const { workspaces } = useSharedWorkspaces(space?.id);
   const userId = useAuth().user?.id ?? "";
   const queues = useSharedStore((state) => state.queue);
@@ -67,8 +67,10 @@ export function useSharedRows(
       ),
     };
   };
+  const active = workspaces.filter((item) => !item.archived_at);
   return {
-    rows: workspaces.filter((item) => !item.archived_at).map(rowOf),
+    rows: active.map(rowOf),
+    active,
     archived: workspaces.filter((item) => item.archived_at),
   };
 }

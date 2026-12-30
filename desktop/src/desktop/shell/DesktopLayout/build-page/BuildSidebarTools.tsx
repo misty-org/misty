@@ -8,6 +8,7 @@ import {
   Plus,
   Search,
   Server,
+  SquarePen,
   Users,
 } from "lucide-react";
 import {
@@ -39,6 +40,7 @@ export function BuildSidebarTools({
   view,
   archivedThreads,
   archivedShared,
+  onNewThread,
   onAddProject,
   onAddFolderElsewhere,
   onSelectChats,
@@ -49,6 +51,7 @@ export function BuildSidebarTools({
   view: ReturnType<typeof useBuildListView>;
   archivedThreads: readonly BuildThread[];
   archivedShared: ReturnType<typeof useSharedRows>["archived"];
+  onNewThread?: () => void;
   onAddProject(): void;
   onAddFolderElsewhere(): void;
   onSelectChats(): void;
@@ -57,6 +60,11 @@ export function BuildSidebarTools({
 }) {
   return (
     <>
+      {onNewThread ? (
+        <IconButton label="New thread" onClick={onNewThread}>
+          <SquarePen />
+        </IconButton>
+      ) : null}
       <IconButton label="Search all chats" onClick={() => openChatSearchDialog()}>
         <Search />
       </IconButton>

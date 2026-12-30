@@ -95,7 +95,7 @@ fn matches_codex_conversation(info: &EngineInfo, account: &str, conversation_id:
         return false;
     }
     let expected_live_key = format!("codex\n{account}\n{conversation_id}");
-    super::hosted::live_key_of(&info.session) == expected_live_key
+    super::tickets::thread_of(&info.session) == expected_live_key
         || info.session == conversation_id
         || info.run_id == conversation_id
 }

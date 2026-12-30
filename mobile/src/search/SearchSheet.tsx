@@ -32,7 +32,13 @@ function OpenSearchSheet({ onClose }: { onClose: () => void }) {
   const { uses, note } = useSearchUses();
   const query = readQuery(raw);
   // The desktop's shortcuts work here too. What it calls commands are the phone's pages.
-  const kind: PhoneSearchKind = !query.kind ? picked : query.kind === "commands" ? "settings" : query.kind;
+  const kind: PhoneSearchKind = !query.kind
+    ? picked
+    : query.kind === "commands"
+      ? "settings"
+      : query.kind === "tabs"
+        ? "all"
+        : query.kind;
   const words = query.text;
   const typed = Boolean(words);
   const local = useLocalHits(open, words);

@@ -9,83 +9,91 @@ import {
   Plus,
   SquarePlus,
   SquareX,
+  Ungroup,
   X,
 } from "lucide-react";
 import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuTrigger,
+  FramedBar,
   IconButton,
   MenuItem,
   MenuSeparator,
   MenuSubmenu,
   TabStrip,
+  cn,
   type TabStripTab,
 } from "@misty/ui";
 import {
+  activeLayoutView,
   dockLeaves,
   layoutTabs,
   maxWorkspacePanes,
   openRouteInNewWindow,
   pageHasTabs,
-  pageOfRoute,
+  pageOfTab,
+  sameTabStrip,
   spaceOfRoute,
   splitKeepsGrid,
   useDockingMode,
   useWorkspaceStore,
   type DockSplitDirection,
-  type WorkspaceLayout,
-  type WorkspacePane,
+  type WorkspaceTab,
   type WorkspaceView,
 } from "@/features/app-windows";
 import { useShortcutHandler, useShortcutLabel } from "@/features/shortcuts";
-import type { TerminalAgentId } from "@/features/agents";
 import { spaceTasksPath } from "@/features/spaces";
 import {
   buildThreadPath,
   buildThreadRouteId,
-  createBuildThread,
   useBuildThreads,
   useBuildThreadsState,
 } from "@/desktop/shell/DesktopLayout/build-page/build_threads";
-import { NewThreadModelPopover } from "@/desktop/shell/DesktopLayout/build-page/NewThreadModelPopover";
-import {
-  updateLocalRepository,
-  useRepositoryRegistry,
-} from "@/desktop/shell/DesktopLayout/build-page/repository_registry";
+import { startDefaultBuildThread } from "@/desktop/shell/DesktopLayout/build-page/start_default_thread";
+import { useRepositoryRegistry } from "@/desktop/shell/DesktopLayout/build-page/repository_registry";
 import {
   globalScopeKey,
   useNavigationOwner,
 } from "@/desktop/shell/DesktopLayout/navbar/shell_modes";
-import { openWorkspaceRouteInTab } from "@/desktop/shell/DesktopLayout/navbar/space_navigation";
+import {
+  openWorkspaceRouteIn,
+  openWorkspaceRouteInTab,
+} from "@/desktop/shell/DesktopLayout/navbar/space_navigation";
 import { ClosedTabMenuItems, RecentlyClosedCommandSection } from "./ClosedTabsMenu";
 import { BotRows, ChannelRows, HubRows, NewTabPopover } from "./NewTabPopover";
 import { useTabFaces } from "./UseTabFaces";
 
 type Open = (view: WorkspaceView) => void;
 
-/** Whether the pane can be split on that side and still line up with the others. */
-function paneSplits(layout: WorkspaceLayout, paneId: string, side: DockSplitDirection): boolean {
-  const root = layoutTabs(layout).find((tab) =>
-    dockLeaves(tab.root).some((item) => item.id === paneId),
-  )?.root;
-  return Boolean(
-    root && dockLeaves(root).length < maxWorkspacePanes && splitKeepsGrid(root, paneId, side),
-  );
+function tabView(tab: WorkspaceTab): WorkspaceView | undefined {
+  const active = activeLayoutView(tab);
+  if (active && !active.placeholder) return active;
+  return dockLeaves(tab.root)
+    .flatMap((pane) => pane.views)
+    .find((view) => !view.placeholder);
 }
 
 /**
- * The tabs of one pane, in the same strip the Toolkit has. They are all places of one page. A tab
- * dragged onto the page splits it, and one dragged onto another pane joins that pane's tabs.
+ * The single tab bar for a page, spanning the full width above all split panes. Each tab in the
+ * strip represents a `WorkspaceTab` that can itself hold 1–4 split panels; split panels never
+ * render their own tab bar.
  */
-export function PaneTabs({ pane, onOpen }: { pane: WorkspacePane; onOpen: Open }) {
+export function PageTabBar({
+  tab,
+  active: workspaceActive,
+  onOpen,
+}: {
+  tab: WorkspaceTab;
+  active: boolean;
+  onOpen: Open;
+}) {
   const { account, profile, windowId } = useNavigationOwner();
   const scope = globalScopeKey(account, profile, windowId);
-  const views = pane.views;
-  const active = views.find((view) => view.id === pane.activeViewId) ?? views[0];
-  const route = active?.route ?? "";
-  const page = pageOfRoute(route);
-  const spaceId = page === "work" || page === "bots" ? "" : (spaceOfRoute(route) ?? "");
+  const currentView = tabView(tab);
+  const route = currentView?.route ?? "";
+  const page = pageOfTab(tab);
+  const spaceId = !page || page === "work" || page === "bots" ? "" : (spaceOfRoute(route) ?? "");
   const faceOf = useTabFaces(scope, page === "chats" ? spaceId : "");
   const threads = useBuildThreads(scope);
   const repos = useRepositoryRegistry(scope).filter((repo) => !repo.hidden);
@@ -93,48 +101,58 @@ export function PaneTabs({ pane, onOpen }: { pane: WorkspacePane; onOpen: Open }
   const shortcut = useShortcutLabel("workspace.new_tab");
   const arrangeShortcut = useShortcutLabel("workspace.arrange_panes");
   const arranging = useDockingMode((state) => state.on);
-  /** How many panes the page is split into, this one included. */
-  const split = useWorkspaceStore((state) => {
-    const sides = layoutTabs(state.layout).map((tab) => dockLeaves(tab.root));
-    return sides.find((panes) => panes.some((item) => item.id === pane.id))?.length ?? 1;
-  });
-  const splitsRight = useWorkspaceStore((state) => paneSplits(state.layout, pane.id, "right"));
-  const splitsDown = useWorkspaceStore((state) => paneSplits(state.layout, pane.id, "down"));
+
+  const allTabs = useWorkspaceStore((state) => layoutTabs(state.layout));
   const hasClosed = useWorkspaceStore((state) => state.closedItems.length > 0);
   const store = useWorkspaceStore.getState;
 
-  /** The side the next new tab goes to, when it was asked for by splitting the only tab. */
+  const pageTabs = page
+    ? allTabs.filter((candidate) => sameTabStrip(pageOfTab(candidate), page))
+    : [];
+  const panes = dockLeaves(tab.root);
+  const split = panes.length;
+  const focusedPaneId = tab.focusedPaneId;
+  const splitsRight = split < maxWorkspacePanes && splitKeepsGrid(tab.root, focusedPaneId, "right");
+  const splitsDown = split < maxWorkspacePanes && splitKeepsGrid(tab.root, focusedPaneId, "down");
+
+  /** When splitting with a brand-new view, holds which side of the focused pane to dock it on. */
   const beside = useRef<DockSplitDirection | null>(null);
-  const openInTab = (next: string, another = false) => {
-    openWorkspaceRouteInTab(next, onOpen, pane.id, another);
+  const openNext = (next: string, another = false) => {
     const side = beside.current;
     beside.current = null;
-    if (!side) return;
-    const here = dockLeaves(store().layout.root).find((item) => item.id === pane.id);
-    const opened = here?.views.find((view) => view.id === here.activeViewId);
-    if (opened && opened.id !== active?.id) splitOff(opened, side);
-  };
-  const splitOff = (view: WorkspaceView, side: DockSplitDirection) => {
-    if (store().dockView(view.id, pane.id, side)) onOpen(view);
+    if (side) {
+      openWorkspaceRouteIn(next, side, onOpen);
+      return;
+    }
+    openWorkspaceRouteInTab(next, onOpen, undefined, another);
   };
 
-  const close = (id: string) => {
-    if (!store().closeView(id, pane.id)) return;
+  const syncFocused = () => {
     const { layout } = store();
-    const next = dockLeaves(layout.root).find((item) => item.id === layout.focusedPaneId);
-    const view = next?.views.find((item) => item.id === next.activeViewId) ?? next?.views[0];
+    const view = activeLayoutView(layout);
     if (view) onOpen(view);
   };
+
+  const closeTab = (id: string) => {
+    if (!store().closeTab(id)) return;
+    syncFocused();
+  };
+  const closeSplit = (paneId: string) => {
+    if (!store().closePane(paneId)) return;
+    syncFocused();
+  };
   const closeOthers = (id: string) => {
-    for (const view of views) if (view.id !== id) store().closeView(view.id, pane.id);
-    const kept = views.find((view) => view.id === id);
+    for (const candidate of pageTabs) {
+      if (candidate.id !== id) store().closeTab(candidate.id);
+    }
+    const kept = store().selectTab(id);
     if (kept) onOpen(kept);
   };
   const closeToRight = (id: string) => {
-    const index = views.findIndex((view) => view.id === id);
-    if (index < 0 || index >= views.length - 1) return;
-    for (const view of views.slice(index + 1)) store().closeView(view.id, pane.id);
-    const kept = views[index];
+    const index = pageTabs.findIndex((candidate) => candidate.id === id);
+    if (index < 0 || index >= pageTabs.length - 1) return;
+    for (const candidate of pageTabs.slice(index + 1)) store().closeTab(candidate.id);
+    const kept = store().selectTab(id);
     if (kept) onOpen(kept);
   };
 
@@ -143,6 +161,7 @@ export function PaneTabs({ pane, onOpen }: { pane: WorkspacePane; onOpen: Open }
     if (page === "tasks") return spaceId ? spaceTasksPath(spaceId) : route.split(/[?#]/)[0]!;
     return spaceId ? `/spaces/${encodeURIComponent(spaceId)}/artifacts` : "/library";
   };
+
   // A new Build tab is a new thread, in the project of the one that is open, or else the last one used.
   const { lastThreadId } = useBuildThreadsState(scope);
   const projectOf = (threadId: string | undefined) => {
@@ -150,19 +169,14 @@ export function PaneTabs({ pane, onOpen }: { pane: WorkspacePane; onOpen: Open }
     return thread && repos.find((item) => item.id === thread.folderId);
   };
   const repo = projectOf(buildThreadRouteId(route)) ?? projectOf(lastThreadId) ?? repos[0];
-  const startThread = (engine: TerminalAgentId) => {
+  const startThread = () => {
     if (!repo) return;
-    const created = createBuildThread(scope, {
-      folderId: repo.id,
-      folderPath: repo.path,
-      worktreeMode: "local",
-      engine,
-    });
-    if (repo.folded) updateLocalRepository(scope, repo.id, { folded: false });
-    openInTab(buildThreadPath(created.id));
+    const created = startDefaultBuildThread({ account, scope, repo });
+    openNext(buildThreadPath(created.id));
   };
+
   const picks = page === "bots" || page === "hub" || (page === "chats" && Boolean(spaceId));
-  const hasTabs = pageHasTabs(page);
+  const hasTabs = Boolean(page && pageHasTabs(page));
   const offersNew = hasTabs && (page === "work" ? Boolean(repo) : page !== "chats" || picks);
   const openMenu = (open: boolean) => {
     if (open) beside.current = null;
@@ -170,88 +184,122 @@ export function PaneTabs({ pane, onOpen }: { pane: WorkspacePane; onOpen: Open }
   };
   const newTab = (side: DockSplitDirection | null = null) => {
     beside.current = side;
-    if (page === "work" || picks) setMenuOpen(true);
-    else openInTab(homeOfPage(), true);
-  };
-  /** Keeps the open tab where it is, with the one next to it, or a new one, on that side. */
-  const splitTo = (side: DockSplitDirection) => {
-    const at = views.findIndex((view) => view.id === active?.id);
-    const next = views[at + 1] ?? views[at - 1];
-    if (next) splitOff(next, side);
-    else newTab(side);
+    if (page === "work") startThread();
+    else if (picks) setMenuOpen(true);
+    else openNext(homeOfPage(), true);
   };
 
-  const inFront = useCallback(() => {
-    const { layout } = useWorkspaceStore.getState();
-    return (
-      layout.focusedPaneId === pane.id &&
-      dockLeaves(layout.root).some((item) => item.id === pane.id)
-    );
-  }, [pane.id]);
+  const isInFront = useCallback(() => {
+    return workspaceActive && store().layout.activeTabId === tab.id;
+  }, [store, tab.id, workspaceActive]);
+
   useShortcutHandler(
     "workspace.new_tab",
     () => newTab(),
-    () => offersNew && inFront(),
+    () => offersNew && isInFront(),
   );
   useShortcutHandler(
     "workspace.clear_tabs",
-    () => {
-      if (active) closeOthers(active.id);
-    },
-    () => views.length > 1 && inFront(),
+    () => closeOthers(tab.id),
+    () => pageTabs.length > 1 && isInFront(),
   );
 
   if (!hasTabs) return null;
 
-  // The only tab of the only pane stays: there is nothing behind it to show.
-  const closable = views.length > 1 || split > 1;
-  const splittable = views.length > 1 || offersNew;
+  const nothingOpen = pageTabs.length < 2 && split < 2 && !currentView;
+  const closable = Boolean(currentView);
+  const pageTabIds = pageTabs.map((candidate) => candidate.id);
+
   const reopenFromPopover = (view: WorkspaceView) => {
     openMenu(false);
     onOpen(view);
   };
   const pickFromPopover = (nextRoute: string) => {
     openMenu(false);
-    openInTab(nextRoute);
+    openNext(nextRoute);
   };
   const closedSection = hasClosed ? (
     <RecentlyClosedCommandSection faceOf={faceOf} onReopen={reopenFromPopover} />
   ) : null;
-  const tabs = views.map((view, index): TabStripTab => {
-    const { label, icon } = faceOf(view);
-    const hasTabsToRight = index < views.length - 1;
+
+  const dockTabIntoActive = (sourceTab: WorkspaceTab, side: DockSplitDirection) => {
+    const view = tabView(sourceTab);
+    if (!view) return;
+    if (store().dockView(view.id, focusedPaneId, side)) onOpen(view);
+  };
+
+  const tabs = pageTabs.map((item, index): TabStripTab => {
+    const itemPanes = dockLeaves(item.root);
+    const isSplit = itemPanes.length > 1;
+    const itemView = tabView(item);
+    const primaryFace = itemView ? faceOf(itemView) : { label: "New tab", icon: null };
+    const paneLabels = itemPanes.map((pane) => {
+      const view = pane.views.find((v) => v.id === pane.activeViewId) ?? pane.views[0];
+      return view ? faceOf(view).label : "New tab";
+    });
+    const label = item.title?.trim() || primaryFace.label;
+    const full = isSplit ? paneLabels.join(" | ") : label;
+    const isCurrent = item.id === tab.id;
+    const hasTabsToRight = index < pageTabs.length - 1;
+    const canSplitHere = split < maxWorkspacePanes && (isCurrent ? offersNew : Boolean(itemView));
+
     return {
-      id: view.id,
+      id: item.id,
       label,
-      icon,
+      full,
+      icon: isSplit ? <Columns2 aria-hidden="true" /> : primaryFace.icon,
       closeLabel: closable ? `Close ${label}` : undefined,
       menu: (
         <>
-          {views.length > 1 && split < maxWorkspacePanes ? (
+          {canSplitHere ? (
             <MenuSubmenu icon={Columns2} label="Split pane" width="sm">
               <MenuItem
                 icon={PanelRight}
                 label="Split right"
-                onSelect={() => splitOff(view, "right")}
+                onSelect={() => (isCurrent ? newTab("right") : dockTabIntoActive(item, "right"))}
               />
               <MenuItem
                 icon={PanelLeft}
                 label="Split left"
-                onSelect={() => splitOff(view, "left")}
+                onSelect={() => (isCurrent ? newTab("left") : dockTabIntoActive(item, "left"))}
               />
               <MenuItem
                 icon={PanelBottom}
                 label="Split down"
-                onSelect={() => splitOff(view, "down")}
+                onSelect={() => (isCurrent ? newTab("down") : dockTabIntoActive(item, "down"))}
               />
-              <MenuItem icon={PanelTop} label="Split up" onSelect={() => splitOff(view, "up")} />
+              <MenuItem
+                icon={PanelTop}
+                label="Split up"
+                onSelect={() => (isCurrent ? newTab("up") : dockTabIntoActive(item, "up"))}
+              />
             </MenuSubmenu>
           ) : null}
-          <MenuItem
-            icon={SquarePlus}
-            label="Open in new window"
-            onSelect={() => void openRouteInNewWindow(view.route)}
-          />
+          {isSplit ? (
+            <>
+              <MenuItem
+                icon={Ungroup}
+                label="Separate splits into tabs"
+                onSelect={() => {
+                  if (store().separateTabSplits(item.id)) syncFocused();
+                }}
+              />
+              {isCurrent ? (
+                <MenuItem
+                  icon={X}
+                  label="Close active split"
+                  onSelect={() => closeSplit(item.focusedPaneId)}
+                />
+              ) : null}
+            </>
+          ) : null}
+          {itemView ? (
+            <MenuItem
+              icon={SquarePlus}
+              label="Open in new window"
+              onSelect={() => void openRouteInNewWindow(itemView.route)}
+            />
+          ) : null}
           {hasClosed ? (
             <>
               <MenuSeparator />
@@ -261,19 +309,19 @@ export function PaneTabs({ pane, onOpen }: { pane: WorkspacePane; onOpen: Open }
           {closable ? (
             <>
               <MenuSeparator />
-              <MenuItem icon={X} label="Close tab" onSelect={() => close(view.id)} />
+              <MenuItem icon={X} label="Close tab" onSelect={() => closeTab(item.id)} />
               {hasTabsToRight ? (
                 <MenuItem
                   icon={ArrowRightToLine}
                   label="Close tabs to the right"
-                  onSelect={() => closeToRight(view.id)}
+                  onSelect={() => closeToRight(item.id)}
                 />
               ) : null}
-              {views.length > 1 ? (
+              {pageTabs.length > 1 ? (
                 <MenuItem
                   icon={SquareX}
                   label="Close other tabs"
-                  onSelect={() => closeOthers(view.id)}
+                  onSelect={() => closeOthers(item.id)}
                 />
               ) : null}
             </>
@@ -293,6 +341,15 @@ export function PaneTabs({ pane, onOpen }: { pane: WorkspacePane; onOpen: Open }
           onSelect={() => newTab()}
         />
       ) : null}
+      {offersNew && splitsRight ? (
+        <MenuItem icon={PanelRight} label="Split right" onSelect={() => newTab("right")} />
+      ) : null}
+      {offersNew && splitsDown ? (
+        <MenuItem icon={PanelBottom} label="Split down" onSelect={() => newTab("down")} />
+      ) : null}
+      {split > 1 ? (
+        <MenuItem icon={X} label="Close active split" onSelect={() => closeSplit(focusedPaneId)} />
+      ) : null}
       <MenuItem
         icon={Columns2}
         label={arranging ? "Finish arranging" : "Split and arrange"}
@@ -305,14 +362,10 @@ export function PaneTabs({ pane, onOpen }: { pane: WorkspacePane; onOpen: Open }
           <ClosedTabMenuItems faceOf={faceOf} onReopen={onOpen} />
         </>
       ) : null}
-      {views.length > 1 && active ? (
+      {pageTabs.length > 1 ? (
         <>
           <MenuSeparator />
-          <MenuItem
-            icon={SquareX}
-            label="Close other tabs"
-            onSelect={() => closeOthers(active.id)}
-          />
+          <MenuItem icon={SquareX} label="Close other tabs" onSelect={() => closeOthers(tab.id)} />
         </>
       ) : null}
     </>
@@ -332,101 +385,114 @@ export function PaneTabs({ pane, onOpen }: { pane: WorkspacePane; onOpen: Open }
           : "Search channels";
 
   return (
-    <TabStrip
-      inline
-      label="Tabs"
-      tabs={tabs}
-      active={active?.id ?? null}
-      stripMenu={stripMenu}
-      onSelect={(id) => {
-        // What shows stays while the pages are locked, so a press on a tab only picks it up.
-        if (useDockingMode.getState().on) return;
-        const view = views.find((item) => item.id === id);
-        if (view) onOpen(view);
-      }}
-      onClose={close}
-      onReorder={(id, index) => store().moveView(id, pane.id, index)}
-      dragCarries={(id) => ({ "workspace-tabs": id })}
-      after={
-        !offersNew ? undefined : picks ? (
-          <NewTabPopover open={menuOpen} onOpenChange={openMenu} placeholder={newTabPlaceholder}>
-            {page === "bots" ? (
-              <BotRows onPick={pickFromPopover} />
-            ) : page === "hub" ? (
-              <HubRows onPick={pickFromPopover} />
-            ) : (
-              <ChannelRows spaceId={spaceId} onPick={pickFromPopover} />
-            )}
-            {closedSection}
-          </NewTabPopover>
-        ) : page === "work" && repo ? (
-          <NewThreadModelPopover
-            scope={scope}
-            open={menuOpen}
-            onOpenChange={openMenu}
-            folderPath={repo.path}
-            side="bottom"
-            extraSections={closedSection}
-            onSelect={startThread}
-          >
-            <IconButton label={`New thread in ${repo.name}`} shortcut={shortcut || undefined}>
-              <Plus />
-            </IconButton>
-          </NewThreadModelPopover>
-        ) : hasClosed ? (
-          <ContextMenu>
-            <ContextMenuTrigger asChild>
-              <IconButton label="New tab" shortcut={shortcut || undefined} onClick={() => newTab()}>
-                <Plus />
-              </IconButton>
-            </ContextMenuTrigger>
-            <ContextMenuContent width="sm" aria-label="New tab actions">
-              <MenuItem
-                icon={Plus}
-                label="New tab"
-                shortcut={shortcut || undefined}
-                onSelect={() => newTab()}
-              />
-              <MenuSeparator />
-              <ClosedTabMenuItems faceOf={faceOf} onReopen={onOpen} />
-            </ContextMenuContent>
-          </ContextMenu>
-        ) : (
-          <IconButton label="New tab" shortcut={shortcut || undefined} onClick={() => newTab()}>
-            <Plus />
-          </IconButton>
-        )
-      }
-      end={
-        <>
-          {arranging ? (
-            <>
-              <IconButton
-                label="Split right"
-                disabled={!splitsRight || !splittable}
-                onClick={() => splitTo("right")}
-              >
-                <PanelRight />
-              </IconButton>
-              <IconButton
-                label="Split down"
-                disabled={!splitsDown || !splittable}
-                onClick={() => splitTo("down")}
-              >
-                <PanelBottom />
-              </IconButton>
-            </>
-          ) : null}
-          <IconButton
-            label={arranging ? "Done" : "Split and arrange"}
-            shortcut={arrangeShortcut || undefined}
-            aria-pressed={arranging}
-            onClick={() => useDockingMode.getState().toggle()}
-          >
-            <Columns2 />
-          </IconButton>
-        </>
-      }
-    />
+    <div className={cn("min-w-0 shrink-0 border-b", nothingOpen && "hidden")}>
+      <FramedBar
+        className="pl-(--ui-bar-inset)"
+        start={
+          <TabStrip
+            inline
+            label="Tabs"
+            tabs={tabs}
+            active={tab.id}
+            stripMenu={stripMenu}
+            onSelect={(id) => {
+              if (useDockingMode.getState().on) return;
+              const view = store().selectTab(id);
+              if (view) onOpen(view);
+            }}
+            onClose={closeTab}
+            onReorder={(id, index) => store().moveTab(id, index, pageTabIds)}
+            dragCarries={(id) => {
+              const target = pageTabs.find((candidate) => candidate.id === id);
+              const view = target && tabView(target);
+              return view ? { "workspace-tabs": view.id } : undefined;
+            }}
+            after={
+              !offersNew ? undefined : picks ? (
+                <NewTabPopover
+                  open={menuOpen}
+                  onOpenChange={openMenu}
+                  placeholder={newTabPlaceholder}
+                >
+                  {page === "bots" ? (
+                    <BotRows onPick={pickFromPopover} />
+                  ) : page === "hub" ? (
+                    <HubRows onPick={pickFromPopover} />
+                  ) : (
+                    <ChannelRows spaceId={spaceId} onPick={pickFromPopover} />
+                  )}
+                  {closedSection}
+                </NewTabPopover>
+              ) : hasClosed ? (
+                <ContextMenu>
+                  <ContextMenuTrigger asChild>
+                    <IconButton
+                      label={page === "work" && repo ? `New thread in ${repo.name}` : "New tab"}
+                      shortcut={shortcut || undefined}
+                      onClick={() => newTab()}
+                    >
+                      <Plus />
+                    </IconButton>
+                  </ContextMenuTrigger>
+                  <ContextMenuContent width="sm" aria-label="New tab actions">
+                    <MenuItem
+                      icon={Plus}
+                      label={page === "work" && repo ? `New thread in ${repo.name}` : "New tab"}
+                      shortcut={shortcut || undefined}
+                      onSelect={() => newTab()}
+                    />
+                    <MenuSeparator />
+                    <ClosedTabMenuItems faceOf={faceOf} onReopen={onOpen} />
+                  </ContextMenuContent>
+                </ContextMenu>
+              ) : (
+                <IconButton
+                  label={page === "work" && repo ? `New thread in ${repo.name}` : "New tab"}
+                  shortcut={shortcut || undefined}
+                  onClick={() => newTab()}
+                >
+                  <Plus />
+                </IconButton>
+              )
+            }
+            end={
+              <>
+                {split > 1 ? (
+                  <IconButton label="Close active split" onClick={() => closeSplit(focusedPaneId)}>
+                    <X />
+                  </IconButton>
+                ) : null}
+                {arranging ? (
+                  <>
+                    <IconButton
+                      label="Split right"
+                      disabled={!splitsRight || !offersNew}
+                      onClick={() => newTab("right")}
+                    >
+                      <PanelRight />
+                    </IconButton>
+                    <IconButton
+                      label="Split down"
+                      disabled={!splitsDown || !offersNew}
+                      onClick={() => newTab("down")}
+                    >
+                      <PanelBottom />
+                    </IconButton>
+                  </>
+                ) : null}
+                <IconButton
+                  label={arranging ? "Done" : "Split and arrange"}
+                  shortcut={arrangeShortcut || undefined}
+                  aria-pressed={arranging}
+                  onClick={() => useDockingMode.getState().toggle()}
+                >
+                  <Columns2 />
+                </IconButton>
+              </>
+            }
+          />
+        }
+      />
+    </div>
   );
 }

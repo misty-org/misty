@@ -7,7 +7,6 @@ const workspaceRoutes = [
   "/build",
   "/tasks",
   "/bots",
-  "/office",
   "/browser",
   "/files",
   "/calendar",

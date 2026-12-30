@@ -31,6 +31,7 @@ import type { NativeDomainHandler } from "@misty/runtime";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { WorkspaceDockTree } from "./WorkspaceDockTree";
+import { PageTabBar } from "./PaneTabs";
 import { SidebarDrawer } from "@/desktop/shell/DesktopLayout/navbar/SidebarDrawer";
 import { WorkspaceSidebar } from "@/desktop/shell/DesktopLayout/navbar/WorkspaceSidebar";
 import {
@@ -162,7 +163,7 @@ export function WorkspaceCanvas(props: {
       queued = true;
       queueMicrotask(() => {
         queued = false;
-        useWorkspaceStore.getState().keepOnePerPage();
+        useWorkspaceStore.getState().unpackPaneViews();
       });
     };
     tidy();
@@ -195,9 +196,14 @@ export function WorkspaceCanvas(props: {
   );
   useSpaceMentionCounting();
   // Only these use the window's sidebar. The other pages have a layout of their own.
-  const hideSidebar = !["work", "bots", "automations", "chats", "browser"].includes(
-    navigation.section,
-  );
+  const hideSidebar = ![
+    "work",
+    "bots",
+    "tasks",
+    "automations",
+    "chats",
+    "browser",
+  ].includes(navigation.section);
   const collapsed = useSidebarCollapsedStore((s) => s.collapsed);
   const railAutoHide = useRailAutoHide(navigation.mode);
   const compactSidebar = collapsed || hideSidebar;
@@ -240,22 +246,27 @@ export function WorkspaceCanvas(props: {
   useWorkspaceCanvasShortcuts({ openTab, splitWorkspacePane });
 
   const dockTree = (tab: WorkspaceTab, active: boolean) => (
-    <WorkspaceDockTree
-      node={tab.root}
-      workspaceActive={active}
-      focusedPaneId={tab.focusedPaneId}
-      lastUsedViewByGroup={lastUsedTabByGroup}
-      onOpen={openTab}
-      onClose={closeWorkspaceTab}
-      onMoveView={moveTab}
-      onDockView={dockTab}
-      onSplitPane={splitWorkspacePane}
-      onClosePane={(paneId) => {
-        closePane(paneId);
-        navigateToActiveLayoutTab();
-      }}
-      onResizeSplit={updateSplitRatio}
-    />
+    <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+      <PageTabBar tab={tab} active={active} onOpen={openTab} />
+      <div className="min-h-0 flex-1 overflow-hidden">
+        <WorkspaceDockTree
+          node={tab.root}
+          workspaceActive={active}
+          focusedPaneId={tab.focusedPaneId}
+          lastUsedViewByGroup={lastUsedTabByGroup}
+          onOpen={openTab}
+          onClose={closeWorkspaceTab}
+          onMoveView={moveTab}
+          onDockView={dockTab}
+          onSplitPane={splitWorkspacePane}
+          onClosePane={(paneId) => {
+            closePane(paneId);
+            navigateToActiveLayoutTab();
+          }}
+          onResizeSplit={updateSplitRatio}
+        />
+      </div>
+    </div>
   );
 
   const side = props.tabPosition ?? "left";

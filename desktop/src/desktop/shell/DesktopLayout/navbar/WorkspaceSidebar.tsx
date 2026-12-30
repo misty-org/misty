@@ -1,12 +1,17 @@
-import { memo, type ReactNode } from "react";
+import { memo, useLayoutEffect, useRef, type ReactNode } from "react";
 import { MessagesSquare } from "lucide-react";
 import type { TabSide } from "@/shell/docking_layout";
 import { useWindowSpace } from "@/features/spaces";
+import { setTasksSidebarHost, useTasksSidebarHost } from "@/features/spaces/space_screens";
 import type { WorkspaceView } from "@/features/app-windows";
 import { cn, EmptyState, inwardSide, OverlaySideProvider, PaneFrame, Surface } from "@misty/ui";
 import { DirectMessagesSidebar } from "./DirectMessagesSidebar";
 import { SpaceNavigator } from "./SpaceNavigator";
 import { lazyPart } from "@/shared/lib/LazyPart";
+import {
+  BuildModeHeader,
+  BuildSidebarNav,
+} from "@/desktop/shell/DesktopLayout/build-page/BuildModeHeader";
 import { ModeSidebarHeader, WorkbenchViews } from "./ModeSidebar";
 import type { ChatsViewMode } from "./page_space_context";
 import { useNavigationOwner, type ShellMode } from "./shell_modes";
@@ -15,14 +20,31 @@ import type { RailSection } from "./use_shell_navigation";
 const BrowserSidebar = lazyPart(() =>
   import("@/features/browser/place").then((place) => place.BrowserSidebar),
 );
-const BotsSidebar = lazyPart(() =>
-  import("@/desktop/shell/DesktopLayout/bots/BotsSidebar").then((module) => module.BotsSidebar),
-);
 const WorkflowsSidebar = lazyPart(() =>
   import("@/desktop/shell/DesktopLayout/workflows/WorkflowsSidebar").then(
     (module) => module.WorkflowsSidebar,
   ),
 );
+
+function TasksSidebarHostSlot() {
+  const ref = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    const node = ref.current;
+    setTasksSidebarHost(node, null);
+    return () => {
+      if (useTasksSidebarHost.getState().host === node) {
+        setTasksSidebarHost(null, null);
+      }
+    };
+  }, []);
+  return (
+    <div
+      ref={ref}
+      data-slot="tasks-sidebar-host"
+      className="flex min-h-0 flex-1 flex-col"
+    />
+  );
+}
 
 export const WorkspaceSidebar = memo(function WorkspaceSidebar(props: {
   position?: TabSide;
@@ -63,12 +85,23 @@ export const WorkspaceSidebar = memo(function WorkspaceSidebar(props: {
           >
             {props.section === "browser" ? (
               <BrowserSidebar />
-            ) : props.section === "bots" ? (
-              <BotsSidebar key={account} account={account} onOpen={props.onOpen} />
-            ) : props.section === "automations" ? (
-              <WorkflowsSidebar key={account} onOpen={props.onOpen} />
-            ) : workbench ? (
-              <WorkbenchViews onOpen={props.onOpen} />
+            ) : props.section === "automations" ||
+              props.section === "tasks" ||
+              workbench ? (
+              <>
+                <BuildModeHeader />
+                <BuildSidebarNav
+                  activePage={props.section ?? "work"}
+                  onOpen={props.onOpen}
+                />
+                {props.section === "automations" ? (
+                  <WorkflowsSidebar key={account} onOpen={props.onOpen} />
+                ) : props.section === "tasks" ? (
+                  <TasksSidebarHostSlot />
+                ) : (
+                  <WorkbenchViews onOpen={props.onOpen} />
+                )}
+              </>
             ) : (
               <>
                 <ModeSidebarHeader spaceId={space?.id ?? null} trailing={props.chatsToggle} />

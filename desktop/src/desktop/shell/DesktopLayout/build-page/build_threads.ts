@@ -393,6 +393,17 @@ export function getBuildThread(scope: string, threadId: string): BuildThread | u
   return getBuildThreadsState(scope).threads.find((thread) => thread.id === threadId);
 }
 
+/** The agent last used in Build for this scope, falling back to the last or most recent thread's agent. */
+export function defaultBuildEngine(scope: string): TerminalAgentId | undefined {
+  const state = getBuildThreadsState(scope);
+  if (state.lastEngine) return state.lastEngine;
+  const last = state.lastThreadId
+    ? state.threads.find((thread) => thread.id === state.lastThreadId)
+    : undefined;
+  if (last?.engine) return last.engine;
+  return state.threads.find((thread) => thread.engine)?.engine;
+}
+
 export function createBuildThread(
   scope: string,
   input: {

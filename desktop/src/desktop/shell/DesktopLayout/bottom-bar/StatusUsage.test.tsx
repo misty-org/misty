@@ -245,7 +245,7 @@ it("opens, changes history and closes by keyboard without starting a CLI", async
   }
 });
 
-it("keeps all four separated provider chips and refresh available without cached readings", async () => {
+it("keeps all four separated provider chips and panel refresh available without cached readings", async () => {
   world.profile = "no-reports";
   world.read.mockResolvedValue({ providers: [] });
   render(<StatusUsage />);
@@ -253,7 +253,9 @@ it("keeps all four separated provider chips and refresh available without cached
   expect(group.querySelectorAll("[data-usage-chip]")).toHaveLength(4);
   expect(group.querySelectorAll("[data-usage-chip] [data-mark]")).toHaveLength(4);
   expect(group.textContent?.match(/--/g)).toHaveLength(4);
-  fireEvent.click(screen.getByRole("button", { name: "Refresh local usage" }));
+  expect(screen.queryByRole("button", { name: "Refresh local usage" })).toBeNull();
+  fireEvent.click(group.querySelector("[data-usage-chip]")!);
+  fireEvent.click(await screen.findByRole("button", { name: "Refresh usage" }));
   await waitFor(() => expect(world.read).toHaveBeenCalledTimes(2));
 });
 

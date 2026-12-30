@@ -71,7 +71,7 @@ async fn folder_of<R: Runtime>(app: &AppHandle<R>, body: &Value) -> Option<PathB
     misty_core::files::fs::is_dir(&folder).then_some(folder)
 }
 
-pub(super) async fn before_run<R: Runtime>(app: &AppHandle<R>, run_id: &str, body: &Value) {
+pub(crate) async fn before_run<R: Runtime>(app: &AppHandle<R>, run_id: &str, body: &Value) {
     let facts = RunFacts::of_request(run_id, body);
     let conversation = body["conversation_id"].as_str().unwrap_or("").to_owned();
     if facts.planning || conversation.is_empty() {

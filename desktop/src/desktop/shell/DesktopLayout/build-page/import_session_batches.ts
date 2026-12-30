@@ -2,6 +2,7 @@ import type { TerminalAgentId } from "@/features/agents";
 import {
   importCliSessions,
   parseImportedTurnDocuments,
+  projectOf,
   rememberImportFolders,
   type DiscoveredCliSession,
   type ImportSessionItem,
@@ -42,11 +43,16 @@ export async function importSessionBatches({
   onProgress(results: ImportedSessionResult[], done: number): void;
 }): Promise<void> {
   const allResults: ImportedSessionResult[] = [];
+  /** The project a chat goes into. A worktree's chats go to its repository, unless they were sent somewhere else. */
+  const homeOf = (session: DiscoveredCliSession, folder: string) =>
+    folder === normalizeRepositoryPath(session.folder)
+      ? normalizeRepositoryPath(projectOf(session))
+      : folder;
   for (let offset = 0; offset < sessions.length; offset += IMPORT_BATCH_SIZE) {
     const slice = sessions.slice(offset, offset + IMPORT_BATCH_SIZE);
     const items: ImportSessionItem[] = slice.map((session) => {
       const targetFolder = targetOf(session);
-      const existingRepo = targetFolder ? repoByPath.get(targetFolder) : undefined;
+      const existingRepo = targetFolder ? repoByPath.get(homeOf(session, targetFolder)) : undefined;
       return {
         engine: session.engine,
         sessionId: session.sessionId,
@@ -68,9 +74,10 @@ export async function importSessionBatches({
         const res = response.results[idx]!;
         const source = slice[idx];
         if (res.ok && res.conversationId) {
-          const folderPath = normalizeRepositoryPath(
+          const checkoutPath = normalizeRepositoryPath(
             res.folder || (source ? targetOf(source) : ""),
           );
+          const folderPath = source ? homeOf(source, checkoutPath) : checkoutPath;
           let repo = folderPath ? repoByPath.get(folderPath) : undefined;
           if (!repo && folderPath) {
             const known = getLocalRepositories(scope).some((item) => item.path === folderPath);
@@ -87,7 +94,9 @@ export async function importSessionBatches({
               id: res.conversationId,
               folderId: repo.id,
               folderPath: repo.path,
-              checkoutPath: repo.path,
+              checkoutPath: checkoutPath || repo.path,
+              worktreeMode:
+                checkoutPath && checkoutPath !== repo.path ? "existing_worktree" : "local",
               title: res.title,
               engine,
             });

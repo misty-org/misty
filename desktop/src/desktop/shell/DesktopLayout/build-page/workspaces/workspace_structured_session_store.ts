@@ -20,10 +20,15 @@ export type { QueuedTurnSettings, SettingChange };
 
 export type QueuedDeliveryState = "queued" | "next" | "steering" | "sending" | "after_turn";
 
+/** A file of a waiting message. This computer's queue keeps what is in it, so only its name may be here. */
+export type QueuedFile = Omit<EngineRunFile, "dataUrl"> & { dataUrl?: string };
+
 export interface PersonalQueuedPrompt {
   id: string;
   text: string;
-  files?: EngineRunFile[];
+  /** Its place in this computer's queue, which keeps it. Without one it waits in this window. */
+  position?: number;
+  files?: QueuedFile[];
   /** Where the person was when they wrote it. */
   page?: OpenPage;
   ownerUserId: string;
@@ -40,7 +45,7 @@ export interface PendingSettingsWarning {
   id: string;
   conversationId: string;
   prompt: string;
-  files?: EngineRunFile[];
+  files?: QueuedFile[];
   page?: OpenPage;
   /** Present when triggered by steering an already-queued item. */
   queueItemId?: string;
@@ -117,7 +122,7 @@ interface WorkspaceStructuredSessionStore {
     conversationId: string,
     text: string,
     ownerUserId: string,
-    files?: EngineRunFile[],
+    files?: QueuedFile[],
     page?: OpenPage,
     opts?: {
       deliveryState?: QueuedDeliveryState;
@@ -125,6 +130,14 @@ interface WorkspaceStructuredSessionStore {
       statusNote?: string;
     },
   ): PersonalQueuedPrompt;
+  /** Shows what waits in this computer's queue. `all` also takes out what isn't there anymore. */
+  showWaiting(
+    conversationId: string,
+    waiting: readonly PersonalQueuedPrompt[],
+    options?: { all?: boolean },
+  ): void;
+  /** Takes out a turn that didn't begin after all. */
+  dropRun(conversationId: string, runId: string): void;
   setQueuedDeliveryState(
     conversationId: string,
     itemId: string,
@@ -321,8 +334,11 @@ const savedQueues = createDeviceSetting<PersistedQueueMap>({
   normalize: normalizePersistedQueues,
 });
 
+/** This computer's queue keeps it, so the window doesn't. */
+export const keptByHost = (item: PersonalQueuedPrompt) => item.position !== undefined;
+
 function persistConversationQueue(conversationId: string, queue: readonly PersonalQueuedPrompt[]) {
-  const persisted = queue.map(toPersistedItem);
+  const persisted = queue.filter((item) => !keptByHost(item)).map(toPersistedItem);
   savedQueues.getState().set((current) => {
     const next = { ...current };
     if (persisted.length) next[conversationId] = persisted;
@@ -628,6 +644,51 @@ export const useWorkspaceStructuredSessionStore = create<WorkspaceStructuredSess
       return item;
     },
 
+    showWaiting(conversationId, waiting, { all } = {}) {
+      set((state) => {
+        const current = state.sessions[conversationId];
+        if (!current && !waiting.length) return state;
+        const session = current ?? emptySession(conversationId);
+        const byId = new Map(
+          session.queue.filter((item) => keptByHost(item) && !all).map((item) => [item.id, item]),
+        );
+        const steering = new Set(
+          session.queue.filter((item) => item.deliveryState === "steering").map(({ id }) => id),
+        );
+        for (const item of waiting)
+          byId.set(item.id, steering.has(item.id) ? { ...item, deliveryState: "steering" } : item);
+        const kept = [...byId.values()].sort((a, b) => a.position! - b.position!);
+        return {
+          sessions: {
+            ...state.sessions,
+            [conversationId]: {
+              ...session,
+              queue: [...kept, ...session.queue.filter((item) => !keptByHost(item))],
+            },
+          },
+        };
+      });
+    },
+
+    dropRun(conversationId, runId) {
+      set((state) => {
+        const current = state.sessions[conversationId];
+        if (!current?.runs.some(({ run }) => run.id === runId)) return state;
+        const isActive = current.activeRunId === runId;
+        return {
+          sessions: {
+            ...state.sessions,
+            [conversationId]: {
+              ...current,
+              runs: current.runs.filter(({ run }) => run.id !== runId),
+              activeRunId: isActive ? null : current.activeRunId,
+              activeTurnSettings: isActive ? null : current.activeTurnSettings,
+            },
+          },
+        };
+      });
+    },
+
     setQueuedDeliveryState(conversationId, itemId, deliveryState, opts) {
       let updatedQueue: PersonalQueuedPrompt[] | null = null;
       set((state) => {
@@ -788,7 +849,8 @@ export const useWorkspaceStructuredSessionStore = create<WorkspaceStructuredSess
       const current = get().sessions[conversationId];
       if (!current) return undefined;
       const idx = current.queue.findIndex(
-        (item) => item.ownerUserId === ownerUserId && item.deliveryState !== "sending",
+        (item) =>
+          !keptByHost(item) && item.ownerUserId === ownerUserId && item.deliveryState !== "sending",
       );
       if (idx < 0) return undefined;
       const [item] = current.queue.slice(idx, idx + 1);
@@ -907,7 +969,8 @@ export const useWorkspaceStructuredSessionStore = create<WorkspaceStructuredSess
         savedQueues.getState().set((current) => {
           const next = { ...current };
           delete next[fromConversationId];
-          if (finalQueue.length) next[toConversationId] = finalQueue.map(toPersistedItem);
+          const own = finalQueue.filter((item) => !keptByHost(item));
+          if (own.length) next[toConversationId] = own.map(toPersistedItem);
           else delete next[toConversationId];
           return prunePersistedQueues(next);
         });

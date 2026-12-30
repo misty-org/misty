@@ -16,7 +16,6 @@ import type { RailSection } from "@/desktop/shell/DesktopLayout/navbar/use_shell
 const rulePageBySection: Partial<Record<RailSection, RulePage>> = {
   work: "my_work",
   bots: "bots",
-  office: "my_work",
   automations: "bots",
   tasks: "tasks",
   chats: "social",
@@ -32,17 +31,20 @@ export function AgentPermissionsButton() {
   return <AgentRulesButton page={page} space={space} />;
 }
 
-export function BuddyPanelButton() {
+export function BuddyPanelButton({ placement = "bar" }: { placement?: "bar" | "bottom" } = {}) {
   const open = useBuddyPanel((state) => state.open);
   const toggle = useBuddyPanel((state) => state.toggle);
   const { state, permissions } = useBuddyState();
   const buddyName = useBuddyName();
   const { active, needsSetup } = buddyActivity(state, permissions);
+  const topBar = placement === "bar";
   return (
     <span className="relative flex">
       <IconButton
         label={needsSetup ? `${buddyName} (setup needed)` : buddyName}
+        tooltipSide={topBar ? "bottom" : "top"}
         aria-pressed={open}
+        data-misty-window-drag-block={topBar ? "true" : undefined}
         onClick={toggle}
       >
         <BotMessageSquare />

@@ -1,16 +1,12 @@
-//! Runs of ordinary chats and of the agents they start. The app starts most of them; a chat that goes on by itself while
-//! no window shows it runs here. All get the same pass, tools, permission documents and Stop as a Bot's run.
+//! Runs of threads and of the agents they start. All get the same pass, tools, permission documents and Stop as a Bot's
+//! run.
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
 
 use crate::tools::{BotCardScope, CallerKind, PermissionMode};
-use misty_core::protocol::agent_runs::{
-    self, AgentAnswer, AgentCall, AgentNotice, AgentRun, AgentRunEnded,
-};
+use misty_core::protocol::agent_runs::{self, AgentAnswer, AgentCall, AgentNotice, AgentRun};
 use misty_core::protocol::{HostError, HostEvent, Reply};
-use serde_json::json;
 
 use crate::host::mcp::mcp_server::HostMcpRun;
 use crate::host::remote::remote_control::RemoteControl;
@@ -19,10 +15,6 @@ use crate::host::runs::wakes::{ChatWakeContext, WakeSources};
 
 /// How many runs that ended are remembered, for an agent that one of them starts a moment later.
 const ENDED_KEPT: usize = 200;
-#[cfg(not(test))]
-const LEFT_CHECK: Duration = Duration::from_secs(3);
-#[cfg(test)]
-const LEFT_CHECK: Duration = Duration::from_millis(50);
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -38,12 +30,21 @@ pub(crate) fn parse_mode(raw: &str) -> PermissionMode {
     }
 }
 
+/// What a turn that goes on by itself brings with it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Handed {
+    pub sources: WakeSources,
+    /// The run whose job it goes on with.
+    pub continues_run_id: String,
+    /// What Misty started it for, when it goes on with no earlier run. Empty otherwise.
+    pub own_family: String,
+}
+
 #[derive(Clone, Debug, Default)]
 pub(crate) struct TrackedRun {
     pub run_id: String,
     pub mcp_token: String,
     pub session_id: String,
-    pub title: String,
     pub family_id: String,
     /// What Misty started it for, when nobody wrote anything. Empty otherwise.
     pub own_family: String,
@@ -52,17 +53,12 @@ pub(crate) struct TrackedRun {
     pub parent_session: String,
     pub mode: PermissionMode,
     pub space_ids: Vec<String>,
-    /// Misty's background program runs it itself, instead of the app.
-    pub runs_here: bool,
-    /// The window that started it closed.
-    pub left: bool,
 }
 
 #[derive(Default)]
 pub(crate) struct AgentRuns {
     active: Mutex<HashMap<String, TrackedRun>>,
     ended: Mutex<VecDeque<TrackedRun>>,
-    looking: crate::host::runs::run_family::OneAtATime,
 }
 
 impl AgentRuns {
@@ -103,75 +99,15 @@ impl AgentRuns {
             .values()
             .any(|run| run.session_id == session)
     }
-
-    fn leave_all(&self) {
-        for run in lock(&self.active).values_mut() {
-            run.left |= !run.runs_here;
-        }
-    }
-}
-
-fn not_ready(code: &str, why: impl Into<String>) -> Result<Reply, HostError> {
-    Ok(Reply::Json(
-        json!({ "ready": false, "code": code, "why": why.into() }).to_string(),
-    ))
 }
 
 impl RemoteControl {
-    pub(crate) async fn handle_agent_run_start(&self, raw: &str) -> Result<Reply, HostError> {
-        let run: AgentRun = agent_runs::read(raw).map_err(HostError::Failed)?;
-        let run_id = run.run_id.trim();
-        if run_id.is_empty() {
-            return Err(HostError::Failed("run_id is required".into()));
-        }
-        // This turn is what a waiting chat goes on with. It is running from here on, whatever tools it gets.
-        let handed = self.chat_turns.began(run_id);
-
-        let status = self.realtime.status();
-        let account = if status.signed_in {
-            status.account.unwrap_or_default()
-        } else {
-            String::new()
-        };
-        let asked_account = run.account.trim();
-        if !asked_account.is_empty() && (!status.signed_in || asked_account != account) {
-            return not_ready("signed_out", "Sign in to Misty to use Space tools.");
-        }
-        let mcp_port = self
-            .mcp_proxy
-            .port(crate::host::mcp::mcp_proxy::USUAL_PORT)
-            .await
-            .ok();
-        let ready = |token: &str| {
-            Ok(Reply::Json(
-                json!({ "ready": true, "why": "", "mcp_port": mcp_port, "mcp_token": token })
-                    .to_string(),
-            ))
-        };
-        if let Some(existing) = self.agent_runs.get(run_id) {
-            if self
-                .mcp_server
-                .run_config(&existing.mcp_token)
-                .is_some_and(|config| config.job_id == run_id)
-            {
-                return ready(&existing.mcp_token);
-            }
-        }
-
-        let started = self.start_chat_run(&run, &account, handed, false).await;
-        match started {
-            Ok(run) => ready(&run.mcp_token),
-            Err((code, why)) => not_ready(code, why),
-        }
-    }
-
     /// Registers a chat's run, or an agent's that a chat started, and gives it its tools.
     pub(crate) async fn start_chat_run(
         &self,
         run: &AgentRun,
         account: &str,
-        handed: Option<crate::host::runs::chat_turns::Handed>,
-        runs_here: bool,
+        handed: Option<Handed>,
     ) -> Result<TrackedRun, crate::host::runs::run_family::NoRun> {
         let run_id = run.run_id.trim();
         let session = run.session_id.trim();
@@ -323,7 +259,6 @@ impl RemoteControl {
             run_id: run_id.to_owned(),
             mcp_token,
             session_id: session.to_owned(),
-            title: run.title.clone(),
             family_id: granted.family_id.clone(),
             parent_run_id: parent_id.to_owned(),
             parent_session,
@@ -333,8 +268,6 @@ impl RemoteControl {
                 .unwrap_or_default(),
             mode,
             space_ids: granted.spaces.clone(),
-            runs_here,
-            left: false,
         };
         self.agent_runs.insert(tracked.clone());
         self.tell_chat_agents(&tracked.parent_session);
@@ -398,28 +331,6 @@ impl RemoteControl {
         })))
     }
 
-    pub(crate) async fn handle_agent_run_end(
-        self: &Arc<Self>,
-        raw: &str,
-    ) -> Result<Reply, HostError> {
-        let ended: AgentRunEnded = agent_runs::read(raw).map_err(HostError::Failed)?;
-        let run_id = ended.run_id.trim();
-        if run_id.is_empty() {
-            return Err(HostError::Failed("run_id is required".into()));
-        }
-        let state = match ended.state.to_ascii_lowercase().as_str() {
-            "stopped" => "stopped",
-            "failed" => "failed",
-            _ => "done",
-        };
-        let used = (
-            i64::try_from(ended.seconds_used).unwrap_or(i64::MAX),
-            ended.cents_used,
-        );
-        self.finish_agent_run(run_id, state, used).await;
-        Ok(Reply::Done)
-    }
-
     /// Ends a chat's run. Stop on a chat stops everything it started; Stop on one agent stops only that branch.
     pub(crate) async fn finish_agent_run(
         self: &Arc<Self>,
@@ -468,47 +379,6 @@ impl RemoteControl {
             // What waited because the chat was busy can go on now.
             self.deliver_wakes_for(&run.session_id);
         }
-    }
-
-    /// The last window closed. Its agents go on, so what they finish is ended here.
-    pub(crate) fn follow_left_runs(self: &Arc<Self>) {
-        self.agent_runs.leave_all();
-        let this = Arc::downgrade(self);
-        self.runtime.spawn(async move {
-            let Some(control) = this.upgrade() else {
-                return;
-            };
-            control
-                .agent_runs
-                .looking
-                .run(|| {
-                    let this = this.clone();
-                    async move {
-                        let mut quiet: HashSet<String> = HashSet::new();
-                        loop {
-                            tokio::time::sleep(LEFT_CHECK).await;
-                            let Some(this) = this.upgrade() else { return };
-                            let left: Vec<TrackedRun> = this
-                                .agent_runs
-                                .all()
-                                .into_iter()
-                                .filter(|run| run.left)
-                                .collect();
-                            if left.is_empty() {
-                                return;
-                            }
-                            for run in left {
-                                if this.turn_is_open(&run.session_id) {
-                                    quiet.remove(&run.run_id);
-                                } else if !quiet.insert(run.run_id.clone()) {
-                                    this.finish_agent_run(&run.run_id, "done", (0, 0)).await;
-                                }
-                            }
-                        }
-                    }
-                })
-                .await;
-        });
     }
 
     /// Whether an agent is answering in this conversation right now, in a session of the app or of this program.

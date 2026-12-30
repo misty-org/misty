@@ -25,7 +25,6 @@ import {
   pushClosedWorkspaceItem,
   rememberClosedWorkspacePane,
 } from "@/features/app-windows/tabs/closed_workspace_items";
-import { pageHasTabs, pageOfRoute } from "@/features/app-windows/tabs/pages";
 import { createDefaultWorkspaceView } from "@/features/app-windows/tabs/workspace_default_view";
 import type { StoreApi } from "zustand";
 import type { WorkspaceStore } from "@/features/app-windows/tabs/use_workspace_store";
@@ -106,9 +105,8 @@ export function workspacePaneActions(
       let sourceRoot = source.root;
       let targetRoot = targetTab.root;
       const shown = target.views.find((view) => view.id === target.activeViewId) ?? target.views[0];
-      const page = pageOfRoute(moving.route);
-      const joins =
-        !shown || shown.placeholder || (pageHasTabs(page) && pageOfRoute(shown.route) === page);
+      // Split panels never hold nested tabs: a center drop only fills an empty placeholder, otherwise swaps panes.
+      const joins = !shown || Boolean(shown.placeholder);
       if (zone === "center" && joins) {
         sourceRoot = removeDockView(sourceRoot, moving.id);
         targetRoot = mapDockLeaf(same ? sourceRoot : targetRoot, paneId, (pane) => {

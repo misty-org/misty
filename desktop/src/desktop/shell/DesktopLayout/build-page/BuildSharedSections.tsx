@@ -1,8 +1,113 @@
-import { Eye, Users } from "lucide-react";
-import { NavGroupHeading, NavList, NavRow, NavRowLabel, Text } from "@misty/ui";
+import { type DragEvent, useState } from "react";
+import { Eye, FolderGit2, Users } from "lucide-react";
+import { NavGroupHeading, NavList, NavRow, NavRowLabel, Text, notify } from "@misty/ui";
+import type { SpaceProject } from "@misty/work/tasks/project_types";
 import type { WorkspaceView } from "@/features/app-windows";
 import type { useWindowSpace } from "@/features/spaces";
+import { invoke } from "@/native/invoke";
+import { lazyPart } from "@/shared/lib/LazyPart";
 import { openWorkPage } from "@/desktop/shell/DesktopLayout/navbar/space_navigation";
+import type { BuildThread } from "./build_threads";
+import { admitLocalFolder } from "./RepositoryTreeSection";
+import {
+  addLocalRepository,
+  updateLocalRepository,
+  type LocalRepositoryEntry,
+} from "./repository_registry";
+import { StartFromIssue } from "./review/StartFromIssue";
+import { StartFromPullRequestDialog } from "./review/StartFromPullRequestDialog";
+import { failureText, revealWorktree } from "./worktrees";
+
+const SharedWorkspaceDialogs = lazyPart(() =>
+  import("./shared/SharedWorkspaceDialogs").then((module) => module.SharedWorkspaceDialogs),
+);
+const RemoteFolderDialog = lazyPart(() =>
+  import("./workspaces/RemoteFolderDialog").then((m) => m.RemoteFolderDialog),
+);
+
+export function BuildSidebarOverlays({
+  account,
+  scope,
+  startFrom,
+  issueFor,
+  onCloseStartFrom,
+  onCloseIssueFor,
+  onStartedThread,
+  onOpen,
+}: {
+  account: string;
+  scope: string;
+  startFrom?: LocalRepositoryEntry;
+  issueFor?: LocalRepositoryEntry;
+  onCloseStartFrom(): void;
+  onCloseIssueFor(): void;
+  onStartedThread(thread: BuildThread): void;
+  onOpen(view: WorkspaceView): void;
+}) {
+  return (
+    <>
+      <SharedWorkspaceDialogs account={account} scope={scope} onOpen={onOpen} />
+      <RemoteFolderDialog account={account} />
+      {startFrom ? (
+        <StartFromPullRequestDialog
+          open
+          account={account}
+          scope={scope}
+          repo={startFrom}
+          onClose={onCloseStartFrom}
+          onStarted={onStartedThread}
+        />
+      ) : null}
+      {issueFor ? (
+        <StartFromIssue
+          account={account}
+          scope={scope}
+          folder={issueFor.path}
+          onClose={onCloseIssueFor}
+        />
+      ) : null}
+    </>
+  );
+}
+
+export function hostTagOf(hostId: string, devices: readonly { id: string; name: string }[]) {
+  if (hostId === "local") return undefined;
+  const id = hostId.slice(hostId.indexOf(":") + 1);
+  if (hostId.startsWith("ssh:")) return id;
+  return devices.find((device) => device.id === id)?.name || "Remote";
+}
+
+export function admitDroppedFolders(
+  event: DragEvent<HTMLDivElement>,
+  account: string,
+  scope: string,
+  onFirst: (repo: LocalRepositoryEntry) => void,
+) {
+  const files = Array.from(event.dataTransfer?.files ?? []) as Array<File & { path?: string }>;
+  const droppedPaths = files
+    .map((file) => file.path?.trim())
+    .filter((path): path is string => Boolean(path));
+  if (!droppedPaths.length) {
+    const text = event.dataTransfer?.getData("text/plain")?.trim();
+    if (text && (text.startsWith("/") || text.startsWith("~/"))) droppedPaths.push(text);
+  }
+  if (!droppedPaths.length) return;
+  event.preventDefault();
+  void Promise.all(droppedPaths.map((path) => admitLocalFolder(account, scope, path))).then(
+    (added) => {
+      const first = added.find((entry): entry is LocalRepositoryEntry => Boolean(entry));
+      if (first) onFirst(first);
+    },
+  );
+}
+
+export async function visitLocalFolder(account: string, path: string) {
+  try {
+    await revealWorktree(account, path);
+  } catch (error) {
+    notify({ tone: "error", message: failureText(error) });
+  }
+}
 import type { useSharedRows } from "./shared/SharedRows";
 import {
   SpaceIncomingTransfersBanner,
@@ -106,6 +211,81 @@ export function SharedWorkspaceRows({
           ))}
         </NavList>
       ) : null}
+    </section>
+  );
+}
+
+/** Active-Space repo-linked projects not yet cloned on this computer. */
+export function UnclonedSpaceProjects({
+  account,
+  scope,
+  spaceId,
+  spaceName,
+  projects,
+  onCloned,
+}: {
+  account: string;
+  scope: string;
+  spaceId: string;
+  spaceName: string;
+  projects: readonly SpaceProject[];
+  onCloned(repo: LocalRepositoryEntry): void;
+}) {
+  const [cloningId, setCloningId] = useState<string | null>(null);
+
+  const cloneProject = async (project: SpaceProject) => {
+    if (!project.repository_url || cloningId) return;
+    setCloningId(project.id);
+    try {
+      const made = await invoke<{ path: string } | null>("repository_clone", {
+        account,
+        url: project.repository_url,
+      });
+      const added = made?.path
+        ? addLocalRepository(scope, {
+            path: made.path,
+            name: project.name,
+            isGit: true,
+            spaceId: null,
+          })
+        : undefined;
+      if (added) {
+        updateLocalRepository(scope, added.id, {
+          linkedSpaceProjects: { ...(added.linkedSpaceProjects ?? {}), [spaceId]: project.id },
+        });
+        onCloned(added);
+      }
+    } catch (cause) {
+      notify({ message: failureText(cause), tone: "error" });
+    } finally {
+      setCloningId(null);
+    }
+  };
+
+  return (
+    <section aria-label={`${spaceName} projects`} className="flex flex-col pt-2">
+      <NavGroupHeading
+        name={spaceName}
+        count={projects.length}
+        className="px-(--ui-row-inset) opacity-70"
+      />
+      <NavList>
+        {projects.map((project) => (
+          <NavRow
+            key={project.id}
+            hover="fill"
+            className="min-w-0 justify-start"
+            disabled={cloningId === project.id}
+            onClick={() => void cloneProject(project)}
+          >
+            <FolderGit2 aria-hidden="true" />
+            <NavRowLabel className="min-w-0 flex-1">{project.name}</NavRowLabel>
+            <Text size="caption" tone="muted" className="shrink-0">
+              {cloningId === project.id ? "Cloning" : "Clone"}
+            </Text>
+          </NavRow>
+        ))}
+      </NavList>
     </section>
   );
 }

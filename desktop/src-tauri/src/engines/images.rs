@@ -42,11 +42,14 @@ pub fn save_pasted_image(data_base64: String, extension: String) -> Result<Strin
     store_image_bytes(&bytes, &ext)
 }
 
-pub fn sweep_pasted_images() {
+/// Deletes the pictures of messages that are over.
+pub(super) fn sweep_pasted_images(keep: &[PathBuf]) {
     let dir = pasted_images_dir();
     if let Ok(entries) = misty_core::files::fs::read_dir(&dir) {
-        for entry in entries.flatten() {
-            let _ = misty_core::files::fs::remove_file(entry.path());
+        for path in entries.flatten().map(|entry| entry.path()) {
+            if !keep.contains(&path) {
+                let _ = misty_core::files::fs::remove_file(path);
+            }
         }
     }
 }

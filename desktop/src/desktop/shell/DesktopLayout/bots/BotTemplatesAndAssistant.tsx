@@ -11,15 +11,14 @@ import {
   DialogHeader,
   DialogTitle,
   ListRow,
-  Switch,
   Text,
   notify,
 } from "@misty/ui";
 import { engineOn, firstBotCard } from "@misty/work/bots/bot_setup";
 import { createScheduledBotWorkflow } from "@/desktop/shell/DesktopLayout/workflows/workflow_files";
-import { createBot, setBotDisabled } from "./bot_cards";
+import { createBot } from "./bot_cards";
 import { useComputers } from "./use_computers";
-import { useBotsStore, type StoredBotRecord } from "@/features/sessions";
+import type { StoredBotRecord } from "@/features/sessions";
 import { errorText } from "@/shared/lib/format";
 
 export interface BotStarterTemplate {
@@ -95,26 +94,6 @@ export const BOT_STARTER_TEMPLATES: readonly BotStarterTemplate[] = [
     manner: "Factual, concise diff summary.",
   },
 ];
-
-const ASSISTANT_PREF_KEY = "misty.personalAssistant.enabled";
-const ASSISTANT_BOT_TAG = "[personal-assistant]";
-
-export function isPersonalAssistantEnabled(): boolean {
-  try {
-    return window.localStorage.getItem(ASSISTANT_PREF_KEY) === "true";
-  } catch {
-    return false;
-  }
-}
-
-export function findPersonalAssistantBot(
-  botsById: Record<string, StoredBotRecord>,
-): StoredBotRecord | undefined {
-  return Object.values(botsById).find(
-    (b) =>
-      !b.archived && (b.card.job?.includes(ASSISTANT_BOT_TAG) || b.name === "Personal Assistant"),
-  );
-}
 
 export function BotTemplatesDialog({
   open,
@@ -246,91 +225,5 @@ export function BotTemplatesDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
-}
-
-export function PersonalAssistantToggleRow({
-  account,
-  onOpenBot,
-}: {
-  account: string;
-  onOpenBot(botId: string): void;
-}) {
-  const computers = useComputers();
-  const botsById = useBotsStore((state) => state.botsById);
-  const existing = findPersonalAssistantBot(botsById);
-  const enabled = Boolean(existing && !existing.disabledAt);
-  const [busy, setBusy] = useState(false);
-
-  const toggle = async (next: boolean) => {
-    setBusy(true);
-    try {
-      if (next) {
-        if (existing) {
-          if (existing.disabledAt) {
-            await setBotDisabled(existing, false);
-          }
-          try {
-            window.localStorage.setItem(ASSISTANT_PREF_KEY, "true");
-          } catch {}
-          onOpenBot(existing.botId);
-          notify({ message: "Personal Assistant resumed." });
-          return;
-        }
-        const target = computers.computers.find((c) => engineOn(c)) ?? computers.computers[0];
-        const engine = target ? engineOn(target) : undefined;
-        if (!target || !engine) {
-          notify({
-            tone: "error",
-            message: "Sign in to an agent in Hub › Agents to enable your Personal Assistant.",
-          });
-          return;
-        }
-        const created = await createBot({
-          account,
-          name: "Personal Assistant",
-          avatar: "mascot:orb:8054f0:none:halo",
-          card: firstBotCard(
-            {
-              job: `${ASSISTANT_BOT_TAG} You are my fixed personal assistant across my Build threads, tasks, schedules, and notifications. Help me organize work, answer questions, and draft actions for my approval.`,
-              manner: "Helpful, proactive, concise, and respectful of my privacy.",
-              device_id: target.device_id,
-            },
-            engine,
-          ),
-        });
-        try {
-          window.localStorage.setItem(ASSISTANT_PREF_KEY, "true");
-        } catch {}
-        onOpenBot(created.botId);
-        notify({ message: "Personal Assistant enabled and ready to tag from personal tasks." });
-      } else {
-        if (existing && !existing.disabledAt) {
-          await setBotDisabled(existing, true);
-        }
-        try {
-          window.localStorage.setItem(ASSISTANT_PREF_KEY, "false");
-        } catch {}
-        notify({ message: "Personal Assistant paused." });
-      }
-    } catch (cause) {
-      notify({ tone: "error", message: errorText(cause) });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className="flex items-center justify-between gap-2 border-t border-[var(--workbench-divider)] px-3 py-2">
-      <div className="min-w-0">
-        <Text size="caption" weight="medium">
-          Personal assistant
-        </Text>
-        <Text size="micro" tone="muted">
-          {enabled ? "Ready, tag @Personal Assistant" : "Off by default"}
-        </Text>
-      </div>
-      <Switch checked={enabled} disabled={busy} onCheckedChange={(v) => void toggle(v)} />
-    </div>
   );
 }

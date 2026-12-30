@@ -17,6 +17,7 @@ interface ContentBackdropState {
   mimeType: string | null;
   opacity: number;
   idlePauseSeconds: number;
+  previewNonce: number;
   hydrated: boolean;
 }
 
@@ -25,7 +26,7 @@ const DB_NAME = "misty-content-backdrop";
 const STORE_NAME = "media";
 const BLOB_KEY = "current";
 const DEFAULT_OPACITY = 0.25;
-export const DEFAULT_CONTENT_BACKDROP_IDLE_PAUSE_SECONDS = 30;
+export const DEFAULT_CONTENT_BACKDROP_IDLE_PAUSE_SECONDS = 900;
 
 function clampOpacity(value: number): number {
   if (!Number.isFinite(value)) return DEFAULT_OPACITY;
@@ -35,7 +36,7 @@ function clampOpacity(value: number): number {
 function clampIdlePauseSeconds(value: number): number {
   if (!Number.isFinite(value)) return DEFAULT_CONTENT_BACKDROP_IDLE_PAUSE_SECONDS;
   if (value <= 0) return 0;
-  return Math.min(3600, Math.max(5, Math.round(value)));
+  return Math.min(14_400, Math.max(900, Math.round(value)));
 }
 
 function inferMimeType(name: string | null | undefined, kind: BackdropKind | null): string | null {
@@ -159,8 +160,13 @@ export const useContentBackdrop = create<ContentBackdropState>(() => ({
   mimeType: initialMeta.mimeType ?? null,
   opacity: initialMeta.opacity,
   idlePauseSeconds: initialMeta.idlePauseSeconds,
+  previewNonce: 0,
   hydrated: false,
 }));
+
+export function triggerScreensaverPreview(): void {
+  useContentBackdrop.setState((state) => ({ previewNonce: state.previewNonce + 1 }));
+}
 
 let hydratePromise: Promise<void> | null = null;
 

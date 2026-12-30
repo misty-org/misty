@@ -2,10 +2,7 @@
 
 use std::sync::atomic::Ordering;
 
-use misty_core::protocol::wire::{check_client_version, VersionCheck};
-use misty_core::protocol::{
-    ClientKind, ClientMessage, HostError, Reply, Welcome, PROTOCOL_VERSION,
-};
+use misty_core::protocol::{ClientKind, ClientMessage, HostError, Reply, Welcome, PROTOCOL};
 
 use crate::host::remote::peer::{Peer, PeerClass};
 use crate::host::runs::engines;
@@ -24,8 +21,9 @@ impl Host {
         body: ClientMessage,
     ) -> Handled {
         if let ClientMessage::Hello { protocol, kind, .. } = &body {
-            if let VersionCheck::Incompatible(reason) = check_client_version(*protocol) {
-                return Handled::Now(Err(HostError::Incompatible(reason)), true);
+            if *protocol != PROTOCOL {
+                let why = "this Misty and its background program are from different builds";
+                return Handled::Now(Err(HostError::Incompatible(why.into())), true);
             }
             let kind = match peer.class {
                 PeerClass::Bridge => ClientKind::Bridge,
@@ -44,7 +42,7 @@ impl Host {
             *hello = Some(kind);
             return Handled::Now(
                 Ok(Reply::Welcome(Welcome {
-                    protocol: PROTOCOL_VERSION,
+                    protocol: PROTOCOL,
                     host_version: VERSION.to_owned(),
                     session: self.paths.session.clone(),
                     pid: std::process::id(),
@@ -77,11 +75,9 @@ impl Host {
             body,
             ClientMessage::AppRequestTake { .. }
                 | ClientMessage::AppRequestAnswer { .. }
-                | ClientMessage::AgentRunStart { .. }
                 | ClientMessage::AgentRunCheck { .. }
-                | ClientMessage::AgentRunEnd { .. }
                 | ClientMessage::AppCallAnswer { .. }
-                | ClientMessage::ChatTurns { .. }
+                | ClientMessage::Threads { .. }
                 | ClientMessage::Workflows { .. }
                 | ClientMessage::BotComputer { .. }
                 | ClientMessage::Build { .. }
@@ -501,22 +497,16 @@ impl Host {
                 self.remote.app_calls().answer(&id, result);
                 now(Ok(Reply::Done))
             }
-            ClientMessage::AgentRunStart { run } => {
-                let remote = self.remote.clone();
-                let fut = Box::pin(async move { remote.handle_agent_run_start(&run).await });
-                self.engine_later(client, req, Ok(fut))
-            }
             ClientMessage::AgentRunCheck { call } => {
                 let remote = self.remote.clone();
                 let fut = Box::pin(async move { remote.handle_agent_run_check(&call).await });
                 self.engine_later(client, req, Ok(fut))
             }
-            ClientMessage::AgentRunEnd { ended } => {
+            ClientMessage::Threads { ask } => {
                 let remote = self.remote.clone();
-                let fut = Box::pin(async move { remote.handle_agent_run_end(&ended).await });
+                let fut = Box::pin(async move { remote.handle_threads(&ask).await });
                 self.engine_later(client, req, Ok(fut))
             }
-            ClientMessage::ChatTurns { ask } => now(self.remote.handle_chat_turns(&ask)),
             ClientMessage::Workflows { ask } => {
                 let remote = self.remote.clone();
                 let fut = Box::pin(async move { remote.handle_workflows(&ask).await });

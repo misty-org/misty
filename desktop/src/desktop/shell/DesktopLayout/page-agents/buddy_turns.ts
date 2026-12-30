@@ -1,4 +1,3 @@
-import type { StructuredRunDescriptor } from "@misty/work/bots/structured_transcript";
 import { conversationTitle } from "@misty/work/conversation/turns_conversation";
 import { engineName } from "@misty/work/engines/engine_names";
 import { defaultEngineId } from "@/features/agents";
@@ -6,39 +5,30 @@ import { buddyControls, type BuddySnapshot, type BuddyTurn } from "@/features/bu
 import { followBuddy } from "@/features/buddy/buddy_state";
 import { useSessionRegistry } from "@/features/sessions";
 import { useSettingsStore } from "@/features/settings";
-import {
-  chatsKnown,
-  idle,
-  sendTyped,
-} from "@/desktop/shell/DesktopLayout/build-page/workspaces/chats_go_on";
+import { chatsKnown } from "@/desktop/shell/DesktopLayout/build-page/workspaces/follow_threads";
 import { registerNewChat } from "@/desktop/shell/DesktopLayout/build-page/workspaces/new_chat";
 import {
   detailsOf,
   runnable,
-  sessionOf,
   type Owner,
 } from "@/desktop/shell/DesktopLayout/build-page/workspaces/runnable_sessions";
 import {
-  keepOwnTurn,
   loadSavedTurns,
-  settleOpenTurns,
   trackConversation,
 } from "@/desktop/shell/DesktopLayout/build-page/workspaces/session_saving";
 import { buddyWorkspaceId } from "./page_workspace";
 
 const noChat = (account: string) => ({ account, id: "", engine: "" });
 
-/** Puts something asked on screen into its chat, and follows its answer there. */
+/** Makes sure the chat something was asked in on screen is there. The turn itself comes from the host, like any other. */
 async function keepTurn(owner: Owner, { runId, prompt, startedAtMs, chat }: BuddyTurn) {
   const { account } = owner;
   const { id, engine } = chat;
   const workspaceId = buddyWorkspaceId(account);
-  const run: StructuredRunDescriptor = {
+  const run = {
     id: runId,
     owner_user_id: account,
-    actor_kind: "human",
     session_id: id,
-    workspace_id: workspaceId,
     prompt,
     created_at: new Date(startedAtMs).toISOString(),
   };
@@ -57,7 +47,6 @@ async function keepTurn(owner: Owner, { runId, prompt, startedAtMs, chat }: Budd
   const details = detailsOf(await runnable(owner, id));
   await loadSavedTurns(account, id);
   trackConversation(account, details);
-  if (!(await keepOwnTurn(account, details, run))) await settleOpenTurns(account);
 }
 
 /**
@@ -78,13 +67,6 @@ export function joinBuddy(owner: Owner): () => void {
     if (signal.aborted) return;
     await keepTurn(owner, turn);
     await buddyControls.setConfig({ keptTurns: [turn.runId] });
-    // What was typed in the panel meanwhile goes next, unless something else was asked on screen first.
-    void idle(turn.chat.id, signal)
-      .then(() => {
-        if (signal.aborted || sessionOf(turn.chat.id)?.runs.at(-1)?.run.id !== turn.runId) return;
-        return sendTyped(owner, turn.chat.id);
-      })
-      .catch((error: unknown) => console.warn("A typed message has to wait.", error));
   };
 
   const stopFollowing = followBuddy((state) => {

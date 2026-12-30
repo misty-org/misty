@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { movedColumn } from "./team_columns";
-import { typedTeamKey, typedRepository } from "./team_source";
+import { canonicalRepoKey, typedTeamKey, typedRepository } from "./team_source";
 import { dueGroups, taskGroups } from "./task_groups";
 import { placeTask } from "./task_lists";
 import type { SpaceTask } from "./task_types";
@@ -83,4 +83,13 @@ it("reads a repository someone typed, and refuses one with a password in it", ()
   ).toBeTruthy();
   expect(typedRepository("url", "git@git.example.com:team/shop.git").name).toBe("shop");
   expect(typedTeamKey("st-o 1")).toBe("STO1");
+  expect(canonicalRepoKey("https://github.com/Misty-Org/Misty.git")).toBe(
+    "github.com/misty-org/misty",
+  );
+  expect(canonicalRepoKey("git@github.com:misty-org/misty.git")).toBe("github.com/misty-org/misty");
+  expect(canonicalRepoKey("ssh://git@github.com/misty-org/misty/")).toBe(
+    "github.com/misty-org/misty",
+  );
+  expect(canonicalRepoKey("misty-org/misty")).toBe("github.com/misty-org/misty");
+  expect(canonicalRepoKey("")).toBe("");
 });

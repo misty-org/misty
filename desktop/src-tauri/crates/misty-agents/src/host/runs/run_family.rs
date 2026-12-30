@@ -5,9 +5,6 @@ use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-use crate::tools::CallerKind;
-use misty_core::protocol::agent_runs::{self, AgentNotice};
-use misty_core::protocol::HostEvent;
 use serde_json::{json, Value};
 
 use crate::host::remote::realtime::Failure;
@@ -318,7 +315,7 @@ impl RemoteControl {
         }
     }
 
-    pub(crate) async fn renew_run_pass(&self, run_id: &str) -> Option<String> {
+    pub(crate) async fn renew_run_pass(self: &Arc<Self>, run_id: &str) -> Option<String> {
         // The live connection can be down for a moment while the server still answers.
         if run_id.trim().is_empty() {
             return None;
@@ -356,16 +353,16 @@ impl RemoteControl {
         });
     }
 
-    pub(crate) async fn renew_all_passes(&self) {
+    pub(crate) async fn renew_all_passes(self: &Arc<Self>) {
         self.renew_passes(|_| true).await;
     }
 
     /// Renews the pass of one run. Answers whether the server lets it go on.
-    pub(crate) async fn renew_passes_of(&self, run_id: &str) -> bool {
+    pub(crate) async fn renew_passes_of(self: &Arc<Self>, run_id: &str) -> bool {
         self.renew_passes(|run| run == run_id).await
     }
 
-    async fn renew_passes(&self, of: impl Fn(&str) -> bool) -> bool {
+    async fn renew_passes(self: &Arc<Self>, of: impl Fn(&str) -> bool) -> bool {
         let mut renewed = false;
         for run in self.mcp_server.active_runs() {
             if !run.run_pass_token.starts_with("mrp_") || !of(&run.job_id) {
@@ -451,13 +448,9 @@ impl RemoteControl {
     }
 
     /// Ends one run on this computer at once: its tools first, so nothing it still tries goes through.
-    pub(crate) async fn halt_run(&self, run_id: &str) {
+    pub(crate) async fn halt_run(self: &Arc<Self>, run_id: &str) {
         self.halt_helper(run_id);
-        let run = self
-            .mcp_server
-            .active_runs()
-            .into_iter()
-            .find(|run| run.job_id == run_id);
+        let has_ticket = self.stop_ticket_of_run(run_id).await;
         self.mcp_server.unregister_by_job_id(run_id);
         let tracked = self.agent_runs.remove(run_id);
         let by = self.owner_actor_id("run-stopped");
@@ -467,7 +460,7 @@ impl RemoteControl {
             .map(|job| lock(&job).session_id.clone());
         let own_session = tracked
             .as_ref()
-            .filter(|run| run.runs_here)
+            .filter(|_| !has_ticket)
             .map(|run| run.session_id.clone());
         for session in [bots_session, own_session].into_iter().flatten() {
             if let Ok(stopping) = self.engines.stop(&session, by.clone(), false) {
@@ -477,34 +470,11 @@ impl RemoteControl {
         if let Some(run) = &tracked {
             self.tell_chat_agents(&run.parent_session);
         }
-        let of_the_app = match &tracked {
-            Some(run) => !run.runs_here,
-            None => run.is_some_and(|run| run.caller == CallerKind::OrdinaryChat),
-        };
-        if of_the_app {
-            self.clients.tell_apps(&HostEvent::AgentNotice {
-                notice: agent_runs::write(&AgentNotice::Stopped {
-                    run_id: run_id.to_owned(),
-                }),
-            });
-            // Its agent runs here and goes on when every window is closed, so the stop can't be left to a window.
-            let meant = crate::host::runs::engines::Meant {
-                session: None,
-                run_id: Some(run_id),
-                request: None,
-                by: &by,
-            };
-            if let Some(session) = self.engines.find(&meant) {
-                if let Ok(stopping) = self.engines.stop(&session, by.clone(), false) {
-                    let _ = stopping.await;
-                }
-            }
-        }
     }
 
     /// Stops a whole family on this computer: its runs, the agents they started, what waits to wake them, their open
     /// questions and what they asked other Bots for.
-    pub(crate) async fn stop_run_family(&self, family_id: &str, reason: &str) {
+    pub(crate) async fn stop_run_family(self: &Arc<Self>, family_id: &str, reason: &str) {
         let family_id = family_id.trim();
         if family_id.is_empty() {
             return;
@@ -551,7 +521,7 @@ impl RemoteControl {
     }
 
     /// Stops one run and what it started. The runs above and beside it go on.
-    pub(crate) async fn stop_run_branch(&self, run_id: &str, reason: &str) {
+    pub(crate) async fn stop_run_branch(self: &Arc<Self>, run_id: &str, reason: &str) {
         for id in self.branch_here(run_id) {
             let _ = self.wakes.stop_family(&id, reason);
             self.halt_run(&id).await;
@@ -559,7 +529,7 @@ impl RemoteControl {
     }
 
     /// The owner stopped a Bot's job here. A job another Bot asked for stops alone, and that Bot goes on.
-    pub(crate) async fn stop_job(&self, job_id: &str, reason: &str) {
+    pub(crate) async fn stop_job(self: &Arc<Self>, job_id: &str, reason: &str) {
         let Some(run) = self
             .mcp_server
             .active_runs()
@@ -578,7 +548,7 @@ impl RemoteControl {
     }
 
     /// The owner stopped a run somewhere else, or its pass was refused for that.
-    pub(crate) async fn run_was_stopped(&self, run_id: &str) {
+    pub(crate) async fn run_was_stopped(self: &Arc<Self>, run_id: &str) {
         let root = self
             .realtime
             .get(&format!("/me/runs/{}", encoded(run_id)))
@@ -610,7 +580,7 @@ impl RemoteControl {
     }
 
     /// Follows a run's change on the server. Only a stop matters here: a run that just ended leaves what it started going.
-    pub(crate) async fn heard_run_changed(&self, run_id: &str) {
+    pub(crate) async fn heard_run_changed(self: &Arc<Self>, run_id: &str) {
         let run_id = run_id.trim();
         if run_id.is_empty() || !self.concerns_here(run_id) {
             return;
@@ -633,7 +603,7 @@ impl RemoteControl {
     }
 
     /// Looks for stops this computer missed while it was asleep or offline.
-    pub(crate) async fn look_for_missed_stops(&self) {
+    pub(crate) async fn look_for_missed_stops(self: &Arc<Self>) {
         let mut known: HashSet<String> = self
             .mcp_server
             .active_runs()

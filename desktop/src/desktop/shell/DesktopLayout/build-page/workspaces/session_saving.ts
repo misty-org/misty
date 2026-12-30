@@ -1,9 +1,6 @@
-import type { StructuredRunDescriptor } from "@misty/work/bots/structured_transcript";
 import {
-  interruptedReason,
   interruptedTurn,
   turnIsOver,
-  turnStartedAt,
   type ConversationTurn,
 } from "@misty/work/conversation/saved_turns";
 import {
@@ -13,8 +10,13 @@ import {
 } from "@misty/work/conversation/conversations_api";
 import { subscribeAccountEvents } from "@/api/account_events";
 import { apiRequest } from "@/api/client/request";
-import { readRunState, subscribeToAiInvocation } from "@/features/agents/transcript";
-import { savedConversations, uploadSoon, type ConversationDetails } from "@/features/sessions";
+import { subscribeToAiInvocation, threads } from "@/features/agents/transcript";
+import {
+  savedConversations,
+  uploadSoon,
+  useSessionRegistry,
+  type ConversationDetails,
+} from "@/features/sessions";
 import { registerSyncFlusher, syncStatusActions } from "@/features/sync";
 import { parseRemoteFolder } from "@misty/work/project/remote_folder";
 import { failureText } from "@/desktop/shell/DesktopLayout/build-page/worktrees";
@@ -37,8 +39,12 @@ interface Tracked {
 const tracked = new Map<string, Tracked>();
 const written = new Map<string, ConversationTurn>();
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
+/** What was last saved about each conversation itself. */
+const described = new Map<string, string>();
 /** The turns this window follows by their run. */
 const followed = new Set<string>();
+/** The turns this computer's host runs. It saves them itself. */
+const keptByHost = new Set<string>();
 let queue: Promise<unknown> = Promise.resolve();
 let settling: Promise<void> = Promise.resolve();
 let stopWatching: (() => void) | undefined;
@@ -46,10 +52,14 @@ let stopWatching: (() => void) | undefined;
 const turnsOf = (conversation: string) =>
   useWorkspaceStructuredSessionStore.getState().sessions[conversation]?.runs ?? [];
 
+/** The host saves this turn, so the window never does. */
+export const hostKeeps = (runId: string) => void keptByHost.add(runId);
+
 /** A turn has a passing ID until its agent starts, so it is saved then, or when it ends before that. */
 const unwritten = (conversation: string) =>
   turnsOf(conversation).filter(
     (turn) =>
+      !keptByHost.has(turn.run.id) &&
       written.get(turn.run.id) !== turn &&
       (turnIsOver(turn.status) || !turn.run.id.startsWith("wrun_")),
   );
@@ -70,7 +80,11 @@ function flush(conversation: string): Promise<unknown> {
   return inOrder(async () => {
     const entry = tracked.get(conversation);
     const turns = unwritten(conversation);
-    if (!entry || !turns.length) return;
+    if (!entry) return;
+    const about = JSON.stringify(entry.details);
+    // A conversation nobody wrote in yet isn't kept.
+    const isNew = described.get(conversation) !== about && turnsOf(conversation).length > 0;
+    if (!turns.length && !isNew) return;
     syncStatusActions.markSyncing(conversation, {
       kind: "thread",
       title: entry.details.title || "Thread",
@@ -79,6 +93,7 @@ function flush(conversation: string): Promise<unknown> {
     try {
       await savedConversations.save(entry.account, entry.details, turns);
       for (const turn of turns) written.set(turn.run.id, turn);
+      described.set(conversation, about);
       uploadSoon();
     } catch (cause) {
       syncStatusActions.markSyncError(conversation, failureText(cause), {
@@ -98,7 +113,10 @@ function watch() {
       const before = previous.sessions[conversation]?.runs;
       if (!runs || runs === before) continue;
       const waiting = unwritten(conversation);
-      if (!waiting.length) continue;
+      if (!waiting.length) {
+        if (!before?.length) void flush(conversation);
+        continue;
+      }
       const known = new Set(before?.map((turn) => turn.run.id));
       // A new request, a question and an ending are saved at once. Text that is still arriving can wait.
       if (waiting.some((turn) => turn.status !== "running" || !known.has(turn.run.id)))
@@ -125,7 +143,7 @@ export function trackConversation(account: string, details: ConversationDetails)
     details.id,
   );
   watch();
-  if (unwritten(details.id).length) void flush(details.id);
+  void flush(details.id);
 }
 
 /** Moves saved turns when a new conversation gets its lasting ID. */
@@ -161,6 +179,13 @@ function show(
 /** Reads a page of the turns this computer saved: the newest, or the ones before a turn. */
 export async function loadSavedTurns(account: string, conversation: string, before?: string) {
   if (!savedConversations.available() || !account) return;
+  if (!before) {
+    // The host can't use every name a conversation has here, and saves its turns under another one then.
+    const { sessionsById } = useSessionRegistry.getState();
+    const workspaceId = sessionsById[conversation]?.workspaceId ?? "";
+    const thread = await nativeSessionId({ account, workspaceId, conversationId: conversation });
+    if (thread !== conversation) await savedConversations.move(account, thread, conversation);
+  }
   const page = await savedConversations.page(account, conversation, before);
   show(conversation, page.turns, { hasOlder: page.hasOlder });
 }
@@ -221,9 +246,10 @@ export function followServerTurns(
   };
 }
 
-/** Follows a turn whose agent kept working while this window was closed or reloaded. */
-function resumeTurn(account: string, details: ConversationDetails, turn: ConversationTurn) {
+/** Shows a turn of this computer's host as it goes, from its beginning. */
+export function followTurn(account: string, details: ConversationDetails, turn: ConversationTurn) {
   const runId = turn.run.id;
+  if (followed.has(runId)) return;
   followed.add(runId);
   runStreamedLength.delete(runId);
   show(details.id, [{ ...turn, events: turn.events.slice(0, 1), nextSeq: 2, status: "running" }], {
@@ -241,9 +267,26 @@ function resumeTurn(account: string, details: ConversationDetails, turn: Convers
     },
     onError: () => {
       followed.delete(runId);
-      void endTurn(account, details, turn);
+      queueMicrotask(() => stop());
+      void showSavedTurn(account, details.id, runId).catch(() => undefined);
     },
   });
+}
+
+export const isFollowed = (runId: string) => followed.has(runId);
+
+/** Shows a turn of the host the way it was saved, when it is over. */
+export async function showSavedTurn(account: string, conversation: string, runId: string) {
+  const { turns } = await savedConversations.page(account, conversation);
+  const turn = turns.find(({ run }) => run.id === runId);
+  if (!turn || !turnIsOver(turn.status) || followed.has(runId)) return;
+  show(conversation, [turn], { newer: true });
+  const failed = turn.events.findLast(({ kind }) => kind === "failed");
+  syncRegistryStatus(
+    conversation,
+    turn.status === "failed" ? "needs_you" : "idle",
+    String(failed?.payload.error ?? ""),
+  );
 }
 
 /** Goes on with a turn of an agent on another computer. What was saved stays in sight until that one answers. */
@@ -277,51 +320,6 @@ async function resumeElsewhere(
   syncRegistryStatus(details.id, "needs_you", error);
 }
 
-/** Finds a turn this computer saved, starting at the newest. */
-async function savedTurn(account: string, conversation: string, run: StructuredRunDescriptor) {
-  await queue;
-  const startedAt = Date.parse(run.created_at ?? "") || 0;
-  let before: string | undefined;
-  for (;;) {
-    const page = await savedConversations.page(account, conversation, before);
-    const found = page.turns.find((turn) => turn.run.id === run.id);
-    const [oldest] = page.turns;
-    if (found || !page.hasOlder || !oldest || turnStartedAt(oldest) < startedAt) return found;
-    before = oldest.run.id;
-  }
-}
-
-const wasCutOff = ({ events }: ConversationTurn) =>
-  events.at(-1)?.payload.reason === interruptedReason;
-
-/**
- * Puts a turn that ran while no window was open into its conversation. `settleOpenTurns` then follows it by its run.
- * Answers whether the whole turn is saved, so doing it twice changes nothing.
- */
-export async function keepOwnTurn(
-  account: string,
-  details: ConversationDetails,
-  run: StructuredRunDescriptor,
-): Promise<boolean> {
-  const here = turnsOf(details.id).find((turn) => turn.run.id === run.id);
-  const turn = here ?? (await savedTurn(account, details.id, run));
-  if (!turn || wasCutOff(turn)) {
-    const timestamp = run.created_at ?? new Date().toISOString();
-    const opened: ConversationTurn = {
-      run,
-      events: [{ run_id: run.id, seq: 1, kind: "accepted", timestamp, payload: {} }],
-      nextSeq: 2,
-      status: "running",
-    };
-    const kept = await inOrder(() => savedConversations.save(account, details, [opened]));
-    if (here) show(details.id, [opened], { newer: true });
-    // The conversation was deleted, so there is nothing to put it in.
-    return kept === false;
-  }
-  // One that is shown here is saved a little later.
-  return turnIsOver(turn.status) && (!here || written.get(run.id) === here);
-}
-
 async function endTurn(account: string, details: ConversationDetails, turn: ConversationTurn) {
   const shown = turnsOf(details.id).find((item) => item.run.id === turn.run.id);
   const ended = interruptedTurn(shown ?? turn, new Date().toISOString());
@@ -332,8 +330,8 @@ async function endTurn(account: string, details: ConversationDetails, turn: Conv
 }
 
 /**
- * Picks up the turns that were open when Misty last closed. Agents that still work are followed,
- * and the rest are ended, so no device shows them as working.
+ * Picks up the turns of agents on other computers that were open when Misty last closed, and ends the ones an older
+ * Misty left open here. What this computer's host runs is followed by `followThreads`.
  */
 export function settleOpenTurns(account: string): Promise<void> {
   // Two at once would both follow the same turn, and it would say everything twice.
@@ -343,15 +341,18 @@ export function settleOpenTurns(account: string): Promise<void> {
 
 async function settle(account: string): Promise<void> {
   if (!savedConversations.available()) return;
+  // Without an answer it isn't known what still runs here.
+  const open = await threads.open().catch(() => undefined);
+  const runsHere = new Set(open?.tickets.map(({ id }) => id));
   for (const { details, turn } of await savedConversations.unfinished(account)) {
     const here = turnsOf(details.id).find((item) => item.run.id === turn.run.id);
     const { activeRunId } =
       useWorkspaceStructuredSessionStore.getState().sessions[details.id] ?? {};
     // A page that shows the conversation may have read the turn already. That doesn't follow it yet.
     if (here && (turnIsOver(here.status) || activeRunId === turn.run.id)) continue;
-    if (followed.has(turn.run.id)) continue;
     const folder = parseRemoteFolder(details.folder);
     if (folder) {
+      if (followed.has(turn.run.id)) continue;
       // Its computer may be away for long, and the other turns don't wait for that.
       const session = await nativeSessionId({
         account,
@@ -359,18 +360,16 @@ async function settle(account: string): Promise<void> {
         conversationId: details.id,
       });
       void resumeElsewhere(account, details, turn, { folder, session });
-      continue;
+    } else if (open?.account === account && !runsHere.has(turn.run.id)) {
+      await endTurn(account, details, turn);
     }
-    const state = await readRunState(turn.run.id).catch(() => undefined);
-    if (state === "missing") await endTurn(account, details, turn);
-    else if (state) resumeTurn(account, details, turn);
   }
 }
 
 /** For tests. */
 export function resetSessionSaving() {
   for (const timer of timers.values()) clearTimeout(timer);
-  for (const kept of [tracked, written, timers, followed]) kept.clear();
+  for (const kept of [tracked, written, timers, described, followed, keptByHost]) kept.clear();
   stopWatching?.();
   stopWatching = undefined;
   queue = Promise.resolve();

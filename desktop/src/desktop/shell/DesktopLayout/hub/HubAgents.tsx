@@ -17,7 +17,7 @@ export function HubAgents({ at, row }: { at?: HubSectionId; row?: string }) {
           <EngineSection />
         </SettingsPageScope.Provider>
       </HubSection>
-      <HubSection id="engines-clis" title="Installed">
+      <HubSection id="engines-clis">
         <ClisSection />
       </HubSection>
       <HubSection id="engines-channels">

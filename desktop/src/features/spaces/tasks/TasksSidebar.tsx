@@ -27,6 +27,7 @@ import {
   NavRow,
   NavRowLabel,
   OverflowFadeText,
+  RowTools,
   Text,
 } from "@misty/ui";
 import { spaceNavigationName } from "@/features/spaces";
@@ -71,7 +72,7 @@ function MorePlaces({ s, shown }: { s: TasksPageState; shown: readonly SpacePlac
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <NavRow className="gap-(--ui-row-gap)">
+        <NavRow compact className="gap-(--ui-row-gap)">
           <span className={sidebarMarkSlotClass}>
             <Ellipsis aria-hidden="true" />
           </span>
@@ -135,13 +136,43 @@ function SpacePlaces({ s }: { s: TasksPageState }) {
   );
 }
 
+/** Compact section heading for Tasks matching Agents' Projects header. */
+export function TasksSidebarSectionBar({ s }: { s: TasksPageState }) {
+  return (
+    <div className="mx-2 flex h-(--ui-heading-height) shrink-0 items-center justify-between gap-1 px-(--ui-row-inset)">
+      <Text as="h2" bare size="caption" tone="muted" weight="medium" className="opacity-70">
+        Tasks
+      </Text>
+      <div className="flex items-center opacity-70">
+        <RowTools reveal="always">
+          <IconButton label="Search" shortcut="/" onClick={() => s.setFinding(true)}>
+            <Search />
+          </IconButton>
+          {s.mayAdd ? (
+            <IconButton label="New task" shortcut="C" onClick={() => s.startTask()}>
+              <SquarePen />
+            </IconButton>
+          ) : null}
+        </RowTools>
+      </div>
+    </div>
+  );
+}
+
 /** The top of the page's sidebar: the Space, a search and a new task. */
-export function TasksSidebarBar({ s }: { s: TasksPageState }) {
+export function TasksSidebarBar({
+  s,
+  hideCollapse = false,
+}: {
+  s: TasksPageState;
+  hideCollapse?: boolean;
+}) {
   return (
     <FramedBar
       aria-label="Current Space"
       size="main"
       className="px-2"
+      data-misty-window-drag-block="true"
       start={
         <Text weight="semibold" size="control" className="min-w-0 pl-(--ui-icon-inset)">
           <OverflowFadeText>{spaceNavigationName(s.space)}</OverflowFadeText>
@@ -157,9 +188,11 @@ export function TasksSidebarBar({ s }: { s: TasksPageState }) {
             <SquarePen />
           </IconButton>
         ) : null}
-        <IconButton label="Hide sidebar" shortcut="[" onClick={tasksSidebar.toggle}>
-          <PanelLeft />
-        </IconButton>
+        {!hideCollapse ? (
+          <IconButton label="Hide sidebar" shortcut="[" onClick={tasksSidebar.toggle}>
+            <PanelLeft />
+          </IconButton>
+        ) : null}
       </div>
     </FramedBar>
   );
@@ -170,17 +203,24 @@ export function TasksSidebar({
   s,
   a,
   reviews,
+  flush = false,
 }: {
   s: TasksPageState;
   a: TaskPageActions;
   /** Whether there are repositories whose pull requests can be listed. */
   reviews: boolean;
+  /** Removes top padding when placed directly under `TasksSidebarSectionBar`. */
+  flush?: boolean;
 }) {
   const unread = inboxUnread(s.work.inbox);
   return (
     <nav
       aria-label="Tasks"
-      className="flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto px-2 pt-2 pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className={
+        flush
+          ? "flex min-h-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto px-2 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          : "flex min-h-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto px-2 pt-2 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      }
     >
       <div className={chatSectionClass}>
         {ownPlaces

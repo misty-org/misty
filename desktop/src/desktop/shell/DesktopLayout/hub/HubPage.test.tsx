@@ -38,10 +38,9 @@ vi.mock("./hub_device", async (original) => ({
   useHubDevices: () => hub.devices,
 }));
 vi.mock("./HubAgents", () => ({ HubAgents: ({ at }: { at?: string }) => <p>Agents {at}</p> }));
-vi.mock("./HubDevices", () => ({
-  HubDevices: ({ at }: { at?: string }) => <p>Devices {at}</p>,
+vi.mock("./HubSettings", () => ({
+  HubSettings: ({ area }: { area: string }) => <p>Settings {area}</p>,
 }));
-vi.mock("./HubServer", () => ({ HubServer: () => <p>The server</p> }));
 
 import { HubPage } from "./HubPage";
 
@@ -176,9 +175,11 @@ it("won't add a repo the scan blocks", async () => {
 });
 
 it("opens each part at its own address", () => {
-  openAt("/hub?part=devices&at=mobile-pairing");
-  expect(screen.getByText("Devices mobile-pairing")).toBeTruthy();
+  openAt("/hub?part=health");
+  expect(screen.getByText("Settings health")).toBeTruthy();
   expect(screen.queryByRole("button", { name: /Device/ })).toBeNull();
+  expect(screen.queryByRole("radio", { name: "Devices" })).toBeNull();
+  expect(screen.queryByRole("radio", { name: "Server" })).toBeNull();
   fireEvent.click(screen.getByRole("radio", { name: "Agents" }));
   expect(screen.getByTestId("at").textContent).toBe("/hub?part=agents");
 });

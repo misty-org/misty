@@ -7,9 +7,9 @@ export const bottomBarItemIds = [
   "awake",
   "resources",
   "machines",
-  "attention",
   "permissions",
-  "agents",
+  "devices",
+  "server-status",
   "connection",
   "presence",
   "sidebar",
@@ -28,7 +28,7 @@ export interface BottomBarLayout {
 const scope = "bottom-bar";
 export const bottomBarDefaults: BottomBarLayout = {
   start: ["usage"],
-  end: ["zoom", "permissions", "agents", "attention"],
+  end: ["zoom", "permissions", "devices", "server-status"],
   known: [...bottomBarItemIds],
 };
 

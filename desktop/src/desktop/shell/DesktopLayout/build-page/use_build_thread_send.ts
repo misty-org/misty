@@ -1,6 +1,11 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { notify } from "@misty/ui";
 import type { EngineRunFile, TerminalAgentId } from "@/features/agents";
+import {
+  seedEngineChoices,
+  useComposerChoices,
+  useEngineLastModels,
+} from "@/features/agents/composer_controls";
 import { hostLabel } from "@/features/remote-projects";
 import { getWorktreeDefaults } from "@/features/settings";
 import { invoke } from "@/native/invoke";
@@ -335,6 +340,13 @@ export function useBuildThreadSender({
           });
         } else {
           updateBuildThread(scope, thread.id, { engine: selectedEngine });
+        }
+
+        const chosenModel = useComposerChoices.getState().byConversation[thread.id]?.model;
+        if (chosenModel) {
+          useEngineLastModels.getState().remember(selectedEngine, chosenModel);
+        } else if (!thread.started) {
+          seedEngineChoices(account, thread.id, selectedEngine);
         }
 
         const delivery: DeferredDelivery = {

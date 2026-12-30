@@ -745,7 +745,7 @@ fn waits_for(
     if let Some(what) = waits::what_for(db, account, conversation)? {
         return Ok(Some(format!("Waits for {what}.")));
     }
-    let helped = !control.helpers.working_for(conversation).is_empty()
+    let helped = !control.chat_agents(conversation).is_empty()
         || control
             .agent_runs
             .all()

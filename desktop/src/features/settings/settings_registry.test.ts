@@ -1,5 +1,6 @@
 import "@/setup/settings_sections";
 import { describe, expect, it } from "vitest";
+import type { DeviceSection } from "@/shared/lib/devices_dialog";
 import { hubSections, isHubSection, type HubSection } from "@/shared/lib/hub_route";
 import type { HubPart } from "@/shared/lib/hub_route";
 import { settingDefinitions } from "./device-preferences/registry";
@@ -38,7 +39,7 @@ describe("settings routing", () => {
       expect(searchSettings(keyword).some((item) => item.page === "source-control")).toBe(true);
   });
   it("finds what moved to the Hub, and keeps none of it here", () => {
-    const moved: Record<string, HubSection> = {
+    const moved: Record<string, HubSection | DeviceSection | "server"> = {
       simulator: "device-hub",
       xcode: "device-hub",
       "pair phone": "mobile-pairing",

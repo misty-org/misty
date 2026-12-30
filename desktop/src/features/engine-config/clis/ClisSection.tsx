@@ -1,16 +1,15 @@
 import { openExternalLink } from "@/shared/platform/open_external_link";
-import { BookOpen, Download, Layers, LogOut, MoreHorizontal, RefreshCw } from "lucide-react";
+import { BookOpen, Download, Layers, LogOut, RefreshCw } from "lucide-react";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { DesktopSettingsRow, DesktopSettingsSection } from "@/features/settings";
 import {
   AgentLogo,
   Button,
-  DropdownMenu,
-  DropdownMenuContent,
+  DisclosureButton,
   MenuItem,
-  MenuTrigger,
   PaneLoading,
   Progress,
+  StateMark,
   Text,
   Tooltip,
   notify,
@@ -177,6 +176,19 @@ function TerminalAgentRow({ agent }: { agent: (typeof OTHER_AGENT_HELP)[number] 
         label={agent.name}
         leading={<AgentRowLogo id={agent.id} name={agent.name} />}
         description={description}
+        menu={
+          <>
+            {managed ? (
+              <MenuItem
+                icon={Layers}
+                label="Versions"
+                disabled={installing}
+                onSelect={() => setVersionsOpen(true)}
+              />
+            ) : null}
+            <MenuItem icon={BookOpen} label="Docs" onSelect={() => openDocs(agent.docs)} />
+          </>
+        }
       >
         {managed ? (
           <Button
@@ -191,20 +203,6 @@ function TerminalAgentRow({ agent }: { agent: (typeof OTHER_AGENT_HELP)[number] 
             Docs
           </Button>
         )}
-        <DropdownMenu>
-          <MenuTrigger label={`${agent.name} actions`} iconOnly icon={MoreHorizontal} />
-          <DropdownMenuContent align="end">
-            {managed ? (
-              <MenuItem
-                icon={Layers}
-                label="Versions"
-                disabled={installing}
-                onSelect={() => setVersionsOpen(true)}
-              />
-            ) : null}
-            <MenuItem icon={BookOpen} label="Docs" onSelect={() => openDocs(agent.docs)} />
-          </DropdownMenuContent>
-        </DropdownMenu>
       </DesktopSettingsRow>
       {versionsOpen ? (
         <CliVersionDialog engine={agent.id} onClose={() => setVersionsOpen(false)} />
@@ -256,6 +254,12 @@ function CliRow({ engine }: { engine: EngineId }) {
     action = <SignInButton onSignIn={setSigningIn} />;
   }
 
+  const ready =
+    status?.installed === true &&
+    !update &&
+    (engine === "gemini" || signIn === null || signIn.signedIn === true);
+  const waiting = status?.installed === true && (update || canSignIn);
+
   return (
     <>
       <DesktopSettingsRow
@@ -277,15 +281,8 @@ function CliRow({ engine }: { engine: EngineId }) {
             />
           )
         }
-      >
-        {checking ? (
-          <PaneLoading label={`Checking ${name}`} what="the check" row onRetry={refresh} />
-        ) : (
-          action
-        )}
-        <DropdownMenu>
-          <MenuTrigger label={`${name} actions`} iconOnly icon={MoreHorizontal} />
-          <DropdownMenuContent align="end">
+        menu={
+          <>
             {managed ? (
               <>
                 <MenuItem
@@ -315,8 +312,23 @@ function CliRow({ engine }: { engine: EngineId }) {
               onSelect={() => openDocs(ENGINE_DOCS_URLS[engine])}
             />
             <MenuItem icon={RefreshCw} label="Check again" disabled={loading} onSelect={refresh} />
-          </DropdownMenuContent>
-        </DropdownMenu>
+          </>
+        }
+      >
+        {checking ? (
+          <PaneLoading label={`Checking ${name}`} what="the check" row onRetry={refresh} />
+        ) : (
+          <>
+            {ready ? <StateMark kind="done" label={`${name} ready`} /> : null}
+            {waiting ? (
+              <StateMark
+                kind="waiting"
+                label={update ? `${name} update required` : `${name} needs sign-in`}
+              />
+            ) : null}
+            {action}
+          </>
+        )}
       </DesktopSettingsRow>
       <SignInDialog
         request={signingIn ? { engine, ...signingIn } : null}
@@ -337,16 +349,26 @@ function CliRow({ engine }: { engine: EngineId }) {
 }
 
 export function ClisSection() {
+  const [showMore, setShowMore] = useState(false);
   return (
     <>
-      {OFFERED_ENGINES.map((engine) => (
-        <CliRow key={engine} engine={engine} />
-      ))}
-      <DesktopSettingsSection title="More agents">
-        {OTHER_AGENT_HELP.map((agent) => (
-          <TerminalAgentRow key={agent.id} agent={agent} />
+      <DesktopSettingsSection title="Installed" section="engines-clis">
+        {OFFERED_ENGINES.map((engine) => (
+          <CliRow key={engine} engine={engine} />
         ))}
       </DesktopSettingsSection>
+      <DisclosureButton open={showMore} onClick={() => setShowMore((open) => !open)}>
+        {showMore
+          ? "Hide more terminal agents"
+          : `Show ${OTHER_AGENT_HELP.length} more terminal agents`}
+      </DisclosureButton>
+      {showMore ? (
+        <DesktopSettingsSection title="More terminal agents" section="engines-more">
+          {OTHER_AGENT_HELP.map((agent) => (
+            <TerminalAgentRow key={agent.id} agent={agent} />
+          ))}
+        </DesktopSettingsSection>
+      ) : null}
     </>
   );
 }

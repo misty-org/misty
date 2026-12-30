@@ -33,16 +33,8 @@ export interface PlanDecided {
   continueInAuto: boolean;
 }
 
-export const answerHere = (
-  runId: string,
-  requestId: string,
-  decision: ApprovalDecision,
-  byUser?: string,
-) =>
-  invoke<void>(
-    "engine_answer_approval",
-    byUser ? { runId, requestId, decision, byUser } : { runId, requestId, decision },
-  );
+export const answerHere = (runId: string, requestId: string, decision: ApprovalDecision) =>
+  invoke<void>("engine_answer_approval", { runId, requestId, decision });
 
 const local: TurnAnswers = {
   mayAnswer: () => true,

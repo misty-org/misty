@@ -151,41 +151,12 @@ pub async fn engine_answer_approval<R: tauri::Runtime>(
     run_id: String,
     request_id: String,
     decision: serde_json::Value,
-    by_user: Option<String>,
 ) -> Result<(), String> {
     person_window(&webview)?;
     if !super::runs::is_live(&run_id) {
         return Err("That turn has ended.".into());
     }
-    let by = answerer(by_user.as_deref());
-    super::live_runs::answer_approval(&run_id, &request_id, decision, by).await
-}
-
-pub(crate) fn answerer(by_user: Option<&str>) -> Option<&str> {
-    by_user.map(str::trim).filter(|id| {
-        !id.is_empty()
-            && id.len() <= 128
-            && id
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
-    })
-}
-
-#[tauri::command]
-pub async fn engine_steer<R: tauri::Runtime>(
-    webview: tauri::Webview<R>,
-    run_id: String,
-    text: String,
-    message_id: String,
-) -> Result<bool, String> {
-    person_window(&webview)?;
-    let text = text.trim().to_owned();
-    if text.is_empty() || !super::runs::is_live(&run_id) {
-        return Ok(false);
-    }
-    super::live_runs::steer(&run_id, text, &message_id)
-        .await
-        .unwrap_or(Ok(false))
+    super::tickets::answer_approval(&run_id, &request_id, decision).await
 }
 
 #[tauri::command]
@@ -194,7 +165,7 @@ pub async fn engine_force_stop<R: tauri::Runtime>(
     run_id: String,
 ) -> Result<bool, String> {
     person_window(&webview)?;
-    Ok(super::core_runner::force_stop(&run_id))
+    super::tickets::force_stop(&run_id).await
 }
 
 #[tauri::command]
@@ -203,7 +174,7 @@ pub async fn engine_stop_unresponsive<R: tauri::Runtime>(
     run_id: String,
 ) -> Result<bool, String> {
     person_window(&webview)?;
-    Ok(super::core_runner::unresponsive(&run_id))
+    Ok(super::tickets::unresponsive(&run_id))
 }
 
 #[derive(serde::Serialize)]
@@ -334,7 +305,7 @@ pub async fn engine_context_usage<R: tauri::Runtime>(
     if engine != "claude" {
         return Ok(None);
     }
-    if let Some(answer) = super::live_runs::context_usage(&account, &conversation).await {
+    if let Some(answer) = super::tickets::context_usage(&account, &conversation).await {
         return Ok(Some(super::slash::claude::breakdown_of(&answer)));
     }
     let context = chat_context(&state, account, conversation, engine, folder).await?;

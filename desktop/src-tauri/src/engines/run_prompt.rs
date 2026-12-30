@@ -142,10 +142,18 @@ pub(crate) fn attached_files_dir(run_id: &str) -> PathBuf {
         .join(if name.is_empty() { "run".into() } else { name })
 }
 
-pub(crate) fn sweep_attached_files() {
-    let _ = misty_core::files::fs::remove_dir_all(
-        crate::engines::support::paths::app_home().join("attached-files"),
-    );
+/// Deletes the files of all runs but these.
+pub(super) fn sweep_attached_files(keep: &[String]) {
+    let keep: Vec<PathBuf> = keep.iter().map(|run| attached_files_dir(run)).collect();
+    let all = crate::engines::support::paths::app_home().join("attached-files");
+    let Ok(entries) = misty_core::files::fs::read_dir(all) else {
+        return;
+    };
+    for path in entries.flatten().map(|entry| entry.path()) {
+        if !keep.contains(&path) {
+            let _ = misty_core::files::fs::remove_dir_all(path);
+        }
+    }
 }
 
 pub(super) fn save_files(attachments: &Value, run_id: &str) -> Vec<PathBuf> {

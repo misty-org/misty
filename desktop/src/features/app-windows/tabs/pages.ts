@@ -3,7 +3,7 @@ import {
   activeLayoutView,
   layoutTabs,
 } from "@/features/app-windows/panes/layout_tabs";
-import { dockTreeViews, mapDockLeaf } from "@/features/app-windows/panes/dock_tree";
+import { dockLeaves, dockTreeViews, mapDockLeaf } from "@/features/app-windows/panes/dock_tree";
 import { workspaceViewHasUnsavedChanges } from "@/features/app-windows/recovery/unsaved_changes";
 import { desktopPageFromRoute, isLibraryPath } from "./route_surface";
 import type { WorkspaceLayout, WorkspaceTab, WorkspaceView } from "./workspace_views";
@@ -11,7 +11,6 @@ import type { WorkspaceLayout, WorkspaceTab, WorkspaceView } from "./workspace_v
 export type MistyPage =
   | "work"
   | "bots"
-  | "office"
   | "automations"
   | "tasks"
   | "chats"
@@ -26,7 +25,6 @@ export function pageOfRoute(route: string): MistyPage {
   const page = desktopPageFromRoute(path);
   if (
     page === "bots" ||
-    page === "office" ||
     page === "automations" ||
     page === "calendar" ||
     page === "browser" ||
@@ -71,6 +69,84 @@ function shownView(tab: WorkspaceTab): WorkspaceView | undefined {
   const active = activeLayoutView(tab);
   if (active && !active.placeholder) return active;
   return dockTreeViews(tab.root).find((view) => !view.placeholder);
+}
+
+/** Which top-level page a workspace tab belongs to, by its focused or first non-placeholder view. */
+export function pageOfTab(tab: WorkspaceTab): MistyPage | null {
+  const shown = shownView(tab);
+  return shown ? pageOfRoute(shown.route) : null;
+}
+
+const BUILD_TAB_PAGES: ReadonlySet<MistyPage> = new Set(["work", "bots", "tasks", "automations"]);
+
+/** Whether two pages share the same tab strip. */
+export function sameTabStrip(left: MistyPage | null, right: MistyPage | null): boolean {
+  return (
+    left !== null &&
+    right !== null &&
+    (left === right || (BUILD_TAB_PAGES.has(left) && BUILD_TAB_PAGES.has(right)))
+  );
+}
+
+/**
+ * Ensures every split pane holds at most one view (no nested tab bars inside split panes) by
+ * promoting any extra views in a pane into their own tabs of the same page, while keeping
+ * non-tabbed pages (Browser, Files) to a single tab.
+ */
+export function unpackNestedPaneViews(layout: WorkspaceLayout): WorkspaceLayout {
+  const tabs = layoutTabs(layout);
+  let changed = false;
+  const unpacked: WorkspaceTab[] = [];
+
+  for (const tab of tabs) {
+    const extras: WorkspaceView[] = [];
+    let root = tab.root;
+    for (const pane of dockLeaves(tab.root)) {
+      if (pane.views.length <= 1) continue;
+      const keep = pane.views.find((view) => view.id === pane.activeViewId) ?? pane.views[0]!;
+      const rest = pane.views.filter((view) => view.id !== keep.id && !view.placeholder);
+      extras.push(...rest);
+      changed = true;
+      root = mapDockLeaf(root, pane.id, (leaf) => ({
+        ...leaf,
+        views: [keep],
+        activeViewId: keep.id,
+      }));
+    }
+    unpacked.push(root === tab.root ? tab : { ...tab, root });
+    for (const extra of extras) {
+      unpacked.push({
+        id: `layout:${extra.id}`,
+        root: {
+          type: "leaf",
+          id: `pane:unpacked:${extra.id}`,
+          views: [extra],
+          activeViewId: extra.id,
+        },
+        focusedPaneId: `pane:unpacked:${extra.id}`,
+      });
+    }
+  }
+
+  // Keep non-tabbed pages (Browser, Files) to one tab.
+  const seenSingleton = new Set<MistyPage>();
+  const deduped = unpacked.filter((tab) => {
+    const page = pageOfTab(tab);
+    if (!page || pageHasTabs(page)) return true;
+    if (seenSingleton.has(page)) {
+      changed = true;
+      return false;
+    }
+    seenSingleton.add(page);
+    return true;
+  });
+
+  if (!changed) return layout;
+  const active =
+    layout.activeTabId && deduped.some((tab) => tab.id === layout.activeTabId)
+      ? layout.activeTabId
+      : deduped[0]?.id;
+  return active ? activateTab({ ...layout, tabs: deduped }, active) : layout;
 }
 
 /** Moves the tabs of a page opened twice into the pane in front, behind what it shows. */

@@ -279,11 +279,9 @@ impl RemoteControl {
             run_id: turn.run_id.clone(),
             mcp_token: turn.token.clone(),
             session_id: turn.run_id.clone(),
-            title: question.text.clone(),
             family_id: granted.family_id,
             parent_run_id: config.job_id.clone(),
             space_ids: granted.spaces,
-            runs_here: true,
             ..TrackedRun::default()
         });
         Ok(HostMcpServer::mcp_config_for(port, &turn.token))

@@ -204,7 +204,7 @@ fn in_order(job: impl FnOnce() + Send + 'static) {
         .send(Box::new(job));
 }
 
-pub(super) fn note_start<R: Runtime>(app: &AppHandle<R>, run_id: &str, body: &Value) {
+pub(crate) fn note_start<R: Runtime>(app: &AppHandle<R>, run_id: &str, body: &Value) {
     session_started();
     let Some(store) = store_if_ready(app) else {
         return;

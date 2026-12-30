@@ -104,6 +104,7 @@ export {
   setContentBackdropFile,
   setContentBackdropIdlePauseSeconds,
   setContentBackdropOpacity,
+  triggerScreensaverPreview,
   useContentBackdrop,
 } from "./settings/content_backdrop_store";
 

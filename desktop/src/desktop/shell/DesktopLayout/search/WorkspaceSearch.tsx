@@ -60,7 +60,8 @@ export function WorkspaceSearch({
     <Dialog open={open} onOpenChange={(next) => setOpen(next)}>
       <DialogContent
         placement="top"
-        className="max-w-220 gap-0 overflow-hidden p-0"
+        hideClose
+        className="max-w-200 gap-0 overflow-hidden p-0"
         aria-describedby={undefined}
         onEscapeKeyDown={(event) => {
           if (back.current?.()) event.preventDefault();

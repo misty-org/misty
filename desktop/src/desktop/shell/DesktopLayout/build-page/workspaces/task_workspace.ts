@@ -1,6 +1,8 @@
-import { useProjectRepositoryStore } from "@/features/spaces";
+import { peekSpaceResource, useProjectRepositoryStore } from "@/features/spaces";
 import { openTool } from "@/features/agents/tool_host";
 import { requestOpenRoute } from "@/shared/lib/open_route";
+import type { SpaceProject } from "@misty/work/tasks/project_types";
+import { canonicalRepoKey } from "@misty/work/tasks/team_source";
 import {
   buildThreadPath,
   createBuildThread,
@@ -8,8 +10,12 @@ import {
   type BuildThread,
   type BuildThreadsState,
 } from "@/desktop/shell/DesktopLayout/build-page/build_threads";
+import { cachedFolderRemoteKey } from "@/desktop/shell/DesktopLayout/build-page/linked_projects";
 import { takeFolderPlace } from "@/desktop/shell/DesktopLayout/build-page/machine/run_place";
-import { updateLocalRepository } from "@/desktop/shell/DesktopLayout/build-page/repository_registry";
+import {
+  getLocalRepositories,
+  updateLocalRepository,
+} from "@/desktop/shell/DesktopLayout/build-page/repository_registry";
 import { admitLocalFolder } from "@/desktop/shell/DesktopLayout/build-page/RepositoryTreeSection";
 import { pickWorkspaceDirectory } from "@/desktop/shell/DesktopLayout/build-page/workspaces_helpers";
 import { sourceBranch, sourceName } from "@misty/work/workspaces/workspace_name";
@@ -20,7 +26,35 @@ interface Owner {
   account: string;
   scope: string;
 }
-type TaskSource = { id: string; key: string; title: string; teamId: string };
+type TaskSource = {
+  id: string;
+  key: string;
+  title: string;
+  teamId: string;
+  projectId?: string;
+  spaceId?: string;
+};
+
+function checkoutForSpaceProject(
+  scope: string,
+  spaceId: string | undefined,
+  projectId: string | undefined,
+): string | undefined {
+  if (!spaceId || !projectId) return undefined;
+  const repos = getLocalRepositories(scope).filter(
+    (repo) => !repo.hidden && repo.executionHostId === "local",
+  );
+  const manual = repos.find((repo) => repo.linkedSpaceProjects?.[spaceId] === projectId);
+  if (manual) return manual.path;
+  const projects = peekSpaceResource<SpaceProject[]>(`tasks:projects:${spaceId}`);
+  const project = projects?.find((item) => item.id === projectId);
+  const targetKey = canonicalRepoKey(project?.repository_url);
+  if (!targetKey) return undefined;
+  return repos.find(
+    (repo) =>
+      repo.linkedSpaceProjects?.[spaceId] !== "" && cachedFolderRemoteKey(repo.path) === targetKey,
+  )?.path;
+}
 
 const titleOf = (key: string, title: string) =>
   title.toLowerCase().startsWith(key.toLowerCase()) ? title : `${key} ${title}`;
@@ -75,14 +109,13 @@ export function taskWorkspaceActions(
         const route = existing?.();
         if (route) return requestOpenRoute(route);
         const { byProjectId } = useProjectRepositoryStore.getState();
-        void startThread(
-          owner,
-          Object.hasOwn(byProjectId, task.teamId) ? byProjectId[task.teamId] : undefined,
-          {
-            title: titleOf(task.key, task.title),
-            task: { id: task.id, teamId: task.teamId },
-          },
-        );
+        const checkout =
+          checkoutForSpaceProject(scope, task.spaceId, task.projectId) ??
+          (Object.hasOwn(byProjectId, task.teamId) ? byProjectId[task.teamId] : undefined);
+        void startThread(owner, checkout, {
+          title: titleOf(task.key, task.title),
+          task: { id: task.id, teamId: task.teamId },
+        });
       },
     };
   };

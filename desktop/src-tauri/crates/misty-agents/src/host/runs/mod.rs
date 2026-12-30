@@ -7,12 +7,6 @@
 )]
 pub(in crate::host) mod agent_models;
 pub(in crate::host) mod agent_runs;
-#[allow(
-    clippy::disallowed_methods,
-    clippy::disallowed_types,
-    reason = "asks whether a chat's folder is still there"
-)]
-pub(in crate::host) mod chat_turns;
 pub(in crate::host) mod engines;
 #[allow(
     clippy::disallowed_methods,

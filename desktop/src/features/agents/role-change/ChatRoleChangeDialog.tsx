@@ -200,8 +200,7 @@ export function ChatRoleChangeDialog({
           ) : (
             <div className="flex min-w-0 flex-col gap-4">
               <Text as="p" bare size="meta" tone="muted" wrap className="m-0">
-                Choose how “{title}” acts in Build and the Office. You can undo right after
-                converting.
+                Choose how “{title}” acts in Build. You can undo right after converting.
               </Text>
 
               <ChoiceGroup<ChatRoleKind>

@@ -5,6 +5,7 @@ import {
   CircleDot,
   Folder,
   GitPullRequest,
+  Link2,
   Pencil,
   Pin,
   PinOff,
@@ -13,8 +14,13 @@ import {
 } from "lucide-react";
 import {
   IconButton,
+  MenuCheckItem,
   MenuItem,
   MenuSeparator,
+  MenuSubmenu,
+  NavBranch,
+  NavList,
+  NavRow,
   NavRowEnd,
   NavRowFold,
   NavRowLabel,
@@ -23,14 +29,15 @@ import {
   RowItem,
   RowTools,
   Text,
+  type WorkbenchRow,
 } from "@misty/ui";
+import type { SpaceProject } from "@misty/work/tasks/project_types";
 import type { OpenPlace } from "@/desktop/shell/DesktopLayout/navbar/space_navigation";
 import type { TerminalAgentId } from "@/features/agents";
 import type { UnifiedSessionStatus } from "@/features/sessions";
 import type { BuildCheckoutMode, BuildThread } from "./build_threads";
 import type { BuildSidebarThreadNode } from "./build_thread_tree";
 import { BuildThreadTreeBranch } from "./BuildSidebarTreeBranch";
-import { NewThreadModelPopover } from "./NewThreadModelPopover";
 import type { LocalRepositoryEntry } from "./repository_registry";
 import { ShareWorkspaceItem } from "./shared/ShareWorkspaceItem";
 import { StatusDot } from "./BuildThreadRow";
@@ -64,6 +71,10 @@ export const BuildFolderGroup = memo(function BuildFolderGroup({
   onToggleFold,
   onRenameFolder,
   onRemoveFolder,
+  sharedRows = [],
+  linkedSpaceProjects = [],
+  allSpaceProjects = [],
+  onLinkSpaceProject,
 }: {
   scope: string;
   repo: LocalRepositoryEntry;
@@ -94,10 +105,16 @@ export const BuildFolderGroup = memo(function BuildFolderGroup({
   onToggleFold(): void;
   onRenameFolder(): void;
   onRemoveFolder(): void;
+  /** Multiplayer Shared Workspaces folded directly under this repo. */
+  sharedRows?: readonly WorkbenchRow[];
+  /** Active-Space projects currently linked to this repo. */
+  linkedSpaceProjects?: readonly SpaceProject[];
+  /** All active-Space projects available for manual linking. */
+  allSpaceProjects?: readonly SpaceProject[];
+  /** Manually link (`projectId`), unlink (`""`), or reset to auto-match (`null`). */
+  onLinkSpaceProject?(projectId: string | null): void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [pickerMode, setPickerMode] = useState<BuildCheckoutMode>("local");
   const open = !repo.folded;
 
   const nodes = useMemo<readonly BuildSidebarThreadNode[]>(() => {
@@ -120,11 +137,6 @@ export const BuildFolderGroup = memo(function BuildFolderGroup({
     });
   }, [statusByThread, threadTree, threads]);
 
-  const openNewThreadPicker = (mode: BuildCheckoutMode) => {
-    setPickerMode(mode);
-    setPickerOpen(true);
-  };
-
   let folderStatus: UnifiedSessionStatus = "idle";
   for (const node of nodes) {
     if (node.subtreeStatus === "needs_you") {
@@ -136,12 +148,12 @@ export const BuildFolderGroup = memo(function BuildFolderGroup({
 
   const folderActions = () => (
     <>
-      <MenuItem icon={Plus} label="New thread" onSelect={() => openNewThreadPicker("local")} />
+      <MenuItem icon={Plus} label="New thread" onSelect={() => onNewThread("local")} />
       {repo.isGit ? (
         <MenuItem
           icon={GitBranch}
           label="New worktree thread"
-          onSelect={() => openNewThreadPicker("worktree")}
+          onSelect={() => onNewThread("worktree")}
         />
       ) : null}
       {repo.isGit && repo.executionHostId === "local" ? (
@@ -176,6 +188,28 @@ export const BuildFolderGroup = memo(function BuildFolderGroup({
           isGit={repo.isGit}
         />
       ) : null}
+      {onLinkSpaceProject && allSpaceProjects.length > 0 ? (
+        <MenuSubmenu icon={Link2} label="Space project">
+          {allSpaceProjects.map((project) => {
+            const linked = linkedSpaceProjects.some((item) => item.id === project.id);
+            return (
+              <MenuCheckItem
+                key={project.id}
+                label={project.name}
+                checked={linked}
+                closeOnSelect
+                onCheckedChange={() => onLinkSpaceProject(linked ? "" : project.id)}
+              />
+            );
+          })}
+          {linkedSpaceProjects.length > 0 ? (
+            <>
+              <MenuSeparator />
+              <MenuItem label="Unlink" onSelect={() => onLinkSpaceProject("")} />
+            </>
+          ) : null}
+        </MenuSubmenu>
+      ) : null}
       <MenuSeparator />
       <MenuItem icon={Trash2} label="Remove from list" danger onSelect={onRemoveFolder} />
     </>
@@ -185,13 +219,15 @@ export const BuildFolderGroup = memo(function BuildFolderGroup({
     isThreadChildrenOpen ?? ((node: BuildSidebarThreadNode) => !node.thread?.childrenFolded);
   const toggleChildren = onToggleThreadChildren ?? (() => {});
 
+  const hasEntries = nodes.length > 0 || sharedRows.length > 0;
+
   return (
     <div className="flex flex-col">
       <RowItem hover="row" tone="chrome" data-build-folder={repo.id} className="group/nav-row">
         <Pressable
           type="button"
           className="flex min-w-0 items-center gap-(--ui-row-gap) self-stretch text-left text-control after:absolute after:inset-0 after:rounded-md after:content-['']"
-          onClick={() => (nodes.length ? onOpenFolder() : openNewThreadPicker("local"))}
+          onClick={() => (nodes.length ? onOpenFolder() : onNewThread("local"))}
           aria-label={hostTag ? `${repo.name}, ${hostTag}` : repo.name}
         >
           <span className="flex shrink-0 items-center justify-center">
@@ -201,9 +237,7 @@ export const BuildFolderGroup = memo(function BuildFolderGroup({
             {repo.name}
           </NavRowLabel>
         </Pressable>
-        {nodes.length > 0 ? (
-          <NavRowFold name={repo.name} open={open} onToggle={onToggleFold} />
-        ) : null}
+        {hasEntries ? <NavRowFold name={repo.name} open={open} onToggle={onToggleFold} /> : null}
         <NavRowEnd>
           {hostTag ? (
             <Text
@@ -219,23 +253,10 @@ export const BuildFolderGroup = memo(function BuildFolderGroup({
           {!open && <StatusDot status={folderStatus} />}
         </NavRowEnd>
         <div className="relative flex shrink-0 items-center justify-end gap-0.5">
-          <RowTools
-            reveal={menuOpen || pickerOpen ? "always" : nodes.length > 0 ? "hold" : "hover"}
-          >
-            <NewThreadModelPopover
-              scope={scope}
-              open={pickerOpen}
-              onOpenChange={(next) => {
-                if (next) setPickerMode("local");
-                setPickerOpen(next);
-              }}
-              folderPath={repo.path}
-              onSelect={(engine) => onNewThread(pickerMode, engine)}
-            >
-              <IconButton label={`New thread in ${repo.name}`}>
-                <Plus />
-              </IconButton>
-            </NewThreadModelPopover>
+          <RowTools reveal={menuOpen ? "always" : hasEntries ? "hold" : "hover"}>
+            <IconButton label={`New thread in ${repo.name}`} onClick={() => onNewThread("local")}>
+              <Plus />
+            </IconButton>
             <RowActions
               label={`${repo.name} actions`}
               width="sm"
@@ -247,6 +268,27 @@ export const BuildFolderGroup = memo(function BuildFolderGroup({
           </RowTools>
         </div>
       </RowItem>
+      {open && sharedRows.length > 0 ? (
+        <NavBranch under="glyph">
+          <NavList>
+            {sharedRows.map((row) => (
+              <NavRow
+                key={row.id}
+                hover="fill"
+                current={row.current}
+                className="min-w-0 justify-start"
+                onClick={row.onOpen}
+              >
+                {row.icon ? <span className="flex shrink-0">{row.icon}</span> : null}
+                <NavRowLabel bright={row.current} className="min-w-0 flex-1">
+                  {row.title}
+                </NavRowLabel>
+                {row.trailingBadge}
+              </NavRow>
+            ))}
+          </NavList>
+        </NavBranch>
+      ) : null}
       {open && nodes.length > 0 ? (
         <BuildThreadTreeBranch
           scope={scope}

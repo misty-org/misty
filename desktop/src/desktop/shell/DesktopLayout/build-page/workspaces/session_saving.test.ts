@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { interruptedTurn, type ConversationTurn } from "@misty/work/conversation/saved_turns";
+import type { ConversationTurn } from "@misty/work/conversation/saved_turns";
 import type { AiInvocationEvent } from "@/features/agents/transcript";
 import { useWorkspaceStructuredSessionStore } from "./workspace_structured_session_store";
 import {
   followServerTurns,
+  followTurn,
   forgetSavedConversation,
-  keepOwnTurn,
   loadSavedTurns,
+  hostKeeps,
   resetSessionSaving,
   settleOpenTurns,
   trackConversation,
@@ -23,7 +24,7 @@ const mocks = vi.hoisted(() => ({
   },
   uploadSoon: vi.fn(),
   updateStatus: vi.fn(),
-  runState: vi.fn(),
+  open: vi.fn(),
   follow: vi.fn(),
   request: vi.fn(),
   events: vi.fn(),
@@ -31,10 +32,10 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/features/sessions", () => ({
   savedConversations: mocks.saved,
   uploadSoon: mocks.uploadSoon,
-  useSessionRegistry: { getState: () => ({ updateStatus: mocks.updateStatus }) },
+  useSessionRegistry: { getState: () => ({ updateStatus: mocks.updateStatus, sessionsById: {} }) },
 }));
 vi.mock("@/features/agents/transcript", () => ({
-  readRunState: mocks.runState,
+  threads: { open: mocks.open },
   subscribeToAiInvocation: mocks.follow,
 }));
 vi.mock("@/api/client/request", () => ({ apiRequest: mocks.request }));
@@ -73,6 +74,7 @@ beforeEach(() => {
   mocks.saved.forget.mockResolvedValue(undefined);
   mocks.saved.unfinished.mockResolvedValue([]);
   mocks.events.mockReturnValue(() => undefined);
+  mocks.open.mockResolvedValue({ account: "me", tickets: [] });
 });
 afterEach(() => {
   resetSessionSaving();
@@ -115,28 +117,43 @@ it("shows saved turns before the new ones, and doesn't save them again", async (
   expect(savedIds()).toEqual([["r3:running"]]);
 });
 
-it("ends what stopped with Misty, and follows an agent that still works", async () => {
+it("ends what an older Misty left open, and leaves alone what the host still runs", async () => {
   mocks.saved.unfinished.mockResolvedValue([
     { details, turn: turn("gone", 1, "needs_you") },
     { details, turn: turn("alive", 2, "running") },
   ]);
-  mocks.runState.mockImplementation(async (id: string) => (id === "gone" ? "missing" : "running"));
+  mocks.open.mockResolvedValue({ account: "me", tickets: [{ id: "alive" }] });
+  await settleOpenTurns("me");
+  expect(savedIds()).toEqual([["gone:canceled"]]);
+});
+
+it("ends nothing while it isn't known what still runs", async () => {
+  mocks.saved.unfinished.mockResolvedValue([{ details, turn: turn("r1", 1, "running") }]);
+  mocks.open.mockRejectedValue(new Error("The background program is away."));
+  await settleOpenTurns("me");
+  expect(mocks.saved.save).not.toHaveBeenCalled();
+});
+
+it("shows a turn of the host as it goes, and never saves it", async () => {
   let hear: (event: AiInvocationEvent) => void = () => undefined;
   const stop = vi.fn();
   mocks.follow.mockImplementation((_id, handlers) => {
     hear = handlers.onEvent;
     return stop;
   });
-  await settleOpenTurns("me");
-  expect(savedIds()[0]).toEqual(["gone:canceled"]);
-  expect(store().sessions.c1?.activeRunId).toBe("alive");
+  hostKeeps("r1");
+  followTurn("me", details, turn("r1", 1, "running"));
+  followTurn("me", details, turn("r1", 1, "running"));
+  expect(mocks.follow).toHaveBeenCalledOnce();
+  expect(store().sessions.c1?.activeRunId).toBe("r1");
 
   hear({ type: "response.delta", delta: "Hello" } as AiInvocationEvent);
   hear({ type: "invocation.completed" } as AiInvocationEvent);
-  await vi.advanceTimersByTimeAsync(0);
+  await vi.advanceTimersByTimeAsync(3_000);
   expect(turns().at(-1)).toMatchObject({ status: "completed" });
-  expect(savedIds().at(-1)).toEqual(["alive:completed"]);
   expect(stop).toHaveBeenCalled();
+  // Only the conversation itself is saved from here.
+  expect(savedIds().flat()).toEqual([]);
 });
 
 it("follows a conversation on another computer and saves nothing of it here", async () => {
@@ -180,71 +197,4 @@ it("doesn't bring a deleted conversation back when its run ends", async () => {
   await vi.advanceTimersByTimeAsync(3_000);
   expect(mocks.saved.save).not.toHaveBeenCalled();
   expect(turns()).toEqual([]);
-});
-
-const ownRun = { ...run("own", 1), by_itself: true };
-const endedAtMs = Date.parse("2026-12-22T10:03:00.000Z");
-const keep = () => keepOwnTurn("me", details, ownRun);
-/** Saves the way the database does, so a second look finds what the first one wrote. */
-function keepInMemory(saved: ConversationTurn[]) {
-  const byId = new Map(saved.map((item) => [item.run.id, item]));
-  mocks.saved.save.mockImplementation(async (_account, _details, list: ConversationTurn[]) => {
-    for (const item of list) byId.set(item.run.id, item);
-    return true;
-  });
-  const all = () =>
-    [...byId.values()].sort((a, b) => a.run.created_at!.localeCompare(b.run.created_at!));
-  mocks.saved.page.mockImplementation(async () => ({ turns: all(), hasOlder: false }));
-  mocks.saved.unfinished.mockImplementation(async () =>
-    all()
-      .filter((item) => item.status === "running")
-      .map((item) => ({ details, turn: item })),
-  );
-  return byId;
-}
-
-it("follows a turn that ran without a window by its run, and keeps it once", async () => {
-  const saved = keepInMemory([turn("before", 0), turn("after", 5)]);
-  mocks.runState.mockResolvedValue("completed");
-  let hear: (event: AiInvocationEvent) => void = () => undefined;
-  mocks.follow.mockImplementation((_id, handlers) => {
-    hear = handlers.onEvent;
-    return () => undefined;
-  });
-  vi.setSystemTime("2026-12-23T08:00:00.000Z");
-  expect(await keep()).toBe(false);
-  // Two windows, or two notices, may ask at the same time.
-  await Promise.all([settleOpenTurns("me"), settleOpenTurns("me")]);
-  expect(mocks.follow).toHaveBeenCalledTimes(1);
-  expect(await keep()).toBe(false);
-
-  hear({ type: "response.delta", delta: "All tests pass." } as AiInvocationEvent);
-  hear({ type: "invocation.completed", endedAtMs } as AiInvocationEvent);
-  await vi.advanceTimersByTimeAsync(0);
-  expect(await keep()).toBe(true);
-  expect(await keep()).toBe(true);
-  expect([...saved.keys()].sort()).toEqual(["after", "before", "own"]);
-  const kept = saved.get("own")!;
-  expect(kept).toMatchObject({ status: "completed", run: { by_itself: true } });
-  // It ended last night, not when it was shown.
-  expect(kept.events.at(-1)?.timestamp).toBe("2026-12-22T10:03:00.000Z");
-  await loadSavedTurns("me", "c1");
-  expect(turns().map((item) => item.run.id)).toEqual(["before", "own", "after"]);
-});
-
-it("shows a turn again that was taken for one that was cut off", async () => {
-  const saved = keepInMemory([interruptedTurn({ ...turn("own", 1, "running"), run: ownRun }, "")]);
-  await loadSavedTurns("me", "c1");
-  expect(await keep()).toBe(false);
-  expect(saved.get("own")?.status).toBe("running");
-  mocks.runState.mockResolvedValue("running");
-  mocks.follow.mockReturnValue(() => undefined);
-  await settleOpenTurns("me");
-  expect(store().sessions.c1?.activeRunId).toBe("own");
-});
-
-it("puts nothing into a conversation that was deleted", async () => {
-  mocks.saved.page.mockResolvedValue({ turns: [], hasOlder: false });
-  mocks.saved.save.mockResolvedValue(false);
-  expect(await keep()).toBe(true);
 });

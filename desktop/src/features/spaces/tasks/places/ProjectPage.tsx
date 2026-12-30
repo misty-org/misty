@@ -36,6 +36,7 @@ const detailFields: readonly ProjectField[] = [
   "start",
   "target",
   "teams",
+  "repository",
 ];
 
 /** A project's own text, which the list of projects leaves out. */

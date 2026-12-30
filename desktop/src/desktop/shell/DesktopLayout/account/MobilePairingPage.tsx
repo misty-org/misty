@@ -1,12 +1,13 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { hubSectionRoute } from "@/shared/lib/hub_route";
+import { openDevicesDialog } from "@/shared/lib/devices_dialog";
 
-/** The page that paired a phone. A saved tab or an old link lands in the Hub. */
+/** The page that paired a phone. A saved tab or an old link opens the Devices dialog. */
 export function MobileSettingsRedirect() {
   const navigate = useNavigate();
   useEffect(() => {
-    void navigate(hubSectionRoute("mobile-pairing"), { replace: true });
+    openDevicesDialog("mobile-pairing");
+    void navigate("/build", { replace: true });
   }, [navigate]);
   return null;
 }

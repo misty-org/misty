@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { BookOpen, Lightbulb } from "lucide-react";
+import { BookOpen } from "lucide-react";
 import {
   Button,
   Dialog,
@@ -241,27 +241,12 @@ function Checklist({ owner, progress, spaceId, worktreeCount = 0, onOpen }: Cont
     );
   }
   return (
-    <>
-      <WorkbenchSetupGuide
-        ready={!spaceId || !!projects.data || !!projects.error}
-        steps={steps}
-        dismissed={!!progress.checklistHidden}
-        onHide={() => record(owner, { checklistHidden: true })}
-      />
-      {!progress.checklistHidden ? (
-        <div className="mt-1 flex items-center justify-between gap-2 px-3 py-1">
-          <div className="flex min-w-0 items-center gap-1">
-            <Lightbulb className="text-tone-blue" aria-hidden="true" />
-            <Text size="micro" tone="muted" wrap>
-              Hint: Type @ for files, / for commands, or click + for panes.
-            </Text>
-          </div>
-          <Button size="sm" variant="quiet" onClick={openFirstRunGuidesDialog}>
-            Guides
-          </Button>
-        </div>
-      ) : null}
-    </>
+    <WorkbenchSetupGuide
+      ready={!spaceId || !!projects.data || !!projects.error}
+      steps={steps}
+      dismissed={!!progress.checklistHidden}
+      onHide={() => record(owner, { checklistHidden: true })}
+    />
   );
 }
 

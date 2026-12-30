@@ -18,6 +18,7 @@ import {
   groupDiscoveredSessions,
   importSetup,
   listImports,
+  projectOf,
   type DiscoveredCliSession,
   type ImportSummary,
   type ImportedSessionResult,
@@ -300,7 +301,7 @@ export function SessionImportDialog() {
   };
 
   const resolveEffectiveTarget = (session: DiscoveredCliSession): string => {
-    const override = folderOverrides[session.folder || "__unknown_folder__"];
+    const override = folderOverrides[projectOf(session) || "__unknown_folder__"];
     if (override && override !== KEEP_ORIGINAL_TARGET) return normalizeRepositoryPath(override);
     if (session.folder) return normalizeRepositoryPath(session.folder);
     const fallbackRepo = repositories.find((r) => r.executionHostId === "local" && !r.hidden);
